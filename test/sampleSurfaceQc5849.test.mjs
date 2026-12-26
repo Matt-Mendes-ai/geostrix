@@ -30,11 +30,11 @@ const loadSample = async (which, runs = 1) => {
   return { ...st, notes: notes.map((n) => n.text ?? String(n)).join("\n") };
 };
 
-test("Edinburgh Park: 1,518 samples, 43 standards and 76 duplicates, as the import has them; loaded twice, not doubled", async () => {
+test("Edinburgh Park: 1,549 samples, 43 standards and 45 duplicates (31 pairs name each other: #5850), as the import has them; loaded twice, not doubled", async () => {
   for (const runs of [1, 2]) {
     const { samples, elements, qc, notes } = await loadSample("gsq_edinburgh_park", runs), n = (k) => qc.records.filter((r) => r.kind === k).length;
-    assert.deepEqual([samples.length, n("standard"), n("duplicate"), n("blank")], [1518, 43, 76, 0]);
-    assert.match(notes, /119 QC/);
+    assert.deepEqual([samples.length, n("standard"), n("duplicate"), n("blank")], [1549, 43, 45, 0]);
+    assert.match(notes, /88 QC/);
     const units = Object.fromEntries(elements.map((e) => [e.symbol, e.unit]));
     assert.deepEqual(standardsByCode(qc.records, "Ag", units, {}).map((g) => [g.code, g.n]).sort(), [["OREAS2Ca", 7], ["OREAS42P", 11], ["OREAS43P", 13], ["OREAS44P", 12]]);
   }

@@ -31,7 +31,8 @@ the PDF reports left out.
   system in andesitic to rhyolitic volcanics. Lead and zinc reach the method's 1,000 ppm ceiling in a few intervals (1 and 3): read those as "1,000 or more".
 - **QC.** In the drill assays the field duplicates (the second of each DUP1 / DUP2 pair at the same depth, `sample_type` Duplicate, `duplicate_of` the
   original) and the standards (`sample_type` Standard, `standard_id` the OREAS reference) are marked; the rest are Sample. In the soils, the standards and the
-  duplicates (with the sample they repeat) likewise, in `qc_type` (the column name the surface-sample import reads as QC). Negative values are the lab's below-detection values, kept.
+  duplicates (with the sample they repeat) likewise, in `qc_type` (the column name the surface-sample import reads as QC). In 31 soil pairs both halves are
+  marked Duplicate and name each other: GeoStrix keeps the first listed as a sample and the second as its duplicate (1,102 samples, 45 duplicates). Negative values are the lab's below-detection values, kept.
 - **Overlaps.** None in the kept assays or the susceptibility; one lithology and one alteration interval overlap the one before (kept).
 - **Surveys.** Every hole has its collar's grid azimuth and dip (the table writes three holes' dips positive down: written negative here, as GeoStrix reads them); three have two downhole camera stations each (grid azimuths, `azimuth_grid`, the magnetic kept beside, `azimuth_magnetic`).
 - **IP.** The east-west lines (named by their northing, L7783800 …) gave their electrodes' eastings less 500,000, the north-south lines (named by their

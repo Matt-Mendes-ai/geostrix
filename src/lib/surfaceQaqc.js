@@ -208,9 +208,10 @@ function sameReading(held, r) {
   const shared = Object.keys(r.values || {}).filter((s) => held.values?.[s] != null);
   return shared.length > 0 && shared.every((s) => Math.abs(held.values[s] - r.values[s]) <= 1e-9 * Math.max(1, Math.abs(r.values[s])));
 }
+// nowSamples (TASKS.csv #5850): id -> its duplicate's id, for the first halves this import brings as samples; the record an earlier import kept of one is dropped
 // -> { records, replaced, added }
-export function mergeQcRecords(prev, incoming) {
-  const out = (prev || []).slice(), at = new Map(), used = new Set();
+export function mergeQcRecords(prev, incoming, nowSamples = null) {
+  const out = (prev || []).filter((r) => !(nowSamples?.size && r.kind === "duplicate" && fromFile(r) && r.parent_id && nowSamples.get(String(r.sample_id || "").trim()) === String(r.parent_id).trim())), at = new Map(), used = new Set();
   const key = (r) => `${r.kind}|${r.sample_id || ""}`;
   out.forEach((r, i) => (at.get(key(r)) || at.set(key(r), []).get(key(r))).push(i));
   const take = (r, test) => { const i = (at.get(key(r)) || []).find((j) => !used.has(j) && test(out[j])); if (i !== undefined) used.add(i); return i; };
@@ -226,6 +227,37 @@ export function mergeQcRecords(prev, incoming) {
     if (i === undefined) { out.push(r); added++; } else { out[i] = { ...r, id: out[i].id }; replaced++; }
   }
   return { records: out, replaced, added };
+}
+
+// a parent / original-sample column pairs a field duplicate with its original (TASKS.csv #842)
+export const parentColumn = (headers) => (headers || []).find((h) => /^(parent|orig(inal)?)[\s_-]*(sample)?[\s_-]*(id|no|number|#)?$|^dup(licate)?[\s_-]*of$/i.test(String(h).trim())) || null;
+
+// TASKS.csv #5850 (Matt, 2026-12-26) — a table can label both halves of a pair Duplicate, each naming the other: read as marked, neither is a sample and
+// the site has no result. The first listed stays a sample and the second is its duplicate. rowOf(row) -> { sample_id, parent_id, type, medium, placed };
+// a half with no place, and an id marked twice or listed as a sample too, stay as marked. -> Map(row that stays a sample -> [its id, its duplicate's])
+export function firstOfDuplicatePairs(rows, rowOf) {
+  const byId = new Map(), first = new Map(), listed = new Set(), id = (v) => String(v ?? "").trim();
+  for (const row of rows || []) {
+    const r = rowOf(row), k = id(r?.sample_id);
+    if (!k) continue;
+    if (sampleTypeClass(r.type) !== "duplicate") { listed.add(k); continue; }
+    if (!id(r.parent_id)) continue;
+    (byId.get(k) || byId.set(k, []).get(k)).push({ ...r, row, parent: id(r.parent_id) });
+  }
+  const seen = new Set();
+  for (const [k, list] of byId) {
+    const [a] = list, others = byId.get(a.parent);
+    if (list.length > 1 || listed.has(k) || listed.has(a.parent) || a.parent === k || others?.length !== 1 || others[0].parent !== k || seen.has(a.parent)) continue;
+    seen.add(k);
+    if (a.placed && id(a.medium).toLowerCase() === id(others[0].medium).toLowerCase()) first.set(a.row, [k, a.parent]);
+  }
+  return first;
+}
+// what the rule reads of a sample file's row, by the import's own mapping (num: the import's number reader); nothing when the file cannot name pairs
+export function surfacePairRow(mapping, parentCol, typeAs, num) {
+  const typeCol = mapping.qcType || mapping.medium;
+  if (!typeCol || !parentCol || !mapping.sample_id) return () => null;
+  return (r) => { const type = String(r[typeCol] ?? "").trim(); return { sample_id: r[mapping.sample_id], parent_id: r[parentCol], type: typeAs?.[type] || type, medium: mapping.medium ? r[mapping.medium] : null, placed: Number.isFinite(num(r[mapping.x])) && Number.isFinite(num(r[mapping.y])) }; };
 }
 
 // TASKS.csv #4713 (Codex audit 12, GS-85) — the reference material a sample-file row names in its own column ('Y' or 'STD' there is a flag, not a name)

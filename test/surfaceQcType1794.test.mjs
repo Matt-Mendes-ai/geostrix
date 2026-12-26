@@ -26,7 +26,7 @@ test("#1794 the import guesses the QC type apart and uses it before the medium",
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.ok(g.includes("looksLikeQcTypeColumn(data.map((r) => r[mapping.medium]), surfaceMediumOf)"));
   assert.ok(g.includes("const qcCol = mapping.qcType || mapping.medium;"));
-  assert.ok(g.includes("mergeQcRecords(prev?.records || [], qcRecords).records"));
+  assert.ok(g.includes("mergeQcRecords(prev?.records || [], qcRecords, pairFirst).records")) /* pairFirst: #5850 */;
   assert.ok(readFileSync(new URL("../src/components/SurfaceImportModal.jsx", import.meta.url), "utf8").includes('columns("qcType", tr("— none —")')); // #5779: columns() maps any key
 });
 

@@ -52,7 +52,7 @@ import EquivalentBuilder from "../components/EquivalentBuilder.jsx";
 import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
 import { suspectReader } from "../lib/suspectGrades.js"; // TASKS.csv #5531 / #5568
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
-import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
+import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords, parentColumn, firstOfDuplicatePairs, surfacePairRow } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
 import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes, longElementCells } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
@@ -1252,12 +1252,12 @@ export default function GeochemModule() {
     const doReproject = !localNoTie && fromEpsg && toEpsg && fromEpsg !== toEpsg;
     let reprojectFailed = 0;
     const allHeaders = modal.headers || Object.keys(allRows[0] || {});
-    // TASKS.csv #842 — a parent / original-sample column pairs a field duplicate with its original
-    const parentCol = allHeaders.find((h) => /^(parent|orig(inal)?)[\s_-]*(sample)?[\s_-]*(id|no|number|#)?$|^dup(licate)?[\s_-]*of$/i.test(String(h).trim())) || null;
+    const parentCol = parentColumn(allHeaders); // TASKS.csv #842
     const attrCols = surfaceAttrColumns(allHeaders, allRows, { ...mapping, parent: parentCol }, elements).filter((h) => !modal.attrExclude?.includes(h)); // TASKS.csv #841; attrExclude: #846
     const sampleDates = surfaceDateReaders(allRows, attrCols); // TASKS.csv #3200 — date columns as ISO dates plus a '<col> year' field, as collars
     const qcRecords = []; // TASKS.csv #842 — rows the sample-type column marks as standard / blank / duplicate
     const flagCols = flagColumns(allHeaders, chosen), flaggedLo = new Map(); // TASKS.csv #2018 — '<el>_flag' = LDL: below detection
+    const staySamples = firstOfDuplicatePairs(allRows, surfacePairRow(mapping, parentCol, modal.typeAs, num)), pairFirst = new Map(staySamples.values()); // TASKS.csv #5850
     const mappedRows = allRows.map((r) => {
       const values = {};
       const bdl = []; // TASKS.csv #841 — elements reported below detection (stored at half the limit), for the censored share
@@ -1285,7 +1285,7 @@ export default function GeochemModule() {
       });
       const mediumCell = mapping.medium ? String(r[mapping.medium] ?? "").trim() : "", rawMedium = mediumCell.toLowerCase(); // #3756 (3) — mediumCell: the file's own spelling, for the notice
       const qcCol = mapping.qcType || mapping.medium; // #1794 — the QC-type column when there is one, else the medium column as before
-      if (qcCol) { // TASKS.csv #842 — QC inserts are not samples: kept for QA/QC, with or without coordinates
+      if (qcCol && !staySamples.has(r) /* #5850 */) { // TASKS.csv #842 — QC inserts are not samples: kept for QA/QC, with or without coordinates
         const rec = qcRecordFromFileRow({ sample_id: mapping.sample_id ? String(r[mapping.sample_id] ?? "").trim() : "", type: String(r[qcCol] ?? "").trim(), as: modal.typeAs?.[String(r[qcCol] ?? "").trim()], medium: mapping.qcType && mapping.medium ? (mediaSet.has(rawMedium) ? rawMedium : mediumAlias(rawMedium)) : null, values, bdl, over, parent_id: parentCol ? String(r[parentCol] ?? "").trim() || null : null, ...surfaceAttrs(r, attrCols) });
         if (rec) { rec.batch = rec.attrs?.[Object.keys(rec.attrs || {}).find((k) => /cert|batch|job|work\s*order/i.test(k))] ?? null; if (modal.fileName) rec.file = modal.fileName; /* #4714 */ qcRecords.push(rec); return null; }
       }
@@ -1329,8 +1329,8 @@ export default function GeochemModule() {
     const noXY = mappedRows.filter((r) => r && !(Number.isFinite(r.x) && Number.isFinite(r.y))).length - reprojectFailed;
     const noZ = rows.filter((r) => r.z == null).length;
     // TASKS.csv #842; #1794, #4714 — a re-import replaces the QC records it already brought instead of doubling them
-    const qcMerge = qcRecords.length ? mergeQcRecords(surfaceQc?.records || [], qcRecords) : null;
-    if (qcMerge) setSurfaceQc((prev) => ({ ...(prev || emptySurfaceQc()), records: mergeQcRecords(prev?.records || [], qcRecords).records }));
+    const qcMerge = qcRecords.length ? mergeQcRecords(surfaceQc?.records || [], qcRecords, pairFirst) : null;
+    if (qcMerge) setSurfaceQc((prev) => ({ ...(prev || emptySurfaceQc()), records: mergeQcRecords(prev?.records || [], qcRecords, pairFirst).records }));
     // TASKS.csv #954 — merged by (sample_id, medium) onto the samples already loaded, not appended. Computed from the
     // current samples (not inside the setter) so the notice can say how many were updated.
     const merged = mergeSurfaceSamples(surfaceSamples, rows);
@@ -1372,6 +1372,7 @@ export default function GeochemModule() {
       flaggedLo.size ? tr("Below detection from the flag columns: {list} (the values kept as the file has them).", { list: [...flaggedLo].map(([sym, n]) => `${sym} ${n.toLocaleString()}`).join(", ") }) : null, // #2018
       overLimitFilled.size ? `Over-limit samples filled from the ore-grade column: ${[...overLimitFilled].map(([sym, n]) => `${sym} ${n}`).join(", ")}.` : null,
       qcRecords.length ? `${qcRecords.length} QC insert(s) (${["standard", "blank", "duplicate"].map((k) => `${qcRecords.filter((q) => q.kind === k).length} ${k}`).join(", ")}) kept apart for Surface QA/QC, not as samples.` : null,
+      pairFirst.size ? tr("{n} pair(s) of duplicates name each other: the first listed stayed a sample.", { n: pairFirst.size.toLocaleString() }) : null, // #5850
       noXY > 0 ? tr("{n} row(s) with no easting / northing were left out (not QC inserts: their type was not standard, blank or duplicate).", { n: noXY }) : null, // #1664
       noZ ? `${noZ} sample(s) have no elevation${zeroMissing ? ` (a 0 in the "${mapping.z}" column is read as no elevation)` : ""} — ${store.terrain ? "the 3D view places them on the terrain" : "with no terrain the 3D view draws them flat (at the highest collar on a project drilled from underground, else the median collar) until a terrain is loaded"}.` : null, // no terrain: #2264
       mineSrc ? mineSourceSentence(mineSourceOf(project), toEpsg).trim() : null, // #2684

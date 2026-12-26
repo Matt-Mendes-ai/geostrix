@@ -17794,5 +17794,6 @@
   "Grid to raster…": "Interpolar a ráster…",
   "Fine-tune… (log10, power, blanking)": "Ajuste fino… (log10, potencia, recorte)",
   "Cells in the grid": "Celdas en la malla",
-  "Fine-tune… (units, oxide names)": "Ajuste fino… (unidades, nombres de óxidos)"
+  "Fine-tune… (units, oxide names)": "Ajuste fino… (unidades, nombres de óxidos)",
+  "{n} pair(s) of duplicates name each other: the first listed stayed a sample.": "{n} par(es) de duplicados se nombran entre sí: el primero de la lista quedó como muestra."
 }

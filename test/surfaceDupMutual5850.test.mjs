@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { duplicatePairsSurface, duplicateStats } from "../src/lib/surfaceQaqc.js";
+import { duplicatePairsSurface, duplicateStats, firstOfDuplicatePairs, surfacePairRow, parentColumn, mergeQcRecords, qcRecordFromFileRow } from "../src/lib/surfaceQaqc.js";
 import { waSurface } from "../src/lib/sampleWa.js";
 
 const U = { Au: "ppm", Cu: "ppm" };
@@ -54,6 +54,48 @@ test("the Edinburgh Park soils: 44 pairs for gold and 1 duplicate without one, w
   const used = p.flatMap((q) => [q.sample_id, q.parent_id]);
   assert.equal(new Set(p.map((q) => [q.sample_id, q.parent_id].sort().join())).size, 44, "no pair twice");
   assert.equal(new Set(used).size, 88);
+});
+
+// Matt's rule of 2026-12-26: the first listed of such a pair stays a sample
+const FILE = ["ID", "E", "N", "Type", "Medium", "Duplicate of"].map((h) => h), row = (...v) => Object.fromEntries(FILE.map((h, i) => [h, v[i]]));
+const MAP = { sample_id: "ID", x: "E", y: "N", qcType: "Type", medium: "Medium" };
+const firsts = (rows, typeAs = null, map = MAP) => [...firstOfDuplicatePairs(rows, surfacePairRow(map, parentColumn(FILE), typeAs, (v) => (String(v ?? "") === "" ? NaN : Number(v)))).values()];
+
+test("of two duplicates that name each other the first listed stays a sample", () => {
+  assert.deepEqual(firsts([row("A", 1, 2, "Duplicate", "soil", "B"), row("S", 3, 4, "Sample", "soil", ""), row("B", 1, 2, "Duplicate", "Soil", "A")]), [["A", "B"]]);
+  assert.deepEqual(firsts([row("B", 1, 2, "DUP", "soil", "A"), row("A", 1, 2, "DUP", "soil", "B")]), [["B", "A"]], "by the order in the file");
+  assert.deepEqual(firsts([row("A", 1, 2, "Twin", "soil", "B"), row("B", 1, 2, "Twin", "soil", "A")], { Twin: "duplicate" }), [["A", "B"]], "a label the user answered");
+});
+
+test("every other duplicate stays one", () => {
+  const D = "Duplicate", none = (why, ...rows) => assert.deepEqual(firsts(rows), [], why);
+  none("its original is a sample", row("A", 1, 2, "Sample", "soil", ""), row("B", 1, 2, D, "soil", "A"));
+  none("the original names it back but is no duplicate", row("A", 1, 2, "Sample", "soil", "B"), row("B", 1, 2, D, "soil", "A"));
+  none("a chain", row("A", 1, 2, D, "soil", "B"), row("B", 1, 2, D, "soil", "C"), row("C", 1, 2, D, "soil", "A"));
+  none("itself", row("A", 1, 2, D, "soil", "A"));
+  none("another medium", row("A", 1, 2, D, "soil", "B"), row("B", 1, 2, D, "rock chip", "A"));
+  none("an id marked twice", row("A", 1, 2, D, "soil", "B"), row("B", 1, 2, D, "soil", "A"), row("B", 1, 2, D, "soil", "A"));
+  none("an id that is a sample too", row("A", 1, 2, "Sample", "soil", ""), row("A", 1, 2, D, "soil", "B"), row("B", 1, 2, D, "soil", "A"));
+  none("no place for a sample", row("A", "", "", D, "soil", "B"), row("B", 1, 2, D, "soil", "A"));
+  assert.deepEqual(firsts([row("A", 1, 2, D, "soil", "B"), row("B", 1, 2, D, "soil", "A")], null, { ...MAP, sample_id: null }), [], "no id column");
+});
+
+test("a file imported again: the first half's old record goes, the pair is counted once", () => {
+  const rec = (id, parent) => ({ ...qcRecordFromFileRow({ sample_id: id, type: "Duplicate", values: { Au: 1 }, parent_id: parent }), file: "s.csv" });
+  const old = [rec("A", "B"), rec("B", "A"), rec("A", "Z")], m = mergeQcRecords(old, [rec("B", "A")], new Map([["A", "B"]]));
+  assert.deepEqual(m.records.map((r) => [r.sample_id, r.parent_id]), [["B", "A"], ["A", "Z"]], "a duplicate of another sample is not touched");
+  assert.equal(m.replaced, 1);
+  const p = run(m.records.slice(0, 1), [{ sample_id: "A", values: { Au: 1 } }]);
+  assert.deepEqual([p.pairs.length, p.noPair], [1, 0]);
+  assert.equal(mergeQcRecords(old, []).records.length, 3, "without pairs nothing is dropped");
+});
+
+test("the import, its window and the sample loader use the one rule", () => {
+  const src = (f) => fs.readFileSync(new URL("../src/" + f, import.meta.url), "utf8");
+  for (const f of ["modules/GeochemModule.jsx", "components/SurfaceImportModal.jsx", "lib/sampleWa.js"]) assert.match(src(f), /firstOfDuplicatePairs\(/, f);
+  const { samples, qc } = waSurface(fs.readFileSync(new URL("../sample_data/gsq_edinburgh_park/soils.csv", import.meta.url), "utf8"), "soil");
+  assert.deepEqual([samples.length, new Set(samples.map((s) => s.x + "|" + s.y)).size, qc.filter((r) => r.kind === "duplicate").length], [1102, 1065, 45]);
+  assert.deepEqual([samples.filter((s) => s.values.Au != null).length, samples.filter((s) => s.bdl?.includes("Au")).length], [1101, 638]);
 });
 
 test("the window says how many have no pair", () => {

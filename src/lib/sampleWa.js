@@ -7,7 +7,7 @@
 import Papa from "papaparse";
 import { pickElementColumns, importStoreUnit, readAssayCell, readLoiCell, mergeAssayRows, mergeSurfaceSamples, LOI } from "./geochem.js";
 import { alignAssayUnits } from "./sampleWoodjam.js";
-import { qcRecordFromFileRow, mergeQcRecords, emptySurfaceQc } from "./surfaceQaqc.js"; // TASKS.csv #5849
+import { qcRecordFromFileRow, mergeQcRecords, emptySurfaceQc, firstOfDuplicatePairs } from "./surfaceQaqc.js"; // TASKS.csv #5849; firstOfDuplicatePairs: #5850
 import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
 import { SAMPLE_CREDITS } from "./sampleCreditLines.js"; // TASKS.csv #5706 — one source
@@ -132,24 +132,25 @@ export async function waAssaysSliced(text, srcFile = "assays.csv", yieldTask = n
 export function waSurface(text, medium, file = "") {
   const t = Papa.parse(text, { header: true, skipEmptyLines: true, dynamicTyping: false });
   const elements = elementsOf(t.meta.fields, t.data);
-  const samples = [], qc = [];
+  const samples = [], qc = [], placed = (r) => ["x", "y"].every((k) => String(r[k] ?? "").trim() !== "" && Number.isFinite(Number(r[k])));
+  const first = firstOfDuplicatePairs(t.data, (r) => ({ sample_id: r.sample_id, parent_id: r.duplicate_of, type: r.qc_type, medium: r.medium, placed: placed(r) })); // TASKS.csv #5850
   for (const r of t.data) {
     const x = Number(r.x), y = Number(r.y), zs = String(r.z ?? "").trim(), z = zs === "" ? null : Number(zs);
     const type = String(r.qc_type ?? "").trim();
-    if (type) {
+    if (type && !first.has(r)) {
       const { values, qualifiers } = valuesOf(r, elements), at = (k) => String(r[k] ?? "").trim();
       const attrs = Object.fromEntries(["standard_id", "batch", "mesh"].map((k) => [k, at(k)]).filter(([, v]) => v));
       const rec = qcRecordFromFileRow({ sample_id: at("sample_id"), type, medium: String(r.medium || medium), values, bdl: Object.keys(qualifiers).filter((s) => qualifiers[s] === "<"), over: Object.keys(qualifiers).filter((s) => qualifiers[s] === ">"), parent_id: at("duplicate_of") || null, attrs });
       if (rec) { qc.push({ ...rec, batch: attrs.batch ?? null, ...(file ? { file } : {}) }); continue; }
     }
-    if (!Number.isFinite(x) || !Number.isFinite(y) || String(r.x ?? "").trim() === "" || String(r.y ?? "").trim() === "") continue; // a blank coordinate is not 0 (#4094: Edinburgh Park's 43 standards have none and landed at 0, 0, millions of metres away)
+    if (!placed(r)) continue; // a blank coordinate is not 0 (#4094: Edinburgh Park's 43 standards have none and landed at 0, 0, millions of metres away)
     const { values, qualifiers } = valuesOf(r, elements);
     const bdl = Object.keys(qualifiers).filter((s) => qualifiers[s] === "<");
     // TASKS.csv #4332 — a lab batch or sieve mesh column stays on the sample, so Level surveys can tell two batches apart (Edinburgh Park's stream sediments came in two)
     const attrs = {}; for (const k of ["batch", "mesh"]) { const v = String(r[k] ?? "").trim(); if (v) attrs[k] = v; }
     samples.push({ sample_id: String(r.sample_id || "").trim(), x, y, z: Number.isFinite(z) ? z : null, medium: String(r.medium || medium), values, ...(bdl.length ? { bdl } : {}), ...(Object.keys(attrs).length ? { attrs } : {}) });
   }
-  return { samples, elements: withValues(elements, samples), qc };
+  return { samples, elements: withValues(elements, samples), qc, first: new Map(first.values()) };
 }
 
 // logs.csv (hole_id, depth, <channel> ...) -> the point rows { hole_id, depth, value } of one channel; blank cells left out
@@ -190,14 +191,14 @@ export async function loadWaSampleExtras(which, readFile, store, { existingEleme
   }
   if (S.surface) {
     try {
-      const all = [], els = new Map(), counts = [], qc = [];
+      const all = [], els = new Map(), counts = [], qc = [], first = new Map();
       for (const [file, medium] of S.surface) {
         const r = waSurface(await (await readFile(file)).text(), medium, file);
-        all.push(...r.samples); qc.push(...r.qc);
+        all.push(...r.samples); qc.push(...r.qc); r.first.forEach((dup, id) => first.set(id, dup));
         r.elements.forEach((e) => { if (!els.has(e.symbol)) els.set(e.symbol, e); });
         counts.push(`${r.samples.length} ${medium}`);
       }
-      if (qc.length) { counts.push(`${qc.length} QC`); store.setSurfaceQc((prev) => ({ ...(prev || emptySurfaceQc()), records: mergeQcRecords(prev?.records || [], qc).records })); } // #5849
+      if (qc.length) { counts.push(`${qc.length} QC`); store.setSurfaceQc((prev) => ({ ...(prev || emptySurfaceQc()), records: mergeQcRecords(prev?.records || [], qc, first).records })); } // #5849
       const unitOf = new Map((existingSurfaceElements || []).map((e) => [e.symbol, e.unit]));
       store.setSurfaceSamples((prev) => mergeSurfaceSamples(prev || [], all).samples);
       store.setSurfaceElements((prev) => mergeElements(prev, [...els.values()], unitOf));

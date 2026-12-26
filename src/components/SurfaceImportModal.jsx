@@ -28,7 +28,8 @@ import { judgeColumn } from "../lib/suspectGrades.js"; // TASKS.csv #5568
 import SuspectAsk, { codesHint } from "./SuspectAsk.jsx";
 import BoldValue from "./BoldValue.jsx"; // TASKS.csv #5779
 import DialogHelpCard from "./DialogHelpCard.jsx";
-import { qcRecordFromFileRow } from "../lib/surfaceQaqc.js";
+import { qcRecordFromFileRow, parentColumn, firstOfDuplicatePairs, surfacePairRow } from "../lib/surfaceQaqc.js";
+import { num } from "../lib/layersImport.js";
 
 // TASKS.csv #845 — every stream program (Matt: "Do all stream programs"): moss mats, heavy-mineral concentrates, BLEG and
 // stream waters are different measurements from active sediment and are kept as their own media (never ranked together)
@@ -96,7 +97,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   const hint = degrees === "ask" ? degreesAsked() : unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : needUnit.length > 0 ? unitHint(needUnit) : askSuspects ? codesHint() : svOver.length > 0 || pctAsPpm.length > 0 ? tr("One thing needs a look before you import.") : "";
   // the rows the import keeps apart as QC: by the QC type column, else by the medium column, as GeochemModule reads them (#842, #1794)
   const qcCol = modal.mapping.qcType || modal.mapping.medium;
-  const qcRows = useMemo(() => (qcCol ? (modal.allRows || []).reduce((n, r) => { const type = String(r[qcCol] ?? "").trim(); return n + (type && qcRecordFromFileRow({ type, as: modal.typeAs?.[type], attrs: r }) ? 1 : 0); }, 0) : 0), [modal.allRows, qcCol, modal.typeAs]);
+  const qcRows = useMemo(() => (qcCol ? (modal.allRows || []).reduce((n, r) => { const type = String(r[qcCol] ?? "").trim(); return n + (type && qcRecordFromFileRow({ type, as: modal.typeAs?.[type], attrs: r }) ? 1 : 0); }, 0) - firstOfDuplicatePairs(modal.allRows, surfacePairRow(modal.mapping, parentColumn(modal.headers || Object.keys(modal.allRows?.[0] || {})), modal.typeAs, num)).size /* #5850 */ : 0), [modal.allRows, qcCol, modal.typeAs, modal.mapping, modal.headers]);
   const columns = (key, none, props = {}) => (
     <select value={modal.mapping[key] || ""} onChange={(e) => setMapping(key, e.target.value)} {...props} style={{ ...sel, flex: 1, minWidth: 0, width: "100%", ...props.style }}>
       <option value="">{none}</option>
