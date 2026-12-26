@@ -214,7 +214,7 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
   const tick = { display: "flex", alignItems: "center", gap: 6, paddingBottom: 7 };
   const screen = () => (
     <div data-correlation="" style={{ flex: "1 1 100%", minWidth: 0, ...(many ? { height: "100%" } : {}), display: "flex", flexDirection: "column", gap: 11, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-      <div style={{ display: "flex", gap: "8px 18px", alignItems: "flex-end", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: "8px 12px", alignItems: "flex-end", flexWrap: "wrap" }}>
         {assayElementsIn.length > 0 && surfaceElements.length > 0 && <Field label={tr("Data source")}><select value={source} onChange={(e) => pickSource(e.target.value)} style={sel}><option value="assays">{tr("Drillhole assays")}</option><option value="surface">{tr("Surface samples")}</option></select></Field>}{/* #1799 */}
         <Field label={tr("Method")}><select value={method} onChange={(e) => setMethod(e.target.value)} style={{ ...sel, minWidth: 190 }}>
           <option value="spearman">{tr("Spearman rank")}</option>
