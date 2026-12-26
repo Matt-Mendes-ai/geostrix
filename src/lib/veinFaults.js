@@ -61,18 +61,22 @@ export function faultBlocks(intercepts, faults, pole) {
     if (!between) continue;
     const cos = Math.abs(sum[0] * pole.x + sum[1] * pole.y + sum[2] * pole.z) / (Math.hypot(sum[0], sum[1], sum[2]) || 1);
     if (Math.acos(Math.min(1, cos)) * DEG < MIN_FAULT_ANGLE) continue;
-    cuts.push({ at: f.at, side });
+    cuts.push({ at: f.at, side, name: mesh.name });
   }
   if (!cuts.length) return null;
   const by = new Map();
   intercepts.forEach((_, i) => { const key = cuts.map((c) => c.side[i]).join(); (by.get(key) || by.set(key, []).get(key)).push(i); });
-  return [...by.values()].sort((a, b) => b.length - a.length).map((ids) => ({ ids, keep: (p) => cuts.reduce((least, c) => Math.min(least, c.side[ids[0]] * c.at(p)), Infinity) }));
+  return [...by.values()].sort((a, b) => b.length - a.length).map((ids) => {
+    const past = (c, p) => c.side[ids[0]] * c.at(p);
+    // by: the name of the fault p is farthest past, so the one crossed first on the way out of the block
+    return { ids, keep: (p) => cuts.reduce((least, c) => Math.min(least, past(c, p)), Infinity), by: (p) => cuts.reduce((a, c) => (past(c, p) < past(a, p) ? c : a)).name };
+  });
 }
 
 // A built vein model ended on the faults: nothing where keep < 0, both walls on the fault. The midplane's triangles are cut where keep is 0, and each wall's
 // own point is moved along the vein onto the fault (the fault is oblique to the wall, so the two walls end at different places).
 // model: buildVeinModel's; keep: a block's, from faultBlocks. -> the model with its walls, midplane and solid ended, and field.keep for veinExtent.js
-export function cutVein(model, keep) {
+export function cutVein(model, keep, by) {
   const f = model.field, { nu, nv } = f, side = new Float64Array(nu * nv);
   const node = (k) => ({ u: f.uMin + (k % nu) * f.du, v: f.vMin + Math.floor(k / nu) * f.dv, w: f.w[k], t: f.t[k] });
   for (let k = 0; k < nu * nv; k++) if (f.ok[k]) { const q = node(k); side[k] = keep(f.toWorld(q.u, q.v, q.w)); }
@@ -87,7 +91,7 @@ export function cutVein(model, keep) {
     if (g2 < 0.04) return p; // the fault runs along the vein just here: nowhere along it to go
     return f.toWorld(u - (s / g2) * gu, v - (s / g2) * gv, w);
   };
-  const mid = [], hw = [], fw = [], faces = [], index = new Map();
+  const mid = [], hw = [], fw = [], faces = [], index = new Map(), ends = new Set(); // ends: the faults the sheet really stops on
   const add = (key, q, onCut, clear = false) => {
     let i = index.get(key);
     if (i === undefined) {
@@ -104,6 +108,8 @@ export function cutVein(model, keep) {
       const l = ks[(e + 1) % 3];
       if (side[k] >= 0) poly.push(add(k, node(k), false, side[k] >= f.t[k] / 2));
       if (side[k] >= 0 !== side[l] >= 0) {
+        const past = node(side[k] >= 0 ? l : k), name = by?.(f.toWorld(past.u, past.v, past.w));
+        if (name) ends.add(name);
         const [x, y] = k < l ? [k, l] : [l, k], g = side[x] / (side[x] - side[y]), p = node(x), q = node(y);
         poly.push(add(`${x}_${y}`, { u: p.u + g * (q.u - p.u), v: p.v + g * (q.v - p.v), w: p.w + g * (q.w - p.w), t: p.t + g * (q.t - p.t) }, true));
       }
@@ -117,6 +123,7 @@ export function cutVein(model, keep) {
   if (!faces.length) throw tooSmall();
   return {
     ...model,
+    endedOnFaults: [...ends].sort(),
     field: { ...f, side, keep },
     midplane: { positions: mid, faces },
     hangingwall: { positions: hw, faces },

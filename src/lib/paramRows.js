@@ -10,6 +10,7 @@ const LABELS = {
   rangeInUseM: "Range in use (m)", blocksWithinM: "Blocks within (m of a sample)", // #5346
   reachLimitM: "Reach limit (m)", // #5590
   reachCutBetween: "Cut away between holes (share)", // #5721
+  endedOnFaults: "Ended on faults", // #5586 — the pane's words
 };
 const SKIP = new Set(["twoVeins" /* asked in words above the rows */, "generatedAt", "builtAt", "importedAt", "extentOrigin", "reachCut" /* #5590 */, "blockVolumeM3", "savedEarlier", "modelId" /* #5725 */]);
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };
@@ -34,7 +35,7 @@ export function paramRows(params) {
   for (const [k, v] of Object.entries(rangeNamed(params) || {})) {
     if (SKIP.has(k) || v === null || v === undefined) continue;
     if (k === "extent") { const x = extentText(params); if (x) out.push({ key: k, ...x }); continue; }
-    out.push({ key: k, label: keyLabel(k), text: k === "engineDtype" ? PRECISION[v] || String(v) : valueText(v) });
+    out.push({ key: k, label: k === "endedOnFaults" && v.length === 1 ? "Ended on fault" /* #5586 */ : keyLabel(k), text: k === "engineDtype" ? PRECISION[v] || String(v) : valueText(v) });
   }
   return out;
 }

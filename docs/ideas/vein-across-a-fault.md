@@ -93,5 +93,5 @@ nearer one, and the run then stays as today. A block between two faults with no 
 
 Built after the run above. A vein run reads every built surface of type fault (hidden ones too, not one that a newer version supersedes):
 from the Faults pane, a GemPy run or an import. Each side lands as its own sheet, named as parallel sheets already are ("sheet 1",
-"sheet 2"), with its own walls, volume and record. A vein already in a project stays as it is until it is built again. Nothing new is said
-on screen about the fault.
+"sheet 2"), with its own walls, volume and record. A vein already in a project stays as it is until it is built again. A sheet that stops on a fault names it in an "Ended on fault" row of the vein result and of the solid's card, and in the
+export text (Matt, 2026-12-26). A sheet lists only the faults it really stops on.

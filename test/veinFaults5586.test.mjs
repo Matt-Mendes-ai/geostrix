@@ -72,6 +72,13 @@ test("a fault is found by its surface, not its extension, and one along the vein
   assert.equal(faultBlocks(intercepts, [meshOf(f), meshOf(f)], pole).length, 2);
 });
 
+test("each sheet names the faults it stops on, not every fault through the vein", () => {
+  const { c, intercepts } = make("two faults", 6000), pole = poleOf(sheetsOf(intercepts).whole);
+  const blocks = faultBlocks(intercepts, c.faults.map((f, i) => ({ ...f.mesh, name: "AB"[i] })), pole), sizes = { ...sheetsOf(intercepts).whole.grid };
+  const ends = blocks.map((b) => cutVein(buildVeinModel(b.ids.map((i) => intercepts[i]), { cellSize: sizes.cellSize, searchRadius: sizes.searchRadius, planar: true }), b.keep, b.by).endedOnFaults);
+  assert.deepEqual(ends.map(String).sort(), ["A", "A,B", "B"]); // the block between them stops on both
+});
+
 test("a cut model keeps its whole-vein record: cutting changes the walls, not the intercepts or the fit", () => {
   const { intercepts } = make("no fault", 6000), m = buildVeinModel(intercepts, { planar: true }), c = cutVein(m, () => 1);
   // a cut that takes nothing off gives the same solid, triangle for triangle (its points are numbered in the order they are met)

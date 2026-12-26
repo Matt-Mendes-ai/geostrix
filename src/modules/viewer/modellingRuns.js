@@ -2857,7 +2857,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
             for (let i = 0; i < pos.count; i++) { const a = sceneToApi({ x: pos.getX(i), y: pos.getY(i), z: pos.getZ(i) }); positions.push(a.x + o.x, a.y + o.y, a.z + o.z); }
             return { positions, indices: geo.index ? geo.index.array : Array.from({ length: pos.count }, (_, i) => i) };
           };
-          cut = veinFaults.faultBlocks(used, faults.map((s) => inWorld(implicitMeshesRef.current[s.id].geometry)), model.plane.normal);
+          cut = veinFaults.faultBlocks(used, faults.map((s) => ({ ...inWorld(implicitMeshesRef.current[s.id].geometry), name: String(s.name).replace(/^Fault:\s*/i, "") })), model.plane.normal);
         }
         let pieces;
         if (cut) {
@@ -2866,7 +2866,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
             const list = b.ids.map((i) => used[i]), own = fitOf(list, { cellSize: model.grid.cellSize, searchRadius: model.grid.searchRadius }, lead || model.plane);
             lead = lead || own.model.plane;
             const two = twoOf(list, own.model);
-            return sheetsOf(own, list).map((p) => ({ ...p, two, model: veinFaults.cutVein(p.model, b.keep) }));
+            return sheetsOf(own, list).map((p) => ({ ...p, two, model: veinFaults.cutVein(p.model, b.keep, b.by) }));
           });
         } else {
           const two = twoOf(used, model);
@@ -2888,7 +2888,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const patchy = patchyHoles(veinPlaneHoles(model, worldTraces, { ...holeRows, used })); // TASKS.csv #5621 — each sheet judged on its own (the study pooled a unit's sheets)
         const vg = groundPastEdge(modelGround(terrainForClipRef.current, collars, survey).ground), above = veinAboveGround(model, vg); // TASKS.csv #5591 — said, not cut
         const base = {
-          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}), ...(two ? { twoVeins: two.planes.map((p) => [Math.round(p.dip), Math.round(p.dipDir) % 360, p.holes]) } : {}), // #5587
+          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}), ...(model.endedOnFaults?.length ? { endedOnFaults: model.endedOnFaults } : {}), ...(two ? { twoVeins: two.planes.map((p) => [Math.round(p.dip), Math.round(p.dipDir) % 360, p.holes]) } : {}), // #5587
           ...(above ? { aboveGroundPercent: Math.round(above.percent), aboveGroundUpToM: Math.round(above.upToM), aboveGroundOf: vg.kind === "collars" ? "collars" : vg.name } : {}),
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
