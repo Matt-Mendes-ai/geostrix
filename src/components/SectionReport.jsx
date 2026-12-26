@@ -136,7 +136,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     ...[...new Map(surfaceTraces.map((s) => [s.name, ["line", s.name, s.color]])).values()],
     ...[...new Map(contacts.map((c) => [c.unit, [c.kind === "outline" ? "body" : (c.kind || "contact") === "contact" ? "fill" : "line", c.unit, c.color]])).values()],
   ].filter(Boolean).slice(0, 14);
-  const logoH = project?.logo ? fs(40) : 0, creditH = project?.dataCredit ? fs(13) : 0;
+  const logoH = project?.logo ? fs(40) : 0;
   const look = sectionAzimuth(section) - 90;
   const corridor = section.corridor ? tr("±{corridor} m from the line", { corridor: Math.round(section.corridor * unitM) }) : null;
   const facts = [project?.crsSet === false ? "" : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), ...(corridor ? [corridor] : [])];
@@ -165,15 +165,17 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const noteLines = (width) => (dilutionText ? wrapText(dilutionText, Math.floor(width / fs(5))).length : 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0)
       + (unboxed ? Math.min(unboxed, LISTED) * wrapText(listLine(best[best.length - 1]), Math.floor(width / fs(5))).length : 0);
     const keyH = rows * fs(15);
+    // the data credit is written whole: a licence's last words are not cut
+    const credit = project?.dataCredit ? wrapText(String(project.dataCredit), Math.floor((w - 28) / fs(4.9))) : [], creditH = credit.length ? fs(13) + (credit.length - 1) * fs(11) : 0;
     if (strip) {
       const bar = { x: 14 + fs(9), y: y - fs(5), len: fs(100) }, notes = { x: 14, y: bar.y + fs(19), width: headW };
       const left = bar.y + fs(14) + noteLines(headW) * fs(12);
       const key = stacked ? { x: 14, y: left + fs(14) } : { x: 14 + headW, y: logoH + fs(19) };
       const h = (stacked ? left + fs(8) + keyH : Math.max(left, logoH + fs(10) + keyH)) + creditH + fs(4);
-      return { kind, w, h, cols, colW, head, key, bar, notes, rules: [stacked ? [14, left + fs(1), w - 10, left + fs(1)] : [headW + 4, fs(8), headW + 4, h - fs(8)]] };
+      return { kind, w, h, credit, creditH, cols, colW, head, key, bar, notes, rules: [stacked ? [14, left + fs(1), w - 10, left + fs(1)] : [headW + 4, fs(8), headW + 4, h - fs(8)]] };
     }
     const ruleY = y - fs(7), keyY = y + fs(9), barY = keyY + keyH - fs(5);
-    return { kind, w, cols, colW, head, key: { x: 14, y: keyY }, bar: { x: 14 + fs(9), y: barY, len: kind === "column" ? fs(96) : fs(174) }, notes: { x: 14, y: barY + fs(19), width: sideW }, rules: [[14, ruleY, w - 10, ruleY]], h: barY + fs(14) + noteLines(sideW) * fs(12) + creditH + fs(6) };
+    return { kind, w, credit, creditH, cols, colW, head, key: { x: 14, y: keyY }, bar: { x: 14 + fs(9), y: barY, len: kind === "column" ? fs(96) : fs(174) }, notes: { x: 14, y: barY + fs(19), width: sideW }, rules: [[14, ruleY, w - 10, ruleY]], h: barY + fs(14) + noteLines(sideW) * fs(12) + creditH + fs(6) };
   };
   const onBlock = blockForm("block"), boxW = onBlock.w, boxH = onBlock.h;
 
@@ -210,7 +212,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const area = { x: PAD + side, y: HEAD, w: W - 2 * PAD - 2 * side, h: ph };
     let corner = titleCorner(marks, { w: boxW, h: boxH }, area);
     // TASKS.csv #5704 — no clear lower corner: anywhere clear of the holes, the ground line and the drawn bodies (above the ground, between holes)
-    if (!corner && onSection) {
+    if (!corner && onSection && !skyRows) { // not on a crowded section: its boxes stand up there and their leaders cross the middle
       const solid = [...marks, ...densify((ownGround || []).map((p) => at([p.d, p.z]))), ...contacts.filter((c) => c.kind === "outline").flatMap((c) => insidePoints(c.points.map((p) => at(lz2(p)))))];
       corner = freeSpot(solid, { w: boxW, h: boxH }, { ...area, y: area.y + fs(22), h: area.h - fs(22) });
     }
@@ -467,7 +469,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     return [dilutionText, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
       .flatMap((t) => wrapText(t, Math.floor(form.notes.width / fs(5))));
   };
-  const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * fs(12) + fs(13) + creditH);
+  const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * fs(12) + fs(13) + form.creditH);
   // #5714: below or beside the section there is only margin under the block; on it, a longer block must cover no hole and no box
   const freeUnder = (h) => {
     if (place !== "section" || h <= boxH) return true;
@@ -479,7 +481,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const listed = left.slice(0, count), notes = notesOf(count);
   if (form.kind === "strip") {
     const left = form.notes.y + Math.max(0, notes.length - 1) * fs(12) + fs(7), keyEnd = form.key.y + (Math.ceil(keys.length / form.cols) - 1) * fs(15) + fs(8);
-    const h = Math.round(Math.max(left, keyEnd) + creditH);
+    const h = Math.round(Math.max(left, keyEnd) + form.creditH);
     if (place === "above" && !sheet) dy = h + 10 + bandT;
     form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - fs(8)] : r)) };
   } else if (listed.length) form = { ...form, h: Math.max(form.h, heightWith(notes)) }; // #5714: a longer list than reckoned
@@ -609,7 +611,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           <text x={bpos.x + form.bar.x + barPx + fs(4)} y={bpos.y + form.bar.y + fs(6)} fontSize={fs(10.5)} fill={INK}>{`${barM} ${unit}`}</text>
         </g>
         {notes.map((t, i) => <text key={i} x={bpos.x + form.notes.x} y={bpos.y + form.notes.y + i * fs(12)} fontSize={fs(10)} fill={QUIET}>{t}</text>)}
-        {project?.dataCredit && <text x={bpos.x + 14} y={bpos.y + form.h - fs(5)} fontSize={fs(9.5)} fill={QUIET}>{String(project.dataCredit).slice(0, form.kind === "column" ? 32 : 60)}</text>}
+        {form.credit.map((line, n) => <text key={`credit${n}`} data-credit="" x={bpos.x + 14} y={bpos.y + form.h - fs(5) - (form.credit.length - 1 - n) * fs(11)} fontSize={fs(9.5)} fill={QUIET}>{line}</text>)}
       </g>}
     </svg>
   );
