@@ -137,15 +137,15 @@ export function assayShownUnit(assays, sym, stored, displayUnits = null) {
 // Assay grade classes are discrete swatches (one per class, with its range); an element with no classes gets one swatch
 // saying size shows grade.
 export const BAR_SCALE_GREY = "#6b7280"; // a bar scale row whose bars take their class colours
-export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false, widthNote = false, asStored = false }) // asStored: classes in the units the results are stored in (#5705: a sheet's key beside its intercept boxes). widthNote: a view that draws the wider markers (#5715)
+export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false, barsFrom = assays /* #5791: the samples a bar's scale is taken from */, widthNote = false, asStored = false }) // asStored: classes in the units the results are stored in (#5705: a sheet's key beside its intercept boxes). widthNote: a view that draws the wider markers (#5715)
  { // withNote: #3588 (2) // displayUnits: TASKS.csv #3236 - project.displayUnits
   if (!assayVisible || !assayDisplayElements.length || !(assays || []).length) return [];
   const unitOf = Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]));
   if (bars) { // TASKS.csv #3943 — the bars' scale, in the classes' unit (#5679)
-    const s = assayBarScale(assays, assayDisplayElements, unitOf).map((x) => { const u = assayShownUnit(assays, x.id, unitOf[x.id], displayUnits); return { ...x, full: u.conv(x.full), unit: u.unit }; });
+    const s = assayBarScale(barsFrom, assayDisplayElements, unitOf).map((x) => { const u = assayShownUnit(barsFrom, x.id, unitOf[x.id], displayUnits); return { ...x, full: u.conv(x.full), unit: u.unit }; });
     // TASKS.csv #5719 — bars of an element with classes are in the classes' colours, as the holes: its classes are keyed, and the bar scale in grey
     const classed = assayDisplayElements.filter((x) => assayStyle[x]?.breaks?.length);
-    const keyed = classed.length ? assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements: classed, assayStyle, displayUnits }) : [];
+    const keyed = classed.length ? assayLegendGroups({ assays: barsFrom, assayElements, assayVisible, assayDisplayElements: classed, assayStyle, displayUnits }) : [];
     return s.length ? [...keyed, barLegendGroup("assay_bars", "Assay bars", s, (id) => (classed.includes(id) ? BAR_SCALE_GREY : assayHue(id, assayElements)))] : [];
   }
   const groups = assayDisplayElements.map((sym, idx) => {

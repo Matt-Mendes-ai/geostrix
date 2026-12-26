@@ -105,6 +105,26 @@ export function insidePoints(r) {
 const overlaps = (a, b, gap = 4) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
+// TASKS.csv #5802 — two hole names written along their traces crossed each other. Each name takes the first of its places that is clear of the
+// names already set; with none, its first. names [{ id, spots: [{ x, y, ang }] }], best first; a place's letters stand over (x, y), turned by ang
+export function apartNames(names, fs) {
+  const set = [];
+  const lettering = (id, { x, y, ang }) => {
+    const a = (ang * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), half = (id.length * fs(7.4)) / 2;
+    return [[-half, -fs(16)], [half, -fs(16)], [half, -fs(5)], [-half, -fs(5)]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+  };
+  // no side of either four-cornered shape separates the two
+  const meet = (a, b) => [a, b].every((p) => p.every(([x, y], i) => {
+    const [u, v] = p[(i + 1) % 4], span = (q) => q.map(([px, py]) => px * (y - v) + py * (u - x)), m = span(a), k = span(b);
+    return arrMax(m) > arrMin(k) && arrMax(k) > arrMin(m);
+  }));
+  return names.map(({ id, spots }) => {
+    const at = spots.find((p) => { const q = lettering(id, p); return !set.some((o) => meet(q, o)); }) || spots[0];
+    set.push(lettering(id, at));
+    return { id, ...at };
+  });
+}
+
 /**
  * Result boxes beside their intervals. items [{ key, x, y (the interval's middle), w, h, bar: [[x, y]] }] in px; frame the plot; avoid rectangles
  * never covered (the title block, the collars, end depths and elevation marks); taken points along the holes and their names; bodies outlines and

@@ -23,6 +23,7 @@ export async function openNotes(res) {
   const stray = strayLayers(res.loaded.collars, res.loaded.customLayers); // #5763
   if (stray.length) askAlert(tr("Layers with no holes in this project: {list}.", { list: stray.join(", ") }));
   if (res.repeated) askAlert(res.repeated.map(({ name, n }) => tr("{name}: {why}", { name, why: tr("{n} repeated block(s) counted once.", { n: n.toLocaleString() }) })).join("\n")); // #5766 — block models that listed a block twice (lib/repeatedBlocks.js modelsOnce)
+  if (res.data?.creditAdded) askAlert(tr("Sample data credit added: {credit}", { credit: res.data.creditAdded })); // #5796
   if (res.tieSingular) askAlert(tr("Local grid tie ignored (points coincide): fix in Maps › Project CRS."));
   // TASKS.csv #5763 — layers the file names and lacks: said only when the .bak holds them, read once the project is on screen
   const missing = res.file ? missingLayerIds(res.data) : [];

@@ -7,14 +7,14 @@ import { FIG_VALUES } from "../help/diagrams/figureStyle.js";
 import React, { useEffect } from "react";
 import { sectionAssayRows } from "../lib/sectionIntercepts.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js";
-import { t as tr } from "../lib/i18n.js";
+import { t as tr, currentLanguage, RTL } from "../lib/i18n.js";
 import { crsName } from "../lib/crsDefs.js";
 import { bearingText } from "../lib/layoutLinks.js";
 import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes, apartNames } from "../lib/sectionReport.js";
 import SectionResultTable from "./SectionResultTable.jsx"; // #5790
 import { tableForm } from "../lib/sectionResultTable.js";
 import { SHEET_TEXT, SHEET_PAD, gridAligned } from "../lib/sectionSheetData.js"; // #5705
@@ -147,7 +147,10 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const asTable = sheet ? !!sheet.table : labels?.results === "table"; // #5790: no boxes, so no list of what has none
   const cap = asTable ? 0 : labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
   let unboxed = cap > 0 ? Math.max(0, best.length - Math.min(cap, holes.length > 8 && data.points?.length ? new Set(best.map((r) => r.hole_id)).size : best.length)) : 0;
-  const listLine = (r) => `${r.hole_id}: ${tr("{v} from {m}", { v: r.text, m: `${r.from.toFixed(2)} m` })}`;
+  // #5798: the drawing is written left to right, so in an Arabic line the number after the word for "from" took its direction and left "m" behind
+  // ("4.16 [from] m"). Each value is kept left to right and the phrase as a whole right to left (Unicode isolates, which take no room)
+  const say = (key, vars) => (RTL.has(currentLanguage()) ? `\u2067${tr(key, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, `\u2066${v}\u2069`])))}\u2069` : tr(key, vars));
+  const listLine = (r) => `${r.hole_id}: ${say("{v} from {m}", { v: r.text, m: `${r.from.toFixed(2)} m` })}`;
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
     const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : kind === "column" ? 176 * textScale : 290 * ts);
@@ -272,14 +275,17 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // #5705: on a sheet the holes are coloured by grade class or rock type
   const coloured = !sheet ? [] : ((sheet.colour === "grade" ? sheet.marks : sheet.colour === "rocks" ? sheet.rocks : []) || []).filter((m) => drawn.some((h) => h.id === m.hole_id));
   // the hole's name along its trace, about three quarters down the part in the frame, always read left to right
-  const names = drawn.map((h) => {
+  // (#5802: where that would cross another name, a little up or down the hole)
+  const names = apartNames(drawn.map((h) => {
     const vis = densify(h.pts, 8).filter(inFrame);
     if (vis.length < 2) return null;
-    const i = Math.min(vis.length - 2, Math.floor(vis.length * 0.72)), a = vis[i], b = vis[i + 1];
-    let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-    if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
-    return { id: h.id, x: a[0], y: a[1], ang };
-  }).filter(Boolean);
+    return { id: h.id, spots: [0.72, 0.58, 0.44, 0.86, 0.3].map((share) => {
+      const i = Math.min(vis.length - 2, Math.floor(vis.length * share)), a = vis[i], b = vis[i + 1];
+      let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+      if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+      return { x: a[0], y: a[1], ang };
+    }) };
+  }).filter(Boolean), fs);
 
   // TASKS.csv #5669 — the intercepts: a solid bar on the hole for each, a box with the numbers for the best ones
   const byId = new Map(drawn.map((h) => [h.id, h]));
@@ -293,15 +299,15 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const picked = asTable ? [] : crowded ? spreadTies(best1, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
   // #5714: at print size (brief) a box is its shortest form: metres @ grade, from, each richer part on one line
   const wantedOf = (r, brief) => {
-    const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
-    const short = (n) => [r.text, tr("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, n).map((i) => (brief ? tr("incl. {v}", { v: i.text }) : tr("including {v}", { v: i.text })))];
-    const lines = brief ? short(crowded ? 1 : 2) : crowded ? short(1) : [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
+    const fromAt = (i) => say("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
+    const short = (n) => [r.text, say("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, n).map((i) => (brief ? say("incl. {v}", { v: i.text }) : say("including {v}", { v: i.text })))];
+    const lines = brief ? short(crowded ? 1 : 2) : crowded ? short(1) : [fromAt(r), ...r.including.slice(0, 2).map((i) => say("including {v}", { v: fromAt(i) }))];
     // #5701 — the same text with each result over two lines, for placeBoxes to take where the one-line box has no good place
-    const over = (i, first) => [first, tr("from {m}", { m: `${i.from.toFixed(2)} m` })];
-    const two = crowded || brief ? null : [...over(r, r.text), ...r.including.slice(0, 2).flatMap((i) => over(i, tr("including {v}", { v: i.text })))];
+    const over = (i, first) => [first, say("from {m}", { m: `${i.from.toFixed(2)} m` })];
+    const two = crowded || brief ? null : [...over(r, r.text), ...r.including.slice(0, 2).flatMap((i) => over(i, say("including {v}", { v: i.text })))];
     const shape = (ls) => {
       if (r.outside) ls.push(tr("part outside the section")); // #5691
-      return { w: Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l) => l.length)]) * fs(6) + 16), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls };
+      return { w: Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l) => l.replace(/[\u2066-\u2069]/g, "").length)]) * fs(6) + 16), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls };
     };
     return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id };
   };
