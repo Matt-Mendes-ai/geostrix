@@ -3,8 +3,7 @@
 // written before it was measured: docs/ideas/vein-across-a-fault.md. How a vein ends is as before (#5585).
 // Pure: world ENU, as vein.js. A fault is its built triangle mesh: { positions: [x, y, z, ...], indices } in that frame.
 import { buildMeshQuery, closestPointOnMesh, segmentIntersections } from "./meshQuery.js";
-import { solidOf } from "./vein.js";
-import { t as tr } from "./i18n.js";
+import { solidOf, tooSmall } from "./vein.js";
 
 const DEG = 180 / Math.PI;
 export const MIN_FAULT_ANGLE = 20; // degrees: a fault nearer than this to the vein runs along it, and moves nothing that a cut could put back
@@ -115,7 +114,7 @@ export function cutVein(model, keep) {
     const a = j * nu + i, b = a + 1, d = a + nu, c = d + 1; // the cells vein.js meshes: all four corners informed
     if (f.ok[a] && f.ok[b] && f.ok[c] && f.ok[d]) { tri([a, b, c]); tri([a, c, d]); }
   }
-  if (!faces.length) throw new Error(tr("The informed area is smaller than one grid cell — use a smaller cell size or a larger search radius."));
+  if (!faces.length) throw tooSmall();
   return {
     ...model,
     field: { ...f, side, keep },

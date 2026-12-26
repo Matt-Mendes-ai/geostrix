@@ -198,6 +198,9 @@ function attitudeError(plane, cents, scatter) {
   return Math.atan2(scatter, Math.sqrt(n * Math.max(0, narrow))) * DEG;
 }
 
+// no triangle to draw: said the same whether the grid or a fault's cut left none (#5586)
+export const tooSmall = () => new Error(tr("The informed area is smaller than one grid cell — use a smaller cell size or a larger search radius."));
+
 // Closed solid: hangingwall sheet (outward = +N) + footwall sheet (reversed, outward = -N) + a rim
 // quad on every boundary edge, so the vein has a watertight volume. The rim is built from the edges
 // of the quad mesh that belong to exactly one face — the standard boundary-edge extraction.
@@ -471,7 +474,7 @@ export function buildVeinModel(intercepts, opts = {}) {
       faces.push([a, b, c], [a, c, d]);
     }
   }
-  if (!faces.length) throw new Error(tr("The informed area is smaller than one grid cell — use a smaller cell size or a larger search radius."));
+  if (!faces.length) throw tooSmall();
 
   const solid = solidOf(hw, fw, faces);
 
