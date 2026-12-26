@@ -1,5 +1,6 @@
 import { retryLazy } from "../lib/lazyRetry.js";
 import { scopeOf, shownScope, keptIn } from "../lib/keptState.js"; // TASKS.csv #5486, #5488
+import { stripStyleMaker } from "../lib/stripStyle.js";
 import { savedRule } from "../lib/interceptSaved.js"; // TASKS.csv #5826
 import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
@@ -723,16 +724,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     const r = assayClassRange(lab.length ? lab : assays, symbol); // #306 / #1696 percentile classes; #2519: '<' flags left out (lib/assayClasses.js)
     return (c.by[symbol] = r && { ...r, unit: assayElements.find((e) => e.symbol === symbol)?.unit }); // unit: a major component's round classes, #2935
   }, [assays, assayElements, assaySource]);
-  // #5779 — the strip log colours its bars by the element's own classes, ticked or not: those it has, else the ones ticking it would give
-  const stripStyle = useMemo(() => {
-    const made = new Map();
-    return (sym) => {
-      const st = assayStyle[sym];
-      if (st?.breaks?.length || assayDisplayElements.includes(sym)) return st;
-      if (!made.has(sym)) made.set(sym, rampWhileSingle({ [sym]: { ...st, breaks: seedBreaks(assayRangeFor(sym) || { min: 0, max: 0 }, st?.color || ASSAY_ELEMENT_COLORS[assayHueIndex(sym, assayElements) % ASSAY_ELEMENT_COLORS.length]) } }, [sym])[sym]);
-      return made.get(sym);
-    };
-  }, [assayStyle, assayDisplayElements, assayElements, assayRangeFor]);
+  const stripStyle = useMemo(() => stripStyleMaker(assayStyle, assayDisplayElements, assayElements, assayRangeFor), [assayStyle, assayDisplayElements, assayElements, assayRangeFor]); // #5779: the element's own classes, ticked or not (lib/stripStyle.js)
   // TASKS.csv #3879 — old pick-order hues are re-seeded from the element's hue (lib/assayHueRepair.js)
   useEffect(() => { setAssayStyle((p) => repairSeededHues(p, assayElements, assayRangeFor)); }, [assayStyleOwn, assayElements, assayRangeFor]);
   // TASKS.csv #437 — the hover tooltip is written straight to its DOM node instead of React state:
