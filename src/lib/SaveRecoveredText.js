@@ -3,6 +3,7 @@ import { t as tr } from "./i18n.js";
 import { askAlert, askConfirm } from "./confirmDialog.js";
 import { layersInBackup, missingLayerIds, strayLayers } from "./openFindings.js";
 import { readProjectBackup } from "./desktop.js";
+import { creditFilled } from "./oldSampleCredit.js";
 
 // TASKS.csv #467 / #4643 / #4644 — res: what saveProject returned; the project stays open and unchanged. saveAs: runs Save As, when offered
 export async function saveFailed(res, saveAs) {
@@ -23,6 +24,8 @@ export async function openNotes(res) {
   const stray = strayLayers(res.loaded.collars, res.loaded.customLayers); // #5763
   if (stray.length) askAlert(tr("Layers with no holes in this project: {list}.", { list: stray.join(", ") }));
   if (res.repeated) askAlert(res.repeated.map(({ name, n }) => tr("{name}: {why}", { name, why: tr("{n} repeated block(s) counted once.", { n: n.toLocaleString() }) })).join("\n")); // #5766 — block models that listed a block twice (lib/repeatedBlocks.js modelsOnce)
+  const credit = creditFilled(res.data); // #5796
+  if (credit) askAlert(tr("Sample data credit added: {credit}", { credit }));
   if (res.tieSingular) askAlert(tr("Local grid tie ignored (points coincide): fix in Maps › Project CRS."));
   // TASKS.csv #5763 — layers the file names and lacks: said only when the .bak holds them, read once the project is on screen
   const missing = res.file ? missingLayerIds(res.data) : [];
