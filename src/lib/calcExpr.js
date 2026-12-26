@@ -29,6 +29,9 @@ export const CALC_FUNCTIONS = {
 const SPECIAL = ["if"]; // evaluated lazily, not in CALC_FUNCTIONS
 const WORD_OPS = { and: "and", or: "or", not: "not" };
 
+// TASKS.csv #5779 — a column as a formula writes it: bare, or in [brackets] when its name has a space or a symbol, or is a word of the grammar
+export const columnToken = (name) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !WORD_OPS[name.toLowerCase()] ? name : `[${name}]`);
+
 function tokenize(src) {
   const tokens = [];
   let i = 0;

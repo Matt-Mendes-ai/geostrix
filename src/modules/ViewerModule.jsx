@@ -6749,15 +6749,14 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       {dbModalOpen && <DatabaseConnectModal onCancel={() => setDbModalOpen(false)} onResults={openImportFromRows} />}
       {sectionEditOpen && (() => {
         const ids = Array.from(selectedSectionIds);
-        const first = sections.find((s) => s.id === ids[0]);
         return (
           <SectionEditModal
-            sectionCount={ids.length}
-            initialCorridor={first?.corridor}
+            sections={sections.filter((s) => selectedSectionIds.has(s.id))}
+            data={{ layers, assays, customLayers, terrain }} // #5779
             voxelModels={voxelModels}
             onClose={() => setSectionEditOpen(false)}
-            onSave={(scope, corridorValue) => {
-              updateSections(ids, corridorValue !== undefined ? { scope, corridor: corridorValue } : { scope });
+            onSave={(patches) => {
+              patches.forEach(([id, patch]) => updateSections([id], patch));
               setSectionEditOpen(false);
               setNotices((p) => [...p, notice(ids.length === 1 ? "Updated content scope for {ids} section — reopen it to see the change." : "Updated content scope for {ids} sections — reopen them to see the change.", { ids: ids.length })]);
             }}

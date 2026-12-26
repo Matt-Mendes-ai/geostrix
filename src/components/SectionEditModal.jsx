@@ -10,117 +10,77 @@
 import React, { useState } from "react";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { LAYER_META } from "../lib/layers.js";
-import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
+import DialogHelpCard from "./DialogHelpCard.jsx";
+import { Field } from "./toolParts.jsx";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 const SECTION_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "mnlgy", "magsusc", "structure"];
 
-export default function SectionEditModal({ sectionCount, initialCorridor, voxelModels, onSave, onClose }) {
-  const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
-  const [layerKeys, setLayerKeys] = useState(new Set(SECTION_LAYER_KEYS));
-  const [voxelModelIds, setVoxelModelIds] = useState(new Set((voxelModels || []).map((m) => m.id)));
-  const [showTerrain, setShowTerrain] = useState(true);
-  const [showCustomLayers, setShowCustomLayers] = useState(true);
-  const [showAssays, setShowAssays] = useState(true);
+// TASKS.csv #5779 (group 3, as Matt approved) — one screen in place of the steps of #4073: the width, then every kind of content in one grid under one All / None. Only what the
+// project has data for is listed (data: { layers, assays, customLayers, terrain }); a kind that is not listed keeps what each section had saved, included where nothing was.
+// onSave gets one [section id, patch] per section, because that kept part can differ between them.
+const EXTRA = [["assays", "Assays", "showAssays"], ["custom", "Custom CSV layers", "showCustomLayers"], ["terrain", "Terrain profile", "showTerrain"]];
+const some = (v) => (Array.isArray(v) ? v.length > 0 : !!v);
+export function sectionPatches(sections, ticked, listed, voxelModelIds, corridor) {
+  const on = (key, saved) => (listed.includes(key) ? ticked.has(key) : saved);
+  return sections.map((s) => [s.id, {
+    scope: {
+      layerKeys: SECTION_LAYER_KEYS.filter((k) => on(k, s.scope?.layerKeys == null || s.scope.layerKeys.includes(k))), voxelModelIds: [...voxelModelIds],
+      ...Object.fromEntries(EXTRA.map(([key, , field]) => [field, on(key, s.scope?.[field] !== false)])),
+    },
+    ...(corridor !== undefined ? { corridor } : {}),
+  }]);
+}
+
+export default function SectionEditModal({ sections, data, voxelModels, onSave, onClose }) {
+  const one = sections.length === 1, models = voxelModels || [];
+  const [listed] = useState(() => [...SECTION_LAYER_KEYS.filter((k) => some(data.layers?.[k])), ...EXTRA.map(([k]) => k).filter((k) => some(k === "assays" ? data.assays : k === "custom" ? data.customLayers : data.terrain))]);
+  const [ticked, setTicked] = useState(() => new Set(listed));
+  const [voxelModelIds, setVoxelModelIds] = useState(() => new Set(models.map((m) => m.id)));
   // Corridor: undefined means "don't change it" — only relevant when the user actually edits the
   // field; single-section edit shows the section's real current value as a starting point, bulk edit
   // starts blank (touching it applies the SAME width to every selected section, leaving it blank
   // leaves each section's own existing width untouched).
-  const [corridor, setCorridor] = useState(sectionCount === 1 ? initialCorridor : "");
+  const [corridor, setCorridor] = useState(one ? sections[0].corridor ?? "" : "");
+  const flip = (set) => (key) => set((p) => { const n = new Set(p); n.has(key) ? n.delete(key) : n.add(key); return n; });
+  const save = () => onSave(sectionPatches(sections, ticked, listed, voxelModelIds, corridor !== "" && !isNaN(Number(corridor)) ? Number(corridor) : undefined));
 
-  const toggleLayer = (key) => setLayerKeys((p) => { const n = new Set(p); n.has(key) ? n.delete(key) : n.add(key); return n; });
-  const toggleVoxel = (id) => setVoxelModelIds((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const setAllLayers = (on) => setLayerKeys(on ? new Set(SECTION_LAYER_KEYS) : new Set());
-  const setAllVoxels = (on) => setVoxelModelIds(on ? new Set((voxelModels || []).map((m) => m.id)) : new Set());
-
-  const save = () => {
-    const scope = {
-      layerKeys: Array.from(layerKeys),
-      voxelModelIds: Array.from(voxelModelIds),
-      showTerrain, showCustomLayers, showAssays,
-    };
-    const corridorValue = corridor !== "" && !isNaN(Number(corridor)) ? Number(corridor) : undefined;
-    onSave(scope, corridorValue);
-  };
-
-  // TASKS.csv #4073 (Matt: "similar for all pop up windows"; "GeoStrix is too wordy") — two steps, one question each: the corridor width, then what the
-  // section(s) show, with Save the last step's gold primary. The state lives here, not in a step, so going Back keeps every tick and the width. What a
-  // section shows by default (everything visible in the 3D view) is in the Help card; a bulk edit keeps its seen line that a blank width changes nothing.
-  const one = sectionCount === 1;
-  const heading = tr("Edit {v}", { v: one ? tr("section") : tr("{sectionCount} sections", { sectionCount }) });
-  const help = (
-    <details open>
-      <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{heading}</summary>
-      <div style={note}>{tr("Choose what {v} {v2} when reopened: by default a section shows everything visible in the 3D view, unrelated content included.", { v: one ? tr("this section") : tr("these sections"), v2: one ? tr("shows") : tr("show") })}</div>
-    </details>
+  const heading = one ? tr("Edit section: {name}", { name: sections[0].name || sections[0].id }) : tr("Edit {n} sections", { n: sections.length });
+  const nameOf = (key) => tr(EXTRA.find(([k]) => k === key)?.[1] || LAYER_META[key]?.label || key);
+  const group = (title, columns, items, set, setSet) => items.length > 0 && (
+    <div role="group" aria-label={title} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
+        <span style={{ flex: 1 }}>{title}</span>
+        <button type="button" className="gs-btn gs-btn--sm" onClick={() => setSet(new Set(items.map(([id]) => id)))}>{tr("All")}</button>
+        <button type="button" className="gs-btn gs-btn--sm" onClick={() => setSet(new Set())}>{tr("None")}</button>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: "7px 12px" }}>
+        {items.map(([id, name]) => (
+          <label key={id} title={name} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text)", cursor: "pointer", minWidth: 0 }}>
+            <input type="checkbox" checked={set.has(id)} onChange={() => flip(setSet)(id)} />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+          </label>
+        ))}
+      </div>
+    </div>
   );
-  const check = { display: "flex", alignItems: "center", gap: 6, padding: "3px 5px", fontSize: "var(--font-size-base)", color: "var(--color-text)", cursor: "pointer" };
-  const steps = [
-    { key: "corridor", label: tr("Width"), primary: { label: tr("Next") }, render: () => (
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-        <label htmlFor="section-edit-corridor" style={field}>{acrossLabel(tr("Corridor width (m)"))}</label>
-        <NumberInput id="section-edit-corridor" allowEmpty min={0} value={corridor === "" ? null : corridor} onChange={(v) => setCorridor(v == null ? "" : String(v))} placeholder={sectionCount > 1 ? tr("(unchanged)") : ""} style={inp} />
-        {sectionCount > 1 && <div style={note}>{tr("Leave blank to keep each section's own width.")}</div>}
+  const steps = [{ key: "content", label: heading, primary: { label: tr("Save"), onClick: save }, render: () => (
+    <div style={{ flex: "1 1 100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 18 }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+        {/* the width is kept to each side of the line, as "Buffer ±" on the section itself */}
+        <Field label={acrossLabel(tr("Width across the line ± (m)"))}><NumberInput allowEmpty min={0} value={corridor === "" ? null : corridor} onChange={(v) => setCorridor(v == null ? "" : String(v))} placeholder={one ? "" : tr("(unchanged)")} style={inp} /></Field>
+        {!one && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", paddingBottom: 7 }}>{tr("Blank: each keeps its own.")}</span>}
       </div>
-    ) },
-    { key: "content", label: tr("Content"), primary: { label: tr("Save"), onClick: save }, render: () => (
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-            <span style={field}>{tr("Layers")}</span>
-            <div style={{ display: "flex", gap: 8 }}>
-              <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllLayers(true)} style={linkText}>{tr("All")}</span>
-              <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllLayers(false)} style={linkText}>{tr("None")}</span>
-            </div>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, maxHeight: 180, overflowY: "auto", padding: 4, border: "1px solid var(--color-border)", borderRadius: 6 }}>
-            {SECTION_LAYER_KEYS.map((key) => (
-              <label key={key} style={check}>
-                <input type="checkbox" checked={layerKeys.has(key)} onChange={() => toggleLayer(key)} />
-                {LAYER_META[key]?.label || key}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        {(voxelModels || []).length > 0 && (
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <span style={field}>{tr("Voxel / block models")}</span>
-              <div style={{ display: "flex", gap: 8 }}>
-                <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllVoxels(true)} style={linkText}>{tr("All")}</span>
-                <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllVoxels(false)} style={linkText}>{tr("None")}</span>
-              </div>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 120, overflowY: "auto", padding: 4, border: "1px solid var(--color-border)", borderRadius: 6 }}>
-              {voxelModels.map((m) => (
-                <label key={m.id} style={check}>
-                  <input type="checkbox" checked={voxelModelIds.has(m.id)} onChange={() => toggleVoxel(m.id)} />
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <label style={check}>
-            <input type="checkbox" checked={showTerrain} onChange={(e) => setShowTerrain(e.target.checked)} />{" "}{tr("Terrain elevation profile")}</label>
-          <label style={check}>
-            <input type="checkbox" checked={showCustomLayers} onChange={(e) => setShowCustomLayers(e.target.checked)} />{" "}{tr("Custom CSV layers")}</label>
-          <label style={check}>
-            <input type="checkbox" checked={showAssays} onChange={(e) => setShowAssays(e.target.checked)} />{" "}{tr("Assays")}</label>
-        </div>
-      </div>
-    ) },
-  ];
-
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(520px, 92vw)" />;
+      {group(tr("Layers"), 3, listed.map((k) => [k, nameOf(k)]), ticked, setTicked)}
+      {group(tr("Voxel / block models"), 2, models.map((m) => [m.id, m.name]), voxelModelIds, setVoxelModelIds)}
+    </div>
+  ) }];
+  return <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint width="min(640px, 95vw)" help={<DialogHelpCard lines={[
+    tr("Choose what {v} {v2} when reopened: by default a section shows everything visible in the 3D view, unrelated content included.", { v: one ? tr("this section") : tr("these sections"), v2: one ? tr("shows") : tr("show") }),
+    tr("A layer with no data is not listed and keeps its saved choice."),
+  ]} />} />;
 }
 
-const field = { fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)" };
-const linkText = { fontSize: "var(--font-size-sm)", color: "var(--color-link)", cursor: "pointer" };
-const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 };
-const inp = { width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 9px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
+const inp = { width: 130, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };

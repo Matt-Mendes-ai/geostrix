@@ -12,14 +12,14 @@ test("#3970 the remembered size: a share of the window by default, the saved one
   assert.deepEqual(clampLevelPlanSize(null, 1920, 983), { w: 1728, h: 865 }); // 90 % x 88 %
   assert.deepEqual(clampLevelPlanSize({ w: 1200, h: 700 }, 1920, 983), { w: 1200, h: 700 });
   assert.deepEqual(clampLevelPlanSize({ w: 5000, h: 5000 }, 1280, 800), { w: 1254, h: 768 }, "never bigger than the window");
-  assert.deepEqual(clampLevelPlanSize({ w: 100, h: 100 }, 1280, 800), { w: 560, h: 440 }, "never smaller than the minimum");
+  assert.deepEqual(clampLevelPlanSize({ w: 100, h: 100 }, 1280, 800), { w: 640, h: 480 }, "never smaller than the minimum");
   assert.deepEqual(clampLevelPlanSize({ w: "x", h: NaN }, 1000, 700), { w: 900, h: 616 }, "a bad saved value is the default");
 });
 
 test("#3970 nothing in the dialog's size depends on the RL: fixed dialog, measured plot box, fixed-height rows", () => {
   const s = read("../src/components/LevelPlanWindow.jsx");
   // the dialog: its own size, resized by its edge, never grown by its content
-  assert.match(s, /width: dlgSize\.w, height: dlgSize\.h, minWidth: 560, minHeight: 440, maxWidth: "98vw", maxHeight: "96vh", resize: "both", overflow: "hidden", display: "flex", flexDirection: "column"/);
+  assert.match(s, /width: dlgSize\.w, height: dlgSize\.h, minWidth: 640, minHeight: 480, maxWidth: "98vw", maxHeight: "96vh", resize: "both"/); // #5779: the shared window's panelStyle
   assert.match(s, /localStorage\.setItem\(LP_SIZE_KEY/, "remembered");
   // the plot fills a measured box (a ResizeObserver), at an equal scale; the old window-share width on the svg is gone
   assert.match(s, /const W = box\.w, H = box\.h;/);
@@ -29,10 +29,10 @@ test("#3970 nothing in the dialog's size depends on the RL: fixed dialog, measur
   assert.match(s, /const s = Math\.min\(\(W - 2 \* PAD\) \/ \(x1 - x0\), \(H - 2 \* PAD\) \/ \(y1 - y0\)\);/, "equal E / N scale");
   assert.match(s, /view, W, H\]\);/, "the frame follows the plot box");
   // the rows around the plot
-  assert.match(s, /<div title=\{statusText\} style=\{\{[^}]*height: "2\.9em", overflow: "hidden"/, "the status line: a fixed-height row, its full text a tooltip");
-  assert.match(s, /flexWrap: "wrap", flex: "0 0 auto", minHeight: 34/, "the controls row");
-  assert.match(s, /height: 40, overflowY: "auto"/, "the legend row scrolls");
-  assert.match(s, /height: "1\.6em", marginTop: 4, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis"/, "the note row");
+  assert.match(s, /flex: `1 1 \$\{countsRoom\}px`, minWidth: 0, height: 32, overflow: "hidden"/, "the counts: a fixed-height box, its width from what the project has, not from what this RL cuts");
+  assert.match(s, /<select value=\{activeLayer\} disabled=\{!layerKeys\.length\}/, "Colour holes by keeps its place at an RL with no log");
+  assert.match(s, /height: 34, overflowY: "auto"/, "the legend row scrolls");
+  assert.match(s, /flex: "0 0 auto", height: "1\.6em", display: "flex"/, "the note row");
   assert.match(s, /visibility: building \? "visible" : "hidden"/, "the 'Building' label keeps its place");
 });
 
