@@ -104,7 +104,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const { ax, ay, bx, by } = section;
   const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
   const along = (x, y) => (x - ax) * ux + (y - ay) * uy;
-  const unitM = section.unitM || 1, unit = unitM === 1 ? "m" : "ft";
+  const unitM = section.unitM || 1, unit = unitM === 1 ? "m" : "ft"; // of a coordinate only (#5808): depths, elevations and distances are in metres on every map (#5334)
 
   let minL = 0, maxL = len, minZ = Infinity, maxZ = -Infinity;
   const inRun = (h, md) => !h.runs || h.runs.some(([a, b]) => md >= a && md <= b);
@@ -144,7 +144,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const facts = [project?.crsSet === false ? "" : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), ...(corridor ? [corridor] : [])];
   const heading = (project?.name || title || tr("Cross-section")).slice(0, 60), looking = tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) });
   // #5714: with no element ticked there is no result to show, and the block says why
-  const dilutionText = best.length > 0 ? tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }) : data.noElement ? tr("No assay element ticked.") : "";
+  const dilutionText = best.length > 0 ? tr("≤ {d} m dilution · downhole lengths", { d: +results.dilution.toPrecision(3) }) : data.noElement ? tr("No assay element ticked.") : "";
   // TASKS.csv #5714 — results with no box are listed in the block: about how many, for its height (the boxes are placed after it)
   const asTable = sheet ? !!sheet.table : labels?.results === "table"; // #5790: no boxes, so no list of what has none
   const cap = asTable ? 0 : labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
@@ -198,10 +198,11 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const lz2 = (p) => [along(p.x, p.y), p.z];
   const lines2 = [...holes.map((h) => ({ pts: h.trace.map(lz2), end: true })), ...plannedHoles.map((h) => ({ pts: h.trace.map(lz2) }))].filter((l) => l.pts.length > 1);
   const where = labels?.block || "section", onSection = where === "section"; // #5704
-  const roomAt = (lo, hi, under = 0 /* #5704: pixels of section added below the holes for the title block */) => {
+  const lowL = minL, highL = maxL, lowZ = minZ, highZ = maxZ; // before room is made for the boxes and the title block
+  const roomAt = (lo, hi, under = 0 /* #5704: pixels of section added below the holes for the title block */, sky = skyRows * rowH) => {
     const hs = (W - 2 * PAD) / (hi - lo), vs = hs * vExag;
-    let z0 = minZ, z1 = maxZ;
-    if (!Number.isFinite(section.zTop) && Number.isFinite(rawTop)) z1 = rawTop + (skyRows ? skyRows * rowH + fs(34) : fs(40)) / vs;
+    let z0 = lowZ, z1 = highZ;
+    if (!Number.isFinite(section.zTop) && Number.isFinite(rawTop)) z1 = rawTop + (sky ? sky + fs(34) : fs(40)) / vs;
     if (!Number.isFinite(section.zBottom)) {
       z0 -= fs(34) / vs; // the depth written past the deepest hole
       if (holes.length > 3 && !asTable && (data.points?.length || 0) > 0) z0 = Math.min(z0, z1 - (380 * ts) / vs); // and room for the boxes
@@ -219,25 +220,29 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const area = { x: PAD + side, y: HEAD, w: W - 2 * PAD - 2 * side, h: ph };
     let corner = titleCorner(marks, { w: boxW, h: boxH }, area);
     // TASKS.csv #5704 — no clear lower corner: anywhere clear of the holes, the ground line and the drawn bodies (above the ground, between holes)
-    if (!corner && onSection && !skyRows) { // not on a crowded section: its boxes stand up there and their leaders cross the middle
+    if (!corner && onSection && !sky) { // not on a crowded section: its boxes stand up there and their leaders cross the middle
       const solid = [...marks, ...densify((ownGround || []).map((p) => at([p.d, p.z]))), ...contacts.filter((c) => c.kind === "outline").flatMap((c) => insidePoints(c.points.map((p) => at(lz2(p)))))];
       corner = freeSpot(solid, { w: boxW, h: boxH }, { ...area, y: area.y + fs(22), h: area.h - fs(22) });
     }
     return { lo, hi, minZ: z0, maxZ: z1, plotH: ph, corner, marks };
   };
-  let room = sheet ? { lo: sheet.fit.lo, hi: sheet.fit.hi, minZ: sheet.fit.z0, maxZ: sheet.fit.z1, plotH: sheet.h - HEAD - SHEET_PAD.bottom - (sheet.table?.h || 0), corner: null, marks: [] } : roomAt(minL, maxL);
-  if (!sheet && onSection && !room.corner && !(section.lengthM > 0) && !printing) {
-    const leftHeavy = room.marks.filter((p) => p[0] < W / 2).length > room.marks.length / 2, span = maxL - minL;
-    for (const [f, left] of [0.08, 0.16, 0.25].flatMap((g) => [[g, !leftHeavy], [g, leftHeavy]])) {
-      const t = roomAt(left ? minL - f * span : minL, left ? maxL : maxL + f * span);
-      if (t.corner) { room = t; break; }
+  const roomWith = (sky) => {
+    let room = roomAt(lowL, highL, 0, sky);
+    if (onSection && !room.corner && !(section.lengthM > 0) && !printing) {
+      const leftHeavy = room.marks.filter((p) => p[0] < W / 2).length > room.marks.length / 2, span = highL - lowL;
+      for (const [f, left] of [0.08, 0.16, 0.25].flatMap((g) => [[g, !leftHeavy], [g, leftHeavy]])) {
+        const t = roomAt(left ? lowL - f * span : lowL, left ? highL : highL + f * span, 0, sky);
+        if (t.corner) { room = t; break; }
+      }
     }
-  }
-  // still no clear corner: the section goes deeper, so the block is on it (a typed Bottom is kept; then the block goes under)
-  for (let under = fs(24); !sheet && onSection && !room.corner && !Number.isFinite(section.zBottom) && under < boxH + fs(48); under += fs(24)) {
-    const deeper = roomAt(minL, maxL, under);
-    if (deeper.corner) room = deeper;
-  }
+    // still no clear corner: the section goes deeper, so the block is on it (a typed Bottom is kept; then the block goes under)
+    for (let under = fs(24); onSection && !room.corner && !Number.isFinite(section.zBottom) && under < boxH + fs(48); under += fs(24)) {
+      const deeper = roomAt(lowL, highL, under, sky);
+      if (deeper.corner) room = deeper;
+    }
+    return room;
+  };
+  let room = sheet ? { lo: sheet.fit.lo, hi: sheet.fit.hi, minZ: sheet.fit.z0, maxZ: sheet.fit.z1, plotH: sheet.h - HEAD - SHEET_PAD.bottom - (sheet.table?.h || 0), corner: null, marks: [] } : roomWith(skyRows * rowH);
   const widened = room.lo < minL || room.hi > maxL;
   ({ lo: minL, hi: maxL, minZ, maxZ } = room);
   const elevationProfile = ((widened || sheet) && groundToFrame(data.elevationProfileWide, minL, maxL)) || ownGround;
@@ -252,13 +257,13 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   if (geomRef) geomRef.current = { hScale, span: maxL - minL, ve: vExag, fit: null };
 
   const az = sectionAzimuth(section);
-  const step = niceStep((maxZ - minZ) * unitM, Math.max(2, Math.round(frame.h / (110 * ts))));
+  const step = niceStep(maxZ - minZ, Math.max(2, Math.round(frame.h / (110 * ts))));
   const rlOff = Number.isFinite(rlOffset) ? rlOffset : 0;
-  const zMarks = ticksIn((minZ + rlOff) * unitM, (maxZ + rlOff) * unitM, step).map((v) => ({ v, y: sz(v / unitM - rlOff) })).filter((m) => m.y > frame.y + fs(sheet ? 40 : 30 /* clear of the direction letters */) && m.y < frame.y + frame.h - 4);
+  const zMarks = ticksIn(minZ + rlOff, maxZ + rlOff, step).map((v) => ({ v, y: sz(v - rlOff) })).filter((m) => m.y > frame.y + fs(sheet ? 40 : 30 /* clear of the direction letters */) && m.y < frame.y + frame.h - 4);
   const gz = elevationProfile?.length > 1 ? [elevationProfile[0].z, elevationProfile[elevationProfile.length - 1].z] : []; // the ground at each side
   const letters = !!sheet && !gridAligned(section); // #5705: off the grid, A and B and the distance from A, never eastings
-  const top = letters ? { axis: "", marks: ticksIn(0, (maxL - minL) * unitM, niceStep((maxL - minL) * unitM, 6)).map((v) => ({ value: v / unitM, l: minL + v / unitM })) } : topMarks(section, minL, maxL, sheet ? 5 : 4);
-  const num = (v) => Math.round(v * unitM).toLocaleString("en-CA").replace(/,/g, " ");
+  const top = letters ? { axis: "", marks: ticksIn(0, (maxL - minL) * unitM, niceStep((maxL - minL) * unitM, 6)).map((v) => ({ value: v, l: minL + v / unitM })) } : topMarks(section, minL, maxL, sheet ? 5 : 4);
+  const num = (v) => Math.round(v).toLocaleString("en-CA").replace(/,/g, " ");
 
   // holes: solid where in the corridor, dashed where projected from further off, a pale sleeve where no survey says where it went
   const drawn = holes.filter((h) => h.trace?.length > 1).map((h) => {
@@ -356,9 +361,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     return { id: n.id, x: at[0], y: at[1] - fs(10), ang: 0, collar: true };
   });
   // TASKS.csv #5678 — on a crowded section an end depth is written only where no other hole runs through it
-  const depthClear = (h) => { if (!crowded) return true; const p = depthAt(h), half = (`${num(h.eoh)} ${unit}`.length * fs(7)) / 2; return !traces.some((t) => t.id !== h.id && t.pts.some(([px, py]) => Math.abs(px - p.x) < half && py > p.y - fs(11) && py < p.y + fs(2))); };
+  const depthClear = (h) => { if (!crowded) return true; const p = depthAt(h), half = (`${num(h.eoh)} m`.length * fs(7)) / 2; return !traces.some((t) => t.id !== h.id && t.pts.some(([px, py]) => Math.abs(px - p.x) < half && py > p.y - fs(11) && py < p.y + fs(2))); };
   // #5705: on a sheet the end depths are placed on their own, under the rings
-  const sheetDepths = sheet ? sheetEndDepths(drawn.filter((h) => inFrame(h.pts[h.pts.length - 1])).map((h) => ({ id: h.id, x: h.pts[h.pts.length - 1][0], y: h.pts[h.pts.length - 1][1], text: `${num(h.eoh)} ${unit}` })),
+  const sheetDepths = sheet ? sheetEndDepths(drawn.filter((h) => inFrame(h.pts[h.pts.length - 1])).map((h) => ({ id: h.id, x: h.pts[h.pts.length - 1][0], y: h.pts[h.pts.length - 1][1], text: `${num(h.eoh)} m` })),
     { frame, font: fs(13), holes: drawn.flatMap((h) => densify(h.pts, 3)), taken: placedNames.filter((n) => n.box && !n.skip).map((n) => n.box) }) : null;
   const written = new Set(clearLabels([
     ...zMarks.flatMap((m) => [frame.x, frame.x + frame.w - fs(40)].map((x) => ({ key: "z", x, y: m.y - fs(18), w: fs(40), h: fs(18) }))),
@@ -376,7 +381,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const taken = [...bars.flatMap((r) => r.paths.flatMap((p) => densify(p, 6))), ...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts))];
   const offsetOf = (key) => (drag?.key === key ? drag.off : labels?.offsets?.[key]) || [0, 0];
   // TASKS.csv #5701 — no box on a collar, a written end depth or an elevation mark
-  const depthRects = drawn.filter((h) => written.has(`d${h.id}`)).map((h) => { const p = depthAt(h), w = `${num(h.eoh)} ${unit}`.length * fs(7) + 2; return { x: p.x - w / 2, y: p.y - fs(11), w, h: fs(14) }; });
+  const depthRects = drawn.filter((h) => written.has(`d${h.id}`)).map((h) => { const p = depthAt(h), w = `${num(h.eoh)} m`.length * fs(7) + 2; return { x: p.x - w / 2, y: p.y - fs(11), w, h: fs(14) }; });
   const keepClear = [
     ...pads.map((p) => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 })),
     ...depthRects,
@@ -423,7 +428,20 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     ],
     block: [...around.taken, ...pads.flatMap((p) => [[-8, -10], [0, -10], [8, -10], [-4, -4], [4, -4]].map(([dx, dy]) => [p.x + dx, p.y + dy])), ...placedNames.filter((n) => n.leader && written.has(`n${n.id}`)).flatMap((n) => densify([[n.leader[0], n.leader[1]], [n.leader[2], n.leader[3]]], 4))],
   });
-  let spots = !wanted.length ? new Map() : sheet ? sheetBoxes(wanted, sheetRoom()) : crowded
+  // #5809: where the lines of #5805 would cost a small sheet a box, only the boxes that leave room for the others have them, the best results first
+  const sheetSpots = () => {
+    const free = sheetRoom(), full = wanted, all = sheetBoxes(full, free);
+    if (all.size === full.length) return all;
+    let items = picked.map((r) => wantedOf(r, printing, true)), got = sheetBoxes(items, free);
+    if (got.size <= all.size) return all;
+    full.forEach((b, i) => {
+      const next = items.map((o, k) => (k === i ? b : o)), at = sheetBoxes(next, free);
+      if (at.size >= got.size) { items = next; got = at; }
+    });
+    wanted = items;
+    return got;
+  };
+  let spots = !wanted.length ? new Map() : sheet ? sheetSpots() : crowded
     ? grid(wanted, rowsFor(), rowsFor() > sky ? (rowsFor() - sky) * rowH + (sky ? 0 : fs(22)) : 0)
     : roomBoxes(wanted, { frame: room1, ...around, avoid: [...around.avoid, ...[frame.x, frame.x + frame.w - fs(40)].map((x) => ({ x, y: frame.y, w: fs(40), h: fs(20) }))], lines: [...drawn.map((h) => [h.id, h.pts]), ...planned.map((h) => [h.name, h.pts])], marks, lift: fs(22), tall: frame.h > frame.w });
   // #5789: the column, on the side of the pad all these intervals are on
@@ -456,18 +474,29 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // TASKS.csv #5714 — a box placed by hand stays where it was: its offset is from the place placeBoxes gave it on the section
   let classicSpots = null, classicItems = null;
   const classic = () => {
-    if (sheet) return spots; // #5705: a sheet has no boxes placed by an earlier layout
+    if (!classicSpots && sheet) { // #5809: a sheet's boxes had no line for the distance or the width before #5805
+      classicItems = picked.map((r) => wantedOf(r, printing, true));
+      classicSpots = sheetBoxes(classicItems, sheetRoom());
+    }
     if (!classicSpots) {
       const then = (r) => ({ ...r, text: r.was });
       classicItems = picked.map((r) => wantedOf({ ...then(r), including: r.including.map(then) }, false, true));
-      classicSpots = crowded ? gridBoxes(classicItems, { x: room1.x, width: room1.w, top: room1.y, rowH: wasRowH, rows: rowsOf(wasRowH) }) : placeBoxes(classicItems, { frame: room1, ...around });
+      if (!crowded) classicSpots = placeBoxes(classicItems, { frame: room1, ...around });
+      else { // #5810: the taller boxes of #5805 need more sky, which moves the holes down: a box placed by hand goes with its hole
+        const was = !fanned && rowsOf(wasRowH) * wasRowH !== skyRows * rowH ? roomWith(rowsOf(wasRowH) * wasRowH) : null;
+        const hs = was && (W - 2 * PAD) / (was.hi - was.lo);
+        const before = (b) => (was ? { x: PAD + (minL + (b.x - frame.x) / hScale - was.lo) * hs, y: HEAD + was.plotH - (minZ + (frame.y + frame.h - b.y) / vScale - was.minZ) * hs * vExag } : b);
+        const at = new Map(classicItems.map((b) => [b.key, before(b)]));
+        classicSpots = gridBoxes(classicItems.map((b) => ({ ...b, ...at.get(b.key) })), { x: room1.x, width: room1.w, top: room1.y, rowH: wasRowH, rows: rowsOf(wasRowH) });
+        if (was) for (const b of classicItems) { const s = classicSpots.get(b.key), p = at.get(b.key); if (s) classicSpots.set(b.key, { ...s, x: s.x + b.x - p.x, y: s.y + b.y - p.y }); }
+      }
     }
     return classicSpots;
   };
   const byHand = (key) => !!(drag?.key === key || labels?.offsets?.[key]);
   const spotOf = (key) => (byHand(key) && classic().get(key)) || spots.get(key);
   const onSheet = (b) => { const at = spots.get(b.key), f = (at.two && b.two) || b; return at.x >= frame.x && at.y >= frame.y && at.x + f.w <= frame.x + frame.w && at.y + f.h <= frame.y + frame.h; };
-  const shown = wanted.filter((b) => spotOf(b.key) && (!sheet || onSheet(b))); // #5705: on a sheet a box stands in the frame, or is counted
+  const shown = wanted.filter((b) => spotOf(b.key) && (!sheet || byHand(b.key) || onSheet(b))); // #5705: on a sheet a box stands in the frame, or is counted
   // the boxes may reach past the section: the figure grows by that much, the section itself unmoved and at the same scale
   const reach = shown.map((b) => { const at = spotOf(b.key), f = (at.two && b.two) || b, [ox, oy] = labels?.offsets?.[b.key] || [0, 0]; return { x: at.x + ox, y: at.y + oy, w: f.w, h: f.h }; }); // a drag under way does not resize the figure
   const past = (by) => sheet ? 0 : Math.ceil(arrMax(reach.map((r) => (by(r) > 0 ? by(r) + 6 : 0)).concat(0)));
@@ -563,7 +592,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       {top.marks.filter((m) => sx(m.l) > frame.x + fs(50) && sx(m.l) < frame.x + frame.w - fs(50)).map((m) => (
         <g key={m.value}>
           <line x1={sx(m.l)} y1={4 - bandT} x2={sx(m.l)} y2={4 + fs(12) - bandT} stroke={INK} strokeWidth="1.2" />
-          <text x={sx(m.l)} y={4 + fs(28) - bandT} textAnchor="middle" fontSize={fs(13)} fill={INK}>{`${num(letters ? m.l - minL : m.value)} ${unit}${top.axis}`}</text>
+          <text x={sx(m.l)} y={4 + fs(28) - bandT} textAnchor="middle" fontSize={fs(13)} fill={INK}>{`${num(m.value)} ${letters ? "m" : unit}${top.axis}`}</text>
         </g>
       ))}
       <g clipPath={`url(#${clip})`}>
@@ -594,8 +623,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
               const { e, x, y } = depthAt(h);
               return <>
                 <circle data-eoh="" cx={e[0]} cy={e[1]} r="3.5" fill={PAPER} stroke={INK} strokeWidth="1.6" />
-                {!sheet && !columned && written.has(`d${h.id}`) && <text x={x} y={y} textAnchor="middle" fontSize={fs(13)} fill={INK} {...HALO}>{`${num(h.eoh)} ${unit}`}</text>}
-                <title>{`${h.id} · ${num(h.eoh)} ${unit}`}</title>
+                {!sheet && !columned && written.has(`d${h.id}`) && <text x={x} y={y} textAnchor="middle" fontSize={fs(13)} fill={INK} {...HALO}>{`${num(h.eoh)} m`}</text>}
+                <title>{`${h.id} · ${num(h.eoh)} m`}</title>
               </>;
             })()}
           </g>
@@ -611,7 +640,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       {zMarks.map((m) => [frame.x, frame.x + frame.w - fs(26)].map((x, side) => (gz.length && Math.abs(sz(gz[side]) - (m.y - fs(8))) < fs(12) ? null :
         <g key={`${m.v}-${side}`}>
           <line x1={x} y1={m.y} x2={x + fs(26)} y2={m.y} stroke={INK} strokeWidth="1.4" />
-          <text x={side ? frame.x + frame.w - 4 : frame.x + 4} y={m.y - fs(5)} textAnchor={side ? "end" : "start"} fontSize={fs(12)} fill={INK}>{`${m.v.toLocaleString("en-CA").replace(/,/g, " ")} ${unit}`}</text>
+          <text x={side ? frame.x + frame.w - 4 : frame.x + 4} y={m.y - fs(5)} textAnchor={side ? "end" : "start"} fontSize={fs(12)} fill={INK}>{`${m.v.toLocaleString("en-CA").replace(/,/g, " ")} m`}</text>
         </g>
       )))}
       {[[`${letters ? "A  " : ""}${compassName(az + 180)}`, frame.x + 6, "start"], [`${compassName(az)}${letters ? "  B" : ""}`, frame.x + frame.w - 6, "end"]].map(([t, x, anchor]) => <text key={anchor} x={x} y={frame.y + fs(16)} textAnchor={anchor} fontSize={fs(18)} fontWeight="700" fill={INK}>{t}</text>)}
@@ -624,7 +653,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
         </g>
       ))}
       {shown.map((b) => {
-        const at = spotOf(b.key), form = (at.two && b.two) || b, [dx, dy] = offsetOf(b.key), x = at.x + dx, y = at.y + dy;
+        const at = spotOf(b.key), form = (at.two && b.two) || b, [dx, dy] = offsetOf(b.key), held = (v, most) => (sheet ? Math.max(0, Math.min(most, v)) : v), x = held(at.x + dx, W - form.w), y = held(at.y + dy, H - form.h);
         // #5714: a first drag is kept as an offset from the place a hand-placed box is measured from, so it does not jump
         const from = () => { const c = !byHand(b.key) && classic().get(b.key); return c ? [at.x - c.x, at.y - c.y] : offsetOf(b.key); };
         const [lx, ly] = at.via ? [x + form.w / 2 > b.x ? x : x + form.w, dx || dy ? Math.max(y + 6, Math.min(y + form.h - 6, b.y)) : at.lead[1]] : leadTo({ x, y, w: form.w, h: form.h }, b.x, b.y);
@@ -640,7 +669,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           </g>
         );
       })}
-      {columned && drawn.filter((h) => written.has(`d${h.id}`)).map((h) => { const p = depthAt(h); return <text key={`d${h.id}`} x={p.x} y={p.y} textAnchor="middle" fontSize={fs(13)} fill={INK} {...HALO}>{`${num(h.eoh)} ${unit}`}</text>; })}
+      {columned && drawn.filter((h) => written.has(`d${h.id}`)).map((h) => { const p = depthAt(h); return <text key={`d${h.id}`} x={p.x} y={p.y} textAnchor="middle" fontSize={fs(13)} fill={INK} {...HALO}>{`${num(h.eoh)} m`}</text>; })}
       {pads.map((p) => { const k = collarHalf(p); return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
       </g>
       {table && <SectionResultTable form={table} x={frame.x + dx} y={tableY} fs={fs} bars={!sheet} element={`${results.sym} (${results.unit})`} colours={{ INK, QUIET, PAY, HIGH }} />}
@@ -658,7 +687,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
         <g>
           {[0, 1, 2, 3].map((i) => <rect key={i} x={bpos.x + form.bar.x + (i * barPx) / 4} y={bpos.y + form.bar.y} width={barPx / 4} height={fs(5)} fill={i % 2 ? PAPER : INK} stroke={INK} />)}
           <text x={bpos.x + form.bar.x - fs(4)} y={bpos.y + form.bar.y + fs(6)} textAnchor="end" fontSize={fs(10.5)} fill={INK}>0</text>
-          <text x={bpos.x + form.bar.x + barPx + fs(4)} y={bpos.y + form.bar.y + fs(6)} fontSize={fs(10.5)} fill={INK}>{`${barM} ${unit}`}</text>
+          <text x={bpos.x + form.bar.x + barPx + fs(4)} y={bpos.y + form.bar.y + fs(6)} fontSize={fs(10.5)} fill={INK}>{`${barM} m`}</text>
         </g>
         {notes.map((t, i) => <text key={i} x={bpos.x + form.notes.x} y={bpos.y + form.notes.y + i * fs(12)} fontSize={fs(10)} fill={QUIET}>{t}</text>)}
         {form.credit.map((line, n) => <text key={`credit${n}`} data-credit="" x={bpos.x + 14} y={bpos.y + form.h - fs(5) - (form.credit.length - 1 - n) * fs(11)} fontSize={fs(9.5)} fill={QUIET}>{line}</text>)}

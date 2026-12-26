@@ -29,6 +29,10 @@ export const PLAIN_PLAN_KEY = [ // printed page text, English as the other page 
 ];
 const M = 40, TOP = 90, GAP = 16; // the page margin, the frame's top (under the title), the gap before a legend
 
+// TASKS.csv #5818 — how many rows a table's own last line says are left out ('… and 337 more', in any language; 'Continued on the next page' has no number)
+const DIGITS = /\d+/;
+const tailCount = (rows) => { const last = rows?.[rows.length - 1]; return isTailRow(last) ? Number(DIGITS.exec(last[0])?.[0]) || 0 : 0; };
+
 // the newest picture or table of each kind on any page (the last page, then the last element): what Cross-section, Hole log and Intercepts table lay out
 // TASKS.csv #4268 (Kendal review) — a continued table or a split log is one send in several pieces: the walk kept the LAST piece (the 26 weakest of
 // 98 intercepts, the log's 400-605 m). Now a split log is laid out from its first page (at its depth scale; `logEnd`: the deepest page's end, for the
@@ -49,7 +53,7 @@ export function sheetSources(pages) {
     } else if (el?.type === "table" && el.source === "static") {
       tables.set(el.id, el);
       const base = el.continues || (/^(.+)_\d+$/.exec(String(el.id)) || [])[1]; // a continuation: its first table's id (`continues`, or the id before '_k')
-      if (base && tables.has(base) && base !== el.id) { contRows.set(base, (contRows.get(base) || 0) + (el.rows || []).filter((r) => !isTailRow(r)).length); continue; }
+      if (base && tables.has(base) && base !== el.id) { contRows.set(base, (contRows.get(base) || 0) + (el.rows || []).filter((r) => !isTailRow(r)).length + tailCount(el.rows)); continue; }
       out.intercepts = el;
     }
   }
@@ -329,8 +333,10 @@ export function interceptsSheet({ format = null, credit = "", source, stamp = 0,
   if (source?.type !== "table" || source.source !== "static") return null;
   const title = "{project}: best intercepts", frame = frameOf(format, 0, credit, title);
   let rows = source.rows;
+  const own = tailCount(rows), left = more || own; // #5818: a table sent whole says itself how many it left out; one continued on other pages does not
+  const moreRow = (n) => [own && !more ? rows[rows.length - 1][0].replace(DIGITS, n) : moreText(n), ...(source.columns || rows[0] || []).slice(1).map(() => "")];
   if (more > 0 && Array.isArray(rows)) {
-    const last = rows[rows.length - 1], tail = [moreText(more), ...(source.columns || last || []).slice(1).map(() => "")];
+    const last = rows[rows.length - 1], tail = moreRow(left);
     rows = isTailRow(last) ? [...rows.slice(0, -1), tail] : [...rows, tail];
   }
   const table = { ...source, id: `table_${stamp}`, x: frame.x, y: frame.y, w: Math.min(Number(source.w) || frame.w, frame.w), boundTo: undefined, sheetCopy: true, ...(rows !== source.rows ? { rows } : {}) };
@@ -339,7 +345,7 @@ export function interceptsSheet({ format = null, credit = "", source, stamp = 0,
   const room = tableRoomRows(table, frame.s.credits.y - 8 - frame.y);
   if (Array.isArray(table.rows) && table.rows.length > room) {
     const data = table.rows.filter((r) => !isTailRow(r)), kept = data.slice(0, Math.max(1, room - 1));
-    table.rows = [...kept, [moreText(data.length - kept.length + more), ...(source.columns || data[0] || []).slice(1).map(() => "")]];
+    table.rows = [...kept, moreRow(data.length - kept.length + left)];
   }
   return { elements: [titleEl(title, frame), table] };
 }

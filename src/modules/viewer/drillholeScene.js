@@ -16,7 +16,7 @@ import { DRAW_ORDER } from "../../lib/viewer/drawOrder.js"; // TASKS.csv #2776
 import { t as tr } from "../../lib/i18n.js";
 import { LAYER_META, minMax, CATEGORICAL_SAFE_COLORS } from "../../lib/layers.js"; // CATEGORICAL_SAFE_COLORS: #3990, a wide layer's wedges
 import { arrMin, arrMax } from "../../lib/arrayStats.js";
-import { desurveyHole, holeAttitudeAssumed } from "../../lib/desurvey.js";
+import { desurveyHole, holeAttitudeAssumed, noHoleDirection } from "../../lib/desurvey.js";
 import { planInDegrees } from "../../lib/planFrame.js"; // TASKS.csv #5623
 import { errorNotice, notice } from "../../lib/notices.js"; // notice: #2937
 import { resolveLayerStyle } from "../../lib/layerStyle.js";
@@ -542,7 +542,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
       e.pts = raw.map((p) => ({ md: p.md, x: p.x - ox, y: p.z - oz, z: -(p.y - oy) }));
       e.look = traceLookup(e.pts); // look: #1500 — binary search instead of a scan per interval
       e.spans = assumedVertical ? [] : unsurveyedSpans(e.hs, e.pts); // #3761 — the stretches with no survey station (Identify says so there)
-      e.trace = { hole_id: c.hole_id, pts: e.pts, wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z), ...(assumedVertical ? { noDirection: true } : {}) /* #5805 */, assumed: e.spans };
+      e.trace = { hole_id: c.hole_id, pts: e.pts, wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z), ...(noHoleDirection(c, e.hs) ? { noDirection: true } : {}) /* #5805; #5811: as Best intercepts has it */, assumed: e.spans };
       e.raw = null; // #5648 — the trace holds them
     }
     const assumedVertical = e.assumedVertical;
