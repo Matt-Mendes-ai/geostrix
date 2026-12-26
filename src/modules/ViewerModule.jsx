@@ -721,6 +721,16 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     const r = assayClassRange(lab.length ? lab : assays, symbol); // #306 / #1696 percentile classes; #2519: '<' flags left out (lib/assayClasses.js)
     return (c.by[symbol] = r && { ...r, unit: assayElements.find((e) => e.symbol === symbol)?.unit }); // unit: a major component's round classes, #2935
   }, [assays, assayElements, assaySource]);
+  // #5779 — the strip log colours its bars by the element's own classes, ticked or not: those it has, else the ones ticking it would give
+  const stripStyle = useMemo(() => {
+    const made = new Map();
+    return (sym) => {
+      const st = assayStyle[sym];
+      if (st?.breaks?.length || assayDisplayElements.includes(sym)) return st;
+      if (!made.has(sym)) made.set(sym, rampWhileSingle({ [sym]: { ...st, breaks: seedBreaks(assayRangeFor(sym) || { min: 0, max: 0 }, st?.color || ASSAY_ELEMENT_COLORS[assayHueIndex(sym, assayElements) % ASSAY_ELEMENT_COLORS.length]) } }, [sym])[sym]);
+      return made.get(sym);
+    };
+  }, [assayStyle, assayDisplayElements, assayElements, assayRangeFor]);
   // TASKS.csv #3879 — old pick-order hues are re-seeded from the element's hue (lib/assayHueRepair.js)
   useEffect(() => { setAssayStyle((p) => repairSeededHues(p, assayElements, assayRangeFor)); }, [assayStyleOwn, assayElements, assayRangeFor]);
   // TASKS.csv #437 — the hover tooltip is written straight to its DOM node instead of React state:
@@ -6790,7 +6800,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           modelledLayers={customLayers.filter((l) => l.rows?.[0]?.modelled)} // TASKS.csv #356
           initial={stripRedo?.spec || null} replaceElementId={stripRedo?.elementId || null} // #3873 (a)
           onAddToLayout={(img) => { addLayoutImage(img); goToModule("layout"); }} onAdvice={(t) => t && setNotices((p) => [...p, t])} // #1480; advice: #1641
-          assayColor={(sym, v) => assayColorFor(v, assayHueIndex(sym, assayElements), assayStyle[sym])} assayClasses={(sym) => assayStyle[sym]?.breaks} // #3879; #3713 — the class key
+          assayColor={(sym, v) => assayColorFor(v, assayHueIndex(sym, assayElements), stripStyle(sym))} assayClasses={(sym) => stripStyle(sym)?.breaks} // #3879; #3713 — the class key
           onClose={() => { setStripLogHoleId(null); setStripRedo(null); }} onOpenFence={() => { setStripLogHoleId(null); setFenceOpen(true); }} legendOverride={legendOverride} // #3560 A0 / A1; #3873 (a)
         />
       )}

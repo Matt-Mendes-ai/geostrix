@@ -17723,5 +17723,6 @@
   "Fine-tune… (log scale, patterns, pattern per code)": "Ajustar… (escala log, tramas, trama por código)",
   "Dip sign": "Signo del buzamiento",
   "Negative = down": "Negativo = abajo",
-  "Fine-tune… (rows, extra fields, per-row CRS, elevation shift, local mine grid)": "Ajustar… (filas, campos extra, CRS por fila, ajuste de elevación, grilla local de mina)"
+  "Fine-tune… (rows, extra fields, per-row CRS, elevation shift, local mine grid)": "Ajustar… (filas, campos extra, CRS por fila, ajuste de elevación, grilla local de mina)",
+  "No custom layers to add": "No hay capas propias que añadir"
 }

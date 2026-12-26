@@ -7,7 +7,7 @@ const strip = fs.readFileSync(new URL("../src/components/StripLog.jsx", import.m
 const view = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("the prop is the 3D View's class breaks per element", () => {
-  assert.match(view, /assayClasses=\{\(sym\) => assayStyle\[sym\]\?\.breaks\}/);
+  assert.match(view, /assayClasses=\{\(sym\) => stripStyle\(sym\)\?\.breaks\}/); // #5779: its own classes, ticked or not
   assert.match(strip, /replaceElementId = null, assayClasses = null \}\)/);
 });
 

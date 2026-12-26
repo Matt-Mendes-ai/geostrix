@@ -1,3 +1,4 @@
+import BoldValue from "./BoldValue.jsx";
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #615
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #488
@@ -288,7 +289,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               />
             </div>
           )}
-          <span className="ge-stat" style={{ marginInlineStart: "auto", fontSize: "var(--font-size-sm)", alignSelf: "center" }}>{importCount(modal) === 1 ? tr("1 row") : tr("{n} rows", { n: importCount(modal).toLocaleString() })}</span>
+          <span className="ge-stat" style={{ marginInlineStart: "auto", marginTop: -3, fontSize: "var(--font-size-sm)", alignSelf: "flex-start" }}>{importCount(modal) === 1 ? tr("1 row") : <BoldValue text={tr("{n} rows", { n: "\u0001" })} value={importCount(modal).toLocaleString()} />}</span>
         </div>
           {/* TASKS.csv #1649 — a guess that would have replaced another file's log, and what the current choice replaces */}
           {/* TASKS.csv #1649 / #2021 — a guessed layer that would replace another file's rows stays the guess: the replace alert below says what it

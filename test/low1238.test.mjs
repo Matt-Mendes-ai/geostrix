@@ -19,7 +19,7 @@ test("#1198 Jenks breaks are readable and no class starts at the maximum", () =>
 test("#1259 total depth keeps its decimal", () => {
   assert.equal(holeLabelText({ id: "DH23-109", depth: 438.5, zWorld: 1 }, "hole_id_depth"), "DH23-109 (438.5m)");
   assert.equal(holeLabelText({ id: "A", depth: 452, zWorld: 1 }, "hole_id_depth"), "A (452m)");
-  assert.match(read("src/components/StripLog.jsx"), /maxDepth: \+maxDepth\.toFixed\(1\)/);
+  assert.match(read("src/components/StripLog.jsx"), /value=\{\+maxDepth\.toFixed\(1\)\}/);
 });
 
 test("#1275 an orphan survey hole is one error with its count", () => {

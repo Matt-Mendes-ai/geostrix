@@ -1,3 +1,4 @@
+import BoldValue from "./BoldValue.jsx";
 import { fillLanes } from "../lib/stripLanes.js"; // TASKS.csv #1254
 import { keyLayout } from "../lib/stripKeyLayout.js"; // TASKS.csv #4189
 import { isCalculatedMethod, densityLo, fitPxPerMetre, openRange, FIT_MIN_PX, FIT_MAX_PX } from "../lib/stripDensity.js"; // TASKS.csv #3558 / #3559
@@ -49,7 +50,7 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3586 �
 import { lazyModal } from "../lib/lazyModal.jsx"; // TASKS.csv #3560 A1
 const MultiStripLogModal = lazyModal(() => import("./MultiStripLogModal.jsx"));
 import { assayAxis, logAxisTicks, peakValueLabels } from "../lib/striplogSvg.js"; // TASKS.csv #3141 — the Atlas's linear / log axis rule (#3024); log ticks, peak values: #3859
-import { suspectIdsOf, collarAttrLine } from "../lib/collarTable.js"; // TASKS.csv #3131 — #3004's rule, cached per collar list (the Layout collar table's)
+import { suspectIdsOf, collarAttrLine, holeTypeChip } from "../lib/collarTable.js"; // TASKS.csv #3131 — #3004's rule, cached per collar list (the Layout collar table's)
 import { elevationTrust } from "../lib/collarElevationTrust.js";
 import { headerLines, sigText } from "../lib/stripHeader.js"; // TASKS.csv #2481
 import { rowAt, someWhere, rowsWhere } from "../lib/layerColumns.js"; // TASKS.csv #3140 — a log layer may be held as columns
@@ -170,7 +171,8 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const collar = collars.find((c) => c.hole_id === holeId);
   // TASKS.csv #3131 (#3023) — an RL the import filled in, or one in the file that is probably a missing value, is said so (as the collar table marks it)
   const rlTrust = collar ? elevationTrust(collar, suspectIdsOf(collars)) : "measured";
-  const attrLine = useMemo(() => collarAttrLine(collar), [collar]); // #3408
+  const holeType = useMemo(() => holeTypeChip(collar), [collar]); // #5779
+  const attrLine = useMemo(() => collarAttrLine(collar && { ...collar, attrs: holeType.rest }), [collar, holeType]); // #3408
   const rlNote = rlTrust === "assumed" ? tr("filled at import, not in the collar file") : rlTrust === "suspect" ? tr("in the collar file, but probably a missing value") : "";
   const maxDepth = Math.max(
     collar?.length || 0,
@@ -207,7 +209,8 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   // #5779 — on screen the figure is scaled up to the window's width (1 to 2 times); heights to fit are reckoned in the figure's own pixels
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
-  const paneH = () => (scrollRef.current?.clientHeight || 560) / zoomRef.current;
+  const keyHRef = useRef(0); // the key's height under the tracks; the fit's 110 allows 78 for the rest of the figure
+  const paneH = () => ((scrollRef.current?.clientHeight || 560) - 32 /* the pane's padding */) / zoomRef.current + 32 - keyHRef.current;
   const fit = () => setPxPerMeter(fitPxPerMetre(d1 - d0, paneH()));
   const sampled = holeAssays.length ? { from: holeAssays[0].from, to: arrMax(holeAssays.map((a) => a.to)) } : null;
   const showSampled = () => { if (!sampled) return; const pad = Math.max(5, 0.03 * maxDepth); const a = Math.max(0, Math.floor(sampled.from - pad)), b = Math.min(Math.ceil(maxDepth), Math.ceil(sampled.to + pad)); setRangeFrom(String(a)); setRangeTo(String(b)); setPxPerMeter(fitPxPerMetre(b - a, paneH())); };
@@ -258,7 +261,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const keyRowsBefore = (ki) => classKeys.slice(0, ki).reduce((t, k) => t + k.rows, 0);
   const figureW = DEPTH_COL_W + tracks.length * TRACK_W + 40;
   useLayoutEffect(() => {
-    const k = Math.max(1, Math.min(2, ((scrollRef.current?.clientWidth || 0) - 32) / figureW));
+    const k = Math.max(1, Math.min(2, ((scrollRef.current?.clientWidth || 0) - 32) / figureW, (scrollRef.current?.clientHeight || 0) / 430));
     zoomRef.current = k; setZoom(k);
   }, [figureW, specAt >= 0]);
   const openedRef = useRef(false);
@@ -272,6 +275,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     if (r) { setRangeFrom(String(r.from)); setRangeTo(String(r.to)); setPxPerMeter(fitPxPerMetre(r.to - r.from, h)); } else setPxPerMeter(fitPxPerMetre(maxDepth, h));
   }, []);
   const keyH = (hasCalc ? 38 : 0) + keyRowsBefore(classKeys.length) * 16; // #3900: the key rows at 10 px
+  keyHRef.current = keyH;
   // a bar track's scale caption: its own range, or the log range
   const barCaption = (t) => (t.lo != null ? `${sigText(t.lo, 4)}–${sigText(t.max, 4)}` : t.logOk && logOn && t.minPos > 0 ? tr("log {minPos}–{max}", { minPos: sigText(t.minPos, 2), max: sigText(t.max, 3) }) : `0–${sigText(t.max, 3)}`);
 
@@ -393,12 +397,12 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           {sampled && <button type="button" onClick={showSampled} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Draw the sampled depths ({from}–{to} m) only, fitted", { from: +sampled.from.toFixed(1), to: +sampled.to.toFixed(1) })}>{tr("Sampled")}</button>}
           {ranged && <button type="button" onClick={wholeHole} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Draw the whole hole, fitted")}>{tr("Whole hole")}</button>}
             </div>
-            {(customChoices.length > 0 || customTracks.length > 0) && <Field label={tr("Tracks")}>
-          {customChoices.length > 0 && <select value="" onChange={(e) => { const k = e.target.value; if (k) setCustomTracks((p) => (p.includes(k) ? p : [...p, k])); }} style={selStyle} aria-label={tr("Add a custom-layer track")} title={tr("Custom layers: codes as colours, numbers as bars")}>{/* #1698 */}
+            <Field label={tr("Tracks")}>
+          <select disabled={!customChoices.length} value="" onChange={(e) => { const k = e.target.value; if (k) setCustomTracks((p) => (p.includes(k) ? p : [...p, k])); }} style={selStyle} aria-label={tr("Add a custom-layer track")} title={customChoices.length ? tr("Custom layers: codes as colours, numbers as bars") : tr("No custom layers to add")}>{/* #1698 */}
             <option value="">{tr("+ track")}</option>
             {customChoices.filter((c) => !customTracks.includes(c.key)).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-          </select>}
-            </Field>}
+          </select>
+            </Field>
           {customTracks.map((k) => { const c = customChoices.find((x) => x.key === k); return c ? <span key={k} style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "inline-flex", alignItems: "center", gap: 3, border: "1px solid #d9dce1", borderRadius: 4, padding: "2px 6px" }}>{c.label}<X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove track {v}", { v: c.label })} size={11} style={{ cursor: "pointer" }} onClick={() => setCustomTracks((p) => p.filter((x) => x !== k))} /></span> : null; })}
           {lostTracks.length > 0 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }}>{tr("Not restored: {names}", { names: lostTracks.join(", ") })}</span>}{/* #4282 */}
           </div>
@@ -417,7 +421,8 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           </AdvancedFold>
           {logScale == null && (() => { const lin = shownSymbols.filter((s) => axisOf(s).linear), lg = shownSymbols.filter((s) => !axisOf(s).linear); return lin.length && lg.length ? <span role="note" style={{ fontSize: "var(--font-size-xs)", color: "#8a6a1f" }}>{tr("Automatic: {lin} on a linear axis (their values span under two decades), {log} on a log axis.", { lin: lin.join(", "), log: lg.join(", ") })}</span> : null; })() /* TASKS.csv #3775 (7) */}
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "#55606e" }}>
-            <span className="ge-stat">{tr("{maxDepth} m total depth", { maxDepth: +maxDepth.toFixed(1) })}</span>
+            <span className="ge-stat"><BoldValue text={tr("{maxDepth} m total depth", { maxDepth: "\u0001" })} value={+maxDepth.toFixed(1)} /></span>
+            {holeType.text && <span className="ge-stat" title={holeType.title}>{holeType.text}</span>}
             {attrLine.text && <span className="ge-stat" title={attrLine.all} style={{ maxWidth: 520, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{attrLine.text}</span>}{/* TASKS.csv #3408 — the per-hole values joined onto this hole */}
             {assumedSpans?.length > 0 && <span data-assumed-note="" className="ge-stat" style={warnChip}>{capital(tr("no survey station: {list} m, path assumed", { list: assumedSpans.map((sp) => `${Math.round(sp.from)}–${Math.round(sp.to)}`).join(", ") }))}</span>}{/* #4174 */}
             {rlNote && <span className="ge-stat" style={warnChip}>{capital(tr("collar RL {rl} m: {note}", { rl: Number(collar.z).toFixed(1), note: rlNote }))}</span>}{/* #3131 */}
@@ -504,14 +509,15 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
                   {t.kind === "bar" && t.scaleLabel && t.max > 0 && ( // #323 — each bar track's own full-scale value
                     <text x={x0 + TRACK_W / 2} y={sy(d1) + 15} fontSize="10" textAnchor="middle" fill="#65717e">{barCaption(t)}</text>
                   )}
-                  {t.kind === "struct" && t.rows.map((s, i) => { // #1400
+                  {t.kind === "struct" && <clipPath id={`sl-struct-clip-${ti}`}><rect x={x0} y={sy(d0)} width={TRACK_W - 6} height={sy(d1) - sy(d0)} /></clipPath>}{/* #5779 */}
+                  {t.kind === "struct" && <g clipPath={`url(#sl-struct-clip-${ti})`}>{t.rows.map((s, i) => { // #1400
                     const cx = x0 + (TRACK_W - 6) / 2, y = sy(s.depth), tk = alphaTick(s.alpha, (TRACK_W - 6) / 2 - 4), c = t.colorFn(s.value);
                     const oriented = Number.isFinite(Number(s.dip)) && Number.isFinite(Number(s.azimuth)) && s.dip !== null && s.azimuth !== null;
                     const tip = `${t.nameFn ? t.nameFn(s.value) : s.value} at ${s.depth} m${tk ? `, alpha ${s.alpha}°` : ""}${oriented ? `, dip ${Math.round(s.dip)}° to ${Math.round(s.azimuth)}°` : ""}`;
                     return tk
                       ? <line key={i} x1={cx - tk.dx} y1={y - tk.dy} x2={cx + tk.dx} y2={y + tk.dy} stroke={c} strokeWidth="1.6" strokeLinecap="round"><title>{tip}</title></line>
                       : <line key={i} x1={x0} y1={y} x2={x0 + 10} y2={y} stroke={c} strokeWidth="2"><title>{tip}</title></line>;
-                  })}
+                  })}</g>}
                   {t.kind === "assaybar" && t.sym && !axisOf(t.sym).linear && logAxisTicks(assayRange[t.sym]?.minPos, assayRange[t.sym]?.max, { widthPx: TRACK_W - 8, fontPx: 8 }).map((tk) => <line key={`lg${tk.v}`} x1={x0 + 2 + tk.f * (TRACK_W - 8)} y1={sy(d0)} x2={x0 + 2 + tk.f * (TRACK_W - 8)} y2={sy(d1)} stroke="#eef0f3" strokeWidth="1" />)}{/* TASKS.csv #3859 — a log axis's decades, under the bars */}
                   {t.kind === "assaybar" && t.sym && axisOf(t.sym).ticks?.map((tk) => <line key={`g${tk}`} x1={x0 + 2 + (tk / axisOf(t.sym).max) * (TRACK_W - 8)} y1={sy(d0)} x2={x0 + 2 + (tk / axisOf(t.sym).max) * (TRACK_W - 8)} y2={sy(d1)} stroke="#eef0f3" strokeWidth="1" />)}{/* #3141 — the linear axis's gridlines, under the bars */}
                   {t.kind === "assaybar" && t.sym && t.rows.map((r, i) => {

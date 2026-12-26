@@ -60,6 +60,14 @@ export function collarTableHeight(rows, fontPt = 7) {
   return Math.ceil(2 * r + printPx(fontPt + 2) * 1.2 + 4 + 12 + Math.max(1, rows) * r);
 }
 
+// #5779 — the hole type as one chip in its fullest wording ('Diamond (DD)' beside a raw 'DD'); the fields go in its tooltip.
+// -> { text, title, rest: the other attrs }
+export function holeTypeChip(collar) {
+  const all = Object.entries(collar?.attrs || {}), isType = ([k]) => /^hole[\s_-]?type$/i.test(String(k).trim());
+  const types = all.filter((e) => isType(e) && String(e[1] ?? "").trim()).map(([k, v]) => [String(k).trim(), String(v).trim()]);
+  return { text: types.reduce((best, [, v]) => (v.length > best.length ? v : best), ""), title: types.map(([k, v]) => `${k}: ${v}`).join("\n"), rest: Object.fromEntries(all.filter((e) => !isType(e))) };
+}
+
 // TASKS.csv #3408 (#2399) — the per-hole values joined onto a hole (a calibration table's probe, K factor, date) as one header line: 'Probe: GR-12 · K_factor: 1.02', at most
 // `max` of them, the rest counted. -> { text, all } ('' when the hole has none)
 export function collarAttrLine(collar, max = 6) {

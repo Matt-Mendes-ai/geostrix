@@ -67,7 +67,7 @@ test("wiring: the chips, the tubes, the legend, the sections and the modal take 
   assert.match(v, /const baseColor = s\[symbol\]\?\.color \|\| ASSAY_ELEMENT_COLORS\[assayHueIndex\(symbol, assayElements\) % ASSAY_ELEMENT_COLORS\.length\];/);
   assert.match(v, /const defaultHue = ASSAY_ELEMENT_COLORS\[assayHueIndex\(e\.symbol, assayElements\) % ASSAY_ELEMENT_COLORS\.length\];/);
   assert.match(v, /const \{ hue: idx \} = specs\.find/); assert.match(v, /const \{ hue: idx, offX, offZ \} = specs\.find/);
-  assert.match(v, /assayColor=\{\(sym, v\) => assayColorFor\(v, assayHueIndex\(sym, assayElements\), assayStyle\[sym\]\)\}/);
+  assert.match(v, /assayColor=\{\(sym, v\) => assayColorFor\(v, assayHueIndex\(sym, assayElements\), stripStyle\(sym\)\)\}/);
   assert.match(v, /defaultColor=\{ASSAY_ELEMENT_COLORS\[assayHueIndex\(assayStyleModalSymbol, assayElements\) % ASSAY_ELEMENT_COLORS\.length\]\}/);
   assert.match(v, /setAssayStyle\(\(p\) => repairSeededHues\(p, assayElements, assayRangeFor\)\)/);
   assert.ok(v.indexOf("const assayRangeFor = useCallback") < v.indexOf("repairSeededHues(p, assayElements, assayRangeFor)"), "the repair reads assayRangeFor after it is declared (a 'before initialization' error otherwise: the tab closed)");

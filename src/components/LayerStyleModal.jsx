@@ -53,7 +53,7 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
     <div ref={panelRef} role="dialog" aria-label={tr("Style of {label}", { label: target.label })} style={{ position: "fixed", left: pos.left, top: pos.top, width: 300, zIndex: 60, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, boxShadow: "0 12px 32px rgba(0,0,0,0.25)", fontSize: "var(--font-size-base)" }}>
       <div {...dragProps} title={tr("Drag to move")} style={{ ...dragProps.style, display: "flex", alignItems: "center", padding: "10px 12px", borderBottom: "1px solid var(--color-border)" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr("Style: {label}", { label: target.label })}</div>
+          <div style={{ fontWeight: 600, fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr("Style: {label}", { label: target.label })}</div>
         </div>
         <button type="button" className="gs-btn gs-btn--sm" aria-label={tr("Help")} style={{ marginInlineEnd: 6 }} onPointerDown={(e) => e.stopPropagation()} onClick={() => { const d = helpRef.current; if (d) { d.open = !d.open; if (d.open) d.scrollIntoView?.({ block: "nearest" }); } }}>?</button>
         <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />

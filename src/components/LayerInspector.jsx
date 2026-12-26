@@ -1,3 +1,4 @@
+import BoldValue from "./BoldValue.jsx";
 import React, { useMemo, useRef, useState } from "react";
 import { X, Eye, EyeOff, Trash2 } from "./icons.js";
 import { distinctValues } from "../lib/layers.js";
@@ -136,7 +137,7 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
                 <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center" }}>
                   <button className="gs-btn gs-btn--sm" onClick={onShowAll}>{tr("Show all")}</button>
                   <button className="gs-btn gs-btn--sm" onClick={onHideAll}>{tr("Hide all")}</button>
-                  <span className="ge-stat" style={{ marginInlineStart: "auto", fontSize: "var(--font-size-sm)" }}>{categories.length === 1 ? tr("1 code") : tr("{n} codes", { n: categories.length.toLocaleString() })}</span>
+                  <span className="ge-stat" style={{ marginInlineStart: "auto", fontSize: "var(--font-size-sm)" }}>{categories.length === 1 ? tr("1 code") : <BoldValue text={tr("{n} codes", { n: "\u0001" })} value={categories.length.toLocaleString()} />}</span>
                 </div>
                 {styleNotice && (
                   <div style={{ marginBottom: 10, padding: "6px 8px", background: styleNotice.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${styleNotice.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 5, fontSize: "var(--font-size-sm)", color: styleNotice.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.4 }}>
@@ -184,7 +185,7 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
                   ))}
                 </div>
               )}
-              <span className="ge-stat" style={{ marginInlineStart: "auto", fontSize: "var(--font-size-sm)" }}>{rows.length === 1 ? tr("1 row") : tr("{n} rows", { n: rows.length.toLocaleString() })}</span>
+              <span className="ge-stat" style={{ marginInlineStart: "auto", fontSize: "var(--font-size-sm)" }}>{rows.length === 1 ? tr("1 row") : <BoldValue text={tr("{n} rows", { n: "\u0001" })} value={rows.length.toLocaleString()} />}</span>
             </div>
             {!meta.numeric && rightPane === "dict" ? <CodeDictionaryTable layerKey={layerKey} rows={rows} categories={categories} legendOverride={legendOverride} meta={meta} onSetLabel={onSetLabel} /> : <>
             <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--color-border)" }}>
