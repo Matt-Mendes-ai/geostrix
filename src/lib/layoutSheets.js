@@ -308,6 +308,7 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
     const crossed = /^sheetrule2_/.test(el?.id) && w ? { ...w, y: (wasBy.get(el.id.replace("sheetrule2", "sheetfacts"))?.y ?? NaN) - 8 } : null;
     if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !(sameBox(el, w) || (crossed && sameBox(el, crossed)) || (fixedBy.has(el.id) && sameBox(el, fixedBy.get(el.id))))) return el;
     const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
+    if (n.maxPx) { geo.maxPx = n.maxPx; if (el.meters * el.pxPerMeter > n.maxPx) geo.meters = n.meters; } // #5842: the bar's column on the new paper
     // #5705: the sheet's own section is drawn again for the new paper, looking and coloured as it was; dragged boxes are kept by size (#5797)
     const again = el.figure && n.figure ? sectionFigure(el, n.w, n.h, ctx.presets, { ...el.figureOpts, ...offsetsFor(el, n.w, n.h) }) : null;
     if (again) { if (Math.abs(el.figW - n.w) < 0.5 && Math.abs(el.figH - n.h) < 0.5 && Math.abs(el.x - n.x) < 0.5 && Math.abs(el.y - n.y) < 0.5) return el; refitted++; return { ...again, x: n.x, y: n.y }; }

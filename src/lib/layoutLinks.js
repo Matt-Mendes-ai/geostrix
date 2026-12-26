@@ -1,6 +1,6 @@
 // Layout element links (TASKS.csv #909 / #920 / #924): a scale bar bound to a viewport or image, and an overview
 // viewport showing another's footprint. Pure functions, out of LayoutModule.jsx so they can be tested (review #918).
-import { niceScaleNumber } from "./figureScale.js";
+import { niceScaleNumber, niceScaleNumberAtMost } from "./figureScale.js";
 import { obliqueCapture, capturedSize } from "./layoutGeometry.js";
 import { elementBox } from "./layoutPlace.js"; // TASKS.csv #3875 - the look label clears what sits on its left
 import { pxPerMetre } from "./pagePxScale.js"; // TASKS.csv #1639; #3159: not drillPlan.js, which put the drill-plan drawing code in startup
@@ -26,9 +26,11 @@ export function viewPxPerMetre(vp) {
 // selected view, else the page's only one. Insert > Scale bar used to add a free '100 m' at an implied 1:2,117 over a 1:20,000
 // plan (the bar measured 952 m). With no view or several and none selected the bar stays free and its sidebar says so.
 export const scaleBarTargets = (els) => (els || []).filter((e) => viewPxPerMetre(e) != null);
+// #5842: a framed sheet's bar has a widest length (maxPx, its column): the round number nearest 180 px can be up to 260
+const barMeters = (bar, ppm) => { const m = niceScaleNumber(SCALE_BAR_PX / ppm); return bar.maxPx > 0 && m * ppm > bar.maxPx ? niceScaleNumberAtMost(bar.maxPx / ppm) : m; };
 export function bindScaleBar(bar, view) {
   const ppm = viewPxPerMetre(view);
-  return ppm ? { ...bar, boundTo: view.id, pxPerMeter: ppm, meters: niceScaleNumber(SCALE_BAR_PX / ppm) } : { ...bar, boundTo: null };
+  return ppm ? { ...bar, boundTo: view.id, pxPerMeter: ppm, meters: barMeters(bar, ppm) } : { ...bar, boundTo: null };
 }
 export function insertScaleBar(base, els, selectedId) {
   const ts = scaleBarTargets(els);
@@ -50,7 +52,7 @@ export function withLiveScaleBars(els) {
     // TASKS.csv #3022 (review #2876, WA iron) — a bar bound to a section drawn with vertical exaggeration measures along the section only: it
     // says so ('horizontal scale (8x vertical exaggeration)'); the title block already printed both
     const horizontalVe = vp.type === "image" && Number(vp.verticalExaggeration) > 1 ? Number(vp.verticalExaggeration) : 0;
-    return { ...el, pxPerMeter: ppm, viewPlane, horizontalVe, ...(px < BAR_MIN_PX || px > BAR_MAX_PX ? { meters: niceScaleNumber(SCALE_BAR_PX / ppm) } : {}) };
+    return { ...el, pxPerMeter: ppm, viewPlane, horizontalVe, ...(px < BAR_MIN_PX || px > BAR_MAX_PX || (px > el.maxPx && ppm !== el.pxPerMeter) /* a length typed by hand stays until the scale changes */ ? { meters: barMeters(el, ppm) } : {}) };
   });
 }
 
@@ -113,7 +115,7 @@ export function tieStarterFurniture(els, view, { bar: wantBar = true, north: wan
   if (bar && view.barDrawn && !pageHasMap) return tieStarterFurniture(els.filter((el) => el !== bar), view, { bar: false, north: wantNorth });
   if (!bar && !north) return els;
   return els.map((el) => {
-    if (el === bar) return { ...el, boundTo: view.id, pxPerMeter: ppm, meters: niceScaleNumber(SCALE_BAR_PX / ppm) };
+    if (el === bar) return { ...el, boundTo: view.id, pxPerMeter: ppm, meters: barMeters(el, ppm) };
     if (el === north) return { ...el, rotation: northRotationOf(view), boundTo: view.id }; // #1632 — and follows it
     return el;
   });
