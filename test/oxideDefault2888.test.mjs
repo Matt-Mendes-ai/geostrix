@@ -26,8 +26,8 @@ test("kept as SiO2, 15.0 stays 15.0, and a diagram asking for Si % still gets 7.
 test("one control switches every oxide column; the clash line says where the basis is changed", () => {
   const m = readFileSync(new URL("../src/components/AssayImportModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const setAllOxide = \(keep\) => onChange\(\{ \.\.\.modal, elements: modal\.elements\.map\(\(e\) => \(oxideOfHeader\(e\.header\) \? \{ \.\.\.e, keepOxide: keep \} : e\)\) \}\);/);
-  assert.match(m, /onClick=\{\(\) => setAllOxide\(true\)\}[^}]*\}[^>]*>\{tr\("All as reported \(oxides\)"\)\}/);
-  assert.match(m, /onClick=\{\(\) => setAllOxide\(false\)\}[^}]*\}[^>]*>\{tr\("All as elements"\)\}/);
+  assert.match(m, /tr\("All as reported \(oxides\)"\), \(\) => setAllOxide\(true\)\)/);
+  assert.match(m, /tr\("All as elements"\), \(\) => setAllOxide\(false\)\)/);
   assert.match(m, /unitClashes\.some\(\(e\) => oxideOfHeader\(e\.header\)\) && " " \+ tr\("To store an element as its oxide/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));

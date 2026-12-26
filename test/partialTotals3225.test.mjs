@@ -7,6 +7,6 @@ import { readFileSync } from "node:fs";
 test("without SiO2 or Al2O3 the sums are partial: said so, no tolerance boxes", () => {
   const s = readFileSync(new URL("../src/components/OxideTotalsTab.jsx", import.meta.url), "utf8");
   assert.match(s, /\[\["Si", "SiO2"\], \["Al", "Al2O3"\]\]\.filter\(\(\[sym\]\) => !majors\.some\(\(m\) => m\.symbol === sym\)\)/);
-  assert.match(s, /partial \? tr\("\{missing\} not analysed: these are partial sums of \{list\}, not totals, and cannot be checked against 100 less the LOI\."/);
-  assert.match(s, /\{!partial && <div style=\{\{ display: "flex", gap: 10/);
+  assert.match(s, /partial \? tr\("\{missing\} not analysed: partial sums of \{list\}, not totals\. They cannot be checked against 100 less the LOI\."/);
+  assert.match(s, /\{!partial && <div style=\{\{ display: "flex", gap: 12/);
 });

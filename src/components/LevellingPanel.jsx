@@ -16,16 +16,15 @@ import { t as tr } from "../lib/i18n.js";
 import { DOMAIN_ATTR } from "../lib/geochemDomains.js"; // TASKS.csv #1390
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import StepDialog from "./StepDialog.jsx";
-import { StepNumbers } from "./StepPane.jsx";
-import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { Field } from "./toolParts.jsx"; // TASKS.csv #5779 — the shared parts, as Matt approved: chips, a larger plot with its key beside it, three tiles
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { useMcpLevelling } from "./useMcpLevelling.js"; // TASKS.csv #4093 (batch 5): level_surveys
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
-const ctl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
 const warn = { ...note, color: "var(--color-danger-fg)" };
-const num = (v) => (Number.isFinite(v) ? +v.toPrecision(4) : "—");
+const num = (v) => (Number.isFinite(v) ? (Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en-US") : String(+v.toPrecision(3)).replace("-", "−")) : "—");
 
 export default function LevellingPanel({ onClose }) {
   const { surfaceSamples, surfaceElements, setSurfaceSamples, setSurfaceElements } = useStore();
@@ -68,61 +67,77 @@ export default function LevellingPanel({ onClose }) {
   // TASKS.csv #4093 (batch 5): level_surveys runs this dialog's own method rules and Write, with the choices the call names (components/useMcpLevelling.js)
   useMcpLevelling(() => ({ surfaceSamples, surfaceElements, elements, media, medium, setMedium, symbol, setSymbol, columns, column, setColumn, surveys, reference, survey, setRefPick, setSurPick, setRadiusM, fit, method, setMethodPick, canTies, canStat, canHuber, preview, write, setMsg, onClose, levelledSymbol, MIN_TIES, MIN_STAT }));
   const pick = (set) => (e) => { set(e.target.value); setMsg(null); };
-  const sel2 = { ...sel, display: "block", marginTop: 4 };
+  const unitL = gradeUnitLabel(symbol, unit); // #3749 / #5779 — g/t for gold on the axes and the tiles too, as in the lists
   const surveyOption = (s) => <option key={s.key} value={s.key}>{s.key} ({s.count})</option>;
 
   const surveysStep = () => (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-        <label style={ctl}>{tr("Sample type")}<select value={medium} onChange={pick(setMedium)} style={sel2}>{media.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
-        <label style={ctl}>{tr("Element")}<select value={symbol} onChange={pick(setSymbol)} style={sel2}>{elements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol} ({gradeUnitLabel(e.symbol, e.unit)})</option>)}</select></label>
-        <label style={ctl} title={hasDomains ? tr("\"{col}\" is not offered: it groups the samples by their chemistry, it does not tell surveys apart.", { col: DOMAIN_ATTR }) : undefined}>{tr("Told apart by")}<select value={column} onChange={pick(setColumn)} style={sel2}>{columns.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+        <Field label={tr("Sample type")}><select value={medium} onChange={pick(setMedium)} style={{ ...sel, minWidth: 130 }}>{media.map((m) => <option key={m} value={m}>{m}</option>)}</select></Field>
+        <Field label={tr("Element")}><select value={symbol} onChange={pick(setSymbol)} style={{ ...sel, minWidth: 120 }}>{elements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol} ({gradeUnitLabel(e.symbol, e.unit)})</option>)}</select></Field>
+        <Field label={tr("Told apart by")} title={hasDomains ? tr("\"{col}\" is not offered: it groups the samples by their chemistry, it does not tell surveys apart.", { col: DOMAIN_ATTR }) : undefined}><select value={column} onChange={pick(setColumn)} style={{ ...sel, minWidth: 130 }}>{columns.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>
       </div>
       {two ? (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <label style={ctl}>{tr("Reference")}<select value={reference} onChange={pick(setRefPick)} style={{ ...sel2, maxWidth: 280 }}>{surveys.map(surveyOption)}</select></label>
-          <label style={ctl}>{tr("Adjust")}<select value={survey} onChange={pick(setSurPick)} style={{ ...sel2, maxWidth: 280 }}>{surveys.filter((s) => s.key !== reference).map(surveyOption)}</select></label>
+          <Field label={tr("Reference")}><select value={reference} onChange={pick(setRefPick)} style={{ ...sel, minWidth: 210, maxWidth: 320 }}>{surveys.map(surveyOption)}</select></Field>
+          <Field label={tr("Adjust")}><select value={survey} onChange={pick(setSurPick)} style={{ ...sel, minWidth: 210, maxWidth: 320 }}>{surveys.filter((s) => s.key !== reference).map(surveyOption)}</select></Field>
         </div>
       ) : <div style={note}>{tr("One survey under this column: choose another, such as year or lab.")}</div>}
     </div>
   );
 
+  const chip = (name, value) => <span className="ge-stat">{name}{value != null && <> <b><bdi dir="ltr">{value}</bdi></b></>}</span>;
+  const chips = { display: "flex", gap: 7, flexWrap: "wrap", fontSize: "var(--font-size-sm)" };
+  const tick = { ...note, display: "flex", gap: 6, alignItems: "flex-start" };
+  const changed = changedOf([["Same site (m)", radiusM, 25], ["Fit a line (Huber)", method === "huber", false], ["Quantile matching", method === "quantile", false]]);
+
   const tiesStep = () => fit && (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={note}>
-        {fit.ties?.ok
-          ? tr("{n} shared sites: median x{f}, most between x{lo} and x{hi}.", { n: fit.ties.n, f: num(fit.ties.factor), lo: num(fit.ties.low), hi: num(fit.ties.high) })
-          : tr("{n} shared sites; {min} needed. A larger distance finds more.", { n: fit.ties?.n || 0, min: MIN_TIES })}
-      </div>
-      {fit.ties?.ok && <TieScatterPlot data={tieScatter(fit, symbol)} reference={reference} survey={survey} unit={unit} />}{/* TASKS.csv #2981 */}
-      <MoreFold summary={tr("Fine-tune…")} data-fine-tune="levelling">
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 6 }}>
-          <label style={ctl}>{acrossLabel(tr("Same site (m)"))}<NumberInput min={1} step={5} value={radiusM} onChange={(v) => setRadiusM(v)} style={{ ...sel, marginTop: 4, width: 70 }} wrapStyle={{ display: "flex" }} /></label>
-          {canHuber && ( /* TASKS.csv #2000 — regression levelling on the same ties */
-            <label style={{ ...note, display: "flex", gap: 6, alignItems: "flex-start", cursor: "pointer" }}>
-              <input type="checkbox" checked={method === "huber"} onChange={(e) => setMethodPick(e.target.checked ? "huber" : null)} />
-              <span>{tr("Fit a line (Huber)")} <span style={{ color: "var(--color-text-muted)" }}>{tr("log {ref} = {a} + {b} × log value; {d} of {n} down-weighted", { ref: reference, a: num(fit.ties.huber.a), b: num(fit.ties.huber.b), d: fit.ties.huber.downweighted, n: fit.ties.huber.n })}</span></span>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, flex: "1 1 100%", minWidth: 0 }}>
+      {fit.ties?.ok
+        ? <div style={chips}>{chip(tr("Shared sites"), fit.ties.n)}{chip(tr("Median"), `× ${num(fit.ties.factor)}`)}<span className="ge-stat">{tr("Most between")} <b>{tr("{lo} and {hi}", { lo: `× ${num(fit.ties.low)}`, hi: `× ${num(fit.ties.high)}` })}</b></span></div>
+        : <div style={note}>{tr("{n} shared sites; {min} needed. A larger distance finds more.", { n: fit.ties?.n || 0, min: MIN_TIES })}</div>}
+      {fit.ties?.ok && <TieScatterPlot data={tieScatter(fit, symbol)} reference={reference} survey={survey} unit={unitL} />}{/* TASKS.csv #2981 */}
+      <AdvancedFold summary={tr("Fine-tune…")} changes={changed} data-fine-tune="levelling">
+        <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <Field label={acrossLabel(tr("Same site (m)"))}><NumberInput min={1} step={5} value={radiusM} onChange={(v) => setRadiusM(v)} style={{ ...sel, width: 80 }} wrapStyle={{ display: "flex" }} /></Field>
+          <div style={{ display: "flex", flexDirection: "column", gap: 5, flex: "1 1 340px", paddingTop: 10 }}>
+            {canHuber && ( /* TASKS.csv #2000 — regression levelling on the same ties */
+              <label style={{ ...tick, cursor: "pointer" }}>
+                <input type="checkbox" checked={method === "huber"} onChange={(e) => setMethodPick(e.target.checked ? "huber" : null)} />
+                <span>{tr("Fit a line (Huber)")} <span style={{ color: "var(--color-text-muted)" }}>{tr("log ref = {a} + {b} × log value; {d} of {n} down-weighted", { a: fit.ties.huber.a.toFixed(2).replace("-", "−"), b: fit.ties.huber.b.toFixed(2).replace("-", "−"), d: fit.ties.huber.downweighted, n: fit.ties.huber.n })}</span></span>
+              </label>
+            )}
+            <label style={{ ...tick, cursor: canStat ? "pointer" : "default", opacity: canStat ? 1 : 0.6 }}>
+              <input type="checkbox" disabled={!canStat} checked={method === "quantile"} onChange={(e) => setMethodPick(e.target.checked ? "quantile" : null)} />
+              <span>{tr("Quantile matching")}{!canStat && <span style={{ color: "var(--color-text-muted)" }}> {tr("(needs {min} samples in each: {a} and {b} here)", { min: MIN_STAT, a: fit.nReference, b: fit.nSurvey })}</span>}</span>
             </label>
-          )}
-          <label style={{ ...note, display: "flex", gap: 6, alignItems: "flex-start", cursor: canStat ? "pointer" : "default", opacity: canStat ? 1 : 0.6 }}
-            title={canStat ? undefined : tr("Needs {min} measured samples in each survey (here {a} and {b}).", { min: MIN_STAT, a: fit.nReference, b: fit.nSurvey })}>
-            <input type="checkbox" disabled={!canStat} checked={method === "quantile"} onChange={(e) => setMethodPick(e.target.checked ? "quantile" : null)} />
-            <span>{tr("Quantile matching")}</span>
-          </label>
+          </div>
         </div>
-      </MoreFold>
+      </AdvancedFold>
     </div>
   );
 
+  const tile = (name, v) => (
+    <div key={name} style={{ flex: "1 1 170px", minWidth: 0, border: "1px solid var(--color-border)", borderRadius: 8, padding: "8px 12px", overflowWrap: "anywhere" }}>
+      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div>
+      <div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, color: "var(--color-text)" }}><bdi dir="ltr">{num(v.median)} {unitL}</bdi></div>
+      <div style={note}>{tr("Maximum")} {num(v.max)}</div>
+    </div>
+  );
   const resultStep = () => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {preview && (
-        <StepNumbers rows={[
-          { label: tr("Reference survey"), value: `${tr("Median")} ${num(preview.reference.median)} · ${tr("Maximum")} ${num(preview.reference.max)}` },
-          { label: tr("Survey before"), value: `${tr("Median")} ${num(preview.before.median)} · ${tr("Maximum")} ${num(preview.before.max)}` },
-          { label: tr("Survey after"), value: `${tr("Median")} ${num(preview.after.median)} · ${tr("Maximum")} ${num(preview.after.max)}` },
-        ]} />
-      )}
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, flex: "1 1 100%", minWidth: 0 }}>
+      {preview && <>
+        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Median {el}", { el: symbol })}</div>
+        <div data-level-tiles="" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {tile(tr("Reference: {s}", { s: reference }), preview.reference)}
+          {tile(tr("{s} before", { s: survey }), preview.before)}
+          {tile(tr("{s} after", { s: survey }), preview.after)}
+        </div>
+        <div style={chips}>
+          {method === "ties" ? chip(tr("Level"), `× ${num(fit.ties.factor)}`) : chip(method === "huber" ? tr("Fit a line (Huber)") : tr("Quantile matching"))}
+          {method !== "quantile" && chip(tr("Shared sites"), fit.ties.n)}
+        </div>
+      </>}
       {method === "quantile" && <div style={warn}>{tr("Estimated, not tied: each sample records it in its basis column.")}</div>}
       {msg && <div role="status" style={note}>{msg}</div>}
     </div>
@@ -134,7 +149,7 @@ export default function LevellingPanel({ onClose }) {
     { key: "result", label: tr("Result"), render: resultStep, primary: { label: tr("Write {col}", { col: levelledSymbol(symbol) }), onClick: write, disabled: !method } },
   ];
   return (
-    <StepDialog title={tr("Level surveys")} onClose={onClose} steps={steps} at={at} onAt={setAt} width="min(720px, 96vw)"
+    <StepDialog title={tr("Level surveys")} onClose={onClose} steps={steps} at={at} onAt={setAt} inlineHint width="min(720px, 96vw)"
       help={<DialogHelpCard page="level-surveys" lines={[tr("Writes a new column; the source values stay as they are."), tr("Quantile matching assumes one population: it can erase real differences. Use it only without ties.")]} />} />
   );
 }

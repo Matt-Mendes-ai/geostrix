@@ -9,6 +9,8 @@ export const changedOf = (pairs) => pairs.filter(([, v, d]) => v !== d).map(([l]
 
 // summary: a heading in place of "Advanced" (the panes keep "Fine-tune…"); the closed fold adds " · N changed: A, B" to it
 export default function AdvancedFold({ changes = [], summary, children, ...rest }) {
-  const n = changes.length;
+  const n = changes.length, at = !n && typeof summary === "string" ? summary.indexOf(" (") : -1;
+  // TASKS.csv #5779 — "Fine-tune… (what it holds)": the list in brackets goes once the fold is open and what it holds is in sight (app.css)
+  if (at > 0) return <MoreFold data-advanced-fold="" data-advanced-changed={0} {...rest} summary={<>{summary.slice(0, at)}<span className="gs-fold-holds">{summary.slice(at)}</span></>}>{children}</MoreFold>;
   return <MoreFold data-advanced-fold="" data-advanced-changed={n} {...rest} summary={`${summary || tr("Advanced")}${n ? ` · ${tr("{n} changed", { n })}: ${changes.join(", ")}` : ""}`}>{children}</MoreFold>;
 }

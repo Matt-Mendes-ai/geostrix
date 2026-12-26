@@ -114,13 +114,13 @@ export default [
     id: "import-assays",
     area: "Geochem",
     title: "Import assays",
-    // TASKS.csv #3979 — the card (#3967's plan, section 8); #4349 / #4348 / #4453 / #4454 / #4455 (the manual review): the settings are the dialog's three steps, the
+    // TASKS.csv #3979 — the card (#3967's plan, section 8); #4349 / #4348 / #4453 / #4454 / #4455 (the manual review): the settings are the dialog's (one screen, #5779), the
     // picture is wide against long, the walk-through is assay_wide.csv on the six-hole project, and Calc. element and the two gridding tools have their own pages
     line: "Brings assays into Geochem, one value per element.",
     picture: { diagram: "assayFormats", alt: "The same assays as a wide table, a column per element, and a long table, a row per analyte; a blank cell and a negative one are marked." },
     cautions: ["A blank is not assayed, not zero."],
     instead: [{ text: "Collars, logs", to: "Drillhole data", page: "import-drillholes" }, { text: "Soils", to: "Surface samples", page: "import-surface-samples" }],
-    keys: ["Columns", "Elements", "Values"],
+    keys: ["Column mapping", "Elements", "Negative values"],
     tutorial: "import-your-files",
     summary: "Brings assay results into Geochem, one value per element per interval, keeping each element's unit and asking what blanks and negatives mean. After it, Calc. element makes a new element from a formula.",
     when: "When the assays are not in the project yet, or a new batch or element arrives. Load the drilling first, so each sample finds its hole.", needs: "A table with a hole id, from and to depths and one column per element (or one row per analyte). Each column's unit comes from its name; check it against the certificate.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
@@ -128,24 +128,24 @@ export default [
     more: "It does not convert between labs' units or set detection limits for you: it keeps the values as reported. A file dropped on Geochem goes by its name and columns: \"pxrf\" or \"xrf\" in the name is pXRF; x / y with no from / to is surface samples; anything else is assays. An .xlsx workbook is read from the sheet with the most element columns.",
     notFor: [],
     fields: [
-      { name: "Columns", gist: "wide or long", what: "Wide format has a column per element; Long format has a row per analyte. Then the columns that place each result: Hole ID, From, To and, if there is one, Sample ID.", more: "How to choose: One row per interval with Ag_ppm, Pb_pct… columns is wide. Map a Sample ID when there is one: check samples and QC links find their sample by it." },
+      { name: "Column mapping", gist: "wide, long", what: "Wide format has a column per element; Long format has a row per analyte. Then the columns that place each result: Hole ID, From, To and, if there is one, Sample ID.", more: "How to choose: One row per interval with Ag_ppm, Pb_pct… columns is wide. Map a Sample ID when there is one: check samples and QC links find their sample by it." },
       { name: "Elements", gist: "check units", what: "Each recognized column with its element and unit, read from the column name. Untick what you do not need.", more: "How to choose: Check every unit against the certificate: the unit is never guessed from the values." },
-      { name: "Values", gist: "negatives and blanks", what: "What a small negative value means: below detection (half the limit, flagged <) or not assayed. A blank cell is not assayed for that element, never zero.", more: "How to choose: Take it from the lab's certificate. Choose A real measured zero only when the lab reported zero." },
-      { name: "QC columns (optional)", what: "Sample type, parent sample, standard, certificate and method, kept for Geochem's QC charts.", more: "How to choose: Map them when the file has them." },
+      { name: "Negative values", gist: "and blanks", what: "Asked in the amber box. What a small negative value means: below detection (half the limit, flagged <) or not assayed. A blank cell is not assayed for that element, never zero.", more: "How to choose: Take it from the lab's certificate. Choose A real measured zero only when the lab reported zero." },
+      { name: "Fine-tune…", what: "Sample type, parent sample, standard and certificate, kept for Geochem's QC charts; which rows to import.", more: "How to choose: Map them when the file has them." },
     ],
     warnings: [
       { says: "No element columns recognized — add one manually below.", do: "Add the columns by symbol (Cu), or name them Cu_ppm in the file." },
       { says: "Tick or add at least one element to import.", do: "Tick the elements you want." },
-      { says: "What do these 3 negative value(s) mean? …", more: "… Assays can't be negative, so they are codes (-0.005; -100 in a column of 100 to 500).", do: "Choose below detection or not assayed." },
+      { says: "3 negative values mean…", more: "… Assays can't be negative, so they are codes (-0.005; -100 in a column of 100 to 500).", do: "Choose below detection or not assayed." },
     ],
     howto: { folded: true,
       sample: "the six-hole files",
       steps: [
         "In the project from Import drillhole data, press Geochem > Import > Assays.",
         "Pick assay_wide.csv, from the same sample_data folder.",
-        "On Columns, check Hole ID, From and To (it says Wide format, one column per element).",
-        "Press 2 (Elements): untick what you do not need and read each unit.",
-        "Press 3 (Values): read what it says about blanks, negatives and units, then press Import 13 elements.",
+        "Check Hole ID, From and To (it says Wide format: a column per element).",
+        "Under Elements, untick what you do not need and read each unit.",
+        "Read the amber box, if there is one: it asks about blanks, negatives and units. Then press Import 13 elements.",
         "A message says how many intervals and elements came in. In StrixViewer, turn Au on in the sidebar to see it on the holes.",
       ],
     },

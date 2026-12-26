@@ -13,7 +13,7 @@ const top = (q) => searchPages(q).map((r) => r.page.id);
 test("the five pages exist and are mapped from their dialogs' own titles", () => {
   for (const id of IDS) assert.ok(pageById(id), id);
   assert.equal(helpIdForPane("Move around the 3D view"), "view-basics"); for (const [t, id] of [["Colour and filter the holes", "colour-filter-holes"], ["Identify and Measure", "identify-measure"], ["Strip log", "strip-log"]]) assert.equal(helpIdForPane(t), id); /* #4342: the one page is four */ assert.equal(helpIdForPane("Downhole compositing"), "downhole-compositing");
-  assert.equal(helpIdForPane("Best-intercept report"), "best-intercepts"); assert.equal(helpIdForPane("Grade statistics"), "grade-statistics"); assert.equal(helpIdForPane("QAQC — lab quality control"), "qaqc");
+  assert.equal(helpIdForPane("Best-intercept report"), "best-intercepts"); assert.equal(helpIdForPane("Grade statistics"), "grade-statistics"); assert.equal(helpIdForPane("QAQC"), "qaqc");
   assert.equal(pageById("view-basics").area, "StrixViewer"); for (const id of IDS.slice(1)) assert.equal(pageById(id).area, "Geochem");
 });
 
@@ -38,7 +38,7 @@ test("the rules are the dialogs' own: the dilution rule, the coverage rule, the 
   assert.match(JSON.stringify(pageById("grade-statistics")), /NOT length-weighted: a 0\.3 m interval counts as much as a 3 m one/);
   // each page's field names are the dialogs' labels
   const comp = read("../src/components/CompositingModal.jsx"), best = read("../src/components/BestIntercepts.jsx");
-  for (const n of ["Composite length (m)", "Min coverage (%)", "Honour domain"]) { assert.ok(pageById("downhole-compositing").fields.some((f) => f.name === n), n); assert.ok(comp.includes(`tr("${n}")`), `dialog says ${n}`); }
+  for (const n of ["Length (m)", "Min coverage (%)", "Honour domain"]) { assert.ok(pageById("downhole-compositing").fields.some((f) => f.name === n), n); assert.ok(comp.includes(`tr("${n}")`), `dialog says ${n}`); }
   for (const n of ["Max internal dilution (m)", "Including at ≥"]) { assert.ok(pageById("best-intercepts").fields.some((f) => f.name === n), n); assert.ok(best.includes(`tr("${n}")`), `dialog says ${n}`); }
   // #4352: the other settings are said in the Filter the table / Grades / Output groups, each by the dialog's own label
   for (const n of ["Min length (m)", "Min grade × length", "Structure dip", "Show in", "Weight grades by", "Also show", "Hole contains"]) assert.ok(JSON.stringify(pageById("best-intercepts").fields).includes(n), `help names ${n}`);
@@ -52,7 +52,7 @@ test("no page picks numbers for the reader or names a backlog row", () => {
 test("wired: a ? in the four Geochem dialogs opens their pages", () => {
   for (const [f, id] of [["CompositingModal", "downhole-compositing"], ["BestIntercepts", "best-intercepts"], ["GradeStatistics", "grade-statistics"], ["QAQCPanel", "qaqc"]]) {
     const s = read(`../src/components/${f}.jsx`);
-    if (f === "GradeStatistics" || f === "QAQCPanel") { assert.ok(s.includes(`<DialogHelpCard page="${id}"`), f); continue; } // #4073 — a StepDialog's "?" card, with its More link to the page
+    if (f !== "BestIntercepts") { assert.ok(s.includes(`<DialogHelpCard page="${id}"`), f); continue; } // #4073 — a StepDialog's "?" card, with its More link to the page
     assert.ok(s.includes(`onClick={() => openHelp("${id}")}`), f); assert.match(s, /import \{ openHelp \} from "\.\.\/lib\/help\.js"/);
   }
 });

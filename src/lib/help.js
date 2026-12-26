@@ -95,7 +95,7 @@ export const PANE_HELP = {
   "Downhole compositing": "downhole-compositing",
   "Best-intercept report": "best-intercepts", "Best intercepts": "best-intercepts", // TASKS.csv #3687 — the dialog and its page are both Best intercepts
   "Grade statistics": "grade-statistics",
-  "QAQC — lab quality control": "qaqc",
+  "QAQC": "qaqc",
   "Level surveys": "level-surveys", // TASKS.csv #4088
   "Import surface samples": "import-surface-samples", // TASKS.csv #4466
   "Calculated element": "calc-element", // TASKS.csv #4348

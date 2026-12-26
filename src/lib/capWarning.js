@@ -29,12 +29,14 @@ export function capAboveZone(samples, cap, { gapM = 10, share = 0.6 } = {}) {
 }
 
 // pct: the share of the metal the cap removes; zone: capAboveZone() or null (surface samples) -> the warning, or "" below CAP_WARN_PCT
-export function capWarningText(pct, zone = null) {
+// short (#5779): for a line that already says how much the cap removes
+export function capWarningText(pct, zone = null, { short = false } = {}) {
   if (!(pct > CAP_WARN_PCT)) return "";
-  const head = tr("This cap removes {pct}% of the metal, more than a cap on scattered outliers usually does.", { pct: pct.toFixed(1) });
+  if (short && !(zone?.coherent && zone.top)) return tr("More than scattered outliers usually hold: check for a separate population.");
+  const head = short ? "" : tr("This cap removes {pct}% of the metal, more than a cap on scattered outliers usually does.", { pct: pct.toFixed(1) });
   if (zone?.coherent && zone.top) {
     const m = (v) => (Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(1));
-    return `${head} ${tr("The values above it form a coherent zone ({hole} {from}–{to} m, {k} of {n} samples), not scattered outliers. Domain the mineralized zone and cap within it.", { hole: zone.top.hole, from: m(zone.top.from), to: m(zone.top.to), k: zone.inTop, n: zone.above })}`;
+    return `${head && `${head} `}${tr("The values above it form a coherent zone ({hole} {from}–{to} m, {k} of {n} samples), not scattered outliers. Domain the mineralized zone and cap within it.", { hole: zone.top.hole, from: m(zone.top.from), to: m(zone.top.to), k: zone.inTop, n: zone.above })}`;
   }
   return `${head} ${tr("Check on the log-probability plot whether the values above it are a separate population; if so, domain it first and cap within it.")}`;
 }

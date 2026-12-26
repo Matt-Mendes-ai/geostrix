@@ -5,7 +5,7 @@ import React from "react";
 import { t as tr } from "../lib/i18n.js";
 import { colors, fontSizes } from "../lib/theme.js";
 
-const W = 300, H = 230, PL = 44, PB = 34, PR = 10, PT = 10;
+const W = 440, H = 300, PL = 52, PB = 40, PR = 8, PT = 8; // #5779: larger, its key beside it
 const fmt = (v) => (v >= 100 ? Math.round(v).toLocaleString() : v >= 1 ? String(+v.toPrecision(3)) : String(+v.toPrecision(2)));
 
 export default function TieScatterPlot({ data, reference, survey, unit }) {
@@ -14,32 +14,34 @@ export default function TieScatterPlot({ data, reference, survey, unit }) {
   const ticks = [];
   for (let d = Math.ceil(lo); d <= Math.floor(hi); d++) ticks.push(d);
   if (ticks.length < 2) ticks.splice(0, ticks.length, lo + (hi - lo) * 0.25, lo + (hi - lo) * 0.75);
-  const line = (f, key, stroke, dash) => <line key={key} x1={X(lo)} y1={Y(f(lo))} x2={X(hi)} y2={Y(f(hi))} stroke={stroke} strokeWidth={1.4} strokeDasharray={dash} />;
+  const line = (f, key, stroke, dash) => <line key={key} x1={X(lo)} y1={Y(f(lo))} x2={X(hi)} y2={Y(f(hi))} stroke={stroke} strokeWidth={1.6} strokeDasharray={dash} />;
   const down = data.points.filter((p) => p.down).length;
+  const row = (colour, style, text) => <div><span style={{ display: "inline-block", width: 20, borderTop: `2px ${style} ${colour}`, verticalAlign: "middle", marginInlineEnd: 7 }} />{text}</div>;
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={tr("Tie scatter: the survey's value against the reference's at each tie site")} style={{ flexShrink: 0, background: colors.bg || "#ffffff" }}>
         <defs><clipPath id="tie-clip"><rect x={PL} y={PT} width={W - PL - PR} height={H - PB - PT} /></clipPath></defs>
-        <rect x={PL} y={PT} width={W - PL - PR} height={H - PB - PT} fill="none" stroke={colors.border || "#c9ced4"} />
+        <rect x={PL} y={PT} width={W - PL - PR} height={H - PB - PT} fill="#fbfbfc" stroke={colors.border || "#c9ced4"} />
         {ticks.map((d) => <g key={d}>
-          <text x={X(d)} y={H - PB + 13} textAnchor="middle" fontSize={fontSizes.xs} fill={colors.textMuted || "#65717e"}>{fmt(10 ** d)}</text>
-          <text x={PL - 4} y={Y(d) + 3} textAnchor="end" fontSize={fontSizes.xs} fill={colors.textMuted || "#65717e"}>{fmt(10 ** d)}</text>
+          <line x1={X(d)} x2={X(d)} y1={PT} y2={H - PB} stroke="#e6e8eb" /><line x1={PL} x2={W - PR} y1={Y(d)} y2={Y(d)} stroke="#e6e8eb" />
+          <text x={X(d)} y={H - PB + 15} textAnchor="middle" fontSize={fontSizes.base} fill={colors.textMuted || "#65717e"}>{fmt(10 ** d)}</text>
+          <text x={PL - 5} y={Y(d) + 4} textAnchor="end" fontSize={fontSizes.base} fill={colors.textMuted || "#65717e"}>{fmt(10 ** d)}</text>
         </g>)}
-        <text x={(PL + W - PR) / 2} y={H - 4} textAnchor="middle" fontSize={fontSizes.xs} fill={colors.textSecondary || "#55606e"}>{tr("{s} ({u})", { s: survey, u: unit })}</text>
-        <text x={10} y={(PT + H - PB) / 2} textAnchor="middle" fontSize={fontSizes.xs} fill={colors.textSecondary || "#55606e"} transform={`rotate(-90 10 ${(PT + H - PB) / 2})`}>{tr("{s} ({u})", { s: reference, u: unit })}</text>
+        <text x={(PL + W - PR) / 2} y={H - 6} textAnchor="middle" fontSize={fontSizes.base} fill={colors.textSecondary || "#55606e"}>{tr("{s} ({u})", { s: survey, u: unit })}</text>
+        <text x={12} y={(PT + H - PB) / 2} textAnchor="middle" fontSize={fontSizes.base} fill={colors.textSecondary || "#55606e"} transform={`rotate(-90 12 ${(PT + H - PB) / 2})`}>{tr("{s} ({u})", { s: reference, u: unit })}</text>
         <g clipPath="url(#tie-clip)">
           {line((v) => v, "one", "#9aa3ad", "4 3")}
           {data.median != null && line((v) => v + data.median, "med", "#0072B2")}
           {data.huber && line((v) => data.huber.a + data.huber.b * v, "hub", "#D55E00", "6 2")}
-          {data.points.map((p, i) => <circle key={i} cx={X(p.x)} cy={Y(p.y)} r={2.6} fill={p.down ? "none" : "#2a3444"} stroke="#2a3444" strokeWidth={0.9} />)}
+          {data.points.map((p, i) => <circle key={i} cx={X(p.x)} cy={Y(p.y)} r={3.4} fill={p.down ? "none" : "#2a3444"} stroke="#2a3444" strokeWidth={0.9} />)}
         </g>
       </svg>
-      <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.6, maxWidth: 260 }}>
-        <div><span style={{ display: "inline-block", width: 18, borderTop: "2px dashed #9aa3ad", verticalAlign: "middle", marginRight: 6 }} />{tr("1:1 (no difference)")}</div>
-        {data.median != null && <div><span style={{ display: "inline-block", width: 18, borderTop: "2px solid #0072B2", verticalAlign: "middle", marginRight: 6 }} />{tr("Median ratio (the tie level)")}</div>}
-        {data.huber && <div><span style={{ display: "inline-block", width: 18, borderTop: "2px dashed #D55E00", verticalAlign: "middle", marginRight: 6 }} />{tr("Huber line (the regression level)")}</div>}
-        {data.huber && down > 0 && <div>{tr("Hollow: {n} tie(s) the Huber line gives less weight.", { n: down })}</div>}
-        <div style={{ color: "var(--color-text-muted)", marginTop: 4 }}>{tr("Ties that scatter widely, or a line that bends away from the points at either end, mean the level should not be trusted there.")}</div>
+      <div data-tie-key="" style={{ flex: "1 1 200px", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.7 }}>
+        {row("#9aa3ad", "dashed", tr("1:1 (no difference)"))}
+        {data.median != null && row("#0072B2", "solid", tr("Median ratio"))}
+        {data.huber && row("#D55E00", "dashed", tr("Huber line"))}
+        {data.huber && down > 0 && <div>○ {tr("{n} tie(s) weigh less in the line", { n: down })}</div>}
+        <div style={{ color: "var(--color-text-muted)", marginTop: 8, lineHeight: 1.45 }}>{tr("Widely scattered ties, or a line that bends away at either end: do not trust the level there.")}</div>
       </div>
     </div>
   );

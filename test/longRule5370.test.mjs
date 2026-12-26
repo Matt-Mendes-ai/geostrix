@@ -64,5 +64,5 @@ test("#5370 the dialog's route uses the rule, and has a flag column to choose", 
   assert.match(geochem, /pickCols = \{ value: mapping\.value, flag: mapping\.flag \?\? named\?\.flag, method: mapping\.method \|\| named\?\.method \}/);
   assert.match(geochem, /pickLongCells\(picked, pickCols, .*negativeMode,/);
   assert.match(geochem, /flag: detectLongAssay\(headers\)\?\.flag \|\| ""/);
-  assert.match(read("src/components/AssayImportModal.jsx"), /setMapping\("flag", e\.target\.value\)/);
+  assert.match(read("src/components/AssayImportModal.jsx"), /setMapping\("flag", v\)/);
 });

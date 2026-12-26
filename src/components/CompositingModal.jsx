@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { openHelp } from "../lib/help.js"; // TASKS.csv #3578
 import { stampedCsv } from "../lib/csvStampPref.js"; // TASKS.csv #3614
 import CsvStampToggle from "./CsvStampToggle.jsx";
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3513
-import { Download } from "./icons.js";
 import { preferredElement, rememberElement } from "../lib/preferredElement.js"; // TASKS.csv #1678
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — the project's lead commodity
 import { customDomainOptions, isCategoricalLayer, attributeDomainOptions, attributeDomainLabel } from "../lib/customDomains.js"; // TASKS.csv #1678; #1515; attributes: #2504
@@ -13,7 +11,7 @@ import { compositeSet, compositeLayerRows, compositeSetCsvRows, weightingStampLi
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3682
 import { densityLookup, densityReadingNote } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { spreadFormat } from "../lib/interceptTable.js"; // TASKS.csv #3579 — one number of decimals per column
-import CapAuditHint from "./CapAuditHint.jsx"; // TASKS.csv #533
+import { useCapAudit } from "./CapAuditHint.jsx"; // TASKS.csv #533
 import { excludeQAQC, labAssays, classifyQAQCRow } from "../lib/qaqc.js"; // classifyQAQCRow: #1801
 import { commonestSampleLength, lengthText } from "../lib/sampleLength.js"; // TASKS.csv #1801
 import { stampLines, ASSAY_READING_RULES, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #404
@@ -24,11 +22,12 @@ import { version as APP_VERSION } from "../../package.json";
 import { useVirtualRows } from "../lib/useVirtualRows.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
-import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
+import DialogHelpCard from "./DialogHelpCard.jsx";
+import { Field, MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5779
 import { LAYER_META, lithoLabel, CODED_INTERVAL_KEYS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
 import { feetHolesNote, FEET_HOLES_FILE } from "../lib/metresBlock.js"; // TASKS.csv #5753
-import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
+import { t as tr, fmtNum } from "../lib/i18n.js"; // TASKS.csv #786
 import { rememberCompositing, compositingToSave } from "../lib/lastCompositing.js"; // TASKS.csv #2224 — these settings, offered by Estimation and the grade shell
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -79,7 +78,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
   const [weightBy, setWeightBy] = useState("length");
   const [shortEnd, setShortEnd] = useState("keep");
   const [minEnd, setMinEnd] = useState(1);
-  const [kept, setKept] = useState(null); // the text under 'Keep in the project'
+  const [kept, setKept] = useState(null); // the text after 'Keep as a layer'
 
   // TASKS.csv #5145 (audit 40, GS-482) — the cap is kept in the STORED unit, for the element it was typed for: the box shows it in the unit shown (a change of the display unit converts it
   // instead of reading the typed number in the new unit) and a change of element clears it (a 0.5 typed for Cu in % was 0.0005 ppm for an element shown in ppb)
@@ -131,7 +130,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
   // the user it happened rather than quietly fixing their data underneath them, and separately flag
   // same-interval rows with DIFFERENT results, which compositing deliberately does not resolve.
   const dupInfo = useMemo(() => countDuplicateAssayIntervals(compAssays), [compAssays]);
-  const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(results.length, RESULT_ROW_H, { containerHeight: 380 });
+  const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(results.length, RESULT_ROW_H, { containerHeight: 900 });
 
   const domainLabel = (v) => (domainKey === "litho" ? lithoLabel(v) : v);
 
@@ -147,8 +146,8 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
     setCustomLayers((p) => [...p, { id: newCustomLayerId(), name: p.some((c) => c.name === name) ? `${name} (${p.filter((c) => String(c.name).startsWith(name)).length + 1})` : name, rows, unit: unit, notes, fieldUnits, valueField: symbol }]);
     // TASKS.csv #3700 (4) — the windows the first element did not keep are in the table and not in the layer: said, with how many
     const left = results.length - rows.length;
-    setKept(tr("Added the layer \"{name}\": {n} composites. Colour it in the layer's style; Estimation, Grade shell, Geochem X-Y and Statistics can read it.", { name, n: rows.length.toLocaleString() })
-      + (left > 0 ? " " + tr("{k} composite(s) have no {symbol} grade (only another element's): they are in the table and the CSV, not in this layer.", { k: left.toLocaleString(), symbol }) : ""));
+    setKept(tr("Added the layer \"{name}\": {n} composites.", { name, n: rows.length.toLocaleString() })
+      + (left > 0 ? " " + tr("{k} composite(s) with no {symbol} grade are in the table and the CSV, not in this layer.", { k: left.toLocaleString(), symbol }) : ""));
   };
 
   const exportCSV = () => {
@@ -176,161 +175,143 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
     saveFile({ suggestedName: `composites_${symbol}_${length}m.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(rows), stamp) /* TASKS.csv #3614 — the # lines only when asked */, note });
   };
 
-  // TASKS.csv #4073 — the dialog as steps on the shared StepDialog (Data, Rules, Result): what to composite, how, then the composites in a table with Export as the one gold primary.
-  const [stepAt, setStepAt] = useState(0);
-  const col = { display: "flex", flexDirection: "column", gap: 12, width: "100%" };
-  const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
-  const helpCard = (
-    <details open>
-      <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
-<div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 2 }}>{tr("Fixed-length composites, breaking at domain boundaries — {assays} raw intervals loaded.{v}", { assays: assays.length, v: qaqcExcludedCount > 0 && !includeQAQC ? tr(" {qaqcExcludedCount} QC sample(s) (standards/blanks/duplicates) excluded.", { qaqcExcludedCount }) : "" })}
-            {pxrfLeft > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr("{n} pXRF reading(s) left out: the grades here come from lab assays only.", { n: pxrfLeft })}</div>}{/* #1673 */}
-            {/* TASKS.csv #3724 (j) — the dialog says which holes it takes: every hole with a lab assay, whatever is checked in the 3D View */}
-<div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 2 }}>{tr("Takes every hole with lab assays: {h} hole(s), {n} assay interval(s), whatever is checked in StrixViewer.", { h: new Set(assays.map((a) => a.hole_id)).size.toLocaleString(), n: assays.length.toLocaleString() })}</div>
-            </div>
-      <button data-btn-own="" type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} data-dialog-help-page="downhole-compositing" onClick={() => openHelp("downhole-compositing")} aria-label={tr("Help: {name}", { name: tr("Downhole compositing") })} title={tr("Help for this tool (F1, works offline)")}>{tr("Help")}</button>{/* TASKS.csv #3578 — the help page of this dialog */}
-    </details>
+  // TASKS.csv #5779 — one window, as Matt approved: the choices in a row, the elements, what was left out, the counts, the rarely changed choices folded, then the table in all the
+  // height there is. A change is worked out and shown at once.
+  const cap = useCapAudit({ assays: compAssays, symbol, unit, unitLabel: unitL /* #2192: g/t beside the g/t field */, elementUnits, capValue: capStored, toShown: sh /* #3475 */, onSetCap: (v) => setCapStored(fromDisplay(Number(sh(v).toPrecision(4)), unit, shownUnit)) });
+  const holesN = useMemo(() => new Set(compAssays.map((a) => a.hole_id)).size, [compAssays]);
+  const others = symbols.filter((s) => s !== symbol), long = symbols.length - 1 > 16;
+  const chip = (name, value) => <span className="ge-stat">{name} <b>{value}</b></span>;
+  const count = (n) => fmtNum(n || 0), left = { color: "var(--color-warn-text)" };
+  const changed = changedOf([["Min coverage (%)", minCoverage, 0.5], ["Short end piece", shortEnd, "keep"], ...(shortEnd !== "keep" ? [["when under (m)", minEnd, 1]] : []), ["Weight grades by", weightBy, "length"], ["Include QC samples", includeQAQC, false], ...(cap?.minPcts ? [["Cap percentiles of", cap.over, "mineralised"]] : [])]);
+  const fineTune = (
+    <AdvancedFold data-fine-tune="compositing" style={{ marginBottom: 0 }} changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… (coverage, short end piece, weighting, QC samples, metal at risk)")}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={row}>
+          <Field label={tr("Min coverage (%)")} title={`${tr("Minimum fraction of a composite interval that must actually be covered by real assay data (vs. missing/lost core) for it to be reported.")} ${tr("50 is the tool's starting value")}` /* #3579 */}><NumberInput step="1" min="0" max="100" value={Math.round(minCoverage * 100)} onChange={(v) => setMinCoverage(Math.max(0, Math.min(100, v ?? 0)) / 100)} style={{ ...inp, width: 90 }} /></Field>
+          <Field label={tr("Short end piece")} title={tr("The short piece at the end of a hole or domain interval: keep it, add it to the composite above, or leave it out.")}>
+            <select value={shortEnd} onChange={(e) => setShortEnd(e.target.value)} style={{ ...inp, width: 190 }} aria-label={tr("Short end piece")}>
+              <option value="keep">{tr("Keep")}</option>
+              <option value="merge">{tr("Add to the composite above")}</option>
+              <option value="drop">{tr("Drop")}</option>
+            </select>
+          </Field>
+          {shortEnd !== "keep" && <Field label={tr("when under (m)")}><NumberInput min="0" value={minEnd} onChange={(v) => setMinEnd(Math.max(0, v ?? 0))} style={{ ...inp, width: 90 }} /></Field>}
+          <Field label={tr("Weight grades by")} title={density ? `${tr("Average a composite's grade by metres, or by metres × each sample's density (the Specific gravity layer). A sample with no density takes the mean density of the others.")} ${densityReadingNote()}` : tr("Length × density needs a Specific gravity layer.")}>
+            <select value={weightBy} onChange={(e) => setWeightBy(e.target.value)} style={{ ...inp, width: 150 }} aria-label={tr("Weight grades by")}>
+              <option value="length">{tr("Length")}</option>
+              <option value="density" disabled={!density}>{tr("Length × density")}</option>
+            </select>
+          </Field>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, paddingBottom: 7, cursor: "pointer" }} title={tr("Standards, blanks and duplicates (found by hole_id) are left out, so they cannot be composited into a resource-estimation input. Tick to include them.")}>
+            <input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{tr("Include QC samples")}</label>
+        </div>
+        {(cap?.percentiles || cap?.risk) && <div data-cap-choices="" style={{ display: "flex", flexWrap: "wrap", gap: "8px 14px", alignItems: "flex-start", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 10px" }}>
+          {cap.percentiles && <label style={{ display: "flex", gap: 10, alignItems: "center" }}>{tr("Cap percentiles of")}{cap.percentiles}</label>}
+          {cap.risk && <div style={{ minWidth: 0, maxWidth: "100%", paddingTop: 5 }}>{cap.risk}</div>}
+        </div>}
+      </div>
+    </AdvancedFold>
   );
-  const steps = [
-    { key: "data", label: tr("Data"), primary: { label: tr("Next: rules") }, render: () => (
-      <div style={col}>
-          {(dupInfo.exactDuplicates > 0 || dupInfo.conflictingIntervals > 0) && (
-            <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.5, padding: "7px 9px", background: "#fdf6e6", border: "1px solid #e2c98a", borderRadius: 5, color: "#6b5a2a" }}>
-              {dupInfo.exactDuplicates > 0 && (
-                <div>{tr(dupInfo.exactDuplicates === 1 ? "{n} exact-duplicate raw interval (same hole, from/to and results: a double import) was counted once, not twice. Fix it at the source; Data QC lists them all." : "{n} exact-duplicate raw intervals (same hole, from/to and results: double imports) were counted once, not twice. Fix them at the source; Data QC lists them all.", { n: dupInfo.exactDuplicates })}</div>
-              )}
-              {dupInfo.conflictingIntervals > 0 && (
-                <div style={{ marginTop: dupInfo.exactDuplicates > 0 ? 5 : 0 }}>{tr(dupInfo.conflictingIntervals === 1 ? "{n} interval appears more than once with DIFFERENT results (a re-assay or a mislabelled sample). Resolve it in the source data before estimating; here each such metre counts once, at the MEAN of its results (conflict_m in the CSV)." : "{n} intervals appear more than once with DIFFERENT results (a re-assay or a mislabelled sample). Resolve them in the source data before estimating; here each such metre counts once, at the MEAN of its results (conflict_m in the CSV).", { n: dupInfo.conflictingIntervals })}</div>
-              )}
-            </div>
-          )}
-          {qaqcExcludedCount > 0 && (
-            <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }} title={tr("Standards, blanks and duplicates (found by hole_id) are left out, so they cannot be composited into a resource-estimation input. Tick to include them.")}>
-              <input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{tr("Include QC samples (standards/blanks/duplicates) in this report")}</label>
-          )}
-        <div style={row}>
-            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { setSymbol(e.target.value); setCapStored(null); /* #5145 */ }} style={inp}>
-                {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
-              </select>
-            </label>
-        </div>
-          {symbols.length > 1 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("Composite these elements in the same run, on the same windows: one table with each element's grade and coverage, and the density.")}>
-            <span>{tr("Also composite:")}</span>
-            {/* TASKS.csv #3745 — every element can be ticked: up to ALSO_MAX other elements as boxes, above that the ticked ones as boxes and the rest in an 'Add an element' list
-                (the first 16 were the only ones offered: Pb, Zn, S and Sb could not be composited beside gold on a 34-element suite) */}
-            {(symbols.length - 1 > 16 ? extraSyms.filter((s) => s !== symbol && symbols.includes(s)) : symbols.filter((s) => s !== symbol)).map((s) => <label key={s} style={{ display: "flex", alignItems: "center", gap: 3, cursor: "pointer" }}><input type="checkbox" checked={extraSyms.includes(s)} onChange={() => setExtraSyms((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]))} />{s}</label>)}
-            {symbols.length - 1 > 16 && (
-              <select aria-label={tr("Add an element")} value="" onChange={(e) => { if (e.target.value) setExtraSyms((p) => (p.includes(e.target.value) ? p : [...p, e.target.value])); }} style={{ fontSize: "var(--font-size-sm)", padding: "3px 4px" }}>
-                <option value="">{tr("Add an element… ({n} more)", { n: symbols.filter((s) => s !== symbol && !extraSyms.includes(s)).length })}</option>
-                {symbols.filter((s) => s !== symbol && !extraSyms.includes(s)).map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            )}
-          </div>}{/* #3567 */}
-      </div>) },
-    { key: "rules", label: tr("Rules"), primary: { label: tr("Next: result") }, render: () => (
-      <div style={col}>
-        <div style={row}>
-            <label style={fieldLabel}>{tr("Composite length (m)")}<NumberInput min="0.1" value={length} onChange={(v) => setLength(Math.max(0.1, v ?? 2))} style={inp} />
-              {usual && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("{length}: the commonest sample length ({pct} % of the samples)", { length: lengthText(usual.length), pct: Math.round(usual.share * 100) })}</span>}{/* #1801 */}
-            </label>
-            <label style={fieldLabel} title={tr("Honour a domain layer's boundaries: no composite straddles a change in its value, even if that makes it shorter than the target length.")}>{tr("Honour domain")}<select value={domainKey} onChange={(e) => setDomainKey(e.target.value)} style={inp}>
-                <option value="">{tr("— none —")}</option>
-                {domainOptions.map((k) => <option key={k} value={k}>{LAYER_META[k].label}</option>)}
-                {customDomains.map((d) => <option key={d.key} value={d.key}>{d.attribute || d.grouped ? attributeDomainLabel(d, tr) : d.label}</option>)}{/* #1678; attributes: #2504 */}
-              </select>
-            </label>
-            <label style={fieldLabel} title={tr("Cap any single raw sample's grade at this value before it's folded into a composite average — applied per-sample, before compositing, matching standard practice.")}>{tr("High-grade cap ({unit})", { unit: unitL })}<NumberInput allowEmpty min="0" placeholder={tr("none")} value={capValue} onChange={(v) => setCapStored(v == null ? null : fromDisplay(v, unit, shownUnit))} style={inp} />
-            </label>
-            <div style={{ gridColumn: "1 / -1", flexBasis: "100%" }}>
-              <CapAuditHint assays={compAssays} symbol={symbol} unit={unit} unitLabel={unitL} /* #2192: g/t beside the g/t field */ elementUnits={elementUnits} capValue={capStored} toShown={sh} /* #3475 */ onSetCap={(v) => setCapStored(fromDisplay(Number(sh(v).toPrecision(4)), unit, shownUnit))} />
-            </div>
-        </div>
-      </div>),
-      advanced: (<AdvancedFold changes={changedOf([["Min coverage (%)", minCoverage, 0.5], ["Weight grades by", weightBy, "length"], ["Short end piece", shortEnd, "keep"], ...(shortEnd !== "keep" ? [["when under (m)", minEnd, 1]] : [])]) }>{/* TASKS.csv #5214 — was the Fine-tune fold */}
-          <div style={row}>
-            <label style={fieldLabel} title={tr("Minimum fraction of a composite interval that must actually be covered by real assay data (vs. missing/lost core) for it to be reported.")}>{tr("Min coverage (%)")}<NumberInput step="1" min="0" max="100" value={Math.round(minCoverage * 100)} onChange={(v) => setMinCoverage(Math.max(0, Math.min(100, v ?? 0)) / 100)} style={inp} />
-              {Math.round(minCoverage * 100) === 50 && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("50 is the tool's starting value")}</span>}{/* #3579 */}
-            </label>
-            {density && <label style={fieldLabel} title={`${tr("Average a composite's grade by metres, or by metres × each sample's density (the Specific gravity layer). A sample with no density takes the mean density of the others.")} ${densityReadingNote()}`}>{tr("Weight grades by")}
-              <select value={weightBy} onChange={(e) => setWeightBy(e.target.value)} style={inp} aria-label={tr("Weight grades by")}>
-                <option value="length">{tr("Length")}</option>
-                <option value="density">{tr("Length × density")}</option>
-              </select>
-            </label>}
-            <label style={fieldLabel} title={tr("The short piece at the end of a hole or domain interval: keep it, add it to the composite above, or leave it out.")}>{tr("Short end piece")}
-              <select value={shortEnd} onChange={(e) => setShortEnd(e.target.value)} style={inp} aria-label={tr("Short end piece")}>
-                <option value="keep">{tr("Keep")}</option>
-                <option value="merge">{tr("Add to the composite above")}</option>
-                <option value="drop">{tr("Drop")}</option>
-              </select>
-            </label>
-            {shortEnd !== "keep" && <label style={fieldLabel}>{tr("when under (m)")}<NumberInput min="0" value={minEnd} onChange={(v) => setMinEnd(Math.max(0, v ?? 0))} style={{ ...inp, width: 80 }} /></label>}
-          </div>
-        </AdvancedFold>) },
-    { key: "result", label: tr("Result"), primary: { label: <><Download size={14} /> {tr("Export composites (CSV)")}</>, onClick: exportCSV, disabled: results.length === 0 }, render: () => (
-      <div style={col}>
-          {symbols.length === 0 ? (
-            <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No assay elements loaded — import assays first.")}</div>
-          ) : results.length === 0 ? (
-            <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No composites meet these criteria — try a lower minimum coverage.")}</div>
-          ) : (
-            <div ref={scrollRef} onScroll={onScroll} style={{ overflow: "auto", maxHeight: 380 }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
-                <thead>
-                  <tr style={{ position: "sticky", top: 0, background: "var(--color-bg)" }}>
-                    <th style={th}>{tr("Hole")}</th>
-                    <th style={th}>{tr("From")}</th>
-                    <th style={th}>{tr("To")}</th>
-                    <th style={th}>{tr("Length (m)")}</th>
-                    <th style={th}>{weightedOn ? tr("Avg {symbol} ({unit}, by length × density)", { symbol, unit: unitL }) : tr("Avg {symbol} ({unit})", { symbol, unit: unitL })}</th>
-                    <th style={th}>{tr("Coverage")}</th>
-                    {syms.slice(1).map((s) => <React.Fragment key={s}><th style={th}>{tr("Avg {symbol} ({unit})", { symbol: s, unit: gradeUnitLabel(s, elementUnits[s] || "ppm") })}</th><th style={th}>{tr("{symbol} coverage", { symbol: s })}</th></React.Fragment>)}
-                    {density && <th style={th} title={tr("The Specific gravity layer's density over the composite, length-weighted")}>{tr("Density (t/m³)")}</th>}
-                    {domainKey && <th style={th}>{domainMeta.label}</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {topPad > 0 && <tr style={{ height: topPad }}><td colSpan={5 + (syms.length - 1) * 2 + (density ? 1 : 0) + (domainKey ? 1 : 0)} style={{ padding: 0, border: "none" }} /></tr>}
-                  {results.slice(startIndex, endIndex).map((r, i) => (
-                    <tr key={startIndex + i} style={{ borderBottom: "1px solid var(--color-hover-bg)", height: RESULT_ROW_H, boxSizing: "border-box" }}>
-                      <td style={td}>{r.hole_id}</td>
-                      <td style={td}>{r.from.toFixed(2)}</td>
-                      <td style={td}>{r.to.toFixed(2)}</td>
-                      <td style={td}>{r.length.toFixed(2)}</td>
-                      <td style={{ ...td, fontWeight: 600, color: "var(--color-text)" }}>{r.avgGrade == null ? "—" : fmt[symbol](sh(r.avgGrade))}</td>
-                      <td style={{ ...td, color: r.coverage != null && r.coverage < 0.99 ? "#c9863d" : "var(--color-text-strong)" }}>{r.coverage == null ? "—" : `${(r.coverage * 100).toFixed(0)}%`}</td>
-                      {syms.slice(1).map((s) => { const v = r.values[s]; return <React.Fragment key={s}><td style={td}>{v ? fmt[s](v.grade) : "—"}</td><td style={{ ...td, color: v && v.coverage < 0.99 ? "#c9863d" : "var(--color-text-strong)" }}>{v ? `${(v.coverage * 100).toFixed(0)}%` : "—"}</td></React.Fragment>; })}
-                      {density && <td style={td}>{r.density == null ? "—" : fmtDensity(r.density)}</td>}
-                      {domainKey && <td style={td}>{r.domain != null ? domainLabel(r.domain) : "—"}</td>}
-                    </tr>
-                  ))}
-                  {bottomPad > 0 && <tr style={{ height: bottomPad }}><td colSpan={5 + (syms.length - 1) * 2 + (density ? 1 : 0) + (domainKey ? 1 : 0)} style={{ padding: 0, border: "none" }} /></tr>}
-                </tbody>
-              </table>
-            </div>
-          )}
-        <CautionFold>
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.5 }}>
-            {tr(chips ? "{results} composite(s) from {assays} raw intervals, stepped at the length above from each hole's first sampled depth; a domain boundary or the hole's end can shorten one. Below 100% coverage, part falls in unsampled chips: the grade is the length-weighted average of what IS sampled, not diluted toward zero." : "{results} composite(s) from {assays} raw intervals, stepped at the length above from each hole's first sampled depth; a domain boundary or the hole's end can shorten one. Below 100% coverage, part falls in unsampled core: the grade is the length-weighted average of what IS sampled, not diluted toward zero.", { results: results.length, assays: assays.length })}</div>
-
-          {results.length > 0 && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{/* TASKS.csv #3575 / #3562 / #3567 — what was done, counted */}
-            {(cs.perElement?.[symbol]?.underCovered || 0) > 0 && <div>{tr("{n} window(s) that held some {symbol} sample were left out for being under {pct} % covered.", { n: cs.perElement[symbol].underCovered.toLocaleString(), symbol, pct: Math.round(minCoverage * 100) })}</div>}
-            {shortCount > 0 && <div>{shortEnd === "keep" ? tr("{n} composite(s) are shorter than {len} m (the last piece of a hole or domain interval); 'Short end piece' can add them to the composite above or drop them.", { n: shortCount.toLocaleString(), len: length }) : tr("{n} composite(s) are shorter than {len} m (a piece that was not under {min} m, or a whole domain interval).", { n: shortCount.toLocaleString(), len: length, min: minEnd })}</div>}
-            {(cs.shortEndsMerged || 0) > 0 && <div>{tr("{n} short end piece(s) were added to the composite above.", { n: cs.shortEndsMerged.toLocaleString() })}</div>}
-            {(cs.shortEndsDropped || 0) > 0 && <div>{tr("{n} short end piece(s) were dropped.", { n: cs.shortEndsDropped.toLocaleString() })}</div>}
-            {weightedOn && <div>{tr("Grades are weighted by length × density (the project's Specific gravity layer).")}</div>}
-            {density && noDensityN > 0 && <div>{tr("{n} composite(s) have no density reading.", { n: noDensityN.toLocaleString() })}</div>}
-          </div>}
-        </CautionFold>
-          <CsvStampToggle />{/* TASKS.csv #3614 */}
-          <button onClick={keepAsLayer} disabled={results.length === 0 || typeof setCustomLayers !== "function"} title={tr("Add these composites as a numeric layer: StrixViewer colours it by any field, and Estimation, Grade shell, Geochem X-Y and Statistics read it.")} className="gs-btn" style={{ alignSelf: "flex-start", padding: "7px 14px", opacity: results.length === 0 ? 0.5 : 1 }}>{tr("Keep as a layer in the project")}</button>{/* #3567 */}
-          {kept && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{kept}</div>}
-      </div>) },
+  const heads = [
+    [tr("Hole"), 1], [tr("From (m)")], [tr("To (m)")], [tr("Length (m)")],
+    ...syms.flatMap((s) => [[`${s} (${s === symbol ? unitL : gradeUnitLabel(s, elementUnits[s] || "ppm")})`], [tr("{symbol} coverage", { symbol: s })]]),
+    ...(density ? [[tr("Density (t/m³)"), 0, tr("The Specific gravity layer's density over the composite, length-weighted")]] : []), ...(domainKey ? [[domainMeta.label, 1]] : []),
   ];
-  return <StepDialog title={tr("Downhole compositing")} width="min(1300px, 96vw)" onClose={onClose} steps={steps} at={stepAt} onAt={setStepAt} help={helpCard} />;
+  const pct = (c) => <td style={{ ...num, color: c != null && c < 0.99 ? "#c9863d" : "var(--color-text-strong)" }}>{c == null ? "—" : `${(c * 100).toFixed(0)} %`}</td>;
+  const spacer = (h) => h > 0 && <tr style={{ height: h }}><td colSpan={heads.length} style={{ padding: 0, border: "none" }} /></tr>;
+  const table = symbols.length === 0 ? <div style={{ padding: 8 }}>{tr("No assay elements loaded — import assays first.")}</div>
+    : results.length === 0 ? <div style={{ padding: 8 }}>{tr("No composites meet these criteria — try a lower minimum coverage.")}</div> : null;
+  const tableBox = (
+    <div ref={scrollRef} onScroll={onScroll} data-composites="" style={{ flex: "1 1 auto", minHeight: 160, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}>
+      {table || <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
+        <thead><tr>{heads.map(([h, text, title], i) => <th key={i} title={title} style={{ ...th, textAlign: text ? "start" : "end" }}>{h}</th>)}</tr></thead>
+        <tbody>
+          {spacer(topPad)}
+          {results.slice(startIndex, endIndex).map((r, i) => (
+            <tr key={startIndex + i} style={{ borderBottom: "1px solid var(--color-hover-bg)", height: RESULT_ROW_H, boxSizing: "border-box" }}>
+              <td style={td}>{r.hole_id}</td>
+              <td style={num}>{r.from.toFixed(2)}</td>
+              <td style={num}>{r.to.toFixed(2)}</td>
+              <td style={num}>{r.length.toFixed(2)}</td>
+              <td style={{ ...num, fontWeight: 600, color: "var(--color-text)" }}>{r.avgGrade == null ? "—" : fmt[symbol](sh(r.avgGrade))}</td>
+              {pct(r.coverage)}
+              {syms.slice(1).map((s) => { const v = r.values[s]; return <React.Fragment key={s}><td style={num}>{v ? fmt[s](v.grade) : "—"}</td>{pct(v ? v.coverage : null)}</React.Fragment>; })}
+              {density && <td style={num}>{r.density == null ? "—" : fmtDensity(r.density)}</td>}
+              {domainKey && <td style={td}>{r.domain != null ? domainLabel(r.domain) : "—"}</td>}
+            </tr>
+          ))}
+          {spacer(bottomPad)}
+        </tbody>
+      </table>}
+    </div>
+  );
+  const screen = () => (
+    <div data-compositing="" style={{ flex: "1 1 100%", minWidth: 0, height: "100%", display: "flex", flexDirection: "column", gap: 10, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+      <div style={row}>
+        <Field label={tr("Element")}><select value={symbol} onChange={(e) => { setSymbol(e.target.value); setCapStored(null); /* #5145 */ }} style={{ ...inp, width: 110 }}>
+          {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
+        </select></Field>
+        <Field title={usual ? tr("{length}: the commonest sample length ({pct} % of the samples)", { length: lengthText(usual.length), pct: Math.round(usual.share * 100) }) : undefined /* #1801 */} label={<span>{tr("Length (m)")}{usual && Number(length) === usual.length && <span style={{ color: "var(--color-success-fg)" }}> {tr("suggested")}</span>}</span>}><NumberInput min="0.1" value={length} onChange={(v) => setLength(Math.max(0.1, v ?? 2))} style={{ ...inp, width: 90 }} aria-label={tr("Length (m)")} /></Field>
+        <Field label={tr("Honour domain")} title={tr("No composite crosses a change in this layer's value, even if that makes it shorter.")}><select value={domainKey} onChange={(e) => setDomainKey(e.target.value)} style={{ ...inp, width: 170 }}>
+          <option value="">{tr("— none —")}</option>
+          {domainOptions.map((k) => <option key={k} value={k}>{LAYER_META[k].label}</option>)}
+          {customDomains.map((d) => <option key={d.key} value={d.key}>{d.attribute || d.grouped ? attributeDomainLabel(d, tr) : d.label}</option>)}{/* #1678; attributes: #2504 */}
+        </select></Field>
+        <Field label={tr("High-grade cap ({unit})", { unit: unitL })} title={tr("Caps each raw sample at this grade before it is averaged.")}><NumberInput allowEmpty min="0" placeholder={tr("none")} value={capValue} onChange={(v) => setCapStored(v == null ? null : fromDisplay(v, unit, shownUnit))} style={{ ...inp, width: 110 }} /></Field>
+        {cap && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", paddingBottom: 3 }}>{cap.buttons}</div>}
+      </div>
+      {symbols.length > 1 && <div style={{ display: "flex", flexWrap: "wrap", gap: 7, alignItems: "center" }} title={tr("On the same windows: one table with each element's grade and coverage.")}>
+        <span style={{ color: "var(--color-text-muted)" }}>{tr("Also composite")}</span>
+        {/* TASKS.csv #3745 — every element can be added: up to 16 others as chips, above that the chosen ones as chips and the rest in an 'Add an element' list */}
+        {(symbols.length - 1 > 16 ? extraSyms.filter((s) => s !== symbol && symbols.includes(s)) : symbols.filter((s) => s !== symbol)).map((s) => <button key={s} data-btn-own="" type="button" className="gs-chip" aria-pressed={extraSyms.includes(s)} onClick={() => setExtraSyms((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]))}>{s}</button>)}
+        {long && (
+          <select aria-label={tr("Add an element")} value="" onChange={(e) => { if (e.target.value) setExtraSyms((p) => (p.includes(e.target.value) ? p : [...p, e.target.value])); }} style={{ fontSize: "var(--font-size-sm)", padding: "3px 4px" }}>
+            <option value="">{tr("Add an element… ({n} more)", { n: others.filter((s) => !extraSyms.includes(s)).length })}</option>
+            {others.filter((s) => !extraSyms.includes(s)).map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        )}
+      </div>}{/* #3567 */}
+      {(dupInfo.exactDuplicates > 0 || dupInfo.conflictingIntervals > 0) && (
+        <div data-doubles="" style={{ padding: "7px 10px", border: "1px solid var(--color-warn-border)", borderRadius: 6, background: "var(--color-warn-bg)", color: "var(--color-warn-text)" }}>
+          {dupInfo.exactDuplicates > 0 && <div>{tr("{n} interval(s) imported twice count once; Data QC lists them.", { n: count(dupInfo.exactDuplicates) })}</div>}
+          {dupInfo.conflictingIntervals > 0 && <div>{tr("{n} interval(s) with different results (a re-assay or a mislabelled sample) count once, at the mean (conflict_m in the CSV). Fix the source data.", { n: count(dupInfo.conflictingIntervals) })}</div>}
+        </div>
+      )}
+      {cap?.line}
+      {pxrfLeft > 0 && <div>{tr("{k} pXRF reading(s) left out: lab assays only.", { k: pxrfLeft })}</div>}{/* #1673 */}
+      {/* TASKS.csv #3575 / #3562 / #3567 — what was left out or done to the composites, counted, in sight */}
+      {results.length > 0 && (cs.perElement?.[symbol]?.underCovered || 0) > 0 && <div style={left}>{tr("{n} window(s) that held some {symbol} sample were left out for being under {pct} % covered.", { n: count(cs.perElement[symbol].underCovered), symbol, pct: Math.round(minCoverage * 100) })}</div>}
+      {results.length > 0 && (cs.shortEndsDropped || 0) > 0 && <div style={left}>{tr("{n} short end piece(s) were dropped.", { n: count(cs.shortEndsDropped) })}</div>}
+      {results.length > 0 && (cs.shortEndsMerged || 0) > 0 && <div>{tr("{n} short end piece(s) were added to the composite above.", { n: count(cs.shortEndsMerged) })}</div>}
+      {weightedOn && <div>{tr("Grades weighted by length × density.")}</div>}
+      {density && noDensityN > 0 && <div style={left}>{tr("{n} composite(s) have no density reading.", { n: count(noDensityN) })}</div>}
+      <div style={{ display: "flex", gap: 7, flexWrap: "wrap", color: "var(--color-text)" }}>
+        {chip(tr("Composites"), count(results.length))}
+        {chip(tr("Holes"), count(holesN))}
+        {chip(tr("Assay intervals"), count(compAssays.length))}
+        {qaqcExcludedCount > 0 && chip(includeQAQC ? tr("QC samples included") : tr("QC samples left out"), count(qaqcExcludedCount))}
+        {shortCount > 0 && <span className="ge-stat" title={shortEnd === "keep" ? tr("The last piece of a hole or domain interval: 'Short end piece' can add it to the composite above or drop it.") : tr("A piece that was not under {min} m, or a whole domain interval.", { min: minEnd })}>{tr("Shorter than {len} m", { len: length })} <b>{count(shortCount)}</b></span>}
+      </div>
+      {fineTune}
+      {kept && <div role="status">{kept}</div>}
+      {tableBox}
+    </div>
+  );
+  const steps = [{
+    key: "composites", label: tr("Downhole compositing"), render: screen,
+    footer: <MoreMenu data-csv-options="" title={tr("Options")}><CsvStampToggle /></MoreMenu>, // TASKS.csv #3614
+    secondary: { label: tr("Keep as a layer"), onClick: keepAsLayer, disabled: results.length === 0 || typeof setCustomLayers !== "function", title: tr("A numeric layer for StrixViewer, Estimation, Grade shell, Geochem X-Y and Statistics.") }, // #3567
+    primary: { label: tr("Export composites (CSV)"), onClick: exportCSV, disabled: results.length === 0 },
+  }];
+  return <StepDialog title={tr("Downhole compositing")} width="min(1200px, 95vw)" panelStyle={{ height: "min(90vh, 900px)" }} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")}
+    help={<DialogHelpCard page="downhole-compositing" lines={[
+      tr("Takes every hole with lab assays, whatever is checked in StrixViewer."),
+      tr("Composites start at each hole's first sampled depth."),
+      tr(chips ? "Unsampled chips are left out of the average, not counted as zero." : "Unsampled core is left out of the average, not counted as zero."),
+    ]} />} />;
 }
 
-const fieldLabel = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", flexDirection: "column", gap: 4 };
-const inp = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit", width: 130 };
-const th = { textAlign: "start", padding: "6px 8px", color: "var(--color-text-muted)", fontWeight: 500, borderBottom: "1px solid var(--color-border)", position: "sticky", top: 0, background: "var(--color-bg)", whiteSpace: "nowrap" };
-const td = { padding: "5px 8px", color: "var(--color-text-strong)", whiteSpace: "nowrap" };
+const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
+const inp = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, height: 32, boxSizing: "border-box", padding: "4px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit", maxWidth: "100%" };
+const th = { padding: "6px 8px", color: "var(--color-text-secondary)", fontWeight: 600, position: "sticky", top: 0, background: "var(--color-bg)", boxShadow: "inset 0 -1px 0 var(--color-border)", whiteSpace: "nowrap" };
+const td = { padding: "3px 8px", color: "var(--color-text-strong)", whiteSpace: "nowrap" }, num = { ...td, textAlign: "end" };

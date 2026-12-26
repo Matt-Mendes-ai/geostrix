@@ -48,7 +48,7 @@ test("wired: App's F1 loads the helper on demand (no eager import); StepDialog's
   assert.ok(app.includes('import("./lib/helpTarget.js")'));
   assert.ok(!/^import .* from "\.\/lib\/helpTarget\.js"/m.test(app));
   assert.ok(read("src/components/StepDialog.jsx").includes("data-dialog-help-btn"));
-  for (const [f, page] of [["BestIntercepts", null], ["BlockCalculatorModal", "block-calculator"], ["CompositingModal", "downhole-compositing"], ["DataQCModal", "data-qc"], ["GradeThicknessModal", "grade-thickness"], ["GradeTonnageModal", "grade-tonnage"], ["SurveyPlannerPanel", "survey-planner"]]) {
+  for (const [f, page] of [["BestIntercepts", null], ["BlockCalculatorModal", "block-calculator"], ["DataQCModal", "data-qc"], ["GradeThicknessModal", "grade-thickness"], ["GradeTonnageModal", "grade-tonnage"], ["SurveyPlannerPanel", "survey-planner"]]) {
     const src = read(`src/components/${f}.jsx`);
     assert.ok(/data-dialog-help-page=/.test(src), `${f} marks its help button`);
     if (page) assert.ok(src.includes(page), `${f} names ${page}`);

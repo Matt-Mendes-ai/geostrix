@@ -7,14 +7,14 @@ const PAIRS = [
   ["{assays} intervals · 1 element", "{assays} intervals · {assayElements} elements"],
   ["Loaded {rows} {v} intervals (1 element).{v2}", "Loaded {rows} {v} intervals ({chosen} elements).{v2}"],
   ["Loaded {rows} surface samples (1 element). Switch to StrixViewer to see them.{v}", "Loaded {rows} surface samples ({chosen} elements). Switch to StrixViewer to see them.{v}"],
-  ["{v} · 1 element recognized", "{v} · {elements} elements recognized"],
+  ["{n} negative value means", "{n} negative values mean"],
 ];
 
 test("each count picks the singular key for one element", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   const a = readFileSync(new URL("../src/components/AssayImportModal.jsx", import.meta.url), "utf8");
   for (const [one, many] of PAIRS) {
-    const src = one.startsWith("{v} ·") ? a : g;
+    const src = one.startsWith("{n} negative") ? a : g;
     assert.ok(src.includes(`=== 1 ? ${JSON.stringify(one)} : ${JSON.stringify(many)}`), one);
   }
 });

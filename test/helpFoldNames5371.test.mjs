@@ -17,7 +17,7 @@ const elsewhere = /[^.;"]*in (the Estimation pane|Model settings)[^.;"]*/g;
 for (const [id, file] of Object.entries(PAGES)) test(`#5371 Help "${id}" calls the fold what the screen calls it`, () => {
   const src = read(file), page = pageById(id);
   assert.ok(page, `no Help page ${id}`);
-  const fine = /summary=\{tr\("Fine-tune…"\)\}/.test(src), advanced = /<AdvancedFold(?![^\n]*summary=\{tr\()/.test(src);
+  const fine = /summary=\{(?:changed\.length \? )?tr\("Fine-tune…"\)/.test(src), advanced = /<AdvancedFold(?![^\n]*summary=\{(?:changed\.length \? )?tr\()/.test(src);
   assert.notEqual(fine, advanced, `${file} should have one kind of fold`);
   const text = JSON.stringify(page).replace(elsewhere, "");
   if (advanced) assert.doesNotMatch(text, /Fine-tune/); else assert.doesNotMatch(text, /[Uu]nder Advanced|\(Advanced\)|[Oo]pen Advanced/);

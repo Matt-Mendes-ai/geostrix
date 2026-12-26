@@ -23,5 +23,5 @@ test("the import offers them as their own symbols, not as methods of the total",
   assert.equal(by.Cu_AA05.partialOf, "Cu"); assert.equal(by.Cu_AA05.unit, "%"); assert.equal(by.Cu.partialOf, undefined);
   assert.ok(!(by.Cu.methodCols || []).some((c) => /AA05|AA17/.test(c.header)), "not methods of total copper");
   const dlg = fs.readFileSync(new URL("../src/components/AssayImportModal.jsx", import.meta.url), "utf8");
-  assert.ok(dlg.includes("modal.elements.some((e) => e.partialOf)"));
+  assert.ok(dlg.includes("modal.elements.filter((e) => e.partialOf)"));
 });

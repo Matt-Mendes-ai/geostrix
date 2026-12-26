@@ -1,6 +1,6 @@
 // TASKS.csv #5531 — a positive code kept as a grade (9999 beside 5.9 g/t made the mean 23 times too high). A value is suspect when it is
 // all nines (999 and up) above the 99th percentile of the rest of its column, or more than 100 times that percentile. It is only ever asked
-// about (the import's Values step, Data QC): never dropped without an answer.
+// about (the import's amber box, Data QC): never dropped without an answer.
 import { t as tr } from "./i18n.js";
 import { parseAssayValue } from "./geochem.js";
 

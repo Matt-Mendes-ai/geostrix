@@ -39,5 +39,5 @@ test("a method column a thousandfold from the main one is flagged and never join
 test("the dialog says it", () => {
   const m = fs.readFileSync(new URL("../src/components/AssayImportModal.jsx", import.meta.url), "utf8");
   assert.match(m, /values a thousandfold apart from/);
-  assert.match(m, /c\.rangeClash\) \? "var\(--color-warn-text\)"/);
+  assert.match(m, /c\.rangeClash\) \? \{ color: "var\(--color-warn-text\)" \}/);
 });

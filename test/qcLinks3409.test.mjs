@@ -88,7 +88,7 @@ test("the sentences: partial matches, no sample ids at all, rows left out, nothi
 
 test("wired: a button in the link-table note, the commit in Geochem, the project keeps the links, a later import applies them", () => {
   const m = read("../src/components/AssayImportModal.jsx"), g = read("../src/modules/GeochemModule.jsx"), s = read("../src/lib/store.jsx");
-  assert.match(m, /onQcLinks && \(modal\.qc\?\.parent_id \|\| modal\.qc\?\.sample_type\) && modal\.qc\?\.sample_id && <div[^\n]*<button type="button" onClick=\{onQcLinks\}/);
+  assert.match(m, /onQcLinks && \(modal\.qc\?\.parent_id \|\| modal\.qc\?\.sample_type\) && modal\.qc\?\.sample_id && <button type="button" onClick=\{onQcLinks\}/);
   assert.match(m, /tr\("Import as QC links \(\{n\} rows\)"/);
   assert.match(g, /const commitQcLinks = \(modal\) => \{/);
   assert.match(g, /store\.setProjectQcLinks\?\.\(packLinks\(all\)\);/);

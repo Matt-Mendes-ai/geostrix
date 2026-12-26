@@ -33,5 +33,5 @@ test("no ties: nothing to draw", () => {
 
 test("wiring: the plot under the tie sentence", () => {
   const s = readFileSync(new URL("../src/components/LevellingPanel.jsx", import.meta.url), "utf8");
-  assert.match(s, /\{fit\.ties\?\.ok && <TieScatterPlot data=\{tieScatter\(fit, symbol\)\} reference=\{reference\} survey=\{survey\} unit=\{unit\} \/>\}/);
+  assert.match(s, /\{fit\.ties\?\.ok && <TieScatterPlot data=\{tieScatter\(fit, symbol\)\} reference=\{reference\} survey=\{survey\} unit=\{unitL\} \/>\}/);
 });

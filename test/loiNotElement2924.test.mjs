@@ -27,5 +27,5 @@ test("wiring: Isocon's lists and note, the metal equivalent's rows, the Totals t
   const b = readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8");
   assert.match(b, /const meqSymbols = useMemo\(\(\) => payableSymbols\(symbol, extraSymbols\)/); // #5152 — lib/payableElements.js drops LOI (and the penalty elements)
   const t = readFileSync(new URL("../src/components/OxideTotalsTab.jsx", import.meta.url), "utf8");
-  assert.match(t, /res\.loi\?\.over60 \?/);
+  assert.match(t, /res\.loi\?\.over60 > 0 &&/);
 });

@@ -45,7 +45,7 @@ test("(8) blank rows carry their sample id when they have one, and the table sho
   const b = blankRows(rows, "Cu", { Cu: "ppm" }, null);
   assert.equal(b[0].sample_id, "E068049"); assert.ok(!("sample_id" in b[1]), "no key without an id (existing deepEqual pins stay true)");
   const q = read("../src/components/QAQCPanel.jsx");
-  assert.match(q, /blanks\.some\(\(b\) => b\.sample_id\) && <th style=\{th\}>\{tr\("Sample ID"\)\}<\/th>/);
+  assert.match(q, /ids = blanks\.some\(\(b\) => b\.sample_id\);[\s\S]*\{ids && <th style=\{thL\}>\{tr\("Sample ID"\)\}<\/th>\}/);
   assert.match(q, /\{tr\("No standards found\."\)/);
 });
 

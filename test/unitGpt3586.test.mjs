@@ -41,7 +41,7 @@ test("the fence track, the strip log (window and Atlas) and the lists", () => {
   assert.match(s, /label: sym \? `\$\{sym\} \(\$\{gradeUnitLabel\(sym, elementUnits\[sym\]\)\}\)`/);
   assert.match(s, /\{s\} \(\{gradeUnitLabel\(s, elementUnits\[s\]\)\}\)<\/option>/);
   assert.match(read("../src/components/DownholeLogsPane.jsx"), /\{s\} \(\{gradeUnitLabel\(s, elementUnits\[s\]\)\}\)<\/option>/);
-  assert.match(read("../src/components/QAQCPanel.jsx"), /v: gradeUnitLabel\(symbol, elementUnits\[symbol\]\) \/\* #3586 \*\//);
+  assert.match(read("../src/components/QAQCPanel.jsx"), /const unitL = gradeUnitLabel\(symbol, unit\);[\s\S]*tr\("Mean"\), `\$\{fig\(L\.mean, L\.sd\)\} \$\{unitL\}`/);
   assert.match(read("../src/components/SurfaceQaqcPanel.jsx"), /\(\$\{gradeUnitLabel\(s, units\[s\]\)\}\)/);
   const v = read("../src/modules/ViewerModule.jsx");
   assert.match(v, /\$\{elementUnits\[sym\] \? gradeUnitLabel\(sym, elementUnits\[sym\]\) : ""\}\$\{px \? " \(pXRF\)" : ""\}/, "the drillhole assay hover");
