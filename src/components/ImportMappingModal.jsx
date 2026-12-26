@@ -269,7 +269,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           </Field>
           {dipShown && (
             <Field label={tr("Dip sign")}>
-              <select aria-label={tr("Dip sign convention")} value={modal.dipConvention} onChange={(e) => onChange({ ...modal, dipConvention: e.target.value })} style={sel}>
+              <select aria-label={tr("Dip sign")} value={modal.dipConvention} onChange={(e) => onChange({ ...modal, dipConvention: e.target.value })} style={sel}>
                 <option value="neg_down">{tr("Negative = down")}</option>
                 <option value="pos_down">{tr("Positive = down")}</option>
               </select>
