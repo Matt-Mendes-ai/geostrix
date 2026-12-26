@@ -40,13 +40,13 @@ test("Result of the Alteration pane: samples inside, the shares far from the log
   assert.equal(alterationResult([]), null);
 });
 
-test("Vein / dyke: one step, Build vein as the action, the numbers in Result; the cell, search and attitude settings in Fine-tune", () => {
+test("Vein / dyke (#5779: one column): the vein and its attitude, Build vein, the figures under it; the cell and search in Fine-tune", () => {
   const b = block("vein");
   assert.match(b, /paneHeader\("Vein \/ dyke modelling", Waves, "model", true/);
-  assert.match(b, /<StepPane id="vein" label=\{tr\("Vein \/ dyke modelling"\)\}/);
+  assert.match(b, /<StepPane id="vein" label=\{tr\("Vein \/ dyke modelling"\)\} column\n/);
   assert.ok(b.includes('key: "vein"'));
-  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="vein">/); // #5287: with its changed count
-  reachable(b, ["runVeinModel(veinTarget)", "setVeinTarget(", "setVeinCellSize(", "setVeinSearchRadius(", "setVeinDip(", "setVeinDipDir(", "veinResult(implicitSurfaces)", 'tr("Cell size (m)")', 'tr("Search (m)")', 'tr("Dip (°)")', 'tr("Dip dir (°)")',
+  assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="vein">/); // #5287: with its changed count
+  reachable(b, ["runVeinModel(veinTarget)", "setVeinTarget(", "setVeinCellSize(", "setVeinSearchRadius(", "setVeinDip(", "setVeinDipDir(", "veinResult(implicitSurfaces)", 'tr("Cell size (m)")', 'tr("Search (m)")', 'tr("Dip (°)")', 'tr("Dip direction (°)")',
     "The list holds the Veins log", "No Veins log or cross-cutting code yet." /* #4224 (7): reworded, shortened */]);
 });
 
@@ -98,7 +98,7 @@ test("the six panes' new strings are in every language", async () => {
   const { readFileSync } = await import("node:fs");
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
-    for (const k of ["Which codes belong together?", "Fill a block model from the assays?", "True thickness, mean", "True thickness, range", "Dip / dip direction",
+    for (const k of ["Which codes belong together?", "Fill a block model from the assays?", "True thickness", "Dip / dip direction",
       "Contact misfit (RMS)", "Samples inside", "Over {d} m from logs", "Envelope", "Closed by the search wall", "Closed naturally", "Cell / search", "Planar", "Curved"]) assert.ok(d[k], `${lang}: ${k}`);
   }
 });

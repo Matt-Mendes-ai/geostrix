@@ -36,5 +36,5 @@ test("the vein run rebuilds on the core attitude and says so; the pane no longer
   assert.match(r, /if \(logged\?\.n && !coreWins\) \{/);
   const p = modellingPanesSource();
   assert.doesNotMatch(p, /Adds three surfaces/);
-  assert.match(p, /Adds a hangingwall and a footwall, and a closed solid for volume\./);
+  assert.match(p, /tr\("Hangingwall, footwall and closed solid"\)/); // #5779: said by Build vein
 });

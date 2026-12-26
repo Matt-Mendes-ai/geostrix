@@ -13,8 +13,8 @@ const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(her
 mkdirSync(cache, { recursive: true });
 const dir = mkTemp(path.join(cache, "gs-col5779-")), out = path.join(dir, "parts.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
-writeFileSync(out, buildSync({ stdin: { contents: 'export { default as StepPane } from "./src/components/StepPane.jsx"; export * from "./src/components/toolParts.jsx"; export * from "./src/modules/viewer/panes/paneParts.jsx"; export { default as PicksNet } from "./src/modules/viewer/panes/PicksNet.jsx";', resolveDir: path.join(here, ".."), loader: "jsx" },
-  bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"] }).outputFiles[0].text);
+writeFileSync(out, buildSync({ stdin: { contents: 'export { default as StepPane } from "./src/components/StepPane.jsx"; export * from "./src/components/toolParts.jsx"; export * from "./src/modules/viewer/panes/paneParts.jsx"; export { default as TraceFitColumn } from "./src/modules/viewer/panes/TraceFitColumn.jsx"; export { default as VeinPane } from "./src/modules/viewer/panes/VeinPane.jsx"; export { default as PicksNet } from "./src/modules/viewer/panes/PicksNet.jsx";', resolveDir: path.join(here, ".."), loader: "jsx" },
+  bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"] }).outputFiles[0].text);
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
 const P = await import(pathToFileURL(out).href), h = React.createElement, html = (...a) => renderToStaticMarkup(h(...a));
 
@@ -86,4 +86,32 @@ test("Implicit surface and Structures each show their own newest run, whichever 
   const list = [mk("i", "Top of A"), mk("s", "Structure: FZ"), mk("f", "Fault: F1"), mk("k", "Top of B", "stratigraphic stack (GemPy)"), mk("k", "Top of C", "stratigraphic stack (GemPy)")];
   assert.deepEqual([implicitResult(list).runId, structuralResult(list).runId], ["i", "s"]);
   assert.deepEqual([implicitResult([list[1]]), structuralResult([list[0]])], [null, null]);
+});
+
+// Veins / dykes
+const VEIN = { tool: "vein/dyke (midplane + thickness field)", target: "V1", generatedAt: "t", intercepts: 12, trueThicknessMeanM: 1.5, trueThicknessMinM: 0.4, trueThicknessMaxM: 3.1, dip: 61.2, dipDir: 133, shape: "planar", attitudeSource: "fitted", contactResidualRmsM: 0.21 };
+const vein = (o = {}) => html(P.VeinPane, { toolPane: "vein", paneHeader: () => null, vein_units: ["V1"], veinTarget: "V1", veinDip: "", veinDipDir: "", veinCellSize: 0, veinSearchRadius: 0, implicitSurfaces: [], props: {}, ...o });
+test("Veins: untouched boxes read fit and auto and stay empty; a typed value shows, and Fine-tune says what changed", () => {
+  const s = vein();
+  assert.equal((s.match(/value="" placeholder="fit"|placeholder="fit"[^>]*value=""/g) || []).length, 2);
+  assert.equal((s.match(/value="" placeholder="auto"|placeholder="auto"[^>]*value=""/g) || []).length, 2);
+  assert.match(s, /Fine-tune….*\(search, cell size\)/); assert.doesNotMatch(s, /Or a line/, "no lines in the project");
+  const t = vein({ veinSearchRadius: 80 });
+  assert.match(t, /value="80"/); assert.match(t, /Fine-tune… · 1 changed: Search/);
+});
+test("Veins: the figures of the newest vein, the warning first when its walls miss it", () => {
+  const s = vein({ implicitSurfaces: [{ name: "Vein: V1", params: VEIN }] });
+  for (const k of ["Vein: V1", "1.50 m", "0.40 m", "3.10 m", "61° → 133°", "12", "0.21 m", "Planar"]) assert.ok(s.includes(k), k);
+  assert.doesNotMatch(s, /data-vein-miss/);
+  const m = vein({ implicitSurfaces: [{ name: "Vein: V1", params: { ...VEIN, contactResidualRmsM: 6.6 } }] });
+  assert.ok(m.indexOf("data-vein-miss") > 0 && m.indexOf("data-vein-miss") < m.indexOf("True thickness"));
+});
+test("Veins: a line's fit in the column: chips, Heights only with its own altitudes, the dip button beside its warning", () => {
+  const fit = { dip: 55, dipDir: 120, points: 38, source: "terrain", dropped: 0, plane: { ok: true, rms: 4, dipErrorDeg: 3, problems: [] } }, line = (o) => html(P.TraceFitColumn, { id: "l", name: "L", fit, sel: { order: 1 }, setSel() {}, onRemove() {}, ...o });
+  const a = line({});
+  assert.match(a, /55° → 120° ± 3°/); assert.doesNotMatch(a, /Heights|Use the map/); assert.match(a, /no thickness/); assert.match(a, /Remove line/);
+  assert.match(line({ hasZ: true }), /Heights/);
+  assert.match(line({ fit: { ...fit, plane: { ...fit.plane, problems: ["straight"] } } }), /Near-straight.*Use the map or default dip/);
+  assert.match(line({ fit: { ...fit, usedMapDip: true, mapSource: "default" }, sel: { order: 1, mapDip: true } }), /not measured.*Use the fitted dip/);
+  assert.match(line({ sel: { order: 2 } }), /Too few points for an order 2 surface/);
 });
