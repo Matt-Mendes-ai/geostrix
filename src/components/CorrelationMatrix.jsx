@@ -1,17 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createCorrelationClient, correlationOffThread, inSlices /* #5437 */, buildColumns } from "../lib/correlationClient.js"; // TASKS.csv #3032; buildColumns: #3125
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // TASKS.csv #2351
-import { X, Download } from "./icons.js";
 import { valueIn, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914
 import { saveFile } from "../lib/desktop.js";
-import { useEscapeKey } from "../lib/useEscapeKey.js";
-import { useFocusTrap } from "../lib/useFocusTrap.js";
-import { overlay, backdropProps } from "../lib/modalStyles.js";
-import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
+import { backdropProps } from "../lib/modalStyles.js";
+import StepDialog from "./StepDialog.jsx"; // TASKS.csv #5779
+import DialogHelpCard from "./DialogHelpCard.jsx";
+import { Field, Range } from "./toolParts.jsx";
 import { excludeQAQC, labAssays } from "../lib/qaqc.js"; // TASKS.csv #405
 import { floorElements } from "../lib/floorShare.js"; // TASKS.csv #3748
 import { correlationMatrix, belowDetectionRows, belowDetectionPairs, correlationCsvBasis /* #4922 */ } from "../lib/correlation.js"; // TASKS.csv #405, #1514; belowDetection*: #3232
-import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
+import { t as tr, fmtNum } from "../lib/i18n.js"; // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { correlationRows } from "../lib/analysisExports.js"; // TASKS.csv #1083
 import { correlationDefaults, BULK_COMMODITIES } from "../lib/preferredElement.js"; // TASKS.csv #1678; BULK_COMMODITIES: #2908
@@ -23,7 +22,8 @@ import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #2505
 // the standard approach for a correlation matrix over messy real assay data rather than dropping any
 // row missing ANY element (which would often gut the dataset down to almost nothing).
 const METHOD_LABEL = { spearman: "Spearman rank", log: "Pearson on log10 values (values ≤ 0 left out)", pearson: "Pearson on raw values" };
-const MIN_PAIRS = 10;
+const MIN_PAIRS = 10, MANY = 14; // MANY: past this many elements the matrix scrolls in a tall window, its headings in sight
+const signed = (r) => { const t = r.toFixed(2); return t === "-0.00" ? "0.00" : t.replace("-", "−"); };
 const whole = new Intl.NumberFormat(); // #5437 — toLocaleString()'s text; 4,096 calls of that took 0.15 s
 
 // Diverging red(-1) - white(0) - blue(+1) scale, a common convention for correlation heatmaps.
@@ -43,8 +43,6 @@ function cellColor(r) {
 // switch is Grade stats' (#228); surface samples are one value each, with their QC already split off at import (Surface QAQC).
 const COUNT_ROWS = 20000, MEDIAN_ROWS = 2000; // TASKS.csv #3174 — the rows the default ticks are ranked on
 export default function CorrelationMatrix({ assays: assaysIn, assayElements: assayElementsIn, surfaceSamples = [], surfaceElements = [], onClose }) {
-  useEscapeKey(onClose); // TASKS.csv #238
-  useFocusTrap(); // TASKS.csv #238
   // TASKS.csv #405 — QAQC inserts are never samples of the ground; Spearman by default.
   const [includeQAQC, setIncludeQAQC] = useState(false);
   const [method, setMethod] = useState("spearman");
@@ -169,8 +167,8 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
   const surfaceWithResults = useMemo(() => (surface ? assays.filter((a) => symbols.some((s) => a.values?.[s] != null)).length : assays.length), [surface, assays, symbols]);
   // TASKS.csv #5437 — the cells are made again only when they change (64 elements are 4,096 of them, drawn anew at every progress step)
   const matrixTable = useMemo(() => (
-    <div style={{ overflowX: "auto" }}>
-      <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)" }}>
+    <div data-correlation-matrix="" style={{ flex: "1 1 0", minWidth: 0, minHeight: 0, overflow: "auto" }}>
+      <table style={{ borderCollapse: "separate", borderSpacing: 1, tableLayout: "fixed", width: "100%", minWidth: 48 + symbols.length * 40, fontSize: symbols.length > 16 ? "var(--font-size-sm)" : "var(--font-size-base)" }}>
         <thead>
           <tr>
             <th style={cornerCell} />
@@ -183,12 +181,12 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
               <th style={rowHead}>{a}</th>
               {symbols.map((b) => {
                 const cellV = shown?.[a]?.[b];
-                if (!cellV) return <td key={b} style={{ padding: "4px 6px", textAlign: "center", color: "var(--color-text-muted)" }}>…</td>; // #3032 — not computed yet
+                if (!cellV) return <td key={b} style={{ ...cell, color: "var(--color-text-muted)" }}>…</td>; // #3032 — not computed yet
                 const { r, n } = cellV;
                 const thin = n < MIN_PAIRS, k = a === b ? 0 : ltPairs(a, b);
                 return (
                   <td key={b} title={tr("{a} vs {b}: r = {v} (n = {n} pairs{v2})", { a, b, v: r == null ? "n/a" : r.toFixed(3), n, v2: (thin ? tr(", too few to trust") : "") + (k ? tr(", {k} of them with a below-detection value", { k: whole.format(k) }) : "") /* #2505 */ })} style={{ ...cell, background: thin ? cellColor(null) : cellColor(r), color: thin ? "var(--color-text-faint)" : cell.color }}>
-                    {r == null ? "—" : r.toFixed(2)}
+                    {r == null ? "—" : <bdi dir="ltr">{signed(r)}</bdi>}
                   </td>
                 );
               })}
@@ -205,79 +203,76 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
     saveFile({ suggestedName: "correlation_matrix.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: `${basis}${symbols.some((s) => calcSyms.has(s)) ? `\n# Calculated, not measured: ${symbols.filter((s) => calcSyms.has(s)).join(", ")}` /* #2036 */ : ""}\n${toExportCsv(rows)}\n\n${toExportCsv(nRows)}` });
   };
 
-  return (
-    <div style={overlay} {...backdropProps(onClose)}>
-      <div style={panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div style={header}>
-          <div>
-            <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{tr("Multi-element correlation matrix")}</div>
-            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{surface ? tr("{v}, pairwise deletion — {n} surface samples. Cells with fewer than {MIN_PAIRS} pairs are greyed.", { v: tr(METHOD_LABEL[method]), n: surfaceWithResults, MIN_PAIRS }) : tr("{v}, pairwise deletion — {assays} intervals{v2}. Cells with fewer than {MIN_PAIRS} pairs are greyed.", { v: tr(METHOD_LABEL[method]), assays: assays.length, v2: includeQAQC ? tr(" (QAQC inserts included)") : qaqcCount ? tr(", {qaqcCount} QAQC rows excluded", { qaqcCount }) : "", MIN_PAIRS })}</div>
-            {onFloor.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginTop: 2 }}>{tr("On the detection floor: {list}. Their coefficients are about the detection limit, not the rock.", { list: onFloor.slice(0, 8).map((f) => `${f.symbol} ${Math.round(f.share * 100)} %`).join(", ") + (onFloor.length > 8 ? ", …" : "") })}</div>}{/* #3748 */}
-            {!surface && pxrfLeft > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr("{n} pXRF reading(s) left out: the grades here come from lab assays only.", { n: pxrfLeft })}</div>}{/* #1673 */}
-          </div>
-          <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />
-        </div>
-
-        <div style={{ padding: 16, overflow: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>
-            {assayElementsIn.length > 0 && surfaceElements.length > 0 && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Data source")}<select value={source} onChange={(e) => pickSource(e.target.value)} style={{ fontSize: "var(--font-size-base)" }}><option value="assays">{tr("Drillhole assays")}</option><option value="surface">{tr("Surface samples")}</option></select></label>}{/* #1799 */}
-            <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Method")}<select value={method} onChange={(e) => setMethod(e.target.value)} style={{ fontSize: "var(--font-size-base)" }}>
-                <option value="spearman">{tr("Spearman rank (default)")}</option>
-                <option value="log">{tr("Pearson, log10 values")}</option>
-                <option value="pearson">{tr("Pearson, raw values")}</option>
-              </select>
-            </label>
-            {(anyLt || detectedOnly) && <label style={{ display: "flex", alignItems: "center", gap: 6 }} title={tr("Leave a below-detection value ('<') out of every pair: a correlation on 'both below detection' says little about the rock")}>
-              <input type="checkbox" checked={detectedOnly} onChange={(e) => setDetectedOnly(e.target.checked)} />{" "}{tr("Detected pairs only")}
-            </label>}{/* #2505 */}
-            {!surface && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{" "}{tr("Include QAQC inserts{v}", { v: qaqcCount ? ` (${qaqcCount})` : "" })}
-            </label>}
-          </div>
-          <div>
-            <div style={{ ...label, display: "flex", alignItems: "center", gap: 8 }}>{tr("Elements ({symbols} of {allSymbols} selected)", { symbols: symbols.length, allSymbols: allSymbols.length })}
-              {/* #2508 — one click instead of 30 ticks */}
-              <button type="button" onClick={() => setSelected(new Set(allSymbols))} className="gs-btn gs-btn--sm">{tr("All")}</button>
-              <button type="button" onClick={() => setSelected(new Set())} className="gs-btn gs-btn--sm">{tr("None")}</button>
-              <button type="button" onClick={() => setSelected(new Set(defaultsFor(assays, allSymbols)))} className="gs-btn gs-btn--sm" title={tr("The commodity and alteration elements first, up to 12")}>{tr("Suggested suite")}</button>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {allSymbols.map((s) => (
-                <label key={s} style={{ display: "flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 5, background: selected.has(s) ? "var(--color-success-bg)" : "var(--color-bg-subtle)", border: `1px solid ${selected.has(s) ? "var(--color-success-border)" : "var(--color-border)"}`, fontSize: "var(--font-size-base)", color: selected.has(s) ? "var(--color-success-text)" : "var(--color-text-secondary)", cursor: "pointer" }}>
-                  <input type="checkbox" checked={selected.has(s)} onChange={() => toggle(s)} style={{ display: "none" }} />
-                  {elementOptionLabel(s, elementUnits[s]) /* #2914 */}{calcSyms.has(s) && <span title={tr("Calculated, not measured: correlates with its own elements by construction.")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("calc.")}</span>}{/* #2036 */}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {symbols.length < 2 ? (
-            <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("Select at least 2 elements to compute a correlation matrix.")}</div>
-          ) : (
-            matrixTable
-          )}
-
-          {progress && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Computing the correlations: {done} of {total} pairs…", { done: progress.done, total: progress.total })}</div>}{/* #3032 */}
-          <button onClick={exportCSV} disabled={symbols.length < 2 || !matrix} className="gs-btn gs-btn--primary" style={{ alignSelf: "flex-start" }}>
-            <Download size={14} />{" "}{tr("Export matrix (CSV)")}</button>
-        </div>
-
-        <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid var(--color-border)" }}>
-          <button onClick={onClose} className="gs-btn" style={{ flex: 1 }}>{tr("Close")}</button>
+  // TASKS.csv #5779 — one window, as Matt approved: the counts as chips, the matrix as wide as the window, its colour key beside it, and a "?" of its own
+  const pairsN = useMemo(() => { // the fewest and the most intervals behind a value of the matrix
+    let lo = Infinity, hi = -Infinity;
+    if (shown) symbols.forEach((a, i) => symbols.slice(i + 1).forEach((b) => { const n = shown[a]?.[b]?.n; if (n == null) return; if (n < lo) lo = n; if (n > hi) hi = n; }));
+    return hi < lo ? null : [lo, hi];
+  }, [shown, symbols]);
+  const chip = (name, value) => <span className="ge-stat">{name} <b>{value}</b></span>;
+  const many = symbols.length > MANY;
+  const tick = { display: "flex", alignItems: "center", gap: 6, paddingBottom: 7 };
+  const screen = () => (
+    <div data-correlation="" style={{ flex: "1 1 100%", minWidth: 0, ...(many ? { height: "100%" } : {}), display: "flex", flexDirection: "column", gap: 11, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+      <div style={{ display: "flex", gap: "8px 18px", alignItems: "flex-end", flexWrap: "wrap" }}>
+        {assayElementsIn.length > 0 && surfaceElements.length > 0 && <Field label={tr("Data source")}><select value={source} onChange={(e) => pickSource(e.target.value)} style={sel}><option value="assays">{tr("Drillhole assays")}</option><option value="surface">{tr("Surface samples")}</option></select></Field>}{/* #1799 */}
+        <Field label={tr("Method")}><select value={method} onChange={(e) => setMethod(e.target.value)} style={{ ...sel, minWidth: 190 }}>
+          <option value="spearman">{tr("Spearman rank")}</option>
+          <option value="log">{tr("Pearson, log10 values")}</option>
+          <option value="pearson">{tr("Pearson, raw values")}</option>
+        </select></Field>
+        {(anyLt || detectedOnly) && <label style={tick} title={tr("Leave '<' values out: two results below detection say little about the rock")}>
+          <input type="checkbox" checked={detectedOnly} onChange={(e) => setDetectedOnly(e.target.checked)} />{tr("Detected pairs only")}
+        </label>}{/* #2505 */}
+        {!surface && <label style={tick}><input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{tr("Include QC samples")}</label>}
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginInlineStart: "auto", color: "var(--color-text)" }}>
+          {surface ? chip(tr("Surface samples"), fmtNum(surfaceWithResults)) : chip(tr("Intervals"), fmtNum(assays.length))}
+          {!surface && qaqcCount > 0 && chip(includeQAQC ? tr("QC samples included") : tr("QC samples left out"), fmtNum(qaqcCount))}
+          {pairsN && chip(tr("With both elements"), pairsN[0] === pairsN[1] ? fmtNum(pairsN[0]) : <Range from={fmtNum(pairsN[0])} to={fmtNum(pairsN[1])} />)}
+          {chip(tr("Elements"), tr("{n} of {all}", { n: symbols.length, all: allSymbols.length }))}
         </div>
       </div>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+        <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 7, ...(allSymbols.length > 30 ? { maxHeight: 124, overflowY: "auto" } : {}) }}>
+          {allSymbols.map((s) => (
+            <button key={s} data-btn-own="" type="button" className="gs-chip" aria-pressed={selected.has(s)} onClick={() => toggle(s)}>
+              {elementOptionLabel(s, elementUnits[s]) /* #2914 */}{calcSyms.has(s) && <span title={tr("Calculated, not measured: correlates with its own elements by construction.")} style={{ marginInlineStart: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("calc.")}</span>}{/* #2036 */}
+            </button>
+          ))}
+        </div>
+        {/* #2508 — one click instead of 30 ticks */}
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <button type="button" onClick={() => setSelected(new Set(allSymbols))} className="gs-btn gs-btn--sm">{tr("All")}</button>
+          <button type="button" onClick={() => setSelected(new Set())} className="gs-btn gs-btn--sm">{tr("None")}</button>
+          <button type="button" onClick={() => setSelected(new Set(defaultsFor(assays, allSymbols)))} className="gs-btn gs-btn--sm" title={tr("Commodity and alteration elements first, up to 12")}>{tr("Suggested suite")}</button>
+        </div>
+      </div>
+      {onFloor.length > 0 && <div role="note" style={{ color: "var(--color-warn-text)" }}>{tr("On the detection floor: {list}. Their coefficients are about the detection limit, not the rock.", { list: onFloor.slice(0, 8).map((f) => `${f.symbol} ${Math.round(f.share * 100)} %`).join(", ") + (onFloor.length > 8 ? ", …" : "") })}</div>}{/* #3748 */}
+      {!surface && pxrfLeft > 0 && <div>{tr("{n} pXRF reading(s) left out: the grades here come from lab assays only.", { n: pxrfLeft })}</div>}{/* #1673 */}
+      {symbols.length < 2 ? <div>{tr("Select at least 2 elements.")}</div> : (
+        <div style={{ display: "flex", gap: 18, ...(many ? { flex: "1 1 auto", minHeight: 160 } : {}) }}>
+          {matrixTable}
+          <div aria-hidden="true" data-correlation-key="" style={{ flex: "none", width: 74, height: 300, maxHeight: "calc(100% - 30px)", marginTop: 30, display: "flex", gap: 8 }}>
+            <div style={{ width: 16, borderRadius: 3, background: `linear-gradient(${[1, 0.5, 0, -0.5, -1].map(cellColor).join(",")})` }} />
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>{["1", "0.5", "0", "−0.5", "−1"].map((v) => <bdi key={v} dir="ltr">{v}</bdi>)}</div>
+          </div>
+        </div>
+      )}
+      {progress && <div role="status">{tr("Computing the correlations: {done} of {total} pairs…", { done: progress.done, total: progress.total })}</div>}{/* #3032 */}
+      <div style={{ color: "var(--color-text-muted)" }}>{surface ? tr("Fewer than {n} samples: grey.", { n: MIN_PAIRS }) : tr("Each value uses only the intervals that have both elements. Fewer than {n}: grey.", { n: MIN_PAIRS })}{method === "log" && <> {tr("Values ≤ 0 are left out.")}</>}</div>
     </div>
   );
+  const steps = [{ key: "correlation", label: tr("Correlation"), render: screen, primary: { label: tr("Export matrix (CSV)"), onClick: exportCSV, disabled: symbols.length < 2 || !matrix } }];
+  return <StepDialog title={tr("Correlation")} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} width="min(1000px, 95vw)" panelStyle={many ? { height: "min(90vh, 900px)" } : null} overlayProps={backdropProps(onClose)}
+    help={<DialogHelpCard lines={[tr("Near 1: both rise together. Near −1: one rises, the other falls. Near 0: no trend."), tr("Spearman uses ranks, so a few high values do not decide it. Pearson fits a straight line."), tr("It shows a pattern, not a cause.")]} />} />;
 }
 
-const panel = { width: "min(820px, 95vw)", maxHeight: "88vh", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden" };
-const header = { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: "1px solid var(--color-border)" };
-const label = { fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)", marginBottom: 8 };
-const cornerCell = { width: 40, background: "var(--color-bg)" };
-const headCell = { padding: "4px 6px", color: "var(--color-text-secondary)", fontWeight: 500, textAlign: "center", background: "var(--color-bg)", position: "sticky", top: 0 };
-const rowHead = { padding: "4px 8px", color: "var(--color-text-secondary)", fontWeight: 500, textAlign: "right", background: "var(--color-bg)", position: "sticky", left: 0 };
+const sel = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, height: 32, boxSizing: "border-box", padding: "4px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
+const cornerCell = { width: 48, background: "var(--color-bg)", position: "sticky", top: 0, insetInlineStart: 0, zIndex: 2 };
+const headCell = { padding: "4px 2px", color: "var(--color-text-secondary)", fontWeight: 600, textAlign: "center", background: "var(--color-bg)", position: "sticky", top: 0, zIndex: 1 };
+const rowHead = { padding: "2px 8px", color: "var(--color-text-secondary)", fontWeight: 600, textAlign: "end", background: "var(--color-bg)", position: "sticky", insetInlineStart: 0 };
 // cellColor() only ever produces light/pastel backgrounds (its darkest channel value stays well above
 // 100), including a near-white "#f4f5f7" fallback for r == null — white text was illegible against
 // all of these, most acutely the null/near-zero-correlation cells. Dark text reads fine across the
 // whole range since nothing cellColor returns is actually dark.
-const cell = { width: 34, height: 24, textAlign: "center", color: "var(--color-text)", fontFamily: "'Exo 2', system-ui, sans-serif", fontWeight: 600 };
+const cell = { height: 26, padding: "1px 2px", textAlign: "center", color: "var(--color-text)" };

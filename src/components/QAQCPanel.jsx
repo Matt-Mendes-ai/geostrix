@@ -225,7 +225,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
         {methodsDiffer && perMethod && ( /* TASKS.csv #2881 — each method column's limit, typed (saved with the element) or read from its '<' results */
           <div style={{ ...note, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginInlineStart: 22 }}>
             {methodLimits.map((m) => (
-              <label key={m.method ?? ""} style={{ display: "flex", alignItems: "center", gap: 4 }} title={m.typed ? tr("Typed; read from the '<' results: {v}", { v: m.read == null ? "—" : formatLimit(m.read) }) : tr("Read from the '<' results; type the lab's limit for this method to replace it")}>
+              <label key={m.method ?? ""} style={{ display: "flex", alignItems: "center", gap: 4 }} title={m.typed ? tr("Typed; read from the '<' results: {v}", { v: m.read == null ? "—" : formatLimit(m.read) }) : tr("Read from the '<' results; type the lab's own to replace it")}>
                 {m.method ?? tr("main column")}
                 <NumberInput allowEmpty min={0} onChange={(v) => setMethodLimit(m.method, v ?? 0)} value={m.typed ? m.limit : null} placeholder={m.limit == null ? tr("not set") : formatLimit(m.limit)} style={{ ...sel, width: 80 }} aria-label={tr("Detection limit of {method}", { method: m.method ?? tr("main column") })} />
               </label>
@@ -257,7 +257,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
     const S = dupSummary, seen = S.byKind || {}, fromRepeats = dups.filter((p) => p.how === "repeated interval").length, lacking = counts.duplicate - (dups.length - fromRepeats) - (dups.unmatched || 0);
     return (
       <>
-        {row(<Field title={tr("RPD near the detection limit is meaningless. Pairs below this mean are greyed and not counted.")} label={<span>{tr("Ignore pairs below ({unit})", { unit: unitL })}<span style={tag}> {dl ? (dupMin === "" ? tr("10 × detection") : "") : tr("e.g. 10 × detection")}</span></span>}>
+        {row(<Field title={tr("RPD means little near the detection limit: pairs below this mean are greyed, not counted.")} label={<span>{tr("Ignore pairs below ({unit})", { unit: unitL })}<span style={tag}> {dl ? (dupMin === "" ? tr("10 × detection") : "") : tr("e.g. 10 × detection")}</span></span>}>
           <NumberInput allowEmpty min={0} value={dupMin !== "" ? dupMin : dl ? Number((10 * dl).toPrecision(4)) : null} placeholder={dl ? String(Number((10 * dl).toPrecision(4))) : "0"} onChange={(v) => setDupMin(v == null ? "" : String(v))} style={{ ...sel, width: 130 }} aria-label={tr("Minimum pair mean")} />
         </Field>)}
         {limitNotes}
@@ -279,7 +279,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
           {dups.unmatched > 0 && <span className="ge-stat" role="note" style={{ color: "var(--color-warn-text)" }}>{tr("{n} duplicate(s) unpaired.", { n: dups.unmatched.toLocaleString() })}</span>}{/* #4716 */}
           <span style={{ color: "var(--color-text-muted)" }}>{["field", "coarse", "pulp", "unknown"].filter((k) => !seen[k]).map((k) => KIND_LIMIT[k]()).join(" · ")}</span>
         </>)}
-        {dups.length === 0 ? <div style={note}>{tr("No duplicate pairs: a duplicate needs an original at the same hole and interval.")}</div> : table(
+        {dups.length === 0 ? <div style={note}>{tr("No duplicate pairs: each needs an original at its hole and interval.")}</div> : table(
           <><th style={thL}>{tr("Original")}</th><th style={thL}>{tr("Duplicate")}</th><th style={thL}>{tr("Type")}</th><th style={th}>{tr("Interval (m)")}</th><th style={th}>{tr("Original ({unit})", { unit: unitL })}</th><th style={th}>{tr("Duplicate ({unit})", { unit: unitL })}</th><th style={th}>{tr("RPD (%)")}</th></>,
           dups.map((d, i) => { const bad = d.rpd > dupLimit(d); return (
             <tr key={i} style={d.belowLimit || d.over ? { opacity: 0.45 } : bad ? { background: "var(--color-danger-bg-soft)" } : undefined} title={tr("paired by {how}{v}", { how: d.how, v: d.belowLimit ? tr("; below the limit, not counted") : "" })}>
@@ -333,7 +333,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
             <div style={{ marginTop: 3 }}>{tr("A hole in the collars is never QC.")}</div>
           </div>
         )}
-        <div style={note}><b>{tr("How QC samples are found")}</b><div>{tr("QC samples are read from a sample-type column (standards grouped by a CRM / standard-name column if present), else from the hole_id (\"std\"/\"crm\"/\"oreas\"…, \"blank\"/\"blk\", \"dup\"); a collar-table hole is never QC. Duplicates pair by parent sample id, else hole and interval, else name. Certified limits are those you enter from each CRM's certificate.")}</div></div>{/* #3939 */}
+        <div style={note}><b>{tr("How QC samples are found")}</b><div>{tr("QC samples come from a sample-type column, else from hole names (\"std\", \"crm\", \"oreas\", \"blank\", \"blk\", \"dup\"); a hole in the collar table is never QC. A CRM-name column groups the standards. Duplicates pair by parent sample id, else by hole and interval, else by name.")}</div></div>{/* #3939 */}
       </div>
     </AdvancedFold>
   );

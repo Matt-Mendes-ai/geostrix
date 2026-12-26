@@ -70,7 +70,7 @@ test("duplicates: the counts, the limits, the pairs left out; the repeated inter
   await w.tick("1 repeated same-interval row(s)"); assert.ok(w.chips().includes("Pairs 3")); assert.equal(w.fold(), "Fine-tune… · 1 changed: repeated intervals as pairs");
   await w.tick("Count QC by name: 1"); assert.equal(w.store().projectQcByName, false);
   const off = await open(assays.concat(row("STD-X", 0, 1, { Cu: 5 })), Cu, { project: { qcByName: false } }); assert.equal(off.fold(), "Fine-tune… · 1 changed: count QC by name");
-  assert.match(off.text(), /QC ids left out of grades/); assert.match(off.text(), /A hole in the collars is never QC\./); assert.match(off.text(), /QC samples are read from a sample-type column/);
+  assert.match(off.text(), /QC ids left out of grades/); assert.match(off.text(), /A hole in the collars is never QC\./); assert.match(off.text(), /QC samples come from a sample-type column/);
 });
 
 test("methods with their own limits, method pairs, totals with a tolerance and the exclusion both ways", async () => {
