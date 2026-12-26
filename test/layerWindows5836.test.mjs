@@ -23,3 +23,8 @@ test("#5837 every heading the Layer inspector can show is translated", () => {
     for (const h of labels) if (!/^[αβ%]$/.test(h)) assert.ok(words[h], `${l}: ${h}`);
   }
 });
+
+test("#5843 the Style window's ? is the size of the other windows'", () => {
+  assert.match(read("src/components/StepDialog.jsx"), /className="gs-btn gs-btn--icon" aria-label=\{tr\("Help"\)\}/);
+  assert.match(read("src/components/LayerStyleModal.jsx"), /className="gs-btn gs-btn--icon"[^\n]{0,60} aria-label=\{tr\("Help"\)\}/);
+});
