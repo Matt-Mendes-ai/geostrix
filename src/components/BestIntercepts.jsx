@@ -140,6 +140,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const keep = (change) => keepIntercepts?.((p) => withIntercepts(p, change));
   const keepCutoff = (v, sym = symbol) => keep({ sym, unit: elementUnits[sym], cutoff: v });
   const ownCutoff = (v) => { setCutoff(v); setSuggested(null); keepCutoff(v); }; // a cut-off the user typed or picked
+  // the box also reports when it is only left: an unchanged number is not saved
+  const typedCutoff = (v) => { if (Math.abs(v - cutoff) > 1e-9 * Math.abs(cutoff)) keepCutoff(v); setCutoff(v); setSuggested(null); };
   const changeSymbol = (sym) => {
     cutoffBySymbol.current[symbol] = cutoff;
     const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym), max: maxOf(sym) });
@@ -463,7 +465,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                 {symbols.map((s) => <option key={s} value={s}>{s} ({s === symbol ? dispUnit /* TASKS.csv #4202 (3) — the list read 'Cu (ppm)' while Show in was % and the table was in % */ : gradeUnitLabel(s, elementUnits[s])})</option>)}
               </select>
             </label>
-            <label style={fieldLabel}>{tr("Cut-off ({unit})", { unit: dispUnit /* #3221 */ })}<NumberInput value={shownBox(cutoff)} onChange={(v) => { ownCutoff(toStored(v ?? 0)); setCutoffNote(null); }} style={inp} title={suggested != null && cutoff === suggested ? tr("Suggested: this element's 90th percentile. Set the cut-off you report at.") : undefined} />
+            <label style={fieldLabel}>{tr("Cut-off ({unit})", { unit: dispUnit /* #3221 */ })}<NumberInput value={shownBox(cutoff)} onChange={(v) => { typedCutoff(toStored(v ?? 0)); setCutoffNote(null); }} style={inp} title={suggested != null && cutoff === suggested ? tr("Suggested: this element's 90th percentile. Set the cut-off you report at.") : undefined} />
               {suggested != null && cutoff === suggested && (() => { const exact = quantileRaw(symbol, 0.9); return <span role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }} title={exact != null ? tr("Suggested: P90 ({v}, length-weighted), rounded. Or try:", { v: +shownBox(exact).toPrecision(3) }) : tr("Suggested: the 90th percentile. Set the cut-off you report at, or try:")}>{tr("suggested")} ⓘ</span>; })()}
             </label>
             {cutoffNote && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{/* TASKS.csv #2513 */}{cutoffNote.kind === "kept" ? tr("Cut-off {v} kept from {from} (the same unit).", { v: cutoffNote.value, from: cutoffNote.from }) : cutoffNote.kind === "restored" ? tr("Cut-off back to {v}, the one last used for {to}.", { v: cutoffNote.value, to: cutoffNote.to }) : tr("Cut-off reset to the suggestion for {to} ({v}): {to} is not in {from}'s unit.", { v: cutoffNote.value, to: cutoffNote.to, from: cutoffNote.from })}</div>}

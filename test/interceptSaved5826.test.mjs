@@ -96,6 +96,10 @@ test("#5826 an older project: as before, and nothing is written until the user s
   assert.equal(p.trueWidth().props.checked, false);
   assert.equal(p.named("Structure dip"), undefined);
   assert.deepEqual(p.kept, []);
+  // clicked into and left as it was: the suggestion is not saved as the user's own
+  const was = String(p.cutoff().props.value);
+  await TestRenderer.act(async () => p.cutoff().props.onBlur({ target: { value: was } }));
+  assert.deepEqual(p.kept, [], "a box only left writes nothing");
   await TestRenderer.act(async () => p.trueWidth().props.onChange({ target: { checked: true } }));
   assert.deepEqual(p.kept, [{ trueWidth: { on: true, dipDir: "", dip: "" } }]);
   const box = p.cutoff();
