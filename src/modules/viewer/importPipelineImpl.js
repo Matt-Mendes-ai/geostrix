@@ -1571,6 +1571,9 @@ export function makeImportPipeline(ctx, h) {
   };
   const handleDrop = async (e, as) => { // as: #5759, that button's layer
     e.preventDefault(); setDragOver(false);
+    // TASKS.csv #5799 — let go on a layer's button: its files are that layer's, as when picked there (they were guessed, two on "+ Add CSV layer" as Lithology)
+    const on = e.target?.closest?.("[data-drop-as]")?.dataset.dropAs;
+    if (on) { const files = Array.from(e.dataTransfer.files || []); return files.some((f) => /\.zip$/i.test(f.name)) ? importPicked(files, on) : handleDrop({ preventDefault() {}, dataTransfer: { files } }, on); }
     const gone = startBatch(); // TASKS.csv #5436 — asked before each next file of this drop
     const dropped = Array.from(e.dataTransfer.files || []), zips = dropped.some((f) => /\.zip$|^provenance\.txt$/i.test(f.name)) ? await expandTableZips(dropped) : null; // #5755: a .zip of CSV tables is its tables
     if (zips?.errors.length) setNotices((p) => [...p, ...zips.errors.map(({ file, error }) => unreadNotice(file, error))]);

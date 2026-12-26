@@ -44,7 +44,7 @@ export function useImportPipeline(ctx) {
     return () => (typeof cancelIdleCallback === "function" ? cancelIdleCallback(id) : clearTimeout(id));
   }, []);
   // a drop's files are taken while the event lasts (a DataTransfer is empty after it)
-  const handleDrop = (e) => { e.preventDefault(); setDragOver(false); const files = Array.from(e.dataTransfer?.files || []); return run((p) => p.handleDrop({ preventDefault() {}, dataTransfer: { files } })); };
+  const handleDrop = (e) => { e.preventDefault(); setDragOver(false); const files = Array.from(e.dataTransfer?.files || []); const { target } = e; return run((p) => p.handleDrop({ preventDefault() {}, target, dataTransfer: { files } })); };
   // TASKS.csv #2019 — files dropped on the Maps tab that need this import (points, tables, layer pickers), with what Maps already did
   useModuleAction(["import-dropped-files"], (_a, p) => {
     dropOriginRef.current = p?.origin || null; // TASKS.csv #2660 — Cancel goes back where the drop was made
