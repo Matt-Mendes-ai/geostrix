@@ -5,6 +5,7 @@
 // One draw call per set, no picking (Identify reads the intervals and assays as before).
 import * as THREE from "three";
 import { COLLAR_MARKER_UNIFORMS } from "./collarMarkerShader.js";
+import { traceLookup } from "./modelHelpers.js";
 
 import { BAR_PX, BAR_GAP_PX } from "./traceBarsSize.js";
 export { BAR_PX, BAR_GAP_PX };
@@ -55,6 +56,12 @@ function quad() {
   g.setIndex([0, 1, 2, 0, 2, 3]);
   unitQuad = g;
   return g;
+}
+
+// TASKS.csv #5792 — where each hole's bars stand: lookOf(hole_id) for traceBarsMesh, null for a hole with no trace or switched off (holes[id] === false)
+export function shownLooks(traces, holes) {
+  const looks = new Map(), traceOf = new Map((traces || []).map((t) => [t.hole_id, t.pts]));
+  return (h) => { if (!looks.has(h)) looks.set(h, traceOf.has(h) && holes?.[h] !== false ? traceLookup(traceOf.get(h)) : null); return looks.get(h); };
 }
 
 // bars: [{ hole_id, from, to, lane, f }]; lookOf(hole_id) -> { at(md) -> {x,y,z} } | null; colourOf(lane, bar) -> "#rrggbb"

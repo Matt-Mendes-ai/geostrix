@@ -1,7 +1,7 @@
 import { printKey } from "./captureScale.js"; // TASKS.csv #4760
 import { withGroupCodes } from "./lithoGroups.js"; // TASKS.csv #1685
 import { stylingTracker } from "./viewerDirty.js"; // TASKS.csv #1286
-import { defaultDrapeElevation } from "./drapeElevation.js"; // TASKS.csv #1823
+import { defaultDrapeElevation } from "./drapeDefault.js"; // TASKS.csv #1823
 import { t as tr } from "./i18n.js"; // TASKS.csv #1285
 import React, { createContext, useContext, useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from "react"; // useMemo: #1679
 import { changedKeys } from "./undoLabels.js"; // TASKS.csv #1087
@@ -23,7 +23,7 @@ import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYER
 import { version as APP_VERSION } from "../../package.json";
 setAppVersion(APP_VERSION); // TASKS.csv #5763
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
-import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
+import { singularTieOf } from "./tieCheck.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
 import { fillFromRows, setEntry } from "./codeDictionary.js"; // TASKS.csv #2163
 import { emptyStack } from "./stratStack.js"; // TASKS.csv #4025
 import { emptyGuide, guideSetters } from "./modelGuide.js"; // TASKS.csv #4032

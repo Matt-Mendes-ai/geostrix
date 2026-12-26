@@ -3,39 +3,13 @@
 // elevation, a property-wide figure that put the polygons 160-320 m inside the IP block. Now: the median collar elevation; else the top
 // of the block models under the layer (the highest ground cell there, so the map lies on the model, not inside it); else the median
 // surface-sample elevation; else 0. The source is returned so the import notice can name it.
-import { modelAirValue } from "./surfacePlan.js";
+import { defaultDrapeElevation } from "./drapeDefault.js";
 import { t as tr } from "./i18n.js";
 import { median, arrMax /* #3031 */ } from "./arrayStats.js";
 import { collarsLookUnderground } from "./collarGround.js"; // TASKS.csv #2269; #3159: not pitShell.js, which put the pit solver in startup
+export { modelsTopElevation, defaultDrapeElevation } from "./drapeDefault.js";
 import { farFromCollars, farNote, boxesOverlap } from "./landingCheck.js"; // TASKS.csv #2590 / #2125
 
-const medianOf = (zs) => { const z = zs.filter(Number.isFinite); return z.length ? median(z) : null; }; // #1114 — the shared median
-const meets = (c, b) => !b || (c.x + (c.dx || 0) / 2 >= b[0] && c.x - (c.dx || 0) / 2 <= b[2] && c.y + (c.dy || 0) / 2 >= b[1] && c.y - (c.dy || 0) / 2 <= b[3]);
-
-// The top face of the highest ground (valued, not air) cell of the models, within bbox [xmin, ymin, xmax, ymax] when given, or null
-export function modelsTopElevation(voxelModels, bbox = null) {
-  let top = -Infinity, name = null;
-  for (const m of voxelModels || []) {
-    const air = modelAirValue(m);
-    for (const c of m.cells || []) {
-      if (!Number.isFinite(c.value) || c.value === air || !meets(c, bbox)) continue;
-      const t = c.z + (c.dz || 0) / 2;
-      if (t > top) { top = t; name = m.name; }
-    }
-  }
-  return Number.isFinite(top) ? { z: top, name } : null;
-}
-
-// -> { z, source: "collars" | "model" | "samples" | "none", model? }
-export function defaultDrapeElevation({ collars = [], voxelModels = [], surfaceSamples = [], bbox = null } = {}) {
-  const c = medianOf((collars || []).map((r) => r.z));
-  if (c != null) return { z: c, source: "collars" };
-  const m = modelsTopElevation(voxelModels, bbox);
-  if (m) return { z: m.z, source: "model", model: m.name };
-  const s = medianOf((surfaceSamples || []).map((r) => r.z));
-  if (s != null) return { z: s, source: "samples" };
-  return { z: 0, source: "none" };
-}
 
 // TASKS.csv #2269 (review #2174, WA lode gold) — where a map DRAWN with no terrain lies. The clicks fell on the scene's origin plane
 // (205 m RL there, half-way down holes drilled from underground) and the layer took that. The highest collar on a project drilled from

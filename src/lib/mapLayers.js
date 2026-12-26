@@ -17,7 +17,7 @@
 // map has, and handles holes and multipart units for free via the even-odd fill rule. The cost is a
 // finite texel size, chosen per layer below (~1 m/px, capped).
 import { placeParts } from "./damagedParts.js"; // TASKS.csv #5425
-import { graduatedClassKey } from "./mapGraduated.js"; // TASKS.csv #1600
+import { graduatedClassKey } from "./graduatedClass.js"; // TASKS.csv #1600
 import { lineWidthPx } from "./lineWidth.js"; // TASKS.csv #5230
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4246
 import { assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244

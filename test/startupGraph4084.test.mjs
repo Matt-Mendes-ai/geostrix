@@ -21,6 +21,9 @@ test("#4084 the startup import graph has no static path to reproject.js or proj4
   const chain = (m) => { const c = []; for (let x = m; x; x = seen.get(x)) c.unshift(x); return c.join(" -> "); };
   const bad = [...seen.keys()].filter((m) => /(^|\/)src\/lib\/reproject\.js$/.test(m) || /node_modules\/(proj4|wkt-parser|mgrs)\//.test(m));
   assert.deepEqual(bad.map(chain), [], "startup code must not import lib/reproject.js (use lib/crsDefs.js for the definitions, lib/reprojectLazy.js for the maths)");
+  // #5779 — files startup needs one small part of, now in a file of its own: the store and the map layers import that part, so the rest loads on use
+  const split = ["coreOrientation", "drapeElevation", "landingCheck", "localGrid", "mapGraduated", "surfacePlan"].map((m) => `src/lib/${m}.js`).filter((m) => seen.has(m));
+  assert.deepEqual(split.map(chain), [], "import orientedCore.js, drapeDefault.js, tieCheck.js or graduatedClass.js instead");
   // the other half: what startup does import is there (the walk is not empty)
   assert.ok(seen.has("src/lib/crsDefs.js") && seen.has("src/lib/reprojectLazy.js") && seen.size > 300, `the walk reached ${seen.size} modules`);
 });
