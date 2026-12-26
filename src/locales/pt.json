@@ -16287,6 +16287,7 @@
   "{d} m behind the section": "{d} m atrás da seção",
   "{d} m in front of the section": "{d} m à frente da seção",
   "true width ≈ {w} m": "espessura verdadeira ≈ {w} m",
+  "true width: dip {dip}, dip direction {dir}": "espessura verdadeira: mergulho {dip}, direção de mergulho {dir}",
   "No minus with N or E.": "Sem sinal de menos com N ou E.",
   "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}, célula {cell}: o texto dela não está na pasta de trabalho.",
   "{n} cell(s) not read (not a number): {list}.": "{n} célula(s) não lida(s) (não são números): {list}.",

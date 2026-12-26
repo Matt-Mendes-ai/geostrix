@@ -76,6 +76,8 @@ test("#5810 more than eight holes: a box placed by hand stays where it was besid
     const { data, contacts } = figure("twelve");
     data.bestRule = { ...data.bestRule, trueWidth };
     const now = boxes(draw(data, { contacts, labels: { offsets: moved(Object.keys(was)) } }));
-    for (const [k, [dx, dy]] of Object.entries(was)) { const b = now.get(k); assert.deepEqual(round([b.box[0] - b.at[0], b.box[1] - b.at[1]]), [dx, dy], k); }
+    // #5848: with a plane the block has one line more, so the drawing under it may be a hair smaller: 1 px
+    const slack = trueWidth ? 1 : 0;
+    for (const [k, [dx, dy]] of Object.entries(was)) { const b = now.get(k), got = round([b.box[0] - b.at[0], b.box[1] - b.at[1]]); assert.ok(Math.abs(got[0] - dx) <= slack && Math.abs(got[1] - dy) <= slack, `${k}: ${got}`); }
   }
 });

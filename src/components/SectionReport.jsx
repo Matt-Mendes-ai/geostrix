@@ -167,6 +167,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // #5798: the drawing is written left to right, so in an Arabic line the number after the word for "from" took its direction and left "m" behind
   // ("4.16 [from] m"). Each value is kept left to right and the phrase as a whole right to left (Unicode isolates, which take no room)
   const say = (key, vars) => (RTL.has(currentLanguage()) ? `\u2067${tr(key, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, `\u2066${v}\u2069`])))}\u2069` : tr(key, vars));
+  // #5848: the plane the true widths come from, written wherever one shows (a result table shows none)
+  const plane = results?.trueWidth || null, degrees = (v, pad) => `${String(+v.toFixed(1)).replace(/^\d+/, (n) => n.padStart(pad, "0"))}°`;
+  const planeText = plane && !asTable && cap > 0 && best.length ? say("true width: dip {dip}, dip direction {dir}", { dip: degrees(plane.dip, 1), dir: degrees(plane.dipDir, 3) }) : "";
   // #5829: a listed result is not wrapped between its grade and its element ("g/t | Au"): each side of the "@" holds together, TIE standing for its spaces
   const tie = (s) => s.split(" @ ").map((p) => p.replace(/ /g, TIE)).join(" @ ");
   const listLine = (r) => `${r.hole_id}: ${say("{v} from {m}", { v: tie(r.text), m: tie(`${r.from.toFixed(2)} m`) })}`;
@@ -184,7 +187,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     say(heading, 15, 8.4, headW, 16, { bold: true });
     say(looking, 12, 6, headW, 14);
     for (const fact of kind !== "column" ? [facts[0], facts.slice(1).join(" · ")] : facts) say(fact, 10.5, 5.2, headW, 12, { quiet: true });
-    const noteLines = (width) => (dilutionText ? wrapText(dilutionText, Math.floor(width / (fs(5) * wide))).length : 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0)
+    const noteLines = (width) => [dilutionText, planeText].reduce((n, t) => n + (t ? wrapText(t, Math.floor(width / (fs(5) * wide))).length : 0), 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0)
       + (unboxed ? Math.min(unboxed, LISTED) * wrapText(listLine(best[best.length - 1]), Math.floor(width / (fs(5) * wide))).length : 0);
     const keyH = rows * fs(15);
     // the data credit is written whole: a licence's last words are not cut. A short one stays on its one line
@@ -204,7 +207,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
 
   const crowded = holes.length > 8 && !!data.points?.length;
   const distance = sheet ? !data.noDistance : labels?.distance !== false; // #5844: the line that says how far off the section, on unless turned off
-  const plane = results?.trueWidth || null, wasRowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowH = wasRowH + (!!plane + distance) * fs(15); // #5805: a line for the distance, one for the true width
+  const wasRowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowH = wasRowH + (!!plane + distance) * fs(15); // #5805: a line for the distance, one for the true width
   const rowsOf = (tall) => (crowded && !asTable ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / tall)) : 0), rowsN = rowsOf(rowH);
 
   // #5789: results in three or more holes of one pad are boxed in a column beside them, so no sky is kept above the ground for a grid
@@ -331,13 +334,14 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const at = resultPlace(r, holes.find((h) => h.hole_id === r.hole_id), section, { plane, bent: data.bent });
     if (!at) return { notes: [], edge: false };
     const width = at.width == null ? [] : [say("true width ≈ {w} m", { w: at.width.toFixed(at.width < 1 ? 2 : 1) })];
-    if (!distance) return { notes: width, edge: false };
+    const tw = width.length > 0;
+    if (!distance) return { notes: width, edge: false, tw };
     const d = Math.round(Math.abs(at.off));
     const far = d < 1 ? tr("on the section") : at.off > 0 ? say("{d} m behind the section", { d }) : say("{d} m in front of the section", { d });
-    return { notes: [...width, far], edge: at.edge };
+    return { notes: [...width, far], edge: at.edge, tw };
   };
   const wantedOf = (result, brief, plain = false /* as before #5805: where a box placed by hand is measured from */) => {
-    const r = plain ? result : downhole(result), { notes, edge } = plain ? { notes: [], edge: false } : placeLines(result);
+    const r = plain ? result : downhole(result), { notes, edge, tw } = plain ? { notes: [], edge: false } : placeLines(result);
     const fromAt = (i) => say("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
     // #5805: over two lines the word stands with the depth, so the box is no wider for it
     const from = (i) => say(plain ? "from {m}" : "downhole, from {m}", { m: `${i.from.toFixed(2)} m` });
@@ -354,7 +358,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       const real = face ? arrMax([face(r.hole_id, fs(12), true), ...ls.map((l, i) => face(l.replace(/[\u2066-\u2069]/g, ""), fs(12), i === edgeAt) * (/[\u0600-\u06ff]/.test(l) ? 1.1 /* Arabic is drawn up to 8 % wider than the canvas measures it */ : 1))]) + 13 : 0; // #5827 / #5828: never narrower than its words
       return { w: Math.max(counted, Math.ceil(real)), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls, quiet, edgeAt };
     };
-    return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id };
+    return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id, ...(tw ? { tw } : {}) };
   };
   let wanted = picked.map((r) => wantedOf(r, printing));
 
@@ -444,6 +448,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       ...zMarks.flatMap((m) => [frame.x, frame.x + frame.w - fs(46)].map((x) => ({ x, y: m.y - fs(17), w: fs(46), h: fs(19) }))),
       { x: frame.x, y: frame.y, w: letterW(`${letters ? "A  " : ""}${compassName(az + 180)}`), h: fs(21) }, { x: frame.x + frame.w - letterW(`${compassName(az)}${letters ? "  B" : ""}`), y: frame.y, w: letterW(`${compassName(az)}${letters ? "  B" : ""}`), h: fs(21) },
       { x: frame.x + frame.w / 2, y: frame.y + frame.h - fs(18), w: frame.w / 2, h: fs(18) }, // what is left out is said here
+      ...(planeText ? [{ x: frame.x + frame.w - planeText.length * fs(5.5) - 12, y: frame.y + frame.h - fs(32), w: planeText.length * fs(5.5) + 12, h: fs(14) }] : []), // #5848: the plane, over it
       ...(data.wrongPaths || filled.crossing.length ? [{ x: frame.x, y: frame.y, w: frame.w, h: fs(44) }] : []),
       ...names2.map((n) => gapless({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th })),
       ...planned.map((h) => ({ x: h.pts[h.pts.length - 1][0] - h.name.length * fs(4), y: h.pts[h.pts.length - 1][1] + fs(5), w: h.name.length * fs(8), h: fs(13) })),
@@ -543,6 +548,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const past = (by) => sheet ? 0 : Math.ceil(arrMax(reach.map((r) => (by(r) > 0 ? by(r) + 6 : 0)).concat(0)));
   const bandT = past((r) => frame.y - r.y), bandL = past((r) => frame.x - r.x), bandR = past((r) => r.x + r.w - frame.x - frame.w);
   const boxed = new Set(shown.map((b) => b.key));
+  const planeNote = planeText && shown.some((b) => b.tw) ? planeText : "";
   const left = asTable ? [] : bars.filter((r) => !boxed.has(r.key)); // in the order of the results: the best grade × length first
   // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
   // the block laid for a corner of the section (none: it goes below), or in the place chosen: its shape and its lines
@@ -552,7 +558,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const notesOf = (count) => {
       const listed = left.slice(0, count), omitted = left.length - listed.length;
       const rest = omitted > 0 && (count ? tr("+{n} more, lower grade × length", { n: omitted }) : tr("+{n} more", { n: omitted }));
-      return [dilutionText, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
+      return [dilutionText, planeNote, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
         .flatMap((t) => reopened(wrapText(t, Math.floor(form.notes.width / (fs(5) * wide)))).map((l) => l.replaceAll(TIE, " ")));
     };
     const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * fs(12) + fs(13) + form.creditH);
@@ -714,6 +720,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       {pads.map((p) => { const k = collarHalf(p); return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
       </g>
       {table && <SectionResultTable form={table} x={frame.x + dx} y={tableY} fs={fs} bars={!sheet} element={`${results.sym} (${results.unit})`} colours={{ INK, QUIET, PAY, HIGH }} />}
+      {sheet && planeNote && <text data-plane="" x={frame.x + frame.w - 6} y={frame.y + frame.h - 6 - (leftOut ? fs(14) : 0)} textAnchor="end" fontSize={fs(11)} fill={QUIET} {...HALO}>{planeNote}</text>}
       {leftOut && <text data-left-out="" x={frame.x + frame.w - 6} y={frame.y + frame.h - 6} textAnchor="end" fontSize={fs(11)} fill={QUIET} {...HALO}>{leftOut}</text>}
       {!sheet && <g data-title-block="" data-shape={form.kind} {...dragProps(blockKey)}>
         <rect x={bpos.x} y={bpos.y} width={form.w} height={form.h} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />

@@ -16287,6 +16287,7 @@
   "{d} m behind the section": "{d} m derrière la coupe",
   "{d} m in front of the section": "{d} m devant la coupe",
   "true width ≈ {w} m": "épaisseur vraie ≈ {w} m",
+  "true width: dip {dip}, dip direction {dir}": "épaisseur vraie : pendage {dip}, direction du pendage {dir}",
   "No minus with N or E.": "Pas de signe moins avec N ou E.",
   "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}, cellule {cell} : son texte manque dans le classeur.",
   "{n} cell(s) not read (not a number): {list}.": "{n} cellule(s) non lue(s) (pas un nombre) : {list}.",
