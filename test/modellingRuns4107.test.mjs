@@ -203,7 +203,7 @@ const solidsOf = (r) => r.made.filter((s) => s.type === "vein_solid");
 const shapeOf = (r) => r.meshes.map((m) => Array.from(m.geometry.attributes.position.array));
 
 test("#5586 a built fault through the vein: a sheet on each side, on its picks, ended on the fault, the volume parts those of the cut solid", async () => {
-  const F = { id: "F1", type: "fault", name: "Fault 1" };
+  const F = { id: "F1", type: "fault", name: "Fault: Fault 1" }; // the Faults pane's surface name
   const without = await veinWith([], {}), cut = await veinWith([F], { F1: faultMesh(1075) });
   assert.deepEqual([...without.failed, ...cut.failed], []);
   assert.equal(solidsOf(without).length, 1);
@@ -211,6 +211,12 @@ test("#5586 a built fault through the vein: a sheet on each side, on its picks, 
   const solids = solidsOf(cut);
   assert.deepEqual(solids.map((s) => s.name), ["Vein: QV · sheet 1 — solid", "Vein: QV · sheet 2 — solid"]);
   assert.equal(cut.made.length, 6);
+  assert.deepEqual([...solids.map((s) => s.params.endedOnFaults), veinResult(cut.made).faults], [["Fault 1"], ["Fault 1"], ["Fault 1"]]); // the pane's "Ended on fault" row
+  assert.equal(solidsOf(without)[0].params.endedOnFaults, undefined);
+  assert.match(provenanceLines("QV", solids[0].params).join("\n"), /^Ended on the built fault\(s\): Fault 1$/m);
+  assert.doesNotMatch(provenanceLines("QV", solids[0].params).join("\n"), /endedOnFaults/);
+  assert.deepEqual(paramRows(solids[0].params).find((q) => q.key === "endedOnFaults"), { key: "endedOnFaults", label: "Ended on fault", text: "Fault 1" }); // the card's list
+  assert.equal(paramRows({ endedOnFaults: ["A", "B"] })[0].label, "Ended on faults");
   for (const s of solids) {
     assert.equal(s.params.intercepts, 8);
     assert.ok(s.params.contactResidualRmsM < 0.1, `${s.params.contactResidualRmsM} m off its picks`);

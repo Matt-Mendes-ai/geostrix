@@ -36,7 +36,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
           return (
             <StepPane id="vein" label={tr("Vein / dyke modelling")}
               steps={[
-                { key: "vein", label: tr("Vein"), question: tr("Which vein or dyke?"), hint: tr("Models a vein or dyke from its logged intervals."), body: (<>
+                { key: "vein", label: tr("Vein"), question: tr("Which vein or dyke?"), hint: tr("Models a vein or dyke from logged intervals."), body: (<>
         {vein_units.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{tr("No Veins log or cross-cutting code yet.") /* #4224 (7) */}</div>}{/* #2226 */}
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <select aria-label={tr("Vein or dyke")} value={veinTarget} onChange={(e) => { setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: "" })); setLineMsg(""); }} style={{ width: 0, flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)" }}>
@@ -60,7 +60,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
               ]}
               needsMetres action={chosen ? { label: tr("Build the vein surface"), onClick: buildLine, disabled: !traced?.ok, icon: <Layers3 size={14} /> /* TASKS.csv #4103 — a line has no logged intervals: its own action */ }
                 : { label: veinBusy ? tr("Building…") : tr("Build vein"), onClick: () => runVeinModel(veinTarget), disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
-                title: tr("Hangingwall, footwall and closed solid from the logged vein intervals") }}
+                title: tr("Hangingwall, footwall and closed solid") }}
               result={{ key: vr?.key ?? null, body: vr && (vr.line ? <StepNumbers rows={[{ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */ label: tr("Points used"), value: Number(vr.line.points).toLocaleString(), title: vr.target },
                 { label: tr("Dip / dip direction"), value: `${Math.round(vr.dip)}° / ${Math.round(vr.dipDir)}°`, title: vr.source },
                 { label: tr("Shape"), value: vr.shape === "planar" ? tr("Planar") : tr("Curved") },
@@ -72,7 +72,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
                 { label: tr("Dip / dip direction"), value: `${Math.round(vr.dip)}° / ${Math.round(vr.dipDir)}°`, title: vr.source },
                 { label: tr("Shape"), value: vr.shape === "planar" ? tr("Planar") : tr("Curved") },
                 { label: tr("Contact misfit (RMS)"), value: m(vr.rmsM), level: vr.missM != null ? "some" : undefined },
-                ...veinPartRows(vr.parts, vr.barren, vr.above),
+                ...veinPartRows(vr.parts, vr.barren, vr.above, vr.faults),
               ]} /><VeinGroups parts={vr.parts} patchy={vr.patchy} far={vr.far} two={vr.two} /></>) }}
               fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), veinCellSize, 0], [tr("Search"), veinSearchRadius, 0], [tr("Dip"), `${veinDip}|${veinDipDir}`, "|"]])} data-fine-tune="vein">
         {vein_units.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("The list holds the Veins log and every lithology code whose role is cross-cutting in Modelling codes. A unit that is missing: set its role there.")}</div> /* TASKS.csv #3779 (8) — how a unit gets into the list */}
@@ -88,7 +88,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
           <label style={{ ...miniField }} title={tr("Optional. Dip DIRECTION (not strike), 0-360. Only used when a dip is also entered.")}>{tr("Dip dir (°)")}<NumberInput min={0} max={360} allowEmpty value={veinDipDir === "" || veinDipDir == null ? null : veinDipDir} placeholder={tr("fit")} onChange={(v) => setVeinDipDir(v == null ? "" : String(v))} style={{ ...smallSel, width: "100%" }} />
           </label>
         </div>
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 }}>{tr("0 = auto (from your intercept spacing). Blank dip / dip direction = fitted (or from oriented core when that disagrees). Adds a hangingwall and a footwall, and a closed solid for volume when the two do not cross. Between holes the shape is interpolated: a pinch-out or swell no hole cut will not show.")}</div>
+        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 }}>{tr("0 = auto (from your intercept spacing). Blank dip / dip direction = fitted (or from oriented core when that disagrees). Adds a hangingwall and a footwall, and a closed solid for volume. Between holes the shape is interpolated: a pinch-out or swell no hole cut will not show.")}</div>
               </AdvancedFold>} />
           );
         })()}
