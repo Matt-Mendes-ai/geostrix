@@ -337,7 +337,8 @@ export function blankResults(records, symbol, elementUnits, limit) {
     .filter((r) => r.value != null).map((r) => { const v = blankVerdict(r.value, r.bdl, limit, r.above); return { ...r, fails: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; }); // #4718
 }
 
-// Duplicate pairs: the original from the project's samples by id, else from the certificate (r.orig)
+// Duplicate pairs: the original from the project's samples by id, else from the certificate (r.orig), else the duplicate it names when that
+// one names it back (TASKS.csv #5850: both halves labelled Duplicate); such a pair is made once, the first listed as the original
 export function duplicatePairsSurface(records, samples, symbol, elementUnits, { rpd = DEFAULT_SURFACE_QC_SETTINGS.rpd, floor = 0 } = {}) {
   const byId = new Map(); // every sample of an id: one id can be a rock and a soil
   for (const s of samples) { const k = String(s.sample_id || "").trim(); if (!byId.has(k)) byId.set(k, []); byId.get(k).push(s); }
@@ -345,7 +346,14 @@ export function duplicatePairsSurface(records, samples, symbol, elementUnits, { 
   const unit = elementUnits[symbol] || "ppm";
   const out = [];
   out.ambiguous = 0; // duplicates with more than one original to choose from: not paired
-  records.filter((r) => r.kind === "duplicate").forEach((r) => {
+  out.noPair = 0; // #5850 — duplicates with a result and no original with one
+  const dups = records.filter((r) => r.kind === "duplicate"), idOf = (v) => String(v ?? "").trim(), paired = new Set(), alone = [];
+  const add = (r, v1, v2) => {
+    const mean = (v1 + v2) / 2, d = mean > 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0, type = r.dupType || "unknown", lim = rpd[type] ?? rpd.unknown;
+    out.push({ sample_id: r.sample_id, parent_id: r.parent_id, batch: r.batch, source: r.source, type, v1, v2, rpd: d, limit: lim, counted: !(floor > 0 && mean < floor), fails: !(floor > 0 && mean < floor) && d > lim });
+    paired.add(r);
+  };
+  dups.forEach((r) => {
     // the project sample when it has this element, else the original's result on the certificate
     const same = (r.parent_id && byId.get(String(r.parent_id).trim())) || [];
     const cands = r.medium ? same.filter((s) => medium(s.medium) === medium(r.medium)) : same;
@@ -354,12 +362,24 @@ export function duplicatePairsSurface(records, samples, symbol, elementUnits, { 
     const parent = !sameCert && found && found.values?.[symbol] != null ? found : null;
     const v1 = parent ? valueIn(parent, symbol, unit, elementUnits) : r.orig?.[symbol] != null ? valueIn({ values: r.orig }, symbol, unit, elementUnits) : null;
     const v2 = valueIn(r, symbol, unit, elementUnits);
-    if (v1 == null && v2 != null && cands.length > 1) out.ambiguous++;
+    if (v1 == null && v2 != null) { if (cands.length > 1) out.ambiguous++; else alone.push(r); }
     if (v1 == null || v2 == null) return;
     if (r.over?.includes(symbol) || r.origOver?.includes(symbol) || parent?.over?.includes(symbol)) return; // a floor is not a result
-    const mean = (v1 + v2) / 2, d = mean > 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0, type = r.dupType || "unknown", lim = rpd[type] ?? rpd.unknown;
-    out.push({ sample_id: r.sample_id, parent_id: r.parent_id, batch: r.batch, source: r.source, type, v1, v2, rpd: d, limit: lim, counted: !(floor > 0 && mean < floor), fails: !(floor > 0 && mean < floor) && d > lim });
+    add(r, v1, v2);
   });
+  // #5850 — the ones left: two that name each other
+  const byDup = new Map();
+  for (const r of dups) { const k = idOf(r.sample_id); if (k) (byDup.get(k) || byDup.set(k, []).get(k)).push(r); }
+  const left = new Set(alone), over = (r) => r.over?.includes(symbol);
+  for (const r of alone) {
+    if (paired.has(r)) continue;
+    const back = (byDup.get(idOf(r.parent_id)) || []).filter((q) => q !== r && idOf(q.sample_id) !== idOf(r.sample_id) && idOf(q.parent_id) === idOf(r.sample_id) && medium(q.medium) === medium(r.medium));
+    const q = back.length === 1 && (byDup.get(idOf(r.sample_id)) || []).length === 1 ? back[0] : null;
+    if (back.length > 1) { out.ambiguous++; continue; }
+    if (!q || !left.has(q) || paired.has(q)) { out.noPair++; continue; }
+    if (over(r) || over(q)) continue; // a floor is not a result
+    paired.add(r); add(q, valueIn(r, symbol, unit, elementUnits), valueIn(q, symbol, unit, elementUnits));
+  }
   return out;
 }
 export function duplicateStats(pairs) {

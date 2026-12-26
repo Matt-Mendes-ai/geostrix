@@ -17222,6 +17222,7 @@
   "Labels in the sample-type column that are not known. Left as Sample, their rows are counted as samples.": "Etiquetas de la columna de tipo de muestra que no se conocen. Si se dejan como Muestra, sus filas se cuentan como muestras.",
   "Sample types not known, counted as samples: {list}.": "Tipos de muestra desconocidos, contados como muestras: {list}.",
   "Not paired, more than one original: {n}.": "Sin emparejar, más de un original: {n}.",
+  "Without a pair: {n}.": "Sin par: {n}.",
   "below the 50th percentile, or below detection": "bajo el percentil 50, o bajo el límite de detección",
   "below the 75th percentile, or below detection": "bajo el percentil 75, o bajo el límite de detección",
   "). GeoStrix itself stays MIT. Remove it here at any time.": "). GeoStrix sigue siendo MIT. Puede quitarlo aquí en cualquier momento.",

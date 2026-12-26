@@ -188,6 +188,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
           ))}
 
           {tab === "duplicates" && pairs.ambiguous > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Not paired, more than one original: {n}.", { n: pairs.ambiguous })}</div>}
+          {tab === "duplicates" && pairs.noPair > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Without a pair: {n}.", { n: pairs.noPair })}</div>}{/* #5850 */}
           {tab === "duplicates" && (!pairs.length ? <div style={note}>{tr("No duplicate pairs for {symbol}.", { symbol })}</div> : (
             <>
               <div style={note}>{tr("{w} of {u} counted pairs within their limit; {b} near the detection limit not counted.", { w: dupStats.within, u: dupStats.used, b: dupStats.n - dupStats.used })} {Object.entries(dupStats.byType).map(([k, v]) => tr("{type}: {w}/{n} within {lim}%", { type: tr(k === "lab" ? "lab" : k === "field" ? "field" : k === "check" ? "check assay" : "type not stated"), w: v.within, n: v.n, lim: v.limit })).join(" · ")}</div>
