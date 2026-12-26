@@ -157,8 +157,6 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [inclFor, setInclFor] = useState(null); // #3565 — the row whose every 'including' line is listed under the table
   const [minGradeLen, setMinGradeLen] = useKeptState(keptScope, "bi.minGradeLen", 0); // grade × length screening cutoff, e.g. "gram-metres"
   const [includeCutoff, setIncludeCutoff] = useKeptState(keptScope, "bi.includeCutoff", ""); // TASKS.csv #402 — "" = off
-  // TASKS.csv #5669 — a section's Report look draws its intercepts by what this panel is set to
-  useEffect(() => { keptIn(keptScope).set("bi.rule", { sym: symbol, cutoff, includeCutoff, dilution: maxInternalDilution, minLength, cutoffs: cutoffBySymbol.current }); }, [keptScope, symbol, cutoff, includeCutoff, maxInternalDilution, minLength]);
   // TASKS.csv #3747 (Scottie Gold review, nuggety gold) — an optional top cut, stored like the cut-off (blank = uncut, the default): each sample cut to it inside an intercept, the cut grade shown beside the uncut one
   const [topCutKept, setTopCut] = useKeptState(keptScope, "bi.topCut", "");
   const topCutStored = topCutKept !== "" && Number(topCutKept) > 0 ? Number(topCutKept) : null;
@@ -176,15 +174,17 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   // the mineralized structure's orientation, and there's no way to infer that reliably from assay
   // data alone, so silently guessing one would produce confidently-wrong numbers in a report. Once
   // enabled, the reported width is downholeLength × |ĥ·n̂| (see trueWidth.js for the derivation).
-  const [twOn, setTwOn] = useState(false);
+  const [twOn, setTwOn] = useKeptState(keptScope, "bi.twOn", false); // #5805: kept, as the section Report writes these widths too
   // TASKS.csv #1525 (review #1497, Lawyers) — the plane starts empty: a default 090/60 printed factors of 0.12-0.16 on the top intercepts
   // from an orientation nobody entered (#264: no default numbers that read as facts). Widths appear once both are typed.
-  const [twDipDirText, setTwDipDirText] = useState("");
-  const [twDipText, setTwDipText] = useState("");
+  const [twDipDirText, setTwDipDirText] = useKeptState(keptScope, "bi.twDipDir", "");
+  const [twDipText, setTwDipText] = useKeptState(keptScope, "bi.twDip", "");
   const twDipDir = twDipDirText.trim() === "" ? NaN : ((Number(twDipDirText) % 360) + 360) % 360;
   const twDip = twDipText.trim() === "" ? NaN : Number(twDipText);
   const twReady = Number.isFinite(twDipDir) && Number.isFinite(twDip) && twDip >= 0 && twDip <= 90;
   const twEnabled = twOn && twReady; // every column, export and stamp below reads this
+  // TASKS.csv #5669 — a section's Report look draws its intercepts by what this panel is set to; #5805: and writes their true widths
+  useEffect(() => { keptIn(keptScope).set("bi.rule", { sym: symbol, cutoff, includeCutoff, dilution: maxInternalDilution, minLength, cutoffs: cutoffBySymbol.current, trueWidth: twEnabled ? { dipDir: twDipDir, dip: twDip } : null }); }, [keptScope, symbol, cutoff, includeCutoff, maxInternalDilution, minLength, twEnabled, twDipDir, twDip]);
   // Desurveyed trace per hole, built once — trueWidth needs the hole's actual direction ACROSS each
   // intercept, which for a real surveyed (curved) hole differs from its collar orientation.
   const tracesByHole = useMemo(() => {

@@ -81,11 +81,12 @@ test("ten holes: the column, and no sky kept above the ground for a grid (#5789)
 
 test("sixteen holes: as many boxes as the column takes, the rest listed (#5789)", async (t) => {
   const draw = await bundle(t), svg = draw(fan(SIXTEEN)), got = boxes(svg), listed = listedIds(svg);
-  assert.ok(got.length >= 12 && got.length < 16, `${got.length} boxes`);
+  assert.ok(got.length >= 11 && got.length < 16, `${got.length} boxes`);
   column(got, 1);
   assert.ok(listed.length > 0, "what has no box is listed");
   const nr = (id) => Number(id.slice(3)); // the made-up grade rises with the hole's number
-  assert.ok(Math.max(...listed.map(nr)) < Math.min(...got.map((b) => nr(b.id))), `the least are the ones listed: ${listed}`);
+  // the best ten are boxed; of the rest one with a place may stand before a better one with none (#5805: boxes a line taller)
+  for (let n = 7; n <= 16; n++) assert.ok(got.some((b) => nr(b.id) === n), `FN-${n} is not boxed: ${listed}`);
   for (const id of listed) assert.ok(!got.some((b) => b.id === id), `${id} is boxed or listed, not both`);
   const more = Number(svg.match(/>\+(\d+) more/)?.[1] || 0);
   assert.equal(got.length + listed.length + more, 16, "none lost");

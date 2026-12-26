@@ -39,9 +39,9 @@ test("five steep holes: no leaders cross, each box on its hole's side, none over
   const { data, contacts } = porphyry();
   const draw = (more) => renderToStaticMarkup(React.createElement(SectionReport, { data, svgRef: null, geomRef: null, contacts, ...more }));
   const svg = draw();
-  // the work is pinned by count, not time: one layout, and no more places tried than this (2 366 when written)
+  // the work is pinned by count, not time: one layout, and no more places tried than this (2 366 when written; 10 613 with the lines of #5805, whose taller boxes no longer all stand on the section)
   assert.equal(layoutStats.runs, 1);
-  assert.ok(layoutStats.tried < 3500, `${layoutStats.tried} places tried`);
+  assert.ok(layoutStats.tried < 12000, `${layoutStats.tried} places tried`);
   // drawn again, and with a box dragged to another place: nothing is worked out again
   draw();
   assert.equal(layoutStats.runs, 1, "worked out again");
@@ -56,7 +56,7 @@ test("five steep holes: no leaders cross, each box on its hole's side, none over
   // #5714: on the section a box would lie over a hole here, so a second layout with room beside it (19 983 when written)
   assert.ok(layoutStats.tried - before < 23000, `${layoutStats.tried - before} places tried on the heaviest figure`);
 
-  const boxes = [...svg.matchAll(/<g data-result-box="".*?<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)".*?<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)".*?<text [^>]*>([^<]*)<\/text>/g)]
+  const boxes = [...svg.matchAll(/<g data-result-box="".*?<line x1="(-?[\d.]+)" y1="(-?[\d.]+)" x2="(-?[\d.]+)" y2="(-?[\d.]+)".*?<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(-?[\d.]+)" height="(-?[\d.]+)".*?<text [^>]*>([^<]*)<\/text>/g)]
     .map((m) => ({ lead: [[+m[1], +m[2]], [+m[3], +m[4]]], x: +m[5], y: +m[6], w: +m[7], h: +m[8], id: m[9] }));
   assert.equal(boxes.length, 6);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(!cross(a.lead, b.lead), `leaders of ${a.id} and ${b.id} cross`);

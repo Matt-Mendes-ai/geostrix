@@ -6,6 +6,7 @@ import { groundToFrame } from "../lib/sectionGround.js";
 import { FIG_VALUES } from "../help/diagrams/figureStyle.js";
 import React, { useEffect } from "react";
 import { sectionAssayRows } from "../lib/sectionIntercepts.js";
+import { resultPlace } from "../lib/resultPlace.js"; // #5805
 import { arrMin, arrMax } from "../lib/arrayStats.js";
 import { t as tr, currentLanguage, RTL } from "../lib/i18n.js";
 import { crsName } from "../lib/crsDefs.js";
@@ -23,6 +24,7 @@ import { SHEET_TEXT, SHEET_PAD, gridAligned } from "../lib/sectionSheetData.js";
 const { ink: INK, context: QUIET, include: PAY, surface: PAPER } = FIG_VALUES.light;
 // the second cut-off: the darkest role, so it stands out on any unit's fill; its bar is wider too
 const HIGH = INK;
+const EDGE = "#a35a00"; // #5805: a result near the edge of the corridor
 // a label or a line that crosses geology keeps the paper round it
 const HALO = { paintOrder: "stroke", stroke: PAPER, strokeWidth: 3, strokeLinejoin: "round" };
 
@@ -184,7 +186,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const onBlock = blockForm("block"), boxW = onBlock.w, boxH = onBlock.h;
 
   const crowded = holes.length > 8 && !!data.points?.length;
-  const rowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowsN = crowded && !asTable ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / rowH)) : 0;
+  const plane = results?.trueWidth || null, wasRowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowH = wasRowH + (plane ? 2 : 1) * fs(15); // #5805: a line for the distance, one for the true width
+  const rowsOf = (tall) => (crowded && !asTable ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / tall)) : 0), rowsN = rowsOf(rowH);
 
   // #5789: results in three or more holes of one pad are boxed in a column beside them, so no sky is kept above the ground for a grid
   const cut = [...new Set(best.map((r) => r.hole_id))].map((id) => holes.find((h) => h.hole_id === id).trace?.[0]).filter(Boolean);
@@ -298,16 +301,31 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const best1 = bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i); // one a hole
   const picked = asTable ? [] : crowded ? spreadTies(best1, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
   // #5714: at print size (brief) a box is its shortest form: metres @ grade, from, each richer part on one line
-  const wantedOf = (r, brief) => {
+  // #5805: the length is said to be downhole, and under the results stand the true width (only with a structure given) and the distance from the section
+  const word = (t) => (RTL.has(currentLanguage()) ? `\u2067${t}\u2069` : t);
+  const downhole = (r) => ({ ...r, text: r.text.replace(" @ ", ` ${word(tr("downhole"))} @ `) });
+  const placeLines = (r) => {
+    const at = resultPlace(r, holes.find((h) => h.hole_id === r.hole_id), section, { plane, bent: data.bent });
+    if (!at) return { notes: [], edge: false };
+    const d = Math.round(Math.abs(at.off));
+    const far = d < 1 ? tr("on the section") : at.off > 0 ? say("{d} m behind the section", { d }) : say("{d} m in front of the section", { d });
+    return { notes: [...(at.width == null ? [] : [say("true width ≈ {w} m", { w: at.width.toFixed(at.width < 1 ? 2 : 1) })]), far], edge: at.edge };
+  };
+  const wantedOf = (result, brief, plain = false /* as before #5805: where a box placed by hand is measured from */) => {
+    const r = plain ? result : downhole(result), { notes, edge } = plain ? { notes: [], edge: false } : placeLines(result);
     const fromAt = (i) => say("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
-    const short = (n) => [r.text, say("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, n).map((i) => (brief ? say("incl. {v}", { v: i.text }) : say("including {v}", { v: i.text })))];
+    // #5805: over two lines the word stands with the depth, so the box is no wider for it
+    const from = (i) => say(plain ? "from {m}" : "downhole, from {m}", { m: `${i.from.toFixed(2)} m` });
+    const short = (n) => [result.text, from(r), ...r.including.slice(0, n).map((i) => (brief ? say("incl. {v}", { v: i.text }) : say("including {v}", { v: i.text })))];
     const lines = brief ? short(crowded ? 1 : 2) : crowded ? short(1) : [fromAt(r), ...r.including.slice(0, 2).map((i) => say("including {v}", { v: fromAt(i) }))];
     // #5701 — the same text with each result over two lines, for placeBoxes to take where the one-line box has no good place
-    const over = (i, first) => [first, say("from {m}", { m: `${i.from.toFixed(2)} m` })];
-    const two = crowded || brief ? null : [...over(r, r.text), ...r.including.slice(0, 2).flatMap((i) => over(i, say("including {v}", { v: i.text })))];
+    const over = (i, first) => [first, i === r ? from(i) : say("from {m}", { m: `${i.from.toFixed(2)} m` })];
+    const two = crowded || brief ? null : [...over(r, result.text), ...r.including.slice(0, 2).flatMap((i) => over(i, say("including {v}", { v: i.text })))];
     const shape = (ls) => {
+      const quiet = ls.length, edgeAt = edge ? quiet + notes.length - 1 : -1;
+      ls.push(...notes);
       if (r.outside) ls.push(tr("part outside the section")); // #5691
-      return { w: Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l) => l.replace(/[\u2066-\u2069]/g, "").length)]) * fs(6) + 16), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls };
+      return { w: Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l, i) => l.replace(/[\u2066-\u2069]/g, "").length * (i < quiet ? 1 : 0.9 /* #5805: words, narrower than figures */))]) * fs(6) + 16), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls, quiet, edgeAt };
     };
     return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id };
   };
@@ -416,11 +434,11 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   if (fanSide) {
     const ground = densify((elevationProfile || []).map((p) => [sx(p.d), sz(p.z)]), 6).map(([x, y]) => ({ x, y, w: 0, h: 0 }));
     const shared = { // what the column is laid among
-      side: fanSide, frame: { x: frame.x, y: room1.y, w: frame.w, h: room1.h }, lines,
+      side: fanSide, frame: { x: frame.x, y: room1.y, w: frame.w, h: room1.h },
       ink: [...marks, ...lines.flatMap(([, pts]) => densify(pts, 3)), ...depthRects.flatMap((r) => [[r.x, r.y], [r.x + r.w, r.y]])],
       cuts: bars.map((r) => [r.key, r.paths.flatMap((p) => densify(p, 3))]),
     }, clear = [...around.avoid.filter((u) => !block.includes(u)), ...ground];
-    const column = (keep) => columnBoxes(wanted, { ...shared, than: crowded ? null : spots, keep, avoid: [...clear, ...keep] });
+    const column = (keep) => columnBoxes(wanted, { ...shared, squeeze: true, keep, avoid: [...clear, ...keep] });
     let got = column(block);
     if (!got && block.length && (got = column([]))) room = { ...room, corner: null }; // the title block goes under the figure and leaves it the room
     columned = !!got;
@@ -441,8 +459,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     if (sheet) return spots; // #5705: a sheet has no boxes placed by an earlier layout
     if (!classicSpots) {
       const then = (r) => ({ ...r, text: r.was });
-      classicItems = picked.map((r) => wantedOf({ ...then(r), including: r.including.map(then) }, false));
-      classicSpots = crowded ? gridBoxes(classicItems, { x: room1.x, width: room1.w, top: room1.y, rowH, rows: rowsN }) : placeBoxes(classicItems, { frame: room1, ...around });
+      classicItems = picked.map((r) => wantedOf({ ...then(r), including: r.including.map(then) }, false, true));
+      classicSpots = crowded ? gridBoxes(classicItems, { x: room1.x, width: room1.w, top: room1.y, rowH: wasRowH, rows: rowsOf(wasRowH) }) : placeBoxes(classicItems, { frame: room1, ...around });
     }
     return classicSpots;
   };
@@ -618,7 +636,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
             <rect x={x} y={y} width={form.w} height={form.h} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />
             <rect x={x} y={y} width="3.5" height={form.h} fill={PAY} />
             <text x={x + 8} y={y + fs(15)} fontSize={fs(12)} fontWeight="700" fill={INK}>{b.id}</text>
-            {form.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={b.outside && i === form.lines.length - 1 ? QUIET : INK}>{l}</text>)}
+            {form.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i === form.edgeAt ? EDGE : i >= form.quiet ? QUIET : INK} fontWeight={i === form.edgeAt ? "600" : undefined}>{l}</text>)}
           </g>
         );
       })}

@@ -76,8 +76,8 @@ test("the figure: nearly all boxed; none on a collar, an end depth or an elevati
   // #5701, second step: results over two lines where one line had no good place — same words and numbers, leaders that do not cross
   const figure = [...svg.matchAll(/<g data-result-box="".*?<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)".*?<\/g>/g)];
   const said = figure.map((m) => [...m[0].matchAll(/<text [^>]*>([^<]*)<\/text>/g)].slice(1).map((l) => l[1]));
-  assert.ok(said.some((l) => l.length === 2 && /@/.test(l[0]) && /^from \d+\.\d\d m$/.test(l[1])), "some over two lines");
-  for (const l of said) assert.match(l.join(" "), /^\d+\.\d\d m @ [\d.]+ g\/t Au from \d+\.\d\d m$/);
+  assert.ok(said.some((l) => l.length === 3 && /@/.test(l[0]) && /^downhole, from \d+\.\d\d m$/.test(l[1])), "some over two lines");
+  for (const l of said) assert.match(l.join(" "), /^\d+\.\d\d m (downhole @ [\d.]+ g\/t Au|@ [\d.]+ g\/t Au downhole,) from \d+\.\d\d m on the section$/);
   const leads = figure.map((m) => [[+m[1], +m[2]], [+m[3], +m[4]]]);
   const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
   for (const [i, [a, b]] of leads.entries()) for (const [c, d] of leads.slice(i + 1)) assert.ok(!(side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0), "leaders cross");

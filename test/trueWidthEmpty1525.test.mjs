@@ -8,8 +8,8 @@ const src = readFileSync(new URL("../src/components/BestIntercepts.jsx", import.
 
 test("no default orientation", () => {
   assert.ok(!src.includes("useState(90)") && !src.includes("useState(60)"));
-  assert.match(src, /const \[twDipDirText, setTwDipDirText\] = useState\(""\);/);
-  assert.match(src, /const \[twDipText, setTwDipText\] = useState\(""\);/);
+  assert.match(src, /const \[twDipDirText, setTwDipDirText\] = useKeptState\(keptScope, "bi\.twDipDir", ""\);/);
+  assert.match(src, /const \[twDipText, setTwDipText\] = useKeptState\(keptScope, "bi\.twDip", ""\);/);
 });
 
 test("widths, factors and exports only once both are set; a prompt until then", () => {

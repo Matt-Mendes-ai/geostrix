@@ -90,7 +90,7 @@ export function reportIntercepts(points, rule = null, holes = null) {
   const digits = (t) => (t.match(/@ ≥?[\d,]+\.(\d+)/)?.[1] || "").length, older = Math.min(2, arrMax([0, ...[...rows, ...highs].map((r) => digits(r.text))]));
   const even = (r) => ({ ...r, was: digits(r.text) < older ? grade(r.text, r.grade.toFixed(older)) : r.text, text: grade(r.text, toFixedHalfUp(r.grade, dec)) });
   return {
-    sym, unit: rows[0].unit, cutoff: rows[0].cutoff, includeCutoff: second, dilution: opts.dilution,
+    sym, unit: rows[0].unit, cutoff: rows[0].cutoff, includeCutoff: second, dilution: opts.dilution, ...(rule?.trueWidth ? { trueWidth: rule.trueWidth } : {}) /* #5805: { dipDir, dip } */,
     rows: rows.map((r) => ({ ...even(r), including: highs.map(even).filter((h) => inside(h, r)) })),
   };
 }
@@ -374,11 +374,10 @@ const fromSegment = ([x, y], [ax, ay, bx, by]) => {
  * TASKS.csv #5789 — holes fanned from one pad: their boxes in one column beside them, in the order the holes cut, so no leader crosses another.
  * items as placeBoxes; side 1: the column stands right of the drawing, -1: left; frame; ink: points the column stands clear of sideways;
  * avoid: rectangles no box covers; keep: rectangles no leader runs through; cuts: every intercept drawn ([key, points]), no leader but its own
- * runs over one. With than (another layout of the same items) and lines ([id, points],
- * the holes), only where that one has a leader across two holes or two that cross, and the column's worst is better.
+ * runs over one.
  * -> Map key -> { x, y, lead, two }, or null: they do not all stand so within the frame's height.
  */
-export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cuts = [], than = null, lines = [], squeeze = false, seen = null /* places already tried, shared between the runs of fillColumn */ }) {
+export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cuts = [], squeeze = false, seen = null /* places already tried, shared between the runs of fillColumn */ }) {
   if (!items.length || !ink.length) return null;
   const edge = side * arrMax(ink.map(([x]) => side * x)) + side * 16;
   if (side * (edge - (side > 0 ? frame.x + frame.w : frame.x)) > 0) return null;
@@ -409,7 +408,7 @@ export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cu
       }
       return ys;
     };
-    // squeeze (when more are added to a column): beside its interval, then only those that run past the bottom, and what they push, moved up
+    // squeeze (the report's columns): beside its interval, then only those that run past the bottom, and what they push, moved up
     const both = () => {
       const ys = [];
       for (let i = 0, limit = frame.y; i < list.length; i++) {
@@ -427,25 +426,20 @@ export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cu
       }
       return ys;
     };
-    const ys = pass(1) || pass(-1) || (squeeze && both());
-    if (!ys) return null;
-    const spots = list.map((it, i) => { const { x, y } = box(i, ys[i]); return { x, y, lead: leadTo(box(i, ys[i]), it.x, it.y), ...(narrow && it.two ? { two: true } : {}) }; });
-    const leads = spots.map((s, i) => [list[i].x, list[i].y, ...s.lead]);
-    if (leads.some((a, i) => leads.slice(i + 1).some((b) => cross(a, b)))) return null;
-    return new Map(list.map((it, i) => [it.key, spots[i]]));
+    // #5805: the next way is tried also where the leaders of one cross (taller boxes, packed from the bottom)
+    for (const way of [() => pass(1), () => pass(-1), ...(squeeze ? [both] : [])]) {
+      const ys = way();
+      if (!ys) continue;
+      const spots = list.map((it, i) => { const { x, y } = box(i, ys[i]); return { x, y, lead: leadTo(box(i, ys[i]), it.x, it.y), ...(narrow && it.two ? { two: true } : {}) }; });
+      const leads = spots.map((s, i) => [list[i].x, list[i].y, ...s.lead]);
+      if (!leads.some((a, i) => leads.slice(i + 1).some((b) => cross(a, b)))) return new Map(list.map((it, i) => [it.key, spots[i]]));
+    }
+    return null;
   };
   // one line a result where the figure then grows by little or nothing
   const width = arrMax(items.map((it) => it.w)), over = side > 0 ? edge + width - frame.x - frame.w : frame.x - edge + width;
   const tall = items.some((it) => it.two); // without a two-line form the two are one layout
-  const got = !tall ? layout(false) : over <= 60 ? layout(false) || layout(true) : layout(true) || layout(false);
-  if (!got || !than) return got;
-  const paths = chords(lines), faults = (spots) => {
-    const leads = items.map((it) => [it.x, it.y, ...spots.get(it.key).lead]);
-    return { worst: arrMax(items.map((it, i) => holesCrossed(paths, it.id, leads[i]))), crossed: leads.some((a, i) => leads.slice(i + 1).some((b) => cross(a, b))) };
-  };
-  if (items.some((it) => !than.has(it.key))) return got;
-  const now = faults(than);
-  return now.crossed || (now.worst > 1 && faults(got).worst < now.worst) ? got : null;
+  return !tall ? layout(false) : over <= 60 ? layout(false) || layout(true) : layout(true) || layout(false);
 }
 
 // #5789 — a column filled: after `first`, every item of `more` that still has a place in it, in the order given. Returns the places (what has no
