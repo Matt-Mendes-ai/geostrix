@@ -1,10 +1,11 @@
 // TASKS.csv #4035 (guided modelling row 5) — the guide card on a fake store: the strip and the step it opens on, the route cards with the suggested one,
 // the doors (guideActs.js: a pane opened filled in and the guide shrunk to its bar, a card, a setter), the Next buttons after a failure notice, skip,
 // and the bar. Synthetic data.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { runAct, explicitUnit, ACT_LABELS, ROUTE_LABELS } from "../src/modules/viewer/guided/guideActs.js";
@@ -15,7 +16,7 @@ import { takePaneIntent } from "../src/lib/guide/paneIntent.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-guide4035-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-guide4035-"));
 const bundle = (entry, name) => { const out = path.join(dir, name); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", entry)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text); return pathToFileURL(out).href; };
 const stepsUrl = bundle("src/modules/viewer/guided/GuideSteps.jsx", "steps.mjs"), barUrl = bundle("src/modules/viewer/guided/GuideBar.jsx", "bar.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });

@@ -71,6 +71,9 @@ export function createInto(fields) {
   };
 }
 
+// also what a refused section message says (lib/sectionRefused.js, #5723)
+export const refusedWords = (tab) => (tab ? tr("Not done for \"{project}\": another project was opened meanwhile.", { project: tab.name }) : tr("Not added: the project it was for is no longer open."));
+
 // the env write() works with, from what the store hands over (store.jsx's `ports`, fresh on every call)
 function envOf(s) {
   const tabById = (id) => s.tabs.current.workspaceTabs.find((t) => t.id === id);
@@ -100,8 +103,7 @@ function envOf(s) {
     own: (how, key, write, a) => (how === "request" ? s.request((p) => (a[0] ? { ...a[0], projectToken: { key } } : p && p.projectToken?.key !== key ? p : null)) : s.own(how, key, write, a)),
     say: (kind, tab) => s.note(kind === "added" ? tr("Finished for \"{project}\", which is open in another tab.", { project: tab.name })
       : kind === "newer" ? tr("Not added to \"{project}\": it changed in the meantime.", { project: tab.name })
-      : kind === "refused" ? tr("Not done for \"{project}\": another project was opened meanwhile.", { project: tab.name })
-      : tr("Not added: the project it was for is no longer open."), kind === "added" ? "info" : "warning"),
+      : refusedWords(kind === "refused" ? tab : null), kind === "added" ? "info" : "warning"),
   };
 }
 

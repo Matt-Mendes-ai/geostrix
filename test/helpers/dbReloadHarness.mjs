@@ -1,5 +1,6 @@
 // The import pipeline bundled for Node over a mocked database: the project is held in a plain object, the in-app question answered by the test.
 // Used by test/dbReload5406.test.mjs and test/dbReloadLayers5409.test.mjs.
+import { mkTemp } from "./mkTemp.mjs"; // #5782
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,7 +9,7 @@ import { build } from "esbuild";
 import { importBatch } from "../../src/lib/importBatch.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5406-"));
+const dir = mkTemp(path.join(os.tmpdir(), "gs5406-"));
 export const tables = {}; // name -> rows: what the mocked database holds
 let cursor = []; // a table past one chunk is read through a cursor
 const tableIn = (sql) => tables[Object.keys(tables).find((t) => sql.includes(`"${t}"`))] || [];

@@ -2,10 +2,11 @@
 // (file, rows, sample ids, the raw message) behind More. AdvancedFold: "Advanced · N changed" with which, so a choice that changes the result is never hidden.
 // StepDialog's optional slots in the standard order: purpose, inputs, Advanced, Preview (tagged Approximate; a stale one can be cancelled), the hint / error, the named primary.
 // An error never clears what was typed. Two flows are converted as the pattern: the assay-table read error (Geochem) and Downhole compositing (Advanced).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { noticeLevel, noticeText } from "../src/lib/notices.js";
@@ -15,7 +16,7 @@ import { readSrc, localeMissing } from "./helpers/stepSplit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-pieces5214-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-pieces5214-"));
 const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));
 writeFileSync(path.join(dir, "toy.entry.jsx"), `import React from "react";
 import StepDialog from ${abs("src/components/StepDialog.jsx")};

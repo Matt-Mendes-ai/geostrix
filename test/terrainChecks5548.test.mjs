@@ -1,8 +1,9 @@
 // TASKS.csv #5548 — a terrain with no elevations, or with a mask cut short, is named as damaged. #5547 — same size, same time, other bytes: seen.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdtempSync, rmSync, writeFileSync, utimesSync } from "node:fs";
+import { rmSync, writeFileSync, utimesSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -25,7 +26,7 @@ test("terrain: elevations and mask are counted, old forms kept", () => {
 });
 
 test("a file changed with its size and time kept is seen", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "gs-seen-")), file = path.join(dir, "p.geostrix");
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-seen-")), file = path.join(dir, "p.geostrix");
   try {
     writeFileSync(file, "AAAA"); utimesSync(file, 100, 100);
     const seen = createSeenFiles();

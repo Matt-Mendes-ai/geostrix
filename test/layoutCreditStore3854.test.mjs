@@ -1,10 +1,11 @@
 // TASKS.csv #3854 (Scottie Gold, regression of #3591) — the pages Best intercepts added to Layout from the 3D View carried no data credit: the
 // credit was put on by LayoutModule's own wrapper only. Now the store's addLayoutPages puts it on, so every caller gets it; checked here through the
 // store itself (bundled with esbuild, rendered with react-test-renderer), called from outside Layout the way Best intercepts calls it.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -22,7 +23,7 @@ globalThis.window.desktop = {
 };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-credit3854-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-credit3854-"));
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform",
   external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

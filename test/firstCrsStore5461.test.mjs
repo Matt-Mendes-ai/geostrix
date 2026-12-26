@@ -1,9 +1,10 @@
 // TASKS.csv #5461 — the first CRS converts the maps in the store itself: nothing added or changed meanwhile is lost, what stays is named, and one Undo
 // takes the CRS and the maps back together. Made-up coordinates.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -22,7 +23,7 @@ globalThis.window.desktop = {
 };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-crs5461-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-crs5461-"));
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform",
   external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

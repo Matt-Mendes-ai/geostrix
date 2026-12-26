@@ -1,8 +1,9 @@
 // TASKS.csv #5543 — the Variogram tool's 'Ground' plane: pairs below a loaded terrain, on the mounted tool. Made-up data.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build, stop } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -13,7 +14,7 @@ globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () 
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, "..", "src"), cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-vgheights5543-")), out = path.join(dir, "b.mjs");
+const dir = mkTemp(path.join(cache, "gs-vgheights5543-")), out = path.join(dir, "b.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/VariogramModal.jsx")}; export { StoreProvider, useStore } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")}; export { heightsPrint } from ${js("lib/heightsPrint.js")};`, resolveDir: src, loader: "js" },

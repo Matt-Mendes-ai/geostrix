@@ -1,9 +1,10 @@
 // TASKS.csv #4155 / #4157 / #4158 (the #4143 Complete GeoStrix review on Kendal, Import reviewer): the project's data credit has a field; plain numbers equal to half a
 // stated '<' limit and '>' cells are said in the import notice; and the small import slips. SYNTHETIC values only (nothing from the BC ARIS cut).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assayImportFindings } from "../src/lib/assayImportFindings.js";
 import { coverageInfos } from "../src/lib/dataQcCoverage.js";
@@ -114,7 +115,7 @@ test("#4158 (9) a 'Tie' line header is a header, not a reading", () => {
   assert.ok(g.rows.every((r) => r.Mag != null && r.X != null), "no row of nulls");
 });
 
-const dir = (() => { mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true }); return mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-kendal4158-")); })();
+const dir = (() => { mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true }); return mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-kendal4158-")); })();
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 test("#4158 (10) a step passed over shows a dash in the step bar, not a tick; a step done shows the tick", async () => {
   const { buildSync } = await import("esbuild");

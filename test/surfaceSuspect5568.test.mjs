@@ -1,16 +1,17 @@
 // TASKS.csv #5568 — the surface-sample import asks about codes such as 9999, as the assay import does (#5531).
 // Synthetic rows only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { suspectReader } from "../src/lib/suspectGrades.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-surface5568-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-surface5568-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "modal.mjs");
 const stubStore = { name: "stub-store", setup(b) {

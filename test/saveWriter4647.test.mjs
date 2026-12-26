@@ -1,5 +1,6 @@
 // TASKS.csv #4647 (audit GS-27) and the main-process half of #4641 (GS-21) — electron/fileSafety.js: two writes in the same millisecond
 // used one temp file name, a failed copy named a 'kept' file that was not there, and two writes of one file could finish out of order.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,7 +10,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const { writeFileAtomic, withFileTurn } = createRequire(import.meta.url)("../electron/fileSafety.js");
-const tmpDir = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), "gs4647-")); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+const tmpDir = (t) => { const d = mkTemp(path.join(os.tmpdir(), "gs4647-")); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test("two writes of one file in the same millisecond each use their own temp file", async (t) => {

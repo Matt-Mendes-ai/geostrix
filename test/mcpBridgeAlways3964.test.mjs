@@ -3,6 +3,7 @@
 // a plain error when GeoStrix is closed and keeps running, and connects again after GeoStrix restarts. Started EXACTLY as an AI app starts it
 // (powershell.exe, the entry's arguments, stdio pipes) against the real host (electron/mcpHost.js) on a real pipe, in a throwaway folder.
 // Windows only (PowerShell).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -19,7 +20,7 @@ const SCRIPT = decodeURIComponent(new URL("../electron/mcp-bridge.ps1", import.m
 const win32 = process.platform === "win32";
 const NOT_RUNNING = /^GeoStrix is not running, or AI App Access is switched off\. In GeoStrix open Tools > AI App Access/;
 const rpc = (id, method, params = {}) => JSON.stringify({ jsonrpc: "2.0", id, method, params });
-const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "gx mcp 3964 "));
+const tempDir = () => mkTemp(path.join(os.tmpdir(), "gx mcp 3964 "));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 

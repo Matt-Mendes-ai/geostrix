@@ -1,10 +1,11 @@
 // TASKS.csv #4037 — the guide's polish from the walk-through (#4036): one count for the stack's rocks, rocks that return said before the run, Not needed
 // instead of a tick, Macpass's way to step 6, what each count feeds, one card on a map, vein buttons that name their vein, the clusters' word, the drill
 // spacing at depth, the fit in step 7, the dots' states in words. Synthetic data.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { guideFacts, clearGuideFacts } from "../src/lib/guide/guideFacts.js";
@@ -16,7 +17,7 @@ import { autoSurface } from "../src/lib/auto/autoSurface.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-guide4037-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-guide4037-"));
 const out = path.join(dir, "steps.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "modules", "viewer", "guided", "GuideSteps.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text);
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });

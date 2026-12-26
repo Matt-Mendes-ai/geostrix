@@ -1,8 +1,9 @@
 // TASKS.csv #5701 — on five steep holes two leaders crossed over the middle, a box stood across the figure from its hole, and boxes covered holes
 // while there was free room. Made-up porphyry (test/helpers/porphyry5701.mjs).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -27,7 +28,7 @@ test("a box stays on its hole's side, though there is room nearer across the mid
 test("five steep holes: no leaders cross, each box on its hole's side, none over a hole", async (t) => {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-sr5701p-"));
+  const dir = mkTemp(path.join(cache, "gs-sr5701p-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, "sr.bundle.mjs"), resolveDir = path.join(here, "..", "src", "components");
   const contents = 'export { default } from "./SectionReport.jsx"; export { layoutStats } from "../lib/sectionReport.js";';

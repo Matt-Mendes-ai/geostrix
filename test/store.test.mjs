@@ -4,10 +4,11 @@
 // unsaved), #479 (switching tabs cleared a tab's unsaved state). The store is JSX, so it is bundled on the fly
 // with esbuild (React kept external) and rendered with react-test-renderer: no browser, no Electron.
 // window.desktop is a fake bridge, so Save and Open run through the real store code into memory.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -31,7 +32,7 @@ globalThis.window.desktop = {
 const here = path.dirname(fileURLToPath(import.meta.url));
 // inside node_modules/.cache so the bundle's bare "react" import resolves to the project's copy (never committed)
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-store-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-store-"));
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({
   entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")],

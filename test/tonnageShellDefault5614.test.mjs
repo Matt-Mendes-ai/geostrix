@@ -1,8 +1,9 @@
 // TASKS.csv #5614 — Grade-tonnage took the element's largest shell as the zone it reports inside, also one with much artificial wall or one holding under
 // half of its composites, which the estimate itself no longer takes by default (#5521, #5597). Both now ask the same rule. The mounted window; made-up bodies.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { build, stop } from "esbuild";
@@ -15,7 +16,7 @@ globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () 
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, "..", "src"), cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-tonnage5614-")), out = path.join(dir, "b.mjs");
+const dir = mkTemp(path.join(cache, "gs-tonnage5614-")), out = path.join(dir, "b.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/GradeTonnageModal.jsx")};`, resolveDir: src, loader: "js" },

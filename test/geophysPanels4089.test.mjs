@@ -1,6 +1,7 @@
 // TASKS.csv #4089 — the Geophysics panels the #4070 audit left: short forms whose answer is filled in, so trimmed rather than put on steps. The settings with a
 // filled-in answer sit behind one Fine-tune… fold below the run buttons, the standing notes behind More, a run's long note as its first sentence (ShortNote).
 // Each keeps its reachable set: every setting and action is still in the source.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -56,10 +57,10 @@ test("#4089 the equivalent-sources and gravity-reduction boxes: the standing not
 test("#4089 ShortNote: a short note whole, a long one as its first sentence with the whole text one click away", async () => {
   const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
   const { buildSync } = await import("esbuild");
-  const { mkdirSync, mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+  const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
   const { pathToFileURL } = await import("node:url");
   mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-  const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-shortnote4089-")), out = path.join(dir, "s.mjs");
+  const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-shortnote4089-")), out = path.join(dir, "s.mjs");
   writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src/components/ShortNote.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent", loader: { ".js": "jsx", ".png": "dataurl", ".svg": "dataurl" } }).outputFiles[0].text);
   try {
     const { default: ShortNote } = await import(pathToFileURL(out).href);

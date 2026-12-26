@@ -1,10 +1,11 @@
 // TASKS.csv #3493 (side 5's #3423 follow-up) — a whole-project reprojection set its result through loadProjectPayload(payloadFromFields(...)):
 // every table written to columns and read back (1.5 M log readings encoded and decoded per move). It now gives the moved fields to the load
 // directly (applyLoadedFields). Through the real store: the same values as the round trip gave, unsaved, no undo step, untouched tables kept.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -18,7 +19,7 @@ globalThis.window.confirm = () => true;
 globalThis.window.desktop = { autosaveWrite: async () => ({ ok: true }), autosaveRead: async () => ({ ok: false }), autosaveClear: async () => ({ ok: true }), autosaveQuarantine: async () => ({ ok: false }), setDirtyState: () => {} };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-rep3493-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-rep3493-"));
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform",
   external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

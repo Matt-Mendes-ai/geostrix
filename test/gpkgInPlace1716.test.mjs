@@ -2,10 +2,11 @@
 // tables and reads only the rows inside an area, through the table's R-tree (or a scan of blob envelopes when there is none); the
 // renderer side (lib/gpkgInPlace.js) turns them into layers with the shared row parser. Built here from a GeoPackage written by
 // buildGeoPackage, with an R-tree added as GDAL / QGIS write one.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register, createRequire } from "node:module";
-import { writeFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 register("./helpers/viteUrlLoader.mjs", import.meta.url);
@@ -15,7 +16,7 @@ const reader = require("../electron/gpkgReader.js");
 const { buildGeoPackage } = await import("../src/lib/gpkg.js");
 const { readGeoPackageNear, boxInTableCrs } = await import("../src/lib/gpkgInPlace.js");
 
-const dir = mkdtempSync(join(tmpdir(), "gpkg1716-"));
+const dir = mkTemp(join(tmpdir(), "gpkg1716-"));
 const file = join(dir, "big.gpkg");
 // 30 x 30 points 100 m apart from (500000, 6000000), one attribute; a second table of 3 lines far away
 const pts = [];

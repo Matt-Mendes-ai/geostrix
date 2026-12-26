@@ -2,12 +2,13 @@
 // action, and StepDialog only goes to the next step when the primary has none, so Blanks, Duplicates and Totals were unreachable (and the step bar opens only a step already passed).
 // This renders the real QAQCPanel and presses what a user can press: the gold button on each step, until the last, then Back to the start.
 // SYNTHETIC rows only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -30,7 +31,7 @@ async function load() {
   globalThis.document = { addEventListener() {}, removeEventListener() {}, querySelectorAll: () => [], querySelector: () => null, activeElement: null, body: {} };
   globalThis.requestAnimationFrame = (f) => setTimeout(f, 0); globalThis.cancelAnimationFrame = (t) => clearTimeout(t); // StepDialog's focus trap and Escape key only need these to exist
   mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-  const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-qaqcwalk4169-"));
+  const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-qaqcwalk4169-"));
   try {
     const out = path.join(dir, "q.mjs");
     writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "QAQCPanel.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent", banner: { js: "import { createRequire as __cr } from \"node:module\"; const require = __cr(import.meta.url);" } }).outputFiles[0].text);

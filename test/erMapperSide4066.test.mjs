@@ -1,5 +1,6 @@
 // TASKS.csv #4066 — the Browser panel picks an ER Mapper header (.ers); its data file has NO extension, which fs-read-file's extension allow-list refuses, so the main
 // process allows it the way it allows a GOCAD Voxet's side files (#2725): only as named by an .ers it has itself read, a bare name in that .ers's own folder.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,7 +11,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { ersSideNames, createErsSideRegistry, createVoxetSideRegistry } = require("../electron/voxetSideFiles.js");
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "s3-ers-"));
+const tmp = mkTemp(path.join(os.tmpdir(), "s3-ers-"));
 for (const f of ["grid1", "grid1.ers", "line.ers", "line.dat", "other", "custom.bin"]) fs.writeFileSync(path.join(tmp, f), "x");
 fs.writeFileSync(path.join(tmp, "secret.txt"), "s");
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

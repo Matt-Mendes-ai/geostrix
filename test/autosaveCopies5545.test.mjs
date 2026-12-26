@@ -1,9 +1,10 @@
 // TASKS.csv #5545 — a failed autosave left its complete copy beside a cut autosave.json: recovery reads it, and nothing sweeps it first.
 // #5546 — recovered into tabs of their own, the fields this version does not know are kept.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdtempSync, rmSync, readdirSync, writeFileSync, readFileSync, utimesSync, statSync } from "node:fs";
+import { rmSync, readdirSync, writeFileSync, readFileSync, utimesSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -15,7 +16,7 @@ const { PROJECT_VERSION } = await import("../src/lib/projectFields.js");
 const NAME = "autosave.geostrix.json";
 const copyOf = (name) => JSON.stringify({ version: PROJECT_VERSION, project: { name }, collars: [], activeDirty: true });
 function folder(files) { // [name, text, seconds]
-  const dir = mkdtempSync(path.join(os.tmpdir(), "gs-rec-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-rec-"));
   for (const [n, text, at] of files) { writeFileSync(path.join(dir, n), text); utimesSync(path.join(dir, n), at, at); }
   return dir;
 }

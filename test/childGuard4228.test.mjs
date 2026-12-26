@@ -1,6 +1,7 @@
 // TASKS.csv #4228 — the guard for tests that start a process (test/helpers/childGuard.mjs). v0.2.18's Build hung 1 h 9 min in windows-smoke's npm test: a test that started
 // the PowerShell bridge failed (or hung) before it ended the bridge's input, the bridge and its pipes stayed open, and node's test runner never ended that file's process.
 // Here the mechanism is reproduced (a control that hangs), and the guard is shown to end it: the failure is printed by name and the file's process exits in seconds.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ import { spawn, later, cleanUp, liveChildren, killTree } from "./helpers/childGu
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HELPER = pathToFileURL(path.join(here, "helpers", "childGuard.mjs")).href;
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gx childguard "));
+const dir = mkTemp(path.join(os.tmpdir(), "gx childguard "));
 process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 // a child that stays up on open pipes, as the bridge does, and ends itself after 40 s so a failed test here never leaves one behind
 const STAYS = `setTimeout(() => process.exit(0), 40000); process.stdin.resume(); setInterval(() => {}, 1000);`;

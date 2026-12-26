@@ -1,9 +1,10 @@
 // TASKS.csv #3492 (side 5, from #3423) — a tab switch to a tab with column tables expands them a slice at a time before switching, and the switch is
 // dropped if another one (or a click back on the active tab) came first. Through the real store (esbuild bundle, react-test-renderer, a fake bridge).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -22,7 +23,7 @@ globalThis.window.desktop = {
 };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-tab3492-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-tab3492-"));
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform",
   external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

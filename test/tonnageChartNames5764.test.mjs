@@ -1,4 +1,5 @@
 // TASKS.csv #5764 — Grade-tonnage's chart: "tonnes" and "mean grade" were written inside the plot, on the lines they name. The chart is drawn here as the dialog draws it.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -13,8 +14,7 @@ const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a);
 const code = `import React from "react"; import { renderToStaticMarkup } from "react-dom/server"; import { curveRuns } from "./src/lib/gradeTonnage.js"; import { threeFigures as sig } from "./src/lib/tonnageFigures.js"; import { t as tr } from "./src/lib/i18n.js";
 ${cut("const compact = ", "\n")}
 export const draw = ({ rows, tonnesOn, unit: unitL }) => { ${cut("  const W = 460", 'fill={color} />));')} return renderToStaticMarkup(${cut("<svg viewBox={`0 0 ${W} ${H}`}", "</svg>")}); };`;
-const dir = path.join(os.tmpdir(), `gs5764-${process.pid}`), out = path.join(dir, "chart.mjs");
-process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
+const dir = mkTemp(path.join(os.tmpdir(), "gs5764-")), out = path.join(dir, "chart.mjs");
 await build({ stdin: { contents: code, resolveDir: path.resolve("."), loader: "jsx" }, bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error", loader: { ".json": "json" }, banner: { js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);" } });
 const { draw } = await import(pathToFileURL(out).href);
 

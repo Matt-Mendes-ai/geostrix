@@ -1,5 +1,6 @@
 // TASKS.csv #3190 (Matt's decisions, 2026-11-17) — AI App Access: the optional, local, read-only MCP server. Tools (src/lib/mcpTools.js), protocol and guards (electron/mcpProtocol.js), the pipe with its
 // token (electron/mcpHost.js), the bridge (electron/mcpBridge.js) and the wiring. Made-up holes (DH-23-001 ...) and numbers throughout; every figure below is worked by hand.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -192,7 +193,7 @@ test("protocol: the reply is scrubbed and capped; calls a minute are limited", a
 });
 
 // ---- the host on a real pipe, with the token, and the bridge
-function tempDir() { return fs.mkdtempSync(path.join(os.tmpdir(), "gx-mcp-")); }
+function tempDir() { return mkTemp(path.join(os.tmpdir(), "gx-mcp-")); }
 function makeHost(userDataDir, { answer = "once", prefs = {}, snap = snapshot() } = {}) {
   const store = { mcp: prefs.mcp };
   let host; const sent = [];

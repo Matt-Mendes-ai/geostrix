@@ -1,9 +1,10 @@
 // TASKS.csv #5597, changed on purpose by #5613 (Matt: yes) — no grade shell limits an estimate unless asked: the tick box does, on the mounted dialog, and the limit is read from the
 // model a run makes. A shell with much artificial wall, or one holding under half of its composites, says why it is a poor limit (#5521). Made-up bodies.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build, stop } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -14,7 +15,7 @@ globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () 
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, "..", "src"), cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-limit5597-")), out = path.join(dir, "b.mjs");
+const dir = mkTemp(path.join(cache, "gs-limit5597-")), out = path.join(dir, "b.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/GradeEstimationModal.jsx")}; export { StoreProvider } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")};`, resolveDir: src, loader: "js" },

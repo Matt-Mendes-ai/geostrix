@@ -1,6 +1,7 @@
 // TASKS.csv #5731 — a CSV layer import was dropped without a word when the project tab was switched at once after Import: the commit's own
 // check kept quiet for a file from the queue (Add data, a drop), and the queue says nothing for a single file. The commit is run here on the
 // pipeline itself with another project shown.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ import { importBatch } from "../src/lib/importBatch.js";
 
 // the pipeline imports .jsx (the store), so it is bundled for Node
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5731-"));
+const dir = mkTemp(path.join(os.tmpdir(), "gs5731-"));
 const stubs = { name: "assets", setup(b) {
   b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: 'export default "";', loader: "js" }));

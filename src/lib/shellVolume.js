@@ -52,7 +52,9 @@ export function settleShells(list, models) {
     const p = s?.params;
     if (!todo(p)) { // #5766: the count of its blocks alone, or it would no longer be known as its model's once the repeats are out
       const b = rangeShell(p) && p.blockVolumeM3 == null ? counted(p, models) : null;
-      return b && b.n !== p.cellsInRange ? { ...s, params: { ...p, cellsInRange: b.n, cellVolumeM3: Math.round(b.filled) } } : s;
+      if (!b || b.n === p.cellsInRange) return s;
+      const { cellsKept: _listed, ...rest } = p; // #5801: the kept body's count was taken with the repeats too, and is not counted again here: not shown
+      return { ...s, params: { ...rest, cellsInRange: b.n, cellVolumeM3: Math.round(b.filled) } };
     }
     const b = counted(p, models), m3 = b?.filled ?? p.cellVolumeM3, again = b && b.n !== p.cellsInRange; // #5761
     return { ...s, params: { ...p, ...(again ? { cellsInRange: b.n, cellVolumeM3: Math.round(m3) } : {}), volumeM3: Math.round(m3), ...(p.volumeM3 != null ? { surfaceVolumeM3: p.volumeM3 } : {}), blockVolumeM3: m3, savedEarlier: true } };

@@ -1,10 +1,11 @@
 // TASKS.csv #4100 (#4070's closing audit) — the Project CRS and "A layer" choosers opened on a 60-row list ("60 of 5,811 shown", ~420 words). They
 // open on the few CRSs for this place now (the current CRS, the choice, the zones at the collars), the full searchable list behind "Other CRS…";
 // with none known, the full list as before. The other pickers (the file tools, the local-grid tie, Source CRS) are unchanged.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { crsShortList } from "../src/lib/crsSearch.js";
@@ -31,7 +32,7 @@ test("the two choosers ask for it; the other pickers keep the full list", () => 
 
 // rendered with the store (one bundle, one React context), the map hidden (it is lazy)
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-crs4100-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-crs4100-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));
 const entry = path.join(dir, "entry.jsx");

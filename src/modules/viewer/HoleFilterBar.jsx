@@ -10,9 +10,9 @@ import { holeFieldPicks, holesWithoutField, noValuePick } from "../../lib/viewer
 
 
 export default function HoleFilterBar({ collars, filter, setFilter, visibleHoles, setVisibleHoles, colourBy = "", setColourBy = null, holeSets = null, onApplied = null, onHighlight = null }) { // colourBy: #1504; holeSets: #3554; onHighlight: #4319
-  const ids = collars.map((c) => c.hole_id);
+  const ids = [...new Set(collars.map((c) => c.hole_id))]; // #5800: one entered twice is one hole, here and in the listed ones
   const none = holesWithoutField(collars, filter), found = none ? { holes: none, byField: false } : holesForFilter(collars, filter, { holeSets }); // #1504; none: #3074 — "drill_type=RC" picks by a collar field; #1703 — or text in one
-  const shown = found.holes.map((c) => c.hole_id);
+  const shown = [...new Set(found.holes.map((c) => c.hole_id))];
   const choices = useMemo(() => collarAttrChoices(collars), [collars]);
   const picks = useMemo(() => holeFieldPicks(collars, choices), [collars, choices]); // #3074 — one field per split, with its (no value)
   const { setCollars } = useStore();

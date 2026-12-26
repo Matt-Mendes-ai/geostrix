@@ -1,5 +1,6 @@
 // TASKS.csv #5728 — a block cut away (above the ground, outside the solid or the area) is not one the estimate found no sample for; and a Shell at this range, closed
 // at the edge of its block model, has no search radius to warn about.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,7 +26,7 @@ test("#5728 a block centred on the ground is kept wherever the ground is flat, w
 });
 
 test("#5728 the card's note on a shell closed at its block model's edge names that edge, not a search radius", async () => {
-  const dir = path.join(os.tmpdir(), `gs5728-${process.pid}`), out = path.join(dir, "note.mjs");
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5728-")), out = path.join(dir, "note.mjs");
   await build({ stdin: { contents: `import React from "react"; import { renderToStaticMarkup } from "react-dom/server"; import ClosureNote from "./src/modules/viewer/ClosureNote.jsx"; export const text = (p) => renderToStaticMarkup(<ClosureNote {...p} />).replace(/<[^>]+>/g, "");`, resolveDir: path.resolve("."), loader: "jsx" },
     bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error", loader: { ".json": "json" }, banner: { js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);" } });
   const { text } = await import(pathToFileURL(out).href);

@@ -60,6 +60,7 @@ import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv 
 import { useCustomLayerPicks } from "./viewer/useCustomLayerPicks.js"; // TASKS.csv #4007 — Delete all, picked rows, an import's layers
 import { loadHoleEdit } from "../lib/holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js (rename / delete a hole everywhere) loads when the prompt opens, not at startup
 import { collarsToEditRows, editRowsToCollars } from "../lib/collarEditRows.js"; // TASKS.csv #3711
+import { holeCount } from "../lib/collarAttrs.js"; // #5800
 import { openSectionWindow, saveFile, copyText, sendSectionResnap } from "../lib/desktop.js"; // copyText: TASKS.csv #589; loadSampleFiles: viewer/sampleExtras.js (#4712)
 import { sampleLithOnly } from "../lib/sampleLithOnly.js"; // TASKS.csv #4039
 import SampleList from "./viewer/SampleList.jsx"; // TASKS.csv #4094 — the samples as one table (replaces #3541's buttons)
@@ -5656,7 +5657,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       <>
         {collars.length > 0 && (
           <>
-            {!ownHoles && <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: collars.length })}</div>}
+            {!ownHoles && <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: holeCount(collars) })}</div>}
             {/* TASKS.csv #222 — a filter box, the other half of the audit's "no virtualization/filter"
                 finding; finding one hole by ID in a 200+ hole project by eye alone was the real
                 usability gap, not just the render cost (fixed separately via HoleRow's memoization). */}
@@ -6128,7 +6129,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             <Trash2 size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmDestructive(tr("Remove the custom layer \"{name}\"?", { name: l.name }), { undoable: true })) removeCustomLayer(l.id); } /* #2338 — asks, as the menu does */, tr("Remove custom layer \"{name}\"", { name: l.name }))} />
           </div>
         ))}
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => fileInputs.current.customCsv.click()} style={{ cursor: "pointer", padding: "8px 10px", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", textAlign: "center" }}>{tr("+ Add CSV layer")}</div>
+        <div role="button" data-drop-as="custom" tabIndex={0} onKeyDown={activateOnKey} onClick={() => fileInputs.current.customCsv.click()} style={{ cursor: "pointer", padding: "8px 10px", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", textAlign: "center" }}>{tr("+ Add CSV layer")}</div>
         <input ref={setInputRef("customCsv")} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, "custom")} />
         </>)}
 

@@ -1,9 +1,10 @@
 // TASKS.csv #4087 — the Maps-area panels not yet on steps (#4070's audit gap): the raster panel (RasterModule) on StepPane, the Survey planner on StepDialog,
 // Planned-hole targeting's explanations behind More. Each keeps its reachable set: every setting and action the old panel offered is still in its source.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
@@ -11,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 const missingFrom = (src, list) => list.filter((k) => !src.includes(k));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-maps4087-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-maps4087-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 // a panel that reads the store, bundled WITH the store (two bundles would be two React contexts)
 const withStore = (entry, name) => {

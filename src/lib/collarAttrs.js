@@ -15,6 +15,14 @@ export function collarAlwaysKept(headers, mapping = {}) {
   return out;
 }
 
+// TASKS.csv #5800 — the holes of a collar table: one entered twice is one hole. Kept per table (the status bar asks on every mouse move).
+const counted = new WeakMap();
+export function holeCount(collars) {
+  let n = counted.get(collars);
+  if (n === undefined) counted.set(collars, (n = new Set(collars.map((c) => c.hole_id)).size));
+  return n;
+}
+
 // TASKS.csv #2172 (WA drillhole review) — 2,897 repeated ids in a composite collar file collapsed silently (the last row of each won, in
 // the store's merge). With no rank column (#600 handles that case), the FIRST row of each hole id is kept and the others are counted.
 // rows: collar rows with hole_id -> { rows, dropped, holes: [ids repeated] }

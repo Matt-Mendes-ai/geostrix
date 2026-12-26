@@ -1,9 +1,10 @@
 // TASKS.csv #3980 (batch C2 of #3967's plan) — the 3D Modelling and Tonnage pages as cards, on the pilots' pattern (src/help/CardPage.jsx), with existing pictures.
 // The generic limits (one line, a picture, 2-4 key settings with gists, every sentence still found) are helpCards3973's, which loops over every card page.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
@@ -78,7 +79,7 @@ test("words seen first: each page short, the whole group about 85 % less", () =>
 
 // CardPage rendered statically (bundled with esbuild, react left out), as helpCards3973 does
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-help3980-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-help3980-"));
 const out = path.join(dir, "card.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "help", "CardPage.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text);
 test.after(() => rmSync(dir, { recursive: true, force: true }));

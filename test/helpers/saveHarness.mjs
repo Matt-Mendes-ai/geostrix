@@ -1,7 +1,8 @@
 // The real store (esbuild bundle, react-test-renderer) over a fake desktop bridge whose writes are held until the test answers them
 // (TASKS.csv #4639-#4646, audit 04). After test/recoveredTab3638.test.mjs.
+import { mkTemp } from "./mkTemp.mjs"; // #5782
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -44,7 +45,7 @@ globalThis.window.desktop = {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cache = path.join(here, "..", "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-save4639-"));
+const dir = mkTemp(path.join(cache, "gs-save4639-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform",

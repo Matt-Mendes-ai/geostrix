@@ -1,6 +1,7 @@
 // TASKS.csv #5590 (Matt, 2026-12-24) — halos and closed bodies stop three quarters of the hole spacing from a logged sample inside the unit,
 // unless switched off: the clip itself, the thin-sheet test behind the Veins / dykes line, and the real run (modules/viewer/modellingRuns.js,
 // what the Build buttons, the guided card and the AI tool call) with the switch on and off. Synthetic data only (made-up hole ids).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -42,7 +43,7 @@ test("thinSheet: one thin run a hole, near one plane, in under half of the logge
 // ---- the app's run ----
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
-const dir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "gs-reach5590-")), out = path.join(dir, "runs.mjs");
+const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-reach5590-")), out = path.join(dir, "runs.mjs");
 process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 fs.writeFileSync(out, buildSync({ entryPoints: [path.join(root, "src/modules/viewer/modellingRuns.js")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
   external: ["react", "react-dom", "three"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" }).outputFiles[0].text);

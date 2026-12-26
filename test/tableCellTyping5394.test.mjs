@@ -1,9 +1,10 @@
 // TASKS.csv #5394 — the editable data table turned what was typed into a number at every key. "45.5" stored 455 (the point went as soon as it was typed:
 // "45." reads 45), "0.05" stored 5, spaces stored 0 (Number("  ") is 0) and "-60" typed into an empty cell stayed text. The real modal, one key at a time.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -22,7 +23,7 @@ globalThis.document = { activeElement: null, addEventListener: (type, fn) => { i
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-cell5394-"));
+const dir = mkTemp(path.join(cache, "gs-cell5394-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "modal.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "AttributeTableModal.jsx")], bundle: true, write: false, format: "esm", platform: "node",

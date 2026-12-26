@@ -1,10 +1,11 @@
 // TASKS.csv #3638 (Fireweed rehearsal #3619) — through the real store (esbuild bundle, react-test-renderer, a fake desktop bridge): work restored from the crash-recovery copy is tied to the file it was
 // working on; its first Save asks (Save over it / Save as a new file / Cancel); Cancel leaves it recovered and writes nothing; Save over writes the original path and clears `recovered`; a new file goes to the
 // Save As dialog. A crash-recovery copy written by the autosave carries the active tab's file.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -24,7 +25,7 @@ globalThis.window.desktop = {
 };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-rec3638-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-rec3638-"));
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform",
   external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

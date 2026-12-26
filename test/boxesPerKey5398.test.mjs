@@ -1,9 +1,10 @@
 // TASKS.csv #5398 — two boxes read a number at every key. The geoML body level clamped to 5-95 as it was typed, so 20, 10 and 30 all became 50;
 // the core photo "Rows" box snapped to 1 when emptied. Both are the app's NumberInput now, which reads what was typed on leaving the box or on Enter.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React, { useState } from "react";
@@ -14,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8");
 const cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-box5398-"));
+const dir = mkTemp(path.join(cache, "gs-box5398-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "number.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "NumberInput.jsx")], bundle: true, write: false, format: "esm", platform: "node",

@@ -1,5 +1,6 @@
 // TASKS.csv #5367 — in a feet project eastings are feet and elevations metres, so an angle or slope worked from x, y and z together came out wrong (a 45°
 // plane read 17°). Where the answer can be right the eastings are taken in metres first; where it rests on hole paths, which are wrong in feet, it waits.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,7 +11,7 @@ import { build } from "esbuild";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8").replace(/\r\n/g, "\n");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
-const dir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "gs-feet5367-"));
+const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-feet5367-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const entry = [["measurePlane, planeStructureRow", "lib/cloudPlane.js"], ["planeFromThreePoints, surfaceTrend, trendCandidates", "lib/trendCandidates.js"], ["fitTracePlane", "lib/pileOrder.js"],
   ["projectContactRibbon", "lib/mapLayers.js"], ["hillshadeRGBA, terrainDerivativeToRasterInput, hillshadeToRasterInput, autoZFactor", "lib/hillshade.js"], ["shadeGrid", "lib/sectionOverview.js"],

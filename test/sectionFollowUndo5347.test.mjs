@@ -1,4 +1,5 @@
 // TASKS.csv #5347 — an open section window follows Undo / Redo of its own section, keeping the lines not saved yet
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ import { buildSync } from "esbuild";
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("the store counts each Undo and Redo", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5347-")), out = path.join(dir, "s.mjs");
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5347-")), out = path.join(dir, "s.mjs");
   const require = createRequire(import.meta.url);
   fs.writeFileSync(out, buildSync({ entryPoints: [fileURLToPath(new URL("../src/lib/store.jsx", import.meta.url))], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
     external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "papaparse"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text

@@ -1,8 +1,9 @@
 // TASKS.csv #621 — remembered DB passwords: encrypted, keyed per login, never stored when the OS can't encrypt.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 const require = createRequire(import.meta.url);
@@ -17,7 +18,7 @@ const fakeSafe = (ok = true) => ({
 const login = { engine: "postgres", host: "LocalHost ", port: 54373, database: "treaty_creek", user: "geo" };
 
 test("#621 save, read back, keyed per login, forget", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "gx-cred-"));
+  const dir = mkTemp(path.join(tmpdir(), "gx-cred-"));
   try {
     const st = createDbCredentialStore({ safeStorage: fakeSafe(), dir });
     assert.equal(st.has(login), false);
@@ -32,7 +33,7 @@ test("#621 save, read back, keyed per login, forget", () => {
 });
 
 test("#621 no OS encryption: nothing is saved (no plain-text fallback)", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "gx-cred-"));
+  const dir = mkTemp(path.join(tmpdir(), "gx-cred-"));
   try {
     const st = createDbCredentialStore({ safeStorage: fakeSafe(false), dir });
     assert.equal(st.available(), false);

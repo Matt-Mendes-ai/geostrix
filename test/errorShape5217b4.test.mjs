@@ -1,5 +1,6 @@
 // TASKS.csv #5217 B4 — a sample or OMF load that fails: an error (not a grey line that goes away on its own), what failed, the next step, and the raw
 // words behind More. Every loader is run on files it cannot read.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -107,7 +108,7 @@ test("a locked export names the file and says what to do; any other failure stay
 
 test("Windows really answers one of those codes for a file another program holds", { skip: process.platform !== "win32" && "Windows file locks" }, async () => {
   const { lockedSave } = await import("../src/lib/describeError.js");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5217-")), target = path.join(dir, "held.dxf"), temp = path.join(dir, "held.tmp");
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5217-")), target = path.join(dir, "held.dxf"), temp = path.join(dir, "held.tmp");
   fs.writeFileSync(target, "old"); fs.writeFileSync(temp, "new");
   const holder = spawn("powershell", ["-NoProfile", "-Command", `$f=[IO.File]::Open('${target}','Open','ReadWrite','None'); Write-Output ready; Start-Sleep -Seconds 60`]);
   try {

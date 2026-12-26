@@ -1,15 +1,16 @@
 // TASKS.csv #4760 — an atlas copies the template's element ids onto every page: each page's print image is its own. The real store, rendered. Made-up values.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { printPassItems, pagesWithPrintSrcs } from "../src/lib/layoutPrintPass.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-print4760-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-print4760-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const entry = path.join(dir, "entry.jsx"), out = path.join(dir, "bundle.mjs");
 writeFileSync(entry, `export { StoreProvider, useStore } from ${JSON.stringify(path.join(here, "..", "src/lib/store.jsx").replace(/\\/g, "/"))};\n`);

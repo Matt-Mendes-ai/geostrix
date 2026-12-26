@@ -1,7 +1,8 @@
 // TASKS.csv #5788 — a new plan sheet's close-up is large, and the map stands to one side to leave it room. Made-up holes.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -10,7 +11,7 @@ import { planSheet } from "../src/lib/layoutSheets.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), cache = path.join(root, "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs5788-")), out = path.join(dir, "plan.mjs");
+const dir = mkTemp(path.join(cache, "gs5788-")), out = path.join(dir, "plan.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(root, "src", "components", "DrillPlanElement.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
 const { planDrawingOf } = await import(pathToFileURL(out).href);
 rmSync(dir, { recursive: true, force: true });

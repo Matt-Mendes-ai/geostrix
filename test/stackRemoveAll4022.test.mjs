@@ -1,9 +1,10 @@
 // TASKS.csv #4022 (Matt, v0.2.8: a way to remove all the units from the Strat. stack) — 'Remove all' beside 'Add all…' from two units up; asked
 // first; the units and their unconformity marks go together. Since #4025 the stack is in the project's history: Ctrl+Z, no in-pane Undo line.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import React from "react";
@@ -12,7 +13,7 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-removeall4022-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-removeall4022-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const bundled = (rel) => { const out = path.join(dir, "c.mjs"); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", rel)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"], logLevel: "silent" }).outputFiles[0].text); return pathToFileURL(out).href; };
 

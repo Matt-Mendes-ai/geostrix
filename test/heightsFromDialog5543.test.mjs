@@ -1,9 +1,10 @@
 // TASKS.csv #5543 — Grade estimation's 'Heights from', on the mounted dialog and the real store: sea level leaves everything as it was; a surface brings a flat search and thin cells,
 // follows a folded body, says what has no height, refuses what cannot be combined, and is kept with the model. Made-up bodies.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build, stop } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -14,7 +15,7 @@ globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () 
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, "..", "src"), cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-heights5543-")), out = path.join(dir, "b.mjs");
+const dir = mkTemp(path.join(cache, "gs-heights5543-")), out = path.join(dir, "b.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/GradeEstimationModal.jsx")}; export { StoreProvider, useStore } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")}; export { default as HeightsRecord } from ${js("components/GradeEstimationHeightsRecord.jsx")};`, resolveDir: src, loader: "js" },

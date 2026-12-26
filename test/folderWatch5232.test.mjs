@@ -1,5 +1,6 @@
 // TASKS.csv #5232 phase 5 — the folder watch (electron/folderWatch.js): a folder the user chose is watched for NEW survey files; a file is handed on once it has stopped changing,
 // the folder is never written to, and a file that is partial, locked, too big or gone is said, not crashed on. Real temp folders, short intervals, synthetic text.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,7 +11,7 @@ const require = createRequire(import.meta.url);
 const { createFolderWatch, WATCH_EXT } = require("../electron/folderWatch.js");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "gs-watch-"));
+const tmp = () => mkTemp(path.join(os.tmpdir(), "gs-watch-"));
 const snapshot = (dir) => fs.readdirSync(dir).sort().map((n) => { const s = fs.statSync(path.join(dir, n)); return `${n}|${s.size}|${s.mtimeMs}`; }).join("\n");
 const mk = (dir, extra = {}) => {
   const events = [];

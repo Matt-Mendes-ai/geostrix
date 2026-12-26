@@ -1,4 +1,5 @@
 // TASKS.csv #5339 — lines drawn in a Section window and not yet saved count as unsaved work, travel in the recovery copy and come back.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -41,7 +42,7 @@ test("the section window reports its lines, the main window keeps them, and a re
 });
 
 test("a draft goes to the project that owns its section: not into the one shown, and it is there when that project is shown again", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5339-")), out = path.join(dir, "s.mjs");
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5339-")), out = path.join(dir, "s.mjs");
   const require = createRequire(import.meta.url);
   fs.writeFileSync(out, buildSync({ entryPoints: [fileURLToPath(new URL("../src/lib/store.jsx", import.meta.url))], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
     external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "papaparse"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text

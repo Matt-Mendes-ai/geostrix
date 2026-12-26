@@ -1,6 +1,7 @@
 // TASKS.csv #5731 — the project an import belongs to is taken at the click. The pipeline's body is loaded on first use and runs a tick or more after
 // Import: a project shown in between was taken for the file's own, or the file was dropped without a word. And a mapping window taken down by the
 // switch said nothing for one file. The hook is run here with React, the store and the pipeline body stood in.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5731c-"));
+const dir = mkTemp(path.join(os.tmpdir(), "gs5731c-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const fake = {
   react: "export const useState = (v) => [v, () => {}]; export const useRef = (v) => ({ current: v }); export const useCallback = (f) => f; export const useEffect = () => {};",

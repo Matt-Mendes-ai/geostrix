@@ -1,12 +1,13 @@
 // TASKS.csv #5288 (usability phase 3 sweep, after #5214) — Maps, Targeting and Mine Design: a run, read or export that threw no longer shows `e.message` alone. It shows
 // what happened, how to go on, and the raw message (with the file, rows or sample ids) behind More (lib/failedNotice.js on describeError). A pane that keeps its message in
 // a local `msg` draws it through PaneMsg (the notice's More fold). Source pins, as the other dialog tests do: the converted files hold no bare `.message`, and use failedNotice.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { buildSync } from "esbuild";
 import { failedNotice } from "../src/lib/failedNotice.js";
 import { noticeLevel, noticeText } from "../src/lib/notices.js";
@@ -32,7 +33,7 @@ test("failedNotice: what happened, one shared way on, the raw message behind Mor
 });
 
 test("PaneMsg: a string is drawn as it was; a failed notice shows its line and a closed More", async () => {
-  const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-panemsg5288-"));
+  const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-panemsg5288-"));
   mkdirSync(dir, { recursive: true });
   try {
     const abs = JSON.stringify(path.join(here, "..", "src/components/PaneMsg.jsx").replace(/\\/g, "/"));

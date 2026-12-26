@@ -1,8 +1,9 @@
 // TASKS.csv #5705 — a Cross-section sheet reads on paper: grade classes told apart, the lowest one thin, leaders off all writing, holes off the
 // elevation marks, end depths apart, a key of what is drawn, an even panel. Made-up numbers.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -78,7 +79,7 @@ test("a strip at each side stays free for the elevations", () => {
 async function load(t) {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-ssr5705-"));
+  const dir = mkTemp(path.join(cache, "gs-ssr5705-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, "sr.bundle.mjs");
   writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "SectionReport.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, define: { "import.meta.env.DEV": "false" }, logLevel: "silent" }).outputFiles[0].text);

@@ -1,10 +1,11 @@
 // TASKS.csv #3973 (batch A of #3967's plan) — the Help page as a card: K1 the header card (a picture, one line), K2 the cautions in view, K3 Use-instead
 // chips, K4 the key settings with a gist, K5 a step strip, K6 closed folds (All settings, Messages, More) holding every sentence; a page without the
 // card fields renders as before. Three pilots: Best intercepts, Grade shell, Point survey.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
@@ -85,7 +86,7 @@ test("word-count: a card page's seen first is K1-K5 only; the rest is behind its
 
 // CardPage rendered statically (bundled with esbuild, react left out)
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-help3973-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-help3973-"));
 const out = path.join(dir, "card.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "help", "CardPage.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text);
 test.after(() => rmSync(dir, { recursive: true, force: true }));

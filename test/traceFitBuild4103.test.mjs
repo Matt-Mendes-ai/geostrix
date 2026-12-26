@@ -1,11 +1,12 @@
 // TASKS.csv #4103 — the traced line as fault / vein evidence: the Faults builder builds a plane (or an order 2 / 3 surface) from it, a poorly constrained or map-dip trace is a guess, the Vein / dyke pane
 // builds the fitted surface with its result, the fit is told in words with its warnings, and every control is still reachable. The fit itself is in traceFit4103.test.mjs.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import fs from "node:fs";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { tracedEvidence } from "../src/lib/traceFit.js";
@@ -19,7 +20,7 @@ import { veinResult } from "../src/lib/paneSteps.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => fs.readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-trace4103-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-trace4103-"));
 const bundle = (entry, name) => { const out = path.join(dir, name); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", entry)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "papaparse", "three"], logLevel: "silent", loader: { ".js": "jsx" } }).outputFiles[0].text); return pathToFileURL(out).href; };
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");

@@ -1,6 +1,7 @@
 // TASKS.csv #3992 (found live by side 3 on #3932 batch 2) — a change call the window never answered (it was reloaded in the middle) held the one-change-at-a-time lock until the host's
 // 10-minute wait ran out, and every later change was told "Another change is still running". When the window reloads, navigates away, crashes or closes, every call waiting on it fails at
 // once with a plain line, and the change lock is free. The window and the pipe here are stand-ins; the connection is a real pipe through the host.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -16,7 +17,7 @@ const rpc = (id, method, params) => JSON.stringify({ jsonrpc: "2.0", id, method,
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function setup() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gx-mcp3992-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gx-mcp3992-"));
   const store = { mcp: undefined }, seen = []; let host, answering = false;
   const win = { isDestroyed: () => false, webContents: { send: (ch, msg) => { if (ch !== "mcp-request") return; seen.push(msg.name); if (answering) setImmediate(() => host.respond(msg.id, { ok: true, data: { changed: msg.name } })); } } };
   host = createHost({ userDataDir: dir, getWindow: () => win, askAllow: async () => "once", askNetwork: async () => true, isOnline: () => true, readPrefs: () => store, writePrefs: (p) => Object.assign(store, p), limits: { asyncAfterMs: 60, changeWaitMs: 150, progressEveryMs: 20 } });

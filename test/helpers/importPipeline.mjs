@@ -1,4 +1,5 @@
 // TASKS.csv #5749 — the import pipeline bundled for Node, and several files dropped at once run through its queue. drop(files, start) -> what went in, what was asked and what was said
+import { mkTemp } from "./mkTemp.mjs"; // #5782
 import path from "node:path";
 import os from "node:os";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ const assets = { name: "assets", setup(b) {
 } };
 let made = null;
 export const pipeline = () => (made ||= (async () => {
-  const { build } = await import("esbuild"), dir = fs.mkdtempSync(path.join(os.tmpdir(), "gsimport-")), out = path.join(dir, "pipeline.mjs");
+  const { build } = await import("esbuild"), dir = mkTemp(path.join(os.tmpdir(), "gsimport-")), out = path.join(dir, "pipeline.mjs");
   process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
   await build({ entryPoints: [src], bundle: true, outfile: out, format: "esm", platform: "node", jsx: "automatic", loader: { ".js": "jsx" }, logLevel: "silent", plugins: [assets],
     banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' } });

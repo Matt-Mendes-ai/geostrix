@@ -2,10 +2,11 @@
 // one line, a reused picture, the cautions in view, Use-instead chips, two to four key settings with a gist, a step strip only where the walk-through
 // was in view. Nothing is deleted: every sentence is still on the page (in a fold) and found by the search; the protective cautions are in view.
 // SYNTHETIC: the pages' own text only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
@@ -119,7 +120,7 @@ test("#3982 the card text keeps the text rules: Canadian spelling, no backlog nu
 
 // CardPage rendered statically (bundled with esbuild, react left out), as helpCards3973 does
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-help3982-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-help3982-"));
 const out = path.join(dir, "card.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "help", "CardPage.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text);
 test.after(() => rmSync(dir, { recursive: true, force: true }));

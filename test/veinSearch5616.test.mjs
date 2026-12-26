@@ -1,7 +1,8 @@
 // TASKS.csv #5616 — on a long unit the automatic vein Search is 1/20 of its length, far over 1.5 times the hole spacing: one line says both. No solid changes.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -33,7 +34,7 @@ test("recorded from twice the usual on", () => {
 });
 
 // the line as drawn: in the pane's result, on the guided card and on the solid's card
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), dir = mkdtempSync(path.join(root, "test", ".tmp-5616-")), file = path.join(dir, "VeinParts.mjs"); // inside the repo: react resolves
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), dir = mkTemp(path.join(root, "test", ".tmp-5616-")), file = path.join(dir, "VeinParts.mjs"); // inside the repo: react resolves
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 writeFileSync(file, buildSync({ entryPoints: [path.join(root, "src/modules/viewer/panes/VeinParts.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text);
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server"), Parts = await import(pathToFileURL(file).href);

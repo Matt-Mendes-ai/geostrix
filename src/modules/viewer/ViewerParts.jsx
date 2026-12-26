@@ -380,7 +380,7 @@ const ID_ORDER = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 export function holesById(holes) {
   const s = idSorted.src;
   if (s.length === holes.length && holes.every((h, i) => h === s[i])) return idSorted.out;
-  idSorted.src = holes; idSorted.out = holes.slice().sort((a, b) => ID_ORDER.compare(String(a.hole_id), String(b.hole_id)));
+  idSorted.src = holes; idSorted.out = [...new Map(holes.map((h) => [h.hole_id, h])).values()].sort((a, b) => ID_ORDER.compare(String(a.hole_id), String(b.hole_id))); // #5800: one row a hole
   return idSorted.out;
 }
 // lit / onHighlight (TASKS.csv #4319): the highlighted holes (a Set) and the row's highlight toggle

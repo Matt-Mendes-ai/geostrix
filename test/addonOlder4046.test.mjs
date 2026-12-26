@@ -1,6 +1,7 @@
 // TASKS.csv #4046 — an add-on older than the one this build's release.json names (GeoStrix updated, the add-on not yet) still counts
 // as installed and is the one that runs: only the folder of release.json's version used to count, so an installed 0.1.5 looked
 // missing once release.json said 0.1.6 and the user was sent to a 550 MB download to keep modelling.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -12,7 +13,7 @@ const { createAddonManager, versionCompare } = require("../electron/addons.js");
 const release = JSON.parse(fs.readFileSync(new URL("../addons/geoml/release.json", import.meta.url), "utf8"));
 
 function setup(versions) {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "gs-addon4046-"));
+  const userData = mkTemp(path.join(os.tmpdir(), "gs-addon4046-"));
   for (const v of versions) {
     const exe = path.join(userData, "addons", "geoml", v, release.exe);
     fs.mkdirSync(path.dirname(exe), { recursive: true });
@@ -48,7 +49,7 @@ test("#4046 an older add-on still counts as installed, says which version it is,
 });
 
 test("#4046 the update is offered when release.json's download is its own version's, not while it still names the previous zip", () => {
-  const res = fs.mkdtempSync(path.join(os.tmpdir(), "gs-addon4046-res-"));
+  const res = mkTemp(path.join(os.tmpdir(), "gs-addon4046-res-"));
   const realRes = process.resourcesPath;
   const h = setup(["0.0.1"]);
   try {

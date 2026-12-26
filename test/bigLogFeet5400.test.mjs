@@ -1,5 +1,6 @@
 // TASKS.csv #5400 — a downhole log big enough to be read into typed columns (a CSV of 20 MB or more, lib/logOnRead.js), imported with Units =
 // Feet, went in unconverted: released from v0.1.114. The dialog's Import is run here on such a log, through the pipeline itself.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ import { logReadSpec } from "../src/lib/logOnRead.js";
 
 // the pipeline imports .jsx (the store), so it is bundled for Node
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5400-"));
+const dir = mkTemp(path.join(os.tmpdir(), "gs5400-"));
 const stubs = { name: "assets", setup(b) {
   b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: 'export default "";', loader: "js" }));

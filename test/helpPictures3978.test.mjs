@@ -1,16 +1,17 @@
 // TASKS.csv #3978 (batch B of #3967's plan; Matt approved the mock of N1-N4) — the Help cards' own pictures N1-N6 (src/help/diagrams/pictures.jsx):
 // style A, colours from tokens only, no word inside the SVG (the legend is HTML at a text-size token, its labels translated), never mirrored; swapped
 // into the card pages the plan names.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-help3978-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-help3978-"));
 const bundle = (entry, name) => { const out = path.join(dir, name); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", ...entry)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text); return out; };
 const picsFile = bundle(["help", "diagrams", "pictures.jsx"], "pics.mjs"), cardFile = bundle(["help", "CardPage.jsx"], "card.mjs");
 test.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -1,6 +1,7 @@
 // TASKS.csv #5296 — the main process's door to photos (electron/corePhotos.js), on real temporary folders: a path is never passed in for a photo (the folder is granted by the
 // native dialog, then only an id and a relative path travel), nothing leaves the folder, only small .jpg / .png files of a sane size are read, protected folders and
 // network shares are refused, the thumbnail cache only takes small JPEG copies, and a hostile "picture" (a bomb in its header, a huge file) is refused before decoding.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ const door = require("../electron/corePhotos.js");
 
 const jpegHeader = (w, h, extra = 3000) => { const b = Buffer.alloc(20 + extra); b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; b[3] = 0xc0; b.writeUInt16BE(17, 4); b[6] = 8; b.writeUInt16BE(h, 7); b.writeUInt16BE(w, 9); b[11] = 3; return b; };
 const pngHeader = (w, h) => { const b = Buffer.alloc(64); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b); b.writeUInt32BE(13, 8); b.write("IHDR", 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "gs5296-"));
+const tmp = () => mkTemp(path.join(os.tmpdir(), "gs5296-"));
 const put = (root, rel, buf) => { const f = path.join(root, ...rel.split("/")); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); return f; };
 
 function harness({ pick = null, guards = {}, win = null } = {}) {

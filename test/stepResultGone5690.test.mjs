@@ -1,14 +1,15 @@
 // TASKS.csv #5690 — a pane left on its Result step when the result goes away (the shell a run made is removed) showed an empty step. SYNTHETIC steps.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-step5690-")), out = path.join(dir, "step.mjs");
+const dir = mkTemp(path.join(cache, "gs-step5690-")), out = path.join(dir, "step.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "../src/components/StepPane.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"] }).outputFiles[0].text);
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");

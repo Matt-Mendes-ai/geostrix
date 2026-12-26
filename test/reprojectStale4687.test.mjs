@@ -3,10 +3,11 @@
 // A's collar, CRS and raster; an edit made meanwhile was lost. Both now check, at commit, that the same project is shown (its key, #3953)
 // and that the fields they replace are the ones they read; a stale run changes nothing and says so.
 // Through the real store (bundled with esbuild); the warp is a stub that waits on a gate, so the test decides what happens during it.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -28,7 +29,7 @@ let gate = null;
 const pauseWarp = () => { let open; gate = new Promise((r) => { open = r; }); return () => { open(); }; };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-stale4687-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-stale4687-"));
 const out = path.join(dir, "store.bundle.mjs");
 const stubWarp = { name: "stub-warp", setup(b) {
   b.onResolve({ filter: /rasterImagesReproject\.js$/ }, () => ({ path: "warp-stub", namespace: "stub" }));

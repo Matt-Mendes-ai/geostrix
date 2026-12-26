@@ -3,17 +3,18 @@
 // too many). Each table is rendered here with every optional column on (support, beyond, tonnes, metal, composites, log, the set's other
 // elements and their metal) and the header must count the cells of every row. A stub step dialog renders all steps at once, and the bench table
 // is switched on in the bundled copy (By bench ticked, 20 m benches), as the Report step does.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
 mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(root, "node_modules", ".cache", "gs-gt4614-"));
+const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-gt4614-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const abs = (p) => JSON.stringify(path.join(root, p).replace(/\\/g, "/"));
 

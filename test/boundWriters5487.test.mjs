@@ -1,4 +1,5 @@
 // TASKS.csv #5487 — the store's writers know which project they were taken for (lib/boundWriters.js).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -46,7 +47,7 @@ test("a stale writer runs the latest render's function", () => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 async function storeValue() {
   const { build } = await import("esbuild");
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gs5487-")), "store.mjs");
+  const out = path.join(mkTemp(path.join(os.tmpdir(), "gs5487-")), "store.mjs");
   const stubs = { name: "assets", setup(b) {
     b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
     b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: 'export default "";', loader: "js" }));
