@@ -274,6 +274,16 @@ export function sheetLayout(sheet, { format, credit = "", elements = [], collars
   if (sheet?.kind === "intercepts") { const src = by(`table_${stamp}`); return src ? interceptsSheet({ format, credit, source: src, stamp })?.elements || null : null; }
   return null;
 }
+// TASKS.csv #5797 — where call-outs were dragged to are places in page px of one drawing size (and one way of looking): each size keeps its own in
+// figureOpts.kept, and a paper change takes the new size's (none: the automatic places) and puts the old size's away
+function offsetsFor(el, w, h) {
+  const { kept, offsets, flip } = el.figureOpts || {}, key = (a, b) => `${flip ? 1 : 0}:${Math.round(a)}x${Math.round(b)}`;
+  const was = key(el.figW, el.figH), now = key(w, h), next = { ...kept };
+  if (offsets && Object.keys(offsets).length) next[was] = offsets; else delete next[was];
+  const mine = next[now] || {};
+  delete next[now];
+  return { offsets: mine, kept: next };
+}
 // -> { elements, refitted } (refitted: how many moved; `elements` itself when none did, so a state setter given it as an updater leaves the state alone)
 export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
   if (!sheet?.kind) return { elements, refitted: 0 };
@@ -286,8 +296,8 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
     // #5705: a framed page's arrow, bar and credit stand in its box, not where the starter page puts them: the sheet moves them itself
     if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !sameBox(el, w)) return el;
     const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
-    // #5705: the sheet's own section is drawn again for the new paper, looking and coloured as it was (boxes dragged on the old paper go back)
-    const again = el.figure && n.figure ? sectionFigure(el, n.w, n.h, ctx.presets, { ...el.figureOpts, offsets: {} }) : null;
+    // #5705: the sheet's own section is drawn again for the new paper, looking and coloured as it was; dragged boxes are kept by size (#5797)
+    const again = el.figure && n.figure ? sectionFigure(el, n.w, n.h, ctx.presets, { ...el.figureOpts, ...offsetsFor(el, n.w, n.h) }) : null;
     if (again) { if (Math.abs(el.figW - n.w) < 0.5 && Math.abs(el.figH - n.h) < 0.5 && Math.abs(el.x - n.x) < 0.5 && Math.abs(el.y - n.y) < 0.5) return el; refitted++; return { ...again, x: n.x, y: n.y }; }
     if (el.type === "drillplan" && n.scale != null && sameFit(el, w)) { geo.scale = n.scale; geo.centre = n.centre; } // a scale the user chose stays: only the frame moves
     if (el.type === "legend" && el.legendCols === w.legendCols && n.legendCols !== w.legendCols) geo.legendCols = n.legendCols; // #5705: the new paper's columns, unless the user chose
