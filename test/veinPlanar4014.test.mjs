@@ -29,10 +29,10 @@ test("#4014 a vein built planar: its midplane is the plane itself (flat walls), 
 
 test("#4014 the vein run: planar unless folded, parallel sheets each their own vein, each landing in turn", () => {
   const r = fs.readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(r, /const setN = normalOf\(model\.plane\.dip, model\.plane\.dipDir\), fold = foldTest\(used\.map\(midOf\), setN\);/);
-  assert.match(r, /if \(fold\.folded\) jobNotices\(/);
+  assert.match(r, /if \(foldTest\(list\.map\(midOf\), setN\)\.folded\) return \[\{ model, used: list, coreWins, fitted0, folded: true \}\];/); // list: the whole vein, or a fault's side (#5586)
+  assert.match(r, /for \(const r of runs\) if \(r\.folded\) jobNotices\(/);
   assert.match(r, /planar: true \}\); Object\.assign\(m\.plane, plane\); return m; \};/);
-  assert.match(r, /const landOne = async \(\{ model, label, used \}\) => \{/);
+  assert.match(r, /const landOne = async \(\{ model, label, used, coreWins, fitted0, two \}\) => \{/);
   assert.match(r, /for \(const r of runs\) if \(!\(await landOne\(r\)\)\) break;/);
   assert.match(r, /if \(!\(await landed\(job\)\)\) return; \/\/ TASKS\.csv #3953[^\n]*#4014: undefined, so the sheets stop/);
   assert.match(r, /return true; \/\/ #4014: the next sheet still lands/);

@@ -94,21 +94,32 @@ const volumeOf = (p) => { let s = 0; for (let i = 1; i + 1 < p.length; i++) s +=
 // the model's grid cells that carry a solid (all four corners informed), as vein.js meshes them. each(i, j, [a, b, c, d]): the corners { u, v, w, t }
 const cellAt = (f, i, j) => {
   if (i < 0 || j < 0 || i >= f.nu - 1 || j >= f.nv - 1) return null;
-  const node = (x, y) => { const k = y * f.nu + x; return f.ok[k] ? { u: f.uMin + x * f.du, v: f.vMin + y * f.dv, w: f.w[k], t: f.t[k] } : null; };
+  const node = (x, y) => { const k = y * f.nu + x; return f.ok[k] ? { u: f.uMin + x * f.du, v: f.vMin + y * f.dv, w: f.w[k], t: f.t[k], s: f.side ? f.side[k] : 0 } : null; };
   const a = node(i, j), b = node(i + 1, j), c = node(i + 1, j + 1), d = node(i, j + 1);
   return a && b && c && d ? [a, b, c, d] : null;
 };
+// TASKS.csv #5586 — the cell's two triangles, as veinFaults.js ends them on a fault (field.side); a whole vein's are untouched
+const trisOf = (q) => [[q[0], q[1], q[2]], [q[0], q[2], q[3]]].map((tri) => {
+  if (tri.every((p) => p.s >= 0)) return tri;
+  const out = [];
+  tri.forEach((a, k) => {
+    const b = tri[(k + 1) % 3];
+    if (a.s >= 0) out.push(a);
+    if (a.s >= 0 !== b.s >= 0) { const g = a.s / (a.s - b.s), mix = (key) => a[key] + g * (b[key] - a[key]); out.push({ u: mix("u"), v: mix("v"), w: mix("w"), t: mix("t"), s: 0 }); }
+  });
+  return out;
+}).filter((p) => p.length > 2);
 
 // model: buildVeinModel's -> { between, past, total } m3; between + past = total, the solid's own volume
 export function veinVolumeParts(model) {
   const f = model.field;
   let total = 0, between = 0;
-  for (let j = 0; j < f.nv - 1; j++) for (let i = 0; i < f.nu - 1; i++) { const q = cellAt(f, i, j); if (q) total += volumeOf([q[0], q[1], q[2]]) + volumeOf([q[0], q[2], q[3]]); }
+  for (let j = 0; j < f.nv - 1; j++) for (let i = 0; i < f.nu - 1; i++) { const q = cellAt(f, i, j); if (q) for (const p of trisOf(q)) total += volumeOf(p); }
   for (const tri of betweenTriangles(f.points, model.grid.searchRadius)) {
     const us = tri.map((p) => p.u), vs = tri.map((p) => p.v), lo = (x, m, d) => Math.max(0, Math.floor((x - m) / d)), hi = (x, m, d, n) => Math.min(n - 2, Math.floor((x - m) / d));
     for (let j = lo(arrMin(vs), f.vMin, f.dv); j <= hi(arrMax(vs), f.vMin, f.dv, f.nv); j++) for (let i = lo(arrMin(us), f.uMin, f.du); i <= hi(arrMax(us), f.uMin, f.du, f.nu); i++) {
       const q = cellAt(f, i, j);
-      if (q) between += volumeOf(clipTo([q[0], q[1], q[2]], tri)) + volumeOf(clipTo([q[0], q[2], q[3]], tri));
+      if (q) for (const p of trisOf(q)) between += volumeOf(clipTo(p, tri));
     }
   }
   between = Math.min(between, total);
@@ -130,8 +141,9 @@ export function veinAboveGround(model, ground) {
   let total = 0, m3 = 0, upToM = 0;
   for (let j = 0; j < f.nv - 1; j++) for (let i = 0; i < f.nu - 1; i++) {
     const q = cellAt(f, i, j); if (!q) continue;
-    for (const off of [-0.5, 0.5]) for (const c of q) { const h = up(c, off); if (h > upToM) upToM = h; }
-    for (const T of [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]) {
+    const parts = trisOf(q);
+    for (const off of [-0.5, 0.5]) for (const p of parts) for (const c of p) { const h = up(c, off); if (h > upToM) upToM = h; }
+    for (const T of parts.flatMap((p) => p.slice(2).map((c, k) => [p[0], p[k + 1], c]))) {
       const V = volumeOf(T); total += V;
       for (const off of [-1 / 3, 0, 1 / 3]) {
         const H = T.map((c) => up(c, off));
@@ -151,6 +163,7 @@ export function veinAboveGround(model, ground) {
 export function crossingsOf(model, trace) {
   const f = model.field, step = Math.min(f.du, f.dv) / 2, out = [];
   const at = (p) => { // height above the midplane and the thickness there, or null outside the solid's extent
+    if (f.keep && f.keep(p) < 0) return null; // #5586: past the fault the vein was ended on
     const { u, v, w } = f.toLocal(p), i = Math.floor((u - f.uMin) / f.du), j = Math.floor((v - f.vMin) / f.dv), q = cellAt(f, i, j);
     if (!q) return null;
     const x = (u - q[0].u) / f.du, y = (v - q[0].v) / f.dv, [a, b, c, d] = q, mix = (k) => (y <= x ? a[k] + x * (b[k] - a[k]) + y * (c[k] - b[k]) : a[k] + y * (d[k] - a[k]) + x * (c[k] - d[k]));
@@ -216,9 +229,10 @@ export function veinPlaneHoles(model, traces, { used, veinRows, loggedRows }) {
     if (own.has(id) || !logged.has(id)) continue;
     let a = null;
     for (const p of t.pts) {
-      const q = local(p), b = { u: q.u, v: q.v, h: q.w - midAt(q), md: p.md };
+      const q = local(p), b = { u: q.u, v: q.v, h: q.w - midAt(q), md: p.md, p };
       if (a && a.h > 0 !== b.h > 0 && a.h !== b.h) {
-        const g = a.h / (a.h - b.h), md = a.md + g * (b.md - a.md);
+        const g = a.h / (a.h - b.h), md = a.md + g * (b.md - a.md), at = (k) => a.p[k] + g * (b.p[k] - a.p[k]);
+        if (model.field.keep && model.field.keep({ x: at("x"), y: at("y"), z: at("z") }) < 0) { a = b; continue; } // #5586: this block's sheet ends at the fault
         if (near(logged.get(id), md, 0) && !near(vein.get(id), md, model.thickness.trueMean / 2)) holes.push({ u: a.u + g * (b.u - a.u), v: a.v + g * (b.v - a.v), hit: false });
         break;
       }
