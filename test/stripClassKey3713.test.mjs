@@ -17,3 +17,8 @@ test("one key row per assay bar with classes: <= first, a-b between, > last; the
   assert.match(strip, /const keyH = \(hasCalc \? 38 : 0\) \+ keyRowsBefore\(classKeys\.length\) \* 16;/); // #4189: the wrapped rows (keyLayout); #3900: the key rows at 10 px
   assert.match(strip, /\{classKeys\.map\(\(k, ki\) =>/);
 });
+
+test("#5779 the key takes the unit of its column's head", () => {
+  assert.match(strip, /const u = gradeUnitLabel\(t\.sym, elementUnits\[t\.sym\]\);/);
+  assert.match(strip, /label: sym \? `\$\{sym\} \(\$\{gradeUnitLabel\(sym, elementUnits\[sym\]\)\}\)`/);
+});
