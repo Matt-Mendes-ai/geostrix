@@ -76,6 +76,20 @@ test("#5834 the notice names the box by its own name", () => {
   }
 });
 
+test("#5835 on an enlarged drawing the photos in sight load first", async () => {
+  const { default: StripLogPhotos } = await load("StripLogPhotos.jsx");
+  const rows = Array.from({ length: 30 }, (_, i) => ({ root: "r", rel: `p${i * 10}.jpg`, from: i * 10, to: i * 10 + 10 }));
+  // 2 x: the pane shows 600 px, scrolled 2,000: its middle is at (2000 + 300 - 16) / 2 = 1142 figure px, 110 m down
+  const scrollRef = { current: { scrollTop: 2000, clientHeight: 600 } };
+  globalThis.__loads = [];
+  let r;
+  await act(async () => { r = TestRenderer.create(React.createElement("svg", null, React.createElement(StripLogPhotos, { x0: 0, w: 80, sy: (d) => 40 + d * 10, rows, roots: [], scrollRef, zoom: 2 }))); });
+  assert.equal(globalThis.__loads.length, 30);
+  assert.equal(globalThis.__loads.at(-1), "p110.jpg", "the last asked for is served first");
+  assert.match(readFileSync(path.join(src, "components", "StripLog.jsx"), "utf8"), /<StripLogPhotos [^\n]*zoom=\{zoom\}/);
+  await act(async () => r.unmount());
+});
+
 test("#5831 the menu moves inside the window and whatever clips it", async () => {
   const { MoreMenu } = await load("toolParts.jsx");
   globalThis.getComputedStyle = (e) => ({ overflow: e.overflow || "visible" });
