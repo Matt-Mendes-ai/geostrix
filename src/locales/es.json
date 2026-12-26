@@ -17845,5 +17845,6 @@
   "no such hole": "no existe el sondaje",
   "past the end of hole": "más allá del fondo del sondaje",
   "no depth": "sin profundidad",
-  "outside the assay intervals": "fuera de los intervalos de ensaye"
+  "outside the assay intervals": "fuera de los intervalos de ensaye",
+  "Likely": "Probable"
 }

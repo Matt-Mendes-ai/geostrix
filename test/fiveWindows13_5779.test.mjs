@@ -7,7 +7,7 @@ import { loadWindow, openWindow, closeWindows, wait } from "./helpers/toolWindow
 const h = React.createElement;
 globalThis.Worker = undefined; // the readers run on this thread
 const load = async (f) => (await loadWindow(`${f}.jsx`)).default;
-const [Photos, Calculator, MineralLog] = [await load("CorePhotosDialog"), await load("CoreOrientationCalculator"), await load("MineralLogDialog")];
+const [Photos, Calculator, MineralLog, Spectra] = [await load("CorePhotosDialog"), await load("CoreOrientationCalculator"), await load("MineralLogDialog"), await load("SpectraDialog")];
 afterEach(closeWindows);
 const file = (name, text) => ({ name, arrayBuffer: async () => new TextEncoder().encode(text).buffer, text: async () => text });
 const give = async (w, f, k = 0) => { await w.act(() => w.host((n) => n.type === "input" && n.props.type === "file")[k].props.onChange({ target: { files: [f], value: "" } })); await wait(200); };
@@ -108,4 +108,18 @@ test("Mineral log: a bar beside each per cent, the numbers as chips, one line fo
   assert.equal(gold(w).props.disabled, true, "asked first: hole and unit");
   await w.act(() => w.has("data-ml-anyway")[0].props.onChange({ target: { checked: true } }));
   assert.equal(gold(w).props.disabled, false);
+});
+
+// ---- Spectra
+test("Spectra: chips and one line that names the unknown holes; added, the likely minerals as chips and the file in the list", async () => {
+  const wl = Array.from({ length: 60 }, (_, i) => 2060 + i * 6), v = (w) => (0.5 - 0.2 * Math.exp(-(((w - 2208) / 25) ** 2))).toFixed(4);
+  const text = ["Hole,Depth," + wl.join(","), ...Array.from({ length: 8 }, (_, i) => [i === 3 ? "DH-77" : "DH-01", i === 5 ? 500 : i, ...wl.map(v)].join(","))].join("\n");
+  const w = await openWindow(h(Spectra, { onClose() {} }), { collars: [{ hole_id: "DH-01", length: 100 }], project: {}, customLayers: [] });
+  await give(w, file("sp.csv", text));
+  assert.match(w.text(), /Readings 6/);
+  assert.match(w.text(), /Holes 1/);
+  assert.match(w.text(), /Left out 2: no such hole 1 \(DH-77\) · past the end of hole 1/);
+  await w.act(() => gold(w).props.onClick({})); await wait(700);
+  assert.ok(w.has("data-spectra-done").length, "what the readings are likely to be");
+  assert.equal(w.store().projectSpectra.sets[0].hole.length, 6);
 });
