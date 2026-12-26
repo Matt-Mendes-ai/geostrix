@@ -409,7 +409,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           {customTracks.map((k) => { const c = customChoices.find((x) => x.key === k); return c ? <span key={k} style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "inline-flex", alignItems: "center", gap: 3, border: "1px solid #d9dce1", borderRadius: 4, padding: "2px 6px" }}>{c.label}<X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove track {v}", { v: c.label })} size={11} style={{ cursor: "pointer" }} onClick={() => setCustomTracks((p) => p.filter((x) => x !== k))} /></span> : null; })}
           {lostTracks.length > 0 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }}>{tr("Not restored: {names}", { names: lostTracks.join(", ") })}</span>}{/* #4282 */}
           </div>
-          <AdvancedFold summary={tr("Fine-tune… (log scale, patterns, pattern per code)")} changes={changedOf([["Log scale", logScale, null], ["Patterns", patternsOn, true]])}>
+          <AdvancedFold summary={tr("Fine-tune… (log scale, patterns, pattern per code)")} changes={changedOf([["Log scale", logScale, null], ["Patterns", litho.length > 0 ? patternsOn : true /* #5833: no lithology, no box */, true]])}>
             <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", margin: "6px 0" }}>
           <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 5 }} title={tr("Log scale spreads trace-element grades and mag susc; linear is proportional.")}>
             <input type="checkbox" checked={logScale ?? shownSymbols.some((s) => !axisOf(s).linear)} onChange={(e) => setLogScale(e.target.checked)} />{" "}{tr("Log scale")}</label>

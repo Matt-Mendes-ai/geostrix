@@ -56,6 +56,15 @@ test("#5832 the enlarged drawing follows the window", async () => {
   assert.equal(watching.size, 0, "no observer is left");
 });
 
+test("#5833 Patterns is counted as changed only where the box is there", async () => {
+  const { default: StripLog } = await load("StripLog.jsx");
+  saved["geostrix.stripLog.patterns"] = "0";
+  const summary = async (props) => { let r; await act(async () => { r = TestRenderer.create(React.createElement(StripLog, props)); }); const t = words(r.root.find((n) => n.type === "summary" && /Fine-tune/.test(words(n)))); await act(async () => r.unmount()); return t; };
+  assert.doesNotMatch(await summary(log()), /changed/);
+  assert.match(await summary(log({ layers: { litho: [{ hole_id: "DH-1", from: 0, to: 10, value: "BAS" }] } })), /1 changed: Patterns/);
+  delete saved["geostrix.stripLog.patterns"];
+});
+
 test("#5831 the menu moves inside the window and whatever clips it", async () => {
   const { MoreMenu } = await load("toolParts.jsx");
   globalThis.getComputedStyle = (e) => ({ overflow: e.overflow || "visible" });
