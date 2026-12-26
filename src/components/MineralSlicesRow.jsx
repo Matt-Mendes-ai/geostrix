@@ -13,7 +13,7 @@ export default function MineralSlicesRow({ rows, style, onChange, row, lbl }) {
   const noPct = useMemo(() => (on && rows?.length ? slicesOf(rows).noPct : 0), [on, rows]);
   if (!mineralAsTubes(rows)) return null; // points only: nothing to cut
   const set = (v) => { setFailed(null); if (!v) { onChange({ slices: null }); return; } loadSlices().then(() => onChange({ slices: true })).catch((e) => setFailed(e?.message || String(e))); };
-  const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-6px 0 10px 82px", lineHeight: 1.4 };
+  const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-6px 0 10px", lineHeight: 1.4 }; // #5836 — in line with the rows: their headings stand over the controls
   return (
     <>
       <div style={row}>
