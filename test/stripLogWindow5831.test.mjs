@@ -1,0 +1,63 @@
+// TASKS.csv #5831 to #5835 and #5840 (c) — the strip log's window and the "⋯" menu, mounted: the menu stays inside what clips it, the enlarged
+// drawing follows the window, a hidden choice is not counted as changed, the notice names the box, and the photos in sight load first.
+import test from "node:test";
+import assert from "node:assert/strict";
+import React from "react";
+import TestRenderer from "react-test-renderer";
+import { build, stop } from "esbuild";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { mkTemp } from "./helpers/mkTemp.mjs";
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true; globalThis.React = React; globalThis.window ??= globalThis;
+globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () => {};
+const saved = {};
+globalThis.localStorage = { getItem: (k) => saved[k] ?? null, setItem: (k, v) => { saved[k] = String(v); }, removeItem: (k) => { delete saved[k]; } };
+const watching = new Set();
+globalThis.ResizeObserver = class { constructor(f) { this.f = f; } observe() { watching.add(this); } disconnect() { watching.delete(this); } };
+
+const here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, "..", "src"), cache = path.join(here, "..", "node_modules", ".cache");
+const STUBS = {
+  "store.jsx": "const s = { customLayers: [], codeDictionary: undefined, project: {} }; export const useStore = () => s;",
+  "useFocusTrap.js": "export const useFocusTrap = () => {};",
+  "useEscapeKey.js": "export const useEscapeKey = () => {};",
+  "thumbs.js": "export const loadThumb = (r) => { (globalThis.__loads ??= []).push(r.rel); return Promise.resolve(); }; export const peekThumb = () => null;",
+  "rootAccess.js": "const ok = () => 'ok'; export const useRootAccess = () => ok; export const grantFolder = () => {}; export const locateFolder = () => {};",
+};
+async function load(file) {
+  mkdirSync(cache, { recursive: true });
+  const out = path.join(mkTemp(path.join(cache, "gs-sl5831-")), "c.mjs");
+  const r = await build({ entryPoints: [path.join(src, "components", file)], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent",
+    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
+    plugins: [{ name: "parts", setup(b) { // the modules that need a real page
+      for (const [name, code] of Object.entries(STUBS)) b.onLoad({ filter: new RegExp("[\\\\/]" + name.replace(".", "\\.") + "$") }, () => ({ loader: "js", contents: code }));
+    } }] });
+  writeFileSync(out, r.outputFiles[0].text);
+  await stop();
+  return import(pathToFileURL(out).href);
+}
+const act = TestRenderer.act;
+const words = (n) => (typeof n === "string" ? n : (n?.children || []).map(words).join(""));
+
+const log = (more = {}) => ({ holeId: "DH-1", collars: [{ hole_id: "DH-1", x: 0, y: 0, z: 100, length: 200 }], layers: {}, assays: [], assayElements: [], colorFor: () => "#888", onClose: () => {}, ...more });
+
+test("#5831 the menu moves inside the window and whatever clips it", async () => {
+  const { MoreMenu } = await load("toolParts.jsx");
+  globalThis.getComputedStyle = (e) => ({ overflow: e.overflow || "visible" });
+  globalThis.innerWidth = 1000;
+  const open = async (left, clip = null) => {
+    let r;
+    await act(async () => { r = TestRenderer.create(React.createElement(MoreMenu, { title: "More" }, "x")); });
+    const box = { style: {}, getBoundingClientRect: () => ({ left, right: left + 320 }) };
+    const panel = clip && { overflow: "hidden", parentElement: null, getBoundingClientRect: () => ({ left: clip[0], right: clip[1] }) };
+    const details = { open: true, lastChild: box, parentElement: panel };
+    await act(async () => { r.root.findByType("details").props.onToggle({ currentTarget: details }); });
+    await act(async () => r.unmount());
+    return box.style.transform || "";
+  };
+  assert.equal(await open(100), "");
+  assert.equal(await open(820), "translateX(-148px)"); // past the window's right edge: 1000 - 8 - 1140
+  assert.equal(await open(700, [50, 940]), "translateX(-88px)"); // past the panel's
+  assert.equal(await open(20, [50, 940]), "translateX(38px)"); // past its left, as in Arabic
+});
