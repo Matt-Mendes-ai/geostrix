@@ -542,7 +542,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
       e.pts = raw.map((p) => ({ md: p.md, x: p.x - ox, y: p.z - oz, z: -(p.y - oy) }));
       e.look = traceLookup(e.pts); // look: #1500 — binary search instead of a scan per interval
       e.spans = assumedVertical ? [] : unsurveyedSpans(e.hs, e.pts); // #3761 — the stretches with no survey station (Identify says so there)
-      e.trace = { hole_id: c.hole_id, pts: e.pts, wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z), assumed: e.spans };
+      e.trace = { hole_id: c.hole_id, pts: e.pts, wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z), ...(assumedVertical ? { noDirection: true } : {}) /* #5805 */, assumed: e.spans };
       e.raw = null; // #5648 — the trace holds them
     }
     const assumedVertical = e.assumedVertical;

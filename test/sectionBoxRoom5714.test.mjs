@@ -69,7 +69,7 @@ test("the room is added to the figure: the section keeps its scale, and a box is
   const [wl, hl] = size(draw("long", PRINT)), [wln, hln] = size(draw("long", { ...PRINT, labels: { boxes: 0 } }));
   assert.ok(hl > hln && wl === wln, `${wl}x${hl} from ${wln}x${hln}`);
   const lines = draw("five", PRINT).boxes.find((b) => b.id === "PX-102").lines;
-  assert.deepEqual(lines, ["134.00 m @ 0.71 % Cu", "from 78.00 m", "incl. 26.00 m @ 1.14 % Cu"]);
+  assert.deepEqual(lines, ["134.00 m @ 0.71 % Cu", "downhole, from 78.00 m", "incl. 26.00 m @ 1.14 % Cu", "on the section"]);
 });
 
 test("a box placed by hand stays where it was", async (t) => {
