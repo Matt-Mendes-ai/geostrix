@@ -17819,5 +17819,9 @@
   "Over 30 % below detection": "Plus de 30 % sous la détection",
   "Below detection: stored at half the limit.": "Sous la détection : enregistré à la moitié de la limite.",
   "More than one method: not comparable.": "Plus d'une méthode : non comparables.",
-  "The saved picture and the one in Layout have the title and the key inside.": "L'image enregistrée et celle de la mise en page contiennent le titre et la légende."
+  "The saved picture and the one in Layout have the title and the key inside.": "L'image enregistrée et celle de la mise en page contiennent le titre et la légende.",
+  "Grid to raster…": "Mailler en raster…",
+  "Fine-tune… (log10, power, blanking)": "Réglage fin… (log10, puissance, masquage)",
+  "Cells in the grid": "Cellules du maillage",
+  "Fine-tune… (units, oxide names)": "Réglage fin… (unités, noms d'oxydes)"
 }

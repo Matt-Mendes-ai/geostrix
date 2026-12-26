@@ -32,11 +32,11 @@ test("Layout legend: Source, Size and Rows steps; the key's lines and title are 
   assert.deepEqual(missing(layout, ['aria-label={tr("Key title")}', 'aria-label={tr("Key note")}', tr1("Add row"), tr1("Edit the key's lines")]), []);
 });
 
-test("Geochem calculated element: Formula and Name steps, Add is the primary, Cancel and the notes stay", () => {
-  assert.match(geochem, /<StepPane id="geochem-calc" helpPage="calc-element" label=\{tr\("Calculated element"\)\}/);
-  for (const k of ['key: "formula"', 'key: "name"']) assert.ok(geochem.includes(k), k);
-  assert.match(geochem, /data-calc-add/);
-  assert.match(geochem, /data-fine-tune="calc"/);
+test("Geochem calculated element: one card (#5779), Add is the primary, × closes it, the units question opens Fine-tune by itself, and the notes stay", () => {
+  assert.match(geochem, /<SideCard data-calc-form="">\s*<CardHead title=\{tr\("Calculated element"\)\} page="calc-element" onClose=\{\(\) => setCalc\(null\)\} \/>/);
+  assert.match(geochem, /className="gs-btn gs-btn--primary" data-calc-add="" onClick=\{add\}/);
+  assert.match(geochem, /<AdvancedFold data-fine-tune="calc" open=\{!!mixed\}/);
+  assert.match(geochem, /, mixed = !presetUnitsFor\(calc\.preset, calc\.expr\) && mixedUnitReads\(calc\.expr, calcEls\)/);
   assert.deepEqual(missing(geochem, ['aria-label={tr("Calculated element formula")}', 'aria-label={tr("Calculated element name")}', 'aria-label={tr("Unit of the calculated element")}',
     'aria-label={tr("Preset")}', 'aria-label={tr("Data source")}', "EquivalentBuilder", "calc.readPpm", "setCalc(null)"]), []);
   // the form's controls fit the sidebar: no intrinsic-width overflow (a long preset name pushed a horizontal scrollbar)
@@ -47,10 +47,20 @@ test("Geochem calculated element: Formula and Name steps, Add is the primary, Ca
   }
 });
 
-test("Geochem soil grid: What and How steps, Grid to raster is the primary, a Result with the samples and cells", () => {
-  assert.match(grid, /<StepPane id="geochem-grid" helpPage="grid-element"/);
-  for (const k of ['key: "what"', 'key: "how"']) assert.ok(grid.includes(k), k);
-  assert.deepEqual(missing(grid, ["setDone", "Grid to raster"]), []);
+test("Geochem soil grid: one form (#5779), Grid to raster is the primary, the last run's samples and cells under it", () => {
+  assert.match(grid, /<CardHead title=\{tr\("Grid to raster"\)\} page="grid-element" onClose=\{\(\) => setOpen\(false\)\}/);
+  assert.doesNotMatch(grid, /StepPane/);
+  assert.match(grid, /gs-btn--primary" data-grid-run="" data-mcp="sample-grid-run" onClick=\{run\} disabled=\{!!busy\}/);
+  assert.match(grid, /\{done && <Figures key=\{done\.key\} data-grid-result=""/);
+  assert.deepEqual(missing(grid, ["setDone", 'tr("Element")', 'tr("Medium")', 'tr("Gridding method")', 'tr("Cell (m)")', 'tr("Tension")', 'tr("Power")', 'tr("Blank beyond (m)")', "Interpolate log10 of the values", "Cells with a value", "Cells in the grid", 'tr("Cell size")']), []);
+});
+
+test("#5779 Geochem's side panel: an Assays card and a Surface samples card, with everything the panel had; with nothing loaded it says so as before", () => {
+  const i = geochem.indexOf('<SideCard data-assays-card="">'), j = geochem.indexOf('<SideCard data-surface-card="">'), assaysCard = geochem.slice(i, j), surfaceCard = geochem.slice(j, geochem.indexOf("</SideCard>", j));
+  assert.ok(i > 0 && j > i);
+  for (const k of ["headerCounts(headCounts)", 'openDataTable({ source: "assays" })', "filesOpen && assays.length > 0 && <AssayRemovePanel", "staleCalcs.length > 0", "onClick={recalcStale}", "Classifications are a first pass."]) assert.ok(assaysCard.includes(k), k);
+  for (const k of ["{surfaceSamples} samples", "mediaCounts.map(", "<SampleGridPanel "]) assert.ok(surfaceCard.includes(k), k);
+  assert.match(geochem, /\{!assays\.length && !surfaceSamples\.length \? \(<>[\s\S]{0,900}Or drag a CSV or Excel file anywhere here\./);
 });
 
 test("a pane with no header of its own has a ? at the end of its step bar, and the page it opens holds its fields", async () => {
@@ -65,8 +75,10 @@ test("a pane with no header of its own has a ? at the end of its step bar, and t
   for (const k of ["Formula", "Name"]) assert.ok(names(calcPage).some((n) => n.startsWith(k)), k);
   for (const k of ["What", "How"]) assert.ok(names(gridPage).some((n) => n.startsWith(k)), k);
   assert.equal((layout.match(/helpPage="layout"/g) || []).length, 5, "the Layout inline panes");
-  assert.match(geochem, /id="geochem-calc" helpPage="calc-element"/);
-  assert.match(grid, /id="geochem-grid" helpPage="grid-element"/);
+  const card = read("../src/components/GeochemSideCard.jsx"); // #5779: the two forms are cards, with the same page behind their "?"
+  assert.match(card, /<DialogHelpCard lines=\{lines \|\| \[\]\} page=\{page\} \/>/);
+  assert.match(geochem, /page="calc-element"/);
+  assert.match(grid, /page="grid-element"/);
 });
 
 test("the new strings are in every language", () => {
