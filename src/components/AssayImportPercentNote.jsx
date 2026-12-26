@@ -7,7 +7,7 @@ export default function AssayImportPercentNote({ list, onUse }) { // list: perce
   if (!list.length) return null;
   return (
     <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "4px 0", lineHeight: 1.45 }}>
-      {tr("Pick ppm below if right: these columns read in per cent run far past 100 % ({list}). Or:", { list: list.map((o) => tr("{header} (median {median} %, up to {max} %)", { header: o.header, median: Math.round(o.median).toLocaleString(), max: Math.round(o.max).toLocaleString() })).join(", ") })}{" "}
+      {tr("Pick ppm if right: these columns read in per cent run far past 100 % ({list}). Or:", { list: list.map((o) => tr("{header} (median {median} %, up to {max} %)", { header: o.header, median: Math.round(o.median).toLocaleString(), max: Math.round(o.max).toLocaleString() })).join(", ") })}{" "}
       <button type="button" onClick={() => onUse(list.map((o) => o.symbol))} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "1px 8px" }}>{list.length > 1 ? tr("Read these {n} as ppm", { n: list.length }) : tr("Read {header} as ppm", { header: list[0].header })}</button>
     </div>
   );

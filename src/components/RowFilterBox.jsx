@@ -6,7 +6,7 @@ import { t as tr } from "../lib/i18n.js";
 
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 
-export default function RowFilterBox({ modal, onChange, sel, qc = null }) { // qc: #3207 — the QC-sample preset (null: on unless the target is assays)
+export default function RowFilterBox({ modal, onChange, sel, qc = null, plain = false }) { // plain: #5779 — no box, its name as a small heading (inside a fold); qc: #3207 — the QC-sample preset (null: on unless the target is assays)
   const rows = modal.allRows || modal.sampleRows || [];
   const cols = useMemo(() => rowFilterColumns(modal.headers, rows), [modal.headers, rows]);
   const preset = useMemo(() => defaultRowFilter(modal.headers, rows, { qc: qc ?? modal.target !== "assays" }), [modal.headers, rows, modal.target, qc]); // qc: #3207 — never on an assay import
@@ -17,9 +17,9 @@ export default function RowFilterBox({ modal, onChange, sel, qc = null }) { // q
   // the second preset column (#3207 follow-up) needs the rows themselves: counted with the import's own filter
   const kept = f?.also ? applyRowFilter(rows, f).rows.length : col ? col.values.filter(([v]) => f.keep.includes(v)).reduce((n, [, c]) => n + c, 0) : rows.length;
   return (
-    <div style={{ marginBottom: 14, border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 10px" }}>
-      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-base)" }}>
-        <span style={{ fontWeight: 600 }}>{tr("Rows")}</span>
+    <div style={plain ? { minWidth: 0 } : { marginBottom: 14, border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 10px" }}>
+      <div style={plain ? { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" } : { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-base)" }}>
+        <span style={plain ? undefined : { fontWeight: 600 }}>{tr("Rows")}</span>
         <select value={f ? f.col : ""} aria-label={tr("Row filter column")} style={sel} onChange={(e) => { const c = cols.find((x) => x.col === e.target.value); set(c ? { col: c.col, keep: c.values.map(([v]) => v) } : null); }}>
           <option value="">{tr("every row")}</option>
           {cols.map((c) => <option key={c.col} value={c.col}>{tr("only rows where {col} is…", { col: c.col })}</option>)}

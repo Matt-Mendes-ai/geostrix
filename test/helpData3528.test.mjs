@@ -40,8 +40,8 @@ test("the field names are the dialogs' own labels, word for word", () => {
     assert.ok(drill.includes(n), `help names ${n}`); assert.ok(m.includes(`tr("${n}")`), `dialog says ${n}`);
   }
   const assay = pageById("import-assays").fields.map((f) => f.name).join(" | ");
-  for (const n of ["Columns", "Elements", "Values", "QC columns (optional)"]) { assert.ok(assay.includes(n), `help names ${n}`); assert.ok(a.includes(`tr("${n}")`), `dialog says ${n}`); } // #4453: the settings are the dialog's three steps
-  for (const n of ["Wide format (column per element)", "Long format (row per analyte)", "Not assayed (leave blank)"]) assert.ok(a.includes(`tr("${n}")`), `dialog says ${n}`);
+  for (const [n, said] of [["Column mapping", 'tr("Column mapping")'], ["Elements", 'tr("Elements ({checkedCount} of {elements})"'], ["Negative values", '"{n} negative values mean"'], ["Fine-tune…", 'tr("Fine-tune…")']]) { assert.ok(assay.includes(n), `help names ${n}`); assert.ok(a.includes(said), `dialog says ${n}`); } // #4453, #5779: one screen
+  for (const n of ["Wide format: {v}", "a column per element", "Long format: {v}", "a row per analyte", "Not assayed"]) assert.ok(a.includes(`tr("${n}"`), `dialog says ${n}`);
   assert.match(JSON.stringify(pageById("import-assays")), /Wide format[^"]*Long format/);
   assert.ok(a.includes("Not assayed — left out of grades (intercepts, composites, statistics) and reported as unsampled metres"));
   const qc = pageById("data-qc").fields.map((f) => f.name);

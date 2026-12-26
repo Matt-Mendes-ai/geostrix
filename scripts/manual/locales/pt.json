@@ -544,14 +544,9 @@
  "A blank is not assayed, not zero.": "Em branco é não analisado, não zero.",
  "Collars, logs": "Colares, registros",
  "Soils": "Solos",
- "wide or long": "largo ou longo",
  "check units": "confira as unidades",
- "negatives and blanks": "negativos e em branco",
  "In the project from Import drillhole data, press Geochem > Import > Assays.": "No projeto de Import drillhole data, pressione Geochem > Import > Assays.",
  "Pick assay_wide.csv, from the same sample_data folder.": "Escolha assay_wide.csv, da mesma pasta sample_data.",
- "On Columns, check Hole ID, From and To (it says Wide format, one column per element).": "Em Columns, confira Hole ID, From e To (indica Wide format, uma coluna por elemento).",
- "Press 2 (Elements): untick what you do not need and read each unit.": "Pressione 2 (Elements): desmarque o que você não precisa e leia cada unidade.",
- "Press 3 (Values): read what it says about blanks, negatives and units, then press Import 13 elements.": "Pressione 3 (Values): leia o que ele diz sobre vazios, negativos e unidades e pressione Import 13 elements.",
  "The notice says how many intervals and elements came in. In StrixViewer, turn Au on in the sidebar to see it on the holes.": "O aviso diz quantos intervalos e elementos entraram. No StrixViewer, ative Au na barra lateral para vê-lo nos furos.",
  "The same assays as a wide table, a column per element, and a long table, a row per analyte; a blank cell and a negative one are marked.": "As mesmas análises como tabela larga, uma coluna por elemento, e tabela longa, uma linha por analito; uma célula em branco e uma negativa estão marcadas.",
  "Soil, rock and stream samples.": "Amostras de solo, rocha e sedimento de corrente.",
@@ -1524,5 +1519,10 @@
   "Local grid in metres, north up. Made-up data, no real project.": "Grade local em metros, norte para cima. Dados inventados, nenhum projeto real.",
   "The section to expect, looking north: holes {ids}, with elevation and distance in metres.": "A seção esperada, olhando para o norte: furos {ids}, com elevação e distância em metros.",
   "Looking north, no vertical exaggeration. Local grid in metres. Made-up data, no real project.": "Olhando para o norte, sem exagero vertical. Grade local em metros. Dados inventados, nenhum projeto real.",
- "The Import survey.csv dialog: what kind of data it is, the column mapping, a preview with the mapped columns highlighted, and the north the azimuths are measured from.": "A janela Import survey.csv: que tipo de dado é, o mapeamento de colunas, uma prévia com as colunas mapeadas destacadas e o norte a partir do qual os azimutes são medidos."
+ "The Import survey.csv dialog: what kind of data it is, the column mapping, a preview with the mapped columns highlighted, and the north the azimuths are measured from.": "A janela Import survey.csv: que tipo de dado é, o mapeamento de colunas, uma prévia com as colunas mapeadas destacadas e o norte a partir do qual os azimutes são medidos.",
+ "Check Hole ID, From and To (it says Wide format: a column per element).": "Confira Hole ID, From e To (indica Wide format: a column per element, uma coluna por elemento).",
+ "Under Elements, untick what you do not need and read each unit.": "Em Elements, desmarque o que você não precisa e leia cada unidade.",
+ "Read the amber box, if there is one: it asks about blanks, negatives and units. Then press Import 13 elements.": "Leia a caixa âmbar, se houver: ela pergunta sobre vazios, negativos e unidades. Depois pressione Import 13 elements.",
+ "and blanks": "e em branco",
+ "wide, long": "largo, longo"
 }

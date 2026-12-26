@@ -62,11 +62,11 @@ test("#5285 Surface Geology: a map file that cannot be read is said once in the 
   assert.deepEqual(localeMissing(["Couldn't export {name}.", "Couldn't apply the time scale.", "More"]), []);
 });
 
-test("#5285 Import dialog: the QC columns (Assay import) are the Columns step's Advanced slot and count what was mapped when closed", () => {
+test("#5285 Import dialog: the QC columns (Assay import) are under Fine-tune and count what was mapped when closed", () => {
   const a = readSrc("src/components/AssayImportModal.jsx");
-  assert.ok(a.includes('import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"') && a.includes("advanced: qcAdvanced || undefined") && a.includes("<AdvancedFold changes={changedOf(qcRows.map("));
+  assert.ok(a.includes('import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"') && a.includes("const changes = changedOf(qcRows.map(") && /<AdvancedFold [^\n]*changes=\{changes\}/.test(a));
   assert.ok(!a.includes("open={QC_COLUMN_KEYS.some"), "no hidden fold that opens by itself");
-  assert.ok(a.includes('tr("QC columns (optional)")'), "the Help page names it");
+  assert.ok(a.includes('tr("Fine-tune… (sample type, parent sample, CRM name, certificate)")'), "the closed fold names what it holds");
 });
 
 test("#5285 Surface Geology dialog: the Geology map's Source CRS is an Advanced slot that says when it was set", () => {

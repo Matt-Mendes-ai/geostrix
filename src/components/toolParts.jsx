@@ -6,6 +6,18 @@ export function Field({ label, size = "var(--font-size-xs)", title, children }) 
   return <label title={title} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: size, color: "var(--color-text-muted)", minWidth: 0 }}>{label}{children}</label>;
 }
 
+// one choice of two or three, side by side: options [[value, name]]; value null: none chosen yet
+export function Segmented({ label, options, value, onChange }) {
+  return (
+    <div role="group" aria-label={label} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{label}
+      <div style={{ display: "flex" }}>
+        {options.map(([v, name], i) => { const on = v === value, a = i === 0 ? 6 : 0, z = i === options.length - 1 ? 6 : 0; return (
+          <button key={v} type="button" className="gs-btn" aria-pressed={on} onClick={() => onChange(v)} style={{ padding: "5px 13px", borderRadius: 0, borderStartStartRadius: a, borderEndStartRadius: a, borderStartEndRadius: z, borderEndEndRadius: z, marginInlineStart: i ? -1 : 0, position: "relative", zIndex: on ? 1 : 0, ...(on ? { background: "var(--color-bg)", color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)", borderColor: "var(--color-border)" }) }}>{name}</button>); })}
+      </div>
+    </div>
+  );
+}
+
 // key figures: [name, value, note] tiles, two across
 export function Figures({ tiles, ...rest }) {
   return (

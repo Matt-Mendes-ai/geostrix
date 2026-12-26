@@ -544,14 +544,9 @@
  "A blank is not assayed, not zero.": "الخانة الفارغة تعني أنها لم تُحلَّل، وليست صفرًا.",
  "Collars, logs": "الفوهات، السجلات",
  "Soils": "التربة",
- "wide or long": "عريض أو طويل",
  "check units": "افحص الوحدات",
- "negatives and blanks": "القيم السالبة والفارغة",
  "In the project from Import drillhole data, press Geochem > Import > Assays.": "في المشروع الذي أنشأته في استيراد بيانات ثقوب الحفر، اضغط Geochem > Import > Assays.",
  "Pick assay_wide.csv, from the same sample_data folder.": "اختر assay_wide.csv من مجلد sample_data نفسه.",
- "On Columns, check Hole ID, From and To (it says Wide format, one column per element).": "في Columns، تحقق من Hole ID وFrom وTo (يظهر Wide format، عمود لكل عنصر).",
- "Press 2 (Elements): untick what you do not need and read each unit.": "اضغط 2 (Elements): ألغِ تعليم ما لا تحتاجه واقرأ وحدة كل عنصر.",
- "Press 3 (Values): read what it says about blanks, negatives and units, then press Import 13 elements.": "اضغط 3 (Values): اقرأ ما يقوله عن القيم الفارغة والسالبة والوحدات، ثم اضغط Import 13 elements.",
  "The notice says how many intervals and elements came in. In StrixViewer, turn Au on in the sidebar to see it on the holes.": "يذكر الإشعار عدد الفترات والعناصر التي دخلت. في StrixViewer، شغّل Au في الشريط الجانبي لرؤيته على الثقوب.",
  "The same assays as a wide table, a column per element, and a long table, a row per analyte; a blank cell and a negative one are marked.": "التحاليل نفسها في جدول عريض، بعمود لكل عنصر، وفي جدول طويل، بصف لكل مادة محلَّلة؛ وتُعلَّم الخلية الفارغة والخلية السالبة.",
  "Soil, rock and stream samples.": "عينات التربة والصخور والجداول المائية.",
@@ -1524,5 +1519,10 @@
   "Local grid in metres, north up. Made-up data, no real project.": "شبكة محلية بالمتر، الشمال إلى الأعلى. بيانات مختلقة، لا مشروع حقيقي.",
   "The section to expect, looking north: holes {ids}, with elevation and distance in metres.": "المقطع المتوقع، بالنظر شمالًا: الثقوب {ids}، مع الارتفاع والمسافة بالمتر.",
   "Looking north, no vertical exaggeration. Local grid in metres. Made-up data, no real project.": "بالنظر شمالًا، دون مبالغة رأسية. شبكة محلية بالمتر. بيانات مختلقة، لا مشروع حقيقي.",
- "The Import survey.csv dialog: what kind of data it is, the column mapping, a preview with the mapped columns highlighted, and the north the azimuths are measured from.": "نافذة Import survey.csv: نوع البيانات، ومطابقة الأعمدة، ومعاينة تظهر فيها الأعمدة المطابَقة مميزة، والشمال الذي تُقاس منه السموت."
+ "The Import survey.csv dialog: what kind of data it is, the column mapping, a preview with the mapped columns highlighted, and the north the azimuths are measured from.": "نافذة Import survey.csv: نوع البيانات، ومطابقة الأعمدة، ومعاينة تظهر فيها الأعمدة المطابَقة مميزة، والشمال الذي تُقاس منه السموت.",
+ "Check Hole ID, From and To (it says Wide format: a column per element).": "تحقق من Hole ID وFrom وTo (يظهر Wide format: a column per element، أي عمود لكل عنصر).",
+ "Under Elements, untick what you do not need and read each unit.": "في Elements، ألغِ تعليم ما لا تحتاجه واقرأ وحدة كل عنصر.",
+ "Read the amber box, if there is one: it asks about blanks, negatives and units. Then press Import 13 elements.": "اقرأ الإطار الكهرماني إن ظهر: يسأل عن القيم الفارغة والسالبة والوحدات. ثم اضغط Import 13 elements.",
+ "and blanks": "والقيم الفارغة",
+ "wide, long": "عريض، طويل"
 }
