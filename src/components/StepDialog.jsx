@@ -122,7 +122,7 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
           {inlineHint && <><span style={{ flex: 1 }} />{hintEl}</>}
           {/* TASKS.csv #4169 — an action that belongs to a step but is not the way on (QAQC's "Export current view"): a plain button between Back and the primary, which then stays the way forward */}
           {step.footer}{/* #5779: "⋯" and what stands before the buttons */}
-          {step.secondary && <button type="button" className="gs-btn" style={inlineHint ? undefined : { flex: 1.5 }} disabled={!!step.secondary.disabled} title={step.secondary.title} onClick={step.secondary.onClick}>{step.secondary.label}</button>}
+          {step.secondary && <button type="button" className="gs-btn" style={inlineHint ? { flexShrink: 0 } : { flex: 1.5 }} disabled={!!step.secondary.disabled} title={step.secondary.title} onClick={step.secondary.onClick}>{step.secondary.label}</button>}
           <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={inlineHint ? { width: 300, maxWidth: "50%" } : { flex: 2 }} disabled={!!p.disabled} aria-describedby={p.disabled && step.hint ? hintId : undefined} title={p.disabled && step.hint ? step.hint : p.title} onClick={go}>{p.label}</button>
         </div>
       </div>

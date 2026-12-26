@@ -17805,5 +17805,12 @@
   "\"{label}\" is kept within {r} m of its composites at the cut-off.": "\"{label}\" se mantiene a menos de {r} m de sus compuestos en la ley de corte.",
   "\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).": "\"{label}\": cuerpos quitados por no contener ningún compuesto en la ley de corte: {k} ({v} m³).",
   "Cells {c} m: the holes are {s} m apart.": "Celdas de {c} m: los sondajes están a {s} m entre sí.",
-  "{p} % above": "{p} % por encima"
+  "{p} % above": "{p} % por encima",
+  "Blocks calculated": "Bloques calculados",
+  "Lowest to highest": "Mínimo a máximo",
+  "no value in a model": "sin valor en un modelo",
+  "no number there (e.g. division by zero)": "sin número allí (p. ej., división por cero)",
+  "Calculate again": "Calcular de nuevo",
+  "Block models, with the name each has in the formula": "Modelos de bloques, con el nombre de cada uno en la fórmula",
+  "Colour as {model}": "Colorear como {model}"
 }

@@ -17805,5 +17805,12 @@
   "\"{label}\" is kept within {r} m of its composites at the cut-off.": "يبقى \"{label}\" ضمن {r} م من مركباته عند حد القطع.",
   "\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).": "\"{label}\": أجسام أُزيلت لأنها لا تحوي أي مركب عند حد القطع: {k} ({v} م³).",
   "Cells {c} m: the holes are {s} m apart.": "خلايا {c} م: المسافة بين الثقوب {s} م.",
-  "{p} % above": "{p} % فوقها"
+  "{p} % above": "{p} % فوقها",
+  "Blocks calculated": "الكتل المحسوبة",
+  "Lowest to highest": "من الأدنى إلى الأعلى",
+  "no value in a model": "لا قيمة في أحد النماذج",
+  "no number there (e.g. division by zero)": "لا رقم هناك (مثل القسمة على صفر)",
+  "Calculate again": "احسب مرة أخرى",
+  "Block models, with the name each has in the formula": "النماذج الكتلية، مع اسم كل منها في الصيغة",
+  "Colour as {model}": "تلوين مثل {model}"
 }

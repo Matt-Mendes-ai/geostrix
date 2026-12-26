@@ -18,11 +18,11 @@ export function Segmented({ label, options, value, onChange, fill = false }) {
   );
 }
 
-// key figures: [name, value, note, level, tooltip] tiles, two across (level: "high" red, "some" amber); tight: a side panel's
+// key figures: [name, value, note, level, tooltip] tiles, two across (`across`: more, in a wide window; level: "high" red, "some" amber); tight: a side panel's
 const LEVEL = { high: "var(--color-danger-fg)", some: "var(--color-warn-text-strong)" };
-export function Figures({ tiles, tight = false, ...rest }) {
+export function Figures({ tiles, tight = false, across = 2, ...rest }) {
   return (
-    <div {...rest} style={{ flex: tight ? "none" : "0 1 240px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: tight ? 6 : 8 }}>
+    <div {...rest} style={{ flex: tight ? "none" : "0 1 240px", display: "grid", gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap: tight ? 6 : 8 }}>
       {tiles.filter(Boolean).map(([name, value, note, level, tip]) => <div key={name} title={tip} style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: tight ? "5px 7px" : "7px 10px", overflowWrap: "anywhere" }}><div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, color: LEVEL[level] }}>{value}</div>{note && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{note}</div>}</div>)}
     </div>
   );

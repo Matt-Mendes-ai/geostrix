@@ -17805,5 +17805,12 @@
   "\"{label}\" is kept within {r} m of its composites at the cut-off.": "\"{label}\" reste à moins de {r} m de ses composites à la teneur de coupure.",
   "\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).": "\"{label}\" : corps retirés car ils ne contiennent aucun composite à la teneur de coupure : {k} ({v} m³).",
   "Cells {c} m: the holes are {s} m apart.": "Cellules de {c} m : les sondages sont distants de {s} m.",
-  "{p} % above": "{p} % au-dessus"
+  "{p} % above": "{p} % au-dessus",
+  "Blocks calculated": "Blocs calculés",
+  "Lowest to highest": "Minimum à maximum",
+  "no value in a model": "sans valeur dans un modèle",
+  "no number there (e.g. division by zero)": "pas de nombre à cet endroit (p. ex. division par zéro)",
+  "Calculate again": "Calculer de nouveau",
+  "Block models, with the name each has in the formula": "Modèles de blocs, avec le nom de chacun dans la formule",
+  "Colour as {model}": "Colorer comme {model}"
 }
