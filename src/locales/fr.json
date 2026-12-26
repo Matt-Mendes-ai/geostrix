@@ -17841,10 +17841,13 @@
   "Lengths": "Longueurs",
   "Readings per length": "Mesures par longueur",
   "about {n}": "environ {n}",
+  "Likely": "Probable",
   "Left out {n}: {list}": "Écartées {n} : {list}",
   "no such hole": "sondage inexistant",
   "past the end of hole": "au-delà du fond du sondage",
   "no depth": "sans profondeur",
   "outside the assay intervals": "hors des intervalles d'analyse",
-  "Likely": "Probable"
+  "In the set": "Dans l'ensemble",
+  "New…": "Nouveau…",
+  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "Décochez Utiliser pour laisser un contact hors d'une surface sans changer les données importées. Cochez Souple et le calcul ne le respecte qu'approximativement (une tolérance nugget de GemPy) au lieu d'exactement."
 }

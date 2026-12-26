@@ -17841,10 +17841,13 @@
   "Lengths": "Trechos",
   "Readings per length": "Leituras por trecho",
   "about {n}": "cerca de {n}",
+  "Likely": "Provável",
   "Left out {n}: {list}": "Fora {n}: {list}",
   "no such hole": "furo inexistente",
   "past the end of hole": "além do fim do furo",
   "no depth": "sem profundidade",
   "outside the assay intervals": "fora dos intervalos de análise",
-  "Likely": "Provável"
+  "In the set": "No conjunto",
+  "New…": "Novo…",
+  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "Desmarque Usar para deixar um contato fora de uma superfície sem mudar os dados importados. Marque Suave e o cálculo o respeita só de forma aproximada (uma tolerância nugget do GemPy), não exata."
 }

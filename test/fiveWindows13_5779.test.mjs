@@ -7,7 +7,7 @@ import { loadWindow, openWindow, closeWindows, wait } from "./helpers/toolWindow
 const h = React.createElement;
 globalThis.Worker = undefined; // the readers run on this thread
 const load = async (f) => (await loadWindow(`${f}.jsx`)).default;
-const [Photos, Calculator, MineralLog, Spectra] = [await load("CorePhotosDialog"), await load("CoreOrientationCalculator"), await load("MineralLogDialog"), await load("SpectraDialog")];
+const [Photos, Calculator, MineralLog, Spectra, Picks] = [await load("CorePhotosDialog"), await load("CoreOrientationCalculator"), await load("MineralLogDialog"), await load("SpectraDialog"), await load("BoundaryInterceptsModal")];
 afterEach(closeWindows);
 const file = (name, text) => ({ name, arrayBuffer: async () => new TextEncoder().encode(text).buffer, text: async () => text });
 const give = async (w, f, k = 0) => { await w.act(() => w.host((n) => n.type === "input" && n.props.type === "file")[k].props.onChange({ target: { files: [f], value: "" } })); await wait(200); };
@@ -122,4 +122,20 @@ test("Spectra: chips and one line that names the unknown holes; added, the likel
   await w.act(() => gold(w).props.onClick({})); await wait(700);
   assert.ok(w.has("data-spectra-done").length, "what the readings are likely to be");
   assert.equal(w.store().projectSpectra.sets[0].hole.length, 6);
+});
+
+// ---- Contact picks
+test("Contact picks: named tick boxes; Soft waits while a pick is left out; the set column and its buttons come with a set", async () => {
+  const calls = [], log = (k) => (...a) => { calls.push([k, ...a]); return "B"; };
+  const picks = ["a", "b", "c"].map((id, i) => ({ id, layerKey: "litho", layerLabel: "Lithology", hole_id: "DH-01", unit: "AND", from: i, x: 1, y: 2, z: 3 }));
+  const w = await openWindow(h(Picks, { getIntercepts: () => picks, excludedIntercepts: ["b"], softIntercepts: ["c"], interceptSets: [{ id: "S", name: "Upper", ids: ["a"] }], onToggle: log("use"), onToggleSoft: log("soft"), onToggleInSet: log("in"), onSetMembership: log("many"), onAddSet: log("add"), onRenameSet() {}, onDeleteSet() {}, onCancel() {} }), { project: {} });
+  const heads = () => w.host((n) => n.type === "th").map(w.words);
+  assert.deepEqual(heads(), ["Use", "Soft", "Layer", "Hole", "Unit", "From (m)", "X", "Y", "Z"]);
+  assert.match(w.text(), /Picks 3.*Left out 1.*Soft 1/);
+  assert.equal(w.one("input", "Soft: DH-01 AND 1.0").props.disabled, true);
+  await w.tick("Use: DH-01 AND 0.0"); await w.tick("Soft: DH-01 AND 0.0");
+  await w.set("Intercept set being edited", "S");
+  assert.equal(heads()[2], "In the set");
+  await w.tick("In the set: DH-01 AND 2.0"); await w.click("Add the 3 shown"); await w.click("Remove the 3 shown");
+  assert.deepEqual(calls, [["use", "a"], ["soft", "a"], ["in", "S", "c"], ["many", "S", ["a", "b", "c"], true], ["many", "S", ["a", "b", "c"], false]]);
 });

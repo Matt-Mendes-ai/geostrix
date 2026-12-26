@@ -17841,10 +17841,13 @@
   "Lengths": "الأطوال",
   "Readings per length": "القراءات لكل طول",
   "about {n}": "نحو {n}",
+  "Likely": "المحتمل",
   "Left out {n}: {list}": "مستبعد {n}: {list}",
   "no such hole": "لا يوجد ثقب بهذا الاسم",
   "past the end of hole": "بعد نهاية الثقب",
   "no depth": "بلا عمق",
   "outside the assay intervals": "خارج فترات التحاليل",
-  "Likely": "المحتمل"
+  "In the set": "في المجموعة",
+  "New…": "جديد…",
+  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "أزل علامة استخدام لإبقاء نقطة تماس خارج السطح دون تغيير البيانات المستوردة. ضع علامة مرن فيلتزم بها الحساب تقريبًا فقط (سماحية nugget في GemPy) لا بدقة."
 }
