@@ -3840,6 +3840,7 @@
   "North reference of the azimuths": "Referencia de norte de los azimuts",
   "Grid north (project grid)": "Norte de cuadrícula (cuadrícula del proyecto)",
   "True north": "Norte verdadero",
+  "True north (gyro)": "Norte verdadero (giroscopio)",
   "Magnetic north (compass)": "Norte magnético (brújula)",
   "Measured on": "Medido el",
   "Measurement date (for the declination)": "Fecha de medición (para la declinación)",

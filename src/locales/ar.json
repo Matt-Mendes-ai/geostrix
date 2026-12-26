@@ -3840,6 +3840,7 @@
   "North reference of the azimuths": "مرجع الشمال للسموت",
   "Grid north (project grid)": "شمال الشبكة (شبكة المشروع)",
   "True north": "الشمال الحقيقي",
+  "True north (gyro)": "الشمال الحقيقي (الجيروسكوب)",
   "Magnetic north (compass)": "الشمال المغناطيسي (البوصلة)",
   "Measured on": "قيس في",
   "Measurement date (for the declination)": "تاريخ القياس (للانحراف)",

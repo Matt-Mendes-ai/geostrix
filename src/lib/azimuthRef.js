@@ -28,7 +28,7 @@ export const importHasAzimuths = (target, mapping) => (target === "collars" || t
   && !!(mapping?.azimuth || (target === "structure" && mapping?.strike));
 
 // #5779 — the Import dialog shows these, with the long wording as their tooltip
-export const AZIMUTH_REF_SHORT = { grid: "Grid north", true: "True north", magnetic: "Magnetic north" };
+export const AZIMUTH_REF_SHORT = { grid: "Grid north", true: "True north (gyro)", magnetic: "Magnetic north (compass)" }; // #5822: the usual tool, in sight and not only in the tooltip
 export const AZIMUTH_REFS = {
   grid: "Grid north (the project's grid, or the grid of the CRS given here)",
   true: "True north (e.g. gyro surveys)",
