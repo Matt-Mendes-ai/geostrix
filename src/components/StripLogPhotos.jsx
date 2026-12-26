@@ -9,7 +9,7 @@ import { useRootAccess } from "../lib/corePhotos/rootAccess.js";
 const TALL = 20; // px: a box this tall shows its photo
 const CAP = 400; // photos drawn at once in one log
 
-export default function StripLogPhotos({ x0, w, sy, rows, roots, scrollRef, onOpen, onPending }) {
+export default function StripLogPhotos({ x0, w, sy, rows, roots, scrollRef, onOpen, onPending, zoom = 1 /* #5835: the drawing is enlarged on screen */ }) {
   const state = useRootAccess();
   const [, setTick] = useState(0);
   const rotateOf = (id) => roots.find((r) => r.id === id)?.rotate || 0;
@@ -18,7 +18,7 @@ export default function StripLogPhotos({ x0, w, sy, rows, roots, scrollRef, onOp
   const tall = useMemo(() => rows.filter((r) => sy(r.to) - sy(r.from) >= TALL && state(r.root) === "ok").slice(0, CAP), [rows, sy, state]);  
   const want = tall.filter((r) => !peekThumb(r, "thumb", rotateOf(r.root)));
   useEffect(() => {
-    const el = scrollRef?.current, mid = el ? el.scrollTop + el.clientHeight / 2 : 0;
+    const el = scrollRef?.current, mid = el ? (el.scrollTop + el.clientHeight / 2 - 16 /* the pane's padding */) / zoom : 0; // in the figure's own px
     const order = [...want].sort((a, b) => Math.abs(sy((a.from + a.to) / 2) - mid) - Math.abs(sy((b.from + b.to) / 2) - mid)).reverse(); // the queue serves the newest first: the nearest goes last
     let live = true;
     for (const r of order) loadThumb(r, "thumb", rotateOf(r.root)).then(() => { if (live) setTick((n) => n + 1); });

@@ -5861,7 +5861,7 @@
   "To compare with a block model, evaluate it onto the holes first (Block models > the drillhole icon).": "للمقارنة مع نموذج كتل، قيّمه أولًا على الثقوب (Block models > أيقونة الثقب).",
   "To grid or shell this log, use Estimation or Grade shell (3D Modelling) and pick it as the source.": "لتشبيك هذا السجل أو لفّه، استخدم Estimation أو Grade shell (3D Modelling) واخترْه كمصدر.",
   "Sent to Layout. Drag its corner larger, or draw fewer tracks: labels print at about {pt} pt.": "أُرسل إلى التخطيط. اسحب زاويته لتكبيره، أو ارسم مسارات أقل: تُطبع التسميات بنحو {pt} pt.",
-  "Sent to Layout. Labels print at about {pt} pt: lower the vertical scale (px/m) and send it again.": "أُرسل إلى التخطيط. تُطبع التسميات بنحو {pt} pt: خفّض المقياس الرأسي (px/م) وأرسله ثانيةً.",
+  "Sent to Layout. Labels print at about {pt} pt: lower Scale (px/m) and send it again.": "أُرسل إلى التخطيط. تُطبع التسميات بنحو {pt} pt: خفّض المقياس (px/m) وأرسله ثانيةً.",
   "This log beside other holes' on one depth scale": "هذا السجل بجانب سجلات ثقوب أخرى على مقياس عمق واحد",
   "Several holes side by side: the Fence diagram, with correlation bands.": "عدة ثقوب جنبًا إلى جنب: مخطط السياج، مع نطاقات الترابط.",
   "Log scale spreads trace-element grades and mag susc; linear is proportional.": "المقياس اللوغاريتمي يوزّع عيارات العناصر الأثرية والقابلية المغناطيسية؛ والخطي متناسب.",

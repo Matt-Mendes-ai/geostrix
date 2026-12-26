@@ -33,9 +33,19 @@ export function Range({ from, to }) {
 }
 
 // "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card.
+// #5831: opened, the list is moved inside the window and inside whatever clips it (a dialog's box, a side pane)
+function keepInside(e) {
+  const d = e.currentTarget, box = d.lastChild;
+  if (!d.open || !box?.getBoundingClientRect) return;
+  box.style.transform = "";
+  let lo = 0, hi = globalThis.innerWidth;
+  for (let p = d.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflow !== "visible") { const r = p.getBoundingClientRect(); lo = Math.max(lo, r.left); hi = Math.min(hi, r.right); }
+  const r = box.getBoundingClientRect(), dx = r.right > hi - 8 ? Math.max(hi - 8 - r.right, lo + 8 - r.left) : Math.max(0, lo + 8 - r.left);
+  if (dx) box.style.transform = `translateX(${Math.round(dx)}px)`;
+}
 export function MoreMenu({ title, down = false, children, ...rest }) {
   return (
-    <details {...rest} style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
+    <details {...rest} style={{ position: "relative" }} onToggle={keepInside} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
       <summary className="gs-btn" style={{ listStyle: "none", cursor: "pointer" }} aria-label={title} title={title}>⋯</summary>
       <div style={{ position: "absolute", ...(down ? { top: "100%", insetInlineEnd: 0, marginTop: 4 } : { bottom: "100%", insetInlineStart: 0, marginBottom: 4 }), zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: down ? 230 : 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
     </details>
