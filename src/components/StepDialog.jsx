@@ -118,7 +118,7 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
         )}
         <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid var(--color-border)" }}>
           {/* TASKS.csv #4070 consistency pass (side 2) — a first step whose primary IS the dialog's close (an empty state's "Close") gets no Cancel beside it: two buttons that both close */}
-          {i > 0 ? <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={() => onAt(i - 1)}>{tr("Back")}</button> : p.onClick === onClose ? null : <button type="button" className="gs-btn" style={inlineHint ? { width: 180 } : { flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>}
+          {i > 0 ? <button type="button" className="gs-btn" style={inlineHint ? { width: 180 } : { flex: 1 }} onClick={() => onAt(i - 1)}>{tr("Back")}</button> : p.onClick === onClose ? null : <button type="button" className="gs-btn" style={inlineHint ? { width: 180 } : { flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>}
           {inlineHint && <><span style={{ flex: 1 }} />{hintEl}</>}
           {/* TASKS.csv #4169 — an action that belongs to a step but is not the way on (QAQC's "Export current view"): a plain button between Back and the primary, which then stays the way forward */}
           {step.footer}{/* #5779: "⋯" and what stands before the buttons */}

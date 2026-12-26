@@ -23,7 +23,7 @@ test("Surface QA/QC: Data, Rules and one step per check, the report as the last 
 test("Level surveys: Surveys, Ties and Result, Write as the one primary, the method choices and the distance in Fine-tune", () => {
   assert.match(level, /<StepDialog title=\{tr\("Level surveys"\)\}/);
   for (const k of ['key: "surveys"', 'key: "ties"', 'key: "result"']) assert.ok(level.includes(k), k);
-  assert.match(level, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="levelling">/);
+  assert.match(level, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} changes=\{changed\} data-fine-tune="levelling">/);
   assert.match(level, /label: tr\("Write \{col\}"[^}]*\}\), onClick: write/);
   assert.deepEqual(missing(level, ["setMedium", "setSymbol", "setColumn", "setRefPick", "setSurPick", "setRadiusM", 'setMethodPick(e.target.checked ? "huber"', 'setMethodPick(e.target.checked ? "quantile"',
     "TieScatterPlot", "levellingPreview", "writeLevelled"]), []);
