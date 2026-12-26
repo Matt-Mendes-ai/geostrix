@@ -26,8 +26,11 @@ test("#3787: a trend from the direction table is stored as ratios (min = 1), not
 });
 test("#3787 wired: the table is offered only when the Pairs and transform shown are the last computed ones", () => {
   const v = fs.readFileSync(new URL("../src/components/VariogramModal.jsx", import.meta.url), "utf8");
-  assert.match(v, /result\.holeMode === holeMode && result\.transform === transform && <div/);
-  assert.match(v, /Compute again first/);
+  // #5779: any changed choice, the pairs and the transform among them, greys the result; the table then waits for Compute
+  const made = v.match(/const madeWith = \(hole, plane\) => \[([\s\S]*?)\];/)[1];
+  for (const k of ["symbol", "transform", "estimator", "model", "lagDistance", "hole", "plane", "directional", "drift", "uns.value"]) assert.ok(made.includes(k), k);
+  assert.match(v, /const run = lastRun\.current; if \(!run \|\| dirTable \|\| stale\) return;/);
+  assert.match(v, /const tableOffered = !!lastRun\.current && result\?\.holeMode !== "downhole";/);
 });
 test("#3789: each lag reports the share of its semivariance carried by its ten largest pairs (raw nuggety gold: a few high pairs)", () => {
   // 200 composites on a line, 2 m apart: values mostly 0.01, five at 30

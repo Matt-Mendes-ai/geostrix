@@ -28,7 +28,7 @@ test("log10(value) with a floor spreads the small values and keeps zeros finite"
 test("the transform is listed and the panel names the case", () => {
   assert.equal(VALUE_TRANSFORMS.logfloor.label, "log10(value), zeros at half the smallest value");
   const m = readFileSync(new URL("../src/components/VariogramModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /result\.transform === "log" && result\.tP95 != null && result\.tP95 < 0\.2 && <div role="note"/);
+  assert.match(m, /if \(result\.transform === "log" && result\.tP95 != null && result\.tP95 < 0\.2\) cautions\.push\(/);
   assert.match(m, /result\.transform === "logfloor" && result\.tFloor != null/);
   assert.match(m, /\(result\.transform === "log" \|\| result\.transform === "logfloor"\) && tr\(" In particular, do not quote this sill/);
 });

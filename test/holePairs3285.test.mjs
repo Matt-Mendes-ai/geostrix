@@ -38,9 +38,9 @@ test("wiring: the point colour and tooltip, the note; keys", () => {
   assert.match(m, /fill=\{\(b\.reliable \?\? b\.nPairs >= 30\) \? "#4a9be0" : "#d98f8f"\}/);
   assert.match(m, /tr\(" from \{h\} hole pair\(s\)", \{ h: b\.holePairs\.toLocaleString\(\) \}\)/);
   assert.match(m, /const holePairsLow = result && result\.holeMode === "between" && result\.vg\.bins\.some\(\(b\) => b\.nPairs >= 30 && b\.holePairs != null && b\.holePairs < MIN_HOLE_PAIRS\);/);
-  assert.match(m, /\{holePairsLow && <div role="note"/);
+  assert.match(m, /if \(holePairsLow\) cautions\.push\(/);
   // the nugget note between holes names the hole-pair rule (found live: 'no lag holds 30 pairs' beside lags of 1,631 pairs from 2 hole pairs)
-  assert.match(m, /result\.holeMode === "between" \/\* #3285[^*]*\*\/\s*\? \(result\.vg\.reliableFromLag > 0/);
+  assert.match(m, /result\.holeMode === "between" \/\* #3285[^*]*\*\/\s*\? \(vg\.reliableFromLag > 0/);
   assert.match(m, /tr\("The nugget is not constrained: between holes, no lag holds 30 pairs from \{m\} or more pairs of holes/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));

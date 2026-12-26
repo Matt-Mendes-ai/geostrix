@@ -46,7 +46,7 @@ test("the callers say pure nugget, not too few pairs", () => {
   const src = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
   assert.match(src("lib/estimation.js"), /these composites give no range \(too few pairs, or pure nugget\)/);
   const m = src("components/VariogramModal.jsx");
-  assert.match(m, /result\.fit\.pureNugget \? tr\("pure nugget"\)/);
+  assert.match(m, /fit\.pureNugget \? tr\("pure nugget"\)/);
   assert.match(m, /result\.fit\.range > 0 && result\.fit\.range < plot\.xMax/);
-  assert.match(m, /result\.fit\.range > 0 && result\.transform === "none"/);
+  assert.match(m, /const sendable = !!result && !stale && result\.fit && result\.fit\.range > 0 && result\.transform === "none";/);
 });

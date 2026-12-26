@@ -33,3 +33,16 @@ export function NotAnEstimate() {
 export function StaleLine() {
   return <div role="status" data-stale="" style={{ color: "var(--color-warn-text)", fontSize: "var(--font-size-sm)" }}>{tr("Settings changed since this run. Run again.")}</div>;
 }
+// beside a result: its cautions, the worst three in view, each one short line that opens to its reasons ({ short, full }); then what the run did (did: sentences)
+export function Cautions({ list, did = [], show = 3 }) {
+  const items = [...list, ...did.map((full) => ({ full }))], rest = items.slice(list.length ? show : 0), first = list.slice(0, show);
+  if (!items.length) return null;
+  const ul = { margin: 0, paddingInlineStart: 16, display: "flex", flexDirection: "column", gap: 4 }, link = { cursor: "pointer", color: "var(--color-link)", listStyle: "none" };
+  const item = (c, k) => <li key={k}>{c.short ? <details><summary style={{ cursor: "pointer", listStyle: "none" }} title={tr("Why")}>{c.short}</summary><div style={{ marginTop: 2, color: "var(--color-text-secondary)" }}>{c.full}</div></details> : <span style={{ color: "var(--color-text-secondary)" }}>{c.full}</span>}</li>;
+  return (
+    <div role="note" style={{ padding: "8px 10px", borderRadius: 6, fontSize: "var(--font-size-sm)", lineHeight: 1.5, border: `1px solid var(${list.length ? "--color-warn-border" : "--color-border"})`, background: list.length ? "var(--color-warn-bg)" : "var(--color-bg-subtlest)", color: "var(--color-warn-text)" }}>
+      {first.length > 0 && <ul style={ul}>{first.map(item)}</ul>}
+      {rest.length > 0 && <details style={{ marginTop: first.length ? 4 : 0 }}><summary style={link}>{first.length ? (rest.length === 1 ? tr("1 more note") : tr("{n} more notes", { n: rest.length })) : tr("Details ({n})", { n: rest.length })}</summary><ul style={{ ...ul, marginTop: 4 }}>{rest.map(item)}</ul></details>}
+    </div>
+  );
+}

@@ -22,10 +22,10 @@ test("#5287 Grade estimation: its three Fine-tune folds count their changed choi
   assert.match(m, /<ErrorDetails error=\{error\} \/>/);
 });
 
-test("#5287 the variogram: its two Fine-tune folds count their changed choices; a failure in the standard shape", () => {
+test("#5287 the variogram: its Fine-tune fold counts its changed choices; a failure in the standard shape", () => {
   const v = src("components/VariogramModal.jsx");
   assert.ok(!v.includes('<MoreFold summary={tr("Fine-tune…")}>'));
-  assert.equal(v.split("<AdvancedFold changes={changedOnce([").length - 1, 2);
+  assert.ok(v.includes('<AdvancedFold data-fine-tune="variogram" style={{ marginBottom: 0 }} changes={changes}') && v.includes("const changes = changedOf([")); // one window: #5779
   assert.match(v, /if \(!e\?\.cancelled\) setError\(describeError\(runFailure\(tr\("Variogram calculation failed\."\), e\)\)\);/);
   assert.match(v, /<ErrorDetails error=\{error\} \/>/);
   const c = src("components/GradeEstimationCrossVal.jsx");
