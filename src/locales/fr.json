@@ -17790,5 +17790,9 @@
   "Huber line": "Droite de Huber",
   "{n} tie(s) weigh less in the line": "{n} raccordement(s) pèsent moins dans la droite",
   "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Raccordements très dispersés, ou une droite qui s'écarte à un bout : ne vous fiez pas au niveau à cet endroit.",
-  "Extra": "Complément"
+  "Extra": "Complément",
+  "QC rows {n}": "Lignes de CQ {n}",
+  "Add columns from another file…": "Ajouter des colonnes d'un autre fichier…",
+  "where blank": "si vide",
+  "Add columns from another file joins them by sample ID.": "Ajouter des colonnes d'un autre fichier les joint par ID d'échantillon."
 }

@@ -17790,5 +17790,9 @@
   "Huber line": "خط هوبر",
   "{n} tie(s) weigh less in the line": "{n} نقطة ربط وزنها أقل في الخط",
   "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "نقاط ربط شديدة التشتت، أو خط ينحرف عند أحد الطرفين: لا تثق بالمستوى هناك.",
-  "Extra": "إضافي"
+  "Extra": "إضافي",
+  "QC rows {n}": "صفوف ضبط الجودة {n}",
+  "Add columns from another file…": "إضافة أعمدة من ملف آخر…",
+  "where blank": "عند الفراغ",
+  "Add columns from another file joins them by sample ID.": "إضافة أعمدة من ملف آخر تربطها حسب معرّف العينة."
 }

@@ -26,11 +26,6 @@ const D = {
       "updatePoint(p.id, { x:", "updatePoint(p.id, { y:", "removePoint(p.id)", "r.error.toFixed(2)", "onClick: doImport", "error={error ? <PaneMsg msg={error} /> : null}"],
     seen: ["One or more points has a much larger error than the rest", 'tr("Reprojected EPSG:{cpEpsg} → EPSG:{projectEpsg} before the fit."', "{crsError && <div style={warnBox}>{crsError}</div>}",
       "Need at least 3 points with valid coordinates to fit a transform."] },
-  SurfaceImportModal: { steps: ["columns", "crs", "elements"],
-    reach: ["setMapping(key, e.target.value)", 'setMapping("z"', 'setMapping("sample_id"', "joinRef.current?.click()", "onJoinFile(f)", "modal.joinNote", 'setMapping("medium"', "defaultMediumPicked: true", 'setMapping("qcType"', "<SourceCrsField",
-      'sourceEpsg: c === ""', "setAll(true)", "setAll(false)", "toggleEl(e.symbol)", "setHeader(e.symbol", "setUnit(e.symbol", "setKeepOxide(e.symbol", "removeEl(e.symbol)", "setAddSymbol(", "setAddHeader(", "onClick={addElement}",
-      "onClick: onCommit", "onClose={onCancel}", "onClick={() => setAt(2)}"],
-    seen: ["Not kept as attributes (over {max} different values): {list}", "every row is imported as {medium}.", "Converting {list} would put readings over 100 %", "reprojected on import: check it.", "As last time in this project"] },
   SectionImageVerticalModal: { steps: ["points", "fit"],
     reach: ["<ImageTiePointCanvas", "onAdd={(px, py) => setPicks(", "onMove={(id, px, py) =>", "setPicks((q) => q.filter(", 'fit("offset")', 'fit("scale")', "onClick={fitEach}", "setDepthM(String(v))", "setOffset(", "setScalePct(",
       "onClick: applyWarp", "onClick: apply,", "onClick={reset}", "image.verticalAdjust?.warp", 'alignItems: "flex-start", paddingTop: "4vh"'],
@@ -54,15 +49,21 @@ for (const [f, d] of Object.entries(D)) {
   });
 }
 
-test("the surface-sample import: Import on every step, and what needs a look on Elements is said on the others", () => {
+// TASKS.csv #5779 (group 6, approved as drawn) — the surface-sample import is one screen: what its three steps held is all on it
+test("SurfaceImportModal: one screen, a Help card, and everything its steps had", () => {
   const s = read("SurfaceImportModal");
-  assert.equal((s.match(/primary: importPrimary/g) || []).length, 3);
+  assert.match(s, /return <StepDialog asks title=\{heading\} onClose=\{onCancel\} steps=\{\[\{ key: "import", label: heading, primary: importPrimary, hint, render: screen \}\]\} at=\{0\} onAt=\{\(\) => \{\}\} inlineHint help=\{help\}/);
+  assert.match(s, /const help = \(\n\s*<details open>[\s\S]*<DialogHelpCard page="import-surface-samples"/);
+  assert.deepEqual(missing(s, ["setMapping(key, e.target.value)", 'columns("z"', 'columns("sample_id"', "joinRef.current?.click()", "onJoinFile(f)", "modal.joinNote", 'columns("medium"', "defaultMediumPicked: true", 'columns("qcType"', "<QcLabelAsk", "<DegreesLine", "<SourceCrsField",
+    'sourceEpsg: c === ""', "link(tr(\"All\"), true", "link(tr(\"None\"), false", "toggleEl(e.symbol)", "setHeader(e.symbol", "setUnit(e.symbol", "setKeepOxide(e.symbol", "removeEl(e.symbol)", "setAddSymbol(", "setAddHeader(", "onClick={addElement}", "<SuspectAsk", "<AssayImportPercentNote",
+    "onClick: onCommit"]), [], "every control and action is still reachable");
+  assert.deepEqual(missing(s, ["Not kept as attributes (over {max} different values): {list}", "every row is imported as {medium}.", "Converting {list} would put readings over 100 %", "reprojected on import: check it.", "As last time in this project"]), [], "the protective lines stay seen");
   assert.match(s, /onClick: onCommit, disabled: !modal\.mapping\.x \|\| !modal\.mapping\.y/, "X and Y mapped, as before (Z optional)");
-  assert.equal((s.match(/\{looksLine\(\)\}/g) || []).length, 2, "on Columns and CRS");
-  // the dropped attribute columns and the medium every row gets are seen on the Columns step, where they are chosen
-  const cols = s.slice(s.indexOf('{ key: "columns"'), s.indexOf('{ key: "crs"'));
+  // the dropped attribute columns and the medium every row gets are seen where the columns are chosen
+  const cols = s.slice(s.indexOf('tr("Column mapping")'), s.indexOf('tr("Elements ({checkedCount} of {elements})"'));
   assert.match(cols, /leftOut\.length > 0 &&/);
-  assert.match(cols, /every row is imported as \{medium\}/);
+  assert.match(cols, /\{unusedMedium\(\)\}/);
+  assert.ok(!/useEscapeKey\(|useFocusTrap\(/.test(s) && !/gs-btn--primary/.test(s));
 });
 
 test("the image is the gold button only without the units; Fetch layers is the only way online", () => {

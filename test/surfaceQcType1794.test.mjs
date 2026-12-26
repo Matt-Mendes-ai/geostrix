@@ -27,7 +27,7 @@ test("#1794 the import guesses the QC type apart and uses it before the medium",
   assert.ok(g.includes("looksLikeQcTypeColumn(data.map((r) => r[mapping.medium]), surfaceMediumOf)"));
   assert.ok(g.includes("const qcCol = mapping.qcType || mapping.medium;"));
   assert.ok(g.includes("mergeQcRecords(prev?.records || [], qcRecords).records"));
-  assert.ok(readFileSync(new URL("../src/components/SurfaceImportModal.jsx", import.meta.url), "utf8").includes('setMapping("qcType", e.target.value)'));
+  assert.ok(readFileSync(new URL("../src/components/SurfaceImportModal.jsx", import.meta.url), "utf8").includes('columns("qcType", tr("— none —")')); // #5779: columns() maps any key
 });
 
 test("#1794 a 'Control' row with a CRM name in a Standard Type column is a standard (a blank when the name says BLK)", () => {

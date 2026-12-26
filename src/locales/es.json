@@ -17790,5 +17790,9 @@
   "Huber line": "Recta de Huber",
   "{n} tie(s) weigh less in the line": "{n} amarre(s) pesan menos en la recta",
   "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Amarres muy dispersos, o una recta que se aparta en un extremo: no confíe en el nivel ahí.",
-  "Extra": "Adicional"
+  "Extra": "Adicional",
+  "QC rows {n}": "Filas de QC {n}",
+  "Add columns from another file…": "Agregar columnas de otro archivo…",
+  "where blank": "donde esté vacío",
+  "Add columns from another file joins them by sample ID.": "Agregar columnas de otro archivo las une por ID de muestra."
 }

@@ -95,6 +95,6 @@ test("#4145 reachAll: every step but the shown one is a button in the bar; witho
   assert.ok(all.includes('aria-label="Beta"') && all.includes('aria-label="Gamma"') && !all.includes('aria-label="Alpha"'));
   const mid = renderToStaticMarkup(h(StepBar, { steps, at: 1, onAt: () => {}, label: "Steps" }));
   assert.equal(count(mid, /<button/g), 1, "a passed step is a button too (keyboard)");
-  for (const f of ["SurfaceImportModal"]) /* the assay import is one screen: #5779 */ assert.match(read(`src/components/${f}.jsx`), /onAt=\{setAt\}[^>]*\breachAll\b/, f);
+  for (const f of ["SurfaceImportModal", "AssayImportModal"]) assert.match(read(`src/components/${f}.jsx`), /at=\{0\} onAt=\{\(\) => \{\}\} inlineHint/, `${f}: one screen, so nothing is behind a later step (#5779)`);
   assert.match(read("src/components/StepDialog.jsx"), /<StepBar steps=\{steps\} at=\{i\} onAt=\{onAt\} label=\{title\} reachAll=\{reachAll\} \/>/);
 });

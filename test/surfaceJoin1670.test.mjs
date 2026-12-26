@@ -38,5 +38,5 @@ test("the surface dialog offers the join and keeps the dialog's choices", () => 
   const g = fs.readFileSync("src/modules/GeochemModule.jsx", "utf8");
   assert.match(g, /onJoinFile=\{joinSurfaceFile\}/);
   assert.match(g, /mapping: \{ \.\.\.mapping, \.\.\.Object\.fromEntries\(Object\.entries\(prev\.mapping\)\.filter\(\(\[, v\]\) => v\)\) \}/);
-  assert.match(fs.readFileSync("src/components/SurfaceImportModal.jsx", "utf8"), /Add columns from another file \(by sample ID\)…/);
+  assert.match(fs.readFileSync("src/components/SurfaceImportModal.jsx", "utf8"), /onClick=\{\(\) => joinRef\.current\?\.click\(\)\}[^\n]*tr\("Add columns from another file…"\)/); // #5779: by sample ID is on the "?" card
 });
