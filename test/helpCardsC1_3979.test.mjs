@@ -59,7 +59,7 @@ test("a step strip only where the walk-through was in view (not folded) in the p
   assert.deepEqual(strip("qaqc"), ["Open Edinburgh Park", "Read the counts", "Read RPD %"]);
   assert.deepEqual(strip("import-drillholes"), ["Add collars", "Check columns", "Add survey"]); // #4339
   assert.deepEqual(strip("import-density"), ["Open Macpass", "Specific gravity", "Identify"]); // #4440
-  assert.deepEqual(strip("data-qc"), ["Open Macpass", "All tools", "Data QC", "Show"]); // #4442
+  assert.deepEqual(strip("data-qc"), ["Open Macpass", "All tools", "Data QC", "Find"]); // #4442
   for (const id of ["import-assays", "save-recovery"]) assert.equal(strip(id), undefined, `${id}: its walk-through stays folded`);
   for (const id of ["first-project", "your-own-files", "export-formats", "help-start", "import-drillholes", "import-density", "data-qc", "view-basics", "downhole-compositing", "grade-statistics", "qaqc"]) assert.ok(pageById(id).strip.length >= 3 && pageById(id).strip.length <= pageById(id).howto.steps.length, `${id}: a short strip of its walk-through`);
 });

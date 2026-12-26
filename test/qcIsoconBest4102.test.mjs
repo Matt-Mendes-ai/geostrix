@@ -19,10 +19,10 @@ test("groupByCheck: one entry per check, the worst checks first, then the longes
   assert.deepEqual(groupByCheck([]), []);
 });
 
-test("Data QC: a line per check (count, Show / Hide) and, opened, the rows with Table, Find and Checked; the category dropdown is gone; the filters, export and fixes stay", () => {
+test("Data QC: a line per check with its count and, beside them, the picked check's rows with Table, Find and Checked; the category dropdown is gone; the filters, export and fixes stay", () => {
   assert.match(qc, /groups\.map\(\(g\) => <QcCheck key=\{g\.category\}/);
   assert.match(qc, /function QcCheck/);
-  assert.match(qc, /\{open \? tr\("Hide"\) : tr\("Show"\)\}/);
+  assert.match(qc, /onPick=\{\(\) => setPicked\(g\.category\)\}/); // #5779
   assert.match(qc, /\{g\.issues\.length\.toLocaleString\(\)\}/);
   const rows = qc.slice(qc.indexOf("function QcRows"));
   for (const needle of ['tr("Table")', 'tr("Find")', 'tr("Unmark") : tr("Checked")', "openDataTable(qcTableRequest(issue))", "onZoomHole(issue.holeId)", "useVirtualRows("]) assert.ok(rows.includes(needle), `a check's rows: ${needle}`);

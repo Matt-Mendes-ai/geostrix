@@ -244,7 +244,7 @@ export default [
       "A projected contact is a construction from the dip you give it, not a model.",
     ],
     fields: [
-      { name: "Fence / panel diagram…", gist: "holes on one panel", what: "Opens the diagram in two steps, Holes and Panel; distance along the line runs across, elevation up.", more: "Use it on three or more holes along a line, before there are enough holes for an implicit model." },
+      { name: "Fence / panel diagram…", gist: "holes on one panel", what: "Opens the diagram, the holes at the left; distance along the line runs across, elevation up.", more: "Use it on three or more holes along a line, before there are enough holes for an implicit model." },
       { name: "Holes", gist: "three or more on a line", what: "Holes (ticked / all): which holes are on the panel; All and None help.", more: "It opens on the Model area's checked holes, a drill fan or the holes near one line." },
       { name: "Section line", what: "Best fit through collars, Fixed azimuth…, Through the ticked holes, in order, or Along a saved section….", choose: "Best fit for a drill line; a fixed azimuth across strike for scattered holes." },
       { name: "Vertical scale / Column width", what: "1× (true scale) lets you measure dips off the page; any other value is labelled on the diagram.", choose: "Exaggerate only for thin units, and keep the label." },
@@ -266,10 +266,10 @@ export default [
       steps: [
         "File > Open Sample Project > WA lode gold (66 drillholes, oriented structures).",
         "Choose All tools (top right), then 3D Modelling > Fence diagram.",
-        "If it opens on Panel, press Holes; press None, then tick 19STRC009, 19STRC010, 19STRC011 and 19STRC012.",
-        "Keep Best fit through collars and press Next: panel.",
+        "In the list of holes press None, then tick 19STRC009, 19STRC010, 19STRC011 and 19STRC012.",
+        "Set Section line to Best fit through collars.",
         "Keep Vertical scale at 1× (true scale) and read the offset under each collar.",
-        "Tick Correlation bands to see one possible correlation, then press Export SVG.",
+        "Open Fine-tune and tick Correlation bands to see one possible correlation, then press Export SVG.",
       ],
     },
     related: ["implicit-surface", "explicit-surface", "model-from-map", "interpretation-lines"],

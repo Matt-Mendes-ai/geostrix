@@ -1,6 +1,6 @@
 // TASKS.csv #5205 (a trial user: "the full details are truncated in the app along with the csv export") — a Data QC message that lists holes
 // or values names every one of them: the export writes the message as it is, so a list cut to six ids and ", …" could never be read in full.
-// The app clamps a row to two lines; clicking it shows the whole message under the list (since #5567: 20 names there, all in the CSV). SYNTHETIC ids and numbers only.
+// The app gives every row the lines its longest message needs, up to five (#5779); clicking it shows the whole message under the list (since #5567: 20 names there, all in the CSV). SYNTHETIC ids and numbers only.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -69,8 +69,9 @@ test("#5205 Data QC's own lists: survey ids with no collar, assumed stations, co
 
 test("#5205 the app: a row's message opens in full under its list on a click; the rows stay fixed-height and windowed", () => {
   const src = read("../src/components/DataQCModal.jsx");
-  assert.match(src, /const ISSUE_ROW_H = 64;/);
-  assert.match(src, /useVirtualRows\(issues\.length, ISSUE_ROW_H/);
+  assert.match(src, /lines = Math\.max\(1, Math\.min\(5, Math\.ceil\(longest \/ perLine\)\)\), rowH = /);
+  assert.match(src, /useVirtualRows\(issues\.length, rowH\)/);
+  assert.match(src, /height: rowH, boxSizing: "border-box"/);
   assert.match(src, /aria-expanded=\{full === issue\}/);
   assert.match(src, /onClick=\{\(\) => setFull\(full === issue \? null : issue\)\}/);
   assert.match(src, /\{full && <div [^>]*role="note"[^>]*>\{full\.message\}<\/div>\}/);

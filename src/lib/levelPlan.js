@@ -242,7 +242,7 @@ export function fallbackOpenRl(collarZs, zRange) {
 export function clampLevelPlanSize(size, vw, vh) {
   const w = Number(size?.w), h = Number(size?.h);
   const fit = (v, share, lo, hi) => Math.round(Math.min(hi, Math.max(lo, Number.isFinite(v) && v > 0 ? v : share)));
-  return { w: fit(w, vw * 0.9, 560, vw * 0.98), h: fit(h, vh * 0.88, 440, vh * 0.96) };
+  return { w: fit(w, vw * 0.9, 640, vw * 0.98), h: fit(h, vh * 0.88, 480, vh * 0.96) };
 }
 export function busiestRl(holes) {
   let lo = Infinity, hi = -Infinity;

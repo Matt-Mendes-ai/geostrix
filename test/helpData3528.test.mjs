@@ -46,7 +46,8 @@ test("the field names are the dialogs' own labels, word for word", () => {
   assert.match(JSON.stringify(pageById("import-assays")), /Wide format[^"]*Long format/);
   assert.ok(a.includes("Not assayed — left out of grades (intercepts, composites, statistics) and reported as unsampled metres"));
   const qc = pageById("data-qc").fields.map((f) => f.name);
-  for (const n of ["Dogleg over", "Collar vs terrain over", "Show", "Export CSV", "Re-run"]) { assert.ok(qc.includes(n), `help names ${n}`); assert.ok(q.includes(`tr("${n}")`), `dialog says ${n}`); }
+  for (const n of ["Dogleg over", "Collar vs terrain over", "Find", "Export CSV", "Re-run"]) { assert.ok(qc.includes(n), `help names ${n}`); assert.ok(q.includes(`tr("${n}")`), `dialog says ${n}`); }
+  const find = pageById("data-qc").fields.find((f) => f.name === "Find").what; for (const n of ["Table", "Checked"]) { assert.ok(find.includes(n), `help names ${n}`); assert.ok(q.includes(`tr("${n}")`), `dialog says ${n}`); } // #5779: the row's other two buttons
 });
 
 test("the page's numbers are the app's: the dogleg rule and the plausible density range", async () => {

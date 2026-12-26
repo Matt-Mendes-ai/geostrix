@@ -15,12 +15,6 @@ const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: /g)].map((m) => m
 const outsideHelp = (s) => { const i = s.indexOf("const help = ("); if (i < 0) return s; const j = s.indexOf("\n  );\n", i); return s.slice(0, i) + s.slice(j); };
 
 const D = {
-  SectionEditModal: { steps: ["corridor", "content"],
-    reach: ['setCorridor(v == null ? "" : String(v))', 'placeholder={sectionCount > 1 ? tr("(unchanged)") : ""}', "setAllLayers(true)", "setAllLayers(false)", "toggleLayer(key)", "SECTION_LAYER_KEYS.map(",
-      "(voxelModels || []).length > 0 &&", "setAllVoxels(true)", "setAllVoxels(false)", "toggleVoxel(m.id)", "setShowTerrain(e.target.checked)", "setShowCustomLayers(e.target.checked)", "setShowAssays(e.target.checked)",
-      "onSave(scope, corridorValue)", "onClick: save", "onClose={onClose}", 'tr("Corridor width (m)")'],
-    seen: ["{sectionCount > 1 && <div style={note}>{tr(\"Leave blank to keep each section's own width.\")}</div>}"],
-    folded: ["Choose what {v} {v2} when reopened: by default a section shows everything visible in the 3D view, unrelated content included."] },
   LabCertificateModal: { steps: ["matched", "qc"],
     reach: ["onChange({ ...review, fill: e.target.checked })", "s.fillable > 0 &&", "setFilter(k)", 'data-btn-own=""', "renameGroup(code, e.target.value.trim())", "setRow(r.sample_id, { type: e.target.value })",
       "setRow(r.sample_id, { qc_code: e.target.value })", "setRow(r.sample_id, { parent_id: e.target.value })", "qcRowPlacement(r, placeIndex)", "shown.slice(0, 1500)", "title={r.certificate}",
@@ -56,14 +50,11 @@ for (const [f, d] of Object.entries(D)) {
   });
 }
 
-test("one-step and multi-step: the KMZ export has no step bar; the others hold the step and keep their state above the steps", () => {
-  const k = read("ProjectKmzDialog"), e = read("SectionEditModal"), c = read("LabCertificateModal");
+test("one-step and multi-step: the KMZ export has no step bar; the certificates hold the step and keep their state above the steps (Edit section: fiveWindows5779)", () => {
+  const k = read("ProjectKmzDialog"), c = read("LabCertificateModal");
   assert.match(k, /steps=\{steps\} at=\{0\} onAt=\{\(\) => \{\}\}/);
-  for (const s of [e, c]) assert.match(s, /const \[at, setAt\] = useState\(0\);/);
-  assert.match(e, /\{ key: "content", label: tr\("Content"\), primary: \{ label: tr\("Save"\), onClick: save \}/, "Save is the last step's primary");
+  assert.match(c, /const \[at, setAt\] = useState\(0\);/);
   assert.match(c, /\{ key: "qc", label: tr\("QC samples"\), primary: \{ label: tr\("Import"\), onClick: onCommit/, "Import is the last step's primary");
-  // the corridor width and every tick live in the dialog, not in a step that unmounts
-  for (const v of ["layerKeys", "voxelModelIds", "showTerrain", "showCustomLayers", "showAssays", "corridor"]) assert.match(e, new RegExp(`const \\[${v}, set`), v);
   assert.match(c, /const \[filter, setFilter\] = useState\("all"\)/);
 });
 

@@ -9,16 +9,16 @@ import { readFileSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(`../src/components/${f}.jsx`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const missing = (s, list) => list.filter((k) => !s.includes(k));
-const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: tr\(/g)].map((m) => m[1]);
+const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: (?:tr\(|heading)/g)].map((m) => m[1]);
 // the source of one step: from its key to the next step (or the end of the list)
 const stepOf = (s, key) => { const a = s.indexOf(`{ key: "${key}"`), b = s.indexOf("{ key: ", a + 10); return s.slice(a, b > a ? b : s.indexOf("\n  ];", a)); };
 
 const D = {
-  DataQCModal: { steps: ["issues", "limits"], help: true,
+  DataQCModal: { steps: ["issues"], help: true, // #5779: one screen
     reach: ["toggleSeverity(sev)", "<QcCheck", "setHideChecked(e.target.checked)", "openDataTable(qcTableRequest(issue))", "onZoomHole(issue.holeId)", "toggleChecked(issue)",
       "applyDensity(t, dMax)", "applyDensity(dMin, t)", "setDoglegWarn(v)", "setTerrainThreshold(v)", "onClick={requestCollarZFromTerrain}", "onClick={snapToTerrain}", "onClick={exportIssues}",
-      "onClick: check", 'openHelp("data-qc")', "onClick={() => setAt(1)}", "overlayProps={backdropProps(onCancel)}", 'cancelLabel={tr("Close")}', "Ctrl+Z undoes it."],
-    seen: { limits: ["A density outside this range is left out of the tonnage mean."], issues: ["Checking {n} holes…", "No issues match the current filters."] } },
+      "onClick: check", 'openHelp("data-qc")', "onPick={() => setPicked(g.category)}", "overlayProps={backdropProps(onCancel)}", 'cancelLabel={tr("Close")}', "Ctrl+Z undoes it."],
+    seen: { issues: ["A density outside this range is left out of the tonnage mean.", "Checking {n} holes…", "No issues match the current filters."] } },
   AssayStyleModal: { steps: ["markers", "classes"], help: true,
     reach: ["commit({ ...local, color: e.target.value })", "commit({ ...local, shape: e.target.value })", "opacity: Number(e.target.value)", "sizeMult: Number(e.target.value)", 'minCutoff: v == null ? "" : v',
       "onClick={addBreak}", "addOffer(o.value)", "onClick={roundAll}", 'setCutoff(v == null ? "" : String(v))', "onClick={addCutoff}", "updateBreak(i, { color: e.target.value })", "updateBreak(i, { label: e.target.value })",

@@ -156,22 +156,22 @@ test("#4073 Spectral index: every control of the old dialog is still reachable",
     "pickFile(f)", "setDnEnc(", "pickSensor(e.target.value)", "setPresetId(v)", "setCustom(", "setMaskVeg(", "setVegMax(", "setSnowOn(", "setSnowMin(", "setMapping((m)", "<HyperspectralTab", "<BasemapView mode=\"draw\""]), []);
 });
 
-test("#4073 Fence diagram: Holes, then Panel (opened on it, the holes pre-selected); Export SVG the one primary; its own colours on a white sheet", async () => {
+test("#4073, #5779 Fence diagram: the holes (pre-selected) beside the panel on one screen; Export SVG the one primary; its own colours on a white sheet", async () => {
   const src = read("src/components/FenceDiagramModal.jsx");
   onShell(src, "Fence diagram");
-  for (const k of ['key: "holes"', 'key: "panel"', "onClick: exportSvg", "initial.ids.length >= 2 ? 1 : 0", 'const sheet = { background: "#ffffff"']) assert.ok(src.includes(k), k);
+  for (const k of ['key: "panel"', "onClick: exportSvg", 'const sheet = { background: "#ffffff"']) assert.ok(src.includes(k), k);
   assert.ok(!/var\(--color-/.test(src.replace(/<details open>[\s\S]*?<\/details>/, "")), "theme.js's excluded file: no colour token outside the Help card (the shell's)");
   const { StoreProvider, M } = await import(withStore("src/components/FenceDiagramModal.jsx", "fence.mjs"));
   const traces = ["DH-23-001", "DH-23-002", "DH-23-003"].map((id, i) => ({ hole_id: id, md: [0, 100, 200], wx: [i * 50, i * 50 + 10, i * 50 + 20], wy: [0, 0, 0], wz: [100, 0, -100] }));
   const s = renderToStaticMarkup(h(StoreProvider, null, h(M, { traces, litho: [{ hole_id: "DH-23-001", from: 0, to: 50, value: "AND" }], onClose: () => {} })));
-  assert.equal(count(s, /role="listitem"/g), 2);
+  assert.equal(count(s, /role="listitem"/g), 0, "no step bar");
   assert.equal(count(s, /gs-btn--primary/g), 1);
-  assert.ok(s.includes("Export SVG") && s.includes("<svg") && /aria-current="step"[^>]*>.{0,400}Panel/s.test(s), "opens on the panel");
+  assert.ok(s.includes("Export SVG") && s.includes("<svg") && traces.every((t) => s.includes(t.hole_id)), "the panel and its holes together");
 });
 
 test("#4073 Fence diagram: every control of the old dialog is still reachable", () => {
   const src = read("src/components/FenceDiagramModal.jsx");
-  assert.deepEqual(missingFrom(src, ["pickSection(", "setAzMode(", "setManualAz(", "setOffsetLimit(", "dropOffLine", "setSelected(new Set(allIds))", "setSelected(new Set())", "toggle(id)", "setShow(", "setTrackKey(", "setTrackLog(",
+  assert.deepEqual(missingFrom(src, ["pickSection(", "setAzMode(", "setManualAz(", "setOffsetLimit(", "dropOffLine", "pickHoles(allIds)", "pickHoles([])", "toggle(id)", "setShow(", "setTrackKey(", "setTrackLog(",
     "setVe(Number(", "setVe(suggestFenceVe(", "setColWidth(", "setPatternsOn(", "setShowBands(", "exportSvgMarkup(svgRef.current"]), []);
 });
 

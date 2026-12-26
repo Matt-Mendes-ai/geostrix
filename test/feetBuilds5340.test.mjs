@@ -192,7 +192,7 @@ const ACROSS = {
   "components/SurveyPlannerPanel.jsx": ["Line spacing (m)", "Station spacing (m)"],
   "components/SurfaceAnomalyControls.jsx": ["Neighbours within (m)"],
   "components/AreaChooser.jsx": ["Margin (m)"],
-  "components/SectionEditModal.jsx": ["Corridor width (m)"],
+  "components/SectionEditModal.jsx": ["Width across the line ± (m)"],
   "modules/viewer/ViewerParts.jsx": ["Grid size (m)", "Buffer (m)"],
   "modules/ViewerModule.jsx": ["Width (m)"],
   "modules/LayoutModule.jsx": ["Grid (m)", "Grid spacing (m)"],
