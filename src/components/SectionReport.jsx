@@ -165,8 +165,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const noteLines = (width) => (dilutionText ? wrapText(dilutionText, Math.floor(width / fs(5))).length : 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0)
       + (unboxed ? Math.min(unboxed, LISTED) * wrapText(listLine(best[best.length - 1]), Math.floor(width / fs(5))).length : 0);
     const keyH = rows * fs(15);
-    // the data credit is written whole: a licence's last words are not cut
-    const credit = project?.dataCredit ? wrapText(String(project.dataCredit), Math.floor((w - 28) / fs(4.9))) : [], creditH = credit.length ? fs(13) + (credit.length - 1) * fs(11) : 0;
+    // the data credit is written whole: a licence's last words are not cut. A short one stays on its one line
+    const said = String(project?.dataCredit ?? ""), capitals = (said.match(/[A-Z]/g) || []).length / (said.length || 1);
+    const credit = !said ? [] : said.length <= (kind === "column" ? 32 : 60) ? [said] : wrapText(said, Math.floor((w - 28) / fs(4.8 + 1.5 * capitals))), creditH = credit.length ? fs(13) + (credit.length - 1) * fs(11) : 0;
     if (strip) {
       const bar = { x: 14 + fs(9), y: y - fs(5), len: fs(100) }, notes = { x: 14, y: bar.y + fs(19), width: headW };
       const left = bar.y + fs(14) + noteLines(headW) * fs(12);
@@ -450,9 +451,56 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const boxed = new Set(shown.map((b) => b.key));
   const left = asTable ? [] : bars.filter((r) => !boxed.has(r.key)); // in the order of the results: the best grade × length first
   // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
-  const corner = onSection ? room.corner : null, place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
-  let form = place === "section" ? (columned ? blockForm("block") : onBlock) : blockForm(aside ? "column" : "strip");
-  const dx = sheet ? 0 : (place === "left" ? form.w + 10 : 0) + bandL; let dy = sheet ? 0 : (place === "above" ? form.h + 10 : 0) + bandT;
+  // the block laid for a corner of the section (none: it goes below), or in the place chosen: its shape and its lines
+  const blockAt = (corner) => {
+    const place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
+    let form = place === "section" ? (columned ? blockForm("block") : onBlock) : blockForm(aside ? "column" : "strip");
+    const notesOf = (count) => {
+      const listed = left.slice(0, count), omitted = left.length - listed.length;
+      const rest = omitted > 0 && (count ? tr("+{n} more, lower grade × length", { n: omitted }) : tr("+{n} more", { n: omitted }));
+      return [dilutionText, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
+        .flatMap((t) => wrapText(t, Math.floor(form.notes.width / fs(5))));
+    };
+    const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * fs(12) + fs(13) + form.creditH);
+    // #5714: below or beside the section there is only margin under the block; on it, a longer block must cover no hole and no box
+    const freeUnder = (h) => {
+      if (place !== "section" || h <= boxH) return true;
+      const u = { x: corner.x, y: corner.y + boxH, w: boxW, h: h - boxH };
+      return !room.marks.some(([x, y]) => x > u.x && x < u.x + u.w && y > u.y && y < u.y + u.h) && !reach.some((b) => b.x < u.x + u.w && u.x < b.x + b.w && b.y < u.y + u.h && u.y < b.y + b.h);
+    };
+    let count = cap > 0 ? LISTED : 0;
+    if (count && left.length > count && freeUnder(heightWith(notesOf(2 * LISTED)))) count = 2 * LISTED;
+    const listed = left.slice(0, count), notes = notesOf(count);
+    if (form.kind === "strip") {
+      const left = form.notes.y + Math.max(0, notes.length - 1) * fs(12) + fs(7), keyEnd = form.key.y + (Math.ceil(keys.length / form.cols) - 1) * fs(15) + fs(8);
+      const h = Math.round(Math.max(left, keyEnd) + form.creditH);
+      form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - fs(8)] : r)) };
+    } else if (listed.length) form = { ...form, h: Math.max(form.h, heightWith(notes)) }; // #5714: a longer list than reckoned
+    return { corner, place, aside, form, notes };
+  };
+  // Nothing lies under a block on the section: whatever corner was found above, what was placed since may stand there. Then the other
+  // lower corner is tried, and with neither clear the block goes under the figure.
+  const under = () => {
+    const rects = [...depthRects, ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))];
+    const points = [...marks, ...lines.flatMap(([, pts]) => densify(pts, 3)), ...pads.map((p) => [p.x, p.y]), ...drawn.map((h) => h.pts[h.pts.length - 1])].filter(inFrame);
+    for (const b of shown) {
+      const at = spots.get(b.key), f = (at.two && b.two) || b, box = { x: at.x, y: at.y, w: f.w, h: f.h };
+      rects.push(box);
+      points.push(...densify(at.via ? [at.lead, ...at.via, [b.x, b.y]] : [leadTo(box, b.x, b.y), [b.x, b.y]], 3));
+    }
+    return (u) => rects.some((r) => r.x < u.x + u.w && u.x < r.x + r.w && r.y < u.y + u.h && u.y < r.y + r.h) || points.some(([x, y]) => x > u.x && x < u.x + u.w && y > u.y && y < u.y + u.h);
+  };
+  let laid = blockAt(onSection ? room.corner : null);
+  if (!sheet && laid.corner) {
+    const covers = under(), clear = (l) => l.corner && !covers({ ...l.corner, w: l.form.w, h: l.form.h });
+    if (!clear(laid)) {
+      const x = laid.corner.x < frame.x + frame.w / 2 ? frame.x + frame.w - side - boxW - 8 : frame.x + side + 8;
+      const other = blockAt({ x, y: frame.y + frame.h - boxH - 8 });
+      laid = clear(other) ? other : blockAt(null);
+    }
+  }
+  const { corner, place, aside, form, notes } = laid;
+  const dx = sheet ? 0 : (place === "left" ? form.w + 10 : 0) + bandL, dy = sheet ? 0 : (place === "above" ? form.h + 10 : 0) + bandT;
   const home = corner ? { x: corner.x + bandL, y: corner.y + bandT } : { below: { x: frame.x + bandL, y: frame.y + frame.h + 10 + bandT }, above: { x: frame.x + bandL, y: 8 }, left: { x: PAD, y: frame.y + bandT }, right: { x: W - PAD + 10 + bandL + bandR, y: frame.y + bandT } }[place];
   const blockKey = onSection ? "titleblock" : `titleblock-${where}`; // #5704: a drag belongs to the place it was made in
   const bpos = { x: home.x + offsetOf(blockKey)[0], y: home.y + offsetOf(blockKey)[1] };
@@ -463,28 +511,6 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
   } : {});
   const barT = form.bar.len / hScale * unitM, barP = 10 ** Math.floor(Math.log10(barT)), barM = [5, 2, 1].map((k) => k * barP).find((v) => v <= barT), barPx = (barM / unitM) * hScale;
-  const notesOf = (count) => {
-    const listed = left.slice(0, count), omitted = left.length - listed.length;
-    const rest = omitted > 0 && (count ? tr("+{n} more, lower grade × length", { n: omitted }) : tr("+{n} more", { n: omitted }));
-    return [dilutionText, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
-      .flatMap((t) => wrapText(t, Math.floor(form.notes.width / fs(5))));
-  };
-  const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * fs(12) + fs(13) + form.creditH);
-  // #5714: below or beside the section there is only margin under the block; on it, a longer block must cover no hole and no box
-  const freeUnder = (h) => {
-    if (place !== "section" || h <= boxH) return true;
-    const u = { x: corner.x, y: corner.y + boxH, w: boxW, h: h - boxH };
-    return !room.marks.some(([x, y]) => x > u.x && x < u.x + u.w && y > u.y && y < u.y + u.h) && !reach.some((b) => b.x < u.x + u.w && u.x < b.x + b.w && b.y < u.y + u.h && u.y < b.y + b.h);
-  };
-  let count = cap > 0 ? LISTED : 0;
-  if (count && left.length > count && freeUnder(heightWith(notesOf(2 * LISTED)))) count = 2 * LISTED;
-  const listed = left.slice(0, count), notes = notesOf(count);
-  if (form.kind === "strip") {
-    const left = form.notes.y + Math.max(0, notes.length - 1) * fs(12) + fs(7), keyEnd = form.key.y + (Math.ceil(keys.length / form.cols) - 1) * fs(15) + fs(8);
-    const h = Math.round(Math.max(left, keyEnd) + form.creditH);
-    if (place === "above" && !sheet) dy = h + 10 + bandT;
-    form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - fs(8)] : r)) };
-  } else if (listed.length) form = { ...form, h: Math.max(form.h, heightWith(notes)) }; // #5714: a longer list than reckoned
   const width = sheet ? sheet.w : W + (aside ? form.w + 10 : 0) + bandL + bandR;
   // #5790: the table stands under the section, and under the title block where that is below too
   const table = asTable ? tableForm(bars, { width: frame.w, fs, max: sheet?.table?.max }) : null, tableY = dy + frame.y + frame.h + 14 + (place === "below" && !sheet /* no title block on it */ ? form.h + 10 : 0);
