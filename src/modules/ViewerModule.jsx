@@ -584,6 +584,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const sliceLabelGroups = () => { const g = layerGroupsRef.current || {}; return [g.hole_labels, g.sample_labels, g.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]; }; // #4262
   const layerGroupsRef = useRef({});
   const traceBarsRef = useRef(null), barPickRef = useRef(null); // TASKS.csv #4298 — the trace bars' group; barPick.js, loaded with the first bars
+  const [stripsOver, setStripsOver] = useState([]); // #5776 — hidden custom layers past the strip lanes: said on their rows
   const raycasterRef = useRef(new THREE.Raycaster());
   const headlightRef = useRef(null); // TASKS.csv #308 — the scene's DirectionalLight, repositioned to follow the camera in updateCamera()
   // Restore the camera angle/distance/target from wherever it was left last time this component was
@@ -720,6 +721,16 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     const r = assayClassRange(lab.length ? lab : assays, symbol); // #306 / #1696 percentile classes; #2519: '<' flags left out (lib/assayClasses.js)
     return (c.by[symbol] = r && { ...r, unit: assayElements.find((e) => e.symbol === symbol)?.unit }); // unit: a major component's round classes, #2935
   }, [assays, assayElements, assaySource]);
+  // #5779 — the strip log colours its bars by the element's own classes, ticked or not: those it has, else the ones ticking it would give
+  const stripStyle = useMemo(() => {
+    const made = new Map();
+    return (sym) => {
+      const st = assayStyle[sym];
+      if (st?.breaks?.length || assayDisplayElements.includes(sym)) return st;
+      if (!made.has(sym)) made.set(sym, rampWhileSingle({ [sym]: { ...st, breaks: seedBreaks(assayRangeFor(sym) || { min: 0, max: 0 }, st?.color || ASSAY_ELEMENT_COLORS[assayHueIndex(sym, assayElements) % ASSAY_ELEMENT_COLORS.length]) } }, [sym])[sym]);
+      return made.get(sym);
+    };
+  }, [assayStyle, assayDisplayElements, assayElements, assayRangeFor]);
   // TASKS.csv #3879 — old pick-order hues are re-seeded from the element's hue (lib/assayHueRepair.js)
   useEffect(() => { setAssayStyle((p) => repairSeededHues(p, assayElements, assayRangeFor)); }, [assayStyleOwn, assayElements, assayRangeFor]);
   // TASKS.csv #437 — the hover tooltip is written straight to its DOM node instead of React state:
@@ -3945,7 +3956,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const sameInputs = (a, b) => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
   const clearGroup = (g) => { if (!g) return; while (g.children.length) { const c = g.children.pop(); if (!c.geometry?.userData?.sharedProto) c.geometry?.dispose?.(); c.material?.map?.dispose?.(); c.material?.dispose?.(); c.dispose?.(); } };
   const assayInputs = [assays, assayDisplayElements, assayStyle, assayElements, assayVisible, collars, assaySource, layerStyles.assay]; // assaySource: #1695; layerStyles.assay: #3943 bars
-  useTraceBars({ groupsRef: layerGroupsRef, tracesRef, tracesSeq, mnlgy: layers.mnlgy, mnlgyStyle: layerStyles.mnlgy, mnlgyOn: layerVisible.mnlgy, mnlgyColour: (id, i) => mineralBarColour(id, i, (v) => effectiveColor("mnlgy", v)), assays, assaySyms: assayDisplayElements, assayStyle: layerStyles.assay, assayClasses: assayStyle /* #5719 */, assayOn: assayVisible, assayShown: (a) => !isMarkedQcRow(a) && assayRowShown(a), assayElements, custom: { layers: customLayers, visible: customVisible, styles: layerStyles }, onLegend: setCustomBarLegend, holdRef: traceBarsRef }); // TASKS.csv #3943 / #4008 / #4196
+  useTraceBars({ groupsRef: layerGroupsRef, tracesRef, tracesSeq, mnlgy: layers.mnlgy, mnlgyStyle: layerStyles.mnlgy, mnlgyOn: layerVisible.mnlgy, mnlgyColour: (id, i) => mineralBarColour(id, i, (v) => effectiveColor("mnlgy", v)), assays, assaySyms: assayDisplayElements, assayStyle: layerStyles.assay, assayClasses: assayStyle /* #5719 */, assayOn: assayVisible, assayShown: (a) => !isMarkedQcRow(a) && assayRowShown(a), assayElements, lith: { rows: layers.litho, on: layerVisible.litho, style: layerStyles.litho }, holes: visibleHoles, onStripsOver: setStripsOver /* #5776 */, custom: { layers: customLayers, visible: customVisible, styles: layerStyles }, onLegend: setCustomBarLegend, holdRef: traceBarsRef }); // TASKS.csv #3943 / #4008 / #4196
   const assayBuiltRef = useRef(null);
   const assayKeptRef = useRef(new Map()); // #3117 — each element's markers, kept while its inputs are the same
   const buildAssaySpheres = () => {
@@ -6111,7 +6122,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             "-", { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove the custom layer \"{name}\"?", { name: l.name }), { undoable: true })) removeCustomLayer(l.id); } },
             customPicks.hasSiblings(l) && { label: tr("Delete this import's layers…"), onClick: () => customPicks.deleteImport(l) } /* #4007 */])} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", background: customPicks.picked.has(l.id) ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", border: customPicks.picked.has(l.id) ? "1px solid var(--color-selected-border)" : "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
             <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={(e) => { if (!customPicks.clickRow(e, l.id)) toggleCustom(l.id); /* #4007 — Ctrl / Shift + click picks the row */ }} style={{ cursor: "pointer", flex: 1, fontSize: "var(--font-size-base)", color: customVisible[l.id] === false ? "var(--color-text-disabled)" : "var(--color-text)", display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-              {customVisible[l.id] === false ? <EyeOff size={14} /> : <Eye size={14} />} <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={l.notes ? `${l.name}\n${l.notes}` : l.name}>{customPicks.names.get(l.id) ?? l.name /* #4007 — a long db name keeps its distinguishing end */}</span> <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>({layerRowCount(l) /* #3424 */})</span>{l.notes && <span title={l.notes} style={{ display: "inline-flex", flexShrink: 0, color: "var(--color-text-muted)" }}><Info size={12} aria-label={tr("Layer notes: {v}", { v: l.notes })} /></span>}{/* #2432 — what the import left out or assumed */}
+              {customVisible[l.id] === false ? <EyeOff size={14} /> : <Eye size={14} />} <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={l.notes ? `${l.name}\n${l.notes}` : l.name}>{customPicks.names.get(l.id) ?? l.name /* #4007 — a long db name keeps its distinguishing end */}</span> <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>({layerRowCount(l) /* #3424 */})</span>{l.notes && <span title={l.notes} style={{ display: "inline-flex", flexShrink: 0, color: "var(--color-text-muted)" }}><Info size={12} aria-label={tr("Layer notes: {v}", { v: l.notes })} /></span>}{stripsOver.includes(l.id) && <span role="img" aria-label={tr("Hidden in the rock: the strips beside the hole are full.")} title={tr("Hidden in the rock: the strips beside the hole are full.")} style={{ color: "var(--color-warn-text)" }}>⚠</span>}{/* #2432 — what the import left out or assumed */}
             </div>
             <Settings2 size={12} style={{ cursor: "pointer", flexShrink: 0 }} {...iconAction(() => openCustomStyle(l), tr("Style"))} /><Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToCustom(l.id), tr("Zoom to custom layer \"{name}\"", { name: l.name }))} />
             <Trash2 size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmDestructive(tr("Remove the custom layer \"{name}\"?", { name: l.name }), { undoable: true })) removeCustomLayer(l.id); } /* #2338 — asks, as the menu does */, tr("Remove custom layer \"{name}\"", { name: l.name }))} />
@@ -6789,7 +6800,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           modelledLayers={customLayers.filter((l) => l.rows?.[0]?.modelled)} // TASKS.csv #356
           initial={stripRedo?.spec || null} replaceElementId={stripRedo?.elementId || null} // #3873 (a)
           onAddToLayout={(img) => { addLayoutImage(img); goToModule("layout"); }} onAdvice={(t) => t && setNotices((p) => [...p, t])} // #1480; advice: #1641
-          assayColor={(sym, v) => assayColorFor(v, assayHueIndex(sym, assayElements), assayStyle[sym])} assayClasses={(sym) => assayStyle[sym]?.breaks} // #3879; #3713 — the class key
+          assayColor={(sym, v) => assayColorFor(v, assayHueIndex(sym, assayElements), stripStyle(sym))} assayClasses={(sym) => stripStyle(sym)?.breaks} // #3879; #3713 — the class key
           onClose={() => { setStripLogHoleId(null); setStripRedo(null); }} onOpenFence={() => { setStripLogHoleId(null); setFenceOpen(true); }} legendOverride={legendOverride} // #3560 A0 / A1; #3873 (a)
         />
       )}

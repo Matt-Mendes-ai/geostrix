@@ -36,7 +36,7 @@ test("#4149 the commit applies the map, then says what is still unmatched, for e
   assert.match(src, /if \(nc\) setNotices\(\(p\) => \[\.\.\.p, `\$\{fileName\}: \$\{noCollarText\(nc\)\}`\]\);/);
   const modal = fs.readFileSync(new URL("../src/components/ImportMappingModal.jsx", import.meta.url), "utf8");
   assert.match(modal, /onChange\(\{ \.\.\.modal, mapCollarIds: e\.target\.checked \}\)/);
-  assert.match(modal, /const optionLooks = \[densityDoubt, uncollared, layerNoCollar,/, "the Options step nudge counts it");
+  assert.match(modal, /const amber = [^;]*!!densityDoubt \|\| !!layerNoCollar \|\| !!uncollared/, "shown in the amber box");
 });
 
 test("#4149 both strings are in every language", () => {

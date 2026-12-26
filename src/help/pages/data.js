@@ -53,7 +53,7 @@ export default [
         "File > New Project.",
         "No terrain file? Press Skip terrain.",
         "Under Data, drop all your files at once: collars, survey, logs and assays.",
-        "For each file, check the columns and, under Options, the coordinate system. Press Import.",
+        "For each file, check the columns and the coordinate system. Press Import.",
         "Press Show project.",
         "Switch to All tools, then press StrixViewer > Measure & check > Data QC.",
         "File > Save Project.",
@@ -69,7 +69,7 @@ export default [
     // four settings in view are the ones imports go wrong on; What it is not repeated Use instead and is gone; the messages are the app's own words
     line: "Add collars, surveys and logs; it previews the columns.",
     picture: { diagram: "filesWhere", alt: "Which file goes where: collars, survey and logs to StrixViewer, assays to Geochem, densities to the density layer." },
-    shot: [{ src: "strixviewer/import-survey-dialog.webp", alt: "The Import survey.csv dialog on its first step, Columns: what kind of data it is, the column mapping, and a preview with the mapped columns highlighted." }, { src: "strixviewer/import-survey-options.webp", alt: "The same dialog on its second step, Options: which rows, extra fields, the dip sign convention, the units, and which north the azimuths are measured from." }], // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
+    shot: { src: "strixviewer/import-survey-dialog.webp", alt: "The Import survey.csv dialog: what kind of data it is, the column mapping, a preview with the mapped columns highlighted, and the north the azimuths are measured from." }, // TASKS.csv #4332 — the manual's screenshot; #5779: one screen
     figure: { help: "norths", alt: "Grid, true and magnetic north on a map, with the angles between them." },
     cautions: ["Rows missing an id or depth are left out."],
     instead: [{ text: "Assays", to: "Geochem", page: "import-assays" }, { text: "X, Y, value", to: "Point survey", page: "point-survey" }],
@@ -82,7 +82,7 @@ export default [
     fields: [
       { name: "What kind of data is this?", gist: "the layer", what: "The layer the rows go to; the dialog pre-selects its best guess.", more: "How to choose: Change it when the guess is wrong." },
       { name: "Column mapping", gist: "check the highlights", what: "Which column fills each field of the layer; mapped columns are highlighted in the preview.", more: "How to choose: Check them against the preview; pick a column for any required field left empty." },
-      { name: "Dip sign convention", gist: "usually negative", what: "Whether a downward dip is negative (the usual drilling convention) or positive. It is on the Options step.", more: "How to choose: Import, look at a hole you know: if it points up, choose the other convention." },
+      { name: "Dip sign convention", gist: "usually negative", what: "Whether a downward dip is negative (the usual drilling convention) or positive.", more: "How to choose: Import, look at a hole you know: if it points up, choose the other convention." },
       { name: "Azimuths in this file are measured from", gist: "true, grid or magnetic", what: "True, grid or magnetic north; GeoStrix converts them to the project's grid north.", more: "How to choose: Take it from the survey's documentation; give the survey date for magnetic azimuths. Magnetic azimuths are corrected by the declination at the survey date, and every azimuth by the grid convergence at its hole." },
       { name: "Units", what: "Metres or feet for the depths and lengths; feet are converted to metres." },
       { name: "Extra fields (optional)", what: "Other columns kept on each row and shown by Identify.", more: "How to choose: Keep what later checks need, such as a density's method or a log's recovery." },
@@ -103,7 +103,7 @@ export default [
         "StrixViewer > Data > Add data, then pick collars.csv.",
         "Check that What kind of data is this? reads Collars and that each column is mapped. Press Import.",
         "Add data again, then pick survey.csv.",
-        "On Options, leave Dip sign convention at Negative = down. Press Import.",
+        "Leave Dip sign at Negative = down. Press Import.",
         "Add data again, then pick litho.csv. Press Import.",
         "Press Identify, then click a hole: its log shows.",
       ],

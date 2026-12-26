@@ -74,7 +74,7 @@ export function StepBar({ steps, at, onAt, label, reachAll = false }) {
 // way out when it is not a cancel ("Decide later" on an unset CRS); overlayProps: spread on the overlay (the first-run wizard swallows a file dropped
 // beside its drop area, so the 3D view under it does not import it); a step's primary.attrs: spread on the gold button (data-start-next / data-start-done,
 // which the tests and the Guide find it by, as StepPane's action does, #4070). All optional (TASKS.csv #4073, side 2).
-export default function StepDialog({ asks = false, title, onClose, steps, at, onAt, help = null, error = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false }) {
+export default function StepDialog({ asks = false, title, onClose, steps, at, onAt, help = null, error = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false, inlineHint = false }) {
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [touch] = useTouchedDraft(asks ? title : null); // #5436 — asks: a project switch asks once anything in it was changed
   useEscapeKey(() => (helpOpen ? setHelpOpen(false) : onClose()));
@@ -83,6 +83,8 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
   const p = step.primary || {};
   const hintId = "step-hint-" + i; // #5217 — a disabled primary points at the hint that says why
   const reserveHint = steps.some((s) => "hint" in s); // a dialog with a hint keeps its slot, so the dialog does not change height as the hint comes and goes
+  // #5779 — inlineHint: the reason Import waits stands in the footer beside it, not on a line above
+  const hintEl = step.hint && <div id={hintId} role="status" style={S.warn}>{step.hintGo ? <button type="button" data-btn-own="" onClick={step.hintGo} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", textDecoration: "underline", cursor: "pointer" }}>{step.hint}</button> : step.hint}</div>;
   const go = () => { if (p.onClick) p.onClick(); else onAt(Math.min(steps.length - 1, i + 1)); };
   return (
     <div style={zIndex != null ? { ...overlay, zIndex } : overlay} {...overlayProps}>
@@ -108,18 +110,19 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
           {step.advanced && <div style={{ flexBasis: "100%" }}>{step.advanced}</div>}
           {step.preview && <StepPreview preview={step.preview} style={{ flexBasis: "100%" }} />}{/* #5290: Cancel only where a job can be stopped */}
         </div>
-        {(reserveHint || step.hint || error) && (
-          <div style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 6, minHeight: reserveHint ? 36 : undefined }}>
-            {step.hint && <div id={hintId} role="status" style={S.warn}>{step.hintGo ? <button type="button" data-btn-own="" onClick={step.hintGo} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", textDecoration: "underline", cursor: "pointer" }}>{step.hint}</button> : step.hint}</div>}
+        {((!inlineHint && (reserveHint || step.hint)) || error) && (
+          <div style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 6, minHeight: reserveHint && !inlineHint ? 36 : undefined }}>
+            {!inlineHint && hintEl}
             {error && <div role="alert" style={S.error}>{typeof error === "string" ? error : error.text}{error.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{error.more}</div></MoreFold>}</div>}
           </div>
         )}
         <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid var(--color-border)" }}>
           {/* TASKS.csv #4070 consistency pass (side 2) — a first step whose primary IS the dialog's close (an empty state's "Close") gets no Cancel beside it: two buttons that both close */}
-          {i > 0 ? <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={() => onAt(i - 1)}>{tr("Back")}</button> : p.onClick === onClose ? null : <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>}
+          {i > 0 ? <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={() => onAt(i - 1)}>{tr("Back")}</button> : p.onClick === onClose ? null : <button type="button" className="gs-btn" style={inlineHint ? { width: 180 } : { flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>}
+          {inlineHint && <><span style={{ flex: 1 }} />{hintEl}</>}
           {/* TASKS.csv #4169 — an action that belongs to a step but is not the way on (QAQC's "Export current view"): a plain button between Back and the primary, which then stays the way forward */}
           {step.secondary && <button type="button" className="gs-btn" style={{ flex: 1.5 }} disabled={!!step.secondary.disabled} onClick={step.secondary.onClick}>{step.secondary.label}</button>}
-          <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={{ flex: 2 }} disabled={!!p.disabled} aria-describedby={p.disabled && step.hint ? hintId : undefined} title={p.disabled && step.hint ? step.hint : p.title} onClick={go}>{p.label}</button>
+          <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={inlineHint ? { width: 300, maxWidth: "50%" } : { flex: 2 }} disabled={!!p.disabled} aria-describedby={p.disabled && step.hint ? hintId : undefined} title={p.disabled && step.hint ? step.hint : p.title} onClick={go}>{p.label}</button>
         </div>
       </div>
     </div>

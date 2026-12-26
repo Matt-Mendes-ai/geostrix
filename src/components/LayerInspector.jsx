@@ -1,5 +1,6 @@
+import BoldValue from "./BoldValue.jsx";
 import React, { useMemo, useRef, useState } from "react";
-import { X, Eye, EyeOff, Trash2, Download, Upload } from "./icons.js";
+import { X, Eye, EyeOff, Trash2 } from "./icons.js";
 import { distinctValues } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
 import { layerStylePayload, layerStyleEntries } from "../lib/tableExports.js"; // TASKS.csv #1083
@@ -20,6 +21,8 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx";
+import { MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5779
+import { openHelp } from "../lib/help.js";
 
 // TASKS.csv #123 — QGIS-specialist audit finding: "Themes save whole-view state per-project; there's
 // no reusable style definition (color ramp + classification + symbol) that travels between projects
@@ -105,14 +108,14 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
     <div style={overlay} {...backdropProps(onClose)}>
       <div style={panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div style={header}>
-          <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{meta.label} <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-base)", fontWeight: 400 }}>{tr("({rows} rows)", { rows: rows.length })}</span></div>
+          <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{meta.label}</div>
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <button className="gs-btn gs-btn--sm" type="button" onClick={() => { openDataTable({ source: layerKey }); onClose(); }} title={tr("Every row of this layer as a table to sort and filter")}>{tr("Table")}</button>{/* TASKS.csv #3563 — all the rows, not the first 400 */}
+            <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp("colour-filter-holes")} aria-label={tr("Help")} title={tr("Help for this tool (F1, works offline)")}>?</button>
             <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />
           </span>
         </div>
         <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-          <div style={{ width: 280, borderRight: "1px solid var(--color-border)", padding: 14, overflowY: "auto" }}>
+          <div style={{ width: 300, flexShrink: 0, borderInlineEnd: "1px solid var(--color-border)", padding: 14, overflowY: "auto", overflowX: "hidden" }}>
             <div style={label}>{meta.numeric ? tr("Range filter") : tr("Legend & filter")}</div>
             {meta.numeric ? (
               numericRange && (
@@ -131,17 +134,10 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
                     category at a time, but "hide everything, then turn on just one" was tedious with
                     many categories (e.g. a dozen lithology codes). "Only" on each row does that in one
                     click; Show all/Hide all handle the common "reset" cases. */}
-                <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+                <div style={{ display: "flex", gap: 6, marginBottom: 10, alignItems: "center" }}>
                   <button className="gs-btn gs-btn--sm" onClick={onShowAll}>{tr("Show all")}</button>
                   <button className="gs-btn gs-btn--sm" onClick={onHideAll}>{tr("Hide all")}</button>
-                </div>
-                <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-                  <button className="gs-btn gs-btn--sm" onClick={() => exportLayerStyle(layerKey, meta, categories, legendOverride)} title={tr("Save this legend's colours/labels as a reusable file")}><Download size={12} style={{ marginRight: 4, verticalAlign: -1 }} />{tr("Export style")}</button>
-                  <button className="gs-btn gs-btn--sm" onClick={() => styleFileInput.current.click()} title={tr("Apply a previously-exported style file to this legend")}><Upload size={12} style={{ marginRight: 4, verticalAlign: -1 }} />{tr("Import style")}</button>
-                  <input ref={styleFileInput} type="file" accept=".json" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) importLayerStyle(f); e.target.value = ""; }} />
-                  <button className="gs-btn gs-btn--sm" onClick={() => descFileInput.current.click()} title={tr("A table of codes and descriptions (CSV: the first two columns, or columns named code and description). Each code's label in legends, section keys and strip logs becomes its description; colours stay.")}><Upload size={12} style={{ marginRight: 4, verticalAlign: -1 }} />{tr("Descriptions from CSV…")}</button>{/* #1778 */}
-                  <input ref={descFileInput} type="file" accept=".csv,.txt,.tsv" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) importDescriptions(f); e.target.value = ""; }} />
-                  {layerKey === "litho" && <button className="gs-btn gs-btn--sm" onClick={macrostratColours} title={tr("Colour each code like Macrostrat's lithology of the same name (by its code, label or logged description; data CC BY 4.0). Unmatched codes keep their colour.")}>{tr("Macrostrat colours")}</button>}{/* TASKS.csv #2005 */}
+                  <span className="ge-stat" style={{ marginInlineStart: "auto", fontSize: "var(--font-size-sm)" }}>{categories.length === 1 ? tr("1 code") : <BoldValue text={tr("{n} codes", { n: "\u0001" })} value={categories.length.toLocaleString()} />}</span>
                 </div>
                 {styleNotice && (
                   <div style={{ marginBottom: 10, padding: "6px 8px", background: styleNotice.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${styleNotice.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 5, fontSize: "var(--font-size-sm)", color: styleNotice.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.4 }}>
@@ -181,13 +177,16 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
             )}
           </div>
           <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-            {!meta.numeric && (
-              <div role="tablist" style={{ display: "flex", gap: 4, padding: "8px 14px 0" }}>{/* TASKS.csv #2163 */}
-                {[["rows", tr("Rows")], ["dict", tr("Code dictionary")]].map(([k, text]) => (
-                  <button data-btn-own="" key={k} role="tab" aria-selected={rightPane === k} onClick={() => setRightPane(k)} style={{ ...miniBtn, flex: "none", padding: "4px 10px", ...(rightPane === k ? { color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : {}) }}>{text}</button>
-                ))}
-              </div>
-            )}
+            <div style={{ display: "flex", gap: 4, padding: "8px 14px 0", alignItems: "center" }}>
+              {!meta.numeric && (
+                <div role="tablist" style={{ display: "flex", gap: 4 }}>{/* TASKS.csv #2163 */}
+                  {[["rows", tr("Rows")], ["dict", tr("Code dictionary")]].map(([k, text]) => (
+                    <button data-btn-own="" key={k} role="tab" aria-selected={rightPane === k} onClick={() => setRightPane(k)} style={{ ...miniBtn, flex: "none", padding: "4px 10px", ...(rightPane === k ? { color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : {}) }}>{text}</button>
+                  ))}
+                </div>
+              )}
+              <span className="ge-stat" style={{ marginInlineStart: "auto", fontSize: "var(--font-size-sm)" }}>{rows.length === 1 ? tr("1 row") : <BoldValue text={tr("{n} rows", { n: "\u0001" })} value={rows.length.toLocaleString()} />}</span>
+            </div>
             {!meta.numeric && rightPane === "dict" ? <CodeDictionaryTable layerKey={layerKey} rows={rows} categories={categories} legendOverride={legendOverride} meta={meta} onSetLabel={onSetLabel} /> : <>
             <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--color-border)" }}>
               <input placeholder={tr("Search rows…")} value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 10px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" }} />
@@ -198,7 +197,7 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
                 <tbody>
                   {searched.slice(0, 400).map((r, i) => (
                     <tr key={i} style={{ borderBottom: "1px solid var(--color-hover-bg)", opacity: !meta.numeric && categoryFilter.has(String(r.value)) ? 0.35 : 1 }}>
-                      {columns.map((c) => { const text = inspectorCell(c, r); return <td key={c.key} style={c.wide ? { ...td, maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : td} title={c.wide ? text : undefined}>{text}</td>; })}
+                      {columns.map((c) => { const text = inspectorCell(c, r); return <td key={c.key} style={c.wide ? { ...td, maxWidth: "26vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : td} title={c.wide ? text : undefined}>{text}</td>; })}
                     </tr>
                   ))}
                 </tbody>
@@ -207,6 +206,24 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
             </div>
             </>}
           </div>
+        </div>
+        {/* TASKS.csv #5779 — Close, the file actions under "⋯", and the whole table (#3563) as the one gold button */}
+        <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "10px 16px", borderTop: "1px solid var(--color-border)" }}>
+          <button type="button" className="gs-btn" style={{ width: 140 }} onClick={onClose}>{tr("Close")}</button>
+          <span style={{ flex: 1 }} />
+          {!meta.numeric && (
+            <MoreMenu title={tr("More")}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }} onClick={(e) => { e.currentTarget.closest("details").open = false; }}>
+                <button className="gs-btn gs-btn--sm" onClick={() => descFileInput.current.click()} title={tr("A table of codes and descriptions (CSV: the first two columns, or columns named code and description). Each code's label in legends, section keys and strip logs becomes its description; colours stay.")}>{tr("Descriptions from CSV…")}</button>{/* #1778 */}
+                {layerKey === "litho" && <button className="gs-btn gs-btn--sm" onClick={macrostratColours} title={tr("Colour each code like Macrostrat's lithology of the same name (by its code, label or logged description; data CC BY 4.0). Unmatched codes keep their colour.")}>{tr("Macrostrat colours")}</button>}{/* TASKS.csv #2005 */}
+                <button className="gs-btn gs-btn--sm" onClick={() => exportLayerStyle(layerKey, meta, categories, legendOverride)} title={tr("Save this legend's colours/labels as a reusable file")}>{tr("Export style")}</button>
+                <button className="gs-btn gs-btn--sm" onClick={() => styleFileInput.current.click()} title={tr("Apply a previously-exported style file to this legend")}>{tr("Import style")}</button>
+              </div>
+            </MoreMenu>
+          )}
+          <input ref={styleFileInput} type="file" accept=".json" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) importLayerStyle(f); e.target.value = ""; }} />
+          <input ref={descFileInput} type="file" accept=".csv,.txt,.tsv" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) importDescriptions(f); e.target.value = ""; }} />
+          <button type="button" className="gs-btn gs-btn--primary" style={{ width: 220 }} onClick={() => { openDataTable({ source: layerKey }); onClose(); }} title={tr("Every row of this layer as a table to sort and filter")}>{tr("Open table")}</button>
         </div>
       </div>
     </div>
@@ -221,7 +238,7 @@ function toHex(c) {
 }
 
 const overlay = { position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center" };
-const panel = { width: "min(820px, 92vw)", maxHeight: "84vh", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden", fontFamily: "'Exo 2', system-ui, sans-serif" };
+const panel = { width: "min(max(1100px, 68vw), 95vw)", height: "min(88vh, 950px)", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden", fontFamily: "'Exo 2', system-ui, sans-serif" };
 const header = { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: "1px solid var(--color-border)" };
 const label = { fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)", marginBottom: 8 };
 const th = { textAlign: "start", padding: "6px 8px", color: "var(--color-text-muted)", fontWeight: 500, borderBottom: "1px solid var(--color-border)", position: "sticky", top: 0, background: "var(--color-bg)" };

@@ -60,7 +60,7 @@ test("#4174 a stretch with no survey station: carried to the section (a pale sle
   assert.match(s, /const sleeves = \(h\.assumed \|\| \[\]\)\.map\(\(sp\) => \[at\(sp\.from\),/);
   assert.match(s, /data-assumed="" points=/);
   assert.match(s, /if \(holes\.some\(\(h\) => h\.assumed\?\.length\)\) subtitleLines\.push\(\.\.\.wrapText\(tr\("Pale sleeve: no survey station, path assumed\."\)/);
-  assert.match(src("components/StripLog.jsx"), /\{assumedSpans\?\.length > 0 && <span data-assumed-note=""[^>]*>\{" · "\}\{tr\("no survey station: \{list\} m, path assumed"/);
+  assert.match(src("components/StripLog.jsx"), /\{assumedSpans\?\.length > 0 && <span data-assumed-note=""[^>]*>\{capital\(tr\("no survey station: \{list\} m, path assumed"/);
   const v = src("modules/ViewerModule.jsx");
   assert.match(v, /assumedSpans=\{tracesRef\.current\?\.find\(\(t\) => t\.hole_id === stripLogHoleId\)\?\.assumed \|\| null\}/);
   assert.match(v, /key: "assumed_path", translated: true, label: tr\("Survey"\), items: \[\[tr\("pale sleeve: path assumed"\), "#c9d3df"\]\]/);

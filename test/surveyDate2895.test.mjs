@@ -13,7 +13,7 @@ test("the dialog keeps Import disabled until the date is typed, and says why", (
   assert.ok(d.includes(`const needsDate = northShown && modal.azimuthRef === "magnetic" && ${DATE_TEST}modal.azimuthDate || "");`)); // #5650
   assert.ok(d.includes("const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;")); // needsNorth: #4153
   assert.ok(d.includes("disabled: blocked")); // #4073 — the StepDialog primary
-  assert.ok(d.includes(`: needsDate ? { text: tr("Type the survey date"), step: 1, on: "date" }`)); // #5653: said beside Import
+  assert.ok(d.includes(`: needsDate ? { text: tr("Type the survey date"), step: 0, on: "date" }`)); // #5653: said beside Import
 });
 
 test("the commit refuses it only for tables with an azimuth", () => {

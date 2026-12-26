@@ -13,6 +13,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { gradeText } from "../lib/gradeText.js"; // TASKS.csv #2515
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3775 (1)
 import { useStore } from "../lib/store.jsx";
+import { Field, Range } from "./toolParts.jsx"; // TASKS.csv #5779
 import { drillThresholdOffers } from "../lib/thresholds.js"; // TASKS.csv #2688
 import { relabelAfterLimit } from "../lib/classLabels.js"; // TASKS.csv #3571
 
@@ -132,12 +133,26 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
     ) },
     { key: "classes", label: tr("Classes"), primary: { label: tr("Done"), onClick: onClose }, render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{range.basis?.kind === "flags" && Number.isFinite(range.basis.limit) /* #2216 — the substitutes are not data */ ? tr("Data range: <{dl} ({n} below detection) – {max} {unit}", { dl: gradeText(range.basis.limit), n: range.basis.left.toLocaleString(), max: gradeText(range.max), unit: unitLbl }) : tr("Data range: {min} – {max} {unit}", { min: gradeText(range.min), max: gradeText(range.max), unit: unitLbl }) /* gradeText: #2515 */}</div>
-        <label style={row}>
-          <span style={rowLabel} title={tr("Samples below this grade aren't drawn at all — declutters low/background values.")}>{tr("Ignore below")}</span>
-          <NumberInput allowEmpty placeholder={tr("none")} value={local.minCutoff === "" ? null : local.minCutoff} onChange={(v) => commit({ ...local, minCutoff: v == null ? "" : v })} aria-label={tr("Ignore below")} style={{ ...inp, width: 100 }} />{/* TASKS.csv #3926 — a comma reads too */}
-          <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{unitLbl}</span>
-        </label>
+        {/* #5779 — the data range and the count below detection as chips; a lower limit keeps its "<" (#2216) */}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}>
+          {range.basis?.kind === "flags" && Number.isFinite(range.basis.limit) /* #2216 — the substitutes are not data */ ? <>
+            <span className="ge-stat"><b><bdi dir="ltr">{`<${gradeText(range.basis.limit)}–${gradeText(range.max)}`}</bdi></b> {unitLbl}</span>
+            <span className="ge-stat">{tr("{n} below detection", { n: range.basis.left.toLocaleString() })}</span>
+          </> : <span className="ge-stat"><b><Range from={gradeText(range.min)} to={gradeText(range.max)} /></b> {unitLbl}</span> /* gradeText: #2515 */}
+        </div>
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <Field label={`${tr("Ignore below")} (${unitLbl})`} title={tr("Samples below this grade aren't drawn at all — declutters low/background values.")}>
+            <NumberInput allowEmpty placeholder={tr("none")} value={local.minCutoff === "" ? null : local.minCutoff} onChange={(v) => commit({ ...local, minCutoff: v == null ? "" : v })} aria-label={tr("Ignore below")} style={{ ...inp, width: 110 }} />{/* TASKS.csv #3926 — a comma reads too */}
+          </Field>
+          {local.breaks.length > 0 && ( /* #2519 */
+            <div style={{ display: "flex", gap: 6, alignItems: "flex-end" }}>
+              <Field label={tr("Cut-off ({unit})", { unit: unitLbl })}>
+                <NumberInput allowEmpty value={cutoff} onChange={(v) => setCutoff(v == null ? "" : String(v))} style={{ ...inp, width: 90 }} />
+              </Field>
+              <button type="button" onClick={addCutoff} disabled={cutoff === ""} className="gs-btn" title={tr("Split the class holding this grade there, so the economic cut-off is a class limit")}>{tr("Add limit")}</button>
+            </div>
+          )}
+        </div>
         <div>
           {!local.breaks.length && <button type="button" onClick={addBreak} className="gs-btn gs-btn--sm" style={{ marginBottom: 6 }}><Plus size={12} />{" "}{tr("Add classes")}</button>}
           {range.basis?.pile && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("{pct} % of the samples sit on the column's lowest value, {v} {unit}: likely half a detection limit, not a measured grade. They fall in the palest class.", { pct: Math.round(range.basis.pile.share * 100), v: gradeText(range.basis.pile.value), unit: unitLbl })}</div> /* TASKS.csv #3773 */}
@@ -153,14 +168,8 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
             </div>
           )}
           {local.breaks.length > 0 && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>{/* #2519 */}
-              <button type="button" onClick={roundAll} className="gs-btn gs-btn--sm" title={tr("Round every class limit to two significant figures")}>{tr("Round the limits")}</button>
-              <NumberInput allowEmpty value={cutoff} onChange={(v) => setCutoff(v == null ? "" : String(v))} placeholder={tr("Cut-off ({unit})", { unit: unitLbl })} aria-label={tr("Cut-off to add")} style={{ width: 110, fontSize: "var(--font-size-sm)", padding: "3px 6px", border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)", color: "var(--color-text)" }} />
-              <button type="button" onClick={addCutoff} disabled={cutoff === ""} className="gs-btn gs-btn--sm" title={tr("Split the class holding this grade there, so the economic cut-off is a class limit")}>{tr("Add as a class limit")}</button>
-            </div>
-          )}
-          {local.breaks.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Grade classes")}</div>
               {local.breaks.map((b, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <input type="color" value={b.color} onChange={(e) => updateBreak(i, { color: e.target.value })} style={colorInp} aria-label={tr("Class {v} colour", { v: i + 1 })} />
@@ -177,11 +186,14 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
                   <Trash2 aria-label={tr("Remove this grade class")} title={tr("Remove this grade class")} role="button" tabIndex={0} onKeyDown={activateOnKey} size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon-strong)", marginLeft: "auto" }} onClick={() => removeBreak(i)} />
                 </div>
               ))}
-              <button type="button" onClick={addBreak} className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start" }}><Plus size={12} />{" "}{tr("Add class")}</button>
             </div>
           )}
         </div>
-        <button type="button" onClick={reset} className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start" }}><RotateCcw size={12} />{" "}{tr("Reset to default")}</button>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {local.breaks.length > 0 && <button type="button" onClick={addBreak} className="gs-btn gs-btn--sm"><Plus size={12} />{" "}{tr("Add class")}</button>}
+          {local.breaks.length > 0 && <button type="button" onClick={roundAll} className="gs-btn gs-btn--sm" title={tr("Round every class limit to two significant figures")}>{tr("Round the limits")}</button>}
+          <button type="button" onClick={reset} className="gs-btn gs-btn--sm" style={{ marginInlineStart: "auto" }}><RotateCcw size={12} />{" "}{tr("Reset to default")}</button>
+        </div>
       </div>
     ) },
   ];

@@ -23,7 +23,7 @@ const D = {
     reach: ["commit({ ...local, color: e.target.value })", "commit({ ...local, shape: e.target.value })", "opacity: Number(e.target.value)", "sizeMult: Number(e.target.value)", 'minCutoff: v == null ? "" : v',
       "onClick={addBreak}", "addOffer(o.value)", "onClick={roundAll}", 'setCutoff(v == null ? "" : String(v))', "onClick={addCutoff}", "updateBreak(i, { color: e.target.value })", "updateBreak(i, { label: e.target.value })",
       "updateBreak(i, { max: v ?? 0 })", "removeBreak(i)", "onClick={reset}", "onClick: onClose", "overlayProps={backdropProps(onClose)}"],
-    seen: { classes: ["likely half a detection limit, not a measured grade", "Data range: <{dl} ({n} below detection)"] } },
+    seen: { classes: ["likely half a detection limit, not a measured grade", "{n} below detection"] } },
   BoundaryInterceptsModal: { steps: ["intercepts"], help: true,
     reach: ["handlers.current.onToggle(i.id)", "handlers.current.onToggleSoft(i.id)", "handlers.current.onToggleInSet?.(editingId, i.id)", 'setLayerFilter(e.target.value); setUnitFilter("all");', "setUnitFilter(e.target.value)",
       "setHoleFilter(e.target.value)", "setEditingSetId(e.target.value)", "onRenameSet?.(editingSet.id, n.trim())", "onDeleteSet?.(editingSet.id)", "setNewSetName(e.target.value)", 'e.key === "Enter" && newSetName.trim() && onAddSet',

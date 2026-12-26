@@ -22,6 +22,8 @@ test("#2216 the basis carries the lowest detection limit as the lab wrote it (tw
 
 test("#2216 the style dialog says '<limit (n below detection)' when the range comes from flagged rows", () => {
   const m = readFileSync(new URL("../src/components/AssayStyleModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /range\.basis\?\.kind === "flags" && Number\.isFinite\(range\.basis\.limit\)[^?]*\? tr\("Data range: <\{dl\} \(\{n\} below detection\) – \{max\} \{unit\}"/);
-  for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"))["Data range: <{dl} ({n} below detection) – {max} {unit}"], l);
+  // #5779 — chips since: the lower limit keeps its "<", the count below detection has its own chip
+  assert.match(m, /range\.basis\?\.kind === "flags" && Number\.isFinite\(range\.basis\.limit\)/);
+  assert.ok(m.includes("{`<${gradeText(range.basis.limit)}–${gradeText(range.max)}`}"));
+  for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"))["{n} below detection"], l);
 });

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { collarAttrLine } from "../src/lib/collarTable.js";
+import { collarAttrLine, holeTypeChip } from "../src/lib/collarTable.js";
 test("the first values as one line, the rest counted, blanks left out", () => {
   const c = { attrs: { Probe: "GR-12", K_factor: "1.02", Empty: "", " Date ": "2024-03-01", A: "1", B: "2", C: "3", D: "4" } };
   const l = collarAttrLine(c, 3);
@@ -11,5 +11,11 @@ test("the first values as one line, the rest counted, blanks left out", () => {
 });
 test("wired in the header, on screen", () => {
   const s = fs.readFileSync(new URL("../src/components/StripLog.jsx", import.meta.url), "utf8");
-  assert.ok(s.includes("useMemo(() => collarAttrLine(collar), [collar])") && s.includes("{attrLine.text && <div"));
+  assert.ok(s.includes("collarAttrLine(collar && { ...collar, attrs: holeType.rest })") && s.includes("{attrLine.text && <span") /* #5779: a chip */);
+});
+
+test("#5779 the hole type is one chip in its fullest wording, the fields in its tooltip", () => {
+  const t = holeTypeChip({ attrs: { hole_type: "DD", "hole type": "Diamond (DD)", Probe: "GR-1" } });
+  assert.deepEqual(t, { text: "Diamond (DD)", title: "hole_type: DD\nhole type: Diamond (DD)", rest: { Probe: "GR-1" } });
+  assert.equal(holeTypeChip(null).text, "");
 });

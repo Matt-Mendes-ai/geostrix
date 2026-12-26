@@ -6,7 +6,8 @@
 import * as THREE from "three";
 import { COLLAR_MARKER_UNIFORMS } from "./collarMarkerShader.js";
 
-export const BAR_PX = 36, BAR_GAP_PX = 6;
+import { BAR_PX, BAR_GAP_PX } from "./traceBarsSize.js";
+export { BAR_PX, BAR_GAP_PX };
 
 const VERT = `
 attribute vec3 aMid;
@@ -16,6 +17,8 @@ attribute vec3 aColour;
 uniform float uViewportH;
 uniform float uBarPx;
 uniform float uGapPx;
+uniform float uClearM;
+uniform float uBasePx;
 varying vec3 vColour;
 void main() {
   vColour = aColour;
@@ -26,7 +29,12 @@ void main() {
   perp = pl > 1e-3 ? vec3(perp.xy / pl, 0.0) : vec3(1.0, 0.0, 0.0);
   float depth = projectionMatrix[3][3] == 1.0 ? 1.0 : max(1e-6, -p.z);
   float pxToView = depth / (projectionMatrix[1][1] * 0.5 * uViewportH);
-  float across = (uGapPx + aBar.y * (uBarPx + uGapPx) + position.x * aBar.z * uBarPx) * pxToView;
+  float barPx = uBarPx, gapPx = uGapPx;
+  if (uClearM > 0.0) { // #5776 — a strip follows its tube on screen (followTube in traceBarsSize.js)
+    barPx = min(uBarPx, max(3.0, 2.0 * uClearM / pxToView));
+    gapPx = min(uGapPx, max(2.0, uGapPx * barPx / uBarPx));
+  }
+  float across = uClearM + (uBasePx + gapPx + aBar.y * (barPx + gapPx) + position.x * aBar.z * barPx) * pxToView;
   p.xyz += perp * across;
   gl_Position = projectionMatrix * p;
 }`;
@@ -51,7 +59,8 @@ function quad() {
 
 // bars: [{ hole_id, from, to, lane, f }]; lookOf(hole_id) -> { at(md) -> {x,y,z} } | null; colourOf(lane, bar) -> "#rrggbb"
 // -> a THREE.Mesh (null when no bar lands on a trace)
-export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 1 } = {}) {
+// width, gap: the lanes' size in pixels; base: pixels to leave first (other lanes); clear: metres to leave first (a tube's radius, #5776)
+export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 1, width = BAR_PX, gap = BAR_GAP_PX, base = 0, clear = 0 } = {}) {
   const n = bars.length;
   if (!n) return null;
   const mid = new Float32Array(n * 3), dir = new Float32Array(n * 3), bar = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -86,13 +95,13 @@ export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 1 } = {}) {
   g.instanceCount = k;
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: opacity < 1, side: THREE.DoubleSide, depthWrite: opacity >= 1,
-    uniforms: { uViewportH: COLLAR_MARKER_UNIFORMS.uViewportH, uBarPx: { value: BAR_PX }, uGapPx: { value: BAR_GAP_PX }, uOpacity: { value: opacity } },
+    uniforms: { uViewportH: COLLAR_MARKER_UNIFORMS.uViewportH, uBarPx: { value: width }, uGapPx: { value: gap }, uBasePx: { value: base }, uClearM: { value: clear }, uOpacity: { value: opacity } },
   });
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; // placed in the shader: the geometry's own bounds say nothing
   mesh.raycast = () => {}; // not picked: its quad sits at the origin until the shader places it
   mesh.userData.traceBars = k;
-  mesh.userData.barPick = { n: k, mid: mid.subarray(0, k * 3), dir: dir.subarray(0, k * 3), bar: bar.subarray(0, k * 3), bars: kept }; // #4298 — what barPick.js places on screen
+  mesh.userData.barPick = { n: k, mid: mid.subarray(0, k * 3), dir: dir.subarray(0, k * 3), bar: bar.subarray(0, k * 3), bars: kept, width, gap, base, clear }; // #4298 — what barPick.js places on screen
   return mesh;
 }
 export const disposeTraceBars = (mesh) => { if (!mesh) return; mesh.geometry?.dispose?.(); mesh.material?.dispose?.(); };

@@ -9,15 +9,15 @@ export function inspectorColumns(layerKey, rows) {
   const isStructure = layerKey === "structure";
   const cols = [];
   if (has(rows, "hole_id")) cols.push({ key: "hole_id", label: "Hole", get: (r) => r.hole_id });
-  cols.push({ key: "from", label: "from/depth", get: (r) => r.from ?? r.depth, num: true });
-  if (!isStructure && has(rows, "to")) cols.push({ key: "to", label: "to", get: (r) => r.to, num: true });
-  cols.push({ key: "value", label: "value", get: (r) => (r.value == null ? null : String(r.value)) });
+  cols.push({ key: "from", label: !isStructure && has(rows, "to") ? "From" : "Depth", /* #5779 */ get: (r) => r.from ?? r.depth, num: true });
+  if (!isStructure && has(rows, "to")) cols.push({ key: "to", label: "To", get: (r) => r.to, num: true });
+  cols.push({ key: "value", label: "Value", get: (r) => (r.value == null ? null : String(r.value)) });
   if (isStructure) {
     cols.push({ key: "dip", label: "Dip", get: (r) => r.dip }, { key: "azimuth", label: "Dip dir.", get: (r) => r.azimuth }, { key: "alpha", label: "α", get: (r) => r.alpha }, { key: "beta", label: "β", get: (r) => r.beta });
   } else {
     if (has(rows, "intensity")) cols.push({ key: "intensity", label: "Intensity", get: (r) => r.intensity });
     if (has(rows, "alpha")) cols.push({ key: "alpha", label: "α", get: (r) => r.alpha });
-    if (has(rows, "extra")) cols.push({ key: "extra", label: layerKey === "mnlgy" ? "%" : "extra", get: (r) => r.extra });
+    if (has(rows, "extra")) cols.push({ key: "extra", label: layerKey === "mnlgy" ? "%" : "Extra", get: (r) => r.extra });
   }
   if (has(rows, "description")) cols.push({ key: "description", label: "Description", get: (r) => r.description, wide: true });
   // TASKS.csv #3553 (Fireweed rehearsal, Macpass) — the columns the import kept (the density's method, low_recovery, comment) were searched but
