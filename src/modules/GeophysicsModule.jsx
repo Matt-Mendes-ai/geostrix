@@ -471,6 +471,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #3814 — the Magnetics / Gravity / Radiometrics panes list their own method's surveys; the others (IP clouds, a loop, a hole trace) are named apart, not presented as that method's
   const inMethodPane = methodHint === "mag" || methodHint === "grav" || methodHint === "rad";
   const ofPane = (sv) => SURVEY_METHODS[geophysSurveys[sv.key]?.method]?.group === methodHint;
+  const paneRasters = inMethodPane ? (rasters || []).filter((r) => SURVEY_METHODS[r.surveyMethod]?.group === methodHint) : []; // #5706: by group, so K, eTh and eU, RTP or free air grids have their card too
   const paneSurveys = inMethodPane ? surveyList.filter(ofPane) : surveyList, otherSurveys = inMethodPane ? surveyList.filter((sv) => !ofPane(sv)) : [];
   // TASKS.csv #3511 (of #3447) — a positions-only survey (an electrode list) has no measured value: the tools that read a survey's value (the legend, gridding, sampling along
   // the holes, the spatial analysis, the colour range) read these, not every survey's
@@ -2551,7 +2552,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           style={{ display: "none" }}
           onChange={(e) => { const f = e.target.files[0]; pickNow.current = {}; importFile(f); e.target.value = ""; }}
         />
-        {geoPane === "points" && (() => { const methodLoaded = !!methodHint && (rasters || []).some((r) => r.surveyMethod === methodHint);
+        {geoPane === "points" && (() => { const methodLoaded = paneRasters.length > 0;
           const projectCrs = project?.crsSet === false ? tr("not chosen yet") /* #2242 */ : crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}`;
           // #5706: line — under "Add survey", one short line that does not promise the project CRS for a file carrying its own
           const crsField = (line) => <SourceCrsField line={line}
@@ -2566,8 +2567,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           : methodHint === "grav" ? <TaskPaneHeader title="Gravity" helpId="gravity" />
             : methodHint === "rad" ? <TaskPaneHeader title="Radiometrics" helpId="radiometrics" />
               : <TaskPaneHeader title="Point survey (CSV / XYZ)" icon={RRadar} tone="data" />}
-        {methodHint && (rasters || []).filter((r) => r.surveyMethod === methodHint).map((r) => <SurveyCard key={r.id} raster={r} terrain={terrain} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} />)}
-        {methodHint && !(rasters || []).some((r) => r.surveyMethod === methodHint) /* #5706: said until that survey is in */ && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
+        {paneRasters.map((r) => <SurveyCard key={r.id} raster={r} terrain={terrain} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} />)}
+        {methodHint && !paneRasters.length /* #5706: said until that survey is in */ && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
           {methodHint === "mag" ? tr("Imported as magnetics (total field), or as its columns say.")
             : methodHint === "grav" ? tr("Imported as gravity (Bouguer anomaly), or as its column says.")
               : methodHint === "rad" ? tr("Imported as radiometrics: each K, eTh, eU or total-count column its own survey.")

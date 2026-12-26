@@ -338,6 +338,116 @@ function arrange(items, { frame, avoid, holes, solids, never, middle, lines, rea
 
 // how many of the holes' lines ([{ id, segs: [ax, ay, bx, by] }]), other than the box's own, a leader crosses
 const holesCrossed = (lines, own, line) => lines.reduce((n, l) => n + (l.id !== own && l.segs.some((s) => cross(s, line)) ? 1 : 0), 0);
+// the holes as a dozen chords each: enough to count crossings, and counted for every place tried
+const chords = (lines) => lines.map(([id, pts]) => {
+  const step = Math.ceil((pts.length - 1) / 12), few = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+  return { id, segs: few.slice(1).map((q, i) => [few[i][0], few[i][1], q[0], q[1]]) };
+});
+
+// how far [x, y] is from a segment
+const fromSegment = ([x, y], [ax, ay, bx, by]) => {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+};
+
+/**
+ * TASKS.csv #5789 — holes fanned from one pad: their boxes in one column beside them, in the order the holes cut, so no leader crosses another.
+ * items as placeBoxes; side 1: the column stands right of the drawing, -1: left; frame; ink: points the column stands clear of sideways;
+ * avoid: rectangles no box covers; keep: rectangles no leader runs through; cuts: every intercept drawn ([key, points]), no leader but its own
+ * runs over one. With than (another layout of the same items) and lines ([id, points],
+ * the holes), only where that one has a leader across two holes or two that cross, and the column's worst is better.
+ * -> Map key -> { x, y, lead, two }, or null: they do not all stand so within the frame's height.
+ */
+export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cuts = [], than = null, lines = [], squeeze = false, seen = null /* places already tried, shared between the runs of fillColumn */ }) {
+  if (!items.length || !ink.length) return null;
+  const edge = side * arrMax(ink.map(([x]) => side * x)) + side * 16;
+  if (side * (edge - (side > 0 ? frame.x + frame.w : frame.x)) > 0) return null;
+  const list = [...items].sort((a, b) => a.y - b.y || a.x - b.x), bottom = frame.y + frame.h;
+  const layout = (narrow) => {
+    const sized = list.map((it) => (narrow && it.two) || it);
+    const box = (i, y) => ({ x: side > 0 ? edge : edge - sized[i].w, y, w: sized[i].w, h: sized[i].h });
+    const clear = (i, y) => {
+      const b = box(i, y), it = list[i], line = [it.x, it.y, ...leadTo(b, it.x, it.y)];
+      return !avoid.some((u) => overlaps(b, u)) && !keep.some((u) => through(line, u)) && !cuts.some(([key, pts]) => key !== it.key && pts.some((p) => fromSegment(p, line) < 4));
+    };
+    const free = !seen ? clear : (i, y) => {
+      const at = `${list[i].key} ${y} ${sized[i].w} ${sized[i].h}`;
+      if (!seen.has(at)) seen.set(at, clear(i, y));
+      return seen.get(at);
+    };
+    // down from the top, each beside its interval; where that runs out of room, up from the bottom
+    const pass = (dir) => {
+      const ys = [];
+      let limit = dir > 0 ? frame.y : bottom;
+      for (let k = 0; k < list.length; k++) {
+        const i = dir > 0 ? k : list.length - 1 - k, { h } = sized[i], want = list[i].y - h / 2;
+        let y = dir > 0 ? Math.max(want, limit) : Math.max(Math.min(want, limit - h), Math.min(frame.y, limit - h));
+        while (y >= frame.y && y + h <= bottom && !free(i, y)) y += dir * 4;
+        if (y < frame.y || y + h > bottom) return null;
+        ys[i] = y;
+        limit = dir > 0 ? y + h + 8 : y - 8;
+      }
+      return ys;
+    };
+    // squeeze (when more are added to a column): beside its interval, then only those that run past the bottom, and what they push, moved up
+    const both = () => {
+      const ys = [];
+      for (let i = 0, limit = frame.y; i < list.length; i++) {
+        const { h } = sized[i];
+        let y = Math.max(list[i].y - h / 2, limit);
+        while (y < bottom && !free(i, y)) y += 4;
+        ys[i] = y; limit = y + h + 8;
+      }
+      for (let i = list.length - 1, limit = bottom; i >= 0; i--) {
+        const { h } = sized[i];
+        let y = Math.min(ys[i], limit - h);
+        while (y >= frame.y && !free(i, y)) y -= 4;
+        if (y < frame.y) return null;
+        ys[i] = y; limit = y - 8;
+      }
+      return ys;
+    };
+    const ys = pass(1) || pass(-1) || (squeeze && both());
+    if (!ys) return null;
+    const spots = list.map((it, i) => { const { x, y } = box(i, ys[i]); return { x, y, lead: leadTo(box(i, ys[i]), it.x, it.y), ...(narrow && it.two ? { two: true } : {}) }; });
+    const leads = spots.map((s, i) => [list[i].x, list[i].y, ...s.lead]);
+    if (leads.some((a, i) => leads.slice(i + 1).some((b) => cross(a, b)))) return null;
+    return new Map(list.map((it, i) => [it.key, spots[i]]));
+  };
+  // one line a result where the figure then grows by little or nothing
+  const width = arrMax(items.map((it) => it.w)), over = side > 0 ? edge + width - frame.x - frame.w : frame.x - edge + width;
+  const tall = items.some((it) => it.two); // without a two-line form the two are one layout
+  const got = !tall ? layout(false) : over <= 60 ? layout(false) || layout(true) : layout(true) || layout(false);
+  if (!got || !than) return got;
+  const paths = chords(lines), faults = (spots) => {
+    const leads = items.map((it) => [it.x, it.y, ...spots.get(it.key).lead]);
+    return { worst: arrMax(items.map((it, i) => holesCrossed(paths, it.id, leads[i]))), crossed: leads.some((a, i) => leads.slice(i + 1).some((b) => cross(a, b))) };
+  };
+  if (items.some((it) => !than.has(it.key))) return got;
+  const now = faults(than);
+  return now.crossed || (now.worst > 1 && faults(got).worst < now.worst) ? got : null;
+}
+
+// #5789 — a column filled: after `first`, every item of `more` that still has a place in it, in the order given. Returns the places (what has no
+// entry has no box); the entry "" says the title block has to leave the figure. opts as columnBoxes, with `block`, the title block's place, apart
+export function fillColumn(first, more, { block = [], avoid = [], ...opts }) {
+  return kept(`column${JSON.stringify([first, more, block, avoid, opts])}`, () => {
+    const run = (keep) => {
+      const column = { ...opts, keep, avoid: [...avoid, ...keep], squeeze: true, seen: new Map() };
+      let spots = columnBoxes(first, column), items = first, tall = first.reduce((t, b) => t + b.h + 8, -8);
+      for (const b of spots ? more : []) {
+        if (tall + b.h + 8 > opts.frame.h) continue;
+        const next = columnBoxes([...items, b], column);
+        if (next) { items = [...items, b]; spots = next; tall += b.h + 8; }
+      }
+      return spots;
+    };
+    const beside = run(block);
+    if (!block.length || beside?.size === first.length + more.length) return beside || new Map();
+    const below = run([]);
+    return below && below.size > (beside?.size || 0) ? below.set("", true) : beside || new Map();
+  });
+}
 
 // TASKS.csv #5714 — room for every box instead of results left out. On the section where each can stand with no hole, name or intercept under it;
 // else in a band above the section, or beside it where the section is taller than it is wide, one row or column more at a time. The section is not
@@ -350,11 +460,7 @@ export function roomBoxes(items, opts) {
 function roomSearch(items, { frame, avoid = [], taken = [], bodies = [], lines = [], marks = [], lift = 0, tall = false }) {
   const until = layoutStats.tried + CAP, reach = Math.max(FAR, Math.min(frame.w, frame.h) / 3);
   const holes = lines.flatMap(([, pts]) => densify(pts, 3));
-  // the holes as a dozen chords each: enough to count crossings, and counted for every place tried
-  const paths = lines.map(([id, pts]) => {
-    const step = Math.ceil((pts.length - 1) / 12), few = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
-    return { id, segs: few.slice(1).map((q, i) => [few[i][0], few[i][1], q[0], q[1]]) };
-  });
+  const paths = chords(lines);
   const put = (area, hard, all) => bestFirst(items, { frame: area, avoid, taken, bodies, hard, all, lines: paths, reach }, until);
   const lead = (spots, it) => [it.x, it.y, ...spots.get(it.key).lead];
   const onHole = (spots) => items.some((it) => {

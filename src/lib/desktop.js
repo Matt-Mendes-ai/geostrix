@@ -136,7 +136,12 @@ export async function openSectionWindow(payload) {
 // BroadcastChannel does the same job without needing window.opener (which "noopener"-style tabs may
 // not have, and which wouldn't survive a page reload anyway).
 const SNAPSHOT_CHANNEL = "geox-section-snapshot";
+// TASKS.csv #5723 — in a section window: the project its sections belong to (every one it holds: all close with the project). Each message carries its key, and
+// App.jsx refuses one from a project no longer shown.
+let sectionProject;
+export const setSectionProject = (key) => { sectionProject = key; };
 export async function sendSectionSnapshot(payload) {
+  payload = { ...payload, projectKey: sectionProject };
   if (d) return d.sendSectionSnapshot(payload);
   try { new BroadcastChannel(SNAPSHOT_CHANNEL).postMessage(payload); } catch (_) {}
   return { ok: true, fallback: true };
@@ -156,6 +161,7 @@ export function onSectionSnapshot(cb) {
 // way back into the main window's store.sections (see App.jsx's onSectionContacts listener).
 const CONTACTS_CHANNEL = "geox-section-contacts";
 export async function sendSectionContacts(payload) {
+  payload = { ...payload, projectKey: sectionProject }; // #5723
   if (d) return d.sendSectionContacts(payload);
   try { new BroadcastChannel(CONTACTS_CHANNEL).postMessage(payload); } catch (_) {}
   return { ok: true, fallback: true };
@@ -168,6 +174,23 @@ export function onSectionContacts(cb) {
     bc.addEventListener("message", h);
     return () => { bc.removeEventListener("message", h); bc.close(); };
   } catch (_) { return () => {}; }
+}
+// TASKS.csv #5723 — a planned hole or saved lines: the section window says "added" once the main window has answered; refused: its sentence. A
+// BroadcastChannel reaches both windows (see #1485). The section window keeps the clicks until then.
+const ANSWER_CHANNEL = "geox-section-answer";
+export function answerSection(ask, refused = null) { if (ask) { const bc = new BroadcastChannel(ANSWER_CHANNEL); bc.postMessage({ ask, refused }); bc.close(); } }
+// null: no answer in time, or the main window is gone. Asked again, the same thing keeps its number, so one that was only late is not taken twice.
+const unanswered = new Map();
+export function askSectionContacts(payload, waitMs = 10000) {
+  const what = JSON.stringify(payload), ask = unanswered.get(what) || `${Date.now()}_${Math.random()}`;
+  unanswered.set(what, ask);
+  return new Promise((done) => {
+    const bc = new BroadcastChannel(ANSWER_CHANNEL);
+    const end = (a) => { clearTimeout(t); bc.close(); if (a) unanswered.delete(what); done(a); };
+    const t = setTimeout(() => end(null), waitMs);
+    bc.onmessage = (e) => { if (e.data?.ask === ask) end(e.data); };
+    sendSectionContacts({ ...payload, ask }).then((r) => { if (r?.ok === false) end(null); }, () => end(null));
+  });
 }
 
 // TASKS.csv #33 — autosave / crash recovery. In Electron this writes a fixed userData-dir file with

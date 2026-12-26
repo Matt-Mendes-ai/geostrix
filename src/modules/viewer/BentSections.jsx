@@ -11,13 +11,15 @@ import { activateOnKey } from "../../lib/a11y.js";
 import { notice } from "../../lib/notices.js";
 import { t as tr } from "../../lib/i18n.js";
 
-export async function openBentSection(s, ctx, { unitM, rlOffset, quiet = false } = {}) {
+export async function openBentSection(s, ctx, { unitM, rlOffset, store, quiet = false }) {
+  const projectKey = store.getProjectToken().key; // #5723 — taken before the waits
   const [{ makeSectionPayload }, { buildBentPayload }, { lithoPatternMap, withSectionPatterns }, { withLithoMeanings }] = await Promise.all([
     import("./sectionPayload.js"), import("./bentSectionPayload.js"), import("../../lib/lithoPatterns.js"), import("../../lib/sectionLegend.js")]);
   const c = ctx();
   const out = buildBentPayload(makeSectionPayload, c, s, { ...(s.scope || {}), numberKeys: [...(s.labels?.numbers?.left || []), ...(s.labels?.numbers?.right || [])] });
   if (!out) return null;
-  const payload = { ...out, id: s.id, title: s.name, contacts: [], labels: s.labels || null, lithoUnits: [], section: { ...out.section, unitM }, rlOffset, ...(quiet ? { refreshOnly: true, ifOpen: true } : {}) };
+  const payload = { ...out, id: s.id, title: s.name, contacts: [], labels: s.labels || null, lithoUnits: [], section: { ...out.section, unitM }, rlOffset, ...(quiet ? { refreshOnly: true, ifOpen: true } : {}), projectKey };
+  if (!store.isSameProject({ key: projectKey })) return null;
   return openSectionWindow(withLithoMeanings(withSectionPatterns(payload, lithoPatternMap(c.layers.litho, (v) => c.effectiveLabel("litho", v), c.legendLitho))));
 }
 
@@ -25,9 +27,9 @@ export async function openBentSection(s, ctx, { unitM, rlOffset, quiet = false }
 const bentLine = () => tr("Bent line");
 
 export function BentSectionList({ ctx, unitM, rlOffset, askConfirm, askPrompt }) {
-  const { bentSections, setBentSections, project } = useStore();
+  const store = useStore(), { bentSections, setBentSections, project } = store;
   // a line in another CRS than the project's (lib/bentCrs.js): moved or marked; one marked is not drawn, it would be in the wrong place
-  const open = (s, quiet) => (s.crsOff || s.crsCheck ? null : openBentSection(s, ctx, { unitM: unitM(), rlOffset, quiet }));
+  const open = (s, quiet) => (s.crsOff || s.crsCheck ? null : openBentSection(s, ctx, { unitM: unitM(), rlOffset, store, quiet }));
   useEffect(() => {
     let live = true;
     settleBentCrs(bentSections, project?.epsg).then((next) => { if (live && next !== bentSections) setBentSections(next); });
@@ -67,7 +69,7 @@ export function BentSectionList({ ctx, unitM, rlOffset, askConfirm, askPrompt })
 
 // in the bar that shows while Draw section is on: start a bent line, finish it
 export function BentLineButtons({ points, setPoints, corridor, ctx, unitM, rlOffset, done, setNotices, liveGroup, origin }) {
-  const { bentSections, setBentSections, project } = useStore();
+  const store = useStore(), { bentSections, setBentSections, project } = store;
   // the legs clicked so far, dashed on the plan (the last one follows the pointer: viewer/sectionLive.js)
   useEffect(() => {
     const root = liveGroup.current?.parent;
@@ -86,7 +88,7 @@ export function BentLineButtons({ points, setPoints, corridor, ctx, unitM, rlOff
     setBentSections((p) => [...p, r.section]);
     if (r.short) setNotices((p) => [...p, notice("Legs too short.")]);
     done();
-    openBentSection(r.section, ctx, { unitM: unitM(), rlOffset });
+    openBentSection(r.section, ctx, { unitM: unitM(), rlOffset, store });
   };
   return <button data-btn-own="" type="button" data-bent-done="" className="gs-btn gs-btn--sm" style={{ marginLeft: 6 }} disabled={points.length < 3} onClick={finish}>{tr("Done")} ({points.length})</button>;
 }
