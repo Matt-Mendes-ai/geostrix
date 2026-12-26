@@ -14,12 +14,18 @@ const NOTE_ROOM = 8 * 14; // eight lines of the drawing's notes: what a column k
 const LOGO_H = 40, LOGO_W = 90;
 const LOOK_W = 190; // a section strip's middle column: the bar and the two lines under it need no more, the rest is the rock key's
 
-// -> { page, drawing: { x, y, w, h }, box: { x, y, w, h }, strip }
-export function sheetFrameRects(format) {
+const stripColumn = (width) => Math.floor((width - 4 * PAD) / 3); // a strip holds three columns: words, bar and arrow, key
+const nameDrop = (project, width) => (project && nameWidth(project, 18) <= width ? 28 : 50 /* two title lines */); // the figure's name under the title
+
+// -> { page, drawing: { x, y, w, h }, box: { x, y, w, h }, strip }. credit and project: the words a strip must hold
+export function sheetFrameRects(format, { credit = "", project = null } = {}) {
   const page = pagePx(format), strip = page.h > page.w;
   const inner = { x: FRAME_M, y: FRAME_M, w: page.w - 2 * FRAME_M, h: page.h - 2 * FRAME_M };
-  const drawing = strip ? { ...inner, h: inner.h - FRAME_GAP - FRAME_STRIP } : { ...inner, w: inner.w - FRAME_GAP - FRAME_SIDE };
-  const box = strip ? { x: inner.x, y: drawing.y + drawing.h + FRAME_GAP, w: inner.w, h: FRAME_STRIP } : { x: drawing.x + drawing.w + FRAME_GAP, y: inner.y, w: FRAME_SIDE, h: inner.h };
+  // #5802: a long credit ran up out of its column into the figure's name and the title: the strip is then taller, and the drawing that much
+  // shorter. 100: the page pieces between the title and the credit. fixedStrip: the layout of v0.2.44, which a sheet saved by it still has
+  const column = stripColumn(inner.w), tall = strip && credit && !format?.fixedStrip ? Math.max(FRAME_STRIP, nameDrop(project, column) + creditLines(credit, column) * LINE + 100) : FRAME_STRIP;
+  const drawing = strip ? { ...inner, h: inner.h - FRAME_GAP - tall } : { ...inner, w: inner.w - FRAME_GAP - FRAME_SIDE };
+  const box = strip ? { x: inner.x, y: drawing.y + drawing.h + FRAME_GAP, w: inner.w, h: tall } : { x: drawing.x + drawing.w + FRAME_GAP, y: inner.y, w: FRAME_SIDE, h: inner.h };
   return { page, drawing, box, strip };
 }
 
@@ -31,14 +37,14 @@ export const sheetDate = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getF
 // height unwrapped; north, scale: whether the drawing has them; more: further notes of moreLines lines (over the coordinate system in a column, under
 // the look in a strip). The words of an item never depend on the paper: a paper change only moves it. -> [element]
 export function sheetBoxElements({ format, credit = "", stamp = 0, figure, project = null, key = null, keyHeight = 0, notes = false, north = true, scale = true, logo = null, look = null, lookLines = 2, more = null, moreLines = 0 }) {
-  const { box, strip } = sheetFrameRects(format);
-  const column = strip ? Math.floor((box.w - 4 * PAD) / 3) : box.w - 2 * PAD; // a strip holds three columns: words, bar and arrow, key
+  const { box, strip } = sheetFrameRects(format, { credit, project });
+  const column = strip ? stripColumn(box.w) : box.w - 2 * PAD;
   const x = box.x + PAD, text = (id, y, words, fontSize, more = {}) => ({ id, type: "text", x, y: Math.round(y), w: column, fontSize, text: words, ...more });
   const creditH = creditLines(credit, column) * LINE, creditY = box.y + box.h - PAD - creditH, factsY = creditY - 3 * LINE - 4;
   const footY = factsY - (more && !strip ? moreLines * LINE : 0); // where the notes at the foot begin
   // #5705 — a logo the user has set (none: no place kept for one): over the title in a column, the box's top right corner in a strip
   const under = logo && !strip ? LOGO_H + 8 : 0, aside = logo && strip ? LOGO_W + 8 : 0;
-  const nameY = box.y + PAD + under + (project && nameWidth(project, 18) <= column ? 28 : 50 /* two title lines */);
+  const nameY = box.y + PAD + under + nameDrop(project, column);
   // #5798: in a strip a two-line title leaves no room between the two rules (the lower one stood over the upper): they are then one. Both items
   // stay on the page, so that a change of paper can part them again
   const upper = nameY + 22, lower = footY - 8 - upper < LINE ? upper : footY - 8;

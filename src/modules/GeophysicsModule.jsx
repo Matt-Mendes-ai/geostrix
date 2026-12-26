@@ -2567,7 +2567,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           : methodHint === "grav" ? <TaskPaneHeader title="Gravity" helpId="gravity" />
             : methodHint === "rad" ? <TaskPaneHeader title="Radiometrics" helpId="radiometrics" />
               : <TaskPaneHeader title="Point survey (CSV / XYZ)" icon={RRadar} tone="data" />}
-        {paneRasters.map((r) => <SurveyCard key={r.id} raster={r} terrain={terrain} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} />)}
+        {paneRasters.map((r) => <SurveyCard key={r.id} raster={r} surveys={geophysSurveys} terrain={terrain} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} />)}
         {methodHint && !paneRasters.length /* #5706: said until that survey is in */ && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
           {methodHint === "mag" ? tr("Imported as magnetics (total field), or as its columns say.")
             : methodHint === "grav" ? tr("Imported as gravity (Bouguer anomaly), or as its column says.")

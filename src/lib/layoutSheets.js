@@ -121,7 +121,7 @@ function roomForInset(fit, collars, traces, { w, h }) {
   return centreForInset({ points: paths, collars: shown.map((c) => [c.x, c.y]), names: shown.map((c) => String(c.hole_id ?? "")), w: Math.round(w), h: Math.round(h), ppm: pxPerMetre(fit.scale), centre: fit.centre, fontPx, gutter: 12 * fontPx * 0.55, maxLeader: (12 * 96) / 25.4 });
 }
 function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results, logo, projectName }) {
-  const { drawing } = sheetFrameRects(format), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
+  const { drawing } = sheetFrameRects(format, { credit, project: projectName }), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
   if (!fit) return null;
   const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: roomForInset(fit, collars, traces, drawing), ...planSettings(onlyChecked, layers, results) };
   const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", project: projectName, notes: true, logo, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
@@ -170,7 +170,7 @@ export const SHEET_WIDEN_MIN = 0.05; // #4612 — under 5 % of the frame spare, 
 // look direction, vertical exaggeration and rock key in the box. A picture narrower than the room is asked for again, wider (#4612).
 const FRAME_IN = 6; // the picture inside the drawing's frame
 function framedSection({ format, credit, source, presets, stamp, logo, projectName }) {
-  const { drawing } = sheetFrameRects(format), room = { w: drawing.w - 2 * FRAME_IN, h: drawing.h - 2 * FRAME_IN };
+  const { drawing } = sheetFrameRects(format, { credit, project: projectName }), room = { w: drawing.w - 2 * FRAME_IN, h: drawing.h - 2 * FRAME_IN };
   const drawn = sectionFigure(source, room.w, room.h, presets);
   if (drawn) return sheetAround({ format, credit, stamp, logo, projectName, drawing, widen: null, pic: { ...drawn, id: `image_${stamp}`, x: drawing.x + FRAME_IN, y: drawing.y + FRAME_IN, boundTo: undefined, sheetCopy: true, framed: 2 } });
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
@@ -290,18 +290,20 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
   const was = sheetLayout(sheet, { ...ctx, format: oldFormat, elements }), now = sheetLayout(sheet, { ...ctx, format: newFormat, elements });
   if (!was || !now) return { elements, refitted: 0 };
   const wasBy = new Map(was.map((e) => [e.id, e])), nowBy = new Map(now.map((e) => [e.id, e]));
+  // #5802: a portrait sheet saved by v0.2.44 has its foot strip at one height however long the credit: what still stands as laid then moves too
+  const fixed = oldFormat && sheetLayout(sheet, { ...ctx, format: { ...oldFormat, fixedStrip: true }, elements }), fixedBy = new Map((fixed || []).map((e) => [e.id, e]));
   let refitted = 0;
   const out = (elements || []).map((el) => {
     const w = wasBy.get(el?.id), n = nowBy.get(el?.id);
     // #5705: a framed page's arrow, bar and credit stand in its box, not where the starter page puts them: the sheet moves them itself
     // #5798: a sheet saved by v0.2.44 may still have its lower rule over the facts, above the upper one: it moves with the sheet too
     const crossed = /^sheetrule2_/.test(el?.id) && w ? { ...w, y: (wasBy.get(el.id.replace("sheetrule2", "sheetfacts"))?.y ?? NaN) - 8 } : null;
-    if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !(sameBox(el, w) || (crossed && sameBox(el, crossed)))) return el;
+    if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !(sameBox(el, w) || (crossed && sameBox(el, crossed)) || (fixedBy.has(el.id) && sameBox(el, fixedBy.get(el.id))))) return el;
     const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
     // #5705: the sheet's own section is drawn again for the new paper, looking and coloured as it was; dragged boxes are kept by size (#5797)
     const again = el.figure && n.figure ? sectionFigure(el, n.w, n.h, ctx.presets, { ...el.figureOpts, ...offsetsFor(el, n.w, n.h) }) : null;
     if (again) { if (Math.abs(el.figW - n.w) < 0.5 && Math.abs(el.figH - n.h) < 0.5 && Math.abs(el.x - n.x) < 0.5 && Math.abs(el.y - n.y) < 0.5) return el; refitted++; return { ...again, x: n.x, y: n.y }; }
-    if (el.type === "drillplan" && n.scale != null && sameFit(el, w)) { geo.scale = n.scale; geo.centre = n.centre; } // a scale the user chose stays: only the frame moves
+    if (el.type === "drillplan" && n.scale != null && (sameFit(el, w) || (fixedBy.has(el.id) && sameFit(el, fixedBy.get(el.id))))) { geo.scale = n.scale; geo.centre = n.centre; } // a scale the user chose stays: only the frame moves
     if (el.type === "legend" && el.legendCols === w.legendCols && n.legendCols !== w.legendCols) geo.legendCols = n.legendCols; // #5705: the new paper's columns, unless the user chose
     if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo)) && !("legendCols" in geo)) return el; // already there: no change, no new object
     refitted++;

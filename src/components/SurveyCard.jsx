@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
 import { confirmDestructive } from "../lib/confirmDestructive.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
+import { rasterMethodOf, filterBlockedBy } from "../lib/rasterMethod.js"; // #5802
 import { MoreMenu } from "./toolParts.jsx";
 import SurveyScale from "./SurveyScale.jsx";
 import RasterScene from "./RasterScene.jsx";
@@ -20,10 +21,11 @@ export function surveyWords(raster) {
   return { short, second: [from, cell].filter(Boolean).join(" · "), full: [name, source].filter(Boolean).join("\n") };
 }
 
-// the grids the Maps filter step takes (RasterModule's `filterable`)
-export const canFilter = (r) => !!r?.grid && !r.geochem && !r.terrainDerivative;
+// the grids the Maps filter step takes (RasterModule's `filterable`), less those no filter applies to: on a radiometric or EM grid every one is off
+// (#5802: the card's Filter… led to a greyed button). upward stands for them all: it is off only there
+export const canFilter = (r, surveys) => !!r?.grid && !r.geochem && !r.terrainDerivative && !filterBlockedBy("upward", rasterMethodOf(r, surveys));
 
-export default function SurveyCard({ raster: r, terrain, updateRaster, removeRaster, goToModule }) {
+export default function SurveyCard({ raster: r, surveys, terrain, updateRaster, removeRaster, goToModule }) {
   const { short, second, full } = surveyWords(r), shown = r.visible !== false, opacity = r.opacity ?? 0.85;
   const onTerrain = !!terrain && (r.drapeMode === "terrain" || r.drapeMode === "collars"), flat = r.drapeMode === "flat" || (r.drapeMode === "terrain" && !terrain);
   const eye = shown ? tr("Hide") : tr("Show");
@@ -50,7 +52,7 @@ export default function SurveyCard({ raster: r, terrain, updateRaster, removeRas
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
         <button data-btn-own="" type="button" className="gs-chip" aria-pressed={flat} onClick={() => updateRaster(r.id, { drapeMode: "flat" })}>{tr("Flat")}</button>
         <button data-btn-own="" type="button" className="gs-chip" aria-pressed={onTerrain} disabled={!terrain} title={terrain ? undefined : tr("Load a terrain first")} onClick={() => updateRaster(r.id, { drapeMode: "terrain" })}>{tr("On terrain")}</button>
-        {canFilter(r) && <button data-btn-own="" type="button" className="gs-chip" onClick={() => { goToModule("maps"); requestModuleAction("maps-filter-raster", { id: r.id }); }}>{tr("Filter…")}</button>}
+        {canFilter(r, surveys) && <button data-btn-own="" type="button" className="gs-chip" onClick={() => { goToModule("maps"); requestModuleAction("maps-filter-raster", { id: r.id }); }}>{tr("Filter…")}</button>}
       </div>
       <RasterScene raster={r} compact />
     </div>
