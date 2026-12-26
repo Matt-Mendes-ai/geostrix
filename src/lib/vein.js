@@ -198,6 +198,42 @@ function attitudeError(plane, cents, scatter) {
   return Math.atan2(scatter, Math.sqrt(n * Math.max(0, narrow))) * DEG;
 }
 
+// Closed solid: hangingwall sheet (outward = +N) + footwall sheet (reversed, outward = -N) + a rim
+// quad on every boundary edge, so the vein has a watertight volume. The rim is built from the edges
+// of the quad mesh that belong to exactly one face — the standard boundary-edge extraction.
+// TASKS.csv #5586 — also closes a vein ended on a fault (veinFaults.js), whose two sheets share their faces as these do.
+export function solidOf(hw, fw, faces) {
+  const edgeCount = new Map();
+  const key = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+  for (const f of faces) {
+    for (let k = 0; k < 3; k++) {
+      const a = f[k], b = f[(k + 1) % 3];
+      const kk = key(a, b);
+      const e = edgeCount.get(kk);
+      if (e) { e.n++; } else { edgeCount.set(kk, { n: 1, a, b }); }
+    }
+  }
+  const solidPos = [];
+  hw.forEach((p) => solidPos.push(p));
+  fw.forEach((p) => solidPos.push(p));
+  const off = hw.length;
+  const solidFaces = [];
+  faces.forEach((f) => solidFaces.push([f[0], f[1], f[2]]));
+  faces.forEach((f) => solidFaces.push([f[2] + off, f[1] + off, f[0] + off])); // reversed winding
+  // Rim winding: the hangingwall sheet's quads are wound CCW in (u,v), and U x V = N, so those faces
+  // already point outward (+N). A boundary edge a->b traversed in that winding runs counter-clockwise
+  // seen from +N, whose outward horizontal direction is (b-a) x N; the side wall therefore has to be
+  // wound a -> a' -> b' -> b (' = the footwall copy) to face outward too. The reverse (a -> b -> b')
+  // faces INWARD and makes the divergence-theorem volume come out wrong — caught in the harness, where
+  // the inward rim turned a 675,249 m3 solid into -225,083 m3.
+  edgeCount.forEach((e) => {
+    if (e.n !== 1) return;
+    solidFaces.push([e.a, e.a + off, e.b + off], [e.a, e.b + off, e.b]);
+  });
+
+  return { positions: solidPos, faces: solidFaces };
+}
+
 /**
  * Build a paired hangingwall/footwall vein model.
  *
@@ -437,36 +473,7 @@ export function buildVeinModel(intercepts, opts = {}) {
   }
   if (!faces.length) throw new Error(tr("The informed area is smaller than one grid cell — use a smaller cell size or a larger search radius."));
 
-  // Closed solid: hangingwall sheet (outward = +N) + footwall sheet (reversed, outward = -N) + a rim
-  // quad on every boundary edge, so the vein has a watertight volume. The rim is built from the edges
-  // of the quad mesh that belong to exactly one face — the standard boundary-edge extraction.
-  const edgeCount = new Map();
-  const key = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
-  for (const f of faces) {
-    for (let k = 0; k < 3; k++) {
-      const a = f[k], b = f[(k + 1) % 3];
-      const kk = key(a, b);
-      const e = edgeCount.get(kk);
-      if (e) { e.n++; } else { edgeCount.set(kk, { n: 1, a, b }); }
-    }
-  }
-  const solidPos = [];
-  hw.forEach((p) => solidPos.push(p));
-  fw.forEach((p) => solidPos.push(p));
-  const off = hw.length;
-  const solidFaces = [];
-  faces.forEach((f) => solidFaces.push([f[0], f[1], f[2]]));
-  faces.forEach((f) => solidFaces.push([f[2] + off, f[1] + off, f[0] + off])); // reversed winding
-  // Rim winding: the hangingwall sheet's quads are wound CCW in (u,v), and U x V = N, so those faces
-  // already point outward (+N). A boundary edge a->b traversed in that winding runs counter-clockwise
-  // seen from +N, whose outward horizontal direction is (b-a) x N; the side wall therefore has to be
-  // wound a -> a' -> b' -> b (' = the footwall copy) to face outward too. The reverse (a -> b -> b')
-  // faces INWARD and makes the divergence-theorem volume come out wrong — caught in the harness, where
-  // the inward rim turned a 675,249 m3 solid into -225,083 m3.
-  edgeCount.forEach((e) => {
-    if (e.n !== 1) return;
-    solidFaces.push([e.a, e.a + off, e.b + off], [e.a, e.b + off, e.b]);
-  });
+  const solid = solidOf(hw, fw, faces);
 
   // ---- Diagnostics ---------------------------------------------------------------------------
   // Residuals: how far the modelled hangingwall/footwall land from the contacts actually logged. This
@@ -538,7 +545,7 @@ export function buildVeinModel(intercepts, opts = {}) {
     hangingwall: { positions: hw, faces },
     footwall: { positions: fw, faces },
     midplane: { positions: mid, faces },
-    solid: { positions: solidPos, faces: solidFaces },
+    solid,
     thickness: {
       sampled,
       trueMin: arrMin(sampled), trueMax: arrMax(sampled),
