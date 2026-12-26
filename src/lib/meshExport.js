@@ -202,6 +202,8 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.anisotropy) out.push(anisotropyLine(q.anisotropy)); // #674
     if (q.searchEllipsoidM) out.push(`Search ellipsoid semi-axes along the trend: ${q.searchEllipsoidM.join(" x ")} m (the block model's ellipsoid for the same radius)`);
     if (q.searchPlanes?.some(Boolean)) out.push(`Search planes, one per drilled area: ${fieldText(q.searchPlanes)}`); // #5448 — these three were in the shell's record and not in its file
+    if (q.reachLimit?.fromCompositesAtCutoffM > 0) out.push(`Kept within ${q.reachLimit.fromCompositesAtCutoffM} m of the composites at the cut-off (hole spacing ${q.reachLimit.holeSpacingM} m), in the ${q.reachLimit.areas} drilled area(s) with no search plane`); // #5852
+    if (q.bodiesRemoved?.bodies) out.push(`Bodies removed for holding no composite at the cut-off: ${q.bodiesRemoved.bodies} (${q.bodiesRemoved.volumeM3} m3)`); // #5852
     if (q.variogram) out.push(`Variogram: ${fieldText(q.variogram)}`);
     if (q.truncatedBy?.length) out.push(`Cut after it was made by: ${q.truncatedBy.map((c) => c?.cutter).filter(Boolean).join(", ") || "another surface"}`);
     if (has(q.meanGradeInShell)) out.push(`${env && !tightToo ? "Mean grade of the composites inside the shell" : "Mean interpolated grade inside the shell"}: ${q.meanGradeInShell.toFixed(3)}${pc(q.unit, (u) => ` ${u}`) || ""} (not a resource grade)`);

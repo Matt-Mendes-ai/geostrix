@@ -17801,5 +17801,8 @@
   "Not settled by the holes: {list}.": "Los sondajes no lo resuelven: {list}.",
   "{n} unit": "{n} unidad",
   "{n} units": "{n} unidades",
-  "drawn contacts": "contactos dibujados"
+  "drawn contacts": "contactos dibujados",
+  "\"{label}\" is kept within {r} m of its composites at the cut-off.": "\"{label}\" se mantiene a menos de {r} m de sus compuestos en la ley de corte.",
+  "\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).": "\"{label}\": cuerpos quitados por no contener ningún compuesto en la ley de corte: {k} ({v} m³).",
+  "Cells {c} m: the holes are {s} m apart.": "Celdas de {c} m: los sondajes están a {s} m entre sí."
 }

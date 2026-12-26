@@ -21,7 +21,7 @@ import { samplesInsideShell } from "../shellSupport.js";
 import { farFromSamples } from "../haloSupport.js";
 import { gridShape } from "../blockReach.js";
 import { reachCutField } from "./shellPlane.js"; // TASKS.csv #3655
-import { holeRuns, bodyHoles, trimOneHoleBodies } from "./shellBodies.js"; // TASKS.csv #3785; trimOneHoleBodies: #3876
+import { holeRuns, bodyHoles, trimOneHoleBodies, dropEmptyBodies } from "./shellBodies.js"; // TASKS.csv #3785; trimOneHoleBodies: #3876; dropEmptyBodies: #5852
 import { cleanField, coarsenFactor, coarsenField, taubinSmooth } from "./shellEnvelope.js"; // TASKS.csv #3673
 import { meshInsideMask, meshInsideTester, signedDistance, priorField, blendWithPrior, updateReport } from "./domainUpdate.js"; // TASKS.csv #3673 phase 2
 
@@ -51,8 +51,11 @@ export function shellPost(grid, post) {
   // #3673 — the envelope's clean-up (parts dropped, voids filled) after the ground cut, before the surface
   const cleaned = env?.clean ? cleanField(cut.values, grid, iso, env.clean) : null;
   // TASKS.csv #3876 (#3785) — a Tight shell's bodies that one hole holds kept within post.bodies.oneHoleReachM of the composites at the cut-off
-  const trim = !env && post.bodies?.oneHoleReachM > 0 ? trimOneHoleBodies(cleaned ? cleaned.values : cut.values, grid, iso, post.bodies.atPoints, post.bodies.oneHoleReachM) : null;
-  const field = trim ? trim.values : cleaned ? cleaned.values : cut.values;
+  // TASKS.csv #5852 — a body with no composite at the cut-off is removed (post.bodies.dropEmpty), and so is a piece the trim cut loose
+  const empty = !env && post.bodies?.dropEmpty ? dropEmptyBodies(cut.values, grid, iso, post.bodies.atPoints) : null, whole = empty ? empty.values : cleaned ? cleaned.values : cut.values;
+  const trim = !env && post.bodies?.oneHoleReachM > 0 ? trimOneHoleBodies(whole, grid, iso, post.bodies.atPoints, post.bodies.oneHoleReachM) : null;
+  const loose = empty && trim?.nodes ? dropEmptyBodies(trim.values, grid, iso, post.bodies.atPoints) : null;
+  const field = loose ? loose.values : trim ? trim.values : whole;
   const noData = post.closeOutside ? "outside" : "skip";
   const inside = post.keepCells ? insideCells(field, base, iso) : null; // #3932 batch 3
   let mc = marchingCubes(field, nx, ny, nz, iso, { origin, spacing: cellSize, noData });
@@ -73,7 +76,7 @@ export function shellPost(grid, post) {
   const far = post.farPoints && post.farDist > 0 ? farFromSamples(field, nx, ny, nz, origin, cellSize, iso, post.farPoints, post.farDist, {}) : null;
   // TASKS.csv #3785 — the runs along the holes, the bodies held by one hole, and the share far from the composites AT the cut-off
   const B = post.bodies;
-  const bodies = B ? { trim: trim ? { nodes: trim.nodes, bodies: trim.bodies } : null, runs: holeRuns(B.runPoints, grid, field, iso, B.cutoff), parts: bodyHoles(field, grid, iso, B.atPoints), farAt: B.farDist > 0 && B.atPoints?.length ? farFromSamples(field, nx, ny, nz, origin, cellSize, iso, B.atPoints, B.farDist, {}) : null } : null;
+  const bodies = B ? { trim: trim ? { nodes: trim.nodes, bodies: trim.bodies } : null, ...(empty ? { removed: { bodies: empty.bodies, nodes: empty.nodes + (loose?.nodes || 0) } } : {}), runs: holeRuns(B.runPoints, grid, field, iso, B.cutoff), parts: bodyHoles(field, grid, iso, B.atPoints), farAt: B.farDist > 0 && B.atPoints?.length ? farFromSamples(field, nx, ny, nz, origin, cellSize, iso, B.atPoints, B.farDist, {}) : null } : null;
   const { sum, n } = sumInsideShell(base, field, iso);
   // #3673 phase 2 — what changed, against the old domain
   let update = null;

@@ -17801,5 +17801,8 @@
   "Not settled by the holes: {list}.": "Os furos não resolvem: {list}.",
   "{n} unit": "{n} unidade",
   "{n} units": "{n} unidades",
-  "drawn contacts": "contatos desenhados"
+  "drawn contacts": "contatos desenhados",
+  "\"{label}\" is kept within {r} m of its composites at the cut-off.": "\"{label}\" fica a no máximo {r} m dos seus compostos no teor de corte.",
+  "\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).": "\"{label}\": corpos removidos por não conterem nenhum composto no teor de corte: {k} ({v} m³).",
+  "Cells {c} m: the holes are {s} m apart.": "Células de {c} m: os furos estão a {s} m uns dos outros."
 }

@@ -17801,5 +17801,8 @@
   "Not settled by the holes: {list}.": "لا تحسمها الثقوب: {list}.",
   "{n} unit": "{n} وحدة",
   "{n} units": "{n} وحدات",
-  "drawn contacts": "التماسات المرسومة"
+  "drawn contacts": "التماسات المرسومة",
+  "\"{label}\" is kept within {r} m of its composites at the cut-off.": "يبقى \"{label}\" ضمن {r} م من مركباته عند حد القطع.",
+  "\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).": "\"{label}\": أجسام أُزيلت لأنها لا تحوي أي مركب عند حد القطع: {k} ({v} م³).",
+  "Cells {c} m: the holes are {s} m apart.": "خلايا {c} م: المسافة بين الثقوب {s} م."
 }

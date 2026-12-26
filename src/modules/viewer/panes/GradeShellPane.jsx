@@ -51,7 +51,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
     enabled: toolPane === "shell" && cutOn && !numericBusy && shellSymbols.includes(pvSym) && !findNumericSource(numericSymbol, { layers, customLayers: customLayersAll }),
     symbol: pvSym, unit: pvElementUnits[pvSym] || "ppm", elementUnits: pvElementUnits, assays: shellAreaAssays, includeQAQC: numericIncludeQAQC, collars, survey, desurveyMethod,
     useComposites: numericUseComposites, compositeLength: numericCompositeLength, minCoverage: numericMinCoverage, capValue: numericCapValue,
-    searchRadius: numericSearchRadius, cellSize: numericCellSize, padding: numericPadding, method: numericMethod, cutoff: numericCutoff, draft: draft.current, groupRef: implicitGroupRef, originRef,
+    searchRadius: numericSearchRadius, cellSize: numericCellSize, padding: numericPadding, method: numericMethod, minHoles: numericMinHoles, closeShell: numericCloseShell, planeSearch: shellPlaneSearch, cutoff: numericCutoff, draft: draft.current, groupRef: implicitGroupRef, originRef,
   };
   return (<>
 {toolPane === "shell" && (<>

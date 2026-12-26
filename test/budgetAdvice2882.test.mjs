@@ -8,7 +8,7 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 test("wiring: the run hands the advice to the pane; the pane's button sets that budget and the default cell; keys", () => {
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   // #3651 — with the cell the run used (ranAt) beside the advice
-  assert.match(r, /if \(budgetAdvice\?\.budget \|\| cellRefit\) setNumericBudgetHint\?\.\(\{ \.\.\.\(budgetAdvice\?\.budget \? \{ advice: true, budget: budgetAdvice\.budget, cell: NUMERIC_CELL_DEFAULT \} : \{\}\),/);
+  assert.match(r, /if \(budgetAdvice\?\.budget \|\| \(cellRefit && !cellBySpacing\)\) setNumericBudgetHint\?\.\(\{ \.\.\.\(budgetAdvice\?\.budget \? \{ advice: true, budget: budgetAdvice\.budget, cell: NUMERIC_CELL_DEFAULT \} : \{\}\),/);
   // after the advice is worked out, and after the run's own 'within budget' reset (which runs before the worker)
   const at = r.indexOf("setNumericBudgetHint?.({ ...(budgetAdvice?.budget ? { advice: true"); // #3651
   assert.ok(at > r.indexOf("const budgetAdvice = shellBudgetAdvice("));

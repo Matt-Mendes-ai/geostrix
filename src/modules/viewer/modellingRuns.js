@@ -3166,7 +3166,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const blocksOf = (c) => gridBoxes.reduce((s, b) => s + boxBlocks(b.bounds, c), 0); // #3580 (a): over the drilled clusters' boxes (gridBoxes, below)
         const fitOf = (budget, from) => { let c = Math.max(0.5, from); while (blocksOf(c) > budget && c < 1e5) c = Math.ceil((c * 1.02) * 2) / 2; return c; }; // cellToFit per axis
         let cellRefit = false; // #2063 — the budget chose the cell: a smaller one is not on offer
-        let neededAtDefault = null; // #2223 — the blocks the default cell would have needed
+        let wantCell = NUMERIC_CELL_DEFAULT, neededAtDefault = null; // #2223 — the blocks the default cell would have needed
         // TASKS.csv #292 — the search radius is never allowed to be unbounded any more. An unlimited
         // search made every sample a candidate for every cell: measured at 62,500 cells x 5,000 points
         // that is 81 s of blocked main thread (250 s at the MAX_BLOCKS cap), versus 0.2 s with a real
@@ -3206,6 +3206,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #5521 — a body thinner than two of these cells (lib/viewer/thinBodyCells.js): the untouched default runs at the cells its thickness asks
         // for, within the budget; cells the user chose stay, and the Result step offers those
         const gsSampleSpacing = (await import("../../lib/sampleSpacing.js")).sampleSpacing(points)?.medianM; // #3654 (4), below
+        // TASKS.csv #5852 — the untouched default cell is no coarser than the hole spacing (50 m cells over holes 25 m apart held no detail between them)
+        const reachLib = await import("../../lib/viewer/shellReach.js"), cellBySpacing = numericCellSize === NUMERIC_CELL_DEFAULT && reachLib.defaultCellFor(cs, gsSampleSpacing) < cs;
+        if (cellBySpacing) { cs = reachLib.defaultCellFor(cs, gsSampleSpacing); gridBoxes = boxesAt(cs); }
         let thinCells = null, thinRan = false;
         if (!envelopeMode) {
           const czSet = cz, tl = await import("../../lib/viewer/thinBodyCells.js"), byTrend = anisotropy.enabled && !anisotropy.flat; // byTrend: #5544, one cube in the trend's frame
@@ -3224,12 +3227,13 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           // #3922 — the grade boxes' margin holds a cell: rebuilt at the new cell, and refitted again if they grew past the budget
           for (let k = 0; k < 4; k++) { gridBoxes = boxesAt(fit); if (blocksOf(fit) <= blockBudget) break; fit = fitOf(blockBudget, fit); }
           // built here, not inside the updater: that runs later, after cs and blocksNeeded are reassigned below
-          const fitNotice = { ...(numericCellSize === cellFromData && cellFromData !== NUMERIC_CELL_DEFAULT
+          const fitNotice = { ...(cellBySpacing || (numericCellSize === cellFromData && cellFromData !== NUMERIC_CELL_DEFAULT)
             ? notice("Cell size set to {fit} m: at the {cs} m read from your drilling this extent needs {n} blocks, over the {budget}-block budget. A finer cell needs a larger block budget in the Grade shell pane.", { fit, cs, n: blocksNeeded.toLocaleString(), budget: blockBudget.toLocaleString() })
             : notice("Cell size set to {fit} m: at the default {cs} m this extent needs {n} blocks, over the {budget}-block budget. A finer cell needs a larger block budget in the Grade shell pane.", { fit, cs, n: blocksNeeded.toLocaleString(), budget: blockBudget.toLocaleString() })), level: "info" };
           jobNotices((p) => [...p, fitNotice]);
           // TASKS.csv #3651 — the box keeps the default: a run at the refitted cell is said beside it (numericBudgetHint.ranAt), so a larger budget
           // picked afterwards gives smaller cells by itself (the 27.5 m refit stayed in the box and a 5,000,000 budget then still ran at 27.5 m)
+          wantCell = cs; // #5852: the default, or the hole spacing's cell
           neededAtDefault = blocksNeeded; // #2223
           cs = fit; blocksNeeded = blocksOf(cs); cellRefit = true;
         }
@@ -3288,11 +3292,17 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #3876 (#3785) — a body only one hole's composites at the cut-off hold is kept within half the hole spacing of them (the distance at
         // which a neighbouring hole takes over), never under 1.5 cells (its own node stays) nor beyond the search; the worker path only (no warp)
         const oneHoleReach = workerPost && gsSpacing > 0 ? Math.round(Math.min(searchInGrid, Math.max(gsSpacing / 2, 1.5 * ((g) => Math.max(g.dx, g.dy, g.dz))(cellOf(cs))))) : 0;
+        // TASKS.csv #5852 — an area with no plane (the drilling's own shape, too few composites, a structural trend, a flat search, a log) is kept within one hole
+        // spacing of its composites at the cut-off, never under 1.5 cells (lib/viewer/shellReach.js); an envelope has its own ranges
+        const gsReach = reachLib.shellReachM(gsSpacing, anisotropy.enabled && !anisotropy.flat ? cs / Math.min(gsScl.major, gsScl.semiMajor, gsScl.minor) : Math.max(cs, cz ?? cs));
+        const gsLimited = gsReach > 0 && gsReach < effectiveRadius && planes.some((pl, bi) => !pl && !envBox[bi]); // said and recorded when the search is the wider
+        const reachOf = (bi) => { if (envBox[bi]) return null; const pts = atOfBox(bi).map((q) => ({ x: q.x, y: q.y, z: q.z })), pl = planes[bi];
+          return pl ? { points: pts, basis: pl.basis, scales: pl.scales, limM: pl.majorM * pl.reachShare } : reachLib.sphereReach(pts, gsReach, anisotropy.enabled ? { basis: gsBasis, scales: gsScl } : null); };
         for (let bi = 0, before = 0; bi < gridBoxes.length; before += boxN[bi], bi++) {
         const post = workerPost ? { keepCells: true /* #3932 batch 3: the shell's cells, for add_grade_shell_blocks */, iso: envBox[bi] ? envIso : numericCutoff, closeOutside: envBox[bi] ? true /* #3673: an envelope is closed */ : !!numericCloseShell, ground: gsGround ? await shellPostLib.groundColumns(gsGroundAt, gridBoxes[bi].bounds, cellOf(cs)) : null,
           inShellPoints: envBox[bi] ? atOfBox(bi).map((q) => ({ x: q.x, y: q.y, z: q.z, value: 1 })) : gridBoxes[bi].idx.map((k) => gridPoints[k]).filter((q) => q.value >= numericCutoff), farPoints: gsSpacing > 0 ? points : null, farDist: gsSpacing, // #3580 (b)
-          bodies: { runPoints: boxAll(bi).map((q) => ({ x: q.x, y: q.y, z: q.z, value: q.value, hole_id: q.hole_id, from: q.from, to: q.to })), atPoints: atOfBox(bi).map((q) => ({ x: q.x, y: q.y, z: q.z, hole_id: q.hole_id })), cutoff: numericCutoff, farDist: gsSpacing, oneHoleReachM: oneHoleReach }, // #3785; oneHoleReachM: #3876
-          reach: planes[bi] ? { points: gridBoxes[bi].idx.map((k) => gridPoints[k]).filter((q) => q.value >= numericCutoff).map((q) => ({ x: q.x, y: q.y, z: q.z })), basis: planes[bi].basis, scales: planes[bi].scales, limM: planes[bi].majorM * planes[bi].reachShare } : null, // #3655
+          bodies: { runPoints: boxAll(bi).map((q) => ({ x: q.x, y: q.y, z: q.z, value: q.value, hole_id: q.hole_id, from: q.from, to: q.to })), atPoints: atOfBox(bi).map((q) => ({ x: q.x, y: q.y, z: q.z, hole_id: q.hole_id })), cutoff: numericCutoff, farDist: gsSpacing, dropEmpty: true, oneHoleReachM: oneHoleReach }, // #3785; oneHoleReachM: #3876; dropEmpty: #5852
+          reach: reachOf(bi), // #3655; #5852
           ...(envBox[bi] ? { envelope: { clean: { keepPoints: atOfBox(bi).map((q) => ({ x: q.x, y: q.y, z: q.z, hole_id: q.hole_id })) }, targetTriangles: envLib.ENVELOPE_TARGET_TRIANGLES, smooth: { iterations: 10 },
             gradePoints: gridBoxes[bi].idx.map((k) => { const q = gridPoints[k]; return { x: q.x, y: q.y, z: q.z, value: q.value, length: q.length }; }), cutoff: numericCutoff } } : {}) } : null; // #3673
         const g = await runEstimation("dense", envBox[bi] ? indPoints : estPoints, { // #3673: an envelope area's indicators
@@ -3338,7 +3348,12 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const gsRealOf = anisotropy.enabled ? ((u) => (q) => anisoWarpPoint(q, gsCenter, gsBasis, u))(invScales(gsScl)) : null;
         // #3580 (a) — each box cut on its own; gsCap.capped: over all of them. #3580 (b): done in the worker when g.post came back
         const posts = grids.map((g) => g.post || null), viaWorker = posts.every(Boolean);
-        const gsCaps = viaWorker ? null : grids.map((g) => groundCappedGrid(g, numericCutoff, gsGroundAt, gsRealOf)); // these grids are in world coordinates
+        // #5852 — the window's path (a trend, a log) takes the same limit and drops the same bodies
+        const [{ reachCutField }, { dropEmptyBodies }] = viaWorker ? [{}, {}] : await Promise.all([import("../../lib/viewer/shellPlane.js"), import("../../lib/viewer/shellBodies.js")]);
+        const within = viaWorker ? null : grids.map((g, gi) => { const lim = reachOf(gi); return lim ? { ...g, values: reachCutField(g.values, g, numericCutoff, lim).values } : g; });
+        const gsCaps = viaWorker ? null : within.map((g) => groundCappedGrid(g, numericCutoff, gsGroundAt, gsRealOf)); // these grids are in world coordinates
+        gsCaps?.forEach((c, gi) => { c.removed = dropEmptyBodies(c.values, grids[gi], numericCutoff, atOfBox(gi)); c.values = c.removed.values; });
+        const gsRemoved = grids.reduce((t, g, gi) => { const r = viaWorker ? posts[gi].bodies?.removed : gsCaps[gi].removed; if (r) { t.bodies += r.bodies; t.volumeM3 += r.nodes * g.cellSize.dx * g.cellSize.dy * g.cellSize.dz; } return t; }, { bodies: 0, volumeM3: 0 });
         const gsCap = { capped: viaWorker ? posts.reduce((t, q) => t + q.capped, 0) : gsCaps.reduce((t, c) => t + c.capped, 0) };
         if (gsLift?.lifted) setNotices((p) => [...p, notice("The collar surface ran below {n} of the samples \"{label}\" was built from (rock the holes went through, in steep ground between collars): the cut was raised over them, so they stay in it. A terrain (Maps > Terrain) gives the real ground.", { n: gsLift.lifted.toLocaleString(), label })]);
         if (gsCap.capped && gsGround?.kind === "collars") setNotices((p) => [...p, notice("No terrain loaded: \"{label}\" is cut at the ground interpolated between {n} collars. Load one in Maps > Terrain.", { label, n: gsG.collars })]); // #2634
@@ -3355,11 +3370,11 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const facts = " " + tr("{above} composite(s) are at or above the cut-off; {e} grid cell(s) were estimated, the highest at {hi} {unit}.", { above, e: gridSum.estimated.toLocaleString(), hi: Number.isFinite(hi) ? +hi.toPrecision(3) : "—", unit: unitL });
           // #2063 — cells above the cutoff with no estimated neighbour: the surface has nothing to close against (Woodjam: 36 cells, the highest 8,330 ppm)
           const isolated = hi >= numericCutoff && !numericCloseShell;
-          const advice = " " + (isolated ? tr("The cells at or above the cut-off have no estimated neighbours to close a surface against: tick \"Close at the search radius\" (its volume is then an assumption), widen the search{v}.", { v: mh > 1 ? tr(", or lower Min holes from {k} to 1", { k: mh }) : "" })
+          const advice = " " + (isolated && !gsRemoved.bodies /* #5852: a body with none of the composites was removed; smaller cells hold them */ ? tr("The cells at or above the cut-off have no estimated neighbours to close a surface against: tick \"Close at the search radius\" (its volume is then an assumption), widen the search{v}.", { v: mh > 1 ? tr(", or lower Min holes from {k} to 1", { k: mh }) : "" })
             : mh > 1
             ? tr("Try Min holes 1 (one hole's grade, flagged in the result) or a wider search: with Min holes {k} a cell needs {k} holes within {r} m, so blocks around widely spaced high composites go unestimated.", { k: mh, r })
             : cellRefit ? tr("Try a lower cut-off or a larger search radius.") : tr("Try a lower cut-off, a larger search radius, or a smaller cell size."));
-          throw new Error((isolated ? tr("No {symbol} shell at {numericCutoff} {unit}: the grid has no surface to extract.", { symbol, numericCutoff, unit: unitL }) : tr("The interpolated {symbol} grid never crosses {numericCutoff} {unit} — no shell to extract.", { symbol, numericCutoff, unit: unitL })) + facts + advice);
+          throw new Error((gsRemoved.bodies || isolated ? tr("No {symbol} shell at {numericCutoff} {unit}: the grid has no surface to extract.", { symbol, numericCutoff, unit: unitL }) : tr("The interpolated {symbol} grid never crosses {numericCutoff} {unit} — no shell to extract.", { symbol, numericCutoff, unit: unitL })) + facts + advice);
         }
         // TASKS.csv #1735 (review #1645, Copley) — are the composites at/above the cutoff INSIDE the shell built to show them? With
         // Min holes 2 on holes 100-1,350 m apart, the blocks round the only Cu intercept had one hole and were not estimated, so
@@ -3505,6 +3520,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
             compositesInside: envGrades ? { n: envGrades.n, medianGrade: envGrades.median, shareAtCutoff: envGrades.n ? +(envGrades.atCut / envGrades.n).toFixed(3) : null } : null } } : {}),
           // TASKS.csv #3655 — the plane each drilled area was searched along (null: the sphere), and the reach the shell was kept within
           ...(planes.some(Boolean) ? { searchPlanes: planes.map((pl) => (pl ? { dip: +pl.trend.dip.toFixed(1), dipAzimuth: +pl.trend.dipAzimuth.toFixed(1), pitch: pl.trend.pitch, ratios: pl.trend.ratios, ellipsoidM: pl.axesM, reachM: pl.reachM, composites: pl.n, holes: pl.holes } : null)), searchPlaneNote: "an ellipsoid along the plane of each area's composites at the cut-off, with the volume of the searchRadiusM sphere; the shell kept within reachM of those composites" } : {}),
+          // TASKS.csv #5852 — the limit of the areas with no plane, and the bodies removed for holding no composite at the cut-off
+          ...(gsLimited ? { reachLimit: { fromCompositesAtCutoffM: +gsReach.toFixed(1), holeSpacingM: +gsSpacing.toFixed(1), areas: planes.filter((pl, bi) => !pl && !envBox[bi]).length } } : {}),
+          ...(gsRemoved.bodies ? { bodiesRemoved: { bodies: gsRemoved.bodies, volumeM3: roundVolume(gsRemoved.volumeM3), why: "no composite at the cut-off in them" } } : {}),
           domain: gradeDomain ? gradeDomain.name : null,
           modelArea: inArea ? `holes checked in the Holes list (${area.checked} of ${area.all})` : "whole property", // #2059
           samplePoints: points.length, cellsEstimated: gridSum.estimated, ...(gsVariogram ? { variogram: gsVariogram } : {}), // #709; #935 — range in m along the trend
@@ -3556,6 +3574,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           if (used.length) { const pl = used[0].pl, more = used.length - 1, sphere = planes.filter((q, bi) => !q && !envBox[bi] && !planes0[bi]?.drilling?.drilling && gridBoxes[bi].idx.some((k) => gridPoints[k].value >= numericCutoff)).length; // areas with composites at the cut-off but no plane (#3782: the drilling's planes are said apart)
             setNotices((p) => [...p, notice("\"{label}\" was searched along the plane of its {n} composites at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes): an ellipsoid of {a} × {b} × {c} m, the volume of the {r} m search, and the shell is kept within {ra} × {rb} × {rc} m of them.{more}{sphere} Choose Tight in the Grade shell pane for the sphere.", { label, n: pl.n, cutoff: numericCutoff, unit: unitL, dip: Math.round(pl.trend.dip), dir: Math.round(pl.trend.dipAzimuth), holes: pl.holes, a: pl.axesM[0], b: pl.axesM[1], c: pl.axesM[2], r: numericSearchRadius, ra: pl.reachM[0], rb: pl.reachM[1], rc: pl.reachM[2], more: more ? " " + tr(more === 1 ? "One other drilled area had a plane of its own." : "{k} other drilled areas had planes of their own.", { k: more }) : "", sphere: sphere ? " " + tr(sphere === 1 ? "One area with too few composites at the cut-off for a plane kept the sphere." : "{k} areas with too few composites at the cut-off for a plane kept the sphere.", { k: sphere }) : "" })]);
           } }
+        // TASKS.csv #5852 — the reach limit and the bodies removed, said
+        if (gsLimited) setNotices((p) => [...p, { ...notice("\"{label}\" is kept within {r} m of its composites at the cut-off.", { label, r: Math.round(gsReach) }), level: "info" }]);
+        if (gsRemoved.bodies) setNotices((p) => [...p, { ...notice("\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).", { label, k: gsRemoved.bodies.toLocaleString(), v: fig(roundVolume(gsRemoved.volumeM3).toLocaleString()) }), level: "info" }]);
         // TASKS.csv #3782 — the areas whose plane was the shape of the drilling (the largest said, the others counted), and the largest kept plane's test
         { const rej = gridBoxes.map((b, bi) => (planes0[bi]?.drilling?.drilling ? planes0[bi] : envSearch0?.[bi]?.drilling?.drilling ? envSearch0[bi] : null)).filter(Boolean).sort((x, y) => y.n - x.n);
           const dv = (d) => ({ all: d.all.n.toLocaleString(), adip: Math.round(d.all.dip), adir: Math.round(d.all.dipAzimuth), ang: Math.round(d.angleDeg), draw: Math.round(d.drawDeg), k: d.within, h: d.holes });
@@ -3573,10 +3594,11 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         if (budgetAdvice) setNotices((p) => [...p, { ...notice(budgetAdvice.budget
           ? "Only {p}% of the grid lies within the search radius of a sample, but the iso-surface needs every node of the box, so the block budget counts the empty part too (Estimation counts only reachable blocks). A {b}-block budget ({cost}) keeps the default {cs} m cells here."
           : "Only {p}% of the grid lies within the search radius of a sample, but the iso-surface needs every node of the box, so the block budget counts the empty part too (Estimation counts only reachable blocks). The default {cs} m cells need {n} blocks here, over the largest budget.",
-        { p: sharePct(budgetAdvice.pct), b: budgetAdvice.budget?.toLocaleString(), cost: budgetAdvice.budget ? tr(gradeShellBudgetNote(budgetAdvice.budget)) : "", cs: NUMERIC_CELL_DEFAULT, n: budgetAdvice.needed.toLocaleString() }), level: "info" }]);
+        { p: sharePct(budgetAdvice.pct), b: budgetAdvice.budget?.toLocaleString(), cost: budgetAdvice.budget ? tr(gradeShellBudgetNote(budgetAdvice.budget)) : "", cs: wantCell, n: budgetAdvice.needed.toLocaleString() }), level: "info" }]);
         // TASKS.csv #2882 — the advice offered in the pane too, as a button (the over-budget hint's way, #625): that budget and the default cell
+        if (cellBySpacing && !thinRan && !cellRefit) setNotices((p) => [...p, { ...notice("Cells {c} m: the holes are {s} m apart.", { c: cs, s: Math.round(gsSampleSpacing) }), level: "info" }]); // #5852
         if (thinRan) { setNotices((p) => [...p, { ...notice("Cells {c} m: the body above the cut-off is about {t} m thick.", { c: cz == null ? trendCellText(trendCellM(anisotropy.trend, cs)) : `${cs} × ${cs} × ${cz}`, t: thinCells.thickM }), level: "info" }]); } // #5521
-        if (budgetAdvice?.budget || cellRefit) setNumericBudgetHint?.({ ...(budgetAdvice?.budget ? { advice: true, budget: budgetAdvice.budget, cell: NUMERIC_CELL_DEFAULT } : {}), ...(cellRefit ? { ranAt: cs, ranBudget: blockBudget } : {}) }); // ranAt: #3651
+        if (budgetAdvice?.budget || (cellRefit && !cellBySpacing)) setNumericBudgetHint?.({ ...(budgetAdvice?.budget ? { advice: true, budget: budgetAdvice.budget, cell: NUMERIC_CELL_DEFAULT } : {}), ...(cellRefit && !cellBySpacing /* #5852: said in the refit's notice */ ? { ranAt: cs, ranBudget: blockBudget } : {}) }); // ranAt: #3651
         if (gsBeyond && gsBeyond.inside && gsBeyond.share >= 0.05) setNotices((p) => [...p, (gsBeyond.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one sample spacing ({s} m) from any sample, so its shape there comes from the search and the cells, not assayed rock.", { label, p: Math.round(gsBeyond.share * 100), s: Math.round(gsSpacing) }))]); // #2757
         // #2059 — which holes it was modelled from, when not all of them
         if (inArea && area.checked < area.all) setNotices((p) => [...p, notice("\"{label}\" was modelled from the {n} hole(s) checked in the Holes list (Model settings › Model area); the other {m} were left out.", { label, n: area.checked, m: area.all - area.checked })]);

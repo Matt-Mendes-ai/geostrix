@@ -72,7 +72,7 @@ test("the wiring: each drilled area's plane in the estimate and the worker's rea
   // #3673 — the envelope's search first when that mode runs, else these
   assert.match(r, /: planes\[bi\] \? planes\[bi\]\.majorM : searchInGrid/);
   assert.match(r, /: planes\[bi\] \? \{ trend: \{ basis: planes\[bi\]\.basis, scales: planes\[bi\]\.scales \} \} : \{\}\)/);
-  assert.match(r, /reach: planes\[bi\] \? \{ points: /);
+  assert.match(r, /return pl \? \{ points: pts, basis: pl\.basis, scales: pl\.scales, limM: pl\.majorM \* pl\.reachShare \} : reachLib\.sphereReach/); // #5852: with no plane, one hole spacing
   assert.match(r, /searchPlanes: planes\.map/);
   assert.match(r, /localStorage\.getItem\("geostrix\.shellPlaneSearch"\) !== "0"/);
   const p = readFileSync(new URL("../src/lib/viewer/shellPost.js", import.meta.url), "utf8");

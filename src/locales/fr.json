@@ -17801,5 +17801,8 @@
   "Not settled by the holes: {list}.": "Les sondages ne tranchent pas : {list}.",
   "{n} unit": "{n} unité",
   "{n} units": "{n} unités",
-  "drawn contacts": "contacts dessinés"
+  "drawn contacts": "contacts dessinés",
+  "\"{label}\" is kept within {r} m of its composites at the cut-off.": "\"{label}\" reste à moins de {r} m de ses composites à la teneur de coupure.",
+  "\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).": "\"{label}\" : corps retirés car ils ne contiennent aucun composite à la teneur de coupure : {k} ({v} m³).",
+  "Cells {c} m: the holes are {s} m apart.": "Cellules de {c} m : les sondages sont distants de {s} m."
 }
