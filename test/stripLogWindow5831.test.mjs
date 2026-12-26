@@ -42,6 +42,20 @@ const words = (n) => (typeof n === "string" ? n : (n?.children || []).map(words)
 
 const log = (more = {}) => ({ holeId: "DH-1", collars: [{ hole_id: "DH-1", x: 0, y: 0, z: 100, length: 200 }], layers: {}, assays: [], assayElements: [], colorFor: () => "#888", onClose: () => {}, ...more });
 
+test("#5832 the enlarged drawing follows the window", async () => {
+  const { default: StripLog } = await load("StripLog.jsx"), pane = { clientWidth: 1200, clientHeight: 900, scrollTop: 0 };
+  let r;
+  await act(async () => { r = TestRenderer.create(React.createElement(StripLog, log()), { createNodeMock: (el) => (el.props.style?.overflow === "auto" && el.props.style?.flex === 1 ? pane : null) }); });
+  const zoom = () => r.root.find((n) => n.type === "div" && n.props.style?.zoom != null).props.style.zoom;
+  assert.equal(zoom(), 2);
+  Object.assign(pane, { clientWidth: 600, clientHeight: 430 });
+  await act(async () => { for (const o of watching) o.f(); });
+  assert.equal(zoom(), 1);
+  assert.equal(r.root.find((n) => n.props.style?.overflow === "auto" && n.props.style?.flex === 1).props.style.scrollbarGutter, "stable");
+  await act(async () => r.unmount());
+  assert.equal(watching.size, 0, "no observer is left");
+});
+
 test("#5831 the menu moves inside the window and whatever clips it", async () => {
   const { MoreMenu } = await load("toolParts.jsx");
   globalThis.getComputedStyle = (e) => ({ overflow: e.overflow || "visible" });

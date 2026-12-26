@@ -261,8 +261,11 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const keyRowsBefore = (ki) => classKeys.slice(0, ki).reduce((t, k) => t + k.rows, 0);
   const figureW = DEPTH_COL_W + tracks.length * TRACK_W + 40;
   useLayoutEffect(() => {
-    const k = Math.max(1, Math.min(2, ((scrollRef.current?.clientWidth || 0) - 32) / figureW, (scrollRef.current?.clientHeight || 0) / 430));
-    zoomRef.current = k; setZoom(k);
+    const el = scrollRef.current, size = () => { const k = Math.max(1, Math.min(2, ((el?.clientWidth || 0) - 32) / figureW, (el?.clientHeight || 0) / 430)); zoomRef.current = k; setZoom(k); };
+    size();
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(size); ro.observe(el); // #5832: the window resized, the drawing follows
+    return () => ro.disconnect();
   }, [figureW, specAt >= 0]);
   const openedRef = useRef(false);
   useLayoutEffect(() => { // once, when the pane has its height; after the zoom above, which it fits to
@@ -437,7 +440,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           </div>
         ))}
         <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
-        <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16 }}>
+        <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16, scrollbarGutter: "stable" /* #5832: a scroll bar coming and going would resize the drawing for ever */ }}>
           {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples or logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
           <div style={{ zoom, width: "fit-content", marginInline: "auto" }}>{!noData && <svg ref={svgRef} viewBox={`0 0 ${DEPTH_COL_W + tracks.length * TRACK_W + 40} ${H + keyH}`} width={DEPTH_COL_W + tracks.length * TRACK_W + 40} height={H + keyH} style={{ background: "#ffffff" }}>
             {patternsOn && Object.keys(tiles).length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternDefs(tiles) }} />}{/* #1995 — shapes only (lithoPatterns.sanitizeTile) */}
