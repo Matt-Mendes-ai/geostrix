@@ -110,7 +110,7 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
         <div style={header}>
           <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{meta.label}</div>
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp("colour-filter-holes")} aria-label={tr("Help")} title={tr("Help for this tool (F1, works offline)")}>?</button>
+            <button type="button" className="gs-btn gs-btn--icon ge-pane-help" onClick={() => openHelp("colour-filter-holes")} aria-label={tr("Help")} title={tr("Help for this tool (F1, works offline)")}>?</button>
             <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />
           </span>
         </div>

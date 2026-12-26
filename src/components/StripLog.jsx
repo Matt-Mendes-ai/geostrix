@@ -366,7 +366,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button type="button" onClick={() => setSideBySide(true)} title={tr("This log beside other holes' on one depth scale")} className="gs-btn gs-btn--sm">{tr("Side by side…")}</button>{/* TASKS.csv #3560 A1 */}
             {onOpenFence && <button type="button" onClick={onOpenFence} title={tr("Several holes side by side: the Fence diagram, with correlation bands.")} className="gs-btn gs-btn--sm">{tr("Several holes: Fence diagram")}</button>}{/* TASKS.csv #3560 A0 */}
-            <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp("strip-log")} aria-label={tr("Help")} title={tr("Help for this tool (F1, works offline)")}>?</button>
+            <button type="button" className="gs-btn gs-btn--icon ge-pane-help" onClick={() => openHelp("strip-log")} aria-label={tr("Help")} title={tr("Help for this tool (F1, works offline)")}>?</button>
             <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "#55606e" }} onClick={onClose} />
           </span>
         </div>
