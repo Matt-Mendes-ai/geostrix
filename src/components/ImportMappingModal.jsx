@@ -548,7 +548,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             </div>
           </div>
         </div>
-        <AdvancedFold summary={tr("Fine-tune… (rows, extra fields, per-row CRS, elevation shift, local mine grid)")} open={modal.localGridOn || !!modal.zShift || undefined}
+        <AdvancedFold key={modal.fileName} summary={tr("Fine-tune… (rows, extra fields, per-row CRS, elevation shift, local mine grid)")} open={modal.localGridOn || !!modal.zShift || undefined}
           changes={changedOf([["Extra fields (optional)", customFields.length, 0], ["Per-row Source CRS column (optional)", modal.perRowEpsgCol || "", ""], ["Elevation shift", modal.zShift || "", ""], ["X/Y are on a local mine grid", !!modal.localGridOn, false]])}>
           {!rowsUp && rowFilterPart}
           {!unitsUp && unitRows}

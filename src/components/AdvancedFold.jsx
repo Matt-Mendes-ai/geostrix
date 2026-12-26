@@ -1,6 +1,6 @@
 // TASKS.csv #5214 — the Advanced choices of a dialog, folded, but never hidden: closed, the summary says how many differ from the usual and which ("Advanced · 2 changed:
 // Weight, Short end piece"), so a choice that changes the result is always in view. Built on MoreFold. changes: the translated names of the changed choices (changedOf).
-import React from "react";
+import React, { useRef } from "react";
 import MoreFold from "./MoreFold.jsx";
 import { t as tr } from "../lib/i18n.js";
 
@@ -8,9 +8,12 @@ import { t as tr } from "../lib/i18n.js";
 export const changedOf = (pairs) => pairs.filter(([, v, d]) => v !== d).map(([l]) => tr(l));
 
 // summary: a heading in place of "Advanced" (the panes keep "Fine-tune…"); the closed fold adds " · N changed: A, B" to it
-export default function AdvancedFold({ changes = [], summary, children, ...rest }) {
+export default function AdvancedFold({ changes = [], summary, open, children, ...rest }) {
   const n = changes.length, at = !n && typeof summary === "string" ? summary.indexOf(" (") : -1;
+  // TASKS.csv #5820 — `open` opens the fold and never shuts it: the setting that asked (a mine grid, an elevation shift) is taken back inside the fold
+  const asked = useRef(false);
+  if (open) asked.current = true;
   // TASKS.csv #5779 — "Fine-tune… (what it holds)": the list in brackets goes once the fold is open and what it holds is in sight (app.css)
-  if (at > 0) return <MoreFold data-advanced-fold="" data-advanced-changed={0} {...rest} summary={<>{summary.slice(0, at)}<span className="gs-fold-holds">{summary.slice(at)}</span></>}>{children}</MoreFold>;
-  return <MoreFold data-advanced-fold="" data-advanced-changed={n} {...rest} summary={`${summary || tr("Advanced")}${n ? ` · ${tr("{n} changed", { n })}: ${changes.join(", ")}` : ""}`}>{children}</MoreFold>;
+  if (at > 0) return <MoreFold data-advanced-fold="" data-advanced-changed={0} {...rest} open={asked.current || undefined} summary={<>{summary.slice(0, at)}<span className="gs-fold-holds">{summary.slice(at)}</span></>}>{children}</MoreFold>;
+  return <MoreFold data-advanced-fold="" data-advanced-changed={n} {...rest} open={asked.current || undefined} summary={`${summary || tr("Advanced")}${n ? ` · ${tr("{n} changed", { n })}: ${changes.join(", ")}` : ""}`}>{children}</MoreFold>;
 }
