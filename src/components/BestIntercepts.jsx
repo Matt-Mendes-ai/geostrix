@@ -20,6 +20,7 @@ import { feetHolesNote, FEET_HOLES_FILE } from "../lib/metresBlock.js"; // TASKS
 import { overlay, backdropProps } from "../lib/modalStyles.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { customDomainOptions, attributeDomainOptions, attributeDomainLabel } from "../lib/customDomains.js"; // TASKS.csv #3759 (8)
+import { savedCutoffs, savedTrueWidth } from "../lib/interceptSaved.js"; // TASKS.csv #5826
 import { useKeptState, keptIn, scopeOf } from "../lib/keptState.js"; // TASKS.csv #3223 — the dialog's settings kept with the project
 import { stampLines, ASSAY_READING_RULES, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #404
 import { version as APP_VERSION } from "../../package.json";
@@ -70,7 +71,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const assayElements = useMemo(() => (compElements.length ? [...(elementsTable || []), ...compElements.filter((e) => !(elementsTable || []).some((x) => x.symbol === e.symbol))] : elementsTable), [elementsTable, compElements]);
   useEscapeKey(onClose); // TASKS.csv #238
   useFocusTrap(); // TASKS.csv #238
-  const { desurveyMethod, project, getProjectToken, setLayoutElements, addLayoutPages: addPagesRaw, setLayoutPageFormat, switchLayoutPage, setDisplayUnit, layoutElements = [], layoutPages = [], activeLayoutPageId, goToModule, geochemThresholds = [], terrain = null, rasters = [] } = useStore(); // addLayoutPages: #3019 // layoutElements / pages: #2479 // TASKS.csv #135 — true-width needs the project's own trace; layout: #911; geochemThresholds: #2347
+  const { desurveyMethod, project, getProjectToken, setLayoutElements, addLayoutPages: addPagesRaw, setLayoutPageFormat, switchLayoutPage, setDisplayUnit, layoutElements = [], layoutPages = [], activeLayoutPageId, goToModule, keepIntercepts, geochemThresholds = [], terrain = null, rasters = [] } = useStore(); // addLayoutPages: #3019 // layoutElements / pages: #2479 // TASKS.csv #135 — true-width needs the project's own trace; layout: #911; geochemThresholds: #2347
   // TASKS.csv #3370 — its own page and continuation pages are laid out for the active page's paper, so they are made on it
   const addLayoutPages = typeof addPagesRaw === "function" ? (pgs) => addPagesOnPaper(addPagesRaw, setLayoutPageFormat, pgs, layoutPages.find((pg) => pg.id === activeLayoutPageId)?.format) : undefined;
   const elementUnits = useMemo(() => Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), [assayElements]);
@@ -125,15 +126,19 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const quantileOf = (sym, q, sig = 1) => { const p = quantileRaw(sym, q); return p == null ? null : Number(p.toPrecision(sig)); };
   const p90Of = (sym) => quantileOf(sym, 0.9);
   const maxOf = (sym) => gradeMax(rowsFor(sym), sym); // TASKS.csv #4194 (2)
-  const [cutoff, setCutoff] = useKeptState(keptScope, "bi.cutoff", () => p90Of(symbol) ?? 0.5);
+  // TASKS.csv #5826 — what the user set is kept with the project (lib/interceptSaved.js): a reopened project starts from it
+  const savedCuts = savedCutoffs(project, elementUnits), savedPlane = savedTrueWidth(project);
+  const [cutoff, setCutoff] = useKeptState(keptScope, "bi.cutoff", () => savedCuts[symbol] ?? p90Of(symbol) ?? 0.5);
   const kept0 = keptIn(keptScope);
-  if (!kept0.has("bi.cutoffBySymbol")) kept0.set("bi.cutoffBySymbol", {});
+  if (!kept0.has("bi.cutoffBySymbol")) kept0.set("bi.cutoffBySymbol", { ...savedCuts });
   const cutoffBySymbol = useRef(kept0.get("bi.cutoffBySymbol")); // #3223 — kept with the rest
   const suggestCutoff = (sym) => p90Of(sym) ?? cutoff;
-  const [suggested, setSuggested] = useKeptState(keptScope, "bi.suggested", () => p90Of(symbol)); // #1678 — the tooltip says the opening cutoff is a suggestion too
+  const [suggested, setSuggested] = useKeptState(keptScope, "bi.suggested", () => (savedCuts[symbol] != null ? null : p90Of(symbol))); // #1678 — the tooltip says the opening cutoff is a suggestion too
   const [cutoffNote, setCutoffNote] = useState(null); // TASKS.csv #2513 — what an element change did to the cut-off
   // TASKS.csv #3069 — a cut-off the user set (not the P90 suggestion) is offered in Grade stats for the same element, this session only
   useEffect(() => { if (suggested == null || cutoff !== suggested) rememberInterceptCutoff(keptScope, symbol, unit, cutoff); }, [cutoff, suggested, symbol, unit, keptScope]); // #5153 — by the project in the tab, not its name
+  const keepCutoff = (v, sym = symbol) => keepIntercepts?.({ sym, unit: elementUnits[sym], cutoff: v });
+  const ownCutoff = (v) => { setCutoff(v); setSuggested(null); keepCutoff(v); }; // a cut-off the user typed or picked
   const changeSymbol = (sym) => {
     cutoffBySymbol.current[symbol] = cutoff;
     const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym), max: maxOf(sym) });
@@ -141,6 +146,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     if ((elementUnits[symbol] || "ppm") !== (elementUnits[sym] || "ppm")) { setIncludeCutoff(""); setTopCut(""); setMinGradeLen(0); /* #5139 */ }
     setSymbol(sym); setCutoff(r.cutoff); setSuggested(r.suggested ? r.cutoff : null);
     setCutoffNote(r.note ? { ...r.note, from: symbol, to: sym } : null);
+    if (r.note?.kind === "kept") keepCutoff(r.cutoff, sym); // the typed cut-off carried to another element of the unit (#5826)
   };
   const [maxInternalDilution, setMaxInternalDilution] = useKeptState(keptScope, "bi.dilution", 2); // kept: #3223
   const [minLength, setMinLength] = useKeptState(keptScope, "bi.minLength", 0);
@@ -174,15 +180,16 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   // the mineralized structure's orientation, and there's no way to infer that reliably from assay
   // data alone, so silently guessing one would produce confidently-wrong numbers in a report. Once
   // enabled, the reported width is downholeLength × |ĥ·n̂| (see trueWidth.js for the derivation).
-  const [twOn, setTwOn] = useKeptState(keptScope, "bi.twOn", false); // #5805: kept, as the section Report writes these widths too
+  const [twOn, setTwOn] = useKeptState(keptScope, "bi.twOn", savedPlane.on === true); // #5805: kept, as the section Report writes these widths too
   // TASKS.csv #1525 (review #1497, Lawyers) — the plane starts empty: a default 090/60 printed factors of 0.12-0.16 on the top intercepts
   // from an orientation nobody entered (#264: no default numbers that read as facts). Widths appear once both are typed.
-  const [twDipDirText, setTwDipDirText] = useKeptState(keptScope, "bi.twDipDir", "");
-  const [twDipText, setTwDipText] = useKeptState(keptScope, "bi.twDip", "");
+  const [twDipDirText, setTwDipDirText] = useKeptState(keptScope, "bi.twDipDir", savedPlane.dipDir ?? "");
+  const [twDipText, setTwDipText] = useKeptState(keptScope, "bi.twDip", savedPlane.dip ?? "");
   const twDipDir = twDipDirText.trim() === "" ? NaN : ((Number(twDipDirText) % 360) + 360) % 360;
   const twDip = twDipText.trim() === "" ? NaN : Number(twDipText);
   const twReady = Number.isFinite(twDipDir) && Number.isFinite(twDip) && twDip >= 0 && twDip <= 90;
   const twEnabled = twOn && twReady; // every column, export and stamp below reads this
+  const setPlane = (on, dipDir, dip) => { setTwOn(on); setTwDipDirText(dipDir); setTwDipText(dip); keepIntercepts?.({ trueWidth: { on, dipDir, dip } }); };
   // TASKS.csv #5669 — a section's Report look draws its intercepts by what this panel is set to; #5805: and writes their true widths
   useEffect(() => { keptIn(keptScope).set("bi.rule", { sym: symbol, cutoff, includeCutoff, dilution: maxInternalDilution, minLength, cutoffs: cutoffBySymbol.current, trueWidth: twEnabled ? { dipDir: twDipDir, dip: twDip } : null }); }, [keptScope, symbol, cutoff, includeCutoff, maxInternalDilution, minLength, twEnabled, twDipDir, twDip]);
   // Desurveyed trace per hole, built once — trueWidth needs the hole's actual direction ACROSS each
@@ -455,7 +462,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                 {symbols.map((s) => <option key={s} value={s}>{s} ({s === symbol ? dispUnit /* TASKS.csv #4202 (3) — the list read 'Cu (ppm)' while Show in was % and the table was in % */ : gradeUnitLabel(s, elementUnits[s])})</option>)}
               </select>
             </label>
-            <label style={fieldLabel}>{tr("Cut-off ({unit})", { unit: dispUnit /* #3221 */ })}<NumberInput value={shownBox(cutoff)} onChange={(v) => { setCutoff(toStored(v ?? 0)); setSuggested(null); setCutoffNote(null); }} style={inp} title={suggested != null && cutoff === suggested ? tr("Suggested: this element's 90th percentile. Set the cut-off you report at.") : undefined} />
+            <label style={fieldLabel}>{tr("Cut-off ({unit})", { unit: dispUnit /* #3221 */ })}<NumberInput value={shownBox(cutoff)} onChange={(v) => { ownCutoff(toStored(v ?? 0)); setCutoffNote(null); }} style={inp} title={suggested != null && cutoff === suggested ? tr("Suggested: this element's 90th percentile. Set the cut-off you report at.") : undefined} />
               {suggested != null && cutoff === suggested && (() => { const exact = quantileRaw(symbol, 0.9); return <span role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }} title={exact != null ? tr("Suggested: P90 ({v}, length-weighted), rounded. Or try:", { v: +shownBox(exact).toPrecision(3) }) : tr("Suggested: the 90th percentile. Set the cut-off you report at, or try:")}>{tr("suggested")} ⓘ</span>; })()}
             </label>
             {cutoffNote && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{/* TASKS.csv #2513 */}{cutoffNote.kind === "kept" ? tr("Cut-off {v} kept from {from} (the same unit).", { v: cutoffNote.value, from: cutoffNote.from }) : cutoffNote.kind === "restored" ? tr("Cut-off back to {v}, the one last used for {to}.", { v: cutoffNote.value, to: cutoffNote.to }) : tr("Cut-off reset to the suggestion for {to} ({v}): {to} is not in {from}'s unit.", { v: cutoffNote.value, to: cutoffNote.to, from: cutoffNote.from })}</div>}
@@ -463,11 +470,11 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
               <span>{tr("Saved threshold:")}</span>
               {/* TASKS.csv #3160 (#2925 (1), review #2876) — the four largest populations of 24 (all waste on an iron ore) were the only buttons: every
                   population is offered, highest first, as buttons up to four and as a menu past that */}
-              {offers.length > 4 && <select value="" onChange={(e) => { const o = offers.find((x) => x.key === e.target.value); if (o) { setCutoff(o.value); setSuggested(null); } }} aria-label={tr("Saved threshold")} style={{ ...inp, width: "auto", padding: "1px 4px" }}>
+              {offers.length > 4 && <select value="" onChange={(e) => { const o = offers.find((x) => x.key === e.target.value); if (o) ownCutoff(o.value); }} aria-label={tr("Saved threshold")} style={{ ...inp, width: "auto", padding: "1px 4px" }}>
                 <option value="">{tr("{n} populations, highest first…", { n: offers.length })}</option>
                 {offers.map((o) => <option key={o.key} value={o.key}>{`${o.population ? `${o.population.split(": ").pop()} ` : ""}${+shownBox(Number(o.value)).toPrecision(4)}`}</option>)}
               </select>}
-              {offers.length <= 4 && offers.map((o) => <button className="gs-btn gs-btn--sm" key={o.key} type="button" onClick={() => { setCutoff(o.value); setSuggested(null); }} title={tr("{rule}{pop}, decided {date}. Click to use it as the cut-off.", { rule: o.rule, pop: o.population ? ` (${o.population})` : "", date: o.decided })}>{o.population ? `${o.population.split(": ").pop()} ` : ""}{+shownBox(Number(o.value)).toPrecision(4)}</button>)}
+              {offers.length <= 4 && offers.map((o) => <button className="gs-btn gs-btn--sm" key={o.key} type="button" onClick={() => { ownCutoff(o.value); }} title={tr("{rule}{pop}, decided {date}. Click to use it as the cut-off.", { rule: o.rule, pop: o.population ? ` (${o.population})` : "", date: o.decided })}>{o.population ? `${o.population.split(": ").pop()} ` : ""}{+shownBox(Number(o.value)).toPrecision(4)}</button>)}
             </div> : null; })()}
             <label style={fieldLabel} title={tr("Below-cut-off core between two above-cut-off samples still folded into one intercept, diluting its grade.")}>{tr("Max internal dilution (m)")}<NumberInput min="0" value={maxInternalDilution} onChange={(v) => setMaxInternalDilution(Math.max(0, v ?? 0))} style={inp} />
             </label>
@@ -544,15 +551,15 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "7px 9px", background: twEnabled ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", border: `1px solid ${twEnabled ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 6 }}>
             <label style={{ fontSize: "var(--font-size-sm)", color: collars?.length ? "var(--color-text)" : "var(--color-text-muted)", display: "flex", alignItems: "center", gap: 5, cursor: collars?.length ? "pointer" : "default" }}
               title={collars?.length ? tr("Correct each intercept's downhole length to a true (perpendicular) thickness across the structure.") : tr("Needs collar (and ideally survey) data loaded to know each hole's orientation.")}>
-              <input type="checkbox" checked={twOn} disabled={!collars?.length} onChange={(e) => setTwOn(e.target.checked)} style={{ margin: 0 }} />{tr("True width")}</label>
+              <input type="checkbox" checked={twOn} disabled={!collars?.length} onChange={(e) => setPlane(e.target.checked, twDipDirText, twDipText)} style={{ margin: 0 }} />{tr("True width")}</label>
             {twOn && (
               <>
-                <label style={{ ...fieldLabel, flexDirection: "row", alignItems: "center", gap: 4 }} title={tr("Dip direction (dip azimuth) of the mineralized structure — 0=N, 90=E.")}>{tr("Structure dip dir")}<NumberInput allowEmpty value={twDipDirText} onChange={(v) => setTwDipDirText(v == null ? "" : String(v))} style={{ ...inp, width: 60 }} aria-label={tr("Structure dip direction")} />
+                <label style={{ ...fieldLabel, flexDirection: "row", alignItems: "center", gap: 4 }} title={tr("Dip direction (dip azimuth) of the mineralized structure — 0=N, 90=E.")}>{tr("Structure dip dir")}<NumberInput allowEmpty value={twDipDirText} onChange={(v) => setPlane(twOn, v == null ? "" : String(v), twDipText)} style={{ ...inp, width: 60 }} aria-label={tr("Structure dip direction")} />
                 </label>
-                <label style={{ ...fieldLabel, flexDirection: "row", alignItems: "center", gap: 4 }} title={tr("Dip of the mineralized structure, degrees below horizontal.")}>{tr("dip")}<NumberInput allowEmpty min="0" max="90" value={twDipText} onChange={(v) => setTwDipText(v == null ? "" : String(v))} style={{ ...inp, width: 55 }} aria-label={tr("Structure dip")} />
+                <label style={{ ...fieldLabel, flexDirection: "row", alignItems: "center", gap: 4 }} title={tr("Dip of the mineralized structure, degrees below horizontal.")}>{tr("dip")}<NumberInput allowEmpty min="0" max="90" value={twDipText} onChange={(v) => setPlane(twOn, twDipDirText, v == null ? "" : String(v))} style={{ ...inp, width: 55 }} aria-label={tr("Structure dip")} />
                 </label>
                 {/* TASKS.csv #3160 (#2925 (7), review #2876) — flat bedding (a bedded iron ore, a palaeochannel) in one click: dip 0, the direction irrelevant */}
-                <button className="gs-btn gs-btn--sm" type="button" onClick={() => { setTwDipDirText("0"); setTwDipText("0"); }} title={tr("A horizontal structure (flat bedding): the true width of a vertical hole is its downhole length.")}>{tr("flat (0 / 0)")}</button>
+                <button className="gs-btn gs-btn--sm" type="button" onClick={() => setPlane(true, "0", "0")} title={tr("A horizontal structure (flat bedding): the true width of a vertical hole is its downhole length.")}>{tr("flat (0 / 0)")}</button>
               </>
             )}
             {!collars?.length && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Import collars to enable.")}</span>}
@@ -577,7 +584,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
               </select></label>}{/* TASKS.csv #3236 */}
             {suggested != null && cutoff === suggested && (() => { const med = quantileOf(symbol, 0.5, 2), q3 = quantileOf(symbol, 0.75, 2), p90Exact = quantileRaw(symbol, 0.9); return p90Exact === undefined ? null : ( /* TASKS.csv #3223 — said beside the box, not only in its tooltip */
               <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>
-                {[[tr("median"), med], [tr("Q3"), q3]].filter(([, v]) => v != null && v !== cutoff).map(([name, v]) => <button className="gs-btn gs-btn--sm" key={name} type="button" onClick={() => { setCutoff(v); setSuggested(null); setCutoffNote(null); }}>{`${name} ${+shownBox(v).toPrecision(4)}`}</button>)}
+                {[[tr("median"), med], [tr("Q3"), q3]].filter(([, v]) => v != null && v !== cutoff).map(([name, v]) => <button className="gs-btn gs-btn--sm" key={name} type="button" onClick={() => { ownCutoff(v); setCutoffNote(null); }}>{`${name} ${+shownBox(v).toPrecision(4)}`}</button>)}
               </div>); })()}
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center" }}>

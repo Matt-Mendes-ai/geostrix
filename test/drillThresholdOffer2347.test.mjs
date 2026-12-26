@@ -20,6 +20,6 @@ test("the drill record's values per population, not the surface one's; none in a
 test("Best intercepts offers them as buttons; the cutoff only changes on a click", () => {
   const b = readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8");
   assert.match(b, /drillThresholdOffers\(geochemThresholds, symbol, unit\)/);
-  assert.match(b, /onClick=\{\(\) => \{ setCutoff\(o\.value\); setSuggested\(null\); \}\}/);
+  assert.match(b, /onClick=\{\(\) => \{ ownCutoff\(o\.value\); \}\}/);
   assert.doesNotMatch(b, /useState\(\(\) => drillThresholdOffers/, "never the starting cutoff");
 });
