@@ -55,3 +55,33 @@ test("#5828 with the usual font measured, a box is no wider than it needs", asyn
   assert.equal(bare.length, measured.length);
   measured.forEach((w, i) => assert.ok(w >= bare[i], `${w} against ${bare[i]}`));
 });
+
+test("#5829 a listed result keeps its grade, unit and element on one line", async () => {
+  const render = await renderer(false), whole = /\d g\/t Au/;
+  let listed = 0;
+  for (let n = 2; n <= 24; n++) {
+    const id = "D".repeat(n), svg = render({ data: made(id), labels: { boxes: 1, block: "left" } });
+    const lines = [...svg.matchAll(/<text[^>]*>([^<]*)</g)].map((m) => plain(m[1]));
+    for (const l of lines) {
+      assert.doesNotMatch(l, /g\/t$/, `${n}: "${l}" breaks before the element`);
+      assert.doesNotMatch(l, /^(g\/t )?Au( |$)/, `${n}: "${l}" starts with the unit or element`);
+      if (l.startsWith(id) && whole.test(l)) listed++;
+    }
+  }
+  assert.ok(listed, "some results are listed in the title block");
+});
+
+test("#5829 in Arabic a listed result that wraps keeps its direction on each line", async () => {
+  const render = await renderer(false);
+  render.useDictionary("ar", JSON.parse(readFileSync(path.join(here, "..", "src", "locales", "ar.json"), "utf8")));
+  let wrapped = 0;
+  for (let n = 2; n <= 24; n++) {
+    const svg = render({ data: made("D".repeat(n)), labels: { boxes: 1, block: "left" } });
+    for (const [, line] of svg.matchAll(/<text[^>]*>([^<]*)</g)) {
+      assert.doesNotMatch(plain(line), /g\/t$/, `${n}: "${line}"`);
+      assert.equal((line.match(/[\u2066\u2067]/g) || []).length, (line.match(/\u2069/g) || []).length, `${n}: "${line}" opens and closes unevenly`);
+      if (line.startsWith("\u2067") && !svg.includes(`>${line}${line}`)) wrapped++;
+    }
+  }
+  assert.ok(wrapped, "some lines are Arabic phrases");
+});

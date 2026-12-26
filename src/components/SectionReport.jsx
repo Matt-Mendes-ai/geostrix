@@ -91,6 +91,17 @@ function freeSpot(marks, { w, h }, area) {
   return null;
 }
 
+const TIE = "\uE000"; // #5829: a space a line is not broken at
+// #5829: a phrase with a direction of its own (Unicode isolates) that wraps opens it again on the next line, and closes it at each line's end
+function reopened(lines) {
+  let open = "";
+  return lines.map((l) => {
+    const start = open;
+    for (const c of l) if (c === "\u2066" || c === "\u2067") open += c; else if (c === "\u2069") open = open.slice(0, -1);
+    return start + l + "\u2069".repeat(open.length);
+  });
+}
+
 export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale: chosen = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null, sheet = null }) {
   const { holes = [], section, elevationProfile: ownGround = null, surfaceTraces = [], plannedHoles = [], title = "", rlOffset = 0, project = null } = data;
   const uid = React.useId().replace(/\W/g, "");
@@ -156,7 +167,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // #5798: the drawing is written left to right, so in an Arabic line the number after the word for "from" took its direction and left "m" behind
   // ("4.16 [from] m"). Each value is kept left to right and the phrase as a whole right to left (Unicode isolates, which take no room)
   const say = (key, vars) => (RTL.has(currentLanguage()) ? `\u2067${tr(key, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, `\u2066${v}\u2069`])))}\u2069` : tr(key, vars));
-  const listLine = (r) => `${r.hole_id}: ${say("{v} from {m}", { v: r.text, m: `${r.from.toFixed(2)} m` })}`;
+  // #5829: a listed result is not wrapped between its grade and its element ("g/t | Au"): each side of the "@" holds together, TIE standing for its spaces
+  const tie = (s) => s.split(" @ ").map((p) => p.replace(/ /g, TIE)).join(" @ ");
+  const listLine = (r) => `${r.hole_id}: ${say("{v} from {m}", { v: tie(r.text), m: tie(`${r.from.toFixed(2)} m`) })}`;
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
     const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : kind === "column" ? 176 * textScale : 290 * ts);
@@ -521,7 +534,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       const listed = left.slice(0, count), omitted = left.length - listed.length;
       const rest = omitted > 0 && (count ? tr("+{n} more, lower grade × length", { n: omitted }) : tr("+{n} more", { n: omitted }));
       return [dilutionText, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
-        .flatMap((t) => wrapText(t, Math.floor(form.notes.width / (fs(5) * wide))));
+        .flatMap((t) => reopened(wrapText(t, Math.floor(form.notes.width / (fs(5) * wide)))).map((l) => l.replaceAll(TIE, " ")));
     };
     const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * fs(12) + fs(13) + form.creditH);
     // #5714: below or beside the section there is only margin under the block; on it, a longer block must cover no hole and no box
