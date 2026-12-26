@@ -21,7 +21,7 @@ export default function PicksNet({ rows, type, shown, note }) {
         <circle cx={C} cy={C} r={R} fill="#fff" stroke="#637784" />
         <path d={`M${C} ${C - R}v5M${C} ${C + R}v-5M${C - R} ${C}h5M${C + R} ${C}h-5M${C - 3} ${C}h6M${C} ${C - 3}v6`} stroke="#637784" />
         <path d={dots} fill="none" stroke="#006965" strokeOpacity={0.55} strokeWidth={3} strokeLinecap="round" />
-        <text x={C} y={C - R + 14} fontSize={9.5} textAnchor="middle" fill="#637784">N</text>
+        <text x={C} y={C - R + 14} fontSize={10} textAnchor="middle" fill="#637784">N</text>
       </svg>
       <div style={{ flex: "1 1 84px", display: "flex", flexDirection: "column", gap: 7, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>
         <Line name={tr("Oriented")} value={num(`${picks.length.toLocaleString()} / ${n.toLocaleString()}`)} {...note} />
