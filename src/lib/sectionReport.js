@@ -749,17 +749,22 @@ export function sheetEndDepths(ends, { frame, font, holes = [], taken = [] }) {
   return { labels, left };
 }
 
+// whether a rectangle covers one of these points, read in cells of 4 px
+function coverOf(frame, points) {
+  const CELL4 = 4, W = Math.ceil(frame.w / CELL4) + 1, H = Math.ceil(frame.h / CELL4) + 1, sum = new Int32Array((W + 1) * (H + 1)), at = new Uint8Array(W * H);
+  for (const [px, py] of points) { const i = Math.floor((px - frame.x) / CELL4), j = Math.floor((py - frame.y) / CELL4); if (i >= 0 && i < W && j >= 0 && j < H) at[j * W + i] = 1; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) sum[(j + 1) * (W + 1) + i + 1] = at[j * W + i] + sum[j * (W + 1) + i + 1] + sum[(j + 1) * (W + 1) + i] - sum[j * (W + 1) + i];
+  return (x, y, w, h) => {
+    const i0 = Math.max(0, Math.floor((x - frame.x) / CELL4)), i1 = Math.min(W, Math.floor((x + w - frame.x) / CELL4) + 1), j0 = Math.max(0, Math.floor((y - frame.y) / CELL4)), j1 = Math.min(H, Math.floor((y + h - frame.y) / CELL4) + 1);
+    return sum[j1 * (W + 1) + i1] - sum[j0 * (W + 1) + i1] - sum[j1 * (W + 1) + i0] + sum[j0 * (W + 1) + i0] > 0;
+  };
+}
+
 // #5705 — the boxes of a sheet's drawing: each, best first, at the free place with the shortest straight leader. A box covers nothing; its leader
 // may cross a hole, never writing (solid), another box or leader. One with no such place is left out. block: points a box may not cover
 export function sheetBoxes(items, { frame, solid = [], block = [] }) {
   return items.length ? kept(`sheet${JSON.stringify([items, frame, solid, block])}`, () => {
-    const CELL4 = 4, W = Math.ceil(frame.w / CELL4) + 1, H = Math.ceil(frame.h / CELL4) + 1, sum = new Int32Array((W + 1) * (H + 1)), at = new Uint8Array(W * H);
-    for (const [px, py] of block) { const i = Math.floor((px - frame.x) / CELL4), j = Math.floor((py - frame.y) / CELL4); if (i >= 0 && i < W && j >= 0 && j < H) at[j * W + i] = 1; }
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) sum[(j + 1) * (W + 1) + i + 1] = at[j * W + i] + sum[j * (W + 1) + i + 1] + sum[(j + 1) * (W + 1) + i] - sum[j * (W + 1) + i];
-    const covers = (x, y, w, h) => {
-      const i0 = Math.max(0, Math.floor((x - frame.x) / CELL4)), i1 = Math.min(W, Math.floor((x + w - frame.x) / CELL4) + 1), j0 = Math.max(0, Math.floor((y - frame.y) / CELL4)), j1 = Math.min(H, Math.floor((y + h - frame.y) / CELL4) + 1);
-      return sum[j1 * (W + 1) + i1] - sum[j0 * (W + 1) + i1] - sum[j1 * (W + 1) + i0] + sum[j0 * (W + 1) + i0] > 0;
-    };
+    const covers = coverOf(frame, block);
     const out = new Map(), boxes = [], leads = [];
     const reach = Math.max(90, Math.min(frame.w, frame.h) / 4); // a longer leader reads as a line of the drawing
     for (const it of items) {
@@ -782,4 +787,52 @@ export function sheetBoxes(items, { frame, solid = [], block = [] }) {
     }
     return out;
   }) : new Map();
+}
+
+// TASKS.csv #5845 — the placers above know nothing of the boxes moved by hand. A box one of those covers is put at the free place nearest its own;
+// no other moves. items and spots as they give them; hands [{ x, y, w, h, lead }] the hand-placed boxes as drawn; areas: the frames tried in turn;
+// solid: writing; block: points no box covers; lines: the holes, [id, points]. A box never covers these; its leader over a hole, a leader, a box or
+// writing is paid for in px. A box left with no place is taken out of the map. Not kept: it runs as a box is dragged.
+export function asideBoxes(items, spots, { hands, areas, solid = [], block = [], lines = [] }) {
+  const rectOf = (it, at) => { const f = (at.two && it.two) || it; return { x: at.x, y: at.y, w: f.w, h: f.h }; };
+  const covered = items.filter((it) => spots.has(it.key) && hands.some((h) => overlaps(h, rectOf(it, spots.get(it.key)), 0)));
+  if (!covered.length) return spots;
+  const out = new Map(spots), boxes = [...hands], leads = hands.map((h) => h.lead), paths = chords(lines);
+  for (const it of items) {
+    const at = spots.get(it.key);
+    if (!at || covered.includes(it)) continue;
+    boxes.push(rectOf(it, at));
+    const line = [...(at.via ? [at.lead, ...at.via] : [leadTo(rectOf(it, at), it.x, it.y)]), [it.x, it.y]];
+    line.slice(1).forEach((p, i) => leads.push([...line[i], ...p]));
+  }
+  for (const it of covered) {
+    const own = rectOf(it, spots.get(it.key)), mx = own.x + own.w / 2, my = own.y + own.h / 2;
+    let spot = null;
+    for (const area of areas) {
+      const covers = coverOf(area, block), reach = Math.max(90, Math.min(area.w, area.h) / 4), tries = [];
+      for (const [f, form] of [it, it.two].entries()) if (form) {
+        for (let y = area.y + 2; y + form.h <= area.y + area.h - 2; y += 6) for (let x = area.x + 2; x + form.w <= area.x + area.w - 2; x += 6) {
+          const [lx, ly] = leadTo({ x, y, w: form.w, h: form.h }, it.x, it.y), far = Math.hypot(lx - it.x, ly - it.y);
+          if (far >= 14) tries.push({ x, y, w: form.w, h: form.h, two: f === 1, lead: [lx, ly, it.x, it.y], cost: Math.hypot(x + form.w / 2 - mx, y + form.h / 2 - my) + far / 2 + f * 40 + (far > reach ? 300 : 0) });
+        }
+      }
+      tries.sort((a, b) => a.cost - b.cost);
+      let least = Infinity;
+      for (const t of tries) {
+        if (t.cost >= least) break; // no later place can beat the one held
+        if (covers(t.x - 3, t.y - 3, t.w + 6, t.h + 6) || solid.some((r) => overlaps(t, r, 0)) || boxes.some((r) => overlaps(t, r))) continue;
+        let cost = t.cost + 80 * holesCrossed(paths, it.id, t.lead);
+        for (const r of solid) if (through(t.lead, r)) cost += 600;
+        for (const r of boxes) if (through(t.lead, r)) cost += 1000;
+        for (const l of leads) cost += (through(l, t) ? 1000 : 0) + (cross(l, t.lead) ? 600 : 0);
+        if (cost < least) { least = cost; spot = t; }
+      }
+      if (spot) break;
+    }
+    if (!spot) { out.delete(it.key); continue; }
+    out.set(it.key, { x: spot.x, y: spot.y, ...(spot.two ? { two: true } : {}), lead: [spot.lead[0], spot.lead[1]] });
+    boxes.push(spot);
+    leads.push(spot.lead);
+  }
+  return out;
 }

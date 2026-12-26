@@ -15,7 +15,7 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes, apartNames } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, asideBoxes, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes, apartNames } from "../lib/sectionReport.js";
 import SectionResultTable from "./SectionResultTable.jsx"; // #5790
 import { tableForm } from "../lib/sectionResultTable.js";
 import { measureTableText } from "../lib/collarTable.js";
@@ -518,6 +518,25 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const byHand = (key) => !!(drag?.key === key || labels?.offsets?.[key]);
   const spotOf = (key) => (byHand(key) && classic().get(key)) || spots.get(key);
   const onSheet = (b) => { const at = spots.get(b.key), f = (at.two && b.two) || b; return at.x >= frame.x && at.y >= frame.y && at.x + f.w <= frame.x + frame.w && at.y + f.h <= frame.y + frame.h; };
+  // #5845: a box one placed by hand covers moves aside (none does with no box moved). In the Report the figure may grow past the section for it
+  const hands = wanted.filter((b) => byHand(b.key) && spotOf(b.key)).map((b) => {
+    const at = spotOf(b.key), f = (at.two && b.two) || b, [ox, oy] = offsetOf(b.key), held = (v, most) => (sheet ? Math.max(0, Math.min(most, v)) : v);
+    const r = { x: held(at.x + ox, W - f.w), y: held(at.y + oy, sheet?.h - f.h), w: f.w, h: f.h };
+    return { ...r, lead: [...leadTo(r, b.x, b.y), b.x, b.y] };
+  });
+  if (hands.length) {
+    const auto = wanted.filter((b) => !byHand(b.key) && spots.has(b.key) && (!sheet || onSheet(b)));
+    if (sheet) spots = asideBoxes(auto, spots, { hands, areas: [frame], ...sheetRoom(), lines });
+    else {
+      const all = [frame, ...auto.map((b) => { const at = spots.get(b.key), f = (at.two && b.two) || b; return { x: at.x, y: at.y, w: f.w, h: f.h }; })];
+      const x = arrMin(all.map((r) => r.x)), y = arrMin(all.map((r) => r.y)), drawnIn = { x, y, w: arrMax(all.map((r) => r.x + r.w)) - x, h: frame.y + frame.h - y };
+      const wider = arrMax(wanted.map((b) => b.w)) + 56, taller = arrMax(wanted.map((b) => b.h)) + fs(22);
+      const corners = room.corner ? [frame.x + side + 8, frame.x + frame.w - side - boxW - 8].map((cx) => ({ x: cx, y: frame.y + frame.h - boxH - 8, w: boxW, h: boxH })) : [];
+      spots = asideBoxes(auto, spots, { hands, lines, areas: [drawnIn, { x: x - wider, y: y - taller, w: drawnIn.w + 2 * wider, h: drawnIn.h + taller }],
+        solid: [...around.avoid, ...corners, ...[frame.x, frame.x + frame.w - fs(46)].flatMap((zx) => zMarks.map((m) => ({ x: zx, y: m.y - fs(17), w: fs(46), h: fs(19) })))],
+        block: [...marks, ...lines.flatMap(([, pts]) => densify(pts, 3)), ...pads.map((p) => [p.x, p.y])] });
+    }
+  }
   const shown = wanted.filter((b) => spotOf(b.key) && (!sheet || byHand(b.key) || onSheet(b))); // #5705: on a sheet a box stands in the frame, or is counted
   // the boxes may reach past the section: the figure grows by that much, the section itself unmoved and at the same scale
   const reach = shown.map((b) => { const at = spotOf(b.key), f = (at.two && b.two) || b, [ox, oy] = labels?.offsets?.[b.key] || [0, 0]; return { x: at.x + ox, y: at.y + oy, w: f.w, h: f.h }; }); // a drag under way does not resize the figure
