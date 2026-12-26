@@ -248,7 +248,7 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
         </div>
       </div>
       {onFloor.length > 0 && <div role="note" style={{ color: "var(--color-warn-text)" }}>{tr("On the detection floor: {list}. Their coefficients are about the detection limit, not the rock.", { list: onFloor.slice(0, 8).map((f) => `${f.symbol} ${Math.round(f.share * 100)} %`).join(", ") + (onFloor.length > 8 ? ", …" : "") })}</div>}{/* #3748 */}
-      {!surface && pxrfLeft > 0 && <div>{tr("{n} pXRF reading(s) left out: the grades here come from lab assays only.", { n: pxrfLeft })}</div>}{/* #1673 */}
+      {!surface && pxrfLeft > 0 && <div>{tr("{k} pXRF reading(s) left out: lab assays only.", { k: pxrfLeft })}</div>}{/* #1673 */}
       {symbols.length < 2 ? <div>{tr("Select at least 2 elements.")}</div> : (
         <div style={{ display: "flex", gap: 18, ...(many ? { flex: "1 1 auto", minHeight: 160 } : {}) }}>
           {matrixTable}

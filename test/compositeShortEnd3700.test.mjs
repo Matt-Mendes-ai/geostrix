@@ -53,7 +53,7 @@ test("#3700 (4) the windows the first element did not keep are left out of the l
   assert.equal(set.length - rows.length, 1); // CompositingModal says '1 composite(s) have no Zn grade (only another element's)'
   const s = readFileSync(new URL("../src/components/CompositingModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(s, /const left = results\.length - rows\.length;/);
-  assert.match(s, /tr\("\{k\} composite\(s\) have no \{symbol\} grade \(only another element's\): they are in the table and the CSV, not in this layer\.", \{ k: left\.toLocaleString\(\), symbol \}\)/);
+  assert.match(s, /tr\("\{k\} composite\(s\) with no \{symbol\} grade are in the table and the CSV, not in this layer\.", \{ k: left\.toLocaleString\(\), symbol \}\)/);
 });
 
 test("#3700 (5) a kept composites layer is listed once a field with its element's unit, not the value and the same element 'as logged'", () => {

@@ -6,7 +6,7 @@ import { metalAtRisk, decileTable } from "../lib/metalAtRisk.js";
 import { t as tr } from "../lib/i18n.js";
 
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toPrecision(3));
-const th = { textAlign: "right", padding: "2px 8px", fontWeight: 600, borderBottom: "1px solid var(--color-border)", whiteSpace: "nowrap" };
+const th = { textAlign: "right", padding: "2px 8px", fontWeight: 600, borderBottom: "1px solid var(--color-border)", verticalAlign: "bottom" };
 const td = { textAlign: "right", padding: "2px 8px", whiteSpace: "nowrap" };
 
 export default function MetalAtRiskTable({ values, weights, unitLabel = "", toShown = (v) => v, onSetCap = null, defaultOpen = false, overlaps = undefined }) { // overlaps: #5316

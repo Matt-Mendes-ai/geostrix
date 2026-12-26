@@ -54,7 +54,7 @@ test("a step strip only where the walk-through was in view (not folded) in the p
   assert.deepEqual(strip("identify-measure"), ["Open Macpass", "Identify", "Click an interval", "Measure"]);
   assert.deepEqual(strip("strip-log"), ["Open Macpass", "Log icon", "Fit", "Add to Layout"]);
   assert.equal(pageById("view-basics").picture.diagram, "mouseKeys"); // #4343
-  assert.deepEqual(strip("downhole-compositing"), ["Pick Zn", "Read the table", "Keep as layer"]);
+  assert.deepEqual(strip("downhole-compositing"), ["Pick Zn", "Read the table", "Keep as a layer"]);
   assert.deepEqual(strip("grade-statistics"), ["Pick Zn", "Read Distribution", "Test a Cap", "Set Cut-offs"]); // #4460: the dialog's four steps
   assert.deepEqual(strip("qaqc"), ["Open Edinburgh Park", "Read the counts", "Read RPD %"]);
   assert.deepEqual(strip("import-drillholes"), ["Add collars", "Check columns", "Add survey"]); // #4339
