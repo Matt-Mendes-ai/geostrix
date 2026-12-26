@@ -24,6 +24,7 @@ test("#5796 every uncredited sample is known by its own holes and gets its own c
     assert.ok(SAMPLE_CREDITS[key], key);
     const out = await oldSampleCredit(oldFile(key), readText);
     assert.equal(out.project.dataCredit, SAMPLE_CREDITS[key], key);
+    assert.equal(out.creditAdded, SAMPLE_CREDITS[key], key); // what the open says it did
     assert.ok(out.layoutPages.every((p) => pagePrintsCredit(p.elements)), key);
   }
 });

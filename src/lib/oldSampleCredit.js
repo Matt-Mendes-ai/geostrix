@@ -4,7 +4,6 @@
 import { loadSampleFiles } from "./desktop.js";
 import { SAMPLE_CREDITS } from "./sampleCreditLines.js";
 import { withCreditPages } from "./creditLine.js";
-import { refitStarter } from "./layoutCredits.js";
 
 // sample (its folder under sample_data) -> the CRS it loads in; null: a local grid
 export const UNCREDITED_SAMPLES = {
@@ -28,19 +27,16 @@ async function sampleOf(collars, project, readText) {
   return null;
 }
 
-const filled = new WeakMap(); // the data as filled -> the credit given to it, for the open's notes
-export const creditFilled = (data) => filled.get(data) || null;
-
-// data: an opened file's payload, tables as rows -> the same object, or a copy with the credit on the project and its pages
+// data: an opened file's payload, tables as rows -> the same object, or a copy with the credit on the project and its pages, and creditAdded for the
+// open's notes (not a part of the project: never saved)
 export async function oldSampleCredit(data, readText = async (key) => (await loadSampleFiles(key, ["collars.csv"]))[0].text()) {
   const collars = data?.collars;
   if (data?.savedBy || data?.project?.dataCredit || !Array.isArray(collars) || !collars.length) return data;
   const key = await sampleOf(collars, data.project || {}, readText);
   if (!key) return data;
   const credit = SAMPLE_CREDITS[key];
-  // the starter's scale bar and credit still where a credit-less page put them make room for the lines (as Layout does when a credit arrives)
-  const layoutPages = data.layoutPages && withCreditPages(data.layoutPages, credit).map((pg) => ({ ...pg, elements: refitStarter(pg.elements, pg.format, pg.format, credit, "") }));
-  const out = { ...data, project: { ...data.project, dataCredit: credit }, ...(layoutPages ? { layoutPages } : {}) };
-  filled.set(out, credit);
-  return out;
+  // (a starter page's scale bar makes room for the lines when Layout shows it, as for a typed credit: #3657. Importing layoutCredits here would
+  // split it into a chunk of its own and add to the startup JavaScript)
+  const layoutPages = data.layoutPages && withCreditPages(data.layoutPages, credit);
+  return { ...data, creditAdded: credit, project: { ...data.project, dataCredit: credit }, ...(layoutPages ? { layoutPages } : {}) };
 }
