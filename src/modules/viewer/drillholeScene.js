@@ -730,7 +730,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     // point row as a MIN_TUBE_M tube on its depth), so one style (its shape, size, Width by, colour, the tube size choice) reaches them all; a
     // layer of points only keeps its markers (#684)
     const mnlgyTubes = mineralAsTubes(layers.mnlgy);
-    buildIntervalTube("mnlgy", { filter: mnlgyTubes ? hasDepths : isIntervalRow, minLen: mnlgyTubes ? MIN_TUBE_M : 0, meta: { radius: MNLGY_RADIUS, opacity: 0.85, extraSuffix: "%" }, slices: mnlgySlices /* #3990 */ });
+    buildIntervalTube("mnlgy", { filter: mnlgyTubes ? hasDepths : isIntervalRow, minLen: mnlgyTubes ? MIN_TUBE_M : 0, meta: { radius: MNLGY_RADIUS, opacity: mnlgySlices ? 1 : 0.85 /* #5804 — a slice is solid: under 1, the discs inside show through */, extraSuffix: "%" }, slices: mnlgySlices /* #3990 */ });
     if (!mnlgyTubes) buildPointMarkers("mnlgy", (r) => !isIntervalRow(r));
     buildPointMarkers("magsusc");
 
