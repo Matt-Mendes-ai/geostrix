@@ -57,5 +57,5 @@ test("the Edinburgh Park soils: 44 pairs for gold and 1 duplicate without one, w
 });
 
 test("the window says how many have no pair", () => {
-  assert.match(fs.readFileSync(new URL("../src/components/SurfaceQaqcPanel.jsx", import.meta.url), "utf8"), /pairs\.noPair > 0 &&[^\n]*tr\("Without a pair: \{n\}\."/);
+  assert.match(fs.readFileSync(new URL("../src/components/SurfaceQaqcPanel.jsx", import.meta.url), "utf8"), /pairs\.noPair > 0 && chip\(tr\("Without a pair"\), pairs\.noPair, AMBER\)/);
 });
