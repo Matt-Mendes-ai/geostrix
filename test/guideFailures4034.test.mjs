@@ -53,7 +53,7 @@ test("#4034 the run's notices carry their code with the text exactly as before",
     [/const unitOfLabel = \(l\) => rawSpecs\.find\(\(s\) => s\.label === l\)\?\.meshName \?\? null;/, "the unit behind a surface label"],
     [/withCode\(\(few \? errorNotice : infoNotice\)\(coverAdvice\(unitName, cc\)\), "cover", \{ unit: unitName \}\)/, "cover, one surface"],
     [/withCode\(infoNotice\(coverAdvice\(youngestName, coverCC, \{ stack: true \}\)\), "cover", \{ unit: youngestName \}\)/, "cover, the stack"],
-    [/withCode\(notice\("Stack run cancelled before solving: the holes give the order \{order\} \(youngest first\)\. 'Use the order from the holes' over the stack's units puts them in it; then run again\.", \{ order: holesOrder \}\), "order", \{ order: plan\.order \}\)/, "order"],
+    [/withCode\(notice\("Stack run cancelled before solving: the holes give the order \{order\} \(youngest first\)\. 'Use the holes' order' over the stack's units puts them in it; then run again\.", \{ order: holesOrder \}\), "order", \{ order: plan\.order \}\)/, "order"],
   ];
   for (const [re, name] of pins) assert.match(r, re, name);
   assert.equal((r.match(/withCode\(/g) || []).length, 7, "the seven notices (cover twice): no other notice was touched");

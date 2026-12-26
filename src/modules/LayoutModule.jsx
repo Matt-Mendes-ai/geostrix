@@ -3228,7 +3228,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
   // TASKS.csv #2134 — held to the room right of the legend too; rows past the sheet are left out and counted
   const legendLay = el.type === "legend" ? legendLayout(el, ctx?.pageW || 1123, ctx?.pageH || 794) /* #2869 row rules; #3395 a sized box */ : { cols: 1, shown: 0, left: 0 };
   const legendCols = legendLay.cols;
-  const legendItems = el.type === "legend" ? (legendLay.left ? [...(el.items || []).slice(0, legendLay.shown), [legendLay.box ? tr("+ {n} more row(s) do not fit in the legend's box", { n: legendLay.left }) /* #3395 */ : tr("+ {n} more row(s) do not fit on the sheet: move the legend up or left, or edit it", { n: legendLay.left }), null, { note: true }]] : el.items || []) : [];
+  const legendItems = el.type === "legend" ? (legendLay.left ? [...(el.items || []).slice(0, legendLay.shown), [legendLay.box ? tr("+ {n} more row(s) do not fit in the legend's box", { n: legendLay.left }) /* #3395 */ : tr("+ {n} more row(s) do not fit on the sheet: move the legend up or left, or edit it", { n: legendLay.left }), null, { note: true, left: true }]] : el.items || []) : [];
   if (el.type === "legend") {
     // TASKS.csv #3395 — a sized box: its own width and height, the rows poured into its columns top to bottom (column-fill auto), each
     // group heading held with its first row
@@ -3237,10 +3237,11 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     for (let i = 0; i < legendItems.length; i++) {
       if (legendItems[i]?.[2]?.heading && i + 1 < legendItems.length) { rowsOf.push([i, i + 1]); i++; } else rowsOf.push([i]);
     }
+    // #5841: rows and headings are drawn no taller than legendRowH counts them; a pixel over, and the last rows ran into a column the box hides
     const legendRow = ([name, color, opt], i) => opt?.heading ? ( /* TASKS.csv #725 — a group heading; legendItems: #2134 */
-        <div key={i} style={{ fontSize: printPx(printPt.small), fontWeight: 700, color: INK, margin: i ? "6px 0 2px" : "0 0 2px", breakAfter: "avoid" /* #1480 — a heading never ends a column */ }}>{name}</div>
+        <div key={i} style={{ fontSize: printPx(printPt.small), fontWeight: 700, color: INK, lineHeight: "13px", margin: i ? "3px 0 2px" : "0 0 2px", breakAfter: "avoid" /* #1480 — a heading never ends a column */ }}>{name}</div>
       ) : opt?.note ? ( /* TASKS.csv #1633 — what a capped group left out */
-        <div key={i} style={{ fontSize: printPx(printPt.caption), fontStyle: "italic", color: "#55606e", margin: "0 0 3px 28px", maxWidth: 200 /* #2134 — a long note wraps, it does not widen the legend past the sheet */ }}>{name}</div>
+        <div key={i} style={{ fontSize: printPx(printPt.caption), fontStyle: "italic", color: "#55606e", margin: opt.left ? "0 0 3px" : "0 0 3px 28px", ...(opt.left ? { lineHeight: "12px" } /* #5841: two lines, the room legendBoxFit keeps */ : {}), maxWidth: 200 /* #2134 — a long note wraps, it does not widen the legend past the sheet */ }}>{name}</div>
       ) : opt?.image ? ( /* TASKS.csv #2747 — a picture raster's own colour bar (its values are not known: the image says them) */
         <div key={i} style={{ marginBottom: 4, breakInside: "avoid" }}>
           <div style={{ fontSize: printPx(printPt.small), fontWeight: 700, color: INK, marginTop: i ? 6 : 0 }}>{name}</div>
@@ -3265,7 +3266,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
           })()}{/* TASKS.csv #4010 — two long end labels never touch: a gap, and the row widens past the bar rather than overlap */}
         </div>
       ) : (
-        <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, breakInside: "avoid" /* #1480 — a row is never split between columns */ }}>
+        <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, breakInside: "avoid" /* #1480 — a row is never split between columns */, lineHeight: `${legendRowH(legendItems[i]) - 3}px` }}>
           <span style={{ width: 20, display: "inline-flex", justifyContent: "center", flexShrink: 0 }}>{opt?.svg ? <span style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: opt.svg }} /> /* #3066 — a USGS structure symbol */ : opt?.pattern != null ? <PatternSwatch code={opt.pattern} color={color} size={14} style={{ ...swatchShape(opt?.kind, 14), display: "inline-block", border: "1px solid #999" }} /> /* #1995 — the FGDC pattern the section / strip log draws */ : <span style={{ ...swatchShape(opt?.kind, 14), background: color, opacity: opt?.opacity ?? 1 /* #1122 — the map layer's drape opacity */, display: "inline-block", border: opt?.kind === "line" ? "none" : "1px solid #999" }} />}</span>{/* #948 — square / line / dot */}
           <span style={{ fontSize: printPx(printPt.small), color: INK }}>{name}</span>
           {opt?.value && <span style={{ fontSize: printPx(printPt.caption), color: "#55606e" }}>{opt.value}</span>}{/* TASKS.csv #3402 (#3332) — a mineral's range of values, as the 3D legend shows it */}

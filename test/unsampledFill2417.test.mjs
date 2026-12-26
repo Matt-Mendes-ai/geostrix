@@ -93,5 +93,5 @@ test("the three tools read the choice and the estimate says where the metal is",
   assert.match(g, /resolveUnsampled\("gradeShell", \{ assays: srcAssays, collars(: inArea \? restrictRowsToHoles\(collars, visibleHoles\) : collars \/\* #3006 — the holes the run uses \*\/)?, symbol, unit, elementUnits, logCtx: \{ layers, customLayers, logValidRange \} \}\)/); // #2721: and the logs one may pick
   assert.match(g, /intervals = compositeDownhole\(runAssays, symbol/);
   const p = modellingPanesSource();
-  assert.match(p, /<GradeShellUnsampled assays=\{assays\}/);
+  assert.match(p, /<GradeShellUnsampled View=\{UnsampledColumn\} assays=\{assays\}/);
 });

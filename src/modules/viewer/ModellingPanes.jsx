@@ -18,12 +18,13 @@ import { usePaneIntent } from "../../lib/guide/usePaneIntent.js"; import { setti
 import { stackFaultRoom } from "../../lib/stackFaultLimit.js"; import { notice } from "../../lib/notices.js"; // TASKS.csv #5281
 import { pBtn } from "../../lib/sidebarStyles.js";
 import { preferredElement } from "../../lib/preferredElement.js"; // TASKS.csv #2552
+import { gradeHistogram } from "../../lib/gradeHistogram.js"; // TASKS.csv #5779
 import { mostlyBelowDetection } from "../../lib/floorShare.js"; // TASKS.csv #4208 / #4215 — elements that are mostly below detection
 import { useLeadCommodity } from "../../lib/useLeadCommodity.js"; // TASKS.csv #2552
 import { positionFromTraces } from "../../lib/sheetCorrelation.js"; // TASKS.csv #2625
 import { t as tr } from "../../lib/i18n.js";
 import { requestStep } from "../../components/StepPane.jsx"; // TASKS.csv #4070 — the panes as steps
-import { elementCounts, quickCutoffs } from "../../lib/paneSteps.js"; // TASKS.csv #4070
+import { elementCounts, quickCutoffs, unitCount } from "../../lib/paneSteps.js"; // TASKS.csv #4070
 import { holeClusters, onlyTheseHoles } from "../../lib/holeClusters.js"; // TASKS.csv #2056
 import { useStore } from "../../lib/store.jsx";
 import { numericLayerFields } from "../../lib/evidenceSources.js"; // TASKS.csv #1574 — the numeric fields of a log (intensity 1-3)
@@ -121,6 +122,7 @@ export default function ModellingPanes(props) {
     unitField, setUnitField, unitFields, // TASKS.csv #2378
     modelResolution,
     modellingCodeList: mcodeListAll,
+    unitColour, // TASKS.csv #5779 — the 3D view's legend colour of a code, for the stack's units
     modellingCodes,
     moveStackUnit,
     numericBudgetHint,
@@ -161,7 +163,6 @@ export default function ModellingPanes(props) {
     sections,
     sensBudget,
     sensN,
-    sensOpen,
     sensSigmaDeg,
     sensSigmaPos,
     setActiveInterceptSetId,
@@ -209,7 +210,6 @@ export default function ModellingPanes(props) {
     setSearchEllipsoid,
     setSensBudget,
     setSensN,
-    setSensOpen,
     setSensSigmaDeg,
     setSensSigmaPos,
     setSmoothClusters,
@@ -435,7 +435,7 @@ export default function ModellingPanes(props) {
     const base = ns ? sourceAssays(ns, { layers, customLayers: customLayersAll }).assays : null;
     const src = ns ? (modelArea === "checked" ? restrictRowsToHoles(base, visibleHoles) : base) : rows;
     const vals = src.map((a) => a.values?.[ns ? ns.symbol : numericSymbol]).filter((x) => Number.isFinite(x) && x > 0).sort((x, y) => x - y);
-    return { counts: elementCounts(rows, shellSymbols, shellLead), vals, quick: quickCutoffs(vals) }; // shellLead: #4232 (1)
+    return { counts: elementCounts(rows, shellSymbols, shellLead), vals, quick: quickCutoffs(vals), hist: gradeHistogram(src, ns ? ns.symbol : numericSymbol) /* #5779 */ }; // shellLead: #4232 (1)
   }, [toolPane, shellAreaAssays, shellSymbols, shellLead, numericSymbol, numericIncludeQAQC, layers, customLayersAll, storeProject?.logValidRange, modelArea, visibleHoles]);
   const [altSource, setAltSource] = useState({ layer: "alt", field: "", min: "" });
   const altCustomLayers = useMemo(() => customLayersAll.filter((c) => (c.rows || []).some((r) => r.value != null && r.value !== "" && !Number.isFinite(Number(r.value)))), [customLayersAll]);
@@ -509,6 +509,10 @@ export default function ModellingPanes(props) {
     if (!isMcodeKey(u)) return [u];
     const v = new Set(); for (const r of areaRuns()) if (r.code === u.slice(6)) for (const row of r.rows) v.add(row.value); return [...v];
   };
+  // TASKS.csv #5779 — the unit's logged holes and intervals in the model area, as chips in the Implicit surface pane
+  const implicitCount = useMemo(() => (toolPane !== "implicit" || !implicitTarget ? null : isMcodeKey(implicitTarget)
+    ? unitCount(areaRuns().filter((r) => r.code === implicitTarget.slice(6)).flatMap((r) => r.rows)) : unitCount(layers.litho, stackCodesOf(implicitTarget), modelArea === "checked" ? visibleHoles : null)),
+  [toolPane, implicitTarget, layers.litho, areaRuns, lithoGroups, modelArea, visibleHoles]); // stackCodesOf is rebuilt every render from lithoGroups
   const holesPlan = useMemo(() => {
     if (toolPane !== "stack" || stackUnits.length < 2) return null;
     return holesOrderPlan(layers.litho || [], stackUnits, stackCodesOf);
@@ -555,7 +559,7 @@ export default function ModellingPanes(props) {
       if (want.length > add.length) setNotices((p) => [...p, notice("Six faults at most; not added: {list}.", { list: want.slice(add.length).map((k) => faultCandidates.find((c) => c.key === k)?.label || k).join(", ") })]);
       if (add.length) setStackFaults((p) => [...p, ...add.filter((k) => !p.includes(k))]);
       requestStep("stack", "faults"); // #4070 — the Faults step
-      setTimeout(() => { const el = document.querySelector("[data-stack-faults]"); el?.scrollIntoView({ block: "center" }); el?.nextElementSibling?.focus?.(); }, 80);
+      setTimeout(() => { const el = document.querySelector("[data-stack-faults]"); el?.scrollIntoView({ block: "center" }); el?.querySelector("select")?.focus(); }, 80);
     }
   });
   const addAllC = useMemo(() => (toolPane !== "stack" ? null : addAllCandidates({ rows: layers.litho || [], litho_units, modellingCodeList, roleOf: rawRole, stackUnits, codesOf: stackCodesOf,
@@ -613,12 +617,12 @@ export default function ModellingPanes(props) {
         {toolPane === "groups" && <LithoGroupsPane {...{ addLithoGroup, askPrompt, emptyPaneHint, expandedLithoGroupId, layers, lithoGroupCrossCuts, lithoGroupRole, lithoGroups, lithoUnitsAll, litho_units, paneHeader, removeLithoGroup, setExpandedLithoGroupId, toolPane, updateLithoGroup }} />}
         {toolPane === "correlation" && <CorrelationPane {...{ SurfaceGeologyProjection, collars, emptyPaneHint, litho_units, mapConstraint, mapLayers, mcodesPane, paneHeader, projectMapContact, setFenceOpen, setMapConstraint, surfaceStructures, terrain, toolPane }} />}
         {toolPane === "geoml" && <GeomlPane {...{ PredictivePanel, assayElements, assays, clipToTopo, collars, desurveyMethod, layers, leftOutNote, lithoGroups, modellingCodes, paneHeader, setNotices, survey, surfaceStructures /* #5244 */, terrain, toolPane, trendFor, visibleHoles }} />}
-        {toolPane === "implicit" && <ImplicitPane {...{ clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, toolPane }} />}
-        {toolPane === "stack" && <StackPane {...{ addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank, mapLayers, storeProject, setNotices /* #5246 */, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, faultHints /* #5262 */, removeImplicitSurface, unitField /* #5301 */ }} />}
+        {toolPane === "implicit" && <ImplicitPane {...{ clusterGuard, clusterNote, implicitCount, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensSigmaDeg, setSensSigmaPos, toolPane }} />}
+        {toolPane === "stack" && <StackPane {...{ addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank, mapLayers, storeProject, setNotices /* #5246 */, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, faultHints /* #5262 */, removeImplicitSurface, unitField /* #5301 */, unitColour /* #5779 */ }} />}
         {toolPane === "faults" && <FaultsPane {...{ paneHeader, props, toolPane }} />}
-        {toolPane === "structural" && <StructuralPane {...{ implicitSurfaces, emptyPaneHint, gempyTitle, implicitBusy, layers, modelArea, paneHeader, runStructuralModel, setCoreOrientOpen, setStereonetOpen, setStructuralTarget, setTadpoleOpen, structCounts, struct_types, structuralTarget, surfaceStructures, toolPane }} />}
+        {toolPane === "structural" && <StructuralPane {...{ visibleHoles, implicitSurfaces, emptyPaneHint, gempyTitle, implicitBusy, layers, modelArea, paneHeader, runStructuralModel, setCoreOrientOpen, setStereonetOpen, setStructuralTarget, setTadpoleOpen, structCounts, struct_types, structuralTarget, surfaceStructures, toolPane }} />}
         {toolPane === "alteration" && <AlterationPane {...{ alterationReachLimit, setAlterationReachLimit, altCustomLayers, altPointLayers, altPoint, implicitSurfaces, altEmpty, altGroupOf, altGroups, altLoggedM, altNumericFields, altSource, altSourceCodes, altVocab, altVocabFields, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, miniField, paneHeader, runAlterationModel, setAltSource, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, storeLayers, toolPane }} />}
-        {toolPane === "vein" && <VeinPane {...{ implicitSurfaces, miniField, paneHeader, runVeinModel, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinSearchRadius, setVeinTarget, toolPane, veinBusy, veinCellSize, veinDip, veinDipDir, veinSearchRadius, veinTarget, vein_units, props }} />}
+        {toolPane === "vein" && <VeinPane {...{ implicitSurfaces, paneHeader, runVeinModel, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinSearchRadius, setVeinTarget, toolPane, veinBusy, veinCellSize, veinDip, veinDipDir, veinSearchRadius, veinTarget, vein_units, props }} />}
         {toolPane === "shell" && <GradeShellPane {...{ addVoxelModel, assayElements, assays, clipToTopo, collars, customLayersAll, desurveyMethod, geochemThresholds, implicitGroupRef, implicitMeshesRef, implicitSurfaces, layers, miniField, modelArea, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSources, numericSymbol, numericUseComposites, numericVariogram, originRef, paneHeader, proposeShellCutoff, ramGB, runNumericModel, setClipToTopo, setImplicitSurfaces, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setShellEnvIso, setShellMode, setShellPlaneSearch, shellAreaAssays, shellBudgetOk, shellCapAuto, shellBelow, shellCutoffAuto, shellEnvIso, shellMode, shellPlaneSearch, shellSampleSpacing, shellSearchSet, shellSearchTyped, shellStep, shellSymbols, storeProject, survey, terrain, toolPane, trendFor, visibleHoles }} />}
   </>);
 }

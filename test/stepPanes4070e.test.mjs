@@ -26,8 +26,8 @@ test("Best intercepts: the element, unit, cut-off, dilution and length first; th
   assert.ok(f > 0, "the fold");
   for (const k of ['tr("Element")', 'tr("Cut-off ({unit})"', 'tr("Min length (m)")', "setMinLength("]) assert.ok(b.indexOf(k) > 0 && b.indexOf(k) < f, `${k} is first`);
   const fold = b.slice(f, b.indexOf('tr("Hole contains")'));
-  for (const k of ["setIncludeQAQC(", "setWeightBy(", "setMeqOn(", "toggleExtraSymbol", "setTwOn(", "setDomainLayer(", 'tr("Host domain")', 'tr("True width")', 'tr("Also show:")', 'tr("Including at', 'tr("Top cut', 'tr("Min grade']) assert.ok(fold.includes(k), `${k} is in the fold`);
-  assert.ok(b.includes("setTwOn(") && b.includes("setMeqOn(") && b.includes("toggleExtraSymbol"), "the settings are still there");
+  for (const k of ["setIncludeQAQC(", "setWeightBy(", "setMeqOn(", "toggleExtraSymbol", "setPlane(e.target.checked", "setDomainLayer(", 'tr("Host domain")', 'tr("True width")', 'tr("Also show:")', 'tr("Including at', 'tr("Top cut', 'tr("Min grade']) assert.ok(fold.includes(k), `${k} is in the fold`);
+  assert.ok(b.includes("setPlane(e.target.checked") && b.includes("setMeqOn(") && b.includes("toggleExtraSymbol"), "the settings are still there");
   assert.ok(b.indexOf('tr("Hole contains")') > f, "the results (hole filter, table) follow the fold");
 });
 

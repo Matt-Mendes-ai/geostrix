@@ -40,13 +40,13 @@ test("Result of the Alteration pane: samples inside, the shares far from the log
   assert.equal(alterationResult([]), null);
 });
 
-test("Vein / dyke: one step, Build vein as the action, the numbers in Result; the cell, search and attitude settings in Fine-tune", () => {
+test("Vein / dyke (#5779: one column): the vein and its attitude, Build vein, the figures under it; the cell and search in Fine-tune", () => {
   const b = block("vein");
   assert.match(b, /paneHeader\("Vein \/ dyke modelling", Waves, "model", true/);
-  assert.match(b, /<StepPane id="vein" label=\{tr\("Vein \/ dyke modelling"\)\}/);
+  assert.match(b, /<StepPane id="vein" label=\{tr\("Vein \/ dyke modelling"\)\} column\n/);
   assert.ok(b.includes('key: "vein"'));
-  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="vein">/); // #5287: with its changed count
-  reachable(b, ["runVeinModel(veinTarget)", "setVeinTarget(", "setVeinCellSize(", "setVeinSearchRadius(", "setVeinDip(", "setVeinDipDir(", "veinResult(implicitSurfaces)", 'tr("Cell size (m)")', 'tr("Search (m)")', 'tr("Dip (°)")', 'tr("Dip dir (°)")',
+  assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="vein">/); // #5287: with its changed count
+  reachable(b, ["runVeinModel(veinTarget)", "setVeinTarget(", "setVeinCellSize(", "setVeinSearchRadius(", "setVeinDip(", "setVeinDipDir(", "veinResult(implicitSurfaces)", 'tr("Cell size (m)")', 'tr("Search (m)")', 'tr("Dip (°)")', 'tr("Dip direction (°)")',
     "The list holds the Veins log", "No Veins log or cross-cutting code yet." /* #4224 (7): reworded, shortened */]);
 });
 
@@ -59,21 +59,20 @@ test("Alteration: one step (the layer and its intensity floor, the code), Build 
     'tr("Alteration layer")', 'tr("Intensity field")', 'tr("Only where")', "alterationResult(implicitSurfaces)", "unloggedZero"]);
 });
 
-test("Implicit surface: one step (the unit), Run as the action, the surfaces of the run in Result; the drawn contacts and the sensitivity spread in Fine-tune", () => {
+test("Implicit surface (#5779: one column): the unit, Build as the action, the surfaces of the run under it; the drawn contacts and the sensitivity spread in Fine-tune", () => {
   const b = block("implicit");
-  assert.match(b, /<StepPane id="implicit" label=\{tr\("Implicit surface"\)\}/);
+  assert.match(b, /<StepPane id="implicit" label=\{tr\("Implicit surface"\)\} column\n/);
   assert.ok(b.includes('key: "unit"'));
-  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="implicit">/); // #5287: with its changed count
-  reachable(b, ["runImplicitModel(implicitTarget)", "setImplicitTarget(", "setIncludeSectionContacts(", "setSensOpen(", "setSensSigmaPos", "setSensSigmaDeg", "setSensN(", "setSensBudget(", "Build with sensitivity spread",
-    "ensemble:", "{leftOutNote}", "clusterNote(true)", "runResult(implicitSurfaces)", "optgroup label={tr(\"Modelling codes\")}"]);
+  assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="implicit">/); // #5287: with its changed count
+  reachable(b, ["runImplicitModel(implicitTarget)", "setImplicitTarget(", "setIncludeSectionContacts", "setSensSigmaPos", "setSensSigmaDeg", "setSensN(", "setSensBudget(", "Build with spread",
+    "ensemble:", "{leftOutNote}", "clusterNote(true)", "implicitResult(implicitSurfaces)", "optgroup label={tr(\"Modelling codes\")}"]);
 });
 
-test("Structural modelling: one step (the structure type), Run as the action, the run's numbers in Result; the picks' own checks in Fine-tune", () => {
+test("Structural modelling (#5779: one column): the structure type, Build as the action, the run's figures under it; the picks' own checks as three buttons in view", () => {
   const b = block("structural");
-  assert.match(b, /<StepPane id="structural" label=\{tr\("Structural modelling"\)\}/);
+  assert.match(b, /<StepPane id="structural" label=\{tr\("Structural modelling"\)\} column\n/);
   assert.ok(b.includes('key: "type"'));
-  assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="structural">/);
-  reachable(b, ["runStructuralModel(structuralTarget)", "setStructuralTarget(", "setCoreOrientOpen(true)", "setStereonetOpen(true)", "setTadpoleOpen(true)", "betaReferenceCounts(", "<AlphaOnlyHint", "runResult(implicitSurfaces)"]);
+  reachable(b, ["runStructuralModel(structuralTarget)", "setStructuralTarget(", "setCoreOrientOpen(true)", "setStereonetOpen(true)", "setTadpoleOpen(true)", "betaReferenceCounts(", "<AlphaOnlyHint", "structuralResult(implicitSurfaces)"]);
 });
 
 test("Grade estimation: one step, the estimation as the action; Grade x thickness, the variogram, the tonnage and block calculators in Fine-tune", () => {
@@ -99,7 +98,7 @@ test("the six panes' new strings are in every language", async () => {
   const { readFileSync } = await import("node:fs");
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
-    for (const k of ["Which structure type?", "Which unit's top?", "Which codes belong together?", "Fill a block model from the assays?", "True thickness, mean", "True thickness, range", "Dip / dip direction",
+    for (const k of ["Which codes belong together?", "Fill a block model from the assays?", "True thickness", "Dip / dip direction",
       "Contact misfit (RMS)", "Samples inside", "Over {d} m from logs", "Envelope", "Closed by the search wall", "Closed naturally", "Cell / search", "Planar", "Curved"]) assert.ok(d[k], `${lang}: ${k}`);
   }
 });

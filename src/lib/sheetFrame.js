@@ -60,7 +60,7 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, proje
   ];
   const mid = strip ? x + column + PAD : x; // the bar and arrow: under the figure's name in a column, the second column of a strip
   let y = strip ? box.y + PAD + 22 : nameY + 36;
-  if (scale) { out.push({ id: "scale", type: "scale", x: Math.round(mid), y: Math.round(y), meters: 100, parts: 4 }); y += 58; }
+  if (scale) { out.push({ id: "scale", type: "scale", x: Math.round(mid), y: Math.round(y), meters: 100, parts: 4, maxPx: (strip && look ? LOOK_W : column) - 4 /* #5842: past its column the key is drawn over its end */ }); y += 58; }
   if (look) { out.push({ id: `sheetlook_${stamp}`, type: "text", x: Math.round(mid), y: Math.round(y), w: strip ? LOOK_W : column, fontSize: 12, text: look }); } // a section's look, where a map has its arrow
   if (more) out.push({ id: `sheetmore_${stamp}`, type: "text", x: Math.round(strip ? mid : x), y: Math.round(strip ? y + 15 * lookLines : footY), w: strip ? LOOK_W : column, fontSize: strip ? 12 : 11, text: more });
   if (look) y += 14 + 15 * lookLines;

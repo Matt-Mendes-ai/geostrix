@@ -22,7 +22,7 @@ test("(1) one element across the grade tools: one remembered key, the lead commo
   assert.match(modellingPanesSource(), /elementCounts\(rows, shellSymbols, shellLead\)/);
   const pane = src("modules/viewer/panes/GradeShellPane.jsx");
   assert.match(pane, /rememberElement\("grade", next\)/);
-  assert.match(pane, /top = cur && !top5\.includes\(cur\) \? \[\.\.\.top5\.slice\(0, 4\), cur\] : top5/);
+  assert.match(pane, /elements = \[\.\.\.ranked, \.\.\.symbols\.filter\(/); // #5779: one list with every element, so the one in use is always in it
 });
 
 test("(3) the spacing between samples of different holes has one name", () => {

@@ -24,9 +24,55 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // message: what the last action said (an import's note, an error), shown under the step bar inside the step rather than above the bar, so a long one does not push
 // the steps down (TASKS.csv #4070, side 2; StepDialog's hint / error slot for panes): a node, a string (a note), or { text, level: "error" | "warn" | "info" }
 // helpPage: a Help page id, for a pane with no header of its own (the inline panes of the Layout and Geochem sidebars): a "?" at the end of the step bar opens it
-// TASKS.csv #5290 — onStep(key): told the step on screen (the Grade shell's cut-off preview runs only while its step is open)
 // TASKS.csv #4202 (6): fresh — a pane that is a short form opened and closed with its own state (Geochem's Calculated element) starts on its first step every time it opens, not on the step it was left on
-export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false }) {
+// TASKS.csv #5779 — column: everything in one column, with no step bar: the choices, Fine-tune, the action, then the result under it (result.title: its heading);
+// fold: the choices in one line; with it, a result folds everything above it to that line
+export default function StepPane(props) { return props.column ? <ColumnPane {...props} /> : <Steps {...props} />; }
+
+function ColumnPane({ id, label, steps, action, result, fineTune, top, fold = null, needsMetres = false }) {
+  const blocked = needsMetres ? metresBlock() : null, box = useRef(null), ready = result?.key != null && !!result.body;
+  const [open, setOpen] = useState(!ready);
+  const show = (key) => { setOpen(key !== "result"); setTimeout(() => box.current?.querySelector(`[data-step-body="${key}"]`)?.scrollIntoView({ block: "nearest" })); }; // once the fold has opened or closed
+  const seen = useRef(result?.key ?? null);
+  useEffect(() => { const k = result?.key ?? null; if (k != null && k !== seen.current) show("result"); seen.current = k; }, [result?.key]); // a new result is brought into view
+  useEffect(() => {
+    const take = () => { const k = takeStep(id); if (k != null) show(k); };
+    take();
+    const on = (e) => { if (e.detail?.id === id) take(); };
+    window.addEventListener(STEP_EVENT, on);
+    return () => window.removeEventListener(STEP_EVENT, on);
+  }, [id]);
+  const choices = <>
+      {steps.map((s) => <div key={s.key} data-step-body={s.key} style={{ display: "flex", flexDirection: "column", gap: 10 }}>{s.body}</div>)}
+      {fineTune}
+      {blocked && <MetresLine>{blocked}</MetresLine>}
+      {action && <PrimaryAction action={action} blocked={blocked} />}
+  </>;
+  return (
+    <div ref={box} className="gs-steps" data-step-pane={id} data-step={ready ? "result" : steps[0].key} data-column="" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {top}
+      {/* one tree with and without a result: the parts inside stay mounted when it folds (the automatic cap is set by one of them) */}
+      {fold ? <details data-choices-fold="" open={open || !ready} onToggle={(e) => { if (e.target === e.currentTarget && ready) setOpen(e.currentTarget.open); }}>
+        <summary style={{ display: ready ? undefined : "none", cursor: "pointer", color: "var(--color-link)", fontSize: "var(--font-size-sm)", marginBottom: open ? 8 : 0 }}>{fold}</summary>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{choices}</div>
+      </details> : choices}
+      {ready && <div data-step-body="result" role="region" aria-label={`${label}: ${tr("Result")}`} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 9, display: "flex", flexDirection: "column", gap: 8 }}>
+        {result.title && <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}><bdi>{result.title}</bdi></div>}{result.body}</div>}
+    </div>
+  );
+}
+const MetresLine = ({ children, style }) => <div role="note" data-metres-only="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, ...style }}>{children}</div>;
+const PrimaryAction = ({ action, blocked, style }) => (
+  <button type="button" className="gs-btn gs-btn--primary gs-btn--block" {...(action.attrs || {})} onClick={action.onClick} disabled={action.disabled || !!blocked} title={action.title} style={{ justifyContent: "center", marginBottom: 0, ...style }}>
+    {action.icon}{action.label}
+  </button>
+);
+
+// the step's name under its number, while the pointer or the keyboard is on it
+const StepName = ({ tip }) => <div role="tooltip" style={{ position: "absolute", top: "100%", ...tip.at, marginTop: 3, zIndex: 6, padding: "2px 7px", borderRadius: 5, fontSize: "var(--font-size-xs)", whiteSpace: "nowrap", pointerEvents: "none", background: "var(--color-text)", color: "var(--color-bg)" }}>{tip.text}</div>;
+
+function Steps({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false, names = false }) {
+  const [tip, setTip] = useState(null);
   const blocked = needsMetres ? metresBlock() : null;
   const resultLabel = result?.label || tr("Result");
   const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body, icon: result.icon }] : steps;
@@ -51,17 +97,21 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
     return () => window.removeEventListener(STEP_EVENT, on);
   }, [id, keys]);
   const step = all[Math.min(at, last)];
-  useEffect(() => { if (onStep) onStep(step.key); }, [step.key]); // #5290: an observer, not an action (#4107's scan is for actions a use must wire): most panes leave it out
   const onResult = result && at === last;
   const resultReady = !!(result && result.key != null);
   const actionAt = action ? (action.step ?? steps.length - 1) : -1;
   const one = all.length === 1;
+  // TASKS.csv #5779 (Matt, 2026-12-26: "names shown on hover") — names: each step's name shows at once on hover and on keyboard focus, the greyed Result's too
+  const nameTip = (text, i) => {
+    const show = (e) => { const b = e.currentTarget, half = i < all.length / 2; setTip({ text, at: half ? { left: b.offsetLeft } : { right: b.parentElement.clientWidth - b.offsetLeft - b.offsetWidth } }); }, hide = () => setTip(null);
+    return { onMouseEnter: show, onMouseLeave: hide, onFocus: show, onBlur: hide };
+  };
   const tiles = all.every((s) => s.icon); // TASKS.csv #5706 — steps that all bring an icon are named square buttons, not numbers
   return (
     <div className="gs-steps" data-step-pane={id} data-step={step.key}>
       {top}
       {!one && (
-        <div role="tablist" aria-label={label} style={{ display: "flex", gap: 4, margin: "2px 0 8px", flexWrap: tiles ? "wrap" : undefined }}>
+        <div role="tablist" aria-label={label} style={{ display: "flex", gap: 4, margin: "2px 0 8px", flexWrap: tiles ? "wrap" : undefined, position: names ? "relative" : undefined }}>
           {all.map((s, i) => {
             const isResult = result && i === last, off = isResult && !resultReady, on = i === at;
             if (tiles) return (
@@ -69,8 +119,8 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
                 title={off ? result.offTitle || tr("Not yet") : undefined} aria-label={`${i + 1}. ${s.label}`}><s.icon size={16} aria-hidden="true" /><span>{s.label}</span></button>
             );
             return (
-              <button key={s.key} type="button" role="tab" aria-selected={on} disabled={off} onClick={() => setAt(i)} data-btn-own=""
-                title={off ? result.offTitle || tr("Not yet") : s.label} aria-label={`${i + 1}. ${s.label}`}
+              <button key={s.key} type="button" role="tab" aria-selected={on} disabled={off && !names} aria-disabled={(off && names) || undefined} onClick={() => { if (!off) setAt(i); }} data-btn-own="" {...(names ? nameTip(off ? `${s.label}: ${tr("Not yet")}` : s.label, i) : {})}
+                title={names ? undefined : off ? result.offTitle || tr("Not yet") : s.label} aria-label={`${i + 1}. ${s.label}`}
                 style={{ flex: on ? "1 0 auto" : 1, minWidth: on ? 0 : 24, height: 24, borderRadius: 12, cursor: off ? "default" : "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600, padding: on ? "0 8px" : "0 4px", /* TASKS.csv #4232 (8): "3 Sha…" at Text size Larger */
                   overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                   border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : "var(--color-border)"}`,
@@ -80,6 +130,7 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
               </button>
             );
           })}
+          {tip && <StepName tip={tip} />}
           {helpPage && <button type="button" data-btn-own="" data-step-help={helpPage} onClick={() => openHelp(helpPage)} aria-label={`? ${label}`}
             style={{ flex: "none", width: 24, height: 24, borderRadius: 12, padding: 0, cursor: "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text-secondary)" }}>?</button>}
         </div>
@@ -93,12 +144,8 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
           {s.body}
         </div>
       ))}
-      {blocked && action && at === actionAt && <div role="note" data-metres-only="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, marginTop: 8 }}>{blocked}</div>}
-      {action && at === actionAt && (
-        <button type="button" className="gs-btn gs-btn--primary gs-btn--block" {...(action.attrs || {})} onClick={action.onClick} disabled={action.disabled || !!blocked} title={action.title} style={{ marginTop: 8, justifyContent: "center" }}>
-          {action.icon}{action.label}
-        </button>
-      )}
+      {blocked && action && at === actionAt && <MetresLine style={{ marginTop: 8 }}>{blocked}</MetresLine>}
+      {action && at === actionAt && <PrimaryAction action={action} blocked={blocked} style={{ marginTop: 8, marginBottom: undefined }} />}
       {!one && (
         <div style={{ display: "flex", justifyContent: "space-between", gap: 6, margin: "8px 0" }}>
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(onResult ? 0 : at - 1)} disabled={at === 0} style={at === 0 ? { visibility: "hidden" } : undefined}>

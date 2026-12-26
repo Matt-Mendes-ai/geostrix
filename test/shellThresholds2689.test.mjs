@@ -12,5 +12,5 @@ test("#2689: the Grade shell pane offers the saved drill thresholds of its eleme
   const s = modellingPanesSource();
   assert.match(s, /drillThresholdOffers\(geochemThresholds, sym, unit\)\.slice\(0, 4\)/);
   assert.match(s, /onClick=\{\(\) => setNumericCutoff\(o\.value\)\}/);
-  assert.match(s, /\{!numSrc && \(\(\) => \{ const offers = drillThresholdOffers/, "assays only, not a log or a numeric layer");
+  assert.match(s, /const offers = numSrc \? \[\] : drillThresholdOffers/, "assays only, not a log or a numeric layer");
 });

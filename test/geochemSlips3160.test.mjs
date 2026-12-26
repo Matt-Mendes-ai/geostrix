@@ -32,7 +32,7 @@ test("(8) a division by zero is not 'missing an element'", () => {
 test("(7) flat bedding: a vertical hole's true width is its downhole length", () => {
   assert.equal(trueWidthFactor({ x: 0, y: 0, z: -1 }, 0, 0), 1);
   const B = readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8");
-  assert.match(B, /onClick=\{\(\) => \{ setTwDipDirText\("0"\); setTwDipText\("0"\); \}\}/);
+  assert.match(B, /onClick=\{\(\) => setPlane\(true, "0", "0"\)\}/);
 });
 
 test("(9) Total per hole: kept with the results and windowed", () => {

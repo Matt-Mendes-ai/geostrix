@@ -22,6 +22,7 @@ test("the Stereonet and the Structures pane say it", () => {
   assert.ok(s.indexOf("const picks = useMemo") < s.indexOf("const betaRefs = useMemo"), "picks is declared first");
   assert.match(s, /\(betaRefs\.top \+ betaRefs\.bottom\) > 0 && <div role="note"/);
   const p = modellingPanesSource();
-  assert.match(p, /const b = betaReferenceCounts\(layers\.structure \|\| \[\]\); return b\.top \+ b\.bottom > 0/);
+  assert.match(p, /const b = betaReferenceCounts\(layers\.structure \|\| \[\]\);/); // #5779 — one line per reference line that has picks
+  assert.match(p, /\["bottom", "top"\]\.filter\(\(ref\) => b\[ref\] > 0\)/);
   assert.match(p, /beta from the \{ref\}-of-hole line, as chosen on import/);
 });

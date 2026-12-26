@@ -68,7 +68,7 @@ function withNoteRoom(blocks, colH, n, shown, noteH) {
 // left out, counted on the note row. Auto (cols null) takes as many columns as the rows need, as many as fit the width (150 px each). A
 // legend with neither keeps legendFit below (#1480 / #2134), so a page made before draws as it did. -> { cols, shown, left, box: true, colW }
 export const isLegendBox = (el) => Number(el?.h) > 0 || [1, 2, 3, 4].includes(Number(el?.legendCols)) || hasColumnBreaks(el?.items); // breaks: #3959
-export function legendBoxFit(items, { boxW = null, boxH = null, cols = null, pageH = 794, y = 0, margin = 30, rowH, labelW, maxCols = 4, gap = 18, pad = 24, head = 40, noteH = 16 } = {}) {
+export function legendBoxFit(items, { boxW = null, boxH = null, cols = null, pageH = 794, y = 0, margin = 30, rowH, labelW, maxCols = 4, gap = 18, pad = 24, head = 40, noteH = 28 /* #5841: the note's two lines */ } = {}) {
   const list = items || [];
   const heights = list.map(rowH);
   const colH = Math.max(20, (Number(boxH) > 0 ? Number(boxH) : pageH - y - margin) - head);

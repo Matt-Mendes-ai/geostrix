@@ -45,12 +45,12 @@ test("wiring (C): the ghost only while the Cut-off step is open, never a surface
   assert.match(sh, /mesh\.raycast = \(\) => \{\};/);
   assert.match(sh, /return \(\) => \{ g\.remove\(mesh\); geo\.dispose\(\); mat\.dispose\(\); \};/);
   const pane = src("modules/viewer/panes/GradeShellPane.jsx");
-  assert.match(pane, /enabled: toolPane === "shell" && stepOn === "cutoff" && !numericBusy/);
-  assert.match(pane, /<StepPane id="shell" label=\{tr\("Grade shell"\)\} onStep=\{setStepOn\}/);
+  assert.match(pane, /enabled: toolPane === "shell" && cutOn && !numericBusy/);
+  assert.match(pane, /onFocus: \(\) => setCutOn\(true\), onBlur: \(e\) => setCutOn\(!!e\.relatedTarget\?\.closest\?\.\("\[data-cut-off\]"\)\)/); // #5779: while the box or its buttons are in use
   // the preview at the end of the Cut-off step, following the box as it is typed without re-rendering the pane
-  const cut = pane.slice(pane.indexOf('{ key: "cutoff"'), pane.indexOf('{ key: "shape"'));
-  assert.match(cut, /<label onInput=\{\(e\) => \{ const r = parseDecimal\(e\.target\.value\); draft\.current\.set\(r\.ok && !r\.empty \? r\.value : null\); \}/);
-  assert.match(cut, /onBlur=\{\(\) => draft\.current\.set\(null\)\}/);
+  const cut = pane.slice(pane.indexOf('{ key: "element"'), pane.indexOf('{ key: "shape"'));
+  assert.match(cut, /<div \{\.\.\.inUse\} role="group" aria-label=\{tr\("Cut-off"\)\} onInput=\{\(e\) => \{ const r = parseDecimal\(e\.target\.value\); draft\.current\.set\(r\.ok && !r\.empty \? r\.value : null\); \}/);
+  assert.match(cut, /onBlur=\{\(e\) => \{ draft\.current\.set\(null\); inUse\.onBlur\(e\); \}\}/);
   assert.match(cut, /<ShellCutPreview \{\.\.\.shellPreview\} \/>/);
   assert.doesNotMatch(pane, /useState\([^)]*\)[^\n]*draft/i); // the draft is not pane state
   assert.match(sh, /const typed = useSyncExternalStore\(draft\.subscribe, draft\.get\);/);
@@ -58,7 +58,6 @@ test("wiring (C): the ghost only while the Cut-off step is open, never a surface
   // NumberInput (in the startup bundle) is unchanged: the box's own input / blur events bubble to the label
   assert.doesNotMatch(src("components/NumberInput.jsx"), /onDraft|#5290/);
   assert.match(sh, /import \{ StepPreview \} from "\.\.\/\.\.\/components\/StepDialog\.jsx";/);
-  assert.match(src("components/StepPane.jsx"), /useEffect\(\(\) => \{ if \(onStep\) onStep\(step\.key\); \}, \[step\.key\]\);/);
   for (const f of ["lib/viewer/shellCutPreview.js", "lib/viewer/shellCut.worker.js", "modules/viewer/useShellCutPreview.js"]) {
     for (const eager of ["App.jsx", "main.jsx", "lib/store.jsx", "modules/viewer/ModellingSidebar.jsx", "modules/viewer/ModellingToolPart.jsx", "modules/viewer/ModellingModelPart.jsx", "modules/ViewerModule.jsx"]) assert.doesNotMatch(src(eager), new RegExp(f.split("/").pop().replace(/\./g, "\\.")), `${eager} imports ${f}`);
   }

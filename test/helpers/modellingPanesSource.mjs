@@ -20,7 +20,7 @@ export function modellingPanesSource() {
     const at = s.indexOf(`export default function ${name}(`);
     const open = s.indexOf("  return (<>\n", at), close = s.lastIndexOf("\n  </>);\n}");
     parts[name] = open > 0 && close > open ? s.slice(open + "  return (<>\n".length, close) : s.slice(at); // a pane rewritten another way: its whole component
-    heads.push(s.slice(0, at));
+    heads.push(s.slice(0, at) + (open > 0 ? s.slice(s.indexOf("\n", at), open) : "")); // and what the pane works out before its JSX (#5779)
   }
   const body = main.replace(/\{toolPane === "[A-Za-z]+" && <([A-Za-z]+Pane) \{\.\.\.\{[^}]*\}\} \/>\}/g, (m, name) => (parts[name] != null ? parts[name] : m));
   return `${body}\n${heads.join("\n")}`;

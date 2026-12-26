@@ -26,7 +26,7 @@ import { fontSizes } from "../lib/theme.js"; // TASKS.csv #385 — SVG font-size
 import { t as tr, fmtNum } from "../lib/i18n.js"; // TASKS.csv #786
 import { gradeUnitLabel, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914 — // TASKS.csv #2192 — g/t for a precious metal stored in ppm (#1680)
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
-import { qaqcStandardRows, qaqcBlankRows, qaqcDuplicateRows } from "../lib/analysisExports.js"; // TASKS.csv #1083
+import { qaqcStandardRows, qaqcBlankRows, qaqcDuplicateRows, qaqcTotalsRows, qaqcTotalsStamp /* #5846 */ } from "../lib/analysisExports.js"; // TASKS.csv #1083
 import { pxrfVsLab, sampleTypesSeen } from "../lib/pxrfVsLab.js"; // TASKS.csv #1675
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 
@@ -92,7 +92,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
   const tabs = [...TABS, ...(hasMethodValues ? ["methods"] : []), ...(pxrf.readings ? ["pxrf"] : []), ...(majors.length >= MIN_MAJORS ? ["totals"] : [])]; // totals: #2506; methods: #2629
   const tab = tabs.includes(check) ? check : tabs[0];
   const totals = useOxideTotals({ assays, majors, setAssays: setAssays || null, on: tab === "totals" }); // #2506
-  const exportCount = tab === "totals" ? 0 : tab === "methods" ? methods.reduce((t, m) => t + m.n, 0) : tab === "pxrf" ? pxrf.rows.length : tab === "standards" ? (activeGroup ? series.points.length : 0) : tab === "blanks" ? blanks.length : dups.length; // #617
+  const exportCount = tab === "totals" ? totals.out.length : tab === "methods" ? methods.reduce((t, m) => t + m.n, 0) : tab === "pxrf" ? pxrf.rows.length : tab === "standards" ? (activeGroup ? series.points.length : 0) : tab === "blanks" ? blanks.length : dups.length; // #617
   const exportCSV = () => {
     let rows, name;
     if (tab === "methods") { // #2629
@@ -101,6 +101,9 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
     } else if (tab === "pxrf") { // #1675
       rows = pxrf.rows.map((r) => ({ element: r.symbol, unit: r.unit, lab_intervals: r.n, pxrf_readings_averaged: r.readings, pxrf_readings_below_lod: r.belowLod /* #2355 */, pearson_r: r.r == null ? "" : +r.r.toFixed(3), spearman_rho: r.rho == null ? "" : +r.rho.toFixed(3), median_pxrf_over_lab: r.medianRatio == null ? "" : +r.medianRatio.toFixed(3), mean_pxrf: +r.meanPxrf.toPrecision(4), mean_lab: +r.meanLab.toPrecision(4) }));
       name = "qaqc_pxrf_vs_lab.csv";
+    } else if (tab === "totals") { // #5846 — the listed samples, all of them
+      rows = qaqcTotalsRows(totals.out, totals.lo);
+      name = "qaqc_oxide_totals.csv";
     } else if (tab === "standards" && activeGroup) {
       rows = qaqcStandardRows(series.points, activeGroup.id, symbol); // #1083 — rows in lib, tested
       name = `qaqc_standard_${activeGroup.id}_${symbol}.csv`;
@@ -113,7 +116,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
     }
     if (!rows || !rows.length) return;
     // TASKS.csv #534 — what these figures were judged against travels with them
-    const stamp = stampLines({ tool: "QAQC", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [
+    const stamp = stampLines({ tool: "QAQC", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: tab === "totals" ? qaqcTotalsStamp({ ...totals, majors, excluded: totals.excludedN }) : [
       `Element: ${symbol} (${unit}) | detection limit: ${dl ? `${dl} ${unit}` : "not set"}`,
       tab === "standards" && activeGroup ? `Standard ${activeGroup.id}: ${!series.limits ? (series.points.some((x) => x.q) ? "not judged (under two exact results, no certificate values)" : "not judged (one reading, no certificate values)") : series.limits.certified ? `certified mean ${series.limits.mean} ± ${series.limits.sd} (1 SD, from the certificate)` : "no certificate values: self-referencing mean ± 2SD/3SD"} | order: ${ordered.bySampleId ? "sample id" : "import order (no sample ids)"}` : "",
       tab === "blanks" ? (blankByMethod ? `Blank limit per method column: ${blankMult} x each method's detection limit (${methodLimits.map((m) => `${m.method ?? "main column"} ${m.limit == null ? `none, ${blankLimit ?? "not judged"}` : `${m.limit} -> ${Number((blankMult * m.limit).toPrecision(6))}`} ${unit}`).join("; ")})` /* #2772 */ : `Blank limit: ${dl ? `${blankMult} x DL = ${blankLimit} ${unit}` : (blankThreshold == null ? "none set (no detection limit, no manual threshold): blanks not judged" : `${blankThreshold} ${unit} (manual; no detection limit set)`)}`) : "",
