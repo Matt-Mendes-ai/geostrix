@@ -88,6 +88,8 @@ test("#5826 a reopened project: the panel shows the saved cut-off and structure"
   assert.equal(String(p.named("Structure dip direction").props.value), "90");
   assert.equal(String(p.named("Structure dip").props.value), "60");
   assert.deepEqual(p.kept, [], "opening the panel writes nothing");
+  const said = p.r.root.findAll((n) => n.type === "summary").map((n) => n.children.join("")).join();
+  assert.match(said, /True width \(dip \u206660° → 090°\u2069\)/, "the saved dip shows on the closed fold");
   await p.done();
 });
 
