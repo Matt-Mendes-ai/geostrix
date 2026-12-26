@@ -10,6 +10,7 @@ import { useUnsavedHeld, unsavedHeld, leaveProjectWindows, mayRemount } from "./
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
 import { markSampleDownloaded } from "./lib/sampleCards.js"; // TASKS.csv #3100
 import { onDataTableOpen } from "./lib/dataTableRequests.js"; // TASKS.csv #3563
+import { holeCount } from "./lib/collarAttrs.js"; // TASKS.csv #5800
 import { openHelp, onHelpOpen, helpOwner, onShortcutsOpen } from "./lib/help.js"; // TASKS.csv #1966; shortcuts from the Help panel: #3534
 import { t as tr, LANGUAGES, currentLanguage, setLanguage, fmtNum } from "./lib/i18n.js"; // TASKS.csv #786 — "tr": t is a common local name here
 import { TEXT_SIZES, applyTextSize, setTextSize } from "./lib/textSize.js"; // TASKS.csv #3900 — the text size setting
@@ -924,7 +925,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
       {project.dataCredit && <span className="ge-credit" title={project.dataCredit}>{project.dataCredit}</span> /* TASKS.csv #3527 — the data owner's credit stays on the open project (saved with it), not only in the notice that opens the sample */}
       {/* TASKS.csv #5442 — the readouts share one box, so a narrow window clips them and not the text size and language lists at the end */}
       <span className="ge-status-readout">
-      <span>{tr("Holes:")} <span className="val">{collars.length}</span></span>
+      <span>{tr("Holes:")} <span className="val">{holeCount(collars)}</span></span>
       <span>E <span className="val">{fmt(cursor.x)}</span></span>
       <span>N <span className="val">{fmt(cursor.y)}</span></span>
       <span>Z <span className="val">{fmt(cursor.z)}</span></span>

@@ -30,6 +30,6 @@ test("the picker offers fields with 2 to 30 values", () => {
   const bar = readFileSync(new URL("../src/modules/viewer/HoleFilterBar.jsx", import.meta.url), "utf8");
   // #1703 — through holesForFilter: collarsMatching first, then text in a collar field when no hole id matched
   assert.match(bar, /found = (none \? \{ holes: none, byField: false \} : )?holesForFilter\(collars, filter(, \{ holeSets \})?\);/); // #3074; #3554 — a '(no value)' pick first
-  assert.match(bar, /const shown = found\.holes\.map\(\(c\) => c\.hole_id\);/);
+  assert.match(bar, /const shown = \[\.\.\.new Set\(found\.holes\.map\(\(c\) => c\.hole_id\)\)\];/); // #5800: each hole once
   assert.match(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /const tickedShown = \(collars, f(, holeSets)?\) => (holesWithoutField\(collars, f\) \?\? )?holesForFilter\(collars, f(, \{ holeSets \})?\)\.holes;/);
 });

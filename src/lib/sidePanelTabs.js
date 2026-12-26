@@ -13,7 +13,7 @@ export function setSidePanelTrial(on) { try { if (on) localStorage.setItem(KEY, 
 export const shortCount = (n) => (n < 10000 ? String(n) : `${Math.floor(n / 1000)}k`);
 // the Holes tab: all of them, or "3/66" when some are unchecked (a model can use only the checked ones)
 export function holesCount(collars, visibleHoles) {
-  const total = collars.length, shown = collars.reduce((n, c) => n + (visibleHoles[c.hole_id] === false ? 0 : 1), 0);
+  const ids = [...new Set(collars.map((c) => c.hole_id))], total = ids.length, shown = ids.reduce((n, id) => n + (visibleHoles[id] === false ? 0 : 1), 0); // #5800: one entered twice is one hole
   return { total, shown, some: shown < total, text: shown < total ? `${shortCount(shown)}/${shortCount(total)}` : shortCount(total) };
 }
 // ← → among the tabs, the other way round on a right-to-left page; null for any other key
