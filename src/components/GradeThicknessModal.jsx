@@ -3,12 +3,13 @@
 // dilution), optionally within one logged unit and reported as the element's oxide (offered, stated, never applied by itself: #2721);
 // the holes as graduated circles on a plan; then a 2D estimate of GT and thickness, a contour at a GT cut-off the user types, and
 // area x GT x density = metal, with the same honesty as Estimation. No default cut-off reads as a fact (#264): every cut-off is typed.
-import { retryLazy } from "../lib/lazyRetry.js";
-import React, { Suspense, useEffect, useMemo, useState } from "react"; // useEffect: #2756; Suspense / lazy: #3089
+import React, { useEffect, useMemo, useState } from "react"; // useEffect: #2756
 import { Download } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
-import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5779
+import { Field, Figures, MoreMenu, Segmented } from "./toolParts.jsx";
+import { NotAnEstimate, StaleLine, Stat, TuneGroup, TuneGroups, choiceBox, choiceRow, stats, wide } from "./windowParts.jsx";
 import { useStore } from "../lib/store.jsx";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3452
 import { desurveyHole } from "../lib/desurvey.js";
@@ -23,7 +24,9 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js";
 import { showGtOnPlan, gtContourLayer } from "../lib/planGt.js"; // TASKS.csv #2755 — the totals on the Maps plan, the contour as a map layer
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
-const LongSectionGT = retryLazy(() => import("./LongSectionGT.jsx")); // TASKS.csv #3089 — the long-section view, loaded when chosen
+import { useLongSection } from "./LongSectionGT.jsx"; // TASKS.csv #3089 — the long-section view
+
+const PLAN_H = 400; // the plan's height; its width follows the holes
 
 // TASKS.csv #2820 — a kriging standard deviation grid as a PNG, one pixel per node (north up), for an <image> under the plan; sdPixels
 // comes with lib/planKriging.js, loaded on demand
@@ -103,12 +106,14 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
   const cellM = Number(cell) > 0 ? Number(cell) : spacing ? Math.max(1, Math.round(spacing / 4)) : null;
   const radiusM = Number(radius) > 0 ? Number(radius) : spacing ? Math.round(spacing * 2.5) : null; // #2420's rule: a block between two holes reaches both
   const [run, setRun] = useState(0);
-  useEffect(() => { setRun(0); }, [body]); // #5341 — a grid estimated for another orientation is not shown, or exported under this one's header
+  const [madeWith, setMadeWith] = useState(null); // #5779: the settings of the last run, compared below
   const idwGrid = useMemo(() => (run && pts.length >= 2 && cellM && radiusM ? planGrid(pts, { cell: cellM, radius: radiusM, pad: radiusM / 2 }) : null), [run]); // computed on Run only (the inputs above are read then)
   // TASKS.csv #2756 — ordinary kriging beside inverse distance: each variable's own 2D variogram, the same nodes (lib/planKriging.js, loaded
   // on demand with the estimator's okEstimate). The method in force is the one chosen when Run was pressed.
   const [method, setMethod] = useState("idw"), [runMethod, setRunMethod] = useState("idw");
   const [ok, setOk] = useState(null);
+  // #5779 — a run made with other holes (cut-off, lengths, unit, body: #5341), cell, search or method stays on screen, greyed; it is not exported under these settings
+  const settings = useMemo(() => [pts, cellM, radiusM, method], [pts, cellM, radiusM, method]), stale = !!run && madeWith !== null && settings.some((v, k) => v !== madeWith[k]);
   useEffect(() => {
     if (!run || runMethod !== "ok" || pts.length < 2 || !cellM || !radiusM) { setOk(null); return undefined; }
     let live = true;
@@ -135,16 +140,16 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
   const contour = useMemo(() => (grid && Number.isFinite(gtc) ? contourSegments(grid, grid.gt, gtc) : []), [grid, gtc]);
 
   // plan drawing
-  const W = 520, H = 360;
   const view = useMemo(() => {
     const P = pts.length ? pts : [];
     if (!P.length) return null;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const p of P) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
     const pad = Math.max(10, 0.05 * Math.max(x1 - x0, y1 - y0)); x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
-    const s = Math.min((W - 20) / Math.max(1, x1 - x0), (H - 20) / Math.max(1, y1 - y0));
+    const dx = Math.max(1, x1 - x0), dy = Math.max(1, y1 - y0);
+    const W = Math.max(130, Math.min(440, Math.round(20 + dx * (PLAN_H - 20) / dy))), s = Math.min((W - 20) / dx, (PLAN_H - 20) / dy), H = Math.max(150, Math.round(20 + dy * s));
     const gmax = Math.max(1e-9, arrMax(P.map((p) => p.gt || 0)));
-    return { X: (x) => 10 + (x - x0) * s, Y: (y) => H - 10 - (y - y0) * s, R: (g) => (g > 0 ? 3 + 11 * Math.sqrt(g / gmax) : 2.5) };
+    return { W, H, X: (x) => 10 + (x - x0) * s, Y: (y) => H - 10 - (y - y0) * s, R: (g) => (g > 0 ? 3 + 11 * Math.sqrt(g / gmax) : 2.5) };
   }, [pts]);
   const fmt = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: d }));
   // #5341 — what the export headers say about the orientation (export text stays English)
@@ -173,133 +178,176 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
     saveFile({ suggestedName: `grade_thickness_${symbol}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: [...header, toCsv(rows, { escapeFormulae: FORMULA_LEAD })].join("\n"), encoding: "text" });
   };
 
-  const field = { display: "flex", flexDirection: "column", gap: 3, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
-  const inp = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", width: 90 };
-  const th = { textAlign: "start", padding: "5px 7px", background: "var(--color-bg-subtle)", borderBottom: "1px solid var(--color-border)", position: "sticky", top: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", fontWeight: 600 };
-  const td = { padding: "4px 7px", borderBottom: "1px solid var(--color-border-light)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)" };
+  const inp = choiceBox;
+  const th = { textAlign: "end", padding: "6px 8px", background: "var(--color-bg)", boxShadow: "inset 0 -1px 0 var(--color-border)", position: "sticky", top: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", fontWeight: 600, whiteSpace: "nowrap" };
+  const td = { padding: "4px 8px", borderBottom: "1px solid var(--color-border-light)", whiteSpace: "nowrap", fontSize: "var(--font-size-base)", textAlign: "end", fontVariantNumeric: "tabular-nums" };
+  const first = { textAlign: "start", fontWeight: 600 };
   const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.5 };
-  // TASKS.csv #4073 — the dialog as steps on the shared StepDialog: Intercepts, Estimate (the plan view only) and Result; the long section has no estimate step.
-  const [stepAt, setStepAt] = useState(0);
-  const col = { display: "flex", flexDirection: "column", gap: 10, width: "100%" };
-  const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
+  const tick = { display: "flex", alignItems: "center", gap: 5, minHeight: 30, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
   const isLong = gtView === "long";
-  const title = isLong ? tr("Grade × thickness on a long section") : tr("Grade × thickness in plan");
+  const long = useLongSection({ holes: isLong ? totals?.holes : null, zeros: isLong ? totals?.zeros : null, symbol: ox ? ox.oxide : symbol, shownGrade, gtLabel, cut, inp, note, tick });
+  // TASKS.csv #5779 (Matt's yes, 2026-12-26) — one window, no steps: the choices nearly everyone sets, Fine-tune, the counts, then the plan, the per-hole table and
+  // the figures side by side (or the long section), and one gold button: Estimate, then Show on Maps with "Estimate again" beside it. A changed setting greys the
+  // totals, and a greyed grid is not exported.
+  const title = tr("Grade × thickness");
   const showOnPlan = () => { showGtOnPlan({ symbol: ox ? ox.oxide : symbol, label: gtLabel, title: `GT (${gtLabel}), intercepts at ${cut} ${shownGrade}${body ? `, ${body.dip}° → ${body.dipDir}°` : ""}`, holes: pts.map((h) => ({ hole_id: h.hole_id, x: h.x, y: h.y, gt: h.gt, thicknessM: h.thicknessM })) }); setPlanMsg(tr("The holes' GT is on the Maps tab's plan, as circles sized by GT (until the app is closed or you clear it there).")); };
-  const canEstimate = !(needDir || pts.length < 2 || !cellM || !radiusM);
-  const bodyNotes = (
-    <>
-      {needDir && <div style={note} role="status">{tr("Type the dip direction too.")}</div>}
-      {!body && !needDir && totals && inclinedHoles(totals.holes) && <div style={note}>{tr("Assumes a flat body.")}</div>}
-      {left.length > 0 && <div style={note} role="status">{tr("{n} hole(s) within {d}° of the body left out: {holes}.", { n: left.length, d: NEAR_PARALLEL_DEG, holes: left.slice(0, 20).join(", ") + (left.length > 20 ? ", …" : "") })}</div>}
-    </>
-  );
+  const canEstimate = !(needDir || pts.length < 2 || !cellM || !radiusM), busy = runMethod === "ok" && !!ok?.busy;
+  const estimateIt = { label: busy ? tr("Kriging the plan grid…") : grid ? tr("Estimate again") : tr("Estimate"), onClick: () => { setRunMethod(method); setMadeWith(settings); setRun((n) => n + 1); }, disabled: !canEstimate || busy };
   const helpCard = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
-        {gtView === "long" ? <div style={note}>{tr("For a steep vein or lode: each hole's intercept thickness and grade × thickness (GT), by the Best intercepts rules, at the intercepts' mid-point, projected on a vertical plane along strike and contoured in three panels (thickness, grade, GT), or four with the kriging standard deviation, within the drilled extent.")}</div> : <div style={note}>{tr("For a thin, flat body: each hole's mineralized thickness and grade × thickness (GT) from its intercepts, by the Best intercepts rules; GT and thickness are interpolated in plan and contoured at a GT cut-off you choose. The plan uses vertical thickness.")}</div>}
+        {isLong ? <div style={note}>{tr("For a steep vein or lode: each hole's intercept thickness and grade × thickness (GT), by the Best intercepts rules, at the intercepts' mid-point, projected on a vertical plane along strike and contoured in three panels (thickness, grade, GT), or four with the kriging standard deviation, within the drilled extent.")}</div> : <div style={note}>{tr("For a thin, flat body: each hole's mineralized thickness and grade × thickness (GT) from its intercepts, by the Best intercepts rules; GT and thickness are interpolated in plan and contoured at a GT cut-off you choose. The plan uses vertical thickness.")}</div>}
         {inArea && <div style={note}>{tr("Samples from the Model area's {n} checked holes (Model settings).", { n: areaHoles })}</div>}{/* #3016 */}
+        <div style={{ ...note, marginTop: 6 }}><b>{tr("Not a resource estimate.")}</b>{" "}{isLong ? long.how.join(" ") : method === "ok" ? tr("Ordinary kriging of the holes' GT and thickness in plan, each with its own fitted 2D variogram; no declustering or classification. Between holes the numbers are the model's, not the data's. A node beyond the search radius of every hole is left out, not counted as barren; an assayed hole with no intercept counts as 0.") : tr("Inverse-distance interpolation of the holes' GT and thickness in plan; no declustering, variogram or classification. Between holes the numbers are the method's, not the data's. A node beyond the search radius of every hole is left out, not counted as barren; an assayed hole with no intercept counts as 0.")}</div>
       <button data-btn-own="" type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} data-dialog-help-page="grade-thickness" onClick={() => openHelp("grade-thickness")} aria-label={tr("Help: {name}", { name: tr("Grade × thickness") })} title={tr("Help for this tool (F1, works offline)")}>{tr("Help")}</button>{/* TASKS.csv #3452 — the help page of the tool */}
     </details>
   );
-  const intercepts = {
-    key: "intercepts", label: tr("Intercepts"), primary: { label: isLong ? tr("Next: result") : tr("Next: estimate"), disabled: !totals }, render: () => (
-      <div style={col}>
-        {/* TASKS.csv #3089 — Plan (a thin, flat body) or Long section (a steep vein or lode) */}
-        <label style={{ ...field, flexDirection: "row", alignItems: "center", gap: 8 }}>{tr("View")}<select value={gtView} onChange={(e) => setGtView(e.target.value)} style={{ ...inp, width: "auto" }} aria-label={tr("Grade × thickness view")}>
-          <option value="plan">{tr("Plan (a thin, flat body)")}</option>
-          <option value="long">{tr("Long section (a steep vein or lode)")}</option>
-        </select></label>
-        <div style={row}>
-          <label style={field}>{tr("Element")}<select value={symbol} onChange={(e) => { setSymbol(e.target.value); setCutoff(""); setGtCut(""); setAsOxide(false); }} style={inp} aria-label={tr("Element")}>{symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, (assayElements || []).find((e) => e.symbol === s)?.unit)})</option>)}</select></label>
-          {offer && <label style={{ ...field, flexDirection: "row", alignItems: "center", gap: 5 }}><input type="checkbox" checked={asOxide} onChange={(e) => { setAsOxide(e.target.checked); setCutoff(""); setGtCut(""); }} />{tr("Report as {oxide} (× {f})", { oxide: offer.oxide, f: offer.factor })}</label>}
-          <label style={field}>{tr("Intercept cut-off ({unit})", { unit: shownGrade })}<NumberInput allowEmpty min="0" value={cutoff} placeholder={tr("cut-off")} onChange={(v) => setCutoff(v == null ? "" : String(v))} style={inp} aria-label={tr("Intercept cut-off")} /></label>
-          <label style={field}>{tr("Minimum length (m)")}<NumberInput allowEmpty min="0" value={minLength} onChange={(v) => setMinLength(v == null ? "" : String(v))} style={inp} /></label>
-          <label style={field}>{tr("Max internal dilution (m)")}<NumberInput allowEmpty min="0" value={dilution} onChange={(v) => setDilution(v == null ? "" : String(v))} style={inp} /></label>
-          {codes.length > 0 && <label style={field}>{tr("Within a logged unit")}<select value={unitCode} onChange={(e) => setUnitCode(e.target.value)} style={inp} aria-label={tr("Within a logged unit")}><option value="">{tr("(any)")}</option>{codes.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>}
-        </div>
-        {!Number.isFinite(cut) && <div style={note}>{tr("Type the intercepts' cut-off: none is chosen for you.")}</div>}
-        {totals && (
-            <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("{n} hole(s) with an intercept at {c} {u}; {z} hole(s) assayed for {el} with none (read as 0 in the plan estimate). GT in {gt}.", { n: totals.holes.length, c: cut, u: shownGrade, z: totals.zeros.length, el: symbol, gt: gtLabel })}{ox ? " " + tr("Grades and GT are {oxide}: {el} × {f}, the stoichiometric factor (Calc. element's preset).", { oxide: ox.oxide, el: symbol, f: ox.factor }) : ""}</div>
-        )}
-      </div>) };
-  const estimate = {
-    key: "estimate", label: tr("Estimate"), primary: { label: tr("Estimate GT and thickness"), onClick: () => { setRunMethod(method); setRun((n) => n + 1); setStepAt(2); }, disabled: !canEstimate }, render: () => (
-      <div style={col}>
-            <div className="ge-section-label" style={{ marginTop: 4 }}>{tr("Estimate in plan")}</div>
-        <div style={row}>{/* #5341 */}
-          <label style={field}>{tr("Body dip (°)")}<NumberInput allowEmpty min="0" max="89" value={dip} onChange={(v) => setDip(v == null ? "" : String(v))} style={inp} /></label>
-          <label style={field}>{tr("Dip direction (°)")}<NumberInput allowEmpty min="0" max="360" value={dipDir} onChange={(v) => setDipDir(v == null ? "" : String(v))} style={inp} /></label>
-          {suggestions.length > 0 && <label style={field}>{tr("Suggestions")}<select value="" onChange={(e) => { const s = suggestions[Number(e.target.value)]; if (s) { setDip(String(s.dip)); setDipDir(String(s.dipDir)); } }} style={{ ...inp, width: "auto" }}>
-            <option value="">—</option>{suggestions.map((s, k) => <option key={k} value={k}>{`${s.name}: ${s.dip}° → ${s.dipDir}°`}</option>)}
-          </select></label>}
-        </div>
-        {bodyNotes}
-        <div style={row}>
-              <label style={field}>{tr("Cell (m)")}<NumberInput allowEmpty min="0" value={cell} placeholder={cellM ? String(cellM) : ""} onChange={(v) => setCell(v == null ? "" : String(v))} style={inp} aria-label={tr("Plan cell (m)")} /></label>
-              <label style={field} title={tr("No hole within this distance of a node leaves it unestimated (not barren). Blank = 2.5 times the typical hole spacing.")}>{tr("Search radius (m)")}<NumberInput allowEmpty min="0" value={radius} placeholder={radiusM ? String(radiusM) : ""} onChange={(v) => setRadius(v == null ? "" : String(v))} style={inp} aria-label={tr("Plan search radius (m)")} /></label>
-              <label style={field}>{tr("GT cut-off ({u})", { u: gtLabel })}<NumberInput allowEmpty min="0" value={gtCut} placeholder={tr("cut-off")} onChange={(v) => setGtCut(v == null ? "" : String(v))} style={inp} aria-label={tr("GT cut-off")} /></label>
-              <label style={field}>{tr("Density (t/m³)")}<NumberInput allowEmpty min="0" value={density} onChange={(v) => setDensity(v == null ? "" : String(v))} style={inp} aria-label={tr("Density (t/m³)")} /></label>
-              <label style={field} title={tr("Optional: the side of a square panel (a strip, an in-situ recovery pattern); each panel counts when its mean GT reaches the GT cut-off.")}>{tr("Panel side (m)")}<NumberInput allowEmpty min="0" value={panelText} placeholder={tr("optional")} onChange={(v) => setPanelText(v == null ? "" : String(v))} style={inp} aria-label={tr("Panel side (m)")} /></label>{/* #2650 */}
-              <label style={field} title={tr("Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.")}>{tr("Method")}<select value={method} onChange={(e) => setMethod(e.target.value)} style={{ ...inp, width: "auto" }} aria-label={tr("Plan estimation method")}>
-                <option value="idw">{tr("Inverse distance (squared)")}</option>
-                <option value="ok">{tr("Ordinary kriging (a 2D variogram of each)")}</option>
-              </select></label>{/* #2756 */}
-        </div>
-            {runMethod === "ok" && ok?.busy && <div style={note}>{tr("Kriging the plan grid…")}</div>}{/* #2756 */}
-            {spacing && <div style={note}>{tr("Holes typically {s} m apart: blank cell = a quarter of that, blank search = 2.5 times it.", { s: Math.round(spacing) })}</div>}
-      </div>) };
-  const result = {
-    key: "result", label: tr("Result"), primary: isLong ? { label: tr("Close"), onClick: onClose } : { label: tr("Show on the Maps plan"), onClick: showOnPlan, disabled: needDir || !totals?.holes?.length }, render: () => (
-      <div style={col}>
-        {totals && (isLong ? <Suspense fallback={null}><LongSectionGT holes={totals.holes} zeros={totals.zeros} symbol={ox ? ox.oxide : symbol} shownGrade={shownGrade} gtLabel={gtLabel} cut={cut} field={field} inp={inp} note={note} /></Suspense> : (<>
-            {bodyNotes}
-                        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <div style={{ overflow: "auto", maxHeight: 360, flex: "1 1 330px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                <table style={{ borderCollapse: "collapse", width: "100%" }}>
-                  <thead><tr>{[tr("Hole"), tr("Downhole thickness (m)"), tr("Downhole GT ({u})", { u: gtLabel }), tr("Grade ({u})", { u: shownGrade }), tr("Top RL"), tr("Base RL")].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-                  <tbody>{oriented.slice(0, 300).map((h) => <tr key={h.hole_id} title={h.sensitive ? tr("Sensitive to the dip") : undefined}><td style={{ ...td, fontWeight: 600 }}>{h.hole_id}</td><td style={td}>{fmt(h.thicknessM, 2)}</td><td style={td}>{fmt(h.gt, 3)}</td><td style={td}>{fmt(h.meanGrade, 3)}</td><td style={td}>{fmt(h.topRL, 1)}</td><td style={td}>{fmt(h.baseRL, 1)}</td></tr>)}</tbody>
-                </table>
-              </div>
-              {view && (
-                <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Plan of grade × thickness per hole")} style={{ border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", direction: "ltr" }}>
-                  {grid?.method === "ok" && showSd && ok?.sdImage && (() => { const x0 = grid.x0 - grid.cell / 2, x1 = grid.x0 + (grid.nx - 0.5) * grid.cell, y0 = grid.y0 - grid.cell / 2, y1 = grid.y0 + (grid.ny - 0.5) * grid.cell; /* #2820 */
-                    return <image href={ok.sdImage} x={view.X(x0)} y={view.Y(y1)} width={view.X(x1) - view.X(x0)} height={view.Y(y0) - view.Y(y1)} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }}><title>{tr("GT kriging standard deviation: palest beside the holes, darkest where they are farthest apart")}</title></image>; })()}
-                  {contour.map((s, k) => <line key={`c${k}`} x1={view.X(s[0])} y1={view.Y(s[1])} x2={view.X(s[2])} y2={view.Y(s[3])} stroke="#c2410c" strokeWidth={1.5} />)}
-                  {totals.zeros.map((p) => <circle key={`z${p.hole_id}`} cx={view.X(p.x)} cy={view.Y(p.y)} r={view.R(0)} fill="none" stroke="#8a94a3" strokeWidth={1}><title>{`${p.hole_id}: 0`}</title></circle>)}
-                  {planned.map((h) => <circle key={h.hole_id} cx={view.X(h.x)} cy={view.Y(h.y)} r={view.R(h.gt)} fill="#2563eb" fillOpacity={0.45} stroke="#1e3a8a" strokeWidth={0.8}><title>{`${h.hole_id}: ${fmt(h.gt, 3)} ${gtLabel}, ${fmt(h.thicknessM, 2)} m`}</title></circle>)}
-                </svg>
-              )}
-            </div>
-            {grid && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{/* #2880 */}
-              <button type="button" onClick={exportGridCsv} className="gs-btn gs-btn--sm" style={{ width: "auto", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><Download size={14} />{tr("Export the plan grid (CSV)")}</button>
-              <button type="button" onClick={exportGridTiff} className="gs-btn gs-btn--sm" style={{ width: "auto", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }} title={tr("GT, thickness and, with kriging, their standard deviations, one band each, in the project's CRS")}><Download size={14} />{tr("Export the plan grid (GeoTIFF)")}</button>
-            </div>}
-            <div style={{ display: "flex", gap: 8 }}><button type="button" onClick={exportCsv} className="gs-btn gs-btn--sm" style={{ width: "auto", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><Download size={14} />{tr("Export per-hole totals (CSV)")}</button>
-              <button type="button" disabled={!contour.length} /* TASKS.csv #2755 */ onClick={() => { const l = gtContourLayer(contour, { level: gtc, label: gtLabel, symbol: ox ? ox.oxide : symbol, cellM: grid?.cell }); if (l) { addMapLayer(l); setPlanMsg(tr("Added \"{name}\" as a map layer: on the Maps plan and in StrixViewer, and exported like any other.", { name: l.name })); } }}
-                className="gs-btn gs-btn--sm" style={{ width: "auto", cursor: contour.length ? "pointer" : "default" }} title={tr("The contour at the GT cut-off, as lines in a map layer of the project.")}>{tr("Add the GT contour as a map layer")}</button></div>
-            {planMsg && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{planMsg}</div>}
-            {grid && (
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.6 }}>
-                {grid.method === "ok" ? <div>{tr("{n} of {t} nodes estimated ({c} m cells{v}, {r} m search, ordinary kriging from the nearest {k} holes).", { n: grid.estimated.toLocaleString(), t: (grid.nx * grid.ny).toLocaleString(), c: +grid.cell.toFixed(1), v: grid.cell !== grid.cellAsked ? tr(", coarsened to stay under the node limit") : "", r: grid.radius, k: grid.maxSamples })}</div> : (
-                <div>{tr("{n} of {t} nodes estimated ({c} m cells{v}, {r} m search, inverse distance squared).", { n: grid.estimated.toLocaleString(), t: (grid.nx * grid.ny).toLocaleString(), c: +grid.cell.toFixed(1), v: grid.cell !== grid.cellAsked ? tr(", coarsened to stay under the node limit") : "", r: grid.radius })}</div>
-                )}
-                {runMethod === "ok" && ok?.grid && [[ok.vgGT, tr("GT")], [ok.vgTh, tr("Thickness")]].map(([v, what]) => <div key={what}>{v.fit
-                  ? tr("{what}: variogram nugget {n}, sill {s}, range {r} m, r² {q} ({p} pairs).", { what, n: Number(v.fit.nugget.toPrecision(3)).toLocaleString(), s: Number(v.fit.sill.toPrecision(3)).toLocaleString(), /* three figures, whatever the unit */ r: Math.round(v.fit.range), q: v.fit.rSquared == null ? "—" : v.fit.rSquared.toFixed(2), p: v.nPairs.toLocaleString() })
-                    + ((v.fit.rSquared != null && v.fit.rSquared < 0.5) || v.fit.nuggetRatio >= 0.8 ? " " + tr("A weak or nugget-dominated fit: kriging adds little over inverse distance here.") : "")
-                    + (v.rangeBeyond ? " " + tr("Its range lies past the reliable lags: extrapolated, not measured.") : "")
-                  : tr("{what}: no variogram could be fitted (too few holes or pairs, no range, or one value): estimated by inverse distance.", { what })}</div>)}
-                {grid.method === "ok" && ok?.sd && [[ok.sd.gt, tr("GT"), gtLabel], [ok.sd.thickness, tr("Thickness"), "m"]].filter(([s]) => s).map(([s, what, u]) => <div key={`sd${what}`}>{tr("{what}: kriging standard deviation {a}–{b} {u} (median {m}): lowest beside the holes, highest where they are farthest apart.", { what, a: Number(s.min.toPrecision(3)).toLocaleString(), b: Number(s.max.toPrecision(3)).toLocaleString(), m: Number(s.median.toPrecision(3)).toLocaleString(), u })}</div>)}{/* #2820 */}
-                {grid.method === "ok" && ok?.sdImage && <label style={{ display: "flex", alignItems: "center", gap: 5 }} title={tr("The square root of each node's kriging variance: it depends on hole positions and the variogram, not their values, and shows where the kriged plan is least sure.")}><input type="checkbox" checked={showSd} onChange={(e) => setShowSd(e.target.checked)} />{tr("Shade the plan by the GT kriging standard deviation (darkest = least sure)")}</label>}{/* #2820 */}
-                {grid.method === "ok" && (grid.clamped > 0 || grid.fallback > 0) && <div>{tr("{c} negative kriged value(s) set to 0; {f} node value(s) kept inverse distance (a singular system).", { c: grid.clamped.toLocaleString(), f: grid.fallback.toLocaleString() })}</div>}{/* #2756 */}
-                {!Number.isFinite(gtc) ? <div>{tr("Type the GT cut-off for the contour and totals.")}</div> : summary && (
-                  <div>{tr("At GT ≥ {c} {u}: {a} km² ({n} nodes), mean thickness {th} m, mean grade {g} {gu}{v}.", { c: gtc, u: gtLabel, a: fmt(summary.areaM2 / 1e6, 3), n: summary.nodes.toLocaleString(), th: fmt(summary.meanThicknessM, 2), g: fmt(summary.meanGrade == null ? null : summary.meanGrade, 3), gu: shownGrade, v: summary.tonnes != null ? tr("; {t} t at {d} t/m³, {m} {mu} of {el}", { t: fmt(summary.tonnes, 0), d: Number(density), m: fmt(metalAmount(summary.metal, summary.metalUnit)?.v, 3), mu: metalAmount(summary.metal, summary.metalUnit)?.u || "", /* #5540 */ el: ox ? ox.oxide : symbol }) : tr("; type a density for tonnes and metal") })}{outside?.share >= 0.01 && " " + tr("{p}% lies outside the holes, to {d} m.", { p: Math.round(100 * outside.share), d: Math.round(outside.farM) })}</div>
-                )}
-                {panels && <div>{panels.totals.orePanels ? tr("In {p} m panels: {n} of {m} reach GT ≥ {c} {u}: {a} km², {t} t at {g} {gu}, mean thickness {th} m.", { p: Number(panelText), n: panels.totals.orePanels, m: panels.totals.panels, c: gtc, u: gtLabel, a: fmt(panels.totals.area / 1e6, 3), t: fmt(panels.totals.tonnes, 0), g: fmt(panels.totals.grade, 3), gu: shownGrade, th: fmt(panels.totals.thick, 2) }) : tr("In {p} m panels: none of {m} reaches GT ≥ {c} {u}.", { p: Number(panelText), m: panels.totals.panels, c: gtc, u: gtLabel })}</div>}{/* #2650 */}
-                <div style={{ ...note, marginTop: 4 }}><b>{tr("Not a resource estimate.")}</b>{" "}<MoreFold summary={tr("Why")} style={{ display: "inline-block", marginBottom: 0 }}>{grid.method === "ok" ? tr("Ordinary kriging of the holes' GT and thickness in plan, each with its own fitted 2D variogram; no declustering or classification. Between holes the numbers are the model's, not the data's. A node beyond the search radius of every hole is left out, not counted as barren; an assayed hole with no intercept counts as 0.") : tr("Inverse-distance interpolation of the holes' GT and thickness in plan; no declustering, variogram or classification. Between holes the numbers are the method's, not the data's. A node beyond the search radius of every hole is left out, not counted as barren; an assayed hole with no intercept counts as 0.")}</MoreFold></div>
-              </div>
-            )}
-        </>))}
-      </div>) };
-  const steps = isLong ? [intercepts, result] : [intercepts, estimate, result];
-  return <StepDialog title={title} width="min(900px, 95vw)" onClose={onClose} steps={steps} at={Math.min(stepAt, steps.length - 1)} onAt={setStepAt} help={helpCard} />;
+  const text = (v, set, label, more) => <NumberInput allowEmpty min="0" value={v} onChange={(n) => set(n == null ? "" : String(n))} style={inp} aria-label={label} {...more} />;
+  const box = (w, child) => <div style={{ width: w, maxWidth: "100%" }}>{child}</div>;
+  const choices = (
+    <div style={choiceRow}>
+      {/* TASKS.csv #3089 — Plan (a thin, flat body) or Long section (a steep vein or lode) */}
+      <Segmented label={tr("View")} options={[["plan", tr("Plan"), tr("Plan (a thin, flat body)")], ["long", tr("Long section"), tr("Long section (a steep vein or lode)")]]} value={gtView} onChange={setGtView} />
+      {box(120, <Field label={tr("Element")}><select value={symbol} onChange={(e) => { setSymbol(e.target.value); setCutoff(""); setGtCut(""); setAsOxide(false); }} style={inp} aria-label={tr("Element")}>{symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, (assayElements || []).find((e) => e.symbol === s)?.unit)})</option>)}</select></Field>)}
+      {offer && <label style={tick} title={asOxide ? tr("Grades and GT are {oxide}: {el} × {f}, the stoichiometric factor (Calc. element's preset).", { oxide: offer.oxide, el: symbol, f: offer.factor }) : undefined}><input type="checkbox" checked={asOxide} onChange={(e) => { setAsOxide(e.target.checked); setCutoff(""); setGtCut(""); }} />{tr("Report as {oxide} (× {f})", { oxide: offer.oxide, f: offer.factor })}</label>}
+      {box(105, <Field label={tr("Cut-off ({unit})", { unit: shownGrade })}>{text(cutoff, setCutoff, tr("Intercept cut-off"), { placeholder: tr("cut-off") })}</Field>)}
+      {codes.length > 0 && box(120, <Field label={tr("Within a logged unit")}><select value={unitCode} onChange={(e) => setUnitCode(e.target.value)} style={inp} aria-label={tr("Within a logged unit")}><option value="">{tr("(any)")}</option>{codes.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>)}
+      {isLong ? long.choices : <>
+        {box(125, <Field label={tr("GT cut-off ({u})", { u: gtLabel })}>{text(gtCut, setGtCut, tr("GT cut-off"), { placeholder: tr("cut-off") })}</Field>)}
+        {box(105, <Field label={tr("Density (t/m³)")}>{text(density, setDensity, tr("Density (t/m³)"))}</Field>)}
+      </>}
+    </div>
+  );
+  const changed = changedOf([["Min length (m)", Number(minLength) || 0, 0], ["Dilution (m)", Number(dilution) || 0, 2],
+    ...(isLong ? long.changes : [["Dip (°)", dip, ""], ["Dip direction (°)", dipDir, ""], ["Cell (m)", cell, ""], ["Search (m)", radius, ""], ["Method", method, "idw"], ["Panel side (m)", panelText, ""]])]);
+  const fineTune = (
+    <AdvancedFold data-fine-tune="grade-thickness" style={{ marginBottom: 0 }} changes={changed} summary={changed.length ? tr("Fine-tune…") : isLong ? tr("Fine-tune… (intercepts, grid, intervals, figure)") : tr("Fine-tune… (intercepts, dip, grid, panels)")}>
+      <TuneGroups>
+        <TuneGroup title={tr("Intercepts")}>
+          <Field label={tr("Min length (m)")} title={tr("Minimum length (m)")}>{text(minLength, setMinLength)}</Field>
+          <Field label={tr("Dilution (m)")} title={tr("Max internal dilution (m)")}>{text(dilution, setDilution)}</Field>
+        </TuneGroup>
+        {isLong ? long.groups : <>
+          <TuneGroup title={tr("Body")}>{/* #5341 */}
+            <Field label={tr("Dip (°)")} title={tr("Body dip (°)")}>{text(dip, setDip, tr("Body dip (°)"), { max: "89", placeholder: "0" })}</Field>
+            <Field label={tr("Dip direction (°)")}>{text(dipDir, setDipDir, tr("Dip direction (°)"), { max: "360", placeholder: "–" })}</Field>
+            {suggestions.length > 0 && <div style={wide}><Field label={tr("Suggestions")}><select value="" onChange={(e) => { const s = suggestions[Number(e.target.value)]; if (s) { setDip(String(s.dip)); setDipDir(String(s.dipDir)); } }} style={inp}>
+              <option value="">—</option>{suggestions.map((s, k) => <option key={k} value={k}>{`${s.name}: ${s.dip}° → ${s.dipDir}°`}</option>)}
+            </select></Field></div>}
+          </TuneGroup>
+          <TuneGroup title={tr("Grid")}>
+            <Field label={tr("Cell (m)")} title={spacing ? tr("Holes typically {s} m apart: blank cell = a quarter of that, blank search = 2.5 times it.", { s: Math.round(spacing) }) : undefined}>{text(cell, setCell, tr("Plan cell (m)"), { placeholder: cellM ? String(cellM) : "" })}</Field>
+            <Field label={tr("Search (m)")} title={tr("No hole within this distance of a node leaves it unestimated (not barren). Blank = 2.5 times the typical hole spacing.")}>{text(radius, setRadius, tr("Plan search radius (m)"), { placeholder: radiusM ? String(radiusM) : "" })}</Field>
+            <div style={wide}><Field label={tr("Method")} title={tr("Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.")}><select value={method} onChange={(e) => setMethod(e.target.value)} style={inp} aria-label={tr("Plan estimation method")}>
+              <option value="idw">{tr("Inverse distance (squared)")}</option>
+              <option value="ok" title={tr("Ordinary kriging (a 2D variogram of each)")}>{tr("Ordinary kriging")}</option>
+            </select></Field></div>{/* #2756 */}
+          </TuneGroup>
+          <TuneGroup title={tr("Panels")}>
+            <div style={wide}><Field label={tr("Panel side (m)")} title={tr("Optional: the side of a square panel (a strip, an in-situ recovery pattern); each panel counts when its mean GT reaches the GT cut-off.")}>{text(panelText, setPanelText, tr("Panel side (m)"), { placeholder: tr("none") })}</Field></div>{/* #2650 */}
+          </TuneGroup>
+        </>}
+      </TuneGroups>
+    </AdvancedFold>
+  );
+  const counts = totals && (
+    <div role="status" style={stats}>
+      {isLong ? long.counts : <>
+        <Stat name={tr("With an intercept")} value={totals.holes.length} />
+        <Stat name={tr("Assayed, none (read as 0)")} value={totals.zeros.length} />
+        {spacing && <Stat name={tr("Hole spacing")} value={`${Math.round(spacing)} m`} />}
+        {!body && !needDir && inclinedHoles(totals.holes) && <Stat warn name={tr("Flat body assumed")} title={tr("Assumes a flat body.")} />}
+        {left.length > 0 && <Stat warn name={tr("Left out, near parallel to the body")} value={left.length} title={tr("{n} hole(s) within {d}° of the body left out: {holes}.", { n: left.length, d: NEAR_PARALLEL_DEG, holes: left.slice(0, 20).join(", ") + (left.length > 20 ? ", …" : "") })} />}
+        {grid && grid.cell !== grid.cellAsked && <Stat warn name={tr("Coarser cell, to stay under the node limit")} value={`${+grid.cell.toFixed(1)} m`} />}
+      </>}
+    </div>
+  );
+  const metal = summary && metalAmount(summary.metal, summary.metalUnit), noDensity = tr("type a density");
+  const figures = grid && (
+    <div style={{ flex: "0 1 270px", minWidth: 220, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", opacity: stale ? 0.45 : 1 }}>
+      {!Number.isFinite(gtc) ? <div role="status">{tr("Type the GT cut-off for the contour and totals.")}</div> : summary && <>
+        <Figures role="status" tiles={[
+          [tr("Area"), `${fmt(summary.areaM2 / 1e6, 3)} km²`, tr("{n} nodes", { n: summary.nodes.toLocaleString() })],
+          summary.tonnes != null ? [tr("Tonnes"), fmt(summary.tonnes, 0)] : [tr("Tonnes"), "—", noDensity],
+          [tr("Mean thickness"), `${fmt(summary.meanThicknessM, 2)} m`],
+          [tr("Mean grade"), `${fmt(summary.meanGrade == null ? null : summary.meanGrade, 3)} ${shownGrade}`],
+          summary.tonnes != null ? [tr("Metal"), `${fmt(metal?.v, 3)} ${metal?.u || ""} ${ox ? ox.oxide : symbol}` /* #5540 */] : [tr("Metal"), "—", noDensity],
+          outside && [tr("Outside the holes"), `${Math.round(100 * outside.share)} %`, outside.share >= 0.01 ? tr("up to {d} m out", { d: Math.round(outside.farM) }) : null, outside.share >= 0.1 ? "some" : null],
+        ]} />
+        <div style={note}>{tr("Table: downhole. Totals: vertical, at GT {c} {u} or more.", { c: gtc, u: gtLabel })}</div>
+      </>}
+      {panels && <div style={note}>{panels.totals.orePanels ? tr("In {p} m panels: {n} of {m} reach GT ≥ {c} {u}: {a} km², {t} t at {g} {gu}, mean thickness {th} m.", { p: Number(panelText), n: panels.totals.orePanels, m: panels.totals.panels, c: gtc, u: gtLabel, a: fmt(panels.totals.area / 1e6, 3), t: fmt(panels.totals.tonnes, 0), g: fmt(panels.totals.grade, 3), gu: shownGrade, th: fmt(panels.totals.thick, 2) }) : tr("In {p} m panels: none of {m} reaches GT ≥ {c} {u}.", { p: Number(panelText), m: panels.totals.panels, c: gtc, u: gtLabel })}</div>}{/* #2650 */}
+      {runMethod === "ok" && ok?.grid && [[ok.vgGT, tr("GT")], [ok.vgTh, tr("Thickness")]].map(([v, what]) => <div key={what} style={note}>{v.fit
+        ? tr("{what}: variogram nugget {n}, sill {s}, range {r} m, r² {q} ({p} pairs).", { what, n: Number(v.fit.nugget.toPrecision(3)).toLocaleString(), s: Number(v.fit.sill.toPrecision(3)).toLocaleString(), /* three figures, whatever the unit */ r: Math.round(v.fit.range), q: v.fit.rSquared == null ? "—" : v.fit.rSquared.toFixed(2), p: v.nPairs.toLocaleString() })
+          + ((v.fit.rSquared != null && v.fit.rSquared < 0.5) || v.fit.nuggetRatio >= 0.8 ? " " + tr("A weak or nugget-dominated fit: kriging adds little over inverse distance here.") : "")
+          + (v.rangeBeyond ? " " + tr("Its range lies past the reliable lags: extrapolated, not measured.") : "")
+        : tr("{what}: no variogram could be fitted (too few holes or pairs, no range, or one value): estimated by inverse distance.", { what })}</div>)}
+      {grid.method === "ok" && ok?.sd && [[ok.sd.gt, tr("GT"), gtLabel], [ok.sd.thickness, tr("Thickness"), "m"]].filter(([s]) => s).map(([s, what, u]) => <div key={`sd${what}`} style={note}>{tr("{what}: kriging standard deviation {a}–{b} {u} (median {m}): lowest beside the holes, highest where they are farthest apart.", { what, a: Number(s.min.toPrecision(3)).toLocaleString(), b: Number(s.max.toPrecision(3)).toLocaleString(), m: Number(s.median.toPrecision(3)).toLocaleString(), u })}</div>)}{/* #2820 */}
+      {grid.method === "ok" && (grid.clamped > 0 || grid.fallback > 0) && <div style={note}>{tr("{c} negative kriged value(s) set to 0; {f} node value(s) kept inverse distance (a singular system).", { c: grid.clamped.toLocaleString(), f: grid.fallback.toLocaleString() })}</div>}{/* #2756 */}
+    </div>
+  );
+  const planPicture = view && (
+    <div style={{ flex: "none", maxWidth: "100%" }}>
+      <svg width={view.W} height={view.H} viewBox={`0 0 ${view.W} ${view.H}`} role="img" aria-label={tr("Plan of grade × thickness per hole")} style={{ display: "block", maxWidth: "100%", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", direction: "ltr" }}>
+        <g opacity={stale ? 0.35 : 1}>
+          {grid?.method === "ok" && showSd && ok?.sdImage && (() => { const x0 = grid.x0 - grid.cell / 2, x1 = grid.x0 + (grid.nx - 0.5) * grid.cell, y0 = grid.y0 - grid.cell / 2, y1 = grid.y0 + (grid.ny - 0.5) * grid.cell; /* #2820 */
+            return <image href={ok.sdImage} x={view.X(x0)} y={view.Y(y1)} width={view.X(x1) - view.X(x0)} height={view.Y(y0) - view.Y(y1)} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }}><title>{tr("GT kriging standard deviation: palest beside the holes, darkest where they are farthest apart")}</title></image>; })()}
+          {contour.map((s, k) => <line key={`c${k}`} x1={view.X(s[0])} y1={view.Y(s[1])} x2={view.X(s[2])} y2={view.Y(s[3])} stroke="#c2410c" strokeWidth={1.5} />)}
+        </g>
+        {totals.zeros.map((p) => <circle key={`z${p.hole_id}`} cx={view.X(p.x)} cy={view.Y(p.y)} r={view.R(0)} fill="none" stroke="#8a94a3" strokeWidth={1}><title>{`${p.hole_id}: 0`}</title></circle>)}
+        {planned.map((h) => <circle key={h.hole_id} cx={view.X(h.x)} cy={view.Y(h.y)} r={view.R(h.gt)} fill="#2563eb" fillOpacity={0.45} stroke="#1e3a8a" strokeWidth={0.8}><title>{`${h.hole_id}: ${fmt(h.gt, 3)} ${gtLabel}, ${fmt(h.thicknessM, 2)} m`}</title></circle>)}
+      </svg>
+      {grid?.method === "ok" && ok?.sdImage && <label style={{ ...tick, maxWidth: Math.max(view.W, 160) }} title={`${tr("Shade the plan by the GT kriging standard deviation (darkest = least sure)")}. ${tr("The square root of each node's kriging variance: it depends on hole positions and the variogram, not their values, and shows where the kriged plan is least sure.")}`}><input type="checkbox" checked={showSd} onChange={(e) => setShowSd(e.target.checked)} />{tr("Shade by kriging deviation")}</label>}{/* #2820 */}
+    </div>
+  );
+  // the same decimals all down a column, by its largest value
+  const fixed = (key) => { const top = arrMax(oriented.map((h) => h[key] || 0)), d = top >= 100 ? 1 : top >= 10 ? 2 : 3; return (v) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })); };
+  const gtText = fixed("gt"), gradeText = fixed("meanGrade"), m = (v, d) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const table = (
+    <div style={{ overflow: "auto", maxHeight: PLAN_H + 2, flex: "1 1 420px", minWidth: 0, border: "1px solid var(--color-border)", borderRadius: 6 }}>
+      <table style={{ borderCollapse: "collapse", width: "100%" }}>
+        <thead><tr>{[[tr("Hole")], [tr("Length (m)"), tr("Downhole thickness (m)")], [tr("GT ({u})", { u: gtLabel }), tr("Downhole GT ({u})", { u: gtLabel })], [tr("Grade ({u})", { u: shownGrade })], [tr("Top RL")], [tr("Base RL")]].map(([h, tip], k) => <th key={h} title={tip} style={k ? th : { ...th, ...first }}>{h}</th>)}</tr></thead>
+        <tbody>{oriented.slice(0, 300).map((h) => <tr key={h.hole_id} title={h.sensitive ? tr("Sensitive to the dip") : undefined}><td style={{ ...td, ...first }}>{h.hole_id}</td><td style={td}>{m(h.thicknessM, 2)}</td><td style={td}>{gtText(h.gt)}</td><td style={td}>{gradeText(h.meanGrade)}</td><td style={td}>{m(h.topRL, 1)}</td><td style={td}>{m(h.baseRL, 1)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+  const planMenu = totals && (
+    <>
+      {grid && <>{/* #2880 */}
+        <button type="button" disabled={stale} onClick={exportGridCsv} className="gs-btn gs-btn--sm"><Download size={14} />{tr("Export the plan grid (CSV)")}</button>
+        <button type="button" disabled={stale} onClick={exportGridTiff} className="gs-btn gs-btn--sm" title={tr("GT, thickness and, with kriging, their standard deviations, one band each, in the project's CRS")}><Download size={14} />{tr("Export the plan grid (GeoTIFF)")}</button>
+      </>}
+      <button type="button" onClick={exportCsv} className="gs-btn gs-btn--sm"><Download size={14} />{tr("Export per-hole totals (CSV)")}</button>
+      <button type="button" disabled={!contour.length || stale} /* TASKS.csv #2755 */ onClick={() => { const l = gtContourLayer(contour, { level: gtc, label: gtLabel, symbol: ox ? ox.oxide : symbol, cellM: grid?.cell }); if (l) { addMapLayer(l); setPlanMsg(tr("Added \"{name}\" as a map layer: on the Maps plan and in StrixViewer, and exported like any other.", { name: l.name })); } }}
+        className="gs-btn gs-btn--sm" title={tr("The contour at the GT cut-off, as lines in a map layer of the project.")}>{tr("Add the GT contour as a map layer")}</button>
+      {(grid || left.length > 0) && <details style={note}><summary style={{ cursor: "pointer" }}>{tr("Details")}</summary>
+        {left.length > 0 && <div>{tr("{n} hole(s) within {d}° of the body left out: {holes}.", { n: left.length, d: NEAR_PARALLEL_DEG, holes: left.join(", ") })}</div>}
+        {grid && (grid.method === "ok" ? <div>{tr("{n} of {t} nodes estimated ({c} m cells{v}, {r} m search, ordinary kriging from the nearest {k} holes).", { n: grid.estimated.toLocaleString(), t: (grid.nx * grid.ny).toLocaleString(), c: +grid.cell.toFixed(1), v: grid.cell !== grid.cellAsked ? tr(", coarsened to stay under the node limit") : "", r: grid.radius, k: grid.maxSamples })}</div> : (
+          <div>{tr("{n} of {t} nodes estimated ({c} m cells{v}, {r} m search, inverse distance squared).", { n: grid.estimated.toLocaleString(), t: (grid.nx * grid.ny).toLocaleString(), c: +grid.cell.toFixed(1), v: grid.cell !== grid.cellAsked ? tr(", coarsened to stay under the node limit") : "", r: grid.radius })}</div>
+        ))}
+      </details>}
+    </>
+  );
+  const planPrimary = grid && !stale && !busy ? { label: tr("Show on Maps"), title: tr("Show on the Maps plan"), onClick: showOnPlan, disabled: !totals?.holes?.length } : estimateIt;
+  const menu = isLong ? long.menu : planMenu;
+  const steps = [{
+    key: "gt", label: title, aside: <NotAnEstimate />,
+    primary: isLong ? { ...long.primary, disabled: long.primary.disabled || !totals } : planPrimary,
+    secondary: isLong ? long.secondary : grid && !stale && !busy ? estimateIt : null,
+    footer: menu && <MoreMenu title={tr("Options")} data-gt-menu="">{menu}</MoreMenu>,
+    hint: !Number.isFinite(cut) ? tr("Type the intercepts' cut-off: none is chosen for you.") : isLong ? long.hint : needDir ? tr("Type the dip direction too.") : "",
+    render: () => (
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", minWidth: 0 }}>
+        {choices}
+        {fineTune}
+        {counts}
+        {totals && (isLong ? long.result : <>
+          {stale && <StaleLine />}
+          {planMsg && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{planMsg}</div>}
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>{planPicture}{table}{figures}</div>
+        </>)}
+      </div>
+    ),
+  }];
+  return <StepDialog title={title} width="min(1120px, 95vw)" onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} help={helpCard} />;
 }

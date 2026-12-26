@@ -20,7 +20,7 @@ export const PROTECTIVE = [
   ["not a resource estimate (estimation)", "components/GradeEstimationModal.jsx", ["not a resource estimate"]],
   ["not a Mineral Resource under NI 43-101 or JORC (estimation)", "components/GradeEstimationModal.jsx", ["mineral resource", "43-101", "jorc"]],
   ["not a resource estimate (grade-thickness)", "components/GradeThicknessModal.jsx", ["not a resource estimate"]],
-  ["not a resource estimate (long section)", "components/LongSectionGT.jsx", ["not a resource estimate"]],
+  ["not a resource estimate (the windows' footer: grade × thickness, long section)", "components/windowParts.jsx", ["not a resource estimate"]],
   ["not a resource estimate (predictive targeting)", "components/PredictivePanel.jsx", ["not a resource estimate"]],
   ["not a Mineral Resource (predictive targeting)", "components/PredictivePanel.jsx", ["mineral resource", "43-101"]],
   // TASKS.csv #3962 (P1) — probable grade along the planned holes: targeting, a range from the spacing only, a prediction

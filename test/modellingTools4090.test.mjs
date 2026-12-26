@@ -8,8 +8,8 @@ const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"
 const REACH = {
   "components/StructFitPanel.jsx": ["setUnc?.((u) => ({ ...u, floor:", "setUnc?.((u) => ({ ...u, percent:", "set({ props: { ...st.props, [u.id]:", "set({ resolve: e.target.checked })", "set({ surface: e.target.value })",
     "toggle(p.index)", "everyNth(surf.points, surf.name, 20)", "set({ picked: [] })", "set({ maxM:", "onClick={run}", "abort.current?.abort()", "onClick={show3d}", "onClick={runFit}", "onClick={runFittedVersion}", "onClick={saveFitCsv}"],
-  "components/LongSectionGT.jsx": ["setMode(e.target.value)", "setAzText(", "setKind(e.target.value)", "setCell(", "setRadius(", "setSteps(", "setMethod(e.target.value)", "setShowSd(e.target.checked)", "setMaskKind(e.target.value)",
-    "setMaskText(", "setLabels(e.target.checked)", "onClick={draw}", "onClick={savePng}", "onClick={savePdf}", "onClick={toLayout}", "onClick={saveCsv}"],
+  "components/LongSectionGT.jsx": ["setMode(e.target.value)", "setAzText(", "setKind(e.target.value)", "setCell,", "setRadius,", "setSteps(", "setMethod(e.target.value)", "setShowSd(e.target.checked)", "setMaskKind(e.target.value)",
+    "setMaskText,", "setLabels(e.target.checked)", "onClick: draw,", "onClick={savePng}", "onClick={savePdf}", "onClick: toLayout", "onClick={saveCsv}"],
   "components/SculptPanel.jsx": ["sculpt.begin(surface.id)", "sculpt.setRadius(", "sculpt.setAxis(e.target.value)", "sculpt.setOffset(", "onClick={sculpt.apply}", "onClick={sculpt.cancelAnchor}", "sculpt.undo(surface.id)", "onClick={sculpt.end}"],
   "components/UnsampledChoice.jsx": ["set({ mode: e.target.value })", "set({ value:", "set({ alsoUnassayed: e.target.checked })", "set({ logKey: e.target.value, factor: \"\" })", "set({ factor:"],
   "modules/viewer/SurfaceTonnage.jsx": ["onDensity(v == null ? \"\" : v, null)", "onDensity(inside.mean, { kind: \"inside\"", "onDensity(whole.mean, { kind: \"layer\""],
@@ -30,9 +30,10 @@ test("#4090 the cautions stay in view; the how is behind a closed More", () => {
   assert.ok(sf.includes("The result is one geometry that fits, not the answer.") && sf.includes('tr("Moves the seen points (at most {n}) to match the readings. The result is one geometry that fits, not the answer."'), "the caveat stays in view");
   for (const p of ["Points move vertically only.", "The floor is required and never assumed", "A contact is seen when the survey would notice", "Seen: the survey would notice a move", "Each round re-solves the model once per point", "The fit uses at most 32 cells a side", "Keep the entered values unless you know better"]) assert.ok(folded(sf, p), p);
   const ls = read("components/LongSectionGT.jsx");
-  assert.match(ls, /<b>\{tr\("Not a resource estimate\."\)\}<\/b>/);
-  assert.ok(!folded(ls, 'tr("Not a resource estimate.")'));
-  assert.ok(folded(ls, "Ordinary kriging of the pierce points") && folded(ls, "Inverse-distance interpolation of the pierce points"), "the method sentence behind More");
+  const gt = read("components/GradeThicknessModal.jsx"); // #5779: one window: the line beside Close, the method sentence in the ? card
+  assert.ok(gt.includes("aside: <NotAnEstimate />") && read("components/windowParts.jsx").includes('tr("Not a resource estimate.")'));
+  const how = ls.slice(ls.indexOf("const how = ["), ls.indexOf("return { choices"));
+  assert.ok(how.includes("Ordinary kriging of the pierce points") && how.includes("Inverse-distance interpolation of the pierce points") && gt.includes('long.how.join(" ")'), "the method sentence in the ? card");
   assert.ok(!folded(ls, "Against a typed vertical plane") && !folded(ls, "have no direction across their intercept"), "the thickness cautions in view");
   const st = read("modules/viewer/SurfaceTonnage.jsx");
   assert.ok(!folded(st, "Exploration target volume only") && !folded(st, "Public disclosure of a tonnage requires an estimate prepared by a Qualified Person."), "the resource caution in view");

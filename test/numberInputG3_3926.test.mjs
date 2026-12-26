@@ -16,7 +16,7 @@ const DONE = {
   "components/ExplicitSurfacePanel.jsx": 6,
   "components/ModellingCodesPane.jsx": 6,
   "components/StructFitPanel.jsx": 6,
-  "components/LongSectionGT.jsx": 5,
+  "components/LongSectionGT.jsx": 2 /* #5779: the azimuth, and one helper that draws the other six */,
   "components/CatchmentsPanel.jsx": 4,
   "components/SampleGridPanel.jsx": 4,
   "components/UndrilledZonesPane.jsx": 4,
@@ -80,7 +80,7 @@ test("the surface, codes, fitting, long section, catchments, gridding, undrilled
   assert.match(m, /allowEmpty value=\{unitBody\.search \|\| null\} placeholder=\{tr\("auto"\)\} onChange=\{\(n\) => setUnitBody\(\(b\) => \(\{ \.\.\.b, search: n \?\? 0 \}\)\)\}/);
   assert.match(m, /setSheetAtt\(\(a\) => \(\{ \.\.\.a, dip: n == null \? "" : String\(n\) \}\)\)/);
   assert.match(read("components/StructFitPanel.jsx"), /set\(\{ bounds: \{ \.\.\.st\.bounds, \[u\.id\]: \{ \.\.\.st\.bounds\?\.\[u\.id\], lo: n == null \? "" : String\(n\) \} \} \}\)/);
-  assert.match(read("components/LongSectionGT.jsx"), /onChange=\{\(n\) => \{ setAzText\(n == null \? "" : String\(n\)\); setFig\(null\); \}\}/);
+  assert.match(read("components/LongSectionGT.jsx"), /onChange=\{\(n\) => setAzText\(n == null \? "" : String\(n\)\)\}/); // #5779: a changed choice greys the figure
   const c = read("components/CatchmentsPanel.jsx");
   assert.match(c, /<NumberInput min="50" max="99\.9" step="1" value=\{opts\.percentile\} onChange=\{\(n\) => set\(\{ percentile: n \}\)\}/);
   assert.match(c, /allowEmpty value=\{opts\.backgroundValue \?\? null\} onChange=\{\(n\) => set\(\{ backgroundValue: n \|\| null \}\)\}/);
