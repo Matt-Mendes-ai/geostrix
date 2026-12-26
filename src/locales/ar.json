@@ -17800,5 +17800,6 @@
   "The holes' order: {order}.": "ترتيب الثقوب: {order}.",
   "Not settled by the holes: {list}.": "لا تحسمها الثقوب: {list}.",
   "{n} unit": "{n} وحدة",
-  "{n} units": "{n} وحدات"
+  "{n} units": "{n} وحدات",
+  "drawn contacts": "التماسات المرسومة"
 }

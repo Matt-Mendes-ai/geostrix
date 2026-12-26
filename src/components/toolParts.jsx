@@ -22,8 +22,8 @@ export function Segmented({ label, options, value, onChange, fill = false }) {
 const LEVEL = { high: "var(--color-danger-fg)", some: "var(--color-warn-text-strong)" };
 export function Figures({ tiles, tight = false, ...rest }) {
   return (
-    <div {...rest} style={{ flex: "0 1 240px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: tight ? 6 : 8 }}>
-      {tiles.filter(Boolean).map(([name, value, note, level, tip]) => <div key={name} title={tip} style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: tight ? "5px 8px" : "7px 10px", overflowWrap: "anywhere" }}><div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, color: LEVEL[level] }}>{value}</div>{note && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{note}</div>}</div>)}
+    <div {...rest} style={{ flex: tight ? "none" : "0 1 240px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: tight ? 6 : 8 }}>
+      {tiles.filter(Boolean).map(([name, value, note, level, tip]) => <div key={name} title={tip} style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: tight ? "5px 7px" : "7px 10px", overflowWrap: "anywhere" }}><div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, color: LEVEL[level] }}>{value}</div>{note && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{note}</div>}</div>)}
     </div>
   );
 }
@@ -33,11 +33,11 @@ export function Range({ from, to }) {
   return <bdi dir="ltr">{from}–{to}</bdi>;
 }
 
-// "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card; `fit`: as wide as its choices (a side panel).
+// "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card; `fit`: a side panel's: small, as wide as its choices, closed when the focus leaves it.
 export function MoreMenu({ title, down = false, fit = false, children, ...rest }) {
   return (
-    <details {...rest} style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
-      <summary className="gs-btn" style={{ listStyle: "none", cursor: "pointer" }} aria-label={title} title={title}>⋯</summary>
+    <details {...rest} style={{ position: "relative" }} onBlur={fit ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; } : undefined} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
+      <summary className={fit ? "gs-btn gs-btn--sm" : "gs-btn"} style={{ listStyle: "none", cursor: "pointer", ...(fit ? { padding: "5px 11px" } : {}) }} aria-label={title} title={title}>⋯</summary>
       <div style={{ position: "absolute", ...(down ? { top: "100%", insetInlineEnd: 0, marginTop: 4 } : { bottom: "100%", insetInlineStart: 0, marginBottom: 4 }), zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: fit ? "max-content" : down ? 230 : 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
     </details>
   );

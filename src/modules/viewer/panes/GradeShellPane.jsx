@@ -100,21 +100,21 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
               top={<div role="note" title={tr("An interpolated envelope to visualize and target mineralization, with no classification, dilution or recovery. Nothing it produces is a Mineral Resource under NI 43-101 or JORC; do not report it publicly as one.")} style={amber}><strong>{tr("Not a resource estimate.")}</strong>{/* TASKS.csv #269 — framing, not features; one line now (#4070), the rest in its tooltip and Help */}</div>}
               steps={[
                 { key: "element", label: tr("Element"), body: (<>
-                  <Pair wrap>
-                    <Field label={tr("Element")}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end" }}>{/* the cut-off a little wider: "suggested" stays on its line */}
+                    <div style={{ flex: "1 1 104px", minWidth: 0 }}><Field label={tr("Element")}>
                       <select value={sym} onChange={(e) => { if (e.target.value) pickElement(e.target.value); }} aria-label={tr("Element")} style={box} disabled={!symbols.length && !numericSources.length}>
                         {!symbols.length && !numericSources.length && <option value="">{tr("— no assays —")}</option>}
                         {elements.map((c) => <option key={c.symbol} value={c.symbol}>{`${c.symbol} · ${c.n.toLocaleString()}`}</option>)}
                         {numericSources.length > 0 && <optgroup label={tr("Downhole logs and numeric layers")}>{numericSources.map((s) => <option key={s.key} value={s.key}>{s.label} ({s.unitLabel || s.unit})</option>)}</optgroup>}{/* #1741 */}
                       </select>
-                    </Field>
-                    <div {...inUse} role="group" aria-label={tr("Cut-off")} onInput={(e) => { const r = parseDecimal(e.target.value); draft.current.set(r.ok && !r.empty ? r.value : null); } /* #5290: the cut-off being typed, for the preview and the histogram's line only (NumberInput commits on Enter / leaving) */} onBlur={(e) => { draft.current.set(null); inUse.onBlur(e); }}>
+                    </Field></div>
+                    <div {...inUse} style={{ flex: "1 1 122px", minWidth: 0 }} role="group" aria-label={tr("Cut-off")} onInput={(e) => { const r = parseDecimal(e.target.value); draft.current.set(r.ok && !r.empty ? r.value : null); } /* #5290: the cut-off being typed, for the preview and the histogram's line only (NumberInput commits on Enter / leaving) */} onBlur={(e) => { draft.current.set(null); inUse.onBlur(e); }}>
                     <Field title={tr("The shell encloses every cell at or above this grade")}
                       label={<span>{tr("Cut-off ({unit})", { unit: cutUnit })}{(byP90 || (quick && numericCutoff === quick.p90)) && <> <span data-suggested="" style={{ color: "var(--color-success-fg)" }} title={byP90 ? (shellCutoffAuto.floor ? tr("Cut-off {v}: the 90th percentile of the {symbol} values above the detection floor, since {pct}% of the {n} values are the half-limit {floor}. Type your own.", { v: shellCutoffAuto.value, pct: Math.round(shellCutoffAuto.floor.share * 100), n: shellCutoffAuto.n.toLocaleString(), floor: shellCutoffAuto.floor.value, symbol: sym }) /* #3788 */ : shellCutoffAuto.onOpen ? tr("Cut-off {v}: the 90th percentile of the {n} {symbol} values in the holes the shell uses, proposed for the element it opened on. Type your own.", { v: shellCutoffAuto.value, n: shellCutoffAuto.n.toLocaleString(), symbol: sym }) : tr("Cut-off {v}: the 90th percentile of the {n} {symbol} values, proposed when {symbol} was chosen. Type your own.", { v: shellCutoffAuto.value, n: shellCutoffAuto.n.toLocaleString(), symbol: sym })) : tr("Suggested: the 90th percentile of the samples") /* #3025 (6); onOpen: #3272 */}>{tr("suggested")}</span></>}</span>}>
                       <NumberInput allowEmpty min={numSrc ? null : 0 /* #4226 (6) — an assay grade's cut-off is not negative; a log may be */} value={Number.isFinite(numericCutoff) ? numericCutoff : null} onChange={(v) => setNumericCutoff(v == null ? NaN : v)} aria-label={tr("Cut-off ({unit})", { unit: cutUnit })} style={box} />
                     </Field>
                     </div>
-                  </Pair>
+                  </div>
                   {(() => { const offers = numSrc ? [] : drillThresholdOffers(geochemThresholds, sym, unit).slice(0, 4), b = (on) => ({ flex: "1 1 auto", padding: "3px 4px", justifyContent: "center", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, borderColor: on ? "var(--btn-primary-border)" : undefined });
                     return (quick || offers.length > 0) && <div {...inUse} style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                       {quick && [["P75", quick.p75], ["P90", quick.p90], ["P95", quick.p95]].map(([k, v]) => <button key={k} type="button" className="gs-btn gs-btn--sm" aria-pressed={numericCutoff === v} onClick={() => setNumericCutoff(v)} style={b(numericCutoff === v)}>{num(`${k} ${v}`)}</button>)}

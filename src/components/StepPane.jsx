@@ -53,7 +53,7 @@ function ColumnPane({ id, label, steps, action, result, fineTune, top, fold = nu
       {top}
       {/* one tree with and without a result: the parts inside stay mounted when it folds (the automatic cap is set by one of them) */}
       {fold ? <details data-choices-fold="" open={open || !ready} onToggle={(e) => { if (e.target === e.currentTarget && ready) setOpen(e.currentTarget.open); }}>
-        <summary style={{ display: ready ? undefined : "none", cursor: "pointer", fontSize: "var(--font-size-sm)", marginBottom: open ? 8 : 0 }}>{fold}</summary>
+        <summary style={{ display: ready ? undefined : "none", cursor: "pointer", color: "var(--color-link)", fontSize: "var(--font-size-sm)", marginBottom: open ? 8 : 0 }}>{fold}</summary>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{choices}</div>
       </details> : choices}
       {ready && <div data-step-body="result" role="region" aria-label={`${label}: ${tr("Result")}`} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 9, display: "flex", flexDirection: "column", gap: 8 }}>

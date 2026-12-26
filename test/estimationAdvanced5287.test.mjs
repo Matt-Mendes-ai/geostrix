@@ -41,6 +41,6 @@ test("#5287 ErrorDetails draws a string as it is and a notice's details behind M
 
 test("#5287 the Strat. stack pane: its Fine-tune fold counts the drawn contacts when they are left out (on by default, #810)", () => {
   const s = src("modules/viewer/panes/StackPane.jsx");
-  assert.match(s, /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} summary=\{tr\("Fine-tune…"\)\} data-fine-tune="stack">/);
+  assert.match(s, /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} summary=\{includeSectionContacts \? tr\("Fine-tune… \(\{list\}\)", \{ list: tr\("drawn contacts"\) \}\) : tr\("Fine-tune…"\)\} data-fine-tune="stack">/);
   assert.ok(src("modules/ViewerModule.jsx").includes("const [includeSectionContacts, setIncludeSectionContacts] = useState(true);"), "the usual is the default");
 });

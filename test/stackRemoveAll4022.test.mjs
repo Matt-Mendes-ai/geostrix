@@ -31,7 +31,7 @@ test("#4022 Remove all: shown from two units, asked first, units and breaks clea
 test("#4022 wiring: beside Add all; the add row wraps; the Sort preview needs two units, so it goes with them", () => {
   const m = modellingPanesSource();
   assert.match(m, /\{tr\("Add all…"\)\}<\/button>\{\/\* #3999 \*\/\}\n\s+\{stackUnits\.length > 1 && <MoreMenu [\s\S]{0,700}<RemoveAllUnits stackUnits=\{stackUnits\} setStackUnits=\{setStackUnits\} setStackBreaks=\{setStackBreaks\} \/>/); // #5779: in the "⋯"
-  assert.match(m, /<div style=\{\{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "end" \}\}>\{\/\* #4022[^\n]*\n\s+<div style=\{\{ flex: "1 1 112px", minWidth: 0 \}\}><Field [^\n]*<select aria-label=\{tr\("Add a unit to the stack"\)\}/, "three controls wrap rather than squeeze the list (seen live: 'Add a')");
+  assert.match(m, /<div style=\{\{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, alignItems: "end" \}\}>\{\/\* #4022[^\n]*\n\s+<div style=\{\{ flex: "1 1 112px", minWidth: 0 \}\}><Field [^\n]*<select aria-label=\{tr\("Add a unit to the stack"\)\}/, "three controls wrap rather than squeeze the list (seen live: 'Add a')");
   assert.match(m, /if \(toolPane !== "stack" \|\| stackUnits\.length < 2\) return null;\n\s+return holesOrderPlan\(/, "no plan, no SortByHoles, no pending preview");
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(read(`../src/locales/${l}.json`));

@@ -39,7 +39,8 @@ test("Segmented: fill shares out the width and takes a tooltip; Figures: tight, 
   assert.match(s, /flex:1 1 auto/); assert.match(s, /title="why"/);
   assert.doesNotMatch(html(P.Segmented, { label: "Shape", options: [["a", "Auto"]], value: "a", onChange() {} }), /flex:1 1 auto/, "elsewhere as before");
   const f = html(P.Figures, { tight: true, tiles: [["Worst", "9 m", null, "high"], false, ["n", "3"]] });
-  assert.match(f, /padding:5px 8px/); assert.match(f, /--color-danger-fg/);
+  assert.doesNotMatch(f, /240px/, "in a column the 240 px would be its height"); assert.match(html(P.Figures, { tiles: [["n", "3"]] }), /flex:0 1 240px/);
+  assert.match(f, /padding:5px 7px/); assert.match(f, /--color-danger-fg/);
   assert.match(html(P.Figures, { tiles: [["n", "3"]] }), /padding:7px 10px/);
 });
 

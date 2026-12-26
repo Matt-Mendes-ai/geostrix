@@ -17800,5 +17800,6 @@
   "The holes' order: {order}.": "A ordem dos furos: {order}.",
   "Not settled by the holes: {list}.": "Os furos não resolvem: {list}.",
   "{n} unit": "{n} unidade",
-  "{n} units": "{n} unidades"
+  "{n} units": "{n} unidades",
+  "drawn contacts": "contatos desenhados"
 }

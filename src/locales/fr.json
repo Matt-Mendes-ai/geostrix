@@ -17800,5 +17800,6 @@
   "The holes' order: {order}.": "L'ordre des sondages : {order}.",
   "Not settled by the holes: {list}.": "Les sondages ne tranchent pas : {list}.",
   "{n} unit": "{n} unité",
-  "{n} units": "{n} unités"
+  "{n} units": "{n} unités",
+  "drawn contacts": "contacts dessinés"
 }

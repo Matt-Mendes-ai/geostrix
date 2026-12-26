@@ -76,4 +76,5 @@ test("the interpretations: before the first Duplicate only the \"⋯\"; then the
   const none = bar(null); assert.deepEqual(has(none), ["Duplicate"]); assert.doesNotMatch(none, /<select/);
   const rec = (id) => ({ id, name: `Interpretation ${id}`, stack: {}, settings: null, trend: null }), two = bar({ active: "1", list: [rec("1"), rec("2")] });
   assert.deepEqual(has(two), ["Duplicate", "Rename", "Compare", "Delete"]); assert.match(two, /<select/);
+  assert.match(two, /width:max-content/, "a side panel's menu is as wide as its choices");
 });

@@ -48,7 +48,7 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
               steps={[
                 { key: "units", label: tr("Units"), body: (<div style={col}>
         {leftOutNote}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "end" }}>{/* #4022: wraps rather than squeeze the list to "Add a" */}
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, alignItems: "end" }}>{/* #4022: wraps rather than squeeze the list to "Add a" */}
           <div style={{ flex: "1 1 112px", minWidth: 0 }}><Field label={tr("Units, youngest first")}><select aria-label={tr("Add a unit to the stack")} value={stackAdd} onChange={(e) => { addStackUnit(e.target.value); setStackAdd(""); }} style={box}>
             <option value="">{tr("Add a unit…")}</option>
             {/* TASKS.csv #241 — cross-cutting units (fault/dyke/breccia) are hidden here, not just
@@ -175,9 +175,9 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
                 disabled: stackUnits.length < 2 || implicitBusy, icon: <Layers3 size={14} />, title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : stackUnits.length < 2 ? tr("Choose at least two units for the stack first.") : null) }}
               result={{ key: sr?.runId ?? null, body: sr && <><div style={{ fontWeight: 600, marginBottom: 8 }}>{tr(sr.n === 1 ? "{n} unit" : "{n} units", { n: sr.n })}</div>
                 <RunFigures r={sr} />
-                {incrop && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8, fontSize: "var(--font-size-sm)" }}><span style={{ color: "var(--color-text-secondary)" }}>{tr("Incrop lines")}</span><LayerExportSelect layer={incrop} project={storeProject} setNotices={setNotices} /></div>}
+                {incrop && <div style={{ marginTop: 8 }}><Field label={tr("Incrop lines")}><LayerExportSelect layer={incrop} project={storeProject} setNotices={setNotices} style={box} /></Field></div>}
                 <FoldTrendOffer {...{ stackUnits, structuralTrends, setStructuralTrends, setStereonetOpen, setNotices }} /></> }}
-              fineTune={<AdvancedFold changes={changedOf([[tr("Drawn contacts"), includeSectionContacts, true]])} summary={tr("Fine-tune…")} data-fine-tune="stack">{/* #5287: counted when left out */}
+              fineTune={<AdvancedFold changes={changedOf([[tr("Drawn contacts"), includeSectionContacts, true]])} summary={includeSectionContacts ? tr("Fine-tune… ({list})", { list: tr("drawn contacts") }) : tr("Fine-tune…")} data-fine-tune="stack">{/* #5287: counted when left out */}
         {/* TASKS.csv #810 — the stack reads the same option; it had no checkbox, so drawn contacts were dropped unseen */}
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 8, cursor: "pointer" }} title={tr("Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points")}>
           <input type="checkbox" checked={includeSectionContacts} onChange={(e) => setIncludeSectionContacts(e.target.checked)} />{tr("Include drawn cross-section contacts{v}", { v: sections?.some((s) => s.contacts?.length) ? ` (${sections.reduce((n, s) => n + (s.contacts?.length || 0), 0)} drawn)` : "" })}
