@@ -33,9 +33,9 @@ const DONE = {
 test("every G3 box in these files is a NumberInput", () => {
   for (const [f, n] of Object.entries(DONE)) {
     const s = read(f);
-    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926/, f);
+    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926|import \{[^}]*UnitBox[^}]*\} from "\.\.\/\.\.\/\.\.\/components\/tileParts\.jsx"/, f); // StepBox and UnitBox are NumberInput with a unit (#5853)
     assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
-    assert.equal((s.match(/<NumberInput\s/g) || []).length, n, f);
+    assert.equal((s.match(/<(?:NumberInput|StepBox|UnitBox)\s/g) || []).length, n, f);
   }
 });
 
@@ -46,11 +46,11 @@ test("ModellingPanes: empty keeps 'auto' / 'fit' / 'none' / 'cubic'; the clamps 
   // a silent clamp is now the box's min / max
   assert.match(p, /<NumberInput min=\{5\} max=\{500\} step=\{5\} value=\{thinWindowM\} disabled=\{!thinPicks\} onChange=\{\(v\) => setThinWindowM\(v\)\}/);
   assert.match(p, /min=\{1\} value=\{searchEllipsoid\.major\} onChange=\{\(v\) => setSearchEllipsoid\(\(p\) => \(\{ \.\.\.p, major: v \}\)\)\}/);
-  assert.match(p, /<NumberInput min="0\.5" value=\{numericCellSize\} onChange=\{\(v\) => \{ setNumericCellSize\(v\); setNumericBudgetHint\(null\); \}\}/);
+  assert.match(p, /<StepBox [^\n]*min="0\.5" value=\{numericCellSize\} onChange=\{\(v\) => \{ setNumericCellSize\(v\); setNumericBudgetHint\(null\); \}\}/);
   assert.match(p, /onChange=\{\(v\) => setNumericMinCoverage\(v \/ 100\)\}/);
   // text state stays text, empty stays empty
   assert.match(p, /allowEmpty value=\{sensN === "" \|\| sensN == null \? null : sensN\} onChange=\{\(v\) => setSensN\(v == null \? "" : String\(v\)\)\}/);
-  assert.match(p, /allowEmpty value=\{veinDip === "" \|\| veinDip == null \? null : veinDip\} placeholder=\{tr\("fit"\)\} onChange=\{\(v\) => setVeinDip\(v == null \? "" : String\(v\)\)\}/);
+  assert.match(p, /<UnitBox [^\n]*value=\{veinDip === "" \|\| veinDip == null \? null : veinDip\} placeholder=\{tr\("fit"\)\} onChange=\{\(v\) => setVeinDip\(v == null \? "" : String\(v\)\)\}/);
   assert.match(p, /setNumericVariogram\(\(x\) => \(\{ \.\.\.x, \[k\]: v == null \? "" : String\(v\) \}\)\)/);
   // the cut-off and the cap: empty is NaN ('none'), as before
   assert.match(p, /allowEmpty min=\{numSrc \? null : 0[^}]*\} value=\{Number\.isFinite\(numericCutoff\) \? numericCutoff : null\} onChange=\{\(v\) => setNumericCutoff\(v == null \? NaN : v\)\}/);

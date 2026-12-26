@@ -1,8 +1,8 @@
 // TASKS.csv #5779 — what the 3D Modelling panes in one column share, on the parts of docs/design/tool-design.md (components/toolParts.jsx)
-import { Figures } from "../../../components/toolParts.jsx";
+import { PanelFigures } from "../../../components/tileParts.jsx"; // TASKS.csv #5853
 import { t as tr } from "../../../lib/i18n.js";
 
-export const box = { width: "100%", minWidth: 0, boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, color: "var(--color-text)", fontSize: "var(--font-size-sm)", padding: "5px 6px" };
+export const box = { width: "100%", minWidth: 0, boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, color: "var(--color-text)", fontSize: "var(--font-size-base)", minHeight: 34, padding: "6px 8px" };
 export const muted = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }, amber = { ...muted, color: "var(--color-warn-text)" };
 export const amberBox = { ...amber, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "5px 7px" };
 // two choices side by side; wrap: one under the other when a heading would not fit (the panel at 220 px)
@@ -16,10 +16,11 @@ export const menuItem = (act) => (e) => { const menu = e?.currentTarget?.closest
 export const num = (v) => <bdi dir="ltr">{v}</bdi>;
 
 // the surfaces of a run (lib/paneSteps.js runResult): its heading and its figures
+export const onlySurface = (surfaces, r) => (r?.names.length === 1 && surfaces.find((s) => s.params?.runId === r.runId)) || null; // #5853: what the squares act on, when a run made one
 export const runTitle = (r) => (r.names.length > 1 ? `${r.names[0]} +${r.names.length - 1}` : r.names[0]);
 export function RunFigures({ r }) {
   const m = (x) => (x == null ? "—" : num(`${x} m`));
-  return <Figures tight tiles={[
+  return <PanelFigures tiles={[
     [tr("Typical miss"), m(r.typicalMissM), null, null, tr("How far the surfaces pass from the logged contacts")],
     [tr("Worst miss"), m(r.worstMissM)],
     [tr("Surfaces"), r.n.toLocaleString(), null, null, r.names.join(", ")],

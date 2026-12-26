@@ -1,10 +1,11 @@
 // TASKS.csv #5689 — 3D Modelling's side panel, the Model tab of the three-tab trial: what was built or imported as one-line rows in groups; a row opens its card (volume, tonnage and
 // five buttons), and everything else is one press further, in place of the card. Add and Check stay at the foot. The parts are those of today's panel (ModelCardParts.jsx).
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Box, ChevronDown, ChevronRight, Combine, Download, Ellipsis, Eye, EyeOff, GitFork, ListFilter, Palette, Plus, ShieldCheck, Trash2, X, ZoomIn } from "../../components/icons.js";
 import AssayStaleBadge from "../../components/AssayStaleBadge.jsx";
 import DrawnWrongNote from "../../components/DrawnWrongNote.jsx";
+import { Squares } from "../../components/tileParts.jsx"; // TASKS.csv #5853
 import { confirmDestructive } from "../../lib/confirmDestructive.js";
 import { isMetricProjectedEpsg } from "../../lib/crsDefs.js";
 import { PRECIOUS_METALS } from "../../lib/geochemColumns.js";
@@ -26,20 +27,6 @@ const SurfaceTonnage = lazyModal(() => import("./SurfaceTonnage.jsx"));
 const own = () => ({ more: tr("More"), remove: tr("Remove"), hide: tr("Hide"), show: tr("Show"), versions: tr("Versions"), zoom: tr("Zoom"), exp: tr("Export"), clip: tr("Clip"), models: tr("Block models"), none: tr("None yet"), clear: tr("Clear selection"), filter: tr("Filter"), add: tr("Add"), picked: (n) => tr("{n} selected", { n }) });
 const FILTER_FROM = 15, FOLD_FROM = 8; // rows: a filter box, and groups that fold
 
-// Five squares in one row, a symbol over one word; when a word would not fit (220 px, Larger text, another language) they go on two rows, each as wide as its word: a word is never cut
-export function Squares({ items }) {
-  const box = useRef(null), [narrow, setNarrow] = useState(false);
-  useLayoutEffect(() => {
-    const el = box.current, fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 6; if (w) setNarrow(word > (w - 4 * (items.length - 1)) / items.length); };
-    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
-  });
-  return (
-    <div ref={box} className={narrow ? "sp-squares sp-squares--wrap" : "sp-squares"}>
-      {items.map(({ id, Icon, label, title, onClick }) => <button key={id} type="button" data-btn-own="" data-square={id} title={title} aria-label={title} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
-    </div>
-  );
-}
-
 function EyeButton({ on, name, onClick }) {
   return <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={on} aria-label={said().eye(name)} title={on ? own().hide : own().show} onClick={onClick}>{on ? <Eye size={15} /> : <EyeOff size={15} />}</button>;
 }
@@ -48,7 +35,7 @@ function Row({ mark, name, title, open, picked, onOpen, onMenu, extra = null, ey
   return (
     <div className={`sp-row${open ? " sp-row--open" : ""}${picked ? " sp-row--picked" : ""}`} onContextMenu={onMenu}>
       <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={title} onClick={onOpen}>{mark}<span dir="auto">{name}</span></button>
-      {extra}{eye}
+      {extra}{eye}<span className="sp-row-more" aria-hidden="true" onClick={onOpen}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
     </div>
   );
 }

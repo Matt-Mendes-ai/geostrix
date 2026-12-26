@@ -42,7 +42,7 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
           const faultsFull = stackFaultRoom(stackFaults) === 0; // #5281 — six at most (GemPy); a seventh was silently ignored
           return (
             <StepPane id="stack" label={tr("Stratigraphic stack")}
-              names
+              names tiles /* #5853 */
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}<InterpretationBar surfaces={implicitSurfaces} removeSurface={removeImplicitSurface} unitField={unitField} /* #5301 */ />
                 {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
@@ -177,7 +177,7 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
                 <RunFigures r={sr} />
                 {incrop && <div style={{ marginTop: 8 }}><Field label={tr("Incrop lines")}><LayerExportSelect layer={incrop} project={storeProject} setNotices={setNotices} style={box} /></Field></div>}
                 <FoldTrendOffer {...{ stackUnits, structuralTrends, setStructuralTrends, setStereonetOpen, setNotices }} /></> }}
-              fineTune={<AdvancedFold changes={changedOf([[tr("Drawn contacts"), includeSectionContacts, true]])} summary={includeSectionContacts ? tr("Fine-tune… ({list})", { list: tr("drawn contacts") }) : tr("Fine-tune…")} data-fine-tune="stack">{/* #5287: counted when left out */}
+              fineTune={<AdvancedFold changes={changedOf([[tr("Drawn contacts"), includeSectionContacts, true]])} summary={tr("Fine-tune…")} note="" data-fine-tune="stack">{/* #5287: counted when left out */}
         {/* TASKS.csv #810 — the stack reads the same option; it had no checkbox, so drawn contacts were dropped unseen */}
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 8, cursor: "pointer" }} title={tr("Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points")}>
           <input type="checkbox" checked={includeSectionContacts} onChange={(e) => setIncludeSectionContacts(e.target.checked)} />{tr("Include drawn cross-section contacts{v}", { v: sections?.some((s) => s.contacts?.length) ? ` (${sections.reduce((n, s) => n + (s.contacts?.length || 0), 0)} drawn)` : "" })}

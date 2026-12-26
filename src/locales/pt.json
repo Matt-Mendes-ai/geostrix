@@ -17804,5 +17804,6 @@
   "drawn contacts": "contatos desenhados",
   "\"{label}\" is kept within {r} m of its composites at the cut-off.": "\"{label}\" fica a no máximo {r} m dos seus compostos no teor de corte.",
   "\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).": "\"{label}\": corpos removidos por não conterem nenhum composto no teor de corte: {k} ({v} m³).",
-  "Cells {c} m: the holes are {s} m apart.": "Células de {c} m: os furos estão a {s} m uns dos outros."
+  "Cells {c} m: the holes are {s} m apart.": "Células de {c} m: os furos estão a {s} m uns dos outros.",
+  "{p} % above": "{p} % acima"
 }

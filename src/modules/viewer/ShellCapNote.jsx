@@ -30,12 +30,12 @@ export default function ShellCapNote({ chips = [], unitLabel = "", assays, symbo
     // TASKS.csv #3781 — never a default cap at or below the cut-off: then the P99 of the samples at or above it
     const above = cutoff > 0 && p99 <= cutoff ? src.filter((a) => { const v = valueIn(a, symbol, unit, units); return v != null && v >= cutoff; }) : null;
     const d = defaultShellCap(p99, above ? lengthWeightedPercentile(above, symbol, unit, units, 99) : null, cutoff);
-    if (d) { const v = Number(d.value.toPrecision(4)); auto.current = { symbol, value: v, lifted: d.lifted ? Number(p99.toPrecision(4)) : null }; if (v !== capValue) setCapValue(v); }
+    if (d) { const v = Number(d.value.toPrecision(4)); auto.current = { symbol, value: v, cv: Math.round(cv) /* #5853: the pane's Fine-tune line says it */, lifted: d.lifted ? Number(p99.toPrecision(4)) : null }; if (v !== capValue) setCapValue(v); }
     else if (auto.current?.symbol === symbol && capValue === auto.current.value) { auto.current = { symbol: null, value: null }; setCapValue(NaN); }
   }, [symbol, cv, src, cutoff]); // the element, its CV, or the holes (#3272), as in the Estimation dialog; the cut-off: #3781
   const has = Number.isFinite(capValue) && capValue > 0, on = isAssay && cv > CAP_CV_PCT, mine = has && auto.current.symbol === symbol && auto.current.value === capValue;
   const said = on && mine && auto.current.lifted == null;
-  return <><Chips items={[...chips, isAssay && has && [said ? tr("Capped at P99") : tr("Cap"), `${capValue} ${unitLabel || unit}`, said ? tr("Capped at P99 = {cap} by default: this element's coefficient of variation is {cv}%. Clear the cap to run uncapped; the result says which.", { cap: capValue, cv: Math.round(cv) }) : undefined]]} />{on && capLine()}</>;
+  return <>{chips.some(Boolean) && <Chips items={chips} />}{on && capLine()}</>;
   function capLine() {
   const cvText = Math.round(cv);
   if (Number.isFinite(capValue) && capValue > 0) {

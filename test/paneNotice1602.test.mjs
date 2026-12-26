@@ -8,7 +8,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("every tool pane header carries the newest message since the pane opened", () => {
   const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /const paneHeader = \(title, icon, tone, compact\) => <><TaskPaneHeader [^\n]*<PaneNotice key=\{toolPane\} notices=\{notices\} compact=\{compact\} \/><\/>/); // compact: the step panes (#4070)
+  assert.match(v, /const paneHeader = \(title, icon, tone, compact, sub\) => <><TaskPaneHeader [^\n]*<PaneNotice key=\{toolPane\} notices=\{notices\} compact=\{compact\} \/><\/>/); // compact: the step panes (#4070)
   const r = read("../src/components/Ribbon.jsx");
   assert.match(r, /export function PaneNotice\(\{ notices, compact = false \}\)/);
   assert.match(r, /useState\(\(\) => notices\.length\)/, "starts from the messages already there when the pane opened");

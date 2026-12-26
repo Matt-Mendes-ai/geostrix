@@ -1160,7 +1160,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   useEffect(() => { if (mode !== "surface" || surfaceTopRef.current || !camState.current || !cameraRef.current?.__update) return; surfaceTopRef.current = true; camState.current.theta = 0; camState.current.phi = 0.02; cameraRef.current.__update(); }, [mode]);
   const paneGateRef = useRef(null), [ownHoles, setOwnHoles] = useState(false); // #5689 — viewer/SidePanelTabs.jsx: the open tool's ribbon button, and who draws the holes
   const paneProps = (id) => ({ active: toolPane === id, expanded: toolPane === id, onClick: () => paneGateRef.current?.(id) || setToolPane((p) => (p === id ? null : id)) }); // expanded: #595; the gate: #5689
-  const paneHeader = (title, icon, tone, compact) => <><TaskPaneHeader title={title} icon={icon} tone={tone} onClose={() => setToolPane(null)} /><PaneNotice key={toolPane} notices={notices} compact={compact} /></>; // #1602; compact: the step panes (#4070)
+  const paneHeader = (title, icon, tone, compact, sub) => <><TaskPaneHeader title={title} icon={icon} tone={tone} sub={sub} onClose={() => setToolPane(null)} /><PaneNotice key={toolPane} notices={notices} compact={compact} /></>; // #1602; compact: the step panes (#4070)
   // TASKS.csv #572 — a modelling pane with nothing to model says what to load, instead of an empty "Choose…" select
   const emptyPaneHint = (text) => <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text-strong)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", marginBottom: 8, lineHeight: 1.4 }}>{text}</div>;
   // TASKS.csv #155 — QGIS-style toolbar (view mode only, this pass): which of the Grid/Themes
