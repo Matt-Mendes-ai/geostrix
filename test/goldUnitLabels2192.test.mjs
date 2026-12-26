@@ -18,5 +18,5 @@ test("Compositing's cap audit, Grade stats' probability plot and every QAQC labe
   assert.ok(gs.includes("const dispLabel = shownUnit || gradeUnitLabel(symbol, storedUnit);"));
   const q = rd("../src/components/QAQCPanel.jsx");
   assert.ok(q.includes("const unitL = gradeUnitLabel(symbol, unit);"));
-  for (const s of ['tr("Detection limit ({unit})", { unit: unitL })', "multiple of the detection limit ({dl} {unit})\", { dl: formatLimit(dl), unit: unitL })" /* #2503 */, "tr(\"Contamination threshold ({unit})\", { unit: unitL })", 'tr("Ignore pairs below ({unit}){v}", { unit: unitL,', "cert={cert} unit={unitL}"]) assert.ok(q.includes(s), s);
+  for (const s of ['tr("Detection limit ({unit})", { unit: unitL })', "= {Number((blankMult * dl).toPrecision(4))} {unitL}", "tr(\"Contamination threshold ({unit})\", { unit: unitL })", 'tr("Ignore pairs below ({unit})", { unit: unitL })', "cert={cert} unit={unitL}"]) assert.ok(q.includes(s), s);
 });

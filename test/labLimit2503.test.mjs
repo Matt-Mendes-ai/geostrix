@@ -51,7 +51,6 @@ test("QAQC wires the converted wording and the formatted limits; locale keys", (
   const src = readFileSync(new URL("../src/components/QAQCPanel.jsx", import.meta.url), "utf8");
   assert.match(src, /limitLooksConverted\(dlSuggestion\.limit\) \? tr\("Use <\{limit\} \(the '<' results, converted at import\)"/);
   assert.match(src, /tr\("Use the lab's <\{limit\}", \{ limit: formatLimit\(dlSuggestion\.limit\) \}\)/);
-  assert.match(src, /dl: formatLimit\(dl\), unit: unitL/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     assert.ok(d["Use <{limit} (the '<' results, converted at import)"], l);

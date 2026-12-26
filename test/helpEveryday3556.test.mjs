@@ -13,7 +13,7 @@ const top = (q) => searchPages(q).map((r) => r.page.id);
 test("the five pages exist and are mapped from their dialogs' own titles", () => {
   for (const id of IDS) assert.ok(pageById(id), id);
   assert.equal(helpIdForPane("Move around the 3D view"), "view-basics"); for (const [t, id] of [["Colour and filter the holes", "colour-filter-holes"], ["Identify and Measure", "identify-measure"], ["Strip log", "strip-log"]]) assert.equal(helpIdForPane(t), id); /* #4342: the one page is four */ assert.equal(helpIdForPane("Downhole compositing"), "downhole-compositing");
-  assert.equal(helpIdForPane("Best-intercept report"), "best-intercepts"); assert.equal(helpIdForPane("Grade statistics"), "grade-statistics"); assert.equal(helpIdForPane("QAQC — lab quality control"), "qaqc");
+  assert.equal(helpIdForPane("Best-intercept report"), "best-intercepts"); assert.equal(helpIdForPane("Grade statistics"), "grade-statistics"); assert.equal(helpIdForPane("QAQC"), "qaqc");
   assert.equal(pageById("view-basics").area, "StrixViewer"); for (const id of IDS.slice(1)) assert.equal(pageById(id).area, "Geochem");
 });
 

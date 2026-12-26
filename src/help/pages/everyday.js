@@ -268,7 +268,7 @@ export default [
   {
     id: "qaqc",
     area: "Geochem",
-    title: "QAQC — lab quality control",
+    title: "QAQC",
     // TASKS.csv #3979 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     // #4350 / #4461 / #4462 / #4582 (the manual review): the three panels are drawn (a standard, a blank, a duplicate), the settings are the boxes, the headings are a fold, the walk-through is Edinburgh Park
     line: "Judges standards, blanks and duplicates. It corrects nothing.",
@@ -290,7 +290,7 @@ export default [
     warnings: [
       { says: "No standards found. / No standard is inserted more than once.", do: "Give the standards a sample-type column or a recognizable id." },
       { says: "No threshold: 14 blank(s) listed, not judged.", do: "Enter the contamination threshold or the detection limit." },
-      { says: "5 repeated same-interval row(s): tick to read them as duplicate pairs", do: "Tick to measure them as duplicates; identical rows are skipped as double imports." },
+      { says: "5 repeated same-interval row(s): tick to read them as duplicate pairs", do: "Under Fine-tune…, tick to measure them as duplicates; identical rows are skipped as double imports." },
     ],
     howto: {
       sample: "Edinburgh Park",
@@ -298,8 +298,8 @@ export default [
         "File > Open Sample Project > Edinburgh Park, Queensland (23 drillholes, soils, IP, magnetics).",
         "Press Geochem, switch to All tools, then Analyze > QAQC.",
         "Read the counts of standards, blanks and duplicates it found: this sample has no blanks.",
-        "Pick Au, press Next to Standards and read the control chart.",
-        "Press Next twice to Duplicates and read RPD %.",
+        "Pick Au and read the control chart.",
+        "Press Duplicates and read RPD %.",
       ],
     },
     related: ["import-assays", "grade-statistics"],

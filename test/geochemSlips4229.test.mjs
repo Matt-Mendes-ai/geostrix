@@ -55,9 +55,9 @@ test("(8) a standard's own mean and SD leave out a result more than five times o
   assert.equal(STRAY_FACTOR, 5);
 });
 
-test("(8) the Data step counts the intervals apart from the inserts; the chart says how many strays it left out", () => {
+test("(8) the window counts the intervals apart from the inserts; the chart says how many strays it left out", () => {
   const q = read("../src/components/QAQCPanel.jsx");
-  assert.match(q, /label: tr\("Intervals"\), value: counts\.regular\.toLocaleString\(\)/);
+  assert.match(q, /const n = counts\.regular\.toLocaleString\(\)[\s\S]*tr\("\{n\} intervals · in the file: \{list\}", \{ n,/);
   assert.match(q, /series\.strays > 0 && <span[^>]*title=\{tr\("More than 5 times off the median: another sample, not scatter\."\)\}>\{tr\("\{n\} stray: not in mean or SD", \{ n: series\.strays \}\)\}/);
 });
 

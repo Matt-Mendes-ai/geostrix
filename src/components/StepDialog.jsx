@@ -11,7 +11,7 @@
 // preview { node, stale?, onCancel? } (tagged Approximate; Cancel while it is stale), then the hint / error and the named primary. A step with none of them is drawn as before.
 // The parts are exported too, with the shared styles, so a dialog that cannot be steps yet looks like the same family.
 // TASKS.csv #5653 — missing: true (something on this step is still needed: no tick once passed); hintGo: () => … makes the hint a button that goes there.
-// steps: [{ key, label, render: () => node, primary: { label, onClick?, disabled?, title?, attrs? }, secondary?: { label, onClick, disabled? } (#4169: a plain button beside the primary), hint?: string }] (labels already translated); at / onAt: the step index, owned by the dialog
+// steps: [{ key, label, render: () => node, primary: { label, onClick?, disabled?, title?, attrs? }, secondary?: { label, onClick, disabled?, title? } (#4169: a plain button beside the primary), footer?: node (#5779: before it), hint?: string }] (labels already translated); at / onAt: the step index, owned by the dialog
 // (it needs to know it); panelStyle: extra panel styles merged last (a resizable dialog); help: node | null (a <details open>); error: string | null; title: the dialog's name; extra: header controls before the Help button.
 import React from "react";
 import { X } from "./icons.js";
@@ -121,7 +121,8 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
           {i > 0 ? <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={() => onAt(i - 1)}>{tr("Back")}</button> : p.onClick === onClose ? null : <button type="button" className="gs-btn" style={inlineHint ? { width: 180 } : { flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>}
           {inlineHint && <><span style={{ flex: 1 }} />{hintEl}</>}
           {/* TASKS.csv #4169 — an action that belongs to a step but is not the way on (QAQC's "Export current view"): a plain button between Back and the primary, which then stays the way forward */}
-          {step.secondary && <button type="button" className="gs-btn" style={{ flex: 1.5 }} disabled={!!step.secondary.disabled} onClick={step.secondary.onClick}>{step.secondary.label}</button>}
+          {step.footer}{/* #5779: "⋯" and what stands before the buttons */}
+          {step.secondary && <button type="button" className="gs-btn" style={inlineHint ? undefined : { flex: 1.5 }} disabled={!!step.secondary.disabled} title={step.secondary.title} onClick={step.secondary.onClick}>{step.secondary.label}</button>}
           <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={inlineHint ? { width: 300, maxWidth: "50%" } : { flex: 2 }} disabled={!!p.disabled} aria-describedby={p.disabled && step.hint ? hintId : undefined} title={p.disabled && step.hint ? step.hint : p.title} onClick={go}>{p.label}</button>
         </div>
       </div>
