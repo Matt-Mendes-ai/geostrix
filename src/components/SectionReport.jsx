@@ -186,7 +186,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const onBlock = blockForm("block"), boxW = onBlock.w, boxH = onBlock.h;
 
   const crowded = holes.length > 8 && !!data.points?.length;
-  const plane = results?.trueWidth || null, wasRowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowH = wasRowH + (plane ? 2 : 1) * fs(15); // #5805: a line for the distance, one for the true width
+  const distance = sheet ? !data.noDistance : labels?.distance !== false; // #5844: the line that says how far off the section, on unless turned off
+  const plane = results?.trueWidth || null, wasRowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowH = wasRowH + (!!plane + distance) * fs(15); // #5805: a line for the distance, one for the true width
   const rowsOf = (tall) => (crowded && !asTable ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / tall)) : 0), rowsN = rowsOf(rowH);
 
   // #5789: results in three or more holes of one pad are boxed in a column beside them, so no sky is kept above the ground for a grid
@@ -312,9 +313,11 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const placeLines = (r) => {
     const at = resultPlace(r, holes.find((h) => h.hole_id === r.hole_id), section, { plane, bent: data.bent });
     if (!at) return { notes: [], edge: false };
+    const width = at.width == null ? [] : [say("true width ≈ {w} m", { w: at.width.toFixed(at.width < 1 ? 2 : 1) })];
+    if (!distance) return { notes: width, edge: false };
     const d = Math.round(Math.abs(at.off));
     const far = d < 1 ? tr("on the section") : at.off > 0 ? say("{d} m behind the section", { d }) : say("{d} m in front of the section", { d });
-    return { notes: [...(at.width == null ? [] : [say("true width ≈ {w} m", { w: at.width.toFixed(at.width < 1 ? 2 : 1) })]), far], edge: at.edge };
+    return { notes: [...width, far], edge: at.edge };
   };
   const wantedOf = (result, brief, plain = false /* as before #5805: where a box placed by hand is measured from */) => {
     const r = plain ? result : downhole(result), { notes, edge } = plain ? { notes: [], edge: false } : placeLines(result);

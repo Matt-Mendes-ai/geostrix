@@ -17785,5 +17785,6 @@
   "Median ratio": "Rapport médian",
   "Huber line": "Droite de Huber",
   "{n} tie(s) weigh less in the line": "{n} raccordement(s) pèsent moins dans la droite",
-  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Raccordements très dispersés, ou une droite qui s'écarte à un bout : ne vous fiez pas au niveau à cet endroit."
+  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Raccordements très dispersés, ou une droite qui s'écarte à un bout : ne vous fiez pas au niveau à cet endroit.",
+  "Distance from section": "Distance à la coupe"
 }

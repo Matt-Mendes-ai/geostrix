@@ -17785,5 +17785,6 @@
   "Median ratio": "النسبة الوسيطة",
   "Huber line": "خط هوبر",
   "{n} tie(s) weigh less in the line": "{n} نقطة ربط وزنها أقل في الخط",
-  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "نقاط ربط شديدة التشتت، أو خط ينحرف عند أحد الطرفين: لا تثق بالمستوى هناك."
+  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "نقاط ربط شديدة التشتت، أو خط ينحرف عند أحد الطرفين: لا تثق بالمستوى هناك.",
+  "Distance from section": "البعد عن المقطع"
 }

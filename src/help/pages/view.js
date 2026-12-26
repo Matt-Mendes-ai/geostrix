@@ -27,6 +27,7 @@ export default [
       { name: "Buffer ±", gist: "half the drill-line spacing", what: "How far either side of the line holes and data are included; Enter redraws.", more: "How to choose: About half the distance between drill sections, so each hole shows on one section. Traces drawn dashed are projected from farther away; a wider buffer where holes are sparse shows data projected from farther off the line." },
       { name: "VE", gist: "1x is true scale", what: "Vertical exaggeration; 1x is true scale.", more: "How to choose: 1x to read dips and true widths; say so on the figure if you exaggerate." },
       { name: "Numbers", what: "In Labels: logs beside holes.", more: "Two a side. Short of room: highest and lowest stay." },
+      { name: "Distance from section", what: "In Labels: results say how far off." }, // TASKS.csv #5844
       { name: "Snapshot to Layout", gist: "the section as a figure", what: "Sends the section to Layout; PNG, SVG and PDF export it as drawn.", more: "How to choose: SVG or PDF to edit or print large; PNG for a quick image." },
       { name: "DXF", what: "Flat at 1:1, or 3D on the line.", more: "For CAD: a layer per kind, units and ends on NOTES." }, // TASKS.csv #5357
       { name: "Save contacts", what: "Draws a contact, fault, string or outline, snapping to the logged tops; Save contacts sends them to modelling (see Explicit surface).", more: "How to choose: Draw across strike, on the logged tops." },

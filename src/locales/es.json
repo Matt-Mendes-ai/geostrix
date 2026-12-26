@@ -17785,5 +17785,6 @@
   "Median ratio": "Razón mediana",
   "Huber line": "Recta de Huber",
   "{n} tie(s) weigh less in the line": "{n} amarre(s) pesan menos en la recta",
-  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Amarres muy dispersos, o una recta que se aparta en un extremo: no confíe en el nivel ahí."
+  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Amarres muy dispersos, o una recta que se aparta en un extremo: no confíe en el nivel ahí.",
+  "Distance from section": "Distancia a la sección"
 }

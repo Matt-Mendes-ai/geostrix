@@ -340,7 +340,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       naturalW: figW, naturalH: dims.h, // figW: #3977, widened by the overview beside it
       plotW: hScale > 0 && fig.span > 0 ? hScale * fig.span : null, // #5710: the plot's width in the figure; Layout sizes the text from it
       barDrawn: report || undefined, // #5668 — the Report figure has its own scale bar: Layout adds none
-      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table" }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
+      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table", noDistance: labels.distance === false /* #5844 */ }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
       sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null, resnapRound: round, // #1485 — so Layout can ask for the text at its print size
       // TASKS.csv — Layout scale-bar assignment for cross-sections: the real-world horizontal span
       // this snapshot represents at its native (naturalW) pixel width, so Layout can derive a scale
@@ -847,6 +847,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
                 <button type="button" onClick={() => changeLabels(labelsPatchAll(labels, false))} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }}>{tr("None")}</button>
               </span>
               {LABEL_KINDS.map(([k, name]) => <label key={k} style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={!!labelsShown[k]} onChange={(e) => changeLabels(labelsPatch(labels, holeCount, k, e.target.checked))} />{tr(name)}</label>)}
+              {report && <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}><input type="checkbox" data-section-distance="" checked={labels.distance !== false} onChange={(e) => changeLabels({ distance: e.target.checked })} />{tr("Distance from section")}</label>}{/* TASKS.csv #5844 — the result boxes' line */}
               {data?.numberChoices?.length > 0 && <>{/* #5356 — numbers beside the holes */}
                 <span style={{ marginTop: 6, fontWeight: 600, color: "#55606e" }} title={tr("Highest, lowest kept.")}>{tr("Numbers")}</span>
                 {data.numberChoices.map((c) => {
