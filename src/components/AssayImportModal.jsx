@@ -168,7 +168,8 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
     </div>
   );
   // a row filter that leaves rows out is never under the fold
-  const rowsUp = !long && (modal.rowFilter ? true : modal.rowFilter === undefined && !!defaultRowFilter(modal.headers, modal.allRows || [], { qc: false }));
+  const flagged = useMemo(() => !!defaultRowFilter(modal.headers, modal.allRows || [], { qc: false }), [modal.headers, modal.allRows]); // TASKS.csv #5821 — reads every row: once per table
+  const rowsUp = !long && (modal.rowFilter ? true : modal.rowFilter === undefined && flagged);
   const rowFilter = <RowFilterBox modal={modal} onChange={onChange} sel={sel} qc={false /* #3207 — QC samples are kept for QAQC */} plain={!rowsUp} />; // TASKS.csv #2391
   const extraUsual = extraOffer.filter((c) => chosenExtraColumns({ ...modal, extraCols: undefined }, extraOffer).includes(c.col)).map((c) => c.col).join("\u0001");
   const changes = changedOf(qcRows.map(([key, lbl]) => [lbl, modal.qc[key] || "", ""]).concat([["Flags", flagCol, ""], ["Extra fields", extraTicked.join("\u0001"), extraUsual]]));

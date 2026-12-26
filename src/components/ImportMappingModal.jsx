@@ -211,7 +211,10 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const why = need ? { hint: need.text, hintGo: () => { setAt(need.step); setTimeout(() => { const el = document.querySelector(`[data-step-dialog] [data-need="${need.on}"]`); const c = el?.matches("input, select") ? el : el?.querySelector("input, select, button") || el; el?.closest("details")?.setAttribute("open", ""); c?.focus(); c?.scrollIntoView?.({ block: "center" }); }, 0); } } : { hint: "" };
   // #5779 — one screen. What Import waits on, and every warning, is in sight (the amber box, the mapping, the top row); the fold holds the rest
   const allRows = modal.allRows || modal.sampleRows || [];
-  const rowsUp = modal.rowFilter !== undefined || !!defaultRowFilter(modal.headers, allRows, { qc: modal.target !== "assays" }) || !!zeroRows;
+  // TASKS.csv #5821 — these two read every row: once per table, not at every redraw
+  const preset = useMemo(() => defaultRowFilter(modal.headers, allRows, { qc: modal.target !== "assays" }), [modal.headers, modal.allRows, modal.sampleRows, modal.target]);
+  const valueBlanks = useMemo(() => blankShare(modal.allRows, modal.mapping?.value), [modal.allRows, modal.mapping?.value]);
+  const rowsUp = modal.rowFilter !== undefined || !!preset || !!zeroRows;
   const dipShown = !!schema.dipConvention && (modal.target !== "collars" || !!modal.mapping?.dip); /* TASKS.csv #3542 — a collar file with no dip column has no sign to choose */
   const dipWhy = dipShown && modal.dipGuess && modal.dipConvention === "pos_down"; // TASKS.csv #2886 — the file decided it: say why
   const unitsUp = unitsShown && !!(unitsText || hintShows || unitsAsked); // the unit: in the amber box when asked or said, else under Fine-tune
@@ -347,7 +350,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 <div role="note" style={{ flexBasis: "100%", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("No column name matched, so {col} was chosen: the file's only column of codes ({n} codes). Check it is the one to draw.", { col: modal.valueGuess.col, n: modal.valueGuess.codes })}</div>
               )}
               {/* TASKS.csv #2182 — a coded log's Value column blank on many rows: those rows are skipped, said before the import */}
-              {f.key === "value" && !fieldNeedsNumber(f) && modal.target !== "custom" && !LAYER_META[modal.target]?.numeric /* #2900 (5) — a numeric layer has no codes */ && modal.mapping.value && (() => { const b = blankShare(modal.allRows, modal.mapping.value); if (!b || !b.blank) return null; const many = b.blank / b.total >= 0.2; /* #2493 — always said, with the choice to keep them */ return (
+              {f.key === "value" && !fieldNeedsNumber(f) && modal.target !== "custom" && !LAYER_META[modal.target]?.numeric /* #2900 (5) — a numeric layer has no codes */ && modal.mapping.value && (() => { const b = valueBlanks; if (!b || !b.blank) return null; const many = b.blank / b.total >= 0.2; /* #2493 — always said, with the choice to keep them */ return (
                 <div role="note" style={{ flexBasis: "100%", fontSize: "var(--font-size-sm)", color: many ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>
                   {modal.keepBlankCodes ? tr("{col} is blank on {pct} % of the rows ({n} of {m}): those rows are kept as (no code), unless a next code column has a code.", { col: modal.mapping.value, pct: blankPct(b.blank, b.total), n: b.blank.toLocaleString(), m: b.total.toLocaleString() })
                     : tr("{col} is blank on {pct} % of the rows ({n} of {m}): those rows have no code and are skipped.", { col: modal.mapping.value, pct: blankPct(b.blank, b.total), n: b.blank.toLocaleString(), m: b.total.toLocaleString() })}
