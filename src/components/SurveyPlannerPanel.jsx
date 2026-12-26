@@ -18,7 +18,7 @@ import { backdropProps, sel } from "../lib/modalStyles.js";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #4042
 import { t as tr } from "../lib/i18n.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4087 — the shared step shell (Escape and the focus trap)
-import { StepChoices } from "./StepPane.jsx";
+import { Field, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
@@ -30,7 +30,6 @@ const LS = "geostrix.surveyPlanner";
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(LS) || "{}"); } catch { return {}; } };
 
 export default function SurveyPlannerPanel({ onClose, initialMode = null }) { // initialMode: TASKS.csv #4042 ("streams" from the terrain)
-  const [at, setAt] = useState(0); // TASKS.csv #4087 — the step on screen
   const { boundaries = [], terrain, surfaceSamples = [], project, addBoundary } = useStore();
   const prefs = useMemo(loadPrefs, []);
   const [mode, setMode] = useState(initialMode || prefs.mode || "soil");
@@ -116,8 +115,8 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
     saveFile({ suggestedName: `survey_plan.${ext}`, threeD: false, filters: [{ name: kind, extensions: [ext] }], content: build((x, y) => T(...P(x, y)), epsg, titleFor(b, tie), b) });
   };
 
-  // TASKS.csv #4087 — on the shared step shell (StepDialog, #4073): Area (a soil grid or stream sites, and where), Grid / Streams (the spacing or the stream
-  // sizes), Numbering (the prefix and the QC inserts), Plan (the counts, the files for the crew, and Show on the map, the gold primary). The notes are on the Help card.
+  // TASKS.csv #5779 (group 6, approved as drawn) — one screen on the shared shell: Area, Grid or Streams, Numbering and QC inserts as rows, the plan's counts and the
+  // line bearing following every change, and the files for the crew beside Show on the map. The notes are on the Help card.
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{tr("Survey planner")}</summary>
@@ -129,92 +128,94 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
       <button data-btn-own="" type="button" data-dialog-help-page="survey-planner" onClick={() => openHelp("survey-planner")} style={{ background: "none", border: "none", padding: 0, marginTop: 6, cursor: "pointer", color: "var(--color-accent-dark)", fontSize: "var(--font-size-sm)", textDecoration: "underline" }}>{tr("Help: {name}", { name: tr("Survey planner") })}</button>{/* TASKS.csv #4042 */}
     </details>
   );
-  const body = (children) => <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>{children}</div>;
-  const steps = [
-    { key: "area", label: tr("Area"), primary: { label: mode === "soil" ? tr("Next: grid") : tr("Next: streams"), disabled: mode === "soil" && !area }, hint: mode === "soil" && !area ? tr("Choose an area.") : "", render: () => body(<>
-          <StepChoices value={mode} onChange={setMode} label={tr("Survey planner")} columns={2} options={[{ value: "soil", label: tr("Soil grid") }, { value: "streams", label: tr("Stream sites") }]} />
-          <div style={rowS}>
-            <label style={ctl}>{mode === "soil" ? tr("Area") : tr("Area (optional)")}<select value={areaId} onChange={(e) => pickArea(e.target.value)} style={{ ...sel, display: "block", marginTop: 4, maxWidth: 260 }}>
-              <option value="">{mode === "soil" ? tr("— choose —") : tr("Whole terrain")}</option>
-              {areas.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </select></label>
-            {["x0", "y0", "x1", "y1"].map((k) => <label key={k} style={ctl}>{{ x0: tr("West (E)"), y0: tr("South (N)"), x1: tr("East (E)"), y1: tr("North (N)") }[k]}<NumberInput allowEmpty value={rect[k] === "" ? null : rect[k]} onChange={(v) => { setRect((r) => ({ ...r, [k]: v == null ? "" : String(v) })); setAreaId("rect"); }} style={{ ...sel, display: "block", marginTop: 4, width: 100 }} wrapStyle={{ display: "flex" }} /></label>)}
-          </div>
-          {areaCover != null && areaCover < 0.25 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("Only {pct} % of this area lies within 250 m of a sample: it spans the ground between separate grids. Pick one grid's area, or type the corners.", { pct: Math.round(areaCover * 100) })}</div>}{/* #1795 */}
-    </>) },
-    { key: "spacing", label: mode === "soil" ? tr("Grid") : tr("Streams"), primary: { label: tr("Next: numbering") }, render: () => body(<>
-          {mode === "soil" ? (
-            <div style={rowS}>
-              <label style={ctl}>{tr("Line azimuth (°)")}<NumberInput value={grid.azimuth} onChange={(v) => setGrid((g) => ({ ...g, azimuth: ((v % 360) + 360) % 360 }))} style={inp} wrapStyle={{ display: "flex" }} />{/* #3926 — wrapped to 0-359 as before, not refused */}</label>
-              <label style={ctl}>{acrossLabel(tr("Line spacing (m)"))}<NumberInput min={5} value={grid.lineSpacing} onChange={(v) => setGrid((g) => ({ ...g, lineSpacing: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
-              <label style={ctl}>{acrossLabel(tr("Station spacing (m)"))}<NumberInput min={1} value={grid.stationSpacing} onChange={(v) => setGrid((g) => ({ ...g, stationSpacing: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
-              <label style={ctl}>{tr("Survey date (declination)")}<input type="date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} style={{ ...inp, width: 130 }} /></label>
-              <label style={{ ...ctl, display: "flex", alignItems: "center", gap: 5, marginTop: 16 }}><input type="checkbox" checked={grid.stagger} onChange={(e) => setGrid((g) => ({ ...g, stagger: e.target.checked }))} />{tr("Stagger alternate lines")}</label>
-              <label style={{ ...ctl, display: "flex", alignItems: "center", gap: 5, marginTop: 16 }} title={tr("Number the samples up one line and down the next, the way a crew walks the grid. Off: every line from the same end.")}><input type="checkbox" checked={grid.serpentine !== false} onChange={(e) => setGrid((g) => ({ ...g, serpentine: e.target.checked }))} />{tr("Serpentine numbering")}</label>
-              <div style={{ ...note, flexBasis: "100%", color: "var(--color-text)" }}>{bearing
-                ? (bearing.magnetic != null
-                  ? tr("Line bearing: {g}° grid, {t}° true, {m}° magnetic (declination {d}° on {date}, IGRF-14). A crew on a compass walks the magnetic bearing.", { g: bearing.grid, t: bearing.true, m: bearing.magnetic, d: bearing.declination, date: bearing.date })
-                  : tr("Line bearing: {g}° grid, {t}° true (no magnetic bearing for this date).", { g: bearing.grid, t: bearing.true }))
-                : tr("The line azimuth is a grid bearing (project CRS). Choose an area to see it as true and magnetic bearings.")}</div>
-            </div>
-          ) : (
-            <div style={rowS}>
-              {!terrain ? <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Stream sites come from the terrain: load or fetch terrain over the area first, or build one offline from points or contours (Maps > Terrain).")}</div> : !route ? <div style={note}>{routeErr ? null : tr("Routing the terrain…")}</div> : null}
-              <span style={ctl}>{tr("Strahler orders")}</span>
-              {[1, 2, 3, 4].map((o) => <label key={o} style={{ ...ctl, display: "flex", alignItems: "center", gap: 3 }}><input type="checkbox" checked={streams.orders.includes(o)} onChange={(e) => setStreams((s) => ({ ...s, orders: e.target.checked ? [...s.orders, o].sort() : s.orders.filter((x) => x !== o) }))} />{o}</label>)}
-              <label style={ctl}>{tr("Catchment from (km²)")}<NumberInput min={0.01} step={0.1} value={streams.minAreaKm2} onChange={(v) => setStreams((s) => ({ ...s, minAreaKm2: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
-              <label style={ctl}>{tr("to (km²)")}<NumberInput min={0.1} step={1} value={streams.maxAreaKm2} onChange={(v) => setStreams((s) => ({ ...s, maxAreaKm2: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
-            </div>
-          )}
-    </>) },
-    { key: "numbers", label: tr("Numbering"), primary: { label: tr("Next: plan") }, render: () => body(<>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={rowS}>
-              <label style={ctl}>{tr("Sample number prefix")}<input value={num.prefix} onChange={(e) => setNum((n) => ({ ...n, prefix: e.target.value }))} placeholder="SL24-" style={{ ...inp, width: 90 }} /></label>
-              <label style={ctl}>{tr("First number")}<NumberInput allowEmpty min={0} step={1} value={num.start === "" ? null : num.start} onChange={(v) => setNum((n) => ({ ...n, start: v == null ? "" : String(v) }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
-              <label style={ctl}>{tr("Digits")}<NumberInput allowEmpty min={1} max={9} step={1} value={num.digits === "" ? null : num.digits} onChange={(v) => setNum((n) => ({ ...n, digits: v == null ? "" : String(v) }))} style={{ ...inp, width: 60 }} wrapStyle={{ display: "flex" }} /></label>
-              <label style={ctl}>{tr("Samples a day (crew)")}<NumberInput min={1} value={num.perDay} onChange={(v) => setNum((n) => ({ ...n, perDay: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
-            </div>
-            <div style={rowS}>
-              <span style={ctl}>{tr("QC inserts")}</span>
-              {qc.map((q, i) => (
-                <span key={i} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)" }}>
-                  <input type="checkbox" checked={q.on} onChange={(e) => setQc((l) => l.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} aria-label={tr("Use this insert")} />
-                  <input value={q.label} onChange={(e) => setQc((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} style={{ ...sel, width: 120 }} aria-label={tr("Insert name")} />
-                  {tr("every")}<NumberInput min={2} step={1} value={q.every} onChange={(v) => setQc((l) => l.map((x, j) => (j === i ? { ...x, every: v } : x)))} style={{ ...sel, width: 56 }} aria-label={tr("Every N samples")} />
-                  <button data-btn-own="" type="button" style={linkBtn} onClick={() => setQc((l) => l.filter((_, j) => j !== i))} aria-label={tr("Remove this insert")}>×</button>
-                </span>
-              ))}
-              <select value="" onChange={(e) => { if (e.target.value) setQc((l) => [...l, { kind: e.target.value, every: 25, label: e.target.value === "duplicate" ? "duplicate" : e.target.value, on: true }]); }} style={sel} aria-label={tr("Add an insert")}>
-                <option value="">{tr("+ add an insert")}</option><option value="standard">{tr("standard")}</option><option value="blank">{tr("blank")}</option><option value="duplicate">{tr("duplicate (same site)")}</option>
-              </select>
-            </div>
-          </div>
-    </>) },
-    { key: "plan", label: tr("Plan"), primary: { label: tr("Show on the map"), onClick: draw, disabled: !plan?.sites.length }, hint: !plan ? (mode === "soil" ? tr("Choose an area.") : "") : "", render: () => body(<>
-          {plan && (
-            <>
-              <div style={{ ...note, color: "var(--color-text)" }}>
-                {tr("{n} sites → {total} numbers ({qc} QC inserts){km}; about {days} field days at {perDay} samples a day.", { n: plan.sites.length.toLocaleString(), total: rows.length.toLocaleString(), qc: nQc, km: plan.lineKm != null ? tr(", {km} line-km", { km: plan.lineKm.toFixed(1) }) : "", days: Math.ceil(plan.sites.length / num.perDay), perDay: num.perDay })}
-                {plan.truncated ? " " + tr("Stopped at 50,000 stations: widen the spacing.") : ""}
-              </div>
-              <div style={rowS}>
-                <button type="button" className="gs-btn" onClick={() => save("gpx", (ll, _e, t) => planGpx(rows, plan.sites, ll, t), "GPX")} disabled={!rows.length}><Download size={14} />GPX</button>
-                <button type="button" className="gs-btn" onClick={() => save("kml", (ll, _e, t) => planKml(rows, plan.sites, ll, t), "KML")} disabled={!rows.length}><Download size={14} />KML</button>
-                <button type="button" className="gs-btn" onClick={() => save("csv", (ll, e, _t, b) => toExportCsv(planCsvRows(rows, plan.sites, ll).map((r) => ({ ...r, crs: e ? `EPSG:${e}` : "local grid, no CRS" /* #1064 — x / y; #5512 */, ...(mode === "soil" ? { line_bearing_grid: grid.azimuth, line_bearing_true: b?.true ?? "", line_bearing_magnetic: b?.magnetic ?? "", declination_date: b?.date ?? "" } : {}) }))), "CSV")} disabled={!rows.length}><Download size={14} />CSV</button>
-                <button type="button" className="gs-btn" onClick={() => save("html", (_ll, epsg, t) => planFieldSheet(rows, plan.sites, { title: t, crs: `${crsName(epsg) || ""} (EPSG:${epsg})` }), "HTML")} disabled={!rows.length}><Download size={14} />{tr("Field sheet (print)")}</button>
-              </div>
-              {msg && <div style={note}>{msg}</div>}
-              <div style={note}>{tr("GPX and KML are WGS 84, for a handheld GPS or phone.")}</div>
-            </>
-          )}
-    </>) },
-  ];
-  return <StepDialog title={tr("Survey planner")} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} error={mode === "streams" && routeErr ? <PaneMsg msg={routeErr} /> : null} width="min(1000px, 96vw)" overlayProps={backdropProps(onClose)} />;
+  const row = (key, name, children, first = false) => (
+    <div data-planner-row={key} style={{ display: "flex", gap: 14, ...(first ? null : { borderTop: "1px solid var(--color-border-subtle)", paddingTop: 10 }) }}>
+      <div style={{ flex: "0 0 84px", paddingTop: 20, fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>{name}</div>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", gap: "10px 12px", flexWrap: "wrap", alignItems: "flex-end" }}>{children}</div>
+    </div>
+  );
+  const chip = (key, name, value) => <span key={key} className="ge-stat">{name} <b><bdi dir="ltr">{value}</bdi></b></span>;
+  const tick = (checked, onChange, name, title) => <label title={title} style={{ ...ctl, display: "flex", alignItems: "center", gap: 5, height: 30 }}><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />{name}</label>;
+  const file = (key, name, onClick) => <button key={key} type="button" className="gs-btn" onClick={onClick} disabled={!rows.length}><Download size={14} />{name}</button>;
+  const screen = () => (
+    <div data-survey-planner="" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 11 }}>
+      {row("area", tr("Area"), <>
+        <Segmented label={tr("Plan")} value={mode} onChange={setMode} options={[["soil", tr("Soil grid")], ["streams", tr("Stream sites")]]} />
+        <Field label={mode === "soil" ? tr("Area") : tr("Area (optional)")}><select value={areaId} onChange={(e) => pickArea(e.target.value)} style={{ ...sel, width: 280, maxWidth: "100%" }}>
+          <option value="">{mode === "soil" ? tr("— choose —") : tr("Whole terrain")}</option>
+          {areas.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+        </select></Field>
+        {["x0", "y0", "x1", "y1"].map((k) => <Field key={k} label={{ x0: tr("West (E)"), y0: tr("South (N)"), x1: tr("East (E)"), y1: tr("North (N)") }[k]}><NumberInput allowEmpty value={rect[k] === "" ? null : rect[k]} onChange={(v) => { setRect((r) => ({ ...r, [k]: v == null ? "" : String(v) })); setAreaId("rect"); }} style={{ ...sel, width: 82 }} wrapStyle={{ display: "flex" }} /></Field>)}
+        {areaCover != null && areaCover < 0.25 && <div style={{ ...warn, flexBasis: "100%" }}>{tr("Only {pct} % of this area lies within 250 m of a sample: it spans the ground between separate grids. Pick one grid's area, or type the corners.", { pct: Math.round(areaCover * 100) })}</div>}{/* #1795 */}
+      </>, true)}
+      {mode === "soil" ? row("grid", tr("Grid"), <>
+        <Field label={tr("Line azimuth (°)")}><NumberInput value={grid.azimuth} onChange={(v) => setGrid((g) => ({ ...g, azimuth: ((v % 360) + 360) % 360 }))} style={inp} wrapStyle={{ display: "flex" }} />{/* #3926 — wrapped to 0-359 as before, not refused */}</Field>
+        <Field label={acrossLabel(tr("Line spacing (m)"))}><NumberInput min={5} value={grid.lineSpacing} onChange={(v) => setGrid((g) => ({ ...g, lineSpacing: v }))} style={inp} wrapStyle={{ display: "flex" }} /></Field>
+        <Field label={acrossLabel(tr("Station spacing (m)"))}><NumberInput min={1} value={grid.stationSpacing} onChange={(v) => setGrid((g) => ({ ...g, stationSpacing: v }))} style={inp} wrapStyle={{ display: "flex" }} /></Field>
+        <Field label={tr("Survey date (declination)")}><input type="date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} style={{ ...inp, width: 140 }} /></Field>
+        {tick(grid.stagger, (on) => setGrid((g) => ({ ...g, stagger: on })), tr("Stagger alternate lines"))}
+        {tick(grid.serpentine !== false, (on) => setGrid((g) => ({ ...g, serpentine: on })), tr("Serpentine numbering"), tr("Number the samples up one line and down the next, the way a crew walks the grid. Off: every line from the same end."))}
+      </>) : row("streams", tr("Streams"), <>
+        <div role="group" aria-label={tr("Strahler orders")} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Strahler orders")}
+          <div style={{ display: "flex", gap: 14 }}>{[1, 2, 3, 4].map((o) => <React.Fragment key={o}>{tick(streams.orders.includes(o), (on) => setStreams((s) => ({ ...s, orders: on ? [...s.orders, o].sort() : s.orders.filter((x) => x !== o) })), o)}</React.Fragment>)}</div>
+        </div>
+        <Field label={tr("Catchment from (km²)")}><NumberInput min={0.01} step={0.1} value={streams.minAreaKm2} onChange={(v) => setStreams((s) => ({ ...s, minAreaKm2: v }))} style={inp} wrapStyle={{ display: "flex" }} /></Field>
+        <Field label={tr("to (km²)")}><NumberInput min={0.1} step={1} value={streams.maxAreaKm2} onChange={(v) => setStreams((s) => ({ ...s, maxAreaKm2: v }))} style={inp} wrapStyle={{ display: "flex" }} /></Field>
+      </>)}
+      {row("numbers", tr("Numbering"), <>
+        <Field label={tr("Prefix")}><input value={num.prefix} onChange={(e) => setNum((n) => ({ ...n, prefix: e.target.value }))} placeholder="SL24-" style={inp} /></Field>
+        <Field label={tr("First number")}><NumberInput allowEmpty min={0} step={1} value={num.start === "" ? null : num.start} onChange={(v) => setNum((n) => ({ ...n, start: v == null ? "" : String(v) }))} style={inp} wrapStyle={{ display: "flex" }} /></Field>
+        <Field label={tr("Digits")}><NumberInput allowEmpty min={1} max={9} step={1} value={num.digits === "" ? null : num.digits} onChange={(v) => setNum((n) => ({ ...n, digits: v == null ? "" : String(v) }))} style={{ ...inp, width: 60 }} wrapStyle={{ display: "flex" }} /></Field>
+        <Field label={tr("Samples a day (crew)")}><NumberInput min={1} value={num.perDay} onChange={(v) => setNum((n) => ({ ...n, perDay: v }))} style={inp} wrapStyle={{ display: "flex" }} /></Field>
+      </>)}
+      {row("qc", tr("QC inserts"), <>
+        {qc.map((q, i) => (
+          <span key={i} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)" }}>
+            <input type="checkbox" checked={q.on} onChange={(e) => setQc((l) => l.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} aria-label={tr("Use this insert")} />
+            <input value={q.label} onChange={(e) => setQc((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} style={{ ...sel, width: 104 }} aria-label={tr("Insert name")} />
+            {tr("every")}<NumberInput min={2} step={1} value={q.every} onChange={(v) => setQc((l) => l.map((x, j) => (j === i ? { ...x, every: v } : x)))} style={{ ...sel, width: 46 }} aria-label={tr("Every N samples")} />
+            <button data-btn-own="" type="button" style={linkBtn} onClick={() => setQc((l) => l.filter((_, j) => j !== i))} aria-label={tr("Remove this insert")}>×</button>
+          </span>
+        ))}
+        <select value="" onChange={(e) => { if (e.target.value) setQc((l) => [...l, { kind: e.target.value, every: 25, label: e.target.value === "duplicate" ? "duplicate" : e.target.value, on: true }]); }} style={{ ...sel, width: 150 }} aria-label={tr("Add an insert")}>
+          <option value="">{tr("+ add an insert")}</option><option value="standard">{tr("standard")}</option><option value="blank">{tr("blank")}</option><option value="duplicate">{tr("duplicate (same site)")}</option>
+        </select>
+      </>)}
+      <div data-planner-plan="" style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 11, display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center" }}>
+        {plan && [
+          chip("sites", tr("Sites"), plan.sites.length.toLocaleString()), chip("numbers", tr("Sample numbers"), rows.length.toLocaleString()), chip("qc", tr("QC inserts"), nQc.toLocaleString()),
+          plan.lineKm != null && chip("km", tr("Line-km"), plan.lineKm.toFixed(1)), chip("days", tr("Field days"), Math.ceil(plan.sites.length / num.perDay).toLocaleString()),
+        ]}
+        {mode === "streams" && terrain && !route && !routeErr && <span style={note}>{tr("Routing the terrain…")}</span>}
+        <span style={{ flex: 1 }} />
+        {mode === "soil" && <span className="ge-stat" data-line-bearing="" title={bearing
+          ? (bearing.magnetic != null
+            ? tr("Line bearing: {g}° grid, {t}° true, {m}° magnetic (declination {d}° on {date}, IGRF-14). A crew on a compass walks the magnetic bearing.", { g: bearing.grid, t: bearing.true, m: bearing.magnetic, d: bearing.declination, date: bearing.date })
+            : tr("Line bearing: {g}° grid, {t}° true (no magnetic bearing for this date).", { g: bearing.grid, t: bearing.true }))
+          : tr("The line azimuth is a grid bearing (project CRS). Choose an area to see it as true and magnetic bearings.")}>
+          {tr("Line bearing: grid")} <b><bdi dir="ltr">{bearing ? bearing.grid : grid.azimuth}°</bdi></b>
+          {bearing && <> {tr("true")} <b><bdi dir="ltr">{bearing.true}°</bdi></b></>}
+          {bearing && (bearing.magnetic != null ? <> {tr("magnetic")} <b><bdi dir="ltr">{bearing.magnetic}°</bdi></b></> : <> {tr("no magnetic bearing for this date")}</>)}
+        </span>}
+      </div>
+      {plan?.truncated && <div style={warn}>{tr("Stopped at 50,000 stations: widen the spacing.")}</div>}
+      {mode === "streams" && !terrain && <div style={{ padding: "9px 12px", borderRadius: 6, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", ...warn }}>{tr("Stream sites come from the terrain: load or fetch terrain over the area first, or build one offline from points or contours (Maps > Terrain).")}</div>}
+      {msg && <div role="status" style={note}>{msg}</div>}
+    </div>
+  );
+  const files = (<>
+    <span style={{ ...note, alignSelf: "center" }} title={tr("GPX and KML are WGS 84, for a handheld GPS or phone.")}>{tr("GPX, KML: WGS 84")}</span>
+    {file("gpx", "GPX", () => save("gpx", (ll, _e, t) => planGpx(rows, plan.sites, ll, t), "GPX"))}
+    {file("kml", "KML", () => save("kml", (ll, _e, t) => planKml(rows, plan.sites, ll, t), "KML"))}
+    {file("csv", "CSV", () => save("csv", (ll, e, _t, b) => toExportCsv(planCsvRows(rows, plan.sites, ll).map((r) => ({ ...r, crs: e ? `EPSG:${e}` : "local grid, no CRS" /* #1064 — x / y; #5512 */, ...(mode === "soil" ? { line_bearing_grid: grid.azimuth, line_bearing_true: b?.true ?? "", line_bearing_magnetic: b?.magnetic ?? "", declination_date: b?.date ?? "" } : {}) }))), "CSV"))}
+    {file("sheet", tr("Field sheet"), () => save("html", (_ll, epsg, t) => planFieldSheet(rows, plan.sites, { title: t, crs: `${crsName(epsg) || ""} (EPSG:${epsg})` }), "HTML"))}
+  </>);
+  const steps = [{ key: "plan", label: tr("Plan"), primary: { label: tr("Show on the map"), onClick: draw, disabled: !plan?.sites.length }, hint: mode === "soil" && !area ? tr("Choose an area.") : "", footer: files, render: screen }];
+  return <StepDialog title={tr("Survey planner")} onClose={onClose} steps={steps} at={0} onAt={() => {}} cancelLabel={tr("Close")} inlineHint help={help} error={mode === "streams" && routeErr ? <PaneMsg msg={routeErr} /> : null} width="min(1040px, 95vw)" overlayProps={backdropProps(onClose)} />;
 }
 
 const ctl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-const rowS = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
-const inp = { ...sel, display: "block", marginTop: 4, width: 80 };
+const warn = { fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45 };
+const inp = { ...sel, width: 100 };
 const linkBtn = { background: "none", border: "none", padding: "0 2px", color: "var(--color-text-secondary)", cursor: "pointer", fontSize: "var(--font-size-base)", fontFamily: "inherit" };

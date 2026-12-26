@@ -17794,5 +17794,15 @@
   "QC rows {n}": "صفوف ضبط الجودة {n}",
   "Add columns from another file…": "إضافة أعمدة من ملف آخر…",
   "where blank": "عند الفراغ",
-  "Add columns from another file joins them by sample ID.": "إضافة أعمدة من ملف آخر تربطها حسب معرّف العينة."
+  "Add columns from another file joins them by sample ID.": "إضافة أعمدة من ملف آخر تربطها حسب معرّف العينة.",
+  "Prefix": "البادئة",
+  "Sample numbers": "أرقام العينات",
+  "Line-km": "كم خطوط",
+  "Field days": "أيام ميدانية",
+  "Line bearing: grid": "اتجاه الخط: شبكي",
+  "true": "حقيقي",
+  "magnetic": "مغناطيسي",
+  "no magnetic bearing for this date": "لا اتجاه مغناطيسي لهذا التاريخ",
+  "GPX, KML: WGS 84": "GPX وKML: ‏WGS 84",
+  "Field sheet": "ورقة ميدانية"
 }

@@ -17794,5 +17794,15 @@
   "QC rows {n}": "Filas de QC {n}",
   "Add columns from another file…": "Agregar columnas de otro archivo…",
   "where blank": "donde esté vacío",
-  "Add columns from another file joins them by sample ID.": "Agregar columnas de otro archivo las une por ID de muestra."
+  "Add columns from another file joins them by sample ID.": "Agregar columnas de otro archivo las une por ID de muestra.",
+  "Prefix": "Prefijo",
+  "Sample numbers": "Números de muestra",
+  "Line-km": "Km de línea",
+  "Field days": "Días de campo",
+  "Line bearing: grid": "Rumbo de línea: cuadrícula",
+  "true": "verdadero",
+  "magnetic": "magnético",
+  "no magnetic bearing for this date": "sin rumbo magnético para esta fecha",
+  "GPX, KML: WGS 84": "GPX, KML: WGS 84",
+  "Field sheet": "Hoja de campo"
 }

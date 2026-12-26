@@ -98,6 +98,7 @@ test("no control Find reaches that is a radio gets pressed: the stack and shell 
   for (const f of ["src/modules/viewer/panes/StackPane.jsx", "src/modules/viewer/panes/GradeShellPane.jsx", "src/components/SurveyPlannerPanel.jsx"]) {
     const src = read(f);
     for (const [, options] of src.matchAll(/<StepChoices[\s\S]*?options=\{\[([\s\S]*?)\]\}/g)) for (const m of options.matchAll(/label: tr\("([^"]+)"\)/g)) radios.add(m[1]);
+    for (const [, options] of src.matchAll(/<Segmented[\s\S]*?options=\{\[([\s\S]*?)\]\}/g)) for (const m of options.matchAll(/, tr\("([^"]+)"\)\]/g)) radios.add(m[1]); // #5779: the planner's Plan choice
   }
   const rows = INNER_COMMANDS.filter(([, , label]) => radios.has(label));
   assert.deepEqual(rows.map((r) => r[2]).sort(), ["Along a trend", "Conformable", "Erode", "Flat-lying", "Folded or steep", "Soil grid", "Stream sites"]);

@@ -17794,5 +17794,15 @@
   "QC rows {n}": "Lignes de CQ {n}",
   "Add columns from another file…": "Ajouter des colonnes d'un autre fichier…",
   "where blank": "si vide",
-  "Add columns from another file joins them by sample ID.": "Ajouter des colonnes d'un autre fichier les joint par ID d'échantillon."
+  "Add columns from another file joins them by sample ID.": "Ajouter des colonnes d'un autre fichier les joint par ID d'échantillon.",
+  "Prefix": "Préfixe",
+  "Sample numbers": "Numéros d'échantillon",
+  "Line-km": "Km de ligne",
+  "Field days": "Jours de terrain",
+  "Line bearing: grid": "Direction des lignes : grille",
+  "true": "vraie",
+  "magnetic": "magnétique",
+  "no magnetic bearing for this date": "pas de direction magnétique pour cette date",
+  "GPX, KML: WGS 84": "GPX, KML : WGS 84",
+  "Field sheet": "Fiche de terrain"
 }
