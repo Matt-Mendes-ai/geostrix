@@ -130,7 +130,7 @@ export default [
     fields: [
       { name: "Column mapping", gist: "wide, long", what: "Wide format has a column per element; Long format has a row per analyte. Then the columns that place each result: Hole ID, From, To and, if there is one, Sample ID.", more: "How to choose: One row per interval with Ag_ppm, Pb_pct… columns is wide. Map a Sample ID when there is one: check samples and QC links find their sample by it." },
       { name: "Elements", gist: "check units", what: "Each recognized column with its element and unit, read from the column name. Untick what you do not need.", more: "How to choose: Check every unit against the certificate: the unit is never guessed from the values." },
-      { name: "Negative values", gist: "and blanks", what: "Asked in the amber box. What a small negative value means: below detection (half the limit, flagged <) or not assayed. A blank cell is not assayed for that element, never zero.", more: "How to choose: Take it from the lab's certificate. Choose A real measured zero only when the lab reported zero." },
+      { name: "Negative values", gist: "and blanks", what: "Asked in the amber box. What a small negative value means: below detection (half the limit, flagged <) or not assayed. A blank cell is not assayed for that element, never zero.", more: "How to choose: Take it from the lab's certificate. A -1 is read as below 1, or as not assayed where the column's own detection limit is 0.1 or less; its line counts them per element, and a tick changes one. Choose A real measured zero only when the lab reported zero." },
       { name: "Fine-tune…", what: "Sample type, parent sample, standard and certificate, kept for Geochem's QC charts; which rows to import.", more: "How to choose: Map them when the file has them." },
     ],
     warnings: [
@@ -167,8 +167,8 @@ export default [
     fields: [
       { name: "CRS", gist: "x, y", what: "The coordinate system of the x and y columns.", more: "How to choose: Take it from the lab file or the field GPS; UTM zone and datum matter." },
       { name: "Medium", gist: "soil, rock, stream", what: "What was sampled, so each medium is treated and mapped on its own.", more: "How to choose: A column that names it, or one medium where it is blank." },
-      { name: "Elements", what: "Each recognized column with its element and unit, as for assays.", more: "How to choose: Check every unit against the certificate." },
-      { name: "QC type column", what: "Marks which rows are standards, blanks or duplicates.", more: "How to choose: Map it when the file has one." },
+      { name: "Elements", what: "Each recognized column with its element and unit, as for assays.", more: "How to choose: Check every unit against the certificate. The line about -1 works as in Import assays." },
+      { name: "QC type column", what: "Marks which rows are standards, blanks or duplicates.", more: "How to choose: Map it when the file has one. Of two duplicates that name each other, the first listed stays a sample." },
     ],
     warnings: [],
     howto: { folded: true,

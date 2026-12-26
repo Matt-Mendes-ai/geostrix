@@ -8,7 +8,7 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #615
 import React, { useMemo, useRef, useState } from "react"; // useRef: #1670; useMemo: #2728
 import { X } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
-import { inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, surfaceAttrLeftOut, SURFACE_ATTR_MAX_DISTINCT, oxideOfHeader, keepsOxide, LOI } from "../lib/geochem.js"; // left out: #2728; basis: #2627
+import { inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, surfaceAttrLeftOut, SURFACE_ATTR_MAX_DISTINCT, oxideOfHeader, keepsOxide, parseAssayValue, columnDetectionLimit, minusOneList, LOI } from "../lib/geochem.js"; // left out: #2728; basis: #2627
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #600
 import DegreesLine, { degreesAsked } from "./DegreesLine.jsx"; // TASKS.csv #5593
@@ -26,6 +26,7 @@ import QcLabelAsk from "./QcLabelAsk.jsx";
 import { unknownSampleTypes } from "../lib/assayQcColumns.js";
 import { judgeColumn } from "../lib/suspectGrades.js"; // TASKS.csv #5568
 import SuspectAsk, { codesHint } from "./SuspectAsk.jsx";
+import AssayImportMinusOne from "./AssayImportMinusOne.jsx"; // TASKS.csv #5851
 import BoldValue from "./BoldValue.jsx"; // TASKS.csv #5779
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { qcRecordFromFileRow, parentColumn, firstOfDuplicatePairs, surfacePairRow } from "../lib/surfaceQaqc.js";
@@ -58,6 +59,13 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
     return j.found.length ? [{ name: e.header, found: j.found }] : [];
   });
   const askSuspects = suspects.length > 0 && !modal.suspectMode;
+  // TASKS.csv #5851 — the -1 cells of each column, counted once per file, as the assay import does
+  const ones = useMemo(() => new Map(), [modal.allRows]);
+  const minusOnes = minusOneList(modal.elements.filter((e) => e.checked && e.symbol !== LOI).map((e) => {
+    let c = ones.get(e.header);
+    if (!c) { const cells = (modal.allRows || []).map((r) => r[e.header]), n = cells.filter((x) => parseAssayValue(x) === -1).length; ones.set(e.header, (c = { n, dl: n ? columnDetectionLimit(cells) : null })); }
+    return { symbol: e.symbol, ...c };
+  }), modal.minusOne);
   const [addSymbol, setAddSymbol] = useState("");
   const [addHeader, setAddHeader] = useState("");
 
@@ -196,6 +204,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
           )}
           <AssayImportPercentNote list={pctAsPpm} onUse={(syms) => setUnits(syms, "ppm")} />
           <SuspectAsk suspects={suspects} value={modal.suspectMode} onChange={(v) => onChange({ ...modal, suspectMode: v })} style={note} />
+          <AssayImportMinusOne list={minusOnes} onChange={(sym, v) => onChange({ ...modal, minusOne: { ...modal.minusOne, [sym]: v } })} style={note} />
           <div style={many ? { maxHeight: "46vh", overflowY: "auto", border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 8px 2px" } : undefined}>
             <div style={{ columnCount: 2, columnWidth: 270, columnGap: 22 }}>{modal.elements.map(elementRow)}</div>
             {modal.elements.length === 0 && <div style={{ ...note, color: "var(--color-text-muted)", paddingBottom: 6 }}>{tr("No element columns recognized — add one manually below.")}</div>}

@@ -2,7 +2,8 @@
 // cell of every ticked column before it could paint: four passes over a 590,000-row x 30-element file (71 M cell reads through the
 // columnar row getters) froze the window for 3.1 s. One pass over the rows reads every candidate column at once, in chunks that
 // yield to the window between them, with progress; ticking an element re-sums the per-column results without a rescan (#583).
-import { parseAssayValue, isBlankAssayCell, isOverLimitCode, isNoDataCode, isElementColumn, isResultValue } from "./geochem.js"; // isNoDataCode: #2336; isResultValue: #3213
+import { parseAssayValue, isBlankAssayCell, isOverLimitCode, isNoDataCode, isElementColumn, isResultValue, limitOfCounts } from "./geochem.js"; // isNoDataCode: #2336; isResultValue: #3213
+import { splitAssay } from "./assayCells.js"; // TASKS.csv #5851
 import { gradeSpread } from "./suspectGrades.js"; // TASKS.csv #5531
 
 const yieldToWindow = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -13,7 +14,7 @@ const yieldToWindow = () => new Promise((resolve) => setTimeout(resolve, 0));
 // long file (group), else one under null.
 export async function scanAssayColumns(rows, headers, { chunk = 25000, onProgress, isCancelled, group = null } = {}) {
   const n = (rows || []).length, H = headers.length;
-  const st = headers.map(() => ({ max: 0, negs: [], zeros: 0, blank: new Uint8Array(n), spreads: new Map() }));
+  const st = headers.map(() => ({ max: 0, negs: [], zeros: 0, blank: new Uint8Array(n), spreads: new Map(), minus1: 0, lt: new Map(), small: new Map() })); // minus1, lt, small: #5851
   const spreadOf = (s, key) => { let sp = s.spreads.get(key); if (!sp) s.spreads.set(key, (sp = gradeSpread())); return sp; };
   for (let start = 0; start < n; start += chunk) {
     const end = Math.min(n, start + chunk);
@@ -25,6 +26,9 @@ export async function scanAssayColumns(rows, headers, { chunk = 25000, onProgres
         const v = parseAssayValue(raw);
         if (v == null) continue;
         if (v > 0) spreadOf(s, group ? String(r[group] ?? "") : null).add(v);
+        if (typeof raw === "string" && /[<≤]/.test(raw)) { const c = splitAssay(raw); if (c?.q === "<" && c.v > 0) s.lt.set(c.v, (s.lt.get(c.v) || 0) + 1); }
+        else if (v === -1) s.minus1++;
+        else if (v < 0 && v > -1) s.small.set(-v, (s.small.get(-v) || 0) + 1);
         if (v > s.max) s.max = v;
         else if (v < 0) s.negs.push(v);
         else if (v === 0) s.zeros++;
@@ -67,6 +71,9 @@ export function negativeSummary(stats, hs, overOn = true) {
   }
   return t;
 }
+
+// TASKS.csv #5851 — a column's -1 cells and its own detection limit, as columnDetectionLimit finds it
+export const minusOneOf = (stats, h) => { const s = stats.get(h); return { n: s?.minus1 || 0, dl: s?.minus1 ? limitOfCounts(s.lt, s.small) : null }; };
 
 export const zeroCount = (stats, hs) => hs.reduce((n, h) => n + (stats.get(h)?.zeros || 0), 0);
 

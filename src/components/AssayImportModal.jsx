@@ -3,8 +3,10 @@ import { X } from "./icons.js";
 import { percentColumnsReadingPpm, ppmColumnsReadingPpb } from "../lib/percentAsPpm.js"; // TASKS.csv #3197; ppb: #3294
 import AssayImportPercentNote from "./AssayImportPercentNote.jsx"; // TASKS.csv #4309 — the line shared with the surface import
 import { conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
-import { isElementColumn, inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, unitAssumed, repeatColumns, numberedRepeatCandidates, oxideOfHeader, keepsOxide, importStoreUnit, oxidesOver100, LOI } from "../lib/geochem.js"; // LOI: #2887; // importStoreUnit, oxidesOver100: #2490 // numberedRepeatCandidates: #2350 // repeatColumns: #2194; oxide basis: #2487
-import { scanAssayColumns, negativeSummary, zeroCount, blankCount } from "../lib/assayColumnScan.js"; // TASKS.csv #2164
+import { isElementColumn, inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, unitAssumed, repeatColumns, numberedRepeatCandidates, oxideOfHeader, keepsOxide, importStoreUnit, oxidesOver100, minusOneList, LOI } from "../lib/geochem.js"; // LOI: #2887; // importStoreUnit, oxidesOver100: #2490 // numberedRepeatCandidates: #2350 // repeatColumns: #2194; oxide basis: #2487
+import { scanAssayColumns, negativeSummary, zeroCount, blankCount, minusOneOf } from "../lib/assayColumnScan.js"; // TASKS.csv #2164
+import { longMinusOnes } from "../lib/longAssays.js"; // TASKS.csv #5851
+import AssayImportMinusOne from "./AssayImportMinusOne.jsx";
 import { suspectSummary } from "../lib/suspectGrades.js"; // TASKS.csv #5531
 import SuspectAsk, { codesHint } from "./SuspectAsk.jsx";
 import StepDialog from "./StepDialog.jsx";
@@ -70,6 +72,9 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   const codeHeaders = modal.format === "long" ? importedHeaders : modal.elements.filter((e) => e.checked && e.symbol !== LOI).map((e) => e.header);
   const negatives = scan ? negativeSummary(scan, codeHeaders, modal.overLimitCodes !== false) : NONE;
   const zeros = scan ? zeroCount(scan, codeHeaders) : 0;
+  // TASKS.csv #5851 — the -1 cells, by element: how many, and how each column's are read
+  const longOnes = useMemo(() => (modal.format === "long" && scan?.get(modal.mapping.value)?.minus1 ? longMinusOnes(modal.allRows || [], modal.headers, modal.mapping, modal.selectedMethod, modal.elements.filter((e) => e.checked).map((e) => e.symbol)) : []), [scan, modal.format, modal.allRows, modal.headers, modal.mapping, modal.selectedMethod, modal.elements]);
+  const minusOnes = !scan || modal.negativeMode === "missing" ? [] : minusOneList(modal.format === "long" ? longOnes : modal.elements.filter((e) => e.checked && e.symbol !== LOI).map((e) => ({ symbol: e.symbol, ...minusOneOf(scan, e.header) })), modal.minusOne);
   // TASKS.csv #5531 — codes like 9999 among the grades: asked, and Import waits for the answer
   const suspects = useMemo(() => (scan ? suspectSummary(scan, codeHeaders, (a) => modal.elements.some((e) => e.checked && e.symbol === isElementColumn(a))) : []), [scan, codeHeaders.join("\u0001"), modal.elements]);
   const askSuspects = suspects.length > 0 && !modal.suspectMode;
@@ -204,7 +209,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   const reps = long ? [] : repeatColumns(modal.headers || [], modal.elements.filter((e) => e.checked)); // TASKS.csv #2194 — the lab repeat columns beside the chosen elements (AuRp1, Au_Dup...)
   const says = (key, body) => ({ key, render: () => <div role="note" style={{ lineHeight: 1.45 }}>{body}</div> });
   // one question: [value, name, what it does in brackets, the full sentence]; what it does moves to the tooltip when there are many questions
-  const question = (key, text, value, options, onPick, note = null) => ({ key, render: (roomy) => (
+  const question = (key, text, value, options, onPick, note = null, after = null) => ({ key, render: (roomy) => (
     <div role="radiogroup" aria-label={text} style={{ display: "flex", flexDirection: roomy ? "column" : "row", flexWrap: roomy ? "nowrap" : "wrap", gap: roomy ? 4 : "4px 14px", alignItems: roomy ? "stretch" : "center" }}>
       <b style={{ fontWeight: 600 }}>{text}</b>
       {note && <div>{note}</div>}
@@ -215,6 +220,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
           </label>
         ))}
       </div>
+      {after}
     </div>
   ) });
   const asks = [
@@ -242,7 +248,8 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
       </label>) },
     negatives.codes > 0 && question("negmode", tr(negatives.codes === 1 ? "{n} negative value means" : "{n} negative values mean", { n: negatives.codes.toLocaleString() }), modal.negativeMode || "bdl", [
       ["bdl", tr("Below detection"), tr("(−0.005 is “<0.005”, stored at half)"), tr("Below detection (-0.005 means \"<0.005\"; stored at half and flagged \"<\")")],
-      ["missing", tr("Not assayed"), tr("(blank)")]], (v) => onChange({ ...modal, negativeMode: v })), // TASKS.csv #333
+      ["missing", tr("Not assayed"), tr("(blank)")]], (v) => onChange({ ...modal, negativeMode: v }), null,
+    <AssayImportMinusOne list={minusOnes} onChange={(sym, v) => onChange({ ...modal, minusOne: { ...modal.minusOne, [sym]: v } })} style={{ flexBasis: "100%" }} />), // TASKS.csv #333; -1: #5851
     zeros > 0 && question("zeromode", tr(zeros === 1 ? "{n} zero value means" : "{n} zero values mean", { n: zeros.toLocaleString() }), zeroMode, [
       ["bdl", tr("Below detection"), tr("(stored at half the smallest reading)"), tr("Below detection (stored as \"<\" at half the smallest reading in that column)")],
       ["real", tr("A real measured zero")]], (v) => onChange({ ...modal, zeroMode: v })), // TASKS.csv #1677

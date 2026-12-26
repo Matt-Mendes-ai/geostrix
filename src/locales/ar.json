@@ -17795,5 +17795,6 @@
   "Fine-tune… (log10, power, blanking)": "الضبط الدقيق… (log10، الأس، التفريغ)",
   "Cells in the grid": "خلايا الشبكة",
   "Fine-tune… (units, oxide names)": "الضبط الدقيق… (الوحدات، أسماء الأكاسيد)",
-  "{n} pair(s) of duplicates name each other: the first listed stayed a sample.": "{n} زوج (أزواج) من العينات المكررة يشير كل منهما إلى الآخر: بقيت الأولى في القائمة عينةً."
+  "{n} pair(s) of duplicates name each other: the first listed stayed a sample.": "{n} زوج (أزواج) من العينات المكررة يشير كل منهما إلى الآخر: بقيت الأولى في القائمة عينةً.",
+  "-1 means below 1 (unticked: not assayed):": "-1 يعني أقل من 1 (بلا تحديد: غير محلّل):"
 }

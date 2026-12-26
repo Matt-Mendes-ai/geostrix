@@ -17795,5 +17795,6 @@
   "Fine-tune… (log10, power, blanking)": "Ajuste fino… (log10, potência, recorte)",
   "Cells in the grid": "Células na malha",
   "Fine-tune… (units, oxide names)": "Ajuste fino… (unidades, nomes de óxidos)",
-  "{n} pair(s) of duplicates name each other: the first listed stayed a sample.": "{n} par(es) de duplicatas citam uma à outra: a primeira da lista ficou como amostra."
+  "{n} pair(s) of duplicates name each other: the first listed stayed a sample.": "{n} par(es) de duplicatas citam uma à outra: a primeira da lista ficou como amostra.",
+  "-1 means below 1 (unticked: not assayed):": "-1 significa abaixo de 1 (desmarcado: não analisado):"
 }

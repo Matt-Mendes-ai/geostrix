@@ -5,7 +5,7 @@
 // detection, so oxides stay oxides and LOI stays LOI), surface samples, downhole logs (one numeric layer per channel, as a log import
 // makes them) and a grid. Each part is independent: one failing does not stop the others.
 import Papa from "papaparse";
-import { pickElementColumns, importStoreUnit, readAssayCell, readLoiCell, mergeAssayRows, mergeSurfaceSamples, LOI } from "./geochem.js";
+import { pickElementColumns, importStoreUnit, readAssayCell, readLoiCell, columnDetectionLimit, mergeAssayRows, mergeSurfaceSamples, LOI } from "./geochem.js";
 import { alignAssayUnits } from "./sampleWoodjam.js";
 import { qcRecordFromFileRow, mergeQcRecords, emptySurfaceQc, firstOfDuplicatePairs } from "./surfaceQaqc.js"; // TASKS.csv #5849; firstOfDuplicatePairs: #5850
 import { notice } from "./notices.js";
@@ -50,12 +50,12 @@ export const WA_SAMPLES = {
   },
 };
 
-const cellOf = (e, raw) => (e.symbol === LOI ? readLoiCell(raw) : readAssayCell(raw));
+const cellOf = (e, raw) => (e.symbol === LOI ? readLoiCell(raw) : readAssayCell(raw, "bdl", 0, e.dl ?? null));
 // the element columns of a table, as the assay import dialog would offer them with every default taken. The tables' own fixed columns are
 // left out first: a surface table's "y" (northing) reads as yttrium by its name, and took the place of the real Y_ppm column.
 const FIXED = new Set(["hole_id", "from", "to", "sample_id", "x", "y", "z", "medium"]);
 function elementsOf(fields, data) {
-  return pickElementColumns(fields.filter((f) => !FIXED.has(f)), data).map((e) => ({ symbol: e.symbol, header: e.header, unit: importStoreUnit(e), checked: true }));
+  return pickElementColumns(fields.filter((f) => !FIXED.has(f)), data).map((e) => ({ symbol: e.symbol, header: e.header, unit: importStoreUnit(e), checked: true, dl: e.symbol === LOI ? null : columnDetectionLimit(data.map((r) => r[e.header])) })); // dl: the column's own limit, for its -1 cells (TASKS.csv #5851)
 }
 function valuesOf(r, elements, zl = null) {
   const values = {}, qualifiers = {};
@@ -68,7 +68,7 @@ function valuesOf(r, elements, zl = null) {
   }
   return { values, qualifiers };
 }
-const withValues = (elements, rows) => elements.filter((e) => rows.some((r) => r.values?.[e.symbol] != null));
+const withValues = (elements, rows) => elements.filter((e) => rows.some((r) => r.values?.[e.symbol] != null)).map(({ dl, ...e }) => e);
 
 // assays.csv (hole_id, from, to, sample_id, <El>_ppm | <El>_pct | <Oxide>_pct | LOI_pct ...) -> Geochem rows + element list
 // TASKS.csv #3649 — the rows of a parsed table are built by assayRowsOf, which waAssays does in one go and waAssaysSliced in slices.

@@ -49,7 +49,7 @@ import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, ass
 import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { equivalentFromInputs, suggestedBase } from "../lib/equivalentElement.js"; // TASKS.csv #3923 — the metal equivalent from typed prices
 import EquivalentBuilder from "../components/EquivalentBuilder.jsx";
-import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
+import { repeatColumns, columnDetectionLimit, minusOneIsCode, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
 import { suspectReader } from "../lib/suspectGrades.js"; // TASKS.csv #5531 / #5568
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords, parentColumn, firstOfDuplicatePairs, surfacePairRow } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
@@ -164,6 +164,8 @@ const tableProblem = (file, kind, e) => describeError({ what: kind === "read" ? 
 const failure = (what, e) => describeError({ what, next: tr("Try again."), details: { message: e?.message || String(e) } });
 // the import's line for sample-type labels the QC rules don't know: their rows are counted as samples
 const unknownTypesNote = (values) => { const u = unknownSampleTypes(values); return u.length ? tr("Sample types not known, counted as samples: {list}.", { list: u.map(([label, n]) => `${label} ${n.toLocaleString()}`).join(", ") }) : null; };
+
+const notAssayedNote = (n) => (n ? tr("{n} negative value(s) treated as not assayed.", { n }) : null); // both assay imports (TASKS.csv #5851)
 
 export default function GeochemModule() {
   const store = useStore();
@@ -782,8 +784,9 @@ export default function GeochemModule() {
     const dlOf = (header) => { let d = dlCache.get(header); if (d === undefined) { const [col, key] = columnOf(header); d = columnDetectionLimit(col.map((r) => r[key])); dlCache.set(header, d); } return d; };
     // TASKS.csv #5531 — the answer about codes like 9999, by the same rule the dialog asked with; kept as they are when nothing was asked
     const suspect = suspectReader(columnOf, modal.suspectMode), answered = suspect.answered;
+    const minusOneOf = (sym) => modal.minusOne?.[sym] || null; // TASKS.csv #5851 — the dialog's answer for an element's -1 cells
     const read = (raw, sym, header) => {
-      const c = sym === LOI ? readLoiCell(raw, posMaxOf(header)) /* #2734 — a negative LOI is a value */ : readAssayCell(raw, negativeMode, colMaxOf(header), dlOf(header), posMaxOf(header)); // posMax: #2336
+      const c = sym === LOI ? readLoiCell(raw, posMaxOf(header)) /* #2734 — a negative LOI is a value */ : readAssayCell(raw, negativeMode, colMaxOf(header), dlOf(header), posMaxOf(header), minusOneOf(sym)); // posMax: #2336
       if (c.kind === "txt_bdl") textCodes.bdl++; else if (c.kind === "txt_bdl_nodl") { textCodes.nodl++; textCodes.nodlCols.add(sym); } else if (c.kind === "na_text") textCodes.na++; // #2158
       if (c.kind === "neg_bdl") negBdl++;
       else if (c.kind === "neg_missing") negMissing++;
@@ -892,7 +895,7 @@ export default function GeochemModule() {
           // TASKS.csv #2328 — joined method columns: a sample with no value here takes the first other method column that has one, in its own unit
           if (v == null && e.join && e.methodCols?.length && e.header === e.mainHeader) {
             for (const mc of e.methodCols) {
-              const c2 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header)), mc.header);
+              const c2 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header), minusOneOf(e.symbol)), mc.header);
               if (c2.kind === "bad_text") notRead[e.symbol] ??= r[mc.header]; // #4678
               if (c2.value == null) continue;
               v = convertUnit(c2.value, mc.unit, existingUnit[e.symbol] || e.unit); q = c2.qualifier || null; valueSources[e.symbol] = mc.header;
@@ -906,7 +909,7 @@ export default function GeochemModule() {
           if (e.methodCols?.length && e.header === e.mainHeader) {
             for (const mc of e.methodCols) {
               if (valueSources[e.symbol] === mc.header || repeatHeaders.has(mc.header)) continue;
-              const c3 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header)), mc.header);
+              const c3 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header), minusOneOf(e.symbol)), mc.header);
               if (c3.value == null || c3.qualifier) continue;
               (methodValues[e.symbol] || (methodValues[e.symbol] = {}))[mc.header] = convertUnit(c3.value, mc.unit, existingUnit[e.symbol] || e.unit);
               const m = methodKept.get(e.symbol) || new Map(); m.set(mc.header, (m.get(mc.header) || 0) + 1); methodKept.set(e.symbol, m);
@@ -964,7 +967,7 @@ export default function GeochemModule() {
       const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
       const pickCols = { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method };
       longColumns = longElementCells(picked, pickCols, symOf); // #5373
-      const best = pickLongCells(picked, pickCols, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode, (r) => posMaxOf(String(r[mapping.analyte] ?? "")));
+      const best = pickLongCells(picked, pickCols, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode, (r) => posMaxOf(String(r[mapping.analyte] ?? "")), (r) => { const a = minusOneOf(symOf(r)); return a ? a === "missing" : minusOneIsCode(dlOf(String(r[mapping.analyte] ?? ""))); }); // #5851
       longPicks = best.report;
       longPicks.unknownAnalyte = picked.reduce((n, r) => n + (isElementColumn(String(r[mapping.analyte] ?? "")) ? 0 : 1), 0); // #5372: a row left out is always said
       picked.forEach((r) => {
@@ -1027,7 +1030,7 @@ export default function GeochemModule() {
       converted.length ? tr("Converted {list} to match the unit already used in this project.", { list: converted.map((e) => `${e.symbol} ${importStoreUnit(e)} → ${existingUnit[e.symbol]}`).join(", ") }) : null, // #2490: the unit actually read
       ...(longPicks ? pickNotes(longPicks) : []), // #5370
       negBdl ? tr("{n} negative value(s) read as below detection (e.g. -0.005 → \"<0.005\", stored at half).", { n: negBdl }) : null,
-      negMissing ? tr("{n} negative value(s) treated as not assayed.", { n: negMissing }) : null,
+      notAssayedNote(negMissing),
       zeroBdl ? tr("{n} zero value(s) read as below detection (stored as \"<\" at half the smallest reading in their column).", { n: zeroBdl }) : null, // #1677
       zeroNoLimit ? tr("{n} zero value(s) left out: their column has no reading above zero to set a detection limit.", { n: zeroNoLimit }) : null,
       negOver ? tr("{n} negative value(s) read as over the upper limit (e.g. -10 → \">10\", stored at the limit).", { n: negOver }) : null, // #1648
@@ -1265,7 +1268,7 @@ export default function GeochemModule() {
       const nd = []; // TASKS.csv #931 — elements a public layer reported as 0 (below detection or not analysed: it does not say), no value
       const notRead = {}; // #4678
       chosen.forEach((e) => {
-        const cell = e.symbol === LOI ? readLoiCell(r[e.header]) /* #2957 — a surface sample's LOI by the drill route (#2734 / #2887): negatives kept, -10 no data */ : readAssayCell(r[e.header], "bdl", 0, svDlOf(e.header)); // svDlOf: #2158
+        const cell = e.symbol === LOI ? readLoiCell(r[e.header]) /* #2957 — a surface sample's LOI by the drill route (#2734 / #2887): negatives kept, -10 no data */ : readAssayCell(r[e.header], "bdl", 0, svDlOf(e.header), 0, modal.minusOne?.[e.symbol] || null); // svDlOf: #2158; minusOne: #5851
         if (cell.kind === "neg_bdl") negBdl++; else if (cell.kind === "neg_missing") negMissing++; // the file's own codes, before the answer
         const c = e.symbol === LOI ? cell : suspect.answered(cell, e.header); // #5568
         if (c.qualifier === ">") over.push(e.symbol);
@@ -1368,7 +1371,7 @@ export default function GeochemModule() {
       merged.updated ? tr("{updated} of them matched samples already in the project by sample id and medium and updated them ({added} added).", { updated: merged.updated, added: merged.added }) : null, // #954
       converted.length ? `Converted ${converted.map((e) => `${e.symbol} ${e.unit} → ${existingUnit[e.symbol]}`).join(", ")} to match the unit already used in this project.` : null,
       negBdl ? `${negBdl} negative value(s) read as below detection.` : null,
-      negMissing ? `${negMissing} value(s) ≤ -99 treated as not assayed (no-data codes).` : null,
+      notAssayedNote(negMissing), // #5851: -1 and -9 among them
       flaggedLo.size ? tr("Below detection from the flag columns: {list} (the values kept as the file has them).", { list: [...flaggedLo].map(([sym, n]) => `${sym} ${n.toLocaleString()}`).join(", ") }) : null, // #2018
       overLimitFilled.size ? `Over-limit samples filled from the ore-grade column: ${[...overLimitFilled].map(([sym, n]) => `${sym} ${n}`).join(", ")}.` : null,
       qcRecords.length ? `${qcRecords.length} QC insert(s) (${["standard", "blank", "duplicate"].map((k) => `${qcRecords.filter((q) => q.kind === k).length} ${k}`).join(", ")}) kept apart for Surface QA/QC, not as samples.` : null,
