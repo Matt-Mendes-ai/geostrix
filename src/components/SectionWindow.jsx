@@ -3,7 +3,7 @@ import { bearingText, sectionLookText } from "../lib/layoutLinks.js"; // TASKS.c
 import { Camera, Pencil, Check, Undo2, X, Save, Download, FileText, Crosshair } from "./icons.js";
 import { drawnIntervalCount } from "../lib/sectionBars.js"; // TASKS.csv #4008 — the count includes the bars
 import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343 — a pushed payload's packed bulk
-import { onSectionData, sendSectionSnapshot, sendSectionContacts, setSectionProject, saveFile, savePDF, canvasPngBytes, onSectionResnap } from "../lib/desktop.js"; // onSectionResnap: TASKS.csv #1485
+import { onSectionData, sendSectionSnapshot, sendSectionContacts, askSectionContacts, setSectionProject, saveFile, savePDF, canvasPngBytes, onSectionResnap } from "../lib/desktop.js"; // onSectionResnap: TASKS.csv #1485
 import { solveOrientationToTarget } from "../lib/holePlanning.js"; // TASKS.csv #395
 import { snapTargets, snapClick, moveVertex, deleteVertex, insertVertex, nearestSegment, setTieVertex, copyGhostString, onSectionPlane, contactsKey, sectionHasUnsaved } from "../lib/sectionDigitise.js"; // TASKS.csv #519; copyGhostString: #1059
 import { relinkContacts, relinkPoints } from "../lib/projectFields.js"; // TASKS.csv #5343
@@ -448,8 +448,11 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const planSolution = !noAim && planPts.length === 2 ? solveOrientationToTarget(planPts[0], planPts[1]) : null;
   const startPlanning = () => { setDrawing(false); setDrawPoints([]); setPlanning(true); setPlanPts([]); };
   const cancelPlanning = () => { setPlanning(false); setPlanPts([]); };
-  const addPlannedHole = () => {
-    if (!planSolution || !data?.id) return;
+  // TASKS.csv #5723 — said and drawn as added only once the main window has answered; refused: its sentence
+  const [refused, setRefused] = useState(null), asking = useRef(false);
+  const accepted = async (what) => { asking.current = true; const a = await askSectionContacts({ id: data.id, ...what }), why = a ? a.refused : `${tr("Not added.")} ${tr("Try again.")}`; asking.current = false; setRefused(why); return !why; };
+  const addPlannedHole = async () => {
+    if (!planSolution || !data?.id || asking.current) return;
     const c = planPts[0];
     const length = Math.round((planSolution.length + Math.max(0, Number(planPast) || 0)) * 10) / 10;
     const hole = {
@@ -458,16 +461,15 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       azimuth: Math.round(planSolution.azimuth * 10) / 10, dip: Math.round(planSolution.dip * 10) / 10, length,
       notes: tr("Designed on section \"{v}\": target at {v2}E {v3}N {v4} m elev, {v5} m down-hole{v6}.", { v: data.title || "section", v2: Math.round(planPts[1].x), v3: Math.round(planPts[1].y), v4: Math.round(planPts[1].z), v5: Math.round(planSolution.length), v6: Number(planPast) > 0 ? tr(", +{v} m past it", { v: Number(planPast) }) : "" }),
     };
-    sendSectionContacts({ id: data.id, plannedHole: hole });
+    if (!await accepted({ plannedHole: hole })) return;
     const rad = Math.PI / 180, dirH = Math.cos(hole.dip * rad);
     const end = { x: c.x + Math.sin(hole.azimuth * rad) * dirH * length, y: c.y + Math.cos(hole.azimuth * rad) * dirH * length, z: c.z + Math.sin(hole.dip * rad) * length };
     setPlanAdded((p) => [...p, { name: hole.name || "new plan", trace: [{ x: c.x, y: c.y, z: c.z }, end] }]);
     setPlanning(false); setPlanPts([]); setPlanName("");
   };
 
-  const saveContacts = () => {
-    if (!data?.id) return;
-    sendSectionContacts({ id: data.id, contacts });
+  const saveContacts = async () => {
+    if (!data?.id || !await accepted({ contacts })) return;
     setSavedKey(contactsKey(contacts)); // #1323
     setSaved(true);
     setTimeout(() => setSaved(false), 1800);
@@ -883,6 +885,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           <button onClick={() => changeLabels({ offsets: {} })} disabled={!Object.keys(labels.offsets).length} className="gs-btn gs-btn--sm" style={{ opacity: Object.keys(labels.offsets).length ? 1 : 0.5 }}
             title={tr("Put dragged labels back. Drag a label to move it.")}><Undo2 size={14} />{" "}{tr("Reset labels")}</button>
         </span>
+        {refused && <span role="alert" style={{ color: "var(--color-warn-text)" }}>{refused}</span>}
         {planAdded.length > 0 && !planning && <span style={{ color: "#2e7d4f" }}>{tr("Added {planAdded} {v} to Targeting.", { planAdded: planAdded.length, v: tr(planAdded.length > 1 ? "planned holes" : "planned hole") })}</span>}
       </div>
 

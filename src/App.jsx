@@ -33,7 +33,7 @@ const UpdatePrompt = retryLazy(() => import("./components/UpdatePrompt.jsx")); /
 import { activateOnKey } from "./lib/a11y.js"; // TASKS.csv #296 — keyboard-reachable icon-only controls
 import { DESURVEY_METHODS } from "./lib/desurvey.js"; // TASKS.csv #135 — status-bar desurvey-method picker
 import { closeSectionWindows, onMcpRequest, mcpStatus, onMcpStatus, saveLazy } from "./lib/desktop.js"; // TASKS.csv #2516; the AI App Access pieces: #3190
-import { EXPORT_RESULT_EVENT, onMenu, onSectionSnapshot, onSectionContacts, takeLaunchFile, onLaunchFile, pythonHealth, isSidecarRunning, onUpdaterEvent, downloadUpdate, installUpdate, isDesktop, setDirtyState, savedForClose, captureWindow, problemReportInfo } from "./lib/desktop.js";
+import { EXPORT_RESULT_EVENT, onMenu, onSectionSnapshot, onSectionContacts, answerSection, takeLaunchFile, onLaunchFile, pythonHealth, isSidecarRunning, onUpdaterEvent, downloadUpdate, installUpdate, isDesktop, setDirtyState, savedForClose, captureWindow, problemReportInfo } from "./lib/desktop.js";
 import ViewerModule from "./modules/ViewerModule.jsx";
 // TASKS.csv #438 — memoised so a store write while the viewer is hidden (FreezeStore below) skips it entirely
 const MemoViewerModule = React.memo(ViewerModule);
@@ -483,9 +483,10 @@ export default function App() {
   }, []);
 
   // TASKS.csv #5723 — a message from a section window of another project (sent just before the switch closed it): refused, and said when it held work
-  const foreignSection = useCallback((key, say) => {
+  const takenRef = useRef(new Set()); // the asks already stored
+  const foreignSection = useCallback((key, say, ask) => {
     if (key == null || storeRef.current.isSameProject({ key })) return false;
-    if (say) import("./lib/sectionRefused.js").then((m) => m.sayRefused(storeRef.current, key)).catch(() => {});
+    if (say) import("./lib/sectionRefused.js").then((m) => m.sayRefused(storeRef.current, key, ask)).catch(() => {});
     return true;
   }, []);
 
@@ -516,11 +517,13 @@ export default function App() {
   // to jump back to the main window.
   useEffect(() => {
     // TASKS.csv #395 — the same relay also carries a planned hole designed on a section.
-    const off = onSectionContacts(({ id, contacts, draft, plannedHole, labels, step, refresh, by, corridor, offsetM, extent, numberLabels, projectKey }) => {
-      if (draft === undefined && foreignSection(projectKey, !!(plannedHole || contacts || labels))) return; // #5723; a draft finds its own project (#5339)
+    const off = onSectionContacts(({ id, contacts, draft, plannedHole, labels, step, refresh, by, corridor, offsetM, extent, numberLabels, projectKey, ask }) => {
+      if (ask && takenRef.current.has(ask)) return answerSection(ask); // asked again after a late answer: it is in
+      if (draft === undefined && foreignSection(projectKey, !!(plannedHole || contacts || labels), ask)) return; // #5723; a draft finds its own project (#5339)
       if (numberLabels) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, numberLabels } })); return; } // #5356
       if (step || refresh || corridor != null || extent) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, step, refresh, by, corridor, offsetM /* #3977 — dragged on the overview */, extent /* #4315 */ } })); return; } // TASKS.csv #876 — ViewerModule opens / refreshes it; by / corridor: #1131
       if (plannedHole) addPlannedHole(plannedHole); else if (labels) setSectionLabels(id, labels); else if (draft !== undefined) setSectionDraft(id, draft); /* #5339 */ else setSectionContacts(id, contacts);
+      if (ask) { takenRef.current.add(ask); answerSection(ask); } // #5723: after the store has it
     }); // labels: #823
     return off;
   }, [setSectionContacts, setSectionDraft, addPlannedHole, setSectionLabels]);
