@@ -61,4 +61,37 @@ If a mark fails, nothing is built. No mark moves after the first run; a fault in
 
 ## Result
 
-Not run yet.
+Run on 2026-12-26 with the committed script (6fd1ee993), 20 seeds, after the marks (1e380d8a5). No mark moved, and nothing in the script or
+the rule was changed after the first run. **B2 passes every mark in every seed of every case.**
+
+| Case | Today: misfit at the contacts, worst | B2: walls off the true vein, worst | B2: misfit, RMS / worst | B2: volume against the unfaulted twin |
+|---|---|---|---|---|
+| normal, 13.9 m | 5.9 m | 0.61 m | 0.14 / 0.34 m | -1.5 to +1.5 % |
+| reverse, 13.9 m | 5.7 m | 0.61 m | 0.14 / 0.34 m | -1.0 to +1.1 % |
+| strike-slip, 28.2 m | 11.8 m | 0.61 m | 0.14 / 0.34 m | -1.2 to +5.0 % |
+| small, 5 m | 2.2 m | 0.61 m | 0.14 / 0.34 m | -1.2 to +0.2 % |
+| oblique | 6.8 m | 0.59 m | 0.14 / 0.34 m | +1.4 to +5.4 % |
+| few-2 | 13.8 m | 0.55 m | 0.16 / 0.34 m | -4.4 to +1.9 % |
+| few-1 | 17.3 m | 0.55 m | 0.16 / 0.34 m | -7.1 to -1.1 % |
+| two faults | 4.9 m | 0.67 m | 0.13 / 0.34 m | -4.4 to +5.2 % |
+
+No wall point is past a fault, and no sampled point beside a fault was left uncovered. No fault, a far one, one off to one side, one along the
+vein and one past the last holes give the same vein point for point, 20 of 20 each.
+
+- **A fault that dies out inside the drilled vein is left as today**: the walls miss by up to 16.6 m. Cutting along the fault carried on
+  would open a gap where the vein is whole.
+- A rolling vein cut by a fault: misfit 2.4 m RMS, 3.9 m worst (the same vein with no offset, today: 3.5 / 5.2 m). With 1.5 m pick noise:
+  1.3 / 2.6 m (no offset: 1.5 / 3.4 m). The fault does not make either worse; neither vein is flat.
+- The volume is still the volume today's ends give (#5585): it is compared with the same vein unfaulted, not with the drilled ground.
+
+### Limits
+
+Made-up veins only; no bundled sample has a built fault. A fault is taken as one surface: two parallel sheets in one mesh would be read by the
+nearer one, and the run then stays as today. A block between two faults with no holes in it gets no piece.
+
+## In the app
+
+Built after the run above. A vein run reads every built surface of type fault (hidden ones too, not one that a newer version supersedes):
+from the Faults pane, a GemPy run or an import. Each side lands as its own sheet, named as parallel sheets already are ("sheet 1",
+"sheet 2"), with its own walls, volume and record. A vein already in a project stays as it is until it is built again. Nothing new is said
+on screen about the fault.

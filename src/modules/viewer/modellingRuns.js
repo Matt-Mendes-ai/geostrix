@@ -2794,18 +2794,26 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         logged = typed ? null : loggedVeinAttitude(used, layers.structure, { veinValue });
         loggedUsable = loggedMeanUsable(logged); // #5002 — not a mean with no preferred orientation
         const fromLogs = loggedUsable ? `mean of ${logged.n} oriented-core vein measurement(s) at the intercepts` : null;
-        let model = buildVeinModel(used, {
-          cellSize: veinCellSize > 0 ? veinCellSize : 0,
-          searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0,
-          ...(typed ? { dip, dipDir } : {}),
-          ...(fromLogs ? { fallbackAttitude: { dip: logged.meanDip, dipDir: logged.meanDipDir, source: fromLogs } } : {}),
-        });
-        // TASKS.csv #1575 (review #1497, Lawyers) — a well-defined core attitude more than 30° from the midpoint plane wins: the
-        // walls are rebuilt on it and the notice says so (Vn1a: 81° / 228° from 109 measurements against a 1.7° / 255.5° midplane)
         const { coreAttitudeWins, coreOverrideSource } = await import("../../lib/veinOrientations.js"); // coreOverrideSource: #5008
-        const fitted0 = model.plane ? { dip: model.plane.dip, dipDir: model.plane.dipDir } : null;
-        const coreWins = !typed && model.plane?.attitudeSource === "fitted to intercept midpoints" ? coreAttitudeWins(fitted0, logged) : null;
-        if (coreWins) model = buildVeinModel(used, { cellSize: veinCellSize > 0 ? veinCellSize : 0, searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0, dip: coreWins.dip, dipDir: coreWins.dipDir, attitudeSource: coreOverrideSource(coreWins, fitted0) });
+        // one list's own model: the whole vein's, and each side's when built faults cut it (#5586; grid: the whole vein's Search and cells, lead:
+        // the attitude a side takes when its own holes cannot fix one)
+        const fitOf = (list, grid, lead) => {
+          const size = grid || { cellSize: veinCellSize > 0 ? veinCellSize : 0, searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0 };
+          let model;
+          try {
+            model = buildVeinModel(list, { ...size, ...(typed ? { dip, dipDir } : {}), ...(fromLogs ? { fallbackAttitude: { dip: logged.meanDip, dipDir: logged.meanDipDir, source: fromLogs } } : {}) });
+          } catch (e) {
+            if (!e.attitude || !lead) throw e;
+            model = buildVeinModel(list, { ...size, dip: lead.dip, dipDir: lead.dipDir, attitudeSource: lead.attitudeSource });
+          }
+          // TASKS.csv #1575 (review #1497, Lawyers) — a well-defined core attitude more than 30° from the midpoint plane wins: the
+          // walls are rebuilt on it and the notice says so (Vn1a: 81° / 228° from 109 measurements against a 1.7° / 255.5° midplane)
+          const fitted0 = model.plane ? { dip: model.plane.dip, dipDir: model.plane.dipDir } : null;
+          const coreWins = !typed && model.plane?.attitudeSource === "fitted to intercept midpoints" ? coreAttitudeWins(fitted0, logged) : null;
+          if (coreWins) model = buildVeinModel(list, { ...size, dip: coreWins.dip, dipDir: coreWins.dipDir, attitudeSource: coreOverrideSource(coreWins, fitted0) });
+          return { model, coreWins, fitted0 };
+        };
+        const whole = fitOf(used), model = whole.model;
 
         const toScene = (p) => apiToScene([p.x - o.x, p.y - o.y, p.z - o.z]);
         const makeMesh = (part, color, opacity) => {
@@ -2823,23 +2831,51 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // attitude the whole set was fitted with. A folded vein keeps the curved midplane, as before.
         const { sheetedPlanes, foldTest, normalOf } = await import("../../lib/sheetedPlanes.js");
         const midOf = (i) => ({ x: (i.hw.x + i.fw.x) / 2, y: (i.hw.y + i.fw.y) / 2, z: (i.hw.z + i.fw.z) / 2 });
-        const setN = normalOf(model.plane.dip, model.plane.dipDir), fold = foldTest(used.map(midOf), setN);
         const usualM = model.grid.usualSearch; // TASKS.csv #5616 — of the whole vein: its flat sheets are rebuilt with this Search given, and say no usual one
-        let runs = [{ model, label, used }];
-        if (fold.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label })]);
-        else {
+        const sheetsOf = ({ model, coreWins, fitted0 }, list) => {
+          const setN = normalOf(model.plane.dip, model.plane.dipDir);
+          if (foldTest(list.map(midOf), setN).folded) return [{ model, used: list, coreWins, fitted0, folded: true }];
           const flat = (u, plane) => { const m = buildVeinModel(u, { cellSize: model.grid.cellSize, searchRadius: model.grid.searchRadius, dip: model.plane.dip, dipDir: model.plane.dipDir, attitudeSource: model.plane.attitudeSource, planar: true }); Object.assign(m.plane, plane); return m; };
           const gapM = Math.max(15, 4 * (model.thickness.trueMean || 0)); // sheets closer than this along the pole are one
-          const sh = sheetedPlanes(used.map(midOf), { normal: setN, gapM, minPoints: 1 });
+          const sh = sheetedPlanes(list.map(midOf), { normal: setN, gapM, minPoints: 1 });
           const sheets = sh.ok ? sh.sets[0].sheets : [];
-          if (sheets.length > 1) {
-            runs = sheets.map((s, k) => { const u = s.ids.map((i) => used[i]); return { model: flat(u, { rmsOffPlane: s.rms, planarity: null }), label: `${label} · ${tr("sheet {n}", { n: k + 1 })}`, used: u }; });
-            jobNotices((q) => [...q, notice("\"{label}\": {n} flat sheets.", { label, n: sheets.length })]);
-          } else runs = [{ model: flat(used, { rmsOffPlane: model.plane.rmsOffPlane, planarity: model.plane.planarity }), label, used }];
+          if (sheets.length > 1) return sheets.map((s) => { const u = s.ids.map((i) => list[i]); return { model: flat(u, { rmsOffPlane: s.rms, planarity: null }), used: u, coreWins, fitted0 }; });
+          return [{ model: flat(list, { rmsOffPlane: model.plane.rmsOffPlane, planarity: model.plane.planarity }), used: list, coreWins, fitted0 }];
+        };
+        // TASKS.csv #5587 — do the code's intercepts lie on two crossing planes? Asked of the whole set (of each side's, when a fault cuts it), said on each
+        // sheet that is made; nothing is split
+        const { twoVeins } = await import("../../lib/twoVeins.js");
+        const twoOf = (list, m) => twoVeins(list.map((i) => ({ ...midOf(i), holeId: i.holeId })), { meanThickness: m.thickness.trueMean, normal: normalOf(m.plane.dip, m.plane.dipDir) });
+        // TASKS.csv #5586 — built faults that cut this vein: each side is a vein of its own, ended on the fault (lib/veinFaults.js)
+        const surfaces = implicitSurfacesRef?.current || [];
+        const faults = surfaces.filter((s) => s.type === "fault" && !surfaces.some((x) => x.supersedes === s.id) && implicitMeshesRef.current[s.id]?.geometry);
+        let cut = null, veinFaults = null;
+        if (faults.length) {
+          veinFaults = await import("../../lib/veinFaults.js");
+          const inWorld = (geo) => {
+            const pos = geo.attributes.position, positions = [];
+            for (let i = 0; i < pos.count; i++) { const a = sceneToApi({ x: pos.getX(i), y: pos.getY(i), z: pos.getZ(i) }); positions.push(a.x + o.x, a.y + o.y, a.z + o.z); }
+            return { positions, indices: geo.index ? geo.index.array : Array.from({ length: pos.count }, (_, i) => i) };
+          };
+          cut = veinFaults.faultBlocks(used, faults.map((s) => inWorld(implicitMeshesRef.current[s.id].geometry)), model.plane.normal);
         }
-        // TASKS.csv #5587 — do the code's intercepts lie on two crossing planes? Asked of the whole set, said on each sheet that is made; nothing is split
-        const two = (await import("../../lib/twoVeins.js")).twoVeins(used.map((i) => ({ ...midOf(i), holeId: i.holeId })), { meanThickness: model.thickness.trueMean, normal: setN });
-        const landOne = async ({ model, label, used }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
+        let pieces;
+        if (cut) {
+          let lead = null;
+          pieces = cut.flatMap((b) => {
+            const list = b.ids.map((i) => used[i]), own = fitOf(list, { cellSize: model.grid.cellSize, searchRadius: model.grid.searchRadius }, lead || model.plane);
+            lead = lead || own.model.plane;
+            const two = twoOf(list, own.model);
+            return sheetsOf(own, list).map((p) => ({ ...p, two, model: veinFaults.cutVein(p.model, b.keep) }));
+          });
+        } else {
+          const two = twoOf(used, model);
+          pieces = sheetsOf(whole, used).map((p) => ({ ...p, two }));
+        }
+        const runs = pieces.map((p, k) => ({ ...p, label: pieces.length > 1 ? `${label} · ${tr("sheet {n}", { n: k + 1 })}` : label }));
+        for (const r of runs) if (r.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label: r.label })]);
+        if (runs.length > 1 && !runs.some((r) => r.folded)) jobNotices((q) => [...q, notice("\"{label}\": {n} flat sheets.", { label, n: runs.length })]);
+        const landOne = async ({ model, label, used, coreWins, fitted0, two }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
         const th = model.thickness, ck = model.checks, pl = model.plane;
         const { coreAngleThickness } = await import("../../lib/veinCoreAngle.js"); // #1739
         const tca = coreAngleThickness(used, veinValue, [{ name: tr("Vein / dyke"), rows: layers.vein }, ...(customLayers || []).map((c) => ({ name: c.name, rows: c.rows }))]);

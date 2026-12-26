@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import * as THREE from "three";
 import { desurveyHole } from "../src/lib/desurvey.js";
 import { buildMeshQuery, isPointInsideMesh } from "../src/lib/meshQuery.js";
 import { veinResult, veinParts, veinMissM } from "../src/lib/paneSteps.js";
@@ -181,4 +182,59 @@ test("#5585 holes in two groups the Search does not join: no split anywhere, the
   assert.match(head, new RegExp(`Holes in 2 groups farther apart than the search reaches.* a search of ${want} m joins them`)); assert.doesNotMatch(head, /Volume as built|Other parameters:.*(holeGroups|joinSearchM)/);
   const y = harness({ layers: { litho: [], alt, vein: rows }, veinSearchRadius: want }), q = (await drive(y, () => y.runs.runVeinModel("QV"))).surfaces.find((z) => z.type === "vein_solid").params;
   assert.equal(q.holeGroups, undefined); assert.ok(q.volumeBetweenHolesM3 > 0);
+});
+
+// TASKS.csv #5586 — the same vein 12 m deeper east of x = 1075, with a vertical fault built there: through the run itself, which reads the built
+// faults. One sheet misses it by metres; with the fault each side is its own sheet, on its picks and ending on the fault.
+const stepped = vein.map((r) => (collars.find((c) => c.hole_id === r.hole_id).x > 1075 ? { ...r, from: r.from + 12, to: r.to + 12 } : r));
+const faultMesh = (x, y0 = 1850, y1 = 2300) => { // scene frame: x east, y up, z = -north
+  const g = new THREE.BufferGeometry(), at = (y, z) => [x, z, -y];
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([...at(y0, 300), ...at(y1, 300), ...at(y1, 520), ...at(y0, 520)]), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  return new THREE.Mesh(g);
+};
+async function veinWith(surfaces, meshes) {
+  const x = harness({ layers: { litho: [], alt, vein: stepped }, implicitSurfacesRef: { current: surfaces }, implicitMeshesRef: { current: { ...meshes } } });
+  const r = await drive(x, () => x.runs.runVeinModel("QV"));
+  for (let i = 0, n = -1; i < 40 && n !== x.got.surfaces.length; i++) { n = x.got.surfaces.length; await wait(300); } // each sheet lands in turn
+  return { x, made: x.got.surfaces, meshes: x.got.meshes, failed: r.failed };
+}
+const solidsOf = (r) => r.made.filter((s) => s.type === "vein_solid");
+const shapeOf = (r) => r.meshes.map((m) => Array.from(m.geometry.attributes.position.array));
+
+test("#5586 a built fault through the vein: a sheet on each side, on its picks, ended on the fault, the volume parts those of the cut solid", async () => {
+  const F = { id: "F1", type: "fault", name: "Fault 1" };
+  const without = await veinWith([], {}), cut = await veinWith([F], { F1: faultMesh(1075) });
+  assert.deepEqual([...without.failed, ...cut.failed], []);
+  assert.equal(solidsOf(without).length, 1);
+  assert.ok(solidsOf(without)[0].params.contactResidualRmsM > 1.5, "one sheet misses the stepped vein by more than its thickness");
+  const solids = solidsOf(cut);
+  assert.deepEqual(solids.map((s) => s.name), ["Vein: QV · sheet 1 — solid", "Vein: QV · sheet 2 — solid"]);
+  assert.equal(cut.made.length, 6);
+  for (const s of solids) {
+    assert.equal(s.params.intercepts, 8);
+    assert.ok(s.params.contactResidualRmsM < 0.1, `${s.params.contactResidualRmsM} m off its picks`);
+    assert.ok(Math.abs(s.params.dip - 5.7) < 0.5, `dip ${s.params.dip}`);
+  }
+  assert.equal(says(cut.x, /2 flat sheets/).length, 1);
+  assert.equal(says(cut.x, /walls miss the logged vein/).length, 0);
+  // every wall stays on one side of x = 1075 and reaches it
+  const reach = cut.meshes.map((m) => { const p = m.geometry.attributes.position.array, xs = []; for (let i = 0; i < p.length; i += 3) xs.push(p[i]); return [Math.min(...xs), Math.max(...xs)]; });
+  for (const [lo, hi] of reach) assert.ok((hi <= 1075.01 && hi > 1074.9) || (lo >= 1074.99 && lo < 1075.1), `${lo} to ${hi}`);
+  // between + past on each card is the volume of that card's solid
+  const volume = (m) => { const p = m.geometry.attributes.position.array, ix = m.geometry.index.array; let v = 0; for (let t = 0; t < ix.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => { const i = ix[t + k] * 3; return new THREE.Vector3(p[i] - 1075, p[i + 1] - 430, p[i + 2] + 2075); }); v += a.dot(b.cross(c)) / 6; } return v; };
+  const meshSolids = cut.meshes.filter((m) => /solid/.test(m.userData.tip));
+  solids.forEach((s, k) => { const v = volume(meshSolids[k]); assert.ok(Math.abs(s.params.volumeBetweenHolesM3 + s.params.volumePastHolesM3 - v) < 0.01 * v, `${s.params.volumeBetweenHolesM3} + ${s.params.volumePastHolesM3} against ${v}`); });
+});
+
+test("#5586 a fault that does not reach the holes, a superseded one and a surface that is not a fault leave the vein as it was", async () => {
+  const without = await veinWith([], {});
+  const far = await veinWith([{ id: "F1", type: "fault", name: "far" }], { F1: faultMesh(1075, 2400, 2600) });
+  const old = await veinWith([{ id: "F1", type: "fault", name: "old" }, { id: "F2", type: "fault", name: "new", supersedes: "F1" }], { F1: faultMesh(1075), F2: faultMesh(1400) });
+  const contact = await veinWith([{ id: "S1", type: "stratigraphic_contact", name: "contact" }], { S1: faultMesh(1075) });
+  for (const r of [far, old, contact]) {
+    assert.deepEqual(r.failed, []);
+    assert.equal(solidsOf(r).length, 1);
+    assert.deepEqual(shapeOf(r), shapeOf(without));
+  }
 });

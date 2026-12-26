@@ -78,8 +78,10 @@ export function cutVein(model, keep) {
   const node = (k) => ({ u: f.uMin + (k % nu) * f.du, v: f.vMin + Math.floor(k / nu) * f.dv, w: f.w[k], t: f.t[k] });
   for (let k = 0; k < nu * nv; k++) if (f.ok[k]) { const q = node(k); side[k] = keep(f.toWorld(q.u, q.v, q.w)); }
   const H = 0.5;
-  const wall = (u, v, w, onCut) => {
-    const p = f.toWorld(u, v, w), s = keep(p);
+  const wall = (u, v, w, clear, onCut) => { // clear: the midplane is half a thickness or more from every fault here, so neither wall can be past one
+    const p = f.toWorld(u, v, w);
+    if (clear) return p;
+    const s = keep(p);
     if (!onCut && s >= 0) return p;
     const gu = (keep(f.toWorld(u + H, v, w)) - keep(f.toWorld(u - H, v, w))) / (2 * H), gv = (keep(f.toWorld(u, v + H, w)) - keep(f.toWorld(u, v - H, w))) / (2 * H);
     const g2 = gu * gu + gv * gv;
@@ -87,13 +89,13 @@ export function cutVein(model, keep) {
     return f.toWorld(u - (s / g2) * gu, v - (s / g2) * gv, w);
   };
   const mid = [], hw = [], fw = [], faces = [], index = new Map();
-  const add = (key, q, onCut) => {
+  const add = (key, q, onCut, clear = false) => {
     let i = index.get(key);
     if (i === undefined) {
       i = mid.length; index.set(key, i);
       mid.push(f.toWorld(q.u, q.v, q.w));
-      hw.push(wall(q.u, q.v, q.w + q.t / 2, onCut));
-      fw.push(wall(q.u, q.v, q.w - q.t / 2, onCut));
+      hw.push(wall(q.u, q.v, q.w + q.t / 2, clear, onCut));
+      fw.push(wall(q.u, q.v, q.w - q.t / 2, clear, onCut));
     }
     return i;
   };
@@ -101,7 +103,7 @@ export function cutVein(model, keep) {
     const poly = [];
     ks.forEach((k, e) => {
       const l = ks[(e + 1) % 3];
-      if (side[k] >= 0) poly.push(add(k, node(k), false));
+      if (side[k] >= 0) poly.push(add(k, node(k), false, side[k] >= f.t[k] / 2));
       if (side[k] >= 0 !== side[l] >= 0) {
         const [x, y] = k < l ? [k, l] : [l, k], g = side[x] / (side[x] - side[y]), p = node(x), q = node(y);
         poly.push(add(`${x}_${y}`, { u: p.u + g * (q.u - p.u), v: p.v + g * (q.v - p.v), w: p.w + g * (q.w - p.w), t: p.t + g * (q.t - p.t) }, true));
