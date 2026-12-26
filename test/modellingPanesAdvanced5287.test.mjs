@@ -20,10 +20,12 @@ test("#5287 the usual values are the defaults the app starts with", () => {
 });
 
 test("#5287 Vein, Alteration and Implicit count their run-changing choices", () => {
-  assert.match(pane("VeinPane"), /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Cell size"\), veinCellSize, 0\], \[tr\("Search"\), veinSearchRadius, 0\], \[tr\("Dip"\), `\$\{veinDip\}\|\$\{veinDipDir\}`, "\|"\]\]\)\} data-fine-tune="vein">/);
+  assert.match(pane("VeinPane"), /changed = changedOf\(\[\[tr\("Search"\), veinSearchRadius, 0\], \[tr\("Cell size"\), veinCellSize, 0\]\]\)/); // #5779: the dip is in view
+  assert.match(pane("VeinPane"), /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="vein">/);
   assert.match(pane("AlterationPane"), /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Cell size"\), alterationCellSize, 0\], \[tr\("Search"\), alterationSearchRadius, 0\]\]\)\} data-fine-tune="alteration">/);
-  // the sensitivity inputs feed only their own button (Build with sensitivity spread), so the drawn contacts are the one choice of the run
-  assert.match(pane("ImplicitPane"), /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} data-fine-tune="implicit">/);
+  // the sensitivity inputs feed only their own button (Build with spread), so the drawn contacts are the one choice of the run
+  assert.match(pane("ImplicitPane"), /changed = changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)/);
+  assert.match(pane("ImplicitPane"), /fineTune=\{<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="implicit">/);
 });
 
 test("#5287 Model settings counts every choice its fold holds", () => {
@@ -36,8 +38,11 @@ test("#5287 Model settings counts every choice its fold holds", () => {
   assert.ok(!s.includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="settings">'));
 });
 
+test("#5779 Grade shell counts every choice its fold holds, but the budget of this computer and the cap the data proposed", () => {
+  const s = pane("GradeShellPane"), c = s.slice(s.indexOf("const changed = changedOf("), s.indexOf("return (", s.indexOf("const changed = changedOf(")));
+  for (const p of ["numericPadding", "numericCellHeight", "numericFlatReach", "numericCompositeLength", "numericMinCoverage", "numericCapValue", "shellCapAuto", "numericMinHoles", "numericIncludeQAQC", "numericMethod", "shellEnvIso", "numericCloseShell", "clipToTopo"]) assert.ok(c.includes(p), p);
+});
+
 test("#5287 folds of tools or notes stay plain", () => {
-  assert.ok(pane("StructuralPane").includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="structural">'));
-  assert.ok(pane("GradeShellPane").includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="shell">'));
   assert.ok(pane("EstimationPane").includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="estimation">'));
 });

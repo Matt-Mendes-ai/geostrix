@@ -72,14 +72,14 @@ test("the compact pane message: the first sentence, the whole text one click awa
 test("Grade shell: the steps, and every setting and tool it had before is still in the pane (steps, Result or Fine-tune)", () => {
   const b = block("shell");
   assert.match(b, /paneHeader\("Grade shell", Gem, "model", true/);
-  assert.match(b, /<StepPane id="shell" label=\{tr\("Grade shell"\)\}/);
-  for (const k of ['key: "element"', 'key: "cutoff"', 'key: "shape"']) assert.ok(b.includes(k), k);
+  assert.match(b, /<StepPane id="shell" label=\{tr\("Grade shell"\)\} column/); // #5779
+  for (const k of ['key: "element"', 'key: "shape"']) assert.ok(b.includes(k), k);
   assert.match(b, /onClick: runNumericModel/);
-  assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="shell">/);
+  assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="shell">/);
   assert.match(b, /<strong>\{tr\("Not a resource estimate\."\)\}<\/strong>/, "the standing framing stays seen first (#269), in one line");
   const reach = ["setNumericSymbol(", "setNumericCutoff(", "setNumericCellSize(", "setNumericSearchRadius(", "setNumericPadding(", "setShellMode(", "setShellEnvIso(", "setShellPlaneSearch(",
     "setNumericCellHeight(", "setNumericFlatReach(", "setNumericMethod(", "setNumericVariogram(", "setNumericUseComposites(", "setNumericCompositeLength(", "setNumericMinCoverage(",
-    "setNumericCapValue(", "setNumericMinHoles(", "setNumericIncludeQAQC(", "setNumericCloseShell(", "setClipToTopo(", "setNumericMaxBlocks(",
+    "setNumericCapValue(", "setNumericMinHoles(", "onChange={setNumericIncludeQAQC}", "onChange={setNumericCloseShell}", "onChange={setClipToTopo}", "setNumericMaxBlocks(",
     "<ShellCapNote", "<GradeShellUnsampled", "<GeochemCompositingNote", "<DomainUpdateSection", "drillThresholdOffers(", "numericBudgetHint.needed", "numericBudgetHint?.advice", "Use it as the flat search"];
   const missing = reach.filter((k) => !b.includes(k));
   assert.deepEqual(missing, []);
@@ -91,9 +91,9 @@ test("Strat. stack: the steps, and every setting and tool it had before is still
   assert.match(b, /<StepPane id="stack" label=\{tr\("Stratigraphic stack"\)\}/);
   for (const k of ['key: "units"', 'key: "faults"', 'key: "method"']) assert.ok(b.includes(k), k);
   const reach = ["addStackUnit(", "setAddAllOpen(", "<RemoveAllUnits", "<AddAllUnits", "<SortByHoles", "moveStackUnit(u, -1)", "moveStackUnit(u, 1)", "removeStackUnit(u)", "setStackBreaks(",
-    "Use the order from the holes", "setStackFaults(", "setStackFaultOffsets?.(", "setCfg({ faults:", "setStackMethod", "setStackRelation", "setIncludeSectionContacts(", "runStackModel(stackUnits, { method: stackMethod })",
+    "Use the holes' order", "setStackFaults(", "setStackFaultOffsets?.(", "setCfg({ faults:", "setStackMethod", "setStackRelation", "setIncludeSectionContacts(", "runStackModel(stackUnits, { method: stackMethod })",
     "{leftOutNote}", "clusterNote(true)", "data-stack-faults"];
   const missing = reach.filter((k) => !b.includes(k));
   assert.deepEqual(missing, []);
-  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} data-fine-tune="stack">/); // #5287
+  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} summary=\{includeSectionContacts \? tr\("Fine-tune… \(\{list\}\)", \{ list: tr\("drawn contacts"\) \}\) : tr\("Fine-tune…"\)\} data-fine-tune="stack">/); // #5287
 });

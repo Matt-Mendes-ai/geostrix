@@ -154,7 +154,7 @@ test("#4103 wiring: the Faults builder lists every imported line and adds the ch
   for (const k of ['const KINDS = ["pick", "logged", "outcrop", "mapped", "drawn", "string", "traced"]', "traceLines(mapLayers)", "tracedEvidence(line, {", "<TraceFitBlock", "pickLine(e.target.value)", 'data-trace-pick=""', "const items = useMemo(() => [...gathered, ...traced.filter((t) => t.res.ok).map((t) => t.res.item)]", "{linePicker}", 'traced: tr("Lines you chose")']) assert.ok(fb.includes(k), `Faults builder: ${k}`);
   // the original controls of the builder are still reachable
   for (const k of ["setOff((p) => ({ ...p, [k]: !e.target.checked }))", "setAssign((p) => ({ ...p, [it.id]: v }))", "setShape(e.target.value)", "setGapM(", "setExtent(e.target.value)", "setMarginM(", "setUntil(e.target.value)", "onClick: build", "check(s)", "addToStack(s)", "setCheckN("]) assert.ok(fb.includes(k), `still there: ${k}`);
-  for (const k of ['data-vein-line=""', "traceLines(props.mapLayers)", "tracedEvidence(chosen", "buildVeinFromLine({", 'tr("Build the vein surface")', "<TraceFitBlock", "runVeinModel(veinTarget)", "setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: \"\" }))"]) assert.ok(vp.includes(k), `Vein pane: ${k}`);
+  for (const k of ['data-vein-line=""', "traceLines(props.mapLayers)", "tracedEvidence(chosen", "buildVeinFromLine({", 'tr("Build the vein surface")', "<TraceFitColumn", "runVeinModel(veinTarget)", "setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: \"\" }))"]) assert.ok(vp.includes(k), `Vein pane: ${k}`);
   assert.match(mp, /<VeinPane \{\.\.\.\{[^}]*vein_units, props \}\} \/>/);
   // the Faults pane builds its planes through addWorldMeshSurface: it must reach ModellingPanes (commit fdb819c1d, #4028, had dropped it from the mount's props, and Build made nothing, silently)
   assert.match(viewerWithSidebar(), /<ModellingPanes \{\.\.\.\{ setStackUnits,[\s\S]*?, addWorldMeshSurface \/\* TASKS\.csv #4103/);
@@ -165,7 +165,7 @@ test("#4103 wiring: the Faults builder lists every imported line and adds the ch
 });
 
 test("#4103 every new string is in all four languages and none is missing", () => {
-  const files = ["src/modules/viewer/TraceFitBlock.jsx", "src/modules/viewer/FaultBuilder.jsx", "src/modules/viewer/panes/VeinPane.jsx", "src/modules/viewer/faultRun.js"];
+  const files = ["src/modules/viewer/TraceFitBlock.jsx", "src/modules/viewer/FaultBuilder.jsx", "src/modules/viewer/panes/VeinPane.jsx", "src/modules/viewer/panes/TraceFitColumn.jsx", "src/modules/viewer/faultRun.js"];
   const keys = new Set();
   for (const f of files) for (const m of read(f).matchAll(/\btr\(\s*"((?:[^"\\]|\\.)*)"/g)) keys.add(JSON.parse(`"${m[1]}"`));
   assert.ok(keys.size > 40);

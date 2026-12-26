@@ -102,10 +102,9 @@ test("the wiring: the default envelope, the tight shell a choice; the pane; the 
   assert.match(r, /minHoles: envBox\[bi\] \? 1 : Math\.max\(1, numericMinHoles\)/);
   assert.match(r, /shellByArea: boxChoice\.map/);
   const p = modellingPanesSource();
-  assert.match(p, /<option value="auto">\{tr\("Automatic \(by the drilling\)"\)\}<\/option>/);
-  assert.match(p, /<option value="envelope">\{tr\("Envelope \(a domain\)"\)\}<\/option>/);
+  assert.match(p, /shapes = \[\["auto", tr\("Auto"\)[\s\S]*?\["smooth", tr\("Smooth"\)/); // #5779: one Shape choice, Auto beside the three
   assert.match(p, /return m === "auto" \|\| m === "tight" \|\| m === "envelope" \? m : "tight";/); // the default Tight: Matt, 2026-11-20
-  assert.match(p, /shellMode !== "envelope" && <>\{\/\* TASKS\.csv #3655/);
+  assert.match(p, /\{own && shellMode === "auto" && <Tick checked=\{shellPlaneSearch\}/); // #3655 — Tight and Trend set it themselves
   const s = readFileSync(new URL("../src/lib/viewer/shellPost.js", import.meta.url), "utf8");
   assert.match(s, /const cleaned = env\?\.clean \? cleanField\(cut\.values, grid, iso, env\.clean\) : null/);
 });

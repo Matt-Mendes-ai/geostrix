@@ -104,10 +104,10 @@ export default function UnsampledChoice({ u, style = null, selStyle = null }) {
 
 // the Grade shell's rows, as modellingRuns builds them (Model area, QC inserts), so the panel and the run read the same share
 export const gradeShellRows = (assays, inArea, visibleHoles, includeQAQC) => { const r = inArea ? restrictRowsToHoles(assays, visibleHoles) : assays || []; return includeQAQC ? r : excludeQAQC(r); };
-export function GradeShellUnsampled({ assays, collars, symbol, assayElements, inArea, visibleHoles, includeQAQC, selStyle = null, layers = null, customLayers = null /* #2721 */ }) {
+export function GradeShellUnsampled({ assays, collars, symbol, assayElements, inArea, visibleHoles, includeQAQC, View = UnsampledChoice /* #5779: how the pane draws it */, layers = null, customLayers = null /* #2721 */ }) {
   const rows = useMemo(() => gradeShellRows(assays, inArea, visibleHoles, includeQAQC), [assays, inArea, visibleHoles, includeQAQC]);
   const elementUnits = useMemo(() => Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), [assayElements]);
   const runCollars = useMemo(() => (inArea ? restrictRowsToHoles(collars, visibleHoles) : collars || []), [collars, inArea, visibleHoles]); // #3006 — the holes the run uses
   const u = useUnsampled("gradeShell", { assays: rows, collars: runCollars, symbol, unit: elementUnits[symbol] || "ppm", elementUnits, layers, customLayers });
-  return <UnsampledChoice u={u} selStyle={selStyle} style={{ marginBottom: 6 }} />;
+  return <View u={u} />;
 }

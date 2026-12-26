@@ -321,7 +321,7 @@ export function createModellingRuns(ctx, mcRef) {
       const parts = [];
       if (overLimit.overSurfaces) parts.push(stackOpts.fromMap
         ? tr("Set the role of units you can spare to 'other (left out)', or build two models over parts of the order: GemPy takes at most {max} units, and this order has {n} stratigraphic ones.", { max: overLimit.maxSurfaces, n: overLimit.surfaces })
-        : tr("Merge neighbouring units with Litho groups, take units out of the stack, or use the Layer-cake method (Stack method; it needs units logged in holes): GemPy takes at most {max} units, and this stack has {n}.", { max: overLimit.maxSurfaces, n: overLimit.surfaces }));
+        : tr("Merge neighbouring units with Litho groups, take units out of the stack, or use the Layer-cake method (Flat-lying; it needs units logged in holes): GemPy takes at most {max} units, and this stack has {n}.", { max: overLimit.maxSurfaces, n: overLimit.surfaces }));
       if (overLimit.overFaults) parts.push(tr("GemPy takes at most {max} faults in one model, and this run has {n}: leave out the ones that offset the units least.", { max: overLimit.maxFaults, n: overLimit.faults }));
       setNotices((p) => [...p, withCode(errorNotice(tr("Not run: {why}", { why: parts.join(" ") })), "limit", { overSurfaces: !!overLimit.overSurfaces, surfaces: overLimit.surfaces, maxSurfaces: overLimit.maxSurfaces, overFaults: !!overLimit.overFaults, faults: overLimit.faults, maxFaults: overLimit.maxFaults, fromMap: !!stackOpts.fromMap })]); // code: #4034
       return;
@@ -573,7 +573,7 @@ export function createModellingRuns(ctx, mcRef) {
         const info = await problemReportInfo().catch(() => null), ramGB = info?.memoryGB?.total > 0 ? info.memoryGB.total : null;
         if (gb > GEMPY_RAM_SHARE * (ramGB || GEMPY_ASSUMED_RAM_GB)) {
           setImplicitBusy(false);
-          setNotices((p) => [...p, errorNotice(tr("Not run: needs about {g} GB of memory, more than this computer can give ({ram} GB in all{assumed}). Use fewer units, a smaller Model area, Litho groups or the Layer-cake method (Stack method).", { g: Math.round(gb), ram: Math.round(ramGB || GEMPY_ASSUMED_RAM_GB), assumed: ramGB ? "" : tr(" (assumed: the computer's memory could not be read)") }))]);
+          setNotices((p) => [...p, errorNotice(tr("Not run: needs about {g} GB of memory, more than this computer can give ({ram} GB in all{assumed}). Use fewer units, a smaller Model area, Litho groups or the Layer-cake method (Flat-lying).", { g: Math.round(gb), ram: Math.round(ramGB || GEMPY_ASSUMED_RAM_GB), assumed: ramGB ? "" : tr(" (assumed: the computer's memory could not be read)") }))]);
           return;
         }
         const words = { g: gb < 10 ? gb.toFixed(1) : Math.round(gb), warn: "", m: mins.toLocaleString(), how, x: x < 10 ? x.toFixed(1) : Math.round(x), p: solid.reduce((t, q) => t + q.points.length, 0).toLocaleString(), o: new Set(solid.flatMap((q) => q.orientations.map((r) => `${r.x},${r.y},${r.z},${r.dip},${r.azimuth}`))).size.toLocaleString(), s: solid.length, b: workOpts.blockCells.toLocaleString() };
@@ -2030,7 +2030,7 @@ export function createModellingRuns(ctx, mcRef) {
           return runStackModel(plan.order, { method, orderAsked: true }); // every package, break and order-dependent step is gathered again from the new order
         }
         if (answer !== "asis" && answer !== "holes") {
-          setNotices((p) => [...p, withCode(notice("Stack run cancelled before solving: the holes give the order {order} (youngest first). 'Use the order from the holes' over the stack's units puts them in it; then run again.", { order: holesOrder }), "order", { order: plan.order }) /* #2926; code: #4034 */]);
+          setNotices((p) => [...p, withCode(notice("Stack run cancelled before solving: the holes give the order {order} (youngest first). 'Use the holes' order' over the stack's units puts them in it; then run again.", { order: holesOrder }), "order", { order: plan.order }) /* #2926; code: #4034 */]);
           return;
         }
         setNotices((p) => [...p, notice("Run in the order given, although the holes give {order} (youngest first): {list}.", { order: holesOrder, list })]);
@@ -3129,7 +3129,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           if (capNow != null) {
             const unc = numericUseComposites ? compositeDownhole(runAssays, symbol, unit, elementUnits, { length: numericCompositeLength, minCoverage: numericMinCoverage, capValue: null }).filter((iv) => iv.avgGrade != null && iv.avgGrade >= numericCutoff).length
               : rawSampleIntervals(runAssays, symbol, unit, elementUnits, { capValue: null }).intervals.filter((iv) => iv.avgGrade != null && iv.avgGrade >= numericCutoff).length;
-            throw new Error(unc > 0 ? tr("None of the {points} sample points reach the {numericCutoff} {unit} cut-off once capped at {cap} {unit}: {n} reach it uncapped. Raise or clear the cap (under High-grade cap), or lower the cut-off.", { points: points.length, numericCutoff, unit: unitL, cap: capNow, n: unc })
+            throw new Error(unc > 0 ? tr("None of the {points} sample points reach the {numericCutoff} {unit} cut-off once capped at {cap} {unit}: {n} reach it uncapped. Raise or clear the cap (Fine-tune), or lower the cut-off.", { points: points.length, numericCutoff, unit: unitL, cap: capNow, n: unc })
               : tr("None of the {points} sample points reach the {numericCutoff} {unit} cut-off, capped at {cap} {unit} or not — nothing to enclose. Lower the cut-off.", { points: points.length, numericCutoff, unit: unitL, cap: capNow }));
           }
           throw new Error(tr("None of the {points} sample points reach the {numericCutoff} {unit} cut-off — nothing to enclose. Lower the cut-off.", { points: points.length, numericCutoff, unit: unitL }));
@@ -3355,7 +3355,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const facts = " " + tr("{above} composite(s) are at or above the cut-off; {e} grid cell(s) were estimated, the highest at {hi} {unit}.", { above, e: gridSum.estimated.toLocaleString(), hi: Number.isFinite(hi) ? +hi.toPrecision(3) : "—", unit: unitL });
           // #2063 — cells above the cutoff with no estimated neighbour: the surface has nothing to close against (Woodjam: 36 cells, the highest 8,330 ppm)
           const isolated = hi >= numericCutoff && !numericCloseShell;
-          const advice = " " + (isolated ? tr("The cells at or above the cut-off have no estimated neighbours to close a surface against: tick \"Close shell artificially at the search-radius boundary\" (its volume is then an assumption), widen the search{v}.", { v: mh > 1 ? tr(", or lower Min holes from {k} to 1", { k: mh }) : "" })
+          const advice = " " + (isolated ? tr("The cells at or above the cut-off have no estimated neighbours to close a surface against: tick \"Close at the search radius\" (its volume is then an assumption), widen the search{v}.", { v: mh > 1 ? tr(", or lower Min holes from {k} to 1", { k: mh }) : "" })
             : mh > 1
             ? tr("Try Min holes 1 (one hole's grade, flagged in the result) or a wider search: with Min holes {k} a cell needs {k} holes within {r} m, so blocks around widely spaced high composites go unestimated.", { k: mh, r })
             : cellRefit ? tr("Try a lower cut-off or a larger search radius.") : tr("Try a lower cut-off, a larger search radius, or a smaller cell size."));
@@ -3554,7 +3554,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #3655 — the search said: the plane, the ellipsoid and the reach (the largest area's; the others counted)
         { const used = planes.map((pl, bi) => (pl ? { pl, bi } : null)).filter(Boolean).sort((a, b) => b.pl.n - a.pl.n);
           if (used.length) { const pl = used[0].pl, more = used.length - 1, sphere = planes.filter((q, bi) => !q && !envBox[bi] && !planes0[bi]?.drilling?.drilling && gridBoxes[bi].idx.some((k) => gridPoints[k].value >= numericCutoff)).length; // areas with composites at the cut-off but no plane (#3782: the drilling's planes are said apart)
-            setNotices((p) => [...p, notice("\"{label}\" was searched along the plane of its {n} composites at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes): an ellipsoid of {a} × {b} × {c} m, the volume of the {r} m search, and the shell is kept within {ra} × {rb} × {rc} m of them.{more}{sphere} Untick \"Search along the composites' plane\" in the Grade shell pane for the sphere.", { label, n: pl.n, cutoff: numericCutoff, unit: unitL, dip: Math.round(pl.trend.dip), dir: Math.round(pl.trend.dipAzimuth), holes: pl.holes, a: pl.axesM[0], b: pl.axesM[1], c: pl.axesM[2], r: numericSearchRadius, ra: pl.reachM[0], rb: pl.reachM[1], rc: pl.reachM[2], more: more ? " " + tr(more === 1 ? "One other drilled area had a plane of its own." : "{k} other drilled areas had planes of their own.", { k: more }) : "", sphere: sphere ? " " + tr(sphere === 1 ? "One area with too few composites at the cut-off for a plane kept the sphere." : "{k} areas with too few composites at the cut-off for a plane kept the sphere.", { k: sphere }) : "" })]);
+            setNotices((p) => [...p, notice("\"{label}\" was searched along the plane of its {n} composites at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes): an ellipsoid of {a} × {b} × {c} m, the volume of the {r} m search, and the shell is kept within {ra} × {rb} × {rc} m of them.{more}{sphere} Choose Tight in the Grade shell pane for the sphere.", { label, n: pl.n, cutoff: numericCutoff, unit: unitL, dip: Math.round(pl.trend.dip), dir: Math.round(pl.trend.dipAzimuth), holes: pl.holes, a: pl.axesM[0], b: pl.axesM[1], c: pl.axesM[2], r: numericSearchRadius, ra: pl.reachM[0], rb: pl.reachM[1], rc: pl.reachM[2], more: more ? " " + tr(more === 1 ? "One other drilled area had a plane of its own." : "{k} other drilled areas had planes of their own.", { k: more }) : "", sphere: sphere ? " " + tr(sphere === 1 ? "One area with too few composites at the cut-off for a plane kept the sphere." : "{k} areas with too few composites at the cut-off for a plane kept the sphere.", { k: sphere }) : "" })]);
           } }
         // TASKS.csv #3782 — the areas whose plane was the shape of the drilling (the largest said, the others counted), and the largest kept plane's test
         { const rej = gridBoxes.map((b, bi) => (planes0[bi]?.drilling?.drilling ? planes0[bi] : envSearch0?.[bi]?.drilling?.drilling ? envSearch0[bi] : null)).filter(Boolean).sort((x, y) => y.n - x.n);

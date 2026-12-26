@@ -6,23 +6,24 @@ export function Field({ label, size = "var(--font-size-xs)", title, children }) 
   return <label title={title} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: size, color: "var(--color-text-muted)", minWidth: 0 }}>{label}{children}</label>;
 }
 
-// one choice of two or three, side by side: options [[value, name]]; value null: none chosen yet
-export function Segmented({ label, options, value, onChange }) {
+// one choice of two or three, side by side: options [[value, name, tooltip]]; value null: none chosen yet; fill: they share out the width (a side panel)
+export function Segmented({ label, options, value, onChange, fill = false }) {
   return (
     <div role="group" aria-label={label} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{label}
       <div style={{ display: "flex" }}>
-        {options.map(([v, name], i) => { const on = v === value, a = i === 0 ? 6 : 0, z = i === options.length - 1 ? 6 : 0; return (
-          <button key={v} type="button" className="gs-btn" aria-pressed={on} onClick={() => onChange(v)} style={{ padding: "5px 13px", borderRadius: 0, borderStartStartRadius: a, borderEndStartRadius: a, borderStartEndRadius: z, borderEndEndRadius: z, marginInlineStart: i ? -1 : 0, position: "relative", zIndex: on ? 1 : 0, ...(on ? { background: "var(--color-bg)", color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)", borderColor: "var(--color-border)" }) }}>{name}</button>); })}
+        {options.map(([v, name, tip], i) => { const on = v === value, a = i === 0 ? 6 : 0, z = i === options.length - 1 ? 6 : 0; return (
+          <button key={v} type="button" className="gs-btn" aria-pressed={on} title={tip} onClick={() => onChange(v)} style={{ ...(fill ? { flex: "1 1 auto", minWidth: 0, justifyContent: "center", padding: "5px 3px", fontSize: "var(--font-size-sm)" } : { padding: "5px 13px" }), borderRadius: 0, borderStartStartRadius: a, borderEndStartRadius: a, borderStartEndRadius: z, borderEndEndRadius: z, marginInlineStart: i ? -1 : 0, position: "relative", zIndex: on ? 1 : 0, ...(on ? { background: "var(--color-bg)", color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)", borderColor: "var(--color-border)" }) }}>{name}</button>); })}
       </div>
     </div>
   );
 }
 
-// key figures: [name, value, note] tiles, two across
-export function Figures({ tiles, ...rest }) {
+// key figures: [name, value, note, level, tooltip] tiles, two across (level: "high" red, "some" amber); tight: a side panel's
+const LEVEL = { high: "var(--color-danger-fg)", some: "var(--color-warn-text-strong)" };
+export function Figures({ tiles, tight = false, ...rest }) {
   return (
-    <div {...rest} style={{ flex: "0 1 240px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-      {tiles.map(([name, value, note]) => <div key={name} style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: "7px 10px", overflowWrap: "anywhere" }}><div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700 }}>{value}</div>{note && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{note}</div>}</div>)}
+    <div {...rest} style={{ flex: tight ? "none" : "0 1 240px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: tight ? 6 : 8 }}>
+      {tiles.filter(Boolean).map(([name, value, note, level, tip]) => <div key={name} title={tip} style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: tight ? "5px 7px" : "7px 10px", overflowWrap: "anywhere" }}><div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, color: LEVEL[level] }}>{value}</div>{note && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{note}</div>}</div>)}
     </div>
   );
 }
@@ -32,7 +33,7 @@ export function Range({ from, to }) {
   return <bdi dir="ltr">{from}–{to}</bdi>;
 }
 
-// "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card.
+// "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card; `fit`: a side panel's: small, as wide as its choices, closed when the focus leaves it.
 // #5831: opened, the list is moved inside the window and inside whatever clips it (a dialog's box, a side pane)
 function keepInside(e) {
   const d = e.currentTarget, box = d.lastChild;
@@ -43,11 +44,11 @@ function keepInside(e) {
   const r = box.getBoundingClientRect(), dx = r.right > hi - 8 ? Math.max(hi - 8 - r.right, lo + 8 - r.left) : Math.max(0, lo + 8 - r.left);
   if (dx) box.style.transform = `translateX(${Math.round(dx)}px)`;
 }
-export function MoreMenu({ title, down = false, children, ...rest }) {
+export function MoreMenu({ title, down = false, fit = false, children, ...rest }) {
   return (
-    <details {...rest} style={{ position: "relative" }} onToggle={keepInside} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
-      <summary className="gs-btn" style={{ listStyle: "none", cursor: "pointer" }} aria-label={title} title={title}>⋯</summary>
-      <div style={{ position: "absolute", ...(down ? { top: "100%", insetInlineEnd: 0, marginTop: 4 } : { bottom: "100%", insetInlineStart: 0, marginBottom: 4 }), zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: down ? 230 : 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
+    <details {...rest} style={{ position: "relative" }} onToggle={keepInside} onBlur={fit ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; } : undefined} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
+      <summary className={fit ? "gs-btn gs-btn--sm" : "gs-btn"} style={{ listStyle: "none", cursor: "pointer", ...(fit ? { padding: "5px 11px" } : {}) }} aria-label={title} title={title}>⋯</summary>
+      <div style={{ position: "absolute", ...(down ? { top: "100%", insetInlineEnd: 0, marginTop: 4 } : { bottom: "100%", insetInlineStart: 0, marginBottom: 4 }), zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: fit ? "max-content" : down ? 230 : 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
     </details>
   );
 }

@@ -27,7 +27,7 @@ export const INNER_COMMANDS = [
   ["QAQC", "geochem", "How QC samples are found"], ["Best intercepts", "geochem", "To Layout"], ["Best intercepts", "geochem", "Export report (CSV)"],
   ["Strat. stack", "modelling", "Faults"], ["Strat. stack", "modelling", "Method"], ["Strat. stack", "modelling", "Flat-lying"], ["Strat. stack", "modelling", "Folded or steep"],
   ["Strat. stack", "modelling", "Erode"], ["Strat. stack", "modelling", "Conformable"],
-  ["Grade shell", "modelling", "Cut-off"], ["Grade shell", "modelling", "Shape"], ["Grade shell", "modelling", "Along a trend"],
+  ["Grade shell", "modelling", "Cut-off"], ["Grade shell", "modelling", "Shape"], ["Grade shell", "modelling", "Trend"],
   ["Model settings", "modelling", "Area"], ["Model settings", "modelling", "Detail"], ["Model settings", "modelling", "Trend"], ["Model settings", "modelling", "I know my trend"],
   ["Faults", "modelling", "Other fault tools…"],
   ["Evidence overlay", "targeting", "Occurrences"], ["Evidence overlay", "targeting", "Holes that stopped in ore"], ["Undrilled zones", "targeting", "Coverage"],
@@ -203,11 +203,13 @@ export function focusInner(label, root = typeof document !== "undefined" ? docum
   return new Promise((resolve) => {
     let tries = 0;
     const look = () => {
-      const el = [...(root?.querySelectorAll('[role="tab"], [role="radio"], summary, button, h1, h2, h3, h4, [role="heading"]') || [])]
+      const el = [...(root?.querySelectorAll('[role="tab"], [role="radio"], [role="group"], summary, button, h1, h2, h3, h4, [role="heading"]') || [])]
         .find((e) => !e.closest(".ge-ribbon, .ge-toolbar") && plain(e.getAttribute("aria-label") || e.textContent) === want);
       if (el) {
+        for (let d = el.parentElement?.closest?.("details:not([open])"); d; d = d.parentElement?.closest?.("details:not([open])")) d.open = true; // TASKS.csv #5779: a pane's choices, folded after a run
         el.scrollIntoView?.({ block: "nearest" });
         const role = el.getAttribute("role");
+        if (role === "group") { const c = el.querySelector('[aria-pressed="true"], input, select') || el.querySelector("button"); c?.focus?.(); holdFocus(c || el); return resolve(el); } // a named group of choices: the one in use
         if (!el.disabled && (role === "tab" || (el.tagName === "SUMMARY" && !el.parentElement?.open))) el.click();
         if (el.tagName === "BUTTON" || role === "tab" || role === "radio" || el.tagName === "SUMMARY") el.focus?.(); else { el.tabIndex = -1; el.focus?.(); }
         holdFocus(el);
