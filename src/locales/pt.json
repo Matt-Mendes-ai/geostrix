@@ -5861,7 +5861,7 @@
   "To compare with a block model, evaluate it onto the holes first (Block models > the drillhole icon).": "Para comparar com um modelo de blocos, avalie-o primeiro sobre os furos (Block models > o ícone de furo).",
   "To grid or shell this log, use Estimation or Grade shell (3D Modelling) and pick it as the source.": "Para interpolar ou envolver este registro, use Estimation ou Grade shell (3D Modelling) e escolha-o como fonte.",
   "Sent to Layout. Drag its corner larger, or draw fewer tracks: labels print at about {pt} pt.": "Enviado ao Layout. Arraste o canto para aumentar, ou desenhe menos faixas: os rótulos saem com cerca de {pt} pt.",
-  "Sent to Layout. Labels print at about {pt} pt: lower the vertical scale (px/m) and send it again.": "Enviado ao Layout. Os rótulos saem com cerca de {pt} pt: reduza a escala vertical (px/m) e envie de novo.",
+  "Sent to Layout. Labels print at about {pt} pt: lower Scale (px/m) and send it again.": "Enviado ao Layout. Os rótulos saem com cerca de {pt} pt: reduza Escala (px/m) e envie de novo.",
   "This log beside other holes' on one depth scale": "Este registro ao lado dos de outros furos, em uma escala de profundidade",
   "Several holes side by side: the Fence diagram, with correlation bands.": "Vários furos lado a lado: o diagrama de cerca, com faixas de correlação.",
   "Log scale spreads trace-element grades and mag susc; linear is proportional.": "A escala log distribui teores de elementos-traço e suscetibilidade magnética; a linear é proporcional.",

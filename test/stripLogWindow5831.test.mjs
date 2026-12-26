@@ -65,6 +65,17 @@ test("#5833 Patterns is counted as changed only where the box is there", async (
   delete saved["geostrix.stripLog.patterns"];
 });
 
+test("#5834 the notice names the box by its own name", () => {
+  const code = readFileSync(path.join(src, "components", "StripLog.jsx"), "utf8");
+  assert.match(code, /lower Scale \(px\/m\) and send it again/);
+  assert.match(code, /label=\{tr\("Scale \(px\/m\)"\)\}/);
+  for (const l of ["es", "pt", "fr", "ar"]) {
+    const d = JSON.parse(readFileSync(path.join(src, "locales", `${l}.json`), "utf8"));
+    const notice = d["Sent to Layout. Labels print at about {pt} pt: lower Scale (px/m) and send it again."];
+    assert.ok(notice?.includes(d["Scale (px/m)"]) && notice.includes("{pt}"), `${l}: ${notice}`);
+  }
+});
+
 test("#5831 the menu moves inside the window and whatever clips it", async () => {
   const { MoreMenu } = await load("toolParts.jsx");
   globalThis.getComputedStyle = (e) => ({ overflow: e.overflow || "visible" });

@@ -322,7 +322,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     const advice = (pt == null || pt >= 6 ? "" : wide
       ? tr("Sent to Layout. Drag its corner larger, or draw fewer tracks: labels print at about {pt} pt.", { pt: pt.toFixed(1) })
       : pt1 >= 6
-      ? tr("Sent to Layout. Labels print at about {pt} pt: lower the vertical scale (px/m) and send it again.", { pt: pt.toFixed(1) })
+      ? tr("Sent to Layout. Labels print at about {pt} pt: lower Scale (px/m) and send it again.", { pt: pt.toFixed(1) })
       : tr("Sent to Layout. Use a shorter depth range, or the SVG or PNG: labels print at about {pt} pt.", { m: Math.round(d1 - d0), pt: pt.toFixed(1), pt1: pt1.toFixed(1) }));
     // #1641 — the window closes after a send (it stayed open behind Layout and was still there on the next visit to the 3D View); the
     // advice about the printed text size goes with the image to Layout, as a notice there
