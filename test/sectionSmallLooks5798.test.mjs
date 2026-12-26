@@ -3,10 +3,11 @@
 // Made-up figures.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import { mkTemp } from "./helpers/mkTemp.mjs";
 import { FIGURES } from "./helpers/figures5714.mjs";
 import { sheetBoxElements } from "../src/lib/sheetFrame.js";
 import { sectionSheetData } from "../src/lib/sectionSheetData.js";
@@ -14,11 +15,10 @@ import { sectionSheet, refitSheet, sheetLayout } from "../src/lib/layoutSheets.j
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-async function bundle(t) {
+async function bundle() {
   const cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-br5798-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = mkTemp(path.join(cache, "gs-br5798-"));
   const out = path.join(dir, "sr.bundle.mjs"), resolveDir = path.join(here, "..", "src", "components");
   writeFileSync(out, buildSync({ stdin: { contents: 'export { default } from "./SectionReport.jsx"; export { useDictionary } from "../lib/i18n.js";', resolveDir }, bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
   const { default: SectionReport, useDictionary } = await import(pathToFileURL(out).href);
@@ -34,8 +34,8 @@ async function bundle(t) {
 const texts = (svg) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
 const widths = (svg) => [...svg.matchAll(/data-result-box="".*?<rect[^>]*width="([\d.]+)"/g)].map((m) => +m[1]);
 
-test("an Arabic from line keeps each value left to right and the phrase right to left, and the boxes keep their widths", async (t) => {
-  const { draw, useDictionary } = await bundle(t);
+test("an Arabic from line keeps each value left to right and the phrase right to left, and the boxes keep their widths", async () => {
+  const { draw, useDictionary } = await bundle();
   const ar = JSON.parse(readFileSync(path.join(here, "..", "src", "locales", "ar.json"), "utf8"));
   const english = draw({});
   assert.doesNotMatch(english, /[\u2066-\u2069]/, "English text has no marks in it");

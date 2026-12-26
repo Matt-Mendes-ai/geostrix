@@ -1,10 +1,11 @@
 // TASKS.csv #5802 — on a section Report two hole names written along their traces could cross each other. Made-up holes.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import { mkTemp } from "./helpers/mkTemp.mjs";
 import { apartNames } from "../src/lib/sectionReport.js";
 import { labelClashes } from "./helpers/sectionOverlaps.mjs";
 
@@ -16,11 +17,10 @@ const data = {
   section: { id: "p", ax: 950, ay: 5000, bx: 1350, by: 5000, azimuth: 90, lengthM: 400, corridor: 25 }, title: "Made up", project: { name: "Made up" }, contacts: [], labels: {},
 };
 
-test("a name that would cross another is written a little along its hole, and one that would not stays", async (t) => {
+test("a name that would cross another is written a little along its hole, and one that would not stays", async () => {
   const cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-br5802-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = mkTemp(path.join(cache, "gs-br5802-"));
   const out = path.join(dir, "sr.bundle.mjs"), resolveDir = path.join(here, "..", "src", "components");
   writeFileSync(out, buildSync({ stdin: { contents: 'export { default } from "./SectionReport.jsx";', resolveDir }, bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
   const { default: SectionReport } = await import(pathToFileURL(out).href);

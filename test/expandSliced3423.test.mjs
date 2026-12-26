@@ -43,11 +43,14 @@ test("expandPayloadSliced then fieldsFromPayload: the same fields as the one-pie
 test("the work comes in short steps: with a 12 ms budget no stretch between yields to the window is long", async () => {
   const stored = JSON.parse(JSON.stringify(compactTable(assaysOf(60000))));
   const base = budgetPause(12);
-  let last = performance.now(), worst = 0, yields = 0;
-  const pause = () => { const p = base(); if (!p) return null; const t = performance.now(); worst = Math.max(worst, t - last); yields++; return p.then(() => { last = performance.now(); }); };
+  let last = performance.now(), worst = 0, steps = 0;
+  const pause = () => { steps++; const p = base(); if (!p) return null; const t = performance.now(); worst = Math.max(worst, t - last); return p.then(() => { last = performance.now(); }); };
   const rows = await expandTableSliced(stored, pause);
   worst = Math.max(worst, performance.now() - last);
   assert.equal(rows.length, 60000);
-  assert.ok(yields > 3, `${yields} yields`);
+  // the places where it can stop, not the stops made: a fast computer does it all in one or two budgets
+  assert.ok(steps >= Math.floor(60000 / 2048), `${steps} steps`);
+  assert.ok(budgetPause(0)() instanceof Promise, "a spent budget yields");
+  assert.equal(budgetPause(1e9)(), null, "an unspent one does not");
   assert.ok(worst < 250, `the longest stretch ${worst.toFixed(0)} ms`); // one slice of 2,048 rows plus the 12 ms budget; loose for a loaded machine
 });
