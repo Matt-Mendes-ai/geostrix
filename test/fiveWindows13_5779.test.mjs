@@ -7,7 +7,7 @@ import { loadWindow, openWindow, closeWindows, wait } from "./helpers/toolWindow
 const h = React.createElement;
 globalThis.Worker = undefined; // the readers run on this thread
 const load = async (f) => (await loadWindow(`${f}.jsx`)).default;
-const [Photos] = [await load("CorePhotosDialog")];
+const [Photos, Calculator] = [await load("CorePhotosDialog"), await load("CoreOrientationCalculator")];
 afterEach(closeWindows);
 const file = (name, text) => ({ name, arrayBuffer: async () => new TextEncoder().encode(text).buffer, text: async () => text });
 const give = async (w, f, k = 0) => { await w.act(() => w.host((n) => n.type === "input" && n.props.type === "file")[k].props.onChange({ target: { files: [f], value: "" } })); await wait(200); };
@@ -54,4 +54,41 @@ test("Add photos: depths from a table, on the same screen; its rows that no file
   assert.match(w.text(), /Not in the table\s*1/);
   await w.act(() => gold(w).props.onClick({})); await wait(120);
   assert.deepEqual(w.store().projectCorePhotos.items.map((i) => [i.hole_id, i.from, i.to]), [["DH-01", 0, 5], ["DH-01", 5, 10]]);
+});
+
+// ---- the calculator
+const calc = (o = {}) => openWindow(h(Calculator, { collars: o.collars || [{ hole_id: "DH-01", x: 0, y: 0, z: 0, length: 100 }], survey: [{ hole_id: "DH-01", depth: 0, azimuth: 90, dip: 60 }, { hole_id: "DH-01", depth: 100, azimuth: 90, dip: 60 }],
+  fieldStructuralRefs: o.refs || [], addFieldRef() {}, removeFieldRef() {}, onSaveStructurePick: o.save || (() => {}), onClose() {} }), { project: { crsSet: true, epsg: 26910 } });
+const put = (w, name, v, k = 0) => w.act(() => w.root.findAll((n) => typeof n.type === "function" && n.props["aria-label"] === name && "allowEmpty" in n.props)[k].props.onChange(v));
+const holeBox = (w) => w.root.findByProps({ "aria-label": "Hole for the core orientation" });
+
+test("the calculator says what is still needed, then three figures; it saves only with a hole and a depth", async () => {
+  let saved = null;
+  const w = await calc({ save: (p) => { saved = p; } });
+  assert.match(w.text(), /True dip—/);
+  assert.match(w.text(), /Needed: .*Known structure: Dip direction \(°\), Dip \(°\), Alpha \(°\), Beta \(°\) · Structure to orient: Alpha \(°\), Beta \(°\)/);
+  await put(w, "Hole azimuth (°)", 90); await put(w, "Hole dip (0-90°)", 60);
+  for (const [n, v, k] of [["Dip direction (°)", 106], ["Dip (°)", 74], ["Alpha (°)", 44], ["Beta (°)", 20], ["Alpha (°)", 50, 1], ["Beta (°)", 164, 1]]) await put(w, n, v, k);
+  assert.match(w.text(), /True dip15\.2°Dip direction32\.1°Alpha check31\.1° off/);
+  assert.match(w.text(), /Over 5° off: is this really the same structure\?/);
+  assert.equal(gold(w).props.disabled, true, "manual entry is not saved");
+  await w.act(() => holeBox(w).props.onChange({ target: { value: "DH-01" } })); await put(w, "Depth (m)", 40);
+  assert.match(w.text(), /from the survey/);
+  await w.act(() => gold(w).props.onClick({}));
+  assert.deepEqual([saved.hole_id, saved.depth, saved.dip, saved.azimuth], ["DH-01", 40, 15.21, 32.08]);
+});
+
+test("a long hole list is typed in: a half-typed name picks no hole, an unknown one is said", async () => {
+  const collars = Array.from({ length: 40 }, (_, i) => ({ hole_id: `DH-${100 + i}`, x: 0, y: 0, z: 0, azimuth: 45, dip: 60, length: 50 }));
+  const w = await calc({ collars });
+  await put(w, "Depth (m)", 10); // azimuth and dip are read at a depth
+  const type = (value) => w.act(() => holeBox(w).props.onChange({ target: { value } }));
+  await type("dh-107");
+  assert.equal(holeBox(w).props.value, "DH-107");
+  assert.match(w.text(), /from the collar/);
+  await type("DH-1");
+  assert.equal(holeBox(w).props.value, "DH-1");
+  assert.doesNotMatch(w.text(), /Not in the hole list/, "still being typed");
+  await type("ZZ");
+  assert.match(w.text(), /Not in the hole list: ZZ/);
 });

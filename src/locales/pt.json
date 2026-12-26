@@ -17826,5 +17826,16 @@
   "Other files": "Outros arquivos",
   "Not in the table": "Fora da tabela",
   "Choose file…": "Escolher arquivo…",
-  "Fine-tune… (pattern, one hole)": "Ajuste fino… (padrão, um furo)"
+  "Fine-tune… (pattern, one hole)": "Ajuste fino… (padrão, um furo)",
+  "Known structure": "Estrutura conhecida",
+  "Structure to orient": "Estrutura a orientar",
+  "Both betas from the same scribed line.": "Os dois betas a partir da mesma linha traçada.",
+  "Alpha check": "Verificação de alfa",
+  "{n} off": "{n} de diferença",
+  "from the survey": "do levantamento",
+  "from the collar": "da boca do furo",
+  "Field references ({n})": "Referências de campo ({n})",
+  "Needed: {list}": "Falta: {list}",
+  "Not in the hole list: {id}": "Fora da lista de furos: {id}",
+  "Over 5° off: is this really the same structure?": "Mais de 5° de diferença: é mesmo a mesma estrutura?"
 }

@@ -17826,5 +17826,16 @@
   "Other files": "ملفات أخرى",
   "Not in the table": "غير موجودة في الجدول",
   "Choose file…": "اختيار ملف…",
-  "Fine-tune… (pattern, one hole)": "الضبط الدقيق… (النمط، ثقب واحد)"
+  "Fine-tune… (pattern, one hole)": "الضبط الدقيق… (النمط، ثقب واحد)",
+  "Known structure": "البنية المعروفة",
+  "Structure to orient": "البنية المراد توجيهها",
+  "Both betas from the same scribed line.": "قيمتا بيتا من خط التعليم نفسه.",
+  "Alpha check": "فحص ألفا",
+  "{n} off": "فرق {n}",
+  "from the survey": "من المسح",
+  "from the collar": "من الفوهة",
+  "Field references ({n})": "المراجع الحقلية ({n})",
+  "Needed: {list}": "المطلوب: {list}",
+  "Not in the hole list: {id}": "غير موجود في قائمة الثقوب: {id}",
+  "Over 5° off: is this really the same structure?": "فرق أكثر من 5°: هل هذه حقًا البنية نفسها؟"
 }

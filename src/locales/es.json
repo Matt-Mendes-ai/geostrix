@@ -17826,5 +17826,16 @@
   "Other files": "Otros archivos",
   "Not in the table": "No está en la tabla",
   "Choose file…": "Elegir archivo…",
-  "Fine-tune… (pattern, one hole)": "Ajuste fino… (patrón, un sondaje)"
+  "Fine-tune… (pattern, one hole)": "Ajuste fino… (patrón, un sondaje)",
+  "Known structure": "Estructura conocida",
+  "Structure to orient": "Estructura por orientar",
+  "Both betas from the same scribed line.": "Ambas betas desde la misma línea trazada.",
+  "Alpha check": "Control de alfa",
+  "{n} off": "{n} de diferencia",
+  "from the survey": "del levantamiento",
+  "from the collar": "del collar",
+  "Field references ({n})": "Referencias de campo ({n})",
+  "Needed: {list}": "Falta: {list}",
+  "Not in the hole list: {id}": "No está en la lista de sondajes: {id}",
+  "Over 5° off: is this really the same structure?": "Más de 5° de diferencia: ¿es realmente la misma estructura?"
 }
