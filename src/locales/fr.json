@@ -17817,5 +17817,14 @@
   "Opened on the latest section": "Ouvert sur la dernière coupe",
   "Opened on the Model area": "Ouvert sur la zone du modèle",
   "Opened on the largest fan": "Ouvert sur le plus grand éventail",
-  "Opened on the holes near one line": "Ouvert sur les sondages proches d'une ligne"
+  "Opened on the holes near one line": "Ouvert sur les sondages proches d'une ligne",
+  "Photo label": "Étiquette des photos",
+  "Depths from": "Profondeurs depuis",
+  "File names": "Noms des fichiers",
+  "A table": "Un tableau",
+  "Name parts": "Parties du nom",
+  "Other files": "Autres fichiers",
+  "Not in the table": "Absentes du tableau",
+  "Choose file…": "Choisir un fichier…",
+  "Fine-tune… (pattern, one hole)": "Réglages fins… (modèle, un sondage)"
 }

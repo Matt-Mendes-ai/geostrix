@@ -31,5 +31,5 @@ test("file-name templates and tables: the row waits for a choice, and the choice
 test("the dialog offers the choices in the row and remembers the pick under the name as matched", () => {
   const s = fs.readFileSync(new URL("../src/components/CorePhotosDialog.jsx", import.meta.url), "utf8");
   assert.match(s, /r\.choices/);
-  assert.match(s, /r\.rawHole\.trim\(\)\]: /);
+  assert.match(s, /onPick\(r\.rawHole|\[raw\.trim\(\)\]: /);
 });

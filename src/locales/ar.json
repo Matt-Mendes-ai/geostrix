@@ -17817,5 +17817,14 @@
   "Opened on the latest section": "فُتح على أحدث مقطع",
   "Opened on the Model area": "فُتح على منطقة النموذج",
   "Opened on the largest fan": "فُتح على أكبر مروحة",
-  "Opened on the holes near one line": "فُتح على الثقوب القريبة من خط واحد"
+  "Opened on the holes near one line": "فُتح على الثقوب القريبة من خط واحد",
+  "Photo label": "تسمية الصور",
+  "Depths from": "الأعماق من",
+  "File names": "أسماء الملفات",
+  "A table": "جدول",
+  "Name parts": "أجزاء الاسم",
+  "Other files": "ملفات أخرى",
+  "Not in the table": "غير موجودة في الجدول",
+  "Choose file…": "اختيار ملف…",
+  "Fine-tune… (pattern, one hole)": "الضبط الدقيق… (النمط، ثقب واحد)"
 }
