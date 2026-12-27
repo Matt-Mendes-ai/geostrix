@@ -33,7 +33,7 @@ export function Range({ from, to }) {
   return <bdi dir="ltr">{from}–{to}</bdi>;
 }
 
-// "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card; `fit`: a side panel's: small, as wide as its choices, closed when the focus leaves it.
+// "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card; `fit`: a side panel's: small, as wide as its choices, closed when the focus leaves it; `end`: for one at the end of its row.
 // #5831: opened, the list is moved inside the window and inside whatever clips it (a dialog's box, a side pane)
 function keepInside(e) {
   const d = e.currentTarget, box = d.lastChild;
@@ -44,11 +44,11 @@ function keepInside(e) {
   const r = box.getBoundingClientRect(), dx = r.right > hi - 8 ? Math.max(hi - 8 - r.right, lo + 8 - r.left) : Math.max(0, lo + 8 - r.left);
   if (dx) box.style.transform = `translateX(${Math.round(dx)}px)`;
 }
-export function MoreMenu({ title, down = false, fit = false, children, ...rest }) {
+export function MoreMenu({ title, down = false, fit = false, end = false, children, ...rest }) {
   return (
     <details {...rest} style={{ position: "relative" }} onToggle={keepInside} onBlur={fit ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; } : undefined} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
       <summary className={fit ? "gs-btn gs-btn--sm" : "gs-btn"} style={{ listStyle: "none", cursor: "pointer", ...(fit ? { padding: "5px 11px" } : {}) }} aria-label={title} title={title}>⋯</summary>
-      <div style={{ position: "absolute", ...(down ? { top: "100%", insetInlineEnd: 0, marginTop: 4 } : { bottom: "100%", insetInlineStart: 0, marginBottom: 4 }), zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: fit ? "max-content" : down ? 230 : 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
+      <div style={{ position: "absolute", ...(down ? { top: "100%", insetInlineEnd: 0, marginTop: 4 } : { bottom: "100%", [end ? "insetInlineEnd" : "insetInlineStart"]: 0, marginBottom: 4 }), zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: fit ? "max-content" : down ? 230 : 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
     </details>
   );
 }

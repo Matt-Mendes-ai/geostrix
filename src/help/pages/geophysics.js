@@ -615,10 +615,10 @@ export default [
     more: "A phyllic or argillic zone that destroyed magnetite shows as a low mag-susc code; pyrrhotite as mag susc rising with Fe or S. Readings outside the valid range, and despiked spikes, are left out here and in Estimation and Grade shell.", // TASKS.csv #4548 — cut to what the plots need
     notFor: [],
     fields: [
-      { name: "Log", gist: "mag susc, SG, RQD, recovery", what: "Mag. susc., Specific gravity, RQD, Recovery or a custom numeric column.", more: "Read as imported: a susceptibility is not rescaled to SI. Under it: Unit, Valid range and Despike (m)." },
-      { name: "By code of", gist: "the layer that groups it", what: "The layer whose code groups each reading.", more: "Readings outside every interval group as (not logged)." },
-      { name: "Scale", what: "Automatic, Logarithmic or Linear axes." }, // TASKS.csv #4600: the names on screen
-      { name: "Against element", gist: "paired by hole and depth", what: "The assay element each reading is paired with, by hole and depth.", more: "Pair on: Each reading, or The log's mean over each sample. Gives Spearman's rank correlation and Pearson." },
+      { name: "Log", gist: "mag susc, SG, RQD, recovery", what: "Mag. susc., Specific gravity, RQD, Recovery or a custom numeric column.", more: "Read as imported: a susceptibility is not rescaled to SI. In Fine-tune: Unit, Valid range and Despike (m)." },
+      { name: "By code of", gist: "the layer that groups it", what: "The layer whose code groups each reading: boxes in Plot, figures in Table.", more: "Readings outside every interval group as (not logged). The whiskers run from P2 to P98 of each code." },
+      { name: "Scale", what: "In Fine-tune: Automatic, Logarithmic or Linear axes." }, // TASKS.csv #4600: the names on screen
+      { name: "Against element", gist: "paired by hole and depth", what: "In Element: the assay element each reading is paired with, by hole and depth.", more: "Each reading, or Sample mean (the log's mean over each sample). Gives Spearman's rank correlation and Pearson." },
     ],
     warnings: [
       { says: "No downhole log yet: import mag susc, SG, RQD or recovery readings as a drillhole layer (StrixViewer > Add layer).", do: "Import the log on the StrixViewer tab." },
@@ -631,8 +631,8 @@ export default [
         "File > Open Sample Project > WA bedded iron.",
         "Geophysics > Downhole logs.",
         "Log: Magnetic susceptibility.",
-        "By code of: Lithology; read the medians.",
-        "Against element: Fe; read the Spearman correlation.",
+        "By code of: Lithology; read the medians in Table.",
+        "Element, Against element: Fe; read the Spearman correlation.",
       ],
     },
   },
