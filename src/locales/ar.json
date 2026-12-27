@@ -18067,5 +18067,7 @@
   "body level, blocks, folds, checks": "مستوى الجسم، الكتل، الطيات، الفحوص",
   "range, holes": "النطاق، الثقوب",
   "Hidden holes": "الثقوب المخفية",
-  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": لا يوجد ثقب آخر داخل نطاق البحث، لذا يبقى ضمن {r} م من مركباته عند حد القطع (الطول المعتاد على امتداد الثقب: {t} م)."
+  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": لا يوجد ثقب آخر داخل نطاق البحث، لذا يبقى ضمن {r} م من مركباته عند حد القطع (الطول المعتاد على امتداد الثقب: {t} م).",
+  "No hole spacing: kept within {r} m of its grade, 1.5 cells (runs of {t} m in the holes).": "لا تباعد بين الثقوب: يبقى ضمن {r} م من محتواه، 1.5 خلية (أطوال {t} م في الثقوب).",
+  "No hole spacing: kept within {r} m of its grade, the length of the runs in the holes.": "لا تباعد بين الثقوب: يبقى ضمن {r} م من محتواه، وهو طول المقاطع في الثقوب."
 }

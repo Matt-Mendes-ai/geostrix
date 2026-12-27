@@ -6,7 +6,7 @@
 import { marchingCubes } from "../marchingCubes.js";
 import { reachCutField, shellPlaneSearch } from "./shellPlane.js";
 import { trimOneHoleBodies, dropEmptyBodies } from "./shellBodies.js";
-import { defaultCellFor, reachMeasure, shellReachM, sphereReach } from "./shellReach.js";
+import { defaultCellFor, reachMeasure, runReachM, shellReachM, sphereReach } from "./shellReach.js";
 import { drilledBoxes } from "./shellBoxes.js";
 import { NUMERIC_CELL_DEFAULT } from "../estimationConsts.js";
 
@@ -41,7 +41,8 @@ export function limitField(field, iso, points, { spacingM = 0, searchM = 0, padM
   for (const a of plane && searchM > 0 ? drilledBoxes(points, { bounds: inf, padM, linkM: 2 * Math.max(searchM, padM), maxShare: Infinity }) : [{ idx: null }]) {
     const all = a.idx ? a.idx.map((k) => points[k]) : points, own = a.idx ? all.filter((p) => p.value >= iso) : at;
     const pl = a.idx ? shellPlaneSearch(own, searchM, { allPts: all }) : null;
-    if (pl?.trend) cuts.push({ points: own, basis: pl.basis, scales: pl.scales, limM: Math.max(pl.majorM * pl.reachShare, 1.5 * cell) }); else for (const p of own) round.push(p); // 1.5 of the preview's coarser cells: a thin reach would fall between its nodes
+    if (pl?.trend && !by.spacingM) cuts.push(sphereReach(own, runReachM(lim, pl, cell)));
+    else if (pl?.trend) cuts.push({ points: own, basis: pl.basis, scales: pl.scales, limM: Math.max(pl.majorM * pl.reachShare, 1.5 * cell) }); else for (const p of own) round.push(p); // 1.5 of the preview's coarser cells: a thin reach would fall between its nodes
   }
   if (round.length) cuts.push(sphereReach(round, lim));
   let v = field.values;

@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { shellReachM, sphereReach, defaultCellFor, reachMeasure } from "../src/lib/viewer/shellReach.js";
+import { shellReachM, sphereReach, defaultCellFor, reachMeasure, runReachM, usualRunM } from "../src/lib/viewer/shellReach.js";
 import { reachCutField } from "../src/lib/viewer/shellPlane.js";
 import { dropEmptyBodies, bodyHoles } from "../src/lib/viewer/shellBodies.js";
 import { shellPost } from "../src/lib/viewer/shellPost.js";
@@ -70,6 +70,20 @@ test("no other hole inside the search: the limit is the usual run at the cut-off
   assert.deepEqual([shellReachM(25, 10), shellReachM(25, 50)], [25, 75]); // never under 1.5 cells
 });
 
+test("the usual run: each run weighted by its length, so neither one thick run nor many thin ones set it alone", () => {
+  const runs = (...lengths) => { let d = 0; const o = [], put = (value) => { o.push({ hole_id: "R", x: 0, y: 0, z: -d, from: d, to: d + 1, value }); d++; }; for (const L of lengths) { for (let k = 0; k < L; k++) put(5); put(0); } return o; };
+  const thin = Array(20).fill(1), r = (...l) => +usualRunM(runs(...l), CUT).toFixed(1);
+  assert.deepEqual([r(25), r(25, ...thin), r(...thin)], [25, 14.3, 1]);
+  assert.equal(r(12, 12), 12); // one metre under the cut-off ends a run
+  assert.equal(r(1), 1); // one composite alone: its own length, so 1.5 cells is the limit
+  assert.equal(r(400), 250); // no farther than the widest spacing measured
+});
+
+test("no hole spacing: a fitted plane carries the shell no farther than the runs, nor past its own thinnest reach", () => {
+  const plane = { reachM: [120, 70, 20] };
+  assert.deepEqual([runReachM(15, plane, 10), runReachM(60, plane, 10), runReachM(60, plane, 25), runReachM(60, null, 10)], [15, 20, 37.5, 60]);
+});
+
 test("one hole: the shell filled the search, now it stays within the run, in the run and in the live preview", () => {
   const b = { xmin: 750, xmax: 1250, ymin: 1750, ymax: 2250, zmin: 150, zmax: 700 }, own = lone.filter((p) => p.value >= CUT);
   const g = estimateDenseGrid(lone, { bounds: b, cellSize: { dx: 10, dy: 10, dz: 10 }, method: "idw2", searchRadius: S, minSamples: 1, maxSamples: 16, minHoles: 1, maxBlocks: 1e6 });
@@ -120,6 +134,9 @@ test("wiring: the run, its window path and the preview take the limit; it is sai
   assert.match(runs, /is kept within \{r\} m of its composites at the cut-off\./);
   assert.match(runs, /reachMeasure\(points, numericCutoff, \{ spacingM: gsSampleSpacing, searchM: numericSearchRadius \}\)/);
   assert.match(runs, /no other hole inside the search, so it is kept within/);
+  assert.match(runs, /if \(pl && !gsBy\.spacingM\) return reachLib\.sphereReach\(pts, reachLib\.runReachM\(gsReach, pl, /);
+  assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /data-run-reach="">\{r > t \? tr\("No hole spacing: kept within/); // in the pane, by the volume
+  assert.match(runs, /if \(envBox\[bi\]\) return null;/); // Smooth is as it was
   assert.match(src("modules/viewer/useShellCutPreview.js"), /from: p\.from, to: p\.to \}/); // the preview's runs
   assert.match(src("lib/viewer/shellCut.worker.js"), /limitField\(field, d\.iso, field\.points/);
   assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /minHoles: numericMinHoles, closeShell: numericCloseShell, planeSearch: shellPlaneSearch,/);

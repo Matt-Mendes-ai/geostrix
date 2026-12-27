@@ -9,7 +9,7 @@
 // goes, and the shell ran on to the search radius (13 Mm³ round one 25 m intercept). It stays within the holes' usual run at the cut-off instead.
 // Pure; no three.js.
 import { sampleSpacing } from "../sampleSpacing.js";
-import { holeRuns, medianOf } from "./shellBodies.js";
+import { holeRuns } from "./shellBodies.js";
 export const REACH_MIN_CELLS = 1.5; // a composite's own node and its neighbours stay
 const EAST_NORTH_UP = { major: { x: 0, y: 1, z: 0 }, semiMajor: { x: 1, y: 0, z: 0 }, minor: { x: 0, y: 0, z: 1 } };
 
@@ -19,17 +19,30 @@ export const cellStep = (v) => (v >= 20 ? Math.floor(v / 5) * 5 : v >= 5 ? Math.
 // the untouched default cell against the hole spacing (m; none known: the default)
 export const defaultCellFor = (cellM, spacingM) => (spacingM > 0 && spacingM < cellM ? cellStep(spacingM) : cellM);
 
-// what the limit is measured by: the hole spacing, or the median run of composites at the cut-off down a hole when no other hole is inside the search
+export const RUN_REACH_MAX_M = 250; // sampleSpacing's farthest neighbour: runs never carry a shell farther than a measured spacing can
+// The usual run at the cut-off (m): the mean of the runs of consecutive composites at or above it, each weighted by its own length, so many 1 m runs
+// do not hide a thick one and one thick run does not set the size alone (25 m with twenty of 1 m: 14.3 m). A composite below the cut-off, or a gap,
+// ends a run; one composite alone gives its own length. The holes' own length: down the dip a run is longer than the zone is thick.
+export function usualRunM(points, cutoff) {
+  let s = 0, s2 = 0;
+  for (const L of holeRuns(points, NO_GRID, null, 0, cutoff).atRuns) { s += L; s2 += L * L; }
+  return s > 0 ? Math.min(RUN_REACH_MAX_M, s2 / s) : 0;
+}
+
+// what the limit is measured by: the hole spacing, or the usual run at the cut-off down a hole when no other hole is inside the search
 // (searchM; 0: no search limit). points: the placed composites, real metres, with hole_id, from, to; spacingM: sampleSpacing's median (none: 0)
 // -> { spacingM } | { runM }
 export function reachMeasure(points, cutoff, { spacingM = 0, searchM = 0 } = {}) {
   if (spacingM > 0 && (!(searchM > 0) || spacingM <= searchM || sampleSpacing(points, { maxM: searchM }))) return { spacingM };
-  return { runM: medianOf([holeRuns(points, NO_GRID, null, 0, cutoff).atRuns]) || 0 };
+  return { runM: usualRunM(points, cutoff) };
 }
 const NO_GRID = { origin: { x: 0, y: 0, z: 0 }, cellSize: { dx: 1, dy: 1, dz: 1 }, nx: 0, ny: 0, nz: 0 }; // the runs at the cut-off need no field
 
 // the limit in metres (0: no length known, no limit); cellM: the longest side of a real cell
 export const shellReachM = (lengthM, cellM) => (lengthM > 0 ? Math.max(lengthM, REACH_MIN_CELLS * cellM) : 0);
+
+// with no spacing, an area with a plane keeps no more than that length either: a sphere inside both (the plane's thinnest reach, never under 1.5 cells)
+export const runReachM = (reachM, plane, cellM) => (plane?.reachM ? Math.min(reachM, Math.max(plane.reachM[2], REACH_MIN_CELLS * cellM)) : reachM);
 
 // what reachCutField (shellPlane.js) takes for that limit round `points` (the grid's frame). warp: { basis, scales } of a structural trend's grid,
 // so the limit is the same number of real metres in every direction there too. -> { points, basis, scales, limM } | null

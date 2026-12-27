@@ -18067,5 +18067,7 @@
   "body level, blocks, folds, checks": "nível do corpo, blocos, dobras, testes",
   "range, holes": "faixa, furos",
   "Hidden holes": "Furos ocultos",
-  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": não há outro furo dentro da busca, por isso fica a no máximo {r} m dos seus compostos no teor de corte (trecho habitual ao longo do furo: {t} m)."
+  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": não há outro furo dentro da busca, por isso fica a no máximo {r} m dos seus compostos no teor de corte (trecho habitual ao longo do furo: {t} m).",
+  "No hole spacing: kept within {r} m of its grade, 1.5 cells (runs of {t} m in the holes).": "Sem espaçamento de furos: a no máximo {r} m do seu teor, 1,5 célula (trechos de {t} m nos furos).",
+  "No hole spacing: kept within {r} m of its grade, the length of the runs in the holes.": "Sem espaçamento de furos: a no máximo {r} m do seu teor, o comprimento dos trechos nos furos."
 }
