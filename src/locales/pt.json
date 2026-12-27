@@ -16885,7 +16885,7 @@
   "Close to today's field: mostly induced, so the susceptibility inversion is a fair model too.": "Perto do campo atual: principalmente induzida, então a inversão de suscetibilidade também é um modelo razoável.",
   "Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Your survey report's values win.": "Preenchido a partir do IGRF-14 para {date}: {total} nT, inclinação {inclination}°, declinação {declination}° (norte verdadeiro). Valem os valores do relatório do levantamento.",
   "Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.": "Alturas e terreno em datums diferentes deslocam toda altura de voo pela altura do geoide (aqui 15-20 m): compare com a altura do levantamento da contratada.",
-  "IGRF needs the survey's real location: set the project CRS in the status bar first.": "O IGRF precisa da localização real do levantamento: defina primeiro o SRC do projeto na barra de status.",
+  "IGRF needs the survey's real location: set the project CRS in the status bar.": "O IGRF precisa da localização real do levantamento: defina primeiro o SRC do projeto na barra de status.",
   "{v}% of the contrast is outside the mesh: deepen the model.": "{v}% do contraste está fora da malha: aumente a profundidade do modelo.",
   "{v}% of the contrast is in overlapping or very thin blocks.": "{v}% do contraste está em blocos sobrepostos ou muito finos.",
   "Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above the noise.": "Anomalia prevista sobre as {n} estações planeadas: {lo} a {hi} {unit} (pico a pico {pp} {unit}). Vale a pena se exceder claramente o ruído.",
@@ -18340,5 +18340,7 @@
   "Too small chases noise; too large smooths real bodies away.": "Pequeno demais persegue o ruído; grande demais suaviza corpos reais.",
   "One station per cell of this size, each a matrix row. Empty: every station.": "Uma estação por célula deste tamanho: cada uma custa uma linha da matriz. Vazio: todas as estações.",
   "0.5 = support at the depth the deepest readings sense. Each column ends at its deepest cell reaching this; below is extrapolated, not data.": "0,5 = suporte na profundidade que as leituras mais profundas alcançam. Cada coluna termina em sua célula mais profunda que atinge este valor; abaixo é extrapolado, não dados.",
-  "Uses the survey, field and mesh; no uncertainty or inversion.": "Usa o levantamento, o campo terrestre e a malha; sem incerteza nem inversão."
+  "Uses the survey, field and mesh; no uncertainty or inversion.": "Usa o levantamento, o campo terrestre e a malha; sem incerteza nem inversão.",
+  "IGRF-14 for {date} at {place} (survey centre)": "IGRF-14 para {date} em {place} (centro do levantamento)",
+  "entered": "digitada"
 }

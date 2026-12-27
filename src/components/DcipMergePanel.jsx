@@ -89,7 +89,7 @@ export default function DcipMergePanel() {
   return (
     <CardPane id="dcip-merge" label={tr("Merge lines into 3D")} message={msg ? { text: msg.text, level: msg.ok ? "info" : "error" } : null}
       steps={[{ key: "merge", label: tr("Merge"), head: false, body: card }]}
-      action={{ label: busy != null ? tr("Merging… {v}%", { v: Math.round(busy * 100) }) : tr("Merge {label} lines", { label: KINDS[kind].label.toLowerCase() }), onClick: run, disabled: busy != null, icon: <Play size={14} /> }}
+      action={{ label: busy != null ? tr("Merging… {v}%", { v: Math.round(busy * 100) }) : tr("Merge {label} lines", { label: tr(KINDS[kind].label).replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase()) }), onClick: run, disabled: busy != null, icon: <Play size={14} /> }}
       after={busy != null && <button type="button" className="gs-btn gs-btn--block" onClick={() => abortRef.current?.abort()}>{tr("Cancel")}</button>} />
   );
 }

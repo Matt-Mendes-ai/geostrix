@@ -2312,7 +2312,7 @@
   "Use {v} m": "Utiliser {v} m",
   "Merge block size": "Taille de bloc de la fusion",
   "Merging… {v}%": "Fusion… {v} %",
-  "Merge {label} lines": "Fusionner les lignes {label}",
+  "Merge {label} lines": "Fusionner les lignes de {label}",
   "Could not read {name}: {message}": "Impossible de lire {name} : {message}",
   ", with its last inverted section": ", avec sa dernière coupe inversée",
   " (reprojected EPSG:{epsg} → EPSG:{dst})": " (reprojeté EPSG:{epsg} → EPSG:{dst})",
@@ -16885,7 +16885,7 @@
   "Close to today's field: mostly induced, so the susceptibility inversion is a fair model too.": "Proche du champ actuel : surtout induite, donc l'inversion de susceptibilité est aussi un modèle acceptable.",
   "Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Your survey report's values win.": "Rempli depuis l'IGRF-14 pour {date} : {total} nT, inclinaison {inclination}°, déclinaison {declination}° (nord vrai). Les valeurs de votre rapport de levé priment.",
   "Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.": "Des hauteurs et un terrain sur des références différentes décalent chaque garde de la hauteur du géoïde (15-20 m ici) : comparez à la hauteur du levé de l'entrepreneur.",
-  "IGRF needs the survey's real location: set the project CRS in the status bar first.": "L'IGRF a besoin de l'emplacement réel du levé : définissez d'abord le SCR du projet dans la barre d'état.",
+  "IGRF needs the survey's real location: set the project CRS in the status bar.": "L'IGRF a besoin de l'emplacement réel du levé : définissez d'abord le SCR du projet dans la barre d'état.",
   "{v}% of the contrast is outside the mesh: deepen the model.": "{v} % du contraste est hors du maillage : augmentez la profondeur du modèle.",
   "{v}% of the contrast is in overlapping or very thin blocks.": "{v} % du contraste est dans des blocs superposés ou très minces.",
   "Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above the noise.": "Anomalie prédite sur les {n} stations planifiées : {lo} à {hi} {unit} (crête à crête {pp} {unit}). Le levé vaut la peine si elle dépasse nettement le bruit.",
@@ -18340,5 +18340,7 @@
   "Too small chases noise; too large smooths real bodies away.": "Trop petit suit le bruit ; trop grand lisse les corps réels.",
   "One station per cell of this size, each a matrix row. Empty: every station.": "Une station par cellule de cette taille : chacune coûte une ligne de matrice. Vide : toutes les stations.",
   "0.5 = support at the depth the deepest readings sense. Each column ends at its deepest cell reaching this; below is extrapolated, not data.": "0,5 = support à la profondeur atteinte par les lectures les plus profondes. Chaque colonne s'arrête à sa cellule la plus profonde qui atteint cette valeur ; dessous, c'est extrapolé, pas des données.",
-  "Uses the survey, field and mesh; no uncertainty or inversion.": "Utilise le levé, le champ terrestre et le maillage ; ni incertitude ni inversion."
+  "Uses the survey, field and mesh; no uncertainty or inversion.": "Utilise le levé, le champ terrestre et le maillage ; ni incertitude ni inversion.",
+  "IGRF-14 for {date} at {place} (survey centre)": "IGRF-14 pour le {date} à {place} (centre du levé)",
+  "entered": "saisie"
 }

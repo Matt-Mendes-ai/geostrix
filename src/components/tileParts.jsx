@@ -36,6 +36,12 @@ export function PickBox({ label, name = label, title, value, onChange, options, 
   );
 }
 
+// an ordinary list beside its name (a row of Fine-tune or Columns): the box shows the whole choice, on as many lines as it takes. A drop-down list alone cuts it (TASKS.csv #5779)
+export function RowPick({ value, children, ...list }) {
+  const all = React.Children.toArray(children), chosen = all.find((o) => o.props?.value === value) || all[0]; // [0]: as the list itself does for a value it does not hold
+  return <div className="tl-pick cp-pick"><span aria-hidden="true">{chosen?.props.children}</span><DownMark /><select value={value} {...list}>{children}</select></div>;
+}
+
 // a list in a box, with a grey word at its end that says more of what is chosen ("2 m composites", a volume)
 export const NotedBox = ({ note, children }) => <div className={`tl-box${note ? " tl-box--note" : ""}`} style={note ? { "--note": String(note).length } : undefined}>{children}{note && <i dir="auto">{note}</i>}</div>;
 

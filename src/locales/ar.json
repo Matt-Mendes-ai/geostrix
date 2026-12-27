@@ -16885,7 +16885,7 @@
   "Close to today's field: mostly induced, so the susceptibility inversion is a fair model too.": "قريب من مجال اليوم: المغنطة محرَّضة في معظمها، لذا فالنمذجة العكسية للقابلية المغناطيسية نموذج مقبول أيضًا.",
   "Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Your survey report's values win.": "مُلئت من IGRF-14 لتاريخ {date}: {total} nT، الميل {inclination}°، الانحراف {declination}° (الشمال الحقيقي). قيم تقرير المسح هي المعتمدة.",
   "Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.": "الارتفاعات والتضاريس على مرجعين مختلفين تزيح كل خلوص بارتفاع الجيويد (15-20 م هنا): قارن بارتفاع المسح لدى المقاول.",
-  "IGRF needs the survey's real location: set the project CRS in the status bar first.": "يحتاج IGRF إلى الموقع الحقيقي للمسح: حدِّد نظام إحداثيات المشروع في شريط الحالة أولًا.",
+  "IGRF needs the survey's real location: set the project CRS in the status bar.": "يحتاج IGRF إلى الموقع الحقيقي للمسح: حدِّد نظام إحداثيات المشروع في شريط الحالة أولًا.",
   "{v}% of the contrast is outside the mesh: deepen the model.": "{v}% من التباين خارج الشبكة: زد عمق النموذج.",
   "{v}% of the contrast is in overlapping or very thin blocks.": "{v}% من التباين في كتل متراكبة أو رقيقة جدًا.",
   "Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above the noise.": "الشذوذ المتنبأ فوق {n} محطة مخططة: من {lo} إلى {hi} {unit} (من القمة إلى القمة {pp} {unit}). يستحق المشي إن تجاوز الضجيج بوضوح.",
@@ -18340,5 +18340,7 @@
   "Too small chases noise; too large smooths real bodies away.": "صغير جدًا يلاحق الضجيج؛ وكبير جدًا يمحو الأجسام الحقيقية.",
   "One station per cell of this size, each a matrix row. Empty: every station.": "محطة واحدة لكل خلية بهذا الحجم: كل محطة تكلّف صفًا في المصفوفة. فارغ: كل المحطات.",
   "0.5 = support at the depth the deepest readings sense. Each column ends at its deepest cell reaching this; below is extrapolated, not data.": "0.5 = الدعم عند العمق الذي تستشعره أعمق القراءات. يتوقف كل عمود عند أعمق خلية تبلغ هذه القيمة؛ وما تحتها استقراء لا بيانات.",
-  "Uses the survey, field and mesh; no uncertainty or inversion.": "يستخدم المسح ومجال الأرض والشبكة؛ بلا عدم يقين أو نمذجة عكسية."
+  "Uses the survey, field and mesh; no uncertainty or inversion.": "يستخدم المسح ومجال الأرض والشبكة؛ بلا عدم يقين أو نمذجة عكسية.",
+  "IGRF-14 for {date} at {place} (survey centre)": "IGRF-14 لتاريخ {date} عند {place} (مركز المسح)",
+  "entered": "مُدخل"
 }
