@@ -32,7 +32,7 @@ test("the pane: blank means 8 blocks, said in the placeholder and the left-out l
   const p = fs.readFileSync("src/components/UndrilledZonesPane.jsx", "utf8");
   assert.match(p, /const MIN_ZONE_BLOCKS = 8;/);
   assert.match(p, /minZoneM3: minText === "" \? null : Number\(minText\) \|\| 0, minZoneBlocks: MIN_ZONE_BLOCKS/);
-  assert.match(p, /tr\("\{n\} blocks: \{v\}"/);
+  assert.match(p, /placeholder=\{minAuto \? Math\.round\(minAuto\)[^\n]*\n[^\n]*tr\("blank: \{n\} blocks"/ /* #5779: the volume in the box, the 8 beside it */);
   assert.match(p, /"\{n\} gaps under \{m\} \(\{v\}\) left out\."/);
   assert.match(p, /smallGapUnderM3: Math\.round\(r\.minZoneM3 \?\? 0\)/);
   assert.ok(p.indexOf("const autoCell = useMemo(") < p.indexOf("const minAuto = useMemo(")); // no temporal dead zone

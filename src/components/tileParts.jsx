@@ -36,6 +36,9 @@ export function PickBox({ label, name = label, title, value, onChange, options, 
   );
 }
 
+// a list in a box, with a grey word at its end that says more of what is chosen ("2 m composites", a volume)
+export const NotedBox = ({ note, children }) => <div className={`tl-box${note ? " tl-box--note" : ""}`} style={note ? { "--note": String(note).length } : undefined}>{children}{note && <i dir="auto">{note}</i>}</div>;
+
 // one of a few, each with its picture: options [[value, name, tooltip, picture, disabled]]
 export function PictureChoice({ label, options, value, onChange }) {
   return (
@@ -48,16 +51,17 @@ export function PictureChoice({ label, options, value, onChange }) {
 }
 
 // Square buttons in one row, a symbol over one word; when a word would not fit (220 px, Larger text, another language) they go on two rows, each as wide as its word: a word is never cut.
-// items: { id, Icon, label, title, onClick, on (what it opens is open), pressed (a mode, on or off), disabled }
+// items: { id, Icon, label, title, onClick, on (what it opens is open), pressed (a mode, on or off), disabled; options [[value, name]] with onPick: a list in place of onClick (#5779) }
 export function Squares({ items }) {
   const box = useRef(null), [narrow, setNarrow] = useState(false), all = items.filter(Boolean);
   useLayoutEffect(() => {
-    const el = box.current, fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 6; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
+    const el = box.current; if (!el) return;
+    const fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 6; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   });
   return (
     <div ref={box} className={narrow ? "sp-squares sp-squares--wrap" : "sp-squares"}>
-      {all.map(({ id, Icon, label, title = label, onClick, on, pressed, disabled }) => <button key={id} type="button" data-btn-own="" data-square={id} title={title} aria-label={title} aria-expanded={on} aria-pressed={pressed} disabled={disabled} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
+      {all.map(({ id, Icon, label, title = label, onClick, on, pressed, disabled, options, onPick }) => options ? <label key={id} data-square={id} title={title} data-off={disabled || undefined}><Icon size={20} strokeWidth={1.8} /><span>{label}</span><select value="" disabled={disabled} aria-label={title} onChange={(e) => e.target.value && onPick(e.target.value)}><option value="">{title}</option>{options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label> : <button key={id} type="button" data-btn-own="" data-square={id} title={title} aria-label={title} aria-expanded={on} aria-pressed={pressed} disabled={disabled} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
     </div>
   );
 }

@@ -21,6 +21,6 @@ test("a category as coloured blocks and a numeric log as bars, labelled with the
 
 test("the Atlas dialog offers the custom tracks and passes them with the strip log", () => {
   const m = readFileSync(new URL("../src/components/GenerateAtlasModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /aria-label=\{tr\("Custom layer track \{n\}", \{ n: k \+ 1 \}\)\}/);
+  assert.match(m, /<Tracks label=\{tr\("Other data"\)\} ids=\{st\.tracks\.custom\} names=\{customNames\}/); // #5779
   assert.match(m, /return \{ assays, assaySymbols: syms, elementUnits, customTracks,/);
 });

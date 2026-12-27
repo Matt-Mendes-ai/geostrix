@@ -19,7 +19,7 @@ test("(5) a horizontal reading is not turned to grid north: it has no direction"
 
 test("(1) one direction for an offline terrain; (2) the export where it is; (6) the drop that works", () => {
   const sm = rd("../src/components/SurfaceMappingPanel.jsx");
-  assert.ok(sm.includes("(make one in Maps > Terrain first)"));
+  assert.ok(rd("../src/components/SurfaceMappingParts.jsx").includes("(make one in Maps > Terrain first)")); // on the Terrain picture, #5779
   for (const f of ["../src/components/InterpretPane.jsx", "../src/components/UnitPolygonPane.jsx"]) {
     const s = rd(f);
     assert.ok(!s.includes("Show, hide, export or remove"), f);

@@ -199,19 +199,24 @@ function holdFocus(el) {
   setTimeout(again, 150);
 }
 const plain = (s) => noMarks(s).replace(/^\d+\.\s*/, "").replace(/\s+/g, " ").trim();
+// TASKS.csv #5779 — a door: a button that only shows another part of the same pane, marked data-find-door="its own part|a part further in" (labels on screen). Find presses it: for its own part it
+// stops there, for one further in it goes on looking
+const doorOf = (e) => (e.getAttribute("data-find-door") || "").split("|").filter(Boolean).map(plain);
 export function focusInner(label, root = typeof document !== "undefined" ? document : null) {
   const want = plain(tr(label));
   return new Promise((resolve) => {
-    let tries = 0;
+    let tries = 0; const passed = new Set();
     const look = () => {
-      const el = [...(root?.querySelectorAll('[role="tab"], [role="radio"], [role="group"], summary, button, h1, h2, h3, h4, [role="heading"]') || [])]
-        .find((e) => !e.closest(".ge-ribbon, .ge-toolbar") && plain(e.getAttribute("aria-label") || e.textContent) === want);
+      const all = [...(root?.querySelectorAll('[role="tab"], [role="radio"], [role="group"], summary, button, h1, h2, h3, h4, [role="heading"]') || [])].filter((e) => !e.closest(".ge-ribbon, .ge-toolbar"));
+      const el = all.find((e) => doorOf(e)[0] === want) || all.find((e) => plain(e.getAttribute("aria-label") || e.textContent) === want);
+      const via = el ? null : all.find((e) => !passed.has(e) && doorOf(e).includes(want));
+      if (via) { passed.add(via); via.click(); }
       if (el) {
         for (let d = el.parentElement?.closest?.("details:not([open])"); d; d = d.parentElement?.closest?.("details:not([open])")) d.open = true; // TASKS.csv #5779: a pane's choices, folded after a run
         el.scrollIntoView?.({ block: "nearest" });
         const role = el.getAttribute("role");
         if (role === "group") { const c = [...(el.querySelectorAll?.('[aria-pressed="true"], input, select') || [])].find((x) => !x.closest?.("details:not([open])")) /* #5779: not one inside a closed fold */ || el.querySelector("summary, button"); c?.focus?.(); holdFocus(c || el); return resolve(el); } // a named group of choices: the one in use
-        if (!el.disabled && (role === "tab" || (el.tagName === "SUMMARY" && !el.parentElement?.open))) el.click();
+        if (!el.disabled && (role === "tab" || doorOf(el)[0] === want || (el.tagName === "SUMMARY" && !el.parentElement?.open))) el.click();
         if (el.tagName === "BUTTON" || role === "tab" || role === "radio" || el.tagName === "SUMMARY") el.focus?.(); else { el.tabIndex = -1; el.focus?.(); }
         holdFocus(el);
         return resolve(el);

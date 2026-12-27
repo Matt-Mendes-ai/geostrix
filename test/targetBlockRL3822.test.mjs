@@ -39,6 +39,6 @@ test("wiring: the pane keeps the columns' RL and the tooltip says where the dept
   const e = read("../src/components/EvidenceOverlayPane.jsx");
   assert.match(e, /out\.cardCols = layers\.filter\(\(l\) => l\.kind === "voxel"\)/);
   assert.match(e, /targetElevation\(c, cardPts, grid, level, undefined, cardCols\)/);
-  assert.match(e, /zs\[k\]\?\.from === "column"/);
+  assert.match(e, /const z = zs\[k\];[^\n]*z\?\.from === "column"/);
   for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${l}.json`))["the centre of the highest block"], l);
 });

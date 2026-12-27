@@ -16,7 +16,7 @@ test("run labels: a model-making primary says Build + what (Implicit: Build surf
 
 test("folds: Details holds a result's notes (Undrilled zones), the step is Coverage; Pit design carries the conceptual line; the map step panes hide under Unit polygons / Interpret and the tab home has its Help links", () => {
   const u = read("src/components/UndrilledZonesPane.jsx"), d = read("src/components/PitDesignPane.jsx"), v = read("src/modules/ViewerModule.jsx"), m = read("src/components/SurfaceMappingPanel.jsx");
-  assert.match(u, /<MoreFold summary=\{tr\("Details"\)\} data-fine-tune="undrilled-notes">/);
+  assert.match(u, /<details open hidden=\{!details\}>.*data-undrilled-details=""/ /* #5779: the Details square */);
   assert.match(u, /key: "cover", label: tr\("Coverage"\)/);
   assert.match(d, /tr\("Conceptual: not a mine plan, a Reserve or a Resource\."\)/);
   assert.match(v, /<div hidden=\{!!interpretOpen\}>/);

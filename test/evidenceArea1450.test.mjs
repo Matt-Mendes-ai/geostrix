@@ -38,5 +38,5 @@ test("#1834 a 'model' area is the block models' box, offered when there is one",
   const g = evidenceGrid({ extent: evidenceExtent("model", parts), cellSize: 30 });
   assert.deepEqual([g.nx, g.ny], [67, 74]);
   const src = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
-  assert.ok(src.includes(`{extents.model && <option value="model">{tr("the block models' footprint")}</option>}`));
+  assert.ok(src.includes(`{extents.model && <option value="model">{cap(tr("the block models' footprint"))}</option>}`));
 });

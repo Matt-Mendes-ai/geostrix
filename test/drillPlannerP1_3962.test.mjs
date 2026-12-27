@@ -209,6 +209,9 @@ test("the panel loads with the pane (not at start), runs in a worker, keeps its 
   assert.match(panel, /runPlanner\(/);
   assert.doesNotMatch(panel, /from "\.\.\/lib\/drillPlanner\/holePrediction\.js"/, "the model's maths stay in the worker's chunk");
   assert.match(readFileSync(new URL("../src/lib/drillPlanner/drillPlannerClient.js", import.meta.url), "utf8"), /new Worker\(new URL\("\.\/drillPlanner\.worker\.js", import\.meta\.url\)/);
-  for (const w of ["not a resource estimate", "variogram only", "not a measurement"]) assert.ok(panel.toLowerCase().includes(w), w);
+  // #5779: the caution both halves show (its whole sentences are on the Help page: protectiveWarnings3899)
+  const caution = readFileSync(new URL("../src/components/PlannedHoleGradeRows.jsx", import.meta.url), "utf8");
+  assert.match(panel, /<Caution \/>\n?/); assert.ok(panel.toLowerCase().includes("not a resource estimate"));
+  for (const w of ["variogram only", "not measured"]) assert.ok(caution.toLowerCase().includes(w), w);
   assert.doesNotMatch(viewerWithSidebar(), /ProbableGrade|drillPlanner/);
 });

@@ -9,7 +9,7 @@ export default [
     // the two messages that stop a reader are cautions, the file types are one list, the rest of the messages are folded; a screenshot of a layer's controls waits for the screenshot field
     line: "Imports geology map layers, draped on the terrain and coloured by unit.",
     picture: { help: "lands", alt: "A geology map in the right coordinate system lands on the holes; a zone off, it lands far from them." }, // N3 (#3978): check where it lands
-    shot: { src: "geological-mapping/geology-map-layer.webp", alt: "The Geology map pane on the Mount Raymond sample: the Map units (CGM 71) layer's card open, with Colour by MAP_UNIT (ringed 1), its 15 units (ringed 2), Opacity, On terrain and Outlines, beside the map draped in the view." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
+    shot: { src: "geological-mapping/geology-map-layer.webp", alt: "The Geology map pane on the Mount Raymond sample: the Map units (CGM 71) layer's card open, with Colour by MAP_UNIT (ringed 1), its 15 units (ringed 2), Opacity, Lies on and Outlines, beside the map draped in the view." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["Nothing imported: check the File CRS.", "No unit colours: select the .dbf or .DAT too."],
     instead: [{ text: "Strike and dip", to: "Outcrop structures", page: "outcrop-structures" }],
     keys: ["Add map layer…", "Colour by"],
@@ -18,20 +18,20 @@ export default [
     when: "When a map needs the geology: unit polygons coloured by an attribute, under the holes.",
     needs: "A map layer, such as a zipped shapefile, in a known coordinate system. The Rouyn-Noranda sample's geology (316 polygons from SIGEOM) is already loaded.",
     result: "The layer listed under Map layers in StrixViewer, coloured by unit and draped on the terrain.",
-    more: "Each layer has its own card; press its name to open it. A logged project can also start from its own holes: Add map layer… > Subcrop from collars… maps each hole's first unit under its cover. Web map services (WMS / WFS) are under Maps > Web layers, claim outlines under Maps > Claims. To carry the map underground, press Model it on the ribbon (3D Modelling > Model from map).",
+    more: "Each layer has its own card; press its name to open it. A logged project can also start from its own holes: Add map layer… > Subcrop maps each hole's first unit under its cover. Web map services (WMS / WFS) are under Maps > Web layers, claim outlines under Maps > Claims. To carry the map underground, press Model it on the ribbon (3D Modelling > Model from map).",
     notFor: [],
     fields: [
       { name: "Add map layer…", gist: "select every part together", what: "From a file: select every part of a layer together.", more: "Files to select together: .shp with .dbf, .prj and .cpg (or the .zip); .TAB with .MAP, .ID and .DAT; .MIF with .MID; a .gpkg (each table is its own layer); .kml; .geojson; .gpx. Add a .qml to style the layer. Features far from the project's holes and samples are left out, and the message says how many." },
       { name: "File CRS", what: "The coordinate system of the files you add: the file's own, else the project's.", more: "A layer is reprojected into the project CRS. A wrong zone or datum shifts the map by hundreds of metres. Change it only when a shapefile has no .prj or a wrong one." },
       { name: "Choose what to import", what: "Shown when some tables do not belong on this map.", more: "Keep the ticks. Only the map layers for this area are ticked; reference grids, text labels, regional location maps and legends with no real position are not." },
-      { name: "On terrain", what: "Lays the layer on the terrain; off, it is flat at Elev.", more: "Keep it on whenever a terrain is loaded. The card's … menu > Elevation… has the other choices: one RL, or the file's own elevations." },
+      { name: "Lies on", what: "Terrain, or Flat at one elevation.", more: "Keep Terrain whenever one is loaded; with none, Collars is the surface through the collars. File's own shows when the file has elevations." },
       { name: "Opacity", what: "How see-through the layer is.", more: "A layer that covers the whole area (a property outline) starts nearly transparent with outlines on. Lower it to see holes, samples or another layer underneath." },
       { name: "Colour by", gist: "unit field", what: "The attribute the colours follow.", more: "Colour by the unit code your legend uses. One colour per value." },
       { name: "Outlines", what: "Draws polygon edges, so small units stay visible." },
       { name: "Width", what: "Thin, Normal, Thick or Heavier, for a line layer such as incrop lines.", more: "Kept with the layer and used on Layout. Lines in the 3D view stay one pixel wide." },
-      { name: "Incrop lines", what: "Made by Strat. stack; export them from the layer's card as Shapefile, GeoPackage, DXF, KML or GeoJSON." },
+      { name: "Incrop lines", what: "Made by Strat. stack; Export on the layer's card writes Shapefile, GeoPackage, DXF, KML or GeoJSON." },
       { name: "15 units", gist: "opens the list", what: "The layer's values with their counts; tick to show, swatch to recolour. Above them, .qml applies a QGIS Categorized style.", more: "A .qml picked with the layer does the same. A number field has Graduated classes there; units named for an age take Time-scale colours." },
-      { name: "Show / hide, remove", what: "The eye shows or hides the layer; its … menu zooms the plan to it or removes it." },
+      { name: "Show / hide, remove", what: "The eye shows or hides the layer. Zoom to frames it on the Maps plan; Remove asks first." },
     ],
     warnings: [
       { says: "geology.shp: none of its 412 features comes within reach of the project's holes and samples, so nothing was imported (check its CRS if it should).", do: "If it should overlap, set File CRS and add it again.", more: "Every feature lies far from the project's data, so the layer was left out." },

@@ -98,8 +98,11 @@ test("the planned-hole pane says why; typing a hole stays, solving and the check
 
 test("every other route to a planned hole is shut too", () => {
   const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
-  for (const f of ["components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/DesignLinesPane.jsx", "components/EvidenceOverlayPane.jsx",
-    "components/UndrilledZonesPane.jsx", "components/DrillProgramSection.jsx"]) assert.match(read(f), /metresBlock\(\)/, f);
+  for (const f of ["components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/DesignLinesPane.jsx",
+    "components/TargetRows.jsx", "components/DrillProgramSection.jsx"]) assert.match(read(f), /metresBlock\(\)/, f);
+  // #5779: the rows of Evidence overlay and Undrilled zones share one button, shut by the same rule, and have no other way to a planned hole
+  assert.match(read("components/TargetRows.jsx"), /disabled=\{!!no\} title=\{no \|\|/);
+  for (const f of ["components/EvidenceOverlayPane.jsx", "components/UndrilledZonesPane.jsx"]) { const calls = read(f).match(/[^\n]*onPlanTo\([^\n]*/g) || []; assert.ok(calls.length > 0 && calls.every((l) => l.includes("<PlanButton")), f); }
   assert.match(read("modules/ViewerModule.jsx").replace(/\r\n/g, "\n"), /const exportPiercePoints = useCallback\(async \(\) => \{\n\s*if \(metresBlock\(\)\)/);
 });
 

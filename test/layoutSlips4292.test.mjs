@@ -24,7 +24,7 @@ test("#4292 (4) (8) (9) (10) (11) the words and the room", () => {
   assert.match(m, /sl\.total && sl\.start \+ 1 === sl\.end \? tr\("Row \{a\} of \{n\}", \{ a: sl\.end, n: sl\.total \}\)/);
   assert.match(m, /tr\("No map here: the starter scale bar and north arrow were removed \(Undo restores them\)\."\)/);
   assert.ok(!m.includes("This sheet holds no map"));
-  assert.match(m, /flexWrap: "wrap" \/\* #4292 \(10\)[^\n]*\n\s*<label style=\{\{ fontSize: "var\(--font-size-base\)", color: "var\(--color-text-secondary\)", flex: "1 1 9em" \}\}>\{tr\("Typeface"\)\}/);
+  assert.match(read("../src/styles/app.css"), /\.tl-font, \.tl-type \{ display: flex; flex-wrap: wrap;/); // (10) the typeface list and its button wrap
   for (const need of ["Needs collars", "Needs a section", "Needs a strip log", "Needs a table"]) {
     assert.ok(m.includes(`need: "${need}"`), need);
     for (const lg of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lg}.json`))[need], `${lg}: ${need}`);

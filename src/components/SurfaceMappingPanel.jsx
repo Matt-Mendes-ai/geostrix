@@ -12,7 +12,7 @@ import { lonLatColumns } from "../lib/lonLat.js";
 import AzimuthRefPicker from "./AzimuthRefPicker.jsx"; // TASKS.csv #547
 import { bearingsToGrid, northRefText, loadIgrf } from "../lib/azimuthRef.js";
 import Papa from "papaparse";
-import { Eye, EyeOff, Trash2, ChevronDown, ChevronRight, Palette } from "./icons.js";
+import { Eye, EyeOff, Trash2, ChevronDown, ChevronRight, Palette, Download, FolderOpen } from "./icons.js";
 import { requestPlanZoom } from "../lib/planZoom.js"; // TASKS.csv #2793
 import { useStore } from "../lib/store.jsx";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #4070 part 5 — the tab home's "?"
@@ -30,7 +30,6 @@ import { uniqueLayerName } from "../lib/interpretation.js"; // TASKS.csv #2573
 import { defaultDiscSize, discSizeMax } from "../lib/outcropDiscSize.js"; // TASKS.csv #2412
 import { SYMBOLS, FAMILIES, familyFor, projectSymbolChoices, symbolSvg, typeKey } from "../lib/structureSymbols.js"; // TASKS.csv #3066
 
-import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { featureCountText } from "../lib/featureCount.js"; // TASKS.csv #1116
@@ -49,7 +48,6 @@ import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { readGeoPackageNear, GPKG_IN_PLACE_BYTES } from "../lib/gpkgInPlace.js"; // TASKS.csv #1716
 import { canReadGpkgInPlace, tabSiblingShapefile } from "../lib/desktop.js"; // tabSiblingShapefile: #1349
 import CoveringLayers from "./CoveringLayers.jsx"; // TASKS.csv #1823
-import MoreFold from "./MoreFold.jsx";
 import { MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5779
 import { graduatedStyle, graduatedCategories, parseBreaks, isMostlyNumeric } from "../lib/mapGraduated.js"; // TASKS.csv #1600
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
@@ -58,11 +56,14 @@ import { structureIconSet, lineScaleOf } from "../lib/structureKmzIcons.js"; // 
 import { mineGridOf, mineSourceOf, isMineSource, mineChoiceToProject, mineSourceSentence, mineBearingToProject } from "../lib/mineGrid.js"; // mineBearingToProject: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2684
 import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2265
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
+import { flatLevel } from "../lib/mapFlatLevel.js";
 import { structureGroundCounts, surfaceFlatElevation, noTerrainGround } from "../lib/viewer/surfacePlacement.js"; import { terrainGroundAt } from "../lib/viewer/geomath.js"; import { mapLayerOnCollars } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #2485 (2); surfaceFlatElevation: #2753; noTerrainGround, mapLayerOnCollars: #3368
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import LineWidthSelect from "./LineWidthSelect.jsx"; // TASKS.csv #5230
-import LayerExportSelect from "./LayerExportSelect.jsx"; // TASKS.csv #5246
+import { exportLayer } from "./LayerExportSelect.jsx"; // TASKS.csv #5246
+import { Squares, StepBox, UnitBox } from "./tileParts.jsx"; // TASKS.csv #5853 / #5779 — style A
+import { LayerMark, LiesOn, LineWidthPictures, ExportFormats, OutlineIcon, ZoomToIcon, DrillIcon } from "./SurfaceMappingParts.jsx";
+import AdvancedFold from "./AdvancedFold.jsx";
 import { INCROP_TOOL } from "../lib/incropLines.js";
 import { noticeLevel, noticeText } from "../lib/notices.js";
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5285
@@ -101,7 +102,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   const [structMsg, setStructMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [openLegend, setOpenLegend] = useState({});
-  const [openMap, setOpenMap] = useState(undefined), [openElev, setOpenElev] = useState({}), [adding, setAdding] = useState(null), [subcropAsked, setSubcropAsked] = useState(false); // TASKS.csv #5779 — the open map card (undefined: the first), its elevation choices, the gold button's choices ("map" | "structs")
+  const [openMap, setOpenMap] = useState(undefined), [exporting, setExporting] = useState(null), [adding, setAdding] = useState(null), [subcropAsked, setSubcropAsked] = useState(false); // TASKS.csv #5779 — the open map card (undefined: the first), the layer whose export formats are open, the gold button's choices ("map" | "structs")
   const [pendingStruct, setPendingStruct] = useState(null); // { name, rows, headers, cols }
   // TASKS.csv #2970 — a map unit named like a logged code takes the logs' colour (at import, and whenever 'Colour by' returns to the field)
   const logSpell = useMemo(() => loggedCodeSpellings(layers.litho), [layers.litho]);
@@ -691,8 +692,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   }, [pendingStruct?.rows, pendingStruct?.cols, pendingStruct?.typed, project?.structureCodeClasses]);
   const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 7 };
   const lbl = { color: "var(--color-text-faint)", width: 94, flexShrink: 0 };
-  const msgBox = (m) => m && (
-    <div style={{ marginTop: 8, padding: "8px 10px", background: m.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${m.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: m.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>{m.text}{m.more && <details data-more-fold="" style={{ marginTop: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line" }}>{m.more}</div></details>}</div>
+  const msgBox = (m, card) => m && ( // card: on a grey panel, a white one when nothing is wrong
+    <div className={card && m.ok ? "tl-card" : undefined} style={card && m.ok ? { display: "block", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 } : { marginTop: card ? 0 : 8, padding: "8px 10px", background: m.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${m.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: m.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>{m.text}{m.more && <details data-more-fold="" style={{ marginTop: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line" }}>{m.more}</div></details>}</div>
   );
   const select = { ...numInput, flex: 1, minWidth: 0 };
 
@@ -712,19 +713,19 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
   const eye = (on, set, name) => <button data-btn-own="" type="button" className="gs-card-icon" aria-pressed={on} aria-label={tr("Show {name}", { name })} title={on ? tr("Hide") : tr("Show")} onClick={set} style={{ flexShrink: 0, minWidth: 18, ...(on ? { color: "var(--color-accent)" } : null) }}>{on ? <Eye size={15} /> : <EyeOff size={15} />}</button>;
   const chip = (on, set, name, more = {}) => <button data-btn-own="" type="button" className="gs-chip" aria-pressed={on} onClick={() => set(!on)} {...more}>{name}</button>;
-  const swatches = (l, max) => <span style={{ display: "flex", gap: 2, marginInlineStart: "auto", overflow: "hidden" }}>{l.categories.slice(0, max).map((c) => <span key={String(c.value)} style={{ width: 9, height: 9, borderRadius: 2, background: c.color, opacity: c.visible === false ? 0.25 : 1, flexShrink: 0 }} />)}</span>;
-  const shutMenu = (e) => { const d = e.currentTarget.closest("details"); if (d) d.open = false; };
+  const swatches = (l) => <span style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 2, maxHeight: 20, overflow: "hidden" }}>{l.categories.slice(0, 40).map((c) => <span key={String(c.value)} style={{ width: 8, height: 9, borderRadius: 2, background: c.color, opacity: c.visible === false ? 0.25 : 1 }} />)}</span>;
   const canSubcrop = collars.length > 0 && (layers.litho || []).length > 0;
   const fileCrs = !mapSourceEpsg ? tr("from the file") : isMineSource(mapSourceEpsg) ? tr("mine grid") : crsName(mapSourceEpsg) || `EPSG:${mapSourceEpsg}`;
   const chooseMap = () => { setAdding(null); mapInput.current.click(); };
   const chooseStruct = () => { setAdding(null); structInput.current.click(); };
 
-  // one map layer: a line when closed, everything about it when open
+  // one map layer, style A (#5779): a row when closed, a white card in a gold line when open. What the "..." menu held is in view as squares
   const mapCard = (l) => {
-    const open = l.id === shownMap, legendOpen = !!openLegend[l.id], elevAsked = !!openElev[l.id];
+    const open = l.id === shownMap, legendOpen = !!openLegend[l.id], shown = l.visible !== false;
     const draped = l.drapeMode === "terrain" && !!terrain, onCollars = mapLayerOnCollars(l, terrain, ground);
-    const flatOffered = draped || (l.drapeMode !== "file" && (!!terrain || onCollars || (l.drapeMode === "flat" && mapLayerOnCollars({ ...l, drapeMode: "terrain" }, terrain, ground))));
-    const elevShown = elevAsked || l.drapeMode === "file" || l.drapeMode === "flat" || (!terrain && !onCollars);
+    const under = terrain ? "terrain" : mapLayerOnCollars({ ...l, drapeMode: "terrain" }, terrain, ground) ? "collars" : null; // TASKS.csv #3368 — with no terrain, the surface through the collars
+    const lies = l.drapeMode === "file" ? "file" : draped || onCollars ? "terrain" : "flat";
+    const canExport = l.provenance?.tool === INCROP_TOOL || !!(l.subcropFromCollars || l.subcropOutlines); // made here, so there is no file of it yet
     const count = featureCountText(l.features.length, l.geomType); /* #1448 — was '710 polygon' */
     const warned = /⚠|no CRS|could not|matches no CRS|damaged/.test(l.crsNote || ""); // the note is the count's tooltip; one that asks for a look stays in view
     const styled = l.fields.length > 0 && (<>
@@ -732,38 +733,20 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       {!l.styleBreaks?.length && l.styleField && isMostlyNumeric(l.features, l.styleField) && <button onClick={() => changeStyleField(l, l.styleField, true)} className="gs-btn gs-btn--sm">{tr("Graduated classes")}</button> /* #1600; #4261 — also a field with a few text cells or under 13 values */}
     </>);
     return (
-      <div key={l.id} className="gs-survey-card" style={cardBox} data-map-card={open ? "open" : ""}>
-        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-          {!open && eye(l.visible !== false, () => updateMapLayer(l.id, { visible: l.visible === false }), l.name)}
-          <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setOpenMap(open ? null : l.id)} aria-expanded={open} title={`${l.name}\n${l.crsNote || ""}`} style={{ flex: 1, minWidth: 0, cursor: "pointer", fontWeight: 600, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><bdi>{l.name}</bdi></div>
-          {!open && <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", flexShrink: 0 }}>{count}</span>}
-          {open && eye(l.visible !== false, () => updateMapLayer(l.id, { visible: l.visible === false }), l.name)}
-          <MoreMenu down fit title={tr("More for \"{name}\"", { name: l.name })}>
-            {Array.isArray(l.bbox) && l.bbox.every(Number.isFinite) && <button type="button" className="gs-btn gs-btn--sm" aria-label={tr("Zoom the plan to \"{name}\"", { name: l.name })} onClick={() => { goToModule("maps"); requestPlanZoom(l.bbox); }}>{tr("Zoom to")}</button> /* TASKS.csv #2793 — as Maps' raster / boundary / claim cards (#2657) */}
-            <button type="button" className="gs-btn gs-btn--sm" aria-expanded={elevShown} onClick={(e) => { shutMenu(e); setOpenMap(l.id); setOpenElev((p) => ({ ...p, [l.id]: !elevAsked })); }}>{tr("Elevation…")}</button>
-            {l.provenance?.tool === INCROP_TOOL && <LayerExportSelect layer={l} project={project} setNotices={(fn) => { const n = fn([]).pop(); if (n) setMapMsg({ ok: noticeLevel(n) !== "error", text: noticeText(n) }); }} />}{/* #5246 — the right-click export of StrixViewer > Map layers, here */}
-            <button type="button" className="gs-btn gs-btn--sm" aria-label={tr("Remove map layer \"{name}\"", { name: l.name })} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: l.name }))) removeMapLayer(l.id); }}><Trash2 size={12} />{" "}{tr("Remove")}</button>
-          </MoreMenu>
+      <div key={l.id} data-map-card={open ? "open" : ""}>
+        <div className={`sp-row${open ? " sp-row--open" : ""}`}>
+          <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={`${l.name}\n${l.crsNote || ""}`} onClick={() => setOpenMap(open ? null : l.id)}><LayerMark layer={l} />
+            <span className="sp-two"><span dir="auto">{l.name}</span><small>{count}{open && l.sourceEpsg && crsName(l.sourceEpsg) ? <> · <bdi>{crsName(l.sourceEpsg)}</bdi></> : null}</small></span></button>
+          <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={shown} aria-label={tr("Show {name}", { name: l.name })} title={shown ? tr("Hide") : tr("Show")} onClick={() => updateMapLayer(l.id, { visible: !shown })}>{shown ? <Eye size={15} /> : <EyeOff size={15} />}</button>
+          <span className="sp-row-more" aria-hidden="true" onClick={() => setOpenMap(open ? null : l.id)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
         </div>
-        {open && <div style={small} title={l.crsNote || undefined}>{count}{l.sourceEpsg && crsName(l.sourceEpsg) ? <> · <bdi>{crsName(l.sourceEpsg)}</bdi></> : null}</div>}
-        {!open && l.categories?.length > 0 && <div style={{ display: "flex", marginTop: 4 }}>{swatches(l, 14)}</div>}
-        {roundedDegrees(l) && <div role="status" style={{ ...row, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Rounded when saved: import again.")}</div>}
-        {open && warned && <div style={{ ...small, marginTop: 6 }}>{l.crsNote}</div>}
-        {open && (<>
-          {l.fields.length > 0 && (
-            <div style={row}>
-              <span style={cardLbl}>{tr("Colour by")}</span>
-              <select value={l.styleField || ""} onChange={(e) => changeStyleField(l, e.target.value)} aria-label={tr("Colour by")} style={{ ...select, minHeight: 30 }}>
-                {l.fields.map((f) => <option key={f} value={f}>{f}</option>)}
-              </select>
-            </div>
-          )}
-          {l.categories?.length > 0 ? (<>
-            <div role="button" tabIndex={0} onKeyDown={activateOnKey} aria-expanded={legendOpen} onClick={() => setOpenLegend((p) => ({ ...p, [l.id]: !legendOpen }))} style={{ ...row, cursor: "pointer", color: "var(--color-link)" }}>
-              {legendOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} className="sp-flip" />}
-              <span style={{ whiteSpace: "nowrap" }}>{classCountText(l)}</span>
-              {!legendOpen && swatches(l, 14)}
-            </div>
+        {roundedDegrees(l) && <div role="status" style={{ padding: "2px 11px 6px", fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Rounded when saved: import again.")}</div>}
+        {open && (<div className="sp-card sp-stack">
+          {warned && <div style={small}>{l.crsNote}</div>}
+          {l.fields.length > 0 && <label className="tl-field"><span>{tr("Colour by")}</span><div className="tl-box"><select value={l.styleField || ""} onChange={(e) => changeStyleField(l, e.target.value)} aria-label={tr("Colour by")}>{l.fields.map((f) => <option key={f} value={f}>{f}</option>)}</select></div></label>}
+          <div className="sp-kv" style={{ margin: 0 }}><span>{tr("Opacity")}</span><input type="range" min={0.05} max={1} step={0.05} value={l.opacity ?? 0.6} onChange={(e) => updateMapLayer(l.id, { opacity: Number(e.target.value) })} aria-label={tr("Opacity")} style={{ flex: 1, minWidth: 0 }} /><b dir="ltr">{Math.round((l.opacity ?? 0.6) * 100)}%</b></div>
+          {l.categories?.length > 0 ? (<div>
+            <button type="button" data-btn-own="" className="sp-line" aria-expanded={legendOpen} onClick={() => setOpenLegend((p) => ({ ...p, [l.id]: !legendOpen }))} style={{ gap: 8, minHeight: 26, padding: "4px 0" }}><b style={{ whiteSpace: "nowrap" }}>{classCountText(l)}</b>{!legendOpen && swatches(l)}{legendOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</button>
             {legendOpen && (
               <div style={{ marginTop: 5, display: "flex", flexDirection: "column", gap: 3 }}>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 4 }}>{styled}
@@ -800,36 +783,21 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
                     ))}
               </div>
             )}
-          </>) : styled ? <div style={{ ...row, flexWrap: "wrap" }}>{styled}</div> : null}
-          <div style={row}>
-            <span style={cardLbl}>{tr("Opacity")}</span>
-            <input type="range" min={0.05} max={1} step={0.05} value={l.opacity ?? 0.6} onChange={(e) => updateMapLayer(l.id, { opacity: Number(e.target.value) })} aria-label={tr("Opacity")} style={{ flex: 1, minWidth: 0 }} />
-            <span style={{ width: 38, textAlign: "end" }}>{Math.round((l.opacity ?? 0.6) * 100)}%</span>
-          </div>
-          {l.geomType === "polyline" && <LineWidthSelect value={l.lineWidth} onChange={(lineWidth) => updateMapLayer(l.id, { lineWidth })} />}{/* #5230 */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 9 }}>
-            {chip(draped, (on) => updateMapLayer(l.id, { drapeMode: on ? "terrain" : "flat" }), tr("On terrain"), { disabled: !terrain, title: terrain ? undefined : tr("Drape on terrain{v}", { v: tr(" (make one in Maps > Terrain first)") }) /* #1606 / #1824 */ })}
-            {l.geomType === "polygon" && chip(l.showOutlines !== false, (on) => updateMapLayer(l.id, { showOutlines: on }), tr("Outlines"))}
-          </div>
-          {/* TASKS.csv #3368 — with no terrain the layer lies on the surface through the collars, as the interpretation lines; or flat at Elev. */}
-          {onCollars && <div style={{ ...small, marginTop: 7 }}>{tr("No terrain: draped on the surface through the collar elevations, as the interpretation lines are.")}</div>}
-          {elevShown && (<div data-map-elevation="">
-            {l.hasZ && ( /* TASKS.csv #1601 - a polygon: outlines only (a drape is a flat picture) */
-              <label style={{ ...row, cursor: "pointer" }}>
-                <input type="checkbox" checked={l.drapeMode === "file"} onChange={(e) => updateMapLayer(l.id, { drapeMode: e.target.checked ? "file" : "flat" })} />
-                <span>{l.geomType === "polygon" ? tr("Outlines at the file's own elevations") : tr("At the file's own elevations")}</span>
-              </label>
-            )}
-            {flatOffered && <label style={{ ...row, cursor: "pointer" }}><input type="checkbox" checked={l.drapeMode === "flat"} onChange={(e) => updateMapLayer(l.id, { drapeMode: e.target.checked ? "flat" : "terrain" })} /><span>{tr("Flat at one RL instead")}</span></label>}
-            {!draped && l.drapeMode !== "file" && !onCollars && (
-              <div style={row}>
-                <span style={cardLbl}>{tr("Elev.")}</span>
-                <NumberInput value={Math.round(l.elevation || 0)} onChange={(v) => updateMapLayer(l.id, { elevation: v })} style={numInput} aria-label={tr("Elev.")} />
-              </div>
-            )}
-          </div>)}
+          </div>) : styled ? <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{styled}</div> : null}
+          {l.geomType === "polyline" && <LineWidthPictures value={l.lineWidth} onChange={(lineWidth) => updateMapLayer(l.id, { lineWidth })} />}{/* #5230 */}
+          <LiesOn value={lies} ground={under} fileZ={!!l.hasZ || lies === "file"} polygon={l.geomType === "polygon"} onChange={(drapeMode) => updateMapLayer(l.id, drapeMode === "flat" ? { drapeMode, elevation: flatLevel(l, terrain && ((x, y) => terrainGroundAt(terrain, x, y)), ground) } : { drapeMode })} />
+          {/* TASKS.csv #3368 — with no terrain the layer lies on the surface through the collars, as the interpretation lines */}
+          {onCollars && <div style={small}>{tr("No terrain: draped on the surface through the collar elevations, as the interpretation lines are.")}</div>}
+          {lies === "flat" && <StepBox label={tr("Elevation (m)")} min={-Infinity} value={Math.round(l.elevation || 0)} onChange={(v) => updateMapLayer(l.id, { elevation: v })} />}
+          <Squares items={[
+            l.geomType === "polygon" && { id: "outlines", Icon: OutlineIcon, label: tr("Outlines"), pressed: l.showOutlines !== false, onClick: () => updateMapLayer(l.id, { showOutlines: l.showOutlines === false }) },
+            Array.isArray(l.bbox) && l.bbox.every(Number.isFinite) && { id: "zoom", Icon: ZoomToIcon, label: tr("Zoom to"), title: tr("Zoom the plan to \"{name}\"", { name: l.name }), onClick: () => { goToModule("maps"); requestPlanZoom(l.bbox); } }, // TASKS.csv #2793 — as Maps' raster / boundary / claim cards (#2657)
+            canExport && { id: "export", Icon: Download, label: tr("Export"), on: exporting === l.id, onClick: () => setExporting((e) => (e === l.id ? null : l.id)) }, // #5246 — the right-click export of StrixViewer > Map layers, here
+            { id: "remove", Icon: Trash2, label: tr("Remove"), title: tr("Remove map layer \"{name}\"", { name: l.name }), onClick: async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: l.name }))) removeMapLayer(l.id); } },
+          ]} />
+          {exporting === l.id && canExport && <ExportFormats run={(format) => exportLayer({ layer: l, project, setNotices: (fn) => { const n = fn([]).pop(); if (n) setMapMsg({ ok: noticeLevel(n) !== "error", text: noticeText(n) }); } }, format)} />}
           {subcropCard && l.name === subcropCard.name && subcropPart(l)}
-        </>)}
+        </div>)}
       </div>
     );
   };
@@ -931,36 +899,32 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         onChange={(e) => { importMaps(e.target.files); e.target.value = ""; }} />
       <input ref={qmlInput} type="file" accept=".qml" style={{ display: "none" }}
         onChange={(e) => { applyQmlToLayer(e.target.files[0]); e.target.value = ""; }} />
-      <div className="gs-steps" data-step-pane="geomap" data-column="" style={stack}>
+      <div className="gs-steps" data-step-pane="geomap" data-column="" data-tiles="" style={{ ...stack, gap: 7 }}>
         {/* TASKS.csv #4261 (#4256 (10)) — what a project with no map file can do instead */}
         {!mapLayers.length && <div style={small}>{tr("No map file? Try Maps > Geology.")}</div>}
         {mapLayers.map(mapCard)}
         <button type="button" className={`gs-btn gs-btn--block${part || !pendingNow ? " gs-btn--primary" : ""}`} /* both parts on one screen (no tool picked): one gold button, not two */ style={gold} disabled={busy} aria-expanded={collars.length ? adding === "map" : undefined} onClick={() => (collars.length ? setAdding((a) => (a === "map" ? null : "map")) : chooseMap())} title={tr("Formats: GeoPackage, shapefile (.zip / .shp), MapInfo .tab / .mif, .gpx, .geojson, .kml")}>{busy ? tr("Importing…") : tr("Add map layer…")}</button>
         {adding === "map" && (
-          <div className="gs-survey-card" style={{ ...cardBox, display: "flex", flexDirection: "column", gap: 7 }} data-add-choices="">
-            <button type="button" className="gs-btn gs-btn--block" style={choice} onClick={chooseMap}>{tr("From a file…")}</button>
-            {/* TASKS.csv #1719 (review #1645, Copley) — the collars' top-of-hole lithology as a starting map */}
-            <button type="button" className="gs-btn gs-btn--block" style={choice} disabled={!canSubcrop} aria-expanded={canSubcrop && subcropAsked} onClick={() => setSubcropAsked((v) => !v)} title={tr("A point layer: each hole's first logged unit under its cover, coloured like the logs, with the hole and the depth of cover as attributes.")}>{tr("Subcrop from collars…")}</button>
+          <div className="tl-card" data-add-choices="">
+            {/* Subcrop: TASKS.csv #1719 (review #1645, Copley) — the collars' top-of-hole lithology as a starting map */}
+            <Squares items={[{ id: "file", Icon: FolderOpen, label: tr("From a file"), onClick: chooseMap },
+              { id: "subcrop", Icon: DrillIcon, label: tr("Subcrop"), title: tr("A point layer: each hole's first logged unit under its cover, coloured like the logs, with the hole and the depth of cover as attributes."), disabled: !canSubcrop, pressed: canSubcrop && subcropAsked, onClick: () => setSubcropAsked((v) => !v) }]} />
             {!canSubcrop && <div style={small}>{tr("Subcrop needs a lithology log.")}</div>}
             {canSubcrop && subcropAsked && (<>{/* TASKS.csv #2956 — or the unit at a depth down each hole */}
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)" }}>
-                <span>{tr("Unit at")}</span>
-                <NumberInput allowEmpty min={0} value={subDepth === "" ? null : subDepth} onChange={(v) => setSubDepth(v == null ? "" : String(v))} placeholder={tr("under cover")} aria-label={tr("Depth below the collar for the subcrop, m (blank: the first unit under the cover)")} style={{ ...numInput, width: 90 }} />
-                <span>{tr("m down each hole")}</span>
-              </div>
-              <button type="button" className="gs-btn gs-btn--block" style={gold} onClick={() => { setAdding(null); makeSubcrop(); }}>{tr("Make the subcrop")}</button>
+              <UnitBox label={tr("Unit at depth (m)")} aria-label={tr("Depth below the collar for the subcrop, m (blank: the first unit under the cover)")} min={0} value={subDepth === "" ? null : subDepth} onChange={(v) => setSubDepth(v == null ? "" : String(v))} placeholder={tr("under cover")} />
+              <button type="button" className="gs-btn gs-btn--block" style={{ ...gold, minHeight: 36 }} onClick={() => { setAdding(null); makeSubcrop(); }}>{tr("Make the subcrop")}</button>
             </>)}
           </div>
         )}
-        <MoreFold data-fine-tune="geomap" style={{ marginBottom: 0 }} summary={tr("File CRS: {v}", { v: fileCrs })}>{/* #5285 / #5779 — closed, the line says the CRS in use */}
-      <SourceCrsField
+        <AdvancedFold data-fine-tune="geomap" style={{ marginBottom: 0 }} summary={tr("File CRS")} note={fileCrs}>{/* #5285 / #5779 — closed, the line says the CRS in use */}
+      <SourceCrsField line /* #5779: the whole sentence, on as many lines as it takes */
         value={mapSourceEpsg} onChange={(c) => setMapSourceEpsg(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project) /* #2684 */}
         defaultText={project?.crsSet === false ? tr("From the file (.prj / GeoPackage), else the project CRS (not chosen yet)") /* #2262 */ : tr("From the file (.prj / GeoPackage), else the project CRS ({v})", { v: crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) })}
         title={tr("Leave it on the file's own CRS. Change it when a shapefile has no .prj or a wrong one.")}
       />
-        </MoreFold>
-        {msgBox(mapMsg)}
-        {part === "maps" && <CoveringLayers />}{/* TASKS.csv #1823 — in the Geology map pane; the tab's home has 'On the map' (#1597) */}
+        </AdvancedFold>
+        {msgBox(mapMsg, true)}
+        {part === "maps" && <CoveringLayers card />}{/* TASKS.csv #1823 — in the Geology map pane; the tab's home has 'On the map' (#1597) */}
       </div>
       </>)}
       {part !== "maps" && (<>
