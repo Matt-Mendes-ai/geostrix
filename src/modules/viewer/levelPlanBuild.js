@@ -118,8 +118,8 @@ export function* planBuild(ctx, rl, half, { holesOnly = false } = {}) {
   const voxelSlices = [];
   (ctx.voxelModels || []).forEach((model) => {
     if (!model.cells?.length || model.visible === false) return;
-    const rects = voxelPlanRects(model.cells.filter((c) => ctx.voxelCellShown(model, c)), rl).map((r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, color: ctx.colorForVoxelValue(model, r.value, r.cell), ...(isGreyed(model, r.cell) ? { grey: true } : {}) }));
-    if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects });
+    const cut = voxelPlanRects(model.cells.filter((c) => ctx.voxelCellShown(model, c)), rl), rects = cut.map((r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, color: ctx.colorForVoxelValue(model, r.value, r.cell), ...(isGreyed(model, r.cell) ? { grey: true } : {}) }));
+    if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects, ...(model.unmeasured === "colour" && cut.some((r) => r.cell?.unmeasured) ? { ground: true } : {}) }); // ground: #5863
   });
   yield 0.95;
   const surfaceCuts = [];

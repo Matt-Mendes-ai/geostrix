@@ -1791,6 +1791,7 @@ function BlockModelKey({ slices }) {
             ) : (g.items || []).slice(0, 12).map(([label, color]) => (
               <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />{label}</span>
             ))}
+            {g.ground && <span style={{ fontStyle: "italic" }}>{g.note}</span>}{/* #5863 */}
             {!g.ramp && (g.items || []).length > 12 && <span>{tr("+{n} more", { n: g.items.length - 12 })}</span>}
           </div>
         );

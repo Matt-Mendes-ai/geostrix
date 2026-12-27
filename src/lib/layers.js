@@ -614,8 +614,8 @@ export function paletteColorsHex(paletteKey, n) {
 // caller (legend swatches, the section/fence-diagram color lookup, etc) that wants a CSS string.
 // TASKS.csv #5863 — a block no reading reaches, on a model that shows those in grey: none of the default colours is a grey, and "no value" is #555
 export const UNMEASURED_GREY = "#a8a8a8";
-// the legend's row for it, when a block is drawn so
-export const greyShown = (m) => m?.unmeasured === "grey" && m.cells.some((c) => c.unmeasured && !(c.value < m.threshold) && !(c.value > m.rangeMax));
+// what the legend says of it, when such a block is drawn: "grey" or "colour" (its row, or its line), else ""
+export const unmeasuredShown = (m) => ((m?.unmeasured === "grey" || m?.unmeasured === "colour") && m.cells.some((c) => c.unmeasured && !(c.value < m.threshold) && !(c.value > m.rangeMax)) ? m.unmeasured : "");
 // a colour of the model's own legend reads as the grey (the Greyscale palette): the two could not be told apart
 export function greyClash(model) {
   const g = parseInt(UNMEASURED_GREY.slice(1, 3), 16), colour = valueResolverRGB(model), v = model.stops?.length ? model.stops.map((s) => s.value).sort((a, b) => a - b) : [model.min, model.max];

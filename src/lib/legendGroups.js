@@ -10,7 +10,7 @@ import { fieldRamp, fieldRampLegend } from "./customColour.js"; // TASKS.csv #39
 import { widthScale, widthLegendGroup } from "./widthBy.js"; // TASKS.csv #3942
 import { assayBarScale, mineralBarScale, barLegendGroup, mineralBarColour } from "./traceBarsData.js"; // TASKS.csv #3943
 import { slicesModule } from "./viewer/slicesRegistry.js"; // TASKS.csv #3990 — the slices' module when loaded (it is, while a layer draws in slices)
-import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium, greyShown, UNMEASURED_GREY } from "./layers.js";
+import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium, unmeasuredShown, UNMEASURED_GREY } from "./layers.js";
 import { STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS } from "./mapLayers.js"; // TASKS.csv #1437
 import { legendScale, clippedEnds, distinctBoundFormat } from "./legendScale.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #3719 (g) — the unsampled group's two words follow the language
@@ -24,6 +24,7 @@ import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
 import { fieldColourer, fieldValueOf } from "./fieldColours.js"; // TASKS.csv #3553
 import { breakLabels } from "./classBreaks.js"; // TASKS.csv #4846
 import { countedRange } from "./viewer/geomath.js"; // TASKS.csv #5882
+import { groundIncluded } from "./unmeasuredText.js"; // TASKS.csv #5863
 import { plainLith } from "./lithText.js"; // TASKS.csv #3936: a Macrostrat unit's lithology block in words
 
 // the per-element identity hues of assay markers (moved from ViewerModule; TASKS.csv #306)
@@ -222,7 +223,7 @@ export function voxelLegendLabel(m, base, u) {
   const noUnit = !u && !m.params?.unit && !MADE_HERE.test(String(m.source || "")) ? ` · ${tr("unit not stated")}` : "";
   return named + noUnit;
 }
-export function voxelLegendGroups(voxelModels) {
+export function voxelLegendGroups(voxelModels, { ground = true } = {}) { // ground: false where no unmeasured block is drawn (a section that crosses none)
   const groups = [];
   (voxelModels || []).forEach((m) => {
     if (m.visible === false || !Number.isFinite(m.min) || !Number.isFinite(m.max)) return;
@@ -239,7 +240,9 @@ export function voxelLegendGroups(voxelModels) {
     const g = scaleLegendGroup(`voxel_${m.id}`, voxelLegendLabel(m, base, u) + from, m, lo, hi); // #711 — say what the values are
     if (g.ramp && all) { const eps = 1e-6 * Math.max(Math.abs(lo), Math.abs(hi)); g.ramp = openEnds(g.ramp, all[0] < g.ramp.min - eps, all[1] > g.ramp.max + eps); } // #5882
     if (g.ramp && voxelStretch(m)) g.ramp = { ...g.ramp, ...(/^≤ /.test(g.ramp.minLabel) ? { minLabel: `${g.ramp.minLabel} (P2)` } : {}), ...(/^≥ /.test(g.ramp.maxLabel) ? { maxLabel: `${g.ramp.maxLabel} (P98)` } : {}) }; // #3765 — the clipped ends are the 2nd and 98th percentiles
-    if (greyShown(m)) { const row = [tr("Not measured"), UNMEASURED_GREY]; if (g.ramp) g.after = [row]; else g.items = [...g.items, row]; } // TASKS.csv #5863 — after: swatches under a ramp
+    const seen = ground ? unmeasuredShown(m) : "";
+    if (seen === "colour") { g.note = groundIncluded(); g.ground = true; } // TASKS.csv #5863 — In colour: nothing else on a figure tells it from measured ground
+    if (seen === "grey") { const row = [tr("Not measured"), UNMEASURED_GREY]; if (g.ramp) g.after = [row]; else g.items = [...g.items, row]; } // TASKS.csv #5863 — after: swatches under a ramp
     groups.push(g);
   });
   return groups;
@@ -342,6 +345,7 @@ export function legendGroupsToItems(groups) {
     if (g.image) { items.push([g.label, null, { image: g.image.src }]); return; } // #2747 — a picture raster's colour bar
     if (multi || g.alwaysHead) items.push([g.label, null, { heading: true }]); // TASKS.csv #843 — the anomaly map's rule is always printed
     g.items.forEach(([label, color, opt]) => items.push(opt ? [label, color, opt] : [label, color]));
+    if (g.note) items.push([g.note, null, { note: true }]); // #5863
   });
   return items;
 }
@@ -473,7 +477,7 @@ export function allocateLegendRows(groups, max) {
   };
   const multi = gs.filter((_, i) => quota[i] > 0).length > 1, rows = [];
   gs.forEach((g, i) => pick(g, quota[i]).forEach(([label, color, opt], k) => rows.push({ label, color, kind: opt?.kind, opacity: opt?.opacity, svg: opt?.svg /* #3066 */, value: opt?.value /* #3332 */, folded: opt?.folded /* #3398 */, gkey: g.key, group: g.label, ...(g.translated ? { gtr: true } : {}) /* #3725 — the label is already in the interface language */, head: (multi || g.alwaysHead) && k === 0,
-    ...(k === 0 && g.grade && quota[i] < g.items.length ? { classesShown: [quota[i], g.items.length] } : {}) }))); // #2039 — a cut grade group says so
+    ...(k === 0 && g.note ? { note: g.note } : {}) /* #5863 */, ...(k === 0 && g.grade && quota[i] < g.items.length ? { classesShown: [quota[i], g.items.length] } : {}) }))); // #2039 — a cut grade group says so
   // TASKS.csv #3775 (8) — the rows left out, by name: '+ 7 more not shown' dropped the LMP code and the single-hole zones without saying which
   const omitted = gs.flatMap((g, i) => { const kept = new Set(pick(g, quota[i])); return g.items.filter((it) => !kept.has(it)).map((it) => String(it[0])); });
   return { rows, shown: rows.length, total: gs.reduce((n, g) => n + g.items.length, 0), omitted };

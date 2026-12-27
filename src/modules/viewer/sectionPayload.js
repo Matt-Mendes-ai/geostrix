@@ -123,6 +123,7 @@ export function makeSectionPayload(c) {
       if (scope.voxelModelIds != null) { if (!scope.voxelModelIds.includes(model.id)) return; }
       else if (model.visible === false) return;
       const rects = [];
+      let ground = false; // #5863 — unmeasured ground is keyed where this section crosses it
       model.cells.forEach((c) => {
         if (!voxelCellShown(model, c)) return; // TASKS.csv #321, #1161
         for (const g of cutLegs) {
@@ -130,11 +131,11 @@ export function makeSectionPayload(c) {
           const l = (c.x - g.a.x) * g.ux + (c.y - g.a.y) * g.uy;
           const halfWidthL = Math.abs(g.ux * (c.dx || 0)) / 2 + Math.abs(g.uy * (c.dy || 0)) / 2;
           if (l + halfWidthL < 0 || l - halfWidthL > g.len) continue; // entirely off the drawn extent
+          if (c.unmeasured) ground = true;
           rects.push({ l0: g.start + kept01(l - halfWidthL, g.len), l1: g.start + kept01(l + halfWidthL, g.len), z0: c.z - (c.dz || 0) / 2, z1: c.z + (c.dz || 0) / 2, color: colorForVoxelValue(model, c.value, c), ...(isGreyed(model, c) ? { grey: true } : {}) });
         }
       });
-      const shown = model.unmeasured === "grey" && !rects.some((r) => r.grey) ? { ...model, unmeasured: undefined } : model; // #5863 — the grey is keyed where this section crosses it
-      if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects, legend: voxelLegendGroups([{ ...shown, visible: true }])[0] || null }); // #1373 key
+      if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects, legend: voxelLegendGroups([{ ...model, visible: true }], { ground })[0] || null }); // #1373 key
     });
 
     const { intervals, points, below = [] } = layerPrimitivesFor(holeIds, scope); // #525 — shared with the level plan

@@ -152,6 +152,7 @@ export function sectionModelLegend(surfaceTraces, voxelSlices, surfaceGroup = "M
     const g = vs.legend, name = String(g?.label || vs.name).replace(/: /g, " – ");
     const rows = g ? (g.ramp ? [...rampRows(g.ramp), ...(g.after || []) /* #5863 */] : g.items || []) : [];
     for (const [label, color] of rows) if (color && color !== "transparent") out.push([`${name}: ${label}`, color]);
+    if (g?.ground) out.push([`${name}: ${g.note}`, null, { note: true, keep: true /* exported figures too */ }]); // #5863
   }
   return out;
 }
