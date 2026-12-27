@@ -6,6 +6,8 @@
 import { t as tr } from "./i18n.js";
 import { rowsOf } from "./rowTable.js";
 import { rasterFileSet } from "./rasterSideFiles.js";
+import { projectTargetEpsg, onLocalGrid } from "./projectTarget.js";
+import { tieOf } from "./localGridTie.js";
 import { DROP_KNOWN } from "./dropFormats.js"; // TASKS.csv #5652
 import { isMarkedQcRow } from "./qaqcCore.js";
 import { unreadableFormatAdvice } from "./unreadableFormats.js"; // TASKS.csv #3918 — a format GeoStrix knows it cannot read says so, with what to do // a layer or the assays can be a columnar Table (#3424): its length, and rows built on demand
@@ -43,6 +45,13 @@ export function terrainSummary(t) {
     text: tr("Your ground: {w} × {h} km, from {lo} m to {hi} m above sea level.", { w: km(x1 - x0), h: km(y1 - y0), lo: Math.round(lo).toLocaleString(), hi: Math.round(hi).toLocaleString() }) };
 }
 // the coordinate system in plain words: "Your map uses UTM zone 9 North (NAD83 / UTM zone 9N, EPSG:26909)."
+// TASKS.csv #5901 — what an EPSG typed for a terrain file with none does: "read" the file again through it, "same" as the project's, "set" as the project's
+// (none chosen yet), or "keep" its numbers: a local mine grid with no tie. A grid never takes a file's CRS (that ends the grid and its tie)
+export function crsPick(project, code) {
+  if (onLocalGrid(project)) return tieOf(project) ? "read" : "keep";
+  const epsg = projectTargetEpsg(project);
+  return !epsg ? "set" : Number(code) === Number(epsg) ? "same" : "read";
+}
 export function crsWords(epsg, name) {
   if (!Number.isFinite(Number(epsg)) || !epsg) return tr("No coordinate system yet: GeoStrix takes it from your first file that has one, or asks.");
   const nm = name || `EPSG:${epsg}`;

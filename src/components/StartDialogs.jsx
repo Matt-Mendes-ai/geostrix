@@ -14,12 +14,13 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskPr
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the download lands only in the project it started in
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { startOptedOut, setStartOptOut, shouldCloseStart } from "../lib/startFlow.js"; // shouldCloseStart: #3930
-import { groundSplit, terrainSummary, crsWords, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
+import { groundSplit, terrainSummary, crsWords, crsPick, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
 import { crsName } from "../lib/reproject.js";
 import { projectEpsgChooser } from "../lib/adoptCrs.js";
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
 import { fetchAreaBox } from "../lib/dataExtent.js";
 import { tieOf } from "../lib/localGridTie.js";
+import { untiedTerrainNote } from "../lib/gridImport.js"; // TASKS.csv #5901
 import { panel } from "../lib/modalStyles.js";
 import { t as tr } from "../lib/i18n.js";
 import { isCancelledError } from "../lib/desktop.js"; // TASKS.csv #5866
@@ -153,17 +154,19 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
     engaged.current = true;
     if (code == null) { setPicker((p) => ({ ...p, error: tr("Type the EPSG code as a number, for example 32609.") })); return; }
     if (!crsName(code)) { setPicker((p) => ({ ...p, error: tr("GeoStrix doesn't know EPSG:{code}. Check the number on the file's .prj or its notes.", { code }) })); return; }
-    if (!epsg || Number(code) === Number(epsg)) { if (!epsg) setEpsg(code); setPicker(null); setNote({ text: crsWords(code, crsName(code)) }); return; }
+    const how = crsPick(project, code), tie = onLocalGrid(project) ? tieOf(project) : null; // TASKS.csv #5901
+    if (how === "set") setEpsg(code);
+    if (how !== "read") { setPicker(null); setNote(how === "keep" ? { text: untiedTerrainNote(code), warn: true } : { text: crsWords(code, crsName(code)) }); return; }
     setBusy(true);
     const job = terrainJob(); // TASKS.csv #3963
     try {
       const { parseDEMFiles } = await import("../lib/raster.js");
-      const parsed = await parseDEMFiles(picker.files, epsg, String(code), { askUnit: askElevationUnit, askMerge: askMergeHeights });
+      const parsed = await parseDEMFiles(picker.files, tie ? null : epsg, String(code), { tie, askUnit: askElevationUnit, askMerge: askMergeHeights });
       if (!parsed) return; // #5400
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in (the finally clears the busy state)
       addTerrain({ name: parsed.name, bbox: parsed.bbox, gridW: parsed.gridW, gridH: parsed.gridH, elevations: parsed.elevations, noDataMask: parsed.noDataMask || null, verticalEpsg: parsed.verticalEpsg });
       setPicker(null);
-      setNote({ text: [terrainSummary(parsed)?.text, tr("Read as {name} (EPSG:{code}) and brought into the project's coordinate system.", { name: crsName(code), code }), terrainHeightNote(parsed)].filter(Boolean).join(" ") });
+      setNote({ text: [terrainSummary(parsed)?.text, parsed.tiedNote || tr("Read as {name} (EPSG:{code}) and brought into the project's coordinate system.", { name: crsName(code), code }), terrainHeightNote(parsed)].filter(Boolean).join(" ") });
     } catch (e) { if (!job.gone) setPicker((p) => ({ ...p, error: String(e?.message || e) })); } finally { setBusy(false); job.end(); } // job: #3963
   };
 
