@@ -170,7 +170,7 @@ async function runSidecarJobKind(kind, request, { signal = null, onProgress = nu
 // signature and return shape as before, so no caller changes. Falls back to the old synchronous endpoint
 // when talking to an older sidecar that doesn't know jobKind "implicit".
 export async function pythonImplicitModel(extent, surfaces, opts = {}) {
-  if (opts.signal?.aborted) return { ok: false, cancelled: true, error: "Cancelled." }; // #4823
+  if (opts.signal?.aborted) return { ok: false, cancelled: true, error: tr("Cancelled.") }; // #4823
   const request = {
     extent, surfaces,
     resolution: opts.resolution || [40, 40, 40],
@@ -190,7 +190,7 @@ export async function pythonImplicitModel(extent, surfaces, opts = {}) {
   const cancelled = () => opts.signal?.aborted;
   let misses = 0; // #515
   for (;;) {
-    if (cancelled()) { await abandonSidecarJob(id); return { ok: false, cancelled: true, error: "Cancelled." }; }
+    if (cancelled()) { await abandonSidecarJob(id); return { ok: false, cancelled: true, error: tr("Cancelled.") }; }
     if (Date.now() > deadline) { await abandonSidecarJob(id); return { ok: false, error: "Stopped after 15 minutes. Try a coarser resolution or fewer points/orientations." }; }
     await pollWait(opts.signal);
     if (cancelled()) continue;
@@ -203,11 +203,11 @@ export async function pythonImplicitModel(extent, surfaces, opts = {}) {
     }
     misses = 0;
     if (st.data.state === "done") break;
-    if (st.data.state === "cancelled") return { ok: false, cancelled: true, error: "Cancelled." };
+    if (st.data.state === "cancelled") return { ok: false, cancelled: true, error: tr("Cancelled.") };
     if (st.data.state === "failed") return { ok: false, error: st.data.error || "The modelling job failed." };
   }
   const r = await sidecarJobResult(id);
-  if (cancelled()) return { ok: false, cancelled: true, error: "Cancelled." }; // #4653
+  if (cancelled()) return { ok: false, cancelled: true, error: tr("Cancelled.") }; // #4653
   if (!r.ok) return { ok: false, error: r.error };
   const data = r.data;
   return { ok: true, surfaces: data.surfaces, rangeUsed: data.range_used, rangeDefault: data.range_default, cO: data.c_o, block: data.block || null, orientationsDeduplicated: data.orientations_deduplicated ?? null, precision: data.precision ?? null, evaluated: data.evaluated ?? null, surfaceDetail: data.surface_detail ?? null, faultOffsets: data.fault_offsets ?? null /* #1054 */, remeshed: data.remeshed ?? null /* #5528, #5529 */ }; // #512; precision: #767
@@ -264,7 +264,7 @@ async function pythonImplicitModelSync(extent, surfaces, opts = {}) {
     // non-error message — distinct from a genuine timeout/connectivity problem, which the two branches
     // below still handle exactly as before.
     if (opts.signal?.aborted && opts.signal.reason === "user-cancelled") {
-      return { ok: false, cancelled: true, error: "Cancelled." };
+      return { ok: false, cancelled: true, error: tr("Cancelled.") };
     }
     // Distinguish "the request timed out" (sidecar is there and presumably still working, just
     // slow) from "the sidecar genuinely isn't reachable" (not started, crashed, or gempy missing)

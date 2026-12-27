@@ -54,6 +54,7 @@ import { withheldText } from "../lib/shellWithheld.js"; // TASKS.csv #5720
 import { withheldSolid } from "../lib/withoutFigures.js";
 import ShellNotLimiting from "./ShellNotLimiting.jsx"; // TASKS.csv #5618, #5614
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
+import { infoNotice } from "../lib/notices.js"; // TASKS.csv #5866
 import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287 — a failed run: what failed, how to go on, the raw words behind More
 import { useStore } from "../lib/store.jsx";
@@ -1017,7 +1018,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         setAdded(false); setAddedSupport(false); setAddedKv(false); // a fresh run invalidates every "Added ✓" state
       } catch (e) {
         if (e.weakFit) setWeakFitAsk(e.weakFit); // #3273 — asked below the Run button, not an error
-        else setError(e.cancelled ? tr("Estimation cancelled.") : describeError(runFailure(tr("Estimation failed."), e)));
+        else setError(e.cancelled ? infoNotice(tr("Estimation cancelled.")) /* #5866: not in red */ : describeError(runFailure(tr("Estimation failed."), e)));
       }
       abortRef.current = null; setProgress(null); setStage(null);
       setRunning(false);
@@ -1620,7 +1621,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         {before}
         {overBudget || (!fresh && numbers)}
         {question}
-        {error && <div role="alert" style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-icon-strong)" }}><ErrorDetails error={error} /></div>}
+        {error && <div role="alert" style={{ fontSize: "var(--font-size-base)", color: error.level === "info" ? "var(--color-text-secondary)" : "var(--color-danger-icon-strong)" }}><ErrorDetails error={error} /></div>}
         {preview}
         {stale && <StaleLine />}
         {resultPanel}

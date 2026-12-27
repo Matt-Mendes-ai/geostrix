@@ -22,6 +22,7 @@ import { fetchAreaBox } from "../lib/dataExtent.js";
 import { tieOf } from "../lib/localGridTie.js";
 import { panel } from "../lib/modalStyles.js";
 import { t as tr } from "../lib/i18n.js";
+import { isCancelledError } from "../lib/desktop.js"; // TASKS.csv #5866
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3887 — the First steps guide
@@ -198,6 +199,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
     } catch (e) {
       if (job.gone) return; // #3963 — its project closed mid-download: the banner says it
       if (typeof navigator !== "undefined" && navigator.onLine === false) offline();
+      else if (isCancelledError(e)) setStripDone({ text: tr("Terrain fetch cancelled.") }); // TASKS.csv #5866
       else setStripDone({ text: tr("The ground did not download ({error}). Using the collar heights; add a terrain later.", { error: String(e?.message || e) }), warn: true });
     } finally { setBusy(false); bar.end(); job.end(); } // job: TASKS.csv #3953; bar: #3976
   };

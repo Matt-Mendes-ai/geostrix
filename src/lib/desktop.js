@@ -693,7 +693,7 @@ export async function sidecarJson(path, { method = "GET", body, timeoutMs = 3000
     // TASKS.csv #563 — say WHY: every failure used to read "isn't reachable", so a slow /result on a weak machine
     // or a user cancel looked like a missing engine. reason: identity | aborted | timeout | unreachable.
     if (err?.code === "SIDECAR_IDENTITY") return { ok: false, status: 0, reason: "identity", error: err.message }; // #353
-    if (signal?.aborted) return { ok: false, status: 0, reason: "aborted", error: "Cancelled." };
+    if (signal?.aborted) return { ok: false, status: 0, reason: "aborted", error: tr("Cancelled.") };
     if (err?.name === "TimeoutError" || err?.name === "AbortError") return { ok: false, status: 0, reason: "timeout", error: `GeoStrix's Python engine didn't answer within ${Math.round(timeoutMs / 1000)} s — it may still be busy (a first run, or a slower machine, takes longer). Try again in a moment.` };
     return { ok: false, status: 0, reason: "unreachable", error: SIDECAR_UNREACHABLE + DEV_PIP_HINT() };
   }
