@@ -12673,7 +12673,7 @@
   "Azimuths read as grid north.": "Azimutes lidos como norte da grade.",
   "Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).": "Azimutes lidos como norte da grade (defina 'Azimute a partir de' como norte verdadeiro ou magnético antes de importar para convertê-los).",
   "{n} open line(s) not counted": "{n} linha(s) aberta(s) não contada(s)",
-  "Choosing a service only fills the URL. Nothing goes online until you press Fetch layers.": "Escolher um serviço apenas preenche a URL. Nada vai à internet até você pressionar Buscar camadas.",
+  "Choosing a service only fills the URL.": "Escolher um serviço apenas preenche a URL.",
   "Highest {el} in the hole ({unit}, single sample, uncut)": "{el} mais alto do furo ({unit}, uma única amostra, sem corte)",
   "The hole ids and labels on this picture print at about {pt} pt.": "Os IDs de furo e os rótulos desta imagem são impressos com cerca de {pt} pt.",
   "Draw it again with the text at print size": "Desenhá-la de novo com o texto no tamanho de impressão",

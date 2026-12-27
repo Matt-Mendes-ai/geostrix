@@ -35,7 +35,7 @@ export default [
       { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
     ],
     warnings: [
-      { says: "Enter a density to get tonnes: no default is assumed.", do: "Type a density, or press Use the SG of this model's holes." },
+      { says: "required for tonnes", means: "Enter a density to get tonnes: no default is assumed.", do: "Type a density, or press Use the SG of this model's holes." },
       { says: "Blocks at this cut-off with no density: left out of the row…", do: "Type a default Density, or fill the missing codes." },
       { says: "Closed at its search or reach limit: volume assumed.", do: "Treat the figures inside it as conceptual, not a measured volume." },
       { says: "SKN body: no volume. Misses its samples.", means: "GeoStrix withholds the solid's own volume, for the reason given. The blocks inside it are counted because you asked for them, and the exported table says the same.", do: "Rebuild the solid before you use these figures." }, // TASKS.csv #5720

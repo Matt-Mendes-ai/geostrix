@@ -13,7 +13,7 @@ const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: /g)].map((m) => m
 
 const D = {
   AddWebLayerModal: { steps: ["layer"], fragment: true, // #5779: one screen
-    reach: ['aria-label={tr("Common services")}', "presetService(p, service)", "wantRef.current = p.layer || null", "setService(s)", "onChange={(e) => setUrl(e.target.value)}", 'if (e.key === "Enter") fetchLayers()',
+    reach: ['aria-label={tr("Common services")}', "presetService(p, service)", "wantRef.current = p.layer || null", "setService(s)", "onChange={(e) => { setUrl(e.target.value); setResult(null);", 'if (e.key === "Enter") fetchLayers()',
       "onClick={fetchLayers}", "onPick={selectLayer}", "{layer.abstract}", "error={dialogError}", "<AreaChooser options={options} area={area}", "onDraw={() => setAreaPickerOpen(true)}", "setWmsDetail(e.target.value)",
       "{wmsPlan && <span", "wmsPlan.requests", "setClipToArea(e.target.checked)", "setWfsAs(e.target.value)", "onClick: doImport", "result.text", "<BasemapView", "area.setDrawn(bbox)", "if (e.target === e.currentTarget) onClose();"],
     seen: ["Nothing goes online until you press Fetch layers.", "Licence: {v}. Credit the publisher in figures you share.", "Use services whose terms allow saving their images."] },

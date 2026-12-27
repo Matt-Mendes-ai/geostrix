@@ -12673,7 +12673,7 @@
   "Azimuths read as grid north.": "قُرئت الأسمتات على أنها شمال الشبكة.",
   "Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).": "قُرئت الأسمتات على أنها شمال الشبكة (اضبط «السمت من» على الشمال الحقيقي أو المغناطيسي قبل الاستيراد لتحويلها).",
   "{n} open line(s) not counted": "{n} خط/خطوط مفتوحة غير محسوبة",
-  "Choosing a service only fills the URL. Nothing goes online until you press Fetch layers.": "اختيار خدمة يملأ العنوان فقط. لا يُرسل شيء عبر الإنترنت حتى تضغط جلب الطبقات.",
+  "Choosing a service only fills the URL.": "اختيار خدمة يملأ العنوان فقط.",
   "Highest {el} in the hole ({unit}, single sample, uncut)": "أعلى {el} في الثقب ({unit}، عينة واحدة، دون تقطيع)",
   "The hole ids and labels on this picture print at about {pt} pt.": "تُطبع معرّفات الثقوب والتسميات في هذه الصورة بحجم نحو {pt} نقطة.",
   "Draw it again with the text at print size": "إعادة رسمها بالنص بحجم الطباعة",

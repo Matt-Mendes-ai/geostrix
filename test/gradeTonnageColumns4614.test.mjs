@@ -98,8 +98,8 @@ test("#5762 kept densities weigh the blocks, a typed one wins, and the source is
   const cells = (rho) => Array.from({ length: 32 }, (_, n) => ({ x: 5 + 10 * (n % 4), y: 5 + 10 * (Math.floor(n / 4) % 4), z: 5 + 10 * (n >> 4), dx: 10, dy: 10, dz: 10, value: 2, ...(rho(n) ? { density: rho(n) } : {}) }));
   const shown = (rho, more = {}) => {
     const html = renderToStaticMarkup(h(StoreProvider, null, h(M, { model: { id: "d1", name: "Made-up", cells: cells(rho), params: { element: "Zn", unit: "%" }, ...more }, epsg: 32609, onClose: () => {} })));
-    const box = html.match(/>Density \(t\/m³\).*?<input[^>]*>/)?.[0] || "";
-    return { tonnes: (html.match(/title="([\d,.]+) t?"[^>]*>[^<]*<\/td>/g) || []).join(" "), said: html.match(/data-density-used=""[^>]*>([^<]*)</)?.[1]?.replace(/&#x27;/g, "'"), html, value: box.match(/value="([^"]*)"/)?.[1], grey: box.match(/placeholder="([^"]*)"/)?.[1] };
+    const box = html.match(/<label[^>]*>Density \(t\/m³\).*?<input[^>]*>/)?.[0] || "";
+    return { tonnes: (html.match(/title="([\d,.]+) t?"[^>]*>[^<]*<\/td>/g) || []).join(" "), said: html.match(/data-density-used=""[^>]*>([^<]*)</)?.[1]?.replace(/&#x27;/g, "'"), html, value: box.match(/value="([^"]*)"/)?.[1], grey: box.match(/placeholder="([^"]*)"/)?.[1], tip: box.match(/^<label title="([^"]*)"/)?.[1] };
   };
   const has = (r, t) => assert.ok(tables(r.html).length && r.html.includes(t.toLocaleString("en")), `${t} t in the table`);
   const kept = shown(() => 3), typed = shown(() => 3, { tonnageDensity: 2.5 }), bare = shown(() => 0), one = shown(() => 0, { tonnageDensity: 2.5 }), gap = shown((n) => (n ? 3 : 0));
@@ -108,6 +108,7 @@ test("#5762 kept densities weigh the blocks, a typed one wins, and the source is
   assert.deepEqual([typed.said, typed.value], ["Your density, not the blocks'.", "2.5"]);
   assert.deepEqual([one.said, one.value], [undefined, "2.5"]);
   assert.deepEqual([bare.said, bare.value, bare.grey], [undefined, "", "required for tonnes"]);
+  assert.equal(bare.tip, "Enter a density to get tonnes: no default is assumed."); for (const r of [kept, typed, one, gap]) assert.equal(r.tip, undefined, "only where there are no tonnes"); // #5779: the whole sentence, on the field
   assert.equal(gap.said, "Block densities 3, mean 3. 1 without one left out.");
   // a density that had only filled the gaps of the kept ones is not one typed; one typed since is
   const filled = { tonnageDensity: 2.7, params: { element: "Zn", unit: "%", densityKept: "by litho", densityDefault: 2.7 } };

@@ -12673,7 +12673,7 @@
   "Azimuths read as grid north.": "Azimuts leídos como norte de cuadrícula.",
   "Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).": "Azimuts leídos como norte de cuadrícula (ponga 'Azimut desde' en norte verdadero o magnético antes de importar para convertirlos).",
   "{n} open line(s) not counted": "{n} línea(s) abierta(s) sin contar",
-  "Choosing a service only fills the URL. Nothing goes online until you press Fetch layers.": "Elegir un servicio solo rellena la URL. Nada sale a internet hasta que pulse Obtener capas.",
+  "Choosing a service only fills the URL.": "Elegir un servicio solo rellena la URL.",
   "Highest {el} in the hole ({unit}, single sample, uncut)": "{el} más alto del sondaje ({unit}, una sola muestra, sin cortar)",
   "The hole ids and labels on this picture print at about {pt} pt.": "Los ID de sondaje y las etiquetas de esta imagen se imprimen a unos {pt} pt.",
   "Draw it again with the text at print size": "Dibujarla de nuevo con el texto al tamaño de impresión",

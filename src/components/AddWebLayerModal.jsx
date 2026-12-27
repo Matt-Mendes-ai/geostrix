@@ -150,16 +150,16 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
     <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
         {/* TASKS.csv #1468 — common open services: picking one fills the URL and keeps its layer for Fetch layers */}
-        <Field label={tr("Common services")}>
+        <Field label={tr("Common services")} title={tr("Choosing a service only fills the URL.")}>
           <select value={preset ? presetId : ""} disabled={busy} aria-label={tr("Common services")} style={{ ...sel, ...big, width: 290, maxWidth: "100%" }}
-            onChange={(e) => { const p = COMMON_WEB_SERVICES.find((x) => x.id === e.target.value); if (!p) { setPresetId(""); return; } const s = presetService(p, service); setPresetId(p.id); setService(s); setUrl(p[s]); wantRef.current = p.layer || null; setLayers(null); setSelectedName(""); setResult(null); setCapsError(null); }}>
+            onChange={(e) => { const p = COMMON_WEB_SERVICES.find((x) => x.id === e.target.value); if (!p) { setPresetId(""); setResult(null); return; } const s = presetService(p, service); setPresetId(p.id); setService(s); setUrl(p[s]); wantRef.current = p.layer || null; setLayers(null); setSelectedName(""); setResult(null); setCapsError(null); }}>
             <option value="">{tr("Choose one…")}</option>
             {servicesFirst(COMMON_WEB_SERVICES, defaultBboxLonLat ? { lon: (defaultBboxLonLat[0] + defaultBboxLonLat[2]) / 2, lat: (defaultBboxLonLat[1] + defaultBboxLonLat[3]) / 2 } : null).map((p) => <option key={p.id} value={p.id}>{p.label}{p.wfs ? "" : ` (${tr("WMS only")})`}</option>)}
           </select>
         </Field>
         <Segmented label={tr("Type")} options={[["wms", tr("WMS")], ["wfs", tr("WFS")]]} value={service} onChange={(s) => { if (s !== service && !busy) changeService(s); }} />
         <div style={{ flex: "1 1 260px" }}><Field label={tr("URL")}>
-          <input dir="ltr" value={url} disabled={busy} onChange={(e) => setUrl(e.target.value)} placeholder={service === "wfs" ? tr("https://example.gov/geoserver/wfs") : tr("https://example.gov/geoserver/wms")} style={{ ...inp, ...big, width: "100%" }} onKeyDown={(e) => { if (e.key === "Enter") fetchLayers(); }} />
+          <input dir="ltr" value={url} disabled={busy} onChange={(e) => { setUrl(e.target.value); setResult(null); /* what was imported came from the address before */ }} placeholder={service === "wfs" ? tr("https://example.gov/geoserver/wfs") : tr("https://example.gov/geoserver/wms")} style={{ ...inp, ...big, width: "100%" }} onKeyDown={(e) => { if (e.key === "Enter") fetchLayers(); }} />
         </Field></div>
         <button type="button" className="gs-btn" onClick={fetchLayers} disabled={!url.trim() || loadingCaps || busy} style={{ minHeight: 32 }}>{loadingCaps && <Loader2 size={14} className="spin" />}{loadingCaps ? tr("Fetching…") : tr("Fetch layers")}</button>
       </div>
