@@ -37,7 +37,7 @@ const ALIASES = {
 // infinity. Finds the header line (the first one naming an A and an M electrode column), splits the rest on
 // whitespace, keeps rows with the header's column count. Returns { headers, rows, note } or null when the text
 // has no such header (then it is read as an ordinary CSV).
-export const threeDError = (n, offline) => tr("This is a 3D IP survey: electrodes on {n} lines, {offline} reading(s) with current and potential on different lines. Read it with \"3D survey from electrode coordinates\" below, or load the contractor's 3D model under Block models.", { n, offline }); // #1660 / #1784
+export const threeDError = (n, offline) => tr("This is a 3D IP survey: electrodes on {n} lines, {offline} reading(s) with current and potential on different lines. Read it with \"3D array\" below, or load the contractor's 3D model under Block models.", { n, offline }); // #1660 / #1784
 export function parseDcipWhitespaceText(text, { currentUnit = null } = {}) {
   if (isZongeGdd(text)) return parseZongeGdd(text); // TASKS.csv #4082 — a raw Zonge dump: the electrodes as recorded, the repeats averaged
   if (isTqipdbPlot(text)) return parseTqipdbPlot(text); // TASKS.csv #4077 — Zonge TQIPdb "Line PltPt Nlevel Res Mx": plot points, the electrodes rebuilt from the array

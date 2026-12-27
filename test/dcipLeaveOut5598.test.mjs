@@ -67,10 +67,12 @@ test("in the pane: named and offered, run again only when pressed, kept with the
   kept.set("dcip.opts", { cell: "10", depth: "60", pct: "5", floor: "", ipPct: "", ipFloor: "", maxIter: 20, supportCutoff: 0.02, voxObserved: false, voxExtrapolated: false });
   v.put(() => React.createElement(B.Dcip, { numInput: {} })); await wait();
   const pane = () => v.root.find((n) => n.props?.id === "dcip" && n.props.steps).props, line = () => v.s.dcipLines[0];
-  const button = (re) => v.root.findAll((n) => n.type === "button" && re.test(words(n)))[0], shown = () => words(v.root.children);
+  const button = (re) => v.root.findAll((n) => n.type === "button" && re.test(words(n)))[0], shown = () => words(v.root.children), tab = (name) => v.root.findAll((n) => n.type === "button" && "aria-pressed" in n.props && words(n) === name)[0];
   pane().action.onClick(); await until(() => runs.length === 1, "the first run");
   assert.equal(runs[0].request.rho.length, N);
-  runs[0].done(answer(N, 5.3)); await until(() => button(/^Leave out 2 readings and invert again$/), "the offer");
+  runs[0].done(answer(N, 5.3)); await until(() => tab("Data fit"), "the result's three views (#5779)");
+  assert.match(shown(), /Far from the model: #5, #18\. Some may be good\./); // said on the section too, with the way to the offer
+  tab("Data fit").props.onClick(); await until(() => button(/^Leave out 2 readings and invert again$/), "the offer");
   assert.match(shown(), /Far from the model: #5, #18\. Some may be good\./); // the file's row numbers
   await wait(300); assert.equal(runs.length, 1, "nothing is left out by itself"); assert.equal(line().leftOut, undefined);
 
@@ -82,6 +84,7 @@ test("in the pane: named and offered, run again only when pressed, kept with the
   assert.ok(!button(/^Leave out/), "the target is reached: nothing more is offered");
   assert.equal(line().readings.length, N, "the line keeps every reading");
 
+  tab("Data fit").props.onClick(); await until(() => button(/^Put them back and invert again$/), "the way back");
   button(/^Put them back and invert again$/).props.onClick(); await until(() => runs.length === 3, "the third run");
   assert.equal(runs[2].request.rho.length, N); await wait(200); assert.equal(line().leftOut, undefined);
 });
@@ -104,5 +107,5 @@ test("#5625: a 3D run takes the line without the readings left out in 2D, and sa
   const v = await mount(B); v.s.saveDcipLine(line("L1", 6200000, { leftOut: [1, 4] })); await wait(); v.s.saveDcipLine(line("L2", 6200100)); await wait();
   v.put(() => React.createElement(B.Dcip3d, { numInput: {} })); await wait(200);
   const txt = (n) => (typeof n === "string" ? n : (n?.children || []).map(txt).join(""));
-  assert.match(txt(v.root), /L1 — 4 readings \(2 left out in 2D\)/); assert.match(txt(v.root), /L2 — 6 readings(?! \()/);
+  assert.match(txt(v.root), /L1.?2 left out in 2D4 readings/); assert.match(txt(v.root), /L2.?6 readings/); // #5779: the name, what was left out under it, the count at the end
 });

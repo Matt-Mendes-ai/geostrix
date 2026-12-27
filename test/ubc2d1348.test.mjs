@@ -52,7 +52,7 @@ test("the panel imports it and the 3D mesh reader points a 2D mesh here", () => 
   assert.match(p, /dcip2dSection\(\{ mesh, con, chg, topElevation/);
   assert.match(p, /section: \{ result: slimDcipResult\(result\), line: placement, opts: \{ cell: String\(thick\), imported: "UBC-GIF DCIP2D" \}/);
   assert.match(p, /const imported = result\.imported \|\| result\.mesh\?\.imported \|\| null;/); // no "misfit NaN" verdict, no data-fit pane for an import
-  assert.match(p, /\{last\.obs && !imported && <DataFit/);
+  assert.match(p, /last\?\.obs && !imported && \["fit", tr\("Data fit"\)\]/);
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   assert.match(g, /isDcip2dMeshText\(meshText\)/);
   assert.match(g, /This is a UBC DCIP2D mesh: import it with DC \/ IP > Import a UBC DCIP2D inversion/);
