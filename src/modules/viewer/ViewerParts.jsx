@@ -26,6 +26,7 @@ import { useStore } from "../../lib/store.jsx"; // TASKS.csv #2517 — the colla
 import { requestModuleAction } from "../../lib/menuRequests.js"; // TASKS.csv #3914 — Add data hands files to the drop import
 import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { coveredPaneProps } from "./drawingPane.js"; // TASKS.csv #5872
+export { leaveDrawing } from "./drawingPane.js"; // TASKS.csv #5874
 import { useTextSize } from "../../lib/useTextSize.js"; // TASKS.csv #3900 — the hole rows grow with the text size
 import { TEXT_BUMP } from "../../lib/textSize.js";
 import { acrossLabel } from "../../lib/metreUnits.js"; // TASKS.csv #5340
