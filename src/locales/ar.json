@@ -14723,9 +14723,7 @@
   "Ask about": "الاستعلام عن",
   "Pierce the surface": "تخترق السطح",
   "Enter all three coordinates.": "أدخل الإحداثيات الثلاثة.",
-  "Question": "السؤال",
   "Sweep the holes": "مسح الثقوب",
-  "Next: the point": "التالي: النقطة",
   "Volume change": "تغير الحجم",
   "Largest separation": "أكبر تباعد",
   "Versions": "الإصدارات",
@@ -18533,5 +18531,9 @@
   "Change…": "تغيير…",
   "Stays open for the rest of this session.": "يبقى مفتوحًا حتى نهاية هذه الجلسة.",
   "Click a table to import all of it. Over {n} rows, it asks first.": "انقر جدولًا لاستيراده كاملًا. فوق {n} صف يسأل أولًا.",
-  "The first 20 are shown.": "تظهر أول 20."
+  "The first 20 are shown.": "تظهر أول 20.",
+  "Fine-tune… (sweep step, block model)": "الضبط الدقيق… (خطوة المسح، نموذج الكتل)",
+  "Fine-tune… (sweep step)": "الضبط الدقيق… (خطوة المسح)",
+  "Fine-tune… (block model)": "الضبط الدقيق… (نموذج الكتل)",
+  "Open edges": "حواف مفتوحة"
 }

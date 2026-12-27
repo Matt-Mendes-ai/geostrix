@@ -31,6 +31,16 @@ test("#5779 Connect to database: the password goes nowhere new: it is typed in o
   assert.doesNotMatch(s, /console\.|stat\([^)]*password/i);
 });
 
+test("#5779 Surface query: one screen; another surface, step or block model takes the old table away; a point asks for no sweep", () => {
+  const s = read("SurfaceQueryModal");
+  assert.ok(s.includes("const choices = JSON.stringify([surface?.id, step, bm?.id]), showing = swept === choices;"));
+  assert.match(s, /const primary = !holesTab \? null : table \? \{ label: tr\("Export CSV"\)/);
+  assert.match(s, /mesh\.closed \? stat\(tr\("Closed"\), tr\("yes"\)[^\n]* : stat\(tr\("Open edges"\), fmtNum\(mesh\.boundaryEdges\), true/, "open edges in amber");
+  assert.ok(s.includes('tr("Open: distances and pierce depths only.") : tr("Inside/outside is not defined for an open surface.")'), "and what that means, in view");
+  assert.ok(s.indexOf("have no {el} sample: there the shell is the estimate's reach") < s.indexOf("data-query-holes"), "the metres with no sample, over the table");
+  assert.ok(!s.includes("(intersects)") && s.includes('r.minDistance === 0 ? "0"'));
+});
+
 test("#5779 SQL workspace: what limits the answer stays in view: the first 500 rows, the oxide columns left out, the snapshot", () => {
   const s = read("SQLWorkspaceModal"), body = s.slice(s.indexOf("const render = "));
   for (const k of ["Showing the first 500 of {rows} rows — export to CSV for the full result.", "{list} are computed oxide columns, left out of SELECT *: name them to include them.", "The data as it was when this window opened."]) assert.ok(body.includes(k), k);

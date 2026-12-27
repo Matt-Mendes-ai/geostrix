@@ -1,11 +1,10 @@
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // TASKS.csv #1192
 import React, { useMemo, useState } from "react";
-import { Download } from "./icons.js";
 import { buildMeshQuery, isMeshClosed, signedDistanceToMesh, intervalsInsideMesh, holeDistanceToMesh, sweepNote } from "../lib/meshQuery.js";
 import { saveFile } from "../lib/desktop.js";
 import { toCsv, FORMULA_LEAD } from "../lib/tabular.js"; // TASKS.csv #1082
 import { surfaceQueryRows } from "../lib/tableExports.js"; // TASKS.csv #1083
-import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
+import { t as tr, fmtNum } from "../lib/i18n.js"; // TASKS.csv #786
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2626 — the shell's element and the assays (read only)
 import { resolvedSegments } from "../lib/geochem.js";
 import { excludeQAQC } from "../lib/qaqc.js";
@@ -15,7 +14,8 @@ import { buildVoxelLookup, sampleModelOnHoles, holesInBlockModel } from "../lib/
 import { measuredModel } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
-import { StepNumbers } from "./StepPane.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { Field, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "./MetresOnly.jsx";
 
@@ -52,12 +52,11 @@ import { MetresNote } from "./MetresOnly.jsx";
 // coordinates, because that is what a user reads off a map.
 // TASKS.csv #3016 (WA iron review) — inArea: the traces are the Model area's checked holes (Model settings); the sweep says so. It swept 6,390
 // holes against a shell built from 228 (5.1 s to open).
-// TASKS.csv #4073 — on the shared StepDialog: 1 Question (the surface, holes or a point, a block model: pre-filled, with the surface's closure as numbers),
-// 2 Result (the totals as numbers, the table and Export CSV; or the point's distance). The explanations are in the Help card.
+// TASKS.csv #4073, #5779 — one screen on the shared StepDialog: the question in one row (the rest in Fine-tune), the figures as chips, the table under them. The explanations are in the Help card.
 export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToWorld, worldToScene, inArea = false, onClose }) {
   const [surfaceId, setSurfaceId] = useState(() => surfaces[0]?.id || "");
   const [tab, setTab] = useState("holes");
-  const [at, setAt] = useState(0); // the step
+  const [swept, setSwept] = useState(null); // the choices the table on screen was swept with
   // Closest-approach is swept at this spacing along the trace. It bounds ONLY that number's precision;
   // pierce depths and metres-inside are exact intersections and do not depend on it at all. Default 2 m
   // because performance is priority #1 here and a whole-project sweep is step-proportional: 0.5 m is
@@ -80,8 +79,8 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
   const bmUnit = bm ? bm.params?.gradeUnit || bm.params?.unit || bm.unit || "" : "";
   const bmCutoff = bmCut !== "" && Number.isFinite(Number(bmCut)) ? Number(bmCut) : null;
   const bmLookup = useMemo(() => (bm ? buildVoxelLookup(bm.cells) : null), [bm]);
-  const showing = at === 1; // the sweeps run on the Result step only
-  const bmHoles = useMemo(() => (bm && showing && tab === "holes" ? sampleModelOnHoles({ model: measuredModel(bm), collars, survey, desurveyMethod }).rows : null), [bm, showing, tab, collars, survey, desurveyMethod]);
+  const choices = JSON.stringify([surface?.id, step, bm?.id]), showing = swept === choices; // a sweep runs on the button only; another choice takes its table away
+  const bmHoles = useMemo(() => (bm && showing ? sampleModelOnHoles({ model: measuredModel(bm), collars, survey, desurveyMethod }).rows : null), [bm, showing, collars, survey, desurveyMethod]);
   const bmRows = useMemo(() => (bmHoles ? holesInBlockModel(bmHoles, bmCutoff) : []), [bmHoles, bmCutoff]);
   const bmPoint = useMemo(() => { if (!bmLookup || tab !== "point") return undefined; const p = pointFromInputs(ptX, ptY, ptZ); return p ? bmLookup.find(p.x, p.y, p.z) : undefined; }, [bmLookup, tab, ptX, ptY, ptZ]);
   const shellEl = useMemo(() => { const el = generatedSurfaces.find((g) => g.id === surface?.id)?.params?.element; return el && assayElements.some((e) => e.symbol === el) ? el : null; }, [generatedSurfaces, surface, assayElements]);
@@ -98,7 +97,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
   }, [surface]);
 
   const rows = useMemo(() => {
-    if (!mesh || tab !== "holes" || !showing) return [];
+    if (!mesh || !showing) return [];
     return traces
       .filter((t) => t.pts && t.pts.length > 1)
       .map((t) => {
@@ -129,7 +128,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
         };
       })
       .sort((a, b) => (a.minDistance ?? Infinity) - (b.minDistance ?? Infinity));
-  }, [mesh, traces, step, tab, showing, sampledHoles]);
+  }, [mesh, traces, step, showing, sampledHoles]);
 
   const totals = useMemo(() => ({
     holes: rows.length,
@@ -160,6 +159,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
     });
   };
 
+  const metres = (v) => `${fmtNum(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
   const fmt = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(d));
   const heading = tr("Distance to surface / point-in-domain");
   const help = (
@@ -179,118 +179,117 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
     return <StepDialog title={heading} onClose={onClose} help={help} width="min(560px, 96vw)" at={0} onAt={() => {}}
       steps={[{ key: "none", label: heading, render: () => <div style={note}>{tr("No generated surfaces yet: build one in 3D Modelling.")}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
   }
-  const closedRows = mesh ? [{ label: tr("Closed"), value: mesh.closed ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: mesh.boundaryEdges.toLocaleString() }), level: mesh.closed ? undefined : "some" }, { label: tr("Edges"), value: mesh.edges.toLocaleString() }] : [];
-  const question = (
-    <div style={{ flex: 1, minWidth: 300, display: "flex", flexDirection: "column", gap: 10 }}>
-      <label style={rowLabel}>{tr("Surface")}<select value={surface?.id || ""} onChange={(e) => setSurfaceId(e.target.value)} style={{ ...sel, minWidth: 260 }}>
-          {surfaces.map((s) => <option key={s.id} value={s.id}>{surfaceOptionLabels(surfaces).get(s.id) ?? s.name}</option>)}
-        </select>
-      </label>
-      {mesh ? <div style={{ maxWidth: 380 }}><StepNumbers rows={closedRows} /></div> : <div style={warn}>{tr("This surface's mesh is empty or degenerate — nothing to query.")}</div>}
-      {mesh && !mesh.closed && <div style={note}>{tr("Open: distances and pierce depths only.")}</div>}
-      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-        <span style={rowLabel}>{tr("Ask about")}</span>
-        {[["holes", tr("Holes")], ["point", tr("Point")]].map(([k, label]) => <button data-btn-own="" type="button" key={k} aria-pressed={tab === k} onClick={() => setTab(k)} style={chip(tab === k)}>{label}</button>)}
-        {tab === "holes" && (
-          <label style={{ ...rowLabel, flexDirection: "row", alignItems: "center", gap: 6, marginInlineStart: 8 }}>{tr("Sweep step")}<select value={step} onChange={(e) => setStep(Number(e.target.value))} style={sel}>
-              {[0.5, 1, 2, 5].map((s) => <option key={s} value={s}>{s} m</option>)}
-            </select>
-          </label>
-        )}
-      </div>
-      {blockModels.length > 0 && (<div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>{/* TASKS.csv #2727 */}
-        <label style={rowLabel}>{tr("Block model")}<select value={bmId} onChange={(e) => setBmId(e.target.value)} style={{ ...sel, minWidth: 210 }} aria-label={tr("Block model to query")}>
-          <option value="">{tr("— none —")}</option>
-          {blockModels.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select></label>
-        {bm && <label style={rowLabel}>{tr("Cut-off ({unit})", { unit: bmUnit || "—" })}<NumberInput allowEmpty value={bmCut} onChange={(v) => setBmCut(v == null ? "" : String(v))} placeholder={tr("none")} style={{ ...sel, width: 90 }} aria-label={tr("Cut-off of the block model")} /></label>}
-      </div>)}
+  // TASKS.csv #5779 (group 16, Matt's yes of 2026-12-27) — one screen: what is asked, the figures as chips, the table with the height left
+  const holesTab = tab === "holes", few = totals.inside - totals.sampled > 0.5 * totals.inside; // few: most of the metres inside have no sample of the element
+  const stat = (name, value, amber = false, title) => <span className="ge-stat" title={title} style={amber ? { background: "var(--color-warn-bg)", borderColor: "var(--color-warn-border)", color: "var(--color-warn-text)" } : undefined}>{name} <b><bdi>{value}</bdi></b></span>;
+  const frame = tr("Real-world coordinates (same frame as your collars)");
+  const choicesRow = (
+    <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+      <Field label={tr("Surface")}><select value={surface?.id || ""} onChange={(e) => setSurfaceId(e.target.value)} style={{ ...sel, width: 300, maxWidth: "80vw" }}>
+        {surfaces.map((s) => <option key={s.id} value={s.id}>{surfaceOptionLabels(surfaces).get(s.id) ?? s.name}</option>)}
+      </select></Field>
+      <Segmented label={tr("Ask about")} value={tab} onChange={setTab} options={[["holes", tr("Holes")], ["point", tr("Point")]]} />
+      {!holesTab && [[tr("Easting (X)"), ptX, setPtX], [tr("Northing (Y)"), ptY, setPtY], [tr("Elevation (Z)"), ptZ, setPtZ]].map(([label, v, set]) => (
+        <Field key={label} label={label} title={frame}><input value={v} onChange={(e) => set(e.target.value)} dir="ltr" style={{ ...sel, width: 110 }} placeholder="0" /></Field>
+      ))}
     </div>
   );
-  const holesResult = mesh && (
-    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("Holes"), value: totals.holes.toLocaleString() }, { label: tr("Pierce the surface"), value: totals.piercing.toLocaleString(), level: totals.piercing === 0 && totals.holes > 0 ? "some" : undefined },
-        mesh.closed && { label: tr("Inside"), value: `${totals.inside.toFixed(1)} m` }, mesh.closed && shellEl && totals.inside > 0 && { label: tr("Sampled for {el}", { el: shellEl }), value: `${totals.sampled.toFixed(1)} m`, level: totals.inside - totals.sampled > 0.5 * totals.inside ? "some" : undefined }]} /></div>
-      <div style={note}>{inArea && <span>{" "}{tr("(the Model area's checked holes, Model settings)")}</span>}{/* #3016 */}
-        {sweepNote(totals) === "inside" && <span>{" "}{tr("— holes lie inside.")}</span>}{/* #5464 */}
-        {sweepNote(totals) === "miss" && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("— no hole intersects this surface at all, which is usually worth a second look at the modelling inputs.")}</span>}
+  const changed = changedOf([...(holesTab ? [["Sweep step", step, 2]] : []), ["Block model", bm?.id ?? "", ""]]);
+  const fineTune = (holesTab || blockModels.length > 0) && (
+    <AdvancedFold data-fine-tune="surface-query" style={{ marginBottom: 0 }} changes={changed} summary={changed.length ? tr("Fine-tune…") : !holesTab ? tr("Fine-tune… (block model)") : blockModels.length ? tr("Fine-tune… (sweep step, block model)") : tr("Fine-tune… (sweep step)")}>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+        {holesTab && <Field label={tr("Sweep step")}><select value={step} onChange={(e) => setStep(Number(e.target.value))} style={{ ...sel, width: 90 }}>
+          {[0.5, 1, 2, 5].map((s) => <option key={s} value={s}>{s} m</option>)}
+        </select></Field>}
+        {blockModels.length > 0 && <>{/* TASKS.csv #2727 */}
+          <Field label={tr("Block model")}><select value={bmId} onChange={(e) => setBmId(e.target.value)} style={{ ...sel, width: 260 }} aria-label={tr("Block model to query")}>
+            <option value="">{tr("— none —")}</option>
+            {blockModels.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select></Field>
+          {bm && <Field label={tr("Cut-off ({unit})", { unit: bmUnit || "—" })}><NumberInput allowEmpty value={bmCut} onChange={(v) => setBmCut(v == null ? "" : String(v))} placeholder={tr("none")} style={{ ...sel, width: 110 }} aria-label={tr("Cut-off of the block model")} /></Field>}
+        </>}
       </div>
-      {mesh.closed && shellEl && totals.inside > 0 && ( /* TASKS.csv #2626 — the shell's metres with no sample of its element */
-        <div role="note" style={{ ...note, color: totals.inside - totals.sampled > 0.5 * totals.inside ? "var(--color-warn-text)" : undefined }}>
-          {tr("Of the {inside} m inside, {s} m are sampled for {el} and {u} m have no {el} sample: there the shell is the estimate's reach, not a measured grade.", { inside: totals.inside.toFixed(1), s: totals.sampled.toFixed(1), el: shellEl, u: Math.max(0, totals.inside - totals.sampled).toFixed(1) })}
-        </div>
-      )}
-      <div style={{ maxHeight: "40vh", overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-        <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-sm)" }}>
-          <thead>
-            <tr>
-              {[tr("Hole"), tr("Closest (m)"), tr("at MD (m)"), tr("Pierce points (MD)"), mesh.closed ? tr("Inside (m)") : tr("Inside"), ...(mesh.closed && shellEl ? [tr("Sampled for {el} (m)", { el: shellEl })] : []) /* #2626 */, tr("Hole length (m)")].map((h) => (
-                <th key={h} style={th}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.hole_id} style={{ background: r.intercepts.length ? "var(--color-selected-bg)" : "transparent" }}>
-                <td style={{ ...td, fontWeight: 600 }}>{r.hole_id}</td>
-                <td style={td}>{r.minDistance === 0 ? "0 (intersects)" : fmt(r.minDistance, 2)}</td>
-                <td style={td}>{fmt(r.atMd, 1)}</td>
-                <td style={{ ...td, color: "var(--color-text-secondary)" }} title={r.intercepts.some((i) => i.tangential) ? tr("A tangential intercept touches the surface and leaves at the same depth without entering it — a real contact point, but zero metres inside.") : ""}>
-                  {r.intercepts.length ? r.intercepts.map((i) => `${i.md.toFixed(1)}${i.tangential ? " (tangential)" : ""}`).join(", ") : "—"}
-                </td>
-                <td style={td} title={r.insideIntervals.map((x) => `${x.from.toFixed(1)}–${x.to.toFixed(1)} m`).join(", ")}>
-                  {r.insideLength == null ? "n/a" : r.insideLength > 0 ? r.insideLength.toFixed(2) : "0"}
-                </td>
-                {mesh.closed && shellEl && <td style={{ ...td, color: r.insideLength > 0 && (r.sampledInside || 0) < 0.5 * r.insideLength ? "var(--color-warn-text)" : undefined }}>{r.insideLength > 0 ? (r.sampledInside || 0).toFixed(2) : "—"}</td>}{/* #2626 */}
-                <td style={{ ...td, color: "var(--color-text-muted)" }}>{fmt(r.totalLength, 1)}</td>
-              </tr>
+    </AdvancedFold>
+  );
+  const figures = mesh && (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 7, alignItems: "center", fontSize: "var(--font-size-sm)" }}>
+      {mesh.closed ? stat(tr("Closed"), tr("yes"), false, `${tr("Edges")} ${fmtNum(mesh.edges)}`) : stat(tr("Open edges"), fmtNum(mesh.boundaryEdges), true, `${tr("Edges")} ${fmtNum(mesh.edges)}`)}
+      {holesTab && showing && <>
+        {stat(tr("Holes"), fmtNum(totals.holes))}{stat(tr("Pierce the surface"), fmtNum(totals.piercing), totals.piercing === 0 && totals.holes > 0)}
+        {mesh.closed && stat(tr("Inside"), metres(totals.inside))}
+        {mesh.closed && shellEl && totals.inside > 0 && stat(tr("Sampled for {el}", { el: shellEl }), metres(totals.sampled), few)}
+      </>}
+      {!holesTab && pointResult && <>
+        {stat(tr("Distance to surface"), metres(pointResult.distance))}
+        {mesh.closed && stat(tr("Position"), pointResult.inside ? tr("inside") : tr("outside"))}
+        {mesh.closed && stat(tr("Signed distance"), metres(pointResult.signed), false, tr("(negative = inside)"))}
+      </>}
+      {!mesh.closed && <span style={{ color: "var(--color-warn-text)" }}>{holesTab ? tr("Open: distances and pierce depths only.") : tr("Inside/outside is not defined for an open surface.")}</span>}
+    </div>
+  );
+  const holesResult = () => (<>
+    {(inArea || sweepNote(totals)) && <div style={note}>{inArea && <span>{" "}{tr("(the Model area's checked holes, Model settings)")}</span>}{/* #3016 */}
+      {sweepNote(totals) === "inside" && <span>{" "}{tr("— holes lie inside.")}</span>}{/* #5464 */}
+      {sweepNote(totals) === "miss" && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("— no hole intersects this surface at all, which is usually worth a second look at the modelling inputs.")}</span>}
+    </div>}
+    {mesh.closed && shellEl && totals.inside > 0 && ( /* TASKS.csv #2626 — the shell's metres with no sample of its element */
+      <div role="note" style={{ ...note, color: few ? "var(--color-warn-text)" : undefined }}>
+        {tr("Of the {inside} m inside, {s} m are sampled for {el} and {u} m have no {el} sample: there the shell is the estimate's reach, not a measured grade.", { inside: totals.inside.toFixed(1), s: totals.sampled.toFixed(1), el: shellEl, u: Math.max(0, totals.inside - totals.sampled).toFixed(1) })}
+      </div>
+    )}
+    <div data-query-holes="" style={{ flex: "1 1 0", minHeight: 160, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}>
+      <table style={tableStyle}>
+        <thead>
+          <tr>
+            {[tr("Hole"), tr("Closest (m)"), tr("at MD (m)"), tr("Pierce points (MD)"), mesh.closed ? tr("Inside (m)") : tr("Inside"), ...(mesh.closed && shellEl ? [tr("Sampled for {el} (m)", { el: shellEl })] : []) /* #2626 */, tr("Hole length (m)")].map((h, i) => (
+              <th key={h} style={i === 0 || i === 3 ? th : { ...th, ...num }}>{h}</th>
             ))}
-            {!rows.length && <tr><td style={td} colSpan={mesh.closed && shellEl ? 7 : 6}>{tr("No desurveyed holes — import collars and survey data first.")}</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      {bm && (bmRows.length ? <div style={{ maxHeight: "28vh", overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-sm)" }}>
-        <thead><tr>{[tr("Hole"), tr("In the model (m)"), ...(bmCutoff != null ? [tr("At or above {c} {unit} (m)", { c: bmCutoff, unit: bmUnit }), tr("Mean there ({unit})", { unit: bmUnit })] : [])].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-        <tbody>{bmRows.map((r) => <tr key={r.hole_id}><td style={{ ...td, fontWeight: 600 }}>{r.hole_id}</td><td style={td}>{r.inM.toFixed(1)}</td>{bmCutoff != null && <><td style={td}>{r.aboveM.toFixed(1)}</td><td style={td}>{r.meanAbove == null ? "—" : +r.meanAbove.toPrecision(4)}</td></>}</tr>)}</tbody>
-      </table></div> : <div style={note}>{tr("No drillhole passes through \"{name}\".", { name: bm.name })}</div>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.hole_id} style={{ background: r.intercepts.length ? "var(--color-selected-bg)" : "transparent" }}>
+              <td style={{ ...td, fontWeight: 600 }}>{r.hole_id}</td>
+              <td style={{ ...td, ...num }}>{r.minDistance === 0 ? "0" : fmt(r.minDistance, 2)}</td>
+              <td style={{ ...td, ...num }}>{fmt(r.atMd, 1)}</td>
+              <td style={{ ...td, whiteSpace: "normal", color: "var(--color-text-secondary)" }} title={r.intercepts.some((i) => i.tangential) ? tr("A tangential intercept touches the surface and leaves at the same depth without entering it — a real contact point, but zero metres inside.") : ""}>
+                {r.intercepts.length ? r.intercepts.map((i) => `${i.md.toFixed(1)}${i.tangential ? " (tangential)" : ""}`).join(", ") : "—"}
+              </td>
+              <td style={{ ...td, ...num }} title={r.insideIntervals.map((x) => `${x.from.toFixed(1)}–${x.to.toFixed(1)} m`).join(", ")}>
+                {r.insideLength == null ? "n/a" : r.insideLength > 0 ? r.insideLength.toFixed(2) : "0"}
+              </td>
+              {mesh.closed && shellEl && <td style={{ ...td, ...num, color: r.insideLength > 0 && (r.sampledInside || 0) < 0.5 * r.insideLength ? "var(--color-warn-text)" : undefined }}>{r.insideLength > 0 ? (r.sampledInside || 0).toFixed(2) : "—"}</td>}{/* #2626 */}
+              <td style={{ ...td, ...num, color: "var(--color-text-muted)" }}>{fmt(r.totalLength, 1)}</td>
+            </tr>
+          ))}
+          {!rows.length && <tr><td style={td} colSpan={mesh.closed && shellEl ? 7 : 6}>{tr("No desurveyed holes — import collars and survey data first.")}</td></tr>}
+        </tbody>
+      </table>
+    </div>
+    {bm && (bmRows.length ? <div style={{ flex: "0 1 auto", maxHeight: "28vh", minHeight: 90, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}><table style={tableStyle}>
+      <thead><tr>{[tr("Hole"), tr("In the model (m)"), ...(bmCutoff != null ? [tr("At or above {c} {unit} (m)", { c: bmCutoff, unit: bmUnit }), tr("Mean there ({unit})", { unit: bmUnit })] : [])].map((h, i) => <th key={h} style={i ? { ...th, ...num } : th}>{h}</th>)}</tr></thead>
+      <tbody>{bmRows.map((r) => <tr key={r.hole_id}><td style={{ ...td, fontWeight: 600 }}>{r.hole_id}</td><td style={{ ...td, ...num }}>{r.inM.toFixed(1)}</td>{bmCutoff != null && <><td style={{ ...td, ...num }}>{r.aboveM.toFixed(1)}</td><td style={{ ...td, ...num }}>{r.meanAbove == null ? "—" : +r.meanAbove.toPrecision(4)}</td></>}</tr>)}</tbody>
+    </table></div> : <div style={note}>{tr("No drillhole passes through \"{name}\".", { name: bm.name })}</div>)}
+  </>);
+  const pointResultPart = () => (<>
+    {!pointResult ? <div style={note}>{tr("Enter all three coordinates.")} {frame}.</div>
+      : <div style={note}>{tr("Nearest point on surface: {x}, {y}, {z}", { x: pointResult.worldNearest.x.toFixed(1), y: pointResult.worldNearest.y.toFixed(1), z: pointResult.worldNearest.z.toFixed(1) })}</div>}
+    {bm && <div style={{ fontSize: "var(--font-size-base)" }}>{bmPoint === undefined ? null : !bmPoint ? tr("The point is outside every block of \"{name}\".", { name: bm.name }) : <>{tr("Block value at the point: {v} {unit}", { v: +Number(bmPoint.value).toPrecision(5), unit: bmUnit })}{bmCutoff != null ? " · " + (Number(bmPoint.value) >= bmCutoff ? tr("at or above the cut-off") : tr("below the cut-off")) : ""}{bmPoint.support ? " · " + tr("support: {s}", { s: bmPoint.support }) : ""}{bmPoint.unmeasured ? " · " + tr("Not measured") : ""}</>}</div>}
+  </>);
+  const table = holesTab && showing && !!mesh;
+  const render = () => (
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+      {choicesRow}{fineTune}{figures}
+      {!mesh ? <div style={warn}>{tr("This surface's mesh is empty or degenerate — nothing to query.")}</div> : !holesTab ? pointResultPart() : showing && holesResult()}
     </div>
   );
-  const pointPart = mesh && (
-    <div style={{ flex: 1, display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, width: 220 }}>
-        <div style={note}>{tr("Real-world coordinates (same frame as your collars)")}</div>
-        {[[tr("Easting (X)"), ptX, setPtX], [tr("Northing (Y)"), ptY, setPtY], [tr("Elevation (Z)"), ptZ, setPtZ]].map(([label, v, set]) => (
-          <label key={label} style={rowLabel}>
-            {label}
-            <input value={v} onChange={(e) => set(e.target.value)} style={{ ...sel, fontFamily: "monospace" }} placeholder="0" />
-          </label>
-        ))}
-      </div>
-      <div style={{ flex: 1, minWidth: 260, display: "flex", flexDirection: "column", gap: 6 }}>
-        {!pointResult ? <div style={note}>{tr("Enter all three coordinates.")}</div> : (
-          <>
-            <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("Distance to surface"), value: `${pointResult.distance.toFixed(1)} m` },
-              mesh.closed && { label: tr("Position"), value: pointResult.inside ? tr("inside") : tr("outside") },
-              mesh.closed && { label: tr("Signed distance"), value: `${pointResult.signed.toFixed(1)} m`, title: tr("(negative = inside)") }]} /></div>
-            {!mesh.closed && <div style={note}>{tr("Inside/outside is not defined for an open surface.")}</div>}
-            <div style={note}>{tr("Nearest point on surface: {x}, {y}, {z}", { x: pointResult.worldNearest.x.toFixed(1), y: pointResult.worldNearest.y.toFixed(1), z: pointResult.worldNearest.z.toFixed(1) })}</div>
-          </>
-        )}
-        {bm && <div style={{ fontSize: "var(--font-size-base)", lineHeight: 1.7 }}>{bmPoint === undefined ? null : !bmPoint ? tr("The point is outside every block of \"{name}\".", { name: bm.name }) : <>{tr("Block value at the point: {v} {unit}", { v: +Number(bmPoint.value).toPrecision(5), unit: bmUnit })}{bmCutoff != null ? " · " + (Number(bmPoint.value) >= bmCutoff ? tr("at or above the cut-off") : tr("below the cut-off")) : ""}{bmPoint.support ? " · " + tr("support: {s}", { s: bmPoint.support }) : ""}{bmPoint.unmeasured ? " · " + tr("Not measured") : ""}</>}</div>}
-      </div>
-    </div>
-  );
-  const steps = [
-    { key: "question", label: tr("Question"), render: () => question, primary: { label: tab === "holes" ? tr("Sweep the holes") : tr("Next: the point"), disabled: !mesh } },
-    { key: "result", label: tr("Result"), render: () => (tab === "holes" ? holesResult : pointPart),
-      primary: tab === "holes" ? { label: <><Download size={12} />{" "}{tr("Export CSV")}</>, onClick: exportCsv, disabled: !rows.length } : { label: tr("Done"), onClick: onClose } },
-  ];
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(860px, 96vw)" />;
+  const primary = !holesTab ? null : table ? { label: tr("Export CSV"), onClick: exportCsv, disabled: !rows.length } : { label: tr("Sweep the holes"), onClick: () => setSwept(choices), disabled: !mesh };
+  return <StepDialog title={heading} onClose={onClose} steps={[{ key: "query", label: heading, bodyStyle: { minHeight: 0 }, primary, render }]} at={0} onAt={() => {}} inlineHint help={help} cancelLabel={tr("Close")} width="min(1000px, 95vw)" panelStyle={table ? { height: "min(690px, 90vh)" } : undefined} />;
 }
 
 const { note, warn } = stepDialogStyles;
-const rowLabel = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", flexDirection: "column", gap: 3 };
-const sel = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" };
-const chip = (on) => ({ padding: "3px 12px", borderRadius: 12, fontSize: "var(--font-size-sm)", cursor: "pointer", border: "1px solid " + (on ? "var(--color-selected-border)" : "var(--color-border-light)"), background: on ? "var(--color-selected-bg)" : "var(--color-bg)", color: on ? "var(--color-text)" : "var(--color-text-secondary)", fontWeight: on ? 600 : 400 });
-const th = { textAlign: "start", padding: "6px 8px", background: "var(--color-bg-subtle)", borderBottom: "1px solid var(--color-border)", position: "sticky", top: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", fontWeight: 600 };
-const td = { padding: "5px 8px", borderBottom: "1px solid var(--color-border)", color: "var(--color-text)", whiteSpace: "nowrap" };
+const sel = { boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
+const tableStyle = { borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: "var(--font-size-sm)" };
+const th = { textAlign: "start", padding: "6px 8px", background: "var(--color-bg)", borderBottom: "1px solid var(--color-border)", position: "sticky", top: 0, color: "var(--color-text-secondary)", fontWeight: 600, whiteSpace: "nowrap" };
+const num = { textAlign: "end" };
+const td = { padding: "5px 8px", borderBottom: "1px solid var(--color-border-subtle)", color: "var(--color-text)", whiteSpace: "nowrap" };

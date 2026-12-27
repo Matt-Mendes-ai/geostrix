@@ -82,20 +82,20 @@ test("#4073 Project CRS: every answer of the old dialog is still reachable", () 
 test("#4073 Surface query: Question, then Result; the closure as numbers; nothing swept until the Result step; Export CSV is the Result's primary", async () => {
   const src = read("src/components/SurfaceQueryModal.jsx");
   onShell(src, "Surface query");
-  for (const k of ['key: "question"', 'key: "result"', "const showing = at === 1;", "if (!mesh || tab !== \"holes\" || !showing) return [];", "onClick: exportCsv"]) assert.ok(src.includes(k), k);
+  for (const k of ['key: "query"', "showing = swept === choices;", "if (!mesh || !showing) return [];", "onClick: () => setSwept(choices)", "onClick: exportCsv"]) assert.ok(src.includes(k), k); // #5779: one screen, swept on the button
   const { StoreProvider, M } = await import(withStore("src/components/SurfaceQueryModal.jsx", "query.mjs"));
   const b = box(0, 0, -100, 100, 100, 0);
   const s = renderToStaticMarkup(h(StoreProvider, null, h(M, { surfaces: [{ id: "a", name: "Shell A", ...b }], traces: [], onClose: () => {} })));
-  assert.equal(count(s, /role="listitem"/g), 2);
+  assert.equal(count(s, /role="listitem"/g), 0, "no steps");
   assert.equal(count(s, /gs-btn--primary/g), 1);
-  assert.ok(s.includes(">Sweep the holes<") && /Closed<\/span><span[^>]*>yes</.test(s) && /Edges<\/span><span[^>]*>18</.test(s), "a closed box: yes, 18 edges");
+  assert.ok(s.includes(">Sweep the holes<") && /title="Edges 18"[^>]*>Closed(?: |<!-- -->)*<b><bdi>yes</.test(s), "a closed box: yes, 18 edges in the tooltip");
   const none = renderToStaticMarkup(h(StoreProvider, null, h(M, { surfaces: [], onClose: () => {} })));
   assert.ok(none.includes("No generated surfaces yet") && !none.includes('role="list"'), "no surface: one screen saying so");
 });
 
 test("#4073 Surface query: every setting of the old dialog is still reachable", () => {
   const src = read("src/components/SurfaceQueryModal.jsx");
-  assert.deepEqual(missingFrom(src, ["setSurfaceId(", "setTab(k)", "setStep(Number(", "setPtX", "setPtY", "setPtZ", "setBmId(", "setBmCut(", "surfaceQueryRows(rows", "holeDistanceToMesh(mesh.q", "intervalsInsideMesh(mesh.q",
+  assert.deepEqual(missingFrom(src, ["setSurfaceId(", "onChange={setTab}", "setStep(Number(", "setPtX", "setPtY", "setPtZ", "setBmId(", "setBmCut(", "surfaceQueryRows(rows", "holeDistanceToMesh(mesh.q", "intervalsInsideMesh(mesh.q",
     "signedDistanceToMesh(mesh.q", "bmLookup.find(p.x, p.y, p.z)", "holesInBlockModel(bmHoles, bmCutoff)", "sampledMetres(", "(tangential)", "worldNearest"]), []);
 });
 

@@ -14723,9 +14723,7 @@
   "Ask about": "Interroger",
   "Pierce the surface": "Percent la surface",
   "Enter all three coordinates.": "Saisissez les trois coordonnées.",
-  "Question": "Question",
   "Sweep the holes": "Balayer les sondages",
-  "Next: the point": "Suivant : le point",
   "Volume change": "Variation de volume",
   "Largest separation": "Plus grand écart",
   "Versions": "Versions",
@@ -18533,5 +18531,9 @@
   "Change…": "Changer…",
   "Stays open for the rest of this session.": "Reste ouverte jusqu'à la fin de cette session.",
   "Click a table to import all of it. Over {n} rows, it asks first.": "Cliquez une table pour l'importer en entier. Au-delà de {n} lignes, une question d'abord.",
-  "The first 20 are shown.": "Les 20 premières sont affichées."
+  "The first 20 are shown.": "Les 20 premières sont affichées.",
+  "Fine-tune… (sweep step, block model)": "Réglage fin… (pas de balayage, modèle de blocs)",
+  "Fine-tune… (sweep step)": "Réglage fin… (pas de balayage)",
+  "Fine-tune… (block model)": "Réglage fin… (modèle de blocs)",
+  "Open edges": "Arêtes ouvertes"
 }
