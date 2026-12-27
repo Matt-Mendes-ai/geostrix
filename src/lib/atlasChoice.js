@@ -17,6 +17,8 @@ export function toggleTick(st, id) {
 }
 // listed: the ids the filter leaves in the list. Pages are made for those that are listed and ticked (as before): the filter 'Drill_Code=DD' makes the DD holes' pages
 export const tickedOf = (st, listed) => listed.filter((id) => st.ticked[st.mode].has(id));
+// how many are ticked but hidden by the filter: they get no page, and the window says so
+export const hiddenTicks = (st, listed) => st.ticked[st.mode].size - tickedOf(st, listed).length;
 export const allTicked = (st, listed) => listed.length > 0 && listed.every((id) => st.ticked[st.mode].has(id));
 // the one button: None when all of the list is ticked, All otherwise. What the filter hides keeps its ticks
 export function toggleAll(st, listed) {

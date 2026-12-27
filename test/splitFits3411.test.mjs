@@ -28,7 +28,7 @@ test("the halves of a plain table fit an A4-wide frame; with a very long text co
 test("the Layout sidebar disables the box and says why, from the same fit the render uses", () => {
   const l = fs.readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(l, /const noSplit = sel\.split !== 2 && !splitHalvesFit\(\{ columns: tableCols, rows: collarTableCells\(/);
-  assert.match(l, /<input type="checkbox" disabled=\{noSplit\} checked=\{sel\.split === 2\}/);
-  assert.match(l, /\{noSplit && <div role="note"/);
+  assert.match(l, /<Switch label=\{tr\("Two table columns side by side"\)\}[^\n]* disabled=\{noSplit\} checked=\{sel\.split === 2\}/);
+  assert.match(l, /\{noSplit && <Note role="note">/);
   assert.match(l, /measure: measureTableText\(layoutFontStack\(sel\.fontFamily\)\)/);
 });

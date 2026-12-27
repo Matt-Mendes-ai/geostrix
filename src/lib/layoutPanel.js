@@ -12,6 +12,12 @@ export function nextTab(tab, what) {
   return tab;
 }
 
+// ← → among the tabs, the other way round on a right-to-left page; null for any other key
+export function tabBeside(tab, key, rtl = false) {
+  const step = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
+  return step ? PANEL_TABS[(PANEL_TABS.indexOf(tab) + (rtl ? -step : step) + PANEL_TABS.length) % PANEL_TABS.length] : null;
+}
+
 // the page's own placeholders (LayoutModule PLACEHOLDER): the ones on their own buttons, and those behind the three dots, before the atlas's
 export const TEXT_FILLS = ["date", "page", "scale", "crs", "credits", "north"];
 export const MORE_FILLS = ["project", "pages", "pagename", "convergence"];

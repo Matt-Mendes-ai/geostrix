@@ -29,10 +29,11 @@ test("the atlas run: a failure is what and how to go on, the message behind More
 });
 
 test("the table, drill plan and viewport panels: Fine-tune is the Advanced fold, with what changed", () => {
-  assert.ok(!layout.includes('tr("Fine-tune…")'));
-  for (const k of ["table", "drillplan", "viewport"]) assert.match(layout, new RegExp(`<AdvancedFold data-fine-tune="${k}" changes=\\{changedOf\\(`), k);
-  assert.match(layout, /\[tr\("Frame"\), frameChanged\(sel, 0\), false\]/); // the table's frame is none, the viewport's is 1 mm
-  assert.match(layout, /\[tr\("Frame"\), frameChanged\(sel, 1\), false\]/);
+  // #5779 — the fold's line says what it holds now (the typeface, the frame, the grid); the frame of a view is 1 mm unless changed, any other's is none
+  assert.match(layout, /<AdvancedFold data-fine-tune="table" summary=\{tr\("Look"\)\} note=\{/);
+  assert.match(layout, /<AdvancedFold data-fine-tune="drillplan" summary=\{tr\("Fine-tune…"\)\} note=\{[^\n]*changes=\{changedOf\(/);
+  assert.match(layout, /<AdvancedFold data-fine-tune="viewport" summary=\{tr\("Fine-tune…"\)\} note=\{frameNote\(sel, 1\)\} changes=\{changedOf\(/);
+  assert.match(layout, /<FrameFields sel=\{sel\} updateSelected=\{updateSelected\} ink=\{INK\} usual=\{1\} \/>/);
   assert.match(layout, /\[tr\("Rotation"\), sel\.rotation \|\| 0, 0\]/);
   assert.match(layout, /\[tr\("Key lines"\), keyEdited, false\]/);
 });

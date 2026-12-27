@@ -1465,7 +1465,7 @@
  "Open the Layout tab.": "افتح تبويب التخطيط.",
  "Press Plan map: a new page with the drill plan, legend, north arrow, scale bar, title and data credit.": "اضغط خريطة مسقطية: صفحة جديدة فيها مخطط الثقوب ومفتاح الرموز وسهم الشمال ومقياس الرسم والعنوان ومصدر البيانات.",
  "Press Export PDF and save: a PDF of the pages.": "اضغط تصدير PDF واحفظ: ملف PDF للصفحات.",
- "To change the page: click the plan, then pick a Scale 1 : or press Fit the holes.": "لتغيير الصفحة: انقر المخطط، ثم اختر المقياس 1 : أو اضغط ملاءمة الثقوب.",
+ "To change the page: click the plan, then pick a Scale or press Fit the holes.": "لتغيير الصفحة: انقر المخطط، ثم اختر المقياس أو اضغط ملاءمة الثقوب.",
  "Set the paper and orientation in the page bar.": "اختر الورق والاتجاه في شريط الصفحة.",
  "Add > Title block for a block of labelled rows.": "إضافة > جدول العنوان لجدول من صفوف ذات تسميات.",
  "Export PNG for a picture of this page.": "تصدير PNG لصورة من هذه الصفحة.",

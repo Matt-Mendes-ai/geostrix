@@ -344,7 +344,7 @@ input, select { font-family: inherit; }
 .ge-ribbon-btn:disabled, .ge-ribbon-btn.is-disabled { opacity: 0.4; cursor: default; } /* .is-disabled: #566, focusable */
 .ge-ribbon-btn:disabled:hover, .ge-ribbon-btn.is-disabled:hover { background: transparent; border-color: transparent; }
 /* TASKS.csv #1297 — one focus ring for every control (ribbon buttons, tabs, sidebar selects and inputs had three), one disabled look where no style sets its own */
-button:focus-visible, .gs-pick-row:has(input:focus-visible), select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, .gs-symbol-pick:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+button:focus-visible, .gs-pick-row:has(input:focus-visible), select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, .gs-symbol-pick:focus-within, .tl-chip:has(:focus-visible), .sp-squares > label:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0.55; cursor: default; }
 /* TASKS.csv #4069 — the button roles. .gs-btn alone is the SECONDARY (white, outlined); add one role class for another. A size / layout class beside it: --sm (dense panels),
    --block (a full-width sidebar row, what pBtn was), --icon (a square outlined icon button). The focus ring is the blue one above, on every role. */
@@ -590,7 +590,148 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 [data-tiles] .gs-btn--primary { min-height: 42px; border-radius: 10px; font-size: var(--font-size-lg); font-weight: 700; }
 [data-tiles] .gs-btn--primary:enabled { box-shadow: 0 2px 5px rgba(138, 90, 20, 0.35); }
 .tl-card .sp-squares, .sp-squares:first-child { margin-top: 0; }
+/* TASKS.csv #5779 (group 18) — a switch on its own line, a small choice in a pill, and the atlas window's two columns */
+.tl-switch { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--font-size-base); color: var(--color-text); cursor: pointer; }
+.tl-switch > span { flex: 1; min-width: 0; }
+.tl-switch > input { appearance: none; position: relative; flex-shrink: 0; width: 34px; height: 19px; margin: 0; border-radius: 10px; background: var(--color-text-disabled); cursor: pointer; }
+.tl-switch > input::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; }
+.tl-switch > input:checked { background: var(--color-tile-icon); }
+.tl-switch > input:checked::after { inset-inline-start: 17px; }
+.tl-switch > input:disabled, :disabled .tl-switch { cursor: default; opacity: 0.6; }
+.tl-chip { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 26px; box-sizing: border-box; padding: 0 10px; border: none; border-radius: 13px; background: var(--color-tile-bg); font: inherit; font-size: var(--font-size-sm); color: var(--color-text); cursor: pointer; }
+.tl-chip:hover { background: color-mix(in srgb, var(--color-tile-icon) 18%, var(--color-bg)); }
+.tl-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-chip > select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: var(--font-size-base); }
+.tl-chip--on, .tl-chip--on:hover { padding-inline-end: 4px; background: var(--color-chosen-bg); box-shadow: inset 0 0 0 1.5px var(--color-accent); font-weight: 600; cursor: default; }
+.tl-chip--on > button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: none; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.tl-chip--on > button:hover { background: color-mix(in srgb, var(--color-accent) 25%, transparent); }
+.tl-atlas { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: none; }
+.tl-atlas-two { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 12px; }
+.tl-atlas-side { display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow: hidden auto; margin: -3px; padding: 3px; }
+.tl-atlas-side > .tl-card { flex-shrink: 0; gap: 7px; }
+.tl-ticks { flex: 1; min-height: 60px; overflow-y: auto; }
+.tl-ticks label { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: var(--font-size-base); white-space: nowrap; cursor: pointer; }
+.tl-ticks label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tl-ticks input { flex-shrink: 0; margin: 0 2px; accent-color: var(--color-tile-icon); }
 [data-tiles] .sp-squares { margin-top: 0; }
+/* TASKS.csv #5779 (group 18) — Layout's side panel (components/layoutPanelParts.jsx): tabs, the part that scrolls, five squares at the foot */
+.ge-panel-outer[data-tiles] { display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; background: var(--color-bg-subtle); border-inline-end: 1px solid var(--color-border); }
+.ge-panel-outer[data-tiles] > .ge-panel { flex: 1 1 auto; width: 100%; min-height: 0; box-sizing: border-box; padding: 10px 12px; border: none; background: none; overflow: hidden auto; scrollbar-width: thin; }
+[data-tiles] .gs-btn, :has(> [data-atlas-go]) > .gs-btn { font-weight: 600; }
+.gs-btn[data-atlas-go] { font-size: var(--font-size-lg); font-weight: 700; }
+.tl-tabs { display: flex; flex-shrink: 0; container-type: inline-size; border-bottom: 1px solid var(--color-border); background: var(--color-bg); }
+.tl-tabs > button { flex: 1 1 auto; min-width: min-content; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 5px; padding: 9px 2px 7px; border: none; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: min(var(--font-size-base), 6.6cqi); color: var(--color-text-secondary); cursor: pointer; }
+.tl-tabs > button:hover { background: var(--color-bg-subtlest); }
+.tl-tabs > button[aria-selected="true"] { border-bottom-color: var(--color-accent); font-weight: 600; color: var(--color-text); }
+.tl-column { display: flex; flex-direction: column; gap: 10px; }
+.tl-column[hidden] { display: none; }
+.tl-head { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.tl-head > i { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; margin-inline-end: 8px; border-radius: 8px; background: var(--color-tile-bg); color: var(--color-tile-icon); }
+.tl-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tl-head > div > b { font-size: var(--font-size-lg); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.tl-head small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.tl-source { align-self: flex-start; max-width: 100%; margin: 0 -4px; padding: 0 2px; border: none; border-radius: 4px; background: none; font: inherit; font-size: var(--font-size-sm); color: var(--color-text-secondary); text-overflow: ellipsis; cursor: pointer; }
+.tl-source option { background: var(--color-bg); color: var(--color-text); }
+.tl-source:hover { background-color: var(--color-tile-bg); }
+.tl-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-width: 0; font-size: var(--font-size-base); color: var(--color-text-secondary); }
+.tl-row > span:first-child { flex: 1 1 5.5em; min-width: 0; overflow-wrap: break-word; }
+.tl-row > .tl-in { flex: 0 1 150px; }
+.tl-row > .tl-box { flex: 0 1 92px; }
+.tl-row > .tl-seg { flex: 0 1 auto; }
+.tl-in { width: 100%; min-width: 0; min-height: 34px; box-sizing: border-box; margin: 0; padding: 5px 8px; border: 1px solid var(--color-border-light); border-radius: 8px; background-color: var(--color-bg); font: inherit; font-size: var(--font-size-base); color: var(--color-text); text-overflow: ellipsis; }
+select.tl-in { font-weight: 600; cursor: pointer; }
+.tl-in:focus { border-color: var(--color-accent); }
+.tl-lab { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.tl-pair { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-pair > * { flex: 1 1 100px; min-width: min-content; }
+[data-tiles] .tl-pair > .tl-btn { gap: 5px; padding-inline: 4px; }
+[data-tiles] .tl-btn { justify-content: center; min-height: 34px; margin-bottom: 0; padding-inline: 8px; }
+[data-tiles] .tl-btn svg { flex-shrink: 0; color: var(--color-tile-icon); }
+[data-tiles] .tl-btn.gs-btn--primary { font-size: var(--font-size-base); }
+[data-tiles] .tl-btn.gs-btn--primary svg { color: inherit; }
+.tl-note { font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-text-secondary); }
+.tl-note--warn { color: var(--color-warn-text); }
+.tl-place { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.tl-place > .tl-box { gap: 2px; padding-inline: 4px 1px; }
+.tl-place > .tl-box > i { font-size: var(--font-size-xs); }
+.tl-place input { font-size: var(--font-size-sm); }
+.tl-place:has([aria-invalid]) { grid-template-columns: 1fr 1fr; }
+.tl-place > .tl-box > span { font-size: var(--font-size-base); color: var(--color-text-muted); }
+@container (max-width: 235px) { .tl-place { grid-template-columns: 1fr 1fr; } }
+[data-tiles] .tl-card:has(> .tl-place) { container-type: inline-size; }
+.tl-switch-row { display: flex; align-items: center; gap: 8px; }
+.tl-switch-row > .tl-switch { flex: 1; min-width: 0; }
+.tl-switch-row > svg { flex-shrink: 0; color: var(--color-tile-icon); }
+.tl-swatch { width: 34px; height: 34px; box-sizing: border-box; flex-shrink: 0; padding: 3px; border: 1px solid var(--color-border-light); border-radius: 8px; background: none; cursor: pointer; }
+.tl-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.tl-swatch::-webkit-color-swatch { border: none; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(26, 32, 40, 0.18); }
+.tl-swatch--small { display: inline-block; width: 18px; height: 18px; padding: 0; border: none; border-radius: 4px; }
+.tl-font, .tl-type { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tl-type > .tl-swatch { width: 30px; }
+.tl-font > select { flex: 1 1 110px; }
+.tl-font > .gs-btn { flex-shrink: 0; min-height: 34px; margin: 0; }
+.tl-type > .tl-box { flex: 1 1 56px; max-width: 80px; }
+.tl-icons { display: flex; }
+.tl-icons > button { display: grid; place-items: center; width: 27px; height: 34px; padding: 0; border: 1px solid var(--color-border-light); margin-inline-start: -1px; background: var(--color-bg); color: var(--color-text); cursor: pointer; }
+.tl-icons > button:first-child { margin: 0; border-radius: 8px 0 0 8px; }
+.tl-icons > button:last-child { border-radius: 0 8px 8px 0; }
+.tl-icons > button:hover { background: var(--color-tile-bg); }
+.tl-icons > button[aria-pressed="true"] { position: relative; border-color: var(--color-accent); background: var(--color-chosen-bg); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.tl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-check { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-size-base); cursor: pointer; }
+.tl-check > input { margin: 0; accent-color: var(--color-tile-icon); }
+.tl-seg--full { width: 100%; }
+.tl-seg .gs-btn { white-space: normal; line-height: 1.15; min-width: 29px !important; min-height: 32px; }
+.tl-seg .gs-btn, .tl-atlas .gs-btn[aria-pressed] { background: var(--color-bg) !important; border-color: var(--color-border-light) !important; color: var(--color-text) !important; font-weight: 500; }
+:is(.tl-seg, .tl-atlas) .gs-btn[aria-pressed="true"] { border-radius: 8px !important; border-color: var(--color-accent) !important; background: var(--color-chosen-bg) !important; box-shadow: inset 0 0 0 1px var(--color-accent); font-weight: 600; }
+:is(.tl-seg, .tl-atlas) .gs-btn[aria-pressed]:first-child { border-start-start-radius: 8px !important; border-end-start-radius: 8px !important; }
+:is(.tl-seg, .tl-atlas) .gs-btn[aria-pressed]:last-child { border-start-end-radius: 8px !important; border-end-end-radius: 8px !important; }
+[data-tiles] .tl-seg > div { font-size: var(--font-size-sm) !important; color: var(--color-text-secondary) !important; gap: 4px !important; }
+.tl-ramp { display: flex; flex: 0 1 150px; height: 12px; }
+.tl-ramp > b { flex: 1; }
+.tl-ramp > b:first-child { border-radius: 3px 0 0 3px; }
+.tl-ramp > b:last-child { border-radius: 0 3px 3px 0; }
+.sp-squares.tl-three { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; }
+.sp-squares.tl-two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
+.tl-lrows { display: flex; flex-direction: column; margin: 0 -3px; }
+.tl-lrow { position: relative; display: flex; align-items: center; gap: 7px; min-height: 27px; border-radius: 5px; }
+.tl-lrow:hover, .tl-lrow:focus-within { background: var(--color-bg-subtlest); }
+.tl-lrow > input:not([type]) { flex: 1; min-width: 0; padding: 3px 4px; border: 1px solid transparent; border-radius: 5px; background: none; font: inherit; font-size: var(--font-size-base); color: var(--color-text); text-overflow: ellipsis; }
+.tl-lrow > input:not([type]):focus { border-color: var(--color-accent); background: var(--color-bg); }
+.tl-lrow--head > input:not([type]) { font-weight: 600; }
+.tl-grip { flex-shrink: 0; font-size: var(--font-size-base); line-height: 1; color: var(--color-text-muted); cursor: grab; user-select: none; }
+.tl-lacts { display: flex; width: 0; overflow: hidden; } /* seen on the row under the pointer or the keyboard; a row that starts a column says so by its dashed line */
+.tl-lrow:hover > .tl-lacts, .tl-lrow:focus-within > .tl-lacts { width: auto; }
+.tl-lacts > button { width: 20px; }
+.tl-lacts > button:disabled { opacity: 0.3; cursor: default; }
+.tl-trow { display: flex; align-items: center; gap: 4px; }
+.tl-trow > .tl-in { flex: 1; min-height: 30px; padding: 3px 6px; }
+.tl-trow > .tl-in:first-child { flex: 0 0 34%; }
+.tl-trow > button { width: 20px; }
+.tl-trow > button:disabled { opacity: 0.3; cursor: default; }
+.tl-list { gap: 2px; }
+.tl-item { display: flex; align-items: center; gap: 4px; margin: 0 -5px; border-radius: 6px; }
+.tl-item:hover { background: var(--color-tile-bg); }
+.tl-item > svg { margin-inline-start: 5px; }
+.tl-item > button:not(.sp-row-icon) { flex: 1; min-width: 0; padding: 6px 5px; border: none; background: none; font: inherit; font-size: var(--font-size-base); color: var(--color-text); text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.tl-item > small { flex-shrink: 0; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+/* as tight as drawn: a cross-section's settings fit without scrolling at 1366 x 768 */
+.ge-panel-outer[data-tiles] .tl-column { gap: 9px; }
+.ge-panel-outer[data-tiles] .tl-card { gap: 7px; padding: 9px 10px; }
+.ge-panel-outer[data-tiles] :is(.tl-box, .tl-in, .tl-btn, .tl-font > .gs-btn) { min-height: 32px; }
+.ge-panel-outer[data-tiles] :is(.tl-swatch:not(.tl-swatch--small), .tl-icons > button) { height: 32px; }
+.ge-panel-outer[data-tiles] .tl-place > .tl-box { min-height: 30px; }
+.ge-panel-outer[data-tiles] :is(.tl-box input, .tl-seg .gs-btn) { padding-block: 4px; }
+.ge-panel-outer[data-tiles] .tl-seg .gs-btn { min-height: 30px; }
+.ge-panel-outer[data-tiles] .tl-figures { gap: 5px; }
+.ge-panel-outer[data-tiles] .tl-line { font-size: var(--font-size-sm); }
+.ge-panel-outer[data-tiles] .tl-row > span:first-child { font-size: var(--font-size-sm); }
+.tl-lrow + .tl-lrow { border-top: 1px solid var(--color-border-subtle); border-radius: 0; }
+.ge-panel-outer[data-tiles] > .ge-panel { container-type: inline-size; }
+@container (max-width: 215px) { .tl-head > i { display: none; } .tl-row > span:first-child { flex-basis: 3.5em; } .tl-row > .tl-box { flex-basis: 62px; } } /* at the narrowest: a name is not cut, a colour stays on its row */
+.tl-foot .sp-squares > :is(button, label) { font-size: var(--font-size-xs); }
+.tl-foot { flex-shrink: 0; padding: 8px 5px; border-top: 1px solid var(--color-border); background: var(--color-bg); }
+.tl-foot [data-square="remove"] svg { color: var(--color-danger-icon); }
 /* TASKS.csv #5689 — the three-tab side panel's Model tab (viewer/SidePanelModel.jsx, a trial): rows, a surface's card with its square buttons, Add and Check at the foot. */
 .sp-group { display: flex; align-items: center; gap: 5px; width: 100%; margin: 12px 0 4px; padding: 2px 0; border: none; background: none; font: inherit; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text-secondary); text-align: start; }
 button.sp-group { cursor: pointer; }
@@ -625,10 +766,11 @@ button.sp-group { cursor: pointer; }
 .sp-sg { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .sp-squares { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 10px; }
 .sp-squares--wrap { display: flex; flex-wrap: wrap; }
-.sp-squares--wrap > button { flex: 1 0 28%; /* three and two, never one alone */ min-width: min-content; padding-inline: 3px; }
-.sp-squares > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 0; border: none; border-radius: 9px; background: var(--color-tile-bg); font: inherit; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text); cursor: pointer; }
-.sp-squares > button:hover:enabled, .sp-squares > button[aria-expanded="true"] { background: color-mix(in srgb, var(--color-tile-icon) 18%, var(--color-bg)); }
-.sp-squares > button:disabled { opacity: 0.45; cursor: default; }
+.sp-squares--wrap > :is(button, label) { flex: 1 0 28%; /* three and two, never one alone */ min-width: min-content; padding-inline: 3px; }
+.sp-squares > :is(button, label) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 0; border: none; border-radius: 9px; background: var(--color-tile-bg); font: inherit; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text); cursor: pointer; }
+.sp-squares > button:hover:enabled, .sp-squares > label:hover:not([data-off]), .sp-squares > button[aria-expanded="true"] { background: color-mix(in srgb, var(--color-tile-icon) 18%, var(--color-bg)); }
+.sp-squares > button:disabled, .sp-squares > label[data-off] { opacity: 0.45; cursor: default; }
+.sp-squares > label > select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; font-size: var(--font-size-base); }
 .sp-squares > button[aria-pressed="true"] { background: var(--color-chosen-bg); box-shadow: inset 0 0 0 2px var(--color-accent); }
 .sp-squares svg, .sp-foot .gs-btn svg { color: var(--color-tile-icon); }
 .sp-squares span { white-space: nowrap; }
@@ -687,7 +829,7 @@ button.sp-group { cursor: pointer; }
    inline styles, so it's reset here to print at its natural A4-landscape size, full bleed. */
 @media print {
   text.ge-lazy-failed { display: none !important; } /* #5361: a load message inside a drawing is not part of the figure */
-  .ge-toolbar, .ge-subtoolbar, .ge-ribbon, .ge-ribbon-row, .ge-ui-mode, .ge-tabbar, .ge-panel, .ge-status, .ge-layout-pagebar { display: none !important; }
+  .ge-toolbar, .ge-subtoolbar, .ge-ribbon, .ge-ribbon-row, .ge-ui-mode, .ge-tabbar, .ge-panel-outer, .ge-panel, .ge-status, .ge-layout-pagebar { display: none !important; }
   html, body, #root, .ge-app, .ge-body, .ge-main { height: auto !important; width: auto !important; overflow: visible !important; background: #fff !important; display: block !important; padding: 0 !important; margin: 0 !important; }
   .ge-layout-page { margin: 0 !important; box-shadow: none !important; }
   /* TASKS.csv #908 — only the Layout print root is printed: every page at exactly its paper size (LayoutPrintRoot in

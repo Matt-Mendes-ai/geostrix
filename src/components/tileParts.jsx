@@ -37,7 +37,7 @@ export function PictureChoice({ label, options, value, onChange }) {
 }
 
 // Square buttons in one row, a symbol over one word; when a word would not fit (220 px, Larger text, another language) they go on two rows, each as wide as its word: a word is never cut.
-// items: { id, Icon, label, title, onClick, on (what it opens is open), pressed (a mode, on or off), disabled }
+// items: { id, Icon, label, title, onClick, on (what it opens is open), pressed (a mode, on or off), disabled; options [[value, name]] with onPick: a list in place of onClick (#5779) }
 export function Squares({ items }) {
   const box = useRef(null), [narrow, setNarrow] = useState(false), all = items.filter(Boolean);
   useLayoutEffect(() => {
@@ -46,7 +46,7 @@ export function Squares({ items }) {
   });
   return (
     <div ref={box} className={narrow ? "sp-squares sp-squares--wrap" : "sp-squares"}>
-      {all.map(({ id, Icon, label, title = label, onClick, on, pressed, disabled }) => <button key={id} type="button" data-btn-own="" data-square={id} title={title} aria-label={title} aria-expanded={on} aria-pressed={pressed} disabled={disabled} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
+      {all.map(({ id, Icon, label, title = label, onClick, on, pressed, disabled, options, onPick }) => options ? <label key={id} data-square={id} title={title} data-off={disabled || undefined}><Icon size={20} strokeWidth={1.8} /><span>{label}</span><select value="" disabled={disabled} aria-label={title} onChange={(e) => e.target.value && onPick(e.target.value)}><option value="">{title}</option>{options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label> : <button key={id} type="button" data-btn-own="" data-square={id} title={title} aria-label={title} aria-expanded={on} aria-pressed={pressed} disabled={disabled} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 // TASKS.csv #5779 (group 18) — the atlas window on one screen: its choices, its warnings, and the picture of a page. Synthetic data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openAtlas, withMode, toggleTick, tickedOf, allTicked, toggleAll, addTrack, removeTrack, canAddTrack, atlasNotes, TRACK_LIMITS } from "../src/lib/atlasChoice.js";
+import { openAtlas, withMode, toggleTick, tickedOf, allTicked, toggleAll, addTrack, removeTrack, canAddTrack, hiddenTicks, atlasNotes, TRACK_LIMITS } from "../src/lib/atlasChoice.js";
+import { isMany } from "../src/lib/pluralForm.js";
 import { atlasPagePicture, generateAtlasPages, isStripLogImage } from "../src/lib/atlas.js";
 
 const open = (o = {}) => openAtlas({ holeIds: ["A", "B", "C"], sectionIds: ["s1", "s2"], symbols: ["Au", "Ag", "Cu", "Pb", "Zn", "As"], ...o });
@@ -26,6 +27,21 @@ test("pages are made for what is listed and ticked; All / None acts on the list 
   assert.ok(!allTicked(st, ["A", "B", "C"]) && !allTicked(st, []));
   st = toggleAll(st, ["A", "B", "C"]); // All: one was missing
   assert.equal(tickedOf(st, ["A", "B", "C"]).length, 3);
+});
+
+test("what the filter hides keeps its ticks and is counted, for the line that says it gets no page", () => {
+  let st = open();
+  assert.equal(hiddenTicks(st, ["A", "B", "C"]), 0);
+  assert.equal(hiddenTicks(st, ["B"]), 2);
+  st = toggleTick(st, "A");
+  assert.equal(hiddenTicks(st, ["B"]), 1);
+  assert.equal(hiddenTicks(withMode(st, "section"), ["s1", "s2"]), 0);
+});
+
+test("the button's plural: Arabic takes its own from 3 to 10 only, French none for 0", () => {
+  assert.deepEqual([0, 1, 2, 3, 10, 11, 66, 103, 111].map((n) => isMany(n, "ar")), [false, false, false, true, true, false, false, true, false]);
+  assert.deepEqual([0, 1, 2].map((n) => isMany(n, "fr")), [false, false, true]);
+  assert.deepEqual([0, 1, 2, 66].map((n) => isMany(n, "en")), [true, false, true, true]);
 });
 
 test("the tracks: the 3D View's element first, each once, five assays and two layers at most", () => {

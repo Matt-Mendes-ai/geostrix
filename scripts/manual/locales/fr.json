@@ -1465,7 +1465,7 @@
  "Open the Layout tab.": "Ouvrez l'onglet Mise en page.",
  "Press Plan map: a new page with the drill plan, legend, north arrow, scale bar, title and data credit.": "Cliquez sur Carte en plan : une nouvelle page avec le plan des sondages, la légende, la flèche du nord, la barre d'échelle, le titre et le crédit des données.",
  "Press Export PDF and save: a PDF of the pages.": "Cliquez sur Exporter en PDF et enregistrez : un PDF des pages.",
- "To change the page: click the plan, then pick a Scale 1 : or press Fit the holes.": "Pour modifier la page : cliquez sur le plan, puis choisissez une Échelle 1 : ou cliquez sur Cadrer les sondages.",
+ "To change the page: click the plan, then pick a Scale or press Fit the holes.": "Pour modifier la page : cliquez sur le plan, puis choisissez une Échelle ou cliquez sur Cadrer les sondages.",
  "Set the paper and orientation in the page bar.": "Choisissez le papier et l'orientation dans la barre de la page.",
  "Add > Title block for a block of labelled rows.": "Ajouter > Cartouche pour un bloc de lignes avec étiquette.",
  "Export PNG for a picture of this page.": "Exporter en PNG pour une image de cette page.",

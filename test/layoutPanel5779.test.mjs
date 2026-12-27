@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { nextTab, insertFill, PANEL_TABS, TEXT_FILLS, MORE_FILLS } from "../src/lib/layoutPanel.js";
+import { nextTab, tabBeside, insertFill, PANEL_TABS, TEXT_FILLS, MORE_FILLS } from "../src/lib/layoutPanel.js";
 
 test("an element opens Element, the empty page opens Page, whatever was open", () => {
   for (const tab of PANEL_TABS) {
@@ -11,6 +11,11 @@ test("an element opens Element, the empty page opens Page, whatever was open", (
     assert.equal(nextTab(tab, "templates"), "templates");
     for (const to of PANEL_TABS) assert.equal(nextTab(tab, to), to, "a click on a tab");
   }
+});
+
+test("the arrow keys go round the three tabs, mirrored on a right-to-left page", () => {
+  assert.deepEqual([tabBeside("element", "ArrowRight"), tabBeside("element", "ArrowLeft"), tabBeside("element", "ArrowRight", true)], ["page", "templates", "templates"]);
+  assert.equal(tabBeside("page", "Enter"), null);
 });
 
 test("a removed element or another page leaves Element, and only Element; a template used goes to Page", () => {
@@ -32,6 +37,7 @@ test("a placeholder goes in at the cursor, over what is marked, or at the end", 
 
 test("the buttons and the three dots together are every placeholder the page fills", () => {
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  const listed = m.match(/tr\("Placeholders: ([^"]+)"\)/)[1].match(/\w+/g);
-  assert.deepEqual([...TEXT_FILLS, ...MORE_FILLS].sort(), listed.sort());
+  const filled = m.match(/^const PLACEHOLDER = \/\\\{\(([a-z|]+)\)/m)[1].split("|");
+  const written = ["plannotes", "sectionfacts", "sectionlook", "sectionnotes", "sheetdate"]; // the sheet frames write these themselves (#5705)
+  assert.deepEqual([...TEXT_FILLS, ...MORE_FILLS].sort(), filled.filter((k) => !written.includes(k)).sort());
 });
