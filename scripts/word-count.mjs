@@ -22,6 +22,8 @@
 //    A string used in two places counts twice: it is shown in two places.
 //    TASKS.csv #3939 — a string in the body of a closed fold (a <MoreFold> or a <details>, not its <summary> or an attribute) is "behind More":
 //    left out of the surfaces above and counted apart (interfaceBehindMore), as Help's `more` is.
+//    TASKS.csv #5779 — so is text that reaches a closed fold by another way: a variable read only inside folds (const adv = (…), then <AdvancedFold>{adv}</AdvancedFold>);
+//    the `full` of a caution { short, full } and what a run did (did.push), which windowParts' Cautions keeps behind the short line and behind "N more notes".
 //      suggestions   the guided suggestions' reasons, notes and problems (TASKS.csv #5575): the text key of say(key) and because(field, key)
 //                    as imported from lib/auto/autoCommon.js, which calls tr() itself, so no tr() call is there to see. Their own surface, not in "all".
 // Not counted: strings that are not translated (data, keys, codes), the locale files, Help bodies in other languages (there are none), a project's own text.
@@ -138,9 +140,39 @@ function categoryOf(p) { // climb from a tr() call to the position it sits in
   return "interface";
 }
 
+// TASKS.csv #5779 — a read that shows nothing: the left of &&, a condition, a ! or typeof, a .length
+const onlyAsked = (p) => { const n = p.node, q = p.parent; return (q.type === "LogicalExpression" && q.operator === "&&" && q.left === n) || (/^(ConditionalExpression|IfStatement)$/.test(q.type) && q.test === n) || (q.type === "UnaryExpression") || (q.type === "MemberExpression" && q.object === n && !q.computed && q.property.name === "length"); };
+// a read in a button's handler: what it leads to (a question, a result line) is shown when it is pressed, wherever the button is
+const inHandler = (p) => !!p.findParent((q) => q.node.type === "JSXAttribute" && /^on[A-Z]/.test(q.node.name.name));
+// is every place this name is read behind a closed fold? (at least one such place; a name written again is not followed)
+function readOnlyInFolds(b, seen) {
+  if (!b || !b.constant || seen.has(b)) return false;
+  seen.add(b);
+  const reads = b.referencePaths.filter((r) => !onlyAsked(r));
+  return reads.length > 0 && reads.every((r) => !/^Export/.test(r.parent.type) && !inHandler(r) && behindFold(r, seen));
+}
+// argument i of a call to a helper of the same file, which only hands it on to a fold: const say = (t) => { if (t) did.push(t); }
+function handedToFold(call, i, seen) {
+  const c = call.node.callee; if (c.type !== "Identifier" || i < 0) return false;
+  const init = call.scope.getBinding(c.name)?.path.get("init"), arg = init?.isFunction?.() ? init.node.params[i] : null;
+  return arg?.type === "Identifier" && readOnlyInFolds(init.scope.getBinding(arg.name), seen);
+}
+
 // TASKS.csv #3939 — is this call in the body of a closed fold? (MoreFold / details children; a summary or an attribute is seen first)
-function behindFold(p) {
-  let viaAttr = false;
+function behindFold(p, seen = new Set()) {
+  let viaAttr = false, from = p;
+  for (let q = p.parentPath, inMarkup = false; q; from = q, q = q.parentPath) { // #5779 — the ways to a fold other than being written in it
+    const n = q.node;
+    if (n.type === "JSXAttribute") break;
+    if (n.type === "JSXElement") inMarkup = true;
+    if (!inMarkup && n.type === "ObjectProperty" && n.key.name === "full" && q.parent.properties.some((x) => x.key?.name === "short")) return true;
+    if (!inMarkup && n.type === "CallExpression" && from.listKey === "arguments") {
+      if (calleeName(n.callee) === "push" && objName(n.callee) === "did") return true;
+      if (handedToFold(q, from.key, seen)) return true;
+    }
+    if (n.type === "VariableDeclarator" && n.id.type === "Identifier" && readOnlyInFolds(q.scope.getBinding(n.id.name), seen)) return true;
+    if (/Statement$|^Program$/.test(n.type) && n.type !== "BlockStatement" && n.type !== "ReturnStatement" && n.type !== "IfStatement") break;
+  }
   for (let q = p.parentPath; q; q = q.parentPath) {
     const n = q.node;
     if (n.type === "JSXAttribute") { viaAttr = true; continue; }
