@@ -28,7 +28,7 @@ test("the pane: Restore after a delete, an Elev. box when the lines lie flat", (
   const s = readFileSync(new URL("../src/components/InterpretPane.jsx", import.meta.url), "utf8");
   assert.match(s, /setRemoved\(\{ layerId: layer\.id, index: i, feature: layer\.features\[i\] \}\)/);
   assert.match(s, /restoreInterpretationLine\(L, removed\.index, removed\.feature\)/);
-  assert.match(s, /tr\("Restore \\"\{name\}\\""/);
+  assert.match(s, /<Restore name=/); assert.match(readFileSync(new URL("../src/components/drawPaneParts.jsx", import.meta.url), "utf8"), /tr\("Restore \\"\{name\}\\""/); // the button both drawing panes share (#5853)
   assert.match(s, /updateMapLayer\(layer\.id, \(l\) => \(\{ \.\.\.l, elevation: Number\(v\) \}\)\)/);
   assert.match(s, /plan \? \{ elevation: elevNow \} : \{\}/);
   for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"))["Elev. (m RL)"], l);

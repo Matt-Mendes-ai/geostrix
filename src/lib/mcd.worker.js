@@ -7,6 +7,6 @@ self.onmessage = (e) => {
   try {
     self.postMessage({ id: d.id, result: mcdFromPacked(d.packed, d.n, d.D, d.opts || {}) });
   } catch (err) {
-    self.postMessage({ id: d.id, failed: String(err?.message || err) });
+    self.postMessage({ id: d.id, failed: String(err?.message || err), say: err?.say });
   }
 };

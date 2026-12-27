@@ -32,7 +32,7 @@ export default function ImplicitPane({ panel /* #5853 */, clusterGuard, clusterN
             <option value="">{tr("Choose a unit…")}</option>
             {litho_units.filter((u) => !mcodeRole.has(u)).map((u) => { // #2532 — a code listed under Modelling codes is offered there, once
               const role = rawRole(u);
-              return <option key={u} value={u}>{u}{role !== "stratigraphic" ? ` (${role}${isCrossCuttingRole(role) ? ", cross-cutting" : ""})` : ""}</option>;
+              return <option key={u} value={u}>{u}{role !== "stratigraphic" ? ` (${tr(role)}${isCrossCuttingRole(role) ? `, ${tr("cross-cutting")}` : ""})` : ""}</option>;
             })}
             {/* TASKS.csv #176 — groups under their own optgroup; a mixed-role group gets no role
                 suffix (no guessing), a cross-cutting group is still offered HERE (this tool has no
@@ -44,13 +44,13 @@ export default function ImplicitPane({ panel /* #5853 */, clusterGuard, clusterN
                   const role = lithoGroupRole(g);
                   const xcut = lithoGroupCrossCuts(g);
                   const empty = !(g.codes || []).length;
-                  return <option key={g.id} value={lithoGroupKey(g)} disabled={empty}>{g.name} [{(g.codes || []).join("+") || tr("no codes yet")}]{xcut ? tr(" (cross-cutting)") : role && role !== "stratigraphic" ? ` (${role})` : ""}</option>;
+                  return <option key={g.id} value={lithoGroupKey(g)} disabled={empty}>{g.name} [{(g.codes || []).join("+") || tr("no codes yet")}]{xcut ? tr(" (cross-cutting)") : role && role !== "stratigraphic" ? ` (${tr(role)})` : ""}</option>;
                 })}
               </optgroup>
             )}
             {modellingCodeList.length > 0 && (
               <optgroup label={tr("Modelling codes")}>
-                {modellingCodeList.map((c) => <option key={c.name} value={`mcode:${c.name}`}>{c.name}{c.role !== "stratigraphic" ? ` (${c.role})` : ""}</option>)}
+                {modellingCodeList.map((c) => <option key={c.name} value={`mcode:${c.name}`}>{c.name}{c.role !== "stratigraphic" ? ` (${tr(c.role)})` : ""}</option>)}
               </optgroup>
             )}
           </select>

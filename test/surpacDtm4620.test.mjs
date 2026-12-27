@@ -78,14 +78,14 @@ test("a plain DTM surface with no OBJECT / TRISOLATION records still reads", () 
 test("the wrong string file, a binary file and a DTM with no triangles are refused with the reason", () => {
   const short = cubeStr.split("\r\n").slice(0, 5).concat("0, 0.000, 0.000, 0.000, END").join("\n"); // 3 points
   const big = parseSurpacDtm(dtmText(undefined, [[1, [[6, 7, 8]]]]));
-  assert.throws(() => surpacDtmSolid(big, short), /triangles use point 9, the file has 3/);
+  assert.throws(() => surpacDtmSolid(big, short), /\(3 points, 9 needed\)/);
   // some triangles fit: those are kept and the rest counted
   const mixed = surpacDtmSolid(parseSurpacDtm(dtmText(undefined, [[1, [[1, 2, 3], [6, 7, 8]]]])), short);
   assert.equal(mixed.triangleCount, 1);
   assert.equal(mixed.skippedTriangles, 1);
   assert.match(mixed.note, /triangles skipped \(points missing from the string file\): 1/);
-  assert.throws(() => parseSurpacDtm("cube.str\u0000\u0001binary"), /binary DTM/);
-  assert.throws(() => surpacStrPoints("x\u0000y"), /binary string file/);
+  assert.throws(() => parseSurpacDtm("cube.str\u0000\u0001binary"), /binary file/);
+  assert.throws(() => surpacStrPoints("x\u0000y"), /binary file/);
   assert.throws(() => surpacDtmSolid(parseSurpacDtm("cube.str,,\n0, 0, 0, 0,\nEND"), cubeStr), /no triangles/);
 });
 

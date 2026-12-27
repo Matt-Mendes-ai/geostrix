@@ -60,5 +60,5 @@ test("densify, column guessing and the refusals", () => {
   assert.deepEqual(guessXYZ(["X", "Y", "RL"]), { x: "X", y: "Y", z: "RL" });
   assert.equal(guessXYZ(["a", "b"]).z, null);
   assert.throws(() => terrainFromPoints({ points: [{ x: 0, y: 0, z: 1 }, { x: 1, y: 1, z: 2 }] }), /At least 3 points/);
-  assert.throws(() => terrainFromPoints({ points: [0, 1, 2, 3].map((i) => ({ x: i, y: 0, z: i })) }), /on a line/);
+  assert.throws(() => terrainFromPoints({ points: [0, 1, 2, 3].map((i) => ({ x: i, y: 0, z: i })) }), /on one line/);
 });

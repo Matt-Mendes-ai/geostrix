@@ -69,7 +69,7 @@ import { holeSpacingSummary, zeroBlockAdvice, searchFromSpacingM } from "../lib/
 import { SPARSE_SITES } from "../lib/siteYardstick.js"; // TASKS.csv #4293
 import { topCompositesWithoutBlocks } from "../lib/shellSupport.js"; // TASKS.csv #1735 // TASKS.csv #786
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // TASKS.csv #1571; foldDomainRows: #2427
-import { numericSourceChoices, sourceAssays, logPoints, unlogValue } from "../lib/numericSources.js"; // TASKS.csv #1741 — a downhole log or a numeric layer field as the source
+import { numericSourceChoices, sourceAssays, logPoints, unlogValue, sourceLabel } from "../lib/numericSources.js"; // TASKS.csv #1741 — a downhole log or a numeric layer field as the source
 import DomainCaps from "./DomainCaps.jsx"; // TASKS.csv #1571
 import { useCrossing } from "./useCrossing.js";
 import { crossText } from "../lib/solidCrossing.js";
@@ -1192,7 +1192,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
       {numericSources.length > 0 && box(170, <Field label={tr("Source")} title={tr("Assays, or a numeric downhole log / a numeric field of a custom layer, estimated like a grade")}>{/* #1741 */}
         <select value={sourceKey} onChange={(e) => { const k = e.target.value, s = numericSources.find((x) => x.key === k); setSourceKey(k); if (s) setSymbolRaw(s.symbol); else setSymbol(preferredElement((assayElementsProp || []).map((x) => x.symbol), "estimate", lead) || assayElementsProp[0]?.symbol || "Au"); /* #3286 (1) — a log's name is not remembered as the element (setSymbol still saw Assays and overwrote Mn with it), and back on Assays the remembered element returns, as on opening */ setLogValues(!!s?.logScale); setCapValue(NaN); setResult(null); }} style={choiceBox}>
           <option value="assay">{tr("Assays")}</option>
-          {numericSources.map((s) => <option key={s.key} value={s.key}>{tr("{label} ({n} readings)", { label: s.label, n: s.n.toLocaleString() })}</option>)}
+          {numericSources.map((s) => <option key={s.key} value={s.key}>{tr("{label} ({n} readings)", { label: sourceLabel(s), n: s.n.toLocaleString() })}</option>)}
         </select></Field>)}
       {box(120, <Field label={tr("Element")}><select value={symbol} onChange={(e) => { switchElement(e.target.value); setCapValue(NaN); setResult(null); }} style={choiceBox}>{/* #1736 — a cap belongs to its element; #4216 — and a variogram */}
         {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s] || "ppm")})</option>)}{/* #2429 — g/t for gold, as the cap field */}

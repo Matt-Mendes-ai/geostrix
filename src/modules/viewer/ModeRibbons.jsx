@@ -68,7 +68,7 @@ export default function ModeRibbons({ mode, show, paneProps, simpleTools, projec
           <RibbonButton icon={Layers3} label="Stope outlines" tone="model" title="A block model at a cut-off, level by level: stope outlines and solids no thinner than a mining width, with a dilution skin" {...paneProps("stopes")} />{/* TASKS.csv #1879 */}
         </RibbonGroup>
         <RibbonGroup label="CAD">{/* TASKS.csv #1876 / #1877; Simple: #3798 (Dump needs Strings) */}
-          <RibbonButton icon={PenTool} label="Strings" tone="model" title="Free polylines and polygons in 3D: draw, type, offset, join and split them; extrude or loft closed ones into solids; DXF in and out" {...paneProps("strings")} />
+          <RibbonButton icon={PenTool} label="Strings" tone="model" title="Free polylines and polygons in 3D: draw, type, offset, join and split them; closed ones become solids. DXF in and out." {...paneProps("strings")} />
         </RibbonGroup>
       </Ribbon>
     )}

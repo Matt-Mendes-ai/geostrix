@@ -166,7 +166,7 @@ export function TypeAndRelations({ s, p }) {
       {(s.relationships || []).length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("None declared.")}</div>}
       {(s.relationships || []).map((r, i) => {
         const target = implicitSurfaces.find((o) => o.id === r.targetId);
-        const relLabel = RELATION_TYPES.find((rt) => rt.key === r.relation)?.label || r.relation;
+        const relLabel = tr(RELATION_TYPES.find((rt) => rt.key === r.relation)?.label || r.relation);
         return (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)", marginBottom: 4 }}>
             <div style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -179,7 +179,7 @@ export function TypeAndRelations({ s, p }) {
       {otherSurfaces.length > 0 ? (
         <div style={{ display: "flex", gap: 4, marginTop: 6 }}>
           <select value={relationDraft.relation} onChange={(e) => setRelationDraft((p) => ({ ...p, relation: e.target.value }))} style={{ ...smallSel, flex: 1 }}>
-            {RELATION_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+            {RELATION_TYPES.map((t) => <option key={t.key} value={t.key}>{tr(t.label)}</option>)}
           </select>
           <select value={relationDraft.targetId} onChange={(e) => setRelationDraft((p) => ({ ...p, targetId: e.target.value }))} style={{ ...smallSel, flex: 1 }}>
             <option value="">{tr("— surface —")}</option>

@@ -12,6 +12,7 @@
 // Binary .dtm / .str files (Surpac can save either) are refused with the way out. Pure: text in, the solid parts importSolidFile takes out
 // ({ parts: [{ layer, positions: Float64Array (world E, N, Z), indices: Uint32Array }], triangleCount, vertexCount, format, note }).
 
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 const isBinary = (text) => /\u0000/.test(String(text || "").slice(0, 4096));
 
 // the string file the .dtm names (with .str added when the header leaves it off); null when the header names none
@@ -31,7 +32,7 @@ export const isSurpacDtm = (text, name = "") => {
 
 // -> { strName, objects: [{ id, shells: [{ id, closed, faces: number[] (1-based point numbers, three a triangle) }] }], skipped }
 export function parseSurpacDtm(text) {
-  if (isBinary(text)) throw new Error("binary DTM: save it as text in Surpac");
+  if (isBinary(text)) throw new Error(tr("binary file: save it as text in Surpac"));
   const lines = String(text || "").split(/\r\n|\r|\n/);
   const objects = [];
   let obj = null, shell = null, skipped = 0;
@@ -59,7 +60,7 @@ export function parseSurpacDtm(text) {
 
 // the .str's points in file order -> Float64Array (E, N, Z); a string record is: string number, Y (northing), X (easting), Z, descriptions
 export function surpacStrPoints(text) {
-  if (isBinary(text)) throw new Error("binary string file: save it as text in Surpac");
+  if (isBinary(text)) throw new Error(tr("binary file: save it as text in Surpac"));
   const lines = String(text || "").split(/\r\n|\r|\n/);
   const out = [];
   for (let i = 2; i < lines.length; i++) {
@@ -80,7 +81,7 @@ export function surpacStrPoints(text) {
 // a parsed .dtm + its .str text -> the parts importSolidFile adds (one per object, its shells together)
 export function surpacDtmSolid(dtm, strText, baseName = "Surpac DTM") {
   const pts = surpacStrPoints(strText), nPts = pts.length / 3;
-  if (!dtm.objects.length) throw new Error("no triangles in the DTM");
+  if (!dtm.objects.length) throw new Error(tr("no triangles in the DTM"));
   let bad = 0, noZ = 0, flat = 0, maxRef = 0;
   const parts = dtm.objects.map((o) => {
     const map = new Map(), local = [], idx = [];
@@ -100,8 +101,8 @@ export function surpacDtmSolid(dtm, strText, baseName = "Surpac DTM") {
     return { layer: dtm.objects.length > 1 ? `object ${o.id}` : baseName, positions: Float64Array.from(local), indices: Uint32Array.from(idx), shells: o.shells.length };
   }).filter((p) => p.indices.length);
   // every triangle pointing past the string file's points: the wrong .str, or one saved again after the DTM
-  if (!parts.length && noZ) throw new Error("its string file has no elevations for the triangles"); // #5686
-  if (!parts.length) throw new Error(`not this DTM's string file: triangles use point ${maxRef}, the file has ${nPts}`);
+  if (!parts.length && noZ) throw new Error(tr("no elevations in its string file")); // #5686
+  if (!parts.length) throw new Error(tr("not this DTM's string file ({b} points, {a} needed)", { a: maxRef, b: nPts }));
   const triangleCount = parts.reduce((s, p) => s + p.indices.length / 3, 0);
   const shells = parts.reduce((s, p) => s + p.shells, 0);
   // one wording for one or many (#1116: no plural endings glued on)

@@ -18,18 +18,19 @@
 
 const pow2 = (n) => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
 
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 // cells: [{x, y, z, dx, dy, dz, value, support?}] (centres, sizes; z = elevation). Returns
 // { meshText, modelText, supportText|null, nModel, nFiller, nTotal } or { error }.
 export function ubcOctreeFromCells(cells, nodata = -99999) {
-  if (!cells?.length) return { error: "The model has no cells." };
+  if (!cells?.length) return { error: tr("The model has no cells.") };
   const eps = 1e-6;
   const h = cells.reduce((m, c) => Math.min(m, c.dx), Infinity);
-  if (!(h > 0)) return { error: "Cell sizes must be positive." };
+  if (!(h > 0)) return { error: tr("Cell sizes must be positive.") };
   let S = 0;
   for (const c of cells) {
-    if (Math.abs(c.dx - c.dy) > eps * h || Math.abs(c.dx - c.dz) > eps * h) return { error: "UBC OcTree needs cube cells; this model has cells with different x/y/z sizes." };
+    if (Math.abs(c.dx - c.dy) > eps * h || Math.abs(c.dx - c.dz) > eps * h) return { error: tr("UBC OcTree needs cube cells.") };
     const r = c.dx / h, k = Math.round(Math.log2(r));
-    if (Math.abs(r - 2 ** k) > 1e-6 * r) return { error: `Cell size ${c.dx} m is not the smallest size (${h} m) times a power of two.` };
+    if (Math.abs(r - 2 ** k) > 1e-6 * r) return { error: tr("Cell size {a} m is not {b} m times a power of two.", { a: c.dx, b: h }) };
     S = Math.max(S, c.dx);
   }
   // origin: aligned to the largest cells (everything smaller must then be aligned to its own size too)
@@ -48,7 +49,7 @@ export function ubcOctreeFromCells(cells, nodata = -99999) {
     const fi = (c.x - c.dx / 2 - x0) / h, fj = (c.y - c.dy / 2 - y0) / h, fk = (zTop - (c.z + c.dz / 2)) / h;
     const i = Math.round(fi), j = Math.round(fj), k = Math.round(fk);
     if (Math.abs(fi - i) > 1e-4 || Math.abs(fj - j) > 1e-4 || Math.abs(fk - k) > 1e-4 || i % s || j % s || k % s) {
-      return { error: `Cell at (${c.x}, ${c.y}, ${c.z}) is not aligned to its own ${c.dx} m size — not an octree.` };
+      return { error: tr("Cell at ({at}) is not aligned to its {d} m size.", { at: `${c.x}, ${c.y}, ${c.z}`, d: c.dx }) };
     }
     units.push({ i, j, k, s, n });
     extent = Math.max(extent, i + s, j + s, k + s);
@@ -61,16 +62,16 @@ export function ubcOctreeFromCells(cells, nodata = -99999) {
     if (!list.length) return { i, j, k, s, n: -1, kids: null };
     if (list.length === 1 && list[0].s === s) {
       const u = list[0];
-      if (u.i !== i || u.j !== j || u.k !== k) { overlap = "misplaced cell"; return null; }
+      if (u.i !== i || u.j !== j || u.k !== k) { overlap = tr("misplaced cell"); return null; }
       return { i, j, k, s, n: u.n, kids: null };
     }
-    if (s === 1 || list.some((u) => u.s >= s)) { overlap = "overlapping cells"; return null; }
+    if (s === 1 || list.some((u) => u.s >= s)) { overlap = tr("overlapping cells"); return null; }
     const h2 = s / 2, parts = [[], [], [], [], [], [], [], []];
     for (const u of list) parts[(u.i >= i + h2 ? 1 : 0) + (u.j >= j + h2 ? 2 : 0) + (u.k >= k + h2 ? 4 : 0)].push(u);
     return { i, j, k, s, n: -1, kids: parts.map((p, q) => build(i + (q & 1 ? h2 : 0), j + (q & 2 ? h2 : 0), k + (q & 4 ? h2 : 0), h2, p)) };
   };
   const root = build(0, 0, 0, N, units);
-  if (overlap) return { error: `The cells don't form one octree (${overlap}).` };
+  if (overlap) return { error: tr("The cells don't form one octree ({why}).", { why: overlap }) };
   // 2:1 BALANCE — UBC-GIF codes and discretize expect it (discretize's reader re-balances a file that isn't,
   // so its cell count would no longer match the model file: measured, 12,824 cells read vs 12,524 written).
   // A leaf with a neighbouring leaf (face, edge or corner) less than half its size is split into 8; a

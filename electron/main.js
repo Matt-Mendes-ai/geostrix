@@ -494,7 +494,7 @@ function createMainWindow() {
     })();
   });
   // #5328 — Windows signing out or shutting down
-  mainWindow.on("query-session-end", (e) => holdSessionEnd(e, rendererDirty || sectionUnsaved.size > 0, () => mainWindow?.webContents.send("session-ending")));
+  mainWindow.on("query-session-end", (e) => holdSessionEnd(e, rendererDirty || !!unfinished /* #5922 */ || sectionUnsaved.size > 0, () => mainWindow?.webContents.send("session-ending")));
   mainWindow.on("closed", () => {
     mcpLost("closed"); // #3992
     mainWindow = null;

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { RASTER_RAMPS, DEFAULT_RASTER_STYLE, rasterColourFields, rasterRange, decadesSpanned, signedGridHint, LOG_NONPOSITIVE_MAX, rangeValueText, floorShare, FLOOR_SHARE_MIN, SHADE_DEFAULT } from "../lib/rasterColour.js"; // SHADE_DEFAULT: #2863; // rangeValueText: #2866; floorShare: #2851 // signedGridHint: #2555
 import { b64ToF32 } from "../lib/inversion.js";
-import { PALETTES, paletteShortName } from "../lib/layers.js"; // paletteShortName: #1859
+import { PALETTES, paletteLabel, paletteShortName } from "../lib/layers.js"; // paletteShortName: #1859
 import { t as tr } from "../lib/i18n.js";
 import { clippedEnds } from "../lib/legendScale.js"; // TASKS.csv #5594
 import { idwColourFields } from "../lib/idwColour.js"; // TASKS.csv #2877
@@ -67,8 +67,8 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
       })()}
       <div style={row}>
         <span style={lbl}>{tr("Ramp")}</span>
-        <select value={style.palette} aria-label={tr("Colour ramp of \"{name}\"", { name: r.name })} onChange={(e) => apply({ palette: e.target.value })} style={{ ...inputStyle, minWidth: 0 }} title={PALETTES[style.palette]?.label}>
-          {RASTER_RAMPS.map((k) => <option key={k} value={k} title={PALETTES[k].label}>{paletteShortName(k)}</option>)}{/* #1859 */}
+        <select value={style.palette} aria-label={tr("Colour ramp of \"{name}\"", { name: r.name })} onChange={(e) => apply({ palette: e.target.value })} style={{ ...inputStyle, minWidth: 0 }} title={PALETTES[style.palette] && paletteLabel(style.palette)}>
+          {RASTER_RAMPS.map((k) => <option key={k} value={k} title={paletteLabel(k)}>{paletteShortName(k)}</option>)}{/* #1859 */}
         </select>
         <label style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0, color: "var(--color-text-caption)" }}><input type="checkbox" checked={!!style.invert} onChange={(e) => apply({ invert: e.target.checked })} />{tr("Invert")}</label>
       </div>

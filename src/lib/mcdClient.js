@@ -2,7 +2,8 @@
 // run: a run is seconds, a worker starts in milliseconds), the packed values transferred, not copied; below it, or when no worker can start
 // or the worker fails, the same mcdFromPacked runs here, after a pause so the 'Scoring…' state paints. cancel() drops the answer and stops
 // the worker. -> { promise (the mcdAnomalyScores result), cancel }
-import { mcdPack, mcdFromPacked } from "./mcd.js";
+import { mcdPack, mcdFromPacked, FEW_SAMPLES } from "./mcd.js";
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 
 export const MCD_WORKER_FROM = 5000;
 
@@ -21,7 +22,7 @@ export function runMcdScores(rows, symbols, { opts = {}, makeWorker = null, work
       const d = e.data || {};
       worker?.terminate?.(); worker = null;
       if (cancelled) return;
-      if (d.failed) reject(new Error(d.failed)); else resolve(d.result);
+      if (d.failed) reject(new Error(d.say ? tr(FEW_SAMPLES, d.say) : tr(d.failed))); else resolve(d.result);
     };
     worker.onerror = (e) => { e?.preventDefault?.(); worker?.terminate?.(); worker = null; if (!cancelled) here(); };
     const packed = mcdPack(rows, symbols);

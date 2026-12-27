@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"
 const DONE = [
   "components/PlannedHolePattern.jsx", "components/ModelAreaRange.jsx", "components/LocalGridPanel.jsx", "components/SectionImageVerticalModal.jsx",
   "components/SlicePlaceRow.jsx", "components/LevelPlanWindow.jsx", "components/ProjectCrsModal.jsx", "components/GeoreferencerModal.jsx",
-  "components/InterpretPane.jsx", "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
+  "components/tileParts.jsx" /* InterpretPane's boxes, #5853 */, "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
   "components/PlanModelsList.jsx", "components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/SectionEditModal.jsx",
   "components/StereonetModal.jsx", "components/StripLog.jsx", "components/SurfaceGeologyProjection.jsx",
   "components/MapModelPanel.jsx", "components/SectionWindow.jsx",
@@ -52,7 +52,7 @@ test("the section window's buffer sends the corridor when the box commits, as it
 
 test("a box that filled its row still does (wrapStyle), and the survey grid's azimuth still wraps", () => {
   assert.match(read("components/CoreOrientationCalculator.jsx"), /const numWrap = \{ flex: 1, minWidth: 0 \}, numFill = \{ \.\.\.num, width: "100%", boxSizing: "border-box" \};/);
-  assert.match(read("components/SurfaceMappingPanel.jsx"), /aria-label=\{tr\("Easting"\)\} style=\{\{ \.\.\.select, width: "100%", boxSizing: "border-box" \}\} wrapStyle=\{\{ flex: 1, minWidth: 0 \}\}/);
+  assert.match(read("components/SurfaceMappingPanel.jsx"), /<UnitBox key="x" label=\{tr\("Easting"\)\}/);
   const sp = read("components/SurveyPlannerPanel.jsx");
   assert.match(sp, /<NumberInput value=\{grid\.azimuth\} onChange=\{\(v\) => setGrid\(\(g\) => \(\{ \.\.\.g, azimuth: \(\(v % 360\) \+ 360\) % 360 \}\)\)\}/);
   assert.match(sp, /<NumberInput min=\{5\} value=\{grid\.lineSpacing\}/);

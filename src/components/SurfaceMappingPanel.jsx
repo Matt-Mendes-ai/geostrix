@@ -48,7 +48,6 @@ import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { readGeoPackageNear, GPKG_IN_PLACE_BYTES } from "../lib/gpkgInPlace.js"; // TASKS.csv #1716
 import { canReadGpkgInPlace, tabSiblingShapefile } from "../lib/desktop.js"; // tabSiblingShapefile: #1349
 import CoveringLayers from "./CoveringLayers.jsx"; // TASKS.csv #1823
-import { MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5779
 import { graduatedStyle, graduatedCategories, parseBreaks, isMostlyNumeric } from "../lib/mapGraduated.js"; // TASKS.csv #1600
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { tieOf, fileToLocal, fileBearingToLocal } from "../lib/localGridTie.js"; // TASKS.csv #2320; fileBearingToLocal: #4691
@@ -62,13 +61,14 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { exportLayer } from "./LayerExportSelect.jsx"; // TASKS.csv #5246
 import { Squares, StepBox, UnitBox } from "./tileParts.jsx"; // TASKS.csv #5853 / #5779 — style A
+import { Boxed } from "./drawPaneParts.jsx"; // TASKS.csv #5779
 import { LayerMark, LiesOn, LineWidthPictures, ExportFormats, OutlineIcon, ZoomToIcon, DrillIcon } from "./SurfaceMappingParts.jsx";
 import AdvancedFold from "./AdvancedFold.jsx";
 import { INCROP_TOOL } from "../lib/incropLines.js";
 import { noticeLevel, noticeText } from "../lib/notices.js";
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5285
 import { readFailure, joinMore } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
-import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { isFootCrs, acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
@@ -708,11 +708,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   const shownMap = openMap === undefined ? mapLayers[0]?.id : openMap;
   const ground = mapGroundRows(collars, surfaceSamples, terrain);
   const gold = { justifyContent: "center", marginBottom: 0 }, choice = { marginBottom: 0 }, stack = { display: "flex", flexDirection: "column", gap: 9 };
-  const cardBox = { padding: "9px 11px", marginBottom: 0, fontSize: "var(--font-size-base)" };
-  const cardLbl = { minWidth: 58, flexShrink: 0, whiteSpace: "nowrap" };
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
-  const eye = (on, set, name) => <button data-btn-own="" type="button" className="gs-card-icon" aria-pressed={on} aria-label={tr("Show {name}", { name })} title={on ? tr("Hide") : tr("Show")} onClick={set} style={{ flexShrink: 0, minWidth: 18, ...(on ? { color: "var(--color-accent)" } : null) }}>{on ? <Eye size={15} /> : <EyeOff size={15} />}</button>;
-  const chip = (on, set, name, more = {}) => <button data-btn-own="" type="button" className="gs-chip" aria-pressed={on} onClick={() => set(!on)} {...more}>{name}</button>;
+  const pick = { flex: "1.5 1 6.5em" }; // a column's list beside its name: eleven of them, one line each
+  const chip = (on, set, name, more = {}) => <button data-btn-own="" type="button" aria-pressed={on} onClick={() => set(!on)} {...more}>{name}</button>;
   const swatches = (l) => <span style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 2, maxHeight: 20, overflow: "hidden" }}>{l.categories.slice(0, 40).map((c) => <span key={String(c.value)} style={{ width: 8, height: 9, borderRadius: 2, background: c.color, opacity: c.visible === false ? 0.25 : 1 }} />)}</span>;
   const canSubcrop = collars.length > 0 && (layers.litho || []).length > 0;
   const fileCrs = !mapSourceEpsg ? tr("from the file") : isMineSource(mapSourceEpsg) ? tr("mine grid") : crsName(mapSourceEpsg) || `EPSG:${mapSourceEpsg}`;
@@ -844,19 +842,15 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         s.rows.forEach((r) => { const k = typeKey(r.type || r.cls); const e = types.get(k) || { name: String(r.type || "").trim() || tr(STRUCTURE_CLASS_LABELS[r.cls] || r.cls), type: r.type || r.cls, cls: r.cls, n: 0 }; e.n++; types.set(k, e); });
     const north = s.azimuthRef === "magnetic" ? tr("magnetic north") : s.azimuthRef === "true" ? tr("true north") : tr("grid north");
     return (
-      <div key={s.id} className="gs-survey-card" style={cardBox}>
+      <div key={s.id} className="tl-card" data-struct-card="">{/* style A (#5779, #5853): what the "..." menu held is in view as squares */}
+        <div>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 7 }}>
-          <div style={{ flex: 1, minWidth: 0, fontWeight: 600, color: "var(--color-text)", overflowWrap: "anywhere" }}><bdi>{s.name}</bdi></div>
-          {eye(s.visible !== false, () => updateSurfaceStructureSet(s.id, { visible: s.visible === false }), s.name)}
-          <MoreMenu down fit title={tr("More for \"{name}\"", { name: s.name })}>
-              <select value="" onChange={(e) => { const f = e.target.value; e.target.value = ""; if (f) exportStructSet(s, f); }} aria-label={tr("Export structure set \"{name}\"", { name: s.name })} title={tr("Export: dip, dip direction and strike (right-hand rule) in grid and true north")} style={{ ...select, flex: "none" }}>
-                <option value="">{tr("Export…")}</option><option value="gpkg">GeoPackage</option><option value="kml">{tr("KMZ (Google Earth, with strike symbols)") /* #2681 */}</option><option value="csv">CSV</option>
-              </select>
-            <button type="button" className="gs-btn gs-btn--sm" aria-label={tr("Remove structure set \"{name}\"", { name: s.name })} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: s.name }))) { removeSurfaceStructureSet(s.id); setStructMsg(null); /* #2573 — its import notice goes with it */ } }}><Trash2 size={12} />{" "}{tr("Remove")}</button>
-          </MoreMenu>
+          <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", fontWeight: 600, color: "var(--color-text)", overflowWrap: "anywhere" }}><bdi>{s.name}</bdi></div>
+          <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={s.visible !== false} aria-label={tr("Show {name}", { name: s.name })} title={s.visible !== false ? tr("Hide") : tr("Show")} onClick={() => updateSurfaceStructureSet(s.id, { visible: s.visible === false })} style={{ margin: "-4px -4px 0 0" }}>{s.visible !== false ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         </div>
         <div style={small} title={s.azimuthRef && s.azimuthRef !== "grid" ? tr(s.azimuthRef === "magnetic" ? "Measured from magnetic north{v}; converted to grid north at import" : "Measured from true north{v}; converted to grid north at import", { v: s.azimuthDate ? tr(" on {date}", { date: s.azimuthDate }) : "" }) : tr("Dip directions in project grid north")}>{tr(s.rows.length === 1 ? "{n} reading" : "{n} readings", { n: s.rows.length.toLocaleString() })} · {north}</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 5, marginTop: 7 }}>{/* #3066 — the symbol of each type is the button that changes it: the list lies over the picture, unseen until it opens */}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: "var(--font-size-base)" }}>{/* #3066 — the symbol of each type is the button that changes it: the list lies over the picture, unseen until it opens */}
           {[...types].map(([k, t]) => { const fam = familyFor(t.type, t.cls, symbolChoices), sym = SYMBOLS[FAMILIES[fam].inclined]; return (
             <div key={k} style={{ display: "flex", alignItems: "center", gap: 9 }}>
               <span className="gs-symbol-pick" title={tr("The USGS (FGDC) symbol for {type}: each reading takes its inclined, vertical or horizontal form by its own dip. Kept with the project.", { type: t.name })}>
@@ -871,21 +865,21 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             </div>
           ); })}
         </div>
-        <div style={row}>
-          <span style={cardLbl} title={tr("The length of the symbol's strike line on the ground (the 5.0 mm of the USGS standard); its other parts scale with it")}>{tr("Size")}</span>{/* #3066: discs are for drillhole structures */}
-          <input type="range" min={5} max={discSizeMax(s.rows, s.size) /* #2412 — grows with the set's extent */} step={5} value={s.size ?? 25} onChange={(e) => updateSurfaceStructureSet(s.id, { size: Number(e.target.value) })} aria-label={tr("Symbol size")} style={{ flex: 1, minWidth: 0 }} />
-          <span style={{ width: 42, textAlign: "end" }}><bdi dir="ltr">{s.size ?? 25} m</bdi></span>
+        <div className="tl-pair">{/* a group: it says to a screen reader what its box's short name is of */}
+          <div role="group" aria-label={tr("Symbol size")}><StepBox label={acrossLabel(`${tr("Size")} (m)`)} title={tr("The length of the symbol's strike line on the ground (the 5.0 mm of the USGS standard); its other parts scale with it")} min={5} max={discSizeMax(s.rows, s.size) /* #2412 — grows with the set's extent */} value={s.size ?? 25} onChange={(size) => updateSurfaceStructureSet(s.id, { size })} /></div>{/* #3066: discs are for drillhole structures */}
+          {/* TASKS.csv #3091 — Matt: "the option to adjust the thickness of lines of symbols"; saved with the set like the size */}
+          <div role="group" aria-label={tr("Line thickness")}><StepBox label={`${tr("Line")} (×)`} title={tr("The width of the symbols' lines, as a multiple of the USGS standard weight (3D view, Google Earth icons, legends and Layout)")} min={0.25} max={6} value={lineScaleOf(s)} onChange={(lineScale) => updateSurfaceStructureSet(s.id, { lineScale })} /></div>
         </div>
-        <div style={row}>{/* TASKS.csv #3091 — Matt: "the option to adjust the thickness of lines of symbols"; saved with the set like the size */}
-          <span style={cardLbl} title={tr("The width of the symbols' lines, as a multiple of the USGS standard weight (3D view, Google Earth icons, legends and Layout)")}>{tr("Line")}</span>
-          <input type="range" min={0.25} max={6} step={0.25} value={lineScaleOf(s)} onChange={(e) => updateSurfaceStructureSet(s.id, { lineScale: Number(e.target.value) })} aria-label={tr("Line thickness")} style={{ flex: 1, minWidth: 0 }} />
-          <span style={{ width: 42, textAlign: "end" }}><bdi dir="ltr">{`× ${lineScaleOf(s)}`}</bdi></span>
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 9 }}>
+        <div className="tl-chips">
           {chip(s.snapToTerrain !== false, (on) => updateSurfaceStructureSet(s.id, { snapToTerrain: on }), tr("On terrain"), { disabled: !terrain, title: tr("GPS elevations are often tens of metres off the DEM; snapping sits every symbol on the ground. Off: rows with a recorded elevation use it.") })}
           {/* TASKS.csv #1443 — the dip beside each symbol, the map convention */}
           {chip(s.labels === "dip", (on) => updateSurfaceStructureSet(s.id, { labels: on ? "dip" : "none" }), tr("Dip labels"), { title: tr("The dip, in degrees, beside each symbol in the 3D view; labels that would overprint are hidden until you zoom in.") })}
         </div>
+        <Squares items={[
+          { id: "export", Icon: Download, label: tr("Export"), title: tr("Export structure set \"{name}\"", { name: s.name }), on: exporting === s.id, onClick: () => setExporting((e) => (e === s.id ? null : s.id)) },
+          { id: "remove", Icon: Trash2, label: tr("Remove"), title: tr("Remove structure set \"{name}\"", { name: s.name }), onClick: async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: s.name }))) { removeSurfaceStructureSet(s.id); setStructMsg(null); /* #2573 — its import notice goes with it */ } } }]} />
+        {exporting === s.id && <div role="group" aria-label={tr("Export")} title={tr("Export: dip, dip direction and strike (right-hand rule) in grid and true north")} data-export-formats="" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+          {[["gpkg", "GeoPackage"], ["kml", tr("KMZ (Google Earth, with strike symbols)") /* #2681 */], ["csv", "CSV"]].map(([f, name]) => <button key={f} type="button" className="gs-btn gs-btn--sm" onClick={() => exportStructSet(s, f)}>{name}</button>)}</div>}
       </div>
     );
   };
@@ -931,25 +925,25 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       {part == null && <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Surface structures")}<HelpLink id="outcrop-structures" name={tr("Outcrop structures")} /></div>}
       <input ref={structInput} type="file" accept=".csv,.txt,.xlsx,.tab,.map,.id,.dat,.mif,.mid" multiple style={{ display: "none" }}
         onChange={(e) => { readStructCsv(e.target.files); e.target.value = ""; }} />
-      <div className="gs-steps" data-step-pane="structs" data-column="" style={stack}>
+      <div className="gs-steps" data-step-pane="structs" data-column="" data-tiles="" style={stack}>
         {!terrain && !pendingNow && <div style={small}>{tr("No terrain yet: make one in Maps > Terrain. Map layers and measurements then sit on the ground.")}</div>}{/* TASKS.csv #1719 */}
         {pendingNow ? (<>{/* a file chosen (or a measurement typed): its columns, then Import; the sets come back after it */}
-        <div className="gs-survey-card" style={cardBox} onChangeCapture={() => setMatched(true)}>
-          <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr(pendingStruct.rows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: pendingStruct.rows.length })}</div>
-          {!pendingStruct.cols.dip && <div role="status" style={{ color: "var(--color-warn-text)", marginBottom: 4 }}>{tr("No dip column found.")}</div>}{/* TASKS.csv #4256 (13) — said on the column step, not after Import */}
+        <div className="tl-card" style={{ gap: 7 }} onChangeCapture={() => setMatched(true)}>
+          <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(pendingStruct.rows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: pendingStruct.rows.length })}</div>
+          {!pendingStruct.cols.dip && <div role="status" className="tl-caution">{tr("No dip column found.")}</div>}{/* TASKS.csv #4256 (13) — said on the column step, not after Import */}
           {[["x", tr("Easting")], ["y", tr("Northing")], ["z", tr("Elevation")], ["dip", tr("Dip")], ["dipDir", tr("Dip dir.")], ["strike", tr("Strike")], ["dipQuad", tr("Dip quadrant")], ["type", tr("Type")], ["station", tr("Station")], ["comment", tr("Comments")], ["group", tr("Area / zone")]].map(([k, label]) => ( /* station: #1442; dipQuad: #2083; group: #3843 */
-            <div key={k} style={row}>
-              <span style={lbl}>{label}</span>
-              <select value={pendingStruct.cols[k] || ""} onChange={(e) => setPendingStruct((p) => ({ ...p, cols: { ...p.cols, [k]: e.target.value || null } }))} style={select}>
+            <div key={k} className="tl-row">
+              <span>{label}</span>
+              <select value={pendingStruct.cols[k] || ""} onChange={(e) => setPendingStruct((p) => ({ ...p, cols: { ...p.cols, [k]: e.target.value || null } }))} className="tl-in" style={pick}>
                 <option value="">{tr("(none)")}</option>
                 {pendingStruct.headers.map((h) => <option key={h} value={h}>{h}</option>)}
               </select>
             </div>
           ))}
           {pendingStruct.cols.strike && ( /* TASKS.csv #2083 — how a strike becomes a dip direction where the file gives none */
-            <div style={row} title={tr("For rows with a strike and no dip direction or quadrant. Right-hand rule: the plane dips to the right of the strike (strike + 90°). Left-hand rule: to the left (strike − 90°).")}>
-              <span style={lbl}>{tr("Strikes")}</span>
-              <select value={pendingStruct.cols.strikeRule || "rhr"} onChange={(e) => setPendingStruct((p) => ({ ...p, cols: { ...p.cols, strikeRule: e.target.value } }))} style={select} aria-label={tr("Strike convention")}>
+            <div className="tl-row" title={tr("For rows with a strike and no dip direction or quadrant. Right-hand rule: the plane dips to the right of the strike (strike + 90°). Left-hand rule: to the left (strike − 90°).")}>
+              <span>{tr("Strikes")}</span>
+              <select value={pendingStruct.cols.strikeRule || "rhr"} onChange={(e) => setPendingStruct((p) => ({ ...p, cols: { ...p.cols, strikeRule: e.target.value } }))} className="tl-in" style={pick} aria-label={tr("Strike convention")}>
                 <option value="rhr">{tr("Right-hand rule (dip direction = strike + 90°)")}</option>
                 <option value="lhr">{tr("Left-hand rule (dip direction = strike − 90°)")}</option>
               </select>
@@ -961,19 +955,19 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             title={tr("The CRS of this file's easting/northing. It is reprojected into the project CRS on import.")}
           />
           <DegreesLine state={degrees} epsg={pendingStruct.sourceEpsg} onDegrees={() => setPendingStruct((p) => ({ ...p, sourceEpsg: "4326" }))} onMetres={() => setPendingStruct((p) => ({ ...p, degreesAreMetres: true }))} />{/* #5593 */}
-          <AzimuthRefPicker value={pendingStruct.north} onChange={(n) => setPendingStruct((p) => ({ ...p, north: n }))} selectStyle={select} labelStyle={lbl} rowStyle={row} />
+          <AzimuthRefPicker value={pendingStruct.north} onChange={(n) => setPendingStruct((p) => ({ ...p, north: n }))} rowClass="tl-row" boxClass="tl-in" selectStyle={pick} />
           {unknownCodes.length > 0 && ( /* TASKS.csv #2266 — a class for each type code no rule knows, in place of 'rename them in the file' */
-            <div style={{ marginTop: 7 }}>
-              <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>{tr("Type codes GeoStrix doesn't know would be classed Other. Pick a class for each (kept for this project):")}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+              <div style={small}>{tr("Type codes GeoStrix doesn't know would be classed Other. Pick a class for each (kept for this project):")}</div>
               {unknownCodes.slice(0, 12).map(([code, n]) => (
-                <div key={code} style={row}>
-                  <span style={{ ...lbl, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={code}>{code} ({n})</span>
-                  <select value={pendingStruct.codeClasses?.[code] || "other"} onChange={(e) => setPendingStruct((p) => ({ ...p, codeClasses: { ...(p.codeClasses || {}), [code]: e.target.value } }))} style={select} aria-label={tr("Class for code {code}", { code })}>
+                <div key={code} className="tl-row">
+                  <span title={code}>{code} ({n})</span>
+                  <select value={pendingStruct.codeClasses?.[code] || "other"} onChange={(e) => setPendingStruct((p) => ({ ...p, codeClasses: { ...(p.codeClasses || {}), [code]: e.target.value } }))} className="tl-in" style={pick} aria-label={tr("Class for code {code}", { code })}>
                     {STRUCTURE_CLASSES.map((c) => <option key={c} value={c}>{tr(STRUCTURE_CLASS_LABELS[c])}</option>)}
                   </select>
                 </div>
               ))}
-              {unknownCodes.length > 12 && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{tr("and {n} more code(s)", { n: unknownCodes.length - 12 })}</div>}
+              {unknownCodes.length > 12 && <div style={small}>{tr("and {n} more code(s)", { n: unknownCodes.length - 12 })}</div>}
             </div>
           )}
         </div>
@@ -983,29 +977,29 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           {surfaceStructures.map(structCard)}
           <button type="button" className={`gs-btn gs-btn--block${part ? " gs-btn--primary" : ""}`} /* gs-primary-alt: the map part has the gold one while both show */ style={gold} aria-expanded={adding === "structs"} onClick={() => setAdding((a) => (a === "structs" ? null : "structs"))}>{tr("Add measurements…")}</button>
           {adding === "structs" && (
-            <div className="gs-survey-card" style={{ ...cardBox, display: "flex", flexDirection: "column", gap: 7 }} data-add-choices="">
-              <button type="button" className="gs-btn gs-btn--block" style={choice} onClick={chooseStruct} title={tr("Formats: .csv, .xlsx, MapInfo .tab / .mif")}>{tr("From a file…")}</button>
+            <div className="tl-card" data-add-choices="">
+              <button type="button" className="gs-btn gs-btn--block tl-btn" style={choice} onClick={chooseStruct} title={tr("Formats: .csv, .xlsx, MapInfo .tab / .mif")}><FolderOpen size={15} />{tr("From a file…")}</button>
               {sampleStructs && ( /* TASKS.csv #3842 - samples already in the project that carry a strike and a dip */
-                <button type="button" onClick={() => { setAdding(null); setStructMsg(null); setPendingStruct({ name: tr("Surface samples"), rows: sampleStructs.rows, headers: sampleStructs.headers, cols: sampleStructs.cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ }); }} className="gs-btn gs-btn--block" style={choice} title={tr("Samples already in the project with a Strike and a Dip: check the columns, then add them as outcrop measurements at their positions.")}>{tr("Add the {n} sample(s) with a strike and dip as structures", { n: sampleStructs.n })}</button>
+                <button type="button" onClick={() => { setAdding(null); setStructMsg(null); setPendingStruct({ name: tr("Surface samples"), rows: sampleStructs.rows, headers: sampleStructs.headers, cols: sampleStructs.cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ }); }} className="gs-btn gs-btn--block tl-btn" style={choice} title={tr("Samples already in the project with a Strike and a Dip: check the columns, then add them as outcrop measurements at their positions.")}>{tr("Add the {n} sample(s) with a strike and dip as structures", { n: sampleStructs.n })}</button>
               )}
               <button type="button" onClick={() => saveFile({ quiet: "success", suggestedName: "outcrop_measurements_template.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: "Station,Easting,Northing,Elevation,Type,Dip,Dip direction,Strike,Comments\r\n" })}
-                title={tr("A CSV with the column headers this importer reads, to fill in a spreadsheet")} className="gs-btn gs-btn--block" style={choice}>{tr("Template CSV")}</button>
+                title={tr("A CSV with the column headers this importer reads, to fill in a spreadsheet")} className="gs-btn gs-btn--block tl-btn" style={choice}><Download size={15} />{tr("Template CSV")}</button>
             </div>
           )}
-          <button type="button" onClick={() => setTyping((t) => (t ? null : {}))} className="gs-btn gs-btn--block" style={gold} aria-expanded={!!typing}>{tr("Type one in…")}</button>{/* TASKS.csv #1719 — start mapping without a file */}
+          <button type="button" onClick={() => setTyping((t) => (t ? null : {}))} className="gs-btn gs-btn--block tl-btn" style={gold} aria-expanded={!!typing}>{tr("Type one in…")}</button>{/* TASKS.csv #1719 — start mapping without a file */}
       {typing && (
-        <div className="gs-survey-card" style={cardBox}>
-              <div key="station" style={row}><span style={lbl}>{tr("Station")}</span><input type="text" value={typing.station ?? ""} onChange={(e) => setTyping((p) => ({ ...p, station: e.target.value }))} placeholder={tr("optional")} aria-label={tr("Station")} style={select} /></div>
-              <div key="x" style={row}><span style={lbl}>{tr("Easting")}</span><NumberInput allowEmpty value={typing.x === "" ? null : typing.x ?? null} onChange={(v) => setTyping((p) => ({ ...p, x: v == null ? "" : String(v) }))} placeholder={""} aria-label={tr("Easting")} style={{ ...select, width: "100%", boxSizing: "border-box" }} wrapStyle={{ flex: 1, minWidth: 0 }} /></div>
-              <div key="y" style={row}><span style={lbl}>{tr("Northing")}</span><NumberInput allowEmpty value={typing.y === "" ? null : typing.y ?? null} onChange={(v) => setTyping((p) => ({ ...p, y: v == null ? "" : String(v) }))} placeholder={""} aria-label={tr("Northing")} style={{ ...select, width: "100%", boxSizing: "border-box" }} wrapStyle={{ flex: 1, minWidth: 0 }} /></div>
-              <div key="z" style={row}><span style={lbl}>{tr("Elevation")}</span><NumberInput allowEmpty value={typing.z === "" ? null : typing.z ?? null} onChange={(v) => setTyping((p) => ({ ...p, z: v == null ? "" : String(v) }))} placeholder={tr("optional")} aria-label={tr("Elevation")} style={{ ...select, width: "100%", boxSizing: "border-box" }} wrapStyle={{ flex: 1, minWidth: 0 }} /></div>
-              <div key="type" style={row}><span style={lbl}>{tr("Type")}</span><input type="text" value={typing.type ?? ""} onChange={(e) => setTyping((p) => ({ ...p, type: e.target.value }))} placeholder={tr("optional")} aria-label={tr("Type")} style={select} /></div>
-              <div key="dip" style={row}><span style={lbl}>{tr("Dip")}</span><NumberInput allowEmpty value={typing.dip === "" ? null : typing.dip ?? null} onChange={(v) => setTyping((p) => ({ ...p, dip: v == null ? "" : String(v) }))} placeholder={""} aria-label={tr("Dip")} style={{ ...select, width: "100%", boxSizing: "border-box" }} wrapStyle={{ flex: 1, minWidth: 0 }} /></div>
-              <div key="dipDir" style={row}><span style={lbl}>{tr("Dip direction")}</span><NumberInput allowEmpty value={typing.dipDir === "" ? null : typing.dipDir ?? null} onChange={(v) => setTyping((p) => ({ ...p, dipDir: v == null ? "" : String(v) }))} placeholder={""} aria-label={tr("Dip direction")} style={{ ...select, width: "100%", boxSizing: "border-box" }} wrapStyle={{ flex: 1, minWidth: 0 }} /></div>
-              <div key="strike" style={row}><span style={lbl}>{tr("Strike")}</span><NumberInput allowEmpty value={typing.strike === "" ? null : typing.strike ?? null} onChange={(v) => setTyping((p) => ({ ...p, strike: v == null ? "" : String(v) }))} placeholder={tr("or the strike (right-hand rule)")} aria-label={tr("Strike (right-hand rule: the dip is 90° clockwise of it)")} style={{ ...select, width: "100%", boxSizing: "border-box" }} wrapStyle={{ flex: 1, minWidth: 0 }} /></div>{/* TASKS.csv #3847 - a notebook in strike and dip */}
-              <div key="comment" style={row}><span style={lbl}>{tr("Comments")}</span><input type="text" value={typing.comment ?? ""} onChange={(e) => setTyping((p) => ({ ...p, comment: e.target.value }))} placeholder={tr("optional")} aria-label={tr("Comments")} style={select} /></div>
-          <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-            <button onClick={() => {
+        <div className="tl-card">
+          <Boxed key="station" label={tr("Station")}><input type="text" value={typing.station ?? ""} onChange={(e) => setTyping((p) => ({ ...p, station: e.target.value }))} placeholder={tr("optional")} aria-label={tr("Station")} /></Boxed>
+          <div className="tl-pair"><UnitBox key="x" label={tr("Easting")} aria-label={tr("Easting")} value={typing.x === "" ? null : typing.x ?? null} onChange={(v) => setTyping((p) => ({ ...p, x: v == null ? "" : String(v) }))} />
+            <UnitBox key="y" label={tr("Northing")} aria-label={tr("Northing")} value={typing.y === "" ? null : typing.y ?? null} onChange={(v) => setTyping((p) => ({ ...p, y: v == null ? "" : String(v) }))} /></div>
+          <div className="tl-pair"><UnitBox key="z" label={tr("Elevation")} aria-label={tr("Elevation")} value={typing.z === "" ? null : typing.z ?? null} onChange={(v) => setTyping((p) => ({ ...p, z: v == null ? "" : String(v) }))} placeholder={tr("optional")} />
+            <Boxed key="type" label={tr("Type")}><input type="text" value={typing.type ?? ""} onChange={(e) => setTyping((p) => ({ ...p, type: e.target.value }))} placeholder={tr("optional")} aria-label={tr("Type")} /></Boxed></div>
+          <div className="tl-pair"><UnitBox key="dip" label={`${tr("Dip")} (°)`} aria-label={tr("Dip")} value={typing.dip === "" ? null : typing.dip ?? null} onChange={(v) => setTyping((p) => ({ ...p, dip: v == null ? "" : String(v) }))} />
+            <UnitBox key="dipDir" label={`${tr("Dip direction")} (°)`} aria-label={tr("Dip direction")} value={typing.dipDir === "" ? null : typing.dipDir ?? null} onChange={(v) => setTyping((p) => ({ ...p, dipDir: v == null ? "" : String(v) }))} /></div>
+          <UnitBox key="strike" label={`${tr("Strike")} (°)`} aria-label={tr("Strike (right-hand rule: the dip is 90° clockwise of it)")} value={typing.strike === "" ? null : typing.strike ?? null} onChange={(v) => setTyping((p) => ({ ...p, strike: v == null ? "" : String(v) }))} placeholder={tr("or the strike (right-hand rule)")} />{/* TASKS.csv #3847 - a notebook in strike and dip */}
+          <Boxed key="comment" label={tr("Comments")}><input type="text" value={typing.comment ?? ""} onChange={(e) => setTyping((p) => ({ ...p, comment: e.target.value }))} placeholder={tr("optional")} aria-label={tr("Comments")} /></Boxed>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button type="button" onClick={() => {
               const n = (v) => (String(v ?? "").trim() === "" ? NaN : Number(String(v).replace(",", ".")));
               // TASKS.csv #2958 — a horizontal reading (dip 0) needs no dip direction
               if (![typing.x, typing.y, typing.dip].every((v) => Number.isFinite(n(v))) || !(Number.isFinite(n(typing.dipDir)) || Number.isFinite(n(typing.strike)) || n(typing.dip) === 0)) { setStructMsg({ ok: false, text: tr("Type at least the easting, northing, dip and the dip direction or the strike (a horizontal reading, dip 0, needs no direction).") }); return; } // strike: #3847
@@ -1018,13 +1012,13 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
               const rowObj = { Station: typing.station || "", Easting: typing.x, Northing: typing.y, Elevation: typing.z || "", Type: typing.type || "", Dip: typing.dip, "Dip direction": typing.dipDir ?? "", Strike: typing.strike ?? "", Comments: typing.comment || "" };
               setPendingStruct({ name: "Typed measurements", typed: true, rows: [rowObj], headers, cols: { x: "Easting", y: "Northing", z: Number.isFinite(n(typing.z)) ? "Elevation" : null, dip: "Dip", dipDir: Number.isFinite(n(typing.dipDir)) ? "Dip direction" : null, strike: Number.isFinite(n(typing.strike)) && !Number.isFinite(n(typing.dipDir)) ? "Strike" : null, type: "Type", station: "Station", comment: "Comments" }, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ });
               setTyping(null); setStructMsg(null);
-            }} className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center", width: "auto", flex: "1 1 auto", whiteSpace: "nowrap" }}>{tr("Check and add")}</button>
-            <button onClick={() => setTyping(null)} className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center", width: "auto", flex: "1 1 auto" }}>{tr("Cancel")}</button>
+            }} className="gs-btn tl-btn" style={{ flex: "1 1 auto", whiteSpace: "nowrap" }}>{tr("Check and add")}</button>
+            <button type="button" onClick={() => setTyping(null)} className="gs-btn tl-btn" style={{ flex: "1 1 auto" }}>{tr("Cancel")}</button>
           </div>
         </div>
       )}
         </>)}
-        {msgBox(structMsg)}
+        {msgBox(structMsg, true)}
       </div>
       </>)}
     </>

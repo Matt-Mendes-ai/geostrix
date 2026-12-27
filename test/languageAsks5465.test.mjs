@@ -73,7 +73,7 @@ test("a file still being read is on the status line, under 100 %: a single one, 
   const one = p.slice(p.indexOf("const openImportModal = "), p.indexOf("const importBrowserFile = "));
   assert.match(one, /setTaskProgress\?\.\(\{ label: reading, pct: 0, indeterminate: true \}\);\r?\n\s*parseVectorFile\(/);
   assert.match(one, /parseVectorFile\(file, \(data, err, meta\) => \{\r?\n\s*setTaskProgress\?\.\(\(cur\) => \(cur\?\.label === reading \? null : cur\)\);/);
-  const m = p.match(/label: `Importing files \(\$\{doneCount\}\/\$\{total\}\): \$\{fileShown\(file\)\}`, pct: (.*) \}\);/);
+  const m = p.match(/label: tr\("Importing files \(\{i\}\/\{n\}\): \{name\}", \{ i: doneCount, n: total, name: fileShown\(file\) \}\), pct: (.*) \}\);/);
   const pct = new Function("doneCount", "total", `return ${m[1]};`);
   for (const [done, total] of [[1, 1], [3, 3], [200, 200]]) assert.ok(pct(done, total) < 100, `${done} of ${total}: ${pct(done, total)}`);
 });

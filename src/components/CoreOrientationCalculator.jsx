@@ -134,7 +134,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     // made holeDirection point the hole UP and the answer silently wrong. Read it as 60° below
     // horizontal and say so; beyond 90° is not a hole dip at all.
     // #4780 — a hole that does point up is said with "Upward hole", and keeps a negative dip through the solve and the saved pick
-    if (Math.abs(dipN) > 90) return { error: "Hole dip must be 0–90°." };
+    if (Math.abs(dipN) > 90) return { error: tr("Hole dip must be 0–90°.") };
     const dipNote = dipN < 0 && !upward ? tr("Hole dip {dipN}° read as {v}° below horizontal (negative-down convention).", { dipN, v: -dipN }) : null;
     const holeDip = upward ? -Math.abs(dipN) : Math.abs(dipN);
     const d = holeDirection(azN, holeDip);
@@ -275,7 +275,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
   return <StepDialog title={heading} onClose={onClose} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} zIndex={200} width="min(960px, 95vw)" overlayProps={backdropProps(onClose)}
     steps={[{ key: "orient", label: heading, render, hint: needHole, primary: { label: tr("Save as Structure pick"), onClick: save, disabled: !canSave } }]}
     help={<DialogHelpCard lines={[
-      tr("Finds a non-oriented structure's true dip/dip direction from a second structure on the same core run whose true attitude you know (a field/outcrop reading). Alpha and beta of both are measured against the SAME scribed line, as logged."),
+      tr("Finds a non-oriented structure's true dip/dip direction from a second structure on the same core run whose true attitude you know. Alpha and beta of both are measured against the same scribed line."),
       tr("Measure both betas from the same scribed line (bottom- or top-of-hole, or any line) — the answer doesn't depend on which. Works for vertical holes too."),
     ]} />} />;
 }

@@ -38,7 +38,7 @@ test("#2274 — Interpret: a shear zone type with a dip; no survey wording on th
   assert.deepEqual(attitudeOf("shear"), attitudeOf("fault"));
   const p = src("../src/components/InterpretPane.jsx");
   assert.match(p, /tr\("Click the first point of the line\."\)/);
-  assert.match(p, /\{surveys\.length > 0 && <Field label=\{tr\("Survey"\)\}>/);
+  assert.match(p, /\{surveys\.length > 0 && <Boxed label=\{tr\("Survey"\)\}>/);
   assert.match(p, /over the map or a survey in the 3D view/);
 });
 

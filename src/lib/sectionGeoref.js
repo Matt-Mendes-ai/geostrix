@@ -25,7 +25,7 @@ export function alongDistance(line, hKind, h) {
   if (hKind === "distance") return v;
   const axis = hKind === "easting" ? "x" : "y";
   const u = axis === "x" ? line.ux : line.uy;
-  if (Math.abs(u) < 0.02) throw new Error(`This line runs ${axis === "x" ? "north–south" : "east–west"}: use ${axis === "x" ? "northings" : "eastings"} or distances.`);
+  if (Math.abs(u) < 0.02) throw new Error(axis === "x" ? "This line runs north–south: use northings or distances." : "This line runs east–west: use eastings or distances.");
   return (v - line.a[axis]) / u;
 }
 

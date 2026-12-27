@@ -37,7 +37,7 @@ test("Windows sign-out: held only with unsaved work, after asking for a recovery
   const run = (unsaved) => { const log = []; holdSessionEnd({ preventDefault: () => log.push("hold") }, unsaved, () => log.push("autosave")); return log; };
   assert.deepEqual(run(false), []);
   assert.deepEqual(run(true), ["autosave", "hold"]);
-  assert.match(read("electron/main.js"), /on\("query-session-end", \(e\) => holdSessionEnd\(e, rendererDirty \|\| sectionUnsaved\.size > 0,/);
+  assert.match(read("electron/main.js"), /on\("query-session-end", \(e\) => holdSessionEnd\(e, rendererDirty \|\| !!unfinished \/\* #5922 \*\/ \|\| sectionUnsaved\.size > 0,/);
   assert.match(read("electron/preload.js"), /onSessionEnding: \(cb\) =>/);
   assert.match(read("src/lib/store.jsx"), /onSessionEnding\?\.\(\(\) => autosaveTickRef\.current\?\.\(\)\)/);
 });

@@ -1,5 +1,6 @@
 // Is this a GeoStrix project, and from which version of it? Asked when a file is opened and when a recovery copy is read, both of which
 // load the on-demand chunk first (lib/saveLazy.js), so it is not startup JavaScript (#476).
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { PROJECT_VERSION } from "./projectFields.js";
 
 // TASKS.csv #342 — PROJECT_VERSION used to be written but never read. A file from a NEWER GeoStrix can
@@ -9,9 +10,8 @@ import { PROJECT_VERSION } from "./projectFields.js";
 // change so far was additive with defaults in loadProjectPayload); an ordered migrations table goes here
 // the first time one isn't.
 export function checkProjectFile(data) {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, error: "This file isn't a GeoStrix project (it isn't a project object)." };
   const known = ["collars", "survey", "layers", "assays", "project"];
-  if (!known.some((k) => k in data)) return { ok: false, error: "This file isn't a GeoStrix project (none of collars/survey/layers/assays/project is in it)." };
+  if (!data || typeof data !== "object" || Array.isArray(data) || !known.some((k) => k in data)) return { ok: false, error: tr("This file isn't a GeoStrix project.") };
   const v = Number(data.version);
   if (Number.isFinite(v) && v > PROJECT_VERSION) return { ok: true, newer: v };
   return { ok: true };

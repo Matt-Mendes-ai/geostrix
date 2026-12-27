@@ -286,7 +286,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     if (!zModeEff) problems.push(tr("Say what the station z values mean."));
     if (zModeEff === "ground" && !(num(sensorHeight) > 0)) problems.push(tr("Enter the sensor height above the ground elevation in the z column.")); // #1969
     // TASKS.csv #1969 — a derivative, a filtered product or another method is not the field this inverts: blocked, not only warned
-    if (activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method)) problems.push(tr("This survey is labelled {label}: only measured total field and Bouguer gravity are inverted here. If the label is wrong, change its Method in Point survey.", { label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method]?.label || geophysSurveys[activeSurvey].method) }));
+    if (activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method)) problems.push(tr("This survey is labelled {label}: only measured total field and Bouguer gravity are inverted. If that is wrong, change its Method.", { label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method]?.label || geophysSurveys[activeSurvey].method) }));
     // TASKS.csv #1969 — the raw total field with nothing removed is not an anomaly: the run would model the Earth's field
     if (method === "mag" && baseLevel === "none" && rows.length) { const mean = rows.reduce((a, r) => a + r.value, 0) / rows.length; if (Math.abs(mean) > 10000) problems.push(tr("Raw total field (mean {v} nT): choose Best-fit plane under Remove base level, or remove the regional first; otherwise the Earth's field is modelled.", { v: Math.round(mean).toLocaleString() })); }
     if (zModeEff === "drape" && !(num(sensorHeight) > 0)) problems.push(tr("Enter the sensor height above the terrain."));
@@ -570,7 +570,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const runNotes = (<>
               {running && (
                 <div className="tl-card">
-                  <div style={{ color: "var(--color-text)" }}>{job.meta.label}: {prog.stage === "iterating" && prog.iter ? tr("iteration {iter} of {maxIter}", { iter: prog.iter, maxIter: prog.maxIter }) : prog.message || prog.stage || "starting"}</div>
+                  <div style={{ color: "var(--color-text)" }}>{job.meta.label}: {prog.stage === "iterating" && prog.iter ? tr("iteration {iter} of {maxIter}", { iter: prog.iter, maxIter: prog.maxIter }) : prog.message || prog.stage || tr("starting")}</div>
                   {prog.phi_d != null && <div style={small}>{tr("Misfit {v}× the target", { v: (prog.phi_d / prog.target).toFixed(2) })}</div>}
                   <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={() => cancelInversionJob()}><Square size={12} />{" "}{tr("Cancel")}</button>
                 </div>

@@ -182,7 +182,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
           </div>}
           <Row label={tr("Medium")}>{columns("medium", tr("— column, if present —"))}</Row>
           <Row label={tr("where blank")} muted><select value={modal.defaultMedium} onChange={(e) => onChange({ ...modal, defaultMedium: e.target.value, defaultMediumPicked: true })} style={{ ...sel, width: 180, maxWidth: "100%" }} title={tr("Used for every row when no medium column is mapped, or a row's medium value doesn't match anything recognized")}>
-            {SURFACE_MEDIA.map((m) => <option key={m} value={m}>{m}</option>)}
+            {SURFACE_MEDIA.map((m) => <option key={m} value={m}>{tr(m)}</option>)}
           </select></Row>
           {unusedMedium()}
           {/* TASKS.csv #1794 (review #1646, Kodiak) — the QC type apart from the medium: REG / DUP / STD / BLK / Control mark inserts, not media */}

@@ -39,7 +39,7 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — the 
 import { customDomainOptions, isCategoricalLayer, attributeDomainOptions, attributeDomainLabel } from "../lib/customDomains.js"; // TASKS.csv #1678; #1515; attributes: #2504
 import { codeIndex, codeAt, NO_CODE } from "../lib/sampleLithology.js"; // TASKS.csv #2510 — the one rule for a sample's logged code
 import { labelMargin, fitLabel } from "../lib/fitLabel.js"; // TASKS.csv #2714
-import { numericSourceChoices } from "../lib/numericSources.js"; // TASKS.csv #2672
+import { numericSourceChoices, sourceLabel } from "../lib/numericSources.js"; // TASKS.csv #2672
 import { logClasses, logClassRank, NO_READING } from "../lib/logClasses.js"; // TASKS.csv #2672
 import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3236
 import { overlapMeans, aboveCutoffRows, parseCutoffs, readCutoffs /* #4186 */, defaultCutoffs, gradeStatsCsvRows } from "../lib/cutoffTable.js"; // TASKS.csv #2912; csv: #3069
@@ -377,7 +377,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
           <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
             <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Element")}<select value={symbol} onChange={(e) => { setSymbolRaw(e.target.value); if (!logChoices.some((c) => c.key === e.target.value)) rememberElement("gradestats", e.target.value); setDomainKey((k) => (k.startsWith("numlog:") && k === `numlog:${e.target.value}` ? "" : k)); }} style={{ ...sel, display: "block", marginTop: 4 }}>
                 {activeElements.map((e) => <option key={e.symbol} value={e.symbol}>{elementOptionLabel(e.symbol, e.unit) /* #2914 */}</option>)}
-                {logChoices.length > 0 && <optgroup label={tr("Numeric interval layers (density first)")}>{[...logChoices].sort((a, b) => (a.key === "log:sg" ? -1 : b.key === "log:sg" ? 1 : 0)).map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${c.label} (${c.unitLabel || c.unit})` : c.label}</option>)}</optgroup>}{/* #3564 */}
+                {logChoices.length > 0 && <optgroup label={tr("Numeric interval layers (density first)")}>{[...logChoices].sort((a, b) => (a.key === "log:sg" ? -1 : b.key === "log:sg" ? 1 : 0)).map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${sourceLabel(c)} (${c.unitLabel || c.unit})` : sourceLabel(c)}</option>)}</optgroup>}{/* #3564 */}
               </select>
             </label>
             {isPlainUnit(storedUnit) && typeof setDisplayUnit === "function" && <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("Saved with the project, shared with Best intercepts. Stored values do not change.", { symbol })}>{tr("Show in")}
@@ -391,9 +391,9 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                   <option value="">{tr("None")}</option>
                   <option value={HOLE_KEY}>{tr("Hole")}</option>{/* #2029 */}
                   {(layers.litho || []).length > 0 && <option value={HOLE_LITHO_KEY}>{tr("Hole + lithology")}</option>}
-                  {domainOptions.map((k) => <option key={k} value={k}>{LAYER_META[k].label}</option>)}
+                  {domainOptions.map((k) => <option key={k} value={k}>{tr(LAYER_META[k].label)}</option>)}
                   {customDomains.map((d) => <option key={d.key} value={d.key}>{d.attribute || d.grouped ? attributeDomainLabel(d, tr) : d.label}</option>)}{/* #1678; attributes: #2504 */}
-                  {logChoices.length > 0 && <optgroup label={tr("A downhole log, by its quartiles")}>{logChoices.map((c) => <option key={c.key} value={`numlog:${c.key}`}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${c.label} (${c.unitLabel || c.unit})` : c.label}</option>)}</optgroup>}{/* #2672 */}
+                  {logChoices.length > 0 && <optgroup label={tr("A downhole log, by its quartiles")}>{logChoices.map((c) => <option key={c.key} value={`numlog:${c.key}`}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${sourceLabel(c)} (${c.unitLabel || c.unit})` : sourceLabel(c)}</option>)}</optgroup>}{/* #2672 */}
                 </select>
               </label>
             ) : (

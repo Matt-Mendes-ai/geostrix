@@ -128,7 +128,7 @@ test("Interpretation lines: the survey, layer, type and confidence, Draw a line 
   assert.match(s, /<AdvancedFold data-fine-tune="interpret"/);
   assert.match(s, /onClick=\{finish\} disabled=\{n < 2\}>\{tr\("Finish"\)\}/);
   assert.match(s, /onClick=\{onStart\} disabled=\{drawOn === "slice" && level == null\}>\{tr\("Draw a line"\)\}/);
-  reachable(s, ["setSurvey(", "setLayerPick(", "setNewName(", "setType(", "setConfidence(", "setAngle(", "setDirection(", "setName(", "setNoteText(", "onSnap(", "setDrawOn(", "setLevelRl(", "onUndo", "onCancel", "setEditIdx(", "restore", "remove(i)", "setLayerElev("], "Interpretation lines");
+  reachable(s, ["setSurvey(", "setLayerPick(", "setNewName(", "setType(", "setConfidence(", "setAngle(", "setDirection(", "setName(", "setNoteText(", "onChange={onSnap}", "setDrawOn(", "setLevelRl(", "onUndo", "onCancel", "setEditIdx(", "restore", "remove(i)", "setLayerElev("], "Interpretation lines");
 });
 
 test("a pane's StepPane action is a handler, not a function that returns one (found live on Harry in #4070: a halo's click did nothing)", () => {

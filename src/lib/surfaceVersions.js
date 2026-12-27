@@ -101,7 +101,7 @@ const sameValue = (a, b) => {
 const fmtParam = (v) => {
   if (v == null) return "—";
   if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(6)));
-  if (typeof v === "boolean") return v ? "yes" : "no";
+  if (typeof v === "boolean") return v ? tr("yes") : tr("no"); // #5891
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 };
@@ -276,7 +276,7 @@ export function editDisclosure(surfA, surfB) {
   const anyEdited = a.count > 0 || b.count > 0;
   let message = null;
   if (a.count > 0 && b.count > 0) {
-    message = tr("BOTH versions were hand-edited after generation ({count} sculpt edit(s) on the older, {count2} on the newer), so the differences here mix parameter changes AND manual edits; this comparison alone cannot separate them.", { count: a.count, count2: b.count });
+    message = tr("Both versions were hand-edited ({count} sculpt edit(s) on the older, {count2} on the newer): the differences mix parameter changes and manual edits.", { count: a.count, count2: b.count });
   } else if (a.count > 0) {
     message = tr("The OLDER version was hand-edited after generation ({count} manual sculpt edit(s)). Part of the difference below is that editing, not the parameter change.", { count: a.count });
   } else if (b.count > 0) {

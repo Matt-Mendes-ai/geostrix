@@ -24,7 +24,7 @@ test("wiring: the map-layer drape samples the collar ground; the 3D View passes 
   assert.match(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /syncMapLayers\([^)]*collars: mapGround \/\* #2768; #4236 \*\/ \}\)/);
   const p = readFileSync(new URL("../src/components/InterpretPane.jsx", import.meta.url), "utf8");
   assert.match(p, /tr\("No terrain: the lines are draped on the ground between the collars/);
-  assert.match(p, /drapeMode: e\.target\.checked \? "flat" : "terrain"/);
+  assert.match(p, /drapeMode: on \? "flat" : "terrain"/);
   assert.match(p, /const groundAt = useMemo\(\(\) => \(terrain \? \(x, y\) => terrainGroundAt\(terrain, x, y\) : collarG\), \[terrain, collarG\]\);/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));

@@ -49,7 +49,7 @@ export default function DiurnalCorrectionBox({ pending, setPending, numInput }) 
       try {
         const b = parseBaseStation(await f.text(), { name: f.name });
         // a base from another day would "correct" with the wrong day's field — refused, never silently used
-        if (roverDate && b.date && b.date !== roverDate) { skipped.push(`${f.name} is from ${b.date}, the rover file from ${roverDate}`); continue; }
+        if (roverDate && b.date && b.date !== roverDate) { skipped.push(tr("{name} is from {date}, the rover file from {rover}", { name: f.name, date: b.date, rover: roverDate })); continue; }
         // #1584 — a base whose day is unknown (or the rover's) is used, but said: a base from another day corrects with the wrong field
         if (!roverDate || !b.date) unsure.push(tr("{name}: the day could not be read from {v}, so it may be from another day than the rover", { name: f.name, v: !b.date && !roverDate ? tr("either file") : !b.date ? tr("the base file") : tr("the rover file") }));
         else if (b.nameDate && b.nameDate !== b.date) unsure.push(tr("{name}: the header says {date} but the file name says {nameDate}", { name: f.name, date: b.date, nameDate: b.nameDate }));
@@ -58,7 +58,7 @@ export default function DiurnalCorrectionBox({ pending, setPending, numInput }) 
     }
     setBases(next);
     apply(next);
-    if (skipped.length) setNote((n) => ({ warn: true, text: `${n?.text ? n.text + " " : ""}Not used: ${skipped.join("; ")}.` }));
+    if (skipped.length) setNote((n) => ({ warn: true, text: `${n?.text ? n.text + " " : ""}${tr("Not used: {v}", { v: skipped.join("; ") })}.` }));
     if (unsure.length) setNote((n) => ({ ...(n || {}), warn: true, text: `${n?.text ? n.text + " " : ""}${unsure.join(" ")}` })); // #1584
   };
 

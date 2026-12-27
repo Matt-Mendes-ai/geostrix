@@ -22,7 +22,7 @@ test("the models: row by row from the top, counts checked; the topography's firs
   const m = parseDcip2dMesh(MESH);
   const con = parseDcip2dModel(CON, m);
   assert.equal(con.length, 12); assert.equal(con[2], 0.01); assert.equal(con[4], 0.001); assert.equal(con[11], 0.0005);
-  assert.throws(() => parseDcip2dModel("  5  3\n1 2 3 4 5\n", m), /5 x 3 cells but the mesh is 4 x 3/);
+  assert.throws(() => parseDcip2dModel("  5  3\n1 2 3 4 5\n", m), /5 × 3 cells but the mesh is 4 × 3/);
   assert.throws(() => parseDcip2dModel("  4  3\n1 2 3\n", m), /holds 3 values; 12 expected/);
   assert.deepEqual(parseDcip2dTopo(TOPO), { topElevation: 1000, points: [[0, 980], [100, 990], [200, 985]] });
   assert.equal(parseDcip2dTopo(CON), null); // 4 x 3 header but 12 values, not 4 pairs
@@ -43,7 +43,7 @@ test("the section: air cells dropped, resistivity = 1 / conductivity, elevations
   assert.deepEqual(r.mesh, { shape: [4, 3], topElevation: 1000, imported: "UBC-GIF DCIP2D", xRange: [-100, 400], depth: 60 });
   const ipOnly = dcip2dSection({ mesh: m, chg: parseDcip2dModel(CHG, m), topElevation: 0 });
   assert.equal(ipOnly.counts.air, 2); assert.equal(ipOnly.cells.resistivity[0], null); assert.equal(ipOnly.counts.cells, 4);
-  assert.throws(() => dcip2dSection({ mesh: m }), /conductivity .* or chargeability/);
+  assert.throws(() => dcip2dSection({ mesh: m }), /\.con or \.chg model/);
 });
 
 test("the panel imports it and the 3D mesh reader points a 2D mesh here", () => {

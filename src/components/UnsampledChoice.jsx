@@ -5,7 +5,7 @@ import React, { useMemo, useSyncExternalStore } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749
 import { t as tr } from "../lib/i18n.js";
 import { coverageSummary, sampledShare, fillUnsampled, fillFromLog, logFactorOffer, unsampledReady, defaultUnsampledMode, barrenDefault, ASK_BELOW_SHARE, loggedEndsOf } from "../lib/unsampledFill.js"; // loggedEndsOf: #2736 (unassayedHoles: through coverageSummary, #3007) // fillFromLog / logFactorOffer: #2721
-import { numericSourceChoices, findNumericSource, sourceAssays } from "../lib/numericSources.js"; // TASKS.csv #2721 — the logs a user may pick
+import { numericSourceChoices, findNumericSource, sourceAssays, sourceLabel } from "../lib/numericSources.js"; // TASKS.csv #2721 — the logs a user may pick
 import { restrictRowsToHoles } from "../lib/modelArea.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #3116 — the built-in logs' range / despike
 import { excludeQAQC } from "../lib/qaqc.js";
@@ -85,7 +85,7 @@ export default function UnsampledChoice({ u, style = null, selStyle = null }) {
       {mode === "log" && (<div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>{/* TASKS.csv #2721 */}
         <select aria-label={tr("Downhole log that fills the unsampled metres")} value={logKey} onChange={(e) => set({ logKey: e.target.value, factor: "" })} style={sel}>
           <option value="">{tr("— pick a log —")}</option>
-          {logChoices.map((c) => <option key={c.key} value={c.key}>{String(c.label).endsWith(`(${c.unit})`) ? c.label : `${c.label} (${c.unitLabel || c.unit})`}</option>)}
+          {logChoices.map((c) => <option key={c.key} value={c.key}>{String(c.label).endsWith(`(${c.unit})`) ? sourceLabel(c) : `${sourceLabel(c)} (${c.unitLabel || c.unit})`}</option>)}
         </select>
         {logSource && <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("{symbol} ({unit}) = reading ×", { symbol, unit: gradeUnitLabel(symbol, unit) })}<NumberInput allowEmpty min="0" aria-label={tr("Factor from the log to {symbol}", { symbol })} value={logFactor} onChange={(v) => set({ factor: v == null ? "" : String(v) })} style={{ ...sel, width: 70 }} /></label>}
         {offer && Number(logFactor) !== offer.factor && <button className="gs-btn gs-btn--sm" type="button" onClick={() => set({ factor: String(offer.factor) })}>{offer.ratio ? tr("Use × {f} ({from} to {to}: U3O8 = U × {r})", { f: offer.factor, from: offer.from, to: offer.to, r: offer.ratio }) : tr("Use × {f} ({from} read as {to})", { f: offer.factor, from: offer.from, to: offer.to })}</button>}

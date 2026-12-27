@@ -108,7 +108,7 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
     <div style={overlay} {...backdropProps(onClose)}>
       <div style={panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div style={header}>
-          <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{meta.label}</div>
+          <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{tr(meta.label)}</div>
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button type="button" className="gs-btn gs-btn--icon ge-pane-help" onClick={() => openHelp("colour-filter-holes")} aria-label={tr("Help")} title={tr("Help for this tool (F1, works offline)")}>?</button>
             <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />

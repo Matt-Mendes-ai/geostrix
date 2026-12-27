@@ -138,7 +138,7 @@ function readTemTextCore(text, name) {
   const n = line.length;
   const groups = temChannelGroups(columns);
   if (maxwell) for (const g of groups) { const m = /^([XYZ])_CH$/.exec(g.prefix); if (m) g.component = m[1]; } // #4058
-  if (!groups.length) throw new Error(`No TEM channels in ${name}: expected four or more columns that share a name and end in a gate number (dBdt_Z[0] …, DBDT_CH1GT1 …, CH01 …).`);
+  if (!groups.length) throw new Error(tr("No TEM channels in {name}: at least four numbered columns needed (CH01, CH02 …).", { name }));
   const cg = guessGeophysColumns(columns);
   const pickCol = (re) => columns.find((c) => re.test(c));
   // a map-grid name first ('E_UTM12N', 'X_MGA'), never a tilt, angle or uncertainty column (the USGS file's TILT_X was taken as X)
@@ -146,7 +146,7 @@ function readTemTextCore(text, name) {
   const xCol = pickCol(/^(utmx|x|easting|east|e)$/i) || pickCol(/^(e|x|east(ing)?)[_ -]?(utm|mga|nad|wgs|gda|grid)[_ -]?\d*[a-z]?$/i) || notXY(cg.x);
   const yCol = pickCol(/^(utmy|y|northing|north|n)$/i) || pickCol(/^(n|y|north(ing)?)[_ -]?(utm|mga|nad|wgs|gda|grid)[_ -]?\d*[a-z]?$/i) || notXY(cg.y);
   const zCol = pickCol(/^(topo|topography|elevation|elev|dem|ground|z)$/i) || pickCol(/^y?top(o|bath)|^dem[_\d]|elevation|^ground_?el/i) || null; // #3440: the USGS file's Ytopbathv2
-  if (!xCol || !yCol) throw new Error(`No X / Y columns in ${name}.`);
+  if (!xCol || !yCol) throw new Error(tr("No X / Y columns in {name}.", { name }));
   { // TASKS.csv #3804 — borehole EM (components per station, a hole column, a header that says borehole) is not a line survey: refused, as the other imports refuse it
     // #4058 — only borehole evidence refuses it (a hole / depth column, a borehole header or CONFIG, readings down one X Y): the elevation goes in too
     const xs = get(xCol), ys = get(yCol), zs = zCol ? get(zCol) : null, m = Math.min(n, 4000), rows = Array.from({ length: m }, (_, i) => ({ [xCol]: xs[i], [yCol]: ys[i], ...(zs ? { [zCol]: zs[i] } : {}) }));
