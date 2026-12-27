@@ -88,6 +88,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const [mesh3d, setMesh3d] = useState(null); // TASKS.csv #3883 (#3812) — the files of a 3D UBC mesh chosen here, for 'Import as a block model'
   const [job, setJob] = useState(null);
   const [more, setMore] = useKeptPane(keptScope, "dcip.more", {}), moreOpen = more.open ?? !file; // #5779 — the 3D and merge tools: open or not, and which
+  const showLine = () => setMore((m) => ({ ...m, open: undefined })); // TASKS.csv #5912 — a line taken: its cards, not the tools opened by hand before it
   const [last, setLast] = useKeptPane(keptScope, "dcip.last", null); // { result, geom, name, restored? } — #5476: written where the run began
   const [pick, setPick] = useKeptState(keptScope, "dcip.pick", "");
   const [part, setPart] = useState(() => (file ? null : "import")), [leftOpen, setLeftOpen] = useState(false); // #5779 — the open form of the Line card; the left-out readings' list
@@ -234,7 +235,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       // TASKS.csv #2026 (review #2013, Woodjam) — one line file was read into the pane but not kept, while several files at once were: the
       // same rule now (kept unplaced, as the multi-file import keeps a line it cannot place); a line already in the project is left as it is
       const stem = f.name.replace(/\.(csv|txt|dat|ipg|ipd|ip|avg|gdd)$/i, ""), keptName = p?.readings.length ? lineNameFor(dcipLines, stem, p) : stem; // #5323
-      setFile(p?.readings.length ? { ...opened, lineAs: keptName } : opened); // #5323 — Keep and Invert save the line this file was kept as
+      showLine(); setFile(p?.readings.length ? { ...opened, lineAs: keptName } : opened); // #5323 — Keep and Invert save the line this file was kept as
       const newlyKept = !!(p?.readings.length && !(dcipLines || []).some((l) => l.name === keptName));
       if (p) setLast((l) => (l?.name === keptName && !l.imported && !sameReadings(l.obs, p) ? null : l)); // #4973 — not the old result beside new readings
       const placedNow = placedPts ? placementOf(placedPts) : null; // #4065 — a line placed by its electrodes or its name is kept placed, and its message does not say to place it
@@ -374,7 +375,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     f.lineAs = e.name; // #5323 — the line keeps its saved name
     if (e.currentUnit) f.currentUnit = e.currentUnit; // #5499
     setPart(null);
-    setFile(e.poleSide ? { ...f, plot: { poleSide: e.poleSide } } : f); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
+    showLine(); setFile(e.poleSide ? { ...f, plot: { poleSide: e.poleSide } } : f); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
     setLeftOutOf(e.leftOut?.length ? { revision: dcipRevision(parseDcipRows(f.rows, m)), at: e.leftOut } : null); // #5598
     const sl = e.section?.line;
     const sg = sl ? lineGeometry([sl.x0, sl.y0].map(Number), [sl.x1, sl.y1].map(Number), Number(sl.scale) || 1) : null;
