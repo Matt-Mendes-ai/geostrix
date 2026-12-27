@@ -263,7 +263,7 @@ export function SurfaceVolume({ s, p, bare = false }) {
                   : !s.params.samplesInside ? tr("{name}: no volume.", { name: s.params.volumeWithheldFrom || s.name }) // a solid made from such a body
                   : tr("Holds only {n} of its {m} {code} samples: no volume. Rebuild with a smaller cell and search.", { n: s.params.samplesInside?.inside ?? 0, m: s.params.samplesInside?.of ?? 0, code: s.params.target })}</div>
             ) : volumeWithheld(s) ? ( /* TASKS.csv #5540 — the pane's rule (#4257): the row printed 11.2 Mm³ and 17.9 Mt where the pane said Withheld */
-              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>{tr("Closed at the search radius: no volume.")}</div>
+              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>{tr("Closed at its limit: no volume.")}</div>
             ) : (
             <>
             {expandedSurfaceVolume.watertight && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Volume:")}{" "}<strong title={volumeTitle(expandedSurfaceVolume)}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()} m³</strong>{/* title: #3284 */}{expandedSurfaceVolume.unchecked && ` (${said().unchecked})`}

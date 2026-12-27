@@ -41,7 +41,7 @@ function Row({ mark, name, title, open, picked, onOpen, onMenu, extra = null, ey
 }
 const Square = ({ colour }) => <i className="sp-swatch" style={{ background: colour }} />;
 
-const WHY = { mesh: "No volume", crs: "No volume: set a metre CRS", samples: "No volume", one: "No volume", far: "No volume (far from the logs)", radius: "Closed at the search radius: no volume.", open: "Open: no volume", inside: "No volume (no inside)" };
+const WHY = { mesh: "No volume", crs: "No volume: set a metre CRS", samples: "No volume", one: "No volume", far: "No volume (far from the logs)", radius: "Closed at its limit: no volume.", open: "Open: no volume", inside: "No volume (no inside)" };
 function Figures({ s, p, onWhy }) {
   const { expandedSurfaceVolume: vol, implicitMeshesRef, layers, project, setSurfaceDensity, tracesRef } = p;
   const state = volumeState(s, vol, isMetricProjectedEpsg(project?.epsg) === true, !!implicitMeshesRef.current[s.id]?.geometry), ok = state === "ok", mean = s.params?.meanGradeInShell;
