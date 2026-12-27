@@ -112,6 +112,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const results = React.useMemo(() => (sheet ? sheet.results : reportIntercepts(data.points ? sectionAssayRows(data) : [], data.bestRule, data.holes)), [sheet?.results, data.points, data.assayBelow, data.assayWhole, data.holes, data.bestRule]);
   if (!section) return null;
   const textScale = (sheet ? SHEET_TEXT : chosen) * 1.12, ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
+  // #5855: a figure's smallest text prints at 7 pt, so on an exported copy the title block is drawn larger as a whole: its smallest line (9.5) is then as
+  // large as the smallest elsewhere (11), and the block is sized for the text it carries
+  const blockK = printing ? 11 / 9.5 : 1, bf = (n) => fs(n * blockK);
   // #5827 / #5828: boxes and wrapped lines are sized from a count of characters fitted to the figure font; where the page can measure, a wider font is allowed for
   const face = typeof document === "undefined" ? null : measureTableText(textFont || "'Exo 2', sans-serif"), SAMPLE = "Section looking north: 12.5 m @ 0.45 g/t Au";
   const wide = face ? Math.max(1, face(SAMPLE, 100) / measureTableText("'Exo 2', sans-serif")(SAMPLE, 100)) : 1;
@@ -175,33 +178,33 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const listLine = (r) => `${r.hole_id}: ${say("{v} from {m}", { v: tie(r.text), m: tie(`${r.from.toFixed(2)} m`) })}`;
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
-    const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : kind === "column" ? 176 * textScale : 290 * ts);
-    const headW = strip ? fs(230) : w - 20, sideW = headW;
+    const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : (kind === "column" ? 176 * textScale : 290 * ts) * blockK);
+    const headW = strip ? bf(230) : w - 20, sideW = headW;
     // a strip with no room for two key columns beside the name (large print text) carries the key on a second row
-    const beside = Math.floor((w - headW - 28) / fs(112)), stacked = strip && beside < 2;
-    const cols = strip ? Math.max(1, stacked ? Math.min(4, Math.floor((w - 28) / fs(132))) : Math.max(2, Math.min(beside, Math.ceil(keys.length / 5)))) /* about as tall as the name and scale bar beside it */ : kind === "column" ? 1 : 2;
+    const beside = Math.floor((w - headW - 28) / bf(112)), stacked = strip && beside < 2;
+    const cols = strip ? Math.max(1, stacked ? Math.min(4, Math.floor((w - 28) / bf(132))) : Math.max(2, Math.min(beside, Math.ceil(keys.length / 5)))) /* about as tall as the name and scale bar beside it */ : kind === "column" ? 1 : 2;
     const colW = strip ? (stacked ? w - 28 : w - headW - 28) / cols : (w - 20) / cols, rows = Math.ceil(keys.length / cols);
     const head = [];
-    let y = logoH + fs(19);
-    const say = (text, size, char, width, step, more_) => { if (!text) return; for (const line of wrapText(text, Math.max(8, Math.floor(width / (fs(char) * wide))))) { head.push({ text: line, y, size, ...more_ }); y += fs(step); } };
+    let y = logoH + bf(19);
+    const say = (text, size, char, width, step, more_) => { if (!text) return; for (const line of wrapText(text, Math.max(8, Math.floor(width / (bf(char) * wide))))) { head.push({ text: line, y, size, ...more_ }); y += bf(step); } };
     say(heading, 15, 8.4, headW, 16, { bold: true });
     say(looking, 12, 6, headW, 14);
     for (const fact of kind !== "column" ? [facts[0], facts.slice(1).join(" · ")] : facts) say(fact, 10.5, 5.2, headW, 12, { quiet: true });
-    const noteLines = (width) => [dilutionText, planeText].reduce((n, t) => n + (t ? wrapText(t, Math.floor(width / (fs(5) * wide))).length : 0), 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0)
-      + (unboxed ? Math.min(unboxed, LISTED) * wrapText(listLine(best[best.length - 1]), Math.floor(width / (fs(5) * wide))).length : 0);
-    const keyH = rows * fs(15);
+    const noteLines = (width) => [dilutionText, planeText].reduce((n, t) => n + (t ? wrapText(t, Math.floor(width / (bf(5) * wide))).length : 0), 0) + (best.length ? (width < bf(230) ? 2 : 1) : 0)
+      + (unboxed ? Math.min(unboxed, LISTED) * wrapText(listLine(best[best.length - 1]), Math.floor(width / (bf(5) * wide))).length : 0);
+    const keyH = rows * bf(15);
     // the data credit is written whole: a licence's last words are not cut. A short one stays on its one line
     const said = String(project?.dataCredit ?? ""), capitals = (said.match(/[A-Z]/g) || []).length / (said.length || 1);
-    const credit = !said ? [] : said.length <= (kind === "column" ? 32 : 60) ? [said] : wrapText(said, Math.floor((w - 28) / (fs(4.8 + 1.5 * capitals) * wide))), creditH = credit.length ? fs(13) + (credit.length - 1) * fs(11) : 0;
+    const credit = !said ? [] : said.length <= (kind === "column" ? 32 : 60) ? [said] : wrapText(said, Math.floor((w - 28) / (bf(4.8 + 1.5 * capitals) * wide))), creditH = credit.length ? bf(13) + (credit.length - 1) * bf(11) : 0;
     if (strip) {
-      const bar = { x: 14 + fs(9), y: y - fs(5), len: fs(100) }, notes = { x: 14, y: bar.y + fs(19), width: headW };
-      const left = bar.y + fs(14) + noteLines(headW) * fs(12);
-      const key = stacked ? { x: 14, y: left + fs(14) } : { x: 14 + headW, y: logoH + fs(19) };
-      const h = (stacked ? left + fs(8) + keyH : Math.max(left, logoH + fs(10) + keyH)) + creditH + fs(4);
-      return { kind, w, h, credit, creditH, cols, colW, head, key, bar, notes, rules: [stacked ? [14, left + fs(1), w - 10, left + fs(1)] : [headW + 4, fs(8), headW + 4, h - fs(8)]] };
+      const bar = { x: 14 + bf(9), y: y - bf(5), len: bf(100) }, notes = { x: 14, y: bar.y + bf(19), width: headW };
+      const left = bar.y + bf(14) + noteLines(headW) * bf(12);
+      const key = stacked ? { x: 14, y: left + bf(14) } : { x: 14 + headW, y: logoH + bf(19) };
+      const h = (stacked ? left + bf(8) + keyH : Math.max(left, logoH + bf(10) + keyH)) + creditH + bf(4);
+      return { kind, w, h, credit, creditH, cols, colW, head, key, bar, notes, rules: [stacked ? [14, left + bf(1), w - 10, left + bf(1)] : [headW + 4, bf(8), headW + 4, h - bf(8)]] };
     }
-    const ruleY = y - fs(7), keyY = y + fs(9), barY = keyY + keyH - fs(5);
-    return { kind, w, credit, creditH, cols, colW, head, key: { x: 14, y: keyY }, bar: { x: 14 + fs(9), y: barY, len: kind === "column" ? fs(96) : fs(174) }, notes: { x: 14, y: barY + fs(19), width: sideW }, rules: [[14, ruleY, w - 10, ruleY]], h: barY + fs(14) + noteLines(sideW) * fs(12) + creditH + fs(6) };
+    const ruleY = y - bf(7), keyY = y + bf(9), barY = keyY + keyH - bf(5);
+    return { kind, w, credit, creditH, cols, colW, head, key: { x: 14, y: keyY }, bar: { x: 14 + bf(9), y: barY, len: kind === "column" ? bf(96) : bf(174) }, notes: { x: 14, y: barY + bf(19), width: sideW }, rules: [[14, ruleY, w - 10, ruleY]], h: barY + bf(14) + noteLines(sideW) * bf(12) + creditH + bf(6) };
   };
   const onBlock = blockForm("block"), boxW = onBlock.w, boxH = onBlock.h;
 
@@ -559,9 +562,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       const listed = left.slice(0, count), omitted = left.length - listed.length;
       const rest = omitted > 0 && (count ? tr("+{n} more, lower grade × length", { n: omitted }) : tr("+{n} more", { n: omitted }));
       return [dilutionText, planeNote, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
-        .flatMap((t) => reopened(wrapText(t, Math.floor(form.notes.width / (fs(5) * wide)))).map((l) => l.replaceAll(TIE, " ")));
+        .flatMap((t) => reopened(wrapText(t, Math.floor(form.notes.width / (bf(5) * wide)))).map((l) => l.replaceAll(TIE, " ")));
     };
-    const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * fs(12) + fs(13) + form.creditH);
+    const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * bf(12) + bf(13) + form.creditH);
     // #5714: below or beside the section there is only margin under the block; on it, a longer block must cover no hole and no box
     const freeUnder = (h) => {
       if (place !== "section" || h <= boxH) return true;
@@ -572,9 +575,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     if (count && left.length > count && freeUnder(heightWith(notesOf(2 * LISTED)))) count = 2 * LISTED;
     const listed = left.slice(0, count), notes = notesOf(count);
     if (form.kind === "strip") {
-      const left = form.notes.y + Math.max(0, notes.length - 1) * fs(12) + fs(7), keyEnd = form.key.y + (Math.ceil(keys.length / form.cols) - 1) * fs(15) + fs(8);
+      const left = form.notes.y + Math.max(0, notes.length - 1) * bf(12) + bf(7), keyEnd = form.key.y + (Math.ceil(keys.length / form.cols) - 1) * bf(15) + bf(8);
       const h = Math.round(Math.max(left, keyEnd) + form.creditH);
-      form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - fs(8)] : r)) };
+      form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - bf(8)] : r)) };
     } else if (listed.length) form = { ...form, h: Math.max(form.h, heightWith(notes)) }; // #5714: a longer list than reckoned
     return { corner, place, aside, form, notes };
   };
@@ -620,10 +623,10 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const leftOut = sheet ? [!asTable && bars.length > shown.length && `${bars.length - shown.length} more ${bars.length - shown.length === 1 ? "intercept" : "intercepts"} not boxed`, unwritten > 0 && `${unwritten} ${unwritten === 1 ? "label" : "labels"} not written`].filter(Boolean).join(" · ") : "";
 
   const keyMark = (kind, x, y, color) => {
-    const line = (stroke, width, dash) => <line x1={x} y1={y - fs(4)} x2={x + fs(24)} y2={y - fs(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;
+    const line = (stroke, width, dash) => <line x1={x} y1={y - bf(4)} x2={x + bf(24)} y2={y - bf(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;
     return kind === "hole" ? line(INK, 2) : kind === "projected" ? line(INK, 1.4, "5 4") : kind === "assumed" ? line("#cfd9df", 9) : kind === "planned" ? line(colors.planned, 2, "6 4")
-      : kind === "fill" ? <rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill={color || INK} fillOpacity="0.35" stroke={color || INK} />
-      : kind === "body" ? <g><rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill={color || INK} fillOpacity="0.6" stroke={color || INK} /><rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill={`url(#${clip}Hatch)`} /></g>
+      : kind === "fill" ? <rect x={x} y={y - bf(10)} width={bf(24)} height={bf(12)} fill={color || INK} fillOpacity="0.35" stroke={color || INK} />
+      : kind === "body" ? <g><rect x={x} y={y - bf(10)} width={bf(24)} height={bf(12)} fill={color || INK} fillOpacity="0.6" stroke={color || INK} /><rect x={x} y={y - bf(10)} width={bf(24)} height={bf(12)} fill={`url(#${clip}Hatch)`} /></g>
       : kind === "bar" ? line(PAY, 7) : kind === "high" ? line(HIGH, 12) : kind === "ground" ? line(QUIET, 2.5) : line(color || INK, 2);
   };
 
@@ -719,26 +722,26 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       {columned && drawn.filter((h) => written.has(`d${h.id}`)).map((h) => { const p = depthAt(h); return <text key={`d${h.id}`} x={p.x} y={p.y} textAnchor="middle" fontSize={fs(13)} fill={INK} {...HALO}>{`${num(h.eoh)} m`}</text>; })}
       {pads.map((p) => { const k = collarHalf(p); return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
       </g>
-      {table && <SectionResultTable form={table} x={frame.x + dx} y={tableY} fs={fs} bars={!sheet} element={`${results.sym} (${results.unit})`} colours={{ INK, QUIET, PAY, HIGH }} />}
+      {table && <SectionResultTable form={table} noteSize={printing ? 11 : 10 /* #5855 */} x={frame.x + dx} y={tableY} fs={fs} bars={!sheet} element={`${results.sym} (${results.unit})`} colours={{ INK, QUIET, PAY, HIGH }} />}
       {sheet && planeNote && <text data-plane="" x={frame.x + frame.w - 6} y={frame.y + frame.h - 6 - (leftOut ? fs(14) : 0)} textAnchor="end" fontSize={fs(11)} fill={QUIET} {...HALO}>{planeNote}</text>}
       {leftOut && <text data-left-out="" x={frame.x + frame.w - 6} y={frame.y + frame.h - 6} textAnchor="end" fontSize={fs(11)} fill={QUIET} {...HALO}>{leftOut}</text>}
       {!sheet && <g data-title-block="" data-shape={form.kind} {...dragProps(blockKey)}>
         <rect x={bpos.x} y={bpos.y} width={form.w} height={form.h} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />
         <rect x={bpos.x} y={bpos.y} width="4" height={form.h} fill={PAY} />
-        {project?.logo && <image href={project.logo} x={bpos.x + 14} y={bpos.y + 4} width={(form.kind === "strip" ? fs(230) : form.w - 28)} height={logoH - 4} preserveAspectRatio="xMinYMid meet" />}
-        {form.head.map((l, i) => <text key={i} x={bpos.x + 14} y={bpos.y + l.y} fontSize={fs(l.size)} fontWeight={l.bold ? "700" : undefined} fill={l.quiet ? QUIET : INK}>{l.text}</text>)}
+        {project?.logo && <image href={project.logo} x={bpos.x + 14} y={bpos.y + 4} width={(form.kind === "strip" ? bf(230) : form.w - 28)} height={logoH - 4} preserveAspectRatio="xMinYMid meet" />}
+        {form.head.map((l, i) => <text key={i} x={bpos.x + 14} y={bpos.y + l.y} fontSize={bf(l.size)} fontWeight={l.bold ? "700" : undefined} fill={l.quiet ? QUIET : INK}>{l.text}</text>)}
         {form.rules.map(([x1, y1, x2, y2], i) => <line key={i} x1={bpos.x + x1} y1={bpos.y + y1} x2={bpos.x + x2} y2={bpos.y + y2} stroke={QUIET} strokeWidth="1" />)}
         {keys.map(([kind, label, color], i) => {
-          const x = bpos.x + form.key.x + (i % form.cols) * form.colW, y = bpos.y + form.key.y + Math.floor(i / form.cols) * fs(15);
-          return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + fs(29)} y={y} fontSize={fs(10.5)} fill={INK}>{String(label).slice(0, Math.max(10, Math.floor((form.colW - fs(29)) / fs(5.2))))}</text></g>;
+          const x = bpos.x + form.key.x + (i % form.cols) * form.colW, y = bpos.y + form.key.y + Math.floor(i / form.cols) * bf(15);
+          return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + bf(29)} y={y} fontSize={bf(10.5)} fill={INK}>{String(label).slice(0, Math.max(10, Math.floor((form.colW - bf(29)) / bf(5.2))))}</text></g>;
         })}
         <g>
-          {[0, 1, 2, 3].map((i) => <rect key={i} x={bpos.x + form.bar.x + (i * barPx) / 4} y={bpos.y + form.bar.y} width={barPx / 4} height={fs(5)} fill={i % 2 ? PAPER : INK} stroke={INK} />)}
-          <text x={bpos.x + form.bar.x - fs(4)} y={bpos.y + form.bar.y + fs(6)} textAnchor="end" fontSize={fs(10.5)} fill={INK}>0</text>
-          <text x={bpos.x + form.bar.x + barPx + fs(4)} y={bpos.y + form.bar.y + fs(6)} fontSize={fs(10.5)} fill={INK}>{`${barM} m`}</text>
+          {[0, 1, 2, 3].map((i) => <rect key={i} x={bpos.x + form.bar.x + (i * barPx) / 4} y={bpos.y + form.bar.y} width={barPx / 4} height={bf(5)} fill={i % 2 ? PAPER : INK} stroke={INK} />)}
+          <text x={bpos.x + form.bar.x - bf(4)} y={bpos.y + form.bar.y + bf(6)} textAnchor="end" fontSize={bf(10.5)} fill={INK}>0</text>
+          <text x={bpos.x + form.bar.x + barPx + bf(4)} y={bpos.y + form.bar.y + bf(6)} fontSize={bf(10.5)} fill={INK}>{`${barM} m`}</text>
         </g>
-        {notes.map((t, i) => <text key={i} x={bpos.x + form.notes.x} y={bpos.y + form.notes.y + i * fs(12)} fontSize={fs(10)} fill={QUIET}>{t}</text>)}
-        {form.credit.map((line, n) => <text key={`credit${n}`} data-credit="" x={bpos.x + 14} y={bpos.y + form.h - fs(5) - (form.credit.length - 1 - n) * fs(11)} fontSize={fs(9.5)} fill={QUIET}>{line}</text>)}
+        {notes.map((t, i) => <text key={i} x={bpos.x + form.notes.x} y={bpos.y + form.notes.y + i * bf(12)} fontSize={bf(10)} fill={QUIET}>{t}</text>)}
+        {form.credit.map((line, n) => <text key={`credit${n}`} data-credit="" x={bpos.x + 14} y={bpos.y + form.h - bf(5) - (form.credit.length - 1 - n) * bf(11)} fontSize={bf(9.5)} fill={QUIET}>{line}</text>)}
       </g>}
     </svg>
   );

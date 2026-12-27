@@ -28,3 +28,16 @@ export function sectionTextRequest(el) {
   const text = Math.min(SECTION_TEXT_MAX, (r * SECTION_FIG_W) / (1 + 2 * SECTION_PAD * r)); // text = r x (1100 - 120 x text)
   return +Math.max(1 / SECTION_TEXT_FLOOR, text / SECTION_TEXT_FLOOR).toFixed(3);
 }
+
+// TASKS.csv #5855 — the text size a Report is drawn at for a picture placedW page px wide, so its smallest text prints at 7 pt and its boxes are
+// sized for it (the export used to raise the text after they were: it ran past every box). Larger text widens the figure, so the size is asked for
+// again until it holds. draw(scale) draws the Report -> { smallest: its smallest text, width: the figure's, both in figure units }
+export function reportPrintScale(scale, placedW, draw) {
+  let at = scale;
+  for (let n = 0; n < 14; n++) {
+    const { smallest, width } = draw(at), need = (CAPTION_PX * width) / (placedW > 0 ? placedW : PLACED_W);
+    if (!(smallest > 0) || smallest >= need || at >= SECTION_TEXT_MAX) break;
+    at = +Math.min(SECTION_TEXT_MAX, at * (need / smallest) ** (n ? 1.6 : 1) * 1.005).toFixed(4);
+  }
+  return at;
+}

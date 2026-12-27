@@ -34,6 +34,6 @@ test("#5806 stacked boxes on the long section: fewer leaders run across a box (4
   const screen = draw("long"), print = draw("long", PRINT);
   assert.ok(screen.over.length <= 2, `screen: ${screen.over.join("; ")}`);
   assert.deepEqual(print.over, [], "print");
-  for (const [f, view] of [[screen, "900x612"], [print, "900x1030"]]) assert.deepEqual([f.boxes, f.crossed, f.holes, f.view], [8, 0, 0, view]);
+  for (const [f, view] of [[screen, "900x612"], [print, "900x1138" /* #5855: its title block is drawn larger */]]) assert.deepEqual([f.boxes, f.crossed, f.holes, f.view], [8, 0, 0, view]);
   for (const name of ["five", "twelve", "deep"]) for (const more of [{}, PRINT]) assert.deepEqual(draw(name, more).over, [], name);
 });
