@@ -9,6 +9,7 @@ import { TASKS, taskRows, runSteps, setObjective, SETTLE_MS, ADD, ASSAYS, noAssa
 import { HIDDEN_TABS } from "./features.js";
 import { LEARN_PATHS, startLearn } from "./learn/paths.js"; // TASKS.csv #5215
 import { requestModuleAction } from "./menuRequests.js"; // TASKS.csv #5298
+import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5881
 import { noMarks } from "./pageText.js"; // TASKS.csv #5857
 import { TRIAL_ACTION, sidePanelTrialOn } from "./sidePanelTabs.js"; // TASKS.csv #5689
 
@@ -58,7 +59,8 @@ export function statusOf(cmd, store = {}) {
   const nm = cmd.tool || cmd.name; // #5217 — a control inside a pane needs what its tool needs
   if (NEEDS_ASSAYS.has(nm) && !els) return { reason: noAssays(), fix: ASSAYS };
   if (NEEDS_HOLES.has(nm) && !holes) return { reason: noHoles(), fix: ADD };
-  return null;
+  const no = cmd.kind === "inner" && cmd.tool === "Planned holes" && metresBlock(store.project); // #5881 — Probable grade and Drill program: Planned holes does not show them in feet
+  return no ? { reason: no } : null;
 }
 
 // ---- words: the same tool under the names people use. A group's terms ("|" apart) are one idea; index 0 English, then es, pt, fr, ar.
@@ -235,7 +237,7 @@ export function focusInner(label, root = typeof document !== "undefined" ? docum
 export const toolCommand = ([tab, name, label]) => (label ? { kind: "inner", tab, tool: name, label } : { kind: "tool", tab, name });
 export function runCommand(cmd, store) {
   const need = statusOf(cmd, store);
-  if (need) { runSteps(need.fix); return Promise.resolve({ ok: false, reason: need.reason }); }
+  if (need) { if (need.fix) runSteps(need.fix); return Promise.resolve({ ok: false, reason: need.reason }); }
   if (cmd.kind === "guide") { startLearn(cmd.learnId); return Promise.resolve({ ok: true }); }
   if (cmd.kind === "task") { const r = taskRows(store).find((x) => x.id === cmd.taskId); setObjective(cmd.taskId); runSteps(r.act); return Promise.resolve({ ok: true }); }
   if (cmd.kind === "menu") { gesture(cmd.action); return Promise.resolve({ ok: true }); } // #5422
