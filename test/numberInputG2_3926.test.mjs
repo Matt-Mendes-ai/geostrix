@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"
 const DONE = [
   "components/PlannedHolePattern.jsx", "components/ModelAreaRange.jsx", "components/LocalGridPanel.jsx", "components/SectionImageVerticalModal.jsx",
   "components/SlicePlaceRow.jsx", "components/LevelPlanWindow.jsx", "components/ProjectCrsModal.jsx", "components/GeoreferencerModal.jsx",
-  "components/InterpretPane.jsx", "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
+  "components/tileParts.jsx" /* InterpretPane's boxes, #5853 */, "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
   "components/PlanModelsList.jsx", "components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/SectionEditModal.jsx",
   "components/StereonetModal.jsx", "components/StripLog.jsx", "components/SurfaceGeologyProjection.jsx",
   "components/MapModelPanel.jsx", "components/SectionWindow.jsx",
