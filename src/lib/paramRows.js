@@ -35,9 +35,10 @@ export function paramRows(params) {
     word, names, size: (v) => list(v && typeof v === "object" && !Array.isArray(v) ? [v.dx, v.dy, v.dz] : v, " × "), share: (v) => pct(typeof v === "number" ? v : v?.share),
     range: (v) => (Array.isArray(v) ? list(v, "–") : [v?.min, v?.max].every(Number.isFinite) ? `${num(v.min)}–${num(v.max)}` : null),
     area: (v) => { if (v === "whole property") return tr("Whole property"); const m = /\((\d+) of (\d+)\)/.exec(v); return m ? `${tr("Holes list")}: ${ofAll(+m[1], +m[2])}` : plain(v); },
-    of: (v) => ofAll(v?.inside ?? v?.left ?? v?.smoothed ?? v?.kept, v?.of), hits: (v) => ofAll(v?.intercepts, v?.ofIntercepts), units: (v) => names(v?.units), margin: (v) => plain(v?.marginM), name: (v) => plain(v?.name),
+    of: (v) => ofAll(v?.inside ?? v?.left ?? v?.smoothed ?? v?.kept, v?.of ?? v?.above /* a Grade shell's composites: #5779 */), hits: (v) => ofAll(v?.intercepts, v?.ofIntercepts), units: (v) => names(v?.units), margin: (v) => plain(v?.marginM), name: (v) => plain(v?.name),
     flat: (v) => list([v?.acrossM, v?.acrossM, v?.verticalM], " × "), reach: (v) => plain(v?.fromCompositesAtCutoffM), fit: (v) => plain(v?.typicalMissM), bodies: (v) => plain(v?.bodies),
     trend: (v) => { if (typeof v === "string") return v; const dip = v?.dip, az = v?.dipAzimuth ?? v?.azimuth; return [typeof v?.trend === "string" ? v.trend : v?.name, Number.isFinite(dip) && Number.isFinite(az) ? `${num(dip)}° → ${num(az)}°` : null, Array.isArray(v?.ratios) ? list(v.ratios, " : ") : Number.isFinite(v?.ratio) ? `${num(v.ratio)} : 1` : null].filter(Boolean).join(" · ") || null; },
+    planes: (v) => (Array.isArray(v) ? [...new Set(v.map((x) => (Number.isFinite(x?.dip) && Number.isFinite(x?.dipAzimuth) ? `${num(x.dip)}° → ${num(x.dipAzimuth)}°` : null)).filter(Boolean))].join(", ") || null : null), // #5779
     dip: (v) => (v && typeof v === "object" ? (Number.isFinite(v.dipDeg) ? `${num(v.dipDeg)}° → ${num(v.dipDirDeg)}°` : null) : plain(v)), floor: (v) => (v?.field ? `${v.field} ≥ ${plain(v.atLeast ?? v.alteredAtLeast) ?? ""}` : null),
     volume: (v) => plain(v && typeof v === "object" ? v.new : v), evidence: (v) => names(v?.items), cutters: (v) => (Array.isArray(v) ? [...new Set(v.map((x) => x?.cutter).filter(Boolean))].join(", ") || null : null),
     cut: (v) => (v && typeof v === "object" ? word(v.terrain) : typeof v === "string" ? word(v.replace(/: \d+ grid node.*$/, "")) : plain(v)), profile: (v) => list([v?.width, v?.height], " × "), metal: (v) => (Number.isFinite(v) ? `${num(v)} ${p.containedMetalUnit || ""}`.trim() : null),
@@ -57,7 +58,8 @@ export function paramRows(params) {
 // name, or read the same in words
 export function comparedRows(paramsA, paramsB, diff) {
   const a = new Map(paramRows(paramsA).map((r) => [r.key, r])), b = new Map(paramRows(paramsB).map((r) => [r.key, r]));
-  const roots = (keys) => [...new Set(keys.map((k) => k.split(".")[0]))], rows = (keys) => keys.filter((k) => (a.has(k) || b.has(k)) && a.get(k)?.text !== b.get(k)?.text).map((k) => ({ key: k, label: (a.get(k) || b.get(k)).label, a: a.get(k)?.text ?? null, b: b.get(k)?.text ?? null }));
-  const settings = roots([...diff.changed.map((c) => c.key), ...diff.onlyA, ...diff.onlyB]), changed = rows(settings);
-  return { changed, more: settings.length - changed.length, results: rows(roots(diff.outcomes.map((c) => c.key))) };
+  const unit = paramsA?.unit === paramsB?.unit && typeof paramsA?.unit === "string" ? paramsA.unit : ""; // #5779: the rows stand in the order of the names, the cut-off with its unit
+  const roots = (keys) => [...new Set(keys.map((k) => k.split(".")[0]))], order = [...NAMES.keys()], rows = (keys) => keys.filter((k) => (a.has(k) || b.has(k)) && a.get(k)?.text !== b.get(k)?.text).sort((k, l) => order.indexOf(k) - order.indexOf(l)).map((k) => ({ key: k, label: (a.get(k) || b.get(k)).label + (k === "cutoff" && unit ? ` (${unit})` : ""), a: a.get(k)?.text ?? null, b: b.get(k)?.text ?? null }));
+  const ofOne = new Set(diff.onlyResults), settings = roots([...diff.changed.map((c) => c.key), ...[...diff.onlyA, ...diff.onlyB].filter((k) => !ofOne.has(k))]), changed = rows(settings), given = roots([...diff.outcomes.map((c) => c.key), ...ofOne]), results = rows(given);
+  return { changed, more: settings.length - changed.length, results, moreResults: given.length - results.length }; // #5779: a result only one run has is a result too
 }

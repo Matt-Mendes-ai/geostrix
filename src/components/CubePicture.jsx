@@ -6,8 +6,8 @@ import { t as tr } from "../lib/i18n.js";
 const MOVES = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-// picture: lib/cubeView.js cubePictures; cols, rows: the file's pixels; at: { col, row } | null; k: 1 or 3, the pixels read round it; outlines: lib/cubeOutlines.js; w, h: the box
-export default function CubePicture({ picture, cols, rows, at, k, outlines, w, h, onPick }) {
+// picture: lib/cubeView.js cubePictures; cols, rows: the file's pixels; at: { col, row } | null; k: 1 or 3, the pixels read round it; outlines: lib/cubeOutlines.js; w, h: the box; label: its name
+export default function CubePicture({ picture, cols, rows, at, k, outlines, w, h, label, onPick }) {
   const canvas = useRef(null), box = useRef(null), drag = useRef(null);
   const [view, setView] = useState({ z: 1, x: cols / 2, y: rows / 2 }); // the zoom, and the file's pixel in the middle of the box
   const s = (w / cols) * view.z, most = Math.max(1, Math.min(32, Math.ceil((24 * cols) / w)));
@@ -58,10 +58,10 @@ export default function CubePicture({ picture, cols, rows, at, k, outlines, w, h
   const path = useMemo(() => (outlines || []).map((o) => o.rings.map((r) => `M${r.map(([c, y]) => `${px(c).toFixed(1)} ${py(y).toFixed(1)}`).join("L")}Z`).join("")).join(""), [outlines, view, w, h]);
   const half = Math.max(3, (k * s) / 2), cx = at && px(at.col + 0.5), cy = at && py(at.row + 0.5);
   const cross = at && [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => `M${cx + a * (half + 3)} ${cy + b * (half + 3)}L${cx + a * (half + 14)} ${cy + b * (half + 14)}`).join("");
-  const button = (sign, label, by, off) => <button type="button" className="gs-btn" aria-label={label} title={label} disabled={off} onClick={() => zoom(by)} style={{ width: 28, height: 28, padding: 0, justifyContent: "center", background: "var(--color-bg)" }}>{sign}</button>;
+  const small = { width: 28, height: 28, padding: 0, justifyContent: "center", background: "var(--color-bg)" };
   return (
     <div dir="ltr" style={{ position: "relative", width: w, height: h, flex: "none" }}>
-      <div ref={box} tabIndex={0} role="application" aria-label={tr("Click a pixel to see its spectrum.")} data-cube-picture="" onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}
+      <div ref={box} tabIndex={0} role="application" aria-label={label} data-cube-picture="" onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}
         style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: 6, border: "1px solid var(--color-border)", background: "#dfe3e8", cursor: "crosshair", touchAction: "none" }}>
         <canvas ref={canvas} style={{ position: "absolute", left: px(0), top: py(0), width: picture.width * picture.step * s, height: picture.height * picture.step * s, imageRendering: "pixelated", pointerEvents: "none" }} />
         <svg width={w} height={h} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} aria-hidden="true">
@@ -70,7 +70,10 @@ export default function CubePicture({ picture, cols, rows, at, k, outlines, w, h
           {at && [["#ffffff", 3.2], ["#111111", 1.4]].map(([c, width]) => <g key={c} fill="none" stroke={c} strokeWidth={width}><rect x={cx - half} y={cy - half} width={2 * half} height={2 * half} /><path d={cross} /></g>)}
         </svg>
       </div>
-      <div style={{ position: "absolute", top: 8, right: 8, display: "flex", flexDirection: "column", gap: 4 }}>{button("+", tr("Zoom in"), 2, view.z >= most)}{button("−", tr("Zoom out"), 0.5, view.z <= 1)}</div>
+      <div style={{ position: "absolute", top: 8, right: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+        <button type="button" className="gs-btn" title={tr("Zoom in")} disabled={view.z >= most} onClick={() => zoom(2)} style={small}><span aria-hidden="true">+</span></button>
+        <button type="button" className="gs-btn" title={tr("Zoom out")} disabled={view.z <= 1} onClick={() => zoom(0.5)} style={small}><span aria-hidden="true">−</span></button>
+      </div>
     </div>
   );
 }

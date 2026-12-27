@@ -8,8 +8,8 @@ import { REMOVED_FROM, graphBands, graphRuns } from "../lib/cubeGraph.js";
 const L = 44, R = 10, T = 20, B = 24, LINE = "#1a2028", MINERAL = "#c2541f";
 const fix = (v, top) => (top >= 10 ? Math.round(v).toLocaleString() : v.toFixed(2));
 
-// wl: nm per band (any order); mean, lo, hi: per band, NaN where none; empty: the bands with no data; library: the mineral's reflectance at the bands | null; w, h: its size
-export default function CubeSpectrum({ wl, mean, lo, hi, empty, library, removed, w, h }) {
+// wl: nm per band (any order); mean, lo, hi: per band, NaN where none; empty: the bands with no data; library: the mineral's reflectance at the bands | null; removed: false, or the words for the continuum removed; name: the graph's own; w, h: its size
+export default function CubeSpectrum({ wl, mean, lo, hi, empty, library, removed, name, w, h }) {
   const g = useMemo(() => {
     const order = graphBands(wl, removed), x = order.map((i) => wl[i]), pick = (a) => a && order.map((i) => a[i]);
     let y = pick(mean), low = removed ? null : pick(lo), high = removed ? null : pick(hi), lib = pick(library);
@@ -42,8 +42,8 @@ export default function CubeSpectrum({ wl, mean, lo, hi, empty, library, removed
   const text = (x, y, s, anchor = "middle", fill = "#55606e") => <text x={x} y={y} fontSize="11" textAnchor={anchor} fill={fill}>{s}</text>;
   const { runs, water } = g.grey, mid = runs.length ? (px(runs[0][0]) + px(runs[runs.length - 1][1])) / 2 : 0;
   return (
-    <svg dir="ltr" data-cube-spectrum="" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={tr("Spectrum")} style={{ display: "block", flex: "none", background: "#ffffff" }}>
-      {text(0, 12, removed ? tr("Continuum removed") : tr("Reflectance"), "start")}
+    <svg dir="ltr" data-cube-spectrum="" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={name} style={{ display: "block", flex: "none", background: "#ffffff" }}>
+      {text(0, 12, removed || tr("Reflectance"), "start")}
       {runs.map(([a, b]) => <rect key={a} x={px(a)} y={T} width={Math.max(1, px(b) - px(a))} height={h - T - B} fill="#eef0f3" />)}
       {runs.length > 0 && text(Math.max(230, mid), 12, water ? tr("Grey: water vapour, no data") : tr("Grey: no data"))}
       {[0, 0.5, 1].map((f) => { const v = g.a + f * (g.b - g.a); return <g key={f}><line x1={L} x2={w - R} y1={py(v)} y2={py(v)} stroke="#e6e8eb" />{text(L - 5, py(v) + 4, fix(v, g.b), "end")}</g>; })}

@@ -68,6 +68,10 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `Fine-tune… (block model)` | الضبط الدقيق… (نموذج الكتل) | Surface query, the fold for a point |
 | `Open edges` | حواف مفتوحة | Surface query and Solid tools, a figure |
 | `Elevation {a} to {b} m` | الارتفاع من {a} إلى {b} م | Georeference a section, under the figures |
+| `Results that changed… ({n})` | النتائج التي تغيرت… ({n}) | Compare model versions, the fold |
+| `Measured from {a} of {an} vertices on A and {b} of {bn} on B: the maximum is a lower bound.` | قيس من {a} من أصل {an} رأسًا على A و{b} من أصل {bn} على B: القيمة العظمى حد أدنى. | Compare model versions, under How far the surface moved |
+| `Search planes` | مستويات البحث | Compare model versions and a surface's details |
+| `Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.` | {n} نطاق فقط بين {lo} و{hi} نانومتر: لا يمكن رسم خريطة لهذه السمة. | Hyperspectral, under the feature |
 
 ## Spectral index, Hyperspectral (TASKS.csv #5927)
 

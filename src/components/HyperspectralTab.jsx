@@ -171,6 +171,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const runRef = useRef(null); runRef.current = run;
   const primaryLabel = busy ? tr("Computing…") : mode === "match" ? tr("Make the map") : tr("Make the feature maps");
   useEffect(() => { onPrimary?.({ label: primaryLabel, onClick: () => runRef.current(), disabled: !canRun }); }, [primaryLabel, canRun]); // onPrimary: the parent's state setter
+  const ask = tr("Click a pixel to see its spectrum."), without = tr("Continuum removed"), graphName = tr("Spectrum");
   const [body, size] = useSize(), [rightBox, right] = useSize();
   const pw = size.w >= 1100 ? 470 : 392, ph = file ? Math.round(Math.min((pw * file.height) / file.width, Math.max(150, size.h - 90))) : 0, boxW = file ? Math.round(Math.min(pw, (ph * file.width) / file.height)) : 0, gw = Math.max(320, right.w), gh = mode === "match" && kind !== "rx" && refKind === "paste" ? Math.max(200, Math.min(252, size.h - 275)) : 252; // the box to paste in takes some of the graph's height
   const amber = { background: "var(--color-warn-bg)", borderColor: "var(--color-warn-border)", color: "var(--color-warn-text)" }, row = { display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }, tick = { display: "flex", alignItems: "center", gap: 6, ...small }, wide = { ...sel, maxWidth: "100%" };
@@ -203,7 +204,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   );
   const left = () => (
     <div style={{ width: Math.max(boxW, 340), flex: "none", display: "flex", flexDirection: "column", gap: 8 }}>
-      {picture ? <CubePicture picture={picture} cols={file.width} rows={file.height} at={at} k={k} outlines={outlinesOn ? outlines : null} w={boxW} h={ph} onPick={readPixel} />
+      {picture ? <CubePicture picture={picture} cols={file.width} rows={file.height} at={at} k={k} outlines={outlinesOn ? outlines : null} w={boxW} h={ph} label={ask} onPick={readPixel} />
         : <div role="status" style={{ width: boxW, height: ph, borderRadius: 6, background: "#dfe3e8", display: "flex", alignItems: "center", justifyContent: "center", ...small }}>{pictures ? "" : tr("Reading…")}</div>}
       <div style={row}>
         <select value={view} onChange={(e) => setView(e.target.value)} style={{ ...sel, width: 190 }} aria-label={tr("Picture")}>
@@ -221,13 +222,13 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const graph = (
     <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
       <div style={{ ...row, minHeight: 24 }} aria-live="polite">
-        <b style={{ fontWeight: at ? 600 : 500 }}>{at ? <bdi dir="ltr" data-pixel-at="">{placeText(at.col, at.row)}</bdi> : tr("Spectrum")}</b>
+        <b style={{ fontWeight: at ? 600 : 500 }}>{at ? <bdi dir="ltr" data-pixel-at="">{placeText(at.col, at.row)}</bdi> : graphName}</b>
         {dash && here && <span style={{ marginInlineStart: "auto", color: "#c2541f", fontWeight: 600 }}><bdi dir="ltr" aria-hidden="true" style={{ letterSpacing: 1 }}>- - -</bdi>&nbsp; <bdi>{mineral}</bdi></span>}
       </div>
-      {here ? <div style={{ opacity: reading ? 0.5 : 1 }}><CubeSpectrum wl={wl} mean={here.mean} lo={spec.spectra.length > 1 ? here.lo : null} hi={spec.spectra.length > 1 ? here.hi : null} empty={file.empty} library={library} removed={removed && can} w={gw} h={gh} /></div>
-        : <div style={{ height: gh, boxSizing: "border-box", border: "1px dashed var(--color-border)", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-text-muted)" }}>{!at ? tr("Click a pixel to see its spectrum.") : reading ? tr("Reading…") : tr("No data at this pixel.")}</div>}
+      {here ? <div style={{ opacity: reading ? 0.5 : 1 }}><CubeSpectrum wl={wl} mean={here.mean} lo={spec.spectra.length > 1 ? here.lo : null} hi={spec.spectra.length > 1 ? here.hi : null} empty={file.empty} library={library} removed={removed && can && without} name={graphName} w={gw} h={gh} /></div>
+        : <div style={{ height: gh, boxSizing: "border-box", border: "1px dashed var(--color-border)", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-text-muted)" }}>{!at ? ask : reading ? tr("Reading…") : tr("No data at this pixel.")}</div>}
       <div style={{ ...row, minHeight: 32 }}>
-        <label style={tick}><input type="checkbox" checked={removed && can} disabled={!can} onChange={(e) => setRemoved(e.target.checked)} />{tr("Continuum removed")}</label>
+        <label style={tick}><input type="checkbox" checked={removed && can} disabled={!can} onChange={(e) => setRemoved(e.target.checked)} />{without}</label>
         {mode === "match" && kind !== "rx" && here && <button type="button" className="gs-btn" style={{ marginInlineStart: "auto" }} aria-pressed={isRef} disabled={reading} onClick={useAsReference}>{isRef ? `✓ ${tr("Reference")}` : tr("Use as reference")}</button>}
       </div>
     </div>
@@ -258,7 +259,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
       <label style={tick}><input type="checkbox" checked={products.wavelength} onChange={(e) => setProducts((p) => ({ ...p, wavelength: e.target.checked }))} />{tr("Wavelength map")}</label>
       <label style={tick} title={tr("Below this depth there is no real feature: the wavelength is left blank there.")}>{tr("Minimum depth")}<NumberInput min="0" step="0.01" allowEmpty value={minDepth === "" || minDepth == null ? null : minDepth} onChange={(n) => setMinDepth(n == null ? "" : String(n))} style={{ ...sel, width: 64 }} aria-label={tr("Minimum depth")} /></label>
     </div>
-    {win.length < 5 && red(tr("Only {n} band(s) between {lo} and {hi} nm in this file: this feature cannot be mapped from it.", { n: win.length, lo: f.lo, hi: f.hi }))}
+    {win.length < 5 && red(tr("Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.", { n: win.length, lo: f.lo, hi: f.hi }))}
   </>);
   const controls = (
     <div style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 9 }}>

@@ -37,7 +37,7 @@ test("in the page's language; a missing or odd value gives no row", () => {
 test("two versions compared: the same names and words; a setting with no name is counted, not hidden", () => {
   const a = { tool: "x", samplesInside: { inside: 1, of: 9 }, includeQAQC: false, seed: 1 }, b = { ...a, samplesInside: { inside: 2, of: 9 }, includeQAQC: true, seed: 2 };
   const r = comparedRows(a, b, diffParams(a, b));
-  assert.deepEqual(r.changed.map((c) => [c.label, c.a, c.b]), [["QA/QC samples", "no", "yes"], ["Samples inside", "1 of 9", "2 of 9"]]); assert.equal(r.more, 1);
+  assert.deepEqual(r.changed.map((c) => [c.label, c.a, c.b]), [["QA/QC samples", "no", "yes"]]); assert.deepEqual(r.results.map((c) => [c.label, c.a, c.b]), [["Samples inside", "1 of 9", "2 of 9"]]); // a result, not a setting (#5779) assert.equal(r.more, 1);
 });
 test("the export keeps every key as it was, and the record is not changed", () => {
   const p = structuredClone(KINDS.halo), out = provenanceLines("S", p).join("\n"); paramRows(p); assert.deepEqual(p, KINDS.halo);
