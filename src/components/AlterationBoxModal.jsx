@@ -9,6 +9,8 @@ import { PROTOLITHS, PROVISIONAL_ALTERATION_BOXES, guessProtolith, FITTED_PROTOL
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { Field } from "./toolParts.jsx"; // TASKS.csv #5779
+import { sel } from "../lib/modalStyles.js";
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -26,9 +28,7 @@ export default function AlterationBoxModal({ saved, lithoCodes, altCodes = [], m
   const valid = PROTOLITHS.every((p) => boxes[p] && boxes[p].ai[0] < boxes[p].ai[1] && boxes[p].ccpi[0] < boxes[p].ccpi[1]);
   const num = { width: 52, padding: "2px 4px", border: "1px solid var(--color-border)", borderRadius: 4, fontSize: "var(--font-size-sm)", background: "var(--color-bg)", color: "var(--color-text)" };
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-  // TASKS.csv #4073 (Matt: "similar for all pop up windows") — steps: 1 Protolith, 2 AI-up trend (only when alteration is logged), 3 Boxes -> Classify; the
-  // explanations in the Help card, the two cautions (screening only; provisional limits) kept seen first in one line each
-  const [at, setAt] = useState(0);
+  // TASKS.csv #4073 — the explanations are in the Help card; the two cautions (screening only; provisional limits) stay seen, one line each
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{tr("Alteration from AI / CCPI (box plot)")}</summary>
@@ -38,33 +38,39 @@ export default function AlterationBoxModal({ saved, lithoCodes, altCodes = [], m
       <div style={{ ...small, marginTop: 6 }}>{tr("These box limits are")}{" "}<b>{tr("provisional")}</b>{" "}{tr("— within the published range (AI 10–65, CCPI 15–85), not yet checked against Large et al. (2001) fig. 6. Edit them below; they are saved with the project.")}</div>
     </details>
   );
-  const steps = [
-    { key: "protolith", label: tr("Protolith"), primary: { label: altCodes.length > 0 ? tr("Next: trend") : tr("Next: boxes") }, render: () => (
-      <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }}>
-        <div style={{ ...small, marginBottom: 6 }}>{tr("Screening only: the protolith is assumed, not measured.")}</div>
-        <select value={source} onChange={(e) => setSource(e.target.value)} aria-label={tr("Protolith source")} style={{ ...num, width: "100%", marginTop: 4 }}>
+  // TASKS.csv #5779 (group 15, Matt's yes) — one screen instead of three steps: where the protolith comes from and its codes on the left, the boxes and (with an alteration log)
+  // the AI-up trend on the right. The caution stands beside the choice it is about; the reason Classify waits stands beside Classify.
+  const pick = { ...num, width: "auto", flex: "1 1 0", minWidth: 0, height: "max(29px, 2.1em)", padding: "2px 6px" };
+  const codes = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "6px 14px" };
+  const named = (layer, c) => meaningOf?.(layer, c) || "";
+  const head = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" };
+  const col = { minWidth: 300, display: "flex", flexDirection: "column", gap: 10 };
+  const th = { textAlign: "end", padding: "5px 6px", fontWeight: 600, color: "var(--color-text-secondary)", borderBottom: "1px solid var(--color-border)", whiteSpace: "nowrap" };
+  const screen = () => (
+    <div data-alteration-box="" style={{ flex: 1, minWidth: 0, display: "flex", gap: 20, flexWrap: "wrap", alignItems: "stretch", fontSize: "var(--font-size-sm)" }}>
+      <div style={{ ...col, flex: "1.15 1 0" }}>
+        <Field label={tr("Protolith")}><select value={source} onChange={(e) => setSource(e.target.value)} aria-label={tr("Protolith source")} style={{ ...sel, width: "100%" }}>
           <option value="logged">{tr("From the logged lithology at the sample (map the codes below)")}</option>
           {PROTOLITHS.map((p) => <option key={p} value={p}>{tr("Every sample is {p}", { p })}</option>)}
           <option value={FITTED_PROTOLITH} disabled={!altCodes.length}>{tr("One box fitted to my least-altered samples (by their logged alteration)")}</option>{/* #2028 */}
-        </select>
+        </select></Field>
+        <div style={{ color: "var(--color-warn-text)", lineHeight: 1.45 }}>{tr("Screening only: the protolith is assumed, not measured.")}</div>
         {fittedMode && (
-          <div style={{ marginTop: 6 }}>
-            <div style={{ marginTop: 4, display: "flex", flexWrap: "wrap", gap: "2px 12px" }}>
-              {altCodes.map((c) => (
-                <label key={c} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <input type="checkbox" checked={fitCodes.includes(c)} onChange={(e) => setFitCodes((f) => (e.target.checked ? [...f, c] : f.filter((x) => x !== c)))} />{c}{meaningOf?.("alt", c) ? <span style={{ color: "var(--color-text-muted)" }} title={meaningOf("alt", c)}>{` — ${meaningOf("alt", c)}`}</span> : null}{/* #3482 */}
-                </label>
-              ))}
-            </div>
+          <div data-fit-codes="" style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
+            {altCodes.map((c) => (
+              <label key={c} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input type="checkbox" checked={fitCodes.includes(c)} onChange={(e) => setFitCodes((f) => (e.target.checked ? [...f, c] : f.filter((x) => x !== c)))} />{c}{meaningOf?.("alt", c) ? <span style={{ color: "var(--color-text-muted)" }} title={meaningOf("alt", c)}>{` — ${meaningOf("alt", c)}`}</span> : null}{/* #3482 */}
+              </label>
+            ))}
           </div>
         )}
-        {source === "logged" && ( /* the code-by-code protolith map */
-          <div style={{ marginTop: 6, display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3px 12px" }}>
-            {lithoCodes.length === 0 && <div style={small}>{tr("No lithology logged on the assayed holes — choose one protolith above.")}</div>}
+        {source === "logged" && ( /* the code-by-code protolith map; many codes scroll by themselves, the boxes stay in view */
+          <div data-litho-codes="" style={{ ...codes, maxHeight: "max(200px, calc(92vh - 300px))", overflowY: "auto" }}>
+            {lithoCodes.length === 0 && <div style={{ ...small, gridColumn: "1 / -1" }}>{tr("No lithology logged on the assayed holes — choose one protolith above.")}</div>}
             {lithoCodes.map((c) => (
-              <label key={c} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ width: meaningOf?.("litho", c) ? 150 : 60, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={meaningOf?.("litho", c) ? `${c} — ${meaningOf("litho", c)}` : undefined}>{c}{meaningOf?.("litho", c) ? ` — ${meaningOf("litho", c)}` : ""}</span>{/* #3482 — the project's own name for the code */}
-                <select value={map[c] || ""} onChange={(e) => setMap((m) => ({ ...m, [c]: e.target.value || null }))} aria-label={tr("Protolith of {c}", { c })} style={{ ...num, width: 110 }}>
+              <label key={c} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                <span style={{ flex: meaningOf?.("litho", c) ? "1.2 1 0" : "0 0 46px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={named("litho", c) ? `${c} — ${named("litho", c)}` : c}><bdi>{c}</bdi>{named("litho", c) ? ` — ${named("litho", c)}` : ""}</span>{/* #3482 — the project's own name for the code */}
+                <select value={map[c] || ""} onChange={(e) => setMap((m) => ({ ...m, [c]: e.target.value || null }))} aria-label={tr("Protolith of {c}", { c })} style={pick}>
                   <option value="">{tr("— not classified")}</option>
                   {PROTOLITHS.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
@@ -73,48 +79,49 @@ export default function AlterationBoxModal({ saved, lithoCodes, altCodes = [], m
           </div>
         )}
       </div>
-    ) },
-    ...(altCodes.length > 0 ? [{ key: "trend", label: tr("AI-up trend"), primary: { label: tr("Next: boxes") }, render: () => (<div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }}>{/* #2145 */}
-      <div style={{ ...small, marginBottom: 4 }}>{tr("Mark the potassic and phyllic codes (suggested from their names).")}</div>
-          <div style={{ marginTop: 4, display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3px 12px" }}>
-            {altCodes.map((c) => (
-              <label key={c} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ width: 70, overflow: "hidden", textOverflow: "ellipsis" }} title={c}>{c}</span>
-                <select value={trendRoles[c] || ""} onChange={(e) => setTrendRoles((m) => ({ ...m, [c]: e.target.value || null }))} aria-label={tr("AI-up trend name for {c}", { c })} style={{ ...num, width: 110 }}>
-                  <option value="">{tr("— neither")}</option>
-                  <option value="potassic">{tr("potassic")}</option>
-                  <option value="phyllic">{tr("phyllic")}</option>
-                </select>
-              </label>
-            ))}
-          </div>
-    </div>) }] : []),
-    { key: "boxes", label: tr("Boxes"), primary: { label: tr("Classify"), onClick: () => onRun({ boxes, map, source, fitCodes, trendRoles }), disabled: !valid || (fittedMode && !fitCodes.length) }, render: () => (
-      <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }}>
-        {provisional && <div role="note" style={{ marginBottom: 6, padding: "6px 8px", borderRadius: 5, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", color: "var(--color-warn-text)", fontSize: "var(--font-size-sm)" }}>{tr("Provisional limits: not yet checked against Large et al. (2001).")}</div>}
-        <div className="ge-section-label" style={{ marginTop: 12, display: "flex", justifyContent: "space-between" }}>
+      <div style={{ ...col, flex: "1 1 0", gap: 9, borderInlineStart: "1px solid var(--color-border-subtle)", paddingInlineStart: 20 }}>
+        <div style={{ ...head, display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 18 }}>
           <span>{tr("Least-altered boxes")}</span>
-          {!provisional && <span style={{ cursor: "pointer", textTransform: "none", letterSpacing: 0 }} {...iconAction(() => setBoxes(PROVISIONAL_ALTERATION_BOXES), tr("Reset to provisional boxes"))}>{tr("Reset to provisional")}</span>}
+          {!provisional && <span style={{ cursor: "pointer", color: "var(--color-accent-dark)" }} {...iconAction(() => setBoxes(PROVISIONAL_ALTERATION_BOXES), tr("Reset to provisional boxes"))}>{tr("Reset to provisional")}</span>}
         </div>
-        <table style={{ marginTop: 4, borderCollapse: "collapse" }}>
-          <thead><tr style={small}><th style={{ textAlign: "start", paddingRight: 10 }}>{tr("Protolith")}</th><th>{tr("AI min")}</th><th>{tr("AI max")}</th><th>{tr("CCPI min")}</th><th>{tr("CCPI max")}</th></tr></thead>
+        {provisional && <div role="note" style={{ padding: "6px 10px", borderRadius: 6, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", color: "var(--color-warn-text)", lineHeight: 1.45 }}>{tr("Provisional limits: not yet checked against Large et al. (2001).")}</div>}
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <thead><tr><th aria-label={tr("Protolith")} style={{ ...th, textAlign: "start" }} /><th style={th}>{tr("AI min")}</th><th style={th}>{tr("AI max")}</th><th style={th}>{tr("CCPI min")}</th><th style={th}>{tr("CCPI max")}</th></tr></thead>
           <tbody>
             {PROTOLITHS.map((p) => (
               <tr key={p}>
-                <td style={{ paddingRight: 10 }}>{p}</td>
+                <td style={{ paddingInlineEnd: 6 }}>{p}</td>
                 {[["ai", 0], ["ai", 1], ["ccpi", 0], ["ccpi", 1]].map(([axis, i]) => (
-                  <td key={`${axis}${i}`} style={{ padding: "2px 3px" }}>
-                    <NumberInput min={0} max={100} value={boxes[p][axis][i]} onChange={(v) => setLimit(p, axis, i, v)} aria-label={`${p} ${axis.toUpperCase()} ${i ? "max" : "min"}`} style={num} />
+                  <td key={`${axis}${i}`} style={{ padding: "3px 4px", textAlign: "end" }}>
+                    <NumberInput min={0} max={100} value={boxes[p][axis][i]} onChange={(v) => setLimit(p, axis, i, v)} aria-label={`${p} ${axis.toUpperCase()} ${i ? "max" : "min"}`} style={{ ...sel, width: "4.6em", minWidth: 0, boxSizing: "border-box", padding: "4px 8px" }} />
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
-        {!valid && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Each box needs min below max.")}</div>}
+        {altCodes.length > 0 && (
+          <div data-trend-codes="" style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 9, display: "flex", flexDirection: "column", gap: 8 }}>{/* #2145 */}
+            <div style={head}>{tr("AI-up trend")}</div>
+            <div style={{ color: "var(--color-text-secondary)", lineHeight: 1.45 }}>{tr("Mark the potassic and phyllic codes (suggested from their names).")}</div>
+            <div style={{ ...codes, maxHeight: 200, overflowY: "auto" }}>
+              {altCodes.map((c) => (
+                <label key={c} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <span style={{ flex: "0 0 46px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={named("alt", c) ? `${c} — ${named("alt", c)}` : c}><bdi>{c}</bdi></span>
+                  <select value={trendRoles[c] || ""} onChange={(e) => setTrendRoles((m) => ({ ...m, [c]: e.target.value || null }))} aria-label={tr("AI-up trend name for {c}", { c })} style={pick}>
+                    <option value="">{tr("— neither")}</option>
+                    <option value="potassic">{tr("potassic")}</option>
+                    <option value="phyllic">{tr("phyllic")}</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-    ) },
-  ];
+    </div>
+  );
+  const steps = [{ key: "setup", label: tr("Protolith"), primary: { label: tr("Classify"), onClick: () => onRun({ boxes, map, source, fitCodes, trendRoles }), disabled: !valid || (fittedMode && !fitCodes.length) }, hint: valid ? "" : tr("Each box needs min below max."), render: screen }];
   const heading = tr("Alteration from AI / CCPI (box plot)"); // the dialog's name, seen (not a tooltip)
-  return <StepDialog asks title={heading} onClose={onCancel} steps={steps} at={at} onAt={setAt} help={help} width="min(560px, 94vw)" />;
+  return <StepDialog asks title={heading} onClose={onCancel} steps={steps} at={0} onAt={() => {}} inlineHint help={help} width="min(980px, 95vw)" />;
 }
