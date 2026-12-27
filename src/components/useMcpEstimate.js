@@ -73,8 +73,8 @@ export async function estimateAction(g, p, { sleep = realSleep, settleMs = 30000
   if (s.weakFitAsk) return fail("The variogram fitted to these composites is weak, and the dialog asks how to go on (inverse distance, or krige anyway): answer it in GeoStrix.");
   if (s.error) return fail(clean(s.error).slice(0, 400));
   if (!s.result) return fail("Nothing was estimated.");
-  const lines = resultLines(doc?.querySelector('[data-mcp="estimate-result"]'));
-  const notResource = clean(doc?.querySelector('[data-mcp="estimate-not-resource"]')?.textContent);
+  const lines = s.lines ? s.lines().map((t) => clean(t).slice(0, 300)).filter(Boolean).slice(0, 18) : resultLines(doc?.querySelector('[data-mcp="estimate-result"]')); // #5779: the window gives its sentences (it shows most of them folded)
+  const notResource = clean(s.notResource ? `Not a resource estimate. ${s.notResource()}` : doc?.querySelector('[data-mcp="estimate-not-resource"]')?.textContent);
   if (!(s.result.blocksEstimated > 0)) return fail(["No block was estimated.", ...lines.slice(0, 6)].join(" ").slice(0, 900));
   const name = s.resultName(), before = new Set(s.voxelIds());
   s.addToProject();

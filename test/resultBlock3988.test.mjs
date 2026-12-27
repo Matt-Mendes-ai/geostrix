@@ -27,20 +27,17 @@ test("#3988 ViewerModule: the old Last model card and the in-place build panel a
   assert.equal((v.match(/<SurfaceSolidsPanel/g) || []).length, 1, "the build panel is mounted once, in the block");
   assert.match(v, /\{\(surfaceSolidsOpen \|\| \(lastLithBlock && \(!toolPane \|\| LITH_RESULT_PANES\.has\(toolPane\)\)\)\) && \(/); // #4121: in the panes that make a unit model
   assert.match(v, /<ModelResultBlock last=\{lastLithBlock\}/);
-  assert.match(v, /buildPanel=\{implicitSurfaces\.length \? <Suspense fallback=\{null\}><SurfaceSolidsPanel inline /);
+  assert.match(v, /buildPanel=\{implicitSurfaces\.length \? <Suspense fallback=\{null\}><SurfaceSolidsPanel surfaces=/);
   for (const [prop, fn] of [["onUnitVolumes", "addUnitVolumes"], ["onBlockModel", "addLithBlockModel"], ["onModelledLayer", "addModelledLayer"]]) assert.ok(v.includes(`${prop}={${fn}}`), fn);
 });
 
-test("#3988 the build panel's inline form: Build the blocks and the count in one row, every setting folded under it, the full form unchanged", () => {
+test("#3988, #5779 the build panel: Build the blocks, its count as a chip, every setting folded under it once a model exists; the figures above", () => {
   const p = read("components/SurfaceSolidsPanel.jsx");
-  assert.match(p, /numInput, inline = false \}\) \{/);
-  assert.match(p, /\{inline && <div style=\{\{ display: "flex", alignItems: "center", gap: 8 \}\}>\{buildBtn\}\{auto && countLine\}<\/div>\}/);
-  assert.match(p, /<details style=\{\{ marginTop: 6 \}\}>[^\n]*tr\("Surfaces and block settings"\)/);
-  assert.match(p, /whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"/, "the count and its note: one line (the full text is its tooltip)");
-  assert.match(p, /\{!inline && <>\{auto && countLine\}\{buildBtn\}<\/>\}/, "the full form: the count, then the button, as before");
+  assert.match(p, /className=\{pending \|\| !last \? "gs-btn gs-btn--block gs-btn--primary" : "gs-btn gs-btn--block"\}/, "gold before the first run and while a setting waits");
+  assert.match(p, /useState\(!last\); \/\/ #5779/); assert.match(p, /<details data-block-settings="" open=\{settings\}[^\n]*tr\("Surfaces and blocks"\)/);
+  assert.match(p, /\[tr\("Blocks"\), nCells\.toLocaleString\(\), null, nCells > LIGHT_BLOCKS\]/); assert.match(p, /\{auto && countNote && <div role="status" style=\{amber\}>/, "a count over a limit says so");
   // every setting is still there
   for (const s of ["Block size (m)", "Block height (m)", "Base (m)", "Extend contacts until they meet", "Cut at the terrain (nothing above the ground)", "Build the blocks"]) assert.ok(p.includes(s), s);
-  assert.match(p, /\{!inline && \(<>\n/, "the title, close and intro only in the full form");
 });
 
 test("#3988 the new words are in es / pt / fr / ar", () => {

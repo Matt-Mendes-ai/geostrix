@@ -62,9 +62,10 @@ test("the modal: support split first, a P99 cap by default over CV 150 %, the Ad
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /None of these \{n\} blocks lies between holes: every one is extrapolated from the nearest holes\./);
   assert.match(m, /\{k\} of \{n\} blocks \(\{pct\}%\) lie between holes \(interpolated\); \{e\} are extrapolated beyond the data\./);
-  assert.ok(m.indexOf("TASKS.csv #1573 — the support split first") < m.indexOf("{samplePointCount} sample point(s) placed"), "the split comes before the sample-points line");
+  assert.ok(m.indexOf("add(surroundedOf(result.supportCounts) > 0") < m.indexOf("{samplePointCount} sample point(s) placed"), "the split comes before the sample-points line"); // and it is one of the figures (#5779)
+  assert.match(m, /seen\.support && \[tr\("Between holes"\), num\(/);
   assert.match(m, /const p99 = lengthWeightedPercentile\(srcAssays, symbol, unit, elementUnits, 99\);/);
-  assert.match(m, /capClearedFor\.current = Number\.isFinite\(v\) && v > 0 \? null : symbol;/);
+  assert.match(m, /capClearedFor\.current = Number\.isFinite\(n\) && n > 0 \? null : symbol;/);
   assert.match(m, /Add as block model \(\{pct\}% interpolated\)/);
   const e = readFileSync(new URL("../src/lib/estimation.js", import.meta.url), "utf8");
   assert.equal((e.match(/useMaterialRule\(minHoles, wantMaterial, opts\.nearHoleM, used\) \? materialHoles\(used, /g) || []).length, 1, "one rule (#3255: with the near-hole exception) …");

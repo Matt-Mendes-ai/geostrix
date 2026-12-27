@@ -39,7 +39,7 @@ test("#5689 the card has five square buttons, each with a symbol, one word and i
   const card = model.slice(model.indexOf("const card = (s,"), model.indexOf("const surfaceRow ="));
   const own = Object.fromEntries([...model.slice(model.indexOf("const own = "), model.indexOf("const FILTER_FROM")).matchAll(/(\w+): tr\("([^"]+)"\)/g)].map((m) => [m[1], m[2]]));
   assert.deepEqual([...card.matchAll(/\{ id: "(\w+)", Icon: \w+, label: (?:tr\("(\w+)"\)|own\(\)\.(\w+)), title: /g)].map((m) => [m[1], m[2] ?? own[m[3]]]), [["zoom", "Zoom"], ["style", "Style"], ["export", "Export"], ["clip", "Clip"], ["more", "More"]]);
-  assert.match(card, /id: "clip"[^\n]*title: words\.solid,/); assert.match(parts, /solid: tr\("Solid tools: clip, combine, trim…"\)/); assert.match(model, /aria-label=\{title\}/);
+  assert.match(card, /id: "clip"[^\n]*title: words\.solid,/); assert.match(parts, /solid: tr\("Solid tools: clip, combine, trim…"\)/); assert.match(read("components/tileParts.jsx"), /aria-label=\{title\}/); // Squares: #5853
 });
 test("#5689 nothing is lost: every part of today's row and header is reached from the Model tab or Tool", () => {
   const tabs = read("modules/viewer/SidePanelTabs.jsx"), used = [...today.matchAll(/<([A-Z]\w+) (?:[sd]=\{\w\} )?p=\{props\}/g)].map((m) => m[1]);
@@ -72,3 +72,8 @@ test("#5689 'Versions' stands in the opened card, or under the name of a closed 
   assert.match(model, /scrollIntoView\(\{ block: "nearest" \}\)/); assert.match(model, /new ResizeObserver\(into\)/, "the card grows after it opens: its volume and buttons come later");
 });
 test("#5689 the buttons over the holes never break their words", () => assert.match(read("styles/app.css"), /\.sp-holes-tab \.gs-btn--sm \{ padding-inline: 3px; white-space: nowrap; \}/));
+
+test("#5689 the six export buttons of an open surface go on two lines in a narrow panel, not past its edge", () => {
+  const s = read("modules/viewer/ModelCardParts.jsx"), at = s.indexOf('onClick={() => exportImplicitSurface(s.id, "obj")}');
+  assert.match(s.slice(at - 120, at), /flexWrap: "wrap"/);
+});

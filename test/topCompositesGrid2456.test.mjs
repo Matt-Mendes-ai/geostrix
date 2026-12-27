@@ -36,6 +36,6 @@ test("without bounds the result keeps its old shape", () => {
 test("the dialog passes the grid and says how many lie outside", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /topCompositesWithoutBlocks\(points, est\.cells, Math\.max\(cell3\.dx, cell3\.dy, cell3\.dz\), \{ bounds \}\)/);
-  assert.match(m, /result\.topUnsupported\.outsideGrid > 0 && <div/);
+  assert.match(m, /const top = result\.topUnsupported;[\s\S]{0,2600}?top\.outsideGrid > 0 \? " " \+ tr\(/);
   assert.match(m, /"\{n\} more of the highest composites lie outside this grid and were not checked\."/);
 });

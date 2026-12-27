@@ -29,9 +29,10 @@ test("#2677: modelling dialogs and panes carry no duplicate JSX attribute or obj
 
 test("#2677: the cap hint takes the #2218 grade unit label (g/t for precious metals in ppm)", () => {
   const src = fs.readFileSync(path.join(root, "src", "components", "GradeEstimationModal.jsx"), "utf8");
-  const at = src.indexOf("<CapAuditHint ");
-  assert.ok(at >= 0, "the CapAuditHint element is there");
-  const tag = src.slice(at, src.indexOf("/>", at)); // the props hold "=>" arrows, so cut at the self-closing "/>"
-  assert.equal((tag.match(/\bunitLabel=/g) || []).length, 1);
-  assert.match(tag, /unitLabel=\{gradeUnitLabel\(symbol, unit\)\}/);
+  const at = src.indexOf("useCapAudit({");
+  assert.ok(at >= 0, "the cap's audit is there (a hook since #5779)");
+  const tag = src.slice(at, src.indexOf("\n", at));
+  assert.equal((tag.match(/\bunitLabel:/g) || []).length, 1);
+  assert.match(tag, /unitLabel: shownUnit\b/);
+  assert.match(src, /shownUnit = gradeUnitLabel\(symbol, unit\)/);
 });

@@ -97,9 +97,9 @@ test("Veins: untouched boxes read fit and auto and stay empty; a typed value sho
   const s = vein();
   assert.equal((s.match(/value="" placeholder="fit"|placeholder="fit"[^>]*value=""/g) || []).length, 2);
   assert.equal((s.match(/value="" placeholder="auto"|placeholder="auto"[^>]*value=""/g) || []).length, 2);
-  assert.match(s, /Fine-tune….*\(search, cell size\)/); assert.doesNotMatch(s, /Or a line/, "no lines in the project");
+  assert.match(s, /<span>Fine-tune<\/span><small><\/small>/); assert.doesNotMatch(s, /Or a line/, "no lines in the project");
   const t = vein({ veinSearchRadius: 80 });
-  assert.match(t, /value="80"/); assert.match(t, /Fine-tune… · 1 changed: Search/);
+  assert.match(t, /value="80"/); assert.match(t, /<span>Fine-tune<\/span><small>1 changed: Search<\/small>/);
 });
 test("Veins: the figures of the newest vein, the warning first when its walls miss it", () => {
   const s = vein({ implicitSurfaces: [{ name: "Vein: V1", params: VEIN }] });
@@ -131,14 +131,14 @@ test("the samples' histogram: log bins of the values above 0, below detection co
 
 test("Grade shell: the histogram is gold from the cut-off up, with its line, and follows the value being typed", () => {
   const hist = gradeHistogram([0.01, 0.1, 1, 10].map((v) => ({ values: { Au: v } })), "Au", 4), at = (typed) => html(P.GradeHistogram, { hist, cutoff: 0.5, draft: { subscribe: () => () => {}, get: () => typed } });
-  assert.equal(at(null).match(/#e0a339/g).length, 1 + 1); assert.equal(at(0.05).match(/#e0a339/g).length, 3);
-  assert.match(at(null), /stroke="#8a5a14"/); assert.doesNotMatch(at(null), /stroke-dasharray/, "no hollow bar with nothing below detection");
+  assert.equal(at(null).match(/data-above/g).length, 1 + 1); assert.equal(at(0.05).match(/data-above/g).length, 3);
+  assert.match(at(null), /stroke="#6b430b"/); assert.doesNotMatch(at(null), /role="slider"/, "nothing to drag without onCut"); assert.doesNotMatch(at(null), /stroke-dasharray/, "no hollow bar with nothing below detection");
 });
 
 test("after a run the choices fold to one line and stay mounted; with no result they are open and the line is not shown", () => {
   const before = pane({ fold: "CHOICES LINE", result: { key: null, body: null } }), after = pane({ fold: "CHOICES LINE", result: { key: "r", title: "Shell", body: "FIGURES" } });
-  assert.match(before, /<details data-choices-fold="" open="">/); assert.match(before, /<summary style="display:none/);
-  assert.match(after, /<details data-choices-fold="">/); assert.doesNotMatch(after, /<summary style="display:none/);
+  assert.match(before, /<details data-choices-fold="" open="">/); assert.match(before, /<summary class="tl-card tl-fold" style="display:none/);
+  assert.match(after, /<details data-choices-fold="">/); assert.doesNotMatch(after, /display:none/);
   assert.ok(after.includes("Build it") && after.indexOf("CHOICES LINE") < after.indexOf("FIGURES"));
 });
 

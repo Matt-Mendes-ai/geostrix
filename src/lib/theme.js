@@ -101,6 +101,9 @@ import { textBump } from "./textSize.js"; // TASKS.csv #3900 — uiFontPx
 // TASKS.csv #3966 — a view's stored background: one equal to the old grey default was never picked (old projects turn white); a picked one stays
 export const viewBgOf = (c) => (typeof c === "string" && c && c.toLowerCase() !== colors.viewBgOld ? c : colors.viewBg);
 export const colors = {
+  tileBg: "#eef4f1", // TASKS.csv #5853 — a side panel's square buttons (--color-tile-bg), their symbols, the chosen picture
+  tileIcon: "#2f6b55",
+  chosenBg: "#fdf5e6",
   // Core surfaces
   bg: "#ffffff",
   bgSubtle: "#f4f5f7", // input fields, hover backgrounds, subtle panels

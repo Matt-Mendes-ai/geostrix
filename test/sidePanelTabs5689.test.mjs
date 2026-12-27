@@ -66,3 +66,8 @@ test("#5689 nothing of the trial is in the startup bundle, and Properties names 
 test("#5689 the messages line opens its list at the latest message, the one pressed", () => {
   assert.match(read("modules/viewer/SidePanelTabs.jsx"), /<details onToggle=\{[^\n]*list\.scrollTop = list\.scrollHeight/);
 });
+test("#5853 a new language redraws the whole app in one go: the panel finds its scrolling part before React has set that part's ref", () => {
+  const s = read("modules/viewer/SidePanelTabs.jsx"), v = read("modules/ViewerModule.jsx");
+  assert.match(s, /const box = \(panelScrollRef\.current \?\?= spot\.current\.closest\("\.ge-panel"\)\);\n\s+box\.before\(bars\.top\)/);
+  assert.match(s, /return <>\n\s+<span ref=\{spot\} hidden \/>/); assert.match(v, /className="ge-panel" ref=\{panelScrollRef\}/);
+});

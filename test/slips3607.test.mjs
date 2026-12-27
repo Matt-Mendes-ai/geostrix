@@ -16,6 +16,6 @@ test("the slips: a prompt, a typed search kept, no backlog number, the calculato
   assert.match(p, /onChange=\{\(v\) => \{ shellSearchTyped\.current = true;/); // #3926: NumberInput hands back the number
   assert.match(p, /if \(shellSearchAuto && !shellSearchTyped\.current && /);
   const c = read("components/BlockCalculatorModal.jsx");
-  assert.match(c, /const unitSuffix = unit\.trim\(\) \? ` \$\{unit\.trim\(\)\}` : "";/);
-  assert.match(c, /mean: fmt\(mean\) \+ unitSuffix, min: fmt\(rampOf\(result\.cells\)\.min\) \+ unitSuffix, max: fmt\(rampOf\(result\.cells\)\.max\) \+ unitSuffix/);
+  assert.match(c, /const inUnit = \(label\) => \(unit\.trim\(\) \? `\$\{label\} \(\$\{unit\.trim\(\)\}\)` : label\);/); // #5779: in the tiles' names
+  assert.match(c, /\[inUnit\(tr\("Mean"\)\), fmt\(mean\)\]/); assert.match(c, /\[inUnit\(tr\("Lowest to highest"\)\), <Range/);
 });

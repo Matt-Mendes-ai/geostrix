@@ -55,7 +55,10 @@ test("the counts are in the record after a save and load, and in the exports of 
 
 test("both tools say it before the run and record it; a set's member keeps its own counts", () => {
   const read = (p) => fs.readFileSync(new URL(`../src/components/${p}`, import.meta.url), "utf8"), G = read("GradeEstimationModal.jsx"), P = read("PredictivePanel.jsx");
-  assert.ok(G.indexOf("limitLines.map(") > 0 && G.indexOf("limitLines.map(") < G.indexOf("<AdvancedFold"), "seen first, not folded");
+  // #5779 — a number in view, its words in the tooltip: with the element's below-detection share, or on its own when it has none; in full under Fine-tune
+  const chips = G.slice(G.indexOf("const numbers = "), G.indexOf("// what can be taken in one click"));
+  assert.match(chips, /title=\{\[floorNote\(f\), limitLines\.find\(/); assert.match(chips, /limitLines\.filter\(\(\[el\]\) => !floorsFound\.some\([^\n]*value=\{\(limits\.get\(el\)\.below \+ limits\.get\(el\)\.above\)/);
+  assert.match(G, /limitLines\.map\(\(\[el, text\]\) => <div key=\{el\} data-lab-limits=""/);
   assert.match(G, /\.\.\.limitRecord\(symbol\)/); assert.match(G, /\.\.\.limitRecord\(el\)/);
   assert.match(P, /gradePlan\?\.limits && /); assert.match(P, /\.\.\.limitParams\(limitCounts\(regular, element/);
   for (const k of Object.keys(limitParams({ below: 1, above: 1 }))) assert.ok(MEMBER_OWN_KEYS.includes(k), k);

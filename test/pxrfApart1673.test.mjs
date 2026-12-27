@@ -20,7 +20,7 @@ test("the grade dialogs take lab assays at their input and say how many pXRF rea
   for (const f of ["BestIntercepts", "CompositingModal", "GradeEstimationModal", "GradeStatistics"]) {
     const s = readFileSync(new URL(`../src/components/${f}.jsx`, import.meta.url), "utf8");
     assert.ok(s.includes("const assays = useMemo(() => labAssays(assaysIn), [assaysIn]), pxrfLeft ="), f);
-    assert.ok(s.includes("{pxrfLeft > 0 && <div"), f);
+    assert.ok(s.includes(f === "GradeEstimationModal" ? '{pxrfLeft > 0 && <Stat name={tr("pXRF left out")}' /* #5779 */ : "{pxrfLeft > 0 && <div"), f);
   }
   const c = readFileSync(new URL("../src/components/CorrelationMatrix.jsx", import.meta.url), "utf8");
   assert.ok(c.includes("const labRows = useMemo(() => (surface ? allAssays : labAssays(allAssays))") && c.includes("const assays = includeQAQC || surface || qaqcCount === 0 ? labRows : qcFree;") /* #2904 */); // #1799: drill assays still lab-only; surface samples are their own rows

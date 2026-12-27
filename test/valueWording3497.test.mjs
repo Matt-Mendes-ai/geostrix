@@ -13,7 +13,8 @@ test("which variables are not metals", () => {
 });
 test("the result lines choose the wording", () => {
   const g = src("../src/components/GradeEstimationModal.jsx");
-  assert.equal(g.split("estimated value").length - 1, 8, "six lines, each with a value twin (the chips line has two)"); // #3507: one pair sits inside the chips choice
+  assert.equal(g.split("estimated value").length - 1, 3, "the lines that keep the word estimated"); // #5779: shorter
+  for (const twin of ['"{p} % of the value lies below the drilling." : "{p} % of the metal lies below the drilling."', '"{p} % of the value ({n} blocks) is nearest to drilling never sampled for {el}: unknown there." : "{p} % of the metal']) assert.ok(g.includes(`nonMetal ? ${twin}`), twin);
   assert.match(g, /const nonMetal = isNonMetal\(symbol, \{ fromLog: sourceKey !== "assay" \}\)/);
 });
 test("#3499: the anisotropy is remembered per project and element, and the Grade shell pane offers it", () => {

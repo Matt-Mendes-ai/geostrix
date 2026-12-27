@@ -70,14 +70,14 @@ test("the dialog: the plane is the default without a trend, the radius keeps the
   assert.match(e, /\(ellTrend \? Math\.round\(sameVolumeMajorM\(sphereFromSpacing, ellTrend\.ratios\)\) : sphereFromSpacing\)/);
   assert.match(e, /\.\.\.\(ellTrend && !flatTrend \? \{ metric: \{ basis: trendBasis\(ellTrend\)/, "the reach count searches the same ellipsoid");
   assert.match(e, /searchPlane: \{ fittedTo:/);
-  assert.match(e, /\{planeTrend && <div>\{tr\("A search direction, not evidence of a structure\."\)\}<\/div>\}/, "#5350: said under the tick, only with a plane in use");
-  assert.match(e, /\{gradeShell && \(!shellId \|\| gradeLimit\) \? \(/); // #5618, #5613: the tick box, seen with the fold closed
+  assert.match(e, /\{planeTrend \? <div style=\{muted\}[^>]*>\{tr\("\{dip\}° towards \{dir\}°: a search direction, not evidence of a structure"/, "#5350: said under the tick, only with a plane in use");
+  assert.match(e, /gradeShell && <Stat words name=\{tr\("Grade shell"\)\} value=\{tr\("does not limit it"\)\}/); // #5618, #5613: seen with the fold closed
   // #3684 — a radius and a cell the dialog chose stay its own (proposed again, refitted) when it is reopened; a typed one is kept and said
   assert.match(e, /searchTyped: searchTouched\.current/);
   assert.match(e, /cellAuto: autoCell != null && cellSize === autoCell/);
   assert.match(e, /useState\(\(\) => \(saved && saved\.cellAuto \? saved\.cellSize : null\)\)/);
   assert.match(e, /tr\("Search radius \{r\} m as typed; from these holes' spacing it would be \{p\} m\."/);
-  assert.match(e, /tr\("Limit to the grade shell /); // #5613: proposed, never applied by itself
+  assert.match(e, /<select value=\{shellId\} onChange=\{\(e\) => setShellId\(e\.target\.value\)\}/); // #5613: in the list of volumes, never applied by itself
 });
 
 test("shellComparison: an unrestricted model beside its element's newest grade shell, at the shell's cut-off; a restricted model gets none", async () => {

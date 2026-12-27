@@ -111,3 +111,10 @@ test("the dialogs and the run read the same rule", () => {
   assert.match(src("components/SculptPanel.jsx"), /noVolume = volumeWithheld\(surface\)/);
   assert.match(src("modules/viewer/ModelCardParts.jsx"), /paramRows\(expandedSurfaceVolume\?\.crossing \|\| volumeWithheld\(s\) \? withoutVolume\(s\.params\) : s\.params\)/);
 });
+
+test("#5853: a shell's volume from a million m³ on is in Mm³, so it stays on one line in the panel", async () => {
+  const { shellVolumeText } = await import("../src/lib/paneSteps.js");
+  assert.deepEqual([1600000, 9643210, 404000000].map(shellVolumeText), ["1.6 Mm³", "9.64 Mm³", "404 Mm³"]);
+  assert.equal(shellVolumeText(801), "801 m³");
+  assert.equal(shellVolumeText(288400), `${(288000).toLocaleString()} m³`);
+});

@@ -6,26 +6,24 @@ import fs from "node:fs";
 
 const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
-test("#5287 Grade estimation: its three Fine-tune folds count their changed choices", () => {
+test("#5287 Grade estimation: its Fine-tune fold (one since #5779) counts its changed choices", () => {
   const m = src("components/GradeEstimationModal.jsx");
   assert.ok(!m.includes('<MoreFold summary={tr("Fine-tune…")}>'));
-  assert.equal(m.split("<AdvancedFold changes={changedOnce([").length - 1, 3);
-  for (const pair of ["[adv.log, logValues, false]", "[adv.qc, includeQAQC, false]", "[adv.plane, planePref, true]", "[adv.flat, flatReach, \"\"]", "[adv.minHoles, minHoles, 2]",
-    "[adv.minHoles, materialHoles, true]", "[adv.maxSamples, maxSamples, 16]", "[adv.maxPerHole, maxPerHole, 0]", "[adv.hgMin, hgMin, \"\"]", "[adv.hgMin, hgFactor, 0.5]",
-    "[adv.below, belowGround, true]", "[adv.shell, gradeLimit ? \"\" : shellId, \"\"]", "[adv.support, classifySupport, true]", "[adv.budget, blockBudget, MAX_BLOCKS]"]) assert.ok(m.includes(pair), pair);
-  // a cap (typed, automatic or per domain) and a floor rule count too
-  assert.ok(m.includes("[adv.cap, capOn, false]") && m.includes("[adv.floor, floorOn, false]"));
-  // short labels for the count; the controls keep their own (still behind the fold), and two settings of one control share a label
-  assert.match(m, /const adv = \{ log: tr\("log10"\), cap: tr\("Cap"\), floor: tr\("Floor"\), qc: tr\("QC samples"\)/);
+  assert.equal(m.split("<AdvancedFold ").length - 1, 1); assert.ok(m.includes('<AdvancedFold data-fine-tune="estimation"') && m.includes("changes={changes}") && m.includes("const changes = changedOnce(["));
+  for (const pair of ["[adv.comp, compositeLength, 2]", "[adv.cover, minCoverage, 0.5]", "[adv.log, logValues, !!source?.logScale]", "[adv.qc, includeQAQC, false]", "[adv.domain, domainKey, \"\"]", "[adv.plane, planePref, true]", "[adv.flat, flatByDefault ? \"\" : flatReach, \"\"]", "[adv.heights, heightsFrom, \"\"]", "[adv.minSamples, minSamples, 1]",
+    "[adv.minHoles, minHoles, 2]", "[adv.minHoles, materialHoles, true]", "[adv.maxSamples, maxSamples, 16]", "[adv.maxPerHole, maxPerHole, 0]", "[adv.hgMin, hgMin, \"\"]", "[adv.hgMin, hgFactor, 0.5]",
+    "[adv.below, belowGround, true]", "[adv.shell, shellId, \"\"]", "[adv.pad, padding, 25]", "[adv.support, classifySupport, true]", "[adv.budget, blockBudget, MAX_BLOCKS]", "[adv.vg, vgTyped, false]", "[adv.drift, drift, \"none\"]"]) assert.ok(m.includes(pair), pair);
+  // a cap per domain and a floor rule count too; the element's own cap is on the row, in view
+  assert.ok(m.includes("[adv.cap, capByDomainOn, false]") && m.includes("[adv.floor, floorOn, false]"));
   assert.ok(m.includes("const changedOnce = (pairs) => [...new Set(changedOf(pairs))];"));
   assert.match(m, /else setError\(e\.cancelled \? tr\("Estimation cancelled\."\) : describeError\(runFailure\(tr\("Estimation failed\."\), e\)\)\);/);
   assert.match(m, /<ErrorDetails error=\{error\} \/>/);
 });
 
-test("#5287 the variogram: its two Fine-tune folds count their changed choices; a failure in the standard shape", () => {
+test("#5287 the variogram: its Fine-tune fold counts its changed choices; a failure in the standard shape", () => {
   const v = src("components/VariogramModal.jsx");
   assert.ok(!v.includes('<MoreFold summary={tr("Fine-tune…")}>'));
-  assert.equal(v.split("<AdvancedFold changes={changedOnce([").length - 1, 2);
+  assert.ok(v.includes('<AdvancedFold data-fine-tune="variogram" style={{ marginBottom: 0 }} changes={changes}') && v.includes("const changes = changedOf([")); // one window: #5779
   assert.match(v, /if \(!e\?\.cancelled\) setError\(describeError\(runFailure\(tr\("Variogram calculation failed\."\), e\)\)\);/);
   assert.match(v, /<ErrorDetails error=\{error\} \/>/);
   const c = src("components/GradeEstimationCrossVal.jsx");
@@ -41,6 +39,6 @@ test("#5287 ErrorDetails draws a string as it is and a notice's details behind M
 
 test("#5287 the Strat. stack pane: its Fine-tune fold counts the drawn contacts when they are left out (on by default, #810)", () => {
   const s = src("modules/viewer/panes/StackPane.jsx");
-  assert.match(s, /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} summary=\{includeSectionContacts \? tr\("Fine-tune… \(\{list\}\)", \{ list: tr\("drawn contacts"\) \}\) : tr\("Fine-tune…"\)\} data-fine-tune="stack">/);
+  assert.match(s, /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} summary=\{tr\("Fine-tune…"\)\} note="" data-fine-tune="stack">/);
   assert.ok(src("modules/ViewerModule.jsx").includes("const [includeSectionContacts, setIncludeSectionContacts] = useState(true);"), "the usual is the default");
 });

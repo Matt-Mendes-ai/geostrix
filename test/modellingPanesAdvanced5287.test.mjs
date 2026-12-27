@@ -30,7 +30,7 @@ test("#5287 Vein, Alteration and Implicit count their run-changing choices", () 
 
 test("#5287 Model settings counts every choice its fold holds", () => {
   const s = pane("SettingsPane");
-  assert.match(s, /fineTune=\{<AdvancedFold changes=\{changedOf\(\[/);
+  assert.match(s, /const changed = changedOf\(\[/); assert.match(s, /fineTune=\{<AdvancedFold changes=\{changed\} [^\n]*data-fine-tune="settings">/);
   for (const p of ['[tr("Intercept set"), activeInterceptSetId, ""]', '[tr("Domain clip"), clipToDomainBoundary, false]', '[tr("Ground"), clipToTopo, true]',
     '[tr("Contact reach"), limitToContacts ? contactReachM : -1, 0]', '[tr("Contact orientations"), orientTypesSel, null]', '[tr("Surface stiffness"), rangeMultiplier, 0]',
     '[tr("Pick averaging"), thinPicks ? thinWindowM : 0, 50]', '[tr("Pick reach"), orientationReachM, 0]', '[tr("Smooth clustered contacts"), smoothClusters, false]',

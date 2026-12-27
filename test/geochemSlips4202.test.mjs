@@ -24,7 +24,7 @@ test("(6) the Metal equivalent preset starts from the lead commodity the data gi
 
 test("(6) the Calculated element form is one card since #5779, so it always opens on all of it; other step panes keep 'fresh'", () => {
   const sp = read("../src/components/StepPane.jsx");
-  assert.match(sp, /fresh = false, names = false \}\) \{/); assert.match(sp, /\(fresh \? null : kept\.get\(id\)\) \?\? \(start === "result" \? last : start\)/);
+  assert.match(sp, /fresh = false, names = false, tiles: cards = false \}\) \{/); assert.match(sp, /\(fresh \? null : kept\.get\(id\)\) \?\? \(start === "result" \? last : start\)/);
   const g = read("../src/modules/GeochemModule.jsx");
   assert.match(g, /<SideCard data-calc-form="">/); assert.doesNotMatch(g, /StepPane/);
 });

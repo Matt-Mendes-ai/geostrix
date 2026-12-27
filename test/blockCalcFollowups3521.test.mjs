@@ -26,7 +26,7 @@ test("#3521: progress fractions at each slice, rising, within 0..1; none for a s
 
 test("#3522 / #3521 wiring: the option only with the same unit, what it copies, the progress label; the strings in the four locales", () => {
   const m = readFileSync(new URL("../src/components/BlockCalculatorModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /const first = picked\[0\]\?\.model, sameUnit = !!\(first\?\.stops\?\.length && first\.params\?\.unit && unit\.trim\(\) && first\.params\.unit === unit\.trim\(\)\);/);
+  assert.match(m, /const first = picked\[0\]\?\.model, sameUnit = !!\(first\?\.stops\?\.length && first\.params\?\.unit && unit\.trim\(\) && \[first\.params\.unit, gradeUnitLabel\([^\n]*\)\]\.includes\(unit\.trim\(\)\)\);/);
   assert.match(m, /const rampLike = sameUnit && likeFirst \? \{ min: first\.min, max: first\.max, colorMode: first\.colorMode, stops: first\.stops \} : null;/);
   assert.match(m, /\{sameUnit && \(/, "offered only with the same unit");
   assert.match(m, /const \[likeFirst, setLikeFirst\] = useState\(false\);/, "off by default: the grade ramp over its own values");

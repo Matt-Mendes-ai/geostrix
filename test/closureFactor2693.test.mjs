@@ -23,8 +23,8 @@ test("#2693 flatSearchAxes: a flat ellipsoid (thinnest axis a third of the longe
 test("#2693 ViewerModule passes the shell's params; the sentence is for grade shells only and translated", () => {
   assert.match(viewerWithSidebar(), /<ClosureNote type=\{s\.type\} params=\{s\.params\} \/\* #2693 \*\/ \/>/);
   const n = src("modules/viewer/ClosureNote.jsx");
-  assert.match(n, /type === "unit_body" \|\| type === "alteration_envelope" \? null : flatSearchAxes\(params\)/);
-  const key = "With this shell's flat search ({a} × {b} × {c} m along its trend), doubling the radius multiplies the volume by about four where its top and base are grade boundaries, and by up to eight where it closes on every side.";
+  assert.match(n, /type === "unit_body" \|\| type === "alteration_envelope" \|\| limM > 0 \? null : flatSearchAxes\(params\)/);
+  const key = "Along this flat search ({a} × {b} × {c} m), doubling the radius multiplies the volume by about four where top and base are grade boundaries, by up to eight where it closes on every side.";
   assert.ok(n.includes(key));
   for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(src(`locales/${l}.json`))[key], l);
 });

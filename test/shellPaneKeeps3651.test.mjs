@@ -25,7 +25,7 @@ test("the pane's memory: one per owner, kept across mounts; a ref-like view of o
 test("the run leaves the Cell box alone and says the cell it ran at; the pane re-proposes for a new area", () => {
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.doesNotMatch(r, /setNumericCellSize\?\.\(fit\)/);
-  assert.match(r, /\.\.\.\(cellRefit \? \{ ranAt: cs, ranBudget: blockBudget \} : \{\}\)/);
+  assert.match(r, /\.\.\.\(cellRefit && !cellBySpacing \/\* #5852[^*]*\*\/ \? \{ ranAt: cs, ranBudget: blockBudget \} : \{\}\)/);
   const p = modellingPanesSource();
   assert.match(p, /\{numericBudgetHint\?\.ranAt && numericCellSize === NUMERIC_CELL_DEFAULT && <div/);
   assert.match(p, /numericBudgetHint && !numericBudgetHint\.advice && numericBudgetHint\.needed > 0 &&/);

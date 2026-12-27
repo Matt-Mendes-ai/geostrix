@@ -5,8 +5,10 @@
 import { ArrowDownToLine, Compass, Layers3, Target } from "../../../components/icons.js";
 import StepPane from "../../../components/StepPane.jsx";
 import { Field } from "../../../components/toolParts.jsx"; // TASKS.csv #5779
+import { Squares } from "../../../components/tileParts.jsx"; // TASKS.csv #5853
 import PicksNet from "./PicksNet.jsx";
-import { RunFigures, box, muted, runTitle } from "./paneParts.jsx";
+import ResultSquares from "./ResultSquares.jsx";
+import { RunFigures, box, muted, onlySurface, runTitle } from "./paneParts.jsx";
 import { customAlphaPicks, zoneAlphaPicks } from "../../../lib/alphaPicks.js";
 import { betaReferenceCounts } from "../../../lib/coreOrientation.js";
 import { t as tr } from "../../../lib/i18n.js";
@@ -24,13 +26,13 @@ function AlphaOnlyHint({ layers, fallback }) {
   return <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginBottom: 8 }}>{tr("No oriented structure picks. These tools need a dip direction: oriented core (alpha and beta) or a Structure planes import. Angles to the core axis ({where}) are alpha-only: the Stereonet, Downhole plot and sections still show them.", { where })}</div>;
 }
 
-export default function StructuralPane({ implicitSurfaces, emptyPaneHint, gempyTitle, implicitBusy, layers, modelArea, paneHeader, runStructuralModel, setCoreOrientOpen, setStereonetOpen, setStructuralTarget, setTadpoleOpen, structCounts, struct_types, structuralTarget, surfaceStructures, toolPane, visibleHoles }) {
+export default function StructuralPane({ panel /* #5853 */, implicitSurfaces, emptyPaneHint, gempyTitle, implicitBusy, layers, modelArea, paneHeader, runStructuralModel, setCoreOrientOpen, setStereonetOpen, setStructuralTarget, setTadpoleOpen, structCounts, struct_types, structuralTarget, surfaceStructures, toolPane, visibleHoles }) {
   return (<>
 {toolPane === "structural" && (<>
         {paneHeader("Structural modelling", Compass, "model", true /* #4070 */)}
         {(() => { /* TASKS.csv #5779 (Matt: "Build as drawn") — one column: the type with its picks on a small stereonet, the picks' own tools (stereonet, tadpole, core orientation) in view, Build, the run's figures */
           const sr = structuralResult(implicitSurfaces), only = modelArea === "checked", at = structCounts.get(structuralTarget) || { n: 0, k: 0 };
-          const oriented = (layers.structure || []).some((s) => s.dip != null && s.azimuth != null && !isNaN(s.dip) && !isNaN(s.azimuth)), square = { flex: "1 1 0", minWidth: 0 };
+          const oriented = (layers.structure || []).some((s) => s.dip != null && s.azimuth != null && !isNaN(s.dip) && !isNaN(s.azimuth));
           const b = betaReferenceCounts(layers.structure || []);
           const beta = ["bottom", "top"].filter((ref) => b[ref] > 0); // #2055
           return (
@@ -45,22 +47,19 @@ export default function StructuralPane({ implicitSurfaces, emptyPaneHint, gempyT
           </select>
         </Field>
         {structuralTarget && <PicksNet rows={layers.structure} type={structuralTarget} shown={only ? visibleHoles : null} note={only ? { note: tr("in the model area"), title: tr("{k} of {n} in the project", { k: at.k.toLocaleString(), n: at.n.toLocaleString() }) } : null} />}
-        <div style={{ display: "flex", gap: 6 }}>
-          {/* TASKS.csv #141 / #277 — the picks' own checks before a run: the stereonet (what is the orientation population) and the tadpole plot (where in the hole) */}
-          <button type="button" data-btn-own="" className="gs-mapstrip-btn" style={square} onClick={() => setStereonetOpen(true)} disabled={!oriented && !(surfaceStructures || []).some((st) => (st.rows || []).length)} // #428: outcrop data alone is enough
-            title={tr("Pole-plot / great-circle stereonet of the Structure layer's downhole picks and/or outcrop measurements")}><Target size={16} aria-hidden="true" /><span>{tr("Stereonet")}</span></button>
-          <button type="button" data-btn-own="" className="gs-mapstrip-btn" style={square} onClick={() => setTadpoleOpen(true)} disabled={!oriented}
-            title={tr("Downhole tadpole plot — depth vs alpha/dip with an azimuth tail, plus lithology and structure-frequency tracks, per hole")}><ArrowDownToLine size={16} aria-hidden="true" /><span>{tr("Downhole")}</span></button>
-          {/* the alpha-beta method (coreOrientation.js), for drilling that was not oriented */}
-          <button type="button" data-btn-own="" className="gs-mapstrip-btn" style={square} onClick={() => setCoreOrientOpen(true)}
-            title={tr("Recover a non-oriented core pick's true dip/dip-direction by calibrating against a known field/outcrop structural reading")}><Compass size={16} aria-hidden="true" /><span>{tr("Orient core")}</span></button>
-        </div>
+        <Squares items={[
+          // TASKS.csv #141 / #277 — the picks' own checks before a run: the stereonet (what is the orientation population) and the tadpole plot (where in the hole)
+          { id: "stereonet", Icon: Target, label: tr("Stereonet"), onClick: () => setStereonetOpen(true), disabled: !oriented && !(surfaceStructures || []).some((st) => (st.rows || []).length), // #428: outcrop data alone is enough
+            title: tr("Pole-plot / great-circle stereonet of the Structure layer's downhole picks and/or outcrop measurements") },
+          { id: "tadpole", Icon: ArrowDownToLine, label: tr("Downhole"), onClick: () => setTadpoleOpen(true), disabled: !oriented, title: tr("Downhole tadpole plot — depth vs alpha/dip with an azimuth tail, plus lithology and structure-frequency tracks, per hole") },
+          // the alpha-beta method (coreOrientation.js), for drilling that was not oriented
+          { id: "orient", Icon: Compass, label: tr("Orient core"), onClick: () => setCoreOrientOpen(true), title: tr("Recover a non-oriented core pick's true dip/dip-direction by calibrating against a known field/outcrop structural reading") }]} />
         {beta.map((ref) => <div key={ref} role="note" title={tr("{n} of these picks were oriented from alpha / beta, beta from the {ref}-of-hole line, as chosen on import. From the other line each would plot elsewhere, by tens of degrees for some.", { n: b[ref].toLocaleString(), ref: ref === "bottom" ? tr("bottom") : tr("top") })} style={{ ...muted, color: "var(--color-text-secondary)" }}>{ref === "bottom" ? tx("Beta from the bottom line: {n} picks", { n: <b>{b.bottom.toLocaleString()}</b> }) : tx("Beta from the top line: {n} picks", { n: <b>{b.top.toLocaleString()}</b> })}</div>)}
                 </>) },
               ]}
               needsMetres action={{ label: implicitBusy ? tr("Building structures…") : tr("Build structures"), onClick: () => runStructuralModel(structuralTarget), disabled: !structuralTarget || implicitBusy, icon: <Layers3 size={14} aria-hidden="true" />,
                 title: gempyTitle(!struct_types.length ? tr("No structure picks with an orientation yet.") : !structuralTarget ? tr("Choose a structure type first.") : null) }}
-              result={{ key: sr?.runId ?? null, title: sr && runTitle(sr), body: sr && <RunFigures r={sr} /> }} />
+              result={{ key: sr?.runId ?? null, title: sr && runTitle(sr), body: sr && <RunFigures r={sr} />, after: <ResultSquares surface={onlySurface(implicitSurfaces, sr)} panel={panel} /> }} />
           );
         })()}
 

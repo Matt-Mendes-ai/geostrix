@@ -87,6 +87,19 @@ export function trimOneHoleBodies(field, grid, iso, atPts, reachM) {
   return { values: out || field, nodes, bodies: trimmed.size };
 }
 
+// TASKS.csv #5852 — a body with no composite at the cut-off on its nodes is the estimate carried between or past them: removed (its nodes lowered as
+// the reach cut lowers them, so nothing is drawn there). -> { values (a copy when anything changed), nodes (lowered), bodies (removed) }
+export function dropEmptyBodies(field, grid, iso, atPts) {
+  const { lab, sizes, holes } = labelBodies(field, grid, iso, atPts || []);
+  const bodies = holes.filter((h) => !h.size).length;
+  if (!bodies) return { values: field, nodes: 0, bodies: 0 };
+  let vmax = -Infinity;
+  for (let i = 0; i < field.length; i++) if (field[i] > vmax) vmax = field[i];
+  const low = iso - Math.max(vmax - iso, Math.abs(iso) * 0.01, 1e-9), out = Float64Array.from(field);
+  for (let i = 0; i < out.length; i++) if (lab[i] >= 0 && !holes[lab[i]].size) out[i] = low;
+  return { values: out, nodes: sizes.reduce((s, n, b) => s + (holes[b].size ? 0 : n), 0), bodies };
+}
+
 // the 6-connected parts of the nodes at or above iso (lab: the part of each node, -1 below), their sizes, and the holes of the points on each
 function labelBodies(field, grid, iso, atPts) {
   const { origin, cellSize: cs, nx, ny, nz } = grid, N = nx * ny * nz, NXY = nx * ny;

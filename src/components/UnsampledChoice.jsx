@@ -57,8 +57,8 @@ export function unsampledResultLine(p, symbol) {
   if (!p || !p.unsampledMetres) return null;
   if (p.unsampledLogFilledM != null) return tr("Unsampled metres read from the log \"{log}\" × {f} ({lu} to {u}, the factor you gave): {m} m in {n} hole(s) filled from its readings; {r} m had no reading and stay not known.", { log: p.unsampledLog, f: p.unsampledLogFactor, lu: p.unsampledLogUnit, u: p.unsampledUnit, m: p.unsampledLogFilledM.toLocaleString(), n: p.unsampledHolesFilled, r: p.unsampledLogNoReadingM.toLocaleString() }); // #2721
   if (p.unsampledFilledM != null) return (p.unsampledValueByDefault
-    ? tr("Unsampled metres read as barren by default: {m} m in {n} hole(s) filled at {v}, half the lowest grade.", { m: p.unsampledFilledM.toLocaleString(), n: p.unsampledHolesFilled, v: `${p.unsampledValue} ${p.unsampledUnit}` }) // #3920
-    : tr("Unsampled metres read as barren: {m} m in {n} hole(s) filled at the value typed ({v}).", { m: p.unsampledFilledM.toLocaleString(), n: p.unsampledHolesFilled, v: `${p.unsampledValue} ${p.unsampledUnit}` }))
+    ? tr("Unsampled metres read as barren by default: {m} m in {n} hole(s) filled at {v}, half the lowest grade.", { m: p.unsampledFilledM.toLocaleString(), n: p.unsampledHolesFilled, v: `${p.unsampledValue} ${gradeUnitLabel(symbol, p.unsampledUnit)}` }) // #3920
+    : tr("Unsampled metres read as barren: {m} m in {n} hole(s) filled at the value typed ({v}).", { m: p.unsampledFilledM.toLocaleString(), n: p.unsampledHolesFilled, v: `${p.unsampledValue} ${gradeUnitLabel(symbol, p.unsampledUnit)}` }))
     + (p.unsampledUnassayedHoles ? " " + tr("Also {k} hole(s) never assayed for {symbol}, over their whole length ({m} m).", { k: p.unsampledUnassayedHoles, symbol, m: p.unsampledUnassayedM.toLocaleString() }) : ""); // #2736
   return p.unsampledLeftOutM > 0 ? tr("Unsampled metres read as not known: {m} m of the holes that carry {symbol} have no sample, and the estimate can carry grade into them.", { m: p.unsampledLeftOutM.toLocaleString(), symbol }) : null;
 }

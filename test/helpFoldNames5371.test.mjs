@@ -23,4 +23,4 @@ for (const [id, file] of Object.entries(PAGES)) test(`#5371 Help "${id}" calls t
   if (advanced) assert.doesNotMatch(text, /Fine-tune/); else assert.doesNotMatch(text, /[Uu]nder Advanced|\(Advanced\)|[Oo]pen Advanced/);
 });
 
-test("#5371 a set of picks is chosen under Advanced in Model settings", () => assert.match(JSON.stringify(pageById("contact-picks")), /under Advanced in Model settings/));
+test("#5371 a set of picks is chosen under Fine-tune in Model settings", () => assert.match(JSON.stringify(pageById("contact-picks")), /under Fine-tune in Model settings/));

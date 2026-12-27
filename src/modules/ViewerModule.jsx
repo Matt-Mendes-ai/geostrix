@@ -1153,7 +1153,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   useEffect(() => { if (mode !== "surface" || surfaceTopRef.current || !camState.current || !cameraRef.current?.__update) return; surfaceTopRef.current = true; camState.current.theta = 0; camState.current.phi = 0.02; cameraRef.current.__update(); }, [mode]);
   const paneGateRef = useRef(null), [ownHoles, setOwnHoles] = useState(false); // #5689 — viewer/SidePanelTabs.jsx: the open tool's ribbon button, and who draws the holes
   const paneProps = (id) => ({ active: toolPane === id, expanded: toolPane === id, onClick: () => paneGateRef.current?.(id) || setToolPane((p) => (p === id ? null : id)) }); // expanded: #595; the gate: #5689
-  const paneHeader = (title, icon, tone, compact) => <><TaskPaneHeader title={title} icon={icon} tone={tone} onClose={() => setToolPane(null)} /><PaneNotice key={toolPane} notices={notices} compact={compact} /></>; // #1602; compact: the step panes (#4070)
+  const paneHeader = (title, icon, tone, compact, sub) => <><TaskPaneHeader title={title} icon={icon} tone={tone} sub={sub} onClose={() => setToolPane(null)} /><PaneNotice key={toolPane} notices={notices} compact={compact} /></>; // #1602; compact: the step panes (#4070)
   // TASKS.csv #572 — a modelling pane with nothing to model says what to load, instead of an empty "Choose…" select
   const emptyPaneHint = (text) => <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text-strong)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", marginBottom: 8, lineHeight: 1.4 }}>{text}</div>;
   // TASKS.csv #155 — QGIS-style toolbar (view mode only, this pass): which of the Grid/Themes
@@ -3287,15 +3287,15 @@ ${describeTrend(t)}` };
       const q = bs.units[u];
       return tr("{unit} {v} ± {b} Mm³", { unit: u, v: fig(((n * sum.cellVolume) / 1e6).toFixed(2)), b: fig(((q?.bandM3 || 0) / 1e6).toFixed(2)) })
         + (q?.box.includes("base") ? ` ${tr("(to the box base at {z} m)", { z: zb })}` : "") + (q?.box.includes("sides") ? ` ${tr("(cut at the box sides)")}` : "");
-    }).join(", ") + (Object.keys(sum.counts).length ? ` — ${tr("± is the most a count of {b} m blocks can be off by (half a block at every contact)", { b: bs.blockM.map((v) => +v.toFixed(1)).join(" × ") })}` : "");
+    }).join(", ") + (Object.keys(sum.counts).length ? ` — ${tr("±: half a {b} m block at every contact", { b: bs.blockM.map((v) => +v.toFixed(1)).join(" × ") })}` : "");
     const out = [], say = (n) => { out.push(n.text); setNotices((p) => [...p, n]); };
     if (sum.topUnit?.ground === "collars") say(notice("{unit} reaches up to the ground through the collars: no terrain is loaded.", { unit: sum.topUnit.unit })); // #4123
     if (sum.notExtended?.length) say(notice("Not extended: {names}. A contact under 5% of the box stays as drawn; others reach at most three times their own radius.", { names: sum.notExtended.join(", ") })); // #1194
     if (sum.thinner?.length) say(notice("Thinner than one block: {list}. Lower Block height.", { list: sum.thinner.join(", ") })); // #5527
     const partial = Object.entries(sum.coverage).filter(([, f]) => f < 0.999).map(([u, f]) => tr("{unit} covers {pct}% of the box", { unit: u, pct: Math.round(100 * f) }));
     say(notice("Built {n} blocks ({nx} × {ny} × {nz}, {box} m): {units}. Use \"Add unit volumes (closed)\" or \"Add as block model\" in the Result block.{v}", { n: sum.resolution.reduce((a, b) => a * b, 1).toLocaleString(), nx: sum.resolution[0], ny: sum.resolution[1], nz: sum.resolution[2], box: [0, 1, 2].map((a) => Math.round(lb.block.extent[2 * a + 1] - lb.block.extent[2 * a])).join(" × ") /* #5527: not the model box */, units: units || tr("no unit cells"), v: (partial.length ? (sum.extended /* #1138 */ ? tr(" Contacts were extended past their own edges until they meet ({list} as drawn).", { list: partial.join("; ") }) : tr(" Beyond a top's footprint the unit above it continues down: {list}.", { list: partial.join("; ") })) : "")
-      + (sum.inverted?.baseAboveTop ? tr(" In {n} of {m} columns a unit's base lies above its own top (negative thickness): the blocks there follow the rules but not the geology.", { n: sum.inverted.baseAboveTop, m: sum.inverted.columns }) : "") // #860
-      + (sum.inverted?.crossingTops ? tr(" In {n} of {m} columns the tops cross (a lower unit's top above a higher one's): check the stack order and the surfaces there.", { n: sum.inverted.crossingTops, m: sum.inverted.columns }) : "") }));
+      + (sum.inverted?.baseAboveTop ? tr(" In {n} of {m} columns a unit's base lies above its own top: check the surfaces there.", { n: sum.inverted.baseAboveTop, m: sum.inverted.columns }) : "") // #860
+      + (sum.inverted?.crossingTops ? tr(" In {n} of {m} columns the tops cross: check the stack order and the surfaces there.", { n: sum.inverted.crossingTops, m: sum.inverted.columns }) : "") }));
     { const xn = extrapolationNotice(implicitSurfaces.filter((s) => lb.source?.ids?.includes(s.id))); if (xn) say(xn); } // #1840
     return out;
   };
@@ -6858,7 +6858,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             const t = { ...cleanTrend({ name: name || `Stereonet mean${terzaghi ? " (Terzaghi-weighted)" : ""} (${dip.toFixed(0)}° → ${azimuth.toFixed(0)}°)`, dip: Math.round(dip * 10) / 10, dipAzimuth: Math.round(azimuth * 10) / 10, pitch: 90 }), id: `trend_${Date.now().toString(36)}` };
             setStructuralTrends((s) => ({ ...s, trends: [...(s.trends || []), t] }));
             setStereonetOpen(false);
-            setNotices((p) => [...p, notice("Trend \"{name}\" added from the stereonet mean orientation — choose which models use it in 3D Modelling → Model settings → Structural trends.", { name: t.name })]);
+            setNotices((p) => [...p, notice("Trend \"{name}\" added from the stereonet mean orientation — choose which models use it in 3D Modelling → Model settings → Trends.", { name: t.name })]);
           }}
         />
       )}

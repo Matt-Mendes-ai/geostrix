@@ -26,6 +26,7 @@ export default function SidePanelTabs(props) {
   const fresh = newIds(ids, mine.seen).length, holes = holesCount(collars, visibleHoles);
 
   const [bars] = useState(() => ({ top: document.createElement("div"), model: document.createElement("div"), foot: document.createElement("div") })); // model: Add and Check, over the messages line
+  const spot = useRef(null); // this panel's own mark in the scrolling part
   const drawn = useRef(null); // what the scroll position now belongs to
   const go = (to, top = false) => {
     if (panelScrollRef.current && drawn.current === mine) mine.scroll[tab] = panelScrollRef.current.scrollTop;
@@ -35,7 +36,8 @@ export default function SidePanelTabs(props) {
   const goRef = useRef(go); goRef.current = go;
 
   useLayoutEffect(() => { // the tabs before the scrolling part, the messages after it
-    const box = panelScrollRef.current;
+    // #5853: a new language draws the whole app at once, and React sets the scrolling part's own ref only after this
+    const box = (panelScrollRef.current ??= spot.current.closest(".ge-panel"));
     box.before(bars.top); box.after(bars.model, bars.foot);
     setOwnHoles(true); // ViewerModule leaves the holes and the messages to this panel
     return () => { bars.top.remove(); bars.model.remove(); bars.foot.remove(); setOwnHoles(false); };
@@ -83,6 +85,7 @@ export default function SidePanelTabs(props) {
   const panel = (id, body, ref) => <div key={id} ref={ref} role="tabpanel" id={`ge-side-${id}`} aria-labelledby={`ge-side-tab-${id}`} hidden={tab !== id}>{body}</div>;
   const last = notices[notices.length - 1], failed = last != null && noticeLevel(last) === "error";
   return <>
+    <span ref={spot} hidden />
     {createPortal(
       <div role="tablist" onKeyDown={onKey} style={{ display: "flex", containerType: "inline-size", borderBottom: "1px solid var(--color-border)", background: "var(--color-bg)" }}>
         {TABS.map((id) => (
