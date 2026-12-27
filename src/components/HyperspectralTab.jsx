@@ -8,7 +8,7 @@ import { sel } from "../lib/modalStyles.js";
 import { buildRasterImport } from "../lib/raster.js";
 import { FEATURES, parseWavelengths, featureBands, readCubeInfo, cubePicker /* #4987 */ } from "../lib/hyperspectral.js";
 import { featureMapsOffThread } from "../lib/hyperspectralMaps.js"; // TASKS.csv #5638
-import { parseSpectrum, resampleSpectrum, matchMap } from "../lib/spectralMatch.js"; // TASKS.csv #2003
+import { parseSpectrum, resampleSpectrum, matchMap, comparedBands, LEAST_BANDS } from "../lib/spectralMatch.js"; // TASKS.csv #2003, #5929
 import { loadUsgsSubset, spectrumText, USGS_CREDIT } from "../lib/usgsSpectra.js"; // TASKS.csv #3514
 import { t as tr } from "../lib/i18n.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -20,7 +20,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const startProjectJob = useStartProjectJob(); // TASKS.csv #3953
   const beginJob = () => (startProjectJob ? startProjectJob({ label: tr("Hyperspectral (EMIT)") }) : noJob(tr("Hyperspectral (EMIT)"))); // TASKS.csv #3953
   const fileInput = useRef(null), hdrInput = useRef(null);
-  const [file, setFile] = useState(null); // { file, bands, width, height }
+  const [file, setFile] = useState(null); // { file, bands, width, height, empty }
   const [wl, setWl] = useState(null); // nm per band, or null
   const [wlSource, setWlSource] = useState("");
   const [wlText, setWlText] = useState("");
@@ -40,9 +40,9 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const pickerRef = useRef(null);
   pickerRef.current ??= cubePicker({
     read: readCubeInfo,
-    onDone: (f, { bands, width, height, wl: w, wlError }) => {
+    onDone: (f, { bands, width, height, wl: w, wlError, empty }) => {
       if (bands < 10) { setError(tr("\"{name}\" has {bands} bands: a hyperspectral cube has dozens to hundreds. For multispectral files use the other tabs.", { name: f.name, bands })); setFile(null); return; }
-      setFile({ file: f, bands, width, height });
+      setFile({ file: f, bands, width, height, empty });
       if (wlError) setError(wlError); // #5469
       if (w) { setWl(w); setWlSource(tr("from the file's band metadata")); }
     },
@@ -62,8 +62,10 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const win = wl ? featureBands(wl, feature) : [];
   const ref = mode === "match" && kind !== "rx" ? parseSpectrum(refText) : null;
   const refAt = ref && wl ? resampleSpectrum(ref, wl) : null;
-  const matchOk = kind === "rx" || (!!refAt && refAt.covered >= 0.8);
+  const covers = refAt ? comparedBands(refAt.value, file?.empty) : null; // #5929 — of the bands with data
+  const matchOk = kind === "rx" || (!!covers && covers.share >= 0.8);
   const canRun = !!file && !!wl && !busy && (mode === "match" ? matchOk && wl.length >= 10 : win.length >= 5 && (products.depth || products.wavelength));
+  const tooFew = (share) => tr("The spectrum covers only {pct} % of the bands with data (at least 80 % is needed).", { pct: Math.floor(share * 100) }); // #5929
   const runMatch = async () => { // TASKS.csv #2003 - the spectral angle, matched filter or RX map of the whole cube (the bands the reference covers)
     setBusy(true); setError(null);
     const job = beginJob(); // TASKS.csv #3953
@@ -76,10 +78,15 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
         epsg, tie, defaultElevation, sourceEpsg, samples: use, name: `${what} - ${file.file.name}`,
         bandFn: (bands, isNoData) => { const r = matchMap(bands, kind, refv, { isNoData }); stats = r; return r.map; },
       });
+      // #5929 — by every pixel, not the sample the button went by
+      const left = new Set([...(file.empty || []).filter((i) => !use.includes(i)), ...(stats?.empty || []).map((k) => use[k])]);
+      const { used, share } = comparedBands(kind === "rx" ? wl : refAt.value, left);
+      if (used.length < LEAST_BANDS) throw new Error(tr("Only {n} bands with data.", { n: used.length }));
+      if (share < 0.8) throw new Error(tooFew(share));
       if (!stats?.scored) throw new Error(tr("Nothing scored: too few valid pixels, or zero spectra.")); // #4996 — not an all-blank map
-      const note = " " + tr("{what}: {n} bands, {valid} valid pixels. {how}", { what: tr(what), n: use.length, valid: (stats?.scored ?? 0).toLocaleString(), how: kind === "sam" ? tr("A small angle: shaped like the reference, whatever its brightness.") : kind === "mf" ? tr("0 is the scene's background, 1 the reference.") : tr("High where a pixel is unlike the scene's background: an anomaly, not a mineral.") }) + (stats?.refScale && stats.refScale !== 1 ? " " + tr("Reference × {k} to the cube's units.", { k: stats.refScale.toLocaleString() }) : "") /* #4989 */;
+      const note = " " + tr("{what}: {n} bands, {valid} valid pixels. {how}", { what: tr(what), n: used.length, valid: (stats?.scored ?? 0).toLocaleString(), how: kind === "sam" ? tr("Small angle: shaped like the reference, at any brightness.") : kind === "mf" ? tr("0 background, 1 reference.") : tr("High: unlike the background. An anomaly, not a mineral.") }) + (stats?.refScale && stats.refScale !== 1 ? " " + tr("Reference × {k} to the cube's units.", { k: stats.refScale.toLocaleString() }) : "") /* #4989 */ + (left.size ? " " + tr("Bands without data left out: {n}.", { n: left.size }) : "") /* #5929 */;
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
-      onImport([{ ...raster, spectralIndex: { hyperspectral: true, match: kind, bands: use.length, ...(refName && kind !== "rx" ? { reference: refName } : {}) } }], msg + note + (refName && kind !== "rx" ? " " + tr("Reference: {name}. {credit}", { name: refName, credit: USGS_CREDIT }) : ""));
+      onImport([{ ...raster, spectralIndex: { hyperspectral: true, match: kind, bands: used.length, ...(left.size ? { bandsLeftOut: left.size } : {}), ...(refName && kind !== "rx" ? { reference: refName } : {}) } }], msg + note + (refName && kind !== "rx" ? " " + tr("Reference: {name}. {credit}", { name: refName, credit: USGS_CREDIT }) : ""));
     } catch (e) { setError(e.message); } finally { setBusy(false); job.end(); } // job: TASKS.csv #3953
   };
   const run = async () => {
@@ -161,7 +168,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
             <textarea value={refText} onChange={(e) => { setRefText(e.target.value); setRefName(""); }} rows={4} style={{ ...sel, width: "100%", fontFamily: "monospace", marginTop: 6 }} aria-label={tr("Reference spectrum")} placeholder={"wavelength, reflectance\n2.20, 0.31\n2.25, 0.28"} />
             <div style={{ ...small, marginTop: 4 }}>{tr("Paste wavelength and reflectance lines (µm or nm), as a USGS, ASTER or ECOSTRESS library gives them; they are fitted to the file's bands.")}</div>
             {refText.trim() && !ref && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Fewer than three wavelength and reflectance pairs found.")}</div>}
-            {ref && wl && <div style={{ ...small, color: refAt.covered >= 0.8 ? undefined : "var(--color-danger-fg)" }}>{refAt.covered >= 0.8 ? tr("{n} pairs, {lo}-{hi} nm, covering {pct} % of the file's bands.", { n: ref.wl.length, lo: Math.round(ref.wl[0]), hi: Math.round(ref.wl[ref.wl.length - 1]), pct: Math.round(refAt.covered * 100) }) : tr("The spectrum covers only {pct} % of the file's bands (at least 80 % is needed).", { pct: Math.round(refAt.covered * 100) })}</div>}
+            {ref && wl && <div style={{ ...small, color: covers.share >= 0.8 ? undefined : "var(--color-danger-fg)" }}>{covers.share >= 0.8 ? tr("{n} pairs, {lo}-{hi} nm, covering {pct} % of the bands with data.", { n: ref.wl.length, lo: Math.round(ref.wl[0]), hi: Math.round(ref.wl[ref.wl.length - 1]), pct: Math.round(covers.share * 100) }) : tooFew(covers.share)}</div>}
           </>}
         </>}
         {mode === "feature" && <><select value={feature} onChange={(e) => setFeature(e.target.value)} style={sel} aria-label={tr("Absorption feature")}>

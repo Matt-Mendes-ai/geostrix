@@ -12018,9 +12018,6 @@
   "{p} % of the estimated value ({n} blocks) is in blocks whose nearest drilling was never sampled for {el}: the grade was carried across unsampled chips, which is unknown here, not barren (Unsampled metres inside a sampled hole reads it as barren).": "El {p} % del valor estimado ({n} bloques) está en bloques cuyo sondaje más cercano nunca se muestreó para {el}: la ley se llevó a través de detritos (chips) sin muestrear, que aquí es desconocido, no estéril (Metros sin muestrear dentro de un sondaje muestreado lo lee como estéril).",
   "A cell height of {h} m (a quarter of the downhole range) goes with it.": "Una altura de celda de {h} m (un cuarto del alcance a lo largo del sondaje) la acompaña.",
   "{what}: {n} bands, {valid} valid pixels. {how}": "{what}: {n} bandas, {valid} píxeles válidos. {how}",
-  "A small angle: shaped like the reference, whatever its brightness.": "Un ángulo pequeño: con la forma de la referencia, sea cual sea su brillo.",
-  "0 is the scene's background, 1 the reference.": "0 es el fondo de la escena, 1 la referencia.",
-  "High where a pixel is unlike the scene's background: an anomaly, not a mineral.": "Alto donde un píxel no se parece al fondo de la escena: una anomalía, no un mineral.",
   "What to map": "Qué mapear",
   "An absorption feature (continuum removal)": "Un rasgo de absorción (remoción del continuo)",
   "A reference spectrum, or anomalies in the cube": "Un espectro de referencia, o anomalías en el cubo",
@@ -12031,8 +12028,6 @@
   "Reference spectrum": "Espectro de referencia",
   "Paste wavelength and reflectance lines (µm or nm), as a USGS, ASTER or ECOSTRESS library gives them; they are fitted to the file's bands.": "Pegue líneas de longitud de onda y reflectancia (µm o nm), como las entrega una biblioteca USGS, ASTER o ECOSTRESS; se ajustan a las bandas del archivo.",
   "Fewer than three wavelength and reflectance pairs found.": "Se encontraron menos de tres pares de longitud de onda y reflectancia.",
-  "{n} pairs, {lo}-{hi} nm, covering {pct} % of the file's bands.": "{n} pares, {lo}-{hi} nm, que cubren el {pct} % de las bandas del archivo.",
-  "The spectrum covers only {pct} % of the file's bands (at least 80 % is needed).": "El espectro cubre solo el {pct} % de las bandas del archivo (se necesita al menos el 80 %).",
   "Make the map": "Crear el mapa",
   "Imagery pixel size": "Tamaño de píxel de las imágenes",
   "As fetched": "Como se obtuvo",
@@ -18528,5 +18523,12 @@
   "Fine-tune… (sweep step)": "Ajuste fino… (paso del barrido)",
   "Fine-tune… (block model)": "Ajuste fino… (modelo de bloques)",
   "Open edges": "Aristas abiertas",
-  "Elevation {a} to {b} m": "Elevación de {a} a {b} m"
+  "Elevation {a} to {b} m": "Elevación de {a} a {b} m",
+  "{n} pairs, {lo}-{hi} nm, covering {pct} % of the bands with data.": "{n} pares, {lo}-{hi} nm, que cubren el {pct} % de las bandas con datos.",
+  "The spectrum covers only {pct} % of the bands with data (at least 80 % is needed).": "El espectro cubre solo el {pct} % de las bandas con datos (se necesita al menos el 80 %).",
+  "Bands without data left out: {n}.": "Bandas sin datos excluidas: {n}.",
+  "Small angle: shaped like the reference, at any brightness.": "Ángulo pequeño: forma como la de la referencia, con cualquier brillo.",
+  "0 background, 1 reference.": "0 fondo, 1 referencia.",
+  "High: unlike the background. An anomaly, not a mineral.": "Alto: distinto del fondo. Una anomalía, no un mineral.",
+  "Only {n} bands with data.": "Solo {n} bandas con datos."
 }
