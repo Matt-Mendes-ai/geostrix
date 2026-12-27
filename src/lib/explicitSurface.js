@@ -29,9 +29,10 @@ const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 // the simplified line. Ends always stay, and so do corners (a corner sticks out of the chord), unlike every-k-th thinning.
 // TASKS.csv #4207 — the build's own warnings that belong in the pane's short status, not only its tooltip: a leave-one-out miss larger than the inputs'
 // relief (131 m RMS for picks spanning 72 m: they do not fix the surface between them) and close pairs of picks that tilt it. quality -> [sentence]
+export const weakBetween = (q) => q?.looRmsM != null && q.reliefM != null && q.looRmsM > Math.max(5, q.reliefM);
 export function explicitTrustNotes(q) {
   const out = [];
-  if (q?.looRmsM != null && q.reliefM != null && q.looRmsM > Math.max(5, q.reliefM)) out.push(tr("Weak between the picks (leave-one-out {rms} m).", { rms: q.looRmsM.toFixed(1), r: Math.round(q.reliefM) }));
+  if (weakBetween(q)) out.push(tr("Weak between the picks (leave-one-out {rms} m).", { rms: q.looRmsM.toFixed(1), r: Math.round(q.reliefM) }));
   if (q?.closePairs?.n) out.push(tr("{n} close pair(s) of picks tilt it.", { n: q.closePairs.n, d: Math.round(q.closePairs.withinM), dz: q.closePairs.maxDzM.toFixed(1) }));
   return out;
 }

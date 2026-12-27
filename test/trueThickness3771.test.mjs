@@ -43,7 +43,7 @@ test("wiring: the panel says true thickness for a steep pair, seeds the bases of
   assert.match(p, /const steep = r\.true && r\.dipDeg != null && r\.dipDeg >= STEEP_DIP_DEG;/);
   assert.match(p, /measured normal to the surfaces \(they dip about \{d\}°; the vertical thickness is \{v\} m on average\)/);
   assert.match(p, /const seedBases = \(\) => \{/);
-  assert.match(p, /contactOf\(def\) === "lower" && seedInfo\.bases\.some\(/);
+  assert.match(p, /lower \? seedInfo\.bases\.some\(\(t\) => !pickedHoles\.has\(t\.hole_id\)\) && \[seedBases,/);
   assert.match(p, /useEffect\(\(\) => \{ setSeedNote\(null\); \}, \[def\?\.id\]\);/);
   assert.match(modellingPanesSource(), /\.\.\.basesForCode\(runs, unit, modellingCodes, mcodeDefaultRole\)/);
 });

@@ -4,9 +4,9 @@
 // ordinary generated surface, so sections, volumes, export and "Solid blocks from surfaces" use it as they are.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Crosshair, Move, Undo2, Trash2, X as XIcon, Pencil } from "./icons.js";
+import { Crosshair, Move, Undo2, Redo2, Ellipsis, X as XIcon, Pencil } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
-import { LOO_MAX_POINTS, explicitPoints, sectionLinesOf, explicitTrustNotes /* #4207 */ } from "../lib/explicitSurface.js"; // sectionLinesOf: #1691
+import { LOO_MAX_POINTS, explicitPoints, sectionLinesOf, explicitTrustNotes /* #4207 */, weakBetween } from "../lib/explicitSurface.js"; // sectionLinesOf: #1691
 import { fitExplicitSurfaceAsync, releaseExplicitSurface } from "../lib/explicitSurfaceClient.js"; // TASKS.csv #865; release: #5173
 import { upperNeighbour, lowerNeighbour, pileBelow as pileBelowOf, meshHeightLookup, clampUnder, orderAgainst } from "../lib/pileTops.js"; // TASKS.csv #2921; lowerNeighbour: #3113; pileBelow: #3115
 import { isopachBetween } from "../lib/isopach.js"; // TASKS.csv #3113
@@ -34,7 +34,10 @@ import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // TASKS.c
 import { toCsv, FORMULA_LEAD, crsCell } from "../lib/tabular.js"; // TASKS.csv #1082; crsCell: #1053
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070
-import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4070
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { Field, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
+import { Squares, PanelFigures } from "./tileParts.jsx"; // TASKS.csv #5853
+import { box, muted, amber, Pair, Head, Tick, Chips, num } from "../modules/viewer/panes/paneParts.jsx"; // TASKS.csv #5779
 import { usePaneIntent } from "../lib/guide/usePaneIntent.js"; import { explicitIntent } from "../lib/guide/paneIntent.js"; // TASKS.csv #4033
 import { fig, figuresOff } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
@@ -44,6 +47,8 @@ const MAX_POINTS = 800; // ~0.4 s to solve on a laptop (1,200 took 1.2 s); secti
 // TASKS.csv #902 — the Unit select's "New unit..." value: a private-use character, not the NUL it used to be (a NUL byte made
 // ripgrep / Grep treat this file as binary and skip it in searches)
 const NEW_UNIT = "\uE000new";
+const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+const foldHead = { cursor: "pointer", color: "var(--color-link)" };
 const LINE_SPACING = 10; // m between the points taken along a drawn section line
 const MAP_STEP = 25; // m between the points taken along a mapped contact (#817)
 
@@ -191,7 +196,8 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
     setDefs((p) => [...p, { id, name: n, color: def.color, picks: [], margin: def.margin, resolution: def.resolution || 80, cutAtTerrain: def.cutAtTerrain, shape: def.shape || "auto", unit: unitOf(def), contact: contactOf(def), layer: def.layer || "", boundedBy: { surfaceId: def.boundedBy.surfaceId, side: -def.boundedBy.side }, surfaceId: `impl_${Date.now()}_explicit_${Math.random().toString(36).slice(2, 6)}`, builtKey: null }]);
     setSelId(id); setPickFor(id);
   });
-  const picksOpen = showPicks ?? ((def?.picks?.length || 0) < 6);
+  const picksOpen = showPicks ?? (pickFor === def?.id && (def?.picks?.length || 0) < 6); // while picking, where the last one landed is in sight (#883)
+  const [more, setMore] = useState(false), [showLines, setShowLines] = useState(null);
   // TASKS.csv #871 — the unit's logged tops (the surface's unit, else its name) and which holes already carry a pick
   const seedUnit = def ? unitOf(def) || def.name : "";
   const seedInfo = useMemo(() => (def && topsOfUnit && seedUnit ? topsOfUnit(seedUnit) : null), [def, seedUnit, topsOfUnit]);
@@ -818,7 +824,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         // TASKS.csv #861 — Matt: each fault block gets its own surface, trimmed at the fault (nothing invented: the picks of
         // the block carry the throw). The spline is fitted through this surface's inputs, then cut at the fault and only
         // the chosen side kept; where the fault ends inside the surface no cut point exists and those edges stay whole.
-        let trimNote = "";
+        let trimNote = "", trimWarn = false; // trimWarn: it did not trim, or left something out
         if (def.boundedBy) {
           const fname = surfaces.find((x) => x.id === def.boundedBy.surfaceId)?.name || "?";
           if (!faultMesh) trimNote = tr("The fault \"{f}\" is no longer in the project, so the surface is not trimmed.", { f: fname });
@@ -830,12 +836,13 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           }
           // TASKS.csv #941 — inputs on the side cut away were left out of the fit; name them (the first few)
           const off = res.trim?.offSide || [];
+          trimWarn = !faultMesh || !res.trim?.changed || !!res.trim.unresolvedEdges || off.length > 0;
           if (off.length) {
             trimNote += ` ${tr("{n} input(s) beyond the fault were left out ({list}): move them to the other block's surface.", { n: off.length, list: inputList(off) })}`;
           }
         }
         // TASKS.csv #2921 — the order against the next top up, from the holes: held at or under it (zero thickness where it is lower), or checked
-        let orderNote = "";
+        let orderNote = "", orderWarn = false;
         if (upperMesh) {
           const wm = worldMesh(upperMesh, sc.origin.current), upperAt = meshHeightLookup(wm.positions, wm.indices);
           const words = { upper: pileTop.name, u: pileTop.unit, x: seedUnit, k: pileTop.rel.agree, n: pileTop.rel.of };
@@ -850,10 +857,12 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             : tr("Add the zero-thickness picks to \"{upper}\", or check {holes}: {a} of this surface's hole picks lie above it (worst {d} m), where it passes under a logged top of {x}.", { ...words, a: own.above, d: own.worstM.toFixed(1), holes })}`;
           if (def.keepOrder) {
             const c = clampUnder(res.positions, upperAt);
+            orderWarn = own.above > 0;
             orderNote = (c.moved ? tr("Kept at or under \"{upper}\" (the holes put {u} above {x} in {k} of {n} holes that log both): {m} of {c} vertices lowered onto it, by up to {d} m.", { ...words, m: c.moved, c: c.compared, d: c.maxM.toFixed(1) })
               : tr("At or under \"{upper}\" everywhere both exist (the holes put {u} above {x} in {k} of {n} holes that log both).", words)) + ownNote;
           } else {
             const o = orderAgainst(res.positions, upperAt);
+            orderWarn = o.above > 0;
             orderNote = o.above ? tr("Out of order: tick \"Keep under {upper}\". This surface rises above it at {a} of {c} places (worst {d} m, near E {e}, N {nn}); {k} of {n} holes logging both put {u} above {x}.", { ...words, a: o.above, c: o.compared, d: o.worstM.toFixed(1), e: Math.round(o.worstAt.x), nn: Math.round(o.worstAt.y) }) + ownNote
               : o.compared ? tr("In order: nowhere above \"{upper}\", which the holes put above {x} in {k} of {n} holes that log both.", words) : "";
           }
@@ -889,8 +898,11 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         const blockNote = res.trim?.inBlock < res.trim?.inputs ? ` ${tr("{k} of the {m} inputs lie in the kept block.", { k: res.trim.inBlock, m: res.trim.inputs })}` : "";
         const trust = explicitTrustNotes(q).map((s) => ` ${s}`).join(""); // TASKS.csv #4207 — in the short status, not only the tooltip
         const aboveNote = res.above?.length ? tr("Above ground, left out: {list}.", { list: inputList(res.above) }) : ""; // TASKS.csv #4701
+        const sculptNote = sculpted ? ` ${tr("{n} manual sculpt(s) of the previous surface were discarded by this rebuild.", { n: sculpted })}` : "";
         const short = first + blockNote + ` ${tr("{p} % beyond the inputs: extrapolated.", { p: Math.round(q.beyondPct) })}` + trust;
-        setStatus({ ok: true, built: true, short: aboveNote ? `${aboveNote} ${short}` : short, text: first + blockNote + loo + trust + beyond + " " + tr("{frame}{cut}", {
+        const fig = { n: res.n, beyondPct: q.beyondPct, looM: q.looRmsM ?? null, weak: weakBetween(q), // TASKS.csv #5779 — what the pane shows of it, in place of the short sentence
+          notes: [aboveNote, blockNote, weakBetween(q) ? explicitTrustNotes(q).slice(1).join(" ") : trust, orderWarn && orderNote, trimWarn && trimNote, stackNote, sculptNote, res.warnings.join(" ")].map((n) => (n || "").trim()).filter(Boolean) };
+        setStatus({ ok: true, built: true, fig, short: aboveNote ? `${aboveNote} ${short}` : short, text: first + blockNote + loo + trust + beyond + " " + tr("{frame}{cut}", {
           frame: res.follow ? tr("Fits the depth below the ground.") : res.frame.steep ? tr("Modelled over its best-fit plane (dips {d}°).", { d: res.frame.dip.toFixed(0) }) : tr("Modelled as elevation over the map."), // follow: #4258
           cut: res.groundCut ? tr(" Cut at the terrain.") : "",
         }) + (() => { const dxf = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId === "dxf").length, drawn = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId !== "dxf").length; return (drawn ? ` ${tr("Includes {n} line(s) digitized on section images.", { n: drawn })}` : "") + (dxf ? ` ${tr("Includes {k} string(s) imported from DXF.", { k: dxf })}` : ""); })() /* #1959 — a DXF string is not a digitized line */ + (ep.mapLines ? ` ${tr("Includes {m} mapped contact line(s){g}.", { m: ep.mapLines, g: ep.guideLines ? tr(" and {g} dip guide line(s) (constructed, {d} m down-dip)", { g: ep.guideLines, d: Number(def.dipGuide?.depth) || 100 }) : "" })}` : "")
@@ -899,7 +911,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           + (ep.downhole?.used.length ? ` ${tr("{n} pick(s) take the core attitude within {w} m: constructed lines {r} m along dip and strike ({u} pick(s) on holes had no reading).", { n: ep.downhole.used.length, w: Number(def.downholeGuide?.windowM) || 3, r: Number(def.downholeGuide?.reachM) || 25, u: ep.downhole.unmatched })} ${tr("Readings used: {types}.", { types: guideTypeCounts(ep.downhole.used) })}` : ep.downhole && !ep.downhole.noContactTypes ? ` ${tr("Downhole dip guide: no structure reading of that type within {w} m of any pick on a hole.", { w: Number(def.downholeGuide?.windowM) || 3 })}` : "") // #1002
           + (ep.extraTolM > 0 ? ` ${tr("To keep the build fast, the map lines were simplified to within {t} m (ends and corners kept).", { t: ep.extraTolM })}` : "") // TASKS.csv #869
           + (res.trend ? ` ${tr("Follows the trend {name}: {r} times smoother along {az}° than across.", { name: trend?.name || "", r: res.trend.ratio.toFixed(1), az: Math.round(res.trend.azimuthDeg) })}` : "") // #881
-          + (sculpted ? ` ${tr("{n} manual sculpt(s) of the previous surface were discarded by this rebuild.", { n: sculpted })}` : "") // #879
+          + sculptNote // #879
           + (res.extent === "hull" ? ` ${tr("Stops {m} m past the inputs' outline.", { m: Math.round(res.margin) })}` : "") // #2921
           + (orderNote ? ` ${orderNote}` : "") // #2921
           + (trimNote ? ` ${trimNote}` : "") + (res.warnings.length ? ` ${res.warnings.join(" ")}` : "") + stackNote + (aboveNote ? ` ${aboveNote}` : "") });
@@ -1080,56 +1092,97 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
   // TASKS.csv #864 — the fold-outs open by themselves once they hold something
   const digOpen = !!def && (!!(def.lines || []).length || digDrawing);
   const mapOpen = !!def?.mapContacts?.length;
+  const linesOpen = showLines ?? (digOpen || mapOpen);
   const dxfStrings = def ? (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId === "dxf").length : 0; // #2057, as the build line counts them (#1959)
   const lineHint = def ? tr("To draw this surface on a section: StrixViewer > Draw section, pick \"{name}\" under Explicit surfaces, draw the line, then Save contacts. The surface passes exactly through each line.", { name: def.name }) : ""; // TASKS.csv #884
   const row = { display: "flex", alignItems: "center", gap: 6, marginBottom: 6 };
+  // TASKS.csv #5779 (group 12, Matt's yes 2026-12-26) — one column in style A: the surface, its unit and contact; the picks; its reach; Fine-tune; the figures of the build, whose
+  // whole text opens under them. It rebuilds as you pick, so there is no run button.
+  const picking = pickFor === def?.id && !digDrawing, hasInputs = !!def && (!!def.picks.length || !!(def.lines || []).length);
+  const base = !!seedInfo?.base, lower = !!def && contactOf(def) === "lower";
+  const seed = !seedInfo ? null // the logged contacts still to pick: [what the button does, its words, its tooltip]
+    : base ? seedInfo.tops.some((t) => !pickedHoles.has(t.hole_id)) && [seedTops, tr("Add the logged base"), tr("One pick per hole where {unit} ends on a logged unit. Check them; move or delete outliers.", { unit: seedUnit })] // #1684
+      : lower ? seedInfo.bases.some((t) => !pickedHoles.has(t.hole_id)) && [seedBases, tr("Add the logged bases"), tr("One pick per hole where {unit} ends. Check them.", { unit: seedUnit })] // #3771, #5854
+        : seedInfo.tops.some((t) => !pickedHoles.has(t.hole_id)) && [seedTops, tr("Add the logged tops"), tr("One pick per hole where {unit} starts below a younger unit. Check them.", { unit: seedUnit })];
+  const small = { width: "auto", display: "inline-flex", marginBottom: 0, padding: "3px 7px" };
+  const lineCount = def ? (def.lines || []).length + sectionLinesOf(def, sections).length : 0;
+  const built = def && shownStatus?.ok !== false ? builtStatusOf.current.get(def.id) ?? null : null; // while it rebuilds, the last build's figures stay
+  const changed = def ? changedOf([["Snap to logged contacts", !!snap, true], ["Follow core readings", !!def.downholeGuide?.on, false], ["Built over", def.shape || "auto", "auto"], ["Stop at the outline", def.extent === "hull", false],
+    ["Triangles through the points only", !!def.tin, false], ["Cut at the terrain", !hasTerrain || !!def.cutAtTerrain, true], ["Trim at the fault", !!def.boundedBy, false], ["Order", !!def.keepOrder, false]]) : [];
   return (
     <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-      {/* TASKS.csv #4070 (Matt's layout C, 2026-11-24: steps, like the Guide) — the surface as steps, one shown at a time: 1 Picks (contacts clicked in 3D, the logged tops, edit, undo, the list),
-          2 Lines (drawn on sections, digitized on an image, from the geological map), 3 Unit (unit, layer, contact; the fault block it is trimmed at), 4 Shape (the mesh). It rebuilds as you pick,
-          so there is no run button and no Result step: its status stays under the chooser. The explanations moved to tooltips and Help; History and the pile tools are under More. */}
-      <StepPane id="explicit" label={tr("Explicit surface")}
-        top={<>
-      <div style={row}>
-        <select value={def?.id || ""} onChange={(e) => { if (digDrawing) { finishLine(); setDigDrawing(false); showHover(null); } setSelId(e.target.value); setPickFor(null); }} disabled={!defs.length} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Explicit surface")}>
-          {!defs.length && <option value="">{tr("No surfaces yet")}</option>}
-          {defs.map((d) => { /* #4700 */ const l = (d.lines || []).length + sectionLinesOf(d, sections).length; /* section lines too: #1691 */ return <option key={d.id} value={d.id}>{d.name} ({tr(l === 1 ? "{p} picks, {l} line" : "{p} picks, {l} lines", { p: d.picks.length, l })}){layerLabel(d) !== d.name ? ` · ${layerLabel(d)}` : ""}{oldGround(d) ? ` · ${tr("outdated")}` : ""}</option>; })}
-        </select>
-        <button onClick={newSurface} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "5px 8px" }}>{tr("+ New")}</button>
-      </div>
-      {def && (<>
-        {seedNote && <div role="status" title={seedNote} style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 6, color: "var(--color-text-secondary)" }}>{seedNote.split(/(?<=[.!?]) /)[0]}</div>}{/* #4070 — the first sentence; the whole note is its tooltip */}
-        {dupHoles.size > 0 && ( // TASKS.csv #866 — a contact crosses a hole once unless folded or faulted
-          <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 6, color: "var(--color-warn-text)" }}>
-            {tr("Several picks on one hole: {list}. A contact crosses a hole once unless folded or faulted.", { list: [...dupHoles].map(([h, n]) => `${h} (${n})`).join(", ") })}{" "}
-            <button onClick={keepShallowest} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Keep the shallowest pick on each hole")}</button>
-          </div>
-        )}
-        {shownStatus && <div role="status" title={shownStatus.short ? shownStatus.text : undefined} style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 6, color: shownStatus.ok ? "var(--color-text-secondary)" : "var(--color-warn-text)" }}>{shownStatus.short || shownStatus.text}</div>}{/* shownStatus: #3115 */}
-        {ep?.moved > 0 && <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginBottom: 6, color: "var(--color-text-secondary)" }}>{tr("{n} pick(s) moved up to {d} m with the holes' current traces.", { n: ep.moved, d: ep.maxMove.toFixed(1) })}</div>}{/* TASKS.csv #888 */}
-      </>)}
-        </>}
-        steps={def ? [
-          { key: "picks", label: tr("Picks"), question: tr("Where does it pass?"), body: (<>
-        <div style={row}>
-          <input type="color" value={def.color} onChange={(e) => update({ color: e.target.value })} aria-label={tr("Colour")} style={{ width: 28, height: 24, padding: 0, border: "none", background: "none" }} />
-          <button data-btn-own="" onClick={() => { setEditing(false); setDigDrawing(false); setDigPts([]); setPickFor(pickFor === def.id && !digDrawing ? null : def.id); }} aria-pressed={pickFor === def.id && !digDrawing}
-            style={{ ...pBtn, flex: 1, marginBottom: 0, justifyContent: "center", ...(pickFor === def.id && !digDrawing ? { background: "var(--color-accent)", color: "var(--color-text)" } : {}) }}>
-            <Crosshair size={14} />{" "}{pickFor === def.id && !digDrawing ? tr("Picking: click contacts in 3D") : tr("Pick contacts in 3D")}
-          </button>
+      <StepPane id="explicit" column label={tr("Explicit surface")}
+        steps={[
+          { key: "unit", label: tr("Unit"), body: (<>
+        <div style={{ ...row, marginBottom: 0 }}>
+          <select value={def?.id || ""} onChange={(e) => { if (digDrawing) { finishLine(); setDigDrawing(false); showHover(null); } setSelId(e.target.value); setPickFor(null); setMore(false); }} disabled={!defs.length} style={{ ...box, flex: 1 }} aria-label={tr("Explicit surface")}>
+            {!defs.length && <option value="">{tr("No surfaces yet")}</option>}
+            {defs.map((d) => /* #4700 */ <option key={d.id} value={d.id}>{d.name}{d.picks.length ? ` · ${d.picks.length}` : ""}{d.name.includes(layerLabel(d)) ? "" : ` · ${layerLabel(d)}`}{oldGround(d) ? ` · ${tr("outdated")}` : ""}</option>)}
+          </select>
+          <button onClick={newSurface} className="gs-btn" style={{ flexShrink: 0, minHeight: 34 }}>{tr("+ New")}</button>
         </div>
-        {seedInfo && seedInfo.holes.length > 0 && ( // TASKS.csv #871 — start from the logged tops, then edit
-          <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginBottom: 6, color: "var(--color-text-secondary)" }}>
-            {tr("{a} of {b} holes logging {unit} have a pick.", { a: seedInfo.holes.filter((h) => pickedHoles.has(h)).length, b: seedInfo.holes.length, unit: seedUnit })}{" "}
-            {seedInfo.base && seedInfo.tops.some((t) => !pickedHoles.has(t.hole_id)) && <button onClick={seedTops} title={tr("One pick per hole where {unit} ends on a logged unit. Check them; move or delete outliers.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Add the logged base of {unit}", { unit: seedUnit })}</button>}{/* #1684 */}
-            {!seedInfo.base && contactOf(def) !== "lower" && seedInfo.tops.some((t) => !pickedHoles.has(t.hole_id)) && <button onClick={seedTops} title={tr("One pick per hole where {unit} starts below a younger unit. Check them.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Add the logged tops of {unit}", { unit: seedUnit })}</button>}
-            {!seedInfo.base && contactOf(def) === "lower" && seedInfo.bases.some((t) => !pickedHoles.has(t.hole_id)) && <button onClick={seedBases} title={tr("One pick per hole where {unit} ends. Check them.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Add the logged bases of {unit}", { unit: seedUnit })}</button>}{/* #3771 */}
-            {!seedInfo.base && contactOf(def) === "lower" && !seedInfo.bases.length && noBase && tr("No base in {m} hole(s): {why}.", noBase)}{/* #5854 — why there is no button */}
-            {!seedInfo.base && contactOf(def) !== "lower" && absentNew.length > 0 && <button onClick={seedAbsent} title={tr("Holes going straight from the unit above {unit} to one below: {unit} is absent there.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px", marginLeft: 4 }}>{tr("Add {n} zero-thickness pick(s) where {unit} is missing", { n: absentNew.length, unit: seedUnit })}</button>}{/* #2921 */}
-          </div>
+        {def && <>
+        <Pair wrap>
+          <Field label={tr("Unit")}>
+          <select value={curUnit} onChange={(e) => (e.target.value === NEW_UNIT ? newUnit() : assignUnit(e.target.value))} style={box} aria-label={tr("Unit this surface bounds")}
+            title={tr("The unit this surface bounds.")}>
+            {!allUnits.includes(curUnit) && <option value={curUnit}>{curUnit}</option>}
+            {allUnits.map((u) => <option key={u} value={u}>{u}</option>)}
+            {/* TASKS.csv #1547 (review #1497, Lawyers) — the logged lithology codes too, so 'Add the logged tops' is one choice away (with no
+                Modelling codes yet the picker offered only the surface's own name, the groups and 'New unit...') */}
+            {loggedUnits.some((u) => !allUnits.includes(u)) && <optgroup label={tr("Logged codes")}>{loggedUnits.filter((u) => !allUnits.includes(u)).map((u) => <option key={`log_${u}`} value={u}>{u}</option>)}</optgroup>}
+            <option value={NEW_UNIT}>{tr("New unit…")}</option>
+          </select>
+          </Field>
+          <Segmented label={tr("Contact")} fill value={contactOf(def)} onChange={(k) => update({ contact: k })} options={[
+            ["upper", capital(tr("top")) /* "Top" is a view's name in the dictionaries */, tr("This surface is the top of {unit}: the unit lies below it.", { unit: layerLabel(def) })], ["lower", tr("Base"), tr("This surface is the base of {unit}: the unit lies above it.", { unit: layerLabel(def) })]]} />
+        </Pair>
+        {(unitCount > 1 || !!def.layer) && <Field label={tr("Layer")}>
+          <select value={def.layer || ""} onChange={(e) => { update({ layer: e.target.value }); setUnitNote(null); }} style={box} aria-label={tr("Layer")}
+            title={tr("A letter for each separate layer of the unit.")}>
+            <option value="">{tr("One layer")}</option>
+            {layerOpts.map((l) => <option key={l} value={l}>{tr("Layer {l}", { l })}</option>)}
+          </select>
+        </Field>}
+        </>}
+          </>) },
+          def && { key: "picks", label: tr("Picks"), body: (<>
+        {seed && !def.picks.length && <button data-btn-own="" onClick={seed[0]} title={seed[2]} className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }}><Crosshair size={14} />{" "}{seed[1]}</button>}
+        <Squares items={[
+          { id: "pick", Icon: Crosshair, label: tr("Pick"), title: picking ? tr("Picking: click contacts in 3D") : tr("Pick contacts in 3D"), pressed: picking, onClick: () => { setEditing(false); setDigDrawing(false); setDigPts([]); setPickFor(picking ? null : def.id); } },
+          { id: "edit", Icon: Move, label: tr("Edit"), title: tr("Drag a pick: along a hole, or up and down elsewhere (Shift: sideways). Alt + click deletes."), pressed: editing, disabled: !hasInputs, onClick: () => { setPickFor(null); setEditing((v) => !v); setLineTool("move"); pendRef.current = null; setToolHint(null); } },
+          { id: "undo", Icon: Undo2, label: tr("Undo"), title: tr("Undo (Ctrl+Z) — picks, lines and settings"), disabled: !canUndo, onClick: undo },
+          { id: "redo", Icon: Redo2, label: tr("Redo"), title: tr("Redo (Ctrl+Y)"), disabled: !canRedo, onClick: redo },
+          { id: "more", Icon: Ellipsis, label: tr("More"), on: more, onClick: () => setMore((v) => !v) }]} />
+        <input ref={dxfInputRef} type="file" accept=".dxf" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) importDxfStrings(f); e.target.value = ""; }} />{/* TASKS.csv #875 */}
+        {more && <div role="group" aria-label={tr("More")} style={{ display: "flex", flexDirection: "column" }}>
+          <button data-btn-own="" className="sp-line" onClick={() => update({ picks: def.picks.slice(0, -1) })} disabled={!def.picks.length}>{tr("Undo last pick")}</button>
+          <label className="sp-line">{tr("Colour")}<input type="color" value={def.color} onChange={(e) => update({ color: e.target.value })} aria-label={tr("Colour")} style={{ width: 28, height: 22, padding: 0, border: "none", background: "none" }} /></label>
+          <button data-btn-own="" className="sp-line" onClick={(e) => exportInputs(e.shiftKey)} title={tr("Save this surface's picks and drawn line vertices as CSV (coordinates, hole and depth, the units either side). Shift-click: all explicit surfaces.")}>{tr("Save as CSV")}</button>{/* TASKS.csv #880 */}
+          <button data-btn-own="" className="sp-line" onClick={() => dxfInputRef.current?.click()} title={tr("Import interpretation strings from a DXF: open 3D strings become hard lines, points become picks, and closed strings on a saved section become outlines for Link into a solid.")}>{tr("Import DXF strings…")}</button>
+          <button data-btn-own="" className="sp-line sp-line--remove" onClick={async () => { if (!await confirmDestructive(tr("Delete the explicit surface \"{name}\" with its picks and lines?", { name: def.name }), { undoable: true })) return; setPickFor(null); onRemove(def); setSelId(""); }} title={tr("Delete this explicit surface and its mesh")}>{tr("Delete")}</button>
+        </div>}
+        {picking && <div role="status" style={muted}>{tr("Picking: click contacts in 3D")}</div>}
+        {/* TASKS.csv #913 — say how to delete; the deletion's confirmation; the line tools (#828) */}
+        {editing && !!(def.lines || []).length && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, margin: "4px 0" }} role="group" aria-label={tr("Line tools")}>
+                {[["move", "Move points", "Drag a point to move it; Alt + click deletes it (a pick on a hole too)."], ["insert", "Insert point", "Click on a line to add a point there."], ["split", "Split", "Click a point in the middle of a line to cut it in two."], ["join", "Join", "Click the end of one line, then the end of another: they become one line."], ["extend", "Extend", "Click the end of a line, then the line it should reach (another line on the same image, or the ground): it is lengthened, or trimmed, to meet it."]].map(([k, label, hint]) => {
+                  const on = editing && lineTool === k;
+                  return <button data-btn-own="" key={k} title={tr(hint)} aria-pressed={on} onClick={() => { setLineTool(k); pendRef.current = null; setToolHint(tr(hint)); if (digDrawing) { finishLine(); setDigDrawing(false); showHover(null); } setPickFor(null); setEditing(true); }}
+                    style={{ ...pBtn, width: "auto", marginBottom: 0, padding: "3px 7px", ...(on ? { background: "var(--color-accent)", color: "var(--color-text)" } : {}) }}>{tr(label)}</button>;
+                })}
+              </div>
         )}
+        {editing && <div role="status" style={muted}>{toolHint || tr("Alt + click a pick to delete it.")}</div>}
+        {exportNote && <div role="status" style={muted}>{exportNote}</div>}{/* #880 */}
+        <Chips items={[seedInfo?.holes.length > 0 && [tr("Holes with a pick"), `${seedInfo.holes.filter((h) => pickedHoles.has(h)).length} / ${seedInfo.holes.length}`, tr("{a} of {b} holes logging {unit} have a pick.", { a: seedInfo.holes.filter((h) => pickedHoles.has(h)).length, b: seedInfo.holes.length, unit: seedUnit })],
+          [tr("Lines"), lineCount, lineHint]]} />
+        {seedNote && <div role="status" title={seedNote} style={muted}>{seedNote.split(/(?<=[.!?]) /)[0]}</div>}{/* #4070 — the first sentence; the whole note is its tooltip */}
+        {seed && !!def.picks.length && <div><button onClick={seed[0]} title={seed[2]} className="gs-btn gs-btn--block" style={small}>{seed[1]}</button></div>}
+        {seedInfo && !base && lower && !seedInfo.bases.length && noBase && <div style={muted}>{tr("No base in {m} hole(s): {why}.", noBase)}</div>}{/* #5854 — why there is no button */}
+        {seedInfo && !base && !lower && absentNew.length > 0 && <div><button onClick={seedAbsent} title={tr("Holes going straight from the unit above {unit} to one below: {unit} is absent there.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={small}>{tr("Add {n} zero-thickness pick(s) where {unit} is missing", { n: absentNew.length, unit: seedUnit })}</button></div>}{/* #2921 */}
         {eventOpts.length > 0 && eventOpt && ( // TASKS.csv #2317 — depth picks (regolith events) as this surface's picks
-          <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginBottom: 6, color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <span>{tr("Depth picks:")}</span>
             <select aria-label={tr("Depth picks to add")} value={eventOpt.key} onChange={(e) => setEventKey(e.target.value)} style={smallSel}>
               {eventOpts.map((o) => <option key={o.key} value={o.key}>{tr("{code} in {layer} ({n} holes)", { code: o.code, layer: o.layerName, n: o.holes })}</option>)}
@@ -1137,74 +1190,40 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             <button onClick={seedEvents} disabled={eventOpt.tops.every((t) => pickedHoles.has(t.hole_id))} title={tr("One pick per hole at this code's logged depth (the shallowest if logged twice). Holes already picked on this surface are left as they are.")} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Add picks")}</button>
           </div>
         )}
-        <button data-btn-own="" onClick={() => { setPickFor(null); setEditing((v) => !v); setLineTool("move"); pendRef.current = null; setToolHint(null); }} aria-pressed={editing} disabled={!def.picks.length && !(def.lines || []).length}
-          title={tr("Drag a pick: along a hole, or up and down elsewhere (Shift: sideways). Alt + click deletes.")}
-          style={{ ...pBtn, marginBottom: 6, justifyContent: "center", opacity: def.picks.length || (def.lines || []).length ? 1 : 0.5, ...(editing ? { background: "var(--color-accent)", color: "var(--color-text)" } : {}) }}>
-          <Move size={14} />{" "}{editing ? tr("Editing: drag a pick or line point") : tr("Edit picks and lines")}
-        </button>
-        {/* TASKS.csv #913 — say how to delete; the deletion's confirmation (the line-tools hint shows only with section-image lines) */}
-        {editing && !(def.lines || []).length && <div role="status" style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, margin: "-2px 0 6px", color: "var(--color-text-secondary)" }}>{toolHint || tr("Alt + click a pick to delete it.")}</div>}
-        <label style={{ ...row, cursor: "pointer" }} title={tr("A click on a hole snaps to the nearest logged contact within {m} m down-hole; untick to take the exact point clicked.", { m: SNAP_REACH_M })}>
-          <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />{tr("Snap to logged contacts")}
-        </label>
-        {(sc.structure || []).length > 0 && (<> {/* TASKS.csv #1002 */}
-          <label style={{ ...row, cursor: "pointer" }} title={tr("The nearest core reading adds lines along its dip and strike at each hole pick.")}>
-            <input type="checkbox" checked={!!def.downholeGuide?.on} onChange={(e) => update({ downholeGuide: { windowM: 3, reachM: 25, type: "contact", ...(def.downholeGuide || {}), on: e.target.checked } })} />{tr("Downhole dip guide")}
-          </label>
-          {def.downholeGuide?.on && (
-            <div style={{ ...row, flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>
-              <span>{tr("Readings within")}</span>
-              <NumberInput min={0.5} step={0.5} value={def.downholeGuide.windowM ?? 3} onChange={(n) => update({ downholeGuide: { ...def.downholeGuide, windowM: n } })} style={{ ...numInput, width: 52 }} aria-label={tr("Readings within (m down-hole)")} /><span>{tr("m down-hole; lines")}</span>
-              <NumberInput min={5} step={5} value={def.downholeGuide.reachM ?? 25} onChange={(n) => update({ downholeGuide: { ...def.downholeGuide, reachM: n } })} style={{ ...numInput, width: 52 }} aria-label={tr("Guide line length (m each way)")} /><span>{tr("m each way; type")}</span>
-              <select value={def.downholeGuide.type ?? "contact"} onChange={(e) => update({ downholeGuide: { ...def.downholeGuide, type: e.target.value } })} style={smallSel} aria-label={tr("Structure type")}>
-                <option value="contact">{(() => { const c = contactLikeTypes((sc.structure || []).map((r) => r.value)); return c.length ? tr("contacts and bedding ({codes})", { codes: c.join(", ") }) : tr("contacts and bedding (none logged: choose a type)"); })()}</option>
-                <option value="">{tr("any type (fractures and veins too)")}</option>
-                {[...new Set((sc.structure || []).map((r) => String(r.value ?? "")).filter(Boolean))].sort().map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-          )}
-        </>)}
-        {sectionImages.length > 0 && ( /* TASKS.csv #950 */
-          <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("Lines drawn on a section image snap to logged contacts of holes within this distance. The point stays where the contact was logged, on the hole.")}>
-            {tr("Section images: snap to contacts of holes within")}
-            <NumberInput min="0" step="1" value={imageSnapM} onChange={(n) => setImageSnapM(n)} style={{ ...numInput, width: 52 }} />{" m"}
-          </label>
+        {dupHoles.size > 0 && ( // TASKS.csv #866 — a contact crosses a hole once unless folded or faulted
+          <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 6, color: "var(--color-warn-text)" }}>
+            {tr("Several picks on one hole: {list}. A contact crosses a hole once unless folded or faulted.", { list: [...dupHoles].map(([h, n]) => `${h} (${n})`).join(", ") })}{" "}
+            <button onClick={keepShallowest} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Keep the shallowest pick on each hole")}</button>
+          </div>
         )}
-        <div style={{ ...row, flexWrap: "wrap" }}>{/* TASKS.csv #4222 — Undo last pick, Undo, Redo, CSV, DXF, Delete were wider than the pane at every text size */}
-          <button onClick={() => update({ picks: def.picks.slice(0, -1) })} disabled={!def.picks.length} className="gs-btn gs-btn--block" style={{ flex: 1, marginBottom: 0, opacity: def.picks.length ? 1 : 0.5 }}><Undo2 size={14} />{" "}{tr("Undo last pick")}</button>
-          {/* TASKS.csv #892 — Undo / Redo always here (they used to appear only once a line existed), Ctrl+Z named */}
-          <button onClick={undo} disabled={!canUndo} title={tr("Undo (Ctrl+Z) — picks, lines and settings")} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "5px 8px", opacity: canUndo ? 1 : 0.5 }}>{tr("Undo")}</button>
-          <button onClick={redo} disabled={!canRedo} title={tr("Redo (Ctrl+Y)")} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "5px 8px", opacity: canRedo ? 1 : 0.5 }}>{tr("Redo")}</button>
-          <button onClick={(e) => exportInputs(e.shiftKey)} title={tr("Save this surface's picks and drawn line vertices as CSV (coordinates, hole and depth, the units either side). Shift-click: all explicit surfaces.")} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "5px 8px" }}>{tr("CSV")}</button>{/* TASKS.csv #880 */}
-          <button onClick={() => dxfInputRef.current?.click()} title={tr("Import interpretation strings from a DXF: open 3D strings become hard lines, points become picks, and closed strings on a saved section become outlines for Link into a solid.")} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "5px 8px" }}>{tr("DXF")}</button>
-          <input ref={dxfInputRef} type="file" accept=".dxf" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) importDxfStrings(f); e.target.value = ""; }} />{/* TASKS.csv #875 */}
-          <button onClick={async () => { if (!await confirmDestructive(tr("Delete the explicit surface \"{name}\" with its picks and lines?", { name: def.name }), { undoable: true })) return; setPickFor(null); onRemove(def); setSelId(""); }} title={tr("Delete this explicit surface and its mesh")} aria-label={tr("Delete this explicit surface and its mesh")} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "5px 8px" }}><Trash2 size={14} /></button>
-        </div>
-        {exportNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, color: "var(--color-text-secondary)" }}>{exportNote}</div>}{/* #880 */}
-        {/* TASKS.csv #883 — every pick says where it landed (a click on the terrain or another surface is not a contact) */}
-        {def.picks.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginBottom: 6, color: "var(--color-text-muted)" }}>{tr("Last pick: {what}", { what: pickLabel(def.picks[def.picks.length - 1]) })}</div>}
-        <div role="button" tabIndex={0} aria-expanded={picksOpen} onClick={() => setShowPicks(!picksOpen)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setShowPicks(!picksOpen); }} style={{ cursor: "pointer", fontSize: "var(--font-size-xs)", marginBottom: 4 }}>
-          {picksOpen ? "▾" : "▸"} {tr("Picks ({n})", { n: def.picks.length })}
-        </div>
-        {picksOpen && def.picks.map((p) => (
+        {ep?.moved > 0 && <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginBottom: 6, color: "var(--color-text-secondary)" }}>{tr("{n} pick(s) moved up to {d} m with the holes' current traces.", { n: ep.moved, d: ep.maxMove.toFixed(1) })}</div>}{/* TASKS.csv #888 */}
+        {shownStatus && !shownStatus.built && <div role="status" title={shownStatus.short ? shownStatus.text : undefined} style={shownStatus.ok ? muted : amber}>{shownStatus.short || shownStatus.text}</div>}{/* shownStatus: #3115 */}
+        {def.picks.length > 0 && <details open={picksOpen} onToggle={(e) => { if (e.currentTarget.open !== picksOpen) setShowPicks(e.currentTarget.open); }}>
+          <summary style={foldHead}>{tr("Picks ({n})", { n: def.picks.length })}</summary>
+          <div style={{ maxHeight: 190, overflowY: "auto", marginTop: 5 }}>
+          {/* TASKS.csv #883 — every pick says where it landed (a click on the terrain or another surface is not a contact); the last one first */}
+        {[def.picks[def.picks.length - 1], ...def.picks.slice(0, -1)].map((p, i) => (
           <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", marginBottom: 2 }}>
             <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {dupHoles.has(p.hole_id) ? "⚠ " : ""}{pickLabel(p)}
+              {dupHoles.has(p.hole_id) ? "⚠ " : ""}{i ? pickLabel(p) : <b>{tr("Last pick: {what}", { what: pickLabel(p) })}</b>}
             </span>
             <button data-btn-own="" onClick={() => update({ picks: def.picks.filter((q) => q.id !== p.id) })} aria-label={tr("Remove this pick")} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: 0 }}><XIcon size={12} /></button>
           </div>
         ))}
-          </>) },
-          { key: "lines", label: tr("Lines"), question: tr("Which lines hold it?"), body: (<>
-        <div title={lineHint} style={{ fontSize: "var(--font-size-xs)", marginBottom: 6, lineHeight: 1.4 }}>
+          </div>
+        </details>}
+        <details open={linesOpen} onToggle={(e) => { if (e.target === e.currentTarget && e.currentTarget.open !== linesOpen) setShowLines(e.currentTarget.open); }}>
+          <summary style={foldHead}>{tr("Lines (section image, geological map)")}</summary>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+        <div title={lineHint} style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>
           {/* TASKS.csv #2057 (review #2013) — 'No section lines yet' beside 'Includes 2 string(s) imported from DXF': the DXF strings are hard lines too, counted apart */}
           {ep.lines ? tr("{lines} section line(s) on {sections} section(s): hard lines, a point every {sp} m.", { lines: ep.lines, sections: ep.sections, sp: Math.round(ep.spacing || LINE_SPACING) })
             : dxfStrings ? tr(dxfStrings === 1 ? "No lines drawn on sections yet; {n} string imported from DXF is a hard line of this surface." : "No lines drawn on sections yet; {n} strings imported from DXF are hard lines of this surface.", { n: dxfStrings })
             : tr("No section lines yet.")}
         </div>
         {/* TASKS.csv #824 — digitize contacts on a section image in the 3D view */}
-        <details open={digOpen} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 6, marginBottom: 6 }}>
-          <summary style={{ fontWeight: 600, marginBottom: 4, cursor: "pointer" }}>{tr("Digitize a section image")}</summary>
+        <details open={digOpen}>
+          <summary style={{ ...foldHead, marginBottom: 6 }}>{tr("Digitize a section image")}</summary>
           {!images.length ? (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Import and georeference a section image (StrixViewer sidebar > Section images) to draw on it.")}</div>
           ) : (<>
@@ -1218,6 +1237,10 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
               style={{ ...pBtn, marginBottom: 4, justifyContent: "center", ...(digDrawing ? { background: "var(--color-accent)", color: "var(--color-text)" } : {}) }}>
               <Pencil size={14} />{" "}{digDrawing ? tr("Drawing — click to stop") : tr("Draw contact lines on it")}
             </button>
+            <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("Lines drawn on a section image snap to logged contacts of holes within this distance. The point stays where the contact was logged, on the hole.")}>
+              {tr("Section images: snap to contacts of holes within")}
+              <NumberInput min="0" step="1" value={imageSnapM} onChange={(n) => setImageSnapM(n)} style={{ ...numInput, width: 52 }} />{" m"}
+            </label>
             {/* TASKS.csv #892 — the keys in one line; what a point snaps to is the tooltip */}
             {digDrawing && <div role="status" title={`${tr("A point within 10 px of one already drawn on this image joins it.")} ${tr("Black dots: logged contacts within 15 m of the section, and hole crossings; a point snaps to them, to drawn lines and to the dashed ground line. Hold Shift for level, vertical or 45°.")}`} style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 4, color: "var(--color-text-secondary)" }}>
               {tr("Click along {name}'s contact on the image.", { name: def.name })} {tr("Enter or double-click: finish the line · Backspace: remove the last point · Esc: stop · Shift: level / vertical / 45°.")}
@@ -1230,22 +1253,11 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
                 <button data-btn-own="" onClick={() => update({ lines: def.lines.filter((x) => x.id !== ln.id) })} aria-label={tr("Remove this line")} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: 0 }}><XIcon size={12} /></button>
               </div>
             ))}
-            {!!(def.lines || []).length && (<>
-              {/* TASKS.csv #828 — line tools */}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, margin: "4px 0" }} role="group" aria-label={tr("Line tools")}>
-                {[["move", "Move points", "Drag a point to move it; Alt + click deletes it (a pick on a hole too)."], ["insert", "Insert point", "Click on a line to add a point there."], ["split", "Split", "Click a point in the middle of a line to cut it in two."], ["join", "Join", "Click the end of one line, then the end of another: they become one line."], ["extend", "Extend", "Click the end of a line, then the line it should reach (another line on the same image, or the ground): it is lengthened, or trimmed, to meet it."]].map(([k, label, hint]) => {
-                  const on = editing && lineTool === k;
-                  return <button data-btn-own="" key={k} title={tr(hint)} aria-pressed={on} onClick={() => { setLineTool(k); pendRef.current = null; setToolHint(tr(hint)); if (digDrawing) { finishLine(); setDigDrawing(false); showHover(null); } setPickFor(null); setEditing(true); }}
-                    style={{ ...pBtn, width: "auto", marginBottom: 0, padding: "3px 7px", ...(on ? { background: "var(--color-accent)", color: "var(--color-text)" } : {}) }}>{tr(label)}</button>;
-                })}
-              </div>
-              {editing && toolHint && <div role="status" style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 4, color: "var(--color-text-secondary)" }}>{toolHint}</div>}
-            </>)}
           </>)}
         </details>
         {/* TASKS.csv #817 — mapped contacts as hard lines, with an optional dip guide */}
-        <details open={mapOpen} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 6, marginBottom: 6 }}>
-          <summary style={{ fontWeight: 600, marginBottom: 4, cursor: "pointer" }}>{tr("From the geological map")}</summary>
+        <details open={mapOpen}>
+          <summary style={{ ...foldHead, marginBottom: 6 }}>{tr("From the geological map")}</summary>
           {!polys.length ? (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Import a geological map (Geological Mapping > Geology map) first.")}</div>
           ) : (<>
@@ -1306,32 +1318,53 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             </>)}
           </>)}
         </details>
+          </div>
+        </details>
           </>) },
-          { key: "unit", label: tr("Unit"), question: tr("Which unit and side?"), body: (<>
-        <div style={row}>
-          <span style={{ width: 34, flexShrink: 0 }}>{tr("Unit")}</span>
-          <select value={curUnit} onChange={(e) => (e.target.value === NEW_UNIT ? newUnit() : assignUnit(e.target.value))} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Unit this surface bounds")}
-            title={tr("The unit this surface bounds.")}>
-            {!allUnits.includes(curUnit) && <option value={curUnit}>{curUnit}</option>}
-            {allUnits.map((u) => <option key={u} value={u}>{u}</option>)}
-            {/* TASKS.csv #1547 (review #1497, Lawyers) — the logged lithology codes too, so 'Add the logged tops' is one choice away (with no
-                Modelling codes yet the picker offered only the surface's own name, the groups and 'New unit...') */}
-            {loggedUnits.some((u) => !allUnits.includes(u)) && <optgroup label={tr("Logged codes")}>{loggedUnits.filter((u) => !allUnits.includes(u)).map((u) => <option key={`log_${u}`} value={u}>{u}</option>)}</optgroup>}
-            <option value={NEW_UNIT}>{tr("New unit…")}</option>
+          def && { key: "shape", label: tr("Shape"), body: (
+        <Pair wrap>
+          <Field label={tr("Extend (m)")} title={tr("Auto: 15 % of the shorter span. Beyond the inputs it is extrapolated.") /* TASKS.csv #870 */}>
+            <NumberInput min={0} step={10} allowEmpty value={def.margin ?? null} placeholder={tr("auto")} onChange={(n) => update({ margin: n })} style={box} aria-label={tr("Extend beyond picks")} />
+          </Field>
+          <Field label={tr("Mesh")}>
+            <select value={def.resolution || 80} onChange={(e) => update({ resolution: Number(e.target.value) })} style={box} aria-label={tr("Mesh detail")}>
+              <option value={40}>{tr("Coarse")}</option><option value={80}>{tr("Standard")}</option><option value={140}>{tr("Fine")}</option>
+            </select>
+          </Field>
+        </Pair>) },
+        ].filter(Boolean)}
+        fineTune={def ? <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="explicit" changes={changed} note={changed.length ? "" : tr("picks, shape, fault, history")}><div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <Head>{tr("Picks")}</Head>
+        <Tick checked={snap} onChange={setSnap} title={tr("A click on a hole snaps to the nearest logged contact within {m} m down-hole; untick to take the exact point clicked.", { m: SNAP_REACH_M })}>{tr("Snap to logged contacts")}</Tick>
+        {(sc.structure || []).length > 0 && (<> {/* TASKS.csv #1002 */}
+          <Tick checked={!!def.downholeGuide?.on} onChange={(on) => update({ downholeGuide: { windowM: 3, reachM: 25, type: "contact", ...(def.downholeGuide || {}), on } })} title={tr("The nearest core reading adds lines along its dip and strike at each hole pick.")}>{tr("Follow core readings")}</Tick>
+          {def.downholeGuide?.on && (<>
+            <Pair wrap>
+              <Field label={tr("Within (m)")} title={tr("Readings within (m down-hole)")}><NumberInput min={0.5} step={0.5} value={def.downholeGuide.windowM ?? 3} onChange={(n) => update({ downholeGuide: { ...def.downholeGuide, windowM: n } })} style={box} aria-label={tr("Readings within (m down-hole)")} /></Field>
+              <Field label={tr("Length (m)")} title={tr("Guide line length (m each way)")}><NumberInput min={5} step={5} value={def.downholeGuide.reachM ?? 25} onChange={(n) => update({ downholeGuide: { ...def.downholeGuide, reachM: n } })} style={box} aria-label={tr("Guide line length (m each way)")} /></Field>
+            </Pair>
+            <Field label={tr("Structure type")}>
+              <select value={def.downholeGuide.type ?? "contact"} onChange={(e) => update({ downholeGuide: { ...def.downholeGuide, type: e.target.value } })} style={box} aria-label={tr("Structure type")}>
+                <option value="contact">{(() => { const c = contactLikeTypes((sc.structure || []).map((r) => r.value)); return c.length ? tr("contacts and bedding ({codes})", { codes: c.join(", ") }) : tr("contacts and bedding (none logged: choose a type)"); })()}</option>
+                <option value="">{tr("any type (fractures and veins too)")}</option>
+                {[...new Set((sc.structure || []).map((r) => String(r.value ?? "")).filter(Boolean))].sort().map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </Field>
+          </>)}
+        </>)}
+        <Head>{tr("Shape")}</Head>
+        <Field label={tr("Built over")} title={tr("Automatic: from the section lines, else the best-fit plane.")}>
+          <select value={def.shape || "legacy"} onChange={(e) => update({ shape: e.target.value })} style={box} aria-label={tr("Shape")}>
+            {!def.shape && <option value="legacy">{tr("As built (best-fit plane)")}</option>}
+            <option value="auto">{tr("Automatic")}</option><option value="map">{tr("Elevation over the map")}</option><option value="plane">{tr("Over its own plane (steep)")}</option><option value="ground">{tr("Follow the terrain")}</option>{/* TASKS.csv #4258 */}
           </select>
-          <select value={def.layer || ""} onChange={(e) => { update({ layer: e.target.value }); setUnitNote(null); }} style={{ ...smallSel, width: 78, flexShrink: 0 }} aria-label={tr("Layer")}
-            title={tr("A letter for each separate layer of the unit.")}>
-            <option value="">{tr("One layer")}</option>
-            {layerOpts.map((l) => <option key={l} value={l}>{tr("Layer {l}", { l })}</option>)}
-          </select>
-        </div>
-        <div style={row} role="radiogroup" aria-label={tr("Contact")}>
-          {[["upper", "Upper contact", "This surface is the top of {unit}: the unit lies below it."], ["lower", "Lower contact", "This surface is the base of {unit}: the unit lies above it."]].map(([k, label, hint]) => {
-            const on = contactOf(def) === k;
-            return <button data-btn-own="" key={k} role="radio" aria-checked={on} title={tr(hint, { unit: layerLabel(def) })} onClick={() => update({ contact: k })}
-              style={{ ...pBtn, flex: 1, marginBottom: 0, justifyContent: "center", padding: "4px 6px", ...(on ? { background: "var(--color-accent)", color: "var(--color-text)" } : {}) }}>{tr(label)}</button>;
-          })}
-        </div>
+        </Field>
+        {def.shape && def.shape !== "legacy" && <div style={muted}>{def.shape === "ground" ? tr("Fits the depth below the ground.") : def.shape === "map" ? tr("Elevation over the map: one height per map point; flat-lying to moderately dipping.") : def.shape === "plane" ? tr("Over its own plane: steep contacts, dykes and faults.") : tr("Automatic: chosen from the lines on sections and the picks.")}</div>}{/* #892 */}
+        <Tick checked={def.extent === "hull"} onChange={(on) => update({ extent: on ? "hull" : "box" })} title={tr("On: the mesh stops at the inputs' outline plus the margin.")}>{tr("Stop at the outline")}</Tick>{/* #2921 */}
+        {/* TASKS.csv #1958 — a point file or a pit survey as it is: a TIN, not a fitted surface */}
+        <Tick checked={!!def.tin} onChange={(on) => update({ tin: on })} title={tr("An unsmoothed TIN through every pick and line vertex; nothing beyond them.")}>{tr("Triangles through the points only")}</Tick>
+        <Tick checked={!!def.cutAtTerrain} disabled={!hasTerrain} onChange={(on) => update({ cutAtTerrain: on })}>{hasTerrain ? tr("Cut at the terrain") : tr("Cut at the terrain (no terrain loaded)")}</Tick>
+        {unitCount > 1 && <Head>{tr("Unit")}</Head>}
         {unitCount > 1 && (
           <div style={{ fontSize: "var(--font-size-xs)", marginBottom: 6, lineHeight: 1.4 }}>
             <div style={{ color: "var(--color-text-muted)" }}>{unitInfo.layers.map((l) => tr("{layer}: {u} upper, {d} lower", { layer: l.layer ? `${curUnit} ${l.layer}` : curUnit, u: l.upper.length, d: l.lower.length })).join(" · ")}</div>
@@ -1343,9 +1376,9 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             {thickNote && <div role="status" style={{ marginTop: 3, color: thickNote.crossing ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{thickNote.text}</div>}
           </div>
         )}
+        <Head><span title={tr("One surface per fault block, trimmed at the fault; nothing is moved.")}>{tr("Fault")}</span></Head>
         {/* TASKS.csv #861 — a fault block: this surface is trimmed at a fault, keeping one side */}
-        <details open={!!def.boundedBy} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 6, marginBottom: 6 }}>
-          <summary style={{ fontWeight: 600, marginBottom: 4, cursor: "pointer" }} title={tr("One surface per fault block, trimmed at the fault; nothing is moved.")}>{tr("Fault block")}</summary>
+        <div>
           <div style={row}>
             <select value={def.boundedBy?.surfaceId || ""} onChange={(e) => update({ boundedBy: e.target.value ? { surfaceId: e.target.value, side: def.boundedBy?.side || 1 } : null })} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Trim at the fault")}>
               <option value="">{tr("Not trimmed at a fault")}</option>
@@ -1366,50 +1399,8 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             </div>
             <button onClick={otherBlock} className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center", padding: "3px 7px" }}>{tr("New surface for the other block")}</button>
           </>)}
-        </details>
-          </>) },
-          { key: "shape", label: tr("Shape"), question: tr("How is it meshed?"), body: (<>
-        <div style={row} title={tr("Auto: 15 % of the shorter span. Beyond the inputs it is extrapolated.") /* TASKS.csv #870 */}>
-          <span style={{ width: 120, flexShrink: 0 }}>{tr("Extend beyond picks")}</span>
-          <NumberInput min={0} step={10} allowEmpty value={def.margin ?? null} placeholder={tr("auto")} onChange={(n) => update({ margin: n })} style={{ ...numInput, width: 64 }} aria-label={tr("Extend beyond picks")} /><span>m</span>
         </div>
-        <label style={{ ...row, cursor: "pointer" }} title={tr("On: the mesh stops at the inputs' outline plus the margin.")}>{/* #2921 */}
-          <input type="checkbox" checked={def.extent === "hull"} onChange={(e) => update({ extent: e.target.checked ? "hull" : "box" })} />{tr("Stop at the inputs' outline (plus the margin)")}
-        </label>
-        <div style={row} title={tr("Automatic: from the section lines, else the best-fit plane.")}>
-          <span style={{ width: 120, flexShrink: 0 }}>{tr("Shape")}</span>
-          <select value={def.shape || "legacy"} onChange={(e) => update({ shape: e.target.value })} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Shape")}>
-            {!def.shape && <option value="legacy">{tr("As built (best-fit plane)")}</option>}
-            <option value="auto">{tr("Automatic")}</option><option value="map">{tr("Elevation over the map")}</option><option value="plane">{tr("Over its own plane (steep)")}</option><option value="ground">{tr("Follow the terrain")}</option>{/* TASKS.csv #4258 */}
-          </select>
-        </div>
-        {def.shape && def.shape !== "legacy" && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-2px 0 6px 126px", lineHeight: 1.35 }}>{def.shape === "ground" ? tr("Fits the depth below the ground.") : def.shape === "map" ? tr("Elevation over the map: one height per map point; flat-lying to moderately dipping.") : def.shape === "plane" ? tr("Over its own plane: steep contacts, dykes and faults.") : tr("Automatic: chosen from the lines on sections and the picks.")}</div>}{/* #892 */}
-        {/* TASKS.csv #1958 — a point file or a pit survey as it is: a TIN, not a fitted surface */}
-        <label style={{ ...row, cursor: "pointer" }} title={tr("An unsmoothed TIN through every pick and line vertex; nothing beyond them.")}>
-          <input type="checkbox" checked={!!def.tin} onChange={(e) => update({ tin: e.target.checked })} />{tr("Triangulate the points as they are (no fit, no extrapolation)")}
-        </label>
-        <div style={row}>
-          <span style={{ width: 120, flexShrink: 0 }}>{tr("Mesh detail")}</span>
-          <select value={def.resolution || 80} onChange={(e) => update({ resolution: Number(e.target.value) })} style={smallSel} aria-label={tr("Mesh detail")}>
-            <option value={40}>{tr("Coarse")}</option><option value={80}>{tr("Standard")}</option><option value={140}>{tr("Fine")}</option>
-          </select>
-        </div>
-        <label style={{ ...row, cursor: hasTerrain ? "pointer" : "default", opacity: hasTerrain ? 1 : 0.5 }}>
-          <input type="checkbox" checked={!!def.cutAtTerrain} disabled={!hasTerrain} onChange={(e) => update({ cutAtTerrain: e.target.checked })} />{hasTerrain ? tr("Cut at the terrain") : tr("Cut at the terrain (no terrain loaded)")}
-        </label>
-          </>) },
-        ] : [{ key: "picks", label: tr("Picks"), question: tr("Which surface?"), body: null }]}
-        fineTune={def ? <MoreFold summary={tr("Fine-tune…")} data-fine-tune="explicit">
-        {(def.log || []).length > 0 && ( // TASKS.csv #878
-          <details style={{ fontSize: "var(--font-size-xs)", marginBottom: 6, color: "var(--color-text-secondary)" }}>
-            <summary style={{ cursor: "pointer" }}>{tr("History ({n} changes)", { n: def.log.length })}</summary>
-            <div style={{ maxHeight: 140, overflowY: "auto", marginTop: 4, lineHeight: 1.4 }}>
-              {[...def.log].reverse().slice(0, 50).map((e, i) => <div key={i}><span style={{ color: "var(--color-text-muted)" }}>{e.at.slice(0, 16).replace("T", " ")}</span> {e.what}</div>)}
-            </div>
-            <button onClick={keepVersion} disabled={!def.surfaceId || !sc.meshes.current[def.surfaceId]} title={tr("Copy this build to the surface list as a frozen version (it does not rebuild); this surface is marked as superseding it.")} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginTop: 4, marginBottom: 0, padding: "2px 6px" }}>{tr("Keep this build as a version")}</button>
-            {keptNote && <div role="status" style={{ marginTop: 3 }}>{keptNote}</div>}
-          </details>
-        )}
+        {(pileTop || pileBase) && <Head>{tr("Order")}</Head>}
         {pileTop && ( // TASKS.csv #2921 — the order from the holes, against the next explicit top up
           <label style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 6, cursor: "pointer" }} title={tr("{k} of {n} holes logging both put {u} above {x}. On: this surface is lowered onto \"{upper}\" wherever it would rise above it. Off: only checked after each build.", { u: pileTop.unit, x: seedUnit, k: pileTop.rel.agree, n: pileTop.rel.of, upper: pileTop.name })}>
             <input type="checkbox" checked={!!def.keepOrder} onChange={(e) => update({ keepOrder: e.target.checked })} style={{ marginTop: 2 }} />
@@ -1427,8 +1418,28 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             )}
             {pileNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginTop: 3, color: pileNote.warn ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{pileNote.text}</div>}
           </div>
+        )}        {(def.log || []).length > 0 && ( // TASKS.csv #878
+          <details style={{ fontSize: "var(--font-size-xs)", marginBottom: 6, color: "var(--color-text-secondary)" }}>
+            <summary style={{ cursor: "pointer" }}>{tr("History ({n} changes)", { n: def.log.length })}</summary>
+            <div style={{ maxHeight: 140, overflowY: "auto", marginTop: 4, lineHeight: 1.4 }}>
+              {[...def.log].reverse().slice(0, 50).map((e, i) => <div key={i}><span style={{ color: "var(--color-text-muted)" }}>{e.at.slice(0, 16).replace("T", " ")}</span> {e.what}</div>)}
+            </div>
+            <button onClick={keepVersion} disabled={!def.surfaceId || !sc.meshes.current[def.surfaceId]} title={tr("Copy this build to the surface list as a frozen version (it does not rebuild); this surface is marked as superseding it.")} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginTop: 4, marginBottom: 0, padding: "2px 6px" }}>{tr("Keep this build as a version")}</button>
+            {keptNote && <div role="status" style={{ marginTop: 3 }}>{keptNote}</div>}
+          </details>
         )}
-        </MoreFold> : null} />
+        </div></AdvancedFold> : null}
+        result={{ key: built ? def.id : null, title: built?.fig ? tr("Built from {n} points", { n: built.fig.n }) : tr("Result"), body: built && (
+          <details data-build-text="">
+            <summary title={tr("The full text of the build")} style={{ cursor: "pointer", listStyle: "none" }}>
+              {built.fig ? <PanelFigures tiles={[
+                [tr("Extrapolated"), num(`${Math.round(built.fig.beyondPct)} %`), tr("beyond the picks"), built.fig.beyondPct >= 50 ? "high" : built.fig.beyondPct >= 25 ? "some" : null],
+                built.fig.looM != null && [tr("Leave-one-out"), num(`${built.fig.looM.toFixed(1)} m`), built.fig.weak ? tr("weak between the picks") : tr("typical miss"), built.fig.weak ? "high" : null, tr("Each input predicted from the others")]]} />
+                : <span style={muted}>{built.short || built.text}</span>}
+              {built.fig?.notes.map((n, i) => <div key={i} style={{ ...amber, marginTop: 6 }}>{n}</div>)}
+            </summary>
+            <div style={{ ...muted, marginTop: 8 }}>{built.text}</div>
+          </details>) }} />
     </div>
   );
 }

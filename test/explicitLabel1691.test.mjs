@@ -26,9 +26,9 @@ test("sectionLinesOf keeps only this surface's contact lines, the same ones expl
   assert.deepEqual(sectionLinesOf(null, sections), []);
 });
 
-test("the picker label adds the section lines to the lines drawn on images", () => {
+test("the Lines chip adds the section lines to the lines drawn on images", () => {
   const c = read("src/components/ExplicitSurfacePanel.jsx");
-  assert.match(c, /const l = \(d\.lines \|\| \[\]\)\.length \+ sectionLinesOf\(d, sections\)\.length;/);
-  assert.match(c, /l === 1 \? "\{p\} picks, \{l\} line" : "\{p\} picks, \{l\} lines"/); // a singular for "1 line"
+  assert.match(c, /const lineCount = def \? \(def\.lines \|\| \[\]\)\.length \+ sectionLinesOf\(def, sections\)\.length : 0;/);
+  assert.match(c, /\[tr\("Lines"\), lineCount, lineHint\]/); // a chip in place of "(5 picks, 0 lines)" in the list (#5779)
   assert.match(read("src/lib/explicitSurface.js"), /const lines = sectionLinesOf\(def, sections\);/);
 });

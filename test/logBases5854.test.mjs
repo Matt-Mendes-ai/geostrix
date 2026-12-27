@@ -32,5 +32,5 @@ test("the picks carry that pair; the panel seeds from the bases and says the hol
   assert.deepEqual([r.picks[1].hole_id, r.picks[1].above, r.picks[1].below], ["H2", "CLAY", "GRAVEL"]);
   const p = readFileSync(new URL("../src/components/ExplicitSurfacePanel.jsx", import.meta.url), "utf8");
   assert.match(p, /seedPicksFromTops\(def\.picks, seedInfo\.bases,/); assert.match(p, /noBase \? tr\("Added \{n\} pick\(s\) at the logged bases of \{unit\}; no base in \{m\} hole\(s\): \{why\}\."/); // the first sentence: the only one the panel shows
-  assert.match(p, /seedInfo\.bases\.some\(\(t\) => !pickedHoles\.has\(t\.hole_id\)\) && <button onClick=\{seedBases\}/);
+  assert.match(p, /seedInfo\.bases\.some\(\(t\) => !pickedHoles\.has\(t\.hole_id\)\) && \[seedBases,/);
 });

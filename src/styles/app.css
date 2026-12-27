@@ -622,6 +622,7 @@ button.sp-group { cursor: pointer; }
 .sp-squares > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 0; border: none; border-radius: 9px; background: var(--color-tile-bg); font: inherit; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text); cursor: pointer; }
 .sp-squares > button:hover:enabled, .sp-squares > button[aria-expanded="true"] { background: color-mix(in srgb, var(--color-tile-icon) 18%, var(--color-bg)); }
 .sp-squares > button:disabled { opacity: 0.45; cursor: default; }
+.sp-squares > button[aria-pressed="true"] { background: var(--color-chosen-bg); box-shadow: inset 0 0 0 2px var(--color-accent); }
 .sp-squares svg, .sp-foot .gs-btn svg { color: var(--color-tile-icon); }
 .sp-squares span { white-space: nowrap; }
 .sp-line, .sp-back { display: flex; align-items: center; width: 100%; min-height: 30px; padding: 5px 4px; border: none; border-radius: 5px; background: none; font: inherit; font-size: var(--font-size-base); color: var(--color-text); text-align: start; cursor: pointer; }
