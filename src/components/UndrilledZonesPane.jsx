@@ -206,8 +206,8 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
             { key: "cover", label: tr("Coverage"), named: true /* Find goes to it (#5217) */, body: (<>
               <CoverPicture label={tr("not covered")} />
               <div style={pair}>
-                <StepBox label={tr("Covered within (m)")} title={tr("A block of the unit counts as covered when a drillhole passes within this distance of it")} min={1} value={coverM} onChange={setCoverM} />
-                <small style={{ ...note, paddingBottom: 3 }} title={siteSpacing > 0 ? (holeSp > 0 && holeSp < 0.9 * siteSpacing ? tr("Drill sites are typically {s} m apart and holes {h} m apart (nearest other hole, in 3D); covered within starts at half the smaller.", { s: Math.round(siteSpacing), h: Math.round(holeSp) }) /* #3820 */ : tr("Drill sites are typically {s} m apart; covered within starts at half that.", { s: Math.round(siteSpacing) })) : undefined}>
+                <StepBox label={tr("Covered within (m)")} min={1} value={coverM} onChange={setCoverM} />
+                <small style={{ ...note, paddingBottom: 3 }} title={siteSpacing > 0 ? (holeSp > 0 && holeSp < 0.9 * siteSpacing ? tr("Starts at half the smaller typical spacing (holes: nearest other hole, in 3D)") /* #3820 */ : tr("Starts at half the typical site spacing")) : undefined}>
                   {tr("of a hole")}.{siteSpacing > 0 && <> {holeSp > 0 ? tr("Holes are {h} m apart, sites {s} m.", { h: Math.round(holeSp), s: Math.round(siteSpacing) }) : tr("Sites are {s} m apart.", { s: Math.round(siteSpacing) })}</>}{/* #2452 */}</small>
               </div>
             </>) },
@@ -225,7 +225,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
             {result.cellM > result.coverM && <div style={{ ...note, ...amber }}>{tr("Type a smaller block size if the box allows: {b} m blocks are coarser than the {c} m coverage distance, so coverage shifts with the grid.", { b: +result.cellM.toFixed(2), c: result.coverM })}</div>}{/* #1568 */}
           </>), after: result && nums && (<>
             {rows.length > 0 && <div className="tl-card">
-              <PlaceRows action={onPlanTo && ((z) => <PlanButton n={z.n} onClick={() => onPlanTo(z.to)} title={tr("Open Planned holes aimed at the zone's point farthest from the drilling: choose a collar, then Solve")} />)} rows={rows.map((z) => {
+              <PlaceRows action={onPlanTo && ((z) => <PlanButton n={z.n} onClick={() => onPlanTo(z.to)} title={tr("The zone's point farthest from the drilling; choose a collar, then Solve")} />)} rows={rows.map((z) => {
                 const at = { x: Math.round(z.at.x).toLocaleString(), y: Math.round(z.at.y).toLocaleString(), z: Math.round(z.at.z).toLocaleString() }, v = part(z.volumeM3);
                 return { n: z.n, figure: v, bar: z.bar, place: tr("E {x} N {y} Elev {z}", at), to: z.at, tip: z.aimed ? tr("{i}. {v}: a hole aims at E {x}, N {y}, elevation {z} (the zone's point farthest from the drilling).", { i: z.n, v, ...at }) /* #2580 — the point handed over, not the centroid */ : tr("{i}. {v} around E {x}, N {y}, elevation {z}", { i: z.n, v, ...at }) };
               })} />

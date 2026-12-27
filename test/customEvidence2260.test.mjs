@@ -28,5 +28,5 @@ test("the pane filters the list and shows the hints on a custom field's card", (
   assert.match(p, /numericLayerFields\(cl\.rows\)\.filter\(\(x\) => !UNCERTAINTY_FIELD\.test\(x\)/);
   assert.match(p, /l\.kind === "numeric" && \/\^custom:\/\.test\(l\.ref \|\| ""\)/);
   assert.match(p, /codeLikeField\(rows, field\)/);
-  assert.match(p, /tr\("A field of a custom layer: check that higher means more favourable here, or choose favourable when low\."\)/);
+  assert.match(p, /tr\("Custom field: check that higher is more favourable, or choose Low"\)/);
 });
