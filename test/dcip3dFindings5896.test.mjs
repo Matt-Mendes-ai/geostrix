@@ -13,6 +13,7 @@ import { buildModelExportZip } from "../src/lib/modelExport.js";
 import { readZipEntries } from "../src/lib/shapefile.js";
 import { compareBlockModels } from "../src/lib/dcipArray.js";
 import { sampleModelOnHoles } from "../src/lib/voxelSample.js";
+import { reciprocalModel } from "../src/lib/reciprocalModel.js";
 import { writtenModel } from "../src/lib/viewer/geomath.js";
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
@@ -146,4 +147,15 @@ test("#5908 what is left out along the holes is counted in blocks: two holes thr
   const r = sampleModelOnHoles({ model: { cells }, collars: [hole("A", -5), hole("B", 5)], survey: [], desurveyMethod: "tangential" });
   assert.deepEqual([r.rows.filter((q) => q.unmeasured).length, r.unmeasured], [4, 2]);
   assert.match(fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), /unmeasured: beyond \} = sampleModelOnHoles\([\s\S]*groundLeftOut\(beyond\)/);
+});
+
+test("#5909 the 1 / x copy takes its colours from the measured blocks, and keeps every block", () => {
+  const m = { ...block(), cells: block().cells.map((c) => (c.unmeasured ? { ...c, value: 90000 } : c)) }, r = reciprocalModel(m);
+  const seen = m.cells.filter((c) => !c.unmeasured).map((c) => 1 / c.value), near = (a, b) => assert.ok(Math.abs(a / b - 1) < 1e-9, `${a} ${b}`);
+  near(r.model.min, Math.min(...seen)); near(r.model.max, Math.max(...seen)); near(r.model.stops[0].value, r.model.min); near(r.model.stops.at(-1).value, r.model.max);
+  near(r.min, 1 / 90000); // what is said of every value is still of every value
+  assert.equal(r.model.cells.length, m.cells.length); assert.equal(r.model.unmeasured, "grey"); assert.ok(!("threshold" in r.model));
+  const plain = { name: "c", property: "Conductivity (S/m)", cells: [{ value: 0.01 }, { value: 0.1 }, { value: 0 }] }, p = reciprocalModel(plain); // any other model as before
+  assert.deepEqual([p.prop, p.dropped, p.model.min, p.model.max, p.model.logScale], ["Resistivity (ohm·m)", 1, 10, 100, true]);
+  assert.equal(reciprocalModel({ cells: [{ value: -1 }] }).model, null);
 });

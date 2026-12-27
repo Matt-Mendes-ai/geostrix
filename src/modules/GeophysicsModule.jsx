@@ -136,6 +136,7 @@ import { surveyMetaFor } from "../lib/surveyLegendDefault.js"; // TASKS.csv #332
 import { sampleSurveyOnHoles } from "../lib/surveyOnHoles.js"; // TASKS.csv #3324
 import { pointDefaultsFor, surveyChecksKey } from "../lib/surveyChecksClient.js"; // TASKS.csv #3883 (#3803) — the Point survey defaults in the worker
 import { defaultModelLegend } from "../lib/modelDefaultStops.js"; // TASKS.csv #2400
+import { reciprocalModel } from "../lib/reciprocalModel.js"; // TASKS.csv #5909
 import { guessVoxelProperty, isLogProperty, propertyRamp, parseGradeLabel } from "../lib/voxelProperty.js"; // TASKS.csv #1786; propertyRamp: #1788; parseGradeLabel: #2667
 import { isRes3dinvText, parseRes3dinvModel, res3dinvTensor, res3dinvIpProperty } from "../lib/res3dinv.js"; // TASKS.csv #4078 — a Res3DInv .inv as block models
 import { UBC_MESH_NAME, isGeosoftControlText } from "../lib/ubcFiles.js"; // TASKS.csv #4078 — a .mesh is a mesh; a Geosoft .con is not a model
@@ -2155,16 +2156,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #1806 — the top of a block model's non-air cells as a terrain (lib/terrainFromModel.js)
   // TASKS.csv #3809 (Scottie Gold) — a conductivity model seen as resistivity (or back): a copy at 1 / x, with its own log colours; blocks at 0 or below are left out
   const reciprocalCopy = (model) => {
-    const toRes = /^Conductivity/.test(model.property || "");
-    const prop = toRes ? "Resistivity (ohm·m)" : "Conductivity (S/m)";
-    const cells = [], dropped = { n: 0 };
-    for (const c of model.cells || []) { const v = Number(c.value); if (Number.isFinite(v) && v > 0) cells.push({ ...c, value: 1 / v }); else dropped.n++; }
-    if (!cells.length) { setVoxelError({ info: false, text: tr("\"{name}\" has no value above 0 to turn into {prop}.", { name: model.name, prop }) }); return; }
-    const { min, max } = cellValueRange(cells), ramp = propertyRamp(prop);
-    const { id: _id, stops: _s, colorMode: _c, logScale: _l, palette: _p, threshold: _t, rangeMax: _r, stretch: _st, ...rest } = model; // the shown band and stretch are in the source's units, not 1 / x
-    const name = tr("{name} as {prop} (1 / x)", { name: model.name, prop: toRes ? tr("resistivity") : tr("conductivity") });
-    addVoxelModel({ ...rest, name, cells, min, max, property: prop, propertyChosen: true, params: { ...(model.params || {}), reciprocalOf: model.name }, ...(isLogProperty(prop, min, max) ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}) });
-    setVoxelError({ info: true, text: tr("Added \"{name}\": every value of \"{from}\" at 1 / x, {min} to {max}.{v}", { name, from: model.name, min: sigFigs(min), max: sigFigs(max), v: dropped.n ? tr(" {n} block(s) at 0 or below have no reciprocal and were left out.", { n: dropped.n.toLocaleString() }) : "" }) });
+    const { prop, dropped, model: made, min, max } = reciprocalModel(model); // #5909
+    if (!made) { setVoxelError({ info: false, text: tr("\"{name}\" has no value above 0 to turn into {prop}.", { name: model.name, prop }) }); return; }
+    const name = tr("{name} as {prop} (1 / x)", { name: model.name, prop: /^Res/.test(prop) ? tr("resistivity") : tr("conductivity") });
+    addVoxelModel({ ...made, name });
+    setVoxelError({ info: true, text: tr("Added \"{name}\": every value of \"{from}\" at 1 / x, {min} to {max}.{v}", { name, from: model.name, min: sigFigs(min), max: sigFigs(max), v: dropped ? tr(" {n} block(s) at 0 or below have no reciprocal and were left out.", { n: dropped.toLocaleString() }) : "" }) });
   };
   // TASKS.csv #3807 — the collars inside the new terrain's footprint, signed: every collar sat below the model's top by a steady offset, which the notice did not say
   const collarsUnderNote = (t) => {
