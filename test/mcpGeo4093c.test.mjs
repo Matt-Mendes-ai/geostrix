@@ -77,7 +77,7 @@ function samplePane({ onClick } = {}) {
   const button = { disabled: false, click() { onClick?.(st); } };
   return { st, button, g: () => ({ ...st, ...api }), doc: { querySelector: (q) => (q === '[data-mcp="sample-grid-run"]' ? button : null) } };
 }
-const sampleRun = (p, a) => sampleGridAction(p.g, a, { sleep, doc: p.doc, runMs: 3000, openStep: (id, k) => (p.st.steps ||= []).push([id, k]) });
+const sampleRun = (p, a) => sampleGridAction(p.g, a, { sleep, doc: p.doc, runMs: 3000 });
 
 test("grid_hole_values (surface): an element of one medium, the pane's own gridding; a refusal in its words; unknown element or medium listed", async () => {
   const p = samplePane({ onClick: (st) => { st.rasters = [{ id: "r_s", name: "Zn (ppm) soil IDW log10 100 m", grid: { nx: 40, ny: 30, dx: 100 } }]; st.done = { rows: [{ label: "Samples", value: "412" }] }; st.lastNote = "Gridded Zn (ppm) from 412 sample(s) (soil) at 100 m cells."; } });
@@ -85,7 +85,6 @@ test("grid_hole_values (surface): an element of one medium, the pane's own gridd
   assert.equal(r.ok, true, r.error);
   assert.deepEqual([r.changed, r.ids, r.source, r.value, r.medium, r.method, r.cells], ["raster", ["r_s"], "surface", "Zn", "soil", "natneigh", "40 x 30"]);
   assert.deepEqual(r.result, { Samples: "412" }); assert.match(r.note, /^Gridded Zn/);
-  assert.deepEqual(p.st.steps, [["geochem-grid", "how"]]);
   assert.deepEqual([p.st.open, p.st.symbol, p.st.medium, p.st.method, p.st.cell, p.st.log, p.st.lastNote === "" || p.st.lastNote.startsWith("Gridded")], [true, "Zn", "soil", "natneigh", "100", false, true]);
   const bad = await sampleRun(samplePane({ onClick: (st) => { st.lastNote = "Too few Zn values to grid (2): at least 3 samples with a value are needed."; } }), { source: "surface", value: "Zn" });
   assert.equal(bad.ok, false); assert.match(bad.error, /^Too few Zn values to grid/);
@@ -180,7 +179,7 @@ test("wiring: each pane carries its hook and the button mark the action presses;
   assert.match(hole, /useMcpHoleGrid\(\(\) => \(\{ collars, open, setOpen, sources, source, setSourceId, setLogChoice, setCodes, stat: st, setStat, setThreshold, setPlaceAtChoice, setDepthAs, method, setMethod, setCell, setBlank, msg, setMsg, rasters, done, busy: false \}\)\);\s+if \(!collars\.length\) return null;/, "the hook runs before the pane's early return");
   assert.match(hole, /"data-mcp": "hole-grid-run"/);
   assert.match(sample, /useMcpSampleGrid\(\(\) => \(\{ surfaceSamples, surfaceElements, open, setOpen, symbol: el\?\.symbol,[^\n]*\}\)\);\s+if \(!surfaceSamples\.length \|\| !surfaceElements\.length\) return null;/);
-  assert.match(sample, /"data-mcp": "sample-grid-run"/); assert.match(sample, /const setNotices = \(fn\) => \{ try \{ const next = typeof fn === "function" \? fn\(\[\]\) : fn;/);
+  assert.match(sample, /data-mcp="sample-grid-run"/); assert.match(sample, /const setNotices = \(fn\) => \{ try \{ const next = typeof fn === "function" \? fn\(\[\]\) : fn;/);
   assert.match(mcd, /useMcpAnomaly\(\(\) => \(\{ source, setSource, setPicked, reset, media, ALL, medium, setMedium, elements, chosen, pool, name, setName, run, write, res, err, busy, validName, top, where, hasAssays: assays\.length > 0, hasSurface: surfaceSamples\.length > 0 \}\)\);/);
   assert.match(read("../src/modules/MapsModule.jsx"), /useModuleAction\(\["mcp-grid-holes"\],[^\n]*requestModuleAction\("mcp-hole-grid-run", p\);/);
   assert.match(read("../src/modules/GeochemModule.jsx"), /useModuleAction\(\["mcp-anomaly-score"\], \(_a, p\) => \{ setMcdOpen\(true\); requestModuleAction\("mcp-mcd-run", p\); \}\);/);

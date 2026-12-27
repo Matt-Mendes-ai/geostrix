@@ -345,7 +345,7 @@ export default [
     cautions: ["Check access before sending the crew."],
     keys: ["Line spacing (m)", "Station spacing (m)", "Strahler orders"],
     summary: "Plans sample sites for the field crew: a soil grid, or stream sediment sample sites found on the terrain (a DEM) from its drainage. Sites are numbered with your QC inserts.",
-    more: "A soil grid's KML shows the lines (stations in a folder that starts hidden); its GPX has the lines as tracks and the stations as waypoints. Numbering sets the prefix and where your QC inserts fall (Every N samples); the Plan step has Show on the map, and exports GPX, KML, CSV and a field sheet to print. GPX and KML are WGS 84, for a handheld GPS or phone.",
+    more: "A soil grid's KML shows the lines (stations in a folder that starts hidden); its GPX has the lines as tracks and the stations as waypoints. Numbering sets the prefix and where your QC inserts fall (Every N samples); beside Show on the map are GPX, KML, CSV and a field sheet to print. GPX and KML are WGS 84, for a handheld GPS or phone.",
     notFor: [],
     fields: [
       { name: "Line spacing (m)", gist: "between lines", what: "The distance between grid lines, with Line azimuth (°) the direction they run.", more: "How to choose: Run the lines across strike. Set it from the width of the anomaly you expect: two or three stations across it." },
@@ -358,9 +358,9 @@ export default [
     howto: { sample: "Edinburgh Park", steps: [
       "File > Open Sample Project > Edinburgh Park, Queensland (23 drillholes, soils, IP, magnetics).",
       "Press Geochem > Analyze > Plan survey, then Soil grid.",
-      "On Area, choose Around all the surface samples (or a cluster, or type the corners), then press Next: grid.",
+      "Under Area, choose Around all the surface samples (or a cluster, or type the corners).",
       "Set Line spacing (m) and Station spacing (m).",
-      "Press Next: numbering, set the prefix and a QC insert, then press Next: plan to read the totals.",
+      "Set the prefix and a QC insert, and read the totals.",
       "Press Show on the map.",
       "Export GPX for the GPS, or the field sheet to print. For stream sites, load a terrain (a DEM) first (Maps > Terrain), then choose Stream sites.",
     ] },

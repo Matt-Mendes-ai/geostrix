@@ -11,7 +11,9 @@ import { f32ToB64, b64ToF32 } from "../lib/inversion.js";
 import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { defaultDrapeElevation } from "../lib/drapeElevation.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
-import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 4
+import AdvancedFold from "./AdvancedFold.jsx";
+import { Field, Figures } from "./toolParts.jsx"; // TASKS.csv #5779
+import { CardHead } from "./GeochemSideCard.jsx";
 import { useMcpSampleGrid } from "./useMcpValueGrid.js"; // TASKS.csv #4093 (batch 5): grid_hole_values (source: surface)
 import { across, acrossFilled, acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 import { errorNotice } from "../lib/notices.js"; // TASKS.csv #5351
@@ -38,8 +40,7 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
   const suggestion = useMemo(() => (open && el ? suggestSampleGrid(samplePoints(surfaceSamples, el.symbol, { medium, log: false }).points) : null), [open, el, surfaceSamples, medium]);
   useMcpSampleGrid(() => ({ surfaceSamples, surfaceElements, open, setOpen, symbol: el?.symbol, setSymbol, medium, setMedium, media, setLogChoice, method, setMethod, setCell, setBlank, busy, rasters, done, lastNote: lastNote.current, clearNote: () => { lastNote.current = ""; } }));
   if (!surfaceSamples.length || !surfaceElements.length) return null;
-  const inp = { width: "100%", boxSizing: "border-box", fontSize: "var(--font-size-sm)", padding: "3px 5px", border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)", color: "var(--color-text)" };
-  const lbl = { display: "flex", flexDirection: "column", gap: 2, flex: 1, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
+  const inp = { width: "100%", height: 30, boxSizing: "border-box", fontSize: "var(--font-size-sm)", padding: "3px 6px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", color: "var(--color-text)" };
   const run = async () => {
     const opts = { medium, log, cellM: cell === "" ? suggestion?.cellM : Number(cell), power, blankM: blank === "" ? suggestion?.blankM : Number(blank), method, tension };
     let res;
@@ -83,47 +84,39 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
       pts: (res.splinePoints ?? 0).toLocaleString(), b: Math.round(res.blockM ?? res.cellM), d: res.damping == null ? tr("none") : String(res.damping), cv: Math.round(res.cvBlockM ?? 5 * (res.blockM ?? res.cellM)), r: Number.isFinite(res.cvScore) ? res.cvScore.toFixed(2) : "–" })]);
     setDone({ key: Date.now(), rows: [ // TASKS.csv #4070 part 4 — the Result step, in numbers (the panel stays open on it)
       { label: tr("Samples"), value: res.points.toLocaleString() },
-      { label: tr("Cells with a value"), value: tr("{valid} of {cells}", { valid: res.valid.toLocaleString(), cells: (grid.nx * grid.ny).toLocaleString() }) },
       { label: tr("Cell size"), value: acrossLabel(tr("{cell} m", { cell: res.cellM })) },
+      { label: tr("Cells with a value"), value: res.valid.toLocaleString() },
+      { label: tr("Cells in the grid"), value: (grid.nx * grid.ny).toLocaleString() },
     ] });
   };
-  // TASKS.csv #4070 part 4 — the gridding form as steps: What (element, medium, log10), How (method, cell, blanking) -> Grid to raster -> the Result in numbers
-  const whatStep = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ display: "flex", gap: 6 }}>
-        <label style={lbl}>{tr("Element")}<select value={el?.symbol} onChange={(e) => { setSymbol(e.target.value); setLogChoice(null); }} style={inp}>{surfaceElements.map((e) => <option key={e.symbol} value={e.symbol}>{`${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})`}</option>)}</select></label>
-        <label style={lbl}>{tr("Medium")}<select value={medium} onChange={(e) => setMedium(e.target.value)} style={inp}><option value="">{tr("All")}</option>{media.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
-      </div>
-      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }} title={tr("Trace elements are lognormal.")}><input type="checkbox" checked={log} onChange={(e) => setLogChoice(e.target.checked)} />{tr("Interpolate log10 of the values")}</label>
-    </div>
-  );
-  const howStep = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <label style={lbl}>{tr("Method")}<select value={method} onChange={(e) => setMethod(e.target.value)} style={inp} aria-label={tr("Gridding method")}
-        title={tr("IDW: bullseyes on lone highs. Minimum curvature: smooth, may overshoot (tension 1 does not). Natural neighbour: no overshoot. Spline (Python engine): smooth fit to block medians, may overshoot.")}>
-        <option value="idw">{tr("IDW")}</option><option value="mincurv">{tr("Minimum curvature")}</option><option value="natneigh">{tr("Natural neighbour")}</option><option value="spline">{tr("Spline (Python engine)")}</option></select></label>
-      <div style={{ display: "flex", gap: 6 }}>
-        <label style={lbl}>{acrossLabel(tr("Cell (m)"))}<NumberInput min="1" allowEmpty value={cell === "" || cell == null ? null : cell} placeholder={suggestion ? String(suggestion.cellM) : ""} onChange={(n) => setCell(n == null ? "" : String(n))} style={inp} /></label>
-        {method === "natneigh" || method === "spline" ? null : method === "mincurv"
-          ? <label style={lbl}>{tr("Tension")}<NumberInput min="0" max="1" step="0.05" value={tension} onChange={(n) => setTension(n)} style={inp} /></label>
-          : <label style={lbl}>{tr("Power")}<NumberInput min="1" max="4" step="0.5" value={power} onChange={(n) => setPower(n)} style={inp} /></label>}
-        <label style={lbl}>{acrossLabel(tr("Blank beyond (m)"))}<NumberInput min="0" allowEmpty value={blank === "" || blank == null ? null : blank} placeholder={suggestion ? String(suggestion.blankM) : ""} onChange={(n) => setBlank(n == null ? "" : String(n))} style={inp} /></label>
-      </div>
-      {suggestion && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }} title={tr("Blank fields use the sample spacing.")}>{acrossLabel(tr("Samples about {s} m apart: {c} m cells, blank beyond {b} m.", { s: Math.round(suggestion.spacingM), c: suggestion.cellM, b: suggestion.blankM }))}</div>}
-      {busy && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{busy}</div>}
-    </div>
-  );
+  // TASKS.csv #5779 (group 6, approved as drawn) — one form in the Surface samples card: element, medium, method and cell in view, the rest under Fine-tune; the last run's numbers stay under the button
+  const own = <span style={{ color: "var(--color-success-fg)" }}> {tr("suggested")}</span>;
+  const pair = (a, b) => <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, alignItems: "end" }}>{a}{b}</div>;
+  const changed = [log !== logByDefault(el?.unit) && "log10", method === "idw" && power !== 2 && tr("Power"), method === "mincurv" && tension !== 0.25 && tr("Tension"), blank !== "" && acrossLabel(tr("Blank beyond (m)"))].filter(Boolean);
+  if (!open || !el) return <div><button type="button" className="gs-btn gs-btn--sm" data-grid-open="" onClick={() => setOpen(true)} aria-expanded={false}>{tr("Grid to raster…")}</button></div>;
   return (
-    <div style={{ marginTop: 8 }}>
-      <button className="gs-btn gs-btn--block gs-btn--sm" style={{ marginBottom: 0 }} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{tr("Grid an element to a raster…")}</button>
-      {open && el && (
-        <div style={{ marginTop: 6, padding: 8, border: "1px solid var(--color-border)", borderRadius: 6 }}>
-          <StepPane id="geochem-grid" helpPage="grid-element" label={tr("Grid to raster")}
-            steps={[{ key: "what", label: tr("What"), body: whatStep }, { key: "how", label: tr("How"), body: howStep }]}
-            action={{ label: busy ? tr("Working…") : tr("Grid to raster"), onClick: run, disabled: !!busy, attrs: { "data-grid-run": "", "data-mcp": "sample-grid-run" } }}
-            result={{ key: done?.key ?? null, body: done ? <StepNumbers rows={done.rows} /> : null }} />
+    <div data-grid-form="" style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--color-border-subtle)", paddingTop: 8 }}>
+      <CardHead title={tr("Grid to raster")} page="grid-element" onClose={() => setOpen(false)}
+        lines={[...(suggestion ? [acrossLabel(tr("Samples about {s} m apart: {c} m cells, blank beyond {b} m.", { s: Math.round(suggestion.spacingM), c: suggestion.cellM, b: suggestion.blankM }))] : [])]} />
+      {pair(
+        <Field label={tr("Element")}><select value={el.symbol} onChange={(e) => { setSymbol(e.target.value); setLogChoice(null); }} style={inp}>{surfaceElements.map((e) => <option key={e.symbol} value={e.symbol}>{`${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})`}</option>)}</select></Field>,
+        <Field label={tr("Medium")}><select value={medium} onChange={(e) => setMedium(e.target.value)} style={inp}><option value="">{tr("All")}</option>{media.map((m) => <option key={m} value={m}>{m}</option>)}</select></Field>)}
+      {pair(
+        <Field label={tr("Method")}><select value={method} onChange={(e) => setMethod(e.target.value)} style={inp} aria-label={tr("Gridding method")}
+          title={tr("IDW: bullseyes on lone highs. Minimum curvature: smooth, may overshoot (tension 1 does not). Natural neighbour: no overshoot. Spline (Python engine): smooth fit to block medians, may overshoot.")}>
+          <option value="idw">{tr("IDW")}</option><option value="mincurv">{tr("Minimum curvature")}</option><option value="natneigh">{tr("Natural neighbour")}</option><option value="spline">{tr("Spline (Python engine)")}</option></select></Field>,
+        <Field label={<span>{acrossLabel(tr("Cell (m)"))}{cell === "" && suggestion && own}</span>}><NumberInput min="1" allowEmpty value={cell === "" ? suggestion?.cellM ?? null : cell} onChange={(n) => setCell(n == null ? "" : String(n))} style={inp} aria-label={acrossLabel(tr("Cell (m)"))} /></Field>)}
+      <AdvancedFold data-fine-tune="grid" changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… (log10, power, blanking)")}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {pair(
+            method === "mincurv" ? <Field label={tr("Tension")}><NumberInput min="0" max="1" step="0.05" value={tension} onChange={(n) => setTension(n)} style={inp} /></Field>
+              : method === "idw" ? <Field label={tr("Power")}><NumberInput min="1" max="4" step="0.5" value={power} onChange={(n) => setPower(n)} style={inp} /></Field> : <span />,
+            <Field label={<span>{acrossLabel(tr("Blank beyond (m)"))}{blank === "" && suggestion && own}</span>}><NumberInput min="0" allowEmpty value={blank === "" ? suggestion?.blankM ?? null : blank} onChange={(n) => setBlank(n == null ? "" : String(n))} style={inp} aria-label={acrossLabel(tr("Blank beyond (m)"))} /></Field>)}
+          <label title={tr("Trace elements are lognormal.")} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={log} onChange={(e) => setLogChoice(e.target.checked)} />{tr("Interpolate log10 of the values")}</label>
         </div>
-      )}
+      </AdvancedFold>
+      <button type="button" className="gs-btn gs-btn--primary" data-grid-run="" data-mcp="sample-grid-run" onClick={run} disabled={!!busy}><span role={busy ? "status" : undefined}>{busy || tr("Grid to raster")}</span></button>
+      {done && <div key={done.key} data-grid-result=""><Figures tiles={done.rows.map((r) => [r.label, r.value])} /></div>}
     </div>
   );
 }

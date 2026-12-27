@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { noMarks } from "./pageText.js"; // TASKS.csv #5857
 
 // TASKS.csv #238 — the last of that row's three keyboard/a11y sub-items: "focus trapping/tab order
 // (cycling Tab within an open modal, returning focus to the trigger element on close) -- a larger,
@@ -40,7 +41,7 @@ function nameDialog(dialog) {
     if (!el.id) el.id = `gs-dialog-title-${++titleSeq}`;
     dialog.setAttribute("aria-labelledby", el.id);
   } else if (first) {
-    dialog.setAttribute("aria-label", first.nodeValue.trim().slice(0, 120));
+    dialog.setAttribute("aria-label", noMarks(first.nodeValue).trim().slice(0, 120));
   }
 }
 function topDialog() {

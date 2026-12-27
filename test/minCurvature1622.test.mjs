@@ -53,6 +53,6 @@ test("gridSamples: method mincurv on log10 values, back in the unit, the IDW bla
 test("the panel offers the method, tension in place of power, and names the raster by method", () => {
   const p = readFileSync(new URL("../src/components/SampleGridPanel.jsx", import.meta.url), "utf8");
   assert.match(p, /<option value="mincurv">\{tr\("Minimum curvature"\)\}<\/option>/);
-  assert.match(p, /method === "mincurv"\s*\? <label style=\{lbl\}>\{tr\("Tension"\)\}/);
+  assert.match(p, /method === "mincurv"\s*\? <Field label=\{tr\("Tension"\)\}>/);
   assert.match(p, /`min\. curvature T\$\{tension\}`/);
 });

@@ -13,6 +13,6 @@ test("any three points fit an affine exactly (zero residuals), so 0.00 says noth
 test("the modal says so, gives RMSE in metres on a metric CRS, and names the result after the file", () => {
   const s = fs.readFileSync("src/components/GeoreferencerModal.jsx", "utf8");
   assert.match(s, /fitResiduals\.length === 3/);
-  assert.match(s, /isMetricProjectedEpsg\(projectEpsg\) \? tr\("Transform fit — RMSE \{rmse\} m\."/);
+  assert.match(s, /fitResiduals\.length > 3 && <span className="ge-stat">RMSE <b>\{isMetricProjectedEpsg\(projectEpsg\) \? `\$\{rmse\.toFixed\(2\)\} m` : tr\("\{rmse\} project units"/);
   assert.match(s, /name: fileStem \? `\$\{fileStem\} \(georeferenced\)` : "Georeferenced scan"/);
 });

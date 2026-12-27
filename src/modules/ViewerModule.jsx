@@ -306,6 +306,7 @@ import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
 import { metresBlock, feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5362; feetHolesNote: #5753
 import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { inputsElsewhere } from "../lib/oldInputs.js"; // TASKS.csv #5401
+import { noMarks } from "../lib/pageText.js"; // TASKS.csv #5857
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 const IdentifyPanel = retryLazy(() => import("../components/IdentifyPanel.jsx"));
 const UnitPolygonPane = retryLazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
@@ -735,7 +736,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     if (!el) return;
     if (!t) { if (el.style.display !== "none") el.style.display = "none"; return; }
     const text = clipTipText(t.text); // #4016 — a long description is cut, not shown in full
-    if (el.textContent !== text) el.textContent = text;
+    if (noMarks(el.textContent) !== text) el.textContent = text;
     el.style.display = "block";
     const w = el.offsetWidth, h = el.offsetHeight; // #1821 — kept inside the window
     const { left, top } = placeTip(t.x, t.y, w, h, innerWidth, innerHeight); el.style.left = `${left}px`; el.style.top = `${top}px`;

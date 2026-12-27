@@ -3,7 +3,7 @@ import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
 import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #488
 import { Upload, Trash2 } from "./icons.js";
-import ImageTiePointCanvas from "./ImageTiePointCanvas.jsx"; // TASKS.csv #4317 — zoom / pan / drag points, as the section georeferencer (#632)
+import ImageTiePointCanvas, { ZoomRow } from "./ImageTiePointCanvas.jsx"; // TASKS.csv #4317 — zoom / pan / drag points, as the section georeferencer (#632)
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { useLeaveGuard } from "../lib/leaveGuard.js"; // TASKS.csv #5397
 import { fitAffine, residuals, georeferenceImage, collarControlXY } from "../lib/georef.js"; // collarControlXY: TASKS.csv #1763
@@ -24,7 +24,6 @@ import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 // georeferenceImage — the same "forward-project corners for a bbox, inverse-sample per pixel" shape
 // reprojectGrid already uses) and handed back via onImport, same shape RasterModule's
 // other importers produce ({name, bbox, dataUrl}).
-const DISPLAY_MAX = 700; // scaled-down on-screen canvas size; control points are still stored/fit at full source resolution
 
 // TASKS.csv #290 (QGIS-specialist review) — the control-point table had no CRS field: typed X/Y were
 // assumed to already be in the project's EPSG. But the real use case for this tool is a SCANNED
@@ -35,7 +34,6 @@ const DISPLAY_MAX = 700; // scaled-down on-screen canvas size; control points ar
 // Low severity by design — a wildly wrong CRS shows up immediately as a terrible RMSE rather than
 // silently — but "immediately visible" isn't the same as "correctable", and it wasn't correctable.
 export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
-  const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
   const [img, setImg] = useState(null); // { bitmap, width, height, dataUrl } | null
   const [points, setPoints] = useState([]); // [{id, px, py, x, y, hole?}]
   const leave = useLeaveGuard(onClose, points.length > 0, { message: () => tr("Close and lose the points you placed?"), name: tr("Georeferencer") }); // TASKS.csv #5397
@@ -44,10 +42,6 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const fileInput = useRef(null);
-
-  const displayScale = img ? Math.min(1, DISPLAY_MAX / Math.max(img.width, img.height)) : 1;
-  const dispW = img ? Math.round(img.width * displayScale) : 0;
-  const dispH = img ? Math.round(img.height * displayScale) : 0;
 
   // TASKS.csv #1628 (review #1497, Lawyers) — the result is named after the file (every scan was 'Georeferenced scan')
   const [fileStem, setFileStem] = useState("");
@@ -144,107 +138,93 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
   };
 
   const outlierWarn = rmse > 0 && fitResiduals.some((r) => r.error > rmse * 3);
-  // TASKS.csv #4073 (Matt: "similar for all pop up windows") — three steps, as the section figure's georeferencing (#4071): 1 Image (load the scan),
-  // 2 Points (their CRS, then click and type), 3 Import (the fit, then the gold Import). The long explanations are in the Help card
+  // TASKS.csv #5779 (group 11, approved as drawn 2026-12-26) — one screen: the picture as large as the window allows, and beside it the points with their error and the RMSE,
+  // which follow each point placed. The pixel of a point is its number's tooltip; the long explanations are in the Help card
   const heading = tr("Georeferencer");
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{heading}</summary>
       <div style={note}>{tr("Load a scanned map or claim sketch (PNG / JPG / TIFF), click points on it, and type the matching real-world coordinates for each.")}</div>
       <div style={{ ...note, marginTop: 6 }}>{holes.length > 0 ? tr("Click on the image to add a point, then pick the collar it shows, or enter its known real-world X/Y here.") : tr("Click on the image to add a point, then enter its known real-world X/Y here.")}</div>
+      <div style={{ ...note, marginTop: 6 }}>{tr("Scroll to zoom, drag to pan, drag a point to move it.")}</div>
       <div style={{ ...note, marginTop: 6 }}>{tr("Points in another CRS are reprojected to the project's CRS before the fit, so the errors are in project units.")}</div>
       <div style={{ ...note, marginTop: 6 }}>{tr("Exact fit: three points always fit this transform exactly, so they cannot show an error. Add a fourth point to check the others.")}</div>
     </details>
   );
-  const steps = [
-    { key: "image", label: tr("Image"), primary: { label: tr("Next: points"), disabled: !img }, hint: img ? "" : tr("Choose an image."), render: () => (<>
+  const screen = () => (
+    <div style={{ flex: "1 1 100%", height: "100%", minWidth: 0, minHeight: 0, display: "flex", gap: 16 }}>{/* the picture stays; the column beside it scrolls */}
       {img ? (
-        <div style={{ border: "1px solid var(--color-border)", alignSelf: "flex-start" }}>
-          <canvas width={dispW} height={dispH} aria-label={tr("The image")} role="img" style={{ display: "block", background: "#ececec" }}
-            ref={(c) => { if (c) { const ctx = c.getContext("2d"); ctx.clearRect(0, 0, dispW, dispH); ctx.drawImage(img.bitmap, 0, 0, dispW, dispH); } }} />
-        </div>
+        <ImageTiePointCanvas image={img} points={points} fill onAdd={addPoint} onMove={(id, px, py) => updatePoint(id, { px, py })}
+          end={<button type="button" className="gs-btn gs-btn--sm" onClick={() => fileInput.current.click()}>{tr("Choose another…")}</button>} />
       ) : (
-        <div style={{ width: DISPLAY_MAX, maxWidth: "100%", height: 400, border: "1px dashed var(--color-border-light)", display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center", color: "var(--color-text-muted)" }}
-          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) loadImage(f); }}>
-          <Upload size={30} />
-          <button type="button" className="gs-btn" onClick={() => fileInput.current.click()}>{tr("Load image (PNG / JPG / TIFF)…")}</button>
+        <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 7 }}>
+          <ZoomRow off />
+          <div style={{ flex: 1, minHeight: 160, border: "1px dashed var(--color-border-light)", borderRadius: 6, display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center", color: "var(--color-text-muted)" }}
+            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) loadImage(f); }}>
+            <Upload size={30} />
+            <button type="button" className="gs-btn" onClick={() => fileInput.current.click()}>{tr("Load image (PNG / JPG / TIFF)…")}</button>
+          </div>
         </div>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {img && <button type="button" className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => fileInput.current.click()}>{tr("Choose another…")}</button>}
-        <input ref={fileInput} type="file" accept=".png,.jpg,.jpeg,.tif,.tiff" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) loadImage(f); e.target.value = ""; }} />
-      </div>
-    </>) },
-    { key: "points", label: tr("Points"), primary: { label: tr("Next: fit"), disabled: !fit }, hint: points.length > 0 && usablePoints.length < 3 ? tr("Need at least 3 points with valid coordinates to fit a transform.") : "", render: () => (<>
-      {img && (
-        <div style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
-          <ImageTiePointCanvas image={img} points={points} maxSize={DISPLAY_MAX} onAdd={addPoint} onMove={(id, px, py) => updatePoint(id, { px, py })} />
-        </div>
-      )}
-      <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
-        {/* TASKS.csv #290 — control-point CRS. Defaults to "same as project", so an existing
-            workflow that types project coordinates behaves exactly as it did before. */}
-        <SourceCrsField
+      <input ref={fileInput} type="file" accept=".png,.jpg,.jpeg,.tif,.tiff" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) loadImage(f); e.target.value = ""; }} />
+      <div style={{ flex: "0 0 clamp(424px, 34vw, 440px)", minWidth: 0, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+        {/* TASKS.csv #290 — control-point CRS. Defaults to "same as project" */}
+        <SourceCrsField near
           label={tr("Control points are in")} value={cpEpsg} onChange={(c) => setCpEpsg(c === "" ? "" : String(c))} mineGrid={mineChoice /* #2684 */}
-          defaultText="Same as project (already project coordinates)"
+          defaultText={projectEpsg ? `${tr("the project's CRS")} · EPSG:${projectEpsg}` : tr("the project's CRS")}
           title={tr("The CRS of the coordinates printed on the scanned map (e.g. WGS 84, BC Albers); they are reprojected to the project's CRS before the fit.")}
         />
         {cpMine && mineChoice?.kind !== "local" && ( /* #2684 */
           <div style={{ fontSize: "var(--font-size-sm)", color: mineChoice?.kind === "tie" ? "var(--color-text-secondary)" : "var(--color-warn-text)" }}>{mineSourceSentence(mineChoice, projectEpsg).trim()}</div>
         )}
-        {/* the coordinates are converted before the fit: said in one line */}
         {needsReproject && !crsError && <div style={note}>{tr("Reprojected EPSG:{cpEpsg} → EPSG:{projectEpsg} before the fit.", { cpEpsg, projectEpsg })}</div>}
         {crsError && <div style={warnBox}>{crsError}</div>}
-        <div style={label}>{tr("Control points ({points})", { points: points.length })}</div>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}>
+          <span className="ge-stat">{tr("Points")} <b>{points.length}</b></span>
+          {fit && fitResiduals.length > 3 && <span className="ge-stat">RMSE <b>{isMetricProjectedEpsg(projectEpsg) ? `${rmse.toFixed(2)} m` : tr("{rmse} project units", { rmse: rmse.toFixed(2) })}</b></span>}
+        </div>
+        {fit && fitResiduals.length === 3 && <div style={note}>{tr("Exact fit: add a fourth point to check the error.")}</div>}{/* #1628 — an affine has 6 unknowns: three points fit it exactly, whatever they are */}
         {points.length === 0 ? (
           <div style={note}>{holes.length > 0 ? tr("Click the image, then pick a collar or type X / Y.") : tr("Click the image, then type X / Y.")}</div>
         ) : (
-          <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
-            <thead><tr><th style={th}>#</th><th style={th}>{tr("Pixel")}</th>{holes.length > 0 && <th style={th}>{tr("Collar")}</th>}<th style={th}>{isGeographicCp ? tr("Longitude") : tr("World X")}</th><th style={th}>{isGeographicCp ? tr("Latitude") : tr("World Y")}</th><th style={th}>{acrossLabel(tr("Error (m)"))}</th><th style={th}></th></tr></thead>
-            <tbody>
-              {points.map((p, i) => {
-                const r = fitResiduals?.find((rr) => rr.id === p.id);
-                return (
-                  <tr key={p.id}>
-                    <td style={td}>{i + 1}</td>
-                    <td style={td}>{p.px}, {p.py}</td>
-                    {holes.length > 0 && ( /* TASKS.csv #1763 — a collar the scan shows fills X / Y (in the control points' CRS) */
-                      <td style={td}><select value={p.hole ?? ""} aria-label={tr("Collar at control point {n}", { n: i + 1 })} style={{ ...numInput, width: 90 }}
-                        onChange={(e) => { const c = holes.find((h) => String(h.hole_id) === e.target.value); const xy = c ? (cpMine ? mineCollarXY(c) : collarControlXY(c, { cpEpsg, projectEpsg, reproject: reprojectXY, geographic: isGeographicCp })) : null; /* mine: #2684 */ updatePoint(p.id, xy ? { hole: e.target.value, ...xy } : { hole: "" }); }}>
-                        <option value="">{tr("(typed)")}</option>
-                        {holes.map((h) => <option key={h.hole_id} value={String(h.hole_id)}>{h.hole_id}</option>)}
-                      </select></td>
-                    )}
-                    <td style={td}><NumberInput allowEmpty value={p.x === "" ? null : p.x} onChange={(v) => updatePoint(p.id, { x: v == null ? "" : String(v), hole: "" })} style={numInput} aria-label={tr("Easting")} /></td>
-                    <td style={td}><NumberInput allowEmpty value={p.y === "" ? null : p.y} onChange={(v) => updatePoint(p.id, { y: v == null ? "" : String(v), hole: "" })} style={numInput} aria-label={tr("Northing")} /></td>
-                    <td style={{ ...td, color: r && r.error > (rmse || 0) * 2 ? "var(--color-danger-alt)" : "var(--color-text)" }}>{r && fitResiduals.length > 3 ? r.error.toFixed(2) : "—" /* #1628 — no error to show with three points */}</td>
-                    <td style={td}><Trash2 aria-label={tr("Remove this control point")} title={tr("Remove this control point")} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={() => removePoint(p.id)} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </>) },
-    { key: "import", label: tr("Fit"), primary: { label: busy ? tr("Georeferencing…") : tr("Import"), onClick: doImport, disabled: !fit || busy }, render: () => (
-      <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
-        {fit && (
-          <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{fitResiduals.length === 3 /* #1628 — an affine has 6 unknowns: three points fit it exactly, whatever they are */
-            ? tr("Exact fit: add a fourth point to check the error.")
-            : isMetricProjectedEpsg(projectEpsg) ? tr("Transform fit — RMSE {rmse} m.", { rmse: rmse.toFixed(2) }) : tr("Transform fit — RMSE {rmse} project units.", { rmse: rmse.toFixed(2) })}
+          <div style={{ overflow: "auto", flex: "0 1 auto", minHeight: 150 }}>
+        <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
+          <thead><tr><th style={th}>#</th>{holes.length > 0 && <th style={th}>{tr("Collar")}</th>}<th style={th}>{isGeographicCp ? tr("Longitude") : tr("World X")}</th><th style={th}>{isGeographicCp ? tr("Latitude") : tr("World Y")}</th><th style={{ ...th, textAlign: "end" }}>{acrossLabel(tr("Error (m)"))}</th><th style={th}></th></tr></thead>
+          <tbody>
+            {points.map((p, i) => {
+              const r = fitResiduals?.find((rr) => rr.id === p.id);
+              return (
+                <tr key={p.id}>
+                  <td style={td} title={`${tr("Pixel")} ${p.px}, ${p.py}`}>{i + 1}</td>
+                  {holes.length > 0 && ( /* TASKS.csv #1763 — a collar the scan shows fills X / Y (in the control points' CRS) */
+                    <td style={td}><select value={p.hole ?? ""} aria-label={tr("Collar at control point {n}", { n: i + 1 })} style={{ ...numInput, width: 92 }}
+                      onChange={(e) => { const c = holes.find((h) => String(h.hole_id) === e.target.value); const xy = c ? (cpMine ? mineCollarXY(c) : collarControlXY(c, { cpEpsg, projectEpsg, reproject: reprojectXY, geographic: isGeographicCp })) : null; /* mine: #2684 */ updatePoint(p.id, xy ? { hole: e.target.value, ...xy } : { hole: "" }); }}>
+                      <option value="">{tr("(typed)")}</option>
+                      {holes.map((h) => <option key={h.hole_id} value={String(h.hole_id)}>{h.hole_id}</option>)}
+                    </select></td>
+                  )}
+                  <td style={td}><NumberInput allowEmpty value={p.x === "" ? null : p.x} onChange={(v) => updatePoint(p.id, { x: v == null ? "" : String(v), hole: "" })} style={numInput} aria-label={tr("Easting")} /></td>
+                  <td style={td}><NumberInput allowEmpty value={p.y === "" ? null : p.y} onChange={(v) => updatePoint(p.id, { y: v == null ? "" : String(v), hole: "" })} style={numInput} aria-label={tr("Northing")} /></td>
+                  <td style={{ ...td, textAlign: "end", fontVariantNumeric: "tabular-nums", color: r && r.error > (rmse || 0) * 2 ? "var(--color-danger-alt)" : "var(--color-text)" }}>{r && fitResiduals.length > 3 ? r.error.toFixed(2) : "—" /* #1628 — no error to show with three points */}</td>
+                  <td style={td}><Trash2 aria-label={tr("Remove this control point")} title={tr("Remove this control point")} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={() => removePoint(p.id)} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
           </div>
         )}
-        {/* a point far off the others stays seen where you import, with what to check */}
+        {/* a point far off the others stays seen, with what to check */}
         {fit && outlierWarn && <div style={warnBox}>{tr("One or more points has a much larger error than the rest — double-check its pixel click and typed coordinates.")}</div>}
-        {crsError && <div style={warnBox}>{crsError}</div>}
       </div>
-    ) },
-  ];
-  return <StepDialog title={heading} onClose={leave} steps={steps} at={at} onAt={setAt} help={help} error={error ? <PaneMsg msg={error} /> : null} width="min(1100px, 96vw)" />;
+    </div>
+  );
+  const hint = !img ? tr("Load an image.") : usablePoints.length < 3 ? tr("Need at least 3 points with valid coordinates to fit a transform.") : "";
+  const steps = [{ key: "points", label: heading, primary: { label: busy ? tr("Georeferencing…") : tr("Import"), onClick: doImport, disabled: !fit || busy }, hint, render: screen }];
+  return <StepDialog title={heading} onClose={leave} steps={steps} at={0} onAt={() => {}} inlineHint help={help} error={error ? <PaneMsg msg={error} /> : null} width="min(1240px, 95vw)" panelStyle={{ height: "min(720px, 90vh)" }} />;
 }
 
-const { label, note, warn: warnBox } = stepDialogStyles;
-const th = { padding: "4px 6px", color: "var(--color-text-secondary)", fontWeight: 500, textAlign: "start", borderBottom: "1px solid var(--color-border)" };
+const { note, warn: warnBox } = stepDialogStyles;
+const th = { position: "sticky", top: 0, background: "var(--color-bg)", zIndex: 1, padding: "4px 6px", color: "var(--color-text-secondary)", fontWeight: 500, textAlign: "start", borderBottom: "1px solid var(--color-border)" };
 const td = { padding: "4px 6px", color: "var(--color-text)" };
 const numInput = { width: 80, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" };

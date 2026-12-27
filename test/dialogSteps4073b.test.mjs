@@ -137,23 +137,23 @@ test("#4073 Public geochemistry: every control of the old dialog is still reacha
     "fetchServiceSamples(", "parseBcRgs(", "parseNgdbPackage(", "parseNure(", "ngsaChoices(", "cdogsCandidates("]), []);
 });
 
-test("#4073 Spectral index: fetch is Imagery, Scene, Index; a file is File, Index; Hyperspectral is one screen with its tab's run as the one primary", async () => {
+test("#4073 #5779 Spectral index: one screen for each source, the scenes beside the index; Hyperspectral with its tab's run as the one primary", async () => {
   const src = read("src/components/SpectralIndexModal.jsx");
   onShell(src, "Spectral index");
-  for (const k of ['key: "imagery"', 'key: "scene"', 'key: "index"', 'key: "file"', 'key: "hyper"', "onClick: search", "onClick: run", "if (list.length) { setSceneId(list[0].id); setStep(1); }", "bare onPrimary={setHyperPrimary}"]) assert.ok(src.includes(k), k);
+  for (const k of ["[{ key: mode, ", 'key: "hyper"', "onClick={search}", "onClick: run", "if (list.length) setSceneId(list[0].id);", "at={0} onAt={() => {}} inlineHint", "bare onPrimary={setHyperPrimary}"]) assert.ok(src.includes(k), k);
   const hy = read("src/components/HyperspectralTab.jsx");
   assert.ok(hy.includes("{!bare && <div") && hy.includes("onPrimary?.({ label: primaryLabel, onClick: () => runRef.current(), disabled: !canRun })"), "bare: no footer of its own; its run handed up");
   const { StoreProvider, M } = await import(withStore("src/components/SpectralIndexModal.jsx", "si.mjs"));
   const s = renderToStaticMarkup(h(StoreProvider, null, h(M, { epsg: 32609, areaOptions: [{ id: "p", label: "The project area", bboxLonLat: [-130.2, 56.4, -130.0, 56.5] }], onImport: () => {}, onClose: () => {} })));
-  assert.equal(count(s, /role="listitem"/g), 3);
+  assert.equal(count(s, /role="listitem"/g), 0);
   assert.equal(count(s, /gs-btn--primary/g), 1);
-  assert.ok(s.includes("Find scenes") && /aria-pressed="true"[^>]*>Fetch imagery</.test(s), "fetch first, the project's area chosen");
+  assert.ok(s.includes("Find scenes") && s.includes("Fetch and make the index") && s.includes("Find the scenes first.") && /aria-pressed="true"[^>]*>Fetch imagery</.test(s), "fetch first, the project's area chosen");
 });
 
 test("#4073 Spectral index: every control of the old dialog is still reachable", () => {
   const src = read("src/components/SpectralIndexModal.jsx");
-  assert.deepEqual(missingFrom(src, ["pickSource(e.target.value)", "setAreaId(", "setDrawing(true)", "setDates((d) => ({ ...d, from:", "setDates((d) => ({ ...d, to:", "setMaxCloud(", "setSceneId(", "setSmoothTir(", "onClick={showColour}",
-    "pickFile(f)", "setDnEnc(", "pickSensor(e.target.value)", "setPresetId(v)", "setCustom(", "setMaskVeg(", "setVegMax(", "setSnowOn(", "setSnowMin(", "setMapping((m)", "<HyperspectralTab", "<BasemapView mode=\"draw\""]), []);
+  assert.deepEqual(missingFrom(src, ["pickSource(e.target.value)", "setAreaId(", "setDrawing(true)", "setDates((d) => ({ ...d, from:", "setDates((d) => ({ ...d, to:", "setMaxCloud(", "setSceneId(", "setSmoothTir(", "onClick: showColour",
+    "pickFile(f)", "setDnEnc(", "pickSensor(e.target.value)", "setPresetId(v)", "setCustom(", "maskLine(maskVeg, setMaskVeg,", "vegMax, setVegMax,", "maskLine(snowOn, setSnowOn,", "snowMin, setSnowMin,", "setMapping((m)", "<HyperspectralTab", "<BasemapView mode=\"draw\""]), []);
 });
 
 test("#4073, #5779 Fence diagram: the holes (pre-selected) beside the panel on one screen; Export SVG the one primary; its own colours on a white sheet", async () => {

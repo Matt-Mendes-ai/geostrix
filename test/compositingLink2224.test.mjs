@@ -41,6 +41,6 @@ test("Compositing remembers; Estimation and the grade shell show the note and ta
   assert.match(mp, /setNumericCompositeLength\(g\.length\); setNumericMinCoverage\(g\.minCoverage\); setNumericCapValue\(g\.cap \?\? NaN\);/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
-    for (const k of ["Composited here from the raw assays, with the same routine as Geochem > Compositing; composites made there are not reused.", "Geochem > Compositing in this session: {len} m, min coverage {cov}%, {cap}{dom}.", "Use these settings", "no cap"]) assert.ok(d[k], `${l}: ${k}`);
+    for (const k of ["Composited here from the raw assays, as Geochem > Compositing does; composites made there are not reused.", "Geochem > Compositing in this session: {len} m, min coverage {cov}%, {cap}{dom}.", "Use these settings", "no cap"]) assert.ok(d[k], `${l}: ${k}`);
   }
 });

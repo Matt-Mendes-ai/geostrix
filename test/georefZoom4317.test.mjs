@@ -23,13 +23,14 @@ test("#4317 fractional source pixels (zoomed ×8) fit under a pixel; a click rou
   assert.ok(Math.max(...rc.map((r) => r.error)) > 2 * m, `whole-sheet clicks: ${rc.map((r) => r.error.toFixed(1)).join(", ")} m`);
 });
 
-test("#4317 the Points step places and drags points on ImageTiePointCanvas; the table, collars and fit stay", () => {
+test("#4317 #5779 one screen places and drags points on ImageTiePointCanvas; the table, collars and fit stay", () => {
   const g = read("GeoreferencerModal.jsx");
-  assert.ok(g.includes('import ImageTiePointCanvas from "./ImageTiePointCanvas.jsx";'));
-  assert.ok(g.includes("<ImageTiePointCanvas image={img} points={points} maxSize={DISPLAY_MAX} onAdd={addPoint} onMove={(id, px, py) => updatePoint(id, { px, py })} />"));
+  assert.ok(g.includes('import ImageTiePointCanvas, { ZoomRow } from "./ImageTiePointCanvas.jsx";'));
+  assert.ok(g.includes("<ImageTiePointCanvas image={img} points={points} fill onAdd={addPoint} onMove={(id, px, py) => updatePoint(id, { px, py })}"));
   assert.ok(g.includes("const addPoint = (px, py) => setPoints((p) => [...p, { id: `cp_${Date.now()}_${p.length}`, px, py, x: \"\", y: \"\" }]);"));
   assert.ok(!/onCanvasClick|\/ displayScale\)/.test(g), "the old rounded click is gone");
   for (const k of ["collarControlXY(c,", "residuals(fit, usablePoints)", "r.error.toFixed(2)", "fitAffine(usablePoints)"]) assert.ok(g.includes(k), k);
   const c = read("ImageTiePointCanvas.jsx");
+  assert.match(c, /const fit = fill \? Math\.min\(1, [^\n]*image\.width, [^\n]*image\.height\) : Math\.min\(1, maxSize \//, "never larger than its own pixels; the section image keeps its size");
   assert.ok(c.includes("ctx.drawImage(image.bitmap, ox, oy, W / s, H / s, 0, 0, W, H);") || c.includes("drawImage(src.bitmap"), "only the visible part is drawn");
 });

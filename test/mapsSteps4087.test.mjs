@@ -59,25 +59,30 @@ test("#4087 the raster panel renders with the store: the Import step with its go
   assert.match(html, /No grid to filter yet\./);
 });
 
-test("#4087 the Survey planner: Area, Grid / Streams, Numbering, Plan; Show on the map is the gold primary; every setting and file kept", async () => {
+test("#4087, #5779 the Survey planner is one screen: Area, Grid / Streams, Numbering and QC inserts as rows, the plan's counts under them; Show on the map is the gold primary; every setting and file kept", async () => {
   const src = read("src/components/SurveyPlannerPanel.jsx");
   assert.ok(src.includes('from "./StepDialog.jsx"') && src.includes("<StepDialog "), "on the shared StepDialog");
   assert.ok(!src.includes("useFocusTrap") && !src.includes("useEscapeKey") && !src.includes("gs-btn--primary"), "the shell's parts live in StepDialog");
   assert.ok(src.includes("help={help}") && src.includes("<details open>"), "the explanations are in the Help card");
-  for (const k of ['key: "area"', 'key: "spacing"', 'key: "numbers"', 'key: "plan"']) assert.ok(src.includes(k), k);
+  for (const k of ['row("area"', 'row("grid"', 'row("streams"', 'row("numbers"', 'row("qc"', 'data-planner-plan=""']) assert.ok(src.includes(k), k);
+  assert.ok(src.includes("at={0} onAt={() => {}}") && src.includes("inlineHint"), "one screen");
   assert.ok(src.includes('primary: { label: tr("Show on the map"), onClick: draw, disabled: !plan?.sites.length }'));
   assert.deepEqual(missingFrom(src, [
     '"Soil grid"', '"Stream sites"', "pickArea(", "West (E)", "South (N)", "East (E)", "North (N)", // Area
     "Line azimuth (°)", "Line spacing (m)", "Station spacing (m)", "Survey date (declination)", "Stagger alternate lines", "Serpentine numbering",
     "Strahler orders", "Catchment from (km²)", "to (km²)", // Grid / Streams
-    "Sample number prefix", "First number", 'tr("Digits")', "Samples a day (crew)", "QC inserts", "+ add an insert", "Remove this insert", // Numbering
-    'save("gpx"', 'save("kml"', 'save("csv"', 'save("html"', "Field sheet (print)", 'openHelp("survey-planner")', // Plan, Help
+    'tr("Prefix")', "First number", 'tr("Digits")', "Samples a day (crew)", "QC inserts", "+ add an insert", "Remove this insert", // Numbering
+    'save("gpx"', 'save("kml"', 'save("csv"', 'save("html"', 'tr("Field sheet")', "GPX, KML: WGS 84", 'tr("Sites")', 'tr("Line-km")', 'tr("Field days")', "Stopped at 50,000 stations: widen the spacing.", 'openHelp("survey-planner")', // Plan, Help
   ]), []);
   const { StoreProvider, M } = await import(withStore("src/components/SurveyPlannerPanel.jsx", "planner.mjs"));
   const html = renderToStaticMarkup(h(StoreProvider, null, h(M, { onClose: () => {} })));
-  assert.match(html, /aria-label="Survey planner" data-step-dialog="[^"]*" data-step="area"/);
+  assert.match(html, /aria-label="Survey planner" data-step-dialog="[^"]*" data-step="plan"/);
   assert.match(html, /Soil grid/); assert.match(html, /Stream sites/);
-  assert.match(html, /Next: grid/);
+  assert.match(html, /role="group" aria-label="Plan"/);
+  assert.doesNotMatch(html, /role="list"/, "no step bar");
+  assert.match(html, /data-line-bearing=""/, "the bearing is always in view");
+  assert.match(html, /<button[^>]*gs-btn--primary[^>]*disabled=""[^>]*>Show on the map</, "nothing to show before an area is chosen");
+  assert.match(html, />Choose an area\.</);
 });
 
 test("#4087 Trends: its intro (the Trend helper already says it) and the per-model 'Used by' table behind folds, every model still listed", () => {

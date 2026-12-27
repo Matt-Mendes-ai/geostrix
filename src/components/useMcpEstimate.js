@@ -8,10 +8,11 @@
 import { useRef } from "react";
 import { useModuleAction } from "../lib/menuRequests.js";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { noMarks } from "../lib/pageText.js"; // TASKS.csv #5857
 
 const fail = (error) => ({ ok: false, error });
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+const clean = (s) => noMarks(s).replace(/\s+/g, " ").trim();
 const SKIP = "button, input, select, details, svg, canvas, table, textarea";
 // the result panel's lines as shown: each child's text, line by line as drawn (innerText; textContent ran 'Data support' and '19,266 interpolated' together),
 // without the controls (the name box, Add, Grade-tonnage) and without the estimate check's own block (its swath plots and figures: the dialog shows them)

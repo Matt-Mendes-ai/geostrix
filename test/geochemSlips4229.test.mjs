@@ -35,8 +35,10 @@ test("(5) the plan map draws the class, counts it in the key and the legend rows
   assert.match(s, /planClassOf\(a, surfaceSamples, symbol, isBelowDetection\)/);
   assert.match(s, /below detection \(\$\{counts\.get\(pc\.bdlK\)\.toLocaleString\("en-US"\)\}\)`, BDL_COLOUR/);
   assert.match(s, /out\.push\(\[`\$\{g\}: below detection`, BDL_COLOUR\]\)/);
-  assert.match(s, /maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto"/, "scaled to fit, not scrolled");
-  assert.match(s, /panel\(\{ width: "min\(1100px, 96vw\)", height: "94vh"/, "a definite height, or the percentage max-height does not resolve");
+  // #5779: the map is drawn at the size it has on screen, with its key beside it in the page
+  assert.match(s, /new ResizeObserver\(\(\) => \{ const w = Math\.floor\(el\.clientWidth\), h = Math\.floor\(el\.clientHeight\)/, "fitted, not scrolled");
+  assert.match(s, /panelStyle=\{\{ height: "90vh" \}\}/, "a definite height, so there is a rest to fill");
+  assert.match(s, /keyRows\.push\(\[tr\("Below detection"\), BDL_COLOUR, counts\.get\(pc\.bdlK\)\]\)/, "and in the key beside the map");
 });
 
 test("(8) a standard's own mean and SD leave out a result more than five times off its median, which stays on the chart, flagged", () => {

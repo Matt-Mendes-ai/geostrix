@@ -193,6 +193,7 @@ body { position: relative; } /* its overflow: clip is in the body rule below */
    inheriting rtl would flip every text-anchor (a label anchored "start" at a box edge would hang outside it). */
 /* TASKS.csv #5773 — a canvas on the page too: text drawn at its left edge ran off it (the Maps northing labels). */
 [dir="rtl"] svg, [dir="rtl"] canvas { direction: ltr; }
+[dir="rtl"] input[inputmode="decimal"], [dir="rtl"] input[type="number"] { direction: ltr; text-align: right; } /* #5857: "-60" read "60-" */
 body {
   font-family: 'Exo 2', system-ui, sans-serif;
   background: var(--color-bg);
@@ -340,7 +341,7 @@ input, select { font-family: inherit; }
 .ge-ribbon-btn:disabled, .ge-ribbon-btn.is-disabled { opacity: 0.4; cursor: default; } /* .is-disabled: #566, focusable */
 .ge-ribbon-btn:disabled:hover, .ge-ribbon-btn.is-disabled:hover { background: transparent; border-color: transparent; }
 /* TASKS.csv #1297 — one focus ring for every control (ribbon buttons, tabs, sidebar selects and inputs had three), one disabled look where no style sets its own */
-button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, .gs-symbol-pick:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+button:focus-visible, .gs-pick-row:has(input:focus-visible), select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, .gs-symbol-pick:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0.55; cursor: default; }
 /* TASKS.csv #4069 — the button roles. .gs-btn alone is the SECONDARY (white, outlined); add one role class for another. A size / layout class beside it: --sm (dense panels),
    --block (a full-width sidebar row, what pBtn was), --icon (a square outlined icon button). The focus ring is the blue one above, on every role. */
@@ -492,6 +493,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .ge-main { flex: 1; position: relative; min-width: 0; }
  /* the whole X-Y plot and its axis title in view */
 .ge-stat { border: 1px solid var(--color-border); border-radius: 999px; padding: 3px 10px; } /* #5706: a number above a plot */
+.gs-pick-row:has(input:focus-visible) { outline-offset: -2px; } /* #5779: a table row picked with a hidden radio */
 
 /* status bar */
 .ge-status {

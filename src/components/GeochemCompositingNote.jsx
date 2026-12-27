@@ -17,7 +17,7 @@ export default function GeochemCompositingNote({ symbol, length, minCoverage, ca
   if (button) return use || null;
   return (
     <div style={box}>
-      {tr("Composited here from the raw assays, with the same routine as Geochem > Compositing; composites made there are not reused.")}
+      {tr("Composited here from the raw assays, as Geochem > Compositing does; composites made there are not reused.")}
       {g && <>{" "}{session}{" "}{use || <span>{tr("The same as here.")}</span>}</>}
     </div>
   );

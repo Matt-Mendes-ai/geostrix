@@ -4,7 +4,7 @@
 // (lib/hyperspectral.js). Only the bands inside the feature's window are decoded.
 import React, { useEffect, useRef, useState } from "react";
 import { Upload } from "./icons.js";
-import { label, sel } from "../lib/modalStyles.js";
+import { sel } from "../lib/modalStyles.js";
 import { buildRasterImport } from "../lib/raster.js";
 import { FEATURES, parseWavelengths, featureBands, readCubeInfo, cubePicker /* #4987 */ } from "../lib/hyperspectral.js";
 import { featureMapsOffThread } from "../lib/hyperspectralMaps.js"; // TASKS.csv #5638
@@ -34,7 +34,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const [minDepth, setMinDepth] = useState("0.02");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
+  const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }, label = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 };
 
   // TASKS.csv #4987 — the file and its wavelengths are set together, from the read of the file picked last (an older read is dropped)
   const pickerRef = useRef(null);
@@ -117,7 +117,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   return (
     <>
       <div>
-        <div style={label}>{tr("1. Hyperspectral GeoTIFF")}</div>
+        <div style={label}>{tr("Hyperspectral GeoTIFF")}</div>
         <button className="gs-btn" onClick={() => fileInput.current.click()}><Upload size={14} /> {file ? tr("Choose another file…") : tr("Choose a file…")}</button>
         <input ref={fileInput} type="file" accept=".tif,.tiff" style={{ display: "none" }} onChange={(e) => { const x = e.target.files?.[0]; if (x) pickFile(x); e.target.value = ""; }} />
         {file && <div style={{ ...small, marginTop: 6 }}>{tr("{name}: {bands} bands, {width} × {height} px.", { name: file.file.name, bands: file.bands, width: file.width.toLocaleString(), height: file.height.toLocaleString() })}</div>}
@@ -125,7 +125,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
       </div>
       {file && (
         <div>
-          <div style={label}>{tr("2. Band wavelengths")}</div>
+          <div style={label}>{tr("Band wavelengths")}</div>
           {wl && <div style={small}>{tr("{n} wavelengths, {lo}-{hi} nm, {source}.", { n: wl.length, lo: Math.round(Math.min(...wl)), hi: Math.round(Math.max(...wl)), source: wlSource })} {!editWl && <button className="gs-btn gs-btn--sm" onClick={() => setEditWl(true)}>{tr("Change")}</button>}</div>}
           {wl && !editWl ? null : (
             <>
@@ -141,8 +141,8 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
         </div>
       )}
       <div>
-        <div style={label}>{file ? tr("3. Feature") : tr("2. Feature")}</div>{/* #1472 — step 2 shows only once a file is loaded */}
-        <select value={mode} onChange={(e) => setMode(e.target.value)} style={{ ...sel, marginBottom: 6 }} aria-label={tr("What to map")}>{/* TASKS.csv #2003 */}
+        <div style={label}>{tr("Feature")}</div>
+        <select value={mode} onChange={(e) => setMode(e.target.value)} style={{ ...sel, marginBottom: 6, marginInlineEnd: 10 }} aria-label={tr("What to map")}>{/* TASKS.csv #2003 */}
           <option value="feature">{tr("An absorption feature (continuum removal)")}</option>
           <option value="match">{tr("A reference spectrum, or anomalies in the cube")}</option>
         </select>

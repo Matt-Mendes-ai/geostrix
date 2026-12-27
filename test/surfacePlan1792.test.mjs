@@ -56,7 +56,10 @@ test("#1792 the scale bar is a round length that fits", () => {
 
 test("#1864 the plan goes to Layout as an image with its real-world width and legend rows; Geochem opens it", () => {
   const c = readFileSync(new URL("../src/components/SurfacePlanMap.jsx", import.meta.url), "utf8");
-  assert.ok(c.includes("addLayoutImage({ label: title, src: cv.toDataURL(\"image/png\"), naturalW: W, naturalH: H, worldWidthAtCaptureM: W * Number(cv.dataset.mPerPx || 0) || null, planMap: true, legendItems: legendItems() })"));
+  // #5779: the picture is drawn for it at 1000 x 750, title and key inside, as Save PNG's is; the map on screen has neither (its key is beside it)
+  assert.ok(c.includes("const W = 1000, H = 750;") && c.includes("cv.width = W; cv.height = H; return { cv, mPerPx: drawPlan(cv.getContext(\"2d\"), W, H, true) };"));
+  assert.ok(c.includes("drawPlan(ctx, box.w, box.h, false);") && c.includes("picture().cv.toBlob("));
+  assert.ok(c.includes("addLayoutImage({ label: title, src: cv.toDataURL(\"image/png\"), naturalW: W, naturalH: H, worldWidthAtCaptureM: W * (mPerPx || 0) || null, planMap: true, legendItems: legendItems() })"));
   const lay = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.ok(lay.includes("planMap: !!img.planMap") && lay.includes('tr("Assign scale bar to this map")'));
   assert.ok(c.includes('anomalyClasses(surfaceSamples, { mode: "element", symbol, scheme: "threshold" }'));

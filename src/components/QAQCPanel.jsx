@@ -9,6 +9,7 @@ import StepDialog from "./StepDialog.jsx";
 import AdvancedFold from "./AdvancedFold.jsx";
 import { Field } from "./toolParts.jsx"; // TASKS.csv #5779
 import DialogHelpCard from "./DialogHelpCard.jsx";
+import ControlChart from "./QAQCControlChart.jsx"; // shared with Surface QA/QC (#5779)
 import { saveFile } from "../lib/desktop.js";
 import { methodPairs, labAssays } from "../lib/qaqc.js"; // TASKS.csv #2629; labAssays: #2354
 import { nameMatchedQc /* #4115 */, classifyQAQCRow, excludedQAQCIds, standardGroups, standardSeries, blankRows, duplicatePairs, duplicateSummary, DUP_RPD_LIMITS, DUP_KIND_LABELS, suggestDetectionLimit, methodDetectionLimits /* #2732 */, methodBlankLimits /* #2772 */, orderForControlChart, DEFAULT_QAQC_PATTERNS } from "../lib/qaqc.js"; import { formatLimit, limitLooksConverted } from "../lib/qaqc.js";
@@ -21,8 +22,6 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #400 — certified val
 // convention, no external CRM certificate database) and its accepted first-pass limitations.
 const TABS = ["standards", "blanks", "duplicates"];
 const CHECK_LABEL = { standards: () => tr("Standards"), blanks: () => tr("Blanks"), duplicates: () => tr("Duplicates"), methods: () => tr("Method pairs"), pxrf: () => tr("pXRF vs lab"), totals: () => tr("Totals") };
-import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
-import { fontSizes } from "../lib/theme.js"; // TASKS.csv #385 — SVG font-size attributes on the type scale
 import { t as tr, fmtNum } from "../lib/i18n.js"; // TASKS.csv #786
 import { gradeUnitLabel, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914 — // TASKS.csv #2192 — g/t for a precious metal stored in ppm (#1680)
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
@@ -200,7 +199,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
               {unsure > 0 && <span className="ge-stat" style={{ color: "var(--color-warn-text)" }}>{tr("{n} can't be judged", { n: unsure })}</span>}
               <span style={{ color: "var(--color-text-muted)" }}>{L.certified ? tr("Limits from the certificate.") : tr("Limits from its own mean: no certificate.")}</span>
             </>)}
-            <ControlChart points={series.points} limits={L} order={ordered.bySampleId ? tr("Sample-id order") : tr("Import order")} />
+            <ControlChart points={series.points.map((p) => ({ ...p, out2: p.outside2sd, out3: p.outside3sd, title: p.q ? `${p.q}${p.bound}` : fmtNum(p.value, { maximumFractionDigits: 4 }) }))} limits={L} order={ordered.bySampleId ? tr("Sample-id order") : tr("Import order")} />
           </>
         )}
       </>
@@ -377,39 +376,6 @@ function CertInputs({ cert, unit, onSave }) {
       <button type="button" disabled={!ok} onClick={() => onSave({ mean: Number(mean), sd: Number(sd) })} className="gs-btn">{tr("Use certificate")}</button>
       {cert && <button type="button" onClick={() => { setMean(""); setSd(""); onSave(null); }} className="gs-btn">{tr("Clear")}</button>}
     </>
-  );
-}
-
-function ControlChart({ points, limits, order }) {
-  const w = 1046, h = 340, padL = 16, padR = 118, padT = 14, padB = 26;
-  const plotW = w - padL - padR, plotH = h - padT - padB;
-  const at = (p) => (p.q ? p.bound : p.value); // a "<x" / ">x" result is drawn at its limit, hollow when it can't be judged
-  const lo = Math.min(limits.lcl3, arrMin(points.map(at))), hi = Math.max(limits.ucl3, arrMax(points.map(at))), room = ((hi - lo) || 1) * 0.08;
-  const vMin = lo - room, vMax = hi + room;
-  const y = (v) => padT + plotH - ((v - vMin) / (vMax - vMin)) * plotH;
-  const x = (i) => points.length > 1 ? padL + 18 + (i / (points.length - 1)) * (plotW - 36) : padL + plotW / 2;
-  const places = Math.max(0, Math.min(6, limits.sd > 0 ? 1 - Math.floor(Math.log10(limits.sd)) : 4)); // the lines' values to the SD's second figure
-  const band = (a, b, fill) => <rect x={padL} y={y(b)} width={plotW} height={Math.max(0, y(a) - y(b))} fill={fill} />;
-  // each line's value at its end; when a stray squeezes them together the outer ones keep theirs only where there is room
-  const gap2 = Math.abs(y(limits.mean) - y(limits.ucl2)), gap3 = Math.abs(y(limits.ucl2) - y(limits.ucl3)), gapM3 = Math.abs(y(limits.mean) - y(limits.ucl3));
-  const show2 = gap2 >= 13 && gap3 >= 13, show3 = gapM3 >= 13;
-  const line = (v, stroke, dash, name, shown) => (
-    <g key={name}><line x1={padL} y1={y(v)} x2={w - padR} y2={y(v)} stroke={stroke} strokeWidth={dash ? 1 : 1.6} strokeDasharray={dash} />
-      {shown && <text x={w - padR + 8} y={y(v) + 4} fontSize={fontSizes.base} fill="#55606e">{name} {fmtNum(v, { maximumFractionDigits: places })}</text>}</g>
-  );
-  return (
-    <svg data-control-chart="" viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={tr("Control chart")} style={{ display: "block", direction: "ltr" }}>
-      {band(limits.lcl3, limits.ucl3, "#fdeceb")}
-      {band(limits.lcl2, limits.ucl2, "#f8ead8")}
-      {line(limits.ucl3, "#d9534f", "3,3", "+3SD", show3)}{line(limits.ucl2, "#e2a63c", "5,3", "+2SD", show2)}{line(limits.mean, "#1e5a9c", undefined, tr("Mean"), true)}{line(limits.lcl2, "#e2a63c", "5,3", "−2SD", show2)}{line(limits.lcl3, "#d9534f", "3,3", "−3SD", show3)}
-      {points.length > 1 && (
-        <polyline fill="none" stroke="#55606e" strokeWidth="1" points={points.map((p) => `${x(p.i)},${y(at(p))}`).join(" ")} />
-      )}
-      {points.map((p) => (
-        <circle key={p.i} cx={x(p.i)} cy={y(at(p))} r={4.5} fill={p.outside3sd ? "#d9534f" : p.outside2sd ? "#e2a63c" : p.unresolved ? "#ffffff" : "#4a9be0"} stroke={p.unresolved ? "#55606e" : "#ffffff"} strokeWidth="1"><title>{p.q ? `${p.q}${p.bound}` : fmtNum(p.value, { maximumFractionDigits: 4 })}</title></circle>
-      ))}
-      <text x={padL + plotW / 2} y={h - 7} fontSize={fontSizes.base} fill="#65717e" textAnchor="middle">{order}</text>
-    </svg>
   );
 }
 

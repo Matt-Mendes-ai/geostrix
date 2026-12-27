@@ -11,7 +11,7 @@ test("the counts: regular intervals, QC rows, assayed and calculated elements", 
 });
 
 test("each part is its own sentence in every dictionary", () => {
-  for (const k of ["{n} intervals + {q} QC samples", "{n} intervals", "{e} elements + {c} calculated", "1 element", "{e} elements"]) {
+  for (const k of ["{n} intervals · QC {q}", "{n} intervals", "{e} elements + {c} calculated", "1 element", "{e} elements"]) {
     assert.ok(g.includes(`tr(${JSON.stringify(k)}`), k);
     for (const lang of ["es", "pt", "fr", "ar"]) {
       const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));

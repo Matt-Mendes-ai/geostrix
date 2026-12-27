@@ -2,7 +2,7 @@
 // the drill-core assays (into Geochem) and the 2024 rock, soil and stream-sediment samples (surface samples). The drillhole CSVs
 // go through the normal import queue like the other samples'. Each part is independent: one failing doesn't stop the other.
 import Papa from "papaparse";
-import { inferUnit, mergeAssayRows, readAssayCell, mergeSurfaceSamples } from "./geochem.js";
+import { inferUnit, mergeAssayRows, readAssayCell, columnDetectionLimit, mergeSurfaceSamples } from "./geochem.js";
 import { alignAssayUnits } from "./sampleWoodjam.js";
 import { t as tr } from "./i18n.js";
 import { zeroMeansMissing } from "./missingElevation.js";
@@ -14,14 +14,14 @@ export const SILVERTIP_SURFACE = [["rocks.csv", "rock chip"], ["soils.csv", "soi
 // <El>_ppm | <El>_pct columns -> [{ symbol, header, unit, checked }]
 // TASKS.csv #1389 (review #1352) — B, Hg, Pd and Pt are blank in every Silvertip assay row; an element with no value anywhere is
 // left out of the list, so it is not offered in every Geochem tool
-const withValues = (elements, rows) => elements.filter((e) => rows.some((r) => r.values?.[e.symbol] != null));
-const elementsOf = (fields) => fields.map((h) => { const m = /^([A-Z][a-z]?)_(ppm|pct)$/.exec(h); return m ? { symbol: m[1], header: h, unit: inferUnit(h, m[1]), checked: true } : null; }).filter(Boolean);
+const withValues = (elements, rows) => elements.filter((e) => rows.some((r) => r.values?.[e.symbol] != null)).map(({ dl, ...e }) => e);
+const elementsOf = (fields, data) => fields.map((h) => { const m = /^([A-Z][a-z]?)_(ppm|pct)$/.exec(h); return m ? { symbol: m[1], header: h, unit: inferUnit(h, m[1]), checked: true, dl: columnDetectionLimit(data.map((r) => r[h])) /* TASKS.csv #5851 */ } : null; }).filter(Boolean);
 
 // values as the Geochem importer reads them (#333): a negative number is the lab's below-detection code, <= -99 not assayed
 function valuesOf(r, elements) {
   const values = {}, bdl = [], qualifiers = {};
   for (const e of elements) {
-    const c = readAssayCell(r[e.header]);
+    const c = readAssayCell(r[e.header], "bdl", 0, e.dl);
     if (c.kind === "neg_bdl" || c.qualifier === "<") bdl.push(e.symbol);
     const q = c.kind === "neg_bdl" ? "<" : c.qualifier;
     if (q && Number.isFinite(c.value)) qualifiers[e.symbol] = q; // #5479 — the drill rows keep '<' and '>'
@@ -33,7 +33,7 @@ function valuesOf(r, elements) {
 // assays.csv (hole_id, from, to, sample_id, <El>_ppm | <El>_pct ...) -> Geochem rows + element list
 export function silvertipAssays(text, srcFile = "assays.csv") {
   const t = Papa.parse(text, { header: true, skipEmptyLines: true, dynamicTyping: false });
-  const elements = elementsOf(t.meta.fields);
+  const elements = elementsOf(t.meta.fields, t.data);
   const rows = [];
   for (const r of t.data) {
     const from = Number(r.from), to = Number(r.to), hole = String(r.hole_id || "").trim();
@@ -47,7 +47,7 @@ export function silvertipAssays(text, srcFile = "assays.csv") {
 // rocks / soils / streams .csv (sample_id, x, y, z, medium, <El>_...) -> surface samples + element list
 export function silvertipSurface(text, medium) {
   const t = Papa.parse(text, { header: true, skipEmptyLines: true, dynamicTyping: false });
-  const elements = elementsOf(t.meta.fields);
+  const elements = elementsOf(t.meta.fields, t.data);
   const samples = [];
   for (const r of t.data) {
     const x = Number(r.x), y = Number(r.y), zs = String(r.z ?? "").trim(), z = zs === "" ? null : Number(zs);

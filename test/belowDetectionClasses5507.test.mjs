@@ -146,5 +146,5 @@ test("the plan map draws below detection in a row of its own, so its lowest clas
     assert.deepEqual(plan.labels.slice(1), a.classes.slice(1).map((c) => c.label));
   }
   const src = readFileSync(new URL("../src/components/SurfacePlanMap.jsx", import.meta.url), "utf8");
-  assert.equal((src.match(/pc\.labels\[k\]/g) || []).length, 2, "both legends of the map");
+  assert.equal((src.match(/pc\.labels\[k\]/g) || []).length, 3, "the saved picture's key, the Layout's legend rows and the key beside the map (#5779)");
 });

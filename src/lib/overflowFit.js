@@ -3,6 +3,8 @@
 // part that decides, kept free of the DOM so a test can run it at any width (test/ribbonOverflow4074.test.mjs); Ribbon.jsx and App.jsx
 // give it the measuring and the hiding.
 
+import { noMarks } from "./pageText.js"; // TASKS.csv #5857
+
 // Which group gives up a tool next: the widest one that still shows two or more (a group keeps at least one tool beside its More button).
 // groups: [{ width, visible }]; returns an index, or -1 when no group can give up another.
 export function pickOverflowGroup(groups) {
@@ -88,5 +90,5 @@ export function trimSeparators(container) {
 // in the groups' slots (Draw section adds its Buffer controls without a label of their own). Only the slots' own children: a popover opening
 // inside a tool's cell must not fit again, or its button could move into More under it. The band too: a tab shown again draws a new one, unfitted.
 // No widths here: reading them on every render forced a layout of the whole page (#2173).
-export const ribbonFitKey = (el, mode, textSize) => `${mode}|${textSize}|${el.querySelectorAll(".ge-ribbon-slot > *").length}|${[...el.querySelectorAll(".ge-ribbon-label")].map((x) => x.textContent).join("|")}`;
+export const ribbonFitKey = (el, mode, textSize) => `${mode}|${textSize}|${el.querySelectorAll(".ge-ribbon-slot > *").length}|${[...el.querySelectorAll(".ge-ribbon-label")].map((x) => noMarks(x.textContent)).join("|")}`;
 export const ribbonNeedsFit = (fitted, el, key) => !fitted || fitted.el !== el || fitted.key !== key;
