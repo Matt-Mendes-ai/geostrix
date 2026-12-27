@@ -40,6 +40,7 @@ export default function SurfaceGeologyProjection({ mapLayers, surfaceStructures,
     return extractMapContacts(layer, layer.styleField, { tolerance, spacing: 5 });
   }, [layer?.id, layer?.features, layer?.styleField, tolerance]);
   const contacts = contactsResult?.contacts || [];
+  const tooLarge = contactsResult?.tooLarge || null; // TASKS.csv #5886 — the search was not started
   const contact = contacts.find((c) => c.key === contactKey) || contacts[0] || null;
   const labelFor = (v) => layer?.categories?.find((c) => c.value === v)?.label || (v == null ? "(no value)" : v);
 
@@ -53,6 +54,7 @@ export default function SurfaceGeologyProjection({ mapLayers, surfaceStructures,
     depth: Number(depth) || 300, manualDip: Number(manualDip), manualDipDir: Number(manualDipDir), tolerance: Number(tolerance) || 2,
   });
   const constraintOn = !!mapConstraint && mapConstraint.layerId === layer?.id && mapConstraint.contactKey === contact?.key;
+  const held = !!tooLarge && !!mapConstraint && mapConstraint.layerId === layer?.id; // #5886 — still set, as it was before the refused tolerance: it can be taken off
   // While this contact is the active implicit-model constraint, keep it in step with the controls — a
   // ticked box that silently kept the measurement types/radius from when it was ticked would be a trap.
   useEffect(() => {
@@ -74,13 +76,14 @@ export default function SurfaceGeologyProjection({ mapLayers, surfaceStructures,
             {polygonLayers.map((l) => <option key={l.id} value={l.id}>{tr("{name} (by {styleField})", { name: l.name, styleField: l.styleField })}</option>)}
           </select>
           <select value={contact?.key || ""} onChange={(e) => setContactKey(e.target.value)} style={sel} disabled={!contacts.length}>
-            {!contacts.length && <option value="">{tr("No contacts found between different units")}</option>}
+            {!contacts.length && <option value="">{tooLarge ? "–" : tr("No contacts found between different units")}</option>}
             {contacts.map((c) => (
               <option key={c.key} value={c.key}>{labelFor(c.units[0])} | {labelFor(c.units[1])} — {c.lengthM >= 1000 ? `${(c.lengthM / 1000).toFixed(1)} km` : `${Math.round(c.lengthM)} m`}</option>
             ))}
           </select>
-          <div style={row} title={tr("How close two units' boundaries must be to count as touching. Hand-digitized maps rarely share vertices exactly.")}>{tr("Snap tolerance")}{" "}<NumberInput min={0.1} step={0.5} value={tolerance} onChange={(v) => setTolerance(String(v))} style={num} /> m
+          <div style={row} title={tr("How close two units' boundaries must be to count as touching.")}>{tr("Snap tolerance")}{" "}<NumberInput min={0.1} step={0.5} value={tolerance} onChange={setTolerance /* #5886 — the number: as text it was joined to a coordinate, and the window ran out of memory */} style={num} /> m
           </div>
+          {tooLarge && <div role="status" style={{ ...small, color: "var(--color-warn-text)", marginBottom: 6 }}>{tooLarge === "map" ? tr("Map too large: check its coordinates.") : tr("Tolerance too large for this map.")}</div>}
 
           <div style={{ ...small, marginBottom: 4 }}>{tr("Dip from outcrop measurements of type:")}</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6 }}>
@@ -95,11 +98,11 @@ export default function SurfaceGeologyProjection({ mapLayers, surfaceStructures,
             })}
             {!allRows.length && <span style={small}>{tr("No outcrop measurements: the typed dip is used.")}</span>}
           </div>
-          <div style={row}>{tr("Search radius")}{" "}<NumberInput min={10} step={50} value={radius} onChange={(v) => setRadius(String(v))} style={num} /> m
+          <div style={row}>{tr("Search radius")}{" "}<NumberInput min={10} step={50} value={radius} onChange={setRadius} style={num} /> m
           </div>
-          <div style={row} title={tr("Used wherever no chosen measurement lies within the search radius")}>{tr("Otherwise dip")}{" "}<NumberInput min={10} max={90} value={manualDip} onChange={(v) => setManualDip(String(v))} style={{ ...num, width: 46 }} />{tr("° toward")}{" "}<NumberInput min={0} max={359} value={manualDipDir} onChange={(v) => setManualDipDir(String(v))} style={{ ...num, width: 52 }} />°
+          <div style={row} title={tr("Used wherever no chosen measurement lies within the search radius")}>{tr("Otherwise dip")}{" "}<NumberInput min={10} max={90} value={manualDip} onChange={setManualDip} style={{ ...num, width: 46 }} />{tr("° toward")}{" "}<NumberInput min={0} max={359} value={manualDipDir} onChange={setManualDipDir} style={{ ...num, width: 52 }} />°
           </div>
-          <div style={row}>{tr("Depth below surface")}{" "}<NumberInput min={10} step={50} value={depth} onChange={(v) => setDepth(String(v))} style={num} /> m
+          <div style={row}>{tr("Depth below surface")}{" "}<NumberInput min={10} step={50} value={depth} onChange={setDepth} style={num} /> m
           </div>
           <button
             onClick={() => onProject(settings(), contact, layer, chosenRows)}
@@ -107,11 +110,11 @@ export default function SurfaceGeologyProjection({ mapLayers, surfaceStructures,
             className="gs-btn gs-btn--block" style={{ marginBottom: 6, opacity: contact && terrain && !busy ? 1 : 0.5, cursor: contact && terrain && !busy ? "pointer" : "default" }}
             title={terrain ? tr("Build a surface by sweeping this contact down-dip") : tr("Needs a terrain surface to drape the contact trace on (Maps → Terrain)")}
           ><ArrowDownToLine size={14} />{" "}{tr("Project contact to depth")}</button>
-          <label style={{ ...row, cursor: contact && terrain ? "pointer" : "default", opacity: contact && terrain ? 1 : 0.5 }}
-            title={tr("Adds this contact's draped trace as interface points and the chosen nearby measurements as orientations to the next Implicit surface run (one unit)")}>
-            <input type="checkbox" checked={constraintOn} disabled={!contact || !terrain}
+          <label style={{ ...row, cursor: (contact && terrain) || held ? "pointer" : "default", opacity: (contact && terrain) || held ? 1 : 0.5 }}
+            title={tr("Adds this contact and the chosen nearby measurements to the next Implicit surface run (one unit)")}>
+            <input type="checkbox" checked={constraintOn || held} disabled={(!contact || !terrain) && !held}
               onChange={(e) => setMapConstraint(e.target.checked ? settings() : null)} />{tr("Use this contact in the next implicit model run")}</label>
-          {mapConstraint && !constraintOn && (
+          {mapConstraint && !constraintOn && !held && (
             <div style={{ ...small, marginBottom: 6 }}>{tr("A different mapped contact ({v}) is currently set for the implicit model.", { v: mapConstraint.units?.map(labelFor).join(" | ") })}</div>
           )}
           {!terrain && <div style={{ ...small, marginBottom: 8 }}>{tr("Load a terrain first.")}</div>}

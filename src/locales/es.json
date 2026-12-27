@@ -4612,7 +4612,7 @@
   "Project surface geology": "Proyectar geología de superficie",
   "{name} (by {styleField})": "{name} (por {styleField})",
   "No contacts found between different units": "No se encontraron contactos entre unidades distintas",
-  "How close two units' boundaries must be to count as touching. Hand-digitized maps rarely share vertices exactly.": "Qué tan cerca deben estar los límites de dos unidades para contar como en contacto. Los mapas digitalizados a mano rara vez comparten vértices exactamente.",
+  "How close two units' boundaries must be to count as touching.": "Qué tan cerca deben estar los límites de dos unidades para contar como en contacto.",
   "Snap tolerance": "Tolerancia de ajuste",
   "Dip from outcrop measurements of type:": "Manteo desde mediciones de afloramiento del tipo:",
   "Search radius": "Radio de búsqueda",
@@ -9005,7 +9005,7 @@
   "Search ellipsoid: excluded {v} of {points} \"{unitName}\" point(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "Elipsoide de búsqueda: se excluyeron {v} de {points} punto(s) de \"{unitName}\" con menos de {minSamples} vecino(s) dentro del elipsoide.",
   "Search ellipsoid: excluded {v} of {preSearchCount} structure orientation(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "Elipsoide de búsqueda: se excluyeron {v} de {preSearchCount} orientación(es) estructural(es) con menos de {minSamples} vecino(s) dentro del elipsoide.",
   "Search ellipsoid: excluded {v} of {preEllipsoid} \"{structType}\" pick(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "Elipsoide de búsqueda: se excluyeron {v} de {preEllipsoid} medición(es) \"{structType}\" con menos de {minSamples} vecino(s) dentro del elipsoide.",
-  "Adds this contact's draped trace as interface points and the chosen nearby measurements as orientations to the next Implicit surface run (one unit)": "Agrega la traza colgada de este contacto como puntos de interfaz y las mediciones cercanas elegidas como orientaciones a la próxima corrida de Superficie implícita (una unidad)",
+  "Adds this contact and the chosen nearby measurements to the next Implicit surface run (one unit)": "Agrega este contacto y las mediciones cercanas elegidas a la próxima corrida de Superficie implícita (una unidad)",
   "It needs a pit shell: run Pit shell first. Its price, costs, density and slope are the series' inputs.": "Necesita una envolvente de rajo: ejecute primero Envolvente de rajo. Su precio, costos, densidad y talud son las entradas de la serie.",
   "Pit shell whose inputs the series takes": "Envolvente de rajo cuyas entradas toma la serie",
   "It needs a pit shell: run Pit shell first.": "Necesita una envolvente de rajo: ejecute primero Envolvente de rajo.",
@@ -18228,5 +18228,7 @@
   "Pads": "Plataformas",
   "{k} of {n}": "{k} de {n}",
   "Unknown": "Desconocido",
-  "Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC.": "Orientación de la exploración, no una estimación de recursos: ninguna cifra aquí es un Recurso Mineral según NI 43-101 o JORC."
+  "Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC.": "Orientación de la exploración, no una estimación de recursos: ninguna cifra aquí es un Recurso Mineral según NI 43-101 o JORC.",
+  "Map too large: check its coordinates.": "Mapa demasiado grande: revise sus coordenadas.",
+  "Tolerance too large for this map.": "Tolerancia demasiado grande para este mapa."
 }

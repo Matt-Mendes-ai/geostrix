@@ -4612,7 +4612,7 @@
   "Project surface geology": "إسقاط الجيولوجيا السطحية",
   "{name} (by {styleField})": "{name} (حسب {styleField})",
   "No contacts found between different units": "لا تماسات بين وحدات مختلفة",
-  "How close two units' boundaries must be to count as touching. Hand-digitized maps rarely share vertices exactly.": "مدى قرب حدود وحدتين لتُعدّا متلامستين. نادرًا ما تتشارك الخرائط المرقمنة يدويًا رؤوسها تمامًا.",
+  "How close two units' boundaries must be to count as touching.": "مدى قرب حدود وحدتين لتُعدّا متلامستين.",
   "Snap tolerance": "تسامح الالتصاق",
   "Dip from outcrop measurements of type:": "الميل من قياسات المنكشف من نوع:",
   "Search radius": "نصف قطر البحث",
@@ -9005,7 +9005,7 @@
   "Search ellipsoid: excluded {v} of {points} \"{unitName}\" point(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "إهليلج البحث: استُبعدت {v} من {points} نقطة \"{unitName}\" لها أقل من {minSamples} جار داخل الإهليلج.",
   "Search ellipsoid: excluded {v} of {preSearchCount} structure orientation(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "إهليلج البحث: استُبعد {v} من {preSearchCount} اتجاه بنيوي له أقل من {minSamples} جار داخل الإهليلج.",
   "Search ellipsoid: excluded {v} of {preEllipsoid} \"{structType}\" pick(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "إهليلج البحث: استُبعد {v} من {preEllipsoid} قياس \"{structType}\" له أقل من {minSamples} جار داخل الإهليلج.",
-  "Adds this contact's draped trace as interface points and the chosen nearby measurements as orientations to the next Implicit surface run (one unit)": "يضيف مسار هذا التماس المغطى كنقاط واجهة والقياسات القريبة المختارة كاتجاهات إلى تشغيل السطح الضمني التالي (وحدة واحدة)",
+  "Adds this contact and the chosen nearby measurements to the next Implicit surface run (one unit)": "يضيف هذا التماس والقياسات القريبة المختارة إلى تشغيل السطح الضمني التالي (وحدة واحدة)",
   "It needs a pit shell: run Pit shell first. Its price, costs, density and slope are the series' inputs.": "يحتاج إلى غلاف حفرة: شغّل غلاف الحفرة أولاً. سعره وتكاليفه وكثافته وميله هي مدخلات السلسلة.",
   "Pit shell whose inputs the series takes": "غلاف الحفرة الذي تأخذ السلسلة مدخلاته",
   "It needs a pit shell: run Pit shell first.": "يحتاج إلى غلاف حفرة: شغّل غلاف الحفرة أولاً.",
@@ -18228,5 +18228,7 @@
   "Pads": "المنصات",
   "{k} of {n}": "{k} من {n}",
   "Unknown": "المجهول",
-  "Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC.": "استهداف استكشافي، وليس تقديرًا للموارد: لا يُعدّ أي رقم هنا موردًا معدنيًا وفق NI 43-101 أو JORC."
+  "Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC.": "استهداف استكشافي، وليس تقديرًا للموارد: لا يُعدّ أي رقم هنا موردًا معدنيًا وفق NI 43-101 أو JORC.",
+  "Map too large: check its coordinates.": "الخريطة كبيرة جدًا: تحقق من إحداثياتها.",
+  "Tolerance too large for this map.": "التسامح كبير جدًا لهذه الخريطة."
 }

@@ -31,7 +31,7 @@ test("Section correlation: the three tools are the steps (Fence, Intervals, Map 
   for (const k of ['key: "fence"', 'key: "intervals"', 'key: "contacts"']) assert.ok(b.includes(k), k);
   assert.deepEqual(missing(b, ["setFenceOpen(true)", "mcodesPane(\"correlate\")", "<SurfaceGeologyProjection", "onProject={projectMapContact}", "setMapConstraint={setMapConstraint}", "emptyPaneHint(", "collars.length"]), []);
   const sg = read("../src/components/SurfaceGeologyProjection.jsx");
-  assert.deepEqual(missing(sg, ["onProject(settings()", "setMapConstraint(e.target.checked", "setClasses(", "setRadius(", "setDepth(", "setManualDip(", "setManualDipDir(", "setTolerance(", "setLayerId(", "setContactKey("]), []);
+  assert.deepEqual(missing(sg, ["onProject(settings()", "setMapConstraint(e.target.checked", "setClasses(", "onChange={setRadius}", "onChange={setDepth}", "onChange={setManualDip}", "onChange={setManualDipDir}", "onChange={setTolerance" /* #5886: the numbers themselves */, "setLayerId(", "setContactKey("]), []);
   assert.doesNotMatch(sg, /ge-section-label/, "the step's question names it");
 });
 

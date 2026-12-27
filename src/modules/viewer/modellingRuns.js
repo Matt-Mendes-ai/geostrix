@@ -2090,7 +2090,8 @@ export function createModellingRuns(ctx, mcRef) {
       return out;
     };
     const { extractMapContacts, pointInRings, featureCategoryValue } = await import("../../lib/mapLayers.js");
-    const { contacts } = extractMapContacts(p.layer, p.field);
+    const { contacts, tooLarge } = extractMapContacts(p.layer, p.field);
+    if (tooLarge) { setNotices((q) => [...q, asFailure(notice("Map too large: check its coordinates."))]); return; } // TASKS.csv #5886 — not "no shared contact"
     const rank = new Map(order.map((u, i) => [u, i]));
     const pointsOf = new Map(order.map((u) => [u, []]));
     const mapRelation = p.relation || stackRelation, pinched = new Set(), unpinched = new Set(); // #1030
