@@ -18687,5 +18687,10 @@
   "Outward": "للخارج",
   "Up": "أعلى",
   "Brush (m)": "الفرشاة (م)",
-  "Undo lasts this session only.": "التراجع متاح في هذه الجلسة فقط."
+  "Undo lasts this session only.": "التراجع متاح في هذه الجلسة فقط.",
+  "Group as Mineralization": "تجميع كتمعدن",
+  "Minerals": "المعادن",
+  "Merge with the Mineralization layer": "دمج مع طبقة التمعدن",
+  "Replace the Mineralization layer": "استبدال طبقة التمعدن",
+  "The layers, afterwards": "الطبقات بعد ذلك"
 }

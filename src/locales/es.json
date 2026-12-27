@@ -18687,5 +18687,10 @@
   "Outward": "Hacia afuera",
   "Up": "Hacia arriba",
   "Brush (m)": "Pincel (m)",
-  "Undo lasts this session only.": "Deshacer solo dura esta sesión."
+  "Undo lasts this session only.": "Deshacer solo dura esta sesión.",
+  "Group as Mineralization": "Agrupar como Mineralización",
+  "Minerals": "Minerales",
+  "Merge with the Mineralization layer": "Combinar con la capa de Mineralización",
+  "Replace the Mineralization layer": "Reemplazar la capa de Mineralización",
+  "The layers, afterwards": "Las capas, después"
 }

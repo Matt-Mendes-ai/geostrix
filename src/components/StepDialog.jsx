@@ -75,7 +75,7 @@ export function StepBar({ steps, at, onAt, label, reachAll = false }) {
 // way out when it is not a cancel ("Decide later" on an unset CRS); overlayProps: spread on the overlay (the first-run wizard swallows a file dropped
 // beside its drop area, so the 3D view under it does not import it); a step's primary.attrs: spread on the gold button (data-start-next / data-start-done,
 // which the tests and the Guide find it by, as StepPane's action does, #4070). All optional (TASKS.csv #4073, side 2).
-export default function StepDialog({ asks = false, title, onClose, steps, at, onAt, help = null, error: given = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false, inlineHint = false, cancelLast = false /* #5779: Cancel stands beside the primary, at the end */ }) {
+export default function StepDialog({ asks = false, title, onClose, steps, at, onAt, help = null, error: given = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false, inlineHint = false, cancelLast = false /* #5779: Cancel stands beside the primary, at the end */, fit = false /* #5779 group 17: with inlineHint, the foot's buttons as wide as their words */ }) {
   const error = React.isValidElement(given) ? given.props.msg ?? null : given; // TASKS.csv #5870 — a dialog may hand over its <PaneMsg msg>: its words are read here, else the bar is empty
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [touch] = useTouchedDraft(asks ? title : null); // #5436 — asks: a project switch asks once anything in it was changed
@@ -87,7 +87,7 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
   const reserveHint = steps.some((s) => "hint" in s); // a dialog with a hint keeps its slot, so the dialog does not change height as the hint comes and goes
   // #5779 — inlineHint: the reason Import waits stands in the footer beside it, not on a line above
   const hintEl = step.hint && !step.hintIn && <div id={hintId} role="status" style={S.warn}>{step.hintGo ? <button type="button" data-btn-own="" onClick={step.hintGo} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", textDecoration: "underline", cursor: "pointer" }}>{step.hint}</button> : step.hint}</div>;
-  const cancel = i > 0 || p.onClick === onClose ? null : <button type="button" className="gs-btn" style={cancelLast ? { flexShrink: 0, minWidth: 90, justifyContent: "center" } : inlineHint ? { width: 180 } : { flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>;
+  const cancel = i > 0 || p.onClick === onClose ? null : <button type="button" className="gs-btn" style={cancelLast ? { flexShrink: 0, minWidth: 90, justifyContent: "center" } : fit ? { flexShrink: 0 } : inlineHint ? { width: 180 } : { flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>;
   const go = () => { if (p.onClick) p.onClick(); else onAt(Math.min(steps.length - 1, i + 1)); };
   return (
     <div style={zIndex != null ? { ...overlay, zIndex } : overlay} {...overlayProps}>
@@ -127,7 +127,7 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
           {step.footer}{/* #5779: "⋯" and what stands before the buttons */}
           {step.secondary && <button type="button" className="gs-btn" style={inlineHint ? { flexShrink: 0 } : { flex: 1.5 }} disabled={!!step.secondary.disabled} title={step.secondary.title} onClick={step.secondary.onClick}>{step.secondary.label}</button>}
           {cancelLast && cancel}
-          <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={cancelLast ? { flexShrink: 0, minWidth: 190, justifyContent: "center", gap: 8 } : inlineHint ? { width: 300, maxWidth: "50%" } : { flex: 2 }} disabled={!!p.disabled} aria-describedby={p.disabled && step.hint ? hintId : undefined} title={p.disabled && step.hint ? step.hint : p.title} onClick={go}>{p.label}</button>
+          <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={cancelLast ? { flexShrink: 0, minWidth: 190, justifyContent: "center", gap: 8 } : fit ? { flexShrink: 0 } : inlineHint ? { width: 300, maxWidth: "50%" } : { flex: 2 }} disabled={!!p.disabled} aria-describedby={p.disabled && step.hint ? hintId : undefined} title={p.disabled && step.hint ? step.hint : p.title} onClick={go}>{p.label}</button>
         </div>
       </div>
     </div>

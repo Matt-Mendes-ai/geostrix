@@ -18687,5 +18687,10 @@
   "Outward": "Vers l'extérieur",
   "Up": "Vers le haut",
   "Brush (m)": "Pinceau (m)",
-  "Undo lasts this session only.": "L'annulation ne dure que cette session."
+  "Undo lasts this session only.": "L'annulation ne dure que cette session.",
+  "Group as Mineralization": "Regrouper en Minéralisation",
+  "Minerals": "Minéraux",
+  "Merge with the Mineralization layer": "Fusionner avec la couche de Minéralisation",
+  "Replace the Mineralization layer": "Remplacer la couche de Minéralisation",
+  "The layers, afterwards": "Les couches, ensuite"
 }

@@ -18687,5 +18687,10 @@
   "Outward": "Para fora",
   "Up": "Para cima",
   "Brush (m)": "Pincel (m)",
-  "Undo lasts this session only.": "Desfazer só vale nesta sessão."
+  "Undo lasts this session only.": "Desfazer só vale nesta sessão.",
+  "Group as Mineralization": "Agrupar como Mineralização",
+  "Minerals": "Minerais",
+  "Merge with the Mineralization layer": "Mesclar com a camada de Mineralização",
+  "Replace the Mineralization layer": "Substituir a camada de Mineralização",
+  "The layers, afterwards": "As camadas, depois"
 }
