@@ -12,6 +12,7 @@ import { blockModelToVtk } from "../src/lib/vtkExport.js";
 import { buildModelExportZip } from "../src/lib/modelExport.js";
 import { readZipEntries } from "../src/lib/shapefile.js";
 import { compareBlockModels } from "../src/lib/dcipArray.js";
+import { sampleModelOnHoles } from "../src/lib/voxelSample.js";
 import { writtenModel } from "../src/lib/viewer/geomath.js";
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
@@ -138,4 +139,11 @@ test("#5907 two models made here are compared over the blocks measured in both",
   const r = compareBlockModels(cells(0, 3), cells(1, 2));
   assert.equal(r.n, 120); // three of the five levels are measured in both
   assert.ok(r.rank > 0.999, `${r.rank}`); assert.equal(r.medianB - r.medianA, 1); assert.ok(r.topB.value !== 9999);
+});
+
+test("#5908 what is left out along the holes is counted in blocks: two holes through one block leave out one", () => {
+  const cells = [0, 1, 2].map((k) => ({ x: 0, y: 0, z: -10 - 20 * k, dx: 20, dy: 20, dz: 20, value: k, ...(k ? { unmeasured: true } : {}) })), hole = (id, x) => ({ hole_id: id, x, y: 0, z: 0, azimuth: 0, dip: 90, max_depth: 60 });
+  const r = sampleModelOnHoles({ model: { cells }, collars: [hole("A", -5), hole("B", 5)], survey: [], desurveyMethod: "tangential" });
+  assert.deepEqual([r.rows.filter((q) => q.unmeasured).length, r.unmeasured], [4, 2]);
+  assert.match(fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), /unmeasured: beyond \} = sampleModelOnHoles\([\s\S]*groundLeftOut\(beyond\)/);
 });

@@ -321,11 +321,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setVoxelError({ info: true, text: tr("Evaluating \"{name}\" ({cells} cells) along {holes} hole(s)…", { name: model.name, cells: (model.cells?.length || 0).toLocaleString(), holes: nHoles.toLocaleString() }) });
     await new Promise((r) => setTimeout(r, 30)); // let the line paint before the work holds the window
     const t0 = performance.now();
-    let rows, holes;
-    try { ({ rows, holes } = sampleModelOnHoles({ model, collars, survey, desurveyMethod })); } finally { evaluatingRef.current = false; }
+    let rows, holes, beyond; // beyond: blocks, not intervals (#5908)
+    try { ({ rows, holes, unmeasured: beyond } = sampleModelOnHoles({ model, collars, survey, desurveyMethod })); } finally { evaluatingRef.current = false; }
     // TASKS.csv #5863 — a hole reads measured blocks only, unless the model shows the others in colour; either way the message says so
     let ground = model.unmeasured ? " " + groundCounted(model) : "";
-    const beyond = rows.filter((r) => r.unmeasured).length, onHoles = `On holes: ${model.name}${countedTag(model)}`;
+    const onHoles = `On holes: ${model.name}${countedTag(model)}`;
     if (beyond && model.unmeasured !== "colour") { rows = rows.filter((r) => !r.unmeasured); holes = new Set(rows.map((r) => r.hole_id)).size; ground += " " + groundLeftOut(beyond); }
     const secs = (performance.now() - t0) / 1000;
     if (!rows.length) { setVoxelError({ text: tr("No drillhole passes through \"{name}\".", { name: model.name }) + ground }); return; }
