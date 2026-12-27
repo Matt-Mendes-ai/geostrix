@@ -48,7 +48,7 @@ function Brush({ surface, sculpt, noVolume }) {
       {info ? <div style={{ ...small, display: "flex", alignItems: "center", gap: 6, color: "var(--color-text-secondary)" }} title={noVolume ? `${move} ${under}` : move}><Crosshair size={13} style={{ flexShrink: 0 }} />{ltr(`${num(info.world.x, 1)} E / ${num(info.world.y, 1)} N / ${num(info.world.z, 1)} m`)}</div>
         : <div style={{ ...small, color: "var(--color-text-muted)" }}>{tr("Click the surface in the 3D view.")}</div>}
       <Segmented fill label={tr("Push")} value={sculpt.axis} onChange={sculpt.setAxis} options={[["normal", tr("Outward"), tr("Along the surface normal (outward positive)")], ["vertical", tr("Up"), tr("Vertical / elevation (up positive)")]]} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, alignItems: "end" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(110px, 100%), 1fr))", gap: 8, alignItems: "end" }}>{/* one under the other at 220 px */}
         <StepBox label={tr("Brush (m)")} title={tr("Brush radius (m)")} min={0.1} allowEmpty value={typed(sculpt.radius)} onChange={text(sculpt.setRadius)} />
         <StepBox label={tr("Offset (m)")} min={-Infinity} allowEmpty value={typed(sculpt.offset)} disabled={!info} onChange={text(sculpt.setOffset)} />
       </div>

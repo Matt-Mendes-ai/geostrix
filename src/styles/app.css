@@ -651,7 +651,8 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-program button > i { width: 14px; flex-shrink: 0; font-style: normal; color: var(--color-text-muted); }
 .tl-program button > div { flex: 1; min-width: 0; }
 .tl-program button > b { min-width: 34px; flex-shrink: 0; text-align: end; }
-.tl-program .tl-line { flex-wrap: wrap; row-gap: 0; }
+.tl-program .tl-line, [data-step-pane="alteration"] .tl-line { flex-wrap: wrap; row-gap: 0; }
+[data-step-pane="alteration"] .tl-line > b { margin-inline-start: auto; }
 .tl-program b { font-weight: 600; }
 .tl-why { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 2px 22px; font-size: var(--font-size-xs); line-height: 1.4; color: var(--color-text-secondary); }
 .tl-pics-four .tl-pics { grid-template-columns: 1fr 1fr !important; }
@@ -1166,12 +1167,13 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .mc-line > input[type="color"] { align-self: stretch; width: 9px; height: auto; flex-shrink: 0; padding: 0; border: none; border-radius: 0; background: none; appearance: none; cursor: pointer; }
 .mc-line > input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 .mc-line > input[type="color"]::-webkit-color-swatch { border: none; border-radius: 0; }
-.mc-name { flex: 1; min-width: 0; padding: 4px 0; border: none; background: none; font: inherit; font-size: var(--font-size-sm); color: var(--color-text); text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.mc-name { flex: 1 0 auto; max-width: 56%; min-width: 0; padding: 4px 0; border: none; background: none; font: inherit; font-size: var(--font-size-sm); color: var(--color-text); text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .mc-name > small { font-size: var(--font-size-xs) !important; color: var(--color-text-muted) !important; }
-.mc-line > select { flex: 0 1 auto; max-width: 62%; border: none; background: none; font: inherit; font-size: var(--font-size-sm); color: var(--color-text); text-align: end; cursor: pointer; }
+.mc-line > select { flex: 0 1 auto; min-width: 0; margin-inline-start: auto; border: none; background: none; font: inherit; font-size: var(--font-size-sm); color: var(--color-text); text-align: end; cursor: pointer; }
 .mc-line > select[data-assumed] { color: var(--color-text-muted); }
 .mc-acts { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 6px 7px 15px; }
 [dir="rtl"] .mc-acts { padding: 2px 15px 7px 6px; }
+.mc-acts .gs-btn--icon { padding: 0; } /* the small button's side padding left the arrow 4 px wide */
 .mc-picked { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 8px; background: var(--color-selected-bg); border: 1px solid var(--color-selected-border); border-radius: 6px; font-size: var(--font-size-xs); }
 .mc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: var(--font-size-base); }
 .mc-top > .tl-two { flex: 1; }
@@ -1180,6 +1182,9 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .mc-holes { display: flex; flex-wrap: wrap; gap: 4px; max-height: 120px; overflow-y: auto; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 .mc-holes > .ge-stat { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; }
 
+.al-where { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.al-where > :first-child { flex: 1 1 110px; min-width: 0; }
+.al-where > :last-child { flex: 0 1 var(--end); min-width: 0; }
 /* Lithology groups: a card per group, the open one inside a gold line */
 .lg-group { gap: 8px; padding: 7px 9px; }
 .lg-group[data-open] { box-shadow: 0 0 0 1.5px var(--color-accent); }

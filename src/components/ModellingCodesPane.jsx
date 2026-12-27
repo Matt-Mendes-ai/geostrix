@@ -416,7 +416,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
 
   // TASKS.csv #1340 — a rock unit's body is built here, with its own settings. #1339 — the threshold, not the search, joins bodies.
   const bodyCard = job === "body" && hasBody && (<>
-    <Pair>
+    <Pair wrap>
       <PickBox label={tr("Code")} name={tr("Modelling code of the closed body")} value={bodyCode} onChange={setBodyCode} options={[["", tr("Choose a code…")], ...codes.filter((c) => !c.leftOut).map((c) => [c.name, c.name])]} />
       <PickBox label={tr("Inside at")} name={tr("Threshold of the closed body")} title={tr("How much nearby-sample weight must be in the unit for a point to count as inside. 0.5 stops about halfway to the next interval; lower values join bodies and grow the volume past the logs.")}
         value={String(unitBody.iso)} onChange={(v) => setUnitBody((b) => ({ ...b, iso: Number(v) }))} options={[0.5, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.1].map((v) => [String(v), String(v)])} />

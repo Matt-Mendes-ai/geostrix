@@ -60,12 +60,12 @@ export default function AlterationPane({ panel, altCustomLayers, altPointLayers 
   const what = (<>
     {/* TASKS.csv #4210 — no source with a code: say why, as the neighbouring panes do */}
     {!altSourceCodes.length && !altPointLayers.length && <div style={muted}>{tr("No alteration log yet.")}</div>}
-    {lists ? <Pair><PickBox label={tr("Layer")} name={tr("Alteration layer")} value={altSource.layer} options={LAYERS} onChange={(layer) => { setAltSource({ layer, field: "", min: "" }); setAlterationTarget(""); }} />{code}</Pair> : code}
+    {lists ? <Pair wrap><PickBox label={tr("Layer")} name={tr("Alteration layer")} value={altSource.layer} options={LAYERS} onChange={(layer) => { setAltSource({ layer, field: "", min: "" }); setAlterationTarget(""); }} />{code}</Pair> : code}
     {altPoint && ( /* TASKS.csv #4210 — a reading at or above this value is altered, below it unaltered */
       <Pair><UnitBox label={tr("Altered from")} title={tr("At or above: altered. Below: unaltered.")} allowEmpty={false} value={altPoint.min} onChange={(v) => setAltSource((s) => ({ ...s, min: v == null ? "" : String(v) }))} /></Pair>
     )}
     {(altNumericFields.length > 0 || altVocabFields.length > 0) && (
-      <div style={{ display: "grid", gridTemplateColumns: levels ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr) 64px", gap: 8, alignItems: "end" }}>
+      <div className="al-where" style={{ "--end": levels ? "110px" : "64px" }}>
         <PickBox label={tr("Only where")} name={tr("Intensity field")} title={onlyTip} value={altSource.field} onChange={pickField}
           options={[["", tr("(no filter)")], ...altNumericFields.map((f) => [f, f]), ...altVocabFields.map((v) => [v.field, `${v.field} (${v.levels.map((l) => l.label).join(" / ")})`]) /* #2230 */]} />
         {levels ? <PickBox label="≥" name={tr("At least")} title={onlyTip} value={altSource.min} options={levels} onChange={(min, e) => { const label = e.target.selectedOptions[0]?.text || null; setAltSource((s) => ({ ...s, min, minLabel: label })); }} />
