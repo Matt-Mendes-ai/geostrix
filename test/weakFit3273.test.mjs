@@ -51,7 +51,7 @@ test("wiring: the dialog asks, the Variogram tool sends, semivariances with thei
   assert.match(m, /onClick=\{\(\) => \{ setWeakFitAsk\(null\); setMethod\("idw2"\); setRerun\(\(k\) => k \+ 1\); \}\}/);
   assert.match(m, /onClick=\{\(\) => \{ setWeakFitAsk\(null\); weakFitAccepted\.current = true; setRerun\(\(k\) => k \+ 1\); \}\}/);
   assert.match(m, /useEffect\(\(\) => \{ if \(rerun\) run\(\); \}, \[rerun\]\);/);
-  assert.match(m, /v2: `\$\{fmtSemi\(result\.variogram\.nugget\)\}/);
+  assert.match(m, /v2: `\$\{fmtSemi\(vg\.nugget\)\}/);
   assert.match(m, /tr\("With the trend \\"\{name\}\\", kriging reads distances in its frame/);
   assert.match(m, /tr\("From the Variogram tool: \{how\}\."/);
   const v = src("components/VariogramModal.jsx");

@@ -29,7 +29,7 @@ test("no radius, no cells, no points: nothing said", () => {
 test("wired: the run computes it, the result says it from 5 % of the metal, naming the Vertical reach field", () => {
   const s = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(s, /est\.belowDrilling = belowDrilling\(est\.cells, points, Number\(searchRadius\) \|\| 0\);/);
-  assert.match(s, /result\.belowDrilling\.metalShare >= 0\.05/);
-  assert.match(s, /A Vertical reach under the search radius keeps it near the samples\./);
+  assert.match(s, /const bd = result\.belowDrilling, [\s\S]{0,300}?bd\.metalShare >= 0\.05/);
+  assert.match(s, /\\"Up and down\\" under the search radius keeps it near the samples\./);
   assert.match(s, /tr\("Vertical reach \(m\)"\)/);
 });

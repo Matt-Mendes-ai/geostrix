@@ -10,8 +10,8 @@ test("Estimation: no limit unless chosen (#5613, changing #3706's default on pur
   const e = rd("components/GradeEstimationModal.jsx");
   assert.match(e, /const \[shellId, setShellId\] = useState\(\(\) => keep\("shellId", ""/);
   assert.doesNotMatch(e, /shellAuto|shellDefaultOff|params\.restrictedByDefault/);
-  assert.match(e, /<input type="checkbox" checked=\{gradeLimit\} onChange=\{\(e\) => setShellId\(e\.target\.checked \? gradeShell\.id : ""\)\} \/>/);
-  // ticked and unticked in the mounted dialog: test/shellLimitOff5613.test.mjs and test/shellDefaultLimit5597.test.mjs
+  assert.match(e, /<select value=\{shellId\} onChange=\{\(e\) => setShellId\(e\.target\.value\)\}[^\n]*aria-label=\{tr\("Restrict to a modelled volume"\)\}/);
+  // chosen and not in the mounted dialog: test/shellLimitOff5613.test.mjs and test/shellDefaultLimit5597.test.mjs
   assert.equal((e.match(/const gradeShell = useMemo/g) || []).length, 1, "declared once, before its first use");
   assert.ok(e.indexOf("const gradeShell = useMemo") < e.indexOf("const shellBox = useMemo"));
 });

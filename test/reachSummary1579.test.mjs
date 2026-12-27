@@ -62,6 +62,6 @@ test("wired: the worker, the counting state, the remembered settings, the sample
   assert.ok(/reachSummary\(reachArgsWithSolid\((args|a)\)\)/.test(read("src/lib/blockReach.worker.js"))); // #2422: a restricting solid is clipped first; a: the kept traces put back, #3007
   assert.ok(m.includes("storeEstimateSettings(openedKey, remember.current)") /* #4120: keeps a hand-off sent while open */ && m.includes('const [method, setMethod] = useState(() => keep("method", "idw2"));'));
   assert.ok(m.includes('const [capValue, setCapValue] = useState(() => (sameElement ? keep("capValue", NaN) : NaN));'), "a cap belongs to its element");
-  assert.ok(m.includes("composited={result.params.composited !== false}"));
-  assert.ok(read("src/components/EstimateCheck.jsx").includes('tr("Sample mean (length-weighted, clustered)")'));
+  assert.ok(m.includes("const composited = result?.params?.composited !== false") && m.includes("composited={composited}"));
+  assert.ok(m.includes('composited ? tr("Composites ({unit})", { unit: seen.unit }) : tr("Samples ({unit})", { unit: seen.unit })')); // #5779: the figure's name
 });

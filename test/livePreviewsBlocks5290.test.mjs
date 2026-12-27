@@ -26,7 +26,8 @@ test("A: the plan footprint of a reach mask, aggregated over a column cap; the r
 
 test("wiring (A): the Blocks step's preview, the count's request only, one Preview slot, lazy", () => {
   const m = src("components/GradeEstimationModal.jsx");
-  assert.match(m, /key: "blocks", label: tr\("Blocks"\), primary: \{ label: tr\("Next: run"\) \},\n[^\n]*\n\s*preview: reachState\?\.footprint && bounds \? \{ node: <PreviewPlan[^\n]*stale=\{reachPending\}/);
+  assert.match(m, /: reachState\?\.footprint && \{ raster: \{ \.\.\.reachState\.footprint, mode: "mask" \}, stale: reachPending \};/); // #5779: in the one window, before a run
+  assert.match(m, /<PreviewPlan bounds=\{bounds\} raster=\{plan\.raster\} traces=\{traceBounds\?\.traces\} outline=\{plan\.outline\} stale=\{plan\.stale\}/);
   assert.match(m, /reachClient\.current\.request\(\{ \.\.\.reachArgs, footprint: true \/\* #5290/); // the count's request only, not the cell-fit's
   // one Preview slot for dialogs and panes: tagged Approximate, Cancel only where a job can be stopped
   const dlg = src("components/StepDialog.jsx"), slot = dlg.slice(dlg.indexOf("export function StepPreview"), dlg.indexOf("export const stepDialogStyles"));

@@ -81,7 +81,7 @@ test("the CSV rows and the stats a log run is re-scored with, and the dialog sho
   assert.equal(rows[0].error, rows[0].Au_estimate - rows[0].Au_actual);
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const cvRun = \{ points: estPts, opts: \{ \.\.\.baseOpts,/);
-  assert.match(m, /<GradeEstimationCrossVal run=\{result\.cvRun\}/);
+  assert.match(m, /<GradeEstimationCrossVal [^\n]*run=\{result\.cvRun\} params=/);
   const c = readFileSync(new URL("../src/components/GradeEstimationCrossVal.jsx", import.meta.url), "utf8");
   assert.match(c, /runEstimation\("crossval", run\.points, canRefit && refit \? \{ \.\.\.run\.opts, refitVariogram: true \} : run\.opts/);
 });

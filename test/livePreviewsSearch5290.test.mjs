@@ -84,9 +84,10 @@ test("B: the colour stretch is logarithmic for skewed positive grades, linear ot
 
 test("wiring (B): the Search step's preview runs one dense level in the estimation worker and writes nothing; lazy", () => {
   const m = src("components/GradeEstimationModal.jsx");
-  assert.match(m, /key: "search", label: tr\("Search"\), primary: \{ label: tr\("Next: blocks"\) \},\n\s*preview: searchPreview\.result && bounds \? \{ node: <PreviewPlan[^\n]*onCancel: searchPreview\.cancel \}/);
+  assert.match(m, /plan = gradesShown \? searchPreview\.result && \{ raster: searchPreview\.result\.raster, outline: searchPreview\.result\.outline, stale: searchPreview\.stale \}/); // #5779: 'Show the grades' in place of the blocks
+  assert.match(m, /onClick=\{searchPreview\.cancel\}/); assert.match(m, /tr\("Grades, one level, approximate"\)/);
   // the search preview's job: the estimation worker's dense grid, and nothing written
-  const job = m.slice(m.indexOf("const searchPreview = usePreviewJob("), m.indexOf("}, { enabled: stepAt === 1 });"));
+  const job = m.slice(m.indexOf("const searchPreview = usePreviewJob("), m.indexOf('}, { enabled: planView === "grades" && !result && !running });'));
   assert.match(job, /runEstimation\("dense", onHeights \? onHeights\.points : pts, \{/);
   assert.doesNotMatch(job, /set[A-Z]\w*\(|storeProject|addVoxelModel|setNotices|update[A-Z]\w*\(/);
   for (const f of ["lib/previewJob.js", "lib/usePreviewJob.js", "lib/searchPreview.js"]) {

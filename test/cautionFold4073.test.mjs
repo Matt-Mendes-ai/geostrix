@@ -38,7 +38,7 @@ test("#4073 the component hides itself when empty, reads its own rendered lines,
 });
 
 test("#4073 the Result steps of the grade dialogs use it, none keeps the unlabelled fold", () => {
-  for (const f of ["GradeEstimationModal", "GradeTonnageModal"] /* the Variogram: windowParts' Cautions since #5779 */) {
+  for (const f of ["GradeTonnageModal"] /* the Variogram and Grade estimation: windowParts' Cautions since #5779 */) {
     const s = readSrc(`src/components/${f}.jsx`);
     assert.ok(s.includes("<CautionFold>") && s.includes("</CautionFold>") && s.includes('import CautionFold from "./CautionFold.jsx"'), f);
     assert.ok(!s.includes('<MoreFold summary={tr("Cautions and details")}>'), f);

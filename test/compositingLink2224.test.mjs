@@ -34,7 +34,7 @@ test("Compositing remembers; Estimation and the grade shell show the note and ta
   const cm = readFileSync(new URL("../src/components/CompositingModal.jsx", import.meta.url), "utf8");
   assert.match(cm, /if \(results\.length\) \{[^\n]*\n\s*const s = \{ symbol, length: Number\(length\), minCoverage: Number\(minCoverage\), cap: (capValue === "" \? null : Number\(capValue\)|capStored)[\s\S]*?rememberCompositing\(getProjectToken\?\.\(\), s\);/);
   const ge = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(ge, /\{useComposites && <GeochemCompositingNote symbol=\{symbol\} length=\{compositeLength\} minCoverage=\{minCoverage\} cap=\{capValue\}/);
+  assert.match(ge, /\{useComposites && <div [^\n]*?><GeochemCompositingNote button symbol=\{symbol\} length=\{compositeLength\} minCoverage=\{minCoverage\} cap=\{capValue\}/);
   assert.match(ge, /setCompositeLength\(g\.length\); setMinCoverage\(g\.minCoverage\); setCapValue\(g\.cap \?\? NaN\); setCapAuto\(false\);/);
   const mp = modellingPanesSource();
   assert.match(mp, /\{numericUseComposites && !numSrc && <GeochemCompositingNote symbol=\{sym\} length=\{numericCompositeLength\} minCoverage=\{numericMinCoverage\} cap=\{numericCapValue\}/);

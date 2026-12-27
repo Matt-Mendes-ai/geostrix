@@ -45,5 +45,5 @@ test("the dialog starts from it once, with nothing typed or remembered, and cubi
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const flatStarted = useRef\(!!saved\)/);
   assert.match(m, /if \(searchTouched\.current \|\| cellTyped\.current \|\| Number\(flatReach\) > 0 \|\| Number\(cellHeight\) > 0\) return;\s+setFlatByDefault\(true\); startFlat\(\);/);
-  assert.match(m, /onClick=\{startCubic\}/);
+  assert.match(m, /tr\("Use cubic"\), startCubic, "cubic"/);
 });

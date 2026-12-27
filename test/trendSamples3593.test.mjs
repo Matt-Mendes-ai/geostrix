@@ -49,7 +49,7 @@ test("wiring: 'Set the plane from' offers an element's samples; the panes say 'i
   assert.match(m, /own = !gt && !flatOn;/);
   assert.match(m, /\["tight", tr\("Tight"\), tr\("Follows the composites closely, in a sphere around each"\)/);
   const e = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(e, /\{!modelTrend && !planeTrend \/\* #3679 \*\/ && !\(Number\(flatReach\) > 0\) && <div[^>]*>\{tr\("The search is a sphere: no structural trend is chosen \(Model settings\)/);
+  assert.match(e, /!modelTrend && !planeTrend \/\* #3679 \*\/ && !\(Number\(flatReach\) > 0\) && tr\("The search is a sphere: no structural trend is chosen \(Model settings\)/);
 });
 
 test("samplesTrendByArea: two bodies 20 km apart give no plane; one body with most of the samples is fitted alone", () => {

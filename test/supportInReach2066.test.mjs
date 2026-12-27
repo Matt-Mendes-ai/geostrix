@@ -43,8 +43,7 @@ test("the dense grid behind a shell carries its reach too", () => {
 
 test("the dialog and the shell notice pass the reach", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /summarizeSupport\(result\.supportCounts, \{ beyond: supportBeyondReach\(result\) \}\)/);
-  assert.match(m, /supportInReach\(result\.supportCounts, supportBeyondReach\(result\)\)\[k\]/);
+  assert.match(m, /const beyond = supportBeyondReach\(result\); say\([^\n]*summarizeSupport\(result\.supportCounts, \{ beyond \}\)/);
   assert.match(m, /lie beyond every composite's reach: not estimated, and not counted here/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /summarizeSupport\(grid\.supportCounts, \{ tool: "shell", beyond: supportBeyondReach\(grid\)/);

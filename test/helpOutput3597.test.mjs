@@ -52,7 +52,7 @@ test("the Grade shell and Grade estimation pages print no raw placeholder in a f
   }
   const gs = pageById("grade-shell").fields.map((f) => f.name), ge = pageById("grade-estimation").fields.map((f) => f.name);
   assert.ok(gs.includes("Unsampled metres inside a sampled hole") && gs.includes("Cell height (m)"));
-  for (const n of ["Source", "Also estimate other elements… / Top cut", "Only blocks below the ground", "Grade-tonnage and Block calculator"]) assert.ok(ge.includes(n), n);
+  for (const n of ["Source", "Also", "Below the ground", "Grade-tonnage and Block calculator"]) assert.ok(ge.includes(n), n);
   assert.ok(pageById("grade-estimation").related.includes("grade-tonnage") && pageById("grade-shell").related.includes("unsampled-metres"));
 });
 

@@ -49,7 +49,7 @@ test("the grade estimate: a job with its cancel, shown in its own project; its A
   const g = read("components/GradeEstimationModal.jsx");
   landsBefore("estimate", g, { start: "const job = startProjectJob ? startProjectJob({ label: `${symbol} estimate`, cancel: () => abortRef.current?.abort() })", land: "if (!(await landed(job)))", deliver: "setResult({ ...est, params" });
   assert.match(g, /resultProject\.current = \{ key: job\.key \};/);
-  for (const fn of ["addSupportModel", "addKvModel", "addToProject"]) assert.match(g, new RegExp(`const ${fn} = \\(\\) => \\{\\n {4}if \\(!result \\|\\| !result\\.cells\\.length \\|\\| !resultIsHere\\(\\)\\) return;`), fn);
+  for (const fn of ["addSupportModel", "addKvModel", "addToProject"]) assert.match(g, new RegExp(`const ${fn} = \\((?:own = modelName)?\\) => \\{[^\\n]*\\n {4}if \\(!result \\|\\| !result\\.cells\\.length \\|\\| !resultIsHere\\(\\)\\) return;`), fn);
   assert.match(g, /isSameProject\?\.\(resultProject\.current\) !== false/);
 });
 

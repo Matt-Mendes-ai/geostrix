@@ -1,57 +1,89 @@
-// TASKS.csv #4073 — Grade estimation → block model as steps on the shared StepDialog (Data, Search, Blocks, Run). Pinned: every setting the dialog had is still in it, in its step;
-// the one gold primary is Run, then Add as block model (the Add button of the result is the shell's primary, not a second gold); the cautions and details of a result are in one fold
-// and the numbers first; "Not a resource estimate." stays seen first, its reasons behind Why (the AI app access reads the whole paragraph, so it stays in the DOM); the long
-// method notes are in Help.
+// TASKS.csv #4073, #5779 (Matt's yes, 2026-12-26) — Grade estimation in one window on the shared StepDialog (it had four steps). Pinned: every setting the steps had is still
+// there, on the row of choices, in its Fine-tune group or in Also; the gold button is Run, then Add as block model, which asks the name; a changed setting greys the result and
+// nothing of it can be added; the figures come first, then the cautions, the strongest four in view; "Not a resource estimate." stands beside the buttons, its reasons in the
+// Help card, and the AI app access reads the sentences it reports whether they are in view or not.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { mkTemp } from "./helpers/mkTemp.mjs";
+import { build, stop } from "esbuild";
+import path from "node:path";
+import { rmSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const m = read("src/components/GradeEstimationModal.jsx");
-const keys = ["data", "search", "blocks", "run"];
-const at = keys.map((k) => m.indexOf(`key: "${k}"`)), end = m.indexOf("return <StepDialog");
-const stepOf = (t, from = at[0]) => { const i = m.indexOf(t, from); if (i < 0) return "MISSING"; for (let k = keys.length - 1; k >= 0; k--) if (i >= at[k]) return i < end ? keys[k] : "outside"; return "before"; };
+const between = (a, b) => { const i = m.indexOf(a), j = m.indexOf(b, i); assert.ok(i > 0 && j > i, `${a} … ${b}`); return m.slice(i, j); };
+const group = (name) => { const t = between("const fineTune = (", "const gridLine = "), i = t.indexOf(`<TuneGroup title={tr("${name}")}>`); assert.ok(i > 0, name); return t.slice(i, t.indexOf("</TuneGroup>", i)); };
 
-const WHERE = {
-  data: ["setSourceKey(", "switchElement(e.target.value)" /* #4216 */, "setSetPicked(", "setLogValues(", "setUseComposites(", "setCompositeLength(", "setMinCoverage(", "setCapValue(", "setIncludeQAQC(", "<DomainCaps", "<CapAuditHint", 'tr("Values on the floor")', "<UnsampledChoice", "<GeochemCompositingNote"],
-  search: ["setMethod(", "setVgModel(", "setVgNugget", "setSearchRadius(", "setFlatReach(", "setMinSamples(", "setMinHoles(", "setMaxSamples(", "setMaxPerHole(", "The reach of a high-grade composite"],
-  blocks: ["setBelowGround(", "setShellId(e.target.checked", "setPadding(", 'tr("Cell size (m, cubic)")', "setGridMode(", 'tr("Origin {axis}"', "setSamplesFrom(", "setClassifySupport(", "setBlockBudget("],
-  run: ["gridPreview &&", "onClick={run}", "cancelRun", "addSupportModel", "addKvModel", "setGtOpen(true)", "<GradeTonnageModal", "<EstimateCheck", "weakFitAsk", 'data-mcp="estimate-result"'],
-};
-
-test("#4073 every setting of the grade estimation dialog is in its step", () => {
-  for (const [step, tokens] of Object.entries(WHERE)) for (const t of tokens) assert.equal(stepOf(t), step, `${t} should be in ${step}`);
+test("every setting of the four steps is in the window, where it belongs", () => {
+  const row = between("const choices = (", "const cell = {"), also = between("const also = ", "const compNum");
+  for (const t of ["setSourceKey(", "switchElement(e.target.value)" /* #4216 */, "setMethod(", "setCap}", "setSearchRadius(", "setCellSize("]) assert.ok(row.includes(t), `the row: ${t}`);
+  for (const t of ["setSetPicked(", "setMemberMethods(", "setMemberCaps("]) assert.ok(also.includes(t), `Also: ${t}`);
+  const WHERE = {
+    Samples: ["setCompositeLength(", "setUseComposites(", "setMinCoverage(", "<UnsampledColumn", "setFloorModes(", "setSamplesFrom(", "setLogValues", "setIncludeQAQC", "<GeochemCompositingNote"],
+    Domain: ["setDomainKey(", "setRestrictToDomain", "setNoCodeAsDomain", "<DomainCaps", "setShellId(", "setBelowGround"],
+    Search: ["setMinSamples(", "setMaxSamples(", "setMinHoles(", "setMaxPerHole(", "setFlatReach(", "chooseHeights(", "setHgMin(", "setHgFactor(", "setMaterialHoles", "setPlanePref"],
+    Blocks: ["setCellHeight(", "setPadding(", "setGridMode(", 'tr("Origin {axis}"', "setBlockBudget(", "setClassifySupport"],
+    Variogram: ["setVgModel(", "setDrift(", "setVgNugget", "setVgSill", "setVgRange"],
+  };
+  for (const [name, tokens] of Object.entries(WHERE)) for (const t of tokens) assert.ok(group(name).includes(t), `${t} should be in ${name}`);
 });
 
-test("#4073 on the shared shell: four steps, Run then Add as the one primary, no second gold", () => {
-  assert.ok(m.includes('import StepDialog from "./StepDialog.jsx"') && m.includes('<StepDialog title={tr("Grade estimation → block model")}'));
-  for (const k of ['tr("Data")', 'tr("Search")', 'tr("Blocks")', 'tr("Run")', 'tr("Next: search")', 'tr("Next: blocks")', 'tr("Next: run")']) assert.ok(m.includes(k), k);
-  assert.ok(m.includes("onClick: result && !running ? addToProject : run, disabled: running ? true : result ? false : !canRun"), "Run, then Add as block model");
-  assert.ok(m.includes('tr("Run estimation")') && m.includes('tr("Add as block model")') && m.includes('tr("Run again")'));
-  assert.equal((m.match(/gs-btn--primary/g) || []).length, 1, "the primary is the shell's; the one left is the weak-fit question, which replaces it while it is asked (gs-primary-alt)");
-  assert.ok(/gs-btn--primary[^\n]*gs-primary-alt/.test(m));
-  assert.ok(!m.includes("useFocusTrap") && !m.includes("useEscapeKey") && !m.includes("overlay"), "the shell owns Esc, focus and the overlay");
+test("on the shared shell: one step, Run then Add as the one primary; a stale result is greyed and cannot be added or opened", () => {
+  assert.ok(m.includes('<StepDialog title={tr("Grade estimation")}') && /steps=\{steps\} at=\{0\}/.test(m) && m.includes("help={helpCard}"));
+  assert.equal(between("const steps = [{", "}];").split("key: ").length - 1, 1, "one step");
+  assert.match(m, /const canAdd = fresh && result\.blocksEstimated > 0;/); assert.match(m, /fresh = !!result && !stale && !running/);
+  assert.match(m, /primary: canAdd \? \{ label: added \? tr\("Added ✓"\) : addLabel, onClick: askName, disabled: added \} : \{ label: runLabel, onClick: run, disabled: !canRun \|\| !!weakFitAsk/);
   assert.ok(m.includes("!bounds || overLimit || reachPending || running || !symbol || !uns.ready /* #2417 */"), "Run is held back as before");
+  assert.match(m, /\{canAdd && \(result\.supportCounts \|\| result\.variogram\) && <MoreMenu/, "the other models: only of the result shown");
+  const panel = between("const resultPanel = result && (", "const menu = ");
+  assert.match(panel, /opacity: stale \? 0\.45 : 1/); assert.equal((panel.match(/disabled=\{stale\}/g) || []).length, 4, "the check, the hole-out check, its button and Grade-tonnage");
+  assert.equal((m.match(/gs-btn--primary/g) || []).length, 1, "the shell's; the one left is the weak-fit question, which holds the gold button while it is asked");
+  assert.match(m, /useEffect\(\(\) => \{ setWeakFitAsk\(null\); \}, \[settingsSig\]\);/, "a changed setting takes the question away, and the gold button is free again");
+  assert.ok(!m.includes("useFocusTrap") && !m.includes("useEscapeKey") && !m.includes("overlay"), "the shell owns Esc, focus and the overlay");
 });
 
-test("#4073 the result in numbers first, every caution and detail in one fold; Not a resource estimate. one line seen first, its reasons behind Why", () => {
-  const r = m.slice(m.indexOf('data-mcp="estimate-result"'));
-  const fold = r.indexOf('<CautionFold>');
-  assert.ok(fold > 0);
-  assert.ok(r.indexOf("{result.supportCounts && result.blocksEstimated > 0 && (() =>") < fold, "the support split before the fold");
-  assert.ok(r.indexOf("{result.belowDrilling?.blocks > 0") > fold && r.indexOf("{result.dominatedCells > 0 && (") > fold && r.indexOf("{result.noCodeBlocks > 0") > fold, "the cautions inside it");
-  assert.ok(r.indexOf("<EstimateCheck") > fold, "the check after it");
-  assert.match(m, /<div data-mcp="estimate-not-resource"[^>]*>\s*<strong>\{tr\("Not a resource estimate\."\)\}<\/strong>\{" "\}<MoreFold summary=\{tr\("Why"\)\}/);
-  assert.ok(m.includes("Nothing it produces is a Mineral Resource under NI 43-101 or JORC"), "the whole wording is still in the DOM for the AI app access (useMcpEstimate reads it)");
+test("the figures first, then the cautions with four in view; Not a resource estimate. in the footer, its reasons in the Help card", () => {
+  const panel = between("const resultPanel = result && (", "const menu = ");
+  assert.ok(panel.indexOf("<EstimateCheck") < panel.indexOf("<Figures") && panel.indexOf("<Figures") < panel.indexOf("<Cautions list={cautions} did={did} show={4} />"));
+  assert.ok(m.includes("aside: <NotAnEstimate />"));
+  const help = between("const helpCard = (", "const adv = ");
+  assert.ok(help.includes("<details open>") && help.includes('data-mcp="estimate-not-resource"') && help.includes("{notResourceText()}"));
+  assert.ok(m.includes("Nothing it produces is a Mineral Resource under NI 43-101 or JORC"));
+  assert.ok(m.includes("Nearest neighbour, inverse distance and moving least squares are complete estimation methods") && help.includes("Nearest-neighbour, inverse-distance, moving-least-squares or ordinary-kriging interpolation"));
 });
 
-test("#4073 the method notes are in the Help card", () => {
-  const help = m.slice(m.indexOf("const helpCard"), m.indexOf("const steps = ["));
-  assert.ok(help.includes("<details open>") && help.includes('tr("How it works")'));
-  assert.ok(help.includes("Nearest neighbour, inverse distance and moving least squares are complete estimation methods") && help.includes("Nearest-neighbour, inverse-distance, moving-least-squares or ordinary-kriging interpolation"));
-  assert.ok(m.includes("help={helpCard}"));
+test("AI app access: the cautions and what the run did are given as sentences, from the result, not read off the page", () => {
+  assert.match(m, /mcpLines\.current = result \? \[\.\.\.cautions\.map\(\(c\) => c\.short\), \.\.\.did\] : \[\];/);
+  assert.match(m, /lines: \(\) => mcpLines\.current, notResource: notResourceText/);
+  const h = read("src/components/useMcpEstimate.js");
+  assert.match(h, /s\.lines/); assert.match(h, /s\.notResource/);
 });
 
-test("#4073 its new messages are in every language", () => {
-  const keys2 = ["Next: search", "Search", "Next: blocks", "Next: run", "Run again", "Cautions and details", "Why", "Fine-tune…", "Data", "Blocks", "Run"];
-  for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`src/locales/${l}.json`)); assert.deepEqual(keys2.filter((k) => !d[k]), [], l); }
+test("the figures' notes: over, under and level with nearest neighbour, clustered drilling; the volumes line above a shell's cut-off", async () => {
+  const dir = mkTemp(path.join(import.meta.dirname, "..", "node_modules", ".cache", "gs-est4073-")), out = path.join(dir, "b.mjs");
+  try {
+    await build({ stdin: { contents: 'export { checkNotes } from "./src/components/EstimateCheck.jsx"; export { volumeLines } from "./src/components/GradeEstimationVolumes.jsx";', resolveDir: path.join(import.meta.dirname, ".."), loader: "js" }, bundle: true, format: "esm", platform: "node", outfile: out, jsx: "automatic", loader: { ".js": "jsx" }, logLevel: "silent",
+      banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' } });
+    await stop();
+    const { checkNotes, volumeLines } = await import(pathToFileURL(out).href);
+    const up = checkNotes({ departPct: 12.34, nnVsCompositesPct: 1 });
+    assert.equal(up.mean.note, "12.3 % over nearest neighbour"); assert.equal(up.mean.far, true); assert.match(up.mean.full, /12\.3% above[\s\S]*10% or more/); assert.equal(up.composites.note, null);
+    const down = checkNotes({ departPct: -4, nnVsCompositesPct: -28 });
+    assert.equal(down.mean.note, "4.0 % under nearest neighbour"); assert.equal(down.mean.far, false); assert.equal(down.composites.note, "clustered drilling");
+    assert.equal(checkNotes({ departPct: 0.2 }).mean.note, "matches nearest neighbour"); assert.deepEqual(checkNotes({ departPct: null }).mean, {});
+    assert.deepEqual(volumeLines(null, "Zn", "%"), []);
+    const v = volumeLines({ cutoff: 1, wholeM3: 5e6, insideM3: 2e6, farShare: 0.4, spacingM: 50, limited: false }, "Zn", "%");
+    assert.ok(v.length >= 1 && v.every((l) => typeof l.text === "string" && !/undefined|NaN|\{/.test(l.text)), JSON.stringify(v));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a question's Escape closes the question, not the window that asked it", () => {
+  const p = read("src/components/PromptModal.jsx");
+  assert.match(p, /useEscapeKey\(onCancel\);/); assert.doesNotMatch(p, /e\.key === "Escape"/);
+});
+
+test("its words are in every language", () => {
+  const keys = [...m.matchAll(/\btr\("((?:[^"\\]|\\.)*)"/g)].map((x) => JSON.parse(`"${x[1]}"`)).filter((k) => k.trim());
+  for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`src/locales/${l}.json`)); assert.deepEqual([...new Set(keys)].filter((k) => !d[k]), [], l); }
 });

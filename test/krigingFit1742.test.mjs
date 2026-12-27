@@ -21,6 +21,6 @@ test("an auto-fitted variogram carries its r²; a typed one does not", () => {
 
 test("the result line says the fit and warns below 0.5", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /result\.variogram\.fitted && result\.variogram\.rSquared != null && <span>\{tr\(" Fit r² \{r\}\."/);
-  assert.match(m, /result\.variogram\.rSquared < 0\.5 && <span style=\{\{ color: "var\(--color-warn-text\)" \}\}>\{" "\}\{tr\("Weak fit \(r² \{r\}\): these points do not pin the nugget, sill and range/);
+  assert.match(m, /vg\.fitted && vg\.rSquared != null && tr\(" Fit r² \{r\}\."/);
+  assert.match(m, /v\.rSquared < 0\.5\) list\.push\(\{ short: tr\("Weak fit: nugget, sill and range are not constrained\."\), full: tr\("Weak fit \(r² \{r\}\): these points do not pin the nugget, sill and range/);
 });

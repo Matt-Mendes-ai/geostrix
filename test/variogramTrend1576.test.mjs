@@ -34,6 +34,6 @@ test("white noise: a sill at the variance, no flag", () => {
 
 test("shown in the Variogram tool and in the kriging summary; carried on the fitted variogram", () => {
   assert.match(fs.readFileSync("src/components/VariogramModal.jsx", "utf8"), /const stat = result \? variogramStationarity\(result\.vg, result\.fit\) : null;/);
-  assert.match(fs.readFileSync("src/components/GradeEstimationModal.jsx", "utf8"), /result\.variogram\.stationarity\?\.noSill/);
+  assert.match(fs.readFileSync("src/components/GradeEstimationModal.jsx", "utf8"), /st = v\.stationarity;[\s\S]{0,2600}?if \(st\?\.noSill\) list\.push\(/);
   assert.match(fs.readFileSync("src/lib/estimation.js", "utf8"), /const st = variogramStationarity\(ev, fit\);/);
 });

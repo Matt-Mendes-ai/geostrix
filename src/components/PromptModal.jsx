@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
+import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { onTakeDown } from "../lib/confirmDialog.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 
@@ -17,6 +18,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 // multiline (TASKS.csv #4319): a box for a pasted list (lines kept); Ctrl+Enter confirms
 export default function PromptModal({ title, defaultValue = "", confirmLabel = "OK", onConfirm, onCancel, multiline = false }) {
   useFocusTrap(); // TASKS.csv #238 — the one modal-shaped component that hadn't gotten this yet
+  useEscapeKey(onCancel); // TASKS.csv #5779 — on the shared stack: Escape in the box also closed the window that asked, and its result was lost
   const [value, setValue] = useState(defaultValue);
   const inputRef = useRef(null);
   useEffect(() => onTakeDown(onCancel), []); // TASKS.csv #5435 — another project is shown: the question was about the last one
@@ -35,7 +37,6 @@ export default function PromptModal({ title, defaultValue = "", confirmLabel = "
           onChange: (e) => setValue(e.target.value),
           onKeyDown: (e) => {
             if (e.key === "Enter" && (!multiline || e.ctrlKey || e.metaKey)) onConfirm(value);
-            if (e.key === "Escape") onCancel();
           },
           style: multiline ? { ...inputStyle, fontSize: "var(--font-size-base)", resize: "vertical" } : inputStyle,
         })}
