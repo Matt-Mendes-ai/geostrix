@@ -6320,8 +6320,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             {surfaceSamples.length > 0 && anomalyControls}{/* #1603 */}
           </div>
         )}
-        {toolPane === "sgMaps" && paneHeader("Geology map", MapIcon, "data")}
-        {toolPane === "sgStructs" && paneHeader("Outcrop structures", Compass, "data")}
+        {toolPane === "sgMaps" && !interpretOpen && paneHeader("Geology map", MapIcon, "data")}
+        {toolPane === "sgStructs" && !interpretOpen && paneHeader("Outcrop structures", Compass, "data")}
         <div hidden={!!interpretOpen}>{/* TASKS.csv #4070 part 5 (side 2's pass): with Unit polygons or Interpret open the map layers' and structures' step panes are hidden (two step bars, two gold buttons); mounted, so a pending import survives */}
         <Suspense fallback={null}>
           <SurfaceMappingPanel handedFiles={handedStructs} onHandedTaken={() => setHandedStructs(null)} part={toolPane === "sgMaps" ? "maps" : toolPane === "sgStructs" ? "structures" : null} pBtn={pBtn} numInput={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", width: 70 }} />
