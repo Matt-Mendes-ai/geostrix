@@ -33,6 +33,10 @@ const assays = holes.slice(0, 5).map((c, i) => ({ hole_id: c.hole_id, from: 10, 
 const drill = { collars: holes, assays, assayElements: [{ symbol: "Au", unit: "ppm" }], layers: {}, customLayers: [], rasters: [], survey: [], project: { epsg: 32755 }, addRaster() {} };
 const OPEN = ["const [open, setOpen] = useState(false);", "const [open, setOpen] = useState(true);"];
 
+test("the open form's card stands over the map's scale bar, which would else lie on its gold button", () => {
+  assert.match(read("styles/app.css"), /\.gs-mapcard:has\(> \.tl-inset\) \{ z-index: 1; max-height: calc\(100% - 22px\)/);
+  const s = read("components/MapsPlanView.jsx"); assert.ok(s.indexOf("<HoleValueGridPanel />") > s.indexOf('className="gs-mapcard" style'), "the form is in the card"); assert.match(s, /\{collars\.length > 0 && <HoleValueGridPanel \/>\}/);
+});
 test("Grid a per-hole value: closed, one button; open, one form with its count, its unit and the suggested cell", async () => {
   assert.match((await panel("HoleValueGridPanel"))(drill), /^<div><button[^>]*aria-expanded="false">Grid a per-hole value…<\/button><\/div>$/);
   const s = (await panel("HoleValueGridPanel", [OPEN]))(drill);
