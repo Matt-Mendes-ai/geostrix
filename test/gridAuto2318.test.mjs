@@ -33,6 +33,7 @@ test("the built grid uses the auto size and sits on the box's centre, snapped to
 
 test("the grid popover shows the auto size and a typed size turns auto off", () => {
   const p = readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8");
+  assert.match(p, /sizeAuto: false, \.\.\.\(gridOnAuto && \{ divisions: gridAuto\.divisions \}\), size: v/, "#5883: one of the two taken or typed, the other stays as shown (it went back to the old 20)");
   assert.match(p, /value=\{gridOnAuto \? gridAuto\.size : gridConfig\.size\} onChange=\{\((e|v)\) => setGridConfig\(\(g\) => \(\{ \.\.\.g, sizeAuto: false,/ /* #3926: a NumberInput (v) */);
   assert.match(p, /\{tr\("Size from the data \(\{cell\} m cells\)"/);
 });

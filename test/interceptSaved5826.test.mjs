@@ -109,4 +109,9 @@ test("#5826 an older project: as before, and nothing is written until the user s
   await TestRenderer.act(async () => { p.cutoff().props.onBlur?.({ target: { value: "1.2" }, currentTarget: { value: "1.2" } }); });
   assert.deepEqual(p.kept.at(-1), { cutoffs: { Au: { v: 1.2, unit: "ppm" } } });
   await p.done();
+  // #5883: Enter takes the suggested number as the user's own, so it is saved with the project
+  const q = await panel({ name: "taken", epsg: 28350 }), shown = q.cutoff().props.value;
+  await TestRenderer.act(async () => q.cutoff().props.onKeyDown({ key: "Enter", preventDefault() {}, currentTarget: { value: shown } }));
+  assert.deepEqual(q.kept, [{ cutoffs: { Au: { v: Number(shown), unit: "ppm" } } }]);
+  await q.done();
 });

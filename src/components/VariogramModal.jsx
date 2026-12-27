@@ -568,7 +568,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
             <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 12px", alignItems: "flex-end" }}>
-                {tableOffered && <Segmented label={tr("Show")} options={[["plot", tr("Variogram")], ["table", tr("13 directions"), tr("Direction table (13 directions)")]]} value={shownTable ? "table" : "plot"} onChange={(v) => { setView(v); if (v === "table") startTable(); }} />}
+                {tableOffered && <Segmented label={tr("Show")} options={[["plot", tr("Variogram")], ["table", tr("13 directions"), tr("Direction table (13 directions)")]]} value={shownTable ? "table" : "plot"} onChange={(v) => { setView(v); if (v === "table") startTable(); }} again />}
                 <div role="status" style={{ ...stats, paddingBottom: 3 }}>
                   <Stat name={tr("Composites")} value={result.nComposites.toLocaleString()} />
                   <Stat name={tr("Pairs")} value={result.vg.nPairsUsed.toLocaleString()} />

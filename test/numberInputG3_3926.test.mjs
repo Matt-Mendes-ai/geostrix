@@ -62,10 +62,10 @@ test("ModellingPanes: empty keeps 'auto' / 'fit' / 'none' / 'cubic'; the clamps 
 test("Grade estimation and the variogram: the clamps are min / max; empty keeps none / fit / cubic / sphere; text state stays text", () => {
   const g = read("components/GradeEstimationModal.jsx");
   assert.match(g, /<NumberInput min="1" value=\{minSamples\} onChange=\{\(n\) => setMinSamples\(n\)\}/);
-  assert.match(g, /allowEmpty value=\{capped \? capValue : null\} onChange=\{setCap\}/);
+  assert.match(g, /allowEmpty suggested=\{capAuto\} value=\{capped \? capValue : null\} onChange=\{setCap\}/);
   assert.match(g, /const setCap = \(v\) => \{ const n = v == null \? NaN : v; capClearedFor\.current/); assert.match(g, /const compNum = \(v\) => \(v === "" \|\| v == null \? null : v\);/);
   assert.match(g, /value=\{compNum\(hgMin\)\} onChange=\{\(n\) => setHgMin\(n == null \? "" : String\(n\)\)\}/);
-  assert.match(g, /allowEmpty value=\{matched \? null : compNum\(cellHeight\)\}/);
+  assert.match(g, /allowEmpty suggested value=\{matched \? null : compNum\(cellHeight\)\}/);
   assert.match(g, /setMemberCaps\(\(m\) => \(\{ \.\.\.m, \[el\]: x \}\)\); setResult\(null\);/);
   const v = read("components/VariogramModal.jsx");
   assert.match(v, /<NumberInput min="3" max="60" step="1" value=\{nLags\} onChange=\{\(n\) => setNLags\(Math\.round\(n\)\)\}/);

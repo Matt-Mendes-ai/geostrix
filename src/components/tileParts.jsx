@@ -9,12 +9,12 @@ import { stepped, niceStep } from "../lib/niceStep.js";
 export const splitUnit = (label) => { const m = /^(.*?)\s*[((]([^()()]*)[))]\s*$/.exec(label); return m ? [m[1], m[2]] : [label, ""]; };
 
 // − value unit +; the arrow keys step it too. note: a word beside the name ("suggested"); allowEmpty: emptied, onChange(null)
-export function StepBox({ label, title, note = null, value, onChange, min = 0, max = null, disabled = false, allowEmpty = false }) {
+export function StepBox({ label, title, note = null, value, onChange, min = 0, max = null, disabled = false, allowEmpty = false, suggested = false }) {
   const [name, unit] = splitUnit(label), go = (dir) => onChange(stepped(value, dir, min, max)), at = Number(value) || 0;
   const b = (dir, Icon) => <button type="button" data-btn-own="" tabIndex={-1} disabled={disabled || (dir < 0 && at <= (Number(min) || 0)) || (dir > 0 && max != null && at >= max)} aria-label={`${label} ${dir < 0 ? "−" : "+"}`} onClick={() => go(dir)}><Icon /></button>;
   return (
     <div className="tl-field" title={title}><span>{name}{note && <em> {note}</em>}</span>
-      <div className="tl-box tl-box--step" dir="ltr">{b(-1, MinusMark)}<div className="tl-num"><NumberInput min={min} max={max} step={niceStep(at)} value={value} onChange={onChange} disabled={disabled} allowEmpty={allowEmpty} aria-label={label} />{unit && <i>{unit}</i>}</div>{b(1, PlusMark)}</div>
+      <div className="tl-box tl-box--step" dir="ltr">{b(-1, MinusMark)}<div className="tl-num"><NumberInput min={min} max={max} step={niceStep(at)} value={value} onChange={onChange} disabled={disabled} allowEmpty={allowEmpty} suggested={suggested} aria-label={label} />{unit && <i>{unit}</i>}</div>{b(1, PlusMark)}</div>
     </div>
   );
 }
@@ -44,7 +44,7 @@ export function PictureChoice({ label, options, value, onChange }) {
   return (
     <div className="tl-field tl-pics-in" role="group" aria-label={label}><span>{label}</span>
       <div className="tl-pics" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map(([v, name, tip, picture, off]) => <button key={v} type="button" data-btn-own="" aria-pressed={v === value} disabled={off} title={tip} onClick={() => onChange(v)}>{picture}<span>{name}</span></button>)}
+        {options.map(([v, name, tip, picture, off]) => <button key={v} type="button" data-btn-own="" aria-pressed={v === value} disabled={off} title={tip} onClick={() => { if (v !== value) onChange(v); }}>{picture}<span>{name}</span></button>)}
       </div>
     </div>
   );

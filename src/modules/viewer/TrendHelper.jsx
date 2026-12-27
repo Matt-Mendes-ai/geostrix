@@ -192,7 +192,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
         <summary style={{ cursor: "pointer" }}>{tr("I know my trend")}</summary>
         <div role="radiogroup" style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
           {[["type", "Type it"], ["points", "Click three points in the 3D view"], ["surface", "Pick a surface"]].map(([k, label]) => (
-            <label key={k} style={small}><input type="radio" name="trendKnownHow" checked={how === k} onChange={() => { setHow(k); setKnown(null); stopPicking(); setSelId("typed"); }} /> {tr(label)}</label>
+            <label key={k} style={small}><input type="radio" name="trendKnownHow" checked={how === k} onClick={() => setSelId("typed") /* #5883: also when it is the way already chosen */} onChange={() => { setHow(k); setKnown(null); stopPicking(); setSelId("typed"); }} /> {tr(label)}</label>
           ))}
         </div>
         {how === "points" && (
@@ -218,8 +218,8 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
           </div>
         )}
         {how === "type" && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-          <label style={small}>{tr("Tilts towards (°, dip direction)")} <NumberInput min="0" max="360" allowEmpty onInvalid={(b) => setRefused((p) => ({ ...p, dipDir: b }))} value={typed.dipDir === "" || typed.dipDir == null ? null : typed.dipDir} onChange={(n) => { setTyped((p) => ({ ...p, dipDir: n == null ? "" : String(n) })); setSelId("typed"); }} style={{ ...inputStyle, width: 64 }} /></label>
-          <label style={small}>{tr("Tilt (°, dip)")} <NumberInput min="0" max="90" allowEmpty onInvalid={(b) => setRefused((p) => ({ ...p, dip: b }))} value={typed.dip === "" || typed.dip == null ? null : typed.dip} onChange={(n) => { setTyped((p) => ({ ...p, dip: n == null ? "" : String(n) })); setSelId("typed"); }} style={{ ...inputStyle, width: 56 }} /></label>
+          <label style={small}>{tr("Tilts towards (°, dip direction)")} <NumberInput min="0" max="360" allowEmpty suggested={selId !== "typed"} onInvalid={(b) => setRefused((p) => ({ ...p, dipDir: b }))} value={typed.dipDir === "" || typed.dipDir == null ? null : typed.dipDir} onChange={(n) => { setTyped((p) => ({ ...p, dipDir: n == null ? "" : String(n) })); setSelId("typed"); }} style={{ ...inputStyle, width: 64 }} /></label>
+          <label style={small}>{tr("Tilt (°, dip)")} <NumberInput min="0" max="90" allowEmpty suggested={selId !== "typed"} onInvalid={(b) => setRefused((p) => ({ ...p, dip: b }))} value={typed.dip === "" || typed.dip == null ? null : typed.dip} onChange={(n) => { setTyped((p) => ({ ...p, dip: n == null ? "" : String(n) })); setSelId("typed"); }} style={{ ...inputStyle, width: 56 }} /></label>
         </div>}
         {how === "type" && typedCand && !refused.dip && !refused.dipDir && <div style={small} onMouseEnter={() => setHoverId("typed")} onMouseLeave={() => setHoverId(null)}>{describeCandidate(typedCand)} · {candidateNumbers(typedCand)}</div>}
       </details>

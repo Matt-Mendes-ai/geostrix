@@ -19,7 +19,7 @@ const planText = (plan, extra) => (!plan ? "" : plan.more > 0
 export default function GeomlBlockSize({ size, plan, typed, onChange, extra }) {
   const [text, setText] = useState(typed == null ? "" : String(typed));
   useEffect(() => setText(typed == null ? "" : String(typed)), [typed]); // a fix fills it, Reset clears it
-  const commit = () => onChange(text.trim() === "" ? null : text);
+  const commit = () => { if (text !== (typed == null ? "" : String(typed))) onChange(text.trim() === "" ? null : text); };
   const [name, unit] = splitUnit(tr("Block size (m)"));
   const from = size.source === "user" ? tr("Yours; the default is {m} m.", { m: size.defaultM }) : size.source === "halved" ? tr("Default: {m} m, half the quality's {q} m (closed solids).", { m: size.defaultM, q: size.qualityM }) : tr("Default: {m} m, from the quality.", { m: size.defaultM });
   return (

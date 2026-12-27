@@ -180,7 +180,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
 
   const ok = result && !result.error, off = ok && result.alphaDiscrepancyDeg > 5;
   const text = (set) => (v) => set(v == null ? "" : String(v));
-  const box = (label, value, onChange, width = 90) => <Field label={label}><NumberInput allowEmpty aria-label={label} value={value === "" ? null : value} onChange={onChange} style={numFill} wrapStyle={{ width }} /></Field>;
+  const box = (label, value, onChange, width = 90, suggested = false) => <Field label={label}><NumberInput allowEmpty suggested={suggested} aria-label={label} value={value === "" ? null : value} onChange={onChange} style={numFill} wrapStyle={{ width }} /></Field>;
   const figure = (name, value, bad = false, words = ["", ""]) => <div style={{ ...card, ...numWrap, padding: "7px 14px", color: bad ? "var(--color-danger-solid)" : "var(--color-text)" }}><div style={{ fontSize: "var(--font-size-xs)", color: bad ? "inherit" : "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-sm)" }}>{words[0]}<b style={{ fontSize: "var(--font-size-lg)" }}><bdi dir="ltr">{value}</bdi></b>{words[1]}</div></div>;
   const holeLabel = tr("Hole for the core orientation"), manual = tr("Manual entry (no hole)");
   const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
@@ -194,8 +194,8 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
               {orientable.map((c) => <option key={c.hole_id} value={c.hole_id}>{c.hole_id}</option>)}{/* #2051 — holes with a known attitude */}
             </select>}</Field>
         {box(tr("Depth (m)"), depth, (v) => { const s = v == null ? "" : String(v); setDepth(s); if (holeId) autoFillFromHole(holeId, s); })}
-        {box(w.AZ, azimuth, (v) => { text(setAzimuth)(v); setFilledFrom(null); }, 110)}
-        {box(w.HDIP, dip, (v) => { text(setDip)(v); setFilledFrom(null); }, 110)}
+        {box(w.AZ, azimuth, (v) => { text(setAzimuth)(v); setFilledFrom(null); }, 110, !!filledFrom)}
+        {box(w.HDIP, dip, (v) => { text(setDip)(v); setFilledFrom(null); }, 110, !!filledFrom)}
         {filledFrom && <span style={{ ...small, padding: "7px 0" }}>{filledFrom === "survey" ? tr("from the survey") : tr("from the collar")}</span>}
         <label style={{ ...small, display: "flex", alignItems: "center", gap: 6, padding: "7px 0", cursor: "pointer" }}>
           <input type="checkbox" checked={upward} onChange={(e) => { setUpward(e.target.checked); setFilledFrom(null); }} />{tr("Upward hole")}

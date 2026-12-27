@@ -1,20 +1,18 @@
 // TASKS.csv #5779 — the parts a tool's window or panel is built from (docs/design/tool-design.md). Imported only by the lazy tools, so they cost no startup size.
-import React, { useContext, useEffect, useRef, useState } from "react";
-import { Untouched } from "../lib/untouched.js";
+import React, { useEffect, useRef, useState } from "react";
 
 // a choice with its small heading over it
 export function Field({ label, size = "var(--font-size-xs)", title, children }) {
   return <label title={title} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: size, color: "var(--color-text-muted)", minWidth: 0 }}>{label}{children}</label>;
 }
 
-// one choice of two or three, side by side: options [[value, name, tooltip]]; value null: none chosen yet; fill: they share out the width (a side panel); heading: what stands over it, when it is more than the name
-export function Segmented({ label, name = label, heading = label, options, value, onChange, fill = false, disabled = false }) { // name: what it is called when no heading stands over it
-  const untouched = useContext(Untouched);
+// one choice of two or three, side by side: options [[value, name, tooltip]]; the chosen one pressed again does nothing (#5883), unless again: a suggested choice is taken, a view started anew; value null: none chosen yet; fill: they share out the width (a side panel); heading: what stands over it, when it is more than the name
+export function Segmented({ label, name = label, heading = label, options, value, onChange, fill = false, disabled = false, again = false }) { // name: what it is called when no heading stands over it
   return (
     <div role="group" aria-label={name} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{heading}
       <div style={{ display: "flex" }}>
         {options.map(([v, name, tip], i) => { const on = v === value, a = i === 0 ? 6 : 0, z = i === options.length - 1 ? 6 : 0; return (
-          <button key={v} type="button" className="gs-btn" disabled={disabled} aria-pressed={on} title={tip} onClick={() => { if (!on || !untouched) onChange(v); }} style={{ ...(fill ? { flex: "1 1 auto", minWidth: 0, justifyContent: "center", padding: "5px 3px", fontSize: "var(--font-size-sm)" } : { padding: "5px 13px" }), borderRadius: 0, borderStartStartRadius: a, borderEndStartRadius: a, borderStartEndRadius: z, borderEndEndRadius: z, marginInlineStart: i ? -1 : 0, position: "relative", zIndex: on ? 1 : 0, ...(on ? { background: "var(--color-bg)", color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)", borderColor: "var(--color-border)" }) }}>{name}</button>); })}
+          <button key={v} type="button" className="gs-btn" disabled={disabled} aria-pressed={on} title={tip} onClick={() => { if (!on || again) onChange(v); }} style={{ ...(fill ? { flex: "1 1 auto", minWidth: 0, justifyContent: "center", padding: "5px 3px", fontSize: "var(--font-size-sm)" } : { padding: "5px 13px" }), borderRadius: 0, borderStartStartRadius: a, borderEndStartRadius: a, borderStartEndRadius: z, borderEndEndRadius: z, marginInlineStart: i ? -1 : 0, position: "relative", zIndex: on ? 1 : 0, ...(on ? { background: "var(--color-bg)", color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)", borderColor: "var(--color-border)" }) }}>{name}</button>); })}
       </div>
     </div>
   );

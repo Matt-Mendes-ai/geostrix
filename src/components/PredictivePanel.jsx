@@ -586,7 +586,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                 {gradePlan?.limits && <div data-lab-limits="" style={muted}>{gradePlan.limits}</div>}{/* TASKS.csv #5582 */}
                 </div>)) },
               { key: "shape", label: tr("Shape"), body: kind === "rock" ? (unit.size > 0 && !rockEmpty && (
-                <Segmented fill label={tr("Drawn as")} value={shape} onChange={setShapePick}
+                <Segmented fill label={tr("Drawn as")} value={shape} onChange={setShapePick} again
                   heading={<span>{tr("Drawn as")}{suggestion?.shape === shape && !shapePick && <>{" "}<span data-suggested="" style={{ color: "var(--color-success-fg)" }} title={shapeWhy(suggestion)}>{tr("suggested")}</span></>}</span>}
                   options={[["bodies", tr("Enclosed bodies"), tr("Enclosed bodies (closed solids)")], ["layers", tr("Layers"), tr("Layers (open contact)")]].map(([k, name, tip]) => [k, name, suggestion?.shape === k ? `${tip}. ${shapeWhy(suggestion)}` : tip])} />
               )) : (!gradeEmpty && (
