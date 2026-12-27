@@ -18,6 +18,10 @@ export const untiedNote = (kept) => {
   return note;
 };
 
+export const leftOutNote = (n) => (n ? tr(" Left out {n} reading(s) that could not be placed.", { n: n.toLocaleString() }) : "");
+// a file in degrees has no use without the tie (a sounding's place, a path in metres)
+export const untiedPlace = () => tr("Tie the mine grid to a CRS first (Maps > Project CRS).");
+
 // null when the project is not on a local grid or the file states no CRS (the caller's own way then), else
 // { place(x, y) -> { x, y } | null (it cannot be placed), or null = keep the file's numbers; note(n rows) -> the sentence for the message }
 export async function gridPlacer(project, srcEpsg) {
@@ -27,7 +31,8 @@ export async function gridPlacer(project, srcEpsg) {
   if (!tie) return { place: null, note: untiedNote };
   await Promise.all([getProj4Def(src), getProj4Def(Number(tie.epsg))]); // registry codes load on demand (#834)
   if (!tieReaches(tie, src)) return { place: null, note: () => " " + noReachNote(src, tie.epsg) };
-  return { place: (x, y) => fileToLocal(tie, x, y, src), note: (n) => throughTieNote(n, tie.epsg) };
+  // a blank coordinate is a row that cannot be placed: the projection throws on it, which stopped the whole file
+  return { place: (x, y) => (Number.isFinite(x) && Number.isFinite(y) ? fileToLocal(tie, x, y, src) : null), note: (n) => throughTieNote(n, tie.epsg) };
 }
 
 // rows with x, y -> { rows, note } | null as above; a row that cannot be placed is left out, and counted. total: the files of one batch share it,
@@ -39,5 +44,28 @@ export async function rowsOntoGrid(project, rows, srcEpsg, total = { n: 0, out: 
   const placed = [];
   for (const r of rows) { const p = g.place(r.x, r.y); if (p) placed.push({ ...r, x: p.x, y: p.y }); }
   total.n += placed.length; total.out += rows.length - placed.length;
-  return { rows: placed, note: g.note(total.n) + (total.out ? tr(" Left out {n} reading(s) that could not be placed.", { n: total.out.toLocaleString() }) : "") };
+  return { rows: placed, note: g.note(total.n) + leftOutNote(total.out) };
+}
+
+// stations as two arrays -> { xy: [[x, y]] in the same order (NaN where one cannot be placed), placed (false: the numbers were kept), note } | null
+export async function xyOntoGrid(project, xs, ys, srcEpsg) {
+  const g = await gridPlacer(project, srcEpsg);
+  if (!g) return null;
+  const xy = Array.from(xs, (x, k) => { const p = g.place ? g.place(x, ys[k]) : { x, y: ys[k] }; return p ? [p.x, p.y] : [NaN, NaN]; });
+  const out = g.place ? xy.filter((p) => !Number.isFinite(p[0])).length : 0;
+  return { xy, placed: !!g.place, note: g.note(xy.length - out) + leftOutNote(out) };
+}
+
+// DC / IP station files ([{ lines: { [line]: [{ s, x, y, z }] }, epsg }], dcipStations.js) -> { files, note }: one with a CRS comes back on the grid with epsg
+// null, so nothing converts it again
+export async function stationFilesOntoGrid(project, read) {
+  const files = [], totals = new Map(), notes = new Map(); // one count and one sentence per CRS
+  for (const f of read) {
+    if (!(await gridPlacer(project, f.epsg))) { files.push(f); continue; }
+    if (!totals.has(f.epsg)) totals.set(f.epsg, { n: 0, out: 0 });
+    const lines = {};
+    for (const [k, list] of Object.entries(f.lines)) { const r = await rowsOntoGrid(project, list, f.epsg, totals.get(f.epsg)); lines[k] = r.rows; notes.set(f.epsg, r.note); }
+    files.push({ ...f, lines, epsg: null });
+  }
+  return { files, note: [...notes.values()].join("") };
 }

@@ -24,6 +24,7 @@ import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #1091 — the gra
 import { didYouMean } from "../lib/holeIds.js"; // TASKS.csv #541
 import { reprojectXY, crsName } from "../lib/reproject.js"; // TASKS.csv #600 — surface samples into the project CRS
 import { askAdoptCrs, placeIn } from "../lib/adoptCrs.js"; // TASKS.csv #607
+import { gridPlacer, leftOutNote } from "../lib/gridImport.js"; // TASKS.csv #5304 — a local mine grid: through its tie
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #4160 — never into the placeholder CRS
 import { lonLatColumns } from "../lib/projectCrs.js"; // TASKS.csv #1149
 import { Ribbon, RibbonGroup, RibbonButton } from "../components/Ribbon.jsx"; // TASKS.csv #458
@@ -134,7 +135,6 @@ import { numericSourceChoices } from "../lib/numericSources.js"; // TASKS.csv #1
 import { keptMemo } from "../lib/keptMemo.js"; // TASKS.csv #3120 — the derived samples kept across tab visits
 import { surfaceDiagramRows, rockCodeFields, surfaceCodeMap } from "../lib/surfaceDiagramRows.js"; // TASKS.csv #4203 — the diagrams can read the surface samples
 import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #1445
-import { tieOf, fileToLocal } from "../lib/localGridTie.js"; // TASKS.csv #2320
 import { isMineSource, mineSourceOf, mineSourceToProject, mineSourceSentence } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the samples' Source CRS
 import { flagColumns, flagQualifier, censoredSamples } from "../lib/assayFlags.js"; // TASKS.csv #2018
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2016
@@ -1252,8 +1252,9 @@ export default function GeochemModule() {
     if (adopted === undefined) return; // #5436 taken down
     if (adopted) { setEpsg(adopted); toEpsg = adopted; setNotices((p) => [...p, notice("Project CRS set to {v} (EPSG:{adopted}) from {fileName}.", { v: crsName(adopted), adopted, fileName: modal.fileName })]); }
     // TASKS.csv #2320 — a local-grid project: samples in a CRS come into the grid through its tie; with no tie their numbers are kept
-    const gridTie = tieOf(project), localNoTie = project?.crsSet === false && project?.localGrid && !gridTie;
-    const doReproject = !localNoTie && fromEpsg && toEpsg && fromEpsg !== toEpsg;
+    // #5304 — it never ran: it asked for a project CRS first, and a local grid has none (#4160)
+    const onto = fromEpsg ? await gridPlacer(project, fromEpsg) : null;
+    const doReproject = onto ? !!onto.place : fromEpsg && toEpsg && fromEpsg !== toEpsg;
     let reprojectFailed = 0;
     const allHeaders = modal.headers || Object.keys(allRows[0] || {});
     const parentCol = parentColumn(allHeaders); // TASKS.csv #842
@@ -1296,7 +1297,7 @@ export default function GeochemModule() {
       let x = num(r[mapping.x]), y = num(r[mapping.y]);
       if (mineT && Number.isFinite(x) && Number.isFinite(y)) { const [mx, my] = mineT(x, y); if (Number.isFinite(mx) && Number.isFinite(my)) { x = mx; y = my; } } // #2684
       else if (doReproject && Number.isFinite(x) && Number.isFinite(y)) {
-        const p = gridTie ? fileToLocal(gridTie, x, y, fromEpsg) : reprojectXY(x, y, fromEpsg, toEpsg); // gridTie: #2320
+        const p = onto ? onto.place(x, y) : reprojectXY(x, y, fromEpsg, toEpsg); // onto: #2320
         if (p) ({ x, y } = p); else { reprojectFailed++; x = NaN; }
       }
       const sample = {
@@ -1380,7 +1381,7 @@ export default function GeochemModule() {
       noXY > 0 ? tr("{n} row(s) with no easting / northing were left out (not QC inserts: their type was not standard, blank or duplicate).", { n: noXY }) : null, // #1664
       noZ ? `${noZ} sample(s) have no elevation${zeroMissing ? ` (a 0 in the "${mapping.z}" column is read as no elevation)` : ""} — ${store.terrain ? "the 3D view places them on the terrain" : "with no terrain the 3D view draws them flat (at the highest collar on a project drilled from underground, else the median collar) until a terrain is loaded"}.` : null, // no terrain: #2264
       mineSrc ? mineSourceSentence(mineSourceOf(project), toEpsg).trim() : null, // #2684
-      doReproject ? `Reprojected from EPSG:${fromEpsg} to the project's EPSG:${toEpsg}${reprojectFailed ? ` (${reprojectFailed} row(s) could not be converted and were skipped)` : ""}.` : null,
+      onto ? (onto.note(rows.length) + leftOutNote(reprojectFailed)).trim() : doReproject ? `Reprojected from EPSG:${fromEpsg} to the project's EPSG:${toEpsg}${reprojectFailed ? ` (${reprojectFailed} row(s) could not be converted and were skipped)` : ""}.` : null,
     ].filter(Boolean).join(" ");
     if (sampleDates.ambiguous.length) setNotices((p) => [...p, ambiguousDatesText(modal.fileName, sampleDates.ambiguous)]); // #3200, as collars (#3075)
     const back = goBackAfterSurface(); // #3046 (1) — the notice says where the samples are seen

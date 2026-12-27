@@ -27,6 +27,7 @@ import { conductiveHotStops, spectrumStops, divergingStops, fitVerdict, ipFitOf,
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { pythonHealth, ensureSidecarUp, saveFile, safeFileName } from "../lib/desktop.js"; // safeFileName: #1114
 import { colorForVoxelValue } from "../lib/layers.js";
+import { stationFilesOntoGrid, rowsOntoGrid } from "../lib/gridImport.js"; // TASKS.csv #5304 — a local mine grid: through its tie
 import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #1328; adoptImportCrs: #4966 — the project's CRS only when it is set
 import { arrMin, arrMax } from "../lib/arrayStats.js";
 import { HATCH } from "../lib/supportHatch.js"; // TASKS.csv #535
@@ -285,9 +286,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       if (/\.txt$/i.test(f.name) && !guessDcipColumns((await parseTableFile(f).catch(() => ({ headers: [] }))).headers).a) { stationFiles.push(f); continue; }
       lineFiles.push(f);
     }
-    const problems = [], files = [];
+    const problems = [], read = [];
     for (const f of stationFiles) {
-      try { files.push({ name: f.name, ...parseStationFile(decodeTableBytes(await f.arrayBuffer()).text, f.name) }); } catch (e) { problems.push(`${f.name}: ${e.message}`); }
+      try { read.push({ name: f.name, ...parseStationFile(decodeTableBytes(await f.arrayBuffer()).text, f.name) }); } catch (e) { problems.push(`${f.name}: ${e.message}`); }
     }
     // #5499 — what needs a current unit is found and asked first; #5570 — one question for files of similar current, apart where they differ
     const needs = [];
@@ -299,8 +300,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       for (const n of group) unitOf.set(n.name, answer);
     }
     const unit = [...new Set(unitOf.values())].join(" / "); // said at the end
-    const stated = files.find((x) => x.epsg)?.epsg;
-    const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: files.find((x) => x.epsg)?.name || "" }); // #4966
+    const stated = read.find((x) => x.epsg)?.epsg;
+    const { files, note: gridNote } = await stationFilesOntoGrid(project, read); // #5304
+    const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: read.find((x) => x.epsg)?.name || "" }); // #4966
     if (!crs) return; // #5436 taken down
     const { adopted, target } = crs;
     if (adopted) setEpsg(adopted);
@@ -327,6 +329,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     }
     setMsg({ ok: !problems.length, text: [
       tr("Kept {kept} lines in the project ({readings} readings).", { kept, readings: readings.toLocaleString() }),
+      gridNote.trim(),
       renamed.length ? keptAs(renamed.join(", ")) : "",
       unplaced.length ? tr("No stations found for: {names}. Place those lines before inverting.", { names: unplaced.join(", ") }) : "",
       unplaced.length && files.length ? tr("The station file(s) name these lines: {lines}.", { lines: [...new Set(files.flatMap((x) => Object.keys(x.lines || {}).filter(Boolean)))].slice(0, 12).join(", ") || "—" }) : "", // #2020 — what could be matched
@@ -377,12 +380,14 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   // TASKS.csv #602 — a station / GPS file: pick this line's stations, reproject them into the project CRS when the file
   // names its own (GPS Utility: UTM zone + WGS 84), fit the line (start / end / chaining scale) and keep the
   // elevations as the ground profile.
-  const applyStations = (sf, lineKey) => {
+  const applyStations = async (sf, lineKey) => {
     setStationFile(null);
     let list = sf.lines[lineKey].map((p) => ({ s: p.s, x: p.x, y: p.y, z: p.z }));
     let crsText = sf.crsNote ? ` (${sf.crsNote})` : "";
     const dst = Number(projectTargetEpsg(project)); // #2242 — no reprojection INTO the placeholder while the CRS is not set (#2287's rule)
-    if (sf.epsg && dst && sf.epsg !== dst) {
+    const onto = await rowsOntoGrid(project, list, sf.epsg); // #5304
+    if (onto) list = onto.rows;
+    else if (sf.epsg && dst && sf.epsg !== dst) {
       if (getProj4DefSync(sf.epsg) && getProj4DefSync(dst)) {
         list = list.map((p) => { const q = reprojectXY(p.x, p.y, sf.epsg, dst); return q ? { ...p, x: q.x, y: q.y } : p; });
         crsText = tr(" (reprojected EPSG:{epsg} → EPSG:{dst})", { epsg: sf.epsg, dst });
@@ -397,7 +402,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const scaleText = scale ? tr(fit.scale < 1 ? " Chaining scale {scale}: the file's distances are {v}% longer than the ground between the stations (slope chaining?) — applied to the 3D placement only." : " Chaining scale {scale}: the file's distances are {v}% shorter than the ground between the stations (slope chaining?) — applied to the 3D placement only.", { scale, v: Math.abs((1 / fit.scale - 1) * 100).toFixed(1) }) : "";
     const sp = parsed?.span;
     const reach = sp && (sp[0] < list[0].s || sp[1] > list[list.length - 1].s) ? ` Electrodes ${sp[0]}–${sp[1]} m reach past the stations (${list[0].s}–${list[list.length - 1].s} m).` : "";
-    setMsg({ ok: true, text: tr("{name}: line {lineKey}, {list} stations {s}–{s2} m{crsText}. Placed by a best fit, azimuth {azimuth}°; stations sit within {maxAcross} m of the line.{scaleText}{v}{reach}{v2}", { name: sf.name, lineKey, list: list.length, s: list[0].s, s2: list[list.length - 1].s, crsText, azimuth: fit.azimuth.toFixed(1), maxAcross: fit.maxAcross.toFixed(1), scaleText, v: zs.length >= 2 ? tr(" Ground profile from {zs} station elevations ({v}–{v2} m).", { zs: zs.length, v: arrMin(zs).toFixed(1), v2: arrMax(zs).toFixed(1) }) : tr(" The file has no elevations — terrain or the flat ground is used."), reach, v2: sf.other?.length ? tr(" Not stations: {v}.", { v: sf.other.map((o) => (/infin/i.test(o.name) ? tr("{name} (the remote \"infinite\" current electrode, for pole arrays)", { name: o.name }) : o.name)).join(", ") }) : "" }) });
+    setMsg({ ok: true, text: tr("{name}: line {lineKey}, {list} stations {s}–{s2} m{crsText}. Placed by a best fit, azimuth {azimuth}°; stations sit within {maxAcross} m of the line.{scaleText}{v}{reach}{v2}", { name: sf.name, lineKey, list: list.length, s: list[0].s, s2: list[list.length - 1].s, crsText, azimuth: fit.azimuth.toFixed(1), maxAcross: fit.maxAcross.toFixed(1), scaleText, v: zs.length >= 2 ? tr(" Ground profile from {zs} station elevations ({v}–{v2} m).", { zs: zs.length, v: arrMin(zs).toFixed(1), v2: arrMax(zs).toFixed(1) }) : tr(" The file has no elevations — terrain or the flat ground is used."), reach, v2: sf.other?.length ? tr(" Not stations: {v}.", { v: sf.other.map((o) => (/infin/i.test(o.name) ? tr("{name} (the remote \"infinite\" current electrode, for pole arrays)", { name: o.name }) : o.name)).join(", ") }) : "" }) + (onto?.note || "") });
   };
   const onStationFile = async (f) => {
     if (!f) return;
@@ -408,7 +413,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       // TASKS.csv #3320 — a file with no stations in it said nothing at all
       if (!keys.length) { setMsg({ ok: false, text: tr("\"{name}\" has no line stations. Use GPS waypoints named '<line> <station>' (e.g. '8575E 750N') or a table of line, station, X and Y.", { name: f.name }) }); return; }
       const k = matchStationLine(keys, ...hints);
-      if (k != null) applyStations(sf, k);
+      if (k != null) await applyStations(sf, k);
       else { setStationFile(sf); setMsg({ ok: true, text: tr("{name} has {keys} lines and none is named like \"{lineName}\" — choose this line's stations.", { name: f.name, keys: keys.length, lineName }) }); }
     } catch (e) { setMsg({ ok: false, text: e.message }); }
   };

@@ -35,6 +35,7 @@ test("a row that cannot be placed is left out and counted; an unknown CRS and an
   const total = { n: 0, out: 0 }; // two files of one batch: the message counts both
   await rowsOntoGrid(tied, [at(1, 2, 26910), at(3, 4, 26910)], 26910, total);
   assert.match((await rowsOntoGrid(tied, [at(5, 6, 26910)], 26910, total)).note, /3 row\(s\) brought/);
+  assert.equal((await rowsOntoGrid(tied, [at(10000, 20000, 4326), { x: NaN, y: 1 }], 4326)).rows.length, 1, "a blank coordinate does not stop a file in another CRS");
   const rows = [{ x: 5, y: 6 }];
   const no = await rowsOntoGrid(tied, rows, 999999); assert.equal(no.rows, rows); assert.match(no.note, /Check where it lies: it kept its own numbers/);
   const un = await rowsOntoGrid(untied, rows, 26910); assert.equal(un.rows, rows); assert.match(un.note, /Tie the mine grid to a CRS .* its 1 row\(s\) kept their numbers/);

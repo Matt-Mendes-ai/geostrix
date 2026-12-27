@@ -7,6 +7,7 @@ import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Layers, Upload } from "./icons.js";
 import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints, layersOf, valueAxis } from "../lib/fdem.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
+import { xyOntoGrid, untiedPlace } from "../lib/gridImport.js"; // TASKS.csv #5304 — a local mine grid: through its tie
 import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { runEm1dJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
@@ -196,17 +197,22 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
       if (!crs) { setMsg(null); return; } // #5436 taken down; #5476: 'Reading…' is kept, so cleared here
       const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
-      const placeStations = (o) => { if (!o) return o; const p = place(o.stations.x, o.stations.y, o.epsg, target); return { ...o, stations: { ...o.stations, x: p.map((q) => q[0]), y: p.map((q) => q[1]) } }; };
-      sv = sv && !raw ? placeStations(sv) : sv;
-      inv = placeStations(inv);
+      let gridNote = ""; // #5304
+      const placeStations = async (o) => { if (!o) return o; const onto = await xyOntoGrid(project, o.stations.x, o.stations.y, o.epsg); if (onto) gridNote = onto.note.trim(); const p = onto?.xy || place(o.stations.x, o.stations.y, o.epsg, target); return { ...o, stations: { ...o.stations, x: p.map((q) => q[0]), y: p.map((q) => q[1]) } }; };
+      sv = sv && !raw ? await placeStations(sv) : sv;
+      inv = await placeStations(inv);
       if (raw) {
         const r = raw.readings;
-        raw.xy = r.lat && r.lon ? place(r.lon, r.lat, 4326, target) : r.x ? r.x.map((x, k) => [x, r.y[k]]) : null;
+        const onto = r.lat && r.lon ? await xyOntoGrid(project, r.lon, r.lat, 4326) : null;
+        if (onto && !onto.placed) throw new Error(untiedPlace()); // the readings are averaged along the path in metres: degrees made one sounding of them all
+        if (onto) gridNote = onto.note.trim();
+        raw.xy = onto ? onto.xy : r.lat && r.lon ? place(r.lon, r.lat, 4326, target) : r.x ? r.x.map((x, k) => [x, r.y[k]]) : null;
         if (!raw.xy) throw new Error(tr("{name} has no positions (latitude / longitude or X / Y columns).", { name: raw.name }));
-        notes.push(r.lat ? tr("Positions from the file's latitude and longitude (WGS 84), in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: "X", y: "Y" }) /* #4966 — names no CRS: the project may have none */);
+        if (!onto) notes.push(r.lat ? tr("Positions from the file's latitude and longitude (WGS 84), in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: "X", y: "Y" }) /* #4966 — names no CRS: the project may have none */);
         if (r.zFrom) notes.push(tr("Ground elevation from the column {col}.", { col: r.zFrom }) + (/alt/i.test(r.zFrom) ? " " + tr("Check this GPS height against the terrain before trusting 3D depths: heights above the ellipsoid can differ from sea level by tens of metres.") : ""));
         else notes.push(tr("The file has no elevation column: the models can be drawn here, but not placed in 3D."));
       }
+      if (gridNote) notes.push(gridNote);
       const base = sv || inv;
       const settings = defaults(sv || { coils: [{ sep: 4 }], kind: "eca" });
       const next = { survey: sv, reference: inv?.result || null, refStations: inv?.stations || null, raw, result: !sv && inv ? inv.result : null, pick: null, settings };
