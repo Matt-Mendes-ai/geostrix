@@ -16,7 +16,6 @@ import { holesOrderPlan } from "../../lib/holesOrder.js"; // TASKS.csv #3994 —
 import { addAllCandidates } from "../../lib/stackAddAll.js"; // TASKS.csv #3999 — Add all
 import { usePaneIntent } from "../../lib/guide/usePaneIntent.js"; import { settingsIntent, stackIntent } from "../../lib/guide/paneIntent.js"; // TASKS.csv #4033
 import { stackFaultRoom } from "../../lib/stackFaultLimit.js"; import { notice } from "../../lib/notices.js"; // TASKS.csv #5281
-import { pBtn } from "../../lib/sidebarStyles.js";
 import { preferredElement } from "../../lib/preferredElement.js"; // TASKS.csv #2552
 import { gradeHistogram } from "../../lib/gradeHistogram.js"; // TASKS.csv #5779
 import { mostlyBelowDetection } from "../../lib/floorShare.js"; // TASKS.csv #4208 / #4215 — elements that are mostly below detection
@@ -607,7 +606,7 @@ export default function ModellingPanes(props) {
   const mcodesPane = (focus) => <ModellingCodesPane focus={focus} inArea={modelArea === "checked" ? (id) => visibleHoles?.[id] !== false : null} /* #2533 — Auto-number follows the Model area */ litho={layersAll.litho || []} modellingCodes={modellingCodes} setModellingCodes={setModellingCodes} groupOf={mcGroupOf} defaultRole={mcodeDefaultRole}
           pickMode={mcPickMode} setPickMode={setMcPickMode} selected={mcSelected} setSelected={setMcSelected} connectFrom={mcConnectFrom} setConnectFrom={setMcConnectFrom}
           view={mcodesView} unitBody={unitBody} setUnitBody={setUnitBody} onBuildBody={(code) => runAlterationModel(`mcode:${code}`, unitBody)} assayElements={assayElements} /* #2634 */ positionAt={sheetPositionAt} /* #2625 */
-          askPrompt={askPrompt} pBtn={pBtn} inputStyle={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />;
+          askPrompt={askPrompt} />;
   return (<>
         {toolPane === "settings" && <SettingsPane {...{ TrendsPanel, activeInterceptSet, activeInterceptSetId, camState, clipToDomainBoundary, clipToTopo, clusterNote, collars, contactReachM, domains, explicitClickRef, implicitMeshesRef, implicitSurfaces, interceptSets, limitToContacts, lithoGroups, litho_units, mapLayers, miniField, modelArea, modelDomainId, modelResolution, orientTypes, orientTypesSel, orientationReachM, originRef, paneHeader, rangeMultiplier, sceneRef, searchEllipsoid, setActiveInterceptSetId, setClipToDomainBoundary, setClipToTopo, setContactReachM, setExplicitPickFor, setLimitToContacts, setModelArea, setModelDomainId, setModelResolution, setOrientTypesSel, setOrientationReachM, setRangeMultiplier, setSearchEllipsoid, setSmoothClusters, setStructuralTrends, setSurfaceDetail, setThinPicks, setThinWindowM, setTrendPreviewId, setUnitField, setVisibleHoles, sheetPositionAt, shellSymbols, smoothClusters, structuralTrends, structurePicksWithHoleAttitude, structureTypes, surfaceDetail, surfaceStructures, terrain, thinPicks, thinWindowM, tiedUnits, toolPane, topsOfUnit, tracedHoles, trendDrillingPoints, trendPreviewId, trendSamplePoints, trendSymbols, unitField, unitFields, visibleHoles, worldPointFromHits }} />}
         {toolPane === "gradeEst" && <EstimationPane {...{ assayElements, assays, collars, gtOpen, layers, modelArea, paneHeader, setGradeEstOpen, setGtOpen, setVariogramOpen, survey, toolPane, visibleHoles }} />}

@@ -45,7 +45,7 @@ test("wiring: the stack pane checks as units are added and offers the order; the
   assert.match(p, /unitRank \? \[\.\.\.litho_units\]\.sort\(/);
   const m = readFileSync(new URL("../src/components/ModellingCodesPane.jsx", import.meta.url), "utf8");
   assert.match(m, /const r = orderFromHoles\(runs, names\);/);
-  assert.match(m, /onClick=\{applyHolesOrder\}/);
+  assert.match(m, /onClick=\{menuItem\(applyHolesOrder\)\}/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.ok(!r.includes("Reorder the units with the arrows and run again."), "the run's cancel points to the button");
   for (const l of ["es", "pt", "fr", "ar"]) {

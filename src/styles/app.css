@@ -927,9 +927,9 @@ button.sp-group { cursor: pointer; }
 [data-tiles] .sp-row, [data-tiles] div:has(> .sp-card) { margin-bottom: 0; }
 .sp-row:has(.sp-two) { min-height: 44px; }
 .sp-row-name > .sp-two { line-height: 1.25; }
-.sp-two > span, .sp-two > small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: match-parent; }
-.sp-two > small { font-size: var(--font-size-xs); font-weight: 400; color: var(--color-text-muted); }
-.sp-row--open .sp-two > small { white-space: normal; }
+.sp-two > span, .sp-two > small, .mc-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: match-parent; }
+.sp-two > small, .mc-name { font-size: var(--font-size-xs); font-weight: 400; color: var(--color-text-muted); }
+.sp-row--open .sp-two > small, .mc-name { white-space: normal; }
 [data-evidence-card] .sp-two > span, [data-map-card] .sp-two > span { white-space: normal; overflow-wrap: anywhere; } /* TASKS.csv #5779: the whole name: in a narrow sidebar two rows both read "Samples…", then "Sediment-hosted Zn–Pb (SEDE…" */
 .sp-two bdi { display: inline-block; }
 .sp-card .tl-field { flex-wrap: nowrap; }
@@ -1149,11 +1149,41 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .ge-maps-plan--short .gs-mapstrip { display: grid; grid-template-columns: 80px 80px; width: 164px; align-content: start; }
 .ge-maps-plan--short .gs-mapstrip-north { grid-column: 1 / -1; justify-self: center; }
 
+/* TASKS.csv #5779 group 17 — a fold inside a card, and the rows of Modelling codes: colour strip, name, role; a clicked row opens what it can do */
+.tl-more { margin: 0 !important; }
+.tl-more > summary { display: flex; align-items: center; gap: 6px; min-height: 24px; list-style: none; }
+.tl-more > summary::-webkit-details-marker { display: none; }
+.tl-more > summary > svg { flex-shrink: 0; }
+[dir="rtl"] .tl-more:not([open]) > summary > svg { transform: rotate(180deg); }
+.tl-more[open] > summary > svg { transform: rotate(90deg); }
+.tl-card:has(> .tl-more:only-child:not([open])) { padding-block: 4px; }
+.mc-list { border: 1px solid var(--color-border); border-radius: 6px; overflow: hidden; }
+.mc-row + .mc-row { border-top: 1px solid var(--color-border-light); }
+.mc-row[data-picked] { background: var(--color-selected-bg); }
+.mc-row[data-on] { background: var(--color-chosen-bg); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.mc-line { display: flex; align-items: center; gap: 7px; min-height: 28px; padding-inline-end: 4px; }
+.mc-line > input[type="color"] { align-self: stretch; width: 9px; height: auto; flex-shrink: 0; padding: 0; border: none; border-radius: 0; background: none; appearance: none; cursor: pointer; }
+.mc-line > input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.mc-line > input[type="color"]::-webkit-color-swatch { border: none; border-radius: 0; }
+.mc-name { flex: 1; min-width: 0; padding: 4px 0; border: none; background: none; font: inherit; font-size: var(--font-size-sm); color: var(--color-text); text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.mc-name > small { font-size: var(--font-size-xs) !important; color: var(--color-text-muted) !important; }
+.mc-line > select { flex: 0 1 auto; max-width: 62%; border: none; background: none; font: inherit; font-size: var(--font-size-sm); color: var(--color-text); text-align: end; cursor: pointer; }
+.mc-line > select[data-assumed] { color: var(--color-text-muted); }
+.mc-acts { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 6px 7px 15px; }
+[dir="rtl"] .mc-acts { padding: 2px 15px 7px 6px; }
+.mc-picked { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 8px; background: var(--color-selected-bg); border: 1px solid var(--color-selected-border); border-radius: 6px; font-size: var(--font-size-xs); }
+.mc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: var(--font-size-base); }
+.mc-top > .tl-two { flex: 1; }
+.mc-top > svg { flex-shrink: 0; margin-top: 2px; }
+.mc-btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-chosen-bg); }
+.mc-holes { display: flex; flex-wrap: wrap; gap: 4px; max-height: 120px; overflow-y: auto; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.mc-holes > .ge-stat { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; }
+
 /* TASKS.csv #5867 — right to left, a name cut to one line ("…") takes its direction from itself: "Fold axes (CGM 71)" lost its START, as Arabic text loses its end. It still
    stands on the right, so a list is not ragged. Every inline style with an ellipsis is meant, and the classes here (lib/ltrNumbers.js has the same list). A text that holds
    Arabic after its first Latin word ("Pearson على …") keeps the page's direction (data-stays-rtl, lib/ltrNumbers.js). A closed drop-down list reads the direction of its option. */
-:is([style*="ellipsis"], .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .gs-mapcard-row > span:nth-child(2)):dir(rtl):not([data-stays-rtl]) { unicode-bidi: plaintext; }
-:is([style*="ellipsis"]:not(button), .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .gs-mapcard-row > span:nth-child(2)):dir(rtl) { text-align: right; }
+:is([style*="ellipsis"], .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .mc-name, .gs-mapcard-row > span:nth-child(2)):dir(rtl):not([data-stays-rtl]) { unicode-bidi: plaintext; }
+:is([style*="ellipsis"]:not(button), .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .mc-name, .gs-mapcard-row > span:nth-child(2)):dir(rtl) { text-align: right; }
 [style*="ellipsis"][style*="text-align: start"]:dir(rtl) { text-align: right !important; }
 option:dir(rtl):not([data-stays-rtl]) { unicode-bidi: plaintext; }
 select:dir(rtl) { text-align: right; }

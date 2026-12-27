@@ -94,6 +94,6 @@ test("planes from hole paths are not offered in feet: tops and grades", () => {
   assert.match(panel, /if \(metresBlock\(\) && \(kind === "samples" \|\| kind === "tops"\)\) \{ setNote\(\{ id: t\.id, text: metresBlock\(\) \}\); return; \}/);
   assert.match(panel, /const pts = inMetresXY\(surfacePoints\?\.\(key\) \|\| \[\]\);/);
   assert.match(read("src/modules/viewer/TrendHelper.jsx"), /\{metresBlock\(\) && <MetresNote \/>\}/);
-  assert.equal((read("src/components/ModellingCodesPane.jsx").match(/disabled=\{!!metresBlock\(\) \|\| !numberCodes\.length/g) || []).length, 2, "vein sheets are matched along the holes");
+  assert.match(read("src/components/ModellingCodesPane.jsx"), /sheetOff = !!metresBlock\(\) \|\| !numberCodes\.length \|\| dipMissing;/); assert.equal(read("src/components/ModellingCodesPane.jsx").split("disabled={sheetOff}").length - 1, 2, "vein sheets are matched along the holes");
   assert.match(read("src/modules/viewer/FaultBuilder.jsx"), /!metresBlock\(\) && f\.spec\.said\.some\(\(x\) => x\.key === "fitted"\)/);
 });
