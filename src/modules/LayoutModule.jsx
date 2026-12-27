@@ -1325,6 +1325,7 @@ export default function LayoutModule() {
   };
   useEffect(() => {
     const onKeyDown = (e) => {
+      if (e.defaultPrevented) return; // TASKS.csv #5918 — taken already: the arrow keys on the panel's tabs moved the element as well
       const active = document.activeElement;
       const tag = active?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable) return;

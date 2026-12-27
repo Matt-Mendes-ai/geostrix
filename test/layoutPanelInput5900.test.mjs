@@ -1,5 +1,5 @@
-// TASKS.csv #5900 (review of 2026-12-27) — Layout's side panel: a number typed for one element belongs to that element, also when the next one is pressed before Enter.
-// The whole module is drawn, on the real store.
+// TASKS.csv #5900, #5918 (review of 2026-12-27) — Layout's side panel: a number typed for one element belongs to that element, also when the next one is pressed before Enter; the
+// arrow keys on the panel's tabs leave the element where it is. The whole module is drawn, on the real store.
 import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -74,4 +74,12 @@ test("#5900 an entry that is no number stays with the element it was typed for: 
   const L = await open(sheet().map((e) => (e.id === "leg2" ? { ...e, x: 60 } : e))); // the same X: the box has no new number to show
   await L.press("leg"); await L.typeIn("X (mm)", "12 mm"); await L.press("leg2");
   assert.equal(L.box("X (mm)").props.value, String(mm(60))); assert.equal(L.box("X (mm)").props["aria-invalid"], undefined); assert.equal(L.el("leg").x, 60);
+});
+
+test("#5918 an arrow key that the panel's tabs have taken does not move the element; one that nobody took does", async () => {
+  const L = await open(sheet()); await L.press("title"); document.activeElement = { tagName: "BUTTON" };
+  const key = (more) => act(async () => { for (const f of [...heard.keydown]) f({ key: "ArrowRight", preventDefault() {}, target: {}, ...more }); });
+  await key({ defaultPrevented: true }); assert.equal(L.el("title").x, 40);
+  await key({ defaultPrevented: false }); assert.equal(mm(L.el("title").x - 40), 1);
+ 
 });
