@@ -17890,5 +17890,7 @@
   "Most in {n} m": "الأكثر في {n} م",
   "Tail: dip direction, north up.": "الذيل: اتجاه الميل، والشمال للأعلى.",
   "Each dot sits at its angle and its depth; the tail points in the structure's dip direction, north up the page: a tail pointing right is dipping east.": "كل نقطة عند زاويتها وعمقها؛ ويشير الذيل إلى اتجاه ميل البنية والشمال أعلى الصفحة: الذيل المتجه يمينًا يميل شرقًا.",
-  "Fine-tune… (name, note, snapping, level)": "الضبط الدقيق… (الاسم، الملاحظة، الالتقاط، المستوى)"
+  "Fine-tune… (name, note, snapping, level)": "الضبط الدقيق… (الاسم، الملاحظة، الالتقاط، المستوى)",
+  "Corners": "الزوايا",
+  "Fine-tune… (note, level)": "الضبط الدقيق… (الملاحظة، المستوى)"
 }

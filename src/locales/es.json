@@ -17890,5 +17890,7 @@
   "Most in {n} m": "Máximo en {n} m",
   "Tail: dip direction, north up.": "Cola: dirección de manteo, norte arriba.",
   "Each dot sits at its angle and its depth; the tail points in the structure's dip direction, north up the page: a tail pointing right is dipping east.": "Cada punto está en su ángulo y su profundidad; la cola apunta en la dirección de manteo, con el norte hacia arriba: una cola hacia la derecha mantea al este.",
-  "Fine-tune… (name, note, snapping, level)": "Ajuste fino… (nombre, nota, ajuste a puntos, cota)"
+  "Fine-tune… (name, note, snapping, level)": "Ajuste fino… (nombre, nota, ajuste a puntos, cota)",
+  "Corners": "Esquinas",
+  "Fine-tune… (note, level)": "Ajuste fino… (nota, cota)"
 }
