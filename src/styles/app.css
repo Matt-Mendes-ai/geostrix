@@ -1159,6 +1159,11 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 [dir="rtl"] .tl-more:not([open]) > summary > svg { transform: rotate(180deg); }
 .tl-more[open] > summary > svg { transform: rotate(90deg); }
 .tl-card:has(> .tl-more:only-child:not([open])) { padding-block: 4px; }
+/* the list's "⋯" menu is as wide as its card at most, so it is whole in a 220 px panel */
+:has(> [data-codes-more]) { position: relative; }
+[data-codes-more] { position: static !important; }
+[data-codes-more] > div { box-sizing: border-box; max-width: 100%; }
+[data-codes-more] .gs-btn { white-space: normal; text-align: start; }
 /* Correlation > Map contacts in its card: at the narrowest a row goes on under itself */
 .co-contacts { container-type: inline-size; }
 @container (max-width: 190px) { .co-contacts > div { flex-wrap: wrap; } }

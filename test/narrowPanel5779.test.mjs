@@ -22,6 +22,7 @@ test("the role gives way before the code's name", () => {
 });
 
 test("the list's menu and Map contacts' rows stay inside the panel", () => {
+  assert.match(rule("[data-codes-more] > div"), /max-width: 100%/);
   assert.match(css, /@container \(max-width: 190px\) \{ \.co-contacts > div \{ flex-wrap: wrap; \} \}/);
   assert.match(read("modules/viewer/panes/CorrelationPane.jsx"), /<div className="co-contacts"><SurfaceGeologyProjection/);
 });
