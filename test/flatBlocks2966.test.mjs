@@ -41,7 +41,7 @@ test("#2966 a shell of a block model's range: its own cells, and the cells' volu
 
 test("#2966 the pane: the height field, the shell's own cells by default, their volume said", () => {
   const p = fs.readFileSync(new URL("../src/components/UndrilledZonesPane.jsx", import.meta.url), "utf8");
-  assert.ok(p.includes('aria-label={tr("Block height (m)")}'));
+  assert.ok(p.includes('<UnitBox label={tr("Block height (m)")}' /* #5779: the box's own label names it */));
   assert.ok(p.includes("const own = useMemo(() => shellOwnCells(unit), [unit]);"));
   assert.ok(p.includes("cellZM: cellZ > 0 ? cellZ : 0 /* #2966 */"));
   assert.ok(p.includes("Its {n} cells in the range hold {c};"));

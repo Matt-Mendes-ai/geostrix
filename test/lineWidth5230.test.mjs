@@ -52,7 +52,7 @@ test("#5230: the Maps plan strokes boundaries at their own width and draws wide-
   assert.match(plan, /ctx\.lineWidth = lineWidthPx\(b\)/);
   assert.match(plan, /drawMapLineLayer\(ctx, l, X, Y, viewBoxL, l\.opacity \?\? 0\.6\)/);
   assert.match(src("../src/modules/GeophysicsModule.jsx"), /<LineWidthSelect value=\{b\.lineWidth\} onChange=\{\(lineWidth\) => updateBoundary\(b\.id, \{ lineWidth \}\)\}/);
-  assert.match(src("../src/components/SurfaceMappingPanel.jsx"), /<LineWidthSelect value=\{l\.lineWidth\} onChange=\{\(lineWidth\) => updateMapLayer\(l\.id, \{ lineWidth \}\)\}/);
+  assert.match(src("../src/components/SurfaceMappingPanel.jsx"), /<LineWidthPictures value=\{l\.lineWidth\} onChange=\{\(lineWidth\) => updateMapLayer\(l\.id, \{ lineWidth \}\)\}/);
   const sel = src("../src/components/LineWidthSelect.jsx");
   for (const k of ["Thin", "Normal", "Thick", "Heavier"]) assert.match(sel, new RegExp(`tr\\("${k}"\\)`));
 });

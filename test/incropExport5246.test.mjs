@@ -50,7 +50,7 @@ test("#5246 latestIncrop: the newest incrop layer, nothing for other layers", ()
 
 test("#5246 wiring: the layer card and the Strat. stack result both offer it; one shared control", () => {
   const card = src("components/SurfaceMappingPanel.jsx"), stack = src("modules/viewer/panes/StackPane.jsx"), sel = src("components/LayerExportSelect.jsx");
-  assert.match(card, /<LayerExportSelect[^>]*layer=\{l\}/);
+  assert.match(card, /<ExportFormats run=\{\(format\) => exportLayer\(\{ layer: l, project,/); // a square with the formats under it (#5779)
   assert.match(card, /INCROP_TOOL/);
   assert.match(stack, /<LayerExportSelect[^>]*layer=\{/);
   assert.match(stack, /latestIncrop\(mapLayers\)/);

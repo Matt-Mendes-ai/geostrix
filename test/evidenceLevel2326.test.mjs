@@ -58,6 +58,6 @@ test("the pane: a Level control, read by every hole-based card and handed to Pla
   assert.match(p, /aria-label=\{tr\("Level from \(m RL\)"\)\}/);
   assert.match(p, /const LEVEL_KINDS = new Set\(\["grade", "pxrf", "numeric", "zone", "pick", "voxel"\]\);/);
   for (const re of [/structureParts\(structurePicks, src\.ref, traces, lv\)/, /layerFieldPoints\(rows, field, traces, undefined, lv\)/, /traces, undefined, lv\)\); \}/, /assayUnits, traces, undefined, lv(, !!opts\.lowest)?\), \{/ /* lowest: #2578 */]) assert.match(p, re);
-  assert.match(p, /onPlanTo\(\{ x: c\.x, y: c\.y, z: zs\[k\]\?\.z \?\? null \}\)/);
+  assert.match(p, /to: \{ x: c\.x, y: c\.y, z: zs\[k\]\?\.z \?\? null \}/ /* #5779: what the row's button hands over */);
   assert.match(p, /\.\.\.\(level \? \{ level \} : \{\}\), \/\/ #2326/);
 });

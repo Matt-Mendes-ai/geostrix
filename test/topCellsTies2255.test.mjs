@@ -28,6 +28,6 @@ test("distinct scores keep their order and are not flagged", () => {
 
 test("the pane says the order of tied cells is a tie", () => {
   const p = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
-  assert.match(p, /top\.some\(\(c\) => c\.tied\) && <div/);
-  assert.match(p, /\{c\.tied \? " " \+ tr\("\(tied\)"\) : ""\}/);
+  assert.match(p, /\{tiedPlaces\(top\)\.map\(/);
+  assert.match(p, /\{a\} to \{b\} are tied, ranked by the mean score around them\./ /* #5779: the numbers that are tied, in one line */);
 });

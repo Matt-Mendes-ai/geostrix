@@ -52,7 +52,7 @@ test("wiring: a 3D survey is a Level card; the card says how it is read; 'Read a
   assert.match(p, /\|L\$\{levelKind\(src\) \?/);
   assert.equal((p.match(/LEVEL_KINDS\.has\(l\.kind\)/g) || []).length, 1, "every other Level test goes through levelKind");
   assert.match(p, /out\.levelUsed = levelSet\(level\) && layers\.some\(\(l\) => levelKind\(l\) && !\(l\.kind === "voxel" && \(l\.zMin != null \|\| l\.zMax != null\)\)\);/);
-  assert.equal((p.match(/levelUsed=\{result\.levelUsed\}/g) || []).length, 2);
+  assert.equal((p.match(/levelUsed=\{result\.levelUsed\}/g) || []).length, 1) /* #5779: one list for both scores */;
   assert.match(p, /levelUsed \? tr\("Read at \{band\} \(the Level\)\."/);
   const keys = ["The Level ({band}) was not used: none of these cards reads elevations.", "A 3D survey (readings at RL {a} to {b} m): read inside the Level, {n} of its {total} readings.", "A 3D survey (readings at RL {a} to {b} m): each cell mixes the nearest readings at every depth. Set a Level to read one depth band."];
   for (const k of keys) assert.ok(p.includes(`tr("${k}"`), k);

@@ -24,8 +24,8 @@ const page = (tool, label) => `(async () => {
   const listed = rows.includes(${JSON.stringify(`${tool} › ${label}`)});
   input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   const want = plain(${JSON.stringify(label)});
-  const look = () => [...document.querySelectorAll('[role="tab"], [role="radio"], summary, button, h1, h2, h3, h4, [role="heading"]')].find((e) => !e.closest(".ge-ribbon, .ge-toolbar") && plain(e.getAttribute("aria-label") || e.textContent) === want);
-  const got = (e) => !!e && (e.getAttribute("role") === "radio" ? document.activeElement === e : e.getAttribute("aria-selected") === "true" || document.activeElement === e || e.parentElement?.open === true);
+  const look = () => [...document.querySelectorAll('[role="tab"], [role="radio"], [role="group"], summary, button, h1, h2, h3, h4, [role="heading"]')].find((e) => !e.closest(".ge-ribbon, .ge-toolbar") && (plain((e.getAttribute("data-find-door") || "").split("|")[0]) === want || plain(e.getAttribute("aria-label") || e.textContent) === want)); // #5779: a named group, a door
+  const got = (e) => !!e && (e.getAttribute("role") === "radio" ? document.activeElement === e : e.getAttribute("aria-selected") === "true" || document.activeElement === e || e.parentElement?.open === true || (e.getAttribute("role") === "group" && e.contains(document.activeElement)));
   let el = null, reached = false;
   for (let i = 0; i < 40 && !reached; i++) { await sl(250); el = look(); reached = got(el); } // up to 10 s: a pane's lazy chunk on a cold start
   return JSON.stringify({ listed, first: rows[0] || null, found: !!el, reached, checked: el?.getAttribute("aria-checked") ?? null });

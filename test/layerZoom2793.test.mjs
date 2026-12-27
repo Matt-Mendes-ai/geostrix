@@ -19,8 +19,8 @@ test("a request made before the plan mounts is applied when it mounts, once", as
   assert.equal(events.length, 1);
 });
 
-test("each map-layer card with a box has Zoom to in its menu: to Maps, then the zoom", () => {
+test("each map-layer card with a box has Zoom to: to Maps, then the zoom", () => {
   const s = readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
-  assert.match(s, /\{Array\.isArray\(l\.bbox\) && l\.bbox\.every\(Number\.isFinite\) && <button type="button"/);
-  assert.match(s, /aria-label=\{tr\("Zoom the plan to \\"\{name\}\\"", \{ name: l\.name \}\)\}[^]*?onClick=\{\(\) => \{ goToModule\("maps"\); requestPlanZoom\(l\.bbox\); \}\}/);
+  assert.match(s, /Array\.isArray\(l\.bbox\) && l\.bbox\.every\(Number\.isFinite\) && \{ id: "zoom"/);
+  assert.match(s, /title: tr\("Zoom the plan to \\"\{name\}\\"", \{ name: l\.name \}\), onClick: \(\) => \{ goToModule\("maps"\); requestPlanZoom\(l\.bbox\); \}/);
 });

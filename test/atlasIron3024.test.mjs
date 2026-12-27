@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assayAxis, buildStripLogSvgMarkup } from "../src/lib/striplogSvg.js";
+import { openAtlas, addTrack } from "../src/lib/atlasChoice.js";
 
 test("assayAxis: Fe 14-58.9 % is linear 0-60 with ticks 0 / 20 / 40 / 60; Au 0.01-10 g/t stays log", () => {
   assert.deepEqual(assayAxis(14, 58.9), { linear: true, max: 60, ticks: [0, 20, 40, 60] });
@@ -29,8 +30,10 @@ test("five assay tracks, Fe on a linear axis with its ticks, and a Rec.% track o
   assert.ok(!/>Rec\.%</.test(rc), "no recovery logged: no empty track");
 });
 
-test("wiring: the Atlas offers five assay track selects", () => {
+test("wiring: the Atlas offers five assay tracks", () => {
   const m = readFileSync(new URL("../src/components/GenerateAtlasModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /return \[shown\[0\] \|\| have\[0\] \|\| "", "", "", "", ""\];/); // the first track starts on the 3D View's element (#3710), the other four on none
-  assert.match(m, /\{\[0, 1, 2, 3, 4\]\.map\(\(k\) => \(\s*<select key=\{k\} value=\{assaySymbols\[k\]\}/);
+  assert.match(m, /more=\{canAddTrack\(st, "assay"\)\} onAdd=\{\(id\) => setSt\(\(s\) => addTrack\(s, "assay", id\)\)\}/);
+  let st = openAtlas({ holeIds: ["a"], symbols: ["Fe", "SiO2", "Al2O3", "P", "LOI", "Mn"], shown: [] }); // one track when it opens (#3710), five at most
+  for (const s of ["SiO2", "Al2O3", "P", "LOI", "Mn"]) st = addTrack(st, "assay", s);
+  assert.deepEqual(st.tracks.assay, ["Fe", "SiO2", "Al2O3", "P", "LOI"]);
 });

@@ -22,7 +22,7 @@ test("the occurrence element: the first grade card's, when offered; else the cur
 
 test("the pane: the note on a zone card, the default on choosing drillhole occurrences", () => {
   const p = fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8");
-  assert.match(p, /\{l\.kind === "zone" && \(\(\) => \{/);
+  assert.match(p, /const u = l\.kind === "zone" \? \(\(\) => \{/);
   assert.match(p, /const u = unloggedHoles\(rows, traces\);/);
-  assert.match(p, /source === "collars" && list\?\.length \? \{ symbol: occurrenceSymbol\(layers, list, t\.symbol, lead\) \}/);
+  assert.match(p, /occurrenceSymbol\(source === "collars" \? layers : \[\], list, training\.symbol, lead\)/ /* #5779: that element is the first of its group */);
 });

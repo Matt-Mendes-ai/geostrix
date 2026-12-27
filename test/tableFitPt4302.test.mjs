@@ -74,7 +74,7 @@ test("wired: the send stores fitPt, the pieces copy it; a collar table stamped o
   assert.match(l, /const fs = newFit \? Math\.min\(textFit\.fs, printPx\(fitPtSet\)\) : textFit\.fs, cell =/);
   assert.match(l, /elements: \[\{ \.\.\.t, wholeFit: true \/\* #4302 \*\/ \}\]/);
   assert.match(l, /fitPt: undefined, wrapHead: undefined, fitFails: undefined/);
-  assert.match(l, /\{sel\.fitFails && <div role="note"[^\n]*tr\("Too wide: drop a column\."\)/);
+  assert.match(l, /\{sel\.fitFails && <Note warn role="note">\{tr\("Too wide: drop a column\."\)/);
   // a table with no fitPt prints as before
   assert.match(l, /const fitPtSet = Number\(el\.fitPt\) > 0 \? el\.fitPt : whole \? whole\.pt : null, newFit = fitPtSet != null/);
 });

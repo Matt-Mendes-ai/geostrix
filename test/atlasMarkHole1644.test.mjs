@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { markHoleOnViewports } from "../src/lib/atlas.js";
+import { openAtlas } from "../src/lib/atlasChoice.js";
 import { worldToVp } from "../src/lib/layoutGeometry.js";
 
 const plan = { id: "vp", type: "viewport", planView: true, trueScale: true, targetWorld: { x: 609033, y: 6355422 }, worldHeightAtTarget: 4000, w: 600, h: 400, cameraAzimuthDeg: 0 };
@@ -21,12 +22,12 @@ test("the mark sits where the collar is on the capture: east is right, north is 
   assert.ok(Math.abs(u) <= plan.w / 2 && Math.abs(v) <= plan.h / 2, "inside this 6 x 4 km frame");
 });
 
-test("wired: the page draws it; the dialog opens unticked above 50 holes", () => {
+test("wired: the page draws it; the dialog opens with every hole ticked", () => {
   const a = readFileSync(new URL("../src/lib/atlas.js", import.meta.url), "utf8");
   assert.match(a, /markHoleOnViewports\(fromTemplate\.map/); // the template minus its strip log: #2136
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.match(m, /el\.markHole && \(\(\) => \{/);
   assert.match(m, /\{id\} is outside this map/);
-  const g = readFileSync(new URL("../src/components/GenerateAtlasModal.jsx", import.meta.url), "utf8");
-  assert.match(g, /t\.length > 50 \? \[\] :/ /* counted over traced collars: #2136 */);
+  const ids = Array.from({ length: 60 }, (_, i) => "h" + i); // #5779, Matt's yes of 2026-12-26: all ticked, also above 50; the button says the number
+  assert.equal(openAtlas({ holeIds: ids }).ticked.hole.size, 60);
 });

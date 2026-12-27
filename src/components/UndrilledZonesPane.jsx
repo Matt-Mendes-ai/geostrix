@@ -3,7 +3,7 @@
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useState } from "react";
-import { Crosshair } from "./icons.js";
+import { Box, Crosshair } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { useProjectRun } from "../lib/useProjectRun.js"; // TASKS.csv #5486
@@ -24,17 +24,17 @@ import { traceSpacing, effectiveSpacing } from "../lib/traceSpacing.js"; // TASK
 import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
 import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #1557 — the ground between the collars (collarGround, in the worker since #2258); #2249: unless they are underground
 import { unitSupport } from "../lib/unitSupport.js"; // TASKS.csv #1725 — a one-hole / extrapolated shell is said
-import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
 import { runUndrilledZonesAsync } from "../lib/undrilledZonesClient.js"; // TASKS.csv #2258 — off the UI thread
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
-import MoreFold from "./MoreFold.jsx";
-import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 3
+import AdvancedFold from "./AdvancedFold.jsx";
+import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
+import { StepBox, UnitBox, PanelFigures, Squares, NotedBox } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A, one column
+import PlaceRows, { PlanButton, DetailsIcon, FindIcon } from "./TargetRows.jsx";
+import { zoneRows } from "../lib/targetingRows.js";
 import { undrilledNumbers, volumeWithheld /* #5540 */, inheritWithheld /* TASKS.csv #5720 */ } from "../lib/paneSteps.js";
-import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 
-const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between" };
+const amber = { color: "var(--color-warn-text)" }, pair = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 6.2em), 1fr))", gap: 8, alignItems: "end" };
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
 // #1564 — what to do with an open mesh: the routes GeoStrix has (there is no general 'close this mesh' tool)
 const OPEN_ROUTE = "An open mesh has no inside. For an imported isosurface cut off at its model's edge, make the shell from the block model itself (Targeting > Voxel ranges, on the Advanced ribbon > Shell at this range), which closes along the grid's edge; for a unit, build it as a closed volume in 3D Modelling (unit volumes, an envelope, a vein solid, or a solid linked from section outlines). For a Grade shell, tick \"Close at the search radius\" in the Grade shell pane and run it again: the surface closes at the search radius, and its volume becomes an assumption.";
@@ -46,6 +46,15 @@ const mm3 = (v) => (v >= 1e5 ? `${(v / 1e6).toFixed(2)} Mm³` : `${Math.round(v)
 // onAdd({ name, positions, indices, volumeM3, params, tip }) adds the zones as a closed solid.
 // TASKS.csv #1456 — the last result outlives the pane (as PitShellPane's does, #1341): "Plan a hole to here" opens the Planned
 // holes pane, and coming back should not mean measuring again. #5486: per project, with its run and message (useProjectRun)
+// what "covered" means: the unit, and the ground near two holes
+const CoverPicture = ({ label }) => (
+  <svg viewBox="0 0 240 66" width="100%" height="66" aria-hidden="true">
+    <path d="M8 38C22 14 60 12 104 10C150 8 206 8 228 26C240 38 214 54 168 58C110 64 34 62 8 38Z" fill="#f3dfb3" />
+    <path d="M56 2H77L99 64H78ZM104 2H125L147 64H126Z" fill="#b5d6c8" />
+    <path d="M67 4L88 62M115 4L136 62" stroke="#2f6b55" strokeWidth="2.4" strokeLinecap="round" />
+    <text x="185" y="37" textAnchor="middle" fontSize="11" fill="#7a5a1c">{label}</text>
+  </svg>
+);
 let runSeq = 0; // #4070 — numbers each run, for the Result step
 export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlanTo = null }) {
   const store = useStore();
@@ -69,6 +78,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
   const spans = useMemo(() => (assayedOnly ? assayedSpans(excludeQAQC(assays)) : null), [assayedOnly, assays]);
   const [withPlanned, setWithPlanned] = useState(() => was?.withPlanned ?? false);
   const [minText, setMinText] = useState(() => was?.minText ?? "");
+  const [details, setDetails] = useState(false); // #5779 — the Details square
   const busy = !!kept.job; // #2258 — the worker run; closing the pane stops it
   const msg = kept.msg ?? null, setMsg = (m) => keep({ msg: m });
   const result = kept.result ?? null;
@@ -166,78 +176,92 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
   // TASKS.csv #5720 — of a body whose volume is withheld: the share of the body, never m³
   const part = (m3, of = unitV) => (volumeWithheld(ranOn(result)) ? `${(of > 0 ? (100 * m3) / of : 0).toFixed(1)} %` : mm3(m3));
   const nums = undrilledNumbers(result); // TASKS.csv #4070 — the Result step's numbers
+  const { rows, more } = zoneRows(result), blockM = Number(cellText) > 0 ? cellText : autoCell;
+  const chip = (name, on, set, tip, off = false) => <button type="button" data-btn-own="" aria-pressed={on} disabled={off} title={tip} onClick={() => set(!on)}>{name}</button>;
   return (
     <>
-      <TaskPaneHeader title={tr("Undrilled zones")} helpId="undrilled-zones" icon={Crosshair} tone="model" onClose={onClose} />
+      <TaskPaneHeader title={tr("Undrilled zones")} helpId="undrilled-zones" icon={Crosshair} tone="model" onClose={onClose} sub={<small>{tr("Not a resource estimate")}</small>} />
       <div style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: "var(--font-size-sm)" }}>
-        {/* TASKS.csv #4070 part 3 (Matt's layout C): one question per step, Find as the one gold primary, the run's numbers in Result, every other setting in Fine-tune */}
-        <StepPane id="undrilled" label={tr("Undrilled zones")}
+        {/* TASKS.csv #5779 (group 10, as drawn): one column, a card per question, Find as the one gold primary; the run folds them to one line above its figures */}
+        <StepPane id="undrilled" label={tr("Undrilled zones")} column fold={<><b><bdi>{unit?.name}</bdi></b> <span>{tr("{n} m", { n: coverM })}</span></>}
           top={<>
             {!solids.length && <div style={{ ...note, color: "var(--color-danger-fg)" }}>{tr("No modelled solids yet. Build a closed unit in 3D Modelling, or a shell of a block model's range (Targeting > Voxel ranges, on the Advanced ribbon > Shell at this range).")}</div>}
-            {!collars.length && solids.length > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr(plannedHoles.length ? "No drillholes yet: every part of a unit is undrilled. The {n} planned hole(s) are the only coverage that can be counted." : "No drillholes yet: every part of a unit is undrilled. Plan holes (Targeting > Planned holes) and count them here to see what they leave untested.", { n: plannedHoles.length })}</div>}{/* TASKS.csv #1833 — Kodiak: zero holes, said instead of a 0 % figure */}
+            {!collars.length && solids.length > 0 && <div style={{ ...note, ...amber }}>{tr(plannedHoles.length ? "No drillholes yet: every part of a unit is undrilled. The {n} planned hole(s) are the only coverage that can be counted." : "No drillholes yet: every part of a unit is undrilled. Plan holes (Targeting > Planned holes) and count them here to see what they leave untested.", { n: plannedHoles.length })}</div>}{/* TASKS.csv #1833 — Kodiak: zero holes, said instead of a 0 % figure */}
           </>}
           steps={[
-            { key: "unit", label: tr("Unit"), question: tr("Which unit?"), body: (<>
-              <select value={unitId} onChange={(e) => { setUnitId(e.target.value); setResult(null); }} style={{ ...smallSel, width: "100%" }} aria-label={tr("Modelled unit")}>
+            { key: "unit", label: tr("Unit"), body: (<>
+              <label className="tl-field"><span>{tr("Unit")}</span><NotedBox note={unit && !crossing.has(unit.id) && !volumeWithheld(unit) ? mm3(choices.closed.find((x) => x.id === unitId)?.volumeM3) : null}><select value={unitId} onChange={(e) => { setUnitId(e.target.value); setResult(null); }} aria-label={tr("Modelled unit")} title={unit && !volumeWithheld(unit) ? tr("{name} — {v}", { name: unit.name, v: mm3(choices.closed.find((x) => x.id === unitId)?.volumeM3) }) : undefined}>
                 <option value="">{tr("Modelled unit…")}</option>
-                {choices.closed.map((s) => <option key={s.id} value={s.id}>{crossing.has(s.id) ? `${s.name} — ${crossText()}` : volumeWithheld(s) ? s.name : tr("{name} — {v}", { name: s.name, v: mm3(s.volumeM3) })}</option>)}
+                {choices.closed.map((s) => <option key={s.id} value={s.id}>{crossing.has(s.id) ? `${s.name} — ${crossText()}` : s.id === unitId /* its volume stands beside it */ ? s.name : volumeWithheld(s) ? s.name : tr("{name} — {v}", { name: s.name, v: mm3(s.volumeM3) })}</option>)}
                 {choices.open.length > 0 && (
                   <optgroup label={tr("Open meshes (no inside to search)")}>
                     {choices.open.map((s) => <option key={s.id} value={s.id} disabled>{tr("{name} (open: {n} edges)", { name: s.name, n: s.openEdges.toLocaleString() })}</option>)}
                   </optgroup>
                 )}
-              </select>
+              </select></NotedBox></label>
               {choices.open.length > 0 && !unit && <div style={note} title={tr(OPEN_ROUTE, { n: choices.open.length })}>{tr("An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).")}</div>}{/* #3348 (13) — not while a closed shell is chosen; #1564: the routes to a closed one are the tooltip (and the Help page) */}
-              {supportText && <div style={{ ...note, color: "var(--color-warn-text)" }}>{supportText}</div>}{/* #1725 */}
+              {supportText && <div style={{ ...note, ...amber }}>{supportText}</div>}{/* #1725 */}
               {unit && !support && unit.type === "geophysical_shell" && <div style={note}>{tr("\"{name}\" was cut from a block model with no drillhole support per cell (imported or geophysical), so nothing here says how well drilled it is.", { name: unit.name })}</div>}{/* #2096 */}
             </>) },
-            { key: "cover", label: tr("Coverage"), question: tr("How near counts as covered?"), body: (<>
-              <label style={row} title={tr("A block of the unit counts as covered when a drillhole passes within this distance of it")}>{tr("Covered within (m of a hole)")}
-                <NumberInput min="1" step="5" value={coverM} onChange={(n) => setCoverM(n)} style={{ ...smallSel, width: 70 }} /></label>
-              {siteSpacing > 0 && <div style={note}>{holeSp > 0 && holeSp < 0.9 * siteSpacing ? tr("Drill sites are typically {s} m apart and holes {h} m apart (nearest other hole, in 3D); covered within starts at half the smaller.", { s: Math.round(siteSpacing), h: Math.round(holeSp) }) /* #3820 */ : tr("Drill sites are typically {s} m apart; covered within starts at half that.", { s: Math.round(siteSpacing) })}</div>}{/* #2452 */}
+            { key: "cover", label: tr("Coverage"), named: true /* Find goes to it (#5217) */, body: (<>
+              <CoverPicture label={tr("not covered")} />
+              <div style={pair}>
+                <StepBox label={tr("Covered within (m)")} min={1} value={coverM} onChange={setCoverM} />
+                <small style={{ ...note, paddingBottom: 3 }} title={siteSpacing > 0 ? (holeSp > 0 && holeSp < 0.9 * siteSpacing ? tr("Starts at half the smaller typical spacing (holes: nearest other hole, in 3D)") /* #3820 */ : tr("Starts at half the typical site spacing")) : undefined}>
+                  {tr("of a hole")}.{siteSpacing > 0 && <> {holeSp > 0 ? tr("Holes are {h} m apart, sites {s} m.", { h: Math.round(holeSp), s: Math.round(siteSpacing) }) : tr("Sites are {s} m apart.", { s: Math.round(siteSpacing) })}</>}{/* #2452 */}</small>
+              </div>
             </>) },
           ]}
-          action={{ label: busy ? tr("Measuring…") : tr("Find undrilled zones"), onClick: run, disabled: !unit || busy || !(coverM > 0) }}
+          action={{ label: busy ? tr("Measuring…") : tr("Find undrilled zones"), onClick: run, disabled: !unit || busy || !(coverM > 0), icon: <FindIcon size={16} /> }}
           result={{ key: result?.runKey ?? null, body: result && nums && (<>
-            <StepNumbers rows={[
-              { label: tr("Covered"), value: `${nums.coveredPct.toFixed(1)} %`, title: volumeWithheld(ranOn(result)) ? undefined : tr("{pct}% of {unit} ({v}) is within {d} m of a hole.", { pct: nums.coveredPct.toFixed(1), unit: result.unitName, v: mm3(unitV), d: result.coverM }) },
-              { label: tr("Not covered"), value: nums.zones ? tr(nums.zones === 1 ? "{v} in 1 zone" : "{v} in {n} zones", { v: part(openV), n: nums.zones }) : tr("none"), level: openV > 0 ? "some" : undefined },
-              { label: tr("Holes counted"), value: result.holes.planned ? tr("{drilled} drilled, {planned} planned", { drilled: nums.drilled, planned: nums.planned }) : String(nums.drilled) },
+            <PanelFigures tiles={[
+              [tr("Not covered"), nums.zones ? part(openV) : tr("none"), null, openV > 0 ? "some" : null],
+              [tr("Zones"), nums.zones.toLocaleString()],
+              [tr("Covered"), `${nums.coveredPct.toFixed(1)} %`, null, null, volumeWithheld(ranOn(result)) ? undefined : tr("{pct}% of {unit} ({v}) is within {d} m of a hole.", { pct: nums.coveredPct.toFixed(1), unit: result.unitName, v: mm3(unitV), d: result.coverM }), nums.coveredPct / 100],
+              [tr("Holes counted"), result.holes.planned ? tr("{drilled} drilled, {planned} planned", { drilled: nums.drilled, planned: nums.planned }) : String(nums.drilled)],
             ]} />
-            {supportText && openV > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{supportText}</div>}{/* #1725 — beside the zones and their Plan buttons */}
-            {(unit?.closure === "artificial" || unit?.params?.closure === "artificial") && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{unit} was closed artificially where its estimate ended. Beyond that edge the ground is untested, not covered, and these zones leave it out: look there too.", { unit: unit.name || tr("This unit") })}</div>}{/* #2580 */}
-            {result.cellM > result.coverM && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Type a smaller block size if the box allows: {b} m blocks are coarser than the {c} m coverage distance, so coverage shifts with the grid.", { b: +result.cellM.toFixed(2), c: result.coverM })}</div>}{/* #1568 */}
-            {result.zones.slice(0, 8).map((z, i) => (
-              <div key={i} style={{ ...note, color: "var(--color-text-secondary)" }}>{onPlanTo && <button onClick={() => onPlanTo(z.target || z.centre)} disabled={!!metresBlock()} className="gs-btn gs-btn--sm" style={{ float: "right", marginLeft: 6 }} title={metresBlock() || tr("Open Planned holes aimed at the zone's point farthest from the drilling: choose a collar, then Solve")}>{/* #1724 */}{tr("Plan a hole to here")}</button>}{z.target ? tr("{i}. {v}: a hole aims at E {x}, N {y}, elevation {z} (the zone's point farthest from the drilling).", { i: i + 1, v: part(z.volumeM3), x: Math.round(z.target.x).toLocaleString(), y: Math.round(z.target.y).toLocaleString(), z: Math.round(z.target.z).toLocaleString() }) /* #2580 — the point handed over, not the centroid */ : tr("{i}. {v} around E {x}, N {y}, elevation {z}", { i: i + 1, v: part(z.volumeM3), x: Math.round(z.centre.x).toLocaleString(), y: Math.round(z.centre.y).toLocaleString(), z: Math.round(z.centre.z).toLocaleString() })}</div>
-            ))}
-            {result.zones.length > 8 && <div style={note}>{tr("… and {n} more.", { n: result.zones.length - 8 })}</div>}
-            {result.zones.length > 0 && <button onClick={add} className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 6 }}>{tr("Add the zones to the 3D view")}</button>}
-            <MoreFold summary={tr("Details")} data-fine-tune="undrilled-notes">
+            {supportText && openV > 0 && <div style={{ ...note, ...amber }}>{supportText}</div>}{/* #1725 — beside the zones and their Plan buttons */}
+            {(unit?.closure === "artificial" || unit?.params?.closure === "artificial") && <div style={{ ...note, ...amber }}>{tr("The shell was closed where its estimate ended. Beyond that edge the ground is untested too: look there.")}</div>}{/* #2580 */}
+            {result.cellM > result.coverM && <div style={{ ...note, ...amber }}>{tr("Type a smaller block size if the box allows: {b} m blocks are coarser than the {c} m coverage distance, so coverage shifts with the grid.", { b: +result.cellM.toFixed(2), c: result.coverM })}</div>}{/* #1568 */}
+          </>), after: result && nums && (<>
+            {rows.length > 0 && <div className="tl-card">
+              <PlaceRows action={onPlanTo && ((z) => <PlanButton n={z.n} onClick={() => onPlanTo(z.to)} title={tr("The zone's point farthest from the drilling; choose a collar, then Solve")} />)} rows={rows.map((z) => {
+                const at = { x: Math.round(z.at.x).toLocaleString(), y: Math.round(z.at.y).toLocaleString(), z: Math.round(z.at.z).toLocaleString() }, v = part(z.volumeM3);
+                return { n: z.n, figure: v, bar: z.bar, place: tr("E {x} N {y} Elev {z}", at), to: z.at, tip: z.aimed ? tr("{i}. {v}: a hole aims at E {x}, N {y}, elevation {z} (the zone's point farthest from the drilling).", { i: z.n, v, ...at }) /* #2580 — the point handed over, not the centroid */ : tr("{i}. {v} around E {x}, N {y}, elevation {z}", { i: z.n, v, ...at }) };
+              })} />
+              {more > 0 && <div style={note}>{tr(more === 1 ? "1 smaller zone more" : "{n} smaller zones more", { n: more })}</div>}
+            </div>}
+            <Squares items={[
+              rows.length > 0 && { id: "add", Icon: Box, label: tr("Add to 3D"), title: tr("Add the zones to the 3D view"), onClick: add },
+              { id: "details", Icon: DetailsIcon, label: tr("Details"), onClick: () => setDetails(!details), on: details },
+            ]} />
+            <details open hidden={!details}><summary style={{ display: "none" }} /><div className="tl-card" data-undrilled-details="">
               {result.underground && <div style={note}>{tr("No air was cut: the collars look underground ({upward} hole(s) drilled upward, {stacked} pair(s) stacked). Load a terrain to cut at the surface.", { upward: result.underground.upward, stacked: result.underground.stacked })}</div>}{/* #2249 */}
               {result.aboveGroundCells > 0 && <div style={note}>{tr(result.groundFrom === "terrain" ? "{v} of the solid lies above the terrain and was left out (air, not the unit)." : "{v} of the solid lies above the ground between the collars and was left out (air, not the unit; load a terrain for the real surface).", { v: part(result.aboveGroundCells * result.cellVolume, unitV + result.aboveGroundCells * result.cellVolume) })}</div>}
               {result.groundFrom === "collars" && <CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ />}
               {result.ignored.zones > 0 && <div style={note}>{tr(result.ignored.zones === 1 ? "1 gap under {m} ({v}) left out." : "{n} gaps under {m} ({v}) left out.", { n: result.ignored.zones, v: part(result.ignored.cells * result.cellVolume), m: mm3(result.minZoneM3 ?? 0) }) /* #2256 — the size it was cut at */}</div>}
               <div style={note}>{tr(result.holes.planned ? "{drilled} drilled and {planned} planned holes; {b} m blocks. A block partly within reach of a hole counts in part." : "{drilled} drilled holes; {b} m blocks. A block partly within reach of a hole counts in part.", { drilled: result.holes.drilled, planned: result.holes.planned, b: result.cellZM > 0 && Math.abs(result.cellZM - result.cellM) > 1e-6 ? `${+result.cellM.toFixed(2)} × ${+result.cellM.toFixed(2)} × ${+result.cellZM.toFixed(2)}` : +result.cellM.toFixed(2) /* #2966 */ })}{result.holes.assumed ? " " + tr("{n} of the drilled holes have no survey and no azimuth / dip and are taken as vertical.", { n: result.holes.assumed }) : ""}{result.holes.proposed ? " " + tr("{n} collar(s) whose status is proposed are not counted.", { n: result.holes.proposed }) : ""}</div>
               {result.inputs?.assayedOnly && <div style={note}>{tr("Only the assayed parts of holes were counted: {k} of the {n} drilled holes have no assay.", { k: result.holes.unassayed || 0, n: result.holes.holesDrilled || result.holes.drilled })}</div>}{/* #3345 */}{/* #2097 */}
-            </MoreFold>
+            </div></details>
           </>) }}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="undrilled">
-            <label style={row}>{tr("Block size (m)")}
-              <NumberInput min="0" allowEmpty value={cellText === "" || cellText == null ? null : cellText} placeholder={autoCell ? tr("auto {v}", { v: +autoCell.toFixed(2) }) : tr("auto")} onChange={(n) => setCellText(n == null ? "" : String(n))} style={{ ...smallSel, width: 70 }} /></label>
-            <label style={row} title={tr("Optional: a block height of its own, for a flat body. Blank: the block size, or the shell's own cell height for a block-model shell.")}>{tr("Block height (m)")}
-              <NumberInput min="0" allowEmpty value={cellZText === "" || cellZText == null ? null : cellZText} placeholder={autoZ ? tr("auto {v}", { v: +autoZ.toFixed(2) }) : tr("= block size")} onChange={(n) => setCellZText(n == null ? "" : String(n))} style={{ ...smallSel, width: 70 }} aria-label={tr("Block height (m)")} /></label>{/* #2966 */}
+          fineTune={<AdvancedFold summary={tr("Fine-tune…")} style={{ marginBottom: 0 }} data-fine-tune="undrilled" note={blockM > 0 ? tr("blocks {b} m", { b: +(+blockM).toFixed(2) }) : ""}><div className="sp-stack">
+            <div style={pair}>
+              <UnitBox label={tr("Block size (m)")} min="0" value={cellText === "" || cellText == null ? null : cellText} placeholder={autoCell ? tr("auto {v}", { v: +autoCell.toFixed(2) }) : tr("auto")} onChange={(n) => setCellText(n == null ? "" : String(n))} />
+              <UnitBox label={tr("Block height (m)")} title={tr("Optional: a block height of its own, for a flat body. Blank: the block size, or the shell's own cell height for a block-model shell.")} min="0" value={cellZText === "" || cellZText == null ? null : cellZText} placeholder={autoZ ? tr("auto {v}", { v: +autoZ.toFixed(2) }) : tr("= size")} onChange={(n) => setCellZText(n == null ? "" : String(n))} />{/* #2966 */}
+            </div>
             {own && !(Number(cellText) > 0) && !(Number(cellZText) > 0) && <div style={note}>{tr("Blocks of {b} m: the shell's own cells.", { b: [own.cellM, own.cellM, own.cellZM].map((v) => +v.toFixed(2)).join(" × ") })}</div>}
             {cellsVol && unit && !volumeWithheld(unit) /* #5720 */ && <div style={note}>{tr("Its {n} cells in the range hold {c}; the run counts its own blocks, so its volume depends on block size.", { n: cellsVol.cells.toLocaleString(), c: mm3(cellsVol.volumeM3) })}</div>}{/* #2966 */}
-            {blockCount > 0 && <div style={{ ...note, ...(blockCount > 1_000_000 ? { color: "var(--color-warn-text)" } : {}) }}>{tr("About {n} blocks in the unit's box at this size.", { n: blockCount.toLocaleString() })}</div>}{/* #2258 */}
-            <label style={row} title={tr("Gaps smaller than this are left out of the zones (they are counted)")}>{tr("Ignore gaps under (m³)")}
-              <NumberInput min="0" allowEmpty value={minText === "" || minText == null ? null : minText} placeholder={minAuto ? tr("{n} blocks: {v}", { n: MIN_ZONE_BLOCKS, v: Math.round(minAuto).toLocaleString() }) : "0"} title={tr("Blank: gaps under {n} blocks are left out (a gap of a block or two is the grid, not a target).", { n: MIN_ZONE_BLOCKS })} onChange={(n) => setMinText(n == null ? "" : String(n))} style={{ ...smallSel, width: 90 }} /></label>
-            <label style={{ display: "flex", gap: 5, alignItems: "flex-start", cursor: "pointer" }}><input type="checkbox" checked={insideOnly} onChange={(e) => setInsideOnly(e.target.checked)} />
-              <span>{tr("Count only the parts of holes inside the unit")}<span style={{ ...note, display: "block" }}>{tr("Off: a hole just outside still tests the contact beside it.")}</span></span></label>
-            <label style={{ display: "flex", gap: 5, alignItems: "flex-start", cursor: "pointer" }}><input type="checkbox" checked={assayedOnly} onChange={(e) => setAssayedOnly(e.target.checked)} />{/* #3345 */}
-              <span>{tr("Count only the assayed parts of holes")}<span style={{ ...note, display: "block" }}>{tr("Off: every metre drilled tests the ground, assayed or not.")}</span></span></label>
-            <label style={{ display: "flex", gap: 5, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={withPlanned} onChange={(e) => setWithPlanned(e.target.checked)} disabled={!plannedHoles.length} />
-              {tr("Count planned holes as drilled ({n})", { n: plannedHoles.length })}</label>
-          </MoreFold>} />
+            {blockCount > 0 && <div style={{ ...note, ...(blockCount > 1_000_000 ? amber : {}) }}>{tr("About {n} blocks in the unit's box at this size.", { n: blockCount.toLocaleString() })}</div>}{/* #2258 */}
+            <div style={pair}>
+              <UnitBox label={tr("Ignore gaps under (m³)")} title={tr("Gaps smaller than this are left out of the zones (they are counted)")} min="0" value={minText === "" || minText == null ? null : minText} placeholder={minAuto ? Math.round(minAuto).toLocaleString() : "0"} onChange={(n) => setMinText(n == null ? "" : String(n))} />
+              <small style={{ ...note, paddingBottom: 3 }} title={tr("Blank: gaps under {n} blocks are left out (a gap of a block or two is the grid, not a target).", { n: MIN_ZONE_BLOCKS })}>{tr("blank: {n} blocks", { n: MIN_ZONE_BLOCKS })}</small>
+            </div>
+            <div className="tl-field" role="group" aria-label={tr("Count")}><span>{tr("Count")}</span><div className="tl-chips">
+              {chip(tr("Only inside the unit"), insideOnly, setInsideOnly, tr("Off: a hole just outside still tests the contact beside it."))}
+              {chip(tr("Only assayed parts"), assayedOnly, setAssayedOnly, tr("Off: every metre drilled tests the ground, assayed or not."))}{/* #3345 */}
+              {chip(tr("Planned holes {n}", { n: plannedHoles.length }), withPlanned, setWithPlanned, tr("Count planned holes as drilled ({n})", { n: plannedHoles.length }), !plannedHoles.length)}
+            </div></div>
+          </div></AdvancedFold>} />
         {msg && (msg.notice ? <PaneMsg msg={msg.notice} style={note} /> : <div role="status" style={{ ...note, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>)}
       </div>
     </>

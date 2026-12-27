@@ -40,7 +40,9 @@ test("every legend of the project lends its order; the legend being loaded wins"
 
 test("wiring: the arrows record it on a loaded legend; Load from view applies the project's orders", () => {
   const L = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.equal((L.match(/updateSelected\(\{ items, \.\.\.keptOrder\(sel, items\) \}\)/g) || []).length, 2);
+  assert.match(L, /const setItems = \(items, order = true\) => updateSelected\(\{ items, \.\.\.\(order \? keptOrder\(sel, items\) : \{\}\) \}\);/);
+  assert.equal((L.match(/onClick=\{\(\) => swap\(i, i [-+] 1\)\}/g) || []).length, 2);
+  assert.match(L, /const swap = \(i, j\) => \{[^\n]*setItems\(items\); \};/);
   assert.match(L, /const keptOrder = \(legend, items\) => \(legend\?\.loadedGroups\?\.length \?/);
   assert.match(L, /capLegendGroups\(applyCodeOrder\(mergeCaseTwins\(groups\), orders\)/);
   assert.match(L, /orders: projectCodeOrders\(layoutPages, activeLayoutPageId, elements, legendId\)/);

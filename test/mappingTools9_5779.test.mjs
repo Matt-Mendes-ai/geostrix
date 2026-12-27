@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { loadWindow, openWindow, closeWindows } from "./helpers/toolWindow.mjs";
+import { INCROP_TOOL } from "../src/lib/incropLines.js";
 
 const load = async (f) => (await loadWindow(f)).default;
 const Net = await load("StereonetModal.jsx"), Hole = await load("DownholeStructurePlot.jsx"), Lines = await load("InterpretPane.jsx"), Polys = await load("UnitPolygonPane.jsx"), Maps = await load("SurfaceMappingPanel.jsx");
@@ -52,10 +53,38 @@ test("Geology map: the first card is open and the others one line; a saved layer
   const saved = [layer("first"), layer("second")], before = structuredClone(saved);
   const w = await mapsPane(project({ mapLayers: saved }));
   assert.equal(w.named("input", "Opacity").length, 1, "one card open");
-  assert.match(w.text(), /35\s*%/); assert.equal(pressed(w, "Outlines"), false); assert.equal(w.named("input", "Elev.")[0].props.value, "812");
+  assert.match(w.text(), /35\s*%/); assert.equal(pressed(w, "Outlines"), false); assert.equal(w.named("input", "Elevation (m)")[0].props.value, "812");
   assert.deepEqual(w.store().mapLayers, before, "looking at it changes nothing");
   await w.click("Outlines"); assert.equal(w.store().mapLayers[0].showOutlines, true); assert.equal(w.store().mapLayers[1].showOutlines, false);
   assert.equal(golds(w), 1);
+});
+
+// style A: what the "..." menu held is in view, and a layer lies on one of the pictures
+const lies = (w) => w.host((x) => x.type === "div" && x.props["aria-label"] === "Lies on")[0].findAll((x) => x.type === "button").map((b) => `${w.words(b)}${b.props["aria-pressed"] ? "*" : ""}${b.props.disabled ? " (off)" : ""}`);
+const hill = { id: "t", bbox: [0, 0, 40, 10], gridW: 2, gridH: 2, elevations: [700, 700, 700, 900.4], visible: true }, holes = [[0, 0], [40, 0], [20, 10]].map(([x, y], i) => ({ hole_id: `H${i}`, x, y, z: 500 + i * 10 }));
+test("Geology map: Lies on writes the drape; the elevation box is only there when flat; a first Flat starts over the ground, a set elevation stays", async () => {
+  const w = await mapsPane(project({ terrain: hill, mapLayers: [layer("a", { drapeMode: "terrain", elevation: 0 }), layer("b", { drapeMode: "terrain" })] })), box = () => w.named("input", "Elevation (m)");
+  assert.deepEqual([lies(w), box().length], [["Terrain*", "Flat"], 0]);
+  await w.click("Flat"); assert.deepEqual([lies(w), box()[0].props.value], [["Terrain", "Flat*"], "901"]); assert.deepEqual([w.store().mapLayers[0].drapeMode, w.store().mapLayers[0].elevation], ["flat", 901]);
+  await w.click("Elevation (m) −"); assert.equal(w.store().mapLayers[0].elevation, 900);
+  await w.click("Terrain"); assert.deepEqual([w.store().mapLayers[0].drapeMode, box().length], ["terrain", 0]);
+  await w.click("Flat"); assert.equal(w.store().mapLayers[0].elevation, 900, "set once, it is kept");
+  await w.act(() => w.host((x) => /sp-row-name/.test(x.props.className || "") && /^b/.test(w.words(x)))[0].props.onClick()); await w.click("Flat"); assert.equal(w.store().mapLayers[1].elevation, 812);
+});
+test("Geology map: with no terrain, Collars when there is a surface through them, else Terrain waits; File's own only for a file with elevations", async () => {
+  let w = await mapsPane(project({ collars: holes, mapLayers: [layer("a", { drapeMode: "terrain" })] }));
+  assert.deepEqual(lies(w), ["Collars*", "Flat"]); assert.match(w.text(), /No terrain: draped on the surface through the collar elevations/); assert.equal(w.named("input", "Elevation (m)").length, 0);
+  w = await mapsPane(project({ mapLayers: [layer("a", { drapeMode: "terrain" })] })); assert.deepEqual(lies(w), ["Terrain (off)", "Flat*"]); assert.equal(w.named("input", "Elevation (m)").length, 1);
+  w = await mapsPane(project({ terrain: hill, mapLayers: [layer("a", { drapeMode: "file", hasZ: true, geomType: "polyline" })] })); assert.deepEqual(lies(w), ["Terrain", "Flat", "File's own*"]); assert.equal(w.named("input", "Elevation (m)").length, 0);
+});
+test("Geology map: Outlines for areas, a width for lines, Export for what GeoStrix made (incrop lines, a subcrop); no menu", async () => {
+  const squares = (w) => w.host((x) => x.props["data-square"]).map((x) => x.props["data-square"]);
+  let w = await mapsPane(project({ mapLayers: [layer("a")] })); assert.deepEqual(squares(w), ["outlines", "zoom", "remove"]); assert.equal(w.host((x) => x.type === "summary" && w.words(x) === "⋯").length, 0);
+  w = await mapsPane(project({ mapLayers: [layer("a", { geomType: "polyline", provenance: { tool: INCROP_TOOL } })] })); assert.deepEqual(squares(w), ["zoom", "export", "remove"]);
+  assert.deepEqual(squares(await mapsPane(project({ mapLayers: [layer("a", { geomType: "point", subcropFromCollars: true })] }))), ["zoom", "export", "remove"]);
+  w = await mapsPane(project({ mapLayers: [layer("a", { geomType: "polyline", provenance: { tool: INCROP_TOOL } })] }));
+  await w.click("Thick"); assert.equal(w.store().mapLayers[0].lineWidth, 3);
+  assert.equal(w.named("button", "GeoPackage (.gpkg)").length, 0); await w.click("Export"); assert.equal(w.named("button", "GeoPackage (.gpkg)").length, 1);
 });
 
 test("Geology map: a layer of an older project, without the later fields, opens and shows the values they stand for", async () => {

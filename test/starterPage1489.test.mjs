@@ -45,6 +45,6 @@ test("wiring: the snapshot carries the azimuth, {date} is ISO, one viewport name
   assert.match(s, /sectionAzimuth: Number\.isFinite\(img\.sectionAzimuth\)/);
   assert.match(s, /date: `\$\{today\.getFullYear\(\)\}-\$\{p2\(today\.getMonth\(\) \+ 1\)\}-\$\{p2\(today\.getDate\(\)\)\}`/);
   assert.doesNotMatch(s, /toLocaleDateString\(\)/);
-  assert.equal((s.match(/viewportName\(/g) || []).length, 5); // the definition + legend, grid, overview, scale-bar lists
+  assert.equal((s.match(/viewportName\(/g) || []).length, 6); // the definition + legend, grid, overview, scale-bar lists + the panel's head (#5779)
   assert.doesNotMatch(s, /\?\.name \|\| el\.id\}<\/option>/);
 });

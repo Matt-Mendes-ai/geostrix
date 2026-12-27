@@ -5,14 +5,13 @@ import { customBarLegendGroups } from "../lib/customBars.js"; // TASKS.csv #4298
 import RibbonMenu from "../components/RibbonMenu.jsx"; // TASKS.csv #3928
 import { Ribbon, RibbonGroup, RibbonButton } from "../components/Ribbon.jsx"; // TASKS.csv #458
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
-import { MapPinned, Sheet, Rows3, Scissors, Plus, X, Maximize2, Image as ImageIcon, Compass, Ruler, FileDown, MonitorPlay, RefreshCw, Grid3x3, Trash2, Square, ArrowUpRight, Pencil, MessageSquare, Save, FolderOpen, LogIn, Bold, Italic, AlignLeft, AlignCenter, AlignRight, Camera, LayoutGrid, Lock, Download, Upload, HardDrive } from "../components/icons.js";
+import { MapPinned, Sheet, Rows3, Scissors, Plus, X, Maximize2, Image as ImageIcon, Compass, Ruler, FileDown, MonitorPlay, RefreshCw, Grid3x3, Trash2, Square, ArrowUpRight, Pencil, MessageSquare, Save, FolderOpen, LogIn, Camera, LayoutGrid, Lock, Download, Upload, HardDrive } from "../components/icons.js";
 import { projectTitleOf } from "../lib/projectTitle.js"; // TASKS.csv #3611 / #3612
 import { newTitleBlock, STOCK_TEMPLATES, stockTemplateElements, templateFile, parseTemplateFile, templateElements, furnitureOfOnePictureReset /* #3709 */, sharedTitleRows /* #3714 */, titleBlockHeight /* #3868 */, refitStockTemplate, documentTitle /* #3612 */, titleBlockSpot } from "../lib/layoutTitleBlock.js"; // refitStockTemplate: #2312; // TASKS.csv #1868; templateElements: #1487
 import ComputerTemplates from "../components/ComputerTemplates.jsx"; // TASKS.csv #1487
 import { keepTemplateOnComputer } from "../lib/computerTemplates.js"; // TASKS.csv #1487
 import { hasComputerTemplates } from "../lib/desktop.js"; // TASKS.csv #1487
 import GenerateAtlasModal from "../components/GenerateAtlasModal.jsx";
-import { HOLE_TOKENS, SECTION_TOKENS } from "../lib/atlas.js"; // TASKS.csv #1777 — listed with the page's placeholders
 import { scaleBarLabel, scaleBarMidLabel } from "../lib/scaleBarLabel.js"; import { mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #2140, #5366
 import { offSheetPages, rectSidesPast, rectsWhollyOff, whollyOffSheet, elementCaption, elementKind } from "../lib/layoutEdges.js"; // elementKind: #3028
 import { creditsElement /* #3856 */, pagesWithoutCredit, pagesWithHiddenCredit, starterLayout, refitStarterOf } from "../lib/layoutCredits.js"; // TASKS.csv #3591; pagesWithHiddenCredit: #3707
@@ -42,14 +41,14 @@ import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add men
 import { tableTextFit, collarTableCells, splitHalvesFit, measureTableText, collarWholeFit, isTailRow } from "../lib/collarTable.js"; // collarWholeFit / isTailRow: #4302 // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411; measureTableText: #4283
 import { rampTickLabels, endLabelsFit } from "../lib/legendScale.js"; // TASKS.csv #4280 — a colour bar's tick labels that fit
 import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, continuationPageIndex, collarTableFieldChoices, defaultCollarTableFields, splitTableRows, suspectIdsOf, elevationCell, elevationNotes } from "../lib/collarTable.js"; // elevation*: #3023 // splitTableRows: #2770; // field columns: #2717; // continuationPageIndex: #2718 // TASKS.csv #1638; collarsWithSurveyAttitude: #2133
-import { fitDrillPlan, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
+import { fitDrillPlan, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */, drillPlanGrid /* #5779 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
 import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
 import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx"; // TASKS.csv #2473
-import DrillPlanElement, { drillPlanDrawing, planNotesFor, planResultsChoice, planSheetItems /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
+import DrillPlanElement, { drillPlanDrawing, planDrawingOf /* #5779: kept while the plan is unchanged */, planNotesFor, planResultsChoice, planSheetItems /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
 import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
-import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
+import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx"; import { Untouched } from "../lib/untouched.js"; // #5779
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 
@@ -78,7 +77,7 @@ import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
 import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TASKS.csv #5286
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5286 (its own file: lazy flows only)
 import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4155
-import StepPane, { StepNumbers } from "../components/StepPane.jsx"; // TASKS.csv #4070 part 4 — the viewport's side panel as steps
+import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 4 — the viewport's side panel as steps
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #947
 import { projectCredits } from "../lib/credits.js"; // TASKS.csv #949
 import { groupSectionLegend } from "../lib/sectionLegend.js"; // TASKS.csv #1127 / #1128
@@ -87,7 +86,7 @@ import { numericLayerLegendGroups } from "../lib/legendGroups.js"; // TASKS.csv 
 import { geophysLegendGroups } from "../lib/legendGroups.js"; // TASKS.csv #2878
 import { rastersOfView } from "../lib/shownRasters.js"; // TASKS.csv #4304 — the rasters a viewport drew
 import { frameTest, samplesInFrame, mapLayersInFrame } from "../lib/legendFrame.js"; // TASKS.csv #2134
-import { LAYOUT_FONTS, LAYOUT_FONT_TYPES, LAYOUT_DEFAULT_FONT, layoutFontStack, pageFont, withPageFont } from "../lib/layoutFonts.js"; // TASKS.csv #2144
+import { LAYOUT_FONT_TYPES, LAYOUT_DEFAULT_FONT, layoutFontStack, pageFont, withPageFont } from "../lib/layoutFonts.js"; // TASKS.csv #2144
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
 import { toggleColumnBreak, clearColumnBreaks, hasColumnBreaks, startsColumn, carryColumnBreaks, legendGroupsOf, keepGroups, splitLegendByGroup, joinLegends, moveLegendRow } from "../lib/legendColumns.js"; // TASKS.csv #3959 (split / join: part B)
 import { legendFit, legendRowH, legendLabelW, legendBoxSize, legendBoxFit, isLegendBox, rowChunks } from "../lib/legendFit.js"; // rowChunks: #4303; // TASKS.csv #2134; row rules and box: #2869; a sized box: #3395
@@ -101,6 +100,11 @@ import { legendSyncState, staleBoundLegends, legendMiscoloured } from "../lib/la
 import { layerWith, rowsRefOf } from "../lib/tableFields.js"; import { rowsWhere } from "../lib/layerColumns.js"; // TASKS.csv #5778
 import { roundLongNumbersInSnapshot } from "../lib/svgNumbers.js"; // TASKS.csv #2603
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3603
+import { FillButtons, FontRow, FrameFields, FrameFold, LookFold, Line, Note, NumBox, Over, PanelFoot, PanelHead, PanelPart, PanelTabs, PlaceCard, Row, SeveralCard, Swatch, Switch, TextCard, TypeRow, fontOf, frameNote } from "../components/layoutPanelParts.jsx"; // TASKS.csv #5779 (group 18) — the side panel's parts
+import { Segmented } from "../components/toolParts.jsx"; import { splitUnit } from "../components/tileParts.jsx";
+import { nextTab } from "../lib/layoutPanel.js";
+import { isMany } from "../lib/pluralForm.js";
+import { ArrowLeftRight, BoxSelect, ChevronDown, ChevronUp, Expand, LayoutTemplate, List, Type } from "lucide-react";
 // (The page size used to be a fixed `const A4 = { w: 1123, h: 794 }` here; it is now per page — see
 // `A4` inside the component, kept under that name so every existing use follows the chosen format.)
 const SCALE_BAR_PX = 180; // default/initial bar length (px) for a freshly-added, never-synced scale bar
@@ -126,9 +130,8 @@ const SCALE_PRESETS = [500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20
 import { printPassItems, pagesWithPrintSrcs, decodePrintImages, PAGE_DPI, exportPageSet } from "../lib/layoutPrintPass.js"; // TASKS.csv #2303; exportPageSet: #4769
 import MapRedrawControl from "../components/MapRedrawControl.jsx"; // TASKS.csv #3491
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
-import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import { acrossLabel, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5340, #5592
+import { across, acrossLabel, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5340, #5592
 import { figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
 const azimuthHeading = (grid) => (grid ? tr("Azimuth (grid)") : tr("Azimuth")); // TASKS.csv #4299 — the collar table's heading says grid only when a north was recorded
@@ -159,7 +162,8 @@ const starterFor = (format, creditText = "") => { // TASKS.csv #3657 — the cre
   const L = starterLayout(format, creditText);
   return DEFAULT_LAYOUT_ELEMENTS.map((el) => (el.id === "north" ? { ...el, ...L.north } : el.id === "scale" ? { ...el, ...L.scale } : el.id === "credits" ? { ...el, ...L.credits } : el));
 };
-const ELEMENT_KIND_NAMES = { title: "Title" /* #3374 */, text: "Text", rect: "Rectangle", north: "North arrow", scale: "Scale bar", legend: "Legend", viewport: "Viewport", image: "Image", table: "Collar table", statictable: "Table" /* #3028 (3) */, titleblock: "Title block", drillplan: "Drill plan", logo: "Logo", arrow: "Arrow", callout: "Callout" };
+const ELEMENT_KIND_NAMES = { title: "Title" /* #3374 */, text: "Text", rect: "Rectangle", north: "North arrow", scale: "Scale bar", legend: "Legend", viewport: "Viewport", image: "Image", table: "Collar table", statictable: "Table" /* #3028 (3) */, titleblock: "Title block", drillplan: "Drill plan", logo: "Logo", arrow: "Arrow", callout: "Callout", freehand: "Freehand" };
+const ELEMENT_ICONS = { title: Type, text: Type, rect: Square, north: Compass, scale: Ruler, legend: List, viewport: Camera, image: ImageIcon, table: Sheet, statictable: Sheet, titleblock: LayoutTemplate, drillplan: MapPinned, logo: ImageIcon, arrow: ArrowUpRight, callout: MessageSquare, freehand: Pencil }; // #5779 — the symbol in the panel's head
 
 // TASKS.csv #3939 — a page holding only these (a new page's starter elements, lib/projectFields.js) shows the sheets card
 const LAYOUT_STARTER_IDS = new Set(["title", "north", "scale", "credits"]);
@@ -428,7 +432,7 @@ export default function LayoutModule() {
   const freehandPointsRef = useRef([]);
 
   // TASKS.csv #18 — saved layout templates.
-  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState("page"), panelRef = useRef(null); // #5779 — the side panel's open tab, and its part that scrolls
 
   // TASKS.csv #78 — drag-and-drop image import onto the page (see onPageDrop below).
   const [dragOverPage, setDragOverPage] = useState(false);
@@ -654,6 +658,7 @@ export default function LayoutModule() {
   }, [layoutSelectRequest, setLayoutSelectRequest]);
 
   const onDown = (e, el) => {
+    setPanelTab((t) => nextTab(t, "select")); // #5779 — also the element already selected, clicked from another tab
     // Ctrl/Cmd+click toggles this element in/out of the multi-selection instead of starting a drag or
     // replacing the current selection — the standard "add to selection" gesture (Illustrator, Figma,
     // QGIS's own print composer). Seeds the group from whatever was singly-selected before the first
@@ -1130,7 +1135,7 @@ export default function LayoutModule() {
       // #1868 / #1487 — with its paper size and orientation, and without this project's snapshots (templateElements)
       const t = templateElements(elements);
       addLayoutTemplate(name.trim(), t.elements, pageFormat);
-      setTemplatesOpen(true);
+      setPanelTab("templates");
       setTemplateMsg(t.dropped || t.cleared ? tr("Saved the template \"{name}\" in this project: the page's layout without this project's pictures ({d} snapshot(s) left out, {v} viewport(s) kept as empty frames to refresh).", { name: name.trim(), d: t.dropped, v: t.cleared }) : tr("Saved the template \"{name}\" in this project.", { name: name.trim() }));
     });
   };
@@ -1145,11 +1150,11 @@ export default function LayoutModule() {
   const loadTemplate = async (tpl) => {
     if (elements.length && !await askConfirm(tr("Replace the current page with \"{name}\"? (Ctrl+Z undoes this.)", { name: tr(tpl.name) }))) return; // #1487 — layoutPages are in the undo history
     if (tpl.format) setLayoutPageFormat(activeLayoutPageId, tpl.format); // #1868 — a template keeps its paper size and orientation
-    if (tpl.stock) { setElements(stockTemplateElements(tpl, Date.now(), { credit: !!credits, creditText: credits, shared: sharedTitleRows(layoutPages) /* #3714 */ })); setSelected(null); setTemplatesOpen(false); return; } // #1868 — a starter template
+    if (tpl.stock) { setElements(stockTemplateElements(tpl, Date.now(), { credit: !!credits, creditText: credits, shared: sharedTitleRows(layoutPages) /* #3714 */ })); setSelected(null); setPanelTab((t) => nextTab(t, "used")); return; } // #1868 — a starter template
     const idMap = new Map(tpl.elements.map((el) => [el.id, `${el.type}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`]));
     setElements(relinkCopies(furnitureOfOnePictureReset(tpl.elements).map((el) => ({ ...el, id: idMap.get(el.id) || el.id })), idMap, true)); // #924; #3709 — a template saved before keeps no picture's bar, label or legend
     setSelected(null);
-    setTemplatesOpen(false);
+    setPanelTab((t) => nextTab(t, "used"));
   };
 
   // TASKS.csv #1868 — a template as a small file, so next year's report starts from it in another project
@@ -1182,6 +1187,7 @@ export default function LayoutModule() {
   // turning the box on with a bound 3D view loads that view's codes in full, so the box decides what shows
   const setLegendColsFor = (el, v) => {
     const was = isLegendBox(el);
+    if ((el.legendCols ?? undefined) === v) return; // #5779 — the one it has, pressed again
     setElements((els) => els.map((x) => (x.id === el.id ? { ...x, legendCols: v } : x)));
     if (!was && v && el.codesPerLayer == null && elements.some((e) => e.id === el.boundViewportId && e.type === "viewport")) syncLegendFromView(el.id, { perGroup: "all" });
   };
@@ -1243,10 +1249,8 @@ export default function LayoutModule() {
   // whose height is its content's, or a rotated viewport, aligns by what is drawn.
   const selectionIds = () => (multiSelected.size > 1 ? [...multiSelected] : selected ? [selected] : []);
   const reorderSelected = (where) => setElements((els) => {
-    const i = els.findIndex((e) => e.id === selected);
-    if (i < 0) return els;
-    const copy = els.slice(); const [el] = copy.splice(i, 1);
-    return where === "front" ? [...copy, el] : [el, ...copy];
+    const ids = new Set(selectionIds()), up = els.filter((e) => ids.has(e.id)), rest = els.filter((e) => !ids.has(e.id));
+    return !up.length ? els : where === "front" ? [...rest, ...up] : [...up, ...rest];
   });
   const duplicateSelected = () => {
     const ids = selectionIds();
@@ -1358,7 +1362,8 @@ export default function LayoutModule() {
   useHoleVisibility(); // TASKS.csv #3605 — a plan that follows the checked holes redraws when they change
   const tableCollars = useMemo(() => collarsWithSurveyAttitude(collars, survey), [collars, survey]); // #1483 / #1771 / #2133 (lib/collarTable.js)
   const sectionSource = useMemo(() => planSectionSource(sections, bentSections), [sections, bentSections]); // #5705 — the section lines a framed plan shows
-  const textCtx = useMemo(() => withPlanNotes({ ...textContextFor(elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits), mapLayers, boundaries /* #5247 */, assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, sectionSource /* #5705 */ }), [sectionSource, elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits, assays, assayElements, surfaceSamples, surfaceElements, layers, plannedHoles, survey, mapLayers, boundaries]);
+  const pageContext = (els, page) => ({ ...textContextFor(els, project, page, activePageIndex, layoutPages.length, tableCollars, credits), mapLayers, boundaries /* #5247 */, assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, sectionSource /* #5705 */ }); // #5779: also the atlas window's picture of a page
+  const textCtx = useMemo(() => withPlanNotes(pageContext(elements, activePage)), [sectionSource, elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits, assays, assayElements, surfaceSamples, surfaceElements, layers, plannedHoles, survey, mapLayers, boundaries]);
 
   // "Each viewport and cross section need an option to assign a scale bar to it" — previously there
   // was only ever ONE scale-bar element on a page (onSyncScaleBar found-or-created the single
@@ -1569,11 +1574,51 @@ export default function LayoutModule() {
     return () => cancelAnimationFrame(id);
   }, [elements, selected, activeLayoutPageId]);
   const sel = elements.find((el) => el.id === selected);
+  // TASKS.csv #5779 (group 18, Matt's yes of 2026-12-26) — the side panel's three tabs: Element follows the selection, Page the empty sheet (lib/layoutPanel.js nextTab)
+  const several = multiSelected.size > 1, tab = panelTab;
+  useEffect(() => { setPanelTab((t) => nextTab(t, sel || several ? "select" : "gone")); }, [sel?.id, several]); // sel: another page has none of this one's
+  useEffect(() => { if (panelRef.current) panelRef.current.scrollTop = 0; }, [tab, sel?.id]);
+  const selIds = several ? multiSelected : new Set(sel ? [sel.id] : []), lockedAll = selIds.size > 0 && elements.every((el) => !selIds.has(el.id) || el.locked);
+  const wholePageFont = (font) => setElements((els) => withPageFont(els, font)); // #2144
+  // the symbol and the name of an element (null: several)
+  const headOf = (el) => {
+    const map = el?.mapsView || el?.planMap, type = el?.type === "image" ? (isDepthImage(el) ? "log" : map ? "map" : el.worldWidthAtCaptureM != null ? "section" : "image") : elementKind(el);
+    const [Icon, name] = { log: [Rows3, "Strip log"], map: [MapPinned, "Map"], section: [Scissors, "Cross-section"], samples: [Sheet, "Surface samples"] }[el?.source === "samples" ? "samples" : type] || [ELEMENT_ICONS[type] || BoxSelect, ELEMENT_KIND_NAMES[type] || "Element"];
+    return { Icon, name: tr(name) };
+  };
+  const viewNameOf = (id) => { const v = elements.find((e) => e.id === id); return !v ? null : v.type === "viewport" ? viewportName(v, elements.filter((e) => e.type === "viewport").indexOf(v), themes) : v.type === "drillplan" ? tr("Drill plan") : v.label || tr("Cross-section"); };
+  // #5779 — a legend made from a drill plan: which plan (legend.planId, or the plan whose rows it holds), and that plan's rows now
+  const planRowsKept = useMemo(() => new WeakMap(), [tableCollars, assays, assayElements, plannedHoles, survey, project, mapLayers, boundaries, sectionSource]);
+  const plansHere = sel?.type === "legend" ? elements.filter((e) => e.type === "drillplan") : [];
+  const planRowsOf = (plan) => { if (!planRowsKept.has(plan)) planRowsKept.set(plan, planLegendRows(plan, { d: planDrawingOf(plan, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource), assays, assayElements, displayUnits: project?.displayUnits, mapLayers, boundaries })); return planRowsKept.get(plan); };
+  const planOfLegend = plansHere.length && !elements.some((e) => e.id === sel.boundViewportId) ? plansHere.find((p) => p.id === sel.planId) || plansHere.find((p) => sameKey(sel.items, planRowsOf(p))) || null : null;
+  // the short line under the name: a legend's source (the list that changes it), what a text prints, how many holes a plan shows, what a view, a bar or an arrow is tied to
+  const headLine = () => {
+    if (sel.type === "legend") return (
+      <select className="tl-source" value={planOfLegend ? `plan:${planOfLegend.id}` : sel.boundViewportId || ""} aria-label={tr("Bound viewport / cross-section")} title={tr("Bound viewport / cross-section")}
+        onChange={(e) => { const v = e.target.value; updateSelected(v.startsWith("plan:") ? { boundViewportId: null, planId: v.slice(5) } : { boundViewportId: v || null, planId: undefined }); }}>
+        <option value="">{tr("— none —")}</option>
+        {plansHere.map((p) => <option key={p.id} value={`plan:${p.id}`}>{tr("From the drill plan")}{plansHere.length > 1 ? ` (1 : ${printedScale(p.scale).toLocaleString()})` : ""}</option>)}
+        {elements.filter((el) => el.type === "viewport").map((el, i) => <option key={el.id} value={el.id}>{tr("From {name}", { name: viewportName(el, i, themes) })}</option>)}
+        {/* Cross-section snapshots (type "image") carry their own legendItems, computed from exactly what was drawn in that section — see snapshotToLayout / buildSectionPayload.
+            Only images that actually have legend data are listed; a plain photo / logo dropped onto the page has nothing to sync from. */}
+        {elements.filter((el) => el.type === "image" && el.legendItems && el.legendItems.length).map((el) => <option key={el.id} value={el.id}>{tr("From {name}", { name: el.label || tr("Cross-section") })}</option>)}
+      </select>);
+    if (sel.type === "title" || sel.type === "text") { const says = fillText(sel.text || "", textCtx).replace(/\s+/g, " ").trim(); return says && says !== String(sel.text).replace(/\s+/g, " ").trim() ? tr("Prints “{text}”", { text: says }) : null; }
+    if (sel.type === "drillplan") { const n = planDrawingOf(sel, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource).holes.length, all = (tableCollars || []).length; return n < all ? tr("{n} of {total} holes", { n: n.toLocaleString(), total: all.toLocaleString() }) : tr(isMany(n) ? "{n} holes" : "{n} hole", { n: n.toLocaleString() }); }
+    if (sel.type === "viewport") return viewNameOf(sel.id);
+    if (sel.type === "scale" || sel.type === "north") return viewNameOf(sel.boundTo);
+    if (sel.type === "table") return elementCaption(sel, 60) || null;
+    return sel.type === "image" ? sel.label || null : null;
+  };
 
   return (
     <div className="ge-body" style={{ width: "100%" }}>
       {printing && <LayoutPrintRoot ref={printRootRef} plannedHoles={plannedHoles} /* #2259 */ survey={survey} /* #3367 */ mapLayers={mapLayers} boundaries={boundaries} /* #5247 */ sectionSource={sectionSource} pages={pagesWithPrintSrcs(printing.kind === "png" ? layoutPages.filter((pg) => pg.id === activeLayoutPageId) : layoutPages, printSrcs) /* #2303 — the 300 dpi images */} pageOffset={printing.kind === "png" ? Math.max(0, layoutPages.findIndex((pg) => pg.id === activeLayoutPageId)) : 0} pageTotal={layoutPages.length} /* #2614 — a PNG prints its one page, not the whole document */ project={project} collars={tableCollars} credits={credits} assays={assays} assayElements={assayElements} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} layers={layers} /* #1869 */ />}{/* TASKS.csv #908 */}
-      <div className="ge-panel" style={{ padding: "16px 14px", width: sidebarWidth }}>
+      <Untouched.Provider value>
+      <div className="ge-panel-outer" data-tiles="" style={{ width: sidebarWidth }}>{/* TASKS.csv #5779 — the tabs, the part that scrolls, the five squares */}
+      <PanelTabs tab={tab} onTab={setPanelTab} />
+      <div className="ge-panel" ref={panelRef} data-tiles="">
         {/* TASKS.csv #458 — Layout ribbon (replaces the #65 icon palette and the Templates / Output buttons). */}
         <Ribbon label="Layout tools">
           {/* TASKS.csv #3912 (redesign P9) — one-click sheets: each a new page laid out from what the project holds (lib/layoutSheets.js) */}
@@ -1600,7 +1645,7 @@ export default function LayoutModule() {
           <RibbonGroup advanced label="Page">
             <RibbonButton icon={Grid3x3} label="Grid + snap" tone="view" active={showGrid} title="Show the alignment grid and snap elements to it (spacing in the sidebar)" onClick={() => setShowGrid((v) => !v)} />
             <RibbonButton icon={Save} label="Save template" tone="data" title="Save this page as a reusable template" onClick={saveAsTemplate} />
-            <RibbonButton icon={FolderOpen} label={tr("Templates ({n})", { n: layoutTemplates.length + STOCK_TEMPLATES.length })} tone="data" active={templatesOpen} title="Starter templates, the ones saved in this project, and Import (list in the sidebar)" onClick={() => setTemplatesOpen((v) => !v)} />
+            <RibbonButton icon={FolderOpen} label={tr("Templates ({n})", { n: layoutTemplates.length + STOCK_TEMPLATES.length })} tone="data" active={tab === "templates"} title="Starter templates, the ones saved in this project, and Import (list in the sidebar)" onClick={() => setPanelTab(tab !== "templates" ? "templates" : sel || several ? "element" : "page")} />
           </RibbonGroup>
           <RibbonGroup label="Output">
             <RibbonButton icon={FileDown} label="Export PDF" tone="output" title="Export every page as a PDF, each at its own paper size and orientation" onClick={() => requestLayoutPrint()} />
@@ -1613,6 +1658,8 @@ export default function LayoutModule() {
             {/* #3928: focus in, arrows, Escape back to Add */}
           </RibbonMenu>
         )}
+        <input ref={logoInput} type="file" accept="image/*" style={{ display: "none" }} onChange={onLogoFile} />
+        <input ref={templateInput} type="file" accept=".json" style={{ display: "none" }} onChange={onTemplateFile} aria-label={tr("Import a layout template")} />{/* #1868 */}
         {viewportBatchDone && ( /* TASKS.csv #1644 */
           <div role="status" style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 8, padding: "7px 10px", background: viewportBatchDone.failed ? "var(--color-warn-bg)" : "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-sm)", lineHeight: 1.45 }}>
             <span style={{ flex: 1 }}>{[
@@ -1623,8 +1670,6 @@ export default function LayoutModule() {
             <button data-btn-own="" type="button" onClick={() => setViewportBatchDone(null)} aria-label={tr("Close")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}><X size={14} /></button>
           </div>
         )}
-        <input ref={logoInput} type="file" accept="image/*" style={{ display: "none" }} onChange={onLogoFile} />
-        <input ref={templateInput} type="file" accept=".json" style={{ display: "none" }} onChange={onTemplateFile} aria-label={tr("Import a layout template")} />{/* #1868 */}
         {themePickerFor === "new" && (
           <div style={{ marginBottom: 8, padding: 8, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
             <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>{tr("Pick a theme:")}</div>
@@ -1636,114 +1681,45 @@ export default function LayoutModule() {
             ))}
           </div>
         )}
-
-        <label style={{ display: "block", marginTop: 14, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }} title={tr("Printed as {project} on every sheet (title and title block) and as the PDF's title. Blank: the file's name; saving or renaming the file does not change it.")}>{/* TASKS.csv #3611 / #3612 */}
-          {tr("Project title")}<input type="text" value={project?.title ?? ""} placeholder={project?.name || ""} onChange={(e) => setProjectTitle(e.target.value)} style={{ ...inp, marginTop: 4 }} aria-label={tr("Project title")} />
-        </label>
-        <DataCreditField style={{ marginTop: 10, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }} inputStyle={{ ...inp, marginTop: 4 }} />{/* TASKS.csv #4155 — printed by {credits}; the same field as Maps > Project CRS */}
-        {!sel && multiSelected.size <= 1 && ( /* TASKS.csv #993 — the page's interactions, said once where they are used */
-          <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 14 }}>
-            {elements.length ? (<>{tr("Click an element to edit it, Ctrl+click for several.")}<MoreFold style={{ marginTop: 2, marginBottom: 0 }}>{tr("Drag handles to resize (Shift keeps the shape, Alt ignores guides); arrows nudge 1 mm, Shift+arrow 10 mm.")}</MoreFold></>) : tr("The sheet is empty: pick a sheet on the page.")}{/* #3939 */}
-          </div>
-        )}
-        {multiSelected.size > 1 && ( /* TASKS.csv #909 — align / distribute the multi-selection */
-          <div style={{ marginTop: 18 }}>
-            <div className="ge-section-label">{tr("{n} selected", { n: multiSelected.size })}</div>
-            <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>
-              {[["left", tr("Align left")], ["hcentre", tr("Align centre")], ["right", tr("Align right")], ["top", tr("Align top")], ["vcentre", tr("Align middle")], ["bottom", tr("Align bottom")]].map(([k, l]) => (
-                <button key={k} onClick={() => alignSelected(k)} className="gs-btn gs-btn--sm">{l}</button>
-              ))}
-              <button onClick={() => distributeSelected("h")} className="gs-btn gs-btn--sm" title={tr("Equal gaps left to right (3 or more elements)")}>{tr("Spread across")}</button>
-              <button onClick={() => distributeSelected("v")} className="gs-btn gs-btn--sm" title={tr("Equal gaps top to bottom (3 or more elements)")}>{tr("Spread down")}</button>
-              <button onClick={duplicateSelected} className="gs-btn gs-btn--sm">{tr("Duplicate")}</button>
-            </div>
-          </div>
-        )}
-        {sel && (
-          <>
-            <div className="ge-section-label" style={{ marginTop: 18 }}>{tr("Selected: {type}", { type: sel.type })}</div>
-            <PlaceControls sel={sel} updateSelected={(patch) => { updateSelected(patch); if (sel.type === "viewport" && ("w" in patch || "h" in patch)) askRecapture(sel.id, 700); }} />{/* TASKS.csv #906 — position and size in mm; #3965 */}
-            {selPast.length > 0 && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{tr(selPast.includes("out") ? "This element lies wholly outside the sheet (past its {sides}): it is left out of the export. Move it back onto the sheet, or delete it." : "Part of this element reaches past the sheet's {sides}: that part is left out of the export, the rest prints. Move it, or make it smaller.", { sides: selPast.filter((sd) => sd !== "out").map((sd) => ({ left: tr("left edge"), top: tr("top edge"), right: tr("right edge"), bottom: tr("bottom edge") })[sd]).join(" / ") })}{/* #3703 — what is left out, plainly */}</div>}{/* #3612 (7) */}
-            <div style={{ display: "flex", gap: 4, marginBottom: 8, flexWrap: "wrap" }}>{/* TASKS.csv #909 */}
-              <button onClick={() => reorderSelected("front")} title={tr("Bring to front")} className="gs-btn gs-btn--sm">{tr("To front")}</button>
-              <button onClick={() => reorderSelected("back")} title={tr("Send to back")} className="gs-btn gs-btn--sm">{tr("To back")}</button>
-              <button onClick={duplicateSelected} title={tr("Duplicate (Ctrl+D). Arrow keys move the selection 1 mm, with Shift 10 mm.")} className="gs-btn gs-btn--sm">{tr("Duplicate")}</button>
-              {layoutPages.length > 1 && ( /* TASKS.csv #1484 — to another page */
-                <select value="" onChange={(e) => { const [how, id] = e.target.value.split(":"); if (!id) return; sendLayoutElement(sel.id, id, how === "move"); if (how === "move") setSelected(null); }} style={{ ...smallBtn, cursor: "pointer" }} aria-label={tr("Copy or move to another page")}>
-                  <option value="">{tr("To another page…")}</option>
-                  {layoutPages.filter((p) => p.id !== activeLayoutPageId).flatMap((p) => [<option key={`c${p.id}`} value={`copy:${p.id}`}>{tr("Copy to {page}", { page: p.name })}</option>, <option key={`m${p.id}`} value={`move:${p.id}`}>{tr("Move to {page}", { page: p.name })}</option>])}
-                </select>
-              )}
-              <label style={{ ...smallBtn, cursor: "pointer" }} title={tr("A locked element cannot be moved or resized (it can still be edited and deleted)")}><input type="checkbox" checked={!!sel.locked} onChange={(e) => updateSelected({ locked: e.target.checked })} />{tr("Lock")}</label>
-            </div>
-            {LAYOUT_FONT_TYPES.has(sel.type) && ( /* TASKS.csv #2144 — the typeface, this element's or the whole page's */
-              <div style={{ display: "flex", flexWrap: "wrap" /* #4292 (10) — at a larger text size the button goes under the box ('Exo' for 'Exo 2') */, gap: 6, alignItems: "flex-end", marginBottom: 8 }}>
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: "1 1 9em" }}>{tr("Typeface")}
-                  <select value={LAYOUT_FONTS.some((f) => f.label === sel.fontFamily) ? sel.fontFamily : LAYOUT_DEFAULT_FONT} onChange={(e) => updateSelected({ fontFamily: e.target.value === LAYOUT_DEFAULT_FONT ? undefined : e.target.value })} style={inp} title={tr("Exo 2 is the app's own font. The others are drawn and printed with the fonts this computer has.")}>
-                    {LAYOUT_FONTS.map((f) => <option key={f.label} value={f.label} style={{ fontFamily: f.stack }}>{f.label}</option>)}
-                  </select>
-                </label>
-                <button type="button" className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={() => setElements((els) => withPageFont(els, LAYOUT_FONTS.some((f) => f.label === sel.fontFamily) ? sel.fontFamily : LAYOUT_DEFAULT_FONT))} title={tr("Every title, text, legend, table, title block, scale bar, north arrow and drill plan on this page takes this typeface.")}>{tr("Use on the whole page")}</button>
+        <PanelPart id="element" tab={tab}>
+        {multiSelected.size > 1 ? (<>{/* TASKS.csv #909 — align / distribute the multi-selection */}
+          <PanelHead {...headOf(null)} name={tr("{n} selected", { n: multiSelected.size })} sub={[...new Set(elements.filter((el) => multiSelected.has(el.id)).map((el) => headOf(el).name))].map((n, i) => (i ? n.toLocaleLowerCase() : n)).join(", ")} locked={lockedAll} onLock={() => setElements((els) => els.map((el) => (multiSelected.has(el.id) ? { ...el, locked: !lockedAll } : el)))} onClose={() => { setSelected(null); setMultiSelected(new Set()); }} />
+          <SeveralCard onAlign={alignSelected} onSpread={distributeSelected} onDuplicate={duplicateSelected} />
+        </>) : !sel ? (
+          <Note>{elements.length ? tr("Click an element to edit it, Ctrl+click for several.") : tr("The sheet is empty: pick a sheet on the page.")}</Note>
+        ) : (<>
+            <PanelHead {...headOf(sel)} sub={headLine()} locked={!!sel.locked} onLock={() => updateSelected({ locked: !sel.locked })} onClose={() => setSelected(null)} />
+            <PlaceControls sel={sel} updateSelected={(patch) => { updateSelected(patch); if (sel.type === "viewport" && ("w" in patch || "h" in patch)) askRecapture(sel.id, 700); }} onLegendBox={() => { /* turning the box on with a bound 3D view: its codes are loaded in full, the box decides what shows */ if (sel.codesPerLayer == null && elements.some((e) => e.id === sel.boundViewportId && e.type === "viewport")) syncLegendFromView(sel.id, { perGroup: "all" }); }} fit={sel.type === "legend" ? legendLayout(sel, A4.w, A4.h) : null} />{/* TASKS.csv #906 — position and size in mm; #3965; a legend's box: #3395 */}
+            {selPast.length > 0 && <Note warn>{tr(selPast.includes("out") ? "This element lies wholly outside the sheet (past its {sides}): it is left out of the export. Move it back onto the sheet, or delete it." : "Part of this element reaches past the sheet's {sides}: that part is left out of the export, the rest prints. Move it, or make it smaller.", { sides: selPast.filter((sd) => sd !== "out").map((sd) => ({ left: tr("left edge"), top: tr("top edge"), right: tr("right edge"), bottom: tr("bottom edge") })[sd]).join(" / ") })}{/* #3703 — what is left out, plainly */}</Note>}{/* #3612 (7) */}
+            {syncNotice && (sel.type === "legend" || sel.type === "viewport" || isDepthImage(sel) || (sel.type === "image" && sel.worldWidthAtCaptureM != null)) && <Note role="status">{syncNotice}</Note>}{/* what the last Reload, link or split said (#3372) */}
+            {"text" in sel && <TextCard key={sel.id} sel={sel} onText={(text) => updateSelected({ text })} fills={sel.type !== "callout"} />}
+            {(sel.type === "text" || sel.type === "title") && (<>{/* TASKS.csv #102 — font controls for text elements (title/text). Not callout, which already has its own distinct sticky-note styling (fill/border) and fixed text look. */}
+              <div className="tl-card">
+                <FontRow sel={sel} updateSelected={updateSelected} onWholePage={wholePageFont} />
+                <TypeRow sel={sel} updateSelected={updateSelected} ink={INK} pt={Math.round(((sel.fontSize ?? (sel.type === "title" ? 26 : printPx(printPt.body))) / PX_PER_PT) * 2) / 2} onPt={(v) => updateSelected({ fontSize: printPx(Math.max(5, Number(v) || printPt.body)) })} />
               </div>
-            )}
-            {"text" in sel && (sel.type === "text" /* #1868 — several lines (a title block, a note) */
-              ? <textarea value={sel.text} onChange={(e) => updateSelected({ text: e.target.value })} rows={Math.min(8, Math.max(2, String(sel.text || "").split("\n").length))} style={{ ...inp, resize: "vertical", fontFamily: "inherit" }} aria-label={tr("Text")} />
-              : <input value={sel.text} onChange={(e) => updateSelected({ text: e.target.value })} style={inp} />
-            )}
-            {sel.type === "titleblock" && <TitleBlockControls sel={sel} updateSelected={updateSelected} />}{/* TASKS.csv #1868 */}
-            {(sel.type === "title" || sel.type === "text") && (
-              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: -4, marginBottom: 8, lineHeight: 1.4 }} title={tr("Filled in on show and print: project name, date, page number and name, page count, viewport scale, CRS, data credits, the maps' north and the grid-to-true angle.")}>{tr("Placeholders: {project} {date} {page} {pages} {pagename} {scale} {crs} {credits} {north} {convergence}")}
-                {/* TASKS.csv #1777 — the atlas's tokens, same single-brace syntax, listed here too */}
-                <div title={tr("Left as written on this page; Atlas… fills them on each page it generates, from that page's hole or section.")}>{tr("On atlas pages also: {list}", { list: [...new Set([...HOLE_TOKENS, ...SECTION_TOKENS])].map((k) => `{${k}}`).join(" ") })}</div></div>
-            )}{/* TASKS.csv #909 */}
-            {/* TASKS.csv #102 — font controls for text elements (title/text). Not callout, which
-                already has its own distinct sticky-note styling (fill/border) and fixed text look —
-                adding font controls there wasn't asked for and risks changing an established look. */}
-            {(sel.type === "text" || sel.type === "title") && (
-              <div style={{ marginBottom: 8 }}>
-                <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-                  <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 }}>{tr("Size (pt)")}<NumberInput min="5" step="0.5" value={Math.round(((sel.fontSize ?? (sel.type === "title" ? 26 : printPx(printPt.body))) / PX_PER_PT) * 2) / 2} onChange={asEvent((e) => updateSelected({ fontSize: printPx(Math.max(5, Number(e.target.value) || printPt.body)) }))} style={{ ...inp, marginTop: 4, marginBottom: 0 }} />
-                  </label>
-                  <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Colour")}<input type="color" value={sel.color || INK} onChange={(e) => updateSelected({ color: e.target.value })} style={{ display: "block", marginTop: 4, width: 34, height: 30, padding: 0, border: "1px solid var(--color-border)", borderRadius: 5, background: "none", cursor: "pointer" }} />
-                  </label>
-                </div>
-                <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
-                  <ToolIconBtn icon={<Bold size={14} />} title={tr("Bold")} onClick={() => updateSelected({ bold: !(sel.bold ?? sel.type === "title") })} active={sel.bold ?? sel.type === "title"} />
-                  <ToolIconBtn icon={<Italic size={14} />} title={tr("Italic")} onClick={() => updateSelected({ italic: !sel.italic })} active={!!sel.italic} />
-                  <ToolIconBtn icon={<AlignLeft size={14} />} title={tr("Align left")} onClick={() => updateSelected({ align: "left" })} active={(sel.align || "left") === "left"} />
-                  <ToolIconBtn icon={<AlignCenter size={14} />} title={tr("Align centre")} onClick={() => updateSelected({ align: "center" })} active={sel.align === "center"} />
-                  <ToolIconBtn icon={<AlignRight size={14} />} title={tr("Align right")} onClick={() => updateSelected({ align: "right" })} active={sel.align === "right"} />
-                </div>
-              </div>
-            )}
-            {/* TASKS.csv #102 — frame/border customization (already built for viewport, see
-                ViewportControls below) extended to text/title/legend elements, reusing the exact same
-                frameWidth/frameColor/frameStyle fields and control shape rather than a second UI. */}
-            {(sel.type === "text" || sel.type === "title" || sel.type === "legend") && (
-              <FrameControls sel={sel} updateSelected={updateSelected} />
-            )}
-            {sel.type === "table" && (() => { // TASKS.csv #911; #4070 follow-up — the table's panel as steps (Rows, Columns, Text), the frame in Fine-tune
-              const lab = { fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 };
+              <FrameFold sel={sel} updateSelected={updateSelected} ink={INK} />
+            </>)}
+            {sel.type === "titleblock" && <TitleBlockControls key={sel.id} sel={sel} updateSelected={updateSelected} />}{/* TASKS.csv #1868 */}
+            {sel.type === "table" && (() => { // TASKS.csv #911; #4070 follow-up — the table's rows, columns and text, the frame in Fine-tune
               const collarsSrc = sel.source === "collars", samplesSrc = sel.source === "samples";
               const keptText = tr("A copy from {from}: send it again to update it.", { from: sel.from || tr("Best intercepts") }); // the collar and sample tables follow the project: Help, Layout > Tables
               const lookStep = (<>
-                <label style={{ ...lab, flex: "none" }}>{tr("Table title")}<input value={sel.title || ""} onChange={(e) => updateSelected({ title: e.target.value })} style={inp} /></label>
-                <label style={{ ...lab, flex: "none" }}>{tr("Note under the table")}<textarea rows={3} value={sel.note || ""} onChange={(e) => updateSelected({ note: e.target.value })} style={{ ...inp, resize: "vertical", fontFamily: "inherit" }} /></label>{/* TASKS.csv #936 */}
-                <label style={{ ...lab, flex: "none" }}>{tr("Text size (pt)")}<NumberInput min="5" max="14" step="0.5" value={sel.fontPt || printPt.small} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(14, Number(e.target.value) || printPt.small)), fitPt: undefined, wrapHead: undefined, fitFails: undefined /* #4302 — a size chosen by hand is not capped by the one the send worked out */ }))} style={inp} /></label>
-                {!collarsSrc && !samplesSrc && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{keptText}</div>}
-                {sel.fitFails && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Too wide: drop a column.")}</div>}{/* TASKS.csv #4302 */}
+                <Over label={tr("Table title")}><input className="tl-in" value={sel.title || ""} onChange={(e) => updateSelected({ title: e.target.value })} /></Over>
+                <Over label={tr("Note under the table")}><textarea className="tl-in" rows={3} value={sel.note || ""} onChange={(e) => updateSelected({ note: e.target.value })} style={{ resize: "vertical" }} /></Over>{/* TASKS.csv #936 */}
+                <Row label={tr("Text size")}><NumBox unit="pt" min="5" max="14" step="0.5" aria-label={tr("Text size (pt)")} value={sel.fontPt || printPt.small} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(14, Number(e.target.value) || printPt.small)), fitPt: undefined, wrapHead: undefined, fitFails: undefined /* #4302 — a size chosen by hand is not capped by the one the send worked out */ }))} /></Row>
+                {!collarsSrc && !samplesSrc && <Note>{keptText}</Note>}
+                {sel.fitFails && <Note warn role="note">{tr("Too wide: drop a column.")}</Note>}{/* TASKS.csv #4302 */}
               </>);
-              const fine = (<AdvancedFold data-fine-tune="table" changes={changedOf([[tr("Frame"), frameChanged(sel, 0), false]])}><FrameControls sel={sel} updateSelected={updateSelected} /></AdvancedFold>);
-              const samplesStep = samplesSrc && ( /* TASKS.csv #1869 — the element, a threshold, the rows */
-                <div style={{ display: "flex", gap: 6 }}>
-                  <label style={lab}>{tr("Element")}<select value={sel.symbol || ""} onChange={(e) => updateSelected({ symbol: e.target.value })} style={inp}>{(surfaceElements || []).map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol}</option>)}</select></label>
-                  <label style={lab}>{tr("At or above")}<NumberInput allowEmpty value={sel.threshold ?? ""} placeholder={tr("all")} onChange={asEvent((e) => updateSelected({ threshold: e.target.value === "" ? null : Number(e.target.value) }))} style={inp} /></label>
-                  <label style={lab}>{tr("Rows at most")}<NumberInput min="1" step="1" value={sel.maxRows || 25} onChange={asEvent((e) => updateSelected({ maxRows: Math.max(1, Math.round(Number(e.target.value) || 25)) }))} style={inp} /></label>
-                </div>
-              );
+              const fine = (<AdvancedFold data-fine-tune="table" summary={tr("Look")} note={`${fontOf(sel)} · ${frameNote(sel)}`}><div className="tl-column"><FontRow sel={sel} updateSelected={updateSelected} onWholePage={wholePageFont} /><FrameFields sel={sel} updateSelected={updateSelected} ink={INK} /></div></AdvancedFold>);
+              const samplesStep = samplesSrc && (<>{/* TASKS.csv #1869 — the element, a threshold, the rows */}
+                  <Row label={tr("Element")}><select className="tl-in" value={sel.symbol || ""} onChange={(e) => updateSelected({ symbol: e.target.value })}>{(surfaceElements || []).map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol}</option>)}</select></Row>
+                  <Row label={tr("At or above")}><NumBox allowEmpty aria-label={tr("At or above")} value={sel.threshold ?? ""} placeholder={tr("all")} onChange={asEvent((e) => updateSelected({ threshold: e.target.value === "" ? null : Number(e.target.value) }))} /></Row>
+                  <Row label={tr("Rows at most")}><NumBox min="1" step="1" aria-label={tr("Rows at most")} value={sel.maxRows || 25} onChange={asEvent((e) => updateSelected({ maxRows: Math.max(1, Math.round(Number(e.target.value) || 25)) }))} /></Row>
+              </>);
               if (!collarsSrc) return (
-                <StepPane key={sel.id} id="layout-table" helpPage="layout" label={tr("Table")} fineTune={fine}
-                  steps={[...(samplesSrc ? [{ key: "rows", label: tr("Rows"), question: tr("Which rows?"), body: samplesStep }] : []), { key: "text", label: tr("Text"), question: tr("What does it say?"), body: lookStep }]} />
+                <StepPane key={sel.id} id="layout-table" column label={tr("Table")} fineTune={fine}
+                  steps={[...(samplesSrc ? [{ key: "rows", label: tr("Rows"), named: true, body: samplesStep }] : []), { key: "text", label: tr("Text"), named: true, body: lookStep }]} />
               );
               // TASKS.csv #1638 — an appendix of every hole: a first row, a filter, continuation pages
               const sl = collarTableSlice(sortedCollars(tableCollars || []), { firstRow: sel.firstRow, maxRows: sel.maxRows, filter: sel.holeFilter });
@@ -1753,35 +1729,32 @@ export default function LayoutModule() {
               const noSplit = sel.split !== 2 && !splitHalvesFit({ columns: tableCols, rows: collarTableCells(collarTableSlice(sortedCollars(tableCollars || []), { firstRow: sel.firstRow, maxRows: (Number(sel.maxRows) || 40) * 2, filter: sel.holeFilter }).rows, extraCols), fontPt: sel.fontPt || printPt.small, widthPx: Math.min(A4.w - 80, (Number(sel.w) || 520) * 2) - 12 - 2 * (Number(sel.frameWidth) || 0), measure: measureTableText(layoutFontStack(sel.fontFamily)) }).fits;
               const choices = collarTableFieldChoices(tableCollars);
               const rowsStep = (<>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <label style={lab}>{tr("First row")}<NumberInput min="1" step="1" value={sel.firstRow || 1} onChange={asEvent((e) => updateSelected({ firstRow: Math.max(1, Math.round(Number(e.target.value) || 1)) }))} style={inp} /></label>
-                  <label style={lab}>{tr("Rows at most")}<NumberInput min="1" step="1" value={sel.maxRows || 40} onChange={asEvent((e) => updateSelected({ maxRows: Math.max(1, Math.round(Number(e.target.value) || 40)) }))} style={inp} /></label>
+                <input className="tl-in" type="text" value={sel.holeFilter || ""} placeholder={tr("All holes")} aria-label={tr("Holes containing")} title={tr("Holes containing")} onChange={(e) => updateSelected({ holeFilter: e.target.value, firstRow: 1 })} />
+                {(() => { const sg = sel.holeFilter ? filterSuggestion(tableCollars, sel.holeFilter) : null; return sg ? <Note warn role="note">{tr("A space ends a term: did you mean {term}? (_ stands for a space in a value.)", { term: sg })}</Note> : null; })()}{/* TASKS.csv #3716 (3) — the collar table's box says it as the drill plan's does */}
+                <div className="ly-pair">
+                  <Over label={tr("First row")}><NumBox min="1" step="1" aria-label={tr("First row")} value={sel.firstRow || 1} onChange={asEvent((e) => updateSelected({ firstRow: Math.max(1, Math.round(Number(e.target.value) || 1)) }))} /></Over>
+                  <Over label={tr("Rows at most")}><NumBox min="1" step="1" aria-label={tr("Rows at most")} value={sel.maxRows || 40} onChange={asEvent((e) => updateSelected({ maxRows: Math.max(1, Math.round(Number(e.target.value) || 40)) }))} /></Over>
                 </div>
-                <label style={{ ...lab, flex: "none" }}>{tr("Holes containing")}<input type="text" value={sel.holeFilter || ""} placeholder={tr("all")} onChange={(e) => updateSelected({ holeFilter: e.target.value, firstRow: 1 })} style={inp} /></label>
-                {(() => { const sg = sel.holeFilter ? filterSuggestion(tableCollars, sel.holeFilter) : null; return sg ? <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("A space ends a term: did you mean {term}? (_ stands for a space in a value.)", { term: sg })}</div> : null; })()}{/* TASKS.csv #3716 (3) — the collar table's box says it as the drill plan's does */}
-                <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Rows {a}–{b} of {n}.", { a: sl.total ? sl.start + 1 : 0, b: sl.end, n: sl.total })}</div>
+                <Note>{tr("Rows {a}–{b} of {n}.", { a: sl.total ? sl.start + 1 : 0, b: sl.end, n: sl.total })}</Note>
               </>);
               const columnsStep = (<>
                 {choices.length > 0 && ( /* TASKS.csv #2717 — collar fields as extra columns */
-                  <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Also as columns:")}
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 10px", marginTop: 2 }}>{choices.map((k) => (
-                      <label key={k} style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}><input type="checkbox" checked={(sel.extraCols || []).includes(k)} onChange={(e) => updateSelected({ extraCols: e.target.checked ? [...(sel.extraCols || []), k] : (sel.extraCols || []).filter((x) => x !== k) })} />{k}</label>
+                  <div role="group" aria-label={tr("Also as columns:")} className="tl-column" style={{ gap: 5 }}><span className="tl-lab">{tr("Also as columns:")}</span>
+                    <div className="ly-chips">{choices.map((k) => (
+                      <label key={k} className="tl-check"><input type="checkbox" checked={(sel.extraCols || []).includes(k)} onChange={(e) => updateSelected({ extraCols: e.target.checked ? [...(sel.extraCols || []), k] : (sel.extraCols || []).filter((x) => x !== k) })} />{k}</label>
                     ))}</div>
                   </div>
                 )}
                 {/* TASKS.csv #2770 — two table columns per page: twice the rows at the same height, twice the width (up to the sheet's) */}
-                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: noSplit ? "var(--color-text-muted)" : "var(--color-text-secondary)", cursor: noSplit ? "default" : "pointer" }} title={tr("Rows read down the left column, then the right; the row limit doubles at the same height, so a long list takes half the pages.")}>
-                  <input type="checkbox" disabled={noSplit} checked={sel.split === 2} onChange={(e) => { const on = e.target.checked, lim = Math.max(1, Math.round(Number(sel.maxRows) || 40)), w = Number(sel.w) || 520; updateSelected(on ? { split: 2, maxRows: lim * 2, w: Math.min(A4.w - 80, w * 2), ...growInPlace(elements.filter((x) => x.id !== sel.id), elementBox(sel), Math.min(A4.w - 80, w * 2), A4) /* TASKS.csv #3865 — kept on the sheet */ } : { split: 1, maxRows: Math.max(1, Math.ceil(lim / 2)), w: Math.max(260, Math.round(w / 2)) }); }} />
-                  {tr("Two table columns side by side")}
-                </label>
-                {noSplit && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Drop a column, or keep one and let the rest carry on to the next page: two halves with these columns do not fit even at 5 pt.")}</div>}
+                <Switch label={tr("Two table columns side by side")} title={tr("Rows read down the left column, then the right; the row limit doubles at the same height, so a long list takes half the pages.")} disabled={noSplit} checked={sel.split === 2} onChange={(e) => { const on = e.target.checked, lim = Math.max(1, Math.round(Number(sel.maxRows) || 40)), w = Number(sel.w) || 520; updateSelected(on ? { split: 2, maxRows: lim * 2, w: Math.min(A4.w - 80, w * 2), ...growInPlace(elements.filter((x) => x.id !== sel.id), elementBox(sel), Math.min(A4.w - 80, w * 2), A4) /* TASKS.csv #3865 — kept on the sheet */ } : { split: 1, maxRows: Math.max(1, Math.ceil(lim / 2)), w: Math.max(260, Math.round(w / 2)) }); }} />
+                {noSplit && <Note role="note">{tr("Drop a column, or keep one and let the rest carry on to the next page: two halves with these columns do not fit even at 5 pt.")}</Note>}
               </>);
               return (
-                <StepPane key={sel.id} id="layout-table" helpPage="layout" label={tr("Table")} fineTune={fine}
+                <StepPane key={sel.id} id="layout-table" column label={tr("Table")} fineTune={fine}
                   steps={[
-                    { key: "rows", label: tr("Rows"), question: tr("Which rows?"), body: rowsStep },
-                    { key: "columns", label: tr("Columns"), question: tr("Which columns?"), body: columnsStep },
-                    { key: "text", label: tr("Text"), question: tr("What does it say?"), body: lookStep },
+                    { key: "rows", label: tr("Rows"), named: true, body: rowsStep },
+                    { key: "columns", label: tr("Columns"), named: true, body: columnsStep },
+                    { key: "text", label: tr("Text"), named: true, body: lookStep },
                   ]}
                   action={conts.length > 0 ? { label: tr("Continue on {n} new page(s)", { n: conts.length }), step: 2, attrs: { "data-table-continue": "" },
                     onClick: () => addPagesOnPaper(addLayoutPages, setLayoutPageFormat, conts.map((t, i) => ({ name: `${activePage?.name || tr("Collars")} (${i + 2})`, elements: [{ ...t, wholeFit: true /* #4302 */ }], batch: `collars_${sel.id}` })), activePage?.format /* #3370 — the table's own paper */) } : undefined} />
@@ -1789,30 +1762,27 @@ export default function LayoutModule() {
             })()}
             {sel.type === "scale" && (() => { // TASKS.csv #1635 — what the bar measures
               const ts = scaleBarTargets(elements);
-              return (<>
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", display: "block", marginBottom: 6 }}>{tr("Bound to")}<select value={sel.boundTo || ""} onChange={(e) => { const v = ts.find((t) => t.id === e.target.value); updateSelected(v ? bindScaleBar(sel, v) : { boundTo: null }); }} style={{ ...inp, marginTop: 4 }}>
+              return (
+                <div className="tl-card">
+                  <Row label={tr("Follows")} title={tr("Bound to")}><select className="tl-in" aria-label={tr("Bound to")} value={sel.boundTo || ""} onChange={(e) => { const v = ts.find((t) => t.id === e.target.value); updateSelected(v ? bindScaleBar(sel, v) : { boundTo: null }); }}>
                     <option value="">{tr("Nothing (a free bar)")}</option>
                     {ts.map((v) => <option key={v.id} value={v.id}>{v.type === "drillplan" ? tr("Drill plan") : v.type === "viewport" ? viewportName(v, elements.filter((e) => e.type === "viewport").findIndex((e) => e.id === v.id), themes) /* #1489 */ : tr("{v} (cross-section)", { v: v.label || v.id })}</option>)}
-                  </select>
-                </label>
-                {!sel.boundTo && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 8, lineHeight: 1.4 }}>{tr("Bind it to a view above to follow that view's scale: not tied to one, its length is no distance on this page's maps.")}</div>}
-              </>);
+                  </select></Row>
+                  {!sel.boundTo && <Note warn role="note">{tr("Bind it to a view above to follow that view's scale: not tied to one, its length is no distance on this page's maps.")}</Note>}
+                  {"meters" in sel && <Row label={tr("Scale length")}><NumBox unit={mapUnit()} aria-label={`${tr("Scale length")}${mapUnit() ? ` (${mapUnit()})` : ""}`} value={sel.meters} onChange={asEvent((e) => updateSelected({ meters: Number(e.target.value) }))} /></Row>}
+                </div>);
             })()}
-            {"meters" in sel && (
-              <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Scale length")}{mapUnit() && ` (${mapUnit()})`}<NumberInput value={sel.meters} onChange={asEvent((e) => updateSelected({ meters: Number(e.target.value) }))} style={inp} />
-              </label>
-            )}
             {/* Manual rotation for elements other than "viewport" (which has its own Rotation field
                 inside ViewportControls below) — mainly for the north arrow (TASKS.csv #67), whether
                 set by hand or nudged after "Sync north arrow". */}
             {sel.type === "north" && (() => {
               // TASKS.csv #1632 — a tied arrow shows its view's live angle; typing an angle unties it
               const live = sel.boundTo ? northRotationOf(elements.find((v) => v.id === sel.boundTo)) : null;
-              return (<>
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Rotation (°)")}<NumberInput value={Math.round((live ?? sel.rotation ?? 0) * 10) / 10} onChange={asEvent((e) => updateSelected({ rotation: Number(e.target.value) || 0, boundTo: null }))} style={inp} />
-                </label>
-                {live != null && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: -4, marginBottom: 6 }}>{tr("Follows its view's grid north (GN). Typing an angle frees it.") /* #2138 */}</div>}
-              </>);
+              return (
+                <div className="tl-card">
+                  <Row label={tr("Rotation")}><NumBox unit="°" aria-label={tr("Rotation (°)")} value={Math.round((live ?? sel.rotation ?? 0) * 10) / 10} onChange={asEvent((e) => updateSelected({ rotation: Number(e.target.value) || 0, boundTo: null }))} /></Row>
+                  {live != null && <Note>{tr("Follows its view's grid north (GN). Typing an angle frees it.") /* #2138 */}</Note>}
+                </div>);
             })()}
             {/* TASKS.csv #399 — grid / true / magnetic north diagram. Assessment-report maps are expected to
                 declare which north they show; the plain arrow is GRID north. Convergence and IGRF-14
@@ -1840,84 +1810,38 @@ export default function LayoutModule() {
                 updateSelected({ decl: { convergence: o.convergence, declination: o.declination, date, at, rate }, declError: null, ...(covers ? freeSpot(others, DIAGRAM_W, DIAGRAM_H, A4) : kept) });
               };
               return (
-                <div style={{ marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    <input type="date" value={date} onChange={(e) => updateSelected({ declDate: e.target.value })} aria-label={tr("Declination date")} style={{ ...inp, width: 130 }} />
-                    <button onClick={compute} className="gs-btn gs-btn--block" style={{ marginBottom: 0 }}>{sel.decl ? tr("Update GN/TN/MN") : tr("Show grid / true / magnetic north")}</button>
-                  </div>
-                  {sel.decl && <button onClick={() => updateSelected({ decl: null })} className="gs-btn gs-btn--block" style={{ marginTop: 4, marginBottom: 0 }}>{tr("Back to a plain north arrow")}</button>}
-                  {!sel.declDate && drill && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4 }}>{tr("Date from the collars' {field} (the latest drilling). Change it for another date.", { field: drill.field })}</div>}{/* #1773 */}
-                  {sel.declError && <div style={{ color: "var(--color-danger-fg)", marginTop: 4 }}>{sel.declError}</div>}
+                <div className="tl-card">
+                  <Row label={tr("Date")}><input className="tl-in" type="date" value={date} onChange={(e) => updateSelected({ declDate: e.target.value })} aria-label={tr("Declination date")} /></Row>
+                  {!sel.declDate && drill && <Note>{tr("Date from the collars' {field} (the latest drilling). Change it for another date.", { field: drill.field })}</Note>}{/* #1773 */}
+                  <button type="button" onClick={compute} className="gs-btn gs-btn--block tl-btn">{sel.decl ? tr("Update GN/TN/MN") : tr("Show grid / true / magnetic north")}</button>
+                  {sel.decl && <button type="button" onClick={() => updateSelected({ decl: null })} className="gs-btn gs-btn--block tl-btn">{tr("Back to a plain north arrow")}</button>}
+                  {sel.declError && <div role="alert" style={{ color: "var(--color-danger-fg)", fontSize: "var(--font-size-sm)" }}>{sel.declError}</div>}
                 </div>
               );
             })()}
             {/* Legend editing (TASKS.csv — "edit all elements", per the Castilla example the user
                 referenced: add/rename/recolor/remove/reorder rows). Previously el.items was a fixed
                 array set at creation with no way to touch it afterward. */}
-            {"items" in sel && (() => { // TASKS.csv #4070 part 4 — a legend / key as steps: Source (bind + Load), Size, Rows
+            {"items" in sel && (() => { // TASKS.csv #4070 part 4; #5779 — where its rows come from is the line under its name (legendSource), the columns and the rows are one card
               // "The legend should be able to load the lithologies present in the view attached to it." Bind this legend to one of the page's viewport elements, then pull the
               // lithology units actually visible in that viewport's saved theme (colour + name via the same colorForLithology/lithoLabel the 3D viewer itself uses).
-                const sizeStep = sel.type === "legend" ? (() => { /* TASKS.csv #3395 — the legend's height and its columns, as its width */
-                  const fit = legendLayout(sel, A4.w, A4.h), mm = (px) => Math.round((px / PX_PER_MM) * 10) / 10;
-                  // turning the box on with a bound 3D view: its codes are loaded in full, the box decides what shows
-                  const allCodes = () => { if (sel.codesPerLayer == null && elements.some((e) => e.id === sel.boundViewportId && e.type === "viewport")) syncLegendFromView(sel.id, { perGroup: "all" }); };
-                  return (
-                    <div style={{ marginBottom: 8 }}>
-                      <div style={{ display: "flex", gap: 6, alignItems: "flex-end", flexWrap: "wrap" /* #3959: the Columns buttons on a line of their own */ }}>
-                        <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 }}>{tr("W (mm)")}{/* TASKS.csv #3874 (#3716 (1)) — a width box: the legend's long lines ('cut-off 5 %, at most 2 m internal dilution; classes: ...') made it 136 mm wide with no way to say less */}
-                          <NumberInput allowEmpty min="20" step="1" placeholder={tr("auto")} value={Number(sel.w) > 0 ? mm(sel.w) : ""} aria-label={tr("Legend width (mm)")}
-                            onChange={asEvent((e) => { const v = Number(e.target.value); updateSelected({ w: e.target.value === "" || !(v > 0) ? undefined : Math.max(20, v) * PX_PER_MM }); })}
-                            style={{ ...inp, marginTop: 4, marginBottom: 0, padding: "5px 6px" }} /></label>
-                        <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 }}>{tr("H (mm)")}
-                          <NumberInput allowEmpty min="10" step="1" placeholder={tr("auto")} value={Number(sel.h) > 0 ? mm(sel.h) : ""} aria-label={tr("Legend height (mm)")}
-                            onChange={asEvent((e) => { const v = Number(e.target.value); if (e.target.value === "" || !(v > 0)) { updateSelected({ h: undefined }); return; } const was = isLegendBox(sel); updateSelected({ h: Math.max(10, v) * PX_PER_MM }); if (!was) allCodes(); })}
-                            style={{ ...inp, marginTop: 4, marginBottom: 0, padding: "5px 6px" }} /></label>
-                        <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: "1 1 100%" }}>{tr("Columns")}
-                          <div role="group" aria-label={tr("Legend columns")} data-legend-cols-side="" style={{ display: "flex", gap: 2, marginTop: 4 }}>{/* TASKS.csv #3959 — 1 / 2 / 3 / 4 in view (was a select) */}
-                            {[["auto", tr("Auto")], ...[1, 2, 3, 4].map((n) => [String(n), String(n)])].map(([v, lab]) => { const on = String(sel.legendCols ?? "auto") === v; return (
-                              <button data-btn-own="" key={v} type="button" aria-pressed={on} onClick={() => setLegendColsFor(sel, v === "auto" ? undefined : Number(v))} style={{ ...smallBtn, flex: v === "auto" ? 1.6 : 1, padding: "4px 0", textAlign: "center", justifyContent: "center", fontWeight: on ? 700 : 400, background: on ? "var(--color-selected-bg)" : undefined, borderColor: on ? "var(--color-selected-border)" : undefined }}>{lab}</button>); })}
-                          </div></label>
-                      </div>
-                      <div style={{ fontSize: "var(--font-size-xs)", color: fit.box && fit.left ? "var(--color-warn-text)" : "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>
-                        {fit.box && fit.left > 0 ? tr("{n} row(s) do not fit: make it taller, add a column or widen it.", { n: fit.left })
-                          : fit.box ? tr("The rows fill {c} column(s).", { c: fit.cols })
-                          : tr("Blank: it grows with its rows.")}
-                        {Number(sel.h) > 0 && <>{" "}<button type="button" onClick={() => updateSelected({ h: undefined })} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-xs)", padding: "1px 6px" }}>{tr("Fit to its rows")}</button></>}
-                      </div>
-                    </div>
-                  );
-              })() : null;
-              const sourceStep = (<>
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", display: "block", marginBottom: 6 }}>{tr("Bound viewport / cross-section")}<select value={sel.boundViewportId || ""} onChange={(e) => updateSelected({ boundViewportId: e.target.value || null })} style={{ ...inp, marginTop: 4 }}>
-                    <option value="">{tr("— none —")}</option>
-                    {elements.filter((el) => el.type === "viewport").map((el, i) => (
-                      <option key={el.id} value={el.id}>{viewportName(el, i, themes)}</option>
-                    ))}
-                    {/* Cross-section snapshots (type "image") carry their own legendItems, computed
-                        from exactly what was drawn in that section — see snapshotToLayout/
-                        buildSectionPayload. Only images that actually have legend data are listed;
-                        a plain photo/logo dropped onto the page has nothing to sync from. */}
-                    {elements.filter((el) => el.type === "image" && el.legendItems && el.legendItems.length).map((el) => (
-                      <option key={el.id} value={el.id}>{tr("{v} (cross-section)", { v: el.label || el.id })}</option>
-                    ))}
-                  </select>
-                </label>
-                <button onClick={() => syncLegendFromView(sel.id)} disabled={!sel.boundViewportId} className="gs-btn gs-btn--block" style={{ opacity: sel.boundViewportId ? 1 : 0.5 }}>
-                  <RefreshCw size={12} />{" "}{tr("Load from view / section")}</button>
-                {/* TASKS.csv #3021 — how many codes of each layer a view's legend lists (a section's legend carries its own rows) */}
-                {elements.some((e) => e.id === sel.boundViewportId && e.type !== "image") && (
-                  <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, margin: "4px 0 6px" }} title={tr("The commonest codes of each layer are listed; the rest are counted on one line. A long key flows into columns to fit the sheet.")}>{tr("Codes per layer")}
-                    <select value={String(sel.codesPerLayer ?? (isLegendBox(sel) ? "all" : 12))} onChange={(e) => { const v = e.target.value === "all" ? "all" : Number(e.target.value); updateSelected({ codesPerLayer: v }); syncLegendFromView(sel.id, { perGroup: v }); }} style={{ fontSize: "var(--font-size-base)" }} aria-label={tr("Codes per layer")}>
-                      <option value="12">12</option><option value="24">24</option><option value="all">{tr("all")}</option>
-                    </select></label>
-                )}
-                {legendSyncState(sel, elements.find((el) => el.id === sel.boundViewportId)) === "stale" && ( /* TASKS.csv #2471 */
-                  <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text-strong)", margin: "4px 0 8px", lineHeight: 1.4 }}>
-                    {tr("The view was refreshed since these rows were edited: Load from view to update them.")}</div>
-                )}
-                {syncNotice && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", margin: "4px 0 8px", lineHeight: 1.4 }}>{syncNotice}</div>}
-              </>);
-              const rowsStep = (<>
+              const stale = legendSyncState(sel, elements.find((el) => el.id === sel.boundViewportId)) === "stale"; // TASKS.csv #2471
+              const canReload = !!sel.boundViewportId || !!planOfLegend;
+              const reload = () => (sel.boundViewportId ? syncLegendFromView(sel.id) : updateSelected({ items: carryColumnBreaks(sel.items, planRowsOf(planOfLegend)) }) /* #5779 — the plan's own rows, as it draws them now */);
+              const setItems = (items, order = true) => updateSelected({ items, ...(order ? keptOrder(sel, items) : {}) });
+              const swap = (i, j) => { if (j < 0 || j >= sel.items.length) return; const items = sel.items.slice(); [items[i], items[j]] = [items[j], items[i]]; setItems(items); };
+              const canSplit = sel.type === "legend" && legendGroupsOf(sel.items).length >= 2, kin = sel.type === "legend" && sel.boundViewportId ? elements.filter((e) => e.type === "legend" && e.boundViewportId === sel.boundViewportId).length : 0; // TASKS.csv #3959 part B — split into one legend per group, and join them again
+              return (<>
+                <div className="tl-card" data-step-pane="layout-legend" style={{ gap: 7 }}>
+                  {stale && <Note warn>{tr("The view was refreshed since these rows were edited: Reload to update them.")}</Note>}
+                  {sel.type === "legend" && <div data-legend-cols-side=""><Row label={tr("Columns")} as="div"><span className="ly-seg"><Segmented fill label={null} name={tr("Legend columns")} value={String(sel.legendCols ?? "auto")} onChange={(v) => setLegendColsFor(sel, v === "auto" ? undefined : Number(v))} options={[["auto", tr("Auto")], ...[1, 2, 3, 4].map((n) => [String(n), String(n)])]} /></span></Row></div>}{/* TASKS.csv #3959 — 1 / 2 / 3 / 4 in view (was a select) */}
+                  {/* TASKS.csv #3021 — how many codes of each layer a view's legend lists (a section's legend carries its own rows) */}
+                  {elements.some((e) => e.id === sel.boundViewportId && e.type !== "image") && (
+                    <Row label={tr("Codes per layer")} title={tr("The commonest codes of each layer are listed; the rest are counted on one line. A long key flows into columns to fit the sheet.")}>
+                      <select className="tl-in" value={String(sel.codesPerLayer ?? (isLegendBox(sel) ? "all" : 12))} onChange={(e) => { const v = e.target.value === "all" ? "all" : Number(e.target.value); updateSelected({ codesPerLayer: v }); syncLegendFromView(sel.id, { perGroup: v }); }} aria-label={tr("Codes per layer")}>
+                        <option value="12">12</option><option value="24">24</option><option value="all">{tr("all")}</option>
+                      </select></Row>
+                  )}
                 {!!(sel.codeOrder || sel.loadedGroups?.length) && (() => { /* TASKS.csv #3199 — a recorded code order can be forgotten */
                   // the groups this legend orders: its own record, or one of its loaded groups that a legend of the project records
                   const groups = orderedGroupsOf(sel, projectCodeOrders(layoutPages, activeLayoutPageId, elements, sel.id));
@@ -1928,77 +1852,60 @@ export default function LayoutModule() {
                     setElements((els) => clearCodeOrders(els, groups));
                     setSyncNotice(others.length
                       ? tr("Cleared on this page's legends. Legends on {pages} still hold an order for these layers and would bring it back: clear it there too.", { pages: others.join(", ") })
-                      : tr("Cleared. Load from view lists the codes in their default order again."));
+                      : tr("Cleared. Reload lists the codes in their default order again."));
                   };
                   return (
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", margin: "4px 0 8px", lineHeight: 1.4 }}>
                       <span title={tr("Every legend loaded from a view takes it.")}>{tr("Code order set for {groups}.", { groups: groups.join(", ") })}</span>
-                      <button type="button" onClick={clear} className="gs-btn gs-btn--sm" title={tr("Forget the order on this page's legends; the rows stay as they are until the next Load from view")}>{tr("Clear the set order")}</button>
-                      {pagesHoldingOrder(layoutPages, activeLayoutPageId, groups).length > 0 && <button type="button" onClick={() => { undoCheckpoint?.(); mapLayoutPagesElements((els) => clearCodeOrders(els, groups)); setSyncNotice(tr("Cleared on every page's legends. Load from view lists the codes in their default order again.")); }} className="gs-btn gs-btn--sm" title={tr("Forget the order on the legends of every page of this project")}>{tr("Clear it on every page")}</button> /* #3331 */}
+                      <button type="button" onClick={clear} className="gs-btn gs-btn--sm" title={tr("Forget the order on this page's legends; the rows stay as they are until the next Reload")}>{tr("Clear the set order")}</button>
+                      {pagesHoldingOrder(layoutPages, activeLayoutPageId, groups).length > 0 && <button type="button" onClick={() => { undoCheckpoint?.(); mapLayoutPagesElements((els) => clearCodeOrders(els, groups)); setSyncNotice(tr("Cleared on every page's legends. Reload lists the codes in their default order again.")); }} className="gs-btn gs-btn--sm" title={tr("Forget the order on the legends of every page of this project")}>{tr("Clear it on every page")}</button> /* #3331 */}
                     </div>
                   );
                 })()}
-                {sel.items.map(([name, color, opt], i) => (
-                  <div key={i} data-legend-row={i} style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 5, ...(opt?.colBreak ? { borderTop: "2px dashed var(--color-selected-border)", paddingTop: 4 } : {}) /* #3959 */, ...(legendDropAt === i ? { boxShadow: "0 -2px 0 var(--color-primary)" } : {}) /* part C: where it lands */ }}
-                    onDragOver={(e) => { if (legendDrag.current == null) return; e.preventDefault(); if (legendDropAt !== i) setLegendDropAt(i); }}
-                    onDrop={(e) => { e.preventDefault(); const from = legendDrag.current; legendDrag.current = null; moveLegendRowOf(sel, from, i); }}>
-                    {sel.type === "legend" && <span draggable data-legend-grip={i} onDragStart={(e) => { legendDrag.current = i; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }} onDragEnd={() => { legendDrag.current = null; setLegendDropAt(null); }}
-                      title={tr("Drag to move this row; a group heading moves its whole group")} aria-hidden="true" style={{ cursor: "grab", color: "var(--color-text-muted)", fontSize: "var(--font-size-base)", lineHeight: 1, userSelect: "none", flexShrink: 0 }}>{"\u283F"}</span>}{/* #3959 part C */}
-                    {opt?.heading || opt?.ramp || opt?.note || opt?.image /* TASKS.csv #725 — a group heading or a ramp has no single colour; #1633 a note; #2747 an image */
-                      ? <span title={opt.ramp || opt.image ? tr("Colour scale") : opt.note ? tr("Note") : tr("Group heading")} style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 4, border: "1px solid var(--color-border)", background: opt.ramp ? `linear-gradient(to right, ${opt.ramp.colors.join(", ")})` : "transparent" }} />
-                      : <input type="color" value={color} onChange={(e) => {
-                        const items = sel.items.map((it, j) => j === i ? [it[0], e.target.value, ...it.slice(2)] : it);
-                        updateSelected({ items });
-                      }} style={{ width: 24, height: 24, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent", flexShrink: 0 }} />}
-                    <input value={name} onChange={(e) => {
-                      const items = sel.items.map((it, j) => j === i ? [e.target.value, ...it.slice(1)] : it);
-                      updateSelected({ items });
-                    }} style={{ ...inp, marginBottom: 0, flex: 1 }} />
-                    <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                      <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => { if (i === 0) return; const items = sel.items.slice(); [items[i - 1], items[i]] = [items[i], items[i - 1]]; updateSelected({ items, ...keptOrder(sel, items) }); }}
-                        style={{ cursor: i === 0 ? "default" : "pointer", color: i === 0 ? "var(--color-border-light)" : "var(--color-text-secondary)", fontSize: "var(--font-size-xs)", lineHeight: 1 }} title={tr("Move up")}>▲</div>
-                      <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => { if (i === sel.items.length - 1) return; const items = sel.items.slice(); [items[i + 1], items[i]] = [items[i], items[i + 1]]; updateSelected({ items, ...keptOrder(sel, items) }); }}
-                        style={{ cursor: i === sel.items.length - 1 ? "default" : "pointer", color: i === sel.items.length - 1 ? "var(--color-border-light)" : "var(--color-text-secondary)", fontSize: "var(--font-size-xs)", lineHeight: 1 }} title={tr("Move down")}>▼</div>
+                  <div className="tl-lrows">
+                  {sel.items.map(([name, color, opt], i) => (
+                    <div key={i} data-legend-row={i} className={opt?.heading ? "tl-lrow tl-lrow--head" : "tl-lrow"} style={{ ...(opt?.colBreak ? { borderTop: "2px dashed var(--color-selected-border)" } : {}) /* #3959 */, ...(legendDropAt === i ? { boxShadow: "0 -2px 0 var(--color-primary)" } : {}) /* part C: where it lands */ }}
+                      onDragOver={(e) => { if (legendDrag.current == null) return; e.preventDefault(); if (legendDropAt !== i) setLegendDropAt(i); }}
+                      onDrop={(e) => { e.preventDefault(); const from = legendDrag.current; legendDrag.current = null; moveLegendRowOf(sel, from, i); }}>
+                      {sel.type === "legend" && <span draggable data-legend-grip={i} onDragStart={(e) => { legendDrag.current = i; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }} onDragEnd={() => { legendDrag.current = null; setLegendDropAt(null); }}
+                        title={tr("Drag to move this row; a group heading moves its whole group")} aria-hidden="true" className="tl-grip">{"\u283F"}</span>}{/* #3959 part C */}
+                      {opt?.heading || opt?.note ? null : opt?.ramp || opt?.image /* TASKS.csv #725 — a group heading or a ramp has no single colour; #1633 a note; #2747 an image */
+                        ? <span title={tr("Colour scale")} className="tl-swatch tl-swatch--small" style={{ background: opt.ramp ? `linear-gradient(to right, ${opt.ramp.colors.join(", ")})` : "transparent" }} />
+                        : <Swatch small value={color} label={tr("Colour")} onChange={(v) => updateSelected({ items: sel.items.map((it, j) => (j === i ? [it[0], v, ...it.slice(2)] : it)) })} />}
+                      <input value={name} dir="auto" aria-label={opt?.heading ? tr("Group heading") : opt?.note ? tr("Note") : tr("Name")} title={name} onChange={(e) => updateSelected({ items: sel.items.map((it, j) => (j === i ? [e.target.value, ...it.slice(1)] : it)) })} />
+                      <span className="tl-lacts">{/* #5779 — seen while the pointer or the keyboard is on the row */}
+                        <button type="button" data-btn-own="" className="sp-row-icon" disabled={i === 0} onClick={() => swap(i, i - 1)} aria-label={tr("Move up")} title={tr("Move up")}><ChevronUp size={13} /></button>
+                        <button type="button" data-btn-own="" className="sp-row-icon" disabled={i === sel.items.length - 1} onClick={() => swap(i, i + 1)} aria-label={tr("Move down")} title={tr("Move down")}><ChevronDown size={13} /></button>
+                        {i > 0 && sel.type === "legend" && ( /* TASKS.csv #3959 — this row starts a new column of the legend (or joins the one before again) */
+                          <button type="button" data-btn-own="" className="sp-row-icon" data-col-break={opt?.colBreak ? "on" : "off"} aria-pressed={!!opt?.colBreak} onClick={() => updateSelected({ items: toggleColumnBreak(sel.items, i) })}
+                            title={opt?.colBreak ? tr("Join this row to the column before") : tr("Start a new column here")} aria-label={opt?.colBreak ? tr("Join this row to the column before") : tr("Start a new column here")} style={{ color: opt?.colBreak ? "var(--color-primary)" : "var(--color-text-secondary)", background: opt?.colBreak ? "var(--color-selected-bg)" : undefined }}>{"\u2AF4"}</button>
+                        )}
+                        <button type="button" data-btn-own="" className="sp-row-icon" disabled={sel.items.length <= 1} onClick={() => updateSelected({ items: sel.items.filter((_, j) => j !== i) })} aria-label={tr("Remove this item")} title={tr("Remove this item")}><Trash2 size={13} /></button>
+                      </span>
                     </div>
-                    {i > 0 && sel.type === "legend" && ( /* TASKS.csv #3959 — this row starts a new column of the legend (or joins the one before again) */
-                      <div role="button" tabIndex={0} onKeyDown={activateOnKey} data-col-break={opt?.colBreak ? "on" : "off"} aria-pressed={!!opt?.colBreak} onClick={() => updateSelected({ items: toggleColumnBreak(sel.items, i) })}
-                        title={opt?.colBreak ? tr("Join this row to the column before") : tr("Start a new column here")} aria-label={opt?.colBreak ? tr("Join this row to the column before") : tr("Start a new column here")}
-                        style={{ cursor: "pointer", fontSize: "var(--font-size-sm)", lineHeight: 1, padding: "2px 3px", borderRadius: 3, color: opt?.colBreak ? "var(--color-primary)" : "var(--color-text-muted)", background: opt?.colBreak ? "var(--color-selected-bg)" : "transparent", flexShrink: 0 }}>{"\u2AF4"}</div>
-                    )}
-                    <Trash2 aria-label={tr("Remove this item")} title={tr("Remove this item")} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: sel.items.length > 1 ? "pointer" : "default", color: sel.items.length > 1 ? "var(--color-text-secondary)" : "var(--color-border-light)", flexShrink: 0 }}
-                      onClick={() => { if (sel.items.length <= 1) return; updateSelected({ items: sel.items.filter((_, j) => j !== i) }); }} />
+                  ))}
+                  {sel.type === "legend" && <div data-legend-drop-end="" onDragOver={(e) => { if (legendDrag.current == null) return; e.preventDefault(); if (legendDropAt !== sel.items.length) setLegendDropAt(sel.items.length); }} onDrop={(e) => { e.preventDefault(); const from = legendDrag.current; legendDrag.current = null; moveLegendRowOf(sel, from, sel.items.length); }}
+                    style={{ height: 6, ...(legendDropAt === sel.items.length ? { boxShadow: "0 -2px 0 var(--color-primary)" } : {}) }} />}{/* #3959 part C: drop here for the end */}
                   </div>
-                ))}
-                {sel.type === "legend" && <div data-legend-drop-end="" onDragOver={(e) => { if (legendDrag.current == null) return; e.preventDefault(); if (legendDropAt !== sel.items.length) setLegendDropAt(sel.items.length); }} onDrop={(e) => { e.preventDefault(); const from = legendDrag.current; legendDrag.current = null; moveLegendRowOf(sel, from, sel.items.length); }}
-                  style={{ height: 8, marginBottom: 4, ...(legendDropAt === sel.items.length ? { boxShadow: "0 -2px 0 var(--color-primary)" } : {}) }} />}{/* #3959 part C: drop here for the end */}
-                {sel.type === "legend" && hasColumnBreaks(sel.items) && <button type="button" onClick={() => updateSelected({ items: clearColumnBreaks(sel.items) })} className="gs-btn gs-btn--sm" style={{ marginBottom: 4 }}>{tr("Clear column breaks")}</button>}{/* #3959 */}
-                {sel.type === "legend" && (() => { /* TASKS.csv #3959 part B — split into one legend per group, and join them again */
-                  const canSplit = legendGroupsOf(sel.items).length >= 2;
-                  const kin = sel.boundViewportId ? elements.filter((e) => e.type === "legend" && e.boundViewportId === sel.boundViewportId).length : 0;
-                  if (!canSplit && kin < 2) return null;
-                  return (
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+                  {((sel.type === "legend" && hasColumnBreaks(sel.items)) || canSplit || kin >= 2) && (
+                    <div className="ly-chips">
+                      {sel.type === "legend" && hasColumnBreaks(sel.items) && <button type="button" onClick={() => updateSelected({ items: clearColumnBreaks(sel.items) })} className="gs-btn gs-btn--sm">{tr("Clear column breaks")}</button>}{/* #3959 */}
                       {canSplit && <button type="button" data-legend-split="" onClick={splitSelectedLegend} className="gs-btn gs-btn--sm" title={tr("Each group (Lithology, Alteration, ...) becomes a legend of its own, bound to the same view")}>{tr("Split into one legend per group")}</button>}
                       {kin >= 2 && <button type="button" data-legend-join="" onClick={joinSelectedLegend} className="gs-btn gs-btn--sm" title={tr("The legends bound to this view on this page become one again")}>{tr("Join legends")}</button>}
                     </div>
-                  );
-                })()}
-                <button onClick={() => updateSelected({ items: [...sel.items, ["Item", "#55606e"]] })} className="gs-btn gs-btn--block" style={{ marginTop: 2 }}>
-                  <Plus size={12} />{" "}{tr("Add row")}</button>
+                  )}
+                  <div className="ly-pair">
+                    <button type="button" onClick={() => updateSelected({ items: [...sel.items, ["Item", "#55606e"]] })} className="gs-btn gs-btn--block tl-btn" title={tr("Add row")} aria-label={tr("Add row")}><Plus size={14} />{tr("Row")}</button>
+                    {/* gs-primary-alt: gold only while its rows are out of date */}<button type="button" data-legend-reload="" disabled={!canReload} onClick={reload} className={`gs-btn gs-btn--block tl-btn${stale ? " gs-btn--primary" : ""}`} title={tr("Load from view / section")}><RefreshCw size={14} />{tr("Reload")}</button>
+                  </div>
+                </div>
+                <LookFold sel={sel} updateSelected={updateSelected} onWholePage={wholePageFont} ink={INK} />
               </>);
-              return (
-                <StepPane key={sel.id} id="layout-legend" helpPage="layout" label={tr("Legend")} top={<div style={{ marginTop: 4 }} />}
-                  steps={[
-                    { key: "source", label: tr("Source"), question: tr("Where from?"), body: sourceStep },
-                    ...(sizeStep ? [{ key: "size", label: tr("Size"), question: tr("How big?"), body: sizeStep }] : []),
-                    { key: "rows", label: tr("Rows"), question: tr("Which rows?"), body: rowsStep },
-                  ]} />
-              );
             })()}
             {sel.type === "viewport" && (
               <ViewportControls crsUnset={project?.crsSet === false} steepHoles={!!(sel.planView && sel.trueScale && allHolesSteep(tableCollars, holesInFrame(sel, tableCollars, frameTraces())))} /* #2473 */
                 legendReloaded={elements.some((el) => el.type === "legend" && el.boundViewportId === sel.id && el.autoReloaded && el.loadedCapturedAt === sel.capturedAt)} /* #2471 */
-                sel={sel} themes={themes} updateSelected={updateSelected} syncNotice={syncNotice}
+                sel={sel} themes={themes} updateSelected={updateSelected}
                 onRefresh={() => startViewportRender(sel.themeId, sel.id, sel.trueScale, { fixedScale: sel.fixedScale, elementW: sel.w, elementH: sel.h })}
                 onLiveView={() => { updateSelected({ viewState: { ...(sel.viewState || {}), adjusted: false } }); startViewportRender(sel.themeId, sel.id, sel.trueScale, { fixedScale: sel.fixedScale, elementW: sel.w, elementH: sel.h, liveView: true }); }} /* #3145 */
                 onRebind={(themeId) => startViewportRender(themeId, sel.id, sel.trueScale, { fixedScale: sel.fixedScale, elementW: sel.w, elementH: sel.h })}
@@ -2042,216 +1949,170 @@ export default function LayoutModule() {
                 only when they came from the pop-out's "Snapshot to Layout" button — a plain imported
                 photo or logo has no known real-world scale, so this stays hidden for those. */}
             {isDepthImage(sel) && <DepthScaleControls sel={sel} pageH={A4.h} updateSelected={updateSelected} onRedraw={sel.stripSpec && !sel.slice ? (ppm) => requestStripLogRedraw({ elementId: sel.id, spec: { ...sel.stripSpec, pxPerMeter: +ppm.toFixed(3) } }) : null} split={stripLogSplitFor(sel)} onSplit={() => splitStripLogOverPages(sel)} onWhole={() => setElements((els) => els.filter((e) => e.sliceCaptionOf !== sel.id).map((e) => (e.id === sel.id ? wholeStripLog(e) : e)))} /> /* TASKS.csv #1480; split: #3372 */}
-            {isDepthImage(sel) && syncNotice && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", margin: "4px 0 8px", lineHeight: 1.4 }}>{syncNotice}</div> /* #3372 — the split's line */}
             {sel.type === "image" && sel.worldWidthAtCaptureM != null && (
-              <>
-                <SectionScaleControls sel={sel} pageW={A4.w} pageH={A4.h} updateSelected={updateSelected} onResize={(next) => setElements((els) => followResize(els, sel.id, next, A4 /* #4279 — tied furniture stays on the sheet */))} onFigure={(patch) => { undoCheckpoint?.(); setElements((els) => redrawnFigure(els, sel.id, patch, SCALE_PRESETS)); }} />
-                <button onClick={() => syncScaleBarForElement(sel, sel.worldWidthAtCaptureM, sel.w)} className="gs-btn gs-btn--block" style={{ marginTop: 4 }}>
-                  <Ruler size={12} />{" "}{sel.planMap ? tr("Assign scale bar to this map") : tr("Assign scale bar to this section")}</button>
-                {sel.planView && ( /* TASKS.csv #3194 — a Maps snapshot is north up at a known scale: the viewports' labelled grid */
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", margin: "6px 0" }}>
-                    <input type="checkbox" disabled={!utmGridReady(sel)} checked={!!sel.utmGrid && utmGridReady(sel)} onChange={(e) => updateSelected({ utmGrid: e.target.checked })} />{tr("Coordinate grid (labelled)")}
-                  </label>
-                )}
-                {syncNotice && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", margin: "4px 0 8px", lineHeight: 1.4 }}>{syncNotice}</div>}
-              </>
+                <SectionScaleControls sel={sel} pageW={A4.w} pageH={A4.h} updateSelected={updateSelected} onResize={(next) => setElements((els) => followResize(els, sel.id, next, A4 /* #4279 — tied furniture stays on the sheet */))} onFigure={(patch) => { undoCheckpoint?.(); setElements((els) => redrawnFigure(els, sel.id, patch, SCALE_PRESETS)); }}
+                  onScaleBar={() => syncScaleBarForElement(sel, sel.worldWidthAtCaptureM, sel.w)} />
             )}
-            {/* A plain imported photo/logo ("image" with no worldWidthAtCaptureM) has no known
-                real-world scale — nothing to assign here, silently (no button shown at all), same as
-                before. */}
-            {/* TASKS.csv #19 — shape/annotation property editors */}
-            {sel.type === "drillplan" && (() => { // TASKS.csv #1639 — the drill plan's scale, extent, labels and colours; #4070 part 4 — as steps (Frame, Holes, Colour), the rest in Fine-tune
+            {sel.type === "drillplan" && (() => { // TASKS.csv #1639 — the drill plan's scale, extent, labels and colours; #5779 — all on one screen, the rest in Fine-tune
               const traces = planTraces(tableCollars || [], survey, project?.desurveyMethod); // #3367 — kept per collars / survey / method
-              const dd = drillPlanDrawing(sel, tableCollars || [], assays, assayElements, plannedHoles, traces, project?.desurveyMethod, project?.displayUnits /* #3382 */, sectionSource /* #5705 */); // assays: #2473; plannedHoles: #2259
-              const lab = { fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", display: "block", marginBottom: 6 };
-              const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 };
+              const dd = planDrawingOf(sel, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits /* #3382 */, sectionSource /* #5705 */); // assays: #2473; plannedHoles: #2259
+              const hidden = hiddenIn(tableCollars, holeVisibilityNow()), leaders = dd.labels.placed.filter((l) => l.leader).length;
               const frameStep = (<>
-                {dd.keyBox?.under > 0 && ( /* TASKS.csv #3376 — every corner of the frame holds a hole: the key covers some */
-                  <div role="status" style={{ ...note, color: "var(--color-warn-text)" }}>{tr("The key covers {n} hole(s): enlarge the frame or move the centre.", { n: dd.keyBox.under })}</div>
-                )}
-                <label style={lab} title={tr("Any scale: type 1 : 6,000 or 1 : 7,500, which the list lacks.")}>{tr("Scale 1 :")}{/* TASKS.csv #3611 — a typed scale, as the section picture has */}
-                  <select value={String(sel.scale)} onChange={(e) => updateSelected({ scale: Number(e.target.value) })} style={{ ...inp, marginTop: 4 }}>
-                    {[...new Set([...SCALE_PRESETS, sel.scale])].sort((a, b) => a - b).map((s) => <option key={s} value={String(s)}>{printedScale(Number(s)).toLocaleString()}</option>)}
-                  </select></label>
-                <button onClick={() => { const fit = fitDrillPlan(holesToFit(sel, tableCollars || [], plannedHoles) /* #2259 */, sel.w, sel.h, SCALE_PRESETS, traces /* #3367 */); if (fit) updateSelected(fit); }} className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 8 }}><Maximize2 size={14} />{" "}{tr("Fit the holes")}</button>
+                {dd.keyBox?.under > 0 && <Note warn>{tr("The key covers {n} hole(s): enlarge the frame or move the centre.", { n: dd.keyBox.under })}</Note>}{/* TASKS.csv #3376 — every corner of the frame holds a hole: the key covers some */}
+                <Row label={tr("Scale")} title={tr("Any scale: type 1 : 6,000 or 1 : 7,500, which the list lacks.")}>{/* TASKS.csv #3611 — a typed scale (Fine-tune), as the section picture has */}
+                  <select className="tl-in" value={String(sel.scale)} onChange={(e) => updateSelected({ scale: Number(e.target.value) })}>
+                    {[...new Set([...SCALE_PRESETS, sel.scale])].sort((a, b) => a - b).map((s) => <option key={s} value={String(s)}>{`1 : ${printedScale(Number(s)).toLocaleString()}`}</option>)}
+                  </select></Row>
+                <div className="ly-pair">
+                  <button type="button" onClick={() => { const fit = fitDrillPlan(holesToFit(sel, tableCollars || [], plannedHoles) /* #2259 */, sel.w, sel.h, SCALE_PRESETS, traces /* #3367 */); if (fit) updateSelected(fit); }} className="gs-btn gs-btn--block tl-btn"><Maximize2 size={14} />{tr("Fit the holes")}</button>
+                <button type="button" onClick={() => { const fit = fillFrame({ format: pageFormat, credit: creditsRef.current, elements, selectedId: sel.id }); /* TASKS.csv #4301 — the room the title, scale bar and credit leave (none: 10 mm margins) */ updateSelected(fit ? fit.frame : { x: 10 * PX_PER_MM, y: 10 * PX_PER_MM, w: A4.w - 20 * PX_PER_MM, h: A4.h - 20 * PX_PER_MM }); if (fit) setElements((els) => els.map((e) => (northInBand(e, fit.frame) ? { ...e, ...fit.north } : e))); reorderSelected("back"); /* TASKS.csv #3707 — behind the page's title, north arrow, scale bar, title block and credit, which it covered */ }} title={tr("The frame fills the room the title, scale bar and credit leave, behind them.")} className="gs-btn gs-btn--block tl-btn"><Expand size={14} />{tr("Fill the page")}</button>{/* TASKS.csv #3611 */}
+                </div>
                 {(() => { const t = turnedFrameFit(holesToFit(sel, tableCollars || [], plannedHoles) /* #5129 — the same holes as Fit the holes, the planned ones along their trace */, sel.w, sel.h, SCALE_PRESETS, traces /* #3367 */); return t && sel.scale >= t.from ? ( /* TASKS.csv #2305 — the holes run the other way: offer the turned frame */
-                  <div style={note}>{tr("Turned ({w} × {h} mm) the frame fits them at 1 : {scale}.", { w: Math.round(t.w / PX_PER_MM), h: Math.round(t.h / PX_PER_MM), scale: printedScale(t.scale).toLocaleString() })}{" "}
-                    <button type="button" onClick={() => updateSelected({ w: t.w, h: t.h, scale: t.scale, centre: t.centre })} className="gs-btn gs-btn--block" style={{ display: "inline-flex", marginBottom: 0, padding: "1px 6px" }}>{tr("Turn the frame")}</button>
+                  <Note role="note">{tr("Turned ({w} × {h} mm) the frame fits them at 1 : {scale}.", { w: Math.round(t.w / PX_PER_MM), h: Math.round(t.h / PX_PER_MM), scale: printedScale(t.scale).toLocaleString() })}{" "}
+                    <button type="button" onClick={() => updateSelected({ w: t.w, h: t.h, scale: t.scale, centre: t.centre })} className="gs-btn gs-btn--sm">{tr("Turn the frame")}</button>
                     {(sel.x + t.w > A4.w - 10 || sel.y + t.h > A4.h - 10) && (A4.w > A4.h) === (t.w < t.h) && <>{" "}{/* TASKS.csv #3383 (2) — a 127 x 201 mm frame hung 28 mm off an A4 landscape sheet */}
                       {tr("Turned, it runs off this page: turn the page as well.")}{" "}
-                      <button type="button" onClick={() => { const P = { w: A4.h, h: A4.w }; changePageFormat({ ...pageFormat, orientation: pageFormat.orientation === "landscape" ? "portrait" : "landscape" }); updateSelected({ w: t.w, h: t.h, scale: t.scale, centre: t.centre, ...(sel.x + t.w > P.w - 10 || sel.y + t.h > P.h - 10 ? { x: 40, y: 60 } : {}) }); }} className="gs-btn gs-btn--block" style={{ display: "inline-flex", marginBottom: 0, padding: "1px 6px" }}>{tr("Turn the frame and the page")}</button></>}
-                  </div>) : null; })()}
-                <button type="button" onClick={() => { const fit = fillFrame({ format: pageFormat, credit: creditsRef.current, elements, selectedId: sel.id }); /* TASKS.csv #4301 — the room the title, scale bar and credit leave (none: 10 mm margins) */ updateSelected(fit ? fit.frame : { x: 10 * PX_PER_MM, y: 10 * PX_PER_MM, w: A4.w - 20 * PX_PER_MM, h: A4.h - 20 * PX_PER_MM }); if (fit) setElements((els) => els.map((e) => (northInBand(e, fit.frame) ? { ...e, ...fit.north } : e))); reorderSelected("back"); /* TASKS.csv #3707 — behind the page's title, north arrow, scale bar, title block and credit, which it covered */ }} title={tr("The frame fills the room the title, scale bar and credit leave, behind them.")} className="gs-btn gs-btn--block" style={{ width: "100%", justifyContent: "center", marginBottom: 6 }}>{tr("Fill the page")}</button>{/* TASKS.csv #3611 */}
+                      <button type="button" onClick={() => { const P = { w: A4.h, h: A4.w }; changePageFormat({ ...pageFormat, orientation: pageFormat.orientation === "landscape" ? "portrait" : "landscape" }); updateSelected({ w: t.w, h: t.h, scale: t.scale, centre: t.centre, ...(sel.x + t.w > P.w - 10 || sel.y + t.h > P.h - 10 ? { x: 40, y: 60 } : {}) }); }} className="gs-btn gs-btn--sm">{tr("Turn the frame and the page")}</button></>}
+                  </Note>) : null; })()}
               </>);
               const holesStep = (<>
-                {(sel.onlyChecked || hiddenIn(tableCollars, holeVisibilityNow()) > 0) && ( /* TASKS.csv #3605 */
-                  <label style={{ ...lab, display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={!!sel.onlyChecked} onChange={(e) => updateSelected({ onlyChecked: e.target.checked })} />{tr("Only the {shown} of {total} holes checked in StrixViewer", { shown: ((tableCollars || []).length - hiddenIn(tableCollars, holeVisibilityNow())).toLocaleString(), total: (tableCollars || []).length.toLocaleString() })}</label>
+                {(sel.onlyChecked || hidden > 0) && ( /* TASKS.csv #3605 */
+                  <Switch label={tr("Only the {shown} of {total} holes checked in StrixViewer", { shown: ((tableCollars || []).length - hidden).toLocaleString(), total: (tableCollars || []).length.toLocaleString() })} checked={!!sel.onlyChecked} onChange={(e) => updateSelected({ onlyChecked: e.target.checked })} />
                 )}
-                <label style={lab}>{tr("Holes containing")}<input type="text" value={sel.holeFilter || ""} placeholder={tr("all")} title={tr("Text in the hole id, or a collar field such as year=2024 (every field term must match)")} /* #2141 */ onChange={(e) => updateSelected({ holeFilter: e.target.value })} style={{ ...inp, marginTop: 4 }} /></label>
-                {(() => { const sg = sel.holeFilter ? filterSuggestion(tableCollars, sel.holeFilter) : null; return sg ? <div role="note" style={{ ...note, color: "var(--color-warn-text)" }}>{tr("A space ends a term: did you mean {term}?", { term: sg })}</div> : null; })()}{/* TASKS.csv #3601 */}
-                <label style={lab}>{tr("Labels")}<select value={sel.labels || "all"} onChange={(e) => updateSelected({ labels: e.target.value })} style={{ ...inp, marginTop: 4 }}>
-                  <option value="all">{tr("Every hole")}</option>{/* TASKS.csv #3858 — with a leader where there is no room beside it */}
-                  <option value="room">{tr("Only where there is room")}</option>
-                  <option value="none">{tr("None")}</option>
-                </select></label>
-                {plannedHoles.length > 0 && <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }} title={tr("The program's planned holes, dashed in the planned colour and labelled '(planned)', as in the 3D view and on sections")}>
-                  <input type="checkbox" checked={showsPlanned(sel)} onChange={(e) => updateSelected({ showPlanned: e.target.checked })} />{tr("Show the planned holes ({n} in the frame)", { n: dd.planned.length })}</label>}{/* TASKS.csv #2259 */}
-                <StepNumbers rows={[
-                  { label: tr("Holes in the frame"), value: dd.holes.length.toLocaleString() },
-                  { label: tr("Labelled"), value: `${dd.labels.placed.length.toLocaleString()} / ${dd.labelled.toLocaleString()}`, title: tr("Drawn from the collars and surveys, not the 3D view; the sheet says how the traces were drawn.") /* #3367 */ },
-                  dd.labels.placed.some((l) => l.leader) && { label: tr("With a leader"), value: dd.labels.placed.filter((l) => l.leader).length.toLocaleString() },
-                  dd.labels.skipped > 0 && { label: tr("No room for a label"), value: dd.labels.skipped.toLocaleString(), level: "some", title: tr("Named on the sheet.") },
-                ]} />
+                <input className="tl-in" type="text" value={sel.holeFilter || ""} placeholder={tr("All holes")} aria-label={tr("Holes containing")} title={tr("Text in the hole id, or a collar field such as year=2024 (every field term must match)")} /* #2141 */ onChange={(e) => updateSelected({ holeFilter: e.target.value })} />
+                {(() => { const sg = sel.holeFilter ? filterSuggestion(tableCollars, sel.holeFilter) : null; return sg ? <Note warn role="note">{tr("A space ends a term: did you mean {term}?", { term: sg })}</Note> : null; })()}{/* TASKS.csv #3601 */}
+                <div className="ly-seg ly-seg--full"><Segmented fill label={tr("Labels")} value={sel.labels || "all"} onChange={(v) => updateSelected({ labels: v })} options={[["all", tr("Every hole")] /* TASKS.csv #3858 — with a leader where there is no room beside it */, ["room", tr("Where room"), tr("Only where there is room")], ["none", tr("None")]]} /></div>
+                {plannedHoles.length > 0 && <Switch label={tr("Show the planned holes ({n} in the frame)", { n: dd.planned.length })} title={tr("The program's planned holes, dashed in the planned colour and labelled '(planned)', as in the 3D view and on sections")} checked={showsPlanned(sel)} onChange={(e) => updateSelected({ showPlanned: e.target.checked })} />}{/* TASKS.csv #2259 */}
+                <div className="tl-column" style={{ gap: 5 }}>
+                  {dd.labelled > 0 && <Line label={tr("Labelled")} value={`${dd.labels.placed.length.toLocaleString()} / ${dd.labelled.toLocaleString()}`} share={dd.labels.placed.length / dd.labelled} title={tr("Drawn from the collars and surveys, not the 3D view; the sheet says how the traces were drawn.") /* #3367 */} />}
+                  {leaders > 0 && <Line label={tr("With a leader")} value={leaders.toLocaleString()} />}
+                  {dd.labels.skipped > 0 && <Line label={tr("No room for a label")} value={dd.labels.skipped.toLocaleString()} level="some" title={tr("Named on the sheet.")} />}
+                </div>
               </>);
               const keyEdited = !!(sel.keyEdits && (sel.keyEdits.title || sel.keyEdits.note || Object.values(sel.keyEdits.rows || {}).some(Boolean)));
+              const grid = drillPlanGrid(sel), marked = planSheetItems(sel, { ...dd, sectionLines: [] }, assays, assayElements, project?.displayUnits), ramp = marked.filter(([, c]) => c).map(([, c]) => c); // #5779 — the results the plan marks: their classes in one bar
               const fine = (
-                <AdvancedFold data-fine-tune="drillplan" changes={changedOf([[tr("Grid"), sel.gridM != null, false], [tr("Labels"), (sel.labelWith || "id") !== "id" || !!sel.labelFilter, false], [tr("Text size"), sel.fontPt || 7, 7], [tr("Key lines"), keyEdited, false]])}>
-                  <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }}>{tr("Typed scale 1 :")}<NumberInput min="1" step="100" value={Math.round(printedScale(sel.scale)) || ""} onChange={asEvent((e) => { const v = Number(e.target.value); if (v >= 1 && v !== Math.round(printedScale(sel.scale))) updateSelected({ scale: scaleFromPrinted(v) }); })} style={{ ...inp, marginBottom: 0, flex: 1, minWidth: 0 }} /></label>
-                  <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }} title={tr("The coordinate grid's spacing. Blank: about five lines across the frame; 0: no grid.")}>{acrossLabel(tr("Grid (m)"))}<NumberInput allowEmpty min="0" value={sel.gridM ?? ""} placeholder={tr("auto")} onChange={asEvent((e) => updateSelected({ gridM: e.target.value === "" ? undefined : Number(e.target.value) }))} style={{ width: 80 }} aria-label={acrossLabel(tr("Grid spacing (m)"))} /></label>{/* #2301 */}
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <label style={{ ...lab, flex: 1 }}>{tr("Centre E")}<NumberInput value={Math.round(sel.centre?.x || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, x: Number(e.target.value) } }))} style={inp} /></label>
-                    <label style={{ ...lab, flex: 1 }}>{tr("Centre N")}<NumberInput value={Math.round(sel.centre?.y || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, y: Number(e.target.value) } }))} style={inp} /></label>
+                <AdvancedFold data-fine-tune="drillplan" summary={tr("Fine-tune…")} note={[grid ? `${tr("Grid")} ${across(grid.spacing.toLocaleString())}` : `${tr("Grid")}: ${tr("none")}`, `${sel.fontPt || 7} pt`].join(" · ")} changes={changedOf([[tr("Labels"), (sel.labelWith || "id") !== "id" || !!sel.labelFilter, false], [tr("Key lines"), keyEdited, false]])}><div className="tl-column">
+                  <Row label={tr("Typed scale 1 :")}><NumBox min="1" step="100" aria-label={tr("Typed scale 1 :")} value={Math.round(printedScale(sel.scale)) || ""} onChange={asEvent((e) => { const v = Number(e.target.value); if (v >= 1 && v !== Math.round(printedScale(sel.scale))) updateSelected({ scale: scaleFromPrinted(v) }); })} /></Row>
+                  <Row label={tr("Grid")} title={tr("The coordinate grid's spacing. Blank: about five lines across the frame; 0: no grid.")}><NumBox unit={mapUnit()} allowEmpty min="0" value={sel.gridM ?? ""} placeholder={tr("auto")} onChange={asEvent((e) => updateSelected({ gridM: e.target.value === "" ? undefined : Number(e.target.value) }))} aria-label={acrossLabel(tr("Grid spacing (m)"))} /></Row>{/* #2301 */}
+                  <div className="ly-pair">
+                    <Over label={tr("Centre E")}><NumBox aria-label={tr("Centre E")} value={Math.round(sel.centre?.x || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, x: Number(e.target.value) } }))} /></Over>
+                    <Over label={tr("Centre N")}><NumBox aria-label={tr("Centre N")} value={Math.round(sel.centre?.y || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, y: Number(e.target.value) } }))} /></Over>
                   </div>
-                  {sel.labels !== "none" && colourByKind(sel.colourBy).kind === "bi" && <label style={lab}>{tr("Label with")}<select value={sel.labelWith || "id"} onChange={(e) => updateSelected({ labelWith: e.target.value })} style={{ ...inp, marginTop: 4 }}>
+                  {sel.labels !== "none" && colourByKind(sel.colourBy).kind === "bi" && <Over label={tr("Label with")}><select className="tl-in" value={sel.labelWith || "id"} onChange={(e) => updateSelected({ labelWith: e.target.value })}>
                     <option value="id">{tr("The hole id")}</option>
                     <option value="bi">{tr("The id and its best intercept (m @ grade), marked on the trace")}</option>
-                  </select></label>}{/* TASKS.csv #3858 — the rule is the colour key's (cut-off, dilution, minimum) */}
-                  {sel.labels !== "none" && <label style={lab}>{tr("Label only holes containing")}<input type="text" value={sel.labelFilter || ""} placeholder={tr("all")} onChange={(e) => updateSelected({ labelFilter: e.target.value })} style={{ ...inp, marginTop: 4 }} /></label>}
-                  <label style={lab}>{tr("Text size (pt)")}<NumberInput min="5" max="12" step="0.5" value={sel.fontPt || 7} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(12, Number(e.target.value) || 7)) }))} style={{ ...inp, marginTop: 4 }} /></label>
+                  </select></Over>}{/* TASKS.csv #3858 — the rule is the colour key's (cut-off, dilution, minimum) */}
+                  {sel.labels !== "none" && <Over label={tr("Label only holes containing")}><input className="tl-in" type="text" value={sel.labelFilter || ""} placeholder={tr("all")} onChange={(e) => updateSelected({ labelFilter: e.target.value })} /></Over>}
+                  <Row label={tr("Text size")}><NumBox unit="pt" min="5" max="12" step="0.5" aria-label={tr("Text size (pt)")} value={sel.fontPt || 7} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(12, Number(e.target.value) || 7)) }))} /></Row>
                   {(dd.keyOriginal.title || dd.keyOriginal.rows.length > 0) && (() => { /* TASKS.csv #3415 — the key's lines, editable like a legend's rows; a blank box is the plan's own wording */
-                    const ke = sel.keyEdits || {}, edited = !!(ke.title || ke.note || Object.values(ke.rows || {}).some(Boolean));
+                    const ke = sel.keyEdits || {}, edited = keyEdited;
                     const setEdit = (k, v) => updateSelected({ keyEdits: { ...ke, [k]: v } }), setRow = (orig, v) => updateSelected({ keyEdits: { ...ke, rows: { ...(ke.rows || {}), [orig]: v } } });
-                    const box = { ...inp, marginTop: 2, marginBottom: 4 };
                     return (
-                      <details style={{ marginBottom: 8 }} open={edited || undefined}>
-                        <summary style={{ cursor: "pointer", fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Edit the key's lines")}{edited ? " •" : ""}</summary>
-                        <div style={{ ...note, margin: "4px 0" }}>{tr("A typed line replaces the plan's wording; clear it to go back.")}</div>
-                        {dd.keyOriginal.title && <input type="text" aria-label={tr("Key title")} value={ke.title || ""} placeholder={dd.keyOriginal.title} onChange={(e) => setEdit("title", e.target.value)} style={box} />}
-                        {dd.keyOriginal.note && <input type="text" aria-label={tr("Key note")} value={ke.note || ""} placeholder={dd.keyOriginal.note} onChange={(e) => setEdit("note", e.target.value)} style={box} />}
-                        {dd.keyOriginal.rows.slice(0, 14).map((orig) => <input key={orig} type="text" aria-label={orig} value={(ke.rows || {})[orig] || ""} placeholder={orig} onChange={(e) => setRow(orig, e.target.value)} style={box} />)}
-                        {dd.keyOriginal.rows.length > 14 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("({n} more not listed)", { n: dd.keyOriginal.rows.length - 14 })}</div>}
-                        {edited && <button type="button" onClick={() => updateSelected({ keyEdits: null })} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "2px 7px" }}>{tr("Back to the plan's own wording")}</button>}
+                      <details open={edited || undefined}>
+                        <summary style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Edit the key's lines")}{edited ? " •" : ""}</summary>
+                        <div className="tl-column" style={{ gap: 5, marginTop: 5 }}>
+                        <Note>{tr("A typed line replaces the plan's wording; clear it to go back.")}</Note>
+                        {dd.keyOriginal.title && <input className="tl-in" type="text" aria-label={tr("Key title")} value={ke.title || ""} placeholder={dd.keyOriginal.title} onChange={(e) => setEdit("title", e.target.value)} />}
+                        {dd.keyOriginal.note && <input className="tl-in" type="text" aria-label={tr("Key note")} value={ke.note || ""} placeholder={dd.keyOriginal.note} onChange={(e) => setEdit("note", e.target.value)} />}
+                        {dd.keyOriginal.rows.slice(0, 14).map((orig) => <input className="tl-in" key={orig} type="text" aria-label={orig} value={(ke.rows || {})[orig] || ""} placeholder={orig} onChange={(e) => setRow(orig, e.target.value)} />)}
+                        {dd.keyOriginal.rows.length > 14 && <Note>{tr("({n} more not listed)", { n: dd.keyOriginal.rows.length - 14 })}</Note>}
+                        {edited && <button type="button" onClick={() => updateSelected({ keyEdits: null })} className="gs-btn gs-btn--sm">{tr("Back to the plan's own wording")}</button>}
+                        </div>
                       </details>
                     );
                   })()}
-                  <FrameControls sel={sel} updateSelected={updateSelected} />
-                </AdvancedFold>
+                  <FontRow sel={sel} updateSelected={updateSelected} onWholePage={wholePageFont} />
+                  <FrameFields sel={sel} updateSelected={updateSelected} ink={INK} />
+                </div></AdvancedFold>
               );
               return (
-                <StepPane key={sel.id} id="layout-drillplan" helpPage="layout" label={tr("Drill plan")} fineTune={fine}
+                <StepPane key={sel.id} id="layout-drillplan" column label={tr("Drill plan")} fineTune={fine}
                   steps={[
-                    { key: "frame", label: tr("Frame"), question: tr("What does it show?"), body: frameStep },
-                    { key: "holes", label: tr("Holes"), question: tr("Which holes?"), body: holesStep },
-                    { key: "colour", label: tr("Colour"), question: tr("Coloured by?"), body: <DrillPlanColourControls sel={sel} updateSelected={updateSelected} collars={tableCollars || []} assayElements={assayElements} colouring={dd.colouring} inp={inp} /> /* TASKS.csv #2473 — replaces the series tick */ },
+                    { key: "frame", label: tr("Scale"), named: true, body: frameStep },
+                    { key: "holes", label: tr("Holes"), named: true, body: holesStep },
+                    { key: "colour", label: tr("Colour"), named: true, body: <DrillPlanColourControls sel={sel} updateSelected={updateSelected} collars={tableCollars || []} assayElements={assayElements} colouring={dd.colouring}>{ramp.length > 0 && <div className="tl-row" data-plan-results=""><span dir="auto">{marked[0][0]}</span><i className="tl-ramp" aria-hidden="true" dir="ltr">{ramp.map((c, i) => <b key={i} style={{ background: c }} />)}</i></div>}</DrillPlanColourControls> /* TASKS.csv #2473 — replaces the series tick */ },
                   ]} />
               );
             })()}
             {sel.type === "rect" && (
-              <>
-                <ColorRow label={tr("Stroke")} value={sel.stroke} onChange={(v) => updateSelected({ stroke: v })} />
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Stroke width")}<NumberInput min="0" value={sel.strokeWidth} onChange={asEvent((e) => updateSelected({ strokeWidth: Math.max(0, Number(e.target.value) || 0) }))} style={inp} />
-                </label>
-                <ColorRow label={tr("Fill")} value={sel.fill} onChange={(v) => updateSelected({ fill: v })} />
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                  <input type="checkbox" checked={sel.fillOpacity > 0} onChange={(e) => updateSelected({ fillOpacity: e.target.checked ? 1 : 0 })} />{" "}{tr("Filled")}</label>
-              </>
+              <div className="tl-card">
+                <Row label={tr("Stroke")} as="div"><NumBox min="0" aria-label={tr("Stroke width")} value={sel.strokeWidth} onChange={asEvent((e) => updateSelected({ strokeWidth: Math.max(0, Number(e.target.value) || 0) }))} /><Swatch label={tr("Stroke")} value={sel.stroke} onChange={(v) => updateSelected({ stroke: v })} /></Row>
+                <Switch label={tr("Filled")} checked={sel.fillOpacity > 0} onChange={(e) => updateSelected({ fillOpacity: e.target.checked ? 1 : 0 })}><Swatch label={tr("Fill")} value={sel.fill} onChange={(v) => updateSelected({ fill: v })} /></Switch>
+              </div>
             )}
-            {sel.type === "arrow" && (
-              <>
-                <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-                  <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 }}>{tr("Length")}<NumberInput min="10" value={sel.length} onChange={asEvent((e) => updateSelected({ length: Math.max(10, Number(e.target.value) || sel.length) }))} style={{ ...inp, marginTop: 4, marginBottom: 0 }} />
-                  </label>
-                  <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 }}>{tr("Angle (°)")}<NumberInput value={sel.angle} onChange={asEvent((e) => updateSelected({ angle: Number(e.target.value) || 0 }))} style={{ ...inp, marginTop: 4, marginBottom: 0 }} />
-                  </label>
-                </div>
-                <ColorRow label={tr("Colour")} value={sel.stroke} onChange={(v) => updateSelected({ stroke: v })} />
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Stroke width")}<NumberInput min="0.5" value={sel.strokeWidth} onChange={asEvent((e) => updateSelected({ strokeWidth: Math.max(0.5, Number(e.target.value) || 1) }))} style={inp} />
-                </label>
-              </>
+            {(sel.type === "arrow" || sel.type === "freehand") && (
+              <div className="tl-card">
+                {sel.type === "arrow" && <>
+                  <Row label={tr("Length")}><NumBox min="10" aria-label={tr("Length")} value={sel.length} onChange={asEvent((e) => updateSelected({ length: Math.max(10, Number(e.target.value) || sel.length) }))} /></Row>
+                  <Row label={splitUnit(tr("Angle (°)"))[0]}><NumBox unit="°" aria-label={tr("Angle (°)")} value={sel.angle} onChange={asEvent((e) => updateSelected({ angle: Number(e.target.value) || 0 }))} /></Row>
+                </>}
+                <Row label={tr("Stroke")} as="div"><NumBox min="0.5" aria-label={tr("Stroke width")} value={sel.strokeWidth} onChange={asEvent((e) => updateSelected({ strokeWidth: Math.max(0.5, Number(e.target.value) || 1) }))} /><Swatch label={tr("Colour")} value={sel.stroke} onChange={(v) => updateSelected({ stroke: v })} /></Row>
+              </div>
             )}
             {sel.type === "callout" && (
-              <>
-                <ColorRow label={tr("Fill")} value={sel.fill} onChange={(v) => updateSelected({ fill: v })} />
-                <ColorRow label={tr("Border")} value={sel.stroke} onChange={(v) => updateSelected({ stroke: v })} />
-              </>
+              <div className="tl-card">
+                <Row label={tr("Fill")} as="div"><Swatch label={tr("Fill")} value={sel.fill} onChange={(v) => updateSelected({ fill: v })} /></Row>
+                <Row label={tr("Border")} as="div"><Swatch label={tr("Border")} value={sel.stroke} onChange={(v) => updateSelected({ stroke: v })} /></Row>
+              </div>
             )}
-            {sel.type === "freehand" && (
-              <>
-                <ColorRow label={tr("Colour")} value={sel.stroke} onChange={(v) => updateSelected({ stroke: v })} />
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Stroke width")}<NumberInput min="0.5" value={sel.strokeWidth} onChange={asEvent((e) => updateSelected({ strokeWidth: Math.max(0.5, Number(e.target.value) || 1) }))} style={inp} />
-                </label>
-              </>
-            )}
-            <button onClick={removeSelected} className="gs-btn gs-btn--block" style={{ background: "#2a1a1a", border: "1px solid var(--color-danger-border-strong)", color: "var(--color-danger-text)", marginTop: 10 }}>{tr("Remove element")}</button>
-          </>
-        )}
-
-        {/* TASKS.csv #18 — saved layout templates */}
-        {templatesOpen && <div className="ge-section-label" style={{ marginTop: 20 }}>{tr("Templates")}</div>}
-        {templatesOpen && ( /* TASKS.csv #1868 — starter templates first, then this project's, then Import */
-          <div style={{ marginBottom: 8, padding: 6, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-            <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", padding: "2px 7px" }}>{tr("Starter templates: a neatline, title and title block.")}</div>
-            {STOCK_TEMPLATES.map((t) => <div key={t.id} role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => loadTemplate({ ...t, stock: true })} style={{ padding: "5px 7px", fontSize: "var(--font-size-base)", color: "var(--color-text)", cursor: "pointer", borderRadius: 4 }} onMouseEnter={(e) => e.currentTarget.style.background = "var(--color-hover-bg)"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>{tr(t.name)}</div>)}
-            {layoutTemplates.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", padding: "6px 7px 2px", borderTop: "1px solid var(--color-border)", marginTop: 4 }}>{tr("Saved in this project")}</div>}
-          <div style={{ maxHeight: 180, overflowY: "auto" }}>
+            {LAYOUT_FONT_TYPES.has(sel.type) && !["title", "text", "legend", "table", "drillplan"].includes(sel.type) && <LookFold sel={sel} updateSelected={updateSelected} onWholePage={wholePageFont} ink={INK} frame={false} />}{/* #2144 — the title block, the scale bar, the north arrow, a callout: their typeface */}
+        </>)}
+        </PanelPart>
+        <PanelPart id="page" tab={tab}>
+          <div className="tl-card">
+            <Over label={tr("Project title")} title={tr("Printed as {project} on every sheet (title and title block) and as the PDF's title. Blank: the file's name; saving or renaming the file does not change it.")}>{/* TASKS.csv #3611 / #3612 */}
+              <input className="tl-in" type="text" value={project?.title ?? ""} placeholder={project?.name || ""} onChange={(e) => setProjectTitle(e.target.value)} aria-label={tr("Project title")} /></Over>
+            <DataCreditField className="tl-field" inputClass="tl-in" />{/* TASKS.csv #4155 — printed by {credits}; the same field as Maps > Project CRS */}
+          </div>
+          {/* TASKS.csv #67 — QGIS-style alignment grid + rulers. */}
+          <div className="tl-card">
+            <div className="tl-switch-row"><Grid3x3 size={16} aria-hidden="true" /><label className="tl-switch" title={showGrid ? tr("Hide grid") : tr("Show grid")}><span>{tr("Grid + snap")}</span><input type="checkbox" role="switch" checked={showGrid} onChange={() => setShowGrid((v) => !v)} /></label></div>
+            <Row label={tr("Spacing")}>{metersPerPx
+              ? <NumBox unit={mapUnit()} min={1} aria-label={tr("Spacing")} value={gridMeters} onChange={asEvent((e) => setGridMeters(Math.max(1, Number(e.target.value) || 100)))} />
+              : <NumBox unit={tr("mm")} min={1} aria-label={tr("Spacing")} value={gridMm} onChange={asEvent((e) => setGridMm(Math.max(1, Number(e.target.value) || 10)))} />}</Row>
+            {/* TASKS.csv #101 — bind the grid's real-world spacing to a Viewport's own captured scale
+                instead of a fixed paper-space mm value, so a "100m grid" can sit directly over the map
+                the way a printed topo sheet's grid would, staying correct across refreshes/rebinds. */}
+            <Row label={tr("Follows")} title={tr("Bind grid to viewport")}><select className="tl-in" aria-label={tr("Bind grid to viewport")} value={gridBoundViewportId} onChange={(e) => setGridBoundViewportId(e.target.value)}>
+              <option value="">{tr("the paper")}</option>
+              {elements.filter((el) => el.type === "viewport").map((el, i) => (
+                <option key={el.id} value={el.id}>
+                  {viewportName(el, i, themes)}{el.worldHeightAtTarget ? "" : tr(" (not rendered yet)")}
+                </option>
+              ))}
+            </select></Row>
+            {gridBoundViewportId && !metersPerPx && <Note>{tr("Refresh that viewport once to get a scale to bind to.")}</Note>}
+            {metersPerPx && <Note>{acrossFilled(tr("Grid spacing is {gridMeters} m on the ground, following that viewport."), { gridMeters })}</Note>}
+          </div>
+          <Note>{elements.length ? (<>{tr("Click an element to edit it, Ctrl+click for several.")}<MoreFold style={{ marginTop: 2, marginBottom: 0 }}>{tr("Drag handles to resize (Shift keeps the shape, Alt ignores guides); arrows nudge 1 mm, Shift+arrow 10 mm.")}</MoreFold></>) : tr("The sheet is empty: pick a sheet on the page.")}{/* TASKS.csv #993, #3939 — the page's interactions, said once where they are used */}</Note>
+        </PanelPart>
+        <PanelPart id="templates" tab={tab}>{/* TASKS.csv #18, #1868 — starter templates first, then this project's, this computer's, then Import */}
+          <div className="tl-card tl-list">
+            <span className="tl-lab">{tr("Starter templates: a neatline, title and title block.")}</span>
+            {STOCK_TEMPLATES.map((t) => <div key={t.id} className="tl-item"><button type="button" data-btn-own="" onClick={() => loadTemplate({ ...t, stock: true })}>{tr(t.name)}</button></div>)}
+          </div>
+          {layoutTemplates.length > 0 && <div className="tl-card tl-list">
+            <span className="tl-lab">{tr("Saved in this project")}</span>
             {layoutTemplates.map((t) => (
-              <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", borderRadius: 4 }}
-                onMouseEnter={(e) => e.currentTarget.style.background = "var(--color-hover-bg)"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => loadTemplate(t)} style={{ flex: 1, fontSize: "var(--font-size-base)", color: "var(--color-text)", cursor: "pointer" }}>{t.name}</span>
-                <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("{elements} el.", { elements: t.elements.length })}</span>
-                <Download role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} aria-label={tr("Export the template \"{name}\" as a file", { name: t.name })} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={() => exportTemplate(t)} />{/* #1868 */}
-                {hasComputerTemplates() && <HardDrive role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} aria-label={tr("Keep the template \"{name}\" on this computer, for every project", { name: t.name })} title={tr("Keep the template \"{name}\" on this computer, for every project", { name: t.name })} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={() => keepOnComputer(t)} />}{/* #1487 */}
-                <Trash2 role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} onClick={async () => { if (await confirmDestructive(tr("Delete template \"{name}\"?", { name: t.name }))) deleteLayoutTemplate(t.id); }} aria-label={tr("Delete template \"{name}\"", { name: t.name })} title={tr("Delete template \"{name}\"", { name: t.name })} />
+              <div key={t.id} className="tl-item">
+                <button type="button" data-btn-own="" title={t.name} onClick={() => loadTemplate(t)}>{t.name}</button>
+                <small>{tr("{elements} el.", { elements: t.elements.length })}</small>
+                <button type="button" data-btn-own="" className="sp-row-icon" aria-label={tr("Export the template \"{name}\" as a file", { name: t.name })} title={tr("Export the template \"{name}\" as a file", { name: t.name })} onClick={() => exportTemplate(t)}><Download size={14} /></button>{/* #1868 */}
+                {hasComputerTemplates() && <button type="button" data-btn-own="" className="sp-row-icon" aria-label={tr("Keep the template \"{name}\" on this computer, for every project", { name: t.name })} title={tr("Keep the template \"{name}\" on this computer, for every project", { name: t.name })} onClick={() => keepOnComputer(t)}><HardDrive size={14} /></button>}{/* #1487 */}
+                <button type="button" data-btn-own="" className="sp-row-icon" style={{ color: "var(--color-danger-icon)" }} onClick={async () => { if (await confirmDestructive(tr("Delete template \"{name}\"?", { name: t.name }))) deleteLayoutTemplate(t.id); }} aria-label={tr("Delete template \"{name}\"", { name: t.name })} title={tr("Delete template \"{name}\"", { name: t.name })}><Trash2 size={14} /></button>
               </div>
             ))}
-          </div>
-            <ComputerTemplates onLoad={loadTemplate} refreshKey={computerTplKey} onMessage={setTemplateMsg} />{/* #1487 */}
-            <div style={{ display: "flex", gap: 6, alignItems: "center", borderTop: "1px solid var(--color-border)", marginTop: 4, paddingTop: 6 }}>
-              <button type="button" onClick={() => templateInput.current?.click()} className="gs-btn gs-btn--sm"><Upload size={12} /> {tr("Import template…")}</button>
-            </div>
-            {templateMsg && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", padding: "4px 7px", lineHeight: 1.4 }}>{typeof templateMsg === "string" ? templateMsg : templateMsg.text}{templateMsg.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{templateMsg.more}</div></MoreFold>}</div>}
-          </div>
-        )}
-
-        {/* TASKS.csv #67 — QGIS-style alignment grid + rulers. */}
-        <div className="ge-section-label" style={{ marginTop: 20 }}>{tr("View")}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "7px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-          <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setShowGrid((v) => !v)} style={{ cursor: "pointer", color: showGrid ? "var(--color-accent)" : "var(--color-text-disabled)" }} title={showGrid ? tr("Hide grid") : tr("Show grid")}>
-            <Grid3x3 size={14} />
-          </div>
-          <div style={{ flex: 1, fontSize: "var(--font-size-base)", color: showGrid ? "var(--color-text)" : "var(--color-text-faint)" }}>{tr("Grid + snap")}</div>
-          {metersPerPx ? (
-            <>
-              <NumberInput min={1} value={gridMeters} onChange={asEvent((e) => setGridMeters(Math.max(1, Number(e.target.value) || 100)))} style={{ width: 46, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, color: "var(--color-text)", fontSize: "var(--font-size-sm)", padding: "3px 5px" }} />
-              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{mapUnit()}</span>
-            </>
-          ) : (
-            <>
-              <NumberInput min={1} value={gridMm} onChange={asEvent((e) => setGridMm(Math.max(1, Number(e.target.value) || 10)))} style={{ width: 46, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, color: "var(--color-text)", fontSize: "var(--font-size-sm)", padding: "3px 5px" }} />
-              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("mm")}</span>
-            </>
-          )}
-        </div>
-        {/* TASKS.csv #101 — bind the grid's real-world spacing to a Viewport's own captured scale
-            instead of a fixed paper-space mm value, so a "100m grid" can sit directly over the map
-            the way a printed topo sheet's grid would, staying correct across refreshes/rebinds. */}
-        <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "block", marginBottom: 4 }}>{tr("Bind grid to viewport")}<select value={gridBoundViewportId} onChange={(e) => setGridBoundViewportId(e.target.value)} style={inp}>
-            <option value="">{tr("None — free {gridMm}mm grid", { gridMm })}</option>
-            {elements.filter((el) => el.type === "viewport").map((el, i) => (
-              <option key={el.id} value={el.id}>
-                {viewportName(el, i, themes)}{el.worldHeightAtTarget ? "" : tr(" (not rendered yet)")}
-              </option>
-            ))}
-          </select>
-        </label>
-        {gridBoundViewportId && !metersPerPx && (
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }}>{tr("Refresh that viewport once to get a scale to bind to.")}</div>
-        )}
-        {metersPerPx && (
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }}>{acrossFilled(tr("Grid spacing is {gridMeters} m on the ground, following that viewport."), { gridMeters })}</div>
-        )}
-
+          </div>}
+          <ComputerTemplates onLoad={loadTemplate} refreshKey={computerTplKey} onMessage={setTemplateMsg} />{/* #1487 */}
+          <button type="button" onClick={() => templateInput.current?.click()} className="gs-btn gs-btn--block tl-btn"><Upload size={14} />{tr("Import template…")}</button>
+          {templateMsg && <Note role="status">{typeof templateMsg === "string" ? templateMsg : templateMsg.text}{templateMsg.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{templateMsg.more}</div></MoreFold>}</Note>}
+        </PanelPart>
       </div>
+      {tab === "element" && (sel || multiSelected.size > 1) && <PanelFoot onFront={() => reorderSelected("front")} onBack={() => reorderSelected("back")} onCopy={duplicateSelected} onRemove={removeSelected}
+        pages={multiSelected.size > 1 ? [] : layoutPages.filter((p) => p.id !== activeLayoutPageId)} onSend={(id, move) => { sendLayoutElement(sel.id, id, move); if (move) setSelected(null); }} />}{/* TASKS.csv #909, #1484, #5779 — for several selected: Remove and Copy take them all */}
+      </div>
+      </Untouched.Provider>
 
       <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />
 
@@ -2380,6 +2241,7 @@ export default function LayoutModule() {
             addLayoutPages={(pgs) => addPagesOnPaper(addLayoutPages, setLayoutPageFormat, pgs, activePage?.format) /* #3370 — laid out for this page's paper, so made on it */}
             page={A4}
             assays={assays} assayElements={assayElements} /* #1480 — assay tracks on the strip logs */
+            drawElements={(els, name) => sheetElements({ elements: els }, A4, pageContext(els, { ...activePage, name }))} /* #5779 — the picture of the first page */
           />
         )}
         {/* TASKS.csv #788 — the sheet is physical paper (rulers from the left, x in mm): it stays left-to-right in Arabic, or an RTL scroll would open on the page's right edge */}
@@ -2424,7 +2286,7 @@ export default function LayoutModule() {
             // pressed down, regardless of what's underneath — and reliably turns the tool back off on
             // mouseup every time.
             onMouseDownCapture={(e) => { if (freehandTool) { e.stopPropagation(); startFreehand(e); } }}
-            onMouseDown={(e) => { if (freehandTool) return; setSelected(null); setMultiSelected(new Set()); }}
+            onMouseDown={(e) => { if (freehandTool) return; setSelected(null); setMultiSelected(new Set()); setPanelTab((t) => nextTab(t, "empty")); }}
             onDragOver={(e) => { e.preventDefault(); setDragOverPage(true); }}
             onDragLeave={() => setDragOverPage(false)}
             onDrop={onPageDrop}
@@ -2566,25 +2428,24 @@ function UtmGridOverlay({ el, crs = "" }) {
 // here, and the #907 preset picker sets the width that gives 1 : N (the height follows the snapshot's aspect).
 // TASKS.csv #1868 — the title block's rows: a label and a value each (placeholders allowed), added, removed and reordered
 function TitleBlockControls({ sel, updateSelected }) {
-  const rows = sel.rows || [];
+  const rows = sel.rows || [], field = useRef(null); // field: the value last typed in, where the placeholder buttons write (#5779)
   const setRow = (i, k, v) => updateSelected({ rows: rows.map((r, j) => (j === i ? (k === 0 ? [v, r[1]] : [r[0], v]) : r)) });
   const move = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = rows.slice(); [n[i], n[j]] = [n[j], n[i]]; updateSelected({ rows: n }); };
-  const small = { fontSize: "var(--font-size-sm)", padding: "2px 4px", border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)", color: "var(--color-text)", minWidth: 0 };
   return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{tr("Label and value of each row. Values can use {project}, {date}, {page}, {pages}, {pagename}, {scale}, {crs}, {credits}, {north} and {convergence}; the first row prints bold.") /* #3383 (4) — the title's list */}</div>
+    <div className="tl-card" title={tr("Label and value of each row. Values can use {project}, {date}, {page}, {pages}, {pagename}, {scale}, {crs}, {credits}, {north} and {convergence}; the first row prints bold.") /* #3383 (4) — the title's list */}>
+      <div className="tl-column" style={{ gap: 4 }}>
       {rows.map((r, i) => (
-        <div key={i} style={{ display: "flex", gap: 3, marginBottom: 3 }}>
-          <input value={r[0]} onChange={(e) => setRow(i, 0, e.target.value)} style={{ ...small, width: "36%" }} aria-label={tr("Label of row {n}", { n: i + 1 })} />
-          <input value={r[1]} onChange={(e) => setRow(i, 1, e.target.value)} style={{ ...small, flex: 1 }} aria-label={tr("Value of row {n}", { n: i + 1 })} />
-          <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="gs-btn gs-btn--sm" style={{ padding: "0 5px", flexShrink: 0 }} aria-label={tr("Move row {n} up", { n: i + 1 })}>↑</button>
-          <button type="button" onClick={() => updateSelected({ rows: rows.filter((_, j) => j !== i) })} className="gs-btn gs-btn--sm" style={{ padding: "0 5px", flexShrink: 0 }} aria-label={tr("Remove row {n}", { n: i + 1 })}>×</button>
+        <div key={i} className="tl-trow">
+          <input className="tl-in" value={r[0]} onChange={(e) => setRow(i, 0, e.target.value)} aria-label={tr("Label of row {n}", { n: i + 1 })} />
+          <input className="tl-in" value={r[1]} data-row={i} ref={(el) => { if (i === 0 && el && !field.current?.isConnected) field.current = el; }} onFocus={(e) => { field.current = e.target; }} onChange={(e) => setRow(i, 1, e.target.value)} aria-label={tr("Value of row {n}", { n: i + 1 })} />
+          <button type="button" data-btn-own="" onClick={() => move(i, -1)} disabled={i === 0} className="sp-row-icon" aria-label={tr("Move row {n} up", { n: i + 1 })}><ChevronUp size={13} /></button>
+          <button type="button" data-btn-own="" onClick={() => updateSelected({ rows: rows.filter((_, j) => j !== i) })} className="sp-row-icon" aria-label={tr("Remove row {n}", { n: i + 1 })}><X size={13} /></button>
         </div>
       ))}
-      <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
-        <button type="button" onClick={() => updateSelected({ rows: [...rows, ["Label", ""]] })} className="gs-btn gs-btn--sm" style={{ flexShrink: 0, padding: "2px 8px" }}>{tr("Add row")}</button>
-        <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 4 }}>{tr("Size (pt)")}<NumberInput min="5" max="16" step="0.5" value={sel.fontPt || 8} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(16, Number(e.target.value) || 8)) }))} style={{ ...small, width: 52 }} /></label>
       </div>
+      {rows.length > 0 && <FillButtons field={field} onInsert={(text, el) => setRow(Number(el.dataset.row), 1, text)} />}
+      <button type="button" onClick={() => updateSelected({ rows: [...rows, ["Label", ""]] })} className="gs-btn gs-btn--block tl-btn" title={tr("Add row")} aria-label={tr("Add row")}><Plus size={14} />{tr("Row")}</button>
+      <Row label={tr("Text size")}><NumBox unit="pt" min="5" max="16" step="0.5" aria-label={tr("Size (pt)")} value={sel.fontPt || 8} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(16, Number(e.target.value) || 8)) }))} /></Row>
     </div>
   );
 }
@@ -2593,14 +2454,12 @@ function TitleBlockControls({ sel, updateSelected }) {
 const DEPTH_PRESETS = [200, 500, 1000, 2000, 2500, 5000, 10000];
 function DepthScaleControls({ sel, pageH, updateSelected, split = null, onSplit = null, onWhole = null, onRedraw = null }) { // split / onSplit / onWhole: #3372; onRedraw: #3873 (a); #4070 part 4 — the numbers first, one short line per warning
   const [custom, setCustom] = useState(false);
-  const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 };
-  const warn = { ...note, color: "var(--color-warn-text)" };
   if (sel.slice) { // TASKS.csv #3372 — one page of a split log: its depths, and the whole log again
     const s = sel.slice, f = (v) => Number(Number(v).toFixed(1)).toLocaleString();
     return (
-      <div style={{ marginTop: 4, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }}>
-        {tr("Page {i} of {n}, {from}-{to} m, at 1 : {d}.", { i: s.page, n: s.of, from: f(s.from), to: f(s.to), d: Math.round(depthScaleDenom(sel) || 0).toLocaleString() })}
-        {s.page === 1 && onWhole && <> {" "}<button type="button" onClick={onWhole} title={tr("Put the whole log back on this page as one picture. The other pages stay: delete them from one of them, in one action.")} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-xs)", padding: "1px 6px" }}>{tr("Whole log again")}</button></>}
+      <div className="tl-card">
+        <Note>{tr("Page {i} of {n}, {from}-{to} m, at 1 : {d}.", { i: s.page, n: s.of, from: f(s.from), to: f(s.to), d: Math.round(depthScaleDenom(sel) || 0).toLocaleString() })}</Note>
+        {s.page === 1 && onWhole && <button type="button" onClick={onWhole} title={tr("Put the whole log back on this page as one picture. The other pages stay: delete them from one of them, in one action.")} className="gs-btn gs-btn--block tl-btn">{tr("Whole log again")}</button>}
       </div>
     );
   }
@@ -2614,48 +2473,43 @@ function DepthScaleControls({ sel, pageH, updateSelected, split = null, onSplit 
   const enlarged = !!(adv && adv.enlarge > 1.15);
   const splitOk = !!(split && !split.error && split.pages?.length > 1);
   return (
-    <div style={{ marginTop: 4, marginBottom: 6 }}>
-      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", marginBottom: 4 }}
-        title={tr("An exact depth scale: its height is set so a metre of hole is 1/N of a metre on paper.")}>{tr("Depth 1 :")}
-        <select value={choice} aria-label={tr("Strip log depth scale")} onChange={(e) => {
+    <div className="tl-card">
+      <Row label={tr("Depth")} title={tr("An exact depth scale: its height is set so a metre of hole is 1/N of a metre on paper.")}>
+        <select className="tl-in" value={choice} aria-label={tr("Strip log depth scale")} onChange={(e) => {
           const v = e.target.value;
           if (v === "custom") { setCustom(true); return; }
           setCustom(false);
           if (v) setScale(Number(v));
-        }} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
+        }}>
           <option value="">{tr("as sized (1 : {n})", { n: n.toLocaleString() })}</option>
-          {DEPTH_PRESETS.map((p) => <option key={p} value={String(p)}>{p.toLocaleString()}</option>)}
+          {DEPTH_PRESETS.map((p) => <option key={p} value={String(p)}>{`1 : ${p.toLocaleString()}`}</option>)}
           <option value="custom">{tr("custom…")}</option>
         </select>
-        {choice === "custom" && (
-          <NumberInput min={1} value={n || ""} aria-label={tr("Strip log depth scale denominator")} /* #3926 — taken on leaving or Enter, as before; '0,5' reads too */
-            onChange={(v) => setScale(v)} style={{ width: 72, fontSize: "var(--font-size-sm)" }} />
-        )}
-      </label>
-      {d > 0 && <StepNumbers rows={[
-        { label: tr("Paper per 10 m"), value: tr("{mm} mm", { mm: +(10000 / d).toPrecision(3) }) },
-        pt != null && { label: tr("Labels print at"), value: tr("{pt} pt", { pt: pt.toFixed(1) }), level: pt < 6 ? "some" : undefined, title: pt < 6 ? tr("Too small: make it taller, or send a shorter depth range.") : undefined },
-      ]} />}
-      {enlarged && !splitOk && <div style={warn}>{tr("Drawn at {now} px/m, enlarged {x} times at this scale.", { now: +adv.ppmNow.toPrecision(3), x: +adv.enlarge.toFixed(1) })}</div>}
-      {!enlarged && sel.h > pageH && <div style={warn}>{tr("Taller than the page: use a larger scale number or a taller page.")}</div>}
+      </Row>
+      {choice === "custom" && <Row label="1 :"><NumBox min={1} value={n || ""} aria-label={tr("Strip log depth scale denominator")} /* #3926 — taken on leaving or Enter, as before; '0,5' reads too */ onChange={(v) => setScale(v)} /></Row>}
+      {d > 0 && <Line label={tr("Paper per 10 m")} value={tr("{mm} mm", { mm: +(10000 / d).toPrecision(3) })} />}
+      {d > 0 && pt != null && <Line label={tr("Labels print at")} value={tr("{pt} pt", { pt: pt.toFixed(1) })} level={pt < 6 ? "some" : undefined} title={pt < 6 ? tr("Too small: make it taller, or send a shorter depth range.") : undefined} />}
+      {enlarged && !splitOk && <Note warn>{tr("Drawn at {now} px/m, enlarged {x} times at this scale.", { now: +adv.ppmNow.toPrecision(3), x: +adv.enlarge.toFixed(1) })}</Note>}
+      {!enlarged && sel.h > pageH && <Note warn>{tr("Taller than the page: use a larger scale number or a taller page.")}</Note>}
       {enlarged && onRedraw && ( /* TASKS.csv #3873 (a) — also when a split is offered: the enlarged picture prints its labels far over size */
-        <button type="button" onClick={() => onRedraw(adv.ppmNeeded)} title={tr("Open this strip log in StrixViewer as it was sent, at the px per metre this depth scale needs; its 'Add to Layout' replaces this picture.")} className="gs-btn gs-btn--block">{tr("Draw it again at {need} px/m", { need: +adv.ppmNeeded.toPrecision(3) })}</button>
+        <button type="button" onClick={() => onRedraw(adv.ppmNeeded)} title={tr("Open this strip log in StrixViewer as it was sent, at the px per metre this depth scale needs; its 'Add to Layout' replaces this picture.")} className="gs-btn gs-btn--block tl-btn">{tr("Draw it again at {need} px/m", { need: +adv.ppmNeeded.toPrecision(3) })}</button>
       )}
       {splitOk && (split.wanted || split.small) && ( /* TASKS.csv #3372 — at the page's width */
-        <div style={note}>{split.wanted
+        <Note>{split.wanted
           ? tr("At 1 : {want} the log is {mm} mm wide; at 1 : {d} it fits the page.", { want: Math.round(split.wanted).toLocaleString(), mm: Math.round((split.wantedW * 25.4) / 96), d: split.denom.toLocaleString() })
-          : tr("At 1 : {d}, the page's width, labels print at about {pt} pt.", { d: split.denom.toLocaleString(), pt: sliceLabelPt(split.k).toFixed(1) })}</div>
+          : tr("At 1 : {d}, the page's width, labels print at about {pt} pt.", { d: split.denom.toLocaleString(), pt: sliceLabelPt(split.k).toFixed(1) })}</Note>
       )}
       {splitOk && onSplit && ( /* TASKS.csv #3372 */
-        <button type="button" onClick={onSplit} title={tr("Lay the log out over new pages at this depth scale, each repeating the track headers and axis captions; the key stays on this page.")} className="gs-btn gs-btn--primary gs-btn--block" style={{ marginTop: 6 }}>
+        <button type="button" onClick={onSplit} title={tr("Lay the log out over new pages at this depth scale, each repeating the track headers and axis captions; the key stays on this page.")} className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }}>
           {tr("Split over {n} pages at 1 : {d}", { n: split.pages.length, d: Math.round(split.denom).toLocaleString() })}</button>
       )}
-      {split?.error === "too-many-pages" && <div style={warn}>{tr("Over 500 pages.")}</div>}
-      {split?.error === "too-wide" && !split.wanted && <div style={warn}>{tr("At 1 : {d} the log is {mm} mm wide, wider than the page.", { d: Math.round(split.denom).toLocaleString(), mm: Math.round((split.w * 25.4) / 96) })}</div>}
+      {split?.error === "too-many-pages" && <Note warn>{tr("Over 500 pages.")}</Note>}
+      {split?.error === "too-wide" && !split.wanted && <Note warn>{tr("At 1 : {d} the log is {mm} mm wide, wider than the page.", { d: Math.round(split.denom).toLocaleString(), mm: Math.round((split.w * 25.4) / 96) })}</Note>}
     </div>
   );
 }
-function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = null, onFigure = null }) { // #4070 part 4 — the numbers first, one short line per warning
+// #4070 part 4 — the numbers first, one short line per warning; #5779 — two cards: its scale, then what a sheet's own section draws. onScaleBar: the page's scale bar takes its scale
+function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = null, onFigure = null, onScaleBar = null }) {
   const [custom, setCustom] = useState(false);
   const [resnapNote, setResnapNote] = useState(""); // #1485
   const d = sectionScaleDenom(sel), n = d ? Math.round(printedScale(d)) : 0; // n: as printed, #5608
@@ -2665,73 +2519,56 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
   const setScale = (k) => { if (!(k > 0)) return; const w = sectionWidthForScale(sel, k); (onResize || updateSelected)({ w, h: w / (sel.aspect || (sel.naturalW && sel.naturalH ? sel.naturalW / sel.naturalH : 1)) }); };
   const tooBig = sel.w > pageW || sel.h > pageH;
   const pt = sectionTextPt(sel), showPt = pt != null && !sel.planMap; // TASKS.csv #1485 — the plot scale changes the geometry, not the type: say what the text prints at
-  const off = showPt && Math.abs(pt - 7) > 1;
-  const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 };
-  return (
-    <div style={{ marginTop: 4, marginBottom: 6 }}>
-      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", marginBottom: 4 }}
-        title={tr("An exact horizontal scale: the snapshot is sized so its length along the section is at 1 : N.")}>{tr("Scale 1 :")}
-        <select value={choice} aria-label={tr("Section plot scale")} onChange={(e) => {
+  const off = showPt && Math.abs(pt - 7) > 1, exact = sectionScaleText(sel), says = sel.planMap || (sel.verticalExaggeration || 1) !== 1; // says: more than the list does (a plan; stretched heights)
+  const choose = (name, label, value, options, on, fallback) => <div className="ly-seg ly-seg--full"><Segmented fill label={label} name={name} value={value || fallback} onChange={on} options={options} /></div>;
+  return (<>
+    <div className="tl-card">
+      <Row label={tr("Scale")} title={`${tr("An exact horizontal scale: the snapshot is sized so its length along the section is at 1 : N.")} ${exact || ""}. ${sel.mapsView ? tr("A Maps view as it was when sent, north up: send it again from Maps to change it.") /* #3194 */ : sel.planMap ? tr("A Geochem plan map as it was when sent: make a new one from Geochem > Plan map to change it.") : tr("A drawing of the section as it was when taken: take a new snapshot from the cross-section window to change it.")}`}>
+        <select className="tl-in" value={choice} aria-label={tr("Section plot scale")} onChange={(e) => {
           const v = e.target.value;
           if (v === "custom") { setCustom(true); return; }
           setCustom(false);
           if (v) setScale(Number(v));
-        }} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
+        }}>
           <option value="">{tr("as sized (1 : {n})", { n: n.toLocaleString() })}</option>
-          {SCALE_PRESETS.map((p) => { const fits = sectionFitsPage(sel, p, pageW, pageH) || String(p) === choice, shown = printedScale(p).toLocaleString(); /* TASKS.csv #3874 — a scale that makes the picture larger than the page is greyed (it moved the legend and 'Looking N' off the sheet) */ return <option key={p} value={String(p)} disabled={!fits} title={fits ? undefined : tr("Larger than the page at this scale")}>{fits ? shown : tr("{scale} (larger than the page)", { scale: shown })}</option>; })}
+          {SCALE_PRESETS.map((p) => { const fits = sectionFitsPage(sel, p, pageW, pageH) || String(p) === choice, shown = `1 : ${printedScale(p).toLocaleString()}`; /* TASKS.csv #3874 — a scale that makes the picture larger than the page is greyed (it moved the legend and 'Looking N' off the sheet) */ return <option key={p} value={String(p)} disabled={!fits} title={fits ? undefined : tr("Larger than the page at this scale")}>{fits ? shown : tr("{scale} (larger than the page)", { scale: shown })}</option>; })}
           <option value="custom">{tr("custom…")}</option>
         </select>
-        {choice === "custom" && (
-          <NumberInput min={1} value={n || ""} aria-label={tr("Section plot scale denominator")} /* #3926 — taken on leaving or Enter, as before; '0,5' reads too */
-            onChange={(v) => { if (v !== n) setScale(scaleFromPrinted(v)); }} style={{ width: 72, fontSize: "var(--font-size-sm)" }} />
-        )}
-      </label>
-      <StepNumbers rows={[
-        { label: tr("Scale"), value: sectionScaleText(sel), title: sel.mapsView ? tr("A Maps view as it was when sent, north up: send it again from Maps to change it.") /* #3194 */ : sel.planMap ? tr("A Geochem plan map as it was when sent: make a new one from Geochem > Plan map to change it.") : tr("A drawing of the section as it was when taken: take a new snapshot from the cross-section window to change it.") },
-        showPt && { label: tr("Smallest text prints at"), value: tr("{pt} pt", { pt }), level: off ? "some" : undefined, title: off ? tr("The snapshot was drawn for about 7 pt at its own width.") : undefined },
-      ]} />
+      </Row>
+      {choice === "custom" && <Row label="1 :"><NumBox min={1} value={n || ""} aria-label={tr("Section plot scale denominator")} /* #3926 — taken on leaving or Enter, as before; '0,5' reads too */ onChange={(v) => { if (v !== n) setScale(scaleFromPrinted(v)); }} /></Row>}
+      {says && exact && <Note>{exact}</Note>}
+      {showPt && <Line label={tr("Smallest text")} value={tr("{pt} pt", { pt })} level={off ? "some" : undefined} title={off ? tr("The snapshot was drawn for about 7 pt at its own width.") : undefined} />}
+      {tooBig && <Note warn>{tr("Larger than the page at this scale: choose a larger scale number, a larger page, or the other orientation.")}</Note>}
       {showPt && !sel.figure && !sel.barDrawn /* #5668: a Report picture is drawn for print already */ && (off || sel.sectionTabId) && ( // TASKS.csv #1485 / #2603 — take the snapshot again for this width (offered on every section snapshot, not only when the text size is off)
         sel.sectionTabId
-          ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextRequest(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block">{tr("Re-snapshot with the text at print size")}</button>
-          : <div style={note}>{tr("Open the section again and snapshot it from there to get the text at print size.")}</div>
+          ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextRequest(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block tl-btn">{tr("Re-snapshot with the text at print size")}</button>
+          : <Note>{tr("Open the section again and snapshot it from there to get the text at print size.")}</Note>
       )}
-      {resnapNote && <div style={note}>{resnapNote}</div>}
-      {sel.figure && onFigure && ( // TASKS.csv #5705 — the sheet's own section: what colours its holes, and the side it is seen from
-        <>
-          {sel.sheetData.classes?.length > 0 && sel.sheetData.rocks?.length > 0 && (
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("Colour holes by")}
-              <select value={sel.figureOpts.colour} onChange={(e) => onFigure({ colour: e.target.value })} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
-                <option value="grade">{tr("Grade classes")}</option>
-                <option value="rocks">{tr("Lithology")}</option>
-              </select>
-            </label>
-          )}
-          {sel.sheetData.results?.rows.length > 0 && ( // TASKS.csv #5790
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("Results")}
-              <select value={sel.figureOpts.results || "boxes"} onChange={(e) => onFigure({ results: e.target.value })} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
-                <option value="boxes">{tr("Call-outs")}</option>
-                <option value="table">{tr("Table")}</option>
-              </select>
-            </label>
-          )}
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("Hole labels")}{/* TASKS.csv #5858 */}
-            <select value={sel.figureOpts.names || sel.sheetData.names || "collar"} onChange={(e) => onFigure({ names: e.target.value })} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
-              <option value="along">{tr("along the hole")}</option><option value="collar">{tr("at the collar")}</option><option value="end">{tr("at the end of the hole")}</option><option value="both">{tr("at both ends")}</option><option value="off">{tr("off")}</option>
-            </select>
-          </label>
-          <button type="button" className="gs-btn gs-btn--sm" onClick={() => onFigure({ flip: !sel.figureOpts.flip })}>{tr("Look the other way")}</button>
-        </>
+      {resnapNote && <Note role="status">{resnapNote}</Note>}
+      {sel.numbersRounded > 0 && <Note>{tr(sel.numbersRounded === 1 ? "1 long number in its labels was rounded to 4 significant figures." : "{n} long numbers in its labels were rounded to 4 significant figures.", { n: sel.numbersRounded })}</Note>}{/* #2603 */}
+      <button type="button" onClick={onScaleBar} className="gs-btn gs-btn--block tl-btn" title={sel.planMap ? tr("Assign scale bar to this map") : tr("Assign scale bar to this section")}><Ruler size={14} />{tr("Link the scale bar")}</button>
+      {sel.planView && ( /* TASKS.csv #3194 — a Maps snapshot is north up at a known scale: the viewports' labelled grid */
+        <Switch label={tr("Coordinate grid (labelled)")} disabled={!utmGridReady(sel)} checked={!!sel.utmGrid && utmGridReady(sel)} onChange={(e) => updateSelected({ utmGrid: e.target.checked })} />
       )}
-      {sel.numbersRounded > 0 && <div style={note}>{tr(sel.numbersRounded === 1 ? "1 long number in its labels was rounded to 4 significant figures." : "{n} long numbers in its labels were rounded to 4 significant figures.", { n: sel.numbersRounded })}</div>}{/* #2603 */}
-      {tooBig && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Larger than the page at this scale: choose a larger scale number, a larger page, or the other orientation.")}</div>}
       {sel.mapsView && <MapRedrawControl sel={sel} /> /* #3491 */}
     </div>
-  );
+    {sel.figure && onFigure && ( // TASKS.csv #5705 — the sheet's own section: what colours its holes, and the side it is seen from
+      <div className="tl-card">
+        {sel.sheetData.classes?.length > 0 && sel.sheetData.rocks?.length > 0 && choose(tr("Colour holes by"), tr("Hole colour"), sel.figureOpts.colour, [["grade", tr("Grade")], ["rocks", tr("Lithology")]], (colour) => onFigure({ colour }), "grade")}
+        {sel.sheetData.results?.rows.length > 0 && choose(tr("Results"), tr("Results"), sel.figureOpts.results, [["boxes", tr("Call-outs")], ["table", tr("Table")]], (results) => onFigure({ results }), "boxes")}{/* TASKS.csv #5790 */}
+        <Row label={tr("Hole labels")}>{/* TASKS.csv #5858 */}
+          <select className="tl-in" value={sel.figureOpts.names || sel.sheetData.names || "collar"} onChange={(e) => onFigure({ names: e.target.value })}>
+            <option value="along">{tr("along the hole")}</option><option value="collar">{tr("at the collar")}</option><option value="end">{tr("at the end of the hole")}</option><option value="both">{tr("at both ends")}</option><option value="off">{tr("off")}</option>
+          </select></Row>
+        <button type="button" className="gs-btn gs-btn--block tl-btn" onClick={() => onFigure({ flip: !sel.figureOpts.flip })}><ArrowLeftRight size={14} />{tr("Look the other way")}</button>
+      </div>
+    )}
+  </>);
 }
 
-// TASKS.csv #4070 part 4 (Matt's layout C, 2026-11-24) — a viewport's side panel as steps: View, Scale -> Refresh -> the Result in numbers; the frame, the printed scale,
+// TASKS.csv #4070 part 4 — a viewport's side panel: View, Scale, Refresh, the Result in numbers; #5779 — all on one screen; the frame, the printed scale,
 // the grid and the two "assign to this view" buttons are the Fine-tune fold. The explanations are in Help (Layout > Viewport); each warning keeps one short line.
-function ViewportControls({ steepHoles = false, legendReloaded = false, sel, themes, updateSelected, onRefresh, onLiveView = null, onRebind, onEnter, onFit, onFitAll = null, onCentre = null, noHoleInFrame = false, onRescale, onSyncScaleBar, onSyncNorth, syncNotice, others = [], allViewports = [], hasHoles = true, crsUnset = false }) {
+function ViewportControls({ steepHoles = false, legendReloaded = false, sel, themes, updateSelected, onRefresh, onLiveView = null, onRebind, onEnter, onFit, onFitAll = null, onCentre = null, noHoleInFrame = false, onRescale, onSyncScaleBar, onSyncNorth, others = [], allViewports = [], hasHoles = true, crsUnset = false }) {
   // TASKS.csv #907 — the scale picker: a preset, "custom" (a typed 1:N), or free (whatever the 3D view frames)
   const [customScale, setCustomScale] = useState(false);
   const scaleChoice = customScale || (sel.fixedScale > 0 && !SCALE_PRESETS.includes(sel.fixedScale)) ? "custom" : sel.fixedScale > 0 ? String(sel.fixedScale) : "";
@@ -2740,187 +2577,169 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
   const oblique = obliqueCapture(sel); // TASKS.csv #946
   const resized = !!(sel.capW && sel.capH && (Math.round(sel.w) !== Math.round(sel.capW) || Math.round(sel.h) !== Math.round(sel.capH))); // #906
   const gridOk = utmGridReady(sel); // TASKS.csv #399
-  const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 };
-  const warn = { ...note, color: "var(--color-warn-text)" };
-  const small = { fontSize: "var(--font-size-xs)", padding: "1px 6px" };
-  const lab = { fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" };
   const ground = sel.fixedScale > 0 && sel.capturedFixedScale === sel.fixedScale && !oblique ? groundFrameSize(sel.fixedScale, sel) : null;
-  const viewStep = (
-    <div>
-      <label style={lab}>{tr("Theme")}<select value={sel.themeId || ""} onChange={(e) => onRebind(e.target.value || null)} style={inp}>
+  const viewStep = (<>
+      <Row label={tr("Theme")}><select className="tl-in" value={sel.themeId || ""} onChange={(e) => onRebind(e.target.value || null)}>
           {/* TASKS.csv — "add a viewport with the current view, not only when saving a theme": a viewport can have no bound theme (themeId: null) */}
           <option value="">{tr("— current view (no theme) —")}</option>
           {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
-      </label>
+      </Row>
       {/* TASKS.csv #198 (part 3) — QGIS-style "enter" a viewport: the 3D View tab with this viewport's theme / camera live, then bring the new angle back here */}
-      <button onClick={onEnter} disabled={sel.refreshing} title={tr("Orbit, pan and zoom this viewport's camera in StrixViewer, then bring the new angle back here.")} className="gs-btn gs-btn--block" style={{ opacity: sel.refreshing ? 0.6 : 1 }}>
-        <LogIn size={14} />{" "}{tr("Adjust the view…")}</button>
-      {/* TASKS.csv #3145 — a view set here is kept by Refresh, Fit and a scale change; this goes back to the live 3D View */}
+      <button type="button" onClick={onEnter} disabled={sel.refreshing} title={tr("Orbit, pan and zoom this viewport's camera in StrixViewer, then bring the new angle back here.")} className="gs-btn gs-btn--block tl-btn">
+        <LogIn size={14} />{tr("Adjust the view…")}</button>
       {!sel.themeId && sel.viewState?.adjusted && onLiveView && (
-        <div style={note}>{tr("Keeping the view you set.")}{" "}
-          <button className="gs-btn gs-btn--sm" style={{ marginTop: 4 }} onClick={onLiveView} disabled={sel.refreshing}>{tr("Use the live 3D view again")}</button>
-        </div>
+        <Note>{tr("Keeping the view you set.")}{" "}
+          <button type="button" className="gs-btn gs-btn--sm" onClick={onLiveView} disabled={sel.refreshing}>{tr("Use the live 3D view again")}</button>
+        </Note>
       )}
-    </div>
-  );
-  const scaleStep = (
-    <div>
+  </>);
+  const scaleStep = (<>
       {/* TASKS.csv #398 / #907 — the plot scale. The frame's size on the paper is the ground it shows at 1:N (#906: the capture is drawn at the frame's own aspect), centred where the camera looks or, with Fit, on the data. */}
-      <label style={{ display: "flex", alignItems: "center", gap: 6, ...lab, marginBottom: 4 }}
-        title={tr("An exact scale: resize the frame for more or less ground. Free uses the 3D view's own zoom.")}>{tr("Scale 1 :")}
-        <select value={scaleChoice} aria-label={tr("Plot scale")} onChange={(e) => {
+      <Row label={tr("Scale")} title={tr("An exact scale: resize the frame for more or less ground. Free uses the 3D view's own zoom.")}>
+        <select className="tl-in" value={scaleChoice} aria-label={tr("Plot scale")} onChange={(e) => {
           const v = e.target.value;
           if (v === "") { setCustomScale(false); onRescale(0); } // #1007 — applied at once
           else if (v === "custom") { setCustomScale(true); if (!(sel.fixedScale > 0)) updateSelected({ fixedScale: 1000, trueScale: true }); }
           else { setCustomScale(false); onRescale(Number(v)); }
-        }} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
+        }}>
           <option value="">{tr("free (as framed)")}</option>
-          {SCALE_PRESETS.map((n) => <option key={n} value={String(n)}>{printedScale(n).toLocaleString()}</option>)}
+          {SCALE_PRESETS.map((n) => <option key={n} value={String(n)}>{`1 : ${printedScale(n).toLocaleString()}`}</option>)}
           <option value="custom">{tr("custom…")}</option>
         </select>
-        {scaleChoice === "custom" && (
-          <NumberInput allowEmpty min={1} value={sel.fixedScale ? printedScale(sel.fixedScale) : ""} aria-label={tr("Fixed plot scale denominator")}
-            // #1007 — a typed scale applies on leaving the box or Enter (#3926: NumberInput commits there, so the rescale goes with it); blank: free
+      </Row>
+      {scaleChoice === "custom" && (
+        <Row label="1 :"><NumBox allowEmpty min={1} value={sel.fixedScale ? printedScale(sel.fixedScale) : ""} aria-label={tr("Fixed plot scale denominator")}
+          // #1007 — a typed scale applies on leaving the box or Enter (#3926: NumberInput commits there, so the rescale goes with it); blank: free
             onChange={(v) => { if (v && sel.fixedScale && v === printedScale(sel.fixedScale) && sel.capturedFixedScale === sel.fixedScale) return; const n = v || 0, s = n && scaleFromPrinted(n); if (s > 0 && sel.capturedFixedScale !== s) onRescale(s); else updateSelected(s > 0 ? { fixedScale: s, trueScale: true } : { fixedScale: 0 }); }}
-            style={{ width: 72, fontSize: "var(--font-size-sm)" }} />
-        )}
-      </label>
-      <button onClick={onFit} disabled={sel.refreshing} title={hasHoles ? tr("Fit this view's drillholes (or surface samples / boundaries) to the frame at a round scale, centred, and refresh") : tr("Fit the visible block models (else surface samples, map layers or boundaries) to the frame at a round scale, centred, and refresh")} className="gs-btn gs-btn--block" style={{ opacity: sel.refreshing ? 0.6 : 1 }}>
-        <Maximize2 size={14} />{" "}{hasHoles ? tr("Fit the holes") : tr("Fit the data")}</button>
+        /></Row>
+      )}
+      <button type="button" onClick={onFit} disabled={sel.refreshing} title={hasHoles ? tr("Fit this view's drillholes (or surface samples / boundaries) to the frame at a round scale, centred, and refresh") : tr("Fit the visible block models (else surface samples, map layers or boundaries) to the frame at a round scale, centred, and refresh")} className="gs-btn gs-btn--block tl-btn">
+        <Maximize2 size={14} />{hasHoles ? tr("Fit the holes") : tr("Fit the data")}</button>
       {sel.fitInfo && sel.fitInfo.scale === sel.fixedScale && ( /* TASKS.csv #2132 — what the fit framed */
-        <div style={sel.fitInfo.drilledScale ? warn : note}>
+        <Note warn={!!sel.fitInfo.drilledScale}>
           {sel.fitInfo.of > 0 /* #3371 — the holes the view shows */
             ? tr("Fitted the {n} hole(s) this view shows, of {all}, at 1:{scale}.", { n: sel.fitInfo.holes.toLocaleString(), all: sel.fitInfo.of.toLocaleString(), scale: printedScale(sel.fitInfo.scale).toLocaleString() })
             : tr("Fitted {n} hole(s) at 1:{scale}.", { n: sel.fitInfo.holes.toLocaleString(), scale: printedScale(sel.fitInfo.scale).toLocaleString() })}
-          {sel.fitInfo.of > 0 && onFitAll && <> <button type="button" onClick={onFitAll} disabled={sel.refreshing} className="gs-btn gs-btn--sm" style={small}>{tr("Fit all {n}", { n: sel.fitInfo.of.toLocaleString() })}</button></>}
+          {sel.fitInfo.of > 0 && onFitAll && <> <button type="button" onClick={onFitAll} disabled={sel.refreshing} className="gs-btn gs-btn--sm">{tr("Fit all {n}", { n: sel.fitInfo.of.toLocaleString() })}</button></>}
           {sel.fitInfo.allHoles && sel.fitInfo.hidden > 0 && <> {tr("{k} of them are hidden in this view.", { k: sel.fitInfo.hidden.toLocaleString() })}{" "}
-            <button type="button" onClick={onFit} disabled={sel.refreshing} className="gs-btn gs-btn--sm" style={small}>{tr("Fit the {n} shown", { n: (sel.fitInfo.holes - sel.fitInfo.hidden).toLocaleString() })}</button></>}
+            <button type="button" onClick={onFit} disabled={sel.refreshing} className="gs-btn gs-btn--sm">{tr("Fit the {n} shown", { n: (sel.fitInfo.holes - sel.fitInfo.hidden).toLocaleString() })}</button></>}
           {sel.fitInfo.drilledScale > 0 && " " + tr("{k} are assumed vertical (no survey) and widen the frame; the rest fit at 1:{s}.", { k: sel.fitInfo.assumed.toLocaleString(), s: printedScale(sel.fitInfo.drilledScale).toLocaleString() })}{/* #2304 — only when they do */}
           {sel.fitInfo.turnedScale > 0 && sel.w !== sel.h && <> {tr("Turned ({w} × {h} mm) they would fit at 1:{s}.", { w: Math.round(sel.h / PX_PER_MM), h: Math.round(sel.w / PX_PER_MM), s: printedScale(sel.fitInfo.turnedScale).toLocaleString() })}{" "}
-            <button type="button" onClick={() => updateSelected({ w: sel.h, h: sel.w, fitInfo: null })} className="gs-btn gs-btn--sm" style={small}>{tr("Turn the frame")}</button></>}{/* #2737 — then Fit again */}
-        </div>
+            <button type="button" onClick={() => updateSelected({ w: sel.h, h: sel.w, fitInfo: null })} className="gs-btn gs-btn--sm">{tr("Turn the frame")}</button></>}{/* #2737 — then Fit again */}
+        </Note>
       )}
       {others.length > 0 && ( /* TASKS.csv #912 — an overview (inset) map */
-        <label style={lab} title={tr("Draw another viewport's ground extent on this one, as on an inset location map. Both need a top-down, true-scale capture.")}>{tr("Show the extent of")}
-          <select value={sel.overviewOf || ""} onChange={(e) => updateSelected({ overviewOf: e.target.value || null })} style={inp}>
+        <Row label={tr("Show the extent of")} title={tr("Draw another viewport's ground extent on this one, as on an inset location map. Both need a top-down, true-scale capture.")}>
+          <select className="tl-in" value={sel.overviewOf || ""} onChange={(e) => updateSelected({ overviewOf: e.target.value || null })}>
             <option value="">{tr("— none —")}</option>
             {others.map((o) => <option key={o.id} value={o.id}>{viewportName(o, allViewports.findIndex((v) => v.id === o.id), themes)}</option>)}
           </select>
-        </label>
+        </Row>
       )}
-      {sel.overviewOf && !overviewPolygon(sel, others.find((o) => o.id === sel.overviewOf)) && <div style={warn}>{tr("Both viewports need a top-down, true-scale capture.")}</div>}
-      {steepHoles && <div style={note}>{tr("Every hole is steep: use Insert > Drill plan for a collar map.")}</div>}{/* TASKS.csv #2473 */}
+      {sel.overviewOf && !overviewPolygon(sel, others.find((o) => o.id === sel.overviewOf)) && <Note warn>{tr("Both viewports need a top-down, true-scale capture.")}</Note>}
+      {steepHoles && <Note>{tr("Every hole is steep: use Insert > Drill plan for a collar map.")}</Note>}{/* TASKS.csv #2473 */}
       {/* TASKS.csv #1486 — what the zoom in 'Adjust the view' framed, when it was far from the fixed scale: one click uses it */}
       {sel.fixedScale > 0 && sel.adjustZoomScale > 0 && Math.abs(sel.adjustZoomScale / sel.fixedScale - 1) > 0.05 && (() => { const z = roundScale(sel.adjustZoomScale); return (
-        <div style={{ ...note, fontSize: "var(--font-size-sm)" }}>{tr("Your zoom framed about 1:{z}; the frame kept 1:{s}.", { z: z.toLocaleString(), s: Number(sel.fixedScale).toLocaleString() })}{" "}
-          <button className="gs-btn gs-btn--sm" style={{ marginTop: 4 }} onClick={() => { updateSelected({ adjustZoomScale: null }); onRescale(z); }}>{tr("Use 1:{z}", { z: z.toLocaleString() })}</button>
-        </div>); })()}
+        <Note>{tr("Your zoom framed about 1:{z}; the frame kept 1:{s}.", { z: z.toLocaleString(), s: Number(sel.fixedScale).toLocaleString() })}{" "}
+          <button type="button" className="gs-btn gs-btn--sm" onClick={() => { updateSelected({ adjustZoomScale: null }); onRescale(z); }}>{tr("Use 1:{z}", { z: z.toLocaleString() })}</button>
+        </Note>); })()}
       {noHoleInFrame && onCentre && ( /* TASKS.csv #3371 — 1:15,000 kept the centre of every collar: blank ground, and nothing said so */
-        <div style={warn}>
+        <Note warn>
           {tr("None of the holes this view shows is inside the frame at this scale.")}{" "}
-          <button type="button" onClick={onCentre} disabled={sel.refreshing} className="gs-btn gs-btn--sm" style={small}>{tr("Centre on the holes")}</button>
-        </div>
+          <button type="button" onClick={onCentre} disabled={sel.refreshing} className="gs-btn gs-btn--sm">{tr("Centre on the holes")}</button>
+        </Note>
       )}
       {sel.samplesUnplaced > 0 && ( // TASKS.csv #1864 — the 3D view could not place these, so no capture holds them
-        <div style={warn}>{tr(sel.samplesUnplaced === 1 ? "{n} surface sample is over a terrain void, so not in this frame." : "{n} surface samples are over a terrain void, so not in this frame.", { n: sel.samplesUnplaced.toLocaleString() })}</div>
+        <Note warn>{tr(sel.samplesUnplaced === 1 ? "{n} surface sample is over a terrain void, so not in this frame." : "{n} surface samples are over a terrain void, so not in this frame.", { n: sel.samplesUnplaced.toLocaleString() })}</Note>
       )}
-      {sel.fixedScale > 0 && sel.capturedFixedScale !== sel.fixedScale && <div style={warn}>{tr("Refresh to capture at this scale.")}</div>}
-      {oblique && sel.fixedScale > 0 && sel.capturedFixedScale === sel.fixedScale && <div style={warn}>{tr("Set the 3D view to Top and refresh for a map at this scale.")}</div>}
-      {resized && <div style={warn}>{tr("The frame was resized: refresh to capture it at this size.")}</div>}
+      {sel.fixedScale > 0 && sel.capturedFixedScale !== sel.fixedScale && <Note warn>{tr("Refresh to capture at this scale.")}</Note>}
+      {oblique && sel.fixedScale > 0 && sel.capturedFixedScale === sel.fixedScale && <Note warn>{tr("Set the 3D view to Top and refresh for a map at this scale.")}</Note>}
+      {resized && <Note warn>{tr("The frame was resized: refresh to capture it at this size.")}</Note>}
       {/* TASKS.csv #69 — true-scale (orthographic) capture: takes effect on the NEXT refresh, not on the image already captured */}
-      <label style={{ display: "flex", alignItems: "center", gap: 6, ...lab, marginBottom: 4, cursor: "pointer" }} title={tr("Orthographic: the scale is exact across the whole image, not just at the camera's focus. Refresh to apply.")}>
-        <input type="checkbox" checked={!!sel.trueScale} onChange={(e) => updateSelected({ trueScale: e.target.checked })} />{tr("True scale")}</label>
-    </div>
-  );
-  const resultBody = (
-    <div>
-      <StepNumbers rows={[
-        { label: oblique ? tr("Scale in the view plane") : sel.trueScale ? tr("Scale") : tr("Approx. scale"), value: scaleText || "—", title: oblique ? tr("Set the 3D view to Top for a map scale: in an oblique view distances are foreshortened.") : sel.trueScale ? undefined : tr("Tick True scale and refresh for an exact figure: this one is estimated at the camera target.") },
-        ground && { label: tr("Frame shows"), value: acrossFilled(tr("{w} × {h} m"), { w: Math.round(ground.w).toLocaleString(), h: Math.round(ground.h).toLocaleString() }) },
-        sel.capturedAt > 0 && { label: tr("Captured"), value: new Date(sel.capturedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) },
-      ]} />
-      {legendReloaded && <div style={note}>{tr("The bound legend reloaded with the refreshed viewport.")}</div>}
-    </div>
-  );
+      <Switch label={tr("True scale")} title={tr("Orthographic: the scale is exact across the whole image, not just at the camera's focus. Refresh to apply.")} checked={!!sel.trueScale} onChange={(e) => updateSelected({ trueScale: e.target.checked })} />
+  </>);
+  const resultBody = (<>
+      <Line label={oblique ? tr("Scale in the view plane") : sel.trueScale ? tr("Scale") : tr("Approx. scale")} value={scaleText || "—"} title={oblique ? tr("Set the 3D view to Top for a map scale: in an oblique view distances are foreshortened.") : sel.trueScale ? undefined : tr("Tick True scale and refresh for an exact figure: this one is estimated at the camera target.")} />
+      {ground && <Line label={tr("Frame shows")} value={acrossFilled(tr("{w} × {h} m"), { w: Math.round(ground.w).toLocaleString(), h: Math.round(ground.h).toLocaleString() })} />}
+      {sel.capturedAt > 0 && <Line label={tr("Captured")} value={new Date(sel.capturedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} />}
+      {legendReloaded && <Note>{tr("The bound legend reloaded with the refreshed viewport.")}</Note>}
+  </>);
   const fine = (
-    <AdvancedFold data-fine-tune="viewport" changes={changedOf([[tr("Scale text"), !!sel.scaleCaption, false], [tr("Grid"), !!sel.utmGrid, false], [tr("Rotation"), sel.rotation || 0, 0], [tr("Frame"), frameChanged(sel, 1), false]])}>
-      <label style={{ display: "flex", alignItems: "center", gap: 6, ...lab, fontSize: "var(--font-size-sm)", color: scaleText ? "var(--color-text)" : "var(--color-text-muted)", marginBottom: 6, cursor: "pointer" }}
-        title={scaleText ? tr("Print this frame's scale ({s}) in its lower-right corner: for a page with maps at several scales, where one {scale} cannot name them all.", { s: scaleText }) : tr("Capture the view first: the scale comes from the capture.")}>
-        <input type="checkbox" disabled={!scaleText} checked={!!sel.scaleCaption && !!scaleText} onChange={(e) => updateSelected({ scaleCaption: e.target.checked })} />{tr("Print its scale in the frame")}
-      </label>
+    <AdvancedFold data-fine-tune="viewport" summary={tr("Fine-tune…")} note={frameNote(sel, 1)} changes={changedOf([[tr("Scale text"), !!sel.scaleCaption, false], [tr("Grid"), !!sel.utmGrid, false], [tr("Rotation"), sel.rotation || 0, 0]])}><div className="tl-column">
+      <Switch label={tr("Print its scale in the frame")} disabled={!scaleText} checked={!!sel.scaleCaption && !!scaleText} onChange={(e) => updateSelected({ scaleCaption: e.target.checked })}
+        title={scaleText ? tr("Print this frame's scale ({s}) in its lower-right corner: for a page with maps at several scales, where one {scale} cannot name them all.", { s: scaleText }) : tr("Capture the view first: the scale comes from the capture.")} />
       {/* TASKS.csv #2760 — the page's maps are at several scales and this one does not print its own: say so (one {scale} cannot name them all) */}
       {scaleText && !sel.scaleCaption && others.some((o) => { const t = viewportScaleText(o); return t && t !== scaleText; }) && (
-        <div style={{ ...warn, marginTop: -4 }}>
+        <Note warn>
           {tr("This page's maps are at different scales ({list}).", { list: [...new Set([scaleText, ...others.map(viewportScaleText).filter(Boolean)])].join(", ") })}{" "}
-          <button type="button" onClick={() => updateSelected({ scaleCaption: true })} className="gs-btn gs-btn--sm" style={small}>{tr("Print it")}</button>
-        </div>
+          <button type="button" onClick={() => updateSelected({ scaleCaption: true })} className="gs-btn gs-btn--sm">{tr("Print it")}</button>
+        </Note>
       )}
-      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: gridOk ? "var(--color-text)" : "var(--color-text-muted)", marginBottom: 6, cursor: gridOk ? "pointer" : "default" }}
-        title={gridOk ? tr("Draw labelled easting/northing lines over this view") : tr("A coordinate grid needs a top-down, true-scale capture.") /* #2484 */}>
-        <input type="checkbox" disabled={!gridOk} checked={!!sel.utmGrid && gridOk} onChange={(e) => updateSelected({ utmGrid: e.target.checked })} />{tr("Coordinate grid (labelled)") /* #2300: local metres are not UTM; #2484: nor is MGA / any other projection: the caption names the grid */}{gridOk && sel.utmGrid && (
-          <NumberInput min="1" placeholder={tr("auto")} value={sel.utmGridStep || ""} onChange={asEvent((e) => updateSelected({ utmGridStep: Number(e.target.value) || 0 }))}
-            aria-label={acrossLabel(tr("Grid spacing (m)"))} title={tr("Grid spacing (blank = automatic)")} style={{ width: 60, marginLeft: "auto", fontSize: "var(--font-size-sm)" }} />
-        )}
-      </label>
+      <Switch label={tr("Coordinate grid (labelled)") /* #2300: local metres are not UTM; #2484: nor is MGA / any other projection: the caption names the grid */} disabled={!gridOk} checked={!!sel.utmGrid && gridOk} onChange={(e) => updateSelected({ utmGrid: e.target.checked })}
+        title={gridOk ? tr("Draw labelled easting/northing lines over this view") : tr("A coordinate grid needs a top-down, true-scale capture.") /* #2484 */} />
+      {gridOk && sel.utmGrid && <Row label={tr("Spacing")} title={tr("Grid spacing (blank = automatic)")}><NumBox unit={mapUnit()} allowEmpty min="1" placeholder={tr("auto")} value={sel.utmGridStep || ""} aria-label={acrossLabel(tr("Grid spacing (m)"))} onChange={asEvent((e) => updateSelected({ utmGridStep: Number(e.target.value) || 0 }))} /></Row>}
       {gridOk && sel.utmGrid && sel.utmGridStep > 0 && (() => { // TASKS.csv #1488 — a spacing too tight to read is drawn wider, and said so
         const g = legibleGridStep(sel.utmGridStep, metresPerPagePx(sel));
-        return g.bumped ? <div role="status" style={{ ...warn, marginTop: -4 }}>{acrossFilled(tr("{typed} m is too close to read at this scale: drawn every {step} m."), { typed: sel.utmGridStep.toLocaleString(), step: g.step.toLocaleString() })}</div> : null;
+        return g.bumped ? <Note warn>{acrossFilled(tr("{typed} m is too close to read at this scale: drawn every {step} m."), { typed: sel.utmGridStep.toLocaleString(), step: g.step.toLocaleString() })}</Note> : null;
       })()}
-      <label style={lab}>{tr("Rotation (°)")}<NumberInput value={sel.rotation || 0} onChange={asEvent((e) => updateSelected({ rotation: Number(e.target.value) || 0 }))} style={inp} />
-      </label>
-      <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-        <label style={{ ...lab, flex: 1 }}>{tr("Frame width")}<NumberInput min="0" value={sel.frameWidth ?? 1} onChange={asEvent((e) => updateSelected({ frameWidth: Math.max(0, Number(e.target.value) || 0) }))} style={{ ...inp, marginTop: 4 }} />
-        </label>
-        <label style={lab}>{tr("Colour")}<input type="color" value={sel.frameColor || INK} onChange={(e) => updateSelected({ frameColor: e.target.value })} style={{ display: "block", marginTop: 4, width: 34, height: 30, padding: 0, border: "1px solid var(--color-border)", borderRadius: 5, background: "none", cursor: "pointer" }} />
-        </label>
-      </div>
-      <label style={lab}>{tr("Frame style")}<select value={sel.frameStyle || "solid"} onChange={(e) => updateSelected({ frameStyle: e.target.value })} style={inp}>
-          <option value="solid">{tr("Solid")}</option>
-          <option value="dashed">{tr("Dashed")}</option>
-          <option value="double">{tr("Double")}</option>
-        </select>
-      </label>
-      <button onClick={onSyncScaleBar} disabled={!scaleText} title={tr("The page's scale bar takes this view's scale.")} className="gs-btn gs-btn--block" style={{ opacity: scaleText ? 1 : 0.5 }}>
-        <Ruler size={14} />{" "}{tr("Assign scale bar to this view")}</button>
-      {syncNotice && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", margin: "4px 0 8px", lineHeight: 1.4 }}>{syncNotice}</div>}
+      <Row label={tr("Rotation")}><NumBox unit="°" aria-label={tr("Rotation (°)")} value={sel.rotation || 0} onChange={asEvent((e) => updateSelected({ rotation: Number(e.target.value) || 0 }))} /></Row>
+      <FrameFields sel={sel} updateSelected={updateSelected} ink={INK} usual={1} />
+      <button type="button" onClick={onSyncScaleBar} disabled={!scaleText} title={tr("The page's scale bar takes this view's scale.")} className="gs-btn gs-btn--block tl-btn">
+        <Ruler size={14} />{tr("Assign scale bar to this view")}</button>
       {/* TASKS.csv #67 — cameraAzimuthDeg is computed in ViewerModule.jsx (see that comment for the worked-through, numerically-checked derivation of the CSS rotation angle). */}
-      <button onClick={onSyncNorth} disabled={sel.cameraAzimuthDeg == null} title={tr("The page's north arrow takes this view's direction.")} className="gs-btn gs-btn--block" style={{ opacity: sel.cameraAzimuthDeg == null ? 0.5 : 1 }}>
-        <Compass size={14} />{" "}{tr("Sync north arrow")}</button>
-    </AdvancedFold>
+      <button type="button" onClick={onSyncNorth} disabled={sel.cameraAzimuthDeg == null} title={tr("The page's north arrow takes this view's direction.")} className="gs-btn gs-btn--block tl-btn">
+        <Compass size={14} />{tr("Sync north arrow")}</button>
+    </div></AdvancedFold>
   );
   return (
-    <div style={{ marginTop: 4 }}>
-      <StepPane key={sel.id} id="layout-viewport" helpPage="layout" label={tr("Viewport")}
-        steps={[{ key: "view", label: tr("View"), question: tr("Which view?"), body: viewStep }, { key: "scale", label: tr("Scale"), question: tr("What scale?"), body: scaleStep }]}
-        action={{ label: sel.refreshing ? tr("Rendering…") : tr("Refresh"), onClick: onRefresh, disabled: sel.refreshing, icon: <RefreshCw size={14} />, title: tr("Capture again from the theme, the scale and the frame."), attrs: { "data-viewport-refresh": "" } }}
-        result={{ key: sel.capturedAt || null, body: resultBody }} fineTune={fine} />
-    </div>
+    <StepPane key={sel.id} id="layout-viewport" column label={tr("Viewport")}
+      steps={[{ key: "view", label: tr("View"), named: true, body: viewStep }, { key: "scale", label: tr("Scale"), named: true, body: scaleStep }]}
+      action={{ label: sel.refreshing ? tr("Rendering…") : tr("Refresh"), onClick: onRefresh, disabled: sel.refreshing, icon: <RefreshCw size={14} />, title: tr("Capture again from the theme, the scale and the frame."), attrs: { "data-viewport-refresh": "" } }}
+      result={{ key: sel.capturedAt || null, body: resultBody }} fineTune={fine} />
   );
 }
 
 // TASKS.csv #906 — where the selected element sits and how big it is, in millimetres on the paper (the rulers' and the
-// grid's unit, as in QGIS); an aspect-locked image keeps its shape when its width is typed.
-function PlaceControls({ sel, updateSelected }) {
-  const mm = (px) => Math.round((px / PX_PER_MM) * 10) / 10;
-  const toPx = (v) => Number(v) * PX_PER_MM;
-  const field = (label, key, min) => (
-    <label key={key} style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1, minWidth: 0 }}>{label}
-      <NumberInput step="0.1" value={mm(sel[key] || 0)} onChange={asEvent((e) => {
-        const v = Number(e.target.value);
-        if (!Number.isFinite(v)) return;
-        const px = min != null ? Math.max(min * PX_PER_MM, toPx(v)) : toPx(v);
-        if (key === "w" && ASPECT_LOCKED.has(sel.type) && sel.aspect) updateSelected({ w: px, h: px / sel.aspect });
-        else updateSelected({ [key]: px });
-      })} style={{ ...inp, marginTop: 4, marginBottom: 0, padding: "5px 6px" }} />
-    </label>
-  );
-  const hasW = sel.w != null && (BOX_TYPES.has(sel.type) || WIDTH_ONLY.has(sel.type)), hasH = sel.h != null && BOX_TYPES.has(sel.type);
+// grid's unit, as in QGIS); an aspect-locked image keeps its shape when its width is typed. #5779 — a legend's width and height too (#3395, #3874): blank, it grows with
+// its rows. fit: how a sized legend's rows lie in it; onLegendBox: it has just been given a height
+function PlaceControls({ sel, updateSelected, fit = null, onLegendBox = null }) {
+  const mm = (px) => Math.round((px / PX_PER_MM) * 10) / 10, legend = sel.type === "legend";
+  const field = (k, name, key, min) => ({ k, name, min, value: mm(sel[key] || 0), onChange: asEvent((e) => {
+    const v = Number(e.target.value);
+    if (!Number.isFinite(v)) return;
+    const px = min != null ? Math.max(min * PX_PER_MM, v * PX_PER_MM) : v * PX_PER_MM;
+    if (key === "w" && ASPECT_LOCKED.has(sel.type) && sel.aspect) updateSelected({ w: px, h: px / sel.aspect });
+    else updateSelected({ [key]: px });
+  }) });
+  const free = (k, name, key, min) => ({ k, name, min, step: "1", allowEmpty: true, value: Number(sel[key]) > 0 ? mm(sel[key]) : "", onChange: (v) => {
+    const was = isLegendBox(sel);
+    updateSelected({ [key]: v > 0 ? Math.max(min, v) * PX_PER_MM : undefined });
+    if (key === "h" && v > 0 && !was) onLegendBox?.();
+  } });
+  const box = BOX_TYPES.has(sel.type), hasW = sel.w != null && (box || WIDTH_ONLY.has(sel.type)), hasH = sel.h != null && box;
   return (
-    <div style={{ display: "flex", gap: 5, marginBottom: 8 }} title={tr("Position and size on the paper, in millimetres (the rulers' unit). Drag an element's handles to resize it; Shift keeps its shape.")}>
-      {field(tr("X (mm)"), "x")}{field(tr("Y (mm)"), "y")}{hasW && field(tr("W (mm)"), "w", 5)}{hasH && field(tr("H (mm)"), "h", 5)}
-    </div>
+    <PlaceCard title={tr("Position and size on the paper, in millimetres (the rulers' unit). Drag an element's handles to resize it; Shift keeps its shape.")}
+      fields={[field("X", tr("X (mm)"), "x"), field("Y", tr("Y (mm)"), "y"),
+        legend ? free("W", tr("Legend width (mm)"), "w", 20) : hasW && field("W", tr("W (mm)"), "w", 5),
+        legend ? { ...free("H", tr("Legend height (mm)"), "h", 10), title: tr("Blank: it grows with its rows.") } : hasH ? field("H", tr("H (mm)"), "h", 5) : hasW && { k: "H", name: tr("H (mm)"), fixed: true }]}>
+      {fit?.box && <Note warn={fit.left > 0}>
+        {fit.left > 0 ? tr("{n} row(s) do not fit: make it taller, add a column or widen it.", { n: fit.left }) : tr("The rows fill {c} column(s).", { c: fit.cols })}
+        {Number(sel.h) > 0 && <>{" "}<button type="button" onClick={() => updateSelected({ h: undefined })} className="gs-btn gs-btn--sm">{tr("Fit to its rows")}</button></>}
+      </Note>}
+    </PlaceCard>
   );
+}
+// TASKS.csv #5779 — the rows of a drill plan's legend, as the Plan map sheet lists them: the map layers its frame holds, then the holes' own key, the results' classes and the section lines
+function planLegendRows(plan, { d, assays, assayElements, displayUnits, mapLayers, boundaries }) {
+  const key = planKeyItems(d), holes = [...(key.length ? key : PLAIN_PLAN_KEY), ...planSheetItems(plan, d, assays, assayElements, displayUnits)];
+  const L = plan.layers ? planLayerLegend({ mapLayers, boundaries, rect: planWorldRect(plan) }) : null;
+  return L?.groups.length ? legendGroupsToItems(capLegendGroups([...L.groups, { label: "Drillholes", items: holes }], 12)) : holes;
+}
+// a legend holds a plan's key: at least half of the key's lines are among its rows (one renamed or taken out is still that key)
+function sameKey(items, rows) {
+  const has = new Set((items || []).map(([name]) => name)), names = rows.filter(([, , o]) => !o?.heading).map(([name]) => name);
+  return names.length > 0 && names.filter((n) => has.has(n)).length * 2 >= names.length;
 }
 
 // TASKS.csv #102 — same width/style math the "viewport" branch below already uses (double style
@@ -2936,6 +2755,8 @@ function frameBorder(el, fallback = "none") {
 
 // TASKS.csv #908 — every page at its paper size, in mm, for printToPDF; shown only under @media print (app.css), its
 // siblings hidden. A named @page per distinct format lets one PDF hold A4 landscape and A3 portrait pages.
+// TASKS.csv #5779 (group 18) — a page's elements as they print: the print root's, and the atlas window's small picture of its first page
+const sheetElements = (pg, size, page) => { const ctx = withPlanNotes(page); return withLiveScaleBars(pg.elements).filter((el) => !whollyOffSheet(el, size)).map((el) => <LayoutElement key={el.id} el={el} selected={false} multiSelected={false} print onDown={() => {}} ctx={ctx} />); };
 const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, project, collars, credits = "", assays = null, assayElements = null, pageOffset = 0, pageTotal = null, surfaceSamples = null, surfaceElements = null, layers = null, plannedHoles = null /* #2259 */, survey = null /* #3367 */, mapLayers = null, boundaries = null /* #5247 */, sectionSource = null /* #5705 */ }, ref) { // surfaceSamples / surfaceElements / layers: #1869 // assays: #2473; pageOffset / pageTotal: #2614 (one page printed, its {page} / {pages} as in the document)
   const formats = [...new Map(pages.map((pg) => { const f = pageFormatOf(pg); return [pageCssName(f), f]; })).values()];
   const css = formats.map((f) => { const [w, h] = pageMm(f), n = pageCssName(f); return `@page ${n} { size: ${w}mm ${h}mm; margin: 0; }\n.ge-print-${n} { page: ${n}; }`; }).join("\n");
@@ -2949,7 +2770,7 @@ const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, proje
             {/* TASKS.csv #3656 — an element far past the sheet made the print engine shrink EVERY page to fit its width (74.4 % when one reached x 1509 px): the page's elements sit in a box of its own size that clips, which the engine honours, where overflow:hidden on the page itself it does not (measured in Electron's printToPDF) */}
             {/* TASKS.csv #3703 — the clip alone held only on the LAST page: an element past the right edge of any page with another page after it still shrank every page (by sheet width / its left edge + 1 px). contain: strict on the box stops it on every page (measured); an element wholly outside the sheet, which could not print anyway, is not laid out at all */}
             <div className="ge-print-clip" style={{ position: "absolute", inset: 0, overflow: "hidden", contain: "strict" }}>
-            {withLiveScaleBars(pg.elements).filter((el) => !whollyOffSheet(el, pagePx(f))).map((el) => <LayoutElement key={el.id} el={el} selected={false} multiSelected={false} print onDown={() => {}} ctx={withPlanNotes({ ...textContextFor(pg.elements || [], project, pg, i + pageOffset, pageTotal ?? pages.length, collars, credits), assays, assayElements, surfaceSamples, surfaceElements, layers /* #1869 */, plannedHoles /* #2259 */, mapLayers, boundaries /* #5247 */, sectionSource, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, continuedOn: (t, r) => { const j = continuationPageIndex(pages, i, t, r); return j == null ? null : j + pageOffset + 1; } /* #2718 */ })} />)}
+            {sheetElements(pg, pagePx(f), { ...textContextFor(pg.elements || [], project, pg, i + pageOffset, pageTotal ?? pages.length, collars, credits), assays, assayElements, surfaceSamples, surfaceElements, layers /* #1869 */, plannedHoles /* #2259 */, mapLayers, boundaries /* #5247 */, sectionSource, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, continuedOn: (t, r) => { const j = continuationPageIndex(pages, i, t, r); return j == null ? null : j + pageOffset + 1; } /* #2718 */ })}
             </div>
           </div>
         );
@@ -2980,7 +2801,6 @@ function Handles({ which, onStart, at = {} }) {
       onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); onStart(e, h); }} />
   ));
 }
-
 
 // TASKS.csv #909 — the dynamic-text context of a page, and the fill
 const PLACEHOLDER = /\{(project|date|page|pages|pagename|scale|crs|credits|north|convergence|plannotes|sectionfacts|sectionlook|sectionnotes|sheetdate)\}/g; // plannotes: #5705, a framed plan's notes; section…: a framed section's // credits: TASKS.csv #949; north / convergence: #2712
@@ -3455,61 +3275,5 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
   return null;
 }
 
-// TASKS.csv #19 — small labeled color-swatch input, reused across the new shape/annotation property
-// editors (rect/arrow/callout) instead of repeating the same label+input markup three times.
-function ColorRow({ label, value, onChange }) {
-  return (
-    <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-      <span style={{ flex: 1 }}>{label}</span>
-      <input type="color" value={value} onChange={(e) => onChange(e.target.value)} style={{ width: 30, height: 26, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent", cursor: "pointer" }} />
-    </label>
-  );
-}
-
-// TASKS.csv #102 — reusable frame/border controls (width, color, style), same fields ViewportControls
-// already uses inline for "viewport" elements, now shared with text/title/legend too instead of
-// building a second UI. frameWidth defaults to 0 here (no border) rather than viewport's own 1,
-// since a fresh text/title/legend element never had a border before this — a default width of 0
-// means nothing changes for existing elements until the user explicitly turns one on.
-// TASKS.csv #5286 — has the frame been changed from its usual (the table's is no frame, the viewport's is 1 mm), for the Advanced fold's "changed" list
 // TASKS.csv #5286 — a failure of a step: what could not be done, "Try again." and the raw message behind More
 const failure = (what, e, file = null) => describeError({ what, next: tr("Try again."), details: { file, message: e?.message || String(e) } });
-const frameChanged = (sel, usualWidth) => (sel.frameWidth ?? usualWidth) !== usualWidth || (sel.frameStyle || "solid") !== "solid" || (sel.frameColor || INK) !== INK;
-function FrameControls({ sel, updateSelected }) {
-  return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-        <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 }}>{tr("Frame width")}<NumberInput min="0" value={sel.frameWidth ?? 0} onChange={asEvent((e) => updateSelected({ frameWidth: Math.max(0, Number(e.target.value) || 0) }))} style={{ ...inp, marginTop: 4, marginBottom: 0 }} />
-        </label>
-        <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Colour")}<input type="color" value={sel.frameColor || INK} onChange={(e) => updateSelected({ frameColor: e.target.value })} style={{ display: "block", marginTop: 4, width: 34, height: 30, padding: 0, border: "1px solid var(--color-border)", borderRadius: 5, background: "none", cursor: "pointer" }} />
-        </label>
-      </div>
-      <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Frame style")}<select value={sel.frameStyle || "solid"} onChange={(e) => updateSelected({ frameStyle: e.target.value })} style={inp}>
-          <option value="solid">{tr("Solid")}</option>
-          <option value="dashed">{tr("Dashed")}</option>
-          <option value="double">{tr("Double")}</option>
-        </select>
-      </label>
-    </div>
-  );
-}
-
-const smallBtn = { display: "flex", alignItems: "center", gap: 4, padding: "4px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, color: "var(--color-text)", fontSize: "var(--font-size-sm)", cursor: "pointer" }; // TASKS.csv #909
-const inp = { width: "100%", marginTop: 4, marginBottom: 8, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)" };
-
-// TASKS.csv #65 — icon-only tool button, full name shown on hover via the native `title` attribute.
-function ToolIconBtn({ icon, title, onClick, disabled, active }) {
-  return (
-    <button data-btn-own=""
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      style={{
-        width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center",
-        background: active ? "#26344a" : "var(--color-bg-subtle)", border: `1px solid ${active ? "var(--color-info)" : "var(--color-border)"}`,
-        borderRadius: 6, color: disabled ? "#4a5260" : "var(--color-text)", cursor: disabled ? "default" : "pointer",
-        opacity: disabled ? 0.5 : 1, flexShrink: 0,
-      }}
-    >{icon}</button>
-  );
-}

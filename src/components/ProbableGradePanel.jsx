@@ -1,4 +1,4 @@
-// TASKS.csv #3962 (P1) — "Probable grade" in Targeting > Planned drillholes: each planned hole's chance of an intercept and the low /
+// TASKS.csv #3962 (P1) — "Probable grade", opened from Targeting > Planned drillholes by its button and with a way back (#5779, group 10: a page of its own): each planned hole's chance of an intercept and the low /
 // middle / high (P10 / P50 / P90) of what it cuts, from the drilled composites (Review data\Drill planner\design.md, 1.1-1.2, 3.1 and 5).
 // The grade model takes Grade estimation's settings (lib/drillPlanner/predictionInputs.js); the composites are made here as Grade
 // estimation makes them (compositeSliced.js), and the model is fitted and sampled in a worker (drillPlannerClient.js). Each prediction is
@@ -23,21 +23,18 @@ import { prepareKey, prepareWithCache } from "../lib/drillPlanner/prepareCache.j
 import { askConfirm } from "../lib/confirmDialog.js";
 import { asDrilledOffers, compareToActual, calibration } from "../lib/drillPlanner/adaptive.js"; // TASKS.csv #3962 (P3)
 import { drilledCollars } from "../lib/collarStatus.js";
-import NumberInput from "./NumberInput.jsx";
-import MoreFold from "./MoreFold.jsx"; // #3962: the detail behind More
+import { TaskPaneHeader } from "./Ribbon.jsx";
+import { Target } from "./icons.js";
+import StepPane from "./StepPane.jsx";
+import { StepBox, UnitBox, Squares, NotedBox } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A
+import { DetailsIcon, WandIcon } from "./TargetRows.jsx";
+import { RightMark } from "./foldMarks.jsx";
+import { Caution, HoleChances } from "./PlannedHoleGradeRows.jsx";
 import DrillProgramSection from "./DrillProgramSection.jsx"; // TASKS.csv #3962 (P2) — the suggested program, in the same chunk
 
-// the protective lines, always in view (design.md 5); written out in tr() so the guards (protectiveWarnings3899, the word count) read them
-const cautions = () => [
-  tr("Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC."),
-  tr("The range (P10–P90) comes from the spacing of the holes and the variogram only, not from the geology being wrong."),
-  tr("A planned hole's grade is a prediction from nearby holes, not a measurement."),
-];
+const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 };
 
-const box = { marginTop: 10, padding: "9px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 };
-const label = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
-
-export default function ProbableGradePanel({ plannedHoles, collars, survey, voxelModels, desurveyMethod, surfaces = [] }) {
+export default function ProbableGradePanel({ plannedHoles, collars, survey, voxelModels, desurveyMethod, surfaces = [], onBack, onClose }) {
   const { assays, assayElements, updatePlannedHole, updatePlannedHoles, undoCheckpoint, startProjectJob, getProjectToken } = useStore();
   const projectKey = getProjectToken?.().key ?? ""; // #5337 — a run's result belongs to the project it started in
   const elementUnits = useMemo(() => Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), [assayElements]);
@@ -55,6 +52,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
   const error = useKeptResult(projectKey, "drill.error"), setError = (v) => setKept(projectKey, "drill.error", v);
   const newJob = (ac) => (startProjectJob ? startProjectJob({ label: tr("Drill planner"), cancel: () => ac.abort() }) : noJob(tr("Drill planner")));
   const abort = useRef(null);
+  const [page, setPage] = useState(plannedHoles.length ? "holes" : "program"), [details, setDetails] = useState(false); // the switch: the planned holes, or a new program
   const step = source?.compositeLengthM || 2;
   const minL = minLength ?? 2 * step, dil = dilution ?? step;
   const todo = plannedHoles.filter((h) => predictionState(h) !== "kept");
@@ -145,58 +143,73 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
   };
 
   if (!symbols.length) return null;
+  const last = plannedHoles.map((h) => h.prediction).filter((p) => p && !p.beyond).sort((x, y) => String(y.date).localeCompare(String(x.date)))[0] || null; // the newest: its rules are the line above the rows
+  const newest = plannedHoles.reduce((d, h) => (h.prediction && String(h.prediction.date) > d ? String(h.prediction.date) : d), "");
+  const madeOf = source && [tr("{m} m composites of {element}; the variogram is fitted when you press Predict.", { m: fmt(step), element: source.element }),
+    source.capValue ? tr("Capped at {v} {unit}, as in Grade estimation.", { v: source.capValue, unit: shown }) : "",
+    source.searchTrend ? tr("In the trend \"{name}\".", { name: source.searchTrend.name }) : ""].filter(Boolean).join(" ");
+  const modelField = (half) => <label className="tl-field" title={madeOf || undefined}><span>{tr("Grade model")}</span><NotedBox note={!half && source?.id.startsWith("fit:") ? tr("2 m composites") : null}><select value={source?.id || ""} onChange={(e) => { setPick(e.target.value); setCutoff(null); }} disabled={busy}>
+    {estimates.length > 0 && <optgroup label={tr("Grade estimation")}>{estimates.map((e) => <option key={e.id} value={e.id}>{`${e.element}: ${e.name}`}</option>)}</optgroup>}
+    <optgroup label={tr("2 m composites")}>{options.filter((o) => o.id.startsWith("fit:")).map((o) => <option key={o.id} value={o.id}>{o.element}</option>)}</optgroup>
+  </select></NotedBox></label>;
+  const offerRows = offers.map((o) => (
+    <div key={o.holeId} data-as-drilled-offer="" style={{ ...small, display: "flex", gap: 6, alignItems: "center", color: "var(--color-text)" }}>
+      <span style={{ flex: 1 }}>{tr("{plan} looks like {hole}, {d} m away.", { plan: o.holeName, hole: o.collarId, d: Math.round(o.distance) })}</span>
+      <button className="gs-btn gs-btn--sm" type="button" onClick={() => link(o)} disabled={busy}>{tr("Link")}</button>
+    </div>));
+  const ruleFields = (<>
+    <UnitBox label={tr("Cut-off ({unit})", { unit: shown })} value={cutoff ?? ""} placeholder={tr("upper quartile")} onChange={(v) => setCutoff(v == null ? null : Math.max(0, v))} disabled={busy} />
+    <div className="tl-pair">
+      <StepBox label={tr("Min. length (m)")} value={minL} onChange={(v) => setMinLength(Math.max(0, v ?? 0))} disabled={busy} />
+      <StepBox label={tr("Dilution (m)")} title={tr("Internal dilution (m)")} value={dil} onChange={(v) => setDilution(Math.max(0, v ?? 0))} disabled={busy} />
+    </div>
+  </>);
   return (
-    <div style={box} data-probable-grade="">
-      <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", fontWeight: 600, marginBottom: 6 }}>{tr("Probable grade")}</div>
-      <ul style={{ listStyle: "none", margin: "0 0 8px", padding: "6px 8px", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>
-        {cautions().map((c) => <li key={c}>{c}</li>)}
-      </ul>
-      <label style={{ ...label, marginBottom: 6 }}>{tr("Grade model")}
-        <select value={source?.id || ""} onChange={(e) => { setPick(e.target.value); setCutoff(null); }} disabled={busy} style={{ fontSize: "var(--font-size-base)" }}>
-          {estimates.map((e) => <option key={e.id} value={e.id}>{tr("{element}: the settings of \"{name}\"", { element: e.element, name: e.name })}</option>)}
-          {options.filter((o) => o.id.startsWith("fit:")).map((o) => <option key={o.id} value={o.id}>{tr("{element}: 2 m composites, fitted now", { element: o.element })}</option>)}
-        </select>
-      </label>
-      {source && <MoreFold style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>
-        {tr("{m} m composites of {element}; the variogram is fitted when you press Predict.", { m: fmt(step), element: source.element })}
-        {source.capValue ? " " + tr("Capped at {v} {unit}, as in Grade estimation.", { v: source.capValue, unit: shown }) : ""}
-        {source.searchTrend ? " " + tr("In the trend \"{name}\".", { name: source.searchTrend.name }) : ""}
-      </MoreFold>}
-      <div style={{ display: "flex", gap: 4, marginBottom: 6, alignItems: "flex-end" }}>
-        <label style={label}>{tr("Cut-off ({unit})", { unit: shown })}<NumberInput value={cutoff ?? ""} allowEmpty placeholder={tr("upper quartile")} onChange={(v) => setCutoff(v == null ? null : Math.max(0, v))} disabled={busy} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Min. length (m)")}<NumberInput value={minL} onChange={(v) => setMinLength(Math.max(0, v))} disabled={busy} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Internal dilution (m)")}<NumberInput value={dil} onChange={(v) => setDilution(Math.max(0, v))} disabled={busy} style={{ width: "100%" }} /></label>
-      </div>
-      {busy ? (
-        <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-          <span style={{ flex: 1 }} role="status">{tr("Predicting… {p} %", { p: Math.round(progress * 100) })}</span>
-          <button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button>
+    <div data-probable-grade="" data-tool-page="">
+      <TaskPaneHeader title={tr("Probable grade")} helpId="planned-drillholes" icon={Target} tone="model" onClose={onClose} sub={<small title={tr("Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC.")}>{tr("Not a resource estimate")}</small>} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {onBack && <button type="button" data-btn-own="" className="tl-back" autoFocus onClick={onBack}><RightMark />{tr("Planned holes")}</button>}
+        <div className="tl-seg tl-seg--page" role="group" aria-label={tr("Probable grade")}>
+          <button type="button" data-btn-own="" aria-pressed={page === "holes"} disabled={!plannedHoles.length} onClick={() => setPage("holes")}>{tr("Planned holes")} <bdi>{plannedHoles.length}</bdi></button>
+          <button type="button" data-btn-own="" aria-pressed={page === "program"} data-find-door={tr("Drill program")} onClick={() => setPage("program")}>{tr("New program")}</button>
         </div>
-      ) : (
-        <button className="gs-btn gs-btn--block" type="button" onClick={run} disabled={!todo.length || !source}>
-          {tr(todo.length === 1 ? "Predict {n} planned hole" : "Predict {n} planned holes", { n: todo.length })}
-        </button>
-      )}
-      {kept > 0 && <div style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Drilled holes keep their predictions ({n}).", { n: kept })}</div>}
-      {offers.map((o) => (
-        <div key={o.holeId} data-as-drilled-offer="" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text)" }}>
-          <span style={{ flex: 1 }}>{tr("{plan} looks like {hole}, {d} m away.", { plan: o.holeName, hole: o.collarId, d: Math.round(o.distance) })}</span>
-          <button className="gs-btn gs-btn--sm" type="button" onClick={() => link(o)} disabled={busy}>{tr("Link")}</button>
-        </div>))}
-      {toCompare.length > 0 && !busy && <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} type="button" onClick={compare}>{tr("Compare drilled holes ({n})", { n: toCompare.length })}</button>}
-      {cal.n > 0 && <div data-calibration="" role="status" style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: cal.overconfident ? "var(--color-warn-text)" : "var(--color-text-secondary)", lineHeight: 1.4 }}>
-        {tr("Calibration: {k} of {n} drilled holes inside their range.", { k: cal.inside, n: cal.n })}
-        {cal.overconfident && " " + tr("Too few: the model is overconfident (check the variogram range).")}
-      </div>}
-      {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)", lineHeight: 1.4 }}>{error}</div>}
-      {note?.compared != null && <div role="status" style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{note.other > 0 ? tr("Compared {n}; {o} are for another element or length.", { n: note.compared, o: note.other }) : tr("Compared {n}.", { n: note.compared })}</div>}
-      {note && note.compared == null && <div role="status" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
-        {tr(note.n === 1 ? "Predicted {n} hole at a cut-off of {c} {unit}." : "Predicted {n} holes at a cut-off of {c} {unit}.", { n: note.n, c: fmt(note.cut), unit: shown })}
-        {note.beyond > 0 && " " + tr(note.beyond === 1 ? "{n} hole is beyond the drilling: no prediction." : "{n} holes are beyond the drilling: no prediction.", { n: note.beyond })}
-        <MoreFold style={{ marginTop: 2, marginBottom: 0 }}>{tr("From {d} composites in {h} holes. Normal-score variogram: {model}, range {r} m, nugget {nug} % of the sill (r² {r2}).", { d: note.model.n, h: note.model.holes, model: note.model.vg.model, r: fmt(note.model.vg.range), nug: Math.round(note.model.vg.nugget * 100), r2: fmt(note.model.fit.rSquared) })}</MoreFold>
-      </div>}
-      {source && <DrillProgramSection source={source} unit={unit} step={step} prepare={prepare} rulesOf={rulesOf} onCutoff={(c) => { if (cutoff == null) setCutoff(c); }}
-        collars={collars} survey={survey} plannedHoles={plannedHoles} surfaces={surfaces} busyElsewhere={busy} sources={options} unitFor={(o) => o.unit || elementUnits[o.element] || ""} stepFor={(o) => o.compositeLengthM || 2} method={desurveyMethod} />}{/* TASKS.csv #3962 (P2) */}
+        <Caution />
+        <div hidden={page !== "holes"}>
+          <StepPane id="probable" label={tr("Probable grade")} column top={error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{error}</div>}
+            fold={last ? <><b><bdi>{last.element} ≥ {fmt(last.rules.cutoff)} {last.unit ? gradeUnitLabel(last.element, last.unit) : ""}</bdi></b> <span><bdi>{fmt(last.rules.minLength)} m</bdi> · {tr("Dilution")} <bdi>{fmt(last.rules.maxInternalDilution)} m</bdi></span></> : <b>{source?.element}</b>}
+            steps={[{ key: "model", label: tr("Grade model"), body: <>{modelField()}{ruleFields}</> }]}
+            fineTune={busy && (
+              <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+                <span style={{ flex: 1 }} role="status">{tr("Predicting… {p} %", { p: Math.round(progress * 100) })}</span>
+                <button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button>
+              </div>)}
+            action={busy ? null : { label: tr(todo.length === 1 ? "Predict {n} hole" : "Predict {n} holes", { n: todo.length }), onClick: run, disabled: !todo.length || !source, icon: <WandIcon size={17} /> }}
+            result={{ key: newest || null, body: newest && <HoleChances holes={plannedHoles} />, after: newest && (<>
+              {(kept > 0 || offers.length > 0 || toCompare.length > 0 || cal.n > 0) && <div className="tl-card">
+                {kept > 0 && <div style={small}>{tr("Drilled holes keep their predictions ({n}).", { n: kept })}</div>}
+                {offerRows}
+                {toCompare.length > 0 && !busy && <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} type="button" onClick={compare}>{tr("Compare drilled holes ({n})", { n: toCompare.length })}</button>}
+                {cal.n > 0 && <div data-calibration="" role="status" style={{ ...small, color: cal.overconfident ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>
+                  {tr("Calibration: {k} of {n} drilled holes inside their range.", { k: cal.inside, n: cal.n })}
+                  {cal.overconfident && " " + tr("Too few: the model is overconfident (check the variogram range).")}
+                </div>}
+                {note?.compared != null && <div role="status" style={small}>{note.other > 0 ? tr("Compared {n}; {o} are for another element or length.", { n: note.compared, o: note.other }) : tr("Compared {n}.", { n: note.compared })}</div>}
+              </div>}
+              <Squares items={[{ id: "details", Icon: DetailsIcon, label: tr("Details"), onClick: () => setDetails(!details), on: details }]} />
+              {details && <details open><summary style={{ display: "none" }} /><div data-probable-details="" className="tl-card" style={small}>
+                {note && note.compared == null && <div role="status">
+                  {tr(note.n === 1 ? "Predicted {n} hole at a cut-off of {c} {unit}." : "Predicted {n} holes at a cut-off of {c} {unit}.", { n: note.n, c: fmt(note.cut), unit: shown })}
+                  {note.beyond > 0 && " " + tr(note.beyond === 1 ? "{n} hole is beyond the drilling: no prediction." : "{n} holes are beyond the drilling: no prediction.", { n: note.beyond })}
+                </div>}
+                <div>{madeOf}</div>
+                {note && note.compared == null && <div>{tr("From {d} composites in {h} holes. Normal-score variogram: {model}, range {r} m, nugget {nug} % of the sill (r² {r2}).", { d: note.model.n, h: note.model.holes, model: note.model.vg.model, r: fmt(note.model.vg.range), nug: Math.round(note.model.vg.nugget * 100), r2: fmt(note.model.fit.rSquared) })}</div>}
+              </div></details>}
+            </>) }} />
+          {!newest && offers.length > 0 && <div className="tl-card" style={{ marginTop: 10 }}>{offerRows}</div>}
+        </div>
+        {source && <DrillProgramSection hidden={page !== "program"} modelField={modelField(true)} ruleFields={ruleFields} source={source} unit={unit} step={step} prepare={prepare} rulesOf={rulesOf} onCutoff={(c) => { if (cutoff == null) setCutoff(c); }}
+          collars={collars} survey={survey} plannedHoles={plannedHoles} surfaces={surfaces} busyElsewhere={busy} sources={options} unitFor={(o) => o.unit || elementUnits[o.element] || ""} stepFor={(o) => o.compositeLengthM || 2} method={desurveyMethod} />}{/* TASKS.csv #3962 (P2) */}
+      </div>
     </div>
   );
 }

@@ -28,8 +28,8 @@ test("gamma with a one-hole evidence: 3 cells scored, the card named; Or / Sum a
 
 test("the pane: the coverage line on each card, the alert naming the cards, the exports disabled on an empty score", () => {
   const p = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
-  assert.match(p, /const c = evidenceCoverage\(l\.values\);/);
+  assert.match(p, /\? evidenceCoverage\(l\.values\) : null, low = cover != null && cover < LOW_COVERAGE;/);
   assert.match(p, /blockers: scoreBlockers\(layers, nValid, n, operator\)/);
   assert.match(p, /result\.blockers\?\.length > 0 && <div role="alert"/);
-  assert.equal((p.match(/disabled=\{!result\.nValid\}/g) || []).length, 2);
+  assert.equal((p.match(/disabled: !result\.nValid \}/g) || []).length, 2) /* #5779: On map and GeoTIFF */;
 });

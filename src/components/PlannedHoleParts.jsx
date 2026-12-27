@@ -4,7 +4,7 @@ import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #5860
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { ChevronDown, ChevronUp, Eye, EyeOff, Trash2 } from "./icons.js";
+import { ChevronDown, ChevronRight, ChevronUp, Eye, EyeOff, Target, Trash2 } from "./icons.js";
 import { activateOnKey, iconAction } from "../lib/a11y.js";
 import { t as tr, t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency } from "../lib/currency.js"; // TASKS.csv #3877 - the project currency
@@ -93,13 +93,13 @@ const PAST_TARGET_M = 30;
 const appliedPicks = new WeakSet();
 // TASKS.csv #2257 — a handed-over target is used once, too: reopening the pane refilled Target E / N / Elev with a zone already planned
 const appliedPresets = new WeakSet();
-export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, collars, noTerrain, presetTarget = null, epsg = null, groundAt = null, survey = null, surfaces = [], resultBody = null /* #4070: the holes, the last step */ }) {
+export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, collars, noTerrain, presetTarget = null, epsg = null, groundAt = null, survey = null, surfaces = [], resultBody = null /* #4070: the holes, the last step */, onClose }) {
   // TASKS.csv #2450 — the starting azimuth, dip and length from the drilled holes (median), else az 0 / dip -60 / 100 m as before
   const seed = useMemo(() => drilledDefaults(collars, survey || []), [collars, survey]);
   const blocked = metresBlock(); // TASKS.csv #5362: a typed hole still goes in; nothing is solved for it
   const [draft, setDraft] = useState(() => ({ name: "", x: "", y: "", z: "", azimuth: seed?.azimuth ?? 0, dip: seed?.dip ?? -60, length: seed?.length ?? 100 }));
   // TASKS.csv #3347 — the next id of the project's own series, offered for a blank name (the drilled ids and the planned names so far)
-  const { plannedHoles: plannedSoFar, voxelModels: storeModels, desurveyMethod: storeDesurvey, interpretations: interps } = useStore();
+  const { plannedHoles: plannedSoFar, voxelModels: storeModels, desurveyMethod: storeDesurvey, interpretations: interps, assayElements } = useStore();
   const decidable = (interps?.list?.length || 0) >= 2 || (storeModels || []).some((m) => m.source === "gempy-ensemble" && /^Entropy/.test(m.name || "")); // #5303
   // TASKS.csv #4285 - the first Add hole opened the checks, which measure the holes' spacing (up to a second on a sparse project): measured here, while the form is idle, and kept
   useEffect(() => { if (!collars?.length) return undefined; const id = setTimeout(() => { try { traceSpacing(holeTraces(drilledCollars(collars).collars, survey, storeDesurvey)); } catch { /* the checks say it */ } }, 400); return () => clearTimeout(id); }, [collars, survey, storeDesurvey]);
@@ -293,14 +293,19 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     setDraft((p) => ({ name: "", x: "", y: "", z: "", azimuth: p.azimuth, dip: p.dip, length: p.length })); // #2450 — the next hole starts like the last one
     setFromCollarId(""); setTarget({ x: "", y: "", z: "" }); setZSource("typed"); setCollarNote(null); setPickInForm(false); setUpward(false); // #1838; upward: #2257
   };
+  // TASKS.csv #5779, group 10 (Matt, 2026-12-26: "as drawn") — Probable grade is a page of its own, opened here and with a way back; it used to stand between the steps and the list of holes
+  const [gradeOpen, setGradeOpen] = useState(false), grade = gradeOpen && !blocked, doorRef = useRef(null);
+  useEffect(() => { if (pickMode || presetTarget) setGradeOpen(false); }, [pickMode, presetTarget]); // a pick or a target handed over is for the form
+  const gradeDoor = !blocked && assayElements?.length > 0 && <button type="button" ref={doorRef} data-open-grade="" data-find-door={`${tr("Probable grade")}|${tr("Drill program")}`} className="gs-btn gs-btn--block" onClick={() => setGradeOpen(true)}><Target size={14} /> <span style={{ flex: 1, textAlign: "start" }}>{tr("Probable grade")}</span><ChevronRight size={14} className="sp-flip" /></button>;
   return (<>
     {/* TASKS.csv #4070 part 3 (Matt's layout C): where the hole starts, which way it goes, + Add hole as the one gold primary, the holes (list, exports, checks) as the last step, the north reference / CSV / pattern in Fine-tune */}
+    <div hidden={grade} style={grade ? undefined : { display: "contents" }}>{/* what is typed stays while the other page is open */}
     <StepPane id="plan" label={tr("Planned drillholes")} start={plannedSoFar.length ? "result" : 0}
       steps={[
         { key: "collar", label: tr("Collar"), question: tr("Where does the hole start?"), body: (<>
       <input placeholder={nameOffer ? tr("Hole name (blank: {id})", { id: nameOffer }) : tr("Hole name (optional)")} value={draft.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 5 }} />
       {collars.length > 0 && (
-        <CollarPicker ids={collars.map((c) => c.hole_id)} value={fromCollarId} onChange={applyFromCollar} first={tr("Collar (E/N/Elev): custom, typed below")} ariaLabel={tr("Planned hole collar")}
+        <CollarPicker ids={collars.map((c) => c.hole_id)} value={fromCollarId} onChange={applyFromCollar} first={tr("Collar (E/N/Elev): typed below")} ariaLabel={tr("Planned hole collar")}
           style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 5 }}
           title={tr("Fill E/N/Elev below from an existing real collar, to design a new hole starting there")} />
       )}
@@ -392,7 +397,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
         </>) },
       ]}
       action={{ label: tr("Add hole"), onClick: submit, disabled: !canAdd, title: canAdd ? undefined : tr("+ Add hole needs E, N, Elev, Az, Dip and length above 0.") }}
-      result={{ key: plannedSoFar.length || null, label: tr("Holes"), offTitle: tr("After the first hole"), body: resultBody }}
+      result={{ key: plannedSoFar.length || null, label: tr("Holes"), offTitle: tr("After the first hole"), body: <>{gradeDoor}{resultBody}</> }}
       fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="plan">
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 5, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{/* #1729 */}
         <label>{tr("Azimuth from")} <select value={azRef} onChange={(e) => setAzRef(e.target.value)} aria-label={tr("North reference of the azimuth")} style={{ fontSize: "var(--font-size-xs)" }}>
@@ -412,7 +417,9 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     {/* TASKS.csv #3962 — with no planned hole yet the pane shows no checks, where the panel otherwise sits: the drill program must be reachable
         on a project with none (live, P3), so it is here until the first hole is added, with the visible surfaces as targets */}
     {!blocked && decidable && <DecidingHolePane collars={collars} />}{/* #5303: here, not in the checks, so its results stay when the first hole is added from them */}
-    {!blocked && (plannedSoFar || []).length === 0 && <ProbableGradePanel plannedHoles={[]} collars={collars} survey={survey || []} voxelModels={storeModels || []} desurveyMethod={storeDesurvey} surfaces={surfaces} />}
+    {(plannedSoFar || []).length === 0 && gradeDoor}
+    </div>
+    {grade && <ProbableGradePanel plannedHoles={plannedSoFar || []} collars={collars} survey={survey || []} voxelModels={storeModels || []} desurveyMethod={storeDesurvey} surfaces={surfaces} onBack={() => { setGradeOpen(false); setTimeout(() => doorRef.current?.focus()); }} onClose={onClose} />}
   </>
   );
 }
@@ -481,7 +488,6 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const anyTargetModel = voxelModels.some(isTargetModel);
 
   return (<>
-    {!blocked && <ProbableGradePanel plannedHoles={plannedHoles} collars={collars} survey={survey} voxelModels={voxelModels} desurveyMethod={desurveyMethod} surfaces={surfaces} />}{/* TASKS.csv #3962 (P1) */}
     <div style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
       <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", fontWeight: 600, marginBottom: 6 }}>{tr("Planned hole checks")}</div>
       <div style={{ display: "flex", gap: 4, marginBottom: 7 }}>

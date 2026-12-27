@@ -24,7 +24,7 @@ export default [
       { name: "Its coordinates are really in", gist: "the layer's true CRS", what: "A layer: the CRS the layer's numbers are in (or the project's mine grid), then Reproject into the project CRS.", choose: "The CRS the data was made in, from its source or report.", more: "Only that layer moves." },
       { name: "From / To", what: "A file: Choose a CSV, zipped shapefile or GeoTIFF…, set From if it has no tag and To, then Save reprojected CSV… / shapefile… / GeoTIFF….", choose: "To is the project CRS when the copy is for this project; To the mine grid when the mine needs its own coordinates.", more: "The original file is never changed. A CSV also needs its X and Y columns." },
       { name: "Turn azimuths and dip directions with grid north", what: "Keeps holes and structures pointing the same way on the ground when the CRS changes.", choose: "Recommended when the CRS changes." },
-      { name: "Mine grid beside this CRS…", what: "A local mine grid kept beside the CRS, for local coordinates.", choose: "Set it when the site works in a local grid." },
+      { name: "Mine grid beside this CRS", what: "A local mine grid kept beside the CRS, for local coordinates.", choose: "Set it when the site works in a local grid." },
     ],
     warnings: [
       { says: "Your collars do not fit this CRS (they land off the globe).", do: "Pick the CRS the coordinates are in." },

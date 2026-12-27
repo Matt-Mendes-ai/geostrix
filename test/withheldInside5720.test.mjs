@@ -27,7 +27,7 @@ await build({ stdin: { contents: `export { default as Tonnage } from ${js("compo
   plugins: [{ name: "stand-ins", setup(b) { // every step shown; the store is this test's
     b.onLoad({ filter: /[\\/]components[\\/]Ribbon\.jsx$/ }, () => ({ loader: "js", contents: "export const TaskPaneHeader = () => null;" })); // it listens to the page
     b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: 'export default ({ steps }) => React.createElement("div", null, steps.map((s, i) => React.createElement("section", { key: i }, s.body ?? s.content ?? s.render?.())));' }));
-    b.onLoad({ filter: /[\\/]components[\\/]StepPane\.jsx$/ }, () => ({ loader: "jsx", contents: 'export default ({ top, steps, action, result, fineTune }) => <div>{top}{steps.map((s) => <section key={s.key}>{s.body}</section>)}<button data-run onClick={action.onClick}>{action.label}</button>{result?.body}{fineTune}</div>; export const StepNumbers = ({ rows }) => <div>{rows.filter(Boolean).map((r) => <p key={r.label} title={r.title}>{r.label}: {r.value}</p>)}</div>;' }));
+    b.onLoad({ filter: /[\\/]components[\\/]StepPane\.jsx$/ }, () => ({ loader: "jsx", contents: 'export default ({ top, steps, action, result, fineTune }) => <div>{top}{steps.map((s) => <section key={s.key}>{s.body}</section>)}<button data-run onClick={action.onClick}>{action.label}</button>{result?.body}{result?.after}{fineTune}</div>; export const StepNumbers = ({ rows }) => <div>{rows.filter(Boolean).map((r) => <p key={r.label} title={r.title}>{r.label}: {r.value}</p>)}</div>;' }));
     b.onLoad({ filter: /[\\/]lib[\\/]store\.jsx$/ }, () => ({ loader: "js", contents: "export const useStore = () => globalThis.__store; export const useStoreRef = () => ({ current: globalThis.__store });" }));
   } }] });
 await stop();
@@ -88,12 +88,12 @@ test("undrilled zones of a withheld body: shares of it, no m³; of a sound one, 
     const d = await mount(React.createElement(Zones, { solids: [box(100, extra)], onAdd: (z) => added.push(z), onClose() {} }));
     await TestRenderer.act(async () => { d.all((n) => n.type === "select")[0].props.onChange({ target: { value: "b" } }); });
     await TestRenderer.act(async () => { d.all((n) => n.props["data-run"] != null)[0].props.onClick(); await new Promise((q) => setTimeout(q, 400)); });
-    const result = d.text().slice(d.text().indexOf("Covered:"), d.text().indexOf("Ignore gaps"));
-    assert.match(result, withheld ? /Not covered: \d+\.\d % in 1 zone/ : /Not covered: [\d.,]+ M?m³ in 1 zone/, result);
-    assert.match(result, withheld ? /1\. \d+\.\d %/ : /1\. [\d.,]+ M?m³/);
+    const result = d.text().slice(d.text().indexOf("Not covered"), d.text().indexOf("Fine-tune"));
+    assert.match(result, withheld ? /^Not covered\d+\.\d %Zones1/ : /^Not covered[\d.,]+ M?m³Zones1/, result); // #5779: figures, then a row per zone
+    assert.match(result, withheld ? /\d+\.\d %E [\d.,]+ N/ : /[\d.,]+ M?m³E [\d.,]+ N/);
     if (withheld) assert.doesNotMatch(result.replace(/gaps? under [\d.,]+ M?m³/g, ""), /m³/);
-    const [c, u] = [/^Covered: ([\d.]+) %/, /Not covered: ([\d.]+) %/].map((q) => Number(q.exec(result)?.[1])); if (withheld) assert.ok(Math.abs(c + u - 100) < 0.11, `${c} and ${u}`);
-    await TestRenderer.act(async () => { d.all((n) => n.type === "button" && d.txt(n) === "Add the zones to the 3D view")[0].props.onClick(); });
+    const [c, u] = [/Zones1Covered([\d.]+) %/, /^Not covered([\d.]+) %/].map((q) => Number(q.exec(result)?.[1])); if (withheld) assert.ok(Math.abs(c + u - 100) < 0.11, `${c} and ${u}`);
+    await TestRenderer.act(async () => { d.all((n) => n.type === "button" && d.txt(n) === "Add to 3D")[0].props.onClick(); });
     assert.equal(added[0].volumeM3 === null, withheld); assert.equal(/m³/.test(added[0].tip), !withheld); assert.equal(added[0].params.volumeWithheldFrom, withheld ? "SKN body" : undefined);
     TestRenderer.act(() => d.r.unmount());
   }

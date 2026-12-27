@@ -5,7 +5,7 @@ import React from "react";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
 
-export default function CoveringLayers() {
+export default function CoveringLayers({ card = false }) { // card: a white card of a side panel (#5779)
   const { voxelModels = [], updateVoxelModel, rasters = [], updateRaster } = useStore();
   const items = [
     ...voxelModels.map((v) => ({ id: v.id, name: v.property ? `${v.name} — ${v.property}` : v.name, kind: tr("Block model"), visible: v.visible !== false, set: (on) => updateVoxelModel(v.id, { visible: on }) })),
@@ -14,7 +14,7 @@ export default function CoveringLayers() {
   if (!items.length) return null;
   const shown = items.filter((i) => i.visible).length;
   return (
-    <div style={{ marginTop: 12 }}>
+    <div className={card ? "tl-card" : undefined} style={card ? { gap: 4 } : { marginTop: 12 }}>
       <div className="ge-section-label" style={{ marginBottom: 4 }}>{tr("Also drawn over the map")}</div>
       <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginBottom: 4 }}>{tr("Untick a block model or raster that hides the map in the view; StrixViewer's layer list has the same setting.")}</div>
       {items.map((i) => (

@@ -38,5 +38,5 @@ test("#4290 the plan, the panes and the boxes", () => {
   assert.ok(src("components/HoleValueGridPanel.jsx").includes('tr("{n} of {total} holes share one collar point."'), "(6)");
   assert.equal((src("modules/GeophysicsModule.jsx").match(/Math\.round\([bc]\.elevation \* 10\) \/ 10/g) || []).length, 2, "(10) 558.5 shows 558.5");
   assert.ok(src("modules/RasterModule.jsx").includes('minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Opacity")}'), "(15)");
-  assert.ok(src("components/MineGridPanel.jsx").includes('flex: 1, minWidth: 0, maxWidth: "100%"'), "(16)");
+  assert.ok(src("components/MineGridPanel.jsx").includes("<PictureChoice label={tr(\"Tie from\")}"), "(16): pictures in a grid, not a list that ran past the pane (#5779)");
 });

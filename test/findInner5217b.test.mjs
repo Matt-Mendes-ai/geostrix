@@ -37,7 +37,7 @@ test("typing what a person wants finds the control, best first (it found nothing
   assert.equal(first("flat-lying").label, "Flat-lying");
   assert.equal(first("conformable").label, "Conformable");
   assert.equal(first("drill program").label, "Drill program");
-  assert.equal(first("mine grid").label, "Mine grid beside this CRS…");
+  assert.equal(first("mine grid").label, "Mine grid beside this CRS");
   assert.equal(first("occurrences").label, "Occurrences");
   assert.equal(first("model settings trend").label, "Trend", "the full name typed beats a longer neighbour ('I know my trend')");
   assert.equal(first("Model settings › Trend").label, "Trend");
@@ -97,6 +97,20 @@ test("#5779: a named group of choices (Shape, Cut-off) is reached at the choice 
   const group = { tagName: "DIV", textContent: "Shape Tight Smooth", parentElement: { closest: () => (fold.open ? null : fold) }, closest: () => null, getAttribute: (a) => (a === "role" ? "group" : a === "aria-label" ? "Shape" : null), scrollIntoView() {}, querySelector: () => used };
   assert.equal(await focusInner("Shape", { querySelectorAll: () => [group] }), group);
   assert.deepEqual([used.focused > 0, used.clicked, fold.open], [true, 0, true]);
+});
+
+test("#5779: a door is pressed to reach what is behind it: Probable grade opens on its own name, Drill program goes one further, to its half", async () => {
+  const page = { list: [] };
+  const mk = (text, door, then) => ({ tagName: "BUTTON", textContent: text, disabled: false, parentElement: null, clicked: 0, focused: 0, closest: () => null, getAttribute: (a) => (a === "data-find-door" ? door : null), scrollIntoView() {}, click() { this.clicked++; then?.(); }, focus() { this.focused++; } });
+  const half = mk("New program", "Drill program"), door = mk("Probable grade", "Probable grade|Drill program", () => { page.list = [half]; }), root = { querySelectorAll: () => page.list };
+  page.list = [door]; assert.equal(await focusInner("Probable grade", root), door); assert.deepEqual([door.clicked, half.clicked], [1, 0]);
+  page.list = [door]; assert.equal(await focusInner("Drill program", root), half); assert.deepEqual([door.clicked, half.clicked, half.focused > 0], [2, 1, true]);
+});
+
+test("#5779: what Find names in the Targeting panels is there to be reached", () => {
+  const e = read("src/components/EvidenceOverlayPane.jsx"), u = read("src/components/UndrilledZonesPane.jsx"), p = read("src/components/PlannedHoleParts.jsx"), g = read("src/components/ProbableGradePanel.jsx");
+  assert.match(e, /key: "occurrences", label: tr\("Occurrences"\), named: true/); assert.match(u, /key: "cover", label: tr\("Coverage"\), named: true/);
+  assert.ok(p.includes('data-find-door={`${tr("Probable grade")}|${tr("Drill program")}`}')); assert.ok(g.includes('data-find-door={tr("Drill program")}'));
 });
 
 test("no control Find reaches that is a radio gets pressed: the stack and shell settings stay as they were", async () => {

@@ -25,20 +25,20 @@ test("Undrilled zones: two steps (the unit, how near is covered), Find as the ac
   const s = read("src/components/UndrilledZonesPane.jsx");
   assert.match(s, /<StepPane id="undrilled" label=\{tr\("Undrilled zones"\)\}/);
   for (const k of ['key: "unit"', 'key: "cover"']) assert.ok(s.includes(k), k);
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="undrilled">/);
-  assert.match(s, /action=\{\{ label: busy \? tr\("Measuring…"\) : tr\("Find undrilled zones"\), onClick: run, disabled: !unit \|\| busy \|\| !\(coverM > 0\) \}\}/);
-  reachable(s, ["setUnitId(", "setCoverM(", "setCellText(", "setCellZText(", "setMinText(", "setInsideOnly(", "setAssayedOnly(", "setWithPlanned(", "runUndrilledZonesAsync(", "onPlanTo(", "Add the zones to the 3D view", "Plan a hole to here",
-    "undrilledNumbers(result)", "<StepNumbers", "OPEN_ROUTE", "supportText", 'unit.type === "geophysical_shell"'], "Undrilled zones");
+  assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\}[^\n]* data-fine-tune="undrilled"/); // #5779: one column, the fold with its line
+  assert.match(s, /action=\{\{ label: busy \? tr\("Measuring…"\) : tr\("Find undrilled zones"\), onClick: run, disabled: !unit \|\| busy \|\| !\(coverM > 0\), icon: /);
+  reachable(s, ["setUnitId(", "onChange={setCoverM}", "setCellText(", "setCellZText(", "setMinText(", "insideOnly, setInsideOnly", "assayedOnly, setAssayedOnly", "withPlanned, setWithPlanned", "runUndrilledZonesAsync(", "onPlanTo(", "Add the zones to the 3D view", "Plan a hole to here",
+    "undrilledNumbers(result)", "<PanelFigures", "<PlaceRows", "OPEN_ROUTE", "supportText", 'unit.type === "geophysical_shell"'], "Undrilled zones");
 });
 
 test("Evidence overlay: three steps (the area, what counts as evidence, the known occurrences), Compute as the action, the score's numbers in Result; the cell, level, combine rule and the details in folds", () => {
   const s = read("src/components/EvidenceOverlayPane.jsx");
   assert.match(s, /<StepPane id="evidence" label=\{tr\("Evidence overlay"\)\}/);
   for (const k of ['key: "area"', 'key: "evidence"', 'key: "occurrences"']) assert.ok(s.includes(k), k);
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="evidence">/);
-  assert.match(s, /<MoreFold summary=\{tr\("Details"\)\} data-fine-tune="evidence-details">/);
-  assert.match(s, /action=\{\{ label: tr\("Compute"\), onClick: compute, disabled: !grid \|\| !layers\.length \}\}/);
-  reachable(s, ["setGridArea(", "setGridCell(", "setLevelAt(0", "setLevelAt(2", "setGridBox(", "setOperator(", "setGamma(", "setTraining(", "setGtPick(", "addLayer(", "updateLayer(", "toMap(\"fuzzy\")", "toMap(\"posterior\")", "toMap(\"posteriorSd\")", "toTif(\"fuzzy\")", "toTif(\"posterior\")",
+  assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\}[^\n]* data-fine-tune="evidence"/); // #5779
+  assert.match(s, /\{details && <details open>.*data-evidence-details=""/);
+  assert.match(s, /action=\{\{ label: tr\("Compute"\), onClick: compute, disabled: !grid \|\| !layers\.length, icon: /);
+  reachable(s, ["setGridArea(", "setGridCell(", "setLevelAt(0", "setLevelAt(2", "setGridBox(", "setOperator(", "setGamma(", "setTraining(", "setGtPick(", "addLayer(", "updateLayer(", "toMap(which)", "toMap(\"posteriorSd\")", "toTif(which)", "setShown(k)",
     "<EndInOreList", "<PAPlot", "<TopPlaces", "result.wofe.rows.map", "result.auc", "result.blockers", "result.topShare", "drillOnly", "Hide those {n}", "Plan view: each evidence is one value per map cell"], "Evidence overlay");
 });
 
@@ -47,7 +47,7 @@ test("Planned holes: Collar, Direction, + Add hole as the action, the holes (lis
   assert.match(p, /<StepPane id="plan" label=\{tr\("Planned drillholes"\)\} start=\{plannedSoFar\.length \? "result" : 0\}/);
   for (const k of ['key: "collar"', 'key: "direction"']) assert.ok(p.includes(k), k);
   assert.match(p, /action=\{\{ label: tr\("Add hole"\), onClick: submit, disabled: !canAdd,/);
-  assert.match(p, /result=\{\{ key: plannedSoFar\.length \|\| null, label: tr\("Holes"\), offTitle: tr\("After the first hole"\), body: resultBody \}\}/);
+  assert.match(p, /result=\{\{ key: plannedSoFar\.length \|\| null, label: tr\("Holes"\), offTitle: tr\("After the first hole"\), body: <>\{gradeDoor\}\{resultBody\}<\/> \}\}/ /* #5779: the button to Probable grade over the list */);
   assert.match(p, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="plan">/);
   assert.match(p, /<MoreFold summary=\{tr\("Aim at a target…"\)\} data-fine-tune="plan-aim" open=\{aimOpen\}>/);
   assert.match(p, /setAimOpen\(true\)/, "a target handed over from Undrilled zones opens the aim fold");
@@ -107,7 +107,7 @@ test("Geology map and Outcrop structures: the layers and the sets as cards, one 
   assert.match(s, /disabled=\{busy\}[^\n]*busy \? tr\("Importing…"\) : tr\("Add map layer…"\)/);
   assert.match(s, /collars\.length \? setAdding\([^\n]*: chooseMap\(\)/, "nothing to choose from without holes: straight to the file");
   assert.match(s, /onClick=\{commitStructs\}>\{tr\("Import"\)\}/);
-  assert.match(s, /<MoreFold data-fine-tune="geomap"/);
+  assert.match(s, /<AdvancedFold data-fine-tune="geomap"/);
   assert.match(s, /\{pendingNow \? \(<>[^]*?\) : \(<>\s*\{surfaceStructures\.map/, "the check, or the sets: never two gold buttons");
   reachable(s, ["importMaps(", "readStructCsv(", "applyQmlToLayer(", "makeSubcrop(", "outlineSubcrop", "setSubDepth(", "<SourceCrsField", "<AzimuthRefPicker", "<CoveringLayers", "exportStructSet(", "changeStyleField(", "setOpenLegend(", "setTyping(", "setPendingStruct(",
     "updateSurfaceStructureSet(", "removeSurfaceStructureSet(", "removeMapLayer(", "setTypeSymbol("], "Surface mapping");
@@ -136,7 +136,7 @@ test("a pane's StepPane action is a handler, not a function that returns one (fo
 });
 
 test("the seven panes' new strings are in every language", () => {
-  const keys = [...["What kind of line?","After the first line","Which map file?","After the first layer","Where are the measurements?","Check the columns","Choose a file first.","Sets","After the first set","Polygons","After the first polygon"], "Cells scored","Occurrence cells","Posterior / known","ROC-AUC","Which area?","What counts as evidence?","Occurrences","Known occurrences? (optional)","Details","Factors","Which revenue factors?","Which benches?","Which block model and price?","Costs","What do mining and processing cost?","Where does the hole start?","Which way does it go?","Aim at a target…","After the first hole","Which model and cut-off?","Levels","How are the levels and stopes cut?","Which unit?","An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).","Covered","How near counts as covered?","Not covered","Holes counted","{drilled} drilled, {planned} planned","Notes on this run","{v} in 1 zone","{v} in {n} zones"];
+  const keys = [...["What kind of line?","After the first line","Which map file?","After the first layer","Where are the measurements?","Check the columns","Choose a file first.","Sets","After the first set","Polygons","After the first polygon"], "Cells scored","Occurrence cells","Posterior / known","ROC-AUC","Occurrences","Details","Factors","Which revenue factors?","Which benches?","Which block model and price?","Costs","What do mining and processing cost?","Where does the hole start?","Which way does it go?","Aim at a target…","After the first hole","Which model and cut-off?","Levels","How are the levels and stopes cut?","An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).","Covered","Not covered","Holes counted","{drilled} drilled, {planned} planned","Notes on this run","{v} in 1 zone","{v} in {n} zones"];
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     for (const k of keys) assert.ok(d[k], `${lang}: ${k}`);

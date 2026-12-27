@@ -37,9 +37,8 @@ test("wired: the source, its rising default, the lists and the plan hand-over wi
   assert.match(p, /key: "drilled", label: tr\("Distance to drilling \(hole traces, in plan\)"\), kind: "drilled"/);
   assert.match(p, /src\.kind === "drilled"\) \{[^\n]*\n[^\n]*\n[^\n]*\n\s*return distanceEvidence\(grid, drilledParts\(only\(traces\), /); // #3345 — and which drilling counts
   assert.match(p, /if \(src\.kind === "drilled"\) \{[^\n]*shape: "increasing", low: 0/);
-  assert.match(p, /<TopPlaces score=\{result\.fuzzy\}/);
-  assert.match(p, /<TopPlaces score=\{result\.wofe\.post\.prob\}/);
-  assert.match(p, /onPlanTo\(\{ x: c\.x, y: c\.y, z: zs\[k\]\?\.z \?\? null \}\)/); // #2326: an elevation from a grade point or the Level, else still blank
+  assert.match(p, /<TopPlaces score=\{which === "posterior" \? result\.wofe\.post\.prob : result\.fuzzy\}/); // #5779: one list, of the score chosen above it
+  assert.match(p, /onPlanTo\(r\.to\)/); assert.match(p, /to: \{ x: c\.x, y: c\.y, z: zs\[k\]\?\.z \?\? null \}/); // #2326: an elevation from a grade point or the Level, else still blank
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /<EvidenceOverlayPane solids=\{implicitSurfaces\} solidMesh=\{[^}]*\} \/\* #1567 \*\/ onClose=\{\(\) => setToolPane\(null\)\} onPlanTo=/);
   const f = readFileSync(new URL("../src/components/PlannedHoleParts.jsx", import.meta.url), "utf8");
