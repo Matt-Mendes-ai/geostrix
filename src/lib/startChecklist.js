@@ -52,6 +52,8 @@ export function crsPick(project, code) {
   const epsg = projectTargetEpsg(project);
   return !epsg ? "set" : Number(code) === Number(epsg) ? "same" : "read";
 }
+// where a terrain just read lies (#5921): on a mine grid, its tie's note; name: the CRS's, from the file's own tag
+export const groundWhere = (parsed, name) => parsed.tiedNote || (parsed.epsgTag ? crsWords(parsed.reprojectedTo || parsed.epsgTag, name) : ""); // no tag: the place picker asks (#3918)
 export function crsWords(epsg, name) {
   if (!Number.isFinite(Number(epsg)) || !epsg) return tr("No coordinate system yet: GeoStrix takes it from your first file that has one, or asks.");
   const nm = name || `EPSG:${epsg}`;

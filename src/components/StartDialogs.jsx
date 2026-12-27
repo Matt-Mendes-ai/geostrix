@@ -14,7 +14,7 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskPr
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the download lands only in the project it started in
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { startOptedOut, setStartOptOut, shouldCloseStart } from "../lib/startFlow.js"; // shouldCloseStart: #3930
-import { groundSplit, terrainSummary, crsWords, crsPick, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
+import { groundSplit, terrainSummary, crsWords, crsPick, groundWhere, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
 import { crsName } from "../lib/reproject.js";
 import { projectEpsgChooser } from "../lib/adoptCrs.js";
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
@@ -133,16 +133,15 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
     try {
       const { parseDEMFiles } = await import("../lib/raster.js");
       const tie = tieOf(project);
-      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, askUnit: askElevationUnit /* #5400 */, askMerge: askMergeHeights /* #5515 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
+      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, untiedGrid: onLocalGrid(project) && !tie /* #5921 */, askUnit: askElevationUnit /* #5400 */, askMerge: askMergeHeights /* #5515 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
       if (!parsed) return; // #5400 — the feet / metres question was dismissed
       if (terrain && !await askConfirm(tr("Replace the current terrain (\"{name}\") with \"{name2}\"? Only one terrain surface is supported at a time.", { name: terrain.name, name2: parsed.name }))) { setBusy(false); return; }
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in; after the awaited question (#3957) (the finally clears the busy state)
       addTerrain({ name: parsed.name, bbox: parsed.bbox, gridW: parsed.gridW, gridH: parsed.gridH, elevations: parsed.elevations, noDataMask: parsed.noDataMask || null, verticalEpsg: parsed.verticalEpsg });
       setGround("file");
-      const sum = terrainSummary(parsed), crsNow = parsed.reprojectedTo || parsed.epsgTag || epsg;
-      const where = parsed.epsgTag ? crsWords(crsNow, crsName(crsNow)) : ""; // #3918 — no tag: the place picker asks
+      const sum = terrainSummary(parsed), where = groundWhere(parsed, crsName(parsed.reprojectedTo || parsed.epsgTag || epsg)); // #5921
       setPicker(parsed.epsgTag ? null : { files: tifs, typed: "", error: null });
-      setNote({ text: [sum?.text, where, terrainHeightNote(parsed), rest.length ? tr("The other files go in the next step.") : ""].filter(Boolean).join(" ") });
+      setNote({ text: [sum?.text, where, terrainHeightNote(parsed), rest.length ? tr("The other files go in the next step.") : ""].filter(Boolean).join(" "), warn: !tie && !!parsed.tiedNote });
     } catch (e) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
       setNote({ text: tr("{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or fetch terrain.", { name: tifs[0].name, error: String(e?.message || e) }), warn: true });
