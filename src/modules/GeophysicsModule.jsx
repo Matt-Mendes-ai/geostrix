@@ -108,6 +108,7 @@ import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2 —
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #3939
 import InversionPanel from "../components/InversionPanel.jsx"; // TASKS.csv #321 — SimPEG
 import DcipPanel from "../components/DcipPanel.jsx"; // TASKS.csv #322 — 2D DC resistivity / IP
+import { titleAndSub } from "../components/CardPane.jsx"; // TASKS.csv #5779
 import { Ribbon, RibbonGroup, RibbonButton, TaskPaneHeader } from "../components/Ribbon.jsx"; // TASKS.csv #458
 import { Activity as RActivity } from "../components/icons.js"; // TASKS.csv #1425
 import { Gauge as RRadiation, ArrowDownToLine as RWeight } from "../components/icons.js"; // TASKS.csv #3400 — icons already in the app: a new lucide icon would add to the startup vendor chunk
@@ -3072,12 +3073,12 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             collapsed grey caption, the user could not find it at all. */}
         </>); })()}
         {geoPane === "inversion" && (<>
-        <TaskPaneHeader title="Mag / gravity inversion (SimPEG)" icon={RMagnet} tone="model" />
+        <TaskPaneHeader {...titleAndSub(tr("Mag / gravity inversion (SimPEG)"))} icon={RMagnet} tone="model" />
         <InversionPanel numInput={numInput} inPane resultSlot={resultSlot} />
 
         </>)}
         {geoPane === "dcip" && (<>
-        <TaskPaneHeader title="DC resistivity / IP line (2D, SimPEG)" icon={RZap} tone="model" />
+        <TaskPaneHeader {...titleAndSub(tr("DC resistivity / IP line (2D, SimPEG)"))} helpId="dcip" icon={RZap} tone="model" />
         <DcipPanel numInput={numInput} resultSlot={resultSlot} />
         </>)}
         {geoPane === "terrain" && (<>

@@ -17,9 +17,10 @@ import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
 import { useKeptBy, useKeptState, useKeptResult, setKept, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; setKept, useKeptResult: #5476
 import { useFarOffStations } from "./InversionFarOff.jsx"; // TASKS.csv #5600
 import { openAnomaly } from "../lib/inversionOpen.js"; // TASKS.csv #5601
-import { ChevronDown, ChevronRight, Activity, Square, Compass, Play, Gauge } from "./icons.js";
-import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 2 — the inversion as steps
-import MoreFold from "./MoreFold.jsx";
+import { ChevronDown, ChevronRight, Square, Compass, Play, Grid3x3, Box, Layers, Eye } from "./icons.js";
+import CardPane, { Chip, TabBody } from "./CardPane.jsx"; // TASKS.csv #5779 — the inversion as cards (steps: #4070 part 2)
+import { PanelFigures, PickBox, Squares, StepBox, UnitBox, splitUnit } from "./tileParts.jsx";
+import { Segmented } from "./toolParts.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import InfoButton from "./InfoButton.jsx";
@@ -57,7 +58,6 @@ import { inversionLogSources, defaultLogSource, logReadingCounts } from "../lib/
 import { inversionAreaBox, rowsInBox } from "../lib/inversionArea.js"; // TASKS.csv #4250 — the area to invert
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { stationCoverage, coverageCount } from "../lib/stationCoverage.js"; // TASKS.csv #4104 — one station count, the plan's when it has one
-import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const METHODS = {
   mag: { label: "Magnetics (TMI)", unit: "nT", confirm: "These values are the measured total field in nT (not RTP, not a derivative). Over a larger area, Remove base level > Subtract the IGRF field takes the computed IGRF-14 out first.", property: "susceptibility (SI)", contrastLabel: "Susceptibility (SI)" },
@@ -148,10 +148,21 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // steeply with depth (0.97 beside the stations, ~0.017 at 200 m, ~0.005 at 400 m on the synthetic plate
   // test). The first default, 0.02, hid 41% of the strongest recovered cells — the anomaly itself; 0.005
   // hides none of them and still drops the deep, far-edge cells the data genuinely cannot see.
-  const [plate, setPlate] = useKeptState(keptScope, "inversion.plate", { open: false, cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: "", sweep: false });
+  const [plate, setPlate] = useKeptState(keptScope, "inversion.plate", { cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: "", sweep: false });
   // TASKS.csv #760 — test a geology model against the survey: a categorical block model, a property per unit, a background
-  const [geo, setGeo] = useKeptState(keptScope, "inversion.geo", { open: false, modelId: "", props: {}, background: "" });
-  const [sfOpen, setSfOpen] = useKeptState(keptScope, "inversion.sfOpen", false); // TASKS.csv #2640 — which contacts the survey can see
+  const [geo, setGeo] = useKeptState(keptScope, "inversion.geo", { modelId: "", props: {}, background: "" });
+  // TASKS.csv #5779 — the pane's two tabs, and which forward model is on screen: grid | body | geology | contacts (#2640: which contacts the survey can see)
+  const [tab, setTab] = useKeptState(keptScope, "inversion.tab", ""), forward = (tab || (allRows.length ? "inversion" : "forward")) === "forward"; // with no survey the planned grid is the way in
+  const [subPick, setSub] = useKeptState(keptScope, "inversion.forward", ""), sub = !rows.length ? "grid" : subPick || "body";
+  // said in more than one place
+  const sizeName = tr("Size and memory");
+  const fromStations = tr("Ground from the stations' own elevations…");
+  const forwardName = tr("Forward model");
+  const paneName = tr("Mag / gravity inversion");
+  const stillChecking = tr("Still checking the survey's stations (spacing, height above the ground)…");
+  const meshAsked = useMemo(() => !(num(mesh.coreCell) > 0 && num(mesh.depth) > 0), [forward, sub]); // a forward model asks for the core cell and the depth in its card when they are empty on arrival; set already, they are under Fine-tune
+  const [planOpen, setPlanOpen] = useState(null); // the chip whose sentence is open
+  useEffect(() => { if (forward && sub === "grid" && !planned.open) setPlanned((p) => ({ ...p, open: true, ...fitPlannedSpacing(plannedExtent, p) })); }, [forward, sub, planned.open, plannedExtent]); // #2969 — opened on the default spacing, a spacing its cap accepts
   const [plan, setPlan] = useState(null);
   const [planBusy, setPlanBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -213,7 +224,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const needsHeight = method === "mag" && zMode === "sensor" && !planned.on && (lowTerrain || ownGroundShown);
   const dropGround = () => { if (runGround) { setRunGround(null); setGroundNote(null); } };
   const groundFromStations = () => {
-    if (needsHeight && !(num(sensorHeight) > 0)) { setGroundNote(tr("First enter Height above ground (Data step).")); return; }
+    if (needsHeight && !(num(sensorHeight) > 0)) { setGroundNote(tr("First enter Height above ground.")); return; }
     try {
       const sh = zMode === "ground" ? 0 : num(sensorHeight) > 0 ? num(sensorHeight) : 0;
       const t = terrainFromSurveyElevations(rows, { sensorHeight: sh });
@@ -239,7 +250,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const thinSuggestion = checksNow?.thinSuggestion ?? null; // #3803 — from the worker
   // #3803 — Invert is not offered for points the pane has just said must not be inverted: a survey of another method, or points that are not stations
   const notInvertible = !planned.on && !!(activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method));
-  const invertBlocked = checking ? tr("Still checking the survey's stations (spacing, height above the ground)…") : downhole?.isDownhole ? tr("These points are not survey stations (see above): nothing to invert.") : notInvertible ? tr("This survey's method is not one this tool inverts (see above).") : null;
+  const invertBlocked = checking ? stillChecking : downhole?.isDownhole ? tr("These points are not survey stations (see above): nothing to invert.") : notInvertible ? tr("This survey's method is not one this tool inverts (see above).") : null;
 
   // TASKS.csv #323 — the log layer that constrains this method, and its samples in model units
   // TASKS.csv #2950 — any numeric log can be it: the built-in layer, or a custom log layer (the downhole-log import's channels), chosen in 'Log'
@@ -282,7 +293,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     if (zModeEff === "drape" && !terrain) problems.push(tr("A terrain surface is needed to drape the stations on."));
     if (kind === "inversion" && !terrain) problems.push(tr("An inversion needs a terrain surface (Maps > Terrain) to know which cells are underground."));
     if (crsIssue) problems.push(crsIssue);
-    if (checking) problems.push(tr("Still checking the survey's stations (spacing, height above the ground)…")); // #3803
+    if (checking) problems.push(stillChecking); // #3803
     if (downhole?.isDownhole) problems.push(tr("Not survey stations: {pct}% sit over 10 m below the {ground} (typically {med} m): points at depth, a downhole log, an inversion model or a pseudo-section as points.", { pct: Math.round(100 * downhole.share), ground: terrain ? tr("terrain") : tr("nearest collar"), med: Math.round(downhole.medianDropM) })); // #1709
     if (method === "mag") {
       if (!(num(field.strength) > 20000 && num(field.strength) < 70000)) problems.push(tr("Enter the field strength (nT, e.g. from IGRF for the survey date)."));
@@ -360,14 +371,14 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     } else {
       request.observed = observed;
     }
-    const notes = [];
+    const notes = []; // #5779 — short: the label; full: the sentence behind it; fact: not a caution
     // TASKS.csv #1196 — the confirm box says "anomaly"; a mean of 53,959 nT says raw total field. A warning, not a block: the field may be removed by the base level
-    if (method === "mag" && observed.length) { const mean = observed.reduce((a, b) => a + b, 0) / observed.length; if (Math.abs(mean) > 10000) notes.push(baseLevel === "plane" /* #1591 — it said 'Consider the best-fit plane' with the plane chosen */ ? tr("Raw total field (mean {v} nT): the best-fit plane works like the IGRF over a small area; over a larger one, subtract the IGRF.", { v: Math.round(mean).toLocaleString() }) : tr("Raw total field (mean {v} nT): use the best-fit plane, or remove the regional first. Removing the mean leaves the regional gradient.", { v: Math.round(mean).toLocaleString() })); }
-    if (igrfSub) notes.push(tr("Subtracted the IGRF-14 total field for {date} from every reading ({lo} to {hi} nT across the stations), then the remaining mean.", { date: field.igrfPlane.date, lo: Math.round(igrfSub.lo).toLocaleString(), hi: Math.round(igrfSub.hi).toLocaleString() })); // #1591
-    if (dhMeta && (dhMeta.skipped.noTrace || dhMeta.skipped.badValue || dhMeta.skipped.beyondTrace)) notes.push(tr("Drillhole constraints: {samples} samples from {holes} hole(s); left out {noTrace} log row(s) with no collar/trace, {badValue} with no value, {beyondTrace} sample(s) beyond the surveyed hole length.", { samples: dhMeta.samples, holes: dhMeta.holes, noTrace: dhMeta.skipped.noTrace, badValue: dhMeta.skipped.badValue, beyondTrace: dhMeta.skipped.beyondTrace }));
-    if (dropped) notes.push(tr("{dropped} station(s) fell outside the terrain and were left out.", { dropped }));
-    if (topo && !topo.covers) notes.push(tr("Load a larger terrain for honest edges: it does not cover the whole mesh, so cells beyond it follow its nearest edge."));
-    if (topo && topo.spacing > cell) notes.push(tr("The terrain grid ({v} m) is coarser than the core cell ({cell} m), so ground level between terrain samples is interpolated.", { v: Math.round(topo.spacing), cell }));
+    if (method === "mag" && observed.length) { const mean = observed.reduce((a, b) => a + b, 0) / observed.length; if (Math.abs(mean) > 10000) notes.push({ short: tr("Raw total field"), full: baseLevel === "plane" /* #1591 — it said 'Consider the best-fit plane' with the plane chosen */ ? tr("Raw total field (mean {v} nT): the best-fit plane works like the IGRF over a small area; over a larger one, subtract the IGRF.", { v: Math.round(mean).toLocaleString() }) : tr("Raw total field (mean {v} nT): use the best-fit plane, or remove the regional first. Removing the mean leaves the regional gradient.", { v: Math.round(mean).toLocaleString() }) }); }
+    if (igrfSub) notes.push({ short: tr("IGRF subtracted"), full: tr("Subtracted the IGRF-14 total field for {date} from every reading ({lo} to {hi} nT across the stations), then the remaining mean.", { date: field.igrfPlane.date, lo: Math.round(igrfSub.lo).toLocaleString(), hi: Math.round(igrfSub.hi).toLocaleString() }), fact: true }); // #1591
+    if (dhMeta && (dhMeta.skipped.noTrace || dhMeta.skipped.badValue || dhMeta.skipped.beyondTrace)) notes.push({ short: tr("Log rows left out"), full: tr("Drillhole constraints: {samples} samples from {holes} hole(s); left out {noTrace} log row(s) with no collar/trace, {badValue} with no value, {beyondTrace} sample(s) beyond the surveyed hole length.", { samples: dhMeta.samples, holes: dhMeta.holes, noTrace: dhMeta.skipped.noTrace, badValue: dhMeta.skipped.badValue, beyondTrace: dhMeta.skipped.beyondTrace }) });
+    if (dropped) notes.push({ short: tr("Stations left out"), full: tr("{dropped} station(s) fell outside the terrain and were left out.", { dropped }) });
+    if (topo && !topo.covers) notes.push({ short: tr("Terrain does not cover the mesh"), full: tr("Load a larger terrain for honest edges: it does not cover the whole mesh, so cells beyond it follow its nearest edge.") });
+    if (topo && topo.spacing > cell) notes.push({ short: tr("Terrain coarser than the cells"), full: tr("The terrain grid ({v} m) is coarser than the core cell ({cell} m), so ground level between terrain samples is interpolated.", { v: Math.round(topo.spacing), cell }) });
     return { request, meta: { drillholeConstraints: dhMeta, stationsUsed: stations.length, stationsTotal: rows.length, thinnedTo: num(thin) > 0 ? num(thin) : null, dropped, convergence: decl?.convergence ?? null, gridDeclination: decl?.grid ?? null, centre: [cx, cy], topoSpacing: topo?.spacing ?? null, terrainCovers: topo?.covers ?? null }, notes, stations, observed };
   };
 
@@ -511,13 +522,14 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const geoModels = useMemo(() => categoricalModels(voxelModels), [voxelModels]);
   const geoModel = geoModels.find((m) => m.id === geo.modelId) || (geoModels.length === 1 ? geoModels[0] : null);
   const geoUnits = useMemo(() => (geoModel ? modelUnits(geoModel) : []), [geoModel]);
+  const geoOn = forward && sub === "geology";
   const geoMedians = useMemo(() => {
-    if (!geo.open || !geoModel || !method || !dhRows.length) return null;
+    if (!geoOn || !geoModel || !method || !dhRows.length) return null;
     if (method === "mag" && !SUSC_UNITS[dh.units]) return { needUnits: true };
     // gravity: the SG log as densities (background 0); magnetics: the susceptibility log converted to SI
     const r = constraintSamples({ collars, survey: drillSurvey, rows: dhRows, method, units: dh.units, background: 0, desurveyMethod, step: 5 });
     return { by: unitMedians(geoModel, r.points), samples: r.points.length };
-  }, [geo.open, geoModel, method, dhRows, dh.units, collars, drillSurvey, desurveyMethod]);
+  }, [geoOn, geoModel, method, dhRows, dh.units, collars, drillSurvey, desurveyMethod]);
 
   const runGeoForward = async () => {
     setForwardRun(true);
@@ -551,213 +563,227 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
   const lbl = { width: 104, flexShrink: 0 };
   const inp = { ...numInput, width: 78, flex: "none" };
-  const status = job?.status;
-  const prog = status?.progress || {};
+  const text = (v) => (v == null ? "" : String(v));
+  const prog = job?.status?.progress || {};
 
   // the progress, the error and a refusal: they stood under Fine-tune…, off the screen when it was open, and Invert seemed to do nothing
   const runNotes = (<>
               {running && (
-                <div style={{ marginTop: 8, padding: "7px 9px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
+                <div className="tl-card">
                   <div style={{ color: "var(--color-text)" }}>{job.meta.label}: {prog.stage === "iterating" && prog.iter ? tr("iteration {iter} of {maxIter}", { iter: prog.iter, maxIter: prog.maxIter }) : prog.message || prog.stage || "starting"}</div>
                   {prog.phi_d != null && <div style={small}>{tr("Misfit {v}× the target", { v: (prog.phi_d / prog.target).toFixed(2) })}</div>}
-                  <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={() => cancelInversionJob()}><Square size={12} />{" "}{tr("Cancel")}</button>
+                  <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={() => cancelInversionJob()}><Square size={12} />{" "}{tr("Cancel")}</button>
                 </div>
               )}
-              {job && !running && job.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)", marginTop: 6 }}>{job.error}</div>}
-              {job && !running && job.status?.state === "cancelled" && <div style={{ ...small, marginTop: 6 }}>{tr("Cancelled.")}</div>}
-              {msg && <div role={msg.ok ? "status" : "alert"} style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+              {job && !running && job.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{job.error}</div>}
+              {job && !running && job.status?.state === "cancelled" && <div style={small}>{tr("Cancelled.")}</div>}
+              {msg && forwardRun === forward && <div role={msg.ok ? "status" : "alert"} style={{ ...small, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
   </>);
-  const stepsShown = engine?.available && (rows.length > 0 || surveyRowsAll.length > 0);
-  return (
-    <>
-      {!inPane && (<>
-      {/* TASKS.csv #457 — a real, visibly clickable header card (was a grey uppercase caption that did not
-          read as a control, and the user did not find the feature). */}
-      <div style={{ marginTop: 18, marginBottom: 6, display: "flex", alignItems: "flex-start", gap: 6, padding: "8px 10px", border: `1px solid ${open ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 6, background: open ? "var(--color-selected-bg)" : "var(--color-bg-subtle)" }}>
-        <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setOpen((v) => !v)} aria-expanded={open} style={{ display: "flex", alignItems: "flex-start", gap: 6, cursor: "pointer", flex: 1, minWidth: 0 }}>
-          <span style={{ marginTop: 2, display: "flex" }}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
-          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: "var(--font-size-base)", fontWeight: 600, color: "var(--color-text)" }}>{tr("Mag / gravity inversion (SimPEG)")}</span>
-            <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Invert a survey to a 3D model, or test a body against it")}</span>
-          </span>
-        </span>
-        <InfoButton title={tr("Magnetics / gravity modelling")} width={420} text={tr("Uses SimPEG in the Python engine on Point survey data. Test a body: compare a dipping plate's response with the data. Invert: one smooth model of many that fit; bodies look blurred, deeper, weaker. Remanence breaks susceptibility inversions.")} />
+  const stepsShown = !!engine?.available && (rows.length > 0 || surveyRowsAll.length > 0);
+  const counts = useMemo(() => inversionSurveyCounts(allRows, geophysSurveys), [allRows, geophysSurveys]); // #2403 — counted per survey: only a magnetic or gravity survey can be inverted, and surveys are never mixed
+
+  // what an inversion still needs (TASKS.csv #1429: the terrain was found missing only after Estimate); with nothing missing the Survey card says it
+  const needs = engine?.available && (!allRows.length || !counts.usable.length || !terrain) && (
+    <div className="tl-card" aria-label={tr("What an inversion needs")}>
+      <div>{!allRows.length ? "○ " + tr("Survey: none yet (Geophysics › Point survey: x, y, z and the value per station).")
+        : counts.n === 1 && !counts.skipped.length ? "✓ " + tr("Survey: {n} reading(s) loaded.", { n: counts.total.toLocaleString() })
+        : !counts.usable.length ? "○ " + tr("{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.", { k: counts.n })
+        : "✓ " + tr("{k} survey(s) loaded; {u} can be inverted (magnetic or gravity): {list}.", { k: counts.n, u: counts.usable.length, list: counts.usable.slice(0, 3).map((x) => `${x.key} (${x.count.toLocaleString()})`).join(", ") + (counts.usable.length > 3 ? "…" : "") })}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <span>{terrain ? "✓ " + tr("Terrain: {name}.", { name: terrain.name || tr("loaded") }) : "○ " + tr("Terrain: none yet.")}</span>
+        {!terrain && <button className="gs-btn gs-btn--sm" type="button" onClick={() => { goToModule("maps"); requestModuleAction("maps-terrain"); }}>{tr("Go to Maps › Terrain")}</button>}
       </div>
+    </div>
+  );
+  const noSurvey = engine?.available && !allRows.length && !planned.on && !forward && <div className="tl-card" style={small}>{/* TASKS.csv #1710 — what the pane can do, not one line pointing elsewhere */}
+    <div>{tr("No survey loaded. With a magnetic or gravity survey (Geophysics › Point survey) you can:")}</div>
+    <ul style={{ margin: "0 0 0 16px", padding: 0 }}>
+      <li>{tr("invert it into a susceptibility or density model;")}</li>
+      <li>{tr("constrain that inversion with the {ms} mag-susc and {sg} SG log readings in the drillholes;", { ms: logCounts.ms.toLocaleString(), sg: logCounts.sg.toLocaleString() })}</li>
+      <li>{tr("test a body or a geology block model against it.")}</li>
+    </ul>
+    <div>{tr("To design a survey, open Forward model > Grid: a block model or plate predicts its anomaly.")}</div>
+  </div>;
+
+  // ---- Survey ----
+  const thinned = num(thin) > 0 && rows.length ? thinStationIndices(xs, ys, num(thin)).length : null;
+  const stationsLine = tr("{rows} survey stations loaded{v}. SimPEG {simpeg}.", { rows: rows.length.toLocaleString(), v: spacing ? tr(", median spacing {spacing} m", { spacing: spacing.toFixed(spacing < 10 ? 1 : 0) }) + (coreHint?.lineSpacing ? tr(" along lines {l} m apart", { l: Math.round(coreHint.lineSpacing) }) : "") : checking ? tr(" (checking the stations…)") : "", simpeg: engine?.simpeg });
+  const surveyName = planned.on ? tr("Planned grid") : activeSurvey;
+  const showHeight = zMode === "drape" || zMode === "ground" || needsHeight;
+  const heights = [["", tr("— choose one —")], ["sensor", tr("z column is the sensor elevation")], ["ground", tr("z column is the ground; add the sensor height")], ["drape", tr("Sensor is a fixed height above terrain")]];
+  const heightShort = { sensor: tr("z is the sensor"), ground: tr("z is the ground"), drape: tr("above the terrain") }[zMode];
+  const groundIs = ownGroundShown ? "stations" : projectTerrain ? "project" : "";
+  const surveyCard = (<>
+    {/* TASKS.csv #364 — one survey per model; imported surveys are never mixed. */}
+    {surveys.length > 1 && <PickBox label={tr("Survey to model ({surveys} imported — they are never mixed)", { surveys: surveys.length })} value={survey} onChange={(v) => { setSurvey(v); setPlan(null); }}
+      options={[["", tr("— choose one —")], ...surveys.map((sv) => [sv, tr("{sv} ({n} stations)", { sv, n: allRows.filter((r) => (r._src || tr("(unnamed import)")) === sv).length.toLocaleString() })])]} />}
+    {stepsShown && <><Segmented label={null} name={tr("Survey type")} fill options={Object.entries(METHODS).map(([k, m]) => [k, tr(m.label)])} value={method} onChange={(k) => { setMethod(k); setConfirmed(false); setPlan(null); }} />
+    {methodClash && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("\"{survey}\" is labelled {label}: invert it as {label}, or change its label under Point survey first.", { survey: activeSurvey, label: tr(SURVEY_METHODS[labelled]?.label || labelled) })}</div>}
+    {M && <label className="cp-tick" title={tr(M.confirm)}><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /><span>{method === "mag" ? tr("These values are the measured total field in nT (not RTP, not a derivative).") : tr(M.confirm)}</span></label>}
+    <div className="tl-two">
+      {!planned.on && surveyRowsAll.length > 0 && <PickBox label={tr("Area")} value={area.mode} onChange={(v) => setArea((p) => ({ ...p, mode: v }))} /* TASKS.csv #4250 — the area to invert */
+        options={[["all", tr("Whole survey")], ...((collars || []).length || area.mode === "holes" ? [["holes", tr("Holes + margin")]] : []), ["typed", tr("Typed corners")]]} />}
+      <UnitBox label={`${tr("Thin to one per")} (m)`} min={0} title={tr("One station per cell of this size: each costs a matrix row. Empty: every station.")} value={thin} onChange={(v) => setThin(text(v))} />
+    </div>
+    {!planned.on && area.mode === "holes" && <UnitBox label={`${tr("Margin")} (m)`} min={0} value={area.pad} onChange={(v) => setArea((p) => ({ ...p, pad: text(v) }))} />}
+    {!planned.on && area.mode === "typed" && <div className="tl-two">{[["xmin", tr("East from")], ["xmax", tr("East to")], ["ymin", tr("North from")], ["ymax", tr("North to")]].map(([k, t]) => <UnitBox key={k} label={t} value={area[k]} onChange={(v) => setArea((p) => ({ ...p, [k]: text(v) }))} />)}</div>}
+    {!planned.on && areaBox && <div className="cp-note" style={{ color: areaBox.error || !rows.length ? "var(--color-warn-text)" : undefined }}>{areaBox.error ? (areaBox.error === "no collars" ? tr("No drillholes: whole survey used.") : tr("Incomplete corners: whole survey used.")) : tr("{n} of {total} stations in the area.", { n: rows.length.toLocaleString(), total: surveyRowsAll.length.toLocaleString() })}</div>}
+    {thinSuggestion && !(num(thin) >= thinSuggestion.spacing) && (
+      <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} type="button" onClick={() => setThin(String(thinSuggestion.spacing))}
+        title={tr("{rows} stations is over the {MAX_STATIONS} an inversion takes", { rows: rows.length.toLocaleString(), MAX_STATIONS: MAX_STATIONS.toLocaleString() })}>{tr("Thin to {spacing} m", { spacing: thinSuggestion.spacing })}</button>
+    )}
+    {far.note}{/* #5600 */}
+    {checking && <div className="cp-note" role="status">{stillChecking}</div>}
+    {downhole?.isDownhole && <div className="cp-warn">{tr("Not survey stations: {pct}% sit over 10 m below the {ground} (typically {med} m): points at depth, a downhole log, an inversion model or a pseudo-section as points.", { pct: Math.round(100 * downhole.share), ground: terrain ? tr("terrain") : tr("nearest collar"), med: Math.round(downhole.medianDropM) })}</div>}{/* #1709 */}
+    <div className={showHeight ? "tl-two cp-wide" : undefined}>
+      <PickBox label={tr("Station heights")} name={tr("What the station z values are")} value={zMode} short={heightShort} options={heights} onChange={(v) => { setZMode(v); if (v !== "drape") dropGround(); }}
+        title={zMode === "ground" ? tr("A ground survey: the z column is the ground at each station (GPS or surveyed), and the sensor sits a set height above it.") : undefined} />{/* #1969 */}
+      {showHeight && <UnitBox label={`${tr("Above ground")} (m)`} aria-label={`${tr("Height above ground")} (m)`} title={tr("Height above ground")} min={0} value={sensorHeight} onChange={(v) => { setSensorHeight(text(v)); if (zMode === "sensor") dropGround(); }} />}
+    </div>
+    <div className="tl-two">
+      <PickBox label={tr("Ground")} value={groundIs} short={groundIs === "stations" ? tr("From stations") : undefined} title={covered?.outside === 0 ? tr("The terrain covers every station.") : undefined}
+        onChange={(v) => { if (v === "stations") groundFromStations(); else { setRunGround(null); setGroundNote(null); } }}
+        options={[...(projectTerrain ? [["project", projectTerrain.name || tr("loaded")]] : [["", tr("None yet")]]), ...(lowTerrain || ownGroundShown ? [["stations", fromStations]] : [])]} />
+      {/* TASKS.csv #369 — GPS heights are usually ellipsoidal; SRTM/most DEMs are geoid (EGM96) based. */}
+      {(zMode === "sensor" || zMode === "ground") && <PickBox label={tr("z datum")} name={tr("Vertical datum of the station z values")} value={zDatum} onChange={setZDatum} short={zDatum === "same" ? tr("As the terrain") : undefined} title={tr("SRTM and most DEMs give heights above the geoid (EGM96); raw GPS heights are above the ellipsoid, 15-20 m different in northwest BC.")}
+        options={[["same", tr("Same as the terrain")], ["ellipsoidal", tr("GPS ellipsoidal")], ["unknown", tr("Not known")]]} />}
+    </div>
+    {(zMode === "sensor" || zMode === "ground") && zDatum !== "same" && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.")}</div>}
+    {rows.length > 0 && (!terrain // TASKS.csv #1589
+      ? <div className="cp-warn">{tr("No terrain yet: an inversion needs one to know which cells are underground.")}</div>
+      : covered?.outside > 0 && <div className={covered.outside > 0.1 * covered.total ? "cp-warn" : "cp-note"}>{tr("{n} of {total} stations are outside the terrain and would be left out.", { n: covered.outside.toLocaleString(), total: covered.total.toLocaleString() }) /* #2247; #4104: 'every' only when none is outside, and the plan's own count */}</div>)}
+    {rows.length > 0 && lowTerrain && !ownGroundShown && <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={groundFromStations}>{fromStations}</button>}
+    {(groundNote || ownGroundShown) && <div className="cp-note">{groundNote}{" "}{ownGroundShown && <button data-btn-own="" className="sp-link" type="button" onClick={groundToProject}>{tr("Make it the project's terrain…")}</button>}</div>}{/* #2638 */}
+    </>}
+  </>);
+
+  // ---- Earth's field ----
+  const fieldCard = (<>
+    <div className="tl-two">
+      <label className="tl-field"><span>{tr("Survey date")}</span><div className="tl-box" dir="ltr"><input type="date" aria-label={tr("Survey date")} value={field.date} onChange={(e) => { const date = e.target.value; setIgrfMsg(null); setField((p) => ({ ...p, date, ...(String(p.source || "").startsWith("IGRF") && !String(p.source).startsWith(`IGRF-14 for ${date} `) ? { source: "" } : {}) })); /* #2563 — an IGRF source for another date is dropped */ }} /></div></label>
+      {[["strength", tr("Strength (nT)")], ["inclination", tr("Inclination (°)")], ["declination", tr("Declination (° true)")]].map(([k, l]) => <UnitBox key={k} label={l} value={field[k]} onChange={(v) => setField((p) => ({ ...p, [k]: text(v), source: "entered by user" }))} />)}
+    </div>
+    <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={computeIgrf} disabled={!field.date || !rows.length || crsUnset} title={tr("Fill the three values from the IGRF-14 model for the survey date at the survey centre. Your survey report's values take precedence.")}>
+      <Compass size={14} />{" "}{tr("Compute from IGRF-14 for the survey date")}</button>
+    {crsUnset && <div className="cp-warn">{tr("IGRF needs the survey's real location: set the project CRS in the status bar first.")}</div>}{/* #2238 */}
+    {field.source && <div className="cp-note">{tr("Source: {source}", { source: field.source })}</div>}
+    {igrfMsg && <div role={igrfMsg.ok ? "status" : "alert"} className="cp-note" style={{ color: igrfMsg.ok ? undefined : "var(--color-danger-fg)" }}>{igrfMsg.text}</div>}{/* #2563 */}
+  </>);
+  const fieldSum = <bdi dir="ltr">{[field.date, field.strength && `${Number(field.strength).toLocaleString()} nT`, field.inclination && `${field.inclination}°`, field.declination && `${field.declination}°`].filter(Boolean).join(" · ")}</bdi>;
+
+  // ---- Fit, with the size of the run ----
+  const meshBoxes = (
+    <div className="tl-two">
+      <StepBox allowEmpty min={1} label={`${tr("Core cell")} (m)`} title={tr("Cell size in the core of the model. Around half the station spacing is usual; smaller cells cost memory (data x cells).")} value={mesh.coreCell} onChange={(v) => setMesh((p) => ({ ...p, coreCell: text(v) }))} />
+      <StepBox allowEmpty min={1} label={`${tr("Model depth")} (m)`} title={tr("How deep below the stations the model extends. Potential-field data lose resolution quickly with depth.")} value={mesh.depth} onChange={(v) => setMesh((p) => ({ ...p, depth: text(v) }))} />
+    </div>
+  );
+  const cellHint = coreHint && !mesh.coreCell && (<div className="cp-note">
+    {coreHint.lineSpacing && <>{tr("Readings {s} m apart on lines {l} m apart: the core cell follows the lines ({c} m, a quarter of their spacing) and readings are thinned to it.", { s: spacing.toFixed(spacing < 10 ? 1 : 0), l: Math.round(coreHint.lineSpacing), c: coreHint.cell })}{" "}</>}{/* #1590 */}
+    <button data-btn-own="" className="sp-link" type="button" onClick={() => { setMesh((p) => ({ ...p, coreCell: String(coreHint.cell) })); if (coreHint.lineSpacing && !(num(thin) > 0)) setThin(String(coreHint.cell)); }}>{coreHint.lineSpacing ? tr("≈ quarter line spacing") : tr("≈ half spacing")}</button>
+  </div>);
+  const fitCard = (<>
+    <div className="tl-two" title={tr("How far you trust each reading: too small chases noise, too large smooths real bodies away.")}>
+      <UnitBox label={`${tr("Uncertainty floor")} (${M?.unit || ""})`} min={0} value={unc.floor} onChange={(v) => setUnc((p) => ({ ...p, floor: text(v) }))} />
+      <UnitBox label={`${tr("+ percent")} (%)`} aria-label={`${tr("+ percent of value")} (%)`} title={tr("+ percent of value")} min={0} value={unc.percent} onChange={(v) => setUnc((p) => ({ ...p, percent: text(v) }))} />
+    </div>
+    {/* TASKS.csv #775 — what SimPEG's own tutorials use, as a hint only; #4253 (8): it fills the box when asked, as the core cell's does */}
+    {floorHint ? <div className="cp-note">{tr("2% of the largest anomaly: {v} {unit}.", { v: short(floorHint), unit: M.unit })}{!unc.floor && <>{" "}<button data-btn-own="" className="sp-link" type="button" onClick={() => setUnc((p) => ({ ...p, floor: String(+short(floorHint)) }))}>{tr("Use it")}</button></>}</div> : null}
+    {meshBoxes}{cellHint}
+  </>);
+  const fitSum = <bdi dir="ltr">{[unc.floor && `±${unc.floor} ${M?.unit || ""}${num(unc.percent) > 0 ? ` + ${unc.percent} %` : ""}`, mesh.coreCell && `${mesh.coreCell} m`, mesh.depth && `${mesh.depth} m`].filter(Boolean).join(" · ")}</bdi>;
+  // the estimate in chips; the whole of it, or a caution's own sentence, one click away
+  const chip = (key, label, title, warn, own = key) => <Chip key={own} warn={warn} title={title} open={planOpen === key} onClick={() => setPlanOpen(planOpen === key ? null : key)}>{label}</Chip>;
+  const planText = plan && (<div>
+    {tr("{nData} stations × {v}{nActiveEst} underground cells", { nData: plan.nData.toLocaleString(), v: plan.octree ? "" : "≈ ", nActiveEst: plan.nActiveEst.toLocaleString() })}{" "}
+    {plan.octree
+      ? <>{tr("(adaptive mesh, cells {v} m; a uniform mesh would need ≈ {tensorActiveEst} — {v2}× more memory).", { v: plan.octree.cellSizes.map((h) => `${h}`).join(" / "), tensorActiveEst: plan.octree.tensorActiveEst.toLocaleString(), v2: (plan.octree.tensorActiveEst / Math.max(1, plan.nActiveEst)).toFixed(1) })}{" "}</>
+      : <>{tr("({meshShape} mesh).", { meshShape: plan.meshShape.join(" × ") })}{" "}</>}
+    {plan.kind === "inversion"
+      ? <>{tr("Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration." /* #5862 */, { v: formatBytes(plan.sensitivityBytes), v2: formatBytes(plan.ramCapBytes), v3: formatBytes(plan.peakRamEstimateBytes), v4: Math.max(1, Math.round(plan.buildSecondsEstimate)) })}</>
+      : <>{tr("Forward only — no matrix is stored.")}</>}
+    {plan.clearance && <div style={{ marginTop: 3 }}>{tr("Sensor clearance above the terrain: median {median} m, 5th percentile {p5} m, lowest {min} m ({n} stations). A steady offset from the survey height means different vertical datums.", { median: plan.clearance.median.toFixed(1), p5: plan.clearance.p5.toFixed(1), min: plan.clearance.min.toFixed(1), n: plan.clearance.n.toLocaleString() })}</div>}
+  </div>);
+  const planShown = plan && (plan.kind === "forward") === forward;
+  const cautions = planShown ? (plan.notes || []).map((n) => chip(n.short, n.short, n.full, !n.fact)) : [];
+  const said = planShown && planOpen && (planOpen === "plan" ? planText : (plan.notes || []).find((n) => n.short === planOpen)?.full);
+  const sizeCard = (<>
+    <div className="tl-line"><b style={{ maxWidth: "none", textAlign: "start" }}>{sizeName}</b>
+      {!forward && <button data-btn-own="" className="sp-link" type="button" title={tr("Estimate size and memory")} onClick={() => doPlan("inversion")} disabled={planBusy || running || methodClash}>{planBusy ? tr("Estimating…") : planShown ? tr("Estimate again") : tr("Estimate")}</button>}</div>
+    {planShown && <div className="cp-chips" aria-live="polite">
+      {chip("plan", tr("{n} cells", { n: plan.nActiveEst.toLocaleString() }), sizeName)}
+      {plan.kind === "inversion" && <><Chip>{formatBytes(plan.peakRamEstimateBytes)}</Chip><Chip>{tr("≈ {s} s + iterations", { s: Math.max(1, Math.round(plan.buildSecondsEstimate)) })}</Chip></>}
+      {plan.clearance && !(plan.clearance.min > 0) && chip("plan", tr("clearance {m} m", { m: plan.clearance.median.toFixed(1) }), tr("Sensor clearance above the terrain"), true, "clearance")}{/* the figure is in the whole text; a chip when a sensor sits in the ground */}
+      {plan.ok && <Chip>{tr("OK to run")}</Chip>}
+      {cautions}
+    </div>}
+    {said && <div className="cp-note" role="status">{said}</div>}
+  </>);
+
+  // ---- Forward model: a planned grid, a body, a geology model, which contacts the survey can see ----
+  const plateField = (k, label, name = label) => (
+    // TASKS.csv #4136 — a <label>: its visible text names the input (they had no accessible name, and were typed into by position)
+    <label key={k} className="tl-field" data-plate-field={k} title={name}><span>{splitUnit(label)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: text(v) }))} />{splitUnit(label)[1] && <i>{splitUnit(label)[1]}</i>}</div></label>);
+  const gridForm = (<>{/* TASKS.csv #1710 — the planned grid the forward models can run on instead of a survey */}
+    <label className="cp-tick"><input type="checkbox" checked={!!planned.on} onChange={(e) => { const on = e.target.checked; setPlanned((p) => ({ ...p, on })); setPlan(null); }} /><span>{tr("Use a planned station grid instead of a survey")}</span></label>
+    <div className="cp-note">{tr("The body or geology model is forward-modelled at these stations, {h} m above the ground{v}. Blank extent: the collars' box, padded.", { h: planned.height, v: terrain ? tr(" (the terrain)") : tr(" (the collars' mean elevation; load a terrain for real ground)") })}</div>
+    <div className="tl-two">
+      {[["xmin", tr("E from")], ["xmax", tr("E to")], ["ymin", tr("N from")], ["ymax", tr("N to")]].map(([k, l]) => <UnitBox key={k} label={l} value={planned[k]} placeholder={plannedExtent ? String(plannedExtent[k]) : ""} onChange={(v) => setPlanned((p) => ({ ...p, [k]: text(v) }))} />)}
+      <UnitBox label={tr("Line spacing (m)")} min={1} value={planned.line} onChange={(v) => setPlanned((p) => ({ ...p, line: text(v) }))} />
+      <UnitBox label={tr("Station spacing (m)")} min={1} value={planned.station} onChange={(v) => setPlanned((p) => ({ ...p, station: text(v) }))} />
+      <PickBox label={tr("Lines")} name={tr("Line direction")} value={planned.dir} onChange={(v) => setPlanned((p) => ({ ...p, dir: v }))} options={[["NS", tr("north–south")], ["EW", tr("east–west")]]} />
+      <UnitBox label={tr("Sensor height (m)")} min={0} value={planned.height} onChange={(v) => setPlanned((p) => ({ ...p, height: text(v) }))} />
+    </div>
+    <div className="cp-note">{plannedGrid.stats ? tr("{n} stations on {lines} line(s) ({dir}), {per} per line{v}.", { n: plannedGrid.stats.n.toLocaleString(), lines: plannedGrid.stats.lines, dir: plannedGrid.stats.dir === "NS" ? tr("north–south") : tr("east–west"), per: plannedGrid.stats.perLine, v: plannedGrid.stats.capped ? tr(" — capped at {cap}; widen the spacings", { cap: (20000).toLocaleString() }) : "" }) : tr("Two collars, or a typed extent, are needed to lay out a grid.")}</div>
+  </>);
+  const bodyForm = (<>
+    <div className="cp-note" title={tr("Uses the survey, the Earth's field and the mesh settings; no uncertainty or inversion.")}>{method === "grav" ? tr("A plate with a density contrast.") : tr("A plate with a susceptibility contrast.")}</div>
+    <div className="cp-three cp-three--even">
+      {plateField("cx", tr("Easting"), tr("Centre easting"))}{plateField("cy", tr("Northing"), tr("Centre northing"))}{plateField("cz", `${tr("Elevation")} (m)`, tr("Centre elevation"))}
+      {plateField("dipDirection", tr("Dip direction (°)"))}{plateField("dip", tr("Dip (°)"))}{plateField("thickness", tr("Thickness (m)"))}
+      {plateField("strikeLength", tr("Strike length (m)"))}{plateField("dipExtent", tr("Down-dip (m)"), tr("Down-dip extent (m)"))}{plateField("contrast", `${tr("Contrast")} (${method === "grav" ? "g/cc" : "SI"})`, M ? tr(M.contrastLabel) : tr("Contrast"))}
+    </div>
+    {(surfaceStructures || []).length > 0 && <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={nearestOrientation}>{tr("Use nearest outcrop measurements for dip")}</button>}
+    <label className="cp-tick" title={tr("Runs the same plate at dips 10°-90° and shows the misfit for each. A flat curve means these data cannot tell the dip.")}><input type="checkbox" checked={plate.sweep} onChange={(e) => setPlate((p) => ({ ...p, sweep: e.target.checked }))} /><span>{tr("Dip sweep (10°–90°)")}</span></label>
+    {meshAsked && <>{meshBoxes}{cellHint}</>}
+  </>);
+  const geoForm = (<>{/* TASKS.csv #760 — test a geology model against the survey */}
+    <div className="cp-note" title={tr("Uses the survey, the Earth's field and the mesh settings; no uncertainty or inversion.")}>{tr("Gives each block-model unit a {v} and computes its {v2} response at these stations, to compare with the data.", { v: method === "grav" ? tr("density") : tr("susceptibility"), v2: M ? M.unit : "" })}</div>
+    {!M ? <div className="cp-note">{tr("Choose magnetics or gravity first.")}</div> : !geoModels.length ? (
+      <div className="cp-note">{tr("No block model has unit cells yet. In 3D Modelling, run a geology model and use Add as block model.")}</div>
+    ) : (<>
+      <PickBox label={tr("Model")} name={tr("Geology block model")} value={geoModel?.id || ""} onChange={(v) => setGeo((g) => ({ ...g, modelId: v, props: {} }))} options={[...(geoModels.length > 1 || !geoModel ? [["", tr("Choose…")]] : []), ...geoModels.map((m) => [m.id, m.name])]} />
+      {geoModel && (<>
+        <div className="tl-two">
+          {geoUnits.map((u) => { const h = geoMedians?.by?.[u.value]; return (
+            <label key={u.value} className="tl-field" title={tr("{cells} cells", { cells: u.cells.toLocaleString() })}><span>{u.label}{h && <em> {tr("logs: {v} ({n})", { v: +h.median.toPrecision(3), n: h.n })}</em>}</span>
+              <div className="tl-box" dir="ltr"><NumberInput allowEmpty value={geo.props[u.value] ?? ""} onChange={(v) => setGeo((g) => ({ ...g, props: { ...g.props, [u.value]: text(v) } }))} aria-label={`${u.label} ${method === "grav" ? tr("density (g/cm³)") : tr("susceptibility (SI)")}`} /><i>{method === "grav" ? "g/cm³" : "SI"}</i></div></label>); })}
+          <label className="tl-field"><span>{tr("Background")}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={geo.background} onChange={(v) => setGeo((g) => ({ ...g, background: text(v) }))} aria-label={tr("Background value")} /><i>{method === "grav" ? "g/cm³" : "SI"}</i></div></label>
+        </div>
+        <div className="cp-note">{method === "grav"
+          ? tr("Densities in g/cm³; background: rock around the model, often the Bouguer density. Sediments 1.9–2.4, felsic 2.5–2.7, mafic 2.8–3.0, massive sulphide 3.5–4.5.")
+          : tr("Susceptibilities in SI; the background is the rock around the model. Typical: sediments under 0.001, felsic 0.001–0.01, mafic 0.01–0.1. Remanence is not modelled.")}</div>
+        {geoMedians?.needUnits && <div className="cp-note">{tr("A susceptibility log is loaded: choose its units under the drillhole constraints in the inversion settings to see each unit's median here.")}</div>}
+        {geoMedians?.by && Object.keys(geoMedians.by).length > 0 && (
+          <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={() => setGeo((g) => ({ ...g, props: { ...g.props, ...Object.fromEntries(Object.entries(geoMedians.by).map(([k, v]) => [k, String(+v.median.toPrecision(3))])) } }))} title={tr("Fills each unit that has log samples with their median; a median of a few samples is weak. Units without samples stay as entered.")}>{tr("Use the log medians")}</button>
+        )}
+        {meshAsked && <>{meshBoxes}{cellHint}</>}
       </>)}
-      {/* TASKS.csv #4070 part 2 (side 2, Matt's layout C) — the survey's inversion as steps: 1 Data (the survey, its field, its heights), 2 Field (magnetics:
-          the inducing field), 3 Fit (uncertainty, cell, depth, the estimate) -> Invert, the one gold primary; 4 Result in numbers, the maps in the result area.
-          The mesh, base level, magnetization, model style, drillhole constraints and the advanced settings are in Fine-tune; the forward models in their own fold. */}
-      {open && (
-        <div style={{ fontSize: "var(--font-size-sm)" }}>
-          {engine === null && <div style={small}>{tr("Starting the Python engine…")}</div>}
-          {engine && !engine.ok && <div style={small}>{tr("The Python engine could not start: click \"Py\" in the status bar.")}</div>}
-          {engine && engine.ok && !engine.available && <div style={small}>{tr("This Python engine has no SimPEG: update GeoStrix.")}</div>}
-          {/* TASKS.csv #1429 (review #1352, Silvertip) — what an inversion needs, up front: the terrain was found missing only after Estimate */}
-          {engine?.available && (
-            <div aria-label={tr("What an inversion needs")} style={{ ...small, border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 7px", marginBottom: 6, display: "flex", flexDirection: "column", gap: 3 }}>
-              <div>{(() => { // #2403 — counted per survey: only a magnetic or gravity survey can be inverted, and surveys are never mixed
-                if (!allRows.length) return "○ " + tr("Survey: none yet (Geophysics › Point survey: x, y, z and the value per station).");
-                const c = inversionSurveyCounts(allRows, geophysSurveys);
-                if (c.n === 1 && !c.skipped.length) return "✓ " + tr("Survey: {n} reading(s) loaded.", { n: c.total.toLocaleString() });
-                if (!c.usable.length) return "○ " + tr("{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.", { k: c.n });
-                return "✓ " + tr("{k} survey(s) loaded; {u} can be inverted (magnetic or gravity): {list}.", { k: c.n, u: c.usable.length, list: c.usable.slice(0, 3).map((x) => `${x.key} (${x.count.toLocaleString()})`).join(", ") + (c.usable.length > 3 ? "…" : "") });
-              })()}</div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <span>{terrain ? "✓ " + tr("Terrain: {name}.", { name: terrain.name || tr("loaded") }) : "○ " + tr("Terrain: none yet.")}</span>
-                {!terrain && <button className="gs-btn gs-btn--sm" type="button" onClick={() => { goToModule("maps"); requestModuleAction("maps-terrain"); }}>{tr("Go to Maps › Terrain")}</button>}
-              </div>
-            </div>
-          )}
-          {engine?.available && !allRows.length && !planned.on && <div style={small}>{/* TASKS.csv #1710 — what the pane can do, not one line pointing elsewhere */}
-            <div>{tr("No survey loaded. With a magnetic or gravity survey (Geophysics › Point survey) you can:")}</div>
-            <ul style={{ margin: "4px 0 4px 16px", padding: 0 }}>
-              <li>{tr("invert it into a susceptibility or density model;")}</li>
-              <li>{tr("constrain that inversion with the {ms} mag-susc and {sg} SG log readings in the drillholes;", { ms: logCounts.ms.toLocaleString(), sg: logCounts.sg.toLocaleString() })}</li>
-              <li>{tr("test a body or a geology block model against it.")}</li>
-            </ul>
-            <div>{tr("To design a survey, tick \"Forward model on a planned grid\": a block model or plate predicts its anomaly.")}</div>
-          </div>}
-          {/* TASKS.csv #364 — one survey per model; imported surveys are never mixed. */}
-          {engine?.available && surveys.length > 1 && (
-            <label style={{ ...small, display: "flex", flexDirection: "column", gap: 4, marginBottom: 8 }}>{tr("Survey to model ({surveys} imported — they are never mixed)", { surveys: surveys.length })}<select value={survey} onChange={(e) => { setSurvey(e.target.value); setPlan(null); }} style={{ ...numInput, width: "100%" }}>
-                <option value="">{tr("— choose one —")}</option>
-                {surveys.map((sv) => <option key={sv} value={sv}>{tr("{sv} ({n} stations)", { sv, n: allRows.filter((r) => (r._src || tr("(unnamed import)")) === sv).length.toLocaleString() })}</option>)}
-              </select>
-            </label>
-          )}
-          {/* TASKS.csv #1151 — a derivative, a filtered product or another method is not the field this tool inverts */}
-          {engine?.available && activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method) && (
-            <div style={{ ...small, color: "var(--color-warn-text)", marginBottom: 8 }}>{tr("\"{survey}\" is labelled {label}. Only measured total magnetic field and Bouguer gravity are inverted: never a derivative, a filtered product or another method.", { survey: activeSurvey, label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method].label) })}</div>
-          )}
-          {stepsShown && (() => {
-            const fitOf = lastResult && lastResult.result.kind !== "forward" ? fitVerdict(lastResult.result) : null;
-            return (
-            <StepPane id="inversion" label={tr("Mag / gravity inversion")}
-              steps={[
-                { key: "data", label: tr("Data"), question: tr("What was measured?"), body: (<>
-              {!planned.on && surveyRowsAll.length > 0 && (<>{/* TASKS.csv #4250 — the area to invert */}
-                <div style={row}>
-                  <span style={lbl}>{tr("Area")}</span>
-                  <select value={area.mode} onChange={(e) => setArea((p) => ({ ...p, mode: e.target.value }))} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" }} aria-label={tr("Area")}>
-                    <option value="all">{tr("Whole survey")}</option>
-                    <option value="holes" disabled={!(collars || []).length}>{tr("Holes + margin")}</option>
-                    <option value="typed">{tr("Typed corners")}</option>
-                  </select>
-                </div>
-                {area.mode === "holes" && <div style={row}><span style={lbl}>{tr("Margin")}</span><NumberInput allowEmpty min={0} value={area.pad} onChange={(v) => setArea((p) => ({ ...p, pad: v == null ? "" : String(v) }))} style={inp} aria-label={tr("Margin")} /> m</div>}
-                {area.mode === "typed" && <div style={{ ...row, flexWrap: "wrap" }}>{[["xmin", tr("East from")], ["ymin", tr("North from")], ["xmax", tr("East to")], ["ymax", tr("North to")]].map(([k, t]) => <label key={k} style={{ ...small, display: "flex", alignItems: "center", gap: 4 }}>{t}<NumberInput allowEmpty value={area[k]} onChange={(v) => setArea((p) => ({ ...p, [k]: v == null ? "" : String(v) }))} style={{ ...inp, width: 84 }} /></label>)}</div>}
-                {areaBox && <div style={{ ...small, color: areaBox.error || !rows.length ? "var(--color-warn-text)" : undefined }}>{areaBox.error ? (areaBox.error === "no collars" ? tr("No drillholes: whole survey used.") : tr("Incomplete corners: whole survey used.")) : tr("{n} of {total} stations in the area.", { n: rows.length.toLocaleString(), total: surveyRowsAll.length.toLocaleString() })}</div>}
-              </>)}
-              {far.note}{/* #5600 */}
-              <div style={small}>{tr("{rows} survey stations loaded{v}. SimPEG {simpeg}.", { rows: rows.length.toLocaleString(), v: spacing ? tr(", median spacing {spacing} m", { spacing: spacing.toFixed(spacing < 10 ? 1 : 0) }) + (coreHint?.lineSpacing ? tr(" along lines {l} m apart", { l: Math.round(coreHint.lineSpacing) }) : "") : checking ? tr(" (checking the stations…)") : "", simpeg: engine.simpeg })}</div>
-              {downhole?.isDownhole && <div style={{ ...small, color: "var(--color-warn-text)", marginBottom: 8 }}>{tr("Not survey stations: {pct}% sit over 10 m below the {ground} (typically {med} m): points at depth, a downhole log, an inversion model or a pseudo-section as points.", { pct: Math.round(100 * downhole.share), ground: terrain ? tr("terrain") : tr("nearest collar"), med: Math.round(downhole.medianDropM) })}</div>}{/* #1709 */}
-                <div role="radiogroup" aria-label={tr("Survey type")} style={{ display: "flex", gap: 10, marginTop: 4 }}>
-                  {Object.entries(METHODS).map(([k, m]) => (
-                    <label key={k} style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
-                      <input type="radio" name="inv-method" checked={method === k} onChange={() => { setMethod(k); setConfirmed(false); setPlan(null); }} /> {tr(m.label)}
-                    </label>
-                  ))}
-                </div>
-                {methodClash && <div style={{ ...small, color: "var(--color-danger-fg)", marginTop: 4 }}>{tr("\"{survey}\" is labelled {label}: invert it as {label}, or change its label under Point survey first.", { survey: activeSurvey, label: tr(SURVEY_METHODS[labelled]?.label || labelled) })}</div>}
-                {M && (
-                  <label style={{ ...row, alignItems: "flex-start", cursor: "pointer" }}>
-                    <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} style={{ marginTop: 2 }} />
-                    <span style={small}>{tr(M.confirm)}</span>
-                  </label>
-                )}
-                <div role="radiogroup" aria-label={tr("What the station z values are")} style={{ marginTop: 6 }}>
-                  <div style={small}>{tr("Station heights:")}</div>
-                  <label style={{ ...row, marginTop: 2, cursor: "pointer" }}><input type="radio" name="inv-z" checked={zMode === "sensor"} onChange={() => { setZMode("sensor"); dropGround(); }} />{" "}{tr("z column is the sensor elevation")}</label>
-                  <label style={{ ...row, marginTop: 2, cursor: "pointer" }} title={tr("A ground survey: the z column is the ground at each station (GPS or surveyed), and the sensor sits a set height above it.")}><input type="radio" name="inv-z" checked={zMode === "ground"} onChange={() => { setZMode("ground"); dropGround(); }} />{" "}{tr("z column is the ground; add the sensor height")}</label>{/* #1969 */}
-                  <label style={{ ...row, marginTop: 2, cursor: "pointer" }}><input type="radio" name="inv-z" checked={zMode === "drape"} onChange={() => setZMode("drape")} />{" "}{tr("Sensor is a fixed height above terrain")}</label>
-                  {(zMode === "drape" || zMode === "ground" || needsHeight) && <div style={row}><span style={lbl}>{tr("Height above ground")}</span><NumberInput allowEmpty min={0} value={sensorHeight} onChange={(v) => { setSensorHeight((v == null ? "" : String(v))); if (zMode === "sensor") dropGround(); }} style={inp} /> m</div>}
-                  {/* TASKS.csv #369 — GPS heights are usually ellipsoidal; SRTM/most DEMs are geoid (EGM96) based. */}
-                  {(zMode === "sensor" || zMode === "ground") && (
-                    <div style={row} title={tr("SRTM and most DEMs give heights above the geoid (EGM96); raw GPS heights are above the ellipsoid, 15-20 m different in northwest BC.")}>
-                      <span style={lbl}>{tr("z datum")}</span>
-                      <select value={zDatum} onChange={(e) => setZDatum(e.target.value)} style={{ ...inp, width: "auto" }} aria-label={tr("Vertical datum of the station z values")}>
-                        <option value="same">{tr("Same as the terrain")}</option>
-                        <option value="ellipsoidal">{tr("GPS ellipsoidal")}</option>
-                        <option value="unknown">{tr("Not known")}</option>
-                      </select>
-                    </div>
-                  )}
-                  {(zMode === "sensor" || zMode === "ground") && zDatum !== "same" && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.")}</div>}
-                </div>
-                <div style={row} title={tr("One station per cell of this size: each costs a matrix row. Empty: every station.")}>
-                  <span style={lbl}>{tr("Thin to one per")}</span><NumberInput allowEmpty min={0} value={thin} onChange={(v) => setThin((v == null ? "" : String(v)))} style={inp} /> m
-                  {num(thin) > 0 && <span style={small}>{tr("→ {n} stations", { n: thinStationIndices(xs, ys, num(thin)).length.toLocaleString() })}</span>}
-                  {thinSuggestion && !(num(thin) >= thinSuggestion.spacing) && (
-                    <button className="gs-btn gs-btn--sm" style={{ marginLeft: 6 }} type="button" onClick={() => setThin(String(thinSuggestion.spacing))}
-                      title={tr("{rows} stations is over the {MAX_STATIONS} an inversion takes", { rows: rows.length.toLocaleString(), MAX_STATIONS: MAX_STATIONS.toLocaleString() })}>{tr("Thin to {spacing} m", { spacing: thinSuggestion.spacing })}</button>
-                  )}
-                </div>
-                </>) },
-                ...(method === "mag" ? [{ key: "field", label: tr("Field"), question: tr("Inducing field"), body: (<>
-                <div style={row}><span style={lbl}>{tr("Survey date")}</span><input type="date" value={field.date} onChange={(e) => { const date = e.target.value; setIgrfMsg(null); setField((p) => ({ ...p, date, ...(String(p.source || "").startsWith("IGRF") && !String(p.source).startsWith(`IGRF-14 for ${date} `) ? { source: "" } : {}) })); /* #2563 — an IGRF source for another date is dropped */ }} style={{ ...numInput, flex: "none" }} /></div>
-                {[["strength", tr("Strength (nT)")], ["inclination", tr("Inclination (°)")], ["declination", tr("Declination (° true)")]].map(([k, l]) => (
-                  <div key={k} style={row}><span style={lbl}>{l}</span><NumberInput allowEmpty value={field[k]} onChange={(v) => setField((p) => ({ ...p, [k]: (v == null ? "" : String(v)), source: "entered by user" }))} style={inp} /></div>
-                ))}
-                <button className="gs-btn gs-btn--block" style={{ marginTop: 7, marginBottom: 0 }} onClick={computeIgrf} disabled={!field.date || !rows.length || crsUnset} title={tr("Fill the three values from the IGRF-14 model for the survey date at the survey centre. Your survey report's values take precedence.")}>
-                  <Compass size={14} />{" "}{tr("Compute from IGRF-14 for the survey date")}</button>
-                {crsUnset && <div style={{ ...small, marginTop: 4, color: "var(--color-warn-text)" }}>{tr("IGRF needs the survey's real location: set the project CRS in the status bar first.")}</div>}{/* #2238 */}
-                {field.source && <div style={{ ...small, marginTop: 4 }}>{tr("Source: {source}", { source: field.source })}</div>}
-                {igrfMsg && <div role={igrfMsg.ok ? "status" : "alert"} style={{ ...small, marginTop: 4, color: igrfMsg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{igrfMsg.text}</div>}{/* #2563 */}
-                </>) }] : []),
-                { key: "fit", label: tr("Fit"), question: tr("How far do you trust each reading?"), body: (<>
-                <div style={row} title={tr("How far you trust each reading: too small chases noise, too large smooths real bodies away.")}><span style={lbl}>{tr("Uncertainty floor")}</span><NumberInput allowEmpty min={0} value={unc.floor} onChange={(v) => setUnc((p) => ({ ...p, floor: (v == null ? "" : String(v)) }))} style={inp} /> {M?.unit || ""}</div>
-                {/* TASKS.csv #775 — what SimPEG's own tutorials use, as a hint only */}
-                {(() => { const h = floorHint; return h ? <div style={{ ...small, marginTop: -2, marginBottom: 4 }}>{tr("A floor of 2% of the largest anomaly: about {v} {unit} here.", { v: short(h), unit: M.unit })}{!unc.floor && <>{" "}<button className="gs-btn gs-btn--sm" onClick={() => setUnc((p) => ({ ...p, floor: String(+short(h)) }))}>{tr("Use it")}</button></> /* #4253 (8): the suggestion fills the box when asked, as the core cell's does */}</div> : null; })()}
-                <div style={row}><span style={lbl}>{tr("+ percent of value")}</span><NumberInput allowEmpty min={0} value={unc.percent} onChange={(v) => setUnc((p) => ({ ...p, percent: (v == null ? "" : String(v)) }))} style={inp} /> %</div>
-                <div style={row} title={tr("Cell size in the core of the model. Around half the station spacing is usual; smaller cells cost memory (data x cells).")}>
-                  <span style={lbl}>{tr("Core cell")}</span><NumberInput allowEmpty min={1} value={mesh.coreCell} onChange={(v) => setMesh((p) => ({ ...p, coreCell: (v == null ? "" : String(v)) }))} style={inp} /> m
-                  {coreHint && !mesh.coreCell && <button className="gs-btn gs-btn--sm" onClick={() => { setMesh((p) => ({ ...p, coreCell: String(coreHint.cell) })); if (coreHint.lineSpacing && !(num(thin) > 0)) setThin(String(coreHint.cell)); }}>{coreHint.lineSpacing ? tr("≈ quarter line spacing") : tr("≈ half spacing")}</button>}
-                </div>
-                {coreHint?.lineSpacing && !mesh.coreCell && <div style={{ ...small, marginTop: -2, marginBottom: 4 }}>{tr("Readings {s} m apart on lines {l} m apart: the core cell follows the lines ({c} m, a quarter of their spacing) and readings are thinned to it.", { s: spacing.toFixed(spacing < 10 ? 1 : 0), l: Math.round(coreHint.lineSpacing), c: coreHint.cell })}</div>}{/* #1590 */}
-                <div style={row} title={tr("How deep below the stations the model extends. Potential-field data lose resolution quickly with depth.")}><span style={lbl}>{tr("Model depth")}</span><NumberInput allowEmpty min={1} value={mesh.depth} onChange={(v) => setMesh((p) => ({ ...p, depth: (v == null ? "" : String(v)) }))} style={inp} /> m</div>
-              {rows.length > 0 && ( // TASKS.csv #1589
-                <div style={{ ...small, marginTop: 6 }}>
-                  {terrain
-                    ? (covered && <span style={{ color: covered.outside > 0.1 * covered.total ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{covered.outside === 0 ? tr("The terrain covers every station.") : tr("{n} of {total} stations are outside the terrain and would be left out.", { n: covered.outside.toLocaleString(), total: covered.total.toLocaleString() }) /* #2247; #4104: 'every' only when none is outside, and the plan's own count */}</span>)
-                    : <span style={{ color: "var(--color-warn-text)" }}>{tr("No terrain yet: an inversion needs one to know which cells are underground.")}</span>}
-                  {lowTerrain && !ownGroundShown && <div><button className="gs-btn gs-btn--block" style={{ marginTop: 4, marginBottom: 0 }} onClick={groundFromStations}>{tr("Ground from the stations' own elevations…")}</button></div>}
-                  {runGround && runGround.survey === activeSurvey && ( /* #2638 */
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-                      {projectTerrain && <button className="gs-btn gs-btn--sm" onClick={() => { setRunGround(null); setGroundNote(null); }}>{tr("Use the project's terrain instead")}</button>}
-                      <button className="gs-btn gs-btn--sm" onClick={groundToProject}>{tr("Make it the project's terrain…")}</button>
-                    </div>
-                  )}
-                  {groundNote && <div style={{ marginTop: 4 }}>{groundNote}</div>}
-                </div>
-              )}
-              <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 4 }} onClick={() => doPlan("inversion")} disabled={planBusy || running || methodClash}><Gauge size={14} /> {planBusy ? tr("Estimating…") : tr("Estimate size and memory")}</button>
-              {plan && (
-                <div style={{ ...small, marginBottom: 6 }} aria-live="polite">
-                  {tr("{nData} stations × {v}{nActiveEst} underground cells", { nData: plan.nData.toLocaleString(), v: plan.octree ? "" : "≈ ", nActiveEst: plan.nActiveEst.toLocaleString() })}{" "}
-                  {plan.octree
-                    ? <>{tr("(adaptive mesh, cells {v} m; a uniform mesh would need ≈ {tensorActiveEst} — {v2}× more memory).", { v: plan.octree.cellSizes.map((h) => `${h}`).join(" / "), tensorActiveEst: plan.octree.tensorActiveEst.toLocaleString(), v2: (plan.octree.tensorActiveEst / Math.max(1, plan.nActiveEst)).toFixed(1) })}{" "}</>
-                    : <>{tr("({meshShape} mesh).", { meshShape: plan.meshShape.join(" × ") })}{" "}</>}
-                  {plan.kind === "inversion"
-                    ? <>{tr("Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration." /* #5862 */, { v: formatBytes(plan.sensitivityBytes), v2: formatBytes(plan.ramCapBytes), v3: formatBytes(plan.peakRamEstimateBytes), v4: Math.max(1, Math.round(plan.buildSecondsEstimate)) })}</>
-                    : <>{tr("Forward only — no matrix is stored.")}</>}{" "}
-                  {plan.ok ? tr("OK to run.") : ""}
-                  {plan.clearance && <div style={{ marginTop: 3 }}>{tr("Sensor clearance above the terrain: median {median} m, 5th percentile {p5} m, lowest {min} m ({n} stations). A steady offset from the survey height means different vertical datums.", { median: plan.clearance.median.toFixed(1), p5: plan.clearance.p5.toFixed(1), min: plan.clearance.min.toFixed(1), n: plan.clearance.n.toLocaleString() })}</div>}
-                  {plan.notes?.map((n) => <div key={n} style={{ marginTop: 3 }}>⚠ {n}</div>)}
-                </div>
-              )}
-                </>) },
-              ]}
-              needsMetres action={{ label: tr("Invert"), onClick: runInversion, disabled: running || planBusy || !!invertBlocked, title: invertBlocked || undefined, icon: <Play size={14} /> }}
-              result={lastResult && !running ? { key: lastResult, body: (<>
-                {lastResult.result.kind === "forward" ? <StepNumbers rows={[{ label: tr("Forward runs"), value: String((lastResult.result.runs || []).length) }, { label: tr("Stations"), value: lastResult.prepared.stations.length.toLocaleString() }]} />
-                  : <StepNumbers rows={[
-                    fitOf ? { label: tr("Fit"), value: tr("{x}× the target", { x: fitOf.chi.toFixed(2) }), level: fitOf.level === "ok" ? undefined : fitOf.level === "under" ? "high" : "some", title: fitOf.shown } : null,
-                    { label: tr("Iterations"), value: String(lastResult.result.iterations ?? "—") },
-                    { label: tr("Stations"), value: lastResult.prepared.stations.length.toLocaleString() },
-                  ]} />}
-                <InResultArea slot={resultSlot}><FitView last={lastResult} method={method} mapSize={resultSlot ? 260 : 78} /></InResultArea>
-              </>) } : null}
-              fineTune={<>{!forwardRun && runNotes}<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
+    </>)}
+  </>);
+  // TASKS.csv #2640 Stage 1 — which contacts of the last geology model this survey can see (a sensitivity pass; no fit)
+  const contactsForm = sub === "contacts" && (<div><b>{tr("Which contacts can this survey see?")}</b>
+    <React.Suspense fallback={<div style={small}>{tr("Loading…")}</div>}>
+      <StructFitPanel method={method} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} field={field} ui={{ small, inp, row, lbl }} />
+    </React.Suspense></div>);
+  const square = (id, Icon, label, title, off) => ({ id, Icon, label, title, pressed: sub === id, disabled: off && !rows.length, onClick: () => setSub(id) });
+  const whatCard = (<>
+    <Squares items={[square("grid", Grid3x3, tr("Grid"), tr("Forward model on a planned grid")), square("body", Box, tr("Body"), tr("Test a body (forward model)"), true), square("geology", Layers, tr("Geology"), tr("Test a geology model (forward model)"), true), square("contacts", Eye, tr("Contacts"), tr("Which contacts can this survey see?"), true)]} />
+    {{ grid: gridForm, body: bodyForm, geology: geoForm, contacts: contactsForm }[sub]}
+  </>);
+
+  const fineTune = (<>{runNotes}{stepsShown && <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" note={tr("mesh, base level, logs")} changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
+              {forward && !meshAsked && <div className="cp-body">{meshBoxes}{cellHint}</div>}
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
                 <div style={row} title={tr("Uniform: every cell at core size. Octree: fine cells near the surface only, 4-6× less memory; exports as a cell list and OcTree files.")}>
                   <span style={lbl}>{tr("Mesh")}</span>
@@ -856,96 +882,63 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     </>}
                   <div style={row} title={tr("Hides cells the data barely see; their values reflect the regularization. Display only.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty min={0} max={1} step={0.01} value={adv.supportCutoff} onChange={(v) => setAdv((p) => ({ ...p, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Hide cells below support")} /></div>
                 </>}
-              </AdvancedFold></>} />
-            );
-          })()}
-          {(forwardRun || !stepsShown) && runNotes}
-          {engine?.available && (
-            <MoreFold summary={tr("Forward models…")} data-more-forward="" open={!allRows.length}>{/* a body, a geology model, a planned grid: open in a project with no survey (the planned grid is the way in there) */}
-              {/* TASKS.csv #1710 — the planned grid the forward models below can run on instead of a survey */}
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setPlanned((p) => (p.open ? { ...p, open: false } : { ...p, open: true, ...fitPlannedSpacing(plannedExtent, p) }))} /* #2969 — opened on the default spacing, a spacing its cap accepts */ aria-expanded={!!planned.open} style={{ ...row, cursor: "pointer", marginTop: 8, color: "var(--color-text)" }}>
-                {planned.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{" "}{tr("Forward model on a planned grid")}</div>
-              {planned.open && (
-                <div style={{ marginLeft: 6, marginTop: 4 }}>
-                  <label style={{ ...row, cursor: "pointer" }}><input type="checkbox" checked={!!planned.on} onChange={(e) => { setPlanned((p) => ({ ...p, on: e.target.checked })); setPlan(null); }} /> <span style={{ fontSize: "var(--font-size-sm)" }}>{tr("Use a planned station grid instead of a survey")}</span></label>
-                  <div style={small}>{tr("Survey design: the body or geology model below is forward-modelled at these stations, {h} m above the ground{v}. Blank extent: the collars' box, padded.", { h: planned.height, v: terrain ? tr(" (the terrain)") : tr(" (the collars' mean elevation; load a terrain for real ground)") })}</div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-                    {["xmin", "ymin", "xmax", "ymax"].map((k) => <label key={k} style={{ ...small, display: "flex", alignItems: "center", gap: 4 }}>{k === "xmin" ? tr("E from") : k === "xmax" ? tr("E to") : k === "ymin" ? tr("N from") : tr("N to")}<NumberInput allowEmpty value={planned[k]} placeholder={plannedExtent ? String(plannedExtent[k]) : ""} onChange={(v) => setPlanned((p) => ({ ...p, [k]: (v == null ? "" : String(v)) }))} aria-label={k} style={{ ...numInput, width: 90 }} /></label>)}
-                  </div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-                    <label style={{ ...small, display: "flex", alignItems: "center", gap: 4 }}>{tr("Line spacing (m)")}<NumberInput allowEmpty min={1} value={planned.line} onChange={(v) => setPlanned((p) => ({ ...p, line: (v == null ? "" : String(v)) }))} aria-label={tr("Line spacing (m)")} style={{ ...numInput, width: 64 }} /></label>
-                    <label style={{ ...small, display: "flex", alignItems: "center", gap: 4 }}>{tr("Station spacing (m)")}<NumberInput allowEmpty min={1} value={planned.station} onChange={(v) => setPlanned((p) => ({ ...p, station: (v == null ? "" : String(v)) }))} aria-label={tr("Station spacing (m)")} style={{ ...numInput, width: 64 }} /></label>
-                    <label style={{ ...small, display: "flex", alignItems: "center", gap: 4 }}>{tr("Lines")}<select value={planned.dir} onChange={(e) => setPlanned((p) => ({ ...p, dir: e.target.value }))} aria-label={tr("Line direction")} style={numInput}><option value="NS">{tr("north–south")}</option><option value="EW">{tr("east–west")}</option></select></label>
-                    <label style={{ ...small, display: "flex", alignItems: "center", gap: 4 }}>{tr("Sensor height (m)")}<NumberInput allowEmpty min={0} value={planned.height} onChange={(v) => setPlanned((p) => ({ ...p, height: (v == null ? "" : String(v)) }))} aria-label={tr("Planned sensor height (m)")} style={{ ...numInput, width: 56 }} /></label>
-                  </div>
-                  <div style={{ ...small, marginTop: 4 }}>{plannedGrid.stats ? tr("{n} stations on {lines} line(s) ({dir}), {per} per line{v}.", { n: plannedGrid.stats.n.toLocaleString(), lines: plannedGrid.stats.lines, dir: plannedGrid.stats.dir === "NS" ? tr("north–south") : tr("east–west"), per: plannedGrid.stats.perLine, v: plannedGrid.stats.capped ? tr(" — capped at {cap}; widen the spacings", { cap: (20000).toLocaleString() }) : "" }) : tr("Two collars, or a typed extent, are needed to lay out a grid.")}</div>
-                </div>
+              </AdvancedFold>}</>);
+  const off = running || planBusy;
+  const action = !stepsShown ? null
+    : !forward ? { label: tr("Invert"), onClick: runInversion, disabled: off || !!invertBlocked, title: invertBlocked || undefined, icon: <Play size={14} /> }
+    : sub === "body" ? { label: forwardName, onClick: runForward, disabled: off, icon: <Play size={14} /> }
+    : sub === "geology" && geoModel ? { label: tr("Forward model the geology"), onClick: runGeoForward, disabled: off, icon: <Play size={14} /> } : null;
+  const fits = lastResult && !running && (lastResult.result.kind === "forward") === forward, fitOf = fits && !forward ? fitVerdict(lastResult.result) : null;
+  return (
+    <>
+      {!inPane && (<>
+      {/* TASKS.csv #457 — a real, visibly clickable header card (was a grey uppercase caption that did not
+          read as a control, and the user did not find the feature). */}
+      <div style={{ marginTop: 18, marginBottom: 6, display: "flex", alignItems: "flex-start", gap: 6, padding: "8px 10px", border: `1px solid ${open ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 6, background: open ? "var(--color-selected-bg)" : "var(--color-bg-subtle)" }}>
+        <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setOpen((v) => !v)} aria-expanded={open} style={{ display: "flex", alignItems: "flex-start", gap: 6, cursor: "pointer", flex: 1, minWidth: 0 }}>
+          <span style={{ marginTop: 2, display: "flex" }}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
+          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span style={{ fontSize: "var(--font-size-base)", fontWeight: 600, color: "var(--color-text)" }}>{tr("Mag / gravity inversion (SimPEG)")}</span>
+            <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Invert a survey to a 3D model, or test a body against it")}</span>
+          </span>
+        </span>
+        <InfoButton title={tr("Magnetics / gravity modelling")} width={420} text={tr("Uses SimPEG in the Python engine on Point survey data. Test a body: compare a dipping plate's response with the data. Invert: one smooth model of many that fit; bodies look blurred, deeper, weaker. Remanence breaks susceptibility inversions.")} />
+      </div>
+      </>)}
+      {/* TASKS.csv #5779 (group 8, Matt's yes of 2026-12-27) — the inversion as cards: Survey, Earth's field (magnetics), Fit with the size of the run, Fine-tune and
+          Invert; the forward models are the second tab, one at a time (a planned grid, a body, a geology model, the contacts the survey can see), on the same survey and
+          field. A result stands under the folded cards in figures, its maps in the main area. */}
+      {open && (
+        <div data-tiles="" style={{ fontSize: "var(--font-size-sm)" }}>
+          {engine === null && <div style={small}>{tr("Starting the Python engine…")}</div>}
+          {engine && !engine.ok && <div style={small}>{tr("The Python engine could not start: click \"Py\" in the status bar.")}</div>}
+          {engine && engine.ok && !engine.available && <div style={small}>{tr("This Python engine has no SimPEG: update GeoStrix.")}</div>}
+          {engine?.available && <CardPane key={forward ? "forward" : "inversion"} id="inversion" label={paneName} one
+            top={<>
+              <Segmented label={null} name={paneName} fill options={[["inversion", tr("Inversion")], ["forward", forwardName]]} value={forward ? "forward" : "inversion"} onChange={setTab} />
+              {needs}{noSurvey}
+              {/* TASKS.csv #1151 — a derivative, a filtered product or another method is not the field this tool inverts */}
+              {activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method) && (
+                <div className="tl-caution">{tr("\"{survey}\" is labelled {label}. Only measured total magnetic field and Bouguer gravity are inverted: never a derivative, a filtered product or another method.", { survey: activeSurvey, label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method].label) })}</div>
               )}
-              {rows.length > 0 && (<>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setPlate((p) => ({ ...p, open: !p.open }))} aria-expanded={plate.open} style={{ ...row, cursor: "pointer", marginTop: 8, color: "var(--color-text)" }}>
-                {plate.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{" "}{tr("Test a body (forward model)")}</div>
-              {plate.open && (
-                <div style={{ paddingLeft: 4 }}>
-                  <div style={small}>{tr("A rectangular plate with a {v} contrast. Uses steps 1{v2} and the mesh settings; no uncertainty or inversion.", { v: M ? String(M.property).replace(/^density contrast/, "density") /* #2563 — 'a density contrast (g/cc) contrast' */ : tr("property"), v2: method === "mag" ? "–2" : "" })}</div>
-                  {[["cx", tr("Centre easting")], ["cy", tr("Centre northing")], ["cz", tr("Centre elevation")], ["dipDirection", tr("Dip direction (°)")], ["dip", tr("Dip (°)")], ["strikeLength", tr("Strike length (m)")], ["dipExtent", tr("Down-dip extent (m)")], ["thickness", tr("Thickness (m)")], ["contrast", M ? M.contrastLabel : tr("Contrast")]].map(([k, l]) => (
-                    // TASKS.csv #4136 — a <label> row: its visible text names the input (they had no accessible name, and were typed into by position)
-                    <label key={k} style={row} data-plate-field={k}><span style={lbl}>{l}</span><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: (v == null ? "" : String(v)) }))} style={inp} /></label>
-                  ))}
-                  {(surfaceStructures || []).length > 0 && <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={nearestOrientation}>{tr("Use nearest outcrop measurements for dip")}</button>}
-                  <label style={{ ...row, cursor: "pointer" }} title={tr("Runs the same plate at dips 10°-90° and shows the misfit for each. A flat curve means these data cannot tell the dip.")}><input type="checkbox" checked={plate.sweep} onChange={(e) => setPlate((p) => ({ ...p, sweep: e.target.checked }))} />{" "}{tr("Dip sweep (10°–90°)")}</label>
-                  <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={runForward} disabled={running || planBusy || !!metresBlock()}><Activity size={14} />{" "}{tr("Forward model")}</button>
-                </div>
-              )}
-              {/* TASKS.csv #760 — test a geology model against the survey */}
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setGeo((g) => ({ ...g, open: !g.open }))} aria-expanded={geo.open} style={{ ...row, cursor: "pointer", marginTop: 8, color: "var(--color-text)" }}>
-                {geo.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{" "}{tr("Test a geology model (forward model)")}</div>
-              {geo.open && (
-                <div style={{ paddingLeft: 4 }}>
-                  <div style={small}>{tr("Gives each block-model unit a {v} and computes its {v2} response at these stations, to compare with the data. Uses steps 1{v3} and the mesh; no inversion.", { v: method === "grav" ? tr("density") : tr("susceptibility"), v2: M ? M.unit : "", v3: method === "mag" ? "–2" : "" })}</div>
-                  {!M ? <div style={small}>{tr("Choose magnetics or gravity first.")}</div> : !geoModels.length ? (
-                    <div style={small}>{tr("No block model has unit cells yet. In 3D Modelling, run a geology model and use Add as block model.")}</div>
-                  ) : (<>
-                    <div style={row}><span style={lbl}>{tr("Model")}</span>
-                      <select value={geoModel?.id || ""} onChange={(e) => setGeo((g) => ({ ...g, modelId: e.target.value, props: {} }))} style={{ ...inp, width: "auto", maxWidth: 220 }} aria-label={tr("Geology block model")}>
-                        {geoModels.length > 1 && <option value="">{tr("Choose…")}</option>}
-                        {geoModels.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                      </select>
-                    </div>
-                    {geoModel && (<>
-                      {geoUnits.map((u) => {
-                        const h = geoMedians?.by?.[u.value];
-                        return (
-                          <div key={u.value} style={row} title={tr("{cells} cells", { cells: u.cells.toLocaleString() })}>
-                            <span style={lbl}>{u.label}</span>
-                            <NumberInput allowEmpty value={geo.props[u.value] ?? ""} onChange={(v) => setGeo((g) => ({ ...g, props: { ...g.props, [u.value]: (v == null ? "" : String(v)) } }))} style={inp} aria-label={`${u.label} ${method === "grav" ? tr("density (g/cm³)") : tr("susceptibility (SI)")}`} />
-                            <span style={small}>{h ? tr("logs: {v} ({n})", { v: +h.median.toPrecision(3), n: h.n }) : ""}</span>
-                          </div>
-                        );
-                      })}
-                      <div style={row}><span style={lbl}>{tr("Background")}</span><NumberInput allowEmpty value={geo.background} onChange={(v) => setGeo((g) => ({ ...g, background: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Background value")} /><span style={small}>{method === "grav" ? "g/cm³" : "SI"}</span></div>
-                      <div style={small}>{method === "grav"
-                        ? tr("Densities in g/cm³; background: rock around the model, often the Bouguer density. Sediments 1.9–2.4, felsic 2.5–2.7, mafic 2.8–3.0, massive sulphide 3.5–4.5.")
-                        : tr("Susceptibilities in SI; the background is the rock around the model. Typical: sediments under 0.001, felsic 0.001–0.01, mafic 0.01–0.1. Remanence is not modelled.")}</div>
-                      {geoMedians?.needUnits && <div style={small}>{tr("A susceptibility log is loaded: choose its units under the drillhole constraints in the inversion settings to see each unit's median here.")}</div>}
-                      {geoMedians?.by && Object.keys(geoMedians.by).length > 0 && (
-                        <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={() => setGeo((g) => ({ ...g, props: { ...g.props, ...Object.fromEntries(Object.entries(geoMedians.by).map(([k, v]) => [k, String(+v.median.toPrecision(3))])) } }))} title={tr("Fills each unit that has log samples with their median; a median of a few samples is weak. Units without samples stay as entered.")}>{tr("Use the log medians")}</button>
-                      )}
-                      <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={runGeoForward} disabled={running || planBusy || !!metresBlock()}><Activity size={14} />{" "}{tr("Forward model the geology")}</button>
-                    </>)}
-                  </>)}
-                </div>
-              )}
-              {/* TASKS.csv #2640 Stage 1 — which contacts of the last geology model this survey can see (a sensitivity pass; no fit) */}
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setSfOpen((o) => !o)} aria-expanded={sfOpen} style={{ ...row, cursor: "pointer", marginTop: 8, color: "var(--color-text)" }}>
-                {sfOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{" "}{tr("Which contacts can this survey see?")}</div>
-              {sfOpen && (
-                <React.Suspense fallback={<div style={small}>{tr("Loading…")}</div>}>
-                  <StructFitPanel method={method} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} field={field} ui={{ small, inp, row, lbl }} />
-                </React.Suspense>
-              )}
-              </>)}
-            </MoreFold>
-          )}
+            </>}
+            steps={[
+              (stepsShown || (engine?.available && surveys.length > 1)) && { key: "data", label: tr("Survey"), open: !forward, info: stepsShown && <span title={stationsLine}>{rows.length.toLocaleString()}{thinned != null && ` → ${thinned.toLocaleString()}`}</span>, sum: !stepsShown ? tr("— choose one —") : [surveyName, tr("{n} stations", { n: (thinned ?? rows.length).toLocaleString() })].filter(Boolean).join(" · "), body: surveyCard },
+              stepsShown && method === "mag" && { key: "field", label: tr("Earth's field"), open: false, sum: fieldSum, body: fieldCard },
+              stepsShown && !forward && { key: "fit", label: tr("Fit"), open: false, sum: fitSum, body: fitCard, under: sizeCard },
+              forward && { key: "forward", label: forwardName, head: false, sum: { grid: tr("Grid"), body: tr("Body"), geology: tr("Geology"), contacts: tr("Contacts") }[sub], body: <TabBody>{whatCard}</TabBody>, under: planShown && !fits ? sizeCard : null },
+            ].filter(Boolean)}
+            needsMetres action={action} fineTune={fineTune}
+            result={fits ? { key: lastResult, body: (<>
+              <PanelFigures tiles={forward ? [lastResult.meta?.plannedGrid || lastResult.result.runs?.length !== 1 ? [tr("Forward runs"), String((lastResult.result.runs || []).length)] : ["RMS", lastResult.result.runs[0].rmsResidual?.toFixed(2) ?? "—", METHODS[lastResult.result.method]?.unit], [tr("Stations"), lastResult.prepared.stations.length.toLocaleString()]] : [
+                [tr("Fit"), `${fitOf.chi.toFixed(2)}×`, tr("the target"), fitOf.level === "ok" ? undefined : fitOf.level === "under" ? "high" : "some", fitOf.shown],
+                [tr("Iterations"), String(lastResult.result.iterations ?? "—")],
+                [tr("Stations"), lastResult.prepared.stations.length.toLocaleString(), null, undefined, undefined, null],
+              ]} />
+              {planShown && (forward || cautions.length > 0) && <div className="cp-chips">{forward && chip("plan", tr("{n} cells", { n: plan.nActiveEst.toLocaleString() }), sizeName)}{cautions}</div>}
+              {said && <div className="cp-note" role="status">{said}</div>}
+            </>) } : null} />}
+          {fits && <InResultArea slot={resultSlot} wide><FitView last={lastResult} method={method} mapSize={resultSlot ? 330 : 78} /></InResultArea>}
         </div>
       )}
     </>
@@ -956,15 +949,16 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
 function FitView({ last, method, mapSize = 78 }) {
   const { setLayers, updateGeophysSurvey } = useStore(); // TASKS.csv #1710 — the predicted anomaly as a survey
   const [addedPlanned, setAddedPlanned] = useState(false);
-  const { result, prepared, verdict, geo } = last;
+  const { result, prepared, geo } = last;
   const unit = METHODS[result.method]?.unit || "";
   const st = prepared.stations, obs = result.observedUsed || prepared.observed; // #368 — after base-level removal
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
   if (result.kind === "forward") {
     const runs = result.runs || [];
     return (
-      <div style={{ marginTop: 10 }}>
-        <div style={{ color: "var(--color-text)", fontSize: "var(--font-size-sm)" }}>{result.body === "model" ? tr("Geology model against the data") : tr("Forward model result")}</div>
+      <div className="cp-main" data-tiles="">
+      <div className="tl-card">
+        <b className="cp-title">{result.body === "model" ? tr("Geology model against the data") : tr("Forward model result")}</b>
         {result.body === "model" && runs[0] && <GeoModelFit run={runs[0]} rmsObserved={result.rmsObserved} geo={geo} unit={unit} />}
         {last.meta?.plannedGrid && runs.length === 1 && (() => { // TASKS.csv #1710 — no observed values: the prediction is the answer
           const pred = forwardMapValues(obs, runs[0]).predicted, fin = pred.filter(Number.isFinite), lo = fin.length ? arrMin(fin) : NaN, hi = fin.length ? arrMax(fin) : NaN;
@@ -980,25 +974,31 @@ function FitView({ last, method, mapSize = 78 }) {
         {/* TASKS.csv #367 — say how faithfully the mesh holds the plate (fractional cells keep its volume). */}
         {runs[0]?.thinnerThanCell && <div style={small}>{tr("The plate is thinner than a mesh cell: partly filled cells carry it ({v}% of its volume{v2}).", { v: Math.round((runs[0].volumeRatio || 0) * 100), v2: runs.length > 1 ? `, ${runs[0].dip}°` : "" })}</div>}
         {result.body !== "model" && runs.some((r) => r.volumeRatio != null && r.volumeRatio < 0.9) && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("At some dips part of the plate is above ground or outside the mesh ({v}% modelled at worst): the response of a smaller body.", { v: Math.round(arrMin(runs.map((r) => r.volumeRatio ?? 1)) * 100) })}</div>}
+      </div>
         {runs.length === 1 && <PointMaps stations={st} observed={obs} predicted={forwardMapValues(obs, runs[0]).predicted} unit={unit} size={mapSize} predictedOnly={!!last.meta?.plannedGrid} />}
         {runs.length === 1 && !last.meta?.plannedGrid && Number.isFinite(runs[0].baseLevel) && <div style={small}>{tr("The predicted map includes the base level ({baseLevel} {unit}); the RMS above is of the residual map.", { baseLevel: runs[0].baseLevel.toFixed(2), unit })}</div>}
       </div>
     );
   }
+  const verdict = fitVerdict(result); // TASKS.csv #5885 — read again at each draw: the kept sentence stayed in the language of the run
   const std = result.standardDeviation;
   return (
-    <div style={{ marginTop: 10 }}>
-      <div style={{ color: "var(--color-text)", fontSize: "var(--font-size-sm)" }}>{tr("Did it fit?")}</div>
-      <div role="status" style={{ ...small, color: verdict.level === "ok" ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{verdict.shown ?? verdict.text}</div>
-      <MisfitChart history={result.history} target={result.target} />
+    <div className="cp-main" data-tiles="">
+      <div className="tl-card"><div className="cp-side cp-side--chart">
+        <div>
+          <b className="cp-title">{tr("Did it fit?")}</b>
+          <div role="status" style={{ color: verdict.level === "ok" ? undefined : "var(--color-danger-fg)" }}>{verdict.shown ?? verdict.text}</div>
       {result.baseLevelRemoved && result.baseLevelRemoved.mode !== "none" && (
-        <div style={small}>{tr("Removed before inverting and from the maps below: {v}. Bounds applied: {v2}.", { v: result.baseLevelRemoved.mode === "mean" ? tr("the data mean, {constant} {unit}", { constant: result.baseLevelRemoved.constant.toFixed(2), unit }) : tr("a best-fit plane ({constant} {unit} at the survey centre, {v} / {v2} {unit} per km east / north)", { constant: (result.baseLevelRemoved.atStationsCentre ?? result.baseLevelRemoved.constant).toFixed(2), unit, v: (result.baseLevelRemoved.perMetreX * 1000).toFixed(2), v2: (result.baseLevelRemoved.perMetreY * 1000).toFixed(2) }), v2: result.boundsApplied ? `${result.boundsApplied.lower ?? tr("none")} to ${result.boundsApplied.upper ?? tr("none")}` : "—" })}</div>
+        <div style={small}>{tr("Removed before inverting and from the maps below: {v}. Bounds applied: {v2}.", { v: result.baseLevelRemoved.mode === "mean" ? tr("the data mean, {constant} {unit}", { constant: result.baseLevelRemoved.constant.toFixed(2), unit }) : tr("a best-fit plane ({constant} {unit} at the survey centre, {v} / {v2} {unit} per km east / north)", { constant: (result.baseLevelRemoved.atStationsCentre ?? result.baseLevelRemoved.constant).toFixed(2), unit, v: (result.baseLevelRemoved.perMetreX * 1000).toFixed(2), v2: (result.baseLevelRemoved.perMetreY * 1000).toFixed(2) }), v2: result.boundsApplied ? tr("{a} to {b}", { a: result.boundsApplied.lower ?? tr("none"), b: result.boundsApplied.upper ?? tr("none") }) /* #5885 */ : "—" })}</div>
       )}
-      <PointMaps stations={st} observed={obs} predicted={result.predicted} std={std} unit={unit} size={mapSize} />
       {result.constraintsApplied && (
         <div style={small}>{tr("Drillhole constraints: {cells} cell(s) held within ±{tolerance} of the logs ({pointsUsed} of {points} samples used{v}{v2}{v3}).", { cells: result.constraintsApplied.cells, tolerance: result.constraintsApplied.tolerance, pointsUsed: result.constraintsApplied.pointsUsed, points: result.constraintsApplied.points, v: result.constraintsApplied.inAirOrInactive ? tr(", {inAirOrInactive} above the terrain", { inAirOrInactive: result.constraintsApplied.inAirOrInactive }) : "", v2: result.constraintsApplied.outsideMesh ? tr(", {outsideMesh} outside the model", { outsideMesh: result.constraintsApplied.outsideMesh }) : "", v3: result.constraintsApplied.clippedToBounds ? tr(", {clippedToBounds} cell(s) with a logged value outside the bounds held at the bound", { clippedToBounds: result.constraintsApplied.clippedToBounds }) : "" })}</div>
       )}
       {result.direction && <div role="status" style={{ ...small, color: "var(--color-text-secondary)", marginTop: 6 }}>{remanenceText(result.direction, prepared.meta?.convergence) ?? tr("Directions disagree: no mean direction.") /* #5493 */}</div>}
+        </div>
+        <MisfitChart history={result.history} target={result.target} />
+      </div></div>
+      <PointMaps stations={st} observed={obs} predicted={result.predicted} std={std} unit={unit} size={mapSize} />
       <div style={{ ...small, marginTop: 6 }}>{tr("Added to Voxel / block models as \"{property}\". {v}; cells the data barely see are hidden. No volume or tonnage is computed from it.", { property: resultToVoxelModel({ ...result, cells: { value: [], x: [], y: [], z: [], dx: [], dy: [], dz: [], support: [] } }, { surveyName: "" }).property, v: result.magModel === "vector" ? tr("It is one vector model of many that fit these data — amplitude in each cell, with its own direction; depth is weakly resolved") : result.style === "compact" ? tr("One compact model of many that fit: it assumes a few sharp-edged bodies, tighter than the smooth model, and peaks can overshoot; compare the two") : tr("It is one smooth model of many that fit these data — amplitudes are underestimated and bodies smeared with depth") })}</div>
     </div>
   );
@@ -1020,23 +1020,25 @@ function GeoModelFit({ run, rmsObserved, geo, unit }) {
   );
 }
 
+// TASKS.csv #5885 — its three words stand over and under the drawing, never on its line
 function MisfitChart({ history, target }) {
   if (!history?.length) return null;
-  const W = 250, H = 90, P = 26;
+  const W = 280, H = 74;
   const vals = history.map((h) => h.phi_d).concat(target);
   const lo = Math.log10(arrMin(vals)) - 0.1, hi = Math.log10(arrMax(vals)) + 0.1;
-  const x = (i) => P + ((W - P - 6) * i) / Math.max(1, history.length - 1);
-  const y = (v) => 6 + (H - 20) * (1 - (Math.log10(v) - lo) / (hi - lo || 1));
+  const x = (i) => 6 + ((W - 12) * i) / Math.max(1, history.length - 1);
+  const y = (v) => 4 + (H - 8) * (1 - (Math.log10(v) - lo) / (hi - lo || 1));
   const path = history.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(h.phi_d).toFixed(1)}`).join(" ");
   return (
-    <svg width={W} height={H} role="img" aria-label={tr("Data misfit by iteration, from {phi_d} to {phi_d2}; target {target}", { phi_d: history[0].phi_d.toFixed(0), phi_d2: history[history.length - 1].phi_d.toFixed(0), target: target.toFixed(0) })} style={{ display: "block", marginTop: 6 }}>
-      <line x1={P} x2={W - 6} y1={y(target)} y2={y(target)} stroke="var(--color-text-muted)" strokeDasharray="4 3" />
-      <text x={W - 8} y={y(target) - 3} textAnchor="end" style={{ fontSize: "var(--font-size-xs)", fill: "var(--color-text-muted)" }}>{tr("target")}</text>
-      <path d={path} fill="none" stroke="var(--color-accent)" strokeWidth={1.5} />
-      {history.map((h, i) => <circle key={i} cx={x(i)} cy={y(h.phi_d)} r={2.2} fill="var(--color-accent)" />)}
-      <text x={2} y={12} style={{ fontSize: "var(--font-size-xs)", fill: "var(--color-text-muted)" }}>{tr("misfit (log)")}</text>
-      <text x={W - 6} y={H - 2} textAnchor="end" style={{ fontSize: "var(--font-size-xs)", fill: "var(--color-text-muted)" }}>{tr("iteration {n}", { n: history.length })}</text>
-    </svg>
+    <figure className="cp-chart">
+      <figcaption><span>{tr("misfit (log)")}</span><span><svg width="22" height="6" aria-hidden="true"><line x1="0" x2="22" y1="3" y2="3" stroke="var(--color-text-muted)" strokeDasharray="4 3" /></svg>{" "}{tr("target")}</span></figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Data misfit by iteration, from {phi_d} to {phi_d2}; target {target}", { phi_d: history[0].phi_d.toFixed(0), phi_d2: history[history.length - 1].phi_d.toFixed(0), target: target.toFixed(0) })}>
+        <line x1={0} x2={W} y1={y(target)} y2={y(target)} stroke="var(--color-text-muted)" strokeDasharray="4 3" />
+        <path d={path} fill="none" stroke="var(--color-accent)" strokeWidth={1.5} />
+        {history.map((h, i) => <circle key={i} cx={x(i)} cy={y(h.phi_d)} r={2.2} fill="var(--color-accent)" />)}
+      </svg>
+      <figcaption><span /><span>{tr("iteration {n}", { n: history.length })}</span></figcaption>
+    </figure>
   );
 }
 
@@ -1086,13 +1088,12 @@ function PointMaps({ stations, observed, predicted, std, unit, size = 78, predic
     });
   }, [stations, observed, predicted, resid, rScale, size, predictedOnly]); // #537 — std (via resid) was missing
   const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
-  const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" };
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+    <div className={size > 100 ? "tl-card cp-maps" : "cp-maps"}>
       {[[tr("Observed"), `${arrMin(observed).toFixed(1)}–${arrMax(observed).toFixed(1)} ${unit}`], [tr("Predicted"), `${arrMin(predicted).toFixed(1)}–${arrMax(predicted).toFixed(1)} ${unit}`], [std ? tr("Residual / σ") : tr("Residual"), std ? tr("RMS {v}, ±3 scale", { v: rms(resid).toFixed(2) }) : tr("RMS {v} {unit}, ±{rScale} scale", { v: rms(resid).toFixed(2), unit, rScale: rScale.toPrecision(2) })]].map(([t, cap], k) => predictedOnly && k !== 1 ? null : (
-        <figure key={t} style={{ margin: 0, textAlign: "center" }}>
-          <canvas ref={refs[k]} width={size} height={size} role="img" aria-label={tr("{t} map: {cap}", { t, cap })} style={{ border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)" }} />
-          <figcaption style={small}>{t}<br />{cap}</figcaption>
+        <figure key={t}>
+          <figcaption><b>{t}</b> <span>{cap}</span></figcaption>
+          <canvas ref={refs[k]} width={size} height={size} role="img" aria-label={tr("{t} map: {cap}", { t, cap })} />
         </figure>
       ))}
     </div>

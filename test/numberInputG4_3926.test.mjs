@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // files whose number boxes are all G4 (none left as <input type="number">)
 const DONE = ["components/InversionPanel.jsx", "components/TemInvertPanel.jsx", "modules/GeophysicsModule.jsx",
-  "components/DcipPanel.jsx", "components/Dcip3dArrayPanel.jsx", "components/Dcip3dPanel.jsx", "components/DcipMergePanel.jsx",
+  "components/DcipPanel.jsx", "components/Dcip3dParts.jsx",
   "components/FdemPane.jsx", "components/TemPane.jsx", "modules/RasterModule.jsx", "components/EqsGridBox.jsx", "components/GravityReductionBox.jsx", "components/LevellingPanel.jsx"];
 const imp = (f) => (f.startsWith("modules/") ? /import NumberInput from "\.\.\/components\/NumberInput\.jsx";/ : /import NumberInput from "\.\/NumberInput\.jsx";/);
 
@@ -21,11 +21,16 @@ test("#3926 G4 every number box in these files is a NumberInput", () => {
   }
 });
 
+test("#3926 G4 the 3D DC / IP tools' boxes are the shared ones, each a NumberInput (#5779)", () => {
+  for (const f of ["Dcip3dPanel", "Dcip3dArrayPanel", "DcipMergePanel"]) { const s = read(`components/${f}.jsx`); assert.match(s, /<StepBox allowEmpty /, f); assert.doesNotMatch(s, /<input[^>]*(type="number"|inputMode)/, f); }
+});
+
 test("#3926 G4 text kept in state stays text, an empty box stays empty (the [k, l] map helpers too)", () => {
   const inv = read("components/InversionPanel.jsx");
-  assert.match(inv, /<NumberInput allowEmpty value=\{field\[k\]\} onChange=\{\(v\) => setField\(\(p\) => \(\{ \.\.\.p, \[k\]: \(v == null \? "" : String\(v\)\), source: "entered by user" \}\)\)\}/);
-  assert.match(inv, /<NumberInput allowEmpty value=\{plate\[k\]\} onChange=\{\(v\) => setPlate\(\(p\) => \(\{ \.\.\.p, \[k\]: \(v == null \? "" : String\(v\)\) \}\)\)\}/);
-  assert.match(inv, /<NumberInput allowEmpty min=\{1\} value=\{planned\.line\}/);
+  assert.match(inv, /const text = \(v\) => \(v == null \? "" : String\(v\)\);/); // #5779: UnitBox is a NumberInput with allowEmpty
+  assert.match(inv, /<UnitBox key=\{k\} label=\{l\} value=\{field\[k\]\} onChange=\{\(v\) => setField\(\(p\) => \(\{ \.\.\.p, \[k\]: text\(v\), source: "entered by user" \}\)\)\}/);
+  assert.match(inv, /<NumberInput allowEmpty value=\{plate\[k\]\} onChange=\{\(v\) => setPlate\(\(p\) => \(\{ \.\.\.p, \[k\]: text\(v\) \}\)\)\}/);
+  assert.match(inv, /<UnitBox [^\n]*min=\{1\} value=\{planned\.line\}/);
   assert.match(inv, /<NumberInput allowEmpty min=\{0\} max=\{1\} step=\{0\.01\} value=\{adv\.supportCutoff\}/);
   const tem = read("components/TemInvertPanel.jsx");
   assert.match(tem, /<NumberInput min=\{0\.01\} value=\{st\.wave\[k\]\.onMs\} onChange=\{\(v\) => setWave\(k, \{ onMs: v \}\)\}/, "parsed at once: the number, its min kept (an empty entry no longer stores 0)");
