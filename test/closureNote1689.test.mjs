@@ -11,8 +11,8 @@ test("the note branches on the body's type; the grade-shell text stays for grade
   assert.match(c, /type === "alteration_envelope"/);
   assert.match(c, /not a logged contact with another code/);
   assert.match(c, /not a logged alteration boundary/);
-  assert.match(c, /Part of its boundary is not a grade boundary/);
+  assert.match(c, /its boundary is not a grade boundary/);
   const v = viewerWithSidebar();
   assert.match(v, /\{s\.closure === "artificial" && <ClosureNote type=\{s\.type\} params=\{s\.params\} \/\* #2693 \*\/ \/>\}/); // params: #2693
-  assert.ok(!v.includes("Part of its boundary is not a grade boundary"));
+  assert.ok(!v.includes("its boundary is not a grade boundary"));
 });

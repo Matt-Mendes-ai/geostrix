@@ -21,7 +21,7 @@ test("the texts say what the tools do now", () => {
   assert.match(m, /Set a search radius: without one the run can take minutes\./); // #4226: trimmed, and again by #5540; the run still says it is slow, not that the window hangs
   assert.ok(!/window will be unresponsive/.test(m) && !/window will be unresponsive/.test(src("../src/help/pages/modelling.js")));
   const r = src("../src/modules/viewer/modellingRuns.js");
-  assert.match(r, /notice\(!\(numericSearchRadius > 0\) \? "\\"\{label\}\\" was closed ARTIFICIALLY at the edge of the grid/);
+  assert.match(r, /: !\(numericSearchRadius > 0\) \? "\\"\{label\}\\" was closed ARTIFICIALLY at the edge of the grid/);
   assert.match(r, /summarizeSupport\(grid\.supportCounts, \{ tool: "shell", beyond: supportBeyondReach\(grid\) \/\* #2066 \*\/ \} \/\* #2071 \*\/\)\.replace\(\/\\.\$\/, ""\)/); // #2071: the shells own advice; #2066: shares of the blocks in reach
 });
 

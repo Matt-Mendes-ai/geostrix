@@ -873,7 +873,7 @@ export default [
       { says: "At the cell size you set, this extent needs more blocks than the block budget allows …", do: "Use the offered cell size, a larger budget, or a domain." },
       { says: "'Zn > 2 % shell', Automatic: an envelope where a third or more of a drilled area's composites are at or above 2 % …", do: "To force one kind, choose Tight or Smooth and run again." },
       { says: "'Zn > 2 % shell' was searched along the plane of its 640 composites at or above 2 % …", do: "Choose Tight to compare with the sphere." },
-      { says: "The shell (named in the message) was closed ARTIFICIALLY at the search-radius boundary …", means: "Part of the shell is the search radius, not a grade boundary.", do: "Treat it as where grades might extend, not a measured volume." },
+      { says: "The shell (named in the message) was closed ARTIFICIALLY at the search-radius boundary … (or at its reach limit)", means: "Part of the shell is the search radius, not a grade boundary.", do: "Treat it as where grades might extend, not a measured volume." },
     ],
     howto: { folded: true,
       sample: "WA lode gold",

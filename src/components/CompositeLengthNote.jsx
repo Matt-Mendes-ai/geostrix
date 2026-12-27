@@ -10,7 +10,7 @@ export default function CompositeLengthNote({ assays, symbol, length, onUse, var
   const med = Number(c.medianM.toPrecision(3));
   return (
     <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4, marginTop: 2 }}>
-      {tr("{pct}% of the sampled metres of {el} are in samples longer than {len} m (length-weighted median {med} m): a composite shorter than its sample repeats the sample's grade, so the pairs inside one sample are identical{v}.", { pct: Math.round(100 * c.longer), el: symbol, len: length, med, v: variogram ? tr(" and the nugget is understated") : tr(" and the estimate looks smoother than the data") })}{" "}
+      {tr("{pct}% of the sampled metres of {el} are in samples longer than {len} m (length-weighted median {med} m): their composites repeat one grade, so pairs inside one sample are identical{v}.", { pct: Math.round(100 * c.longer), el: symbol, len: length, med, v: variogram ? tr(" and the nugget is understated") : tr(" and the estimate looks smoother than the data") })}{" "}
       {onUse && c.proposalM !== Number(length) && <button type="button" onClick={() => onUse(c.proposalM)} className="gs-btn gs-btn--sm">{tr("Use {m} m", { m: c.proposalM })}</button>}
     </div>
   );

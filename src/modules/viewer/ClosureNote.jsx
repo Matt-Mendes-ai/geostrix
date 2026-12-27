@@ -14,19 +14,21 @@ export function flatSearchAxes(params) {
 }
 
 export default function ClosureNote({ type, params = null }) {
-  const [head, body] = params?.reachCut // #5590
-    ? [tr("This body stops at the reach limit."), tr("Its volume depends on that {d} m limit.", { d: +params.reachLimitM.toFixed(1) /* #5726: 37.5 read 38 */ })]
+  // #5852 — a grade shell held near its composites: that limit is the wall (a fitted plane's: its longest reach), so doubling the search does not grow it
+  const limM = params?.reachCut /* #5590 */ ? params.reachLimitM : params?.reachLimit?.fromCompositesAtCutoffM ?? (params?.searchPlanes || []).flatMap((p) => p?.reachM || []).reduce((a, b) => Math.max(a, b), 0);
+  const [head, body] = limM > 0
+    ? [tr("This body stops at the reach limit."), tr("Its volume depends on that {d} m limit.", { d: +limM.toFixed(1) /* #5726: 37.5 read 38 */ })]
     : params?.closedAtModelEdge // TASKS.csv #5728 — a block model's range as a solid: no search radius
     ? [tr("This shell was closed artificially."), tr("Its volume depends on the block model's edge.")]
     : type === "unit_body"
-    ? [tr("This body was closed artificially."), tr("Part of its boundary is not a logged contact with another code but where the search radius ran out of intervals: its volume depends on that radius. Treat it as where the unit might extend, not a measured volume.")]
+    ? [tr("This body was closed artificially."), tr("Where the search ran out of intervals, its boundary is not a logged contact with another code. The volume depends on the search radius: read it as possible extent, not a measured volume.")]
     : type === "alteration_envelope"
-      ? [tr("This envelope was closed artificially."), tr("Part of its boundary is not a logged alteration boundary but where the search radius ran out of intervals: its volume depends on that radius. Treat it as where the alteration might extend, not a measured volume.")]
-      : [tr("This shell was closed artificially."), tr("Part of its boundary is not a grade boundary but where the search radius ran out of samples: the volume depends on your search radius, and doubling it can multiply the volume by up to eight (less where the shell's top and base are real grade boundaries). Treat it as where grades might extend, not a measured volume.")];
+      ? [tr("This envelope was closed artificially."), tr("Where the search ran out of intervals, its boundary is not a logged alteration boundary. The volume depends on the search radius: read it as possible extent, not a measured volume.")]
+      : [tr("This shell was closed artificially."), tr("Where the search ran out of samples, its boundary is not a grade boundary. Doubling the search radius can multiply the volume by up to eight (less where top and base are real grade boundaries): read it as possible extent, not a measured volume.")];
   return (
     <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6, lineHeight: 1.45 }}>
       <strong>{head}</strong>{" "}{body}{limitCutText(params) && <>{" "}{limitCutText(params)}</>}
-      {(() => { const f = type === "unit_body" || type === "alteration_envelope" ? null : flatSearchAxes(params); return f ? <>{" "}{tr("With this shell's flat search ({a} × {b} × {c} m along its trend), doubling the radius multiplies the volume by about four where its top and base are grade boundaries, and by up to eight where it closes on every side.", { a: f[0], b: f[1], c: f[2] })}</> : null; })()}
+      {(() => { const f = type === "unit_body" || type === "alteration_envelope" || limM > 0 ? null : flatSearchAxes(params); return f ? <>{" "}{tr("Along this flat search ({a} × {b} × {c} m), doubling the radius multiplies the volume by about four where top and base are grade boundaries, by up to eight where it closes on every side.", { a: f[0], b: f[1], c: f[2] })}</> : null; })()}
     </div>
   );
 }

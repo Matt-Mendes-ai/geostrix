@@ -98,7 +98,7 @@ test("#3994 the button: closed it shows Sort by the holes (and flags a contradic
   const src = read("src/modules/viewer/SortByHoles.jsx");
   assert.match(src, /const apply = \(\) => \{ setStackUnits\(\[\.\.\.plan\.order\]\); setPreview\(false\); \};/);
   assert.doesNotMatch(src, /setUndo/);
-  assert.match(src, /plan\.same\n\s+\? <div>\{tr\("The holes give no reason to move a unit/);
+  assert.match(src, /plan\.same\n\s+\? <div>\{tr\("The order already follows the holes: no unit to move/);
   assert.match(src, /\{!plan\.same && <div style=\{note\}>\{tr\("A marked unconformity goes with its unit\."\)\}<\/div>\}/);
 });
 
