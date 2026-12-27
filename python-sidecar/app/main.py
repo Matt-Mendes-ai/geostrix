@@ -814,7 +814,7 @@ def start_job(req: dict = Body(...)):
     lim = memory_limits()
     p = plan(payload, lim["matrix"], lim)
     if not p["ok"]:
-        return JSONResponse(status_code=400, content={"detail": " ".join(p["reasons"]), "limit": p["limit"]})
+        return JSONResponse(status_code=400, content={"detail": " ".join(p["reasons"]), "limit": p["limit"], "reasons": p["reasons"]})  # reasons: #5910, the memory one last
     job_id = manager.start("potential", payload, lim["matrix"])
     if job_id is None:
         return _job_slot_busy(manager)

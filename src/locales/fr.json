@@ -2316,7 +2316,7 @@
   "Use {v} m": "Utiliser {v} m",
   "Merge block size": "Taille de bloc de la fusion",
   "Merging… {v}%": "Fusion… {v} %",
-  "Merge {label} lines": "Fusionner les lignes {label}",
+  "Merge {label} lines": "Fusionner les lignes de {label}",
   "Could not read {name}: {message}": "Impossible de lire {name} : {message}",
   ", with its last inverted section": ", avec sa dernière coupe inversée",
   " (reprojected EPSG:{epsg} → EPSG:{dst})": " (reprojeté EPSG:{epsg} → EPSG:{dst})",
@@ -16889,7 +16889,6 @@
   "Close to today's field: mostly induced, so the susceptibility inversion is a fair model too.": "Proche du champ actuel : surtout induite, donc l'inversion de susceptibilité est aussi un modèle acceptable.",
   "Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Your survey report's values win.": "Rempli depuis l'IGRF-14 pour {date} : {total} nT, inclinaison {inclination}°, déclinaison {declination}° (nord vrai). Les valeurs de votre rapport de levé priment.",
   "Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.": "Des hauteurs et un terrain sur des références différentes décalent chaque garde de la hauteur du géoïde (15-20 m ici) : comparez à la hauteur du levé de l'entrepreneur.",
-  "IGRF needs the survey's real location: set the project CRS in the status bar first.": "L'IGRF a besoin de l'emplacement réel du levé : définissez d'abord le SCR du projet dans la barre d'état.",
   "{v}% of the contrast is outside the mesh: deepen the model.": "{v} % du contraste est hors du maillage : augmentez la profondeur du modèle.",
   "{v}% of the contrast is in overlapping or very thin blocks.": "{v} % du contraste est dans des blocs superposés ou très minces.",
   "Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above the noise.": "Anomalie prédite sur les {n} stations planifiées : {lo} à {hi} {unit} (crête à crête {pp} {unit}). Le levé vaut la peine si elle dépasse nettement le bruit.",
@@ -18543,5 +18542,9 @@
   "no reading rows with C1 and P1 positions": "aucune ligne de lecture avec les positions de C1 et P1",
   "Recovery": "Récupération",
   "range {a}–{b}": "plage {a}–{b}",
-  "despiked {v} m": "dépiqué {v} m"
+  "despiked {v} m": "dépiqué {v} m",
+  "IGRF needs the survey's real location: set the project CRS in the status bar.": "L'IGRF a besoin de l'emplacement réel du levé : définissez d'abord le SCR du projet dans la barre d'état.",
+  "Every 4th current position would fit.": "Une position d'injection sur 4 tiendrait.",
+  "IGRF-14 for {date} at {place} (survey centre)": "IGRF-14 pour le {date} à {place} (centre du levé)",
+  "entered": "saisie"
 }

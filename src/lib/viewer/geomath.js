@@ -67,11 +67,11 @@ export function voxelCellSupported(model, c) {
 }
 // #5863 — a cell a figure may count: a grey one is seen on screen but is not measured
 export const voxelCellCounted = (model, c) => !(c.unmeasured && model.unmeasured === "grey") && voxelCellSupported(model, c);
-// TASKS.csv #5882 — [lowest, highest] block a 3D DC / IP model's figures count, for its legend: its min and max are the 2nd and 98th percentiles its
+// TASKS.csv #5882, #5890 — [lowest, highest] block a DC / IP model's figures count, 3D or one line's, for its legend: its min and max are the 2nd and 98th percentiles its
 // colours are stretched over, and classes above the 98th were drawn in colours the legend left out. null: any other model, or no such block
 const countedEnds = new WeakMap(); // per cells array, then how the model is shown
 export function countedRange(model) {
-  if (!/^(dc|ip)-3d$/.test(model?.method || "") || !model.cells?.length) return null;
+  if (!/^(dc|ip)(-3d)?$/.test(model?.method || "") || !model.cells?.length) return null;
   const key = `${model.unmeasured || ""}|${model.supportCutoff || 0}`, kept = countedEnds.get(model.cells) || {};
   if (!(key in kept)) {
     let lo = Infinity, hi = -Infinity;

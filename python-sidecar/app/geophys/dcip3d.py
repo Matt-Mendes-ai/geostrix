@@ -350,10 +350,17 @@ def plan(req, cap_bytes, ram_budget_bytes=None, limits=None):
             "solver": solver, "maxIter": max_iter, "ramBudgetBytes": int(budget)}
 
 
+NEAR_NULL = 0.02
+
+
 def half_signal_depths(a, b, m, n):
     """Each reading's depth of investigation in uniform ground (Roy & Apparao 1971; Edwards 1977): half of its signal comes from above it. From the
     electrodes alone (rows of x, y, z; a pole's far electrode = its partner, as _electrodes gives it), so it knows nothing of the mesh. NaN where the
-    array has no signal in uniform ground."""
+    array has next to no signal in uniform ground.
+    TASKS.csv #5895: a current electrode on the perpendicular bisector of the receiver dipole gives it none, and what is left comes from the remote
+    electrode kilometres away: half of THAT is sensed kilometres down, though the reading sees the ground round its own electrodes. Such a reading gives
+    less than NEAR_NULL of the most its dipole can read at that distance, MN / (AM x AN), the same with the currents and potentials exchanged. A
+    dipole-dipole reading gives 2 / (n + 2) of it."""
     a, b, m, n = (np.asarray(v, dtype=float) for v in (a, b, m, n))
     far_b, far_n, d, w = np.all(b == a, axis=1), np.all(n == m, axis=1), [], []
     for p, q, sign, far in ((a, m, 1.0, np.zeros(len(a), dtype=bool)), (a, n, -1.0, far_n), (b, m, -1.0, far_b), (b, n, 1.0, far_b | far_n)):
@@ -363,7 +370,10 @@ def half_signal_depths(a, b, m, n):
         w.append(np.where(ok, sign, 0.0))
     d, w = np.array(d), np.array(w)
     total = np.sum(w / d, axis=0)
-    ok = np.abs(total) > 1e-9 * np.sum(np.abs(w) / d, axis=0)
+    apart = lambda p, q: np.sqrt(np.sum((p - q) ** 2, axis=1))
+    most = lambda size, *pairs: np.max([np.where((w[i] != 0) & (w[j] != 0), size / (d[i] * d[j]), 0.0) for i, j in pairs], axis=0)  # d, w: AM, AN, BM, BN
+    bounds = [most(apart(m, n), (0, 1), (2, 3)), most(apart(a, b), (0, 2), (1, 3)), np.sum(np.abs(w) / d, axis=0)]
+    ok = np.abs(total) > NEAR_NULL * np.min([np.where(v > 0, v, np.inf) for v in bounds], axis=0)
     lo, hi = np.zeros(d.shape[1]), np.full(d.shape[1], 10.0 * float(d.max()))
     for _ in range(50):
         z = (lo + hi) / 2

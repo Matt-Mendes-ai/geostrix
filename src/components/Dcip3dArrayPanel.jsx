@@ -8,7 +8,7 @@ import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // T
 import { Upload } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest, suggestArrayMesh, medianRelErrorPct, compareBlockModels } from "../lib/dcipArray.js";
-import { voxel3dModels, SEEN, supportRecord, planDefaultCell } from "../lib/dcip3d.js";
+import { voxel3dModels, SEEN, supportCut, supportRecord, planDefaultCell } from "../lib/dcip3d.js";
 import { addedText, aboveTargetHint, fellBackNote } from "./Dcip3dPanel.jsx";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
@@ -87,8 +87,9 @@ export default function Dcip3dArrayPanel() {
     await ensureSidecarUp();
     const r = await planDefaultCell(o.core === "" ? sug : { core: num(o.core), coarse: num(o.core) }, (c) => sidecarPlanDcip3d(request(c))); // #5432
     if (!r.ok) { setMsg({ ok: false, text: r.error }); setPlan(null); return; }
-    setPlan({ ...r.data, suggested: sug.core }); setMsg(null);
+    setPlan({ ...r.data, suggested: sug.core, fewer }); setMsg(null);
   };
+  const fewer = { 1: 2, 2: 4 }[o.step] || 0; // #5905 — half the readings again, where the box below has it
   const run = async () => {
     const p = problems();
     if (p.length) { setMsg({ ok: false, text: p.join(" ") }); return; }
@@ -111,7 +112,7 @@ export default function Dcip3dArrayPanel() {
     const res = await startInversionJob(req, { label: tr("3D DC/IP inversion ({name})", { name: base }), dcip3d: true }, {
       kind: "dcip3d", setTaskProgress, startJob: startProjectJob, // #3953 — into its own project only
       onDone: (result) => {
-        const cut = Number(o.cutoff) || 0;
+        const cut = supportCut(result, o.cutoff); // #5896
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, ...(result.ip ? { ip: { phiD: result.ip.phi_d, target: result.ip.target, reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations } } : {}) },
           solver: result.solver, versions: result.versions, ...supportRecord(result), ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
         const made = voxel3dModels(result, { cut, request: req, params: runParams,
@@ -125,7 +126,7 @@ export default function Dcip3dArrayPanel() {
           t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
     });
-    if (!res.ok) setMsg({ ok: false, text: startError(res, plan) });
+    if (!res.ok) setMsg({ ok: false, text: startError(res, plan, { fewer }) });
     else setMsg({ ok: true, text: tr("Inverting {n} readings in 3D…", { n: req.rho.length.toLocaleString() }) });
   };
 
@@ -135,7 +136,7 @@ export default function Dcip3dArrayPanel() {
     if (!made?.[field] || !b) return null;
     const conductivity = field === "resistivity" && /conduct|\(con\)|\.con\b|S\/m/i.test(`${b.property || ""} ${b.name}`); // a UBC .con model: 1 / conductivity
     const bCells = conductivity ? b.cells.map((c) => ({ ...c, value: c.value > 0 ? 1 / c.value : NaN })) : b.cells;
-    return compareBlockModels(made[field].cells.filter((c) => !c.unmeasured), bCells, { log: field === "resistivity" }); // #5863: the measured blocks
+    return compareBlockModels(made[field].cells, bCells, { log: field === "resistivity" }); // its measured blocks, #5863, #5907
   };
   const pick = (<>
     <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => fileRef.current?.click()} disabled={running}><Upload size={14} />{" "}{tr("Read a 3D array file…")}</button>

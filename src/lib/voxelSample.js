@@ -106,14 +106,15 @@ function crossings(cells, p, q) {
 }
 const AXES = [["x", "dx"], ["y", "dy"], ["z", "dz"]];
 
-// model: { cells: [{x,y,z,dx,dy,dz,value}] } in project coordinates. Returns { rows, holes }.
+// model: { cells: [{x,y,z,dx,dy,dz,value}] } in project coordinates. Returns { rows, holes, unmeasured }: rows are intervals, unmeasured the blocks with no
+// measurement the holes cross, each once however many intervals it has (TASKS.csv #5908).
 // TASKS.csv #5495 — from face to face, exactly. It took steps of a quarter of the usual cell: 1 m sub-blocks among 20 m ones read as 0 or 10 m in a hole that has
 // 2 to 4 m of them, and every contact was up to half a step off (2.5 m in 20 m blocks).
 export function sampleModelOnHoles({ model, collars, survey, desurveyMethod }) {
   const { find, between } = buildVoxelLookup(model.cells || []);
   const surveyBy = new Map();
   (survey || []).forEach((s) => { if (!surveyBy.has(s.hole_id)) surveyBy.set(s.hole_id, []); surveyBy.get(s.hole_id).push(s); });
-  const rows = [];
+  const rows = [], beyond = new Set();
   let holes = 0;
   for (const c of collars || []) {
     if (![c.x, c.y, c.z].every(Number.isFinite)) continue;
@@ -124,7 +125,7 @@ export function sampleModelOnHoles({ model, collars, survey, desurveyMethod }) {
     const close = () => {
       if (!cur) return;
       const from = +cur.from.toFixed(2), to = +cur.to.toFixed(2);
-      if (to > from) { rows.push({ hole_id: c.hole_id, from, to, value: cur.cell.value, ...(cur.cell.unmeasured ? { unmeasured: true } : {}) }); hit = true; } // a corner cut by under a centimetre is no interval
+      if (to > from) { rows.push({ hole_id: c.hole_id, from, to, value: cur.cell.value, ...(cur.cell.unmeasured ? { unmeasured: true } : {}) }); hit = true; if (cur.cell.unmeasured) beyond.add(cur.cell); } // a corner cut by under a centimetre is no interval
       cur = null;
     };
     for (let i = 1; i < t.length; i++) {
@@ -143,5 +144,5 @@ export function sampleModelOnHoles({ model, collars, survey, desurveyMethod }) {
     close();
     if (hit) holes++;
   }
-  return { rows, holes };
+  return { rows, holes, unmeasured: beyond.size };
 }

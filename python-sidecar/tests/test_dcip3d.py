@@ -355,6 +355,29 @@ def test_half_signal_depths():
         assert abs(got - want) < 0.002, name
 
 
+def test_remote_electrode_does_not_set_the_depth():
+    """TASKS.csv #5895 - 100 m receiver dipoles with currents on a grid: a current electrode on a dipole's bisector gives it no signal, the remote one
+    kilometres away gives it all. Such readings set the reference depth (1,293 m with the remote at 3 km, 3,999 at 8 km; 270 m for the same readings
+    with a pole), and nearly every cell counted as measured. No reading of an ordinary array is left out."""
+    def depth(remote, moved=0.0):
+        rng = np.random.default_rng(1)
+        at = lambda x, y: [float(x + (rng.uniform(-moved, moved) if moved else 0)), float(y + (rng.uniform(-moved, moved) if moved else 0)), 0.0]
+        currents = [at(x, y) for x in np.arange(50, 950, 100.0) for y in np.arange(100, 700, 200.0)]
+        dipoles = [(at(x, y), at(x + 100, y)) for x in np.arange(0, 801, 100.0) for y in np.arange(0, 700, 200.0)]
+        rows = [a + (remote or [None] * 3) + m + n for a in currents for m, n in dipoles]
+        return float(np.nanpercentile(D.half_signal_depths(*D._electrodes({"readings": rows})), 90))
+    pole = depth(None)
+    for remote in ([3000.0, 3000.0, 0.0], [8000.0, 8000.0, 0.0]):
+        got = [depth(remote, moved) for moved in (0.0, 1.0, 3.0)]
+        print(f"  remote at {remote[0]:.0f}: {[round(v) for v in got]} m, a pole {pole:.0f} m")
+        assert all(abs(v - pole) < 0.05 * pole for v in got), (got, pole)
+    n = np.arange(1.0, 61.0)
+    z0 = np.zeros(60)
+    for name, abmn in (("dipole-dipole", (z0, z0 + 1, n + 1, n + 2)), ("pole-dipole", (z0, z0, n, n + 1)), ("pole-dipole, remote 80 a behind", (z0, z0 - 80, n / 4, n / 4 + 1)),
+                       ("dipole-pole", (z0, z0 + 1, n + 1, n + 1)), ("Schlumberger", (-n, n, z0 - 0.5, z0 + 0.5)), ("gradient", (z0 - 32, z0 + 32, n - 31, n - 30)), ("Wenner gamma", (z0, 2 * n, n, 3 * n))):
+        assert not np.isnan(D.half_signal_depths(*(np.c_[v, z0, z0] for v in abmn))).any(), name
+
+
 def test_support_same_at_every_cell_size():
     """TASKS.csv #5864 - the same readings are seen to about the same depth with cells of 50, 25 and 12.5 m (against the best-seen cell the depth fell with
     the cell), near the depth the deepest of them sense; and under a conductive cover not deeper than beside it."""

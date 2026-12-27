@@ -16889,7 +16889,6 @@
   "Close to today's field: mostly induced, so the susceptibility inversion is a fair model too.": "قريب من مجال اليوم: المغنطة محرَّضة في معظمها، لذا فالنمذجة العكسية للقابلية المغناطيسية نموذج مقبول أيضًا.",
   "Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Your survey report's values win.": "مُلئت من IGRF-14 لتاريخ {date}: {total} nT، الميل {inclination}°، الانحراف {declination}° (الشمال الحقيقي). قيم تقرير المسح هي المعتمدة.",
   "Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.": "الارتفاعات والتضاريس على مرجعين مختلفين تزيح كل خلوص بارتفاع الجيويد (15-20 م هنا): قارن بارتفاع المسح لدى المقاول.",
-  "IGRF needs the survey's real location: set the project CRS in the status bar first.": "يحتاج IGRF إلى الموقع الحقيقي للمسح: حدِّد نظام إحداثيات المشروع في شريط الحالة أولًا.",
   "{v}% of the contrast is outside the mesh: deepen the model.": "{v}% من التباين خارج الشبكة: زد عمق النموذج.",
   "{v}% of the contrast is in overlapping or very thin blocks.": "{v}% من التباين في كتل متراكبة أو رقيقة جدًا.",
   "Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above the noise.": "الشذوذ المتنبأ فوق {n} محطة مخططة: من {lo} إلى {hi} {unit} (من القمة إلى القمة {pp} {unit}). يستحق المشي إن تجاوز الضجيج بوضوح.",
@@ -18543,5 +18542,9 @@
   "no reading rows with C1 and P1 positions": "لا توجد صفوف قراءة بمواضع C1 وP1",
   "Recovery": "الاستخلاص",
   "range {a}–{b}": "النطاق {a}–{b}",
-  "despiked {v} m": "بإزالة القمم {v} م"
+  "despiked {v} m": "بإزالة القمم {v} م",
+  "IGRF needs the survey's real location: set the project CRS in the status bar.": "يحتاج IGRF إلى الموقع الحقيقي للمسح: حدِّد نظام إحداثيات المشروع في شريط الحالة أولًا.",
+  "Every 4th current position would fit.": "موضع تيار واحد من كل 4 يتسع له الحد.",
+  "IGRF-14 for {date} at {place} (survey centre)": "IGRF-14 لتاريخ {date} عند {place} (مركز المسح)",
+  "entered": "مُدخل"
 }

@@ -16889,7 +16889,6 @@
   "Close to today's field: mostly induced, so the susceptibility inversion is a fair model too.": "Perto do campo atual: principalmente induzida, então a inversão de suscetibilidade também é um modelo razoável.",
   "Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Your survey report's values win.": "Preenchido a partir do IGRF-14 para {date}: {total} nT, inclinação {inclination}°, declinação {declination}° (norte verdadeiro). Valem os valores do relatório do levantamento.",
   "Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.": "Alturas e terreno em datums diferentes deslocam toda altura de voo pela altura do geoide (aqui 15-20 m): compare com a altura do levantamento da contratada.",
-  "IGRF needs the survey's real location: set the project CRS in the status bar first.": "O IGRF precisa da localização real do levantamento: defina primeiro o SRC do projeto na barra de status.",
   "{v}% of the contrast is outside the mesh: deepen the model.": "{v}% do contraste está fora da malha: aumente a profundidade do modelo.",
   "{v}% of the contrast is in overlapping or very thin blocks.": "{v}% do contraste está em blocos sobrepostos ou muito finos.",
   "Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above the noise.": "Anomalia prevista sobre as {n} estações planeadas: {lo} a {hi} {unit} (pico a pico {pp} {unit}). Vale a pena se exceder claramente o ruído.",
@@ -18543,5 +18542,9 @@
   "no reading rows with C1 and P1 positions": "não há linhas de leitura com posições de C1 e P1",
   "Recovery": "Recuperação",
   "range {a}–{b}": "intervalo {a}–{b}",
-  "despiked {v} m": "sem picos {v} m"
+  "despiked {v} m": "sem picos {v} m",
+  "IGRF needs the survey's real location: set the project CRS in the status bar.": "O IGRF precisa da localização real do levantamento: defina primeiro o SRC do projeto na barra de status.",
+  "Every 4th current position would fit.": "Uma a cada 4 posições de corrente caberia.",
+  "IGRF-14 for {date} at {place} (survey centre)": "IGRF-14 para {date} em {place} (centro do levantamento)",
+  "entered": "digitada"
 }
