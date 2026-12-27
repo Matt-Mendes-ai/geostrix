@@ -16,7 +16,7 @@ export default [
     cautions: ["Not a Mineral Resource or Reserve: report nothing from it as one.", "No density, no tonnes: none is assumed."],
     keys: ["Cut-offs", "Density (t/m³)", "Table columns"],
     strip: ["Fine-tune…: Grade-tonnage table…", "Density: use the SG", "Read Interpolated first"],
-    summary: "A cut-off table for one block model, in three steps (Cut-offs, Report, Result): blocks, volume and mean grade at or above each cut-off, and tonnes and metal with a density.",
+    summary: "A cut-off table for one block model, on one screen that follows every change: blocks, volume and mean grade at or above each cut-off, and tonnes and metal with a density.",
     more: "Grade-tonnage table… is under Fine-tune… in the Estimation pane, with the block model it reads. It never changes the model's grades. Only blocks classed interpolated and the Grade-tonnage curve are beside the table.",
     notFor: [
       "With few holes behind the model, read Interpolated and Beyond the samples before the tonnes.",
@@ -29,13 +29,13 @@ export default [
       { name: "Table columns", gist: "read Interpolated first", what: "Blocks, Volume, Mean grade, Tonnes and metal, then Interpolated, Beyond the samples, From the log and No density.", choose: "A high tonnage with a low Interpolated share is mostly extrapolated.", more: "How to choose: read the shares before the tonnes. Interpolated is the share of the volume between holes. Beyond the samples is the share of the metal in blocks above or below every sample that informs them. From the log is the share from a log that filled unsampled metres." },
       { name: "Density by", what: "A density per logged code, or a density model; Density covers the rest.", more: "Fill the densities from a log's mean per code takes each code's mean of a density log. Keep this density with the block model writes one per block: every tonnage tool then uses them, unless you type a density there, and the exports carry a DENSITY column." },
       { name: "Limits from the set", what: "A block counts only when it meets every limit on the other elements, such as an arsenic penalty." },
-      { name: "Inside the solid / Count", what: "Report step: counts only the blocks inside a closed solid, by centre or by share." },
-      { name: "By bench / Bench height (m) / Datum (m) / at cut-off", what: "Report step: splits the figures into benches, for one cut-off." },
+      { name: "Inside the solid / Count", what: "Counts only the blocks inside a closed solid, by centre or by share." },
+      { name: "By bench / Bench height (m) / Datum (m) / at cut-off", what: "Splits the figures into benches, for one cut-off." },
       { name: "Export CSV", what: "Saves the table as shown, with the cut-offs, the density used and the notes." },
       { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
     ],
     warnings: [
-      { says: "Enter a density to get tonnes: no default is assumed.", do: "Type a density, or press Use the SG of this model's holes." },
+      { says: "required for tonnes", means: "Enter a density to get tonnes: no default is assumed.", do: "Type a density, or press Use the SG of this model's holes." },
       { says: "Blocks at this cut-off with no density: left out of the row…", do: "Type a default Density, or fill the missing codes." },
       { says: "Closed at its search or reach limit: volume assumed.", do: "Treat the figures inside it as conceptual, not a measured volume." },
       { says: "SKN body: no volume. Misses its samples.", means: "GeoStrix withholds the solid's own volume, for the reason given. The blocks inside it are counted because you asked for them, and the exported table says the same.", do: "Rebuild the solid before you use these figures." }, // TASKS.csv #5720
@@ -49,7 +49,6 @@ export default [
         "On the 3D Modelling ribbon, open Estimation; estimate Zn and add the block model (see Grade estimation).",
         "In the Estimation pane, open Fine-tune…, then Grade-tonnage table….",
         "Keep the cut-offs; press Use the SG of this model's holes.",
-        "Press Next: report, then Next: result.",
         "Read Interpolated first, then the tonnes; Export CSV.",
       ],
     },

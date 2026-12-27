@@ -96,7 +96,7 @@ export const LEGEND_AUTO_MS = 8000;
 export const legendTooBig = (w, h, boxW, boxH) => boxW > 0 && boxH > 0 && w * h > 0.25 * boxW * boxH;
 // 'would cover': the whole legend, before the fit below cuts it to the view's height (#1534) — cut, it is rarely a quarter of any view (a
 // 974 x 543 view held WA gold's 80 rows as 250 x 417 px, 20 %). A row is about 17 px, a heading one row, a colour ramp about two, 250 px wide.
-export const legendFullSize = (groups) => { let rows = 1; for (const g of groups || []) rows += g.ramp ? 2 : (g.items?.length || 0) + 1; return [250, rows * 17 + 16]; };
+export const legendFullSize = (groups) => { let rows = 1; for (const g of groups || []) rows += g.ramp ? 2 + (g.after?.length || 0) : (g.items?.length || 0) + 1; return [250, rows * 17 + 16]; };
 
 // TASKS.csv #3398 (Matt: 'make the legend in the 3d view always collapsable') — the legend's collapse and each group's fold are the user's,
 // kept in the figure settings (config.legendCollapsed, config.legendFolded: saved with the view, per project, and with its themes) through
@@ -185,7 +185,7 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
     return () => ro.disconnect();
   }, [config.enabled]); // the root exists only while the overlay is on
   // a string, not the array: legendGroups may be a new array every render, and a reset on every render would never settle
-  const legendKey = (legendGroups || []).map((g) => `${g.key}:${(g.items || []).length}:${g.ramp ? 1 : 0}`).join("|");
+  const legendKey = (legendGroups || []).map((g) => `${g.key}:${(g.items || []).length}:${g.ramp ? 1 : 0}${g.note ? 1 : 0}`).join("|");
   const itemTotal = (allGroups || []).reduce((n, g) => n + (g.items?.length || 0), 0); // #3398: all of them, folded or not
   const lay = legendLayout(boxH, boxW, itemTotal); // #2044
   useLayoutEffect(() => { setFit({ items: lay.cap, ramps: 6 }); }, [legendKey, boxH, boxW, config.title, config.legend, config.enabled, showScale, collapsed]); // collapsed: #3280 (1)
@@ -283,6 +283,7 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
             {it.head && <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", fontWeight: 600, marginTop: i ? 4 : 0, marginBottom: 2 }}>
               {onConfig && it.gkey && <button data-btn-own="" type="button" onClick={() => toggleGroup(it.gkey)} aria-expanded={!it.folded} aria-label={it.folded ? tr("Show {group} in the legend", { group: (it.gtr ? it.group : tr(it.group)) }) : tr("Fold {group} to its heading", { group: (it.gtr ? it.group : tr(it.group)) })} title={it.folded ? tr("Show {group} in the legend", { group: (it.gtr ? it.group : tr(it.group)) }) : tr("Fold {group} to its heading", { group: (it.gtr ? it.group : tr(it.group)) })} style={{ pointerEvents: "auto", cursor: "pointer", background: "none", border: "none", padding: 0, width: 12, color: "var(--color-text-caption)", fontSize: "var(--font-size-xs)", lineHeight: 1 }}>{it.folded ? "▸" : "▾"}</button>}{/* #3398 */}
               <span>{(it.gtr ? it.group : tr(it.group))}{it.folded ? " " + tr("({n} rows)", { n: Number(it.label) }) : it.classesShown ? " " + tr("({n} of {m} classes)", { n: it.classesShown[0], m: it.classesShown[1] }) : ""}</span></div>}{/* classesShown: #2039 */}
+            {it.note && !it.folded && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 2 }}>{it.note}</div>}{/* #5863 */}
             {!it.folded && <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 2.5 }}>
               <span style={{ width: 18, display: "inline-flex", justifyContent: "center", flexShrink: 0 }}>{it.svg ? <span style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: it.svg }} /> /* #3066 — a USGS structure symbol */ : recolour && recolourable(it.gkey, recolour.layers, recolour.styles, LAYER_META) ? <button data-btn-own="" data-legend-swatch="" type="button" onClick={(e) => swatchClick(it, e)} title={tr("Colour")} aria-label={tr("Colour of {name}", { name: it.label })} style={{ borderRadius: 2, padding: 0, ...swatchShape(it.kind, 12), background: it.color, opacity: it.opacity ?? 1, border: "1px solid var(--color-border-light)", pointerEvents: "auto", cursor: "pointer" }} /> /* #5636 */ : <span style={{ borderRadius: 2, ...swatchShape(it.kind, 12), background: it.color, opacity: it.opacity ?? 1 /* #1122 */, border: it.kind === "line" ? "none" : "1px solid var(--color-border-light)" }} />}</span>{/* #948 — square / line / dot */}
               <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 /* #4261 (#4256 (2)) — a long name is cut at its column, not drawn over the next */ }} title={it.value ? tr("{group}: {label}, values {range}", { group: (it.gtr ? it.group : tr(it.group)), label: it.label, range: it.value }) : `${(it.gtr ? it.group : tr(it.group))}: ${it.label}`}>{it.label}</span>
@@ -297,6 +298,7 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
           {ramps.map((g) => (
             <div key={g.key} style={{ marginTop: 6 }}>
               <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={(g.translated ? g.label : tr(g.label))}>{(g.translated ? g.label : tr(g.label)) /* #3625 — the layer's name in the interface language ('Peso específico'), as the sidebar says it */}{g.unit ? ` (${g.unit})` : "" /* TASKS.csv #3529 */}{g.ramp.log ? tr(" · log scale") : ""}</div>
+              {g.note && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 2 }}>{g.note}</div>}{/* #5865 */}
               {/* TASKS.csv #498 — the model's own colours (log-sampled for a log model), decade ticks on a log bar */}
               <div style={{ position: "relative", height: 9, width: 180, borderRadius: 2, border: "1px solid var(--color-border-light)", background: `linear-gradient(to right, ${g.ramp.colors.join(", ")})` }}>
                 {(g.ramp.ticks || []).map((t) => <span key={t.label} style={{ position: "absolute", left: `${t.at * 100}%`, top: 5, width: 1, height: 4, background: "var(--color-text)" }} />)}
@@ -310,6 +312,7 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
                   .map((t) => <span key={t.label} style={{ position: "absolute", left: `${t.at * 100}%`, transform: "translateX(-50%)" }}>{t.label}</span>)}
                 <span style={{ position: "absolute", right: 0, ...(split ? { top: 14 } : {}) }}>{hi}</span>
               </div>); })()}
+              {(g.after || []).map(([name, colour]) => <div key={name} style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}><span style={{ width: 11, height: 11, borderRadius: 2, background: colour, border: "1px solid var(--color-border-light)" }} />{name}</div>)}{/* #5863 */}
             </div>
           ))}
           {images.map((g) => ( /* #2747 */

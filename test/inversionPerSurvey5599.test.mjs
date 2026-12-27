@@ -39,7 +39,7 @@ test("a floor that covers the whole anomaly is refused, with both numbers", asyn
   p.v.s.addTerrain({ name: "flat", bbox: [499000, 6199000, 501500, 6201500], gridW: 2, gridH: 2, elevations: [800, 800, 800, 800] });
   await p.choose("grav.csv");
   p.all(p.body("data")).find((e) => e.type === "input" && e.props.type === "checkbox").props.onChange({ target: { checked: true } });
-  p.all(p.body("data")).filter((e) => e.type === "input" && e.props.name === "inv-z")[1].props.onChange(); await wait(); // z is the ground
+  p.field("Station heights", "data").onChange("ground"); await wait(); // z is the ground
   p.field("Height above ground", "data").onChange(0.5); p.field("Core cell").onChange(25); await wait(); p.field("Model depth").onChange(400); await wait();
   p.field("Uncertainty floor").onChange(1.7); await wait();
   p.step().action.onClick(); await until(() => /Uncertainty 1\.7 mGal, readings vary by 0\.\d+ mGal/.test(p.said()), "the refusal");

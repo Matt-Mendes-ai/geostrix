@@ -163,7 +163,7 @@ export function geochemFurniture({ title, caption, plotted, total, spider, hidde
 // Level plan: the legend under the plan, drawn into the PNG (the first 60 entries and a "+n more" line). legend: [[label,
 // colour], ...]. null when there is nothing to key.
 export function levelPlanFurniture(legend = []) {
-  return legend.length ? { keys: [{ title: "Legend", items: legend.slice(0, 60).map(([label, color]) => ({ label, color })).concat(legend.length > 60 ? [{ label: `+${legend.length - 60} more`, color: "#ffffff" }] : []) }] } : null;
+  return legend.length ? { keys: [{ title: "Legend", items: legend.slice(0, 60).map(([label, color, o]) => (o?.note ? { label, shape: "none" } /* #5863 */ : { label, color })).concat(legend.length > 60 ? [{ label: `+${legend.length - 60} more`, color: "#ffffff" }] : []) }] } : null;
 }
 
 // TASKS.csv #2523 (review #2486) — a section's exported PNG / SVG carried no key: the grouped legend rows (lib/sectionLegend.js

@@ -176,8 +176,8 @@ export function voxelMeshes(model) {
   if (!cells.length) return null;
   const resolve = makeVoxelColorResolverRGB(model);
   const palette = new Map(), colours = [];
-  const indexOf = (v) => {
-    const q = resolve(v).map((x) => Math.min(255, Math.round(x / 8) * 8));
+  const indexOf = (v, c) => {
+    const q = resolve(v, c).map((x) => Math.min(255, Math.round(x / 8) * 8));
     const key = q.join(",");
     let k = palette.get(key);
     if (k === undefined) { k = colours.length; palette.set(key, k); colours.push(`#${q.map((x) => x.toString(16).padStart(2, "0")).join("")}`); }
@@ -196,7 +196,7 @@ export function voxelMeshes(model) {
   };
   // the 3D View's colour hook returns the palette index as the red and green bytes; the face colours come back linear, so a table maps them back
   const G = rectilinearGrid(all);
-  const fm = G ? buildExposedFaces(cells, G, o, (v) => { const k = indexOf(v); return [k & 255, (k >> 8) & 255, 0]; }) : null;
+  const fm = G ? buildExposedFaces(cells, G, o, (v, c) => { const k = indexOf(v, c); return [k & 255, (k >> 8) & 255, 0]; }) : null;
   if (fm) {
     const lut = new Map();
     for (let b = 0; b < 256; b++) lut.set(Math.fround(srgbToLinear(b / 255)), b);
@@ -210,7 +210,7 @@ export function voxelMeshes(model) {
   } else {
     if (cells.length > BOX_MAX_CELLS) return { parts: [], cells: cells.length, faces: cells.length * 6, tooMany: true };
     for (const c of cells) {
-      const lo = [c.x - c.dx / 2, c.y - c.dy / 2, c.z - c.dz / 2], hi = [c.x + c.dx / 2, c.y + c.dy / 2, c.z + c.dz / 2], k = indexOf(c.value);
+      const lo = [c.x - c.dx / 2, c.y - c.dy / 2, c.z - c.dz / 2], hi = [c.x + c.dx / 2, c.y + c.dy / 2, c.z + c.dz / 2], k = indexOf(c.value, c);
       for (let a = 0; a < 3; a++) for (const s of [1, -1]) {
         const u = (a + 1) % 3, v = (a + 2) % 3;
         const corner = (bu, bv) => { const p = [0, 0, 0]; p[a] = s > 0 ? hi[a] : lo[a]; p[u] = bu ? hi[u] : lo[u]; p[v] = bv ? hi[v] : lo[v]; return p; };

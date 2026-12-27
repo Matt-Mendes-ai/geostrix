@@ -179,7 +179,7 @@ function behindFold(p, seen = new Set()) {
     if (n.type === "JSXElement") {
       const nm = n.openingElement.name, name = nm.type === "JSXIdentifier" ? nm.name : "";
       if (name === "summary") return false;
-      if ((name === "MoreFold" || name === "AdvancedFold" || name === "CautionFold" || name === "MoreMenu" || name === "details") && !viaAttr) return true; // CautionFold: #4073
+      if ((name === "MoreFold" || name === "AdvancedFold" || name === "CautionFold" || name === "MoreMenu" || name === "TabBody" || name === "FoldCard" || name === "details") && !viaAttr) return true; // CautionFold: #4073; TabBody (a second tab), FoldCard (a closed card): #5779, CardPane.jsx
       if (name === "SectionToolbarGroup" && !viaAttr) return true; // TASKS.csv #4070 — the Section window's folded toolbar groups
       viaAttr = false;
     }

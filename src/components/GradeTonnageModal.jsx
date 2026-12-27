@@ -6,13 +6,16 @@ import { readCutoffs } from "../lib/cutoffTable.js"; // TASKS.csv #4225
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3513
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Download } from "./icons.js";
+import { gradeCautions } from "../lib/gradeCautions.js"; // TASKS.csv #5779
 import ShellNotLimiting from "./ShellNotLimiting.jsx"; // TASKS.csv #5618, #5614
 import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
 import { withheldText } from "../lib/shellWithheld.js";
 import { withheldSolid } from "../lib/withoutFigures.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
-import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
+import AdvancedFold from "./AdvancedFold.jsx"; // TASKS.csv #5779
+import { Field } from "./toolParts.jsx";
+import { axisTicks } from "../lib/numberFormat.js";
 import { t as tr, fmtNum } from "../lib/i18n.js";
 import { threeFigures as sig, exactFigure } from "../lib/tonnageFigures.js"; // TASKS.csv #5387
 import { saveFile } from "../lib/desktop.js";
@@ -50,9 +53,11 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 const fmt = (v, d = 0) => (v == null || !Number.isFinite(v) ? "—" : fmtNum(v, { maximumFractionDigits: d }));
 // TASKS.csv #3284 (Galore Creek review) — conceptual tonnages were printed to the tonne and the ounce ('Tonnes 2,894,940,928', 'Cu (t) 9,931,925.8')
 // from 14 holes, under a caution that asks for ranges: tonnes and metal to three significant figures, the exact sum on hover and in the CSV
-const exactTitle = (v) => (v == null || !Number.isFinite(v) ? undefined : tr("Exact: {v}. Shown to three significant figures: a conceptual figure; the CSV keeps it whole.", { v: exactFigure(v) }));
+const exactTitle = (v) => (v == null || !Number.isFinite(v) ? undefined : tr("Exact: {v}; whole in the CSV. Conceptual: three figures shown.", { v: exactFigure(v) }));
 const sig4 = (v) => (v == null || !Number.isFinite(v) ? "—" : fmtNum(Number(v.toPrecision(4)), { maximumFractionDigits: 10 })); // TASKS.csv #2548 — a typed cut-off (0.2323) as typed, not 0.232
-const compact = (v) => (v == null || !Number.isFinite(v) ? "—" : new Intl.NumberFormat(undefined, { notation: "compact", maximumSignificantDigits: 3 }).format(v)); // axis labels
+// TASKS.csv #5779 — an axis from 0 to the round value at or above the highest one, and the tonnes in Mt or kt
+const axisOf = (max) => { const t = axisTicks(0, max), step = t[1] || max, last = t[t.length - 1]; return last >= max * (1 - 1e-9) ? t : [...t, +(last + step).toPrecision(12)]; };
+const scaleOf = (max, tonnes) => (max >= 1e6 ? [1e6, tonnes ? "Mt" : "Mm³"] : tonnes && max >= 1e3 ? [1e3, "kt"] : [1, tonnes ? "t" : "m³"]);
 
 // setModels (#3014 part b): the set's other members when the model is an Estimation result not yet added (else they are found in the project)
 export default function GradeTonnageModal({ model, epsg, onClose, setModels = null }) {
@@ -93,11 +98,11 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   const { qualify, qualifyWarn } = useMemo(() => {
     const P = model?.params || {}, out = [], u = gradeUnitLabel(P.element, P.unit);
     let warn = false;
-    if (P.capValue != null && P.capAudit) out.push(tr("Capped at {cap} {unit}: {k} of {n} samples capped, {pct}% of the metal (grade × length) removed.", { cap: P.capValue, unit: u, k: fmtNum(P.capAudit.nCapped ?? 0), n: fmtNum(P.capAudit.nSamples ?? 0), pct: Number(P.capAudit.pctMetalRemoved ?? 0).toFixed(1) }));
+    if (P.capValue != null && P.capAudit) out.push(tr("Capped at {cap} {unit}: {k} of {n} samples, {pct}% of the metal removed.", { cap: P.capValue, unit: u, k: fmtNum(P.capAudit.nCapped ?? 0), n: fmtNum(P.capAudit.nSamples ?? 0), pct: Number(P.capAudit.pctMetalRemoved ?? 0).toFixed(1) }));
     const ck = P.estimateCheck;
-    if (ck?.departPct != null && Math.abs(ck.departPct) >= 10) { out.push(tr(ck.departPct > 0 ? "The estimate's mean is {pct}% above the nearest-neighbour model's ({est} against {nn} {unit}, same {n} blocks): inverse distance or kriging spread the high grades. Check the swaths in the Estimation result." : "The estimate's mean is {pct}% below the nearest-neighbour model's ({est} against {nn} {unit}, over the same {n} blocks).", { pct: Math.round(Math.abs(ck.departPct)), est: ck.estimateMean, nn: ck.nearestNeighbourMean, unit: u, n: fmtNum(ck.blocks ?? 0) })); if (ck.departPct >= 20) warn = true; }
+    if (ck?.departPct != null && Math.abs(ck.departPct) >= 10) { out.push(tr(ck.departPct > 0 ? "Mean {pct}% above the nearest-neighbour model's ({est} against {nn} {unit}, {n} blocks): high grades spread. See the swaths in Estimation." : "Mean {pct}% below the nearest-neighbour model's ({est} against {nn} {unit}, {n} blocks).", { pct: Math.round(Math.abs(ck.departPct)), est: ck.estimateMean, nn: ck.nearestNeighbourMean, unit: u, n: fmtNum(ck.blocks ?? 0) })); if (ck.departPct >= 20) warn = true; }
     const mc = P.metalCarriers;
-    if (mc?.halfFrom > 0 && mc.composites > 0) { out.push(tr("Half of this model's metal comes from {k} of its {n} composites; the ten highest carry {p}%.", { k: fmtNum(mc.halfFrom), n: fmtNum(mc.composites), p: Math.round(100 * mc.tenHighestShare) })); if (mc.halfFrom <= Math.max(20, 0.05 * mc.composites)) warn = true; }
+    if (mc?.halfFrom > 0 && mc.composites > 0) { out.push(tr("Half the metal is in {k} of {n} composites; the top ten hold {p}%.", { k: fmtNum(mc.halfFrom), n: fmtNum(mc.composites), p: Math.round(100 * mc.tenHighestShare) })); if (mc.halfFrom <= Math.max(20, 0.05 * mc.composites)) warn = true; }
     return { qualify: out, qualifyWarn: warn };
   }, [model]);
   const modelHoles = useMemo(() => (Array.isArray(model?.params?.holeIds) && model.params.holeIds.length ? new Set(model.params.holeIds) : null), [model]);
@@ -216,14 +221,25 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   const merged = model.cells.some((c) => Number.isFinite(c.coverage));
 
   // the curve: tonnes (or volume without a density) and mean grade against the cutoff
-  const W = 460, H = 214, L = 52, R = 52, T = 26, B = 30; // #5764 — T: a band over the plot for the lines' names, where no line goes
+  // TASKS.csv #5779 — drawn at the width it has, so its letters keep their size; the names are in the key over it, where no line goes (#5764)
+  const plotRef = useRef(null), [W, setW] = useState(560), [mark, setMark] = useState(null); // mark: the cut-off of the row pointed at
+  useLayoutEffect(() => {
+    const box = plotRef.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setW(Math.max(320, Math.floor(box.clientWidth))));
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [rows.length > 1]);
+  const H = 218, L = 46, R = 44, T = 12, B = 36;
   const xs = rows.map((r) => r.cutoff), qty = rows.map((r) => (tonnesOn ? r.tonnes : r.volumeM3) ?? null), gr = rows.map((r) => r.meanGrade); // #4629 — unknown is null: a gap
-  const x0 = Math.min(...xs, 0), xm = Math.max(...xs), x1 = xm > x0 ? xm : x0 + 1, q1 = Math.max(...qty.filter(Number.isFinite), 1), g1 = Math.max(...gr.filter(Number.isFinite), 1e-9);
+  const qm = Math.max(...qty.filter(Number.isFinite), 1), [qs, qu] = scaleOf(qm, tonnesOn), qt = axisOf(qm / qs), gt = axisOf(Math.max(...gr.filter(Number.isFinite), 1e-9));
+  const x0 = Math.min(...xs, 0), xm = Math.max(...xs), x1 = xm > x0 ? xm : x0 + 1, q1 = qt[qt.length - 1] * qs, g1 = gt[gt.length - 1];
   const sx = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - R), sq = (v) => T + (1 - v / q1) * (H - T - B), sg = (v) => T + (1 - v / g1) * (H - T - B);
   // one line per unbroken run; a lone point between gaps as a dot
   const curve = (ys, sy, color, dash) => curveRuns(xs, ys).map((run) => (run.length > 1
     ? <polyline key={run[0][0]} fill="none" stroke={color} strokeWidth="2" strokeDasharray={dash} points={run.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} />
     : <circle key={run[0][0]} cx={sx(run[0][0])} cy={sy(run[0][1])} r="2.5" fill={color} />));
+  const dots = (ys, sy, color) => xs.map((x, i) => (Number.isFinite(ys[i]) ? <circle key={x} cx={sx(x)} cy={sy(ys[i])} r="3" fill={color} /> : null));
 
   const exportCsv = () => {
     const vname = valueColumnName(model);
@@ -261,210 +277,206 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   };
 
   const th = { textAlign: "end", padding: "4px 8px", color: "var(--color-text-secondary)", fontWeight: 600, borderBottom: "1px solid var(--color-border)" };
-  const td = { textAlign: "end", padding: "3px 8px", fontVariantNumeric: "tabular-nums" };
-  const inp = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-base)" };
-  // TASKS.csv #4073 — the dialog as steps on the shared StepDialog (Cutoffs, Report, Result): what to count, where, then the table and curve with Export CSV as the one gold primary.
-  const [stepAt, setStepAt] = useState(0);
-  // TASKS.csv #4615 — the Result step opens as wide as its tables (10 columns need about 940 px; the dialog opened at 640 and hid half of them
-  // behind a scroll bar), never wider than the window, so a 1366 px laptop shows it whole; the resize corner (#3594) still works
+  const td = { textAlign: "end", padding: "4px 8px", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--color-border-light)" };
+  const th0 = { ...th, textAlign: "start" }, td0 = { ...td, textAlign: "start" };
+  const inp = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-base)", minHeight: 30, boxSizing: "border-box" };
+  const tick = { display: "flex", alignItems: "center", gap: 6, minHeight: 30, fontSize: "var(--font-size-sm)" };
+  const partMeans = !!means && means.some((r) => r.means.some((x) => x.covered != null && x.covered < 0.9995)), needDens = !rho && (noDensCol || noDensBench), benched = byBench && benchRows.length > 0;
+  const line = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
+  // TASKS.csv #5779 — one screen: the choices in a row, the table at once, the curve beside the short cautions ("In full": the whole sentences), Export CSV as the one gold button.
+  // TASKS.csv #4615 — as wide as its tables when 1160 px is not enough (a set's metal columns), never wider than the window; the resize corner (#3594) still works
   const resultRef = useRef(null);
   const [resultW, setResultW] = useState(null);
-  const col = { display: "flex", flexDirection: "column", gap: 8, width: "100%" };
+  const cautions = gradeCautions({ params: model.params, unitL, shown, lowSupport: hasSupport && !interpOnly && lowSupport, beyondKnown, topCut, floorKept, noMetalFor: members.filter((m) => floorHeavy.has(m.element)).map((m) => m.element), pooled, modelUse: modelUse && !rho ? modelUse : null, untyped: tonnesOn ? untypedCodes : [], tr, fmtNum });
+  const saved = updateVoxelModel && model.id != null && voxelModels.some((m) => m.id === model.id) && (rho || byModel || byCode), codeBoxes = densityLayer && layerCodes.length > 0;
+  const ofSet = tr("limits from the set"), holds = [saved && tr("keep the density"), members.length > 0 && ofSet, codeBoxes && tr("density per code")].filter(Boolean); // what the fold has for this model
   const helpCard = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{tr(EXPLORATION_TARGET_CAUTION)}</div>
+      <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginTop: 6 }}>{tonnesOn && <>{tr("Tonnes and metal are shown to three significant figures: they are conceptual. Hover for the exact sum.")}{" "}</>}{/* #3284 */}{perBlock && rows.some((r) => r.tonnes > 0) ? tr("Mean grade is tonnage-weighted; blocks with no density are left out.") : tr("Mean grade is volume-weighted over the blocks at or above each cut-off.")}</div>
       <button data-btn-own="" type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} data-dialog-help-page="grade-tonnage" onClick={() => openHelp("grade-tonnage")} aria-label={tr("Help: {name}", { name: tr("Grade-tonnage") })} title={tr("Help for this tool (F1, works offline)")}>{tr("Help")}</button>{/* TASKS.csv #3452 — the help page of the tool */}
     </details>
   );
   const steps = [
-    { key: "cutoffs", label: tr("Cut-offs"), primary: { label: tr("Next: report") }, render: () => (
-      <div style={col}>
-        <HeightsRecord params={model.params} />{/* #5543 */}
-        <AssayStaleBadge params={model.params} text />{/* TASKS.csv #3686 — the model was made from assays that have changed since */}
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 260 }}>{tr("Cut-offs ({unit})", { unit: unitL || tr("no unit stated") })}
-            <input value={cutoffText} onChange={(e) => setCutoffText(e.target.value)} style={{ ...inp, flex: 1 }} aria-label={tr("Cut-offs, separated by commas")} /></label>
-          {cutoffText.trim() !== "" && <span role="status" data-cutoffs-read="" style={{ fontSize: "var(--font-size-xs)", color: cutRead.rejected.length ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{cutRead.values.length ? tr("Read: {v}", { v: cutRead.values.map((x) => String(+x.toPrecision(12))).join(", ") }) : ""}{cutRead.values.length && cutRead.rejected.length ? " · " : ""}{cutRead.rejected.length ? tr("Ignored: {v}", { v: cutRead.rejected.join(", ") }) : ""}</span>}{/* #4225 — as Grade statistics says it (#4186) */}
-          <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Density (t/m³)")}
-            <NumberInput allowEmpty min={0} step={0.01} value={density} placeholder={keptMean && !densityLayer ? String(+keptMean.toFixed(2)) : tr("required for tonnes")} onChange={(v) => { setDensity(v == null ? "" : String(v)); setFromSg(false); if (v == null && model?.tonnageDensity) updateVoxelModel?.(model.id, { tonnageDensity: null, tonnageTyped: undefined }); /* #5762 — cleared: not back on reopening */ }} style={{ ...inp, width: 120 }} /></label>
-          {(codeLayers.length > 0 || densityModels.length > 0) && <label style={{ display: "flex", alignItems: "center", gap: 6 }} title={tr("A density per code of a logged layer: each block takes the nearest logged interval within {r} m; the rest take the Density field.", { r: Math.round(reachM) })}>{tr("Density by")}{/* #2550 */}
-            <select value={densityLayer} onChange={(e) => setDensityLayer(e.target.value)} style={{ ...inp, maxWidth: 260 }} aria-label={tr("Density by")}><option value="">{ownOf ? tr("the blocks' own") : tr("one value")}</option>{codeLayers.map((k) => <option key={k} value={k}>{k === "weath" ? tr("Weathering") : k === "litho" ? tr("Lithology") : tr("Alteration")}</option>)}{densityModels.map((m) => <option key={m.id} value={`model:${m.id}`}>{tr("the block model \"{name}\" (same blocks)", { name: m.name })}</option>)/* #3012 */}</select></label>}
+    { key: "result", label: tr("Result"), primary: { label: <><Download size={14} /> {tr("Export CSV")}</>, onClick: exportCsv, disabled: !rows.length || !!repeats?.differ }, render: () => (
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", minWidth: 0 }} ref={resultRef}>
+        <div style={{ display: "flex", gap: "8px 12px", flexWrap: "wrap", alignItems: "flex-end" }}>
+          <Field label={tr("Cut-offs ({unit})", { unit: unitL || tr("no unit stated") })}>
+            <input value={cutoffText} onChange={(e) => setCutoffText(e.target.value)} style={{ ...inp, width: 230 }} aria-label={tr("Cut-offs, separated by commas")} /></Field>
+          <Field label={tr("Density (t/m³)")} title={!rho && !perBlock ? tr("Enter a density to get tonnes: no default is assumed.") : undefined}>
+            <NumberInput allowEmpty min={0} step={0.01} value={density} placeholder={keptMean && !densityLayer ? String(+keptMean.toFixed(2)) : tr("required for tonnes")} onChange={(v) => { setDensity(v == null ? "" : String(v)); setFromSg(false); if (v == null && model?.tonnageDensity) updateVoxelModel?.(model.id, { tonnageDensity: null, tonnageTyped: undefined }); /* #5762 — cleared: not back on reopening */ }} style={{ ...inp, width: 150, ...(tonnesOn ? {} : { borderColor: "var(--color-warn-border)", background: "var(--color-warn-bg)" }) }} /></Field>
+          {(codeLayers.length > 0 || densityModels.length > 0) && <Field label={tr("Density by")} title={tr("A density per code of a logged layer: each block takes the nearest logged interval within {r} m; the rest take the Density field.", { r: Math.round(reachM) })}>{/* #2550 */}
+            <select value={densityLayer} onChange={(e) => setDensityLayer(e.target.value)} style={{ ...inp, maxWidth: 200 }} aria-label={tr("Density by")}><option value="">{ownOf ? tr("the blocks' own") : tr("one value")}</option>{codeLayers.map((k) => <option key={k} value={k}>{k === "weath" ? tr("Weathering") : k === "litho" ? tr("Lithology") : tr("Alteration")}</option>)}{densityModels.map((m) => <option key={m.id} value={`model:${m.id}`}>{tr("the block model \"{name}\" (same blocks)", { name: m.name })}</option>)/* #3012 */}</select></Field>}
+          <Field label={tr("Inside the solid")}>
+            <select value={solidId} onChange={(e) => setSolidId(e.target.value)} style={{ ...inp, maxWidth: 220 }} aria-label={tr("Solid to report inside")}><option value="">{solids.length ? tr("— the whole model —") : tr("— no closed solid —")}</option>{solids.map((s) => <option key={s.id} value={s.id}>{s.name}{s.closure === "artificial" ? ` · ${tr("closed artificially")}` : ""}</option>)}</select></Field>
+          {solid && <Field label={tr("Count")}>
+            <select value={insideMode} onChange={(e) => setInsideMode(e.target.value)} style={inp} aria-label={tr("Count blocks")}><option value="centre">{tr("by centre")}</option><option value="share">{tr("by share inside")}</option></select></Field>}
+          <label style={tick}><input type="checkbox" checked={byBench} onChange={(e) => setByBench(e.target.checked)} />{tr("By bench")}</label>
+          {byBench && <Field label={tr("Bench height (m)")}><NumberInput allowEmpty min={0} value={benchH} onChange={(v) => setBenchH(v == null ? "" : String(v))} style={{ ...inp, width: 90, ...(Number(benchH) > 0 ? {} : { borderColor: "var(--color-warn-border)", background: "var(--color-warn-bg)" }) }} aria-label={tr("Bench height")} title={tr("Enter the bench height: the floors sit at the datum plus whole benches.")} /></Field>}
+          {byBench && <Field label={tr("Datum (m)")}><NumberInput allowEmpty value={benchDatum} onChange={(v) => setBenchDatum(v == null ? "" : String(v))} placeholder="0" style={{ ...inp, width: 80 }} aria-label={tr("Bench datum")} /></Field>}
+          {byBench && cutoffs.length > 1 && <Field label={tr("at cut-off")}><select value={benchCut ?? ""} onChange={(e) => setBenchCutoff(e.target.value)} style={inp} aria-label={tr("Bench table cut-off")}>{cutoffs.map((c) => <option key={c} value={c}>{sig(c)}</option>)}</select></Field>}
+          {hasSupport && <label style={tick}><input type="checkbox" checked={interpOnly} onChange={(e) => setInterpOnly(e.target.checked)} />{tr("Only interpolated blocks")}</label>}
+        </div>
+        {(cutRead.rejected.length > 0 || sgLayer) && <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", alignItems: "center", fontSize: "var(--font-size-sm)" }}>
+          {cutRead.rejected.length > 0 && <span role="status" data-cutoffs-read="" style={{ color: "var(--color-warn-text)" }}>{tr("Ignored: {v}", { v: cutRead.rejected.join(", ") })}</span>}{/* #4225 */}
           {sgLayer && <button type="button" className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }} title={(sgLayer.holes ? tr("The length-weighted mean of the {n} Specific gravity rows of the {h} holes this model was estimated from, {min} to {max}. One value for every block.", { n: sgLayer.n, h: sgLayer.holes, min: sgLayer.min, max: sgLayer.max }) : tr("The length-weighted mean of the Specific gravity layer: {n} rows, {min} to {max}. One value for every block.", { n: sgLayer.n, min: sgLayer.min, max: sgLayer.max })) + (sgLayer.methods ? " " + sgMethodsText(sgLayer.methods) : "")} onClick={() => { setDensity(String(sgLayer.mean)); setFromSg(true); }}>{sgLayer.holes ? tr("Use the SG of this model's holes ({v})", { v: sgLayer.mean }) : tr("Use the SG layer's mean ({v})", { v: sgLayer.mean })}</button>}{/* #3595 */}
           {sgLayer?.left > 0 && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("{n} density value(s) outside {min}–{max} t/m³ left out of the mean (range: Data QC).", { n: fmtNum(sgLayer.left), min: sgLayer.range.min, max: sgLayer.range.max })}</span> /* TASKS.csv #3587 — the tonnage line says how many */}
-        </div>
-        <MoreFold summary={tr("Fine-tune…")}>
-        {/* TASKS.csv #3297 (#2637's rest) — the density used here kept with the saved block model: a DENSITY column per block in its exports */}
-        {updateVoxelModel && model.id != null && voxelModels.some((m) => m.id === model.id) && (rho || byModel || byCode) && (
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-            <button type="button" className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }} title={tr("Writes each block's density into the block model: its CSV, OMF and VTK exports carry a DENSITY column.")}
-              onClick={() => { const { cells, kept, none } = keptDensities(model.cells, { of: byModel?.of || byCode?.of || null, fallback: rho }); /* #4865 — replaces: a block the new source misses loses its old density */ updateVoxelModel(model.id, { cells, params: { ...(model.params || {}), densityKept: byModel ? "density model" : byCode ? `by ${densityLayer}` : "one value", densityDefault: rho, densityKeptBlocks: kept, densityKeptNone: none }, tonnageDensity: null, tonnageTyped: undefined /* #5762 — it is in the blocks now */ }); setDensityKept(true); }}>{tr("Keep this density with the block model")}</button>
-            {densityKept && <span>{tr("Kept: the block model now carries a density per block (a DENSITY column in its exports).")}</span>}
-          </div>
-        )}
-        {/* TASKS.csv #3014 part b — limits from the set: each other element's ceiling or floor */}
-        {members.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", alignItems: "center", marginBottom: 8, fontSize: "var(--font-size-sm)" }}>
-            <span title={tr("Elements estimated with this one on the same blocks. A block counts only if it meets every limit typed; a block missing a limited element is left out.")}>{tr("Limits from the set:")}</span>
-            {members.map((m, i) => (
-              <label key={m.element} style={{ display: "flex", alignItems: "center", gap: 4 }}>{m.element}
-                <select value={limitList[i].op} onChange={(e) => setLimits((p) => ({ ...p, [m.element]: { ...limitList[i], op: e.target.value } }))} style={inp} aria-label={tr("Limit on {el}", { el: m.element })}><option value="max">≤</option><option value="min">≥</option></select>
-                <NumberInput allowEmpty value={limitList[i].value} placeholder={tr("none")} onChange={(v) => setLimits((p) => ({ ...p, [m.element]: { ...limitList[i], value: v == null ? "" : String(v) } }))} style={{ ...inp, width: 70 }} aria-label={tr("Limit value of {el}", { el: m.element })} />{m.unit ? gradeUnitLabel(m.element, m.unit) : ""}
-              </label>
-            ))}
-          </div>
-        )}
-        {limited?.active.length > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{tr("{n} of {all} block(s) meet the limits; {f} fail them.", { n: fmtNum(limited.cells.length), all: fmtNum(cellsInside.length), f: fmtNum(limited.failed) })}{limited.active.filter((m) => limited.missing[m]).map((m) => " " + tr("{k} block(s) with no {el} value are left out.", { k: fmtNum(limited.missing[m]), el: members[m].element })).join("")}</div>}
-        {densityLayer && layerCodes.length > 0 && logChoices.length > 0 && ( /* TASKS.csv #3109 / #3081 */
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)" }} title={tr("Each code's mean of a downhole log over its intervals (Downhole logs' table by code). Codes with a mean outside {lo}-{hi} t/m³ or under 3 readings are left as they are.", { lo: densityRange.min, hi: densityRange.max })}>{tr("Fill from a log's mean per code")}
-            <select value="" onChange={(e) => fillFromLog(e.target.value)} style={{ ...inp, maxWidth: 260 }} aria-label={tr("Fill the densities from a log's mean per code")}><option value="">{tr("choose a log…")}</option>{logChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" ? `${c.label} (${c.unitLabel || c.unit})` : c.label}</option>)}</select></label>
-        )}
-        {logFill && logFill.layer === densityLayer && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: logFill.taken.length ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3109 / #3081 */}
-          {logFill.taken.length ? tr("Filled {k} code(s) from the mean of \"{log}\" per code ({n} readings{vr}): {list}.", { k: logFill.taken.length, log: logFill.label, n: fmtNum(logFill.readings), vr: logFill.validRange ? tr(", its valid range {lo} to {hi}, {out} outside left out", { lo: Number.isFinite(logFill.validRange[0]) ? logFill.validRange[0] : "—", hi: Number.isFinite(logFill.validRange[1]) ? logFill.validRange[1] : "—", out: fmtNum(logFill.outOfRange) }) : "", list: logFill.taken.slice(0, 12).map((t) => `${t.code} ${t.mean.toFixed(2)}`).join(", ") + (logFill.taken.length > 12 ? "…" : "") }) : tr("No code took a density from \"{log}\".", { log: logFill.label })}
-          {logFill.outside.length ? " " + tr("Not taken, the mean outside {lo}-{hi} t/m³ (not a density?): {list}.", { lo: logFill.range[0], hi: logFill.range[1], list: logFill.outside.slice(0, 8).map((t) => `${t.code} ${Number(t.mean.toPrecision(3))}`).join(", ") }) : ""}
-          {logFill.few.length ? " " + tr("Fewer than 3 readings: {list}.", { list: logFill.few.slice(0, 8).map((t) => t.code).join(", ") }) : ""}
-          {logFill.notLogged ? " " + tr("{n} readings lie in no interval of the layer.", { n: fmtNum(logFill.notLogged) }) : ""}
         </div>}
-        {densityLayer && layerCodes.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", marginBottom: 8, fontSize: "var(--font-size-sm)" }}>{/* #2550 */}
-            {layerCodes.map((code) => <label key={code} title={blockCodes.has(code) ? tr("{n} block(s) of this model take this code", { n: fmtNum(blockCodes.get(code)) }) : tr("No block of this model takes this code")} style={{ display: "flex", alignItems: "center", gap: 4 }}>{code}<NumberInput allowEmpty min={0} step={0.01} value={codeDensity[code] ?? ""} placeholder={density || tr("default")} onChange={(v) => setCodeDensity((p) => ({ ...p, [code]: v == null ? "" : String(v) }))} aria-label={tr("Density of {code} (t/m³)", { code })} style={{ ...inp, width: 70 }} /></label>)}
-            {layerCodesOrdered.length > 30 && <button type="button" onClick={() => setAllCodes((v) => !v)} className="gs-btn gs-btn--sm" style={{ width: "auto", cursor: "pointer" }}>{allCodes ? tr("Show the first 30") : tr("Show all {n}", { n: layerCodesOrdered.length })}</button>}{/* #3013 */}
-          </div>
-        )}
-        </MoreFold>
-      </div>) },
-    { key: "report", label: tr("Report"), primary: { label: tr("Next: result") }, render: () => (
-      <div style={col}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 8, fontSize: "var(--font-size-sm)" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Inside the solid")}
-            <select value={solidId} onChange={(e) => setSolidId(e.target.value)} style={{ ...inp, maxWidth: 220 }} aria-label={tr("Solid to report inside")}><option value="">{solids.length ? tr("— the whole model —") : tr("— no closed solid —")}</option>{solids.map((s) => <option key={s.id} value={s.id}>{s.name}{s.closure === "artificial" ? ` · ${tr("closed artificially")}` : ""}</option>)}</select></label>
-          {solid && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Count")}
-            <select value={insideMode} onChange={(e) => setInsideMode(e.target.value)} style={inp} aria-label={tr("How a block is counted inside")}><option value="centre">{tr("whole blocks by their centre")}</option><option value="share">{tr("the share of each block inside")}</option></select></label>}
-          <label style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={byBench} onChange={(e) => setByBench(e.target.checked)} />{tr("By bench")}</label>
-          {byBench && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Bench height (m)")}<NumberInput allowEmpty min={0} value={benchH} onChange={(v) => setBenchH(v == null ? "" : String(v))} style={{ ...inp, width: 70 }} aria-label={tr("Bench height")} /></label>}
-          {byBench && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Datum (m)")}<NumberInput allowEmpty value={benchDatum} onChange={(v) => setBenchDatum(v == null ? "" : String(v))} placeholder="0" style={{ ...inp, width: 80 }} aria-label={tr("Bench datum")} /></label>}
-          {byBench && cutoffs.length > 1 && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("at cut-off")}<select value={benchCut ?? ""} onChange={(e) => setBenchCutoff(e.target.value)} style={inp} aria-label={tr("Cut-off of the bench table")}>{cutoffs.map((c) => <option key={c} value={c}>{sig(c)}</option>)}</select></label>}
-        </div>
-        <CautionFold>
-        {solid && inside && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{insideMode === "share"
-          ? tr("Inside \"{name}\": {a} block(s) wholly inside, {b} partly (counted by the share of each inside, from 2 × 2 × 2 sample points), {c} outside.", { name: solid.name, a: inside.inside, b: inside.partial, c: inside.outside })
-          : tr("Inside \"{name}\": {a} block(s) counted whole by their centre, {c} outside; a block the surface cuts is wholly in or wholly out here.", { name: solid.name, a: inside.inside, c: inside.outside })}{closureNote(solid)}</div>}
-        {byBench && !(Number(benchH) > 0) && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>{tr("Enter the bench height: the floors sit at the datum plus whole benches.")}</div>}
-        </CautionFold>
-      </div>) },
-    { key: "result", label: tr("Result"), primary: { label: <><Download size={14} /> {tr("Export CSV")}</>, onClick: exportCsv, disabled: !rows.length || !!repeats?.differ }, render: () => (
-      <div style={col} ref={resultRef}>
+        {holds.length > 0 && <AdvancedFold summary={tr("Fine-tune… ({list})", { list: holds.join(", ") })} changes={limitText ? [ofSet] : []} open={!!codeBoxes} style={{ marginBottom: 0 }}>
+          {/* TASKS.csv #3297 (#2637's rest) — the density used here kept with the saved block model: a DENSITY column per block in its exports */}
+          {updateVoxelModel && model.id != null && voxelModels.some((m) => m.id === model.id) && (rho || byModel || byCode) && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+              <button type="button" className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }} title={tr("Writes each block's density into the block model: its CSV, OMF and VTK exports carry a DENSITY column.")}
+                onClick={() => { const { cells, kept, none } = keptDensities(model.cells, { of: byModel?.of || byCode?.of || null, fallback: rho }); /* #4865 — replaces: a block the new source misses loses its old density */ updateVoxelModel(model.id, { cells, params: { ...(model.params || {}), densityKept: byModel ? "density model" : byCode ? `by ${densityLayer}` : "one value", densityDefault: rho, densityKeptBlocks: kept, densityKeptNone: none }, tonnageDensity: null, tonnageTyped: undefined /* #5762 — it is in the blocks now */ }); setDensityKept(true); }}>{tr("Keep this density with the block model")}</button>
+              {densityKept && <span>{tr("Kept: the block model now carries a density per block (a DENSITY column in its exports).")}</span>}
+            </div>
+          )}
+          {/* TASKS.csv #3014 part b — limits from the set: each other element's ceiling or floor */}
+          {members.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", alignItems: "center", marginBottom: 8, fontSize: "var(--font-size-sm)" }}>
+              <span title={tr("Elements estimated with this one on the same blocks. A block counts only if it meets every limit typed; a block missing a limited element is left out.")}>{tr("Limits from the set:")}</span>
+              {members.map((m, i) => (
+                <label key={m.element} style={{ display: "flex", alignItems: "center", gap: 4 }}>{m.element}
+                  <select value={limitList[i].op} onChange={(e) => setLimits((p) => ({ ...p, [m.element]: { ...limitList[i], op: e.target.value } }))} style={inp} aria-label={tr("Limit on {el}", { el: m.element })}><option value="max">≤</option><option value="min">≥</option></select>
+                  <NumberInput allowEmpty value={limitList[i].value} placeholder={tr("none")} onChange={(v) => setLimits((p) => ({ ...p, [m.element]: { ...limitList[i], value: v == null ? "" : String(v) } }))} style={{ ...inp, width: 70 }} aria-label={tr("Limit value of {el}", { el: m.element })} />{m.unit ? gradeUnitLabel(m.element, m.unit) : ""}
+                </label>
+              ))}
+            </div>
+          )}
+          {limited?.active.length > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{tr("{n} of {all} block(s) meet the limits; {f} fail them.", { n: fmtNum(limited.cells.length), all: fmtNum(cellsInside.length), f: fmtNum(limited.failed) })}{limited.active.filter((m) => limited.missing[m]).map((m) => " " + tr("{k} block(s) with no {el} value are left out.", { k: fmtNum(limited.missing[m]), el: members[m].element })).join("")}</div>}
+          {densityLayer && layerCodes.length > 0 && logChoices.length > 0 && ( /* TASKS.csv #3109 / #3081 */
+            <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)" }} title={tr("Each code's mean of a downhole log over its intervals (Downhole logs' table by code). Codes with a mean outside {lo}-{hi} t/m³ or under 3 readings are left as they are.", { lo: densityRange.min, hi: densityRange.max })}>{tr("Fill from a log's mean per code")}
+              <select value="" onChange={(e) => fillFromLog(e.target.value)} style={{ ...inp, maxWidth: 260 }} aria-label={tr("Fill the densities from a log's mean per code")}><option value="">{tr("choose a log…")}</option>{logChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" ? `${c.label} (${c.unitLabel || c.unit})` : c.label}</option>)}</select></label>
+          )}
+          {logFill && logFill.layer === densityLayer && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: logFill.taken.length ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3109 / #3081 */}
+            {logFill.taken.length ? tr("Filled {k} code(s) from the mean of \"{log}\" per code ({n} readings{vr}): {list}.", { k: logFill.taken.length, log: logFill.label, n: fmtNum(logFill.readings), vr: logFill.validRange ? tr(", its valid range {lo} to {hi}, {out} outside left out", { lo: Number.isFinite(logFill.validRange[0]) ? logFill.validRange[0] : "—", hi: Number.isFinite(logFill.validRange[1]) ? logFill.validRange[1] : "—", out: fmtNum(logFill.outOfRange) }) : "", list: logFill.taken.slice(0, 12).map((t) => `${t.code} ${t.mean.toFixed(2)}`).join(", ") + (logFill.taken.length > 12 ? "…" : "") }) : tr("No code took a density from \"{log}\".", { log: logFill.label })}
+            {logFill.outside.length ? " " + tr("Not taken, the mean outside {lo}-{hi} t/m³ (not a density?): {list}.", { lo: logFill.range[0], hi: logFill.range[1], list: logFill.outside.slice(0, 8).map((t) => `${t.code} ${Number(t.mean.toPrecision(3))}`).join(", ") }) : ""}
+            {logFill.few.length ? " " + tr("Fewer than 3 readings: {list}.", { list: logFill.few.slice(0, 8).map((t) => t.code).join(", ") }) : ""}
+            {logFill.notLogged ? " " + tr("{n} readings lie in no interval of the layer.", { n: fmtNum(logFill.notLogged) }) : ""}
+          </div>}
+          {densityLayer && layerCodes.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", marginBottom: 8, fontSize: "var(--font-size-sm)" }}>{/* #2550 */}
+              {layerCodes.map((code) => <label key={code} title={blockCodes.has(code) ? tr("{n} block(s) of this model take this code", { n: fmtNum(blockCodes.get(code)) }) : tr("No block of this model takes this code")} style={{ display: "flex", alignItems: "center", gap: 4 }}>{code}<NumberInput allowEmpty min={0} step={0.01} value={codeDensity[code] ?? ""} placeholder={density || tr("default")} onChange={(v) => setCodeDensity((p) => ({ ...p, [code]: v == null ? "" : String(v) }))} aria-label={tr("Density of {code} (t/m³)", { code })} style={{ ...inp, width: 70 }} /></label>)}
+              {layerCodesOrdered.length > 30 && <button type="button" onClick={() => setAllCodes((v) => !v)} className="gs-btn gs-btn--sm" style={{ width: "auto", cursor: "pointer" }}>{allCodes ? tr("Show the first 30") : tr("Show all {n}", { n: layerCodesOrdered.length })}</button>}{/* #3013 */}
+            </div>
+          )}
+        </AdvancedFold>}
         {repeats && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.5 }}>{repeats.differ ? tr("{n} block(s) listed twice with different values (first at {p}): no tonnage.", { n: fmtNum(repeats.differ), p: blockAt(repeats.at) }) : tr("{n} repeated block(s) counted once.", { n: fmtNum(repeats.same) })}</div>}{/* TASKS.csv #5549 */}
-        {byBench && benchRows.length > 0 && (
-          <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}>
+        <div style={{ overflowX: "auto" }}>
+          <table data-grade-tonnage="" style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
             <thead><tr>
-              <th style={th}>{tr("Bench floor (m)")}</th><th style={th}>{tr("Blocks")}</th><th style={th}>{tr("Volume (m³)")}</th><th style={th}>{unitL ? tr("Mean grade ({unit})", { unit: unitL }) : tr("Mean grade")}</th>
-              {tonnesOn && <th style={th}>{tr("Tonnes")}</th>}{tonnesOn && mcols.map((c) => <th key={c.key} style={th}>{element ? memberMetalLabel(c, element) : tr(c.label, c.args)}</th>)/* #3286 (4) */}
-              {hasSupport && <th style={th}>{tr("Interpolated")}</th>}
-              {benchMeans && members.map((m) => <th key={m.element} style={th} title={tr("{el}'s mean over the blocks counted at this cut-off, weighted as the mean grade is", { el: m.element })}>{m.unit ? tr("Mean {el} ({unit})", { el: m.element, unit: gradeUnitLabel(m.element, m.unit) }) : tr("Mean {el}", { el: m.element })}</th>)}{/* #3171 */}
-              {benchMeans && memberMetalOn && members.map((m, i) => memberMcols[i].map((c) => <th key={`${m.element}_${c.key}`} style={th} title={tr("{el} contained in the counted blocks that have a value of it: its mean times their tonnes. No price, recovery or equivalent grade.", { el: m.element })}>{memberMetalLabel(c, m.element)}</th>))}{/* #3171 */}
-              {noDensBench && <th style={th} title={tr("Blocks at this cut-off with no density: left out of the row (its blocks, volume, grade and tonnes)")}>{tr("No density")}</th>}{/* #3270 */}
+              <th style={th0}>{unitL ? tr("Cut-off ({unit})", { unit: unitL }) : tr("Cut-off")}</th>{tonnesOn && <th style={th}>{tr("Tonnes")}</th>}<th style={th}>{unitL ? tr("Mean grade ({unit})", { unit: unitL }) : tr("Mean grade")}</th>
+              {tonnesOn && mcols.map((c) => <th key={c.key} style={th}>{element ? memberMetalLabel(c, element) : tr(c.label, c.args)}</th>)/* #3286 (4) */}<th style={th}>{tr("Blocks")}</th><th style={th}>{tr("Volume (m³)")}</th>
+              {hasSupport && <th style={th} title={tr("Volume share in blocks between holes, surrounded by their samples")}>{tr("Interpolated")}</th>}
+              {beyondKnown && <th style={th} title={tr("Share of the metal in blocks wholly above or below every sample informing them: grade carried up or down the holes past their samples")}>{tr("Beyond the samples")}</th>}
+              {compQ && <th style={th} title={tr("Share of informing composites (by length) at or above this cut-off, against the share of blocks: more blocks than composites means the estimate spread the grade.")}>{tr("Composites / blocks")}</th>}{/* #3784 */}
+              {logKnown && <th style={th} title={tr("About the share of the metal from the readings of the log that filled the unsampled metres: neither a sample nor a typed barren value")}>{tr("From the log")}</th>}{/* #2721 */}
+              {members.map((m) => <th key={m.element} style={th} title={tr("{el}'s mean over the blocks counted at this cut-off, weighted as the mean grade is", { el: m.element })}>{m.unit ? tr("Mean {el} ({unit})", { el: m.element, unit: gradeUnitLabel(m.element, m.unit) }) : tr("Mean {el}", { el: m.element })}</th>)}{/* #3014 part b */}
+              {memberMetalOn && members.map((m, i) => memberMcols[i].map((c) => <th key={`${m.element}_${c.key}`} style={th} title={tr("{el} contained in the counted blocks that have a value of it: its mean times their tonnes. No price, recovery or equivalent grade.", { el: m.element })}>{memberMetalLabel(c, m.element)}</th>))}{/* #3274 */}
+            {noDensCol && <th style={th} title={tr("Blocks at this cut-off with no density: left out of the row (its blocks, volume, grade and tonnes)")}>{tr("No density")}</th>}{/* #3270 */}
             </tr></thead>
-            <tbody>{benchRows.map((r) => (
-              <tr key={r.floorRL}>
-                <td style={td}>{fmt(r.floorRL, 1)}</td><td style={td}>{fmt(r.blocks, 1)}</td><td style={td}>{fmt(r.volumeM3)}</td><td style={td}>{sig(r.meanGrade)}</td>
-              {tonnesOn && <td style={td} title={exactTitle(r.tonnes)}>{sig(r.tonnes)}</td>}{tonnesOn && mcols.map((c) => <td key={c.key} style={td} title={r.metal == null ? undefined : exactTitle(r.metal * c.factor)}>{r.metal == null ? "—" : sig(r.metal * c.factor) /* #2404 — millions of pounds; #3284 — every tonnage and metal: 3 significant figures */}</td>)}
-                {hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
-                {benchMeans && benchMeans.find((x) => x.floorRL === r.floorRL)?.means.map((x, m) => <td key={members[m].element} style={td} title={x.covered != null && x.covered < 0.9995 ? tr("{el} has a value in {p} % of this volume", { el: members[m].element, p: Math.round(x.covered * 100) }) : undefined}>{sig(x.mean)}{x.covered != null && x.covered < 0.9995 ? "*" : ""}</td>)}{/* #3171 */}
-                {benchMeans && memberMetalOn && members.map((mb, i) => { const x = benchMeans.find((q) => q.floorRL === r.floorRL)?.means[i]; const vals = memberMetal(x, { perBlock, rho, unit: mb.unit, element: mb.element }); return memberMcols[i].map((c, j) => <td key={`${mb.element}_${c.key}`} style={td} title={exactTitle(vals[j]?.value)}>{vals[j]?.value == null ? "—" : sig(vals[j].value)}</td>); })}{/* #3171 */}
-                {noDensBench && <td style={td}>{r.volumeOnly ? tr("all") : fmt(r.noDensityBlocks || 0, 1)}</td>}{/* #3270 */}
+            <tbody>{rows.map((r) => (
+              <tr key={r.cutoff} onMouseEnter={() => setMark(r.cutoff)} onMouseLeave={() => setMark(null)} style={mark === r.cutoff ? { background: "var(--color-selected-bg)" } : undefined}>
+                <td style={td0}>{sig4(r.cutoff)}{cutoffPct(r.cutoff, element, unit) != null ? ` (${sig4(cutoffPct(r.cutoff, element, unit))} %)` : ""}</td>{/* #1747 — a base metal in ppm: its cut-off in % too */}{tonnesOn && <td style={td} title={exactTitle(r.tonnes)}>{sig(r.tonnes)}</td>}<td style={td}>{sig(r.meanGrade)}</td>
+                {tonnesOn && mcols.map((c) => <td key={c.key} style={td} title={r.metal == null ? undefined : exactTitle(r.metal * c.factor)}>{r.metal == null ? "—" : sig(r.metal * c.factor) /* #2404 — millions of pounds; #3284 — every tonnage and metal: 3 significant figures */}</td>)}<td style={td}>{fmt(r.blocks)}</td><td style={td} title={exactTitle(r.volumeM3)}>{sig(r.volumeM3)}</td>{/* #4214 — rounded as the tonnes */}
+                {/* TASKS.csv #4614 — the support cells beside their headers (#4214 moved the headers here, the cells into the bench rows) */}{hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
+                {beyondKnown && <td style={td}>{r.beyondShare == null ? "—" : `${Math.round(r.beyondShare * 100)} %`}</td>}
+                {compQ && (() => { const c = shareAtOrAbove(compQ, r.cutoff), b = cellsUsed.length ? r.blocks / cellsUsed.length : null; return <td style={{ ...td, ...(c != null && b != null && b >= 1.5 * c && b - c >= 0.05 ? { color: "var(--color-warn-text)" } : {}) }}>{c == null ? "—" : `${Math.round(c * 100)} %`} / {b == null ? "—" : `${Math.round(b * 100)} %`}</td>; })()}{/* #3784 */}
+                {logKnown && <td style={td}>{r.logShare == null ? "—" : `${Math.round(r.logShare * 100)} %`}</td>}{/* #2721 */}
+                {means && means.find((x) => x.cutoff === r.cutoff)?.means.map((x, m) => <td key={members[m].element} style={td} title={x.covered != null && x.covered < 0.9995 ? tr("{el} has a value in {p} % of this volume", { el: members[m].element, p: Math.round(x.covered * 100) }) : undefined}>{sig(x.mean)}{x.covered != null && x.covered < 0.9995 ? "*" : ""}</td>)}{/* #3014 part b */}
+                {memberMetalOn && members.map((m, i) => { const x = means.find((q) => q.cutoff === r.cutoff)?.means[i]; const vals = memberMetal(x, { perBlock, rho, unit: m.unit, element: m.element }); return memberMcols[i].map((c, j) => <td key={`${m.element}_${c.key}`} style={td} title={exactTitle(vals[j]?.value)}>{vals[j]?.value == null ? "—" : sig(vals[j].value) /* #3284 */}</td>); })}{/* #3274 */}
+                {noDensCol && <td style={td}>{r.volumeOnly ? tr("all") : fmt(r.noDensityBlocks || 0)}</td>}{/* #3270 */}
               </tr>))}</tbody>
           </table>
-        )}
-        {byBench && benchRows.length > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{tr("Benches of {h} m from a datum of {d} m, at the {c} {unit} cut-off; a block spanning two is split by its overlap.", { h: benchH, d: Number(benchDatum) || 0, c: sig(benchCut), unit: unit || "" })}</div>}
-        {tonnesOn && own && <div data-density-used="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>{fromSg ? tr("Density {d} t/m³: the Specific gravity mean.", { d: rho }) : blockDensityText(own.from)}</div>}{/* TASKS.csv #4214 */}
-        <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}>
-          <thead><tr>
-            <th style={th}>{unitL ? tr("Cut-off ({unit})", { unit: unitL }) : tr("Cut-off")}</th><th style={th}>{tr("Blocks")}</th><th style={th}>{tr("Volume (m³)")}</th><th style={th}>{unitL ? tr("Mean grade ({unit})", { unit: unitL }) : tr("Mean grade")}</th>
-            {/* TASKS.csv #4214 — the support before the tonnes: they were behind the dialog's scroll bar */}{hasSupport && <th style={th} title={tr("Volume share in blocks between holes, surrounded by their samples")}>{tr("Interpolated")}</th>}
-            {beyondKnown && <th style={th} title={tr("Share of the metal in blocks wholly above or below every sample informing them: grade carried up or down the holes past their samples")}>{tr("Beyond the samples")}</th>}
-            {tonnesOn && <th style={th}>{tr("Tonnes")}</th>}{tonnesOn && mcols.map((c) => <th key={c.key} style={th}>{element ? memberMetalLabel(c, element) : tr(c.label, c.args)}</th>)/* #3286 (4) */}
-            {compQ && <th style={th} title={tr("Share of informing composites (by length) at or above this cut-off, against the share of blocks: more blocks than composites means the estimate spread the grade.")}>{tr("Composites / blocks")}</th>}{/* #3784 */}
-            {logKnown && <th style={th} title={tr("About the share of the metal from the readings of the log that filled the unsampled metres: neither a sample nor a typed barren value")}>{tr("From the log")}</th>}{/* #2721 */}
-            {members.map((m) => <th key={m.element} style={th} title={tr("{el}'s mean over the blocks counted at this cut-off, weighted as the mean grade is", { el: m.element })}>{m.unit ? tr("Mean {el} ({unit})", { el: m.element, unit: gradeUnitLabel(m.element, m.unit) }) : tr("Mean {el}", { el: m.element })}</th>)}{/* #3014 part b */}
-            {memberMetalOn && members.map((m, i) => memberMcols[i].map((c) => <th key={`${m.element}_${c.key}`} style={th} title={tr("{el} contained in the counted blocks that have a value of it: its mean times their tonnes. No price, recovery or equivalent grade.", { el: m.element })}>{memberMetalLabel(c, m.element)}</th>))}{/* #3274 */}
-          {noDensCol && <th style={th} title={tr("Blocks at this cut-off with no density: left out of the row (its blocks, volume, grade and tonnes)")}>{tr("No density")}</th>}{/* #3270 */}
-          </tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.cutoff}>
-              <td style={td}>{sig4(r.cutoff)}{cutoffPct(r.cutoff, element, unit) != null ? ` (${sig4(cutoffPct(r.cutoff, element, unit))} %)` : ""}</td>{/* #1747 — a base metal in ppm: its cut-off in % too */}<td style={td}>{fmt(r.blocks)}</td><td style={td} title={exactTitle(r.volumeM3)}>{sig(r.volumeM3)}</td>{/* #4214 — rounded as the tonnes */}<td style={td}>{sig(r.meanGrade)}</td>
-              {/* TASKS.csv #4614 — the support cells beside their headers (#4214 moved the headers here, the cells into the bench rows) */}{hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
-              {beyondKnown && <td style={td}>{r.beyondShare == null ? "—" : `${Math.round(r.beyondShare * 100)} %`}</td>}
-              {tonnesOn && <td style={td} title={exactTitle(r.tonnes)}>{sig(r.tonnes)}</td>}{tonnesOn && mcols.map((c) => <td key={c.key} style={td} title={r.metal == null ? undefined : exactTitle(r.metal * c.factor)}>{r.metal == null ? "—" : sig(r.metal * c.factor) /* #2404 — millions of pounds; #3284 — every tonnage and metal: 3 significant figures */}</td>)}
-              {compQ && (() => { const c = shareAtOrAbove(compQ, r.cutoff), b = cellsUsed.length ? r.blocks / cellsUsed.length : null; return <td style={{ ...td, ...(c != null && b != null && b >= 1.5 * c && b - c >= 0.05 ? { color: "var(--color-warn-text)" } : {}) }}>{c == null ? "—" : `${Math.round(c * 100)} %`} / {b == null ? "—" : `${Math.round(b * 100)} %`}</td>; })()}{/* #3784 */}
-              {logKnown && <td style={td}>{r.logShare == null ? "—" : `${Math.round(r.logShare * 100)} %`}</td>}{/* #2721 */}
-              {means && means.find((x) => x.cutoff === r.cutoff)?.means.map((x, m) => <td key={members[m].element} style={td} title={x.covered != null && x.covered < 0.9995 ? tr("{el} has a value in {p} % of this volume", { el: members[m].element, p: Math.round(x.covered * 100) }) : undefined}>{sig(x.mean)}{x.covered != null && x.covered < 0.9995 ? "*" : ""}</td>)}{/* #3014 part b */}
-              {memberMetalOn && members.map((m, i) => { const x = means.find((q) => q.cutoff === r.cutoff)?.means[i]; const vals = memberMetal(x, { perBlock, rho, unit: m.unit, element: m.element }); return memberMcols[i].map((c, j) => <td key={`${m.element}_${c.key}`} style={td} title={exactTitle(vals[j]?.value)}>{vals[j]?.value == null ? "—" : sig(vals[j].value) /* #3284 */}</td>); })}{/* #3274 */}
-              {noDensCol && <td style={td}>{r.volumeOnly ? tr("all") : fmt(r.noDensityBlocks || 0)}</td>}{/* #3270 */}
-            </tr>))}</tbody>
-        </table>
-        {hasSupport && <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6 }}><input type="checkbox" checked={interpOnly} onChange={(e) => setInterpOnly(e.target.checked)} />{tr("Only blocks classed interpolated")}</label>}
-        {rows.length > 1 && (
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={tr("Grade-tonnage curve")} style={{ display: "block", marginBottom: 8 }} dir="ltr">
-            <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="#94a1b0" /><line x1={L} y1={T} x2={L} y2={H - B} stroke="#94a1b0" /><line x1={W - R} y1={T} x2={W - R} y2={H - B} stroke="#94a1b0" />
-            {curve(qty, sq, "#2f6fe0")}
-            {curve(gr, sg, "#c0392b", "5 3")}
-            <text x={L - 4} y={T + 8} fontSize="10" textAnchor="end" fill="#2f6fe0">{compact(q1)}</text>
-            <text x={L - 4} y={H - B} fontSize="10" textAnchor="end" fill="#2f6fe0">0</text>
-            <text x={W - R + 4} y={T + 8} fontSize="10" fill="#c0392b">{compact(g1)}</text>
-            <text x={L} y={H - 10} fontSize="10" fill="#55606e">{sig(x0)}</text>
-            <text x={W - R} y={H - 10} fontSize="10" textAnchor="end" fill="#55606e">{sig(x1)}</text>
-            <text x={(L + W - R) / 2} y={H - 4} fontSize="10" textAnchor="middle" fill="#55606e">{tr("cut-off ({unit})", { unit: unitL || "?" })}</text>
-            <text x={L} y={T - 12} fontSize="10" fill="#2f6fe0">{tonnesOn ? tr("tonnes") : tr("volume (m³)")}</text>
-            <text x={W - R} y={T - 12} fontSize="10" textAnchor="end" fill="#c0392b">{tr("mean grade")}</text>
-          </svg>
-        )}
-        {shellCmp && !solid && <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5 }}><ShellNotLimiting shell={shellCmp} /></div>}{/* TASKS.csv #5726 — seen with the figures, not in the fold */}
-        <CautionFold>
-        {model.params?.closedAtSearch && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{tr("Partly closed at its search or reach limit: volume depends on it.")}</div>}{/* #5540 */}
-        {modelUse && <div style={{ fontSize: "var(--font-size-sm)", color: modelUse.f && !rho ? "var(--color-warn-text)" : "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3012 */}{tr("Density from the block model \"{name}\": {k} block(s) take its value (mean {m} t/m³), {f} take {d} (none there, or outside {lo}-{hi} t/m³).", { name: densityModel.name, k: fmtNum(modelUse.k), m: modelUse.mean == null ? "—" : modelUse.mean.toFixed(2), f: fmtNum(modelUse.f), d: rho ? tr("the Density field ({rho} t/m³)", { rho }) : tr("no density and are counted apart, in the No density column") /* #3270 */, lo: densityRange.min, hi: densityRange.max })}{byModel.stats().twice > 0 ? " " + tr("{n} with two densities count as none.", { n: fmtNum(byModel.stats().twice) }) : "" /* #5549 */}</div>}
-        {untypedCodes.length > 0 && tonnesOn && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3013 */}{(() => { const list = untypedCodes.slice(0, 12).map(([c, n]) => tr("{code} ({n} blocks)", { code: c, n: fmtNum(n) })).join(", ") + (untypedCodes.length > 12 ? ", …" : ""); return rho ? tr("No density typed for {list}: their blocks take the default ({rho} t/m³).", { list, rho }) : tr("No density typed for {list}: left out, counted under No density.", { list }); })()}</div>}
-        {densityUse && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* #2550 */}{tr("Density by {layer}, the nearest logged interval within {r} m: {list}.", { layer: densityLayer === "weath" ? tr("Weathering") : densityLayer === "litho" ? tr("Lithology") : tr("Alteration"), r: Math.round(reachM), list: densityUse.map((d) => tr("{code} {rho} t/m³ ({n} blocks)", { code: d.code ?? tr("the default"), rho: d.rho ?? "—", n: d.n })).join("; ") })}{!tonnesOn ? " " + tr("Enter the default density to show the tonnes.") : ""}</div>}
-        {beyondKnown && shown?.beyondShare > 0.1 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{tr(chips ? "{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled chips count as not known unless the estimate filled them." : "{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled core counts as not known unless the estimate filled it.", { p: Math.round(shown.beyondShare * 100), c: sig(shown.cutoff) })}</div>}
-        {qualify.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: qualifyWarn ? "var(--color-warn-text)" : "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{qualify.join(" ")}</div>}{/* #3784 */}
-        {topCut && (topCut.kind === "uncapped" || topCut.heavy) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: topCut.heavy ? "var(--color-warn-text)" : "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* TASKS.csv #3783 — the cap and its metal are in #3784's line above; this says what it means for the ounces, or that there was none */}
-          {topCut.kind === "uncapped" ? tr("Top cut: none. The highest samples entered the estimate at full grade; the contained metal rests on them.") : tr("A cap that removes this much changes the contained metal a lot: report the capped and the uncapped model side by side.")}
-        </div>}
-        {floorKept.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{/* TASKS.csv #3788 */}
-          {tr("Mostly the detection floor: {list}. The half-limit was kept as a low grade, so their contained metal is largely the detection limit, not a measurement.", { list: floorKept.map((f) => (f.kind === "flagged" ? tr("{el} ({pct}% of results below detection, stored at about {floor})", { el: f.symbol, pct: f.sharePct, floor: +Number(f.floor).toPrecision(3) }) : tr("{el} ({pct}% of results at {floor})", { el: f.symbol, pct: f.sharePct, floor: f.floor }))).join("; ") })}
-        {floorHeavy.size > 0 && members.some((m) => floorHeavy.has(m.element)) && <> {tr("{list}: more than half of the results are on the floor, so no contained metal is given for them.", { list: members.filter((m) => floorHeavy.has(m.element)).map((m) => m.element).join(", ") })}</>}{/* #3825 */}
-        </div>}
-        {pooled && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3598 */}
-          {pooled.years ? tr("This model pools {n} holes drilled {from}–{to} ({decades}).", { n: pooled.holes, from: pooled.years.min, to: pooled.years.max, decades: decadesText(pooled.years) }) : tr("This model pools {n} holes.", { n: pooled.holes })}
-          {pooled.types ? " " + tr("Hole types: {types}.", { types: typesText(pooled.types) }) : ""}
-          {" "}{pooled.domain ? tr("Domain: {d}.", { d: pooled.domain }) : pooled.volume ? tr("Inside {v} only.", { v: pooled.volume }) : tr("One domain: no geology model or domain bounds the estimate, so every hole's grade informs every block it reaches.")}
-          {sgLayer?.methods && fromSg ? " " + sgMethodsText(sgLayer.methods) : ""}
-        </div>}
-        {hasSupport && !interpOnly && lowSupport && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{tr("Most of this volume is in extrapolated or unsupported blocks: the tonnage rests on grades the drilling does not surround.")}</div>}
-        {volumeWithheld(solid) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{withheldText(solid)}</div>}{/* #5720 — its blocks are counted as asked; the solid itself has no volume */}
-        {shellCmp && !solid && ( /* TASKS.csv #3679 */
-          <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-            {!volumeWithheld(solids.find((s) => s.id === shellCmp.id)) /* #5720 */ && tr("At {cutoff} {unit} the model holds {m}, the shell {s}.", { cutoff: shellCmp.cutoff, unit: unitL || unit /* #3792 (1) — g/t */, m: shellCmp.modelM3 < 1e4 ? `${Math.round(shellCmp.modelM3).toLocaleString()} m³` : `${(shellCmp.modelM3 / 1e6).toFixed(2)} Mm³`, s: shellCmp.shellM3 < 1e4 ? `${Math.round(shellCmp.shellM3).toLocaleString()} m³` : `${(shellCmp.shellM3 / 1e6).toFixed(2)} Mm³` })}{" "}
-            <button type="button" onClick={() => setSolidId(shellCmp.id)} className="gs-btn gs-btn--sm">{tr("Report inside it")}</button>
+        </div>
+        {(anyVolumeOnly || partMeans || merged || needDens) && <div style={line}>{[anyVolumeOnly && tr("No density: weighted by volume, no tonnes."), partMeans && tr("* mean over the blocks with a value."), merged && tr("Partial blocks: filled share only."), needDens && tr("Blocks with none need a Density.")].filter(Boolean).join(" ")}</div>}{/* #3270; #4629; #5779: whole sentences in "In full" */}
+        {solid && inside && <div style={line}>{insideMode === "share" ? tr("Inside \"{name}\": {a} wholly, {b} by their share, {c} outside.", { name: solid.name, a: inside.inside, b: inside.partial, c: inside.outside }) : tr("Inside \"{name}\": {a} by centre, {c} outside.", { name: solid.name, a: inside.inside, c: inside.outside })}{closureNote(solid)}</div>}
+        <HeightsRecord params={model.params} />{/* #5543 */}
+        {tonnesOn && own && (fromSg || !own.from.typed || own.from.over) && <div data-density-used="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>{fromSg ? tr("Density {d} t/m³: SG mean.", { d: rho }) : blockDensityText(own.from)}</div>}{/* TASKS.csv #4214 */}
+        {byBench && benchRows.length > 0 && (
+          <div style={{ overflowX: "auto" }}>
+            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 4 }}>{tr("Benches of {h} m from {d} m, cut-off {c} {unit}; split by overlap.", { h: benchH, d: Number(benchDatum) || 0, c: sig(benchCut), unit: unit || "" })}</div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
+              <thead><tr>
+                <th style={th0}>{tr("Bench floor (m)")}</th>{tonnesOn && <th style={th}>{tr("Tonnes")}</th>}<th style={th}>{unitL ? tr("Mean grade ({unit})", { unit: unitL }) : tr("Mean grade")}</th>
+                {tonnesOn && mcols.map((c) => <th key={c.key} style={th}>{element ? memberMetalLabel(c, element) : tr(c.label, c.args)}</th>)/* #3286 (4) */}<th style={th}>{tr("Blocks")}</th><th style={th}>{tr("Volume (m³)")}</th>
+                {hasSupport && <th style={th}>{tr("Interpolated")}</th>}
+                {benchMeans && members.map((m) => <th key={m.element} style={th} title={tr("{el}'s mean over the blocks counted at this cut-off, weighted as the mean grade is", { el: m.element })}>{m.unit ? tr("Mean {el} ({unit})", { el: m.element, unit: gradeUnitLabel(m.element, m.unit) }) : tr("Mean {el}", { el: m.element })}</th>)}{/* #3171 */}
+                {benchMeans && memberMetalOn && members.map((m, i) => memberMcols[i].map((c) => <th key={`${m.element}_${c.key}`} style={th} title={tr("{el} contained in the counted blocks that have a value of it: its mean times their tonnes. No price, recovery or equivalent grade.", { el: m.element })}>{memberMetalLabel(c, m.element)}</th>))}{/* #3171 */}
+                {noDensBench && <th style={th} title={tr("Blocks at this cut-off with no density: left out of the row (its blocks, volume, grade and tonnes)")}>{tr("No density")}</th>}{/* #3270 */}
+              </tr></thead>
+              <tbody>{benchRows.map((r) => (
+                <tr key={r.floorRL}>
+                  <td style={td0}>{fmt(r.floorRL, 1)}</td>{tonnesOn && <td style={td} title={exactTitle(r.tonnes)}>{sig(r.tonnes)}</td>}<td style={td}>{sig(r.meanGrade)}</td>
+                  {tonnesOn && mcols.map((c) => <td key={c.key} style={td} title={r.metal == null ? undefined : exactTitle(r.metal * c.factor)}>{r.metal == null ? "—" : sig(r.metal * c.factor) /* #2404 — millions of pounds; #3284 — every tonnage and metal: 3 significant figures */}</td>)}<td style={td}>{fmt(r.blocks, 1)}</td><td style={td}>{fmt(r.volumeM3)}</td>
+                  {hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
+                  {benchMeans && benchMeans.find((x) => x.floorRL === r.floorRL)?.means.map((x, m) => <td key={members[m].element} style={td} title={x.covered != null && x.covered < 0.9995 ? tr("{el} has a value in {p} % of this volume", { el: members[m].element, p: Math.round(x.covered * 100) }) : undefined}>{sig(x.mean)}{x.covered != null && x.covered < 0.9995 ? "*" : ""}</td>)}{/* #3171 */}
+                  {benchMeans && memberMetalOn && members.map((mb, i) => { const x = benchMeans.find((q) => q.floorRL === r.floorRL)?.means[i]; const vals = memberMetal(x, { perBlock, rho, unit: mb.unit, element: mb.element }); return memberMcols[i].map((c, j) => <td key={`${mb.element}_${c.key}`} style={td} title={exactTitle(vals[j]?.value)}>{vals[j]?.value == null ? "—" : sig(vals[j].value)}</td>); })}{/* #3171 */}
+                  {noDensBench && <td style={td}>{r.volumeOnly ? tr("all") : fmt(r.noDensityBlocks || 0, 1)}</td>}{/* #3270 */}
+                </tr>))}</tbody>
+            </table>
           </div>
         )}
-        <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginBottom: 6 }}>
-          {tonnesOn && <>{tr("Tonnes and metal are shown to three significant figures: they are conceptual. Hover for the exact sum.")}{" "}</>}{/* #3284 */}
-          {perBlock && rows.some((r) => r.tonnes > 0) ? tr("Mean grade is tonnage-weighted; blocks with no density are left out.") : tr("Mean grade is volume-weighted over the blocks at or above each cut-off.")}{anyVolumeOnly ? ` ${tr("A row with no density at all is weighted by volume and has no tonnes.")}` : ""}{/* #3270; #4629 */}{means && means.some((r) => r.means.some((x) => x.covered != null && x.covered < 0.9995)) ? ` ${tr("* the element's estimate did not reach every block of that volume; the mean is over the blocks it has.")}` : ""}{merged ? ` ${tr("Partial blocks count only the share the model fills (COVERAGE).")}` : ""}{!rho && !perBlock ? ` ${tr("Enter a density to get tonnes: no default is assumed.")}` : !rho && (noDensCol || noDensBench) ? ` ${tr("Enter a Density to give the blocks with none a value: no default is assumed.")}` : ""}{/* #3270 */}
-        </div>
-        </CautionFold>
-        <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "7px 9px", lineHeight: 1.5, marginBottom: 10 }}>
-          {tr(NOT_A_RESOURCE)}{" "}<MoreFold summary={tr("Why")} style={{ display: "inline-block", marginBottom: 0 }}>{tr(EXPLORATION_TARGET_CAUTION)}</MoreFold>
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
+        {rows.length > 1 && rows.some((r) => r.volumeM3 > 0) && (
+          <div ref={plotRef} style={{ flex: "1.3 1 400px", minWidth: 0 }}>
+            <div data-curve-key="" style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}><span style={{ color: "#2f6fe0" }}>— {tonnesOn ? tr("Tonnes ({unit})", { unit: qu }) : tr("Volume ({unit})", { unit: qu })}</span><span style={{ color: "#c0392b" }}>┄ {unitL ? tr("Mean grade ({unit})", { unit: unitL }) : tr("Mean grade")}</span></div>
+            <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={tr("Grade-tonnage curve")} style={{ display: "block" }} dir="ltr">
+              {qt.map((v) => <g key={v}><line x1={L} x2={W - R} y1={sq(v * qs)} y2={sq(v * qs)} stroke="#e6e8eb" /><text x={L - 7} y={sq(v * qs) + 4} fontSize="12" textAnchor="end" fill="#2f6fe0">{fmtNum(v)}</text></g>)}
+              {gt.map((v) => <text key={v} x={W - R + 7} y={sg(v) + 4} fontSize="12" fill="#c0392b">{sig4(v)}</text>)}
+              {axisTicks(x0, x1).map((v) => <text key={v} x={sx(v)} y={H - B + 16} fontSize="12" textAnchor="middle" fill="#55606e">{sig4(v)}</text>)}
+              {mark != null && xs.includes(mark) && <line data-curve-mark="" x1={sx(mark)} x2={sx(mark)} y1={T} y2={H - B} stroke="#a9c6e0" strokeWidth="2" />}
+              {curve(qty, sq, "#2f6fe0")}
+              {curve(gr, sg, "#c0392b", "5 3")}
+              {dots(qty, sq, "#2f6fe0")}{dots(gr, sg, "#c0392b")}
+              <text x={(L + W - R) / 2} y={H - 4} fontSize="12" textAnchor="middle" fill="#55606e">{tr("Cut-off ({unit})", { unit: unitL || "?" })}</text>
+            </svg>
+          </div>
+        )}
+          <div data-cautions-box="" style={{ flex: "1 1 340px", minWidth: 0, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "7px 10px", lineHeight: 1.5 }}>
+            <strong>{tr("Not a resource estimate.")}</strong>{" "}<MoreFold summary={tr("Why")} style={{ display: "inline-block", marginBottom: 0 }}>{tr(NOT_A_RESOURCE)}{" "}{tr(EXPLORATION_TARGET_CAUTION)}</MoreFold>
+            {cautions.length > 0 && <ul style={{ margin: 0, paddingInlineStart: 16 }}>{cautions.map((c) => <li key={c}>{c}</li>)}</ul>}
+            {shellCmp && !solid && ( /* TASKS.csv #3679; #5726 — seen with the figures */
+              <div role="note" style={{ marginTop: 4 }}><ShellNotLimiting shell={shellCmp} />
+              {!volumeWithheld(solids.find((s) => s.id === shellCmp.id)) /* #5720 */ && tr("At {cutoff} {unit}: model {m}, shell {s}.", { cutoff: shellCmp.cutoff, unit: unitL || unit /* #3792 (1) — g/t */, m: shellCmp.modelM3 < 1e4 ? `${Math.round(shellCmp.modelM3).toLocaleString()} m³` : `${(shellCmp.modelM3 / 1e6).toFixed(2)} Mm³`, s: shellCmp.shellM3 < 1e4 ? `${Math.round(shellCmp.shellM3).toLocaleString()} m³` : `${(shellCmp.shellM3 / 1e6).toFixed(2)} Mm³` })}{" "}
+              <button type="button" onClick={() => setSolidId(shellCmp.id)} className="gs-btn gs-btn--sm">{tr("Report inside it")}</button>
+              </div>
+            )}
+            {volumeWithheld(solid) && <div role="note" style={{ marginTop: 4 }}>{withheldText(solid)}</div>}{/* #5720 — its blocks are counted as asked; the solid itself has no volume */}
+            {(cautions.length > 0 || modelUse || densityUse || anyVolumeOnly || partMeans || merged || needDens || (solid && inside) || benched) && <MoreFold summary={tr("In full")} style={{ margin: "4px 0 0" }}>
+              {(anyVolumeOnly || partMeans || merged || needDens || (solid && inside) || benched) && <div style={{ ...line, marginBottom: 6 }}>{[anyVolumeOnly && tr("A row with no density at all is weighted by volume and has no tonnes."), partMeans && tr("* the element's estimate did not reach every block of that volume; the mean is over the blocks it has."), merged && tr("Partial blocks count only the share the model fills (COVERAGE)."), needDens && tr("Enter a Density to give the blocks with none a value: no default is assumed."), solid && inside && (insideMode === "share" ? tr("Inside \"{name}\": {a} block(s) wholly inside, {b} partly (counted by the share of each inside, from 2 × 2 × 2 sample points), {c} outside.", { name: solid.name, a: inside.inside, b: inside.partial, c: inside.outside }) : tr("Inside \"{name}\": {a} block(s) counted whole by their centre, {c} outside; a block the surface cuts is wholly in or wholly out here.", { name: solid.name, a: inside.inside, c: inside.outside })), benched && tr("Benches of {h} m from a datum of {d} m, at the {c} {unit} cut-off; a block spanning two is split by its overlap.", { h: benchH, d: Number(benchDatum) || 0, c: sig(benchCut), unit: unit || "" })].filter(Boolean).join(" ")}</div>}
+              {model.params?.closedAtSearch && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{tr("Partly closed at its search or reach limit: volume depends on it.")}</div>}{/* #5540 */}
+              {modelUse && <div style={{ fontSize: "var(--font-size-sm)", color: modelUse.f && !rho ? "var(--color-warn-text)" : "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3012 */}{tr("Density from the block model \"{name}\": {k} block(s) take its value (mean {m} t/m³), {f} take {d} (none there, or outside {lo}-{hi} t/m³).", { name: densityModel.name, k: fmtNum(modelUse.k), m: modelUse.mean == null ? "—" : modelUse.mean.toFixed(2), f: fmtNum(modelUse.f), d: rho ? tr("the Density field ({rho} t/m³)", { rho }) : tr("no density and are counted apart, in the No density column") /* #3270 */, lo: densityRange.min, hi: densityRange.max })}{byModel.stats().twice > 0 ? " " + tr("{n} with two densities count as none.", { n: fmtNum(byModel.stats().twice) }) : "" /* #5549 */}</div>}
+              {untypedCodes.length > 0 && tonnesOn && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3013 */}{(() => { const list = untypedCodes.slice(0, 12).map(([c, n]) => tr("{code} ({n} blocks)", { code: c, n: fmtNum(n) })).join(", ") + (untypedCodes.length > 12 ? ", …" : ""); return rho ? tr("No density typed for {list}: their blocks take the default ({rho} t/m³).", { list, rho }) : tr("No density typed for {list}: left out, counted under No density.", { list }); })()}</div>}
+              {densityUse && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* #2550 */}{tr("Density by {layer}, the nearest logged interval within {r} m: {list}.", { layer: densityLayer === "weath" ? tr("Weathering") : densityLayer === "litho" ? tr("Lithology") : tr("Alteration"), r: Math.round(reachM), list: densityUse.map((d) => tr("{code} {rho} t/m³ ({n} blocks)", { code: d.code ?? tr("the default"), rho: d.rho ?? "—", n: d.n })).join("; ") })}{!tonnesOn ? " " + tr("Enter the default density to show the tonnes.") : ""}</div>}
+              {beyondKnown && shown?.beyondShare > 0.1 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{tr(chips ? "{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled chips count as not known unless the estimate filled them." : "{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled core counts as not known unless the estimate filled it.", { p: Math.round(shown.beyondShare * 100), c: sig(shown.cutoff) })}</div>}
+              {qualify.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: qualifyWarn ? "var(--color-warn-text)" : "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{qualify.join(" ")}</div>}{/* #3784 */}
+              {topCut && (topCut.kind === "uncapped" || topCut.heavy) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: topCut.heavy ? "var(--color-warn-text)" : "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* TASKS.csv #3783 — the cap and its metal are in #3784's line above; this says what it means for the ounces, or that there was none */}
+                {topCut.kind === "uncapped" ? tr("Top cut: none. The highest samples entered the estimate at full grade; the contained metal rests on them.") : tr("A cap that removes this much changes the contained metal a lot: report the capped and the uncapped model side by side.")}
+              </div>}
+              {floorKept.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{/* TASKS.csv #3788 */}
+                {tr("Mostly the detection floor: {list}. The half-limit was kept as a low grade, so their contained metal is largely the detection limit, not a measurement.", { list: floorKept.map((f) => (f.kind === "flagged" ? tr("{el} ({pct}% of results below detection, stored at about {floor})", { el: f.symbol, pct: f.sharePct, floor: +Number(f.floor).toPrecision(3) }) : tr("{el} ({pct}% of results at {floor})", { el: f.symbol, pct: f.sharePct, floor: f.floor }))).join("; ") })}
+              {floorHeavy.size > 0 && members.some((m) => floorHeavy.has(m.element)) && <> {tr("{list}: more than half of the results are on the floor, so no contained metal is given for them.", { list: members.filter((m) => floorHeavy.has(m.element)).map((m) => m.element).join(", ") })}</>}{/* #3825 */}
+              </div>}
+              {pooled && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3598 */}
+                {pooled.years ? tr("This model pools {n} holes drilled {from}–{to} ({decades}).", { n: pooled.holes, from: pooled.years.min, to: pooled.years.max, decades: decadesText(pooled.years) }) : tr("This model pools {n} holes.", { n: pooled.holes })}
+                {pooled.types ? " " + tr("Hole types: {types}.", { types: typesText(pooled.types) }) : ""}
+                {" "}{pooled.domain ? tr("Domain: {d}.", { d: pooled.domain }) : pooled.volume ? tr("Inside {v} only.", { v: pooled.volume }) : tr("One domain: no geology model or domain bounds the estimate, so every hole's grade informs every block it reaches.")}
+                {sgLayer?.methods && fromSg ? " " + sgMethodsText(sgLayer.methods) : ""}
+              </div>}
+              {hasSupport && !interpOnly && lowSupport && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{tr("Most of this volume is in extrapolated or unsupported blocks: the tonnage rests on grades the drilling does not surround.")}</div>}
+            </MoreFold>}
+          </div>
         </div>
       </div>) },
   ];
-  const onResult = steps[Math.max(0, Math.min(steps.length - 1, stepAt))]?.key === "result";
   useLayoutEffect(() => {
     const box = resultRef.current, panel = box?.closest("[data-step-dialog]");
-    if (!onResult || !box || !panel) return;
+    if (!box || !panel) return;
     const natural = (t) => { const w = t.style.width; t.style.width = "max-content"; const n = t.offsetWidth; t.style.width = w; return n; }; // its width with no cell wrapped
     const over = Math.max(0, ...[...box.querySelectorAll("table")].map((t) => natural(t) - box.clientWidth));
     if (over > 1) setResultW(Math.ceil(panel.offsetWidth + over + 2)); // the panel's width plus what the widest table overflows by
-  }, [onResult, rows, resultW]);
-  return <StepDialog title={tr("Grade-tonnage: {name}", { name: model.name })} width={onResult && resultW ? `min(${resultW}px, 96vw)` : "min(640px, 94vw)"} panelStyle={{ minWidth: "min(480px, 94vw)", maxWidth: "96vw", resize: "horizontal" /* #3594: drag its corner wider for a set's metal columns */ }} onClose={onClose} steps={steps} at={stepAt} onAt={setStepAt} help={helpCard} />;
+  }, [rows, benchRows, resultW]);
+  return <StepDialog title={tr("Grade-tonnage: {name}", { name: model.name })} width={resultW ? `min(${resultW}px, 96vw)` : "min(1160px, 96vw)"} panelStyle={{ minWidth: "min(480px, 94vw)", maxWidth: "96vw", resize: "horizontal" /* #3594: drag its corner wider for a set's metal columns */ }} extra={<AssayStaleBadge params={model.params} />} onClose={onClose} steps={steps} at={0} onAt={() => {}} help={helpCard} cancelLabel={tr("Close")} inlineHint />;
 }

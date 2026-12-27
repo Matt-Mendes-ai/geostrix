@@ -47,10 +47,10 @@ test("#5601 a 3D DC / IP run shows one property: resistivity; chargeability is l
     cells.resistivity.push(100 + i); cells.chargeability.push(10 + j); cells.support.push(0.5);
   }
   const made = voxel3dModels({ cells, mesh: { core: 10, depth: 15 } }, { cut: 0.02, request: { mesh: { core: 10, depth: 15 }, topo: [], readings: [[0, 0, 0, 40, 0, 0, 0, 40, 0, 40, 40, 0]] },
-    kinds: ["observed", "extrapolated"], params: {}, fields: [["resistivity", "dc", "Resistivity (ohm·m)", "r"], ["chargeability", "ip", "Chargeability (ms)", "c"]] });
+    params: {}, fields: [["resistivity", "dc", "Resistivity (ohm·m)", "r"], ["chargeability", "ip", "Chargeability (ms)", "c"]] });
   const shown = made.filter((m) => m.model.visible !== false);
-  assert.deepEqual(shown.map((m) => [m.field, m.kind]), [["resistivity", "extrapolated"]]);
-  assert.equal(made.length, 4);
+  assert.deepEqual(shown.map((m) => m.field), ["resistivity"]);
+  assert.equal(made.length, 2);
 });
 
 test("#5601 the potential-field result uses it, the 2D lines show one property, the 3D pane draws the block", () => {

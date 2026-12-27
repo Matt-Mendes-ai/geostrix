@@ -34,7 +34,7 @@ test("#3807: the node spacing read from a number or [dx, dy]; the collars' side 
 });
 test("#3808: AppMx / AppRho are apparent methods at pseudo-depths, labelled so; resistivity's log legend follows", () => {
   assert.equal(guessSurveyMethod("AppMx"), "ip_app"); assert.equal(guessSurveyMethod("AppRho"), "res_app");
-  assert.match(SURVEY_METHODS.ip_app.label, /apparent chargeability \(pseudo-depth points\)/);
+  assert.match(SURVEY_METHODS.ip_app.label, /apparent chargeability \(points at depth\)/);
   assert.equal(SURVEY_METHODS.res_app.units, "Ω·m");
   assert.ok(LOG_SCALE_METHODS.has("res_app"));
   assert.match(geo, /a DC \/ IP pseudo-section's apparent values\. Compare with an inversion, not the core\./);

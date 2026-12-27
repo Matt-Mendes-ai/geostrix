@@ -1,4 +1,5 @@
-// TASKS.csv #5764 — Grade-tonnage's chart: "tonnes" and "mean grade" were written inside the plot, on the lines they name. The chart is drawn here as the dialog draws it.
+// TASKS.csv #5764 — Grade-tonnage's chart: "tonnes" and "mean grade" were written inside the plot, on the lines they name. Since #5779 they are in a key over the plot, and each axis runs to a round
+// value at or above its highest point. The chart is drawn here as the dialog draws it.
 import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -12,8 +13,9 @@ import { build } from "esbuild";
 const src = fs.readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > 0 && b > a, from); return src.slice(a, b + to.length); };
 const code = `import React from "react"; import { renderToStaticMarkup } from "react-dom/server"; import { curveRuns } from "./src/lib/gradeTonnage.js"; import { threeFigures as sig } from "./src/lib/tonnageFigures.js"; import { t as tr } from "./src/lib/i18n.js";
-${cut("const compact = ", "\n")}
-export const draw = ({ rows, tonnesOn, unit: unitL }) => { ${cut("  const W = 460", 'fill={color} />));')} return renderToStaticMarkup(${cut("<svg viewBox={`0 0 ${W} ${H}`}", "</svg>")}); };`;
+import { axisTicks } from "./src/lib/numberFormat.js"; import { fmtNum } from "./src/lib/i18n.js";
+${cut("const sig4 = ", "\n")}${cut("const axisOf = ", "\n")}${cut("const scaleOf = ", "\n")}
+export const draw = ({ rows, tonnesOn, unit: unitL }) => { const W = 560, mark = null; ${cut("  const H = 218", 'fill={color} /> : null));')} return renderToStaticMarkup(${cut("<svg viewBox={`0 0 ${W} ${H}`}", "</svg>")}); };`;
 const dir = mkTemp(path.join(os.tmpdir(), "gs5764-")), out = path.join(dir, "chart.mjs");
 await build({ stdin: { contents: code, resolveDir: path.resolve("."), loader: "jsx" }, bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error", loader: { ".json": "json" }, banner: { js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);" } });
 const { draw } = await import(pathToFileURL(out).href);
@@ -30,23 +32,19 @@ const read = (html) => ({
   names: [...html.matchAll(/<text([^>]*)>([^<]*)<\/text>/g)].map((m) => ({ text: m[2], x: attr(m[1], "x"), y: attr(m[1], "y"), colour: /fill="(#\w+)"/.exec(m[1])[1], end: m[1].includes('text-anchor="end"') })),
 });
 
-for (const [what, list] of Object.entries(ROWS)) test(`#5764 ${what}: no line reaches the band of its names`, () => {
+for (const [what, list] of Object.entries(ROWS)) test(`#5764 ${what}: no name inside the plot, and each axis reaches a round value over its line`, () => {
   for (const tonnesOn of [true, false]) {
     const { lines, names } = read(draw({ rows: rows(list), tonnesOn, unit: "ppm" }));
-    const q = names.find((n) => n.text === (tonnesOn ? "tonnes" : "volume (m³)")), g = names.find((n) => n.text === "mean grade");
-    assert.ok(q && g && lines.length === 2);
-    const top = Math.min(...lines.flatMap((l) => l.pts.map((p) => p[1]))) - 1; // a line is 2 wide
-    for (const n of [q, g]) assert.ok(n.y + 3 <= top, `${n.text}: its foot at ${n.y + 3}, the highest line at ${top}`);
-    for (const n of [q, g]) assert.ok(n.y - 9 >= 0, "inside the picture");
-    assert.equal(q.colour, lines[0].colour); assert.equal(g.colour, lines[1].colour);
+    assert.equal(lines.length, 2); assert.deepEqual(names.filter((n) => /tonnes|volume|mean/i.test(n.text)), []);
+    const [q, g] = lines.map((l) => l.colour), of = (c) => names.filter((n) => n.colour === c && Number.isFinite(n.y));
+    for (const [c, l] of [[q, lines[0]], [g, lines[1]]]) {
+      const ticks = of(c); assert.ok(ticks.length >= 2, "an axis with its numbers");
+      const top = Math.min(...ticks.map((n) => n.y - 4)); assert.ok(top <= Math.min(...l.pts.map((p) => p[1])) + 1e-6 && top >= 0, "the line stays under the axis's highest number");
+      assert.equal(ticks[0].text, "0");
+    }
   }
 });
 
-test("#5764 the two names do not meet in any language", () => {
-  const { names } = read(draw({ rows: rows(ROWS["tonnes fall, grade rises"]), tonnesOn: false, unit: "ppm" })), q = names.find((n) => n.text === "volume (m³)"), g = names.find((n) => n.text === "mean grade");
-  assert.ok(!q.end && g.end);
-  for (const l of ["en", "es", "pt", "fr", "ar"]) {
-    const D = l === "en" ? {} : JSON.parse(fs.readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8")), w = (k) => (D[k] || k).length * 7; // 7 for a letter of size 10 is wide
-    for (const k of ["tonnes", "volume (m³)"]) assert.ok(q.x + w(k) + 10 < g.x - w("mean grade"), `${l}: ${k}`);
-  }
+test("#5764 the key over the plot names both lines with their units, in the lines' colours", () => {
+  assert.match(src, /data-curve-key=""[^\n]*color: "#2f6fe0"[^\n]*tr\("Tonnes \(\{unit\}\)", \{ unit: qu \}\)[^\n]*color: "#c0392b"[^\n]*tr\("Mean grade \(\{unit\}\)"/);
 });

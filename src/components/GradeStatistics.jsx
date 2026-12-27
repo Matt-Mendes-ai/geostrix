@@ -622,34 +622,38 @@ export function boxPlotScale(stats, logScale, x0, x1) {
   return { x: (v) => x0 + ((f(v) - f(low)) / span) * (x1 - x0), low, high };
 }
 
-function BoxPlots({ groups, domainLabel, logScale, unit, fit = false }) { // fit: TASKS.csv #1425 — scaled to a narrow pane instead of clipped
+// fit: TASKS.csv #1425 — scaled to a narrow pane instead of clipped; #5779: at 260 px its text is at its own size, with countOf (a column of counts), faint (a group drawn pale) and the axis's name under it
+function BoxPlots({ groups, domainLabel, logScale, unit, fit = false, countOf = null, faint = () => false, name = "" }) {
   if (!groups.length) return null;
-  const w = fit ? 360 : 640, rowH = fit ? 26 : 34, padR = 20;
+  const w = fit ? 260 : 640, rowH = fit ? (groups.length > 14 ? 14 : 19) : 34, padR = fit ? 12 : 20, half = fit ? 5 : 8;
   // TASKS.csv #2714 — the label margin follows the longest label (up to 40 % of the width); a longer one is cut with an ellipsis
   const names = groups.map((g) => String(domainLabel(g.key)));
-  const padL = labelMargin(names, fontSizes.sm, { min: fit ? 110 : 90, width: w });
-  const h = groups.length * rowH + 48; // 14 px more for the ticks (#3481)
+  const counts = countOf ? groups.map((g) => String(countOf(g.key))) : [], countW = counts.length ? arrMax(counts.map((c) => c.length)) * 6 + 6 : 0;
+  const nameW = labelMargin(names, fontSizes.sm, { min: fit ? 40 : 90, width: w }), padL = nameW + countW;
+  const h = groups.length * rowH + 48 - (fit ? 17 : 0); // 14 px more for the ticks (#3481)
   const { x, low, high } = boxPlotScale(groups.map((g) => g.stats), logScale, padL, w - padR); // TASKS.csv #1185
   const ticks = axisTicks(low, high, logScale && low > 0), digits = tickDigits(ticks); // TASKS.csv #5645
   return (
     <svg width={fit ? "100%" : w} height={fit ? undefined : h} viewBox={fit ? `0 0 ${w} ${h}` : undefined} style={{ maxWidth: "100%", display: "block" }}>
       {groups.map((g, i) => {
-        const y = 10 + i * rowH + rowH / 2;
+        const y = (fit ? 0 : 10) + i * rowH + rowH / 2;
         const s = g.stats;
         return (
-          <g key={g.key}>
-            <text x={padL - 8} y={y + 4} fontSize={fontSizes.sm} fill="#1a2028" textAnchor="end">{fitLabel(names[i], padL - 12, fontSizes.sm)}<title>{names[i]}</title></text>
+          <g key={g.key} opacity={faint(g) ? 0.45 : undefined}>
+            <text x={fit ? 0 : padL - 8} y={y + 4} fontSize={fontSizes.sm} fill="#1a2028" textAnchor={fit ? "start" : "end"}>{fitLabel(names[i], nameW - 12, fontSizes.sm)}<title>{names[i]}</title></text>
+            {countW > 0 && <text x={padL - 10} y={y + 4} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{counts[i]}</text>}
             <line x1={x(s.min)} y1={y} x2={x(s.max)} y2={y} stroke="#55606e" strokeWidth="1" />
-            <line x1={x(s.min)} y1={y - 5} x2={x(s.min)} y2={y + 5} stroke="#55606e" strokeWidth="1" />
-            <line x1={x(s.max)} y1={y - 5} x2={x(s.max)} y2={y + 5} stroke="#55606e" strokeWidth="1" />
-            <rect x={x(s.q1)} y={y - 8} width={Math.max(1, x(s.q3) - x(s.q1))} height={16} fill="#4a9be0" fillOpacity="0.35" stroke="#4a9be0" />
-            <line x1={x(s.median)} y1={y - 8} x2={x(s.median)} y2={y + 8} stroke="#1e5a9c" strokeWidth="2" />
+            <line x1={x(s.min)} y1={y - half * 0.6} x2={x(s.min)} y2={y + half * 0.6} stroke="#55606e" strokeWidth="1" />
+            <line x1={x(s.max)} y1={y - half * 0.6} x2={x(s.max)} y2={y + half * 0.6} stroke="#55606e" strokeWidth="1" />
+            <rect x={x(s.q1)} y={y - half} width={Math.max(1, x(s.q3) - x(s.q1))} height={2 * half} fill="#4a9be0" fillOpacity="0.35" stroke="#4a9be0" />
+            <line x1={x(s.median)} y1={y - half} x2={x(s.median)} y2={y + half} stroke="#1e5a9c" strokeWidth="2" />
           </g>
         );
       })}
       {ticks.map((v) => <g key={v}>{/* TASKS.csv #3481 — round ticks along the bottom, in plain digits */}<line x1={x(v)} x2={x(v)} y1={h - 30} y2={h - 26} stroke="#9aa5b3" /><text x={x(v)} y={h - 17} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{axisFigAt(v, digits)}</text></g>)}
+      {fit ? <text x={w - padR} y={h - 3} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end"><title>{`${axisFigAt(low, digits)} – ${axisFigAt(high, digits)} ${unit}`}</title>{fitLabel(name && unit && !name.includes(`(${unit})`) ? `${name} (${unit})` : name || unit, w - padR - (logScale ? 70 : 0), fontSizes.xs)}{logScale ? ` (${tr("log scale")})` : ""}</text> : <>
       <text x={padL} y={h - 6} fontSize={fontSizes.xs} fill="#55606e">{axisFigAt(low, digits)}</text>
-      <text x={w - padR} y={h - 6} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{axisFigAt(high, digits)} {unit}{logScale ? ` (${tr("log scale")})` : ""}</text>
+      <text x={w - padR} y={h - 6} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{axisFigAt(high, digits)} {unit}{logScale ? ` (${tr("log scale")})` : ""}</text></>}
     </svg>
   );
 }

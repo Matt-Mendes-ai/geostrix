@@ -6,9 +6,9 @@ import { safeFileName } from "../src/lib/desktop.js";
 
 const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
-test("#5726 Grade-tonnage: 'not limited to the grade shell' is outside the Cautions fold", () => {
-  const s = src("components/GradeTonnageModal.jsx"), at = s.indexOf("<ShellNotLimiting"), open = s.lastIndexOf("<CautionFold>", at), shut = s.lastIndexOf("</CautionFold>", at);
-  assert.ok(at > 0 && shut > open, "no fold is open where it is drawn");
+test("#5726 Grade-tonnage: 'not limited to the grade shell' is outside every fold", () => {
+  const s = src("components/GradeTonnageModal.jsx"), at = s.indexOf("<ShellNotLimiting"), opens = s.slice(0, at).split(/<MoreFold(?=[ >])/).length, shuts = s.slice(0, at).split("</MoreFold>").length;
+  assert.ok(at > 0 && opens === shuts, "no fold is open where it is drawn");
   assert.equal(s.split("<ShellNotLimiting").length, 2, "said once");
 });
 

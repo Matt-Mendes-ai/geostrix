@@ -27,27 +27,31 @@ export function useFetchArea(fetch, options) {
 
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
 
-// area: useFetchArea's; onDraw: open the map picker; clip / onClip: only for a fetch that can clip (terrain, images); disabled: while busy
-export default function AreaChooser({ options, area, onDraw, clip, onClip, disabled = false }) {
+// area: useFetchArea's; onDraw: open the map picker; clip / onClip: only for a fetch that can clip (terrain, images); disabled: while busy;
+// stacked (#5779): the names over the boxes, and the size left to the window, which shows it with its other figures
+export default function AreaChooser({ options, area, onDraw, clip, onClip, disabled = false, stacked = false }) {
   const has = (options || []).length > 0 || !!area.drawn;
   const outline = !!area.option?.outline?.length;
+  const over = stacked ? { display: "inline-flex", flexDirection: "column", alignItems: "stretch", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" } : null, box = stacked ? { fontSize: "var(--font-size-base)", padding: "5px 8px", minHeight: 32, boxSizing: "border-box" } : null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-area-chooser="">
-      <div style={{ ...note, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ color: "var(--color-text)" }}>{tr("Area")}</span>
+      <div style={{ ...note, display: "flex", alignItems: stacked ? "flex-end" : "center", gap: 8, flexWrap: "wrap" }}>
+        {(has || !stacked) && <span style={over || { display: "contents" }}>
+        <span style={{ color: stacked ? undefined : "var(--color-text)" }}>{tr("Area")}</span>
         {has && (
-          <select aria-label={tr("Area")} value={area.id ?? ""} disabled={disabled} onChange={(e) => area.choose(e.target.value)} style={{ maxWidth: 300, fontSize: "var(--font-size-sm)", padding: "3px 6px", borderRadius: 4, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text)" }}>
+          <select aria-label={tr("Area")} value={area.id ?? ""} disabled={disabled} onChange={(e) => area.choose(e.target.value)} style={{ maxWidth: 300, fontSize: "var(--font-size-sm)", padding: "3px 6px", borderRadius: 4, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text)", ...box }}>
             {(options || []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             {area.drawn && <option value="drawn">{tr("Drawn on the map")}</option>}
           </select>
         )}
+        </span>}
         {area.option?.coreLonLat && (
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{acrossLabel(tr("Margin (m)"))}
-            <NumberInput value={area.margin} min={0} step={50} disabled={disabled} onChange={(m) => area.setMargin(m)} aria-label={acrossLabel(tr("Margin (m)"))} style={{ width: 64, fontSize: "var(--font-size-sm)", padding: "3px 6px", borderRadius: 4, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text)" }} />
+          <label style={over || { display: "inline-flex", alignItems: "center", gap: 4 }}>{acrossLabel(tr("Margin (m)"))}
+            <NumberInput value={area.margin} min={0} step={50} disabled={disabled} onChange={(m) => area.setMargin(m)} aria-label={acrossLabel(tr("Margin (m)"))} style={{ width: 64, fontSize: "var(--font-size-sm)", padding: "3px 6px", borderRadius: 4, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text)", ...box }} />
           </label>
         )}
-        <button type="button" disabled={disabled} onClick={onDraw} className="gs-btn gs-btn--sm" style={{ width: "auto", padding: "4px 8px" }}>{tr("Draw an area…")}</button>
-        {area.bboxLonLat && <span data-area-size="">{areaSizeText(area.bboxLonLat)}</span>}
+        <button type="button" disabled={disabled} onClick={onDraw} className={stacked ? "gs-btn" : "gs-btn gs-btn--sm"} style={stacked ? { minHeight: 32 } : { width: "auto", padding: "4px 8px" }}>{tr("Draw an area…")}</button>
+        {area.bboxLonLat && !stacked && <span data-area-size="">{areaSizeText(area.bboxLonLat)}</span>}
       </div>
       {onClip && outline && (
         <label style={{ ...note, display: "flex", alignItems: "center", gap: 6 }}>

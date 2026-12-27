@@ -23,6 +23,7 @@ import { ClipToBoundary, CrossCutting, DomainBody, DomainIntro, ExportMesh, Impo
 const ClosureNote = lazyPart(() => import("./ClosureNote.jsx"));
 const NarrowRangeNote = lazyPart(() => import("../../components/NarrowRangeNote.jsx"));
 const StopeRunRows = lazyPart(() => import("./StopeRunRows.jsx"));
+const UnmeasuredChoice = lazyPart(() => import("../../components/UnmeasuredChoice.jsx"));
 const SurfaceTonnage = lazyModal(() => import("./SurfaceTonnage.jsx"));
 const own = () => ({ more: tr("More"), remove: tr("Remove"), hide: tr("Hide"), show: tr("Show"), versions: tr("Versions"), zoom: tr("Zoom"), exp: tr("Export"), clip: tr("Clip"), models: tr("Block models"), none: tr("None yet"), clear: tr("Clear selection"), filter: tr("Filter"), add: tr("Add"), picked: (n) => tr("{n} selected", { n }) });
 const FILTER_FROM = 15, FOLD_FROM = 8; // rows: a filter box, and groups that fold
@@ -181,6 +182,7 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
         {on && <div className="sp-card" data-card="model">
           <div className="sp-kv"><span>{tr("Blocks")}</span><b>{(m.cells?.length || 0).toLocaleString()}</b></div>
           <label className="sp-kv"><span>{tr("Opacity")}</span><input type="range" min={0.1} max={1} step={0.05} value={m.opacity ?? 1} onChange={(e) => updateVoxelModel(m.id, { opacity: Number(e.target.value) })} style={{ width: 110 }} /></label>
+          <UnmeasuredChoice model={m} onUpdate={updateVoxelModel} />{/* TASKS.csv #5863 */}
           <Squares items={[
             { id: "zoom", Icon: ZoomIn, label: own().zoom, title: said().zoomTo, onClick: () => zoomToObject(voxelMeshesRef.current[m.id]) },
             { id: "legend", Icon: Palette, label: tr("Legend"), title: voxelLegend.title(), onClick: () => voxelLegend(m) },

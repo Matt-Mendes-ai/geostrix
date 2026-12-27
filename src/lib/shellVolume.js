@@ -4,6 +4,7 @@
 // In its record: blockVolumeM3 (not rounded), surfaceVolumeM3 (the mesh's), volumeM3 (the figure shown, rounded), savedEarlier (made before this).
 import { blockVolume } from "./blockVolume.js";
 import { blocksOnce } from "./repeatedBlocks.js";
+import { MEASURED_ONLY } from "./viewer/geomath.js"; // TASKS.csv #5863
 
 const rangeShell = (p) => p?.cellsInRange > 0;
 export const changedSince = (p) => !!(p?.manuallyEdited || p?.truncatedBy?.length); // sculpted, a piece taken out, or cut: its mesh's volume, in its record too
@@ -25,6 +26,8 @@ export function withShell(s, vol) {
 // the blocks in the shell's range in its model as it is now -> { n, filled, whole: their volume, a partial block whole; listed: the same with a repeated block counted each
 // time, as a shell made before TASKS.csv #5761 recorded it } | null (the model is gone)
 export const shellModel = (p, models) => (models || []).find((x) => (p.modelId ? x.id === p.modelId : x.name === p.model && (x.property || null) === (p.property ?? null)));
+// TASKS.csv #5863 — a shell of measured ground only holds no unmeasured block, however the model is shown since
+export const shellCells = (p, m) => (p.blocksCounted === MEASURED_ONLY ? m.cells.filter((c) => !c.unmeasured) : m.cells);
 export function blocksNow(p, models) {
   const m = shellModel(p, models);
   if (!m?.cells) return null;
@@ -34,8 +37,8 @@ export function blocksNow(p, models) {
     for (const c of cells) if (Number.isFinite(c.value) && c.value >= lo && c.value <= hi) { n++; filled += blockVolume(c); whole += c.dx * c.dy * c.dz; }
     return { n, filled, whole };
   };
-  const once = blocksOnce(m.cells), b = sum(once.cells);
-  return { ...b, listed: once.same ? sum(m.cells) : b };
+  const cells = shellCells(p, m), once = blocksOnce(cells), b = sum(once.cells);
+  return { ...b, listed: once.same ? sum(cells) : b };
 }
 // -> blocksNow, or null: the model is gone, or no longer holds what was counted then (a whole block for a partial one until #5667)
 function counted(p, models) {

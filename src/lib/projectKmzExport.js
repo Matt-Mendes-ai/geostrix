@@ -54,7 +54,7 @@ function dataUrlBytes(url) {
 // a legend group ({ label, items: [[label, colour]], ramp?: { colors, minLabel, maxLabel } }) drawn on a canvas -> { bytes, width, height }
 export function legendCanvasPng(group) {
   if (typeof document === "undefined") return null;
-  const items = (group.items || []).filter(([, c]) => c).slice(0, 30);
+  const items = [...(group.items || []), ...(group.after || []) /* #5863 */].filter(([, c]) => c).slice(0, 30);
   const font = "12px Segoe UI, Arial, sans-serif", head = "bold 12px Segoe UI, Arial, sans-serif", row = 18, pad = 8;
   const cv = document.createElement("canvas"), g = cv.getContext("2d");
   g.font = font;

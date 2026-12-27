@@ -3,7 +3,7 @@
 // Geophysics survey points, block models (column by column), grades along the holes and distance to logged structures.
 // Pure: no React, no three.js.
 import { desurveyHole, pointOnTrace } from "./desurvey.js";
-import { voxelCellSupported } from "./viewer/geomath.js";
+import { voxelCellCounted } from "./viewer/geomath.js";
 import { surveyKey } from "./geophysSurveys.js";
 import { valueIn } from "./geochem.js";
 import { modelGround } from "./modelGround.js"; // TASKS.csv #2447
@@ -146,7 +146,7 @@ export function voxelColumnEvidence(g, model, how = "max", { zMin = null, zMax =
   const high = how !== "min", empty = high ? -Infinity : Infinity, out = new Float32Array(g.nx * g.ny).fill(empty);
   const air = airFlagOf(model), lo = Number.isFinite(zMin) ? zMin : -Infinity, hi = Number.isFinite(zMax) ? zMax : Infinity;
   for (const c of model?.cells || []) {
-    if (!Number.isFinite(c.value) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellSupported(model, c)) continue;
+    if (!Number.isFinite(c.value) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellCounted(model, c)) continue;
     let i0 = Math.ceil((c.x - c.dx / 2 - g.x0) / g.dx), i1 = Math.floor((c.x + c.dx / 2 - g.x0) / g.dx);
     let j0 = Math.ceil((g.yTop - c.y - c.dy / 2) / g.dy), j1 = Math.floor((g.yTop - c.y + c.dy / 2) / g.dy);
     if (i1 < i0) i0 = i1 = Math.round((c.x - g.x0) / g.dx);
@@ -168,7 +168,7 @@ export function voxelColumnRL(g, model, how = "max", { zMin = null, zMax = null 
   const n = g.nx * g.ny, high = how !== "min", z = new Float32Array(n).fill(NaN), value = new Float32Array(n).fill(NaN), sum = new Float64Array(n), cnt = new Uint32Array(n);
   const air = airFlagOf(model), lo = Number.isFinite(zMin) ? zMin : -Infinity, hi = Number.isFinite(zMax) ? zMax : Infinity;
   for (const c of model?.cells || []) {
-    if (!Number.isFinite(c.value) || !Number.isFinite(c.z) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellSupported(model, c)) continue;
+    if (!Number.isFinite(c.value) || !Number.isFinite(c.z) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellCounted(model, c)) continue;
     let i0 = Math.ceil((c.x - c.dx / 2 - g.x0) / g.dx), i1 = Math.floor((c.x + c.dx / 2 - g.x0) / g.dx);
     let j0 = Math.ceil((g.yTop - c.y - c.dy / 2) / g.dy), j1 = Math.floor((g.yTop - c.y + c.dy / 2) / g.dy);
     if (i1 < i0) i0 = i1 = Math.round((c.x - g.x0) / g.dx);
@@ -187,7 +187,7 @@ function voxelColumnMean(g, model, { zMin, zMax }) {
   const sum = new Float64Array(g.nx * g.ny), cnt = new Uint32Array(g.nx * g.ny), out = new Float32Array(g.nx * g.ny).fill(NaN);
   const air = airFlagOf(model), lo = Number.isFinite(zMin) ? zMin : -Infinity, hi = Number.isFinite(zMax) ? zMax : Infinity;
   for (const c of model?.cells || []) {
-    if (!Number.isFinite(c.value) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellSupported(model, c)) continue;
+    if (!Number.isFinite(c.value) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellCounted(model, c)) continue;
     let i0 = Math.ceil((c.x - c.dx / 2 - g.x0) / g.dx), i1 = Math.floor((c.x + c.dx / 2 - g.x0) / g.dx);
     let j0 = Math.ceil((g.yTop - c.y - c.dy / 2) / g.dy), j1 = Math.floor((g.yTop - c.y + c.dy / 2) / g.dy);
     if (i1 < i0) i0 = i1 = Math.round((c.x - g.x0) / g.dx);

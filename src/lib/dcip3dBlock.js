@@ -107,7 +107,8 @@ export function block3d(result, request, fields, { maxCells = MAX_CELLS } = {}) 
   const g = grid(electrodes, [...electrodes, ...(request.topo || [])], core, depth, maxCells);
   if (!g) return null;
   const isLog = names.map((f) => f === "resistivity");
-  const { w, sums } = spread(c, [...names.map((f, v) => (isLog[v] ? c[f].map(Math.log10) : c[f])), c.support], g);
+  const { w, sums } = spread(c, [...names.map((f, v) => (isLog[v] ? c[f].map(Math.log10) : c[f])), c.support, ...(c.supportIp ? [c.supportIp] : [])], g);
+  const seen = (k, at) => +(sums[k][at] / w[at]).toFixed(4), n = names.length;
   const columns = [];
   for (const col of g.cols) {
     const cells = [];
@@ -116,23 +117,26 @@ export function block3d(result, request, fields, { maxCells = MAX_CELLS } = {}) 
       if (!(w[at] > 0)) continue;
       const values = {};
       names.forEach((f, v) => { const m = sums[v][at] / w[at]; values[f] = +(isLog[v] ? 10 ** m : m).toPrecision(6); });
-      cells.push({ z: +(g.top - (k + 0.5) * g.dz).toFixed(2), support: +(sums[names.length][at] / w[at]).toFixed(4), values });
+      cells.push({ z: +(g.top - (k + 0.5) * g.dz).toFixed(2), support: seen(n, at), ...(c.supportIp ? { supportIp: seen(n + 1, at) } : {}), values });
     }
     if (cells.length) columns.push({ i: col.i, j: col.j, x: +col.x.toFixed(2), y: +col.y.toFixed(2), ground: col.ground, cells });
   }
   return { dx: g.dx, dz: g.dz, columns };
 }
 
+// TASKS.csv #5863 — chargeability has a support of its own where some readings carry none (dcip3d.py)
+const supportOf = (block, field) => (field === "chargeability" && block.columns[0]?.cells[0]?.supportIp != null ? (c) => c.supportIp : (c) => c.support);
+
 // TASKS.csv #926 / #5395 — the depth of investigation, per column the bottom of the deepest cell whose support reaches the
 // cut-off (so the support's wobble between electrodes punches no holes above it), then averaged twice with the neighbouring
 // columns that have one, so its floor is smooth. Columns without one stay empty, a band under a line keeps its width, and only
 // a hole enclosed on most sides is filled. -> the depth below ground to keep, per column.
-export function investigationDepth(block, cutoff) {
-  const key = (i, j) => `${i}|${j}`;
+export function investigationDepth(block, cutoff, field) {
+  const own = supportOf(block, field), key = (i, j) => `${i}|${j}`;
   let depth = new Map();
   for (const col of block.columns) {
     let d = 0;
-    for (const cell of col.cells) if (cell.support >= cutoff) d = col.ground - (cell.z - block.dz / 2);
+    for (const cell of col.cells) if (own(cell) >= cutoff) d = col.ground - (cell.z - block.dz / 2);
     depth.set(key(col.i, col.j), d);
   }
   for (let pass = 0; pass < 2; pass++) {
@@ -147,14 +151,14 @@ export function investigationDepth(block, cutoff) {
   return block.columns.map((col) => depth.get(key(col.i, col.j)));
 }
 
-// The block's cells of one field as a block model holds them; `cutoff` given: down to the depth of investigation only
-export function blockCells(block, field, cutoff = null) {
+// The block's cells of one field as a block model holds them. depths (investigationDepth): the ones below are marked `unmeasured` (#5863)
+export function blockCells(block, field, depths = null) {
   if (!block) return [];
-  const deep = cutoff > 0 ? investigationDepth(block, cutoff) : null, out = [];
+  const own = supportOf(block, field), out = [];
   block.columns.forEach((col, n) => {
     for (const cell of col.cells) {
-      if (deep && col.ground - cell.z > deep[n]) break;
-      if (Number.isFinite(cell.values[field])) out.push({ x: col.x, y: col.y, z: cell.z, dx: block.dx, dy: block.dx, dz: block.dz, value: cell.values[field], support: cell.support });
+      if (!Number.isFinite(cell.values[field])) continue;
+      out.push({ x: col.x, y: col.y, z: cell.z, dx: block.dx, dy: block.dx, dz: block.dz, value: cell.values[field], support: own(cell), ...(depths && col.ground - cell.z > depths[n] ? { unmeasured: true } : {}) });
     }
   });
   return out;

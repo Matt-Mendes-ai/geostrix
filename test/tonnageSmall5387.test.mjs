@@ -30,5 +30,5 @@ test("#5387 the tooltip's exact figure", () => {
 test("#5387 the Grade-tonnage table uses them", () => {
   const m = fs.readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
   assert.match(m, /import \{ threeFigures as sig, exactFigure \} from "\.\.\/lib\/tonnageFigures\.js";/);
-  assert.match(m, /tr\("Exact: \{v\}\. Shown to three significant figures: a conceptual figure; the CSV keeps it whole\.", \{ v: exactFigure\(v\) \}\)/);
+  assert.match(m, /tr\("Exact: \{v\}; whole in the CSV\. Conceptual: three figures shown\.", \{ v: exactFigure\(v\) \}\)/);
 });

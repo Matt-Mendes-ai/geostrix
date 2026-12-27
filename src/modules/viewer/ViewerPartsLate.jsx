@@ -8,7 +8,7 @@ import VoxelRangeNumber from "../../components/VoxelRangeNumber.jsx"; // TASKS.c
 import AssayStaleBadge from "../../components/AssayStaleBadge.jsx"; // TASKS.csv #3686
 import HeightsRecord from "../../components/GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
 import { iconAction, activateOnKey } from "../../lib/a11y.js";
-import { voxelCellSupported } from "../../lib/viewer/geomath.js";
+import { voxelCellCounted } from "../../lib/viewer/geomath.js";
 import { coincidentModels } from "../../lib/voxelOverlap.js"; // TASKS.csv #1808
 import { isTargetModel } from "../../lib/targetModel.js"; // TASKS.csv #1832
 import { modelListName } from "../../lib/modelListName.js"; // TASKS.csv #1839
@@ -131,7 +131,8 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
   const onMaxInput = (v) => { setDispMax(v); push({ rangeMax: storeMax(v) }); };
   const reset = () => { setDispMin(model.min); setDispMax(model.max); onUpdate(model.id, { threshold: ext.lo, rangeMax: ext.hi }); };
   const bandLo = storeMin(dispMin), bandHi = storeMax(dispMax); // what the 3D view applies
-  const visibleCount = model.cells.filter((c) => c.value >= bandLo && c.value <= bandHi && voxelCellSupported(model, c)).length;
+  const visibleCount = model.cells.filter((c) => c.value >= bandLo && c.value <= bandHi && voxelCellCounted(model, c)).length;
+  const measured = model.unmeasured === "grey" || model.unmeasured === "hide" ? model.cells.reduce((n, c) => n + (c.unmeasured ? 0 : 1), 0) : null; // #5863
   const isFiltered = dispMin > model.min || dispMax < model.max;
   const isBand = isFiltered && isTargetModel({ ...model, threshold: bandLo, rangeMax: bandHi }); // #1832 — a cutoff that only hides air is no band
   const [largestOnly, setLargestOnly] = useState(false); // TASKS.csv #1840 — one target body, not every speck in the range
@@ -157,7 +158,7 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
         <VoxelRangeNumber value={dispMax} label={tr("Highest value shown of \"{name}\"", { name: model.name })} onCommit={(v) => { const x = Math.max(Math.min(v, model.max), dispMin); setDispMax(x); onUpdate(model.id, { rangeMax: storeMax(x) }); }} />{valueUnit(model) && <span style={{ color: "var(--color-text-faint)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>{valueUnit(model)}</span>}{/* #2585 / #2457 */}
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
-        <span>{model.visible === false ? tr("Hidden: {visibleCount} of {cells} cell(s) are in the range, but the model is hidden", { visibleCount: fmtNum(visibleCount), cells: fmtNum(model.cells.length) }) /* TASKS.csv #3824 (7) — 'Showing 67,344 of 67,344' for a hidden model */ : tr("Showing {visibleCount} of {cells} cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(model.cells.length) })}</span>
+        <span>{model.visible === false ? tr("Hidden: {visibleCount} of {cells} cell(s) are in the range, but the model is hidden", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured ?? model.cells.length) }) /* TASKS.csv #3824 (7) — 'Showing 67,344 of 67,344' for a hidden model */ : measured != null ? tr("Showing {visibleCount} of {cells} measured cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured) }) : tr("Showing {visibleCount} of {cells} cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(model.cells.length) })}</span>
         {isFiltered && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={reset} style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("Reset")}</span>}
       </div>
       {sameCells.length > 0 && ( // TASKS.csv #1808 (review #1646, Kodiak) — two inversions on one mesh drew a mosaic of two palettes

@@ -49,8 +49,8 @@ export const SURVEY_METHODS = {
   ip: { label: "IP chargeability", units: "mV/V", group: "el" },
   res: { label: "Resistivity", units: "Ω·m", group: "el" },
   // TASKS.csv #3808 (Scottie Gold) — a DC / IP survey's apparent values at their plotting points (pseudo-depths), not rock properties at an elevation
-  ip_app: { label: "IP: apparent chargeability (pseudo-depth points)", units: "mV/V", group: "el" },
-  res_app: { label: "DC: apparent resistivity (pseudo-depth points)", units: "Ω·m", group: "el" },
+  ip_app: { label: "IP: apparent chargeability (points at depth)", units: "mV/V", group: "el" },
+  res_app: { label: "DC: apparent resistivity (points at depth)", units: "Ω·m", group: "el" },
   sp: { label: "Self-potential", units: "mV", group: "el" },
   magsus_downhole: { label: "Magnetic susceptibility (downhole readings, not a survey)", units: "×10⁻³ SI", group: "other" }, // TASKS.csv #1709 — an honest label for a log imported here
   other: { label: "Other", units: "", group: "other" },

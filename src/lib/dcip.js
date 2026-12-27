@@ -37,7 +37,7 @@ const ALIASES = {
 // infinity. Finds the header line (the first one naming an A and an M electrode column), splits the rest on
 // whitespace, keeps rows with the header's column count. Returns { headers, rows, note } or null when the text
 // has no such header (then it is read as an ordinary CSV).
-export const threeDError = (n, offline) => tr("This is a 3D IP survey: electrodes on {n} lines, {offline} reading(s) with current and potential on different lines. Read it with \"3D survey from electrode coordinates\" below, or load the contractor's 3D model under Block models.", { n, offline }); // #1660 / #1784
+export const threeDError = (n, offline) => tr("This is a 3D IP survey: electrodes on {n} lines, {offline} reading(s) with current and potential on different lines. Read it with \"3D array\" below, or load the contractor's 3D model under Block models.", { n, offline }); // #1660 / #1784
 export function parseDcipWhitespaceText(text, { currentUnit = null } = {}) {
   if (isZongeGdd(text)) return parseZongeGdd(text); // TASKS.csv #4082 — a raw Zonge dump: the electrodes as recorded, the repeats averaged
   if (isTqipdbPlot(text)) return parseTqipdbPlot(text); // TASKS.csv #4077 — Zonge TQIPdb "Line PltPt Nlevel Res Mx": plot points, the electrodes rebuilt from the array
@@ -423,7 +423,7 @@ export function slimDcipResult(result) {
   const cells = { s: mm(c.s), z: mm(c.z), ds: mm(c.ds), dz: mm(c.dz), resistivity: sig5(c.resistivity), support: sig5(c.support), ...(c.chargeability ? { chargeability: sig5(c.chargeability) } : {}), ...(c.doi ? { doi: sig5(c.doi) } : {}) }; // doi: #772
   return { kind: "dcip2d", cells, electrodes: result.electrodes, phi_d: result.phi_d, target: result.target, reachedTarget: result.reachedTarget,
     iterations: result.iterations, ip: result.ip ? Object.fromEntries(Object.entries({ phi_d: result.ip.phi_d, target: result.ip.target /* #2704 — the readings the IP model used */, reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations, fitChoice: result.ip.fitChoice, predicted: sig5(result.ip.predicted), standardDeviation: sig5(result.ip.standardDeviation) }).filter(([, v]) => v !== undefined)) : null,
-    ...(Array.isArray(result.predicted) ? { predicted: sig5(result.predicted), standardDeviation: sig5(result.standardDeviation) } : {}), mesh: result.mesh, versions: result.versions, ...(result.geometricFactor ? { geometricFactor: result.geometricFactor } : {}), ...(result.doiMethod ? { doiMethod: result.doiMethod } : {}), ...(result.ipKind ? { ipKind: result.ipKind } : {}), ...(result.fitChoice?.how === "stalled" ? { fitChoice: result.fitChoice } : {}) /* #5598 */ }; // ip fields: #581; ipKind: #4059; geometricFactor: #580; doiMethod: #772
+    ...(Array.isArray(result.predicted) ? { predicted: sig5(result.predicted), standardDeviation: sig5(result.standardDeviation) } : {}), mesh: result.mesh, versions: result.versions, ...(result.geometricFactor ? { geometricFactor: result.geometricFactor } : {}), ...(result.doiMethod ? { doiMethod: result.doiMethod } : {}), ...(result.supportReference ? { supportReference: result.supportReference } : {}) /* #5876 */, ...(result.ipKind ? { ipKind: result.ipKind } : {}), ...(result.fitChoice?.how === "stalled" ? { fitChoice: result.fitChoice } : {}) /* #5598 */ }; // ip fields: #581; ipKind: #4059; geometricFactor: #580; doiMethod: #772
 }
 
 // A saved line back into the panel's import shape: one row per reading under fixed headers, so the normal
@@ -444,6 +444,12 @@ export function savedLineToFile(entry) {
   const mapping = { a: "A", b: "B", m: "M", n: "N", rho: "Apparent resistivity", ...(ip ? { ip: ipHead } : {}), ...(err ? { err: "Error" } : {}) };
   return { file: { name: entry.name, headers, rows }, mapping };
 }
+
+// TASKS.csv #5876 — a section's support cut-off, and which of the two measures its support holds. A result with supportReference (dcip2d.py) says how
+// each cell compares with the ground at the depth the deepest tenth of the readings sense: 0.5 is that depth at any cell size (opts.seenCutoff). One
+// without it, a section saved before this, holds the sensitivity over that of the best-seen cell: it keeps the cut-off it was saved with (0.02).
+export const oldSupport = (result) => !!result && !result.supportReference && !(result.imported || result.mesh?.imported); // a contractor's model: every cell shown
+export const sectionCut = (result, opts) => Number(oldSupport(result) ? opts.supportCutoff : opts.seenCutoff ?? 0.5) || 0;
 
 // The inverted section as table rows: distance along the line, its x / y in the project CRS, elevation,
 // cell size, values and support (normalised sensitivity).

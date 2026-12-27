@@ -25,15 +25,16 @@ function octree(sx = 0, sy = 0) {
 }
 
 const fields = [["resistivity", "dc", "Resistivity (ohm·m)", "rho"], ["chargeability", "ip", "Chargeability (mV/V)", "ip"]];
-const make = (o, kinds, cut = 0.05) => voxel3dModels(o.result, { cut, maxCell: 2 * CORE, request: o.request, kinds, fields, params: { interpretation: "x" } });
+const make = (o, cut = 0.05) => voxel3dModels(o.result, { cut, maxCell: 2 * CORE, request: o.request, fields, params: { interpretation: "x" } }); // one model per property: #5863
+const measured = ({ model }) => ({ ...model, cells: model.cells.filter((c) => !c.unmeasured) });
 const columns = (cells) => {
   const m = new Map();
   for (const c of cells) { const k = `${c.x}|${c.y}`; if (!m.has(k)) m.set(k, []); m.get(k).push(c); }
   return m;
 };
 
-test("#5395 extrapolated: one cell size, every column inside the lines filled from the ground to a flat bottom", () => {
-  const [r, ip] = make(octree(), ["extrapolated"]);
+test("#5395 one cell size, every column inside the lines filled from the ground to a flat bottom", () => {
+  const [r, ip] = make(octree());
   for (const { model } of [r, ip]) {
     assert.equal(new Set(model.cells.map((c) => `${c.dx}x${c.dy}x${c.dz}`)).size, 1);
     const cols = columns(model.cells), { dx, dy, dz } = model.cells[0];
@@ -50,24 +51,24 @@ test("#5395 extrapolated: one cell size, every column inside the lines filled fr
 });
 
 test("#5395 the coarse cells are interpolated, not copied as steps", () => {
-  const [r] = make(octree(), ["extrapolated"]);
+  const [r] = make(octree());
   const inner = r.model.cells.filter((c) => c.x > 20 && c.x < 180 && c.y > 0 && c.y < 160);
   // the field is linear in x: piecewise-constant 40 m cells would be 20 off, and step by 40 between neighbours
   for (const c of inner) assert.ok(Math.abs(c.value - rho(c.x)) < 12, `${c.value} at ${c.x},${c.y},${c.z}`);
 });
 
-test("#5395 observed: the depth of investigation is smooth and every cell of it is drawn", () => {
-  const [obs] = make(octree(), ["observed"]);
-  assert.ok(obs.model.cells.length > 0);
-  for (const c of obs.model.cells) assert.ok(voxelCellShown(obs.model, c), "a kept cell is hidden");
-  const cols = columns(obs.model.cells), bottom = (l) => Math.min(...l.map((c) => c.z - c.dz / 2));
+test("#5395 the depth of investigation is smooth, and a measured column has no hole", () => {
+  const obs = measured(make(octree())[0]);
+  assert.ok(obs.cells.length > 0);
+  for (const c of obs.cells) assert.ok(voxelCellShown(obs, c), "a kept cell is hidden");
+  const cols = columns(obs.cells), bottom = (l) => Math.min(...l.map((c) => c.z - c.dz / 2));
   for (const list of cols.values()) {
     const { x, y } = list[0];
     assert.equal(list.length, -bottom(list) / (CORE / 2), "a hole in a column"); // unbroken from the ground down
     for (const k of [`${x + 2 * CORE}|${y}`, `${x}|${y + 2 * CORE}`]) if (cols.has(k)) assert.ok(Math.abs(bottom(cols.get(k)) - bottom(list)) <= 2 * CORE);
   }
   // shallower between the lines than under them
-  const at = (y) => Math.min(...obs.model.cells.filter((c) => Math.abs(c.y - y) <= CORE).map((c) => c.z));
+  const at = (y) => Math.min(...obs.cells.filter((c) => Math.abs(c.y - y) <= CORE).map((c) => c.z));
   assert.ok(at(0) < at(80));
 });
 
@@ -85,7 +86,7 @@ test("#5395 smoothing evens the floor without eating into a narrow band under a 
 });
 
 test("#5395 nothing is cut off by the colour range, and the model says what lies between the lines", () => {
-  for (const { model } of make(octree(), ["observed", "extrapolated"])) {
+  for (const { model } of make(octree())) {
     for (const c of model.cells) assert.ok(c.value >= model.threshold && c.value <= model.rangeMax);
     assert.match(model.params.interpretation, /Between the survey lines the values are the inversion's smoothing, not data/);
   }
@@ -93,20 +94,21 @@ test("#5395 nothing is cut off by the colour range, and the model says what lies
 
 test("#5395 the block is the same wherever the survey is, and a fine cell is coarsened to stay in budget", () => {
   // TASKS.csv #4975: which cells count does not depend on where the mesh sits
-  for (const kind of ["observed", "extrapolated"]) {
-    const a = make(octree(), [kind])[0].model.cells, b = make(octree(500000.25, 6000000.5), [kind])[0].model.cells;
+  for (const part of [(m) => m.model, measured]) {
+    const a = part(make(octree())[0]).cells, b = part(make(octree(500000.25, 6000000.5))[0]).cells;
     assert.equal(a.length, b.length);
     assert.deepEqual(b.map((c) => Math.round(c.value * 100)), a.map((c) => Math.round(c.value * 100)));
   }
   const o = octree();
-  const [small] = voxel3dModels(o.result, { cut: 0.05, request: o.request, kinds: ["extrapolated"], fields, params: {}, maxCells: 500 });
+  const [small] = voxel3dModels(o.result, { cut: 0.05, request: o.request, fields, params: {}, maxCells: 500 });
   assert.ok(small.model.cells.length <= 500 && small.model.cells[0].dx > 2 * CORE);
 });
 
-test("#5395 the model's own note says where the depth of investigation was cut, or that it was not", () => {
-  const [obs, ext] = make(octree(), ["observed", "extrapolated"], 0.05);
-  assert.match(obs.model.params.voxel, /cut at the depth of investigation \(support 0\.05\)/);
-  assert.match(ext.model.params.voxel, /not cut at the depth of investigation/);
+test("#5395 the model's own note says how much lies below the depth of investigation, or nothing when no cut-off was set", () => {
+  const [r] = make(octree(), 0.05), n = r.model.cells.filter((c) => c.unmeasured).length;
+  assert.ok(n > 0 && r.model.params.unmeasured.startsWith(`${n} of ${r.model.cells.length} blocks lie below the depth of investigation (support 0.05`));
+  const [all] = make(octree(), 0);
+  assert.ok(!("unmeasured" in all.model) && !("unmeasured" in all.model.params) && all.model.cells.every((c) => !("unmeasured" in c)));
 });
 
 test("#5395 the merged-lines model opens with every block shown, and its panel no longer says otherwise", () => {
@@ -117,8 +119,8 @@ test("#5395 the merged-lines model opens with every block shown, and its panel n
 
 test("#5395 too many of the finest cells: 2 x core ones, as the mesh has them under the lines", () => {
   const o = octree();
-  const [full] = make(o, ["extrapolated"]);
-  const [less] = voxel3dModels(o.result, { cut: 0.05, request: o.request, kinds: ["extrapolated"], fields, params: {}, maxCells: full.model.cells.length - 1 });
+  const [full] = make(o);
+  const [less] = voxel3dModels(o.result, { cut: 0.05, request: o.request, fields, params: {}, maxCells: full.model.cells.length - 1 });
   assert.deepEqual([less.model.cells[0].dx, less.model.cells[0].dz], [2 * CORE, CORE]);
 });
 
@@ -130,9 +132,6 @@ test("#5395 a run that ends above its target is told apart, with the finer cell 
   assert.deepEqual(aboveTarget(run(170), 8), { m: null }); // no finer cell to offer
 });
 
-test("#5395 a run that makes both shows the extrapolated block and hides the observed one, names as before", () => {
-  const both = make(octree(), ["observed", "extrapolated"]);
-  assert.deepEqual(both.map((m) => [m.model.name, m.model.visible]), [["rho", false], ["rho, extrapolated to the model depth", undefined], ["ip", false], ["ip, extrapolated to the model depth", false]]); // #5601: one property shown at a time
-  assert.equal(make(octree(), ["observed"])[0].model.visible, undefined); // alone, it is shown
-  for (const file of ["Dcip3dPanel.jsx", "Dcip3dArrayPanel.jsx"]) assert.match(readFileSync(new URL(`../src/components/${file}`, import.meta.url), "utf8"), /voxObserved: true, voxExtrapolated: true/, file);
+test("#5395 the names stay as they were; one property is shown at a time", () => {
+  assert.deepEqual(make(octree()).map((m) => [m.model.name, m.model.visible]), [["rho", undefined], ["ip", false]]); // #5601
 });

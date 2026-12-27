@@ -17,7 +17,9 @@ import { blockCalc, calcModelRecord, calcMean, calcVarFor, isCalcVar, joinRefusa
 import { setMembersOf } from "../lib/estimateSet.js";
 import { budgetPause } from "../lib/compactTable.js";
 import { gradeStops } from "../lib/inversion.js";
+import { measuredModel } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import { t as tr } from "../lib/i18n.js";
+import { groundCounted, groundLeftOut } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
 import { dialogError } from "../lib/describeError.js"; // TASKS.csv #5287
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #4125
 
@@ -57,7 +59,7 @@ export default function BlockCalculatorModal({ onClose }) {
   const run = async () => {
     setError(null); setAdded(null); setRunning(true); setProgress(null);
     const ac = new AbortController(); acRef.current = ac;
-    try { const got = await blockCalc(picked.map((x) => ({ var: x.var, model: x.model })), decimalCommaFormula(formula) /* #4225 */, { pause: budgetPause(), signal: ac.signal, onProgress: setProgress /* #3521 */ }); setResult(got); setStale(false); }
+    try { const got = await blockCalc(picked.map((x) => ({ var: x.var, model: measuredModel(x.model) } /* #5863 */)), decimalCommaFormula(formula) /* #4225 */, { pause: budgetPause(), signal: ac.signal, onProgress: setProgress /* #3521 */ }); setResult({ ...got, ground: picked.filter((x) => x.model.unmeasured).map((x) => [x.var, groundCounted(x.model), x.model.cells.length - measuredModel(x.model).cells.length]) /* #5863 */ }); setStale(false); }
     catch (err) { if (!err.cancelled) setError(dialogError(tr("Calculation failed."), err)); }
     finally { setRunning(false); acRef.current = null; }
   };
@@ -154,6 +156,7 @@ export default function BlockCalculatorModal({ onClose }) {
                 range && [inUnit(tr("Lowest to highest")), <Range key="r" from={fmt(range.min)} to={fmt(range.max)} />],
               ]} />
               {!result.cells.length && <div style={{ marginTop: 6 }}>{tr("No block got a value.")}</div>}
+              {result.ground.map(([v, t, n]) => <div key={v} style={{ ...small, marginTop: 6 }}>{v}: {t} {n > 0 && groundLeftOut(n)}</div>)}{/* #5863 */}
               {result.repeated > 0 && <div style={{ ...small, marginTop: 6 }}>{tr("{n} repeated block(s) counted once.", { n: result.repeated.toLocaleString() })}</div>}{/* #5549 */}
               {result.sharesDiffer > 0 && <div style={{ ...small, marginTop: 6 }}>{tr("{n} blocks: smallest filled share used.", { n: result.sharesDiffer.toLocaleString() })}</div>}{/* #5667 */}
             </div>

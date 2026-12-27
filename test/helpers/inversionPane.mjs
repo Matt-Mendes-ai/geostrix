@@ -36,7 +36,7 @@ export async function pane(z = 800) {
   const body = (key) => step().steps.find((s) => s.key === key).body;
   // the elements of a step's body, also while that step is folded
   const all = (el, out = []) => { if (Array.isArray(el)) el.forEach((e) => all(e, out)); else if (el?.props) { out.push(el); all(el.props.children, out); } return out; };
-  const field = (label, key = "fit") => { const row = all(body(key)).filter((e) => e.type === "div" && all(e.props.children).some((c) => c.type === "span" && c.props.children === label)).at(-1); return row && all(row).find((e) => e.props.onChange && "value" in e.props && e.props.allowEmpty)?.props; };
+  const field = (label, key = "fit") => { const bare = (s) => String(s || "").replace(/ \([^()]*\)$/, ""), at = (e) => e.props["aria-label"] || e.props.label; return all(body(key)).find((e) => e.props.onChange && "value" in e.props && (at(e) === label || bare(at(e)) === label))?.props; }; // a box: UnitBox, StepBox or PickBox
   const choose = async (s) => { kept.set("inversion.survey", s); picker().props.onChange({ target: { value: s } }); await until(() => picker()?.props.value === s, `the pane on ${s}`); await wait(250); };
   const button = (key, re) => all(body(key)).find((e) => e.type === "button" && re.test(words(e.props.children)));
   const said = () => v.root.findAll((n) => typeof n.type === "string" && /^(status|alert)$/.test(n.props.role || "")).map(words).join(" ");

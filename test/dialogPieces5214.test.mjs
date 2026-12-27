@@ -91,7 +91,7 @@ test("#5289 sweep: StrixViewer read failures and the Geophysics terrain read are
 });
 
 test("#5289 more of the sweep: Inversion, TEM, terrain folds count what changed; every Geophysics read failure is readFailure (no bare 'Could not read/parse {name}: {message}')", () => {
-  for (const [f, k] of [["InversionPanel", "inversion"], ["TemInvertPanel", "tem-invert"]]) assert.ok(new RegExp(`<AdvancedFold summary=\\{tr\\("Fine-tune…"\\)\\} data-fine-tune="${k}" changes=`).test(readSrc(`src/components/${f}.jsx`)), f);
+  for (const [f, k] of [["InversionPanel", "inversion"], ["TemInvertPanel", "tem-invert"]]) assert.ok(new RegExp(`<AdvancedFold summary=\\{tr\\("Fine-tune…"\\)\\} data-fine-tune="${k}"[^\\n]* changes=`).test(readSrc(`src/components/${f}.jsx`)), f);
   assert.ok(/data-fine-tune="terrain" changes=/.test(readSrc("src/modules/GeophysicsModule.jsx")));
   for (const f of ["src/modules/GeophysicsModule.jsx", "src/components/DcipPanel.jsx"]) assert.ok(!/Could not (read|parse) \{name\}: \{message\}/.test(readSrc(f)), f);
   assert.ok(readSrc("src/components/DcipPanel.jsx").includes("msg.more"));

@@ -191,6 +191,15 @@ def test_ip_use_mask():
     assert a["ip"]["readingsUsed"] == sum(use) and a["ip"]["target"] == float(sum(use))
     assert abs(a["ip"]["phi_d"] - b["ip"]["phi_d"]) <= 1e-6 * max(1.0, a["ip"]["phi_d"])
     assert np.allclose(a["cells"]["chargeability"], b["cells"]["chargeability"])
+    # TASKS.csv #5863 — the chargeability's own support: that of the readings used, so nowhere above the resistivity's, and lower where fewer reach
+    s, s_ip = np.array(a["cells"]["support"]), np.array(a["cells"]["supportIp"])
+    print(f"  supportIp: {(s >= 0.5).sum()} cells measured for resistivity, {(s_ip >= 0.5).sum()} for chargeability")
+    assert (s_ip <= s + 1e-9).all() and (s_ip < s - 0.01).any()
+    far = [i < len(rows) // 2 for i in range(len(rows))]
+    c = D.run_job({**req, **base, "chargeability": ip.tolist(), "ipUse": far, "maxIter": 1}, lambda e: None)
+    assert (np.array(c["cells"]["supportIp"]) >= 0.5).sum() < 0.8 * (s >= 0.5).sum()
+    d = D.run_job({**req, **base, "chargeability": ip.tolist(), "ipUse": [True] * len(rows), "maxIter": 1}, lambda e: None)
+    assert "supportIp" not in d["cells"]  # every reading used: one support serves both
 
 
 def test_plan_is_cheap_and_honest():
@@ -199,10 +208,95 @@ def test_plan_is_cheap_and_honest():
     print(f"  plan: {p['cells']} cells, {p['active']} active, {p['readings']} readings, {p['electrodes']} electrodes, ~{p['seconds']} s, solver {p['solver']}")
     assert p["ok"] and p["readings"] == len(rows) and p["electrodes"] == 63
     assert not D.plan(_req(rows, chain), 1e5)["ok"], "a matrix over the cap is refused"
-    # TASKS.csv #972 — under the matrix cap but over the peak-memory budget: refused, with the cheaper options named
-    tight = D.plan(_req(rows, chain), 1.5e9, p["peakRamBytes"] * 0.9)
-    assert not tight["ok"] and "every 2nd current position" in tight["reasons"][0], tight["reasons"]
+    # TASKS.csv #972 / #5862 — refused, and the cheaper options named when they really fit, else what else to do
+    half = D.plan(_req(rows, chain), p["sensitivityBytes"] * 0.6, 1e12)
+    assert not half["ok"] and "Every 2nd current position would fit." in half["reasons"][0], half["reasons"]
+    tight = D.plan(_req(rows, chain), 1.5e9, p["peakRamBytes"] * 0.9)  # the factorization's memory: fewer readings do not lower it
+    assert not tight["ok"] and "Every 2nd" not in tight["reasons"][0] and tight["limit"]["fits"]["core"] > 25, tight["reasons"]
+    none = D.plan(_req(rows, chain), 1.5e9, 0.2e9)
+    assert not none["ok"] and none["limit"]["fits"] == {} and "Use fewer lines or a shallower depth." in none["reasons"][0], none["reasons"]
     assert D.plan(_req(rows, chain), 1.5e9, p["peakRamBytes"] * 1.1)["ok"]
+
+
+def _survey(core, lines=4, n_el=30, sp=50.0):
+    """A run of the size refused on a 32 GB computer (TASKS.csv #5862): 4 lines of 30 electrodes, dipole-dipole, n 1-8, DC and IP."""
+    rows = []
+    for k in range(lines):
+        for a in range(n_el - 3):
+            for m in range(a + 2, min(a + 10, n_el - 1)):
+                rows.append([c for i in (a, a + 1, m, m + 1) for c in (500000.0 + i * sp, 7000000.0 + 200.0 * k, 300.0)])
+    return {"readings": rows, "rho": [100.0] * len(rows), "chargeability": [10.0] * len(rows), "mesh": {"core": core, "depth": 250.0},
+            "uncertainty": {"percent": 5.0}, "ipUncertainty": {"percent": 5.0}}
+
+
+def _with_memory(total_gb, free_gb, fn):
+    from app import jobs as J
+    keep, started = (J.total_ram_bytes, J.available_ram_bytes, J.promise_left_bytes), []
+    J.promise_left_bytes = lambda: None  # not this computer's own page file
+    J.total_ram_bytes, J.available_ram_bytes = (lambda: int(total_gb * 2 ** 30)), (lambda: int(free_gb * 2 ** 30))
+    J.manager.start = lambda kind, req, cap=None: started.append(cap) or "stub"  # shadows the method, on this instance only
+    try:
+        return fn(J, started)
+    finally:
+        J.total_ram_bytes, J.available_ram_bytes, J.promise_left_bytes = keep
+        del J.manager.start
+
+
+def test_estimate_and_start_agree():
+    """TASKS.csv #5862 - through the two routes themselves: a run the estimate accepts is started, one it refuses is refused in the same words."""
+    import json
+    from app import main as M
+
+    def both(req):
+        def go(J, started):
+            p, r = M.dcip3d_plan(req), M.start_job({"jobKind": "dcip3d", "request": req})
+            if p["ok"]:
+                assert r["id"] == "stub" and started == [J.memory_limits()["matrix"]], r  # and the run is judged by the limit its plan was
+            else:
+                assert not started and json.loads(r.body) == {"detail": " ".join(p["reasons"]), "limit": p["limit"]}, r
+            return p
+        return go
+    big, seen = _survey(5.5), {}
+    for total, free in ((8, 5.5), (8, 2.5), (16, 11), (16, 5), (32, 14.8), (32, 6)):
+        p = seen[total, free] = _with_memory(total, free, both(big))
+        print(f"  {total} GB, {free} free: {'ok' if p['ok'] else p['reasons'][0]}")
+    assert seen[32, 14.8]["ok"] and seen[16, 11]["ok"] and not seen[8, 5.5]["ok"]
+    # closing programs is advised only where the free memory decides
+    assert seen[8, 5.5]["limit"]["by"] == "computer" and "right now" not in seen[8, 5.5]["reasons"][0] and "Close other" not in seen[8, 5.5]["reasons"][0]
+    assert seen[32, 6]["limit"]["by"] == "free" and "Close other programs" in seen[32, 6]["reasons"][0]
+    # what the refusal says would fit does fit
+    for (total, free), p in seen.items():
+        core = p["limit"] and p["limit"]["fits"].get("core")
+        if core:
+            assert _with_memory(total, free, both(_survey(core)))["ok"], (total, free, core)
+    print("  what is said to fit fits")
+    # a cell finer than half the electrode spacing is named: it adds memory, hardly any detail
+    assert "finer than half" not in seen[8, 5.5]["reasons"][0]
+    p = _with_memory(8, 5.5, both({**big, "spacing": 50.0}))
+    assert p["limit"]["halfSpacing"] == 25 and "finer than half the electrode spacing (25 m)" in p["reasons"][0], p["reasons"]
+
+
+def test_memory_limits():
+    """TASKS.csv #5862 — the limits by computer: an 8 GB one as they always were, more above it, 6 GB at most; and Windows' own promise when it is fixed."""
+    from app import jobs as J
+    gb, keep = 2 ** 30, (J.total_ram_bytes, J.available_ram_bytes, J.promise_left_bytes)
+    try:
+        J.promise_left_bytes = lambda: None
+        for total, free in ((7.8, 7), (7.8, 5.5), (7.8, 2.5), (7.8, 0.5), (4, 3)):
+            J.total_ram_bytes, J.available_ram_bytes = (lambda: int(total * gb)), (lambda: int(free * gb))
+            before = int(max(50e6, min(1.5e9, 0.2 * int(total * gb), 0.6 * (int(free * gb) - 0.4e9) / 1.25)))
+            lim = J.memory_limits()
+            assert lim["matrix"] == before and lim["run"] == int(max(1.25 * before + 0.4e9, 0.6 * int(free * gb))), (total, free, lim)
+        seen = []
+        for total, free in ((8, 6), (16, 11), (32, 22), (64, 50)):
+            J.total_ram_bytes, J.available_ram_bytes = (lambda: int(total * gb)), (lambda: int(free * gb))
+            seen.append(J.memory_limits()["matrix"])
+        assert seen == [1.5e9, 3e9, 6e9, 6e9], seen
+        J.promise_left_bytes = lambda: int(4e9)  # a fixed page file with 4 GB left to promise, 50 GB free
+        lim = J.memory_limits()
+        assert lim["matrixBy"] == "free" and lim["free"] == 5e9 and lim["run"] <= 3.2e9, lim
+    finally:
+        J.total_ram_bytes, J.available_ram_bytes, J.promise_left_bytes = keep
 
 
 def test_per_reading_floors():
@@ -245,10 +339,39 @@ def test_support_per_volume():
         mf, mc = float(np.median(sup[fine])), float(np.median(sup[coarse]))
         print(f"  25-75 m deep: median support {mf:.4f} in 25 m cells, {mc:.4f} in 50 m+ cells")
         assert mc <= mf, (mf, mc)
-    # the default 0.02 cutoff now stops near the array's reach (n = 1-5, a = 25 m: ~70 m of pseudo-depth), not at 125 m
-    kept = depth[sup >= 0.02]
-    print(f"  deepest cell at support >= 0.02: {kept.max():.0f} m")
+    # the default cut-off stops near the array's reach (n = 1-5, a = 25 m: ~70 m of pseudo-depth), not at 125 m
+    kept = depth[sup >= 0.5]
+    print(f"  deepest cell at support >= 0.5: {kept.max():.0f} m")
     assert kept.max() <= 110, kept.max()
+
+
+def test_half_signal_depths():
+    """TASKS.csv #5864 - against the published median depths of investigation (Edwards 1977, per a or per L)."""
+    p = lambda *x: [np.array([[v, 0.0, 0.0]]) for v in x]
+    for name, abmn, want in (("Wenner", (0, 3, 1, 2), 0.519), ("dipole-dipole n = 1", (0, 1, 2, 3), 0.416), ("dipole-dipole n = 6", (0, 1, 7, 8), 1.730),
+                             ("pole-pole", (0, 0, 1, 1), 0.867), ("pole-dipole n = 1", (0, 0, 1, 2), 0.519)):
+        got = float(D.half_signal_depths(*p(*abmn))[0])
+        print(f"  {name}: {got:.3f} (published {want})")
+        assert abs(got - want) < 0.002, name
+
+
+def test_support_same_at_every_cell_size():
+    """TASKS.csv #5864 - the same readings are seen to about the same depth with cells of 50, 25 and 12.5 m (against the best-seen cell the depth fell with
+    the cell), near the depth the deepest of them sense; and under a conductive cover not deeper than beside it."""
+    rows, chain = _readings(False)
+    want, got = float(np.percentile(D.half_signal_depths(*D._electrodes({"readings": rows})), 90)), {}
+    for core in (50.0, 25.0, 12.5):
+        c = {k: np.asarray(v) for k, v in D.run_job({**_req(rows, chain), "mesh": {"core": core, "depth": 150.0}, "maxIter": 1}, lambda e: None)["cells"].items()}
+        deep = []
+        for x in np.arange(162.5, 351, 25.0):  # under the middle line, between its electrodes
+            i = np.where((np.abs(c["x"] - x) <= c["dx"] / 2) & (np.abs(c["y"] - 100.1) <= c["dy"] / 2))[0]
+            i = i[np.argsort(-c["z"][i])]
+            z, s = GROUND - c["z"][i], c["support"][i]
+            k = int(np.where(s >= 0.5)[0].max())
+            deep.append(np.interp(-0.5, -s[k:k + 2], z[k:k + 2]))  # between the two cell centres round the cut-off
+        got[core] = float(np.median(deep))
+    print(f"  the deepest tenth senses {want:.0f} m; seen to", {k: round(v) for k, v in got.items()})
+    assert max(got.values()) <= 1.2 * min(got.values()) and all(abs(v - want) <= 0.2 * want for v in got.values()), (want, got)
 
 
 def test_unused_ip_placeholders_need_no_uncertainty():

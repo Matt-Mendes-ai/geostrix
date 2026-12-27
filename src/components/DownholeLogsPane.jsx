@@ -10,7 +10,11 @@ import { LAYER_META } from "../lib/layers.js";
 import { groupLogByCode, rankLogGroups, shortenCode, shortCodes /* #3442 */, codeTable, ratioComparable, assayIndex, logVsAssayIndexed, logVsModel, NOT_LOGGED, strideSample, SCATTER_MAX, allAboveZero, countAtOrBelowZero, sig3, orderLogSources, logScaleFor, withEvaluatedLogs /* #3813 */, logMenu, logMenuKeyOf /* #4133 */ } from "../lib/downholeLogs.js"; // logVsModel: #1595; strideSample: #2331; logScaleSuits...: #2558; groupLogByCode / rankLogGroups: #2948
 import { BoxPlots } from "./GradeStatistics.jsx";
 import { smallSel } from "../lib/sidebarStyles.js";
+import { Field, MoreMenu, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { box, menuItem, num } from "../modules/viewer/panes/paneParts.jsx";
 import { t as tr, fmtNum } from "../lib/i18n.js";
+import { fitLabel } from "../lib/fitLabel.js";
 import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #2394 — the choices survive the pane closing (per project)
 import { useStore } from "../lib/store.jsx";
 import { codeTableCells, codeTableCsv, codeTableText } from "../lib/codeTableCsv.js"; // TASKS.csv #3289
@@ -29,11 +33,12 @@ import { newCustomLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
 
+const drawnOf = (drawn, pts) => tr("{k} of {n} pairs drawn (one in every {s}, and the extremes); the statistics use all of them.", { k: fmtNum(drawn.points.length), n: fmtNum(pts.length), s: drawn.step });
 // xs / ys (TASKS.csv #3078): the pairs as two typed columns (the log against an element), read in place; pairs: [[x, y]] (against a model)
 function Scatter({ pairs = null, xs = null, ys = null, xLabel, yLabel, logX, logY, fit = null }) { // fit: TASKS.csv #2954 — the log = a + b x element line, drawn on linear axes
   // TASKS.csv #3900 T2 — the 10 px floor: this plot is drawn in the side panel at about 0.85 of its 300 units (256 px at the default width), so its
   // text is 12 units (10.2 px); the left margin widens for the longer tick labels
-  const w = 300, h = 220, pl = 56, pb = 30, pr = 8, pt = 8;
+  const w = 300, h = 194, pl = 56, pb = 30, pr = 8, pt = 8;
   const fx = logX ? (v) => Math.log10(v) : (v) => v, fy = logY ? (v) => Math.log10(v) : (v) => v;
   // TASKS.csv #2948 — the points, their box and the drawn subset are kept while the pairs and axes stay (0.4 s at 480,000 pairs, paid again on
   // every change of the pane, the ranking included)
@@ -63,7 +68,7 @@ function Scatter({ pairs = null, xs = null, ys = null, xLabel, yLabel, logX, log
   const sx = (x) => pl + ((x - x0) / ((x1 - x0) || 1)) * (w - pl - pr), sy = (y) => h - pb - ((y - y0) / ((y1 - y0) || 1)) * (h - pb - pt);
   const lab = (v, log) => fmtNum((log ? 10 ** v : v), { maximumSignificantDigits: log ? 2 : 3 }); // #2558 — 0.000457, not 0
   return (
-    <>
+    <div title={drawn.step > 1 ? drawnOf(drawn, pts) : undefined}>
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={tr("{y} against {x}", { x: xLabel, y: yLabel })} style={{ display: "block", background: "#fff", border: "1px solid var(--color-border)", borderRadius: 6 }}>
       <line x1={pl} y1={pt} x2={pl} y2={h - pb} stroke="#94a1b0" /><line x1={pl} y1={h - pb} x2={w - pr} y2={h - pb} stroke="#94a1b0" />
       {drawn.points.map(([x, y], i) => <circle key={i} cx={sx(x)} cy={sy(y)} r="2" fill="#2f6db5" fillOpacity="0.55" />)}
@@ -73,13 +78,12 @@ function Scatter({ pairs = null, xs = null, ys = null, xLabel, yLabel, logX, log
       })()}
       <text x={pl} y={h - pb + 13} fontSize="12" fill="#55606e">{lab(x0, logX)}</text>
       <text x={w - pr} y={h - pb + 13} fontSize="12" fill="#55606e" textAnchor="end">{lab(x1, logX)}</text>
-      <text x={(pl + w - pr) / 2} y={h - 3} fontSize="12" fill="#55606e" textAnchor="middle">{xLabel}{logX ? ` (${tr("log scale")})` : ""}</text>
+      <text x={(pl + w - pr) / 2} y={h - 3} fontSize="12" fill="#55606e" textAnchor="middle"><title>{xLabel}</title>{fitLabel(xLabel, w - 24 - (logX ? 70 : 0), 12)}{logX ? ` (${tr("log scale")})` : ""}</text>
       <text x={pl - 3} y={h - pb} fontSize="12" fill="#55606e" textAnchor="end">{lab(y0, logY)}</text>
       <text x={pl - 3} y={pt + 11} fontSize="12" fill="#55606e" textAnchor="end">{lab(y1, logY)}</text>
-      <text x={12} y={(pt + h - pb) / 2} fontSize="12" fill="#55606e" textAnchor="middle" transform={`rotate(-90 12 ${(pt + h - pb) / 2})`}>{yLabel}{logY ? ` (${tr("log scale")})` : ""}</text>
+      <text x={12} y={(pt + h - pb) / 2} fontSize="12" fill="#55606e" textAnchor="middle" transform={`rotate(-90 12 ${(pt + h - pb) / 2})`}><title>{yLabel}</title>{fitLabel(yLabel, h - pb - (logY ? 70 : 0), 12)}{logY ? ` (${tr("log scale")})` : ""}</text>
     </svg>
-    {drawn.step > 1 && <div style={note}>{tr("{k} of {n} pairs drawn (one in every {s}, and the extremes); the statistics use all of them.", { k: fmtNum(drawn.points.length), n: fmtNum(pts.length), s: drawn.step })}</div>}
-    </>
+    </div>
   );
 }
 
@@ -87,47 +91,39 @@ function Scatter({ pairs = null, xs = null, ys = null, xLabel, yLabel, logX, log
 // carry the tonnage were never printed: n, mean (a binned log's bins weighed by their readings), median, P10, P90, sortable by any column,
 // the codes under the minimum count greyed and listed last, and a Copy (tab-separated, with the unit, for a spreadsheet)
 const fig = (v) => (Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "");
-function CodeTable({ rows, order, minCount, unit, binned, keptScope }) {
-  const [sortBy, setSortBy] = useKeptState(keptScope, "dhlogs.tableSort", "rank"); // #2394 — every choice of the pane kept per project
+function sortCodeRows(rows, order, minCount, sortBy) {
   const rank = new Map(order.map((k, i) => [k, i]));
-  const sorted = [...rows].sort((a, b) => {
+  return [...rows].sort((a, b) => {
     const ra = a.n < minCount, rb = b.n < minCount;
     if (ra !== rb) return ra ? 1 : -1;
     if (sortBy === "rank") return (rank.get(a.key) ?? 1e9) - (rank.get(b.key) ?? 1e9);
     if (sortBy === "key") return String(a.key).localeCompare(String(b.key), undefined, { numeric: true });
     return (b[sortBy] ?? -Infinity) - (a[sortBy] ?? -Infinity);
   });
-
-  const cols = [["key", tr("Code")], ["n", binned ? tr("Bins") : tr("Readings")], ["mean", tr("Mean")], ["median", tr("Median")], ["p10", "P10"], ["p90", "P90"]];
-  const copy = async (e) => {
-    const b = e.currentTarget; // the button says "Copied" for two seconds (a flash, not a choice: no state)
-    const text = codeTableText(codeTableCells(sorted, { binned, unit, notLogged: NOT_LOGGED })); // export text: English (CLAUDE.md)
-    try { await navigator.clipboard.writeText(text); b.textContent = tr("Copied"); setTimeout(() => { b.textContent = tr("Copy table"); }, 2000); } catch { /* no clipboard */ }
-  };
-  const th = { textAlign: "right", fontWeight: 600, padding: "2px 4px", cursor: "pointer", whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--color-bg)" };
-  const short = shortCodes(sorted.map((r) => codeLabel(r.key)), 18); // #3442 — two long codes never read the same
+}
+function CodeTable({ rows, minCount, unit, binned, sortBy, setSortBy }) {
+  const cols = [["key", tr("Code")], ["n", "n", binned ? tr("Bins") : tr("Readings")], ["median", tr("Median")], ["mean", tr("Mean")], ["p10", "P10"], ["p90", "P90"]];
+  const th = { textAlign: "right", fontWeight: 600, padding: "3px 2px", cursor: "pointer", whiteSpace: "nowrap", position: "sticky", top: 0, background: "var(--color-bg)" };
+  const short = shortCodes(rows.map((r) => codeLabel(r.key)), 18); // #3442 — two long codes never read the same
   return (
-    <div>
-      <div style={{ maxHeight: 240, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 4 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-xs)" }} aria-label={tr("Figures per code")}>
-          <thead><tr>{cols.map(([k, label]) => <th key={k} style={{ ...th, textAlign: k === "key" ? "left" : "right" }} onClick={() => setSortBy(sortBy === k ? "rank" : k)} aria-sort={sortBy === k ? "descending" : "none"} title={tr("Sort by this column (again: back to the box plot's order)")}>{label}{sortBy === k ? " ▾" : ""}</th>)}</tr></thead>
-          <tbody>{sorted.map((r, ri) => (
-            <tr key={String(r.key)} style={{ color: r.n < minCount ? "var(--color-text-muted)" : "inherit", opacity: r.n < minCount ? 0.7 : 1 }}>
-              <td style={{ padding: "1px 4px" }} title={codeLabel(r.key)}>{short[ri]}</td>
-              <td style={{ padding: "1px 4px", textAlign: "right" }} title={binned ? tr("{n} readings", { n: fmtNum(r.readings) }) : undefined}>{fmtNum(r.n)}</td>
-              {["mean", "median", "p10", "p90"].map((k) => <td key={k} style={{ padding: "1px 4px", textAlign: "right" }}>{fig(r[k])}</td>)}
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
-        <button type="button" onClick={copy} className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }}>{tr("Copy table")}</button>
-        <button type="button" onClick={() => saveFile({ suggestedName: "log_code_table.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: codeTableCsv(codeTableCells(sorted, { binned, unit, notLogged: NOT_LOGGED })) })} className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }} title={tr("Save the table as a CSV file")}>{tr("Save CSV")}</button>{/* TASKS.csv #3289 */}
-        {unit && <span style={note}>{tr("Values in {u}.", { u: unit })}</span>}
-      </div>
+    <div style={{ maxHeight: "max(180px, calc(100vh - 506px))", overflow: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-xs)" }} aria-label={tr("Figures per code")}>
+        <thead><tr>{cols.map(([k, label, whole]) => <th key={k} style={{ ...th, textAlign: k === "key" ? "left" : "right" }} onClick={() => setSortBy(sortBy === k ? "rank" : k)} aria-sort={sortBy === k ? "descending" : "none"} aria-label={whole} title={`${whole ? `${whole}. ` : ""}${tr("Sort by this column (again: back to the box plot's order)")}${unit && k !== "key" && k !== "n" ? ` ${tr("Values in {u}.", { u: unit })}` : ""}`}>{label}{sortBy === k ? " ▾" : ""}</th>)}</tr></thead>
+        <tbody>{rows.map((r, ri) => (
+          <tr key={String(r.key)} style={{ color: r.n < minCount ? "var(--color-text-muted)" : "inherit", opacity: r.n < minCount ? 0.7 : 1 }}>
+            <td style={{ padding: "2px 2px", borderTop: "1px solid var(--color-border-subtle)" }} title={codeLabel(r.key)}>{short[ri]}</td>
+            <td style={{ padding: "2px 2px", whiteSpace: "nowrap", borderTop: "1px solid var(--color-border-subtle)", textAlign: "right" }} title={binned ? tr("{n} readings", { n: fmtNum(r.readings) }) : undefined}>{fmtNum(r.n)}</td>
+            {["median", "mean", "p10", "p90"].map((k) => <td key={k} style={{ padding: "2px 2px", whiteSpace: "nowrap", borderTop: "1px solid var(--color-border-subtle)", textAlign: "right" }}>{fig(r[k])}</td>)}
+          </tr>
+        ))}</tbody>
+      </table>
     </div>
   );
 }
+// figures two to a row, the name before its number: [name, value, note, level, tooltip]
+const Numbers = ({ rows }) => <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 5 }}>{rows.filter(Boolean).map(([name, value, , level, tip]) => <div key={name} title={tip} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", columnGap: 4, padding: "3px 5px", border: "1px solid var(--color-border)", borderRadius: 7, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{name}<b style={{ fontSize: "var(--font-size-base)", color: level === "some" ? "var(--color-warn-text)" : "var(--color-text)" }}>{value}</b></div>)}</div>;
+const pick = { ...box, padding: "6px 3px 6px 6px" };
+const Chip = ({ warn = false, title, children }) => <span className="ge-stat" title={title} style={{ padding: "2px 8px", fontSize: "var(--font-size-xs)", ...(warn ? { color: "var(--color-warn-text)", borderColor: "var(--color-warn-border)", background: "var(--color-warn-bg)" } : { color: "var(--color-text-secondary)" }) }}>{children}</span>;
 
 // TASKS.csv #2952 (review #2876, WA iron) — a log layer's unit could not be stated anywhere: Density_Best, Gamma_Best and Suscep_Best stayed "in
 // the layer's own units" here, on the axes and in the 3D legend. Typed here (the usual ones offered for the kind of log its name says), it is
@@ -290,127 +286,152 @@ export default function DownholeLogsPane({ layers, customLayers = [], assays = [
   const { value: vm, pending: vmPending } = useDeferredMemo(() => (data && modelLayer ? logVsModel(data.assays, data.symbol, modelLayer.rows) : null), [data, modelLayer], heavy); // #2948
   const vmLogX = useMemo(() => !!vm && allAboveZero(vm.pairs.map((p) => p[0])), [vm]), vmLogY = useMemo(() => !!vm && allAboveZero(vm.pairs.map((p) => p[1])), [vm]);
   const working = (text) => <div style={note} role="status">{text}</div>;
+  // TASKS.csv #5779 (Matt's drawing, style A of #5853) — four views of one log: what each is of in the top row, its figures under it, the seldom-set choices in Fine-tune
+  const [tabKept, setTab] = useKeptState(keptScope, "dhlogs.tab", "plot");
+  const tab = tabKept === "element" && !symbols.length ? "plot" : tabKept, byCode = tab === "plot" || tab === "table";
+  const [sortBy, setSortBy] = useKeptState(keptScope, "dhlogs.tableSort", "rank"); // #2394 — every choice of the pane kept per project
+  const sorted = useMemo(() => sortCodeRows(table, ranked.all.map((g) => g.key), minCount, sortBy), [table, ranked, minCount, sortBy]);
+  const cells = () => codeTableCells(sorted, { binned: !!source?.binM, unit: unitOf(source.unit), notLogged: NOT_LOGGED }); // export text: English (CLAUDE.md)
+  const copy = async (e) => {
+    const b = e.currentTarget; // the button says "Copied" for two seconds (a flash, not a choice: no state)
+    const text = codeTableText(cells());
+    try { await navigator.clipboard.writeText(text); b.textContent = tr("Copied"); setTimeout(() => { b.textContent = tr("Copy table"); }, 2000); } catch { /* no clipboard */ }
+  };
+  const unit = unitOf(source?.unit), axisName = source ? `${source.label}${unit && !source.label.includes(`(${unit})`) ? ` (${unit})` : ""}` : "";
+  const r2 = (v) => (Number.isFinite(v) ? num(v.toFixed(2)) : "—");
+  const pearson = (v) => (logScale ? ["Pearson (log)", r2(v.rLog), null, null, tr("{k} pairs above zero", { k: fmtNum(v.nLog ?? 0) })] : ["Pearson", r2(v.rLin)]);
+  const greyed = table.filter((r) => r.n < minCount).length;
+  const fine = [["Scale", scale.auto ? "auto" : scale.log, "auto"], ["Rank codes by", rankStat, "median"], ["Minimum count", minCount, 30], ["Valid range", String((logLayer ? logLayer.validRange : logValidRange?.[builtinKey]?.range) ?? ""), ""], ["Despike (m)", Number(logLayer ? logLayer.despikeM : logValidRange?.[builtinKey]?.despikeM) || 0, 0]];
   return (
     <>
       <TaskPaneHeader title={tr("Downhole logs")} helpId="downhole-logs" icon={Activity} tone="analyse" onClose={onClose} />
       {!sources.length ? (
         <div style={note}>{tr("No downhole log yet: import mag susc, SG, RQD or recovery readings as a drillhole layer (StrixViewer > Add layer).")}</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={note}>{tr("Petrophysics from the holes: a log by logged code, or against an assay element, reading by reading.")}</div>
-          {source?.evaluated && <div style={note}>{tr("\"{name}\" is a block model evaluated onto the holes, read here as a log.", { name: source.label })}</div>}{/* TASKS.csv #3813 */}
-          <label style={row}>{tr("Log")}
-            <select value={menuKey || ""} onChange={(e) => { const m = menu.find((x) => x.key === e.target.value); setSourceKey(m?.columns ? m.columns[0].key : e.target.value); }} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Downhole log")}>
-              {menu.map((m) => <option key={m.key} value={m.key}>{m.source ? `${m.source.label} (${fmtNum(m.source.n)})` : `${m.name} › …`}</option>)}
-            </select></label>
-          {menuEntry?.columns && ( /* TASKS.csv #4133 — a many-column layer's columns (an EM layer's channels) in their own menu */
-            <label style={row}>{tr("Channel")}
-              <select value={source?.key || ""} onChange={(e) => setSourceKey(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} /* named by its label (#4133) */>
-                {menuEntry.columns.map((s) => <option key={s.key} value={s.key}>{s.field === "value" ? s.label : s.field} ({fmtNum(s.n)})</option>)}
-              </select></label>
-          )}
-          {holeChoices.length > 1 && ( /* TASKS.csv #3132 */
-            <label style={row}>{tr("Holes")}
-              <select value={holeChoice.key} onChange={(e) => setHoleKey(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} /* named by its label "Holes" (#4133: words) */>
-                {holeChoices.map((c) => <option key={c.key} value={c.key}>{c.kind === "all" ? tr("All holes") : c.kind === "checked" ? tr("Holes checked in StrixViewer") : tr("Collars inside \"{name}\"", { name: c.name })}</option>)}
-              </select></label>
-          )}
-          {data?.holeFilter && <div style={note}>{tr("Readings kept: {r} of {t} (holes chosen: {h}; with readings: {k}).", { r: fmtNum(data.holeFilter.readings), t: fmtNum(data.holeFilter.of), h: fmtNum(data.holeFilter.holes), k: fmtNum(data.holeFilter.holesWithReadings) })}</div>}
-          {data && <div style={note}>{tr(source?.binM === "assay" ? "{n} assay-interval bins, in {u}{v}." /* #3039 */ : source?.binM ? "{n} bins of {b} m, in {u}{v}." : unitOf(source?.unit) ? "{n} readings, in {u}{v}." : "{n} readings, values as logged{v}.", { n: fmtNum(data.assays.length), b: source?.binM, u: unitOf(source?.unit) || tr("the layer's own units"), v: data.pointRows ? tr("; {p} depth-only readings are given {s} m of core each", { p: fmtNum(data.pointRows), s: data.pointSupport }) : "" })}</div>}
-          {logLayer && <LogUnitField layer={logLayer} onSet={(u) => setCustomLayers((p) => p.map((c) => (c.id === logLayer.id ? { ...c, unit: u || undefined } : c)))} />}{/* #2952 */}
-          {logLayer && <ValidRangeField range={logLayer.validRange} idKey={logLayer.id} onSet={(r) => setCustomLayers((p) => p.map((c) => (c.id === logLayer.id ? { ...c, validRange: r } : c)))} />}{/* #2953 */}
-          {logLayer && <DespikeField value={logLayer.despikeM} idKey={logLayer.id} onSet={(d) => setCustomLayers((p) => p.map((c) => (c.id === logLayer.id ? { ...c, despikeM: d } : c)))} />}{/* #3116 */}
-          {builtinKey && <LogUnitField layer={{ id: builtinKey, name: source?.label, unit: logValidRange?.[builtinKey]?.unit }} onSet={(u) => setLogValidRange(builtinKey, { ...(logValidRange?.[builtinKey] || {}), unit: u || undefined })} />}{/* TASKS.csv #3448 — a built-in log's unit, kept with the project like its range */}
-          {builtinKey && <ValidRangeField range={logValidRange?.[builtinKey]?.range} idKey={builtinKey} onSet={(r) => setLogValidRange(builtinKey, { ...(logValidRange?.[builtinKey] || {}), range: r })} />}{/* #3116 */}
-          {builtinKey && <DespikeField value={logValidRange?.[builtinKey]?.despikeM} idKey={builtinKey} onSet={(d) => setLogValidRange(builtinKey, { ...(logValidRange?.[builtinKey] || {}), despikeM: d })} />}
-          {data?.despikeM > 0 && <div style={note}>{tr("Despiked: each reading is the median of its hole's readings within {m} m, here and in Estimation and Grade shell.", { m: data.despikeM })}</div>}
-          {data?.outOfRange > 0 && <div style={note}>{tr("{k} reading(s) outside the valid range ({lo} to {hi}) are left out here and in Estimation and Grade shell.", { k: fmtNum(data.outOfRange), lo: Number.isFinite(data.validRange[0]) ? data.validRange[0] : "…", hi: Number.isFinite(data.validRange[1]) ? data.validRange[1] : "…" })}</div>}
-          {implausible && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr(implausible.rule === "density" ? "{n} reading(s) are outside {lo} to {hi} {u}, denser or lighter than any rock: check them, or set a valid range." : "{n} reading(s) are below 0, which a reading in {u} cannot be: check them, or set a valid range.", { n: fmtNum(implausible.n), lo: implausible.lo, hi: implausible.hi, u: implausible.unit })}</div>}
-          {layerNotes && <div style={{ ...note, color: "var(--color-text-muted)", whiteSpace: "pre-wrap" }}>{tr("Layer notes: {v}", { v: layerNotes })}</div>}{/* TASKS.csv #2775 — the import's notes (what was left out, where readings sit), as the 3D View's row shows them (#2432); English project text */}
-          {assays.length > 0 && source && ( /* TASKS.csv #2968 */
-            <div style={{ ...note, display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
-              <button type="button" onClick={composite} className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }} title={tr("Average this log over each assay sample (length-weighted, after valid range and despike) and add it as a numeric layer")}>{tr("Composite to the assay intervals")}</button>
-              {compositeMsg?.key === source.key && <div role="status">{compositeMsg.text}</div>}
-            </div>
-          )}
-          {overPct > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{n} reading(s) are above 100 %, which a percentage cannot be: check them (Data QC lists them).", { n: fmtNum(overPct) })}</div>}{/* #2245 */}
-          <label style={row}>{tr("By code of")}
-            <select value={domain?.key || ""} onChange={(e) => setDomainKey(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Group readings by")} disabled={!domains.length}>
-              {!domains.length && <option value="">{tr("— no logged codes —")}</option>}
-              {domains.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-            </select></label>
-          {domainFold?.folded.length > 0 && <div style={note}>{tr("Spellings that differ only by case or spaces are one domain here: {list}.", { list: domainFold.folded.map((f) => f.codes.join(" = ")).join("; ") })}</div>}{/* #2790 */}
-          <label style={row}>{tr("Scale")}{/* #2967 — per log, with Automatic */}
-            <select value={scale.auto ? "auto" : scale.log ? "log" : "linear"} onChange={(e) => setScale(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Scale of this log")} disabled={!source}>
-              <option value="auto">{scale.autoLog ? tr("Automatic (logarithmic)") : tr("Automatic (linear)")}</option>
-              <option value="log">{tr("Logarithmic")}</option>
-              <option value="linear">{tr("Linear")}</option>
-            </select></label>
-          {logHidden > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{k} of {n} readings are zero or negative and are not shown on the log scale.", { k: fmtNum(logHidden), n: fmtNum(logValues.filter(Number.isFinite).length) })}</div>}
-          {groupPending ? working(tr("Grouping {n} readings by {layer}…", { n: fmtNum(nRows), layer: domain?.label || "" })) : groups.length > 0 ? (
-            <>
-              <BoxPlots fit groups={boxes.groups} /* #2951: common codes first; #2953: whiskers P2-P98 */ domainLabel={(k) => `${codeLabel(k, 16)} (${fmtNum(nOfCode.get(k) ?? 0)})`} /* #2401 */ logScale={logScale} unit={unitOf(source.unit)} />
-              {boxes.beyond > 0 && <div style={note}>{tr("Whiskers run from P2 to P98 of each code; {k} reading(s) lie beyond them.", { k: fmtNum(boxes.beyond) })}</div>}{/* #2953 */}
-              <label style={{ ...row, justifyContent: "flex-start", gap: 6 }}>{tr("Rank codes by")}
-                <select value={rankStat} onChange={(e) => setRankStat(e.target.value)} style={smallSel} aria-label={tr("Rank codes by")}>
-                  <option value="median">{tr("Median")}</option><option value="mean">{tr("Mean")}</option><option value="p90">P90</option><option value="above">{tr("Share above a value")}</option>
-                </select>
-                {rankStat === "above" && <NumberInput allowEmpty value={rankAbove} onChange={(v) => setRankAbove(v == null ? "" : String(v))} aria-label={tr("Value the share is counted above")} style={{ ...smallSel, width: 70 }} />}
-              </label>{/* #2393 */}
-              <div style={note}>{rankStat === "above"
-                ? tr("Share of readings above {v} per code, highest first: {list}.", { v: rankAbove, list: (ranked.common.length ? ranked.common : groups).slice(0, 8).map((g) => `${g.key === NOT_LOGGED ? tr("(not logged)") : g.key} ${Math.round(g.value)}% (${fmtNum((g.nAbove ?? 0))} of ${fmtNum(g.n)})`).join(" · ") })
-                : tr(rankStat === "mean" ? "Mean per code, highest first: {list}." : rankStat === "p90" ? "P90 per code, highest first: {list}." : "Median per code, highest first: {list}.", { list: (ranked.common.length ? ranked.common : groups).slice(0, 8).map((g) => `${codeLabel(g.key)} ${Number(g.value.toPrecision(3))}`).join(" · ") /* #2401; #2951: codes under the minimum count left out */ })}</div>
-              <label style={{ ...row, justifyContent: "flex-start", gap: 6 }}>{tr("Minimum count")}
-                <NumberInput min={1} step={1} value={minCountText} onChange={(v) => setMinCountText(v == null ? "" : String(v))} style={{ ...smallSel, width: 70 }} aria-label={tr("Minimum count of a code")} />
-              </label>
-              {table.some((r) => r.n < minCount) && <div style={note}>{tr(source?.binM ? "{k} code(s) with fewer than {n} bins are greyed and listed last." : "{k} code(s) with fewer than {n} readings are greyed and listed last.", { k: table.filter((r) => r.n < minCount).length, n: fmtNum(minCount) })}</div>}{/* counted in the table: it lists every code, the box plot only those of 3 or more */}
-              <CodeTable rows={table} order={ranked.all.map((g) => g.key)} minCount={minCount} unit={unitOf(source.unit)} binned={!!source?.binM} keptScope={keptScope} />
-              {tableWeighted && <div style={note}>{tr("Means weigh each bin by its number of readings; the median and percentiles are of the bins.")}</div>}
-            </>
-          ) : domain && <div style={note}>{tr("No code of {layer} has three or more readings of this log.", { layer: domain.label })}</div>}
-          {symbols.length > 0 && (
-            <>
-              <label style={{ ...row, marginTop: 8 }}>{tr("Against element")}
-                <select value={el} onChange={(e) => setElement(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Assay element to compare")}>
+        <div data-tiles="" data-logs-tab={tab} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="tl-card">
+            <div style={{ display: "grid", gridTemplateColumns: tab === "model" && !onHolesVs.length ? "1fr" : "minmax(0, 1.25fr) minmax(0, 1fr)", gap: 8, alignItems: "end" }}>
+              <Field label={tr("Log")}>
+                <select value={menuKey || ""} onChange={(e) => { const m = menu.find((x) => x.key === e.target.value); setSourceKey(m?.columns ? m.columns[0].key : e.target.value); }} style={pick} dir={/[\u0600-\u06ff]/.test(source?.label) ? undefined : "ltr"} /* a Latin name is cut at its end, in Arabic too */ aria-label={tr("Downhole log")} title={source?.label}>
+                  {menu.map((m) => <option key={m.key} value={m.key}>{m.source ? `${m.source.label} (${fmtNum(m.source.n)})` : `${m.name} › …`}</option>)}
+                </select></Field>
+              {byCode && <Field label={tr("By code of")}>
+                <select value={domain?.key || ""} onChange={(e) => setDomainKey(e.target.value)} style={pick} aria-label={tr("Group readings by")} disabled={!domains.length}>
+                  {!domains.length && <option value="">{tr("— no logged codes —")}</option>}
+                  {domains.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+                </select></Field>}
+              {tab === "element" && <Field label={tr("Against element")}>
+                <select value={el} onChange={(e) => setElement(e.target.value)} style={pick} aria-label={tr("Assay element to compare")}>
                   {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
-                </select></label>
-              <label style={row}>{tr("Pair on")}
-                <select value={pairOn} onChange={(e) => setPairOn(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Pair the log with the assays on")}>
-                  <option value="reading">{tr("Each reading")}</option><option value="sample">{tr("The log's mean over each sample")}</option>
-                </select></label>{/* #2954 */}
-              {vsPending ? working(tr("Pairing {n} readings with the {el} assays…", { n: fmtNum(nRows), el })) : vs && vs.n >= 3 ? (
-                <>
-                  {logScale && !vsLogX && <div style={note}>{tr("The scatter keeps a linear axis for the log: {n} of its readings are zero or negative.", { n: fmtNum(vs.xs.reduce((k, x) => k + (x > 0 ? 0 : 1), 0)) })}</div>}{/* #2953 */}
-                  <Scatter xs={vs.xs} ys={vs.ys} xLabel={`${source.label}${unitOf(source.unit) && !source.label.includes(`(${unitOf(source.unit)})`) ? ` (${unitOf(source.unit)})` : ""}`} yLabel={`${el} (${vs.unit})`} logX={logScale && vsLogX} logY={logScale && vsLogY} fit={vs.fit} />
-                  <div style={note}>{vs.perSample ? (logScale
-                    ? tr("{n} assay samples, each paired with the log's mean inside it. Spearman {r}; Pearson on log10 {rLog} ({k} pairs above zero).", { n: fmtNum(vs.n), r: Number.isFinite(vs.r) ? vs.r.toFixed(2) : "—", rLog: Number.isFinite(vs.rLog) ? vs.rLog.toFixed(2) : "—", k: fmtNum((vs.nLog ?? 0)) })
-                    : tr("{n} assay samples, each paired with the log's mean inside it. Spearman {r}; Pearson {rLin}.", { n: fmtNum(vs.n), r: Number.isFinite(vs.r) ? vs.r.toFixed(2) : "—", rLin: Number.isFinite(vs.rLin) ? vs.rLin.toFixed(2) : "—" }))
-                    : logScale
-                    ? tr("{n} readings inside an assay interval of the same hole. Spearman {r}; Pearson on log10 {rLog} ({k} pairs above zero).", { n: fmtNum(vs.n), r: Number.isFinite(vs.r) ? vs.r.toFixed(2) : "—", rLog: Number.isFinite(vs.rLog) ? vs.rLog.toFixed(2) : "—", k: fmtNum((vs.nLog ?? 0)) })
-                    : tr("{n} readings inside an assay interval of the same hole. Spearman {r}; Pearson {rLin}.", { n: fmtNum(vs.n), r: Number.isFinite(vs.r) ? vs.r.toFixed(2) : "—", rLin: Number.isFinite(vs.rLin) ? vs.rLin.toFixed(2) : "—" })}{Number.isFinite(vs.medianRatio) && ratioComparable(`${source.label} ${source.unit || ""}`, el) /* #2954 — only one quantity against itself (eU3O8 against U3O8) */ ? " " + tr("Log / assay: median {m}, length-weighted {w} (in the units shown; a gamma log against its assays reads the disequilibrium here).", { m: vs.medianRatio.toPrecision(3), w: Number.isFinite(vs.weightedRatio) ? vs.weightedRatio.toPrecision(3) : "—" }) : ""}</div>{/* ratios: #2353 */}
-                  {vs.fit && <div style={note}>{tr("Least-squares line: {log} = {a} + {b} × {el} ({n} pairs).", { log: source.label, a: sig3(vs.fit.a), b: sig3(vs.fit.b), el, n: fmtNum(vs.fit.n) })}</div>}{/* #2954 */}
-                </>
-              ) : <div style={note}>{tr("Fewer than three readings fall inside an assay interval of the same hole.")}</div>}
-            </>
-          )}
-          {onHolesVs.length > 0 ? (
-            <>
-              <label style={{ ...row, marginTop: 8 }}>{tr("Against a model on the holes")}
-                <select value={modelLayer ? String(modelLayer.id) : ""} onChange={(e) => setModelLayerId(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Block model evaluated onto the holes")}>
+                </select></Field>}
+              {tab === "model" && onHolesVs.length > 0 && <Field label={tr("Against a model on the holes")}>
+                <select value={modelLayer ? String(modelLayer.id) : ""} onChange={(e) => setModelLayerId(e.target.value)} style={pick} aria-label={tr("Block model evaluated onto the holes")}>
                   {onHolesVs.map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
-                </select></label>
-              {vmPending ? working(tr("Pairing {n} readings with the model…", { n: fmtNum(nRows) })) : vm && vm.n >= 3 ? (
-                <>
-                  <Scatter pairs={vm.pairs} xLabel={`${source.label}${unitOf(source.unit) && !source.label.includes(`(${unitOf(source.unit)})`) ? ` (${unitOf(source.unit)})` : ""}`} yLabel={modelLayer.unit ? `${tr("Model")} (${modelLayer.unit})` : tr("Model")} logX={logScale && vmLogX} logY={logScale && vmLogY} />
-                  <div style={note}>{logScale
-                    ? tr("{n} readings in model cells their hole crosses. Spearman {r}; Pearson on log10 {rLog} ({k} pairs above zero). Medians: log {a}, model {b}.", { n: fmtNum(vm.n), r: Number.isFinite(vm.r) ? vm.r.toFixed(2) : "—", rLog: Number.isFinite(vm.rLog) ? vm.rLog.toFixed(2) : "—", k: fmtNum((vm.nLog ?? 0)), a: sig3(vm.medianLog), b: sig3(vm.medianModel) })
-                    : tr("{n} readings in model cells their hole crosses. Spearman {r}; Pearson {rLin}. Medians: log {a}, model {b}.", { n: fmtNum(vm.n), r: Number.isFinite(vm.r) ? vm.r.toFixed(2) : "—", rLin: Number.isFinite(vm.rLin) ? vm.rLin.toFixed(2) : "—", a: sig3(vm.medianLog), b: sig3(vm.medianModel) })}</div>
-                  {Number.isFinite(vm.r) && Math.abs(vm.r) < 0.2 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("The model hardly follows the logged values (|Spearman| under 0.2): its cells may be too coarse, or it images something else.")}</div>}
-                </>
-              ) : <div style={note}>{tr("Fewer than three readings fall inside a cell of this model.")}</div>}
-            </>
-          ) : source?.evaluated ? null : <div style={{ ...note, marginTop: 8 }}>{tr("To compare with a block model, evaluate it onto the holes first (Block models > the drillhole icon).")}</div>}
-          <div style={{ ...note, marginTop: 8 }}>{tr("To grid or shell this log, use Estimation or Grade shell (3D Modelling) and pick it as the source.")}{onEstimate && <>{" "}<button type="button" onClick={onEstimate} className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }}>{tr("Open 3D Modelling")}</button></>}</div>
+                </select></Field>}
+            </div>
+            {menuEntry?.columns && ( /* TASKS.csv #4133 — a many-column layer's columns (an EM layer's channels) in their own menu */
+              <Field label={tr("Channel")}>
+                <select value={source?.key || ""} onChange={(e) => setSourceKey(e.target.value)} style={pick} /* named by its label (#4133) */>
+                  {menuEntry.columns.map((s) => <option key={s.key} value={s.key}>{s.field === "value" ? s.label : s.field} ({fmtNum(s.n)})</option>)}
+                </select></Field>
+            )}
+            {holeChoices.length > 1 && ( /* TASKS.csv #3132 */
+              <Field label={tr("Holes")}>
+                <select value={holeChoice.key} onChange={(e) => setHoleKey(e.target.value)} style={pick} /* named by its label "Holes" (#4133: words) */>
+                  {holeChoices.map((c) => <option key={c.key} value={c.key}>{c.kind === "all" ? tr("All holes") : c.kind === "checked" ? tr("Holes checked in StrixViewer") : tr("Collars inside \"{name}\"", { name: c.name })}</option>)}
+                </select></Field>
+            )}
+            <Segmented fill heading={null} name={tr("Downhole logs")} value={tab} onChange={setTab} options={[["plot", tr("Plot")], ["table", tr("Table")], symbols.length > 0 && ["element", tr("Element")], ["model", tr("Model")]].filter(Boolean)} />
+            {data && (byCode || data.holeFilter || data.despikeM > 0 || data.outOfRange > 0) && <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              <Chip title={tr(source?.binM === "assay" ? "{n} assay-interval bins, in {u}{v}." /* #3039 */ : source?.binM ? "{n} bins of {b} m, in {u}{v}." : unitOf(source?.unit) ? "{n} readings, in {u}{v}." : "{n} readings, values as logged{v}.", { n: fmtNum(data.assays.length), b: source?.binM, u: unitOf(source?.unit) || tr("the layer's own units"), v: data.pointRows ? tr("; {p} depth-only readings are given {s} m of core each", { p: fmtNum(data.pointRows), s: data.pointSupport }) : "" })}>
+                <bdi dir="ltr"><b>{fmtNum(data.assays.length)}</b>{source?.binM > 0 || data.pointRows ? ` × ${source?.binM > 0 ? source.binM : data.pointSupport} m` : ""}</bdi></Chip>
+              {data.holeFilter && <Chip title={tr("Readings kept: {r} of {t} (holes chosen: {h}; with readings: {k}).", { r: fmtNum(data.holeFilter.readings), t: fmtNum(data.holeFilter.of), h: fmtNum(data.holeFilter.holes), k: fmtNum(data.holeFilter.holesWithReadings) })}>{tr("of {n}", { n: fmtNum(data.holeFilter.of) })}</Chip>}
+              {data.despikeM > 0 && <Chip warn title={tr("Despiked: each reading is the median of its hole's readings within {m} m, here and in Estimation and Grade shell.", { m: data.despikeM })}>{tr("Despike (m)")} {num(data.despikeM)}</Chip>}
+              {data?.outOfRange > 0 && <Chip warn title={tr("{k} reading(s) outside the valid range ({lo} to {hi}) are left out here and in Estimation and Grade shell.", { k: fmtNum(data.outOfRange), lo: Number.isFinite(data.validRange[0]) ? data.validRange[0] : "…", hi: Number.isFinite(data.validRange[1]) ? data.validRange[1] : "…" })}>{tr("{k} out of range", { k: fmtNum(data.outOfRange) })}</Chip>}
+              {logHidden > 0 && tab === "plot" && <Chip warn title={tr("{k} of {n} readings are zero or negative and are not shown on the log scale.", { k: fmtNum(logHidden), n: fmtNum(logValues.filter(Number.isFinite).length) })}>{tr("{k} not drawn", { k: fmtNum(logHidden) })}</Chip>}
+            </div>}
+            {implausible && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr(implausible.rule === "density" ? "{n} reading(s) are outside {lo} to {hi} {u}, denser or lighter than any rock: check them, or set a valid range." : "{n} reading(s) are below 0, which a reading in {u} cannot be: check them, or set a valid range.", { n: fmtNum(implausible.n), lo: implausible.lo, hi: implausible.hi, u: implausible.unit })}</div>}
+            {overPct > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{n} reading(s) are above 100 %, which a percentage cannot be: check them (Data QC lists them).", { n: fmtNum(overPct) })}</div>}{/* #2245 */}
+            {source?.evaluated && <div style={note}>{tr("\"{name}\" is a block model evaluated onto the holes, read here as a log.", { name: source.label })}</div>}{/* TASKS.csv #3813 */}
+            {layerNotes && <div data-log-notes="" tabIndex={0} title={layerNotes} style={{ ...note, color: "var(--color-text-muted)", whiteSpace: "pre-wrap", maxHeight: "4.4em", overflow: "auto" }}>{tr("Layer notes: {v}", { v: layerNotes })}</div>}{/* TASKS.csv #2775 — the import's notes (what was left out, where readings sit), as the 3D View's row shows them (#2432); English project text; three lines, the rest by scrolling (#5779) */}
+          </div>
+          {byCode && domain && <div className="tl-card" style={tab === "table" ? { paddingInline: 4 } : undefined}>
+            {groupPending ? working(tr("Grouping {n} readings by {layer}…", { n: fmtNum(nRows), layer: domain?.label || "" })) : groups.length > 0 ? (tab === "plot" ? (
+              <>
+                <div title={boxes.beyond > 0 ? tr("Whiskers run from P2 to P98 of each code; {k} reading(s) lie beyond them.", { k: fmtNum(boxes.beyond) }) : undefined /* #2953 */}>
+                  <BoxPlots fit groups={boxes.groups} /* #2951: common codes first; #2953: whiskers P2-P98 */ domainLabel={(k) => codeLabel(k, 16)} /* #2401 */ countOf={(k) => fmtNum(nOfCode.get(k) ?? 0)} faint={(g) => g.n < minCount} name={source.label} logScale={logScale} unit={unit} />
+                </div>
+                {rankStat === "above" && <div style={note}>{tr("Share of readings above {v} per code, highest first: {list}.", { v: rankAbove, list: (ranked.common.length ? ranked.common : groups).slice(0, 8).map((g) => `${codeLabel(g.key)} ${Math.round(g.value)}% (${fmtNum((g.nAbove ?? 0))} of ${fmtNum(g.n)})`).join(" · ") })}</div>}
+              </>
+            ) : (
+              <>
+                <CodeTable rows={sorted} minCount={minCount} unit={unit} binned={!!source?.binM} sortBy={sortBy} setSortBy={setSortBy} />
+                {tableWeighted && <div style={note}>{tr("Means weigh each bin by its number of readings; the median and percentiles are of the bins.")}</div>}
+              </>
+            )) : <div style={note}>{tr("No code of {layer} has three or more readings of this log.", { layer: domain.label })}</div>}
+            {domainFold?.folded.length > 0 && <div style={note}>{tr("Spellings that differ only by case or spaces are one domain here: {list}.", { list: domainFold.folded.map((f) => f.codes.join(" = ")).join("; ") })}</div>}{/* #2790 */}
+          </div>}
+          {tab === "element" && <div className="tl-card">
+            <Segmented fill heading={null} name={tr("Pair the log with the assays on")} value={pairOn} onChange={setPairOn} options={[["reading", tr("Each reading")], ["sample", tr("Sample mean"), tr("The log's mean over each sample")]]} />{/* #2954 */}
+            {vsPending ? working(tr("Pairing {n} readings with the {el} assays…", { n: fmtNum(nRows), el })) : vs && vs.n >= 3 ? (
+              <>
+                {logScale && !vsLogX && <div style={note}>{tr("The scatter keeps a linear axis for the log: {n} of its readings are zero or negative.", { n: fmtNum(vs.xs.reduce((k, x) => k + (x > 0 ? 0 : 1), 0)) })}</div>}{/* #2953 */}
+                <Scatter xs={vs.xs} ys={vs.ys} xLabel={axisName} yLabel={`${el} (${vs.unit})`} logX={logScale && vsLogX} logY={logScale && vsLogY} fit={vs.fit} />
+                <Numbers rows={[
+                  [tr("Pairs"), num(fmtNum(vs.n)), null, null, vs.perSample ? tr("Assay samples, each paired with the log's mean inside it") : tr("Readings inside an assay interval of the same hole")],
+                  Number.isFinite(vs.medianRatio) && ratioComparable(`${source.label} ${source.unit || ""}`, el) /* #2954 — only one quantity against itself (eU3O8 against U3O8) */ && [tr("Log / assay"), num(vs.medianRatio.toPrecision(3)), null, null, tr("Log / assay: median {m}, length-weighted {w} (in the units shown; a gamma log against its assays reads the disequilibrium here).", { m: vs.medianRatio.toPrecision(3), w: Number.isFinite(vs.weightedRatio) ? vs.weightedRatio.toPrecision(3) : "—" })], // ratios: #2353
+                  ["Spearman", r2(vs.r)], pearson(vs)]} />
+                {vs.fit && <div style={note} title={tr("Least-squares line: {log} = {a} + {b} × {el} ({n} pairs).", { log: source.label, a: sig3(vs.fit.a), b: sig3(vs.fit.b), el, n: fmtNum(vs.fit.n) })}><bdi dir="ltr">{source.label} = {sig3(vs.fit.a)} + {sig3(vs.fit.b)} × {el}</bdi></div>}{/* #2954 */}
+              </>
+            ) : <div style={note}>{tr("Fewer than three readings fall inside an assay interval of the same hole.")}</div>}
+          </div>}
+          {tab === "model" && <div className="tl-card">
+            {!onHolesVs.length ? <div style={note}>{tr("To compare with a block model, evaluate it onto the holes first (Block models > the drillhole icon).")}</div>
+              : vmPending ? working(tr("Pairing {n} readings with the model…", { n: fmtNum(nRows) })) : vm && vm.n >= 3 ? (
+              <>
+                <Scatter pairs={vm.pairs} xLabel={axisName} yLabel={modelLayer.unit ? `${tr("Model")} (${modelLayer.unit})` : tr("Model")} logX={logScale && vmLogX} logY={logScale && vmLogY} />
+                <Numbers rows={[[tr("Pairs"), num(fmtNum(vm.n)), null, null, tr("Readings in model cells their hole crosses")], ["Spearman", r2(vm.r), null, Math.abs(vm.r) < 0.2 && "some"], pearson(vm),
+                  [`${tr("Median")}: ${tr("Log")}`, num(sig3(vm.medianLog))], [`${tr("Median")}: ${tr("Model")}`, num(sig3(vm.medianModel))]]} />
+                {Number.isFinite(vm.r) && Math.abs(vm.r) < 0.2 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("The model hardly follows the logged values (|Spearman| under 0.2): its cells may be too coarse, or it images something else.")}</div>}
+              </>
+            ) : <div style={note}>{tr("Fewer than three readings fall inside a cell of this model.")}</div>}
+          </div>}
+          <AdvancedFold data-fine-tune="downhole-logs" style={{ marginBottom: 0 }} changes={changedOf(fine)} summary={tr("Fine-tune…")} note={changedOf(fine).length ? "" : tr("unit, range, scale, rank")}>
+            {logLayer && <LogUnitField layer={logLayer} onSet={(u) => setCustomLayers((p) => p.map((c) => (c.id === logLayer.id ? { ...c, unit: u || undefined } : c)))} />}{/* #2952 */}
+            {logLayer && <ValidRangeField range={logLayer.validRange} idKey={logLayer.id} onSet={(r) => setCustomLayers((p) => p.map((c) => (c.id === logLayer.id ? { ...c, validRange: r } : c)))} />}{/* #2953 */}
+            {logLayer && <DespikeField value={logLayer.despikeM} idKey={logLayer.id} onSet={(d) => setCustomLayers((p) => p.map((c) => (c.id === logLayer.id ? { ...c, despikeM: d } : c)))} />}{/* #3116 */}
+            {builtinKey && <LogUnitField layer={{ id: builtinKey, name: source?.label, unit: logValidRange?.[builtinKey]?.unit }} onSet={(u) => setLogValidRange(builtinKey, { ...(logValidRange?.[builtinKey] || {}), unit: u || undefined })} />}{/* TASKS.csv #3448 — a built-in log's unit, kept with the project like its range */}
+            {builtinKey && <ValidRangeField range={logValidRange?.[builtinKey]?.range} idKey={builtinKey} onSet={(r) => setLogValidRange(builtinKey, { ...(logValidRange?.[builtinKey] || {}), range: r })} />}{/* #3116 */}
+            {builtinKey && <DespikeField value={logValidRange?.[builtinKey]?.despikeM} idKey={builtinKey} onSet={(d) => setLogValidRange(builtinKey, { ...(logValidRange?.[builtinKey] || {}), despikeM: d })} />}
+            <label style={row}>{tr("Scale")}{/* #2967 — per log, with Automatic */}
+              <select value={scale.auto ? "auto" : scale.log ? "log" : "linear"} onChange={(e) => setScale(e.target.value)} style={{ ...smallSel, minWidth: 0, maxWidth: 170 }} aria-label={tr("Scale of this log")} disabled={!source}>
+                <option value="auto">{scale.autoLog ? tr("Automatic (logarithmic)") : tr("Automatic (linear)")}</option>
+                <option value="log">{tr("Logarithmic")}</option>
+                <option value="linear">{tr("Linear")}</option>
+              </select></label>
+            <label style={row}><span style={{ whiteSpace: "nowrap" }}>{tr("Rank codes by")}</span>
+              <select value={rankStat} onChange={(e) => setRankStat(e.target.value)} style={{ ...smallSel, minWidth: 0, flex: "0 1 auto" }} aria-label={tr("Rank codes by")}>
+                <option value="median">{tr("Median")}</option><option value="mean">{tr("Mean")}</option><option value="p90">P90</option><option value="above">{tr("Share above a value")}</option>
+              </select>
+              {rankStat === "above" && <NumberInput allowEmpty value={rankAbove} onChange={(v) => setRankAbove(v == null ? "" : String(v))} aria-label={tr("Value the share is counted above")} style={{ ...smallSel, width: 60 }} />}
+            </label>{/* #2393 */}
+            <label style={{ ...row, marginBottom: 0 }}>{tr("Minimum count")}
+              <NumberInput min={1} step={1} value={minCountText} onChange={(v) => setMinCountText(v == null ? "" : String(v))} style={{ ...smallSel, width: 70 }} aria-label={tr("Minimum count of a code")} />
+            </label>
+            {greyed > 0 && <div style={note}>{tr(source?.binM ? "{k} code(s) with fewer than {n} bins are greyed and listed last." : "{k} code(s) with fewer than {n} readings are greyed and listed last.", { k: greyed, n: fmtNum(minCount) })}</div>}{/* counted in the table: it lists every code, the box plot only those of 3 or more */}
+          </AdvancedFold>
+          {compositeMsg?.key === source.key && <div role="status" style={note}>{compositeMsg.text}</div>}
+          <div style={{ display: "flex", gap: 7 }}>
+            {assays.length > 0 && source && ( /* TASKS.csv #2968 */
+              <button type="button" onClick={composite} className="gs-btn" style={{ flex: 1, minWidth: 0, justifyContent: "center" }} title={tr("Average this log over each assay sample (length-weighted, after valid range and despike) and add it as a numeric layer")}>{tr("Composite to the assays")}</button>
+            )}
+            <MoreMenu fit end title={tr("More")}>
+              {groups.length > 0 && <button type="button" onClick={copy} className="gs-btn gs-btn--sm">{tr("Copy table")}</button>}
+              {groups.length > 0 && <button type="button" onClick={menuItem(() => saveFile({ suggestedName: "log_code_table.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: codeTableCsv(cells()) }))} className="gs-btn gs-btn--sm" title={tr("Save the table as a CSV file")}>{tr("Save CSV")}</button>}{/* TASKS.csv #3289 */}
+              <div style={{ ...note, maxWidth: 210 }}>{tr("To grid or shell this log, use Estimation or Grade shell (3D Modelling) and pick it as the source.")}</div>
+              {onEstimate && <button type="button" onClick={menuItem(onEstimate)} className="gs-btn gs-btn--sm">{tr("Open 3D Modelling")}</button>}
+            </MoreMenu>
+          </div>
         </div>
       )}
     </>
