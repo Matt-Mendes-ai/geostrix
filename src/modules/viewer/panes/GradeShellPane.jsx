@@ -24,7 +24,7 @@ import { gradeUnitLabel, PRECIOUS_METALS } from "../../../lib/geochem.js";
 import { cutoffPct } from "../../../lib/gradeTonnage.js";
 import { t as tr } from "../../../lib/i18n.js";
 import { findNumericSource } from "../../../lib/numericSources.js";
-import { shapeOf, shapeSettings, shareAbove, shellResult } from "../../../lib/paneSteps.js";
+import { shapeOf, shapeSettings, shareAbove, shellResult, shellVolumeText } from "../../../lib/paneSteps.js";
 import { rememberElement } from "../../../lib/preferredElement.js";
 import { belowCutoffText } from "../../../lib/belowDetectionText.js"; // TASKS.csv #4215
 import { pBtn, smallSel } from "../../../lib/sidebarStyles.js";
@@ -168,7 +168,7 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
                 title: symbols.length || numericSources.length ? (collars.length ? tr("Interpolate grades onto a grid and extract the cut-off iso-surface") : tr("Load collars first")) : tr("Import assays first") }}
               result={{ key: lastShell?.id ?? null, title: lastShell && (lastShell.params.element !== sym || lastShell.params.cutoff !== numericCutoff) ? lastShell.name : null /* #5853: the line above says it, until a choice is changed */, body: res && (<>
                 <PanelFigures tiles={[
-                  [tr("Volume"), res.withheld ? tr("Withheld") /* #4257 */ : res.volumeM3 != null ? num(`${fig(Number(res.volumeM3.toPrecision(3)).toLocaleString())} m³`) /* #4226 (9) */ : tr("open"), null, null, res.withheld ? tr("Closed at the search radius: no volume.") : res.open ? tr("Open where the data runs out: no volume (Fine-tune: close it)") : undefined],
+                  [tr("Volume"), res.withheld ? tr("Withheld") /* #4257 */ : res.volumeM3 != null ? num(fig(shellVolumeText(res.volumeM3))) /* #4226 (9) */ : tr("open"), null, null, res.withheld ? tr("Closed at the search radius: no volume.") : res.open ? tr("Open where the data runs out: no volume (Fine-tune: close it)") : undefined],
                   res.beyond != null && [tr("Beyond the drilling"), pct(res.beyond), null, res.beyondLevel === "low" ? null : res.beyondLevel, tr("Share of its volume over one sample spacing from any sample"), res.beyond],
                   res.above && [tr("Composites inside"), num(`${res.inside.toLocaleString()} / ${res.above.toLocaleString()}`), null, res.insideLow ? "high" : null, tr("Composites at or above the cut-off that the shell holds")],
                   res.interpolated != null && [tr("Surface interpolated"), pct(res.interpolated), null, res.interpolated < 0.5 ? "some" : null, tr("Surface share between samples of two or more holes"), res.interpolated],

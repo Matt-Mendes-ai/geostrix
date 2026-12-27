@@ -100,5 +100,5 @@ test("#5779: the hole-out errors and the plot's corners carry the unit; the swat
   assert.match(cv, /s2\(withU\(sig\(r\.rmse\)\)\)/);
   assert.match(cv, /s2\(withU\(sig\(r\.meanError\)\)\)/);
   assert.match(cv, /ends = \[sig\(lo\), withU\(sig\(hi\)\)\]/);
-  assert.match(chk, /tr\("estimate \(\{method\}\)", \{ method: tr\(ESTIMATION_METHODS\.find/); // not "estimate (ok)"
+  assert.match(chk, /tr\("estimate: \{method\}", \{ method: tr\(ESTIMATION_METHODS\.find/); // not "estimate (ok)"
 });

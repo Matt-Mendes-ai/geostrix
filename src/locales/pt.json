@@ -7371,7 +7371,7 @@
   "GeoStrix exploration output — not a Mineral Resource estimate; must not be reported publicly as one under NI 43-101 or JORC.": "Resultado de exploração do GeoStrix: não é uma estimativa de Recursos Minerais; não deve ser divulgado publicamente como tal segundo NI 43-101 ou JORC.",
   "composites (length-weighted)": "compósitos (ponderados pelo comprimento)",
   "nearest neighbour": "vizinho mais próximo",
-  "estimate ({method})": "estimativa ({method})",
+  "estimate: {method}": "estimativa: {method}",
   "Check this estimate": "Verificar esta estimativa",
   "Composite mean (length-weighted, clustered)": "Média dos compósitos (ponderada pelo comprimento, agrupada)",
   "{n} composites": "{n} compósitos",

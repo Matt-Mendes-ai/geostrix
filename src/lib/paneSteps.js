@@ -64,6 +64,9 @@ export function inheritWithheld(...surfaces) {
 // TASKS.csv #5521 — a shell that holds under half of its own composites: its volume is no measure of the grade (131,000 m3 of a 1.57 Mm3 lens was printed)
 export const shellMisses = (surface) => { const c = surface?.params?.compositesInShell; return !!(c && c.above && c.inside * 2 < c.above); };
 
+// the shell's volume to 3 figures; from a million m³ in Mm³ (#5853: "1,600,000 m³" broke over two lines beside the composites)
+export const shellVolumeText = (m3) => (m3 >= 1e6 ? `${Number((m3 / 1e6).toPrecision(3)).toLocaleString()} Mm³` : `${Number(m3.toPrecision(3)).toLocaleString()} m³`);
+
 // step 4: the numbers of one shell from its record. surface: { params: { compositesInShell, beyondDrilling, ... }, surfaceSupportCounts }; volume: { volumeM3,
 // watertight } or null. -> { inside, above, insideLow, beyond, beyondLevel, interpolated, volumeM3, open, okCounts } (okCounts: #4112, a kriged shell)
 export function shellResult(surface, volume) {
