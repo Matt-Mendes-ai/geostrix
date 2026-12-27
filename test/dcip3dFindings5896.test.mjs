@@ -14,6 +14,7 @@ import { readZipEntries } from "../src/lib/shapefile.js";
 import { compareBlockModels } from "../src/lib/dcipArray.js";
 import { sampleModelOnHoles } from "../src/lib/voxelSample.js";
 import { reciprocalModel } from "../src/lib/reciprocalModel.js";
+import { greyAfter } from "../src/lib/unmeasuredText.js";
 import { writtenModel } from "../src/lib/viewer/geomath.js";
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
@@ -30,7 +31,7 @@ const fake = { name: "fake-engine", setup(b) {
   b.onLoad({ filter: /^desktop$/, namespace: "fake" }, () => ({ loader: "js", contents: jobNames.map((n) => (n === "sidecarPlanDcip3d"
     ? `export const ${n} = async () => ({ ok: true, data: globalThis.__engine3.plan });` : `export const ${n} = async () => ({ ok: false });`)).join("\n") }));
 } };
-const B = await buildStore(`export { default as Lines } from "./src/components/Dcip3dPanel.jsx";`, { plugins: [fake] });
+const B = await buildStore(`export { default as Lines } from "./src/components/Dcip3dPanel.jsx"; export { default as Choice } from "./src/components/UnmeasuredChoice.jsx";`, { plugins: [fake] });
 
 const PLAN = { ok: true, reasons: [], limit: null, readings: 6, electrodes: 12, cells: 100, active: 80, peakRamBytes: 1e9, seconds: 60 };
 const entry = (name, y) => ({ name, readings: [[0, 25, 50, 75], [25, 50, 75, 100], [50, 75, 100, 125]], rho: [100, 110, 120], line: { x0: "1000", y0: String(y), x1: "1200", y1: String(y), ground: "750", scale: "", stations: null }, opts: { pct: "5", floor: "" } });
@@ -158,4 +159,18 @@ test("#5909 the 1 / x copy takes its colours from the measured blocks, and keeps
   const plain = { name: "c", property: "Conductivity (S/m)", cells: [{ value: 0.01 }, { value: 0.1 }, { value: 0 }] }, p = reciprocalModel(plain); // any other model as before
   assert.deepEqual([p.prop, p.dropped, p.model.min, p.model.max, p.model.logScale], ["Resistivity (ohm·m)", 1, 10, 100, true]);
   assert.equal(reciprocalModel({ cells: [{ value: -1 }] }).model, null);
+});
+
+test("#5911 with a grey palette, pressing the lit Hidden keeps it when the colours change; an untouched one still comes back in grey", async () => {
+  const v = await mount(B), wrote = [], grey = { stops: [{ value: 0, color: "#a8a8a8" }, { value: 1, color: "#000000" }] }, bright = { stops: [{ value: 0, color: "#ff0000" }, { value: 1, color: "#0000ff" }] };
+  globalThis.document ??= { activeElement: null, body: {} };
+  let m = { ...block(), id: "m", ...bright }; m = { ...m, ...greyAfter(m, grey) };
+  assert.deepEqual([m.unmeasured, m.greyOff], ["hide", true]);
+  assert.equal({ ...m, ...greyAfter(m, bright) }.unmeasured, "grey"); // nobody pressed
+  const show = async () => { v.put(() => React.createElement(B.Choice, { model: m, onUpdate: (id, p) => { wrote.push(p); m = { ...m, ...p }; } })); await wait(); };
+  const press = async () => { await show(); v.root.findAll((n) => n.type === "button" && text(n) === "Hidden")[0].props.onClick(); await show(); };
+  await press();
+  assert.equal(wrote.length, 1); assert.ok(!m.greyOff);
+  assert.equal({ ...m, ...greyAfter(m, bright) }.unmeasured, "hide");
+  await press(); assert.equal(wrote.length, 1); // chosen: a further press writes nothing (#5883)
 });
