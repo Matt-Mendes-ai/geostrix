@@ -14,6 +14,7 @@ import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
 import { withheldLine } from "../lib/withoutFigures.js";
 import { withoutVolume } from "../lib/solidCrossing.js";
+import { comparedRows, toolWord } from "../lib/paramRows.js"; // TASKS.csv #5893
 import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
 
 const settingsOf = (s) => (volumeWithheld(s) ? withoutVolume(s.params) : s.params); // #5720: no volume in the table of settings either
@@ -75,6 +76,7 @@ export default function SurfaceCompareModal({
   // Parameter diff and hand-edit disclosure are free (no geometry touched), so they render immediately
   // on selection; only the geometry diff waits for the button.
   const paramDiff = useMemo(() => (surfA && surfB ? diffParams(settingsOf(surfA), settingsOf(surfB)) : null), [surfA, surfB]);
+  const inWords = paramDiff && comparedRows(settingsOf(surfA), settingsOf(surfB), paramDiff); // the CSV keeps the keys
   const edits = useMemo(() => (surfA && surfB ? editDisclosure(surfA, surfB) : null), [surfA, surfB]);
 
   // Deliberately NOT a useMemo that fires on selection. Building two BVHs over ~50k triangles each and
@@ -172,7 +174,7 @@ export default function SurfaceCompareModal({
         </div>
       )}
       {paramDiff && !paramDiff.sameTool && (
-        <div style={warn}>{tr("These two were produced by")}{" "}<strong>{tr("different tools")}</strong>{" "}{tr("({v} vs {v2}). They can still be compared geometrically, but “what changed” below lists two different sets of parameters, not a settings diff.", { v: paramDiff.toolA || tr("unknown"), v2: paramDiff.toolB || tr("unknown") })}</div>
+        <div style={warn}>{tr("These two were produced by")}{" "}<strong>{tr("different tools")}</strong>{" "}{tr("({v} vs {v2}). They can still be compared geometrically, but “what changed” below lists two different sets of parameters, not a settings diff.", { v: toolWord(paramDiff.toolA || tr("unknown")), v2: toolWord(paramDiff.toolB|| tr("unknown")) })}</div>
       )}
       {/* ---------- WHAT CHANGED IN THE PARAMETERS (free — every run stores its own block) ---------- */}
       <div>
@@ -185,21 +187,20 @@ export default function SurfaceCompareModal({
               <table style={tbl}>
                 <thead><tr><th style={th}>{tr("Setting")}</th><th style={th}>A</th><th style={th}>B</th></tr></thead>
                 <tbody>
-                  {paramDiff.changed.map((c) => (
-                    <tr key={c.key}><td style={td}>{c.key}</td><td style={{ ...td, color: "var(--color-danger-icon)" }}>{c.fromText}</td><td style={{ ...td, color: "var(--color-accent-dark)", fontWeight: 600 }}>{c.toText}</td></tr>
+                  {inWords.changed.map((c) => (
+                    <tr key={c.key}><td style={td}>{c.label}</td><td style={{ ...td, color: "var(--color-danger-icon)" }}>{c.a ?? tr("not recorded")}</td><td style={{ ...td, color: "var(--color-accent-dark)", fontWeight: 600 }}>{c.b ?? tr("not recorded")}</td></tr>
                   ))}
-                  {paramDiff.onlyA.map((k) => <tr key={`a_${k}`}><td style={td}>{k}</td><td style={td}>{tr("recorded")}</td><td style={{ ...td, color: "var(--color-text-muted)" }}>{tr("not recorded")}</td></tr>)}
-                  {paramDiff.onlyB.map((k) => <tr key={`b_${k}`}><td style={td}>{k}</td><td style={{ ...td, color: "var(--color-text-muted)" }}>{tr("not recorded")}</td><td style={td}>{tr("recorded")}</td></tr>)}
+                  {inWords.more > 0 && <tr><td style={td} colSpan={3}>{tr("{n} more differ.", { n: inWords.more })}</td></tr>}
                 </tbody>
               </table>
             )}
-            {paramDiff.outcomes.length > 0 && (
+            {inWords.results.length > 0 && (
               <>
                 <div style={{ ...label, marginTop: 10 }}>{tr("Results that changed (outputs, not settings)")}</div>
                 <table style={tbl}>
                   <tbody>
-                    {paramDiff.outcomes.map((c) => (
-                      <tr key={c.key}><td style={td}>{c.key}</td><td style={td}>{c.fromText}</td><td style={{ ...td, fontWeight: 600 }}>{c.toText}</td></tr>
+                    {inWords.results.map((c) => (
+                      <tr key={c.key}><td style={td}>{c.label}</td><td style={td}>{c.a ?? "—"}</td><td style={{ ...td, fontWeight: 600 }}>{c.b ?? "—"}</td></tr>
                     ))}
                   </tbody>
                 </table>
