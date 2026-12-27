@@ -16288,6 +16288,7 @@
   "{d} m in front of the section": "{d} م أمام المقطع",
   "true width ≈ {w} m": "السماكة الحقيقية ≈ {w} م",
   "true width: dip {dip}, dip direction {dir}": "السماكة الحقيقية: الميل {dip}، اتجاه الميل {dir}",
+  "nearly along the plane: no true width": "شبه موازٍ للمستوى: لا سماكة حقيقية",
   "No minus with N or E.": "لا إشارة سالب مع N أو E.",
   "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}، الخلية {cell}: نصها غير موجود في المصنف.",
   "{n} cell(s) not read (not a number): {list}.": "{n} خلية لم تُقرأ (ليست أرقامًا): {list}.",

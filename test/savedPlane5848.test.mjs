@@ -12,16 +12,16 @@ import { sectionSheetData, sheetSectionFit } from "../src/lib/sectionSheetData.j
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const project = (trueWidth) => ({ name: "Made up", intercepts: { trueWidth } });
-const PLANE = { on: true, dipDir: "90", dip: "60" }; // as typed, and saved
-const NOTE = "true width: dip 60°, dip direction 090°";
+const PLANE = { on: true, dipDir: "90", dip: "20" }; // as typed, and saved; the holes below meet it at more than 10 degrees (#5856)
+const NOTE = "true width: dip 20°, dip direction 090°";
 
 test("#5848: the saved plane is in the rule before Best intercepts is opened, as the panel would read it", () => {
-  assert.deepEqual(savedRule(project(PLANE))?.trueWidth, { dipDir: 90, dip: 60 });
+  assert.deepEqual(savedRule(project(PLANE))?.trueWidth, { dipDir: 90, dip: 20 });
   assert.deepEqual(savedRule(project({ on: true, dipDir: "-90", dip: "0" }))?.trueWidth, { dipDir: 270, dip: 0 });
   for (const off of [{ ...PLANE, on: false }, { ...PLANE, dip: "" }, { ...PLANE, dipDir: " " }, { ...PLANE, dip: "95" }, undefined])
     assert.equal(savedRule(project(off)), undefined, JSON.stringify(off));
   const both = savedRule({ intercepts: { trueWidth: PLANE, cutoffs: { Au: { v: 2, unit: "g/t" } } } }, [{ symbol: "Au", unit: "g/t" }]);
-  assert.deepEqual(both, { cutoffs: { Au: 2 }, trueWidth: { dipDir: 90, dip: 60 } });
+  assert.deepEqual(both, { cutoffs: { Au: 2 }, trueWidth: { dipDir: 90, dip: 20 } });
 });
 
 const hole = (id, dx) => ({ hole_id: id, trace: [{ md: 0, x: 1050 + dx, y: 5000, z: 300 }, { md: 100, x: 1090 + dx, y: 5000, z: 208 }, { md: 200, x: 1130 + dx, y: 5004, z: 119 }] });

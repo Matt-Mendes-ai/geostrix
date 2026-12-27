@@ -16288,6 +16288,7 @@
   "{d} m in front of the section": "{d} m delante de la sección",
   "true width ≈ {w} m": "espesor verdadero ≈ {w} m",
   "true width: dip {dip}, dip direction {dir}": "espesor verdadero: manteo {dip}, dirección de manteo {dir}",
+  "nearly along the plane: no true width": "casi a lo largo del plano: sin espesor verdadero",
   "No minus with N or E.": "Sin signo menos con N o E.",
   "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}, celda {cell}: su texto no está en el libro.",
   "{n} cell(s) not read (not a number): {list}.": "{n} celda(s) sin leer (no son números): {list}.",

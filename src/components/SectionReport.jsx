@@ -336,7 +336,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const placeLines = (r) => {
     const at = resultPlace(r, holes.find((h) => h.hole_id === r.hole_id), section, { plane, bent: data.bent });
     if (!at) return { notes: [], edge: false };
-    const width = at.width == null ? [] : [say("true width ≈ {w} m", { w: at.width.toFixed(at.width < 1 ? 2 : 1) })];
+    const width = at.along ? [tr("nearly along the plane: no true width")] /* #5856 */ : at.width == null ? [] : [say("true width ≈ {w} m", { w: at.width.toFixed(at.width < 1 ? 2 : 1) })];
     const tw = width.length > 0;
     if (!distance) return { notes: width, edge: false, tw };
     const d = Math.round(Math.abs(at.off));
