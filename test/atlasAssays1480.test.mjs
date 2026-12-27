@@ -37,7 +37,7 @@ test("a chosen element the hole has no assays of is still a column, saying so; a
 
 test("wired: the Atlas dialog's three selects, passed through atlas.js, the project's assays from Layout", () => {
   const m = readFileSync(new URL("../src/components/GenerateAtlasModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /aria-label=\{tr\("Assay track \{n\}", \{ n: k \+ 1 \}\)\}/);
+  assert.match(m, /<Tracks label=\{tr\("Assays"\)\} ids=\{st\.tracks\.assay\} names=\{assayNames\}/); // #5779 — chips and "+ Track"
   assert.match(m, /generateAtlasPages\(\{ mode, items: \[chosen\[i\]\], [^}]*assayTracks(, lithoPatterns)?(, holeHeading)? \}\)/); // lithoPatterns: #1995
   const a = readFileSync(new URL("../src/lib/atlas.js", import.meta.url), "utf8");
   assert.match(a, /buildStripLogDataUrl\(\{ holeId, collars, layers, legendOverride, (lithoPatterns, )?(logTracks: true \/\* #3710 \*\/, )?\.\.\.\(assayTracks \|\| \{\}\) \}\)/);

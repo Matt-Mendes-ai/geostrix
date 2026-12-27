@@ -5,12 +5,12 @@ import React from "react";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
 
-export default function DataCreditField({ style, inputStyle }) {
+export default function DataCreditField({ style, inputStyle, className, inputClass }) {
   const { project, setProjectDataCredit } = useStore();
   return (
-    <label style={{ display: "block", ...style }}>
-      {tr("Data credit")}
-      <input type="text" data-data-credit="" value={project?.dataCredit ?? ""} onChange={(e) => setProjectDataCredit?.(e.target.value)} style={inputStyle} />
+    <label className={className} style={className ? style : { display: "block", ...style }}>
+      <span>{tr("Data credit")}</span>
+      <input type="text" className={inputClass} data-data-credit="" value={project?.dataCredit ?? ""} onChange={(e) => setProjectDataCredit?.(e.target.value)} style={inputStyle} />
     </label>
   );
 }

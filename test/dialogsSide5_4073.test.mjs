@@ -21,8 +21,8 @@ const D = {
   DatabaseConnectModal: { steps: ["connect", "data", "preview"], reach: ["loadSaved(", 'set("name"', "setEngine(", 'set("host"', 'set("port"', 'set("database"', 'set("user"', 'set("password"', "forgetPassword",
     'set("rememberPassword"', 'set("ssl"', 'set("sslInsecure"', "onClick={test}", "pickTable(t)", "setSql(", "removeQuery(", "onClick={run}", "setSavePromptOpen(true)", "onClick: useResults"],
     seen: ["Read-only guard, not a security boundary", "Trust a self-signed / unverified certificate (insecure", "never in the project file"] },
-  GenerateAtlasModal: { steps: ["pages", "items"], reach: ["switchMode(", "setCentreMaps(", "setIncludeStripLog(", "setLithoPatterns(", "setCustomSel(", "setAssaySymbols(", "setSelectedIds(new Set(items.map(itemKey)))",
-    "setSelectedIds(new Set())", "setHoleFilter(", "toggle(key)", "onClick: generate"], seen: ["To put a section's drawing on a page"] },
+  GenerateAtlasModal: { steps: ["atlas"], reach: ["withMode(s, m)", "={setCentreMaps}", "={setIncludeStripLog}", "={setLithoPatterns}", "={setPrintId}", 'addTrack(s, "custom", id)', 'removeTrack(s, "custom", id)', 'addTrack(s, "assay", id)', 'removeTrack(s, "assay", id)',
+    "toggleAll(s, listed)", "setHoleFilter(", "toggleTick(s, id)", "onClick: generate"], seen: ["To put a section's drawing on a page"] },
 };
 
 for (const [f, d] of Object.entries(D)) {

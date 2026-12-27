@@ -7,15 +7,15 @@ import { readFileSync } from "node:fs";
 const s = readFileSync(new URL("../src/components/GenerateAtlasModal.jsx", import.meta.url), "utf8");
 
 test("the hole list draws only the rows in view, at a fixed row height", () => {
-  assert.match(s, /useVirtualRows\(items\.length, ITEM_ROW_H, \{ containerHeight: 180 \}\)/);
-  assert.match(s, /items\.slice\(startIndex, endIndex\)\.map\(/);
-  assert.match(s, /height: ITEM_ROW_H, boxSizing: "border-box"/);
+  assert.match(s, /useVirtualRows\(Math\.ceil\(items\.length \/ across\), ITEM_ROW_H, \{ containerHeight: 340 \}\)/);
+  assert.match(s, /Array\.from\(\{ length: Math\.max\(0, endIndex - startIndex\) \}, \(_, i\) => startIndex \+ i\)\.map\(/); // up to three to a row (#5779)
+  assert.match(s, /style=\{\{ height: ITEM_ROW_H \}\}/);
   assert.match(s, /<div ref=\{scrollRef\} onScroll=\{onScroll\}/);
   assert.doesNotMatch(s, /\{items\.map\(\(it\) => \{/, "no longer every row");
 });
 
 test("after a run Generate waits for a new selection, and Close sits by the result", () => {
-  assert.match(s, /setRanOn\(selectedIds\); \/\/ #3180\r?\n\s*setResult\(\{ ok: !failed\.length( && !noLog)?, text: tr\("Generated \{n\} page\(s\)\."/);
-  assert.match(s, /onClick: generate, disabled: busy \|\| !selectedCount \|\| ranOn === selectedIds/); // the steps' primary (#4073)
-  assert.match(s, /\{ranOn && <button onClick=\{onClose\}/);
+  assert.match(s, /setRanOn\(choice\); \/\/ #3180\r?\n\s*setResult\(\{ of: choice, ok: !failed\.length( && !noLog)?, text: tr\("Generated \{n\} page\(s\)\."/);
+  assert.match(s, /onClick: generate, disabled: busy \|\| !count \|\| ran /); // the window's gold button
+  assert.match(s, /cancelLabel=\{ran \? tr\("Close"\) : null\}/); // #5779 — Cancel reads Close, beside it
 });

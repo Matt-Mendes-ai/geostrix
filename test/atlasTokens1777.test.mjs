@@ -24,7 +24,8 @@ test("the dialog sees the tokens in either form, per mode", () => {
 
 test("wired: the text sidebar lists the atlas tokens, the dialog shows single braces", () => {
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /tr\("On atlas pages also: \{list\}", \{ list: \[\.\.\.new Set\(\[\.\.\.HOLE_TOKENS, \.\.\.SECTION_TOKENS\]\)\]/);
+  assert.match(m, /<TextCard /);
+  assert.match(readFileSync(new URL("../src/components/layoutPanelParts.jsx", import.meta.url), "utf8"), /<optgroup label=\{tr\("On atlas pages"\)\}>\{\[\.\.\.new Set\(\[\.\.\.HOLE_TOKENS, \.\.\.SECTION_TOKENS\]\)\]\.map\(/); // #5779 — under the three dots
   const g = readFileSync(new URL("../src/components/GenerateAtlasModal.jsx", import.meta.url), "utf8");
   assert.match(g, /v2: tokens\.map\(\(t\) => `\{\$\{t\}\}`\)\.join\(", "\)/);
   assert.match(g, /hasAtlasTokens\(el\.text, mode === "hole" \? HOLE_TOKENS : SECTION_TOKENS\)/);

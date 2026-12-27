@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { generateAtlasPages, holeIdHeading, HOLE_HEADING } from "../src/lib/atlas.js";
+import { atlasNotes } from "../src/lib/atlasChoice.js";
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const page = { w: 1123, h: 794 };
@@ -42,11 +43,12 @@ test("a full template is left as it was and the page says it had no room", async
   assert.ok(r.every((p) => p.noHeading === true && p.elements.length === 1));
 });
 
-test("the dialog: a tick for holes in the Content step replaces the orange line, which stays for sections", () => {
+test("the dialog: a switch for holes replaces the orange line, which stays for sections", () => {
   const m = read("src/components/GenerateAtlasModal.jsx");
   assert.match(m, /const holeHeading = mode === "hole" && !hasPlaceholders && printId;/);
-  assert.match(m, /\{mode === "hole" && !hasPlaceholders && \(\n\s+<label[^\n]*\n\s+<input type="checkbox" checked=\{printId\}[^\n]*tr\("Print the hole id"\)/);
-  assert.match(m, /\{mode === "section" && !hasPlaceholders && \(/);
+  assert.match(m, /\{!hasPlaceholders && <SwitchLine label=\{tr\("Hole id printed"\)\} checked=\{printId\} onChange=\{setPrintId\} \/>\}/);
+  assert.ok(atlasNotes({ mode: "section" }, { ids: ["s"], hasTokens: false }).some((n) => n.key === "noToken"));
+  assert.ok(!atlasNotes({ mode: "hole", tracks: { assay: [], custom: [] } }, { ids: ["a"], hasTokens: false }).some((n) => n.key === "noToken"));
   assert.equal((m.match(/holeHeading \}\);/g) || []).length, 2); // both generateAtlasPages calls
   assert.equal(m.includes("and its strip log image"), false);
   assert.match(m, /tr\("\{n\} page\(s\) had no room for the hole id\.", \{ n: noHeadPages \}\)/);

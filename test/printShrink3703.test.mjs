@@ -41,7 +41,7 @@ test("the page on screen: wholly outside only when the element and all its text 
 test("the print root contains every page's clip box and leaves out what is wholly outside the sheet", () => {
   const l = read("../src/modules/LayoutModule.jsx");
   assert.match(l, /<div className="ge-print-clip" style=\{\{ position: "absolute", inset: 0, overflow: "hidden", contain: "strict" \}\}>/);
-  assert.match(l, /\{withLiveScaleBars\(pg\.elements\)\.filter\(\(el\) => !whollyOffSheet\(el, pagePx\(f\)\)\)\.map\(/);
+  assert.match(l, /const sheetElements = \(pg, size, page\) => \{[^\n]*return withLiveScaleBars\(pg\.elements\)\.filter\(\(el\) => !whollyOffSheet\(el, size\)\)\.map\(/);
 });
 
 test("the warnings say plainly what is left out, in every language", () => {

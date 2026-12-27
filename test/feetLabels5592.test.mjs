@@ -99,7 +99,7 @@ test("Layout and the evidence overlay: every map distance goes through the proje
   const layout = read("modules/LayoutModule.jsx");
   for (const s of ["Grid spacing is {gridMeters} m on the ground, following that viewport.", "Grid: {crs}, {step} m", "Grid: {step} m", "{w} × {h} m", "{typed} m is too close to read at this scale: drawn every {step} m."])
     assert.ok(layout.includes(`acrossFilled(tr("${s}")`), s);
-  assert.ok(/<NumberInput min=\{1\} value=\{gridMeters\}[^\n]*\n\s*<span[^>]*>\{mapUnit\(\)\}<\/span>/.test(layout), "the unit beside the grid box");
+  assert.ok(/<NumBox unit=\{mapUnit\(\)\} min=\{1\} aria-label=\{tr\("Spacing"\)\} value=\{gridMeters\}/.test(layout), "the unit beside the grid box");
   const overlay = read("components/EvidenceOverlayPane.jsx");
   for (const s of ["Grid: {nx} × {ny} cells of {dx} × {dy} m{src}.", "The {c} m cell exceeds the grid's cell limit here: coarsened to {d} m. A smaller area keeps it.",
     "Starts at twice the smaller typical spacing: {s} m between the drill sites, {h} m between the holes where they are (the nearest other hole, in 3D).",
