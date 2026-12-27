@@ -152,13 +152,13 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
     await new Promise((r) => setTimeout(r, 0));
     try {
       const text = await file.text();
-      { const no = zongeRefusal(text, file.name, "tem"); if (no) { setMsg({ info: false, text: no }); setBusy(false); return; } } // TASKS.csv #4076 — a Zonge file for another pane, a raw / .chn / .mde / .zdb: named
-      { const no = unreadableFormatAdvice(file.name); if (no) { setMsg({ info: false, text: no }); setBusy(false); return; } } // TASKS.csv #4081 — a loop-only .tx: named
+      { const no = zongeRefusal(text, file.name, "tem"); if (no) { setMsg({ info: false, text: no }); return; } } // TASKS.csv #4076 — a Zonge file for another pane, a raw / .chn / .mde / .zdb: named
+      { const no = unreadableFormatAdvice(file.name); if (no) { setMsg({ info: false, text: no }); return; } } // TASKS.csv #4081 — a loop-only .tx: named
       const d = readTemText(text, file.name);
       if (d.localGrid && project?.crsSet === false && project?.localGrid) d.placed = "project"; // #4058 — a local-grid project takes a local-grid file as it is
       // positions into the project CRS: a Workbench file's own EPSG; a Geosoft .xyz or CSV's X / Y are taken as the project's
       const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: d.epsg, fileName: file.name }); // #4966 — never the placeholder
-      if (!crs) return; // #5436 taken down
+      if (!crs) { setMsg(null); return; } // #5436 taken down
       const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
       const onto = await xyOntoGrid(project, d.x, d.y, d.epsg); // #5304
@@ -179,7 +179,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       ].filter(Boolean);
       setMsg(more.length ? { info: true, text: more.join(" ") } : null);
     } catch (err) { setMsg(describeError(runFailure(tr("Couldn't read {f}.", { f: file.name }), err))); }
-    setBusy(false);
+    finally { setBusy(false); } // #5916 — on every way out: Open stayed off, the message on "Reading …"
   };
 
   // tau at every station: a point survey '<file> · tau' (TEM: decay constant, ms) and its grid, inverse distance with the line spacing's blanking

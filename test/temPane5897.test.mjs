@@ -1,5 +1,5 @@
 // The TEM line data pane over the real store, with made-up stations. TASKS.csv #5897: its File card while the gate times are typed; #5898: what was done with
-// the stations on a mine grid; #5915: a press on the lit tab.
+// the stations on a mine grid; #5915: a press on the lit tab; #5916: a CRS question taken down.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { temPane, wait, words } from "./helpers/temPane.mjs";
@@ -39,4 +39,15 @@ test("#5915 a press on the tab already lit opens its card again", async () => {
   assert.deepEqual([p.open("data"), p.open("decays")], [true, false]);
   p.button("Decays").props.onClick(); await wait();
   assert.deepEqual([p.open("data"), p.open("decays")], [false, true]);
+});
+
+test("#5916 when the CRS question is taken down the pane can open a file again", async () => {
+  const p = await temPane({ project: { epsg: 3156, crsSet: null }, projectIsEmpty: true });
+  const host = globalThis.__geostrixConfirm.host;
+  let asked = 0;
+  globalThis.__geostrixConfirm.host = (r) => { asked++; r.resolve(null); };
+  try { await p.choose("utm.xyz", mapUtm()); } finally { globalThis.__geostrixConfirm.host = host; }
+  assert.equal(asked, 1);
+  assert.doesNotMatch(p.said(), /Reading/);
+  assert.equal(p.v.root.findAll((n) => n.type === "button" && /Open TEM line data/.test(words(n)))[0].props.disabled, false);
 });
