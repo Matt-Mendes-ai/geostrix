@@ -15,7 +15,7 @@ test("#5388 too few samples is said as samples, too few elements as elements", (
 test("#5388 the panel's button and hint use it, in every language", () => {
   const m = fs.readFileSync(new URL("../src/components/DomainsPanel.jsx", import.meta.url), "utf8");
   assert.match(m, /const tooFew = domainsShort\(symbols\.length, subset\.length\);/);
-  assert.match(m, /disabled: busy \|\| !!tooFew \}, hint: tooFew === "samples" \? tr\("Needs \{n\} samples\.", \{ n: MIN_SAMPLES \}\) : tooFew \? tr\("Choose at least two elements\."\)/);
+  assert.match(m, /const short = tooFew === "samples" \? tr\("Needs \{n\} samples\.", \{ n: MIN_SAMPLES \}\) : tooFew \? tr\("Choose at least two elements\."\) : "";[\s\S]*disabled: busy \|\| !!tooFew \}[\s\S]*hint: result \? why : short/);
   for (const l of ["es", "fr", "pt", "ar"]) {
     const d = JSON.parse(fs.readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     assert.ok(d["Needs {n} samples."], l);

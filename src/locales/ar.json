@@ -15286,7 +15286,6 @@
   "Elements (at least three)": "العناصر (ثلاثة على الأقل)",
   "Elements ({n} of {m})": "العناصر ({n} من {m})",
   "Find domains": "إيجاد النطاقات",
-  "Find domains first.": "أوجد النطاقات أولًا.",
   "{n} of {k} domains: too few different compositions.": "{n} من {k} نطاقات: التراكيب المختلفة قليلة جدًا.",
   "Samples changed. Run again.": "تغيّرت العينات. أعد التشغيل.",
   "Next: anomaly": "التالي: الشذوذ",
@@ -17802,5 +17801,6 @@
   "Most unusual samples come here.": "تظهر هنا أكثر العينات شذوذًا.",
   "With no anomalies, about 2.5 % lie above the line.": "من دون شذوذات يقع نحو 2.5 % فوق الحد.",
   "Scored": "المقيَّمة",
-  "Above the line": "فوق الحد"
+  "Above the line": "فوق الحد",
+  "Enriched": "مُثرى"
 }
