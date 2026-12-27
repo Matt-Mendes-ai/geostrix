@@ -18002,5 +18002,11 @@
   "Plane of {n} logged tops, close to the shape of the drilling.": "مستوى {n} من الأسطح المسجَّلة، قريب من شكل الحفر.",
   "Plane of {name}.": "مستوى {name}.",
   "Plane of {name}, far from planar.": "مستوى {name}، بعيد عن الاستواء.",
-  "Flattening plane of {name}, a closed shell.": "مستوى تسطّح {name}، وهو غلاف مغلق."
+  "Flattening plane of {name}, a closed shell.": "مستوى تسطّح {name}، وهو غلاف مغلق.",
+  "{n} end inside it": "{n} تنتهي داخلها",
+  "{n} above an unlogged gap": "{n} فوق فجوة غير مسجلة",
+  "{n} above a cross-cutting unit, overburden or core loss": "{n} فوق وحدة قاطعة أو غطاء أو فقد في اللب",
+  "{n} above a younger unit": "{n} فوق وحدة أحدث",
+  "Added {n} pick(s) at the logged bases of {unit}; no base in {m} hole(s): {why}.": "أُضيفت {n} نقطة (نقاط) عند القواعد المسجلة لـ {unit}؛ لا قاعدة في {m} ثقب (ثقوب): {why}.",
+  "No base in {m} hole(s): {why}.": "لا قاعدة في {m} ثقب (ثقوب): {why}."
 }

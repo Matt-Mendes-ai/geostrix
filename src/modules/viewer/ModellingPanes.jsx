@@ -10,7 +10,7 @@ import { useMachineMemoryGB, fetchFits } from "../../lib/fetchMemory.js"; // TAS
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { withChangeLog } from "../../lib/explicitLog.js"; // TASKS.csv #878
 import { roleForLithology, isOverturnedValue } from "../../lib/layers.js"; // group roles: #2052
-import { codedRuns, topsForCode, codeInfo, overburdenBases, leftOutLayers, leftOutIn, isLeftOutUnit } from "../../lib/modellingCodes.js"; // TASKS.csv #871; #1684
+import { codedRuns, topsForCode, basesForCode, codeInfo, overburdenBases, leftOutLayers, leftOutIn, isLeftOutUnit } from "../../lib/modellingCodes.js"; // TASKS.csv #871; #1684
 import { pileFromRuns, absentTops, orderFromHoles } from "../../lib/pileTops.js"; // TASKS.csv #2921; orderFromHoles: #2926
 import { holesOrderPlan } from "../../lib/holesOrder.js"; // TASKS.csv #3994 — Sort by the holes
 import { addAllCandidates } from "../../lib/stackAddAll.js"; // TASKS.csv #3999 — Add all
@@ -492,7 +492,7 @@ export default function ModellingPanes(props) {
     const { tops, skipped } = topsForCode(runs, unit, modellingCodes, mcodeDefaultRole);
     // TASKS.csv #2921 — where the unit is missing from a hole that passes from a unit above it into one under it: its top at zero thickness
     const absent = pile.kOf.has(unit) ? absentTops(runs, unit, pile).tops : [];
-    return { tops: tops.map((r) => ({ hole_id: r.hole_id, md: r.from, end: r.to /* #3771 — the base of the same run */, above: r.above?.code ?? null, below: r.code })), skipped, holes, absent, pile };
+    return { tops: tops.map((r) => ({ hole_id: r.hole_id, md: r.from, above: r.above?.code ?? null, below: r.code })), ...basesForCode(runs, unit, modellingCodes, mcodeDefaultRole) /* #5854 — bases, leftOut */, skipped, holes, absent, pile };
   }, [areaRuns, areaPile, modellingCodes, lithoGroups]); // mcodeDefaultRole is rebuilt every render from lithoGroups
   // TASKS.csv #2926 (review #2876, WA iron) — the stack's order against the holes, as the units are added (the run's own check, #2382, came
   // after Run and said 'Reorder the units with the arrows'): each unit's logged values, as runStackModel reads them. Only while the pane is open.

@@ -233,13 +233,20 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
     setSeedNote(tr("Added {n} pick(s) at {code} ({layer}).", { n: r.picks.length, code: eventOpt.code, layer: eventOpt.layerName }) + (r.had ? ` ${tr("{n} hole(s) already had a pick and were left as they were.", { n: r.had })}` : "")
       + (r.noTrace ? ` ${tr("{n} hole(s) are not drawn (no survey or collar).", { n: r.noTrace })}` : ""));
   };
-  // TASKS.csv #3771 — a Lower contact gets its seed too: the base of the same run as the logged top (one pick per hole, as the tops are)
+  // TASKS.csv #3771 — a Lower contact gets its seed too, one pick per hole; #5854: at the bases found on their own (lib/modellingCodes.js
+  // basesForCode), no longer at the end of the logged tops' runs, and the note counts the holes left out and says why
+  const noBase = (() => { // in the note's first sentence: the panel shows that one, the rest is its tooltip
+    const k = seedInfo?.leftOut; if (!k) return null;
+    const why = [k.holeEnd ? tr("{n} end inside it", { n: k.holeEnd }) : null, k.gap ? tr("{n} above an unlogged gap", { n: k.gap }) : null,
+      k.belowRole ? tr("{n} above a cross-cutting unit, overburden or core loss", { n: k.belowRole }) : null, k.younger ? tr("{n} above a younger unit", { n: k.younger }) : null].filter(Boolean);
+    return why.length ? { m: k.holeEnd + k.gap + k.belowRole + k.younger, why: why.join("; ") } : null;
+  })();
   const seedBases = () => {
     if (!def || !seedInfo) return;
     const stamp = Date.now();
-    const r = seedPicksFromTops(def.picks, seedInfo.tops.filter((t) => Number.isFinite(t.end)).map((t) => ({ ...t, md: t.end })), (hole, md) => { const t = sc.traces.current.find((tc) => tc.hole_id === hole); return t ? findOnTraceWorld(t, md) : null; }, (i) => `pk_${stamp}_${i}`);
+    const r = seedPicksFromTops(def.picks, seedInfo.bases, (hole, md) => { const t = sc.traces.current.find((tc) => tc.hole_id === hole); return t ? findOnTraceWorld(t, md) : null; }, (i) => `pk_${stamp}_${i}`);
     if (r.picks.length) update({ picks: [...(def.picks || []), ...r.picks] });
-    setSeedNote(tr("Added {n} pick(s) at the logged bases of {unit}.", { n: r.picks.length, unit: seedUnit }) + (r.had ? ` ${tr("{n} hole(s) already had a pick and were left as they were.", { n: r.had })}` : "") + (r.noTrace ? ` ${tr("{n} hole(s) are not drawn (no survey or collar).", { n: r.noTrace })}` : ""));
+    setSeedNote((noBase ? tr("Added {n} pick(s) at the logged bases of {unit}; no base in {m} hole(s): {why}.", { n: r.picks.length, unit: seedUnit, ...noBase }) : tr("Added {n} pick(s) at the logged bases of {unit}.", { n: r.picks.length, unit: seedUnit })) + (r.had ? ` ${tr("{n} hole(s) already had a pick and were left as they were.", { n: r.had })}` : "") + (r.noTrace ? ` ${tr("{n} hole(s) are not drawn (no survey or collar).", { n: r.noTrace })}` : ""));
   };
   const seedTops = () => {
     if (!def || !seedInfo) return;
@@ -1116,7 +1123,8 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             {tr("{a} of {b} holes logging {unit} have a pick.", { a: seedInfo.holes.filter((h) => pickedHoles.has(h)).length, b: seedInfo.holes.length, unit: seedUnit })}{" "}
             {seedInfo.base && seedInfo.tops.some((t) => !pickedHoles.has(t.hole_id)) && <button onClick={seedTops} title={tr("One pick per hole where {unit} ends on a logged unit. Check them; move or delete outliers.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Add the logged base of {unit}", { unit: seedUnit })}</button>}{/* #1684 */}
             {!seedInfo.base && contactOf(def) !== "lower" && seedInfo.tops.some((t) => !pickedHoles.has(t.hole_id)) && <button onClick={seedTops} title={tr("One pick per hole where {unit} starts below a younger unit. Check them.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Add the logged tops of {unit}", { unit: seedUnit })}</button>}
-            {!seedInfo.base && contactOf(def) === "lower" && seedInfo.tops.some((t) => Number.isFinite(t.end) && !pickedHoles.has(t.hole_id)) && <button onClick={seedBases} title={tr("One pick per hole where {unit} ends. Check them.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Add the logged bases of {unit}", { unit: seedUnit })}</button>}{/* #3771 */}
+            {!seedInfo.base && contactOf(def) === "lower" && seedInfo.bases.some((t) => !pickedHoles.has(t.hole_id)) && <button onClick={seedBases} title={tr("One pick per hole where {unit} ends. Check them.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px" }}>{tr("Add the logged bases of {unit}", { unit: seedUnit })}</button>}{/* #3771 */}
+            {!seedInfo.base && contactOf(def) === "lower" && !seedInfo.bases.length && noBase && tr("No base in {m} hole(s): {why}.", noBase)}{/* #5854 — why there is no button */}
             {!seedInfo.base && contactOf(def) !== "lower" && absentNew.length > 0 && <button onClick={seedAbsent} title={tr("Holes going straight from the unit above {unit} to one below: {unit} is absent there.", { unit: seedUnit })} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginBottom: 0, padding: "2px 6px", marginLeft: 4 }}>{tr("Add {n} zero-thickness pick(s) where {unit} is missing", { n: absentNew.length, unit: seedUnit })}</button>}{/* #2921 */}
           </div>
         )}

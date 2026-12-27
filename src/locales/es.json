@@ -18002,5 +18002,11 @@
   "Plane of {n} logged tops, close to the shape of the drilling.": "Plano de {n} techos registrados, cercano a la forma de la perforación.",
   "Plane of {name}.": "Plano de {name}.",
   "Plane of {name}, far from planar.": "Plano de {name}, lejos de ser un plano.",
-  "Flattening plane of {name}, a closed shell.": "Plano de aplanamiento de {name}, una envolvente cerrada."
+  "Flattening plane of {name}, a closed shell.": "Plano de aplanamiento de {name}, una envolvente cerrada.",
+  "{n} end inside it": "{n} terminan dentro de ella",
+  "{n} above an unlogged gap": "{n} sobre un tramo sin registro",
+  "{n} above a cross-cutting unit, overburden or core loss": "{n} sobre una unidad transversal, sobrecarga o pérdida de testigo",
+  "{n} above a younger unit": "{n} sobre una unidad más joven",
+  "Added {n} pick(s) at the logged bases of {unit}; no base in {m} hole(s): {why}.": "Se agregaron {n} punto(s) en las bases registradas de {unit}; sin base en {m} sondaje(s): {why}.",
+  "No base in {m} hole(s): {why}.": "Sin base en {m} sondaje(s): {why}."
 }
