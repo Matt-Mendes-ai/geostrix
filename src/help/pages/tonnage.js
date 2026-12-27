@@ -66,15 +66,15 @@ export default [
     cautions: ["Not a resource figure; every factor is yours."],
     keys: ["Block models, with the name each has in the formula", "Formula"],
     strip: ["Fine-tune…: Block calculator…", "Formula: Zn + 0.8 * Pb", "Calculate, then the unit"],
-    summary: "Makes a new block model from a formula over models on the same blocks, such as a zinc equivalent, in one window. A block missing an input is left out, not zeroed.",
+    summary: "Makes a block model from a formula over models on the same blocks, such as a zinc equivalent. A block missing an input is left out, not zeroed.",
     more: "The result is added as an ordinary block model, a snapshot that does not change when its inputs do. A partial block stays partial; where the inputs' filled shares differ, the smallest is used. It is not a resource or reserve figure: its output is for colouring, filtering and comparing.",
     notFor: [
       "It estimates nothing: it combines models already on identical blocks.",
     ],
     fields: [
-      { name: "Block models, with the name each has in the formula", gist: "pick one, then the rest of its set", what: "The models the formula reads; the first one sets the blocks.", more: "Each model has a name in the formula: letters, digits and _, starting with a letter." },
+      { name: "Block models, with the name each has in the formula", gist: "one, then its set", what: "The models the formula reads; the first one sets the blocks.", more: "Each model has a name in the formula: letters, digits and _, starting with a letter." },
       { name: "Formula", gist: "names, numbers and + - * /", what: "Names, numbers, + - * / ^ ( ), for example Zn + 0.8 * Pb with your own factor.", more: "Comparisons are < <= > >= = !=; and / or / not; if(condition, if true, if false); functions min, max, abs, sqrt, log, log10, exp, round, floor, ceil. Put your factors in the new model's name, so the figure is traceable." },
-      { name: "Name / Unit", gist: "the unit is required", what: "Under the figures, after Calculate: the name is the formula until you type another; the unit is not guessed." },
+      { name: "Name / Unit", gist: "unit required", what: "Under the figures, after Calculate: the name is the formula until you type another; the unit is not guessed." },
       { name: "Calculate / Add block model", what: "Calculate shows the blocks calculated, the mean and range, and the blocks left out; Add block model keeps it.", choose: "Check them against what you expect before adding." },
       { name: "Colour as …", what: "Gives the new model the first input's ramp and range, to compare by eye." },
       { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "See Export: what goes where." },
