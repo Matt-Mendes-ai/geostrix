@@ -126,6 +126,7 @@ import { geochemFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #1017
 import { stampLines, withStamp } from "../lib/provenance.js"; // TASKS.csv #1212
 import { version as APP_VERSION } from "../../package.json"; // TASKS.csv #1212
 import { useTabNotices } from "../lib/useTabNotices.js"; // TASKS.csv #1203
+import { useNewestInView } from "../lib/newestInView.js"; // TASKS.csv #5873
 import SampleGridPanel from "../components/SampleGridPanel.jsx"; // TASKS.csv #1622
 import { methodColumnFor, methodsIn, partialDigestionFor, partialMajorsFor, digestionUnknownFor, DIGESTION_ANSWERS } from "../lib/digestion.js"; // TASKS.csv #1518; the question and the majors: #4200
 import { colourFields, fieldColouring, AXIS_SCALES } from "../lib/geochemXYColour.js"; // TASKS.csv #3585
@@ -294,6 +295,7 @@ export default function GeochemModule() {
   const [qaqcOpen, setQaqcOpen] = useState(false);
   const [sqlOpen, setSqlOpen] = useState(false);
   const [notices, setNotices] = useTabNotices(useStore().activeTabId); // #1203
+  const noticeBox = useNewestInView(notices); // #5873
   const [dragOver, setDragOver] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const fileRef = useRef(null);
@@ -1762,7 +1764,7 @@ export default function GeochemModule() {
           {notices.length > 0 && (
             // TASKS.csv #729 — #390's severity and #384's contrast here too: a failure gets an icon and the danger
             // colour, the rest the caption grey (4.98:1, was #7b8794 at 3.66:1); the newest message is bold.
-            <div style={{ marginTop: 16, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: 160, overflowY: "auto" }}>
+            <div ref={noticeBox} data-notice-box="" style={{ marginTop: 16, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: 160, overflowY: "auto" }}>
               {notices.filter((n, i, a) => i === 0 || noticeText(n) !== noticeText(a[i - 1])).slice(-6).map((n, i, shown) => { /* #1223 — one repeated message, once */
                 const last = i === shown.length - 1 ? { fontWeight: 600 } : null;
                 return noticeLevel(n) === "error"
