@@ -37,13 +37,19 @@ export function fmtNum(n, options) {
   return v.toLocaleString(NUMBER_LOCALES[current], options);
 }
 
+let numbers = null; // TASKS.csv #5857 — lib/ltrNumbers.js, once a right-to-left language was chosen
+async function numbersLtr() {
+  try { if (RTL.has(current)) numbers ??= await import("./ltrNumbers.js"); numbers?.watchNumbers(RTL.has(current)); } catch { /* the numbers stay as the browser orders them */ }
+}
+
 // Before the first render: load the dictionary of the saved (or system) language. Never throws: English on any failure.
 export async function initLanguage(code = savedLanguage()) {
   current = loaders[code] ? code : "en";
   if (typeof document !== "undefined") document.documentElement.dir = RTL.has(current) ? "rtl" : "ltr";
-  if (current === "en") { if (typeof document !== "undefined") document.documentElement.lang = "en"; dict = null; return current; }
+  if (current === "en") { if (typeof document !== "undefined") document.documentElement.lang = "en"; dict = null; await numbersLtr(); return current; }
   try { dict = (await loaders[current]()).default; } catch { dict = null; current = "en"; }
   if (typeof document !== "undefined") { document.documentElement.lang = current === "pt" ? "pt-BR" : current; document.documentElement.dir = RTL.has(current) ? "rtl" : "ltr"; }
+  await numbersLtr();
   return current;
 }
 

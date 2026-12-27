@@ -4,6 +4,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { cautionSummary, levelOfStyle } from "../lib/cautionFold.js";
 import { t as tr } from "../lib/i18n.js";
+import { noMarks } from "../lib/pageText.js"; // TASKS.csv #5857
 
 export default function CautionFold({ children, style }) {
   const box = useRef(null);
@@ -13,7 +14,7 @@ export default function CautionFold({ children, style }) {
     if (!el) return;
     const items = [...el.children].map((c) => {
       const own = c.getAttribute("style") || "", inner = [...c.querySelectorAll("[style]")].slice(0, 4).map((x) => x.getAttribute("style") || "").join(" ");
-      return { text: c.textContent, level: Math.max(levelOfStyle(own, c.getAttribute("role") || ""), levelOfStyle(inner, "")) };
+      return { text: noMarks(c.textContent), level: Math.max(levelOfStyle(own, c.getAttribute("role") || ""), levelOfStyle(inner, "")) };
     });
     const s = cautionSummary(items);
     setSum((p) => (p.kind === s.kind && p.n === s.n && p.worst === s.worst ? p : s));
