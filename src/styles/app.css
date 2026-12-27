@@ -278,6 +278,16 @@ input, select { font-family: inherit; }
 .ge-geo-empty { display: contents; }
 .ge-main:has(> .ge-geo-results > *) { align-items: stretch !important; justify-content: flex-start !important; overflow: auto; padding-top: 12px; }
 .ge-main:has(> .ge-geo-results > *) > .ge-geo-empty { display: none; }
+/* TASKS.csv #5779 (group 14) — "Plots | 3D view" over the main area (components/InResultArea.jsx). On 3D view the results stay mounted, hidden, and the area shrinks to the strip that holds the switch, over the live scene */
+.ge-view { flex: 1 0 auto; display: flex; flex-direction: column; gap: 9px; }
+.ge-view-bar { flex-shrink: 0; min-height: 32px; }
+.ge-view-bar.cp-bar > b { flex: 0 1 auto; }
+.ge-view-plots { flex: 1 0 auto; display: flex; flex-direction: column; }
+.ge-view-plots > .cp-main { flex: 1 0 auto; }
+.ge-geo-results:not([data-scene]) .ge-view-switch, .ge-geo-results[data-scene][data-view="3d"] .ge-view-plots { display: none; }
+.ge-main.ge-main--strip { position: absolute; z-index: 4; top: 0; inset-inline-end: 0; height: 48px; padding-top: 8px; overflow: hidden; background: var(--color-bg-subtle); }
+.ge-body:has(> .ge-body > .ge-main--strip) { position: relative; }
+.ge-body:has(> .ge-body > .ge-main--strip) > :first-child { box-sizing: border-box; padding-top: 48px; }
 .ge-toolbar.ge-toolbar-snug { gap: 2px; padding: 0 6px; }
 .ge-toolbar-snug .ge-tool-btn { padding: 0 8px; gap: 5px; }
 .ge-toolbar-snug .ge-tool-sep { margin: 0 3px; }
