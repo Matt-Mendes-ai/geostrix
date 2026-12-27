@@ -41,3 +41,14 @@ test("the buttons and the three dots together are every placeholder the page fil
   const written = ["plannotes", "sectionfacts", "sectionlook", "sectionnotes", "sheetdate"]; // the sheet frames write these themselves (#5705)
   assert.deepEqual([...TEXT_FILLS, ...MORE_FILLS].sort(), filled.filter((k) => !written.includes(k)).sort());
 });
+
+test("#5779 the icons that came with Layout's panel are not loaded at startup, and none of them is a startup icon", () => {
+  const rule = new RegExp(readFileSync("vite.config.js", "utf8").match(/if \(\/(lucide-react.*?)\/\.test\(id\)\) return "layout-icons"/)[1]);
+  const late = (n) => rule.test("node_modules/lucide-react/dist/esm/icons/" + n.replace(/(?!^)[A-Z]/g, (c) => "-" + c).toLowerCase() + ".js");
+  const startup = new Set([...readFileSync("src/components/icons.js", "utf8").matchAll(/\bL\.(\w+)/g)].map((m) => m[1]));
+  const direct = (f) => [...readFileSync(f, "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*["']lucide-react["']/g)].flatMap((m) => m[1].split(",").map((x) => x.trim().split(/\s+as\s+/)[0]).filter(Boolean));
+  const panel = direct("src/components/layoutPanelParts.jsx");
+  assert.ok(panel.length > 8);
+  assert.deepEqual(panel.filter((n) => !startup.has(n) && !late(n)), [], "add it to vite.config.js");
+  assert.deepEqual([...startup].filter(late), [], "a startup icon on the list brings the whole file into startup");
+});
