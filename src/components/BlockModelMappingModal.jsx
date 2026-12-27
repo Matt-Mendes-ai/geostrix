@@ -69,8 +69,8 @@ export default function BlockModelMappingModal({ fileName, headers, rows, numeri
         </div>
         <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
-            <div style={head}>{tr("Preview")}</div>
-            <div data-bm-preview="" tabIndex={0} role="region" aria-label={tr("Preview")} style={{ overflowX: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}>
+            <div id="bm-preview" style={head}>{tr("Preview")}</div>
+            <div data-bm-preview="" tabIndex={0} role="region" aria-labelledby="bm-preview" style={{ overflowX: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}>
               <table dir="ltr" style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-sm)" }}>
                 <thead><tr>{headers.map((h) => { const role = roleOf(h), attr = !role && attrs.has(h); return <th key={h} style={{ ...cell, borderTop: "none", verticalAlign: "top", fontWeight: 600, background: role || attr ? "var(--color-warn-bg)" : "var(--color-bg-subtle)", color: role || attr ? "var(--color-text)" : "var(--color-text-muted)" }}>{h}<div dir="auto" style={{ fontWeight: 400, fontSize: "var(--font-size-xs)", whiteSpace: "normal", maxWidth: 78, lineHeight: 1.25, color: attr ? "var(--color-success-fg)" : "var(--color-accent-dark)" }}>{role || (attr ? tr("Attribute") : "")}</div></th>; })}</tr></thead>
                 <tbody>{rows.slice(0, 5).map((r, i) => <tr key={i}>{headers.map((h) => <td key={h} style={roleOf(h) || attrs.has(h) ? { ...cell, background: "var(--color-warn-bg)" } : cell}>{r[h] == null ? "" : String(r[h])}</td>)}</tr>)}</tbody>
