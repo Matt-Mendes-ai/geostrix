@@ -681,6 +681,7 @@ button.sp-group { cursor: pointer; }
 .sp-two > span, .sp-two > small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: match-parent; }
 .sp-two > small { font-size: var(--font-size-xs); font-weight: 400; color: var(--color-text-muted); }
 .sp-row--open .sp-two > small { white-space: normal; }
+[data-evidence-card] .sp-two > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } /* TASKS.csv #5779: in a narrow sidebar two rows both read "Samples…" */
 .sp-two bdi { display: inline-block; }
 .sp-card .tl-field { flex-wrap: nowrap; }
 .sp-stack { display: flex; flex-direction: column; gap: 9px; padding-top: 2px; }
