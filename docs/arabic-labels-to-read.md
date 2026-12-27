@@ -52,3 +52,19 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `OK. Fetched in the next step, once the place is known.` | حسنًا. تُجلب في الخطوة التالية بعد معرفة الموقع. | step 1, after the button |
 | `No terrain? GeoStrix can fetch it.` | لا توجد تضاريس؟ يستطيع GeoStrix جلبها. | the ? card |
 | `GeoStrix will fetch the terrain once your drill holes say where the project is.` | سيجلب GeoStrix التضاريس عندما تحدد ثقوب الحفر موقع المشروع. | step 2, before the drill holes are in |
+
+## StrixViewer and 3D Modelling windows (TASKS.csv #5779, group 16)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `Keep the quotes where a name has them.` | أبقِ علامتي الاقتباس حيث يحملهما الاسم. | SQL workspace, over the tables |
+| `The data as it was when this window opened.` | البيانات كما كانت عند فتح هذه النافذة. | SQL workspace, over the tables |
+| `Change…` | تغيير… | Connect to database, beside the connection |
+| `Stays open for the rest of this session.` | يبقى مفتوحًا حتى نهاية هذه الجلسة. | Connect to database, the connection's tooltip |
+| `Click a table to import all of it. Over {n} rows, it asks first.` | انقر جدولًا لاستيراده كاملًا. فوق {n} صف يسأل أولًا. | Connect to database, over the tables |
+| `The first 20 are shown.` | تظهر أول 20. | Connect to database, under a query's rows |
+| `Fine-tune… (sweep step, block model)` | الضبط الدقيق… (خطوة المسح، نموذج الكتل) | Surface query, the fold |
+| `Fine-tune… (sweep step)` | الضبط الدقيق… (خطوة المسح) | Surface query, the fold without block models |
+| `Fine-tune… (block model)` | الضبط الدقيق… (نموذج الكتل) | Surface query, the fold for a point |
+| `Open edges` | حواف مفتوحة | Surface query and Solid tools, a figure |
+| `Elevation {a} to {b} m` | الارتفاع من {a} إلى {b} م | Georeference a section, under the figures |
