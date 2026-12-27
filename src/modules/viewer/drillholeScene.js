@@ -223,7 +223,7 @@ export function keptOrigin(prev, mean, tol = ORIGIN_KEEP_M) {
 }
 
 export async function buildDrillholeScene(ctx) { // async: #3648 (slices only when ctx.slice)
-  const { applyCategoryVisibility, applyHoleVisibilityRef, applyLegendOverrideColors, autoFitInitial, baseColorForBuild, bgColorRef, boundaries, buildAssaySpheresRef, buildDefer, buildGeophysPtsRef, buildSurfaceSamplesRef, collarMaterialRef, collarSize /* #2823 */, collars, customLayers, desurveyMethod, effectiveLabel, fitBox, hasAutoFitRef, holeLabelAnchorsRef, holeLabelModeRef, isRowVisibleForBuild, lastHoleTraceCountRef, lastTracesRef, layerGroupsRef, layers, layerStyles, mapLayers, numericLayerColor, numericRange, numericSymbology, omfObjects, originRef, placedSurfaceSamples, pointBuildersStale, rasters, rebuildSeq, requestRebuild /* #3990 */, setDataLoaded, setNotices, setTracesSeq, surfaceStructures, survey, syncImplicitOrigin, terrain, tracesRef, voxelModels } = ctx;
+  const { applyCategoryVisibility, applyHoleVisibilityRef, applyLegendOverrideColors, autoFitInitial, baseColorForBuild, bgColorRef, boundaries, buildAssaySpheresRef, buildDefer, buildGeophysPtsRef, buildSurfaceSamplesRef, collarMaterialRef, collarSize /* #2823 */, collars, customLayers, desurveyMethod, effectiveLabel, fitBox, hasAutoFitRef, holeLabelAnchorsRef, holeLabelModeRef, isRowVisibleForBuild, lastHoleTraceCountRef, lastTracesRef, layerGroupsRef, noAnchorRef, layers, layerStyles, mapLayers, numericLayerColor, numericRange, numericSymbology, omfObjects, originRef, placedSurfaceSamples, pointBuildersStale, rasters, rebuildSeq, requestRebuild /* #3990 */, setDataLoaded, setNotices, setTracesSeq, surfaceStructures, survey, syncImplicitOrigin, terrain, tracesRef, voxelModels } = ctx;
   const groups = layerGroupsRef.current;
   if (!groups.litho || buildDefer.skip() || buildDefer.held?.()) return; // #1500 — a restore just scheduled its state: build once, next render; held: #3544 — the import queue builds once, at its end
   // TASKS.csv #131 — c.material?.map?.dispose?.() added alongside the existing geometry/material
@@ -319,6 +319,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
       return [arrMin(bbs.map((b) => b[0])), arrMin(bbs.map((b) => b[1])), arrMax(bbs.map((b) => b[2])), arrMax(bbs.map((b) => b[3]))];
     })();
     const anchorBbox = terrain?.bbox || rasters?.[0]?.bbox || boundaryBbox || omfBbox || geophysPtsBbox || surfaceSamplesBbox || mapLayersBbox || null;
+    noAnchorRef.current = !collars.length && !anchorBbox; // #5928 — the generated and imported solids give the origin then (ViewerModule)
     if (anchorBbox) {
       const [bxmin, bymin, bxmax, bymax] = anchorBbox;
       const ox = (bxmin + bxmax) / 2, oy = (bymin + bymax) / 2;
@@ -375,7 +376,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     oy: collars.reduce((s, c) => s + c.y, 0) / collars.length,
     oz: collars.reduce((s, c) => s + c.z, 0) / collars.length,
   });
-  originRef.current = { x: ox, y: oy, z: oz };
+  originRef.current = { x: ox, y: oy, z: oz }; noAnchorRef.current = false;
   syncImplicitOrigin(); // #407 — re-base surfaces/solids built against an earlier origin
 
   const allTraces = [];

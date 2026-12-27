@@ -59,3 +59,26 @@ export function cornerNormals(w, idx) {
   for (let i = 0; i < n.length; i += 3) { const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
   return n;
 }
+
+const NOWHERE = { x: 0, y: 0, z: 0 };
+// A project that holds only solids (Matt, 2026-12-27): nothing gave its view an origin, so they stayed rounded. Their own centre is the origin then.
+// opened: the project's first time in this view; later only a centre more than FAR_M away moves it. The camera (scene coordinates, saved so with the project) goes
+// with it: it is read at whichever origin puts it nearest the solids (an earlier version saved it at 0, 0, 0), and one that looks at nothing frames them.
+// moveTo(origin) sets the origin and moves the bodies. -> true when it moved
+export function anchorOnBodies({ meshes, origin: o, cam, opened, moveTo, fit }) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const id in meshes) {
+    const g = meshes[id]?.geometry; if (!g?.attributes?.position?.count) continue;
+    if (!g.boundingBox) g.computeBoundingBox();
+    ["x", "y", "z"].forEach((k, i) => { lo[i] = Math.min(lo[i], g.boundingBox.min[k]); hi[i] = Math.max(hi[i], g.boundingBox.max[k]); });
+  }
+  const c = lo.map((v, i) => (v + hi[i]) / 2); // scene: east, up, south
+  if (!c.every(Number.isFinite) || !c.some((v) => Math.abs(v) > (opened ? 1 : FAR_M))) return false;
+  const to = { x: c[0] + o.x, y: o.y - c[2], z: c[1] + o.z }, t = cam.target, size = Math.hypot(...hi.map((v, i) => v - lo[i]));
+  const off = (f) => Math.hypot(t.x + f.x - to.x, t.y + f.z - to.z, t.z + to.y - f.y), from = opened ? [o, NOWHERE, to].sort((a, b) => off(a) - off(b))[0] : o;
+  const lost = opened && ((cam.radius === 600 && !t.x && !t.y && !t.z) || off(from) > 2 * cam.radius + size); // 600 at 0, 0, 0: the camera of a project with none saved
+  const p = [t.x, t.y, t.z]; shiftCorners(p, from, to); [t.x, t.y, t.z] = p;
+  moveTo(to);
+  if (lost) fit?.();
+  return true;
+}

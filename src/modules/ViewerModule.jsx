@@ -187,7 +187,7 @@ import { blockUnitStats } from "../lib/blockUnitStats.js"; // TASKS.csv #877; un
 import { resolveLayerStyle, cleanLayerStyle } from "../lib/layerStyle.js"; // TASKS.csv #635
 import { assayClassRange } from "../lib/assayClasses.js"; // TASKS.csv #2519
 import { LAYER_META, colorForLithology, rqdColor, magColor, distinctValues, minMax, colorForVoxelValue, makeVoxelColorResolverRGB, roleForLithology, groupMcodeRole, isCrossCuttingRole, colorForMedium, veinSourceUnits } from "../lib/layers.js";
-import { cornerNormals, drawnCorners, placeCorners, rebaseBodies, savedCorners } from "../lib/bodyCorners.js"; // #5928
+import { anchorOnBodies, cornerNormals, drawnCorners, placeCorners, rebaseBodies, savedCorners } from "../lib/bodyCorners.js"; // #5928
 import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
@@ -942,6 +942,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // rebuild effect sets a new origin, syncImplicitOrigin moves them with it, once (a removed one kept for Undo too).
   // TASKS.csv #5928 — far moves put an unedited body back from its saved corners (lib/bodyCorners.js); bodiesPlaced: the open card's volume is worked out again.
   const [bodiesPlaced, setBodiesPlaced] = useState(0);
+  const noAnchorRef = useRef(false), bodiesOpened = useRef(null); // no holes, terrain, map or model gives the view an origin; the project last opened so
   const meshOriginRef = useRef({ x: 0, y: 0, z: 0 }); // same starting value as originRef: anything built before the first rebuild used it
   const syncImplicitOrigin = () => {
     const o = originRef.current;
@@ -4061,7 +4062,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   }, [desurveyMethod]);
   useEffect(() => {
     // TASKS.csv #2176 step 1 — the drillhole scene build, moved unchanged into viewer/drillholeScene.js (#1084 size cap)
-    buildDrillholeScene({ slice: true /* #3648 */, applyCategoryVisibility, applyHoleVisibilityRef /* #3253 */, applyLegendOverrideColors, autoFitInitial, baseColorForBuild, bgColorRef, boundaries, buildAssaySpheresRef, buildDefer, buildGeophysPtsRef, buildSurfaceSamplesRef, collarMaterialRef, collarSize, collars, customLayers, desurveyMethod, effectiveLabel, fitBox, hasAutoFitRef, holeLabelAnchorsRef, holeLabelModeRef, isRowVisibleForBuild, lastHoleTraceCountRef, lastTracesRef, layerGroupsRef, layers: sceneLayers /* #3241 */, layerStyles, mapLayers, numericLayerColor, numericRange, numericSymbology, omfObjects, originRef, placedSurfaceSamples, rasters, rebuildSeq, requestRebuild: () => setRebuildSeq((n) => n + 1) /* #3990 */, setDataLoaded, setNotices, setTracesSeq, surfaceStructures, survey, syncImplicitOrigin, terrain, tracesRef, voxelModels, pointBuildersStale: () => [!sameInputs(assayBuiltRef.current, assayInputs), !sameInputs(geophysBuiltRef.current, geophysInputs), !sameInputs(surfaceBuiltRef.current, surfaceInputs)] /* #2176 */ });
+    buildDrillholeScene({ slice: true /* #3648 */, applyCategoryVisibility, applyHoleVisibilityRef /* #3253 */, noAnchorRef, applyLegendOverrideColors, autoFitInitial, baseColorForBuild, bgColorRef, boundaries, buildAssaySpheresRef, buildDefer, buildGeophysPtsRef, buildSurfaceSamplesRef, collarMaterialRef, collarSize, collars, customLayers, desurveyMethod, effectiveLabel, fitBox, hasAutoFitRef, holeLabelAnchorsRef, holeLabelModeRef, isRowVisibleForBuild, lastHoleTraceCountRef, lastTracesRef, layerGroupsRef, layers: sceneLayers /* #3241 */, layerStyles, mapLayers, numericLayerColor, numericRange, numericSymbology, omfObjects, originRef, placedSurfaceSamples, rasters, rebuildSeq, requestRebuild: () => setRebuildSeq((n) => n + 1) /* #3990 */, setDataLoaded, setNotices, setTracesSeq, surfaceStructures, survey, syncImplicitOrigin, terrain, tracesRef, voxelModels, pointBuildersStale: () => [!sameInputs(assayBuiltRef.current, assayInputs), !sameInputs(geophysBuiltRef.current, geophysInputs), !sameInputs(surfaceBuiltRef.current, surfaceInputs)] /* #2176 */ });
   }, [collars, survey, planInDegrees() /* #5623 */, desurveyBites ? desurveyMethod : "" /* #135 — switching method must rebuild every trace; #1528 / #2371 — not when every hole keeps one attitude (straight holes, the same for every method) */, noHoles ? sceneLayers : layersForBuild /* #1582; sceneLayers: #3241 */, customLayers, numericRange, isRowVisibleForBuild, baseColorForBuild, effectiveLabel, numericLayerColor, fitView, layerStylesBuildKey /* #635; #1528 — not the in-place opacities */, noHoles && anchorSourcesKey /* #435 — extents only, NOT terrain/rasters/boundaries/omfObjects themselves */, noHoles && mapAnchorKey /* #316 — extents only, NOT mapLayers: a colour edit must not rebuild every drillhole */, noHoles && voxelGeomSignature /* #1569 — with holes, only the fit box below */, fitBox, rebuildSeq, noHoles && placedSurfaceSamples /* #606 — and the no-drillhole camera anchor */, deferRound /* #3544 — a held build runs once at its release */]); // #551: assay / geophysics-legend / surface-visibility inputs moved to their own builders
   // TASKS.csv #1569 (review #1497, Lawyers) — with drillholes, a block model only widens the fit box (the origin and the first
   // fit come from the holes): adding one re-derives that box here instead of rebuilding every drillhole and custom layer
@@ -4241,6 +4242,13 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // effect can only ever run after hydration has already replaced that array, where the identity
     // guard above catches it.
   }, [implicitSurfaces]);
+  // TASKS.csv #5928 — a project with only solids: their centre is the origin (lib/bodyCorners.js), and what else is drawn follows in the next round
+  useEffect(() => {
+    if (!noAnchorRef.current || buildDefer.skip()) return;
+    const opened = bodiesOpened.current !== viewerUiStateSeq; if (implicitSurfaces.length) bodiesOpened.current = viewerUiStateSeq;
+    anchorOnBodies({ meshes: implicitMeshesRef.current, origin: originRef.current, cam: camState.current, opened, fit: () => fitBox(new THREE.Box3().setFromObject(implicitGroupRef.current)),
+      moveTo: (o) => { originRef.current = o; syncImplicitOrigin(); buildDefer.mark(); cameraRef.current?.__update?.(); } });
+  }, [implicitSurfaces, collars, deferRound]);
   useViewSynced(store.viewSynced, hydratedFor, viewerUiStateSeq); // #5337 — after the restores above: a waiting job may deliver
 
   // ---------- TASKS.csv #145 — MANUAL SURFACE EDITING / SCULPTING ----------
@@ -4686,7 +4694,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       group.add(marker);
     });
     measureTool.fix?.(group, cameraRef, camState, mountRef); // #5298 — the open tool restyles them (Plane: lib/viewer/planeTool.js)
-  }, [measurePts, measureMode]);
+  }, [measurePts, measureMode, deferRound]);
 
   useEffect(() => {
     const groups = layerGroupsRef.current;
