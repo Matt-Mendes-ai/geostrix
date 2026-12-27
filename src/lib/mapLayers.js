@@ -18,7 +18,7 @@
 // finite texel size, chosen per layer below (~1 m/px, capped).
 import { placeParts } from "./damagedParts.js"; // TASKS.csv #5425
 import { graduatedClassKey } from "./graduatedClass.js"; // TASKS.csv #1600
-import { lineWidthPx } from "./lineWidth.js"; // TASKS.csv #5230
+import { lineWidthPx, DEFAULT_LINE_PX } from "./lineWidth.js"; // TASKS.csv #5230
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4246
 import { assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
@@ -258,7 +258,7 @@ export function mapTextureSize(bbox, { targetMetresPerPixel = 1, maxSize = 4096 
 // Draws the layer into a 2D canvas context covering `bbox` (north up). Polygons fill with the even-odd
 // rule (every ring of a feature in one path, so holes and multipart units are right) and get a thin
 // outline; lines stroke; points dot. Hidden categories are skipped. Returns the number of features drawn.
-export function drawMapLayer(ctx, layer, bbox, width, height) {
+export function drawMapLayer(ctx, layer, bbox, width, height, { minLinePx = 1, thin = false } = {}) {
   const [xmin, ymin, xmax, ymax] = bbox;
   const sx = width / (xmax - xmin), sy = height / (ymax - ymin);
   const px = (x) => (x - xmin) * sx;
@@ -266,8 +266,11 @@ export function drawMapLayer(ctx, layer, bbox, width, height) {
   const catByValue = new Map((layer.categories || []).map((c) => [c.value, c]));
   const fallback = { color: layer.color || "#e2a63c", outline: null, visible: true };
   const outlineOn = layer.showOutlines !== false;
-  const lineWidth = Math.max(1, Math.min(4, (layer.lineWidthM || 2) * Math.min(sx, sy)));
+  const lineWidth = Math.max(minLinePx, Math.min(4, (layer.lineWidthM || 2) * Math.min(sx, sy)));
   ctx.clearRect(0, 0, width, height);
+  // thin (#5868, the smaller sizes): vertices within half a pixel of the last one kept, and dots on a pixel already dotted, add nothing to see
+  const along = !thin ? (line) => line : (line) => { let a = null; return line.filter((p, i) => { if (a && i < line.length - 1 && Math.abs(p[0] - a[0]) * sx < 0.5 && Math.abs(p[1] - a[1]) * sy < 0.5) return false; a = p; return true; }); };
+  const dotted = thin ? new Set() : null;
   let drawn = 0;
   const pass = (kind) => layer.features.forEach((f) => {
     const cat = layer.styleField ? (catByValue.get(layerCategoryValue(layer, f)) || fallback) : fallback; // #1600
@@ -285,21 +288,50 @@ export function drawMapLayer(ctx, layer, bbox, width, height) {
       ctx.strokeStyle = cat.color; ctx.lineWidth = lineWidth; ctx.lineJoin = "round"; ctx.lineCap = "round";
       f.parts.forEach((line) => {
         ctx.beginPath();
-        line.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
+        along(line).forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
         ctx.stroke();
       });
       drawn++;
     } else {
       if (kind !== "fill") return;
       ctx.fillStyle = cat.color;
-      const r = Math.max(2, lineWidth * 1.5);
-      f.parts.forEach((part) => part.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(px(x), py(y), r, 0, Math.PI * 2); ctx.fill(); }));
+      const r = thin ? 1 : Math.max(2, lineWidth * 1.5); // thin: 2 pixels across, or thousands of dots run together
+      f.parts.forEach((part) => part.forEach(([x, y]) => { if (dotted) { const k = `${cat.color}${Math.round(px(x))},${Math.round(py(y))}`; if (dotted.has(k)) return; dotted.add(k); } ctx.beginPath(); ctx.arc(px(x), py(y), r, 0, Math.PI * 2); ctx.fill(); }));
       drawn++;
     }
   });
   pass("fill");
   if (layer.geomType === "polygon") pass("outline"); // outlines after ALL fills, so a neighbour's fill never covers a shared edge
   return drawn;
+}
+
+// TASKS.csv #5868 (Matt: a finished line was gone from the 3D view over the Blake River grid) — a line is painted a few metres wide into the layer's picture, so seen
+// from far enough it is a fraction of a screen pixel, and the picture's smaller sizes (mipmaps), averaged from the full one, faded it to nothing. A line or point
+// layer paints each smaller size itself, its lines as wide there as on the Maps plan (1 pixel where so many would run together: over CROWDED of the picture). The full
+// size (near) is as it was, and so are polygon layers (null).
+// makeCanvas(w, h) -> a canvas. -> [the full canvas, then half, quarter ... 1 x 1]
+const CROWDED = 0.25;
+// The box a draped layer's picture covers: its bbox plus a little, so nothing on its edge is cut in half. A line running due east or north has a box as thin as
+// itself, with no room for a wider line in it: a line or point layer's box is at least 1/25 of its longer side across (the longer side, so the picture's scale, is as it was).
+export function mapDrapeBox(layer) {
+  const [x0, y0, x1, y1] = layer.bbox, w = x1 - x0, h = y1 - y0, pad = Math.max(w, h) / 2000 + 1;
+  const least = layer.geomType === "polygon" ? 0 : Math.max(w, h) / 25;
+  const px = Math.max(pad, (least - w) / 2), py = Math.max(pad, (least - h) / 2);
+  return [x0 - px, y0 - py, x1 + px, y1 + py];
+}
+const lineLengths = (parts) => (parts || []).reduce((n, p) => { for (let i = 1; i < p.length; i++) n += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return n; }, 0);
+export function mapMipCanvases(layer, bbox, full, makeCanvas) {
+  if (layer.geomType === "polygon") return null;
+  const out = [full], m = (bbox[2] - bbox[0]) * (bbox[3] - bbox[1]);
+  const length = layer.geomType === "polyline" ? layer.features.reduce((n, f) => n + lineLengths(f.parts), 0) : 0;
+  for (let w = full.width, h = full.height; w > 1 || h > 1;) {
+    w = Math.max(1, w >> 1); h = Math.max(1, h >> 1);
+    const c = makeCanvas(w, h);
+    const crowded = (length * DEFAULT_LINE_PX * (bbox[2] - bbox[0])) / w / m > CROWDED; // the share of the picture the lines would cover
+    drawMapLayer(c.getContext("2d"), layer, bbox, w, h, { minLinePx: crowded ? 1 : DEFAULT_LINE_PX, thin: true });
+    out.push(c);
+  }
+  return out;
 }
 
 // TASKS.csv #5230 — a line layer with a chosen width is drawn on the Maps plan as lines at that width (a texture's lines were a hairline once zoomed out): the

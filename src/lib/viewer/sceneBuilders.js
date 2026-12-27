@@ -9,7 +9,7 @@ import { t as tr } from "../i18n.js"; // TASKS.csv #2958
 import { symbolForReading, symbolFrame, symbolGeometry, projectSymbolChoices, strokeTriangles } from "../structureSymbols.js"; // TASKS.csv #3066; strokeTriangles: #3091
 import { lineScaleOf } from "../structureSymbols.js"; // TASKS.csv #3091
 import { sampleTerrainElevation, terrainGroundAt } from "./geomath.js"; // terrainGroundAt: #2753 — NaN off the terrain / over its gaps
-import { drawMapLayer, mapStyleSignature, mapTextureSize, STRUCTURE_CLASS_COLORS, layerCategoryValue } from "../mapLayers.js"; // featureCategoryValue: #1601
+import { drawMapLayer, mapDrapeBox, mapMipCanvases, mapStyleSignature, mapTextureSize, STRUCTURE_CLASS_COLORS, layerCategoryValue } from "../mapLayers.js"; // featureCategoryValue: #1601
 import { decodeNoDataMask, isNoData } from "../demFill.js"; // TASKS.csv #421
 import { buildAdaptiveTerrain } from "../terrainMesh.js"; // TASKS.csv #796
 import { keyedCanvas } from "../rasterKey.js"; // TASKS.csv #1623
@@ -328,10 +328,7 @@ export function syncMapLayers(group, cache, mapLayers, { origin, terrain, render
     }
     // Later layers sit 0.2 m above earlier ones so two overlapping maps never z-fight with each other.
     const lift = 0.3 + li * 0.2;
-    // Pad a little so outlines on the layer's outer edge aren't clipped in half.
-    const [bx0, by0, bx1, by1] = l.bbox;
-    const pad = Math.max(bx1 - bx0, by1 - by0) / 2000 + 1;
-    const bbox = [bx0 - pad, by0 - pad, bx1 + pad, by1 + pad];
+    const bbox = mapDrapeBox(l); // a little wider than the layer, so outlines on its edge aren't clipped in half; #5868
     const w = bbox[2] - bbox[0], h = bbox[3] - bbox[1];
     const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2;
     const drapeOnTerrain = l.drapeMode === "terrain" && !!terrain;
@@ -375,6 +372,8 @@ export function syncMapLayers(group, cache, mapLayers, { origin, terrain, render
     if (mesh.userData.styleKey !== styleKey) {
       const { canvas } = mesh.userData;
       drawMapLayer(canvas.getContext("2d"), l, bbox, canvas.width, canvas.height);
+      const mips = mapMipCanvases(l, bbox, canvas, (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h })); // #5868 — a line seen from far away
+      if (mips) mesh.material.map.mipmaps = mips;
       mesh.material.map.needsUpdate = true;
       mesh.userData.styleKey = styleKey;
     }

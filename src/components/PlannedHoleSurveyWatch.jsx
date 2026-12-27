@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import MoreFold from "./MoreFold.jsx"; // the words stay behind More (the tab is busy enough)
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
+import NameInSentence, { NAME_HERE } from "./NameInSentence.jsx"; // TASKS.csv #5867
 import * as W from "../lib/surveyWatch.js";
 
 const baseName = (p) => String(p || "").split(/[\\/]/).filter(Boolean).pop() || "";
@@ -20,7 +21,7 @@ export default function SurveyWatch() {
       <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
         {s.running ? (
           <>
-            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{tr("Watching {name}", { name: s.name })}</span>
+            <NameInSentence style={{ flex: 1 }} text={tr("Watching {name}", { name: NAME_HERE })} name={s.name} />
             <button type="button" className="gs-btn gs-btn--sm" onClick={() => W.stop()}>{tr("Stop")}</button>
           </>
         ) : (
