@@ -26,4 +26,5 @@ export function memoryRefusal(limit, { freeBefore = null, stationsRun = false, f
 
 // a plan's reasons, or a refused start's: the memory one (the last) in the app's language, the others as the engine wrote them
 export const planReasons = (plan, o) => (plan.limit ? [...plan.reasons.slice(0, -1), memoryRefusal(plan.limit, o)] : plan.reasons).join(" ");
-export const startError = (res, plan, o) => (res.data?.limit ? memoryRefusal(res.data.limit, { ...o, freeBefore: plan?.ok ? plan.memory?.free : null }) : res.error);
+// TASKS.csv #5910 — the start's other reasons too (an older engine sends none beside the limit): with the memory one alone, a smaller run was refused again
+export const startError = (res, plan, o) => (res.data?.limit ? planReasons({ reasons: res.data.reasons || [""], limit: res.data.limit }, { ...o, freeBefore: plan?.ok ? plan.memory?.free : null }) : res.error);

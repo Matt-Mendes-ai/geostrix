@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import React from "react";
 import { buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
-import { memoryRefusal } from "../src/lib/memoryRefusal.js";
+import { memoryRefusal, startError } from "../src/lib/memoryRefusal.js";
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
 const engine = { runs: [], start: { ok: true, id: "j1" }, plan: null };
@@ -87,4 +87,12 @@ test("#5905 refused at the start, with every 2nd on: the same", async () => {
   engine.start = { ok: false, error: "x", data: { detail: "x", limit: LIMIT } };
   await p.press(); await until(() => /This needs 4\.6 GB/.test(p.said()), "the refusal");
   assert.doesNotMatch(p.said(), /current position would fit/);
+});
+
+test("#5910 a start refused for two reasons says both; an older engine, which sends the memory limit alone, reads as before", () => {
+  const off = "2 station(s) lie outside the terrain surface.", data = { detail: "x", limit: LIMIT, reasons: [off, "engine English"] };
+  const s = startError({ error: "x", data }, null, { stationsRun: true });
+  assert.ok(s.startsWith(`${off} This needs 4.6 GB`), s); assert.doesNotMatch(s, /engine English/);
+  assert.match(startError({ error: "x", data: { limit: LIMIT } }, null), /^This needs 4\.6 GB/);
+  assert.match(startError({ error: "x", data }, { ok: true, memory: { free: 9e9 } }), /surface\. Free memory fell from 9\.0 to 5\.4 GB/);
 });
