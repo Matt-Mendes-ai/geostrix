@@ -82,3 +82,9 @@ test("Match to terrain and the Georeferencer: the primary is the step's, with th
   assert.match(g, /primary: \{ label: busy \? tr\("Georeferencing…"\) : tr\("Import"\), onClick: doImport, disabled: !fit \|\| busy \}/);
   assert.match(g, /\{ key: "points", label: tr\("Points"\), primary: \{ label: tr\("Next: fit"\), disabled: !fit \}/);
 });
+
+test("Add web layer: a failure is said in words (a drawn element in the error slot came out as an empty bar)", () => {
+  const src = readFileSync(new URL("../src/components/AddWebLayerModal.jsx", import.meta.url), "utf8");
+  assert.match(src, /const dialogError = capsError \|\| result\?\.notice \|\| null;/);
+  assert.doesNotMatch(src, /<PaneMsg/);
+});

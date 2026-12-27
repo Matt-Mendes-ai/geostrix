@@ -1,5 +1,4 @@
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
-import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
 import AreaChooser, { useFetchArea } from "./AreaChooser.jsx"; // TASKS.csv #3954
 import { Loader2 } from "./icons.js";
@@ -207,7 +206,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
   );
   const steps = [{ key: "layer", label: tr("Layer"), render, primary: { label: busy ? (wmsProgress ? tr("Fetching {done}/{total}…", wmsProgress) : tr("Importing…")) : tr("Import this layer"), onClick: doImport, disabled: !layer || busy || (service === "wms" && !bboxLonLat) } }];
   // TASKS.csv #5288 — a failed run is said in the dialog's error slot, with what was typed kept
-  const dialogError = capsError ? <PaneMsg msg={capsError} /> : result?.notice ? <PaneMsg msg={result.notice} /> : null;
+  const dialogError = capsError || result?.notice || null; // the notice itself: StepDialog writes its text and keeps the raw message behind More (a drawn PaneMsg came out as an empty bar)
   return (
     <>
       {/* a click on the dimmed view around it closes it, as before */}
