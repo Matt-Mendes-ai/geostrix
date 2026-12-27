@@ -2714,6 +2714,11 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
               </select>
             </label>
           )}
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("Hole labels")}{/* TASKS.csv #5858 */}
+            <select value={sel.figureOpts.names || sel.sheetData.names || "collar"} onChange={(e) => onFigure({ names: e.target.value })} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
+              <option value="along">{tr("along the hole")}</option><option value="collar">{tr("at the collar")}</option><option value="end">{tr("at the end of the hole")}</option><option value="both">{tr("at both ends")}</option><option value="off">{tr("off")}</option>
+            </select>
+          </label>
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => onFigure({ flip: !sel.figureOpts.flip })}>{tr("Look the other way")}</button>
         </>
       )}

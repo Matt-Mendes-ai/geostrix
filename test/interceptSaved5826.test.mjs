@@ -57,12 +57,12 @@ test("#5826 the file: a project without settings is written as before; with them
   assert.notDeepEqual(extraDirtyValues({ ...live, project: set() }), extraDirtyValues({ ...live, project: { name: "p", epsg: 28350 } }));
 });
 
-test("#5826 the section Report before Best intercepts was opened: the saved cut-off, no true width", () => {
+test("#5826 the section Report before Best intercepts was opened: the saved cut-off and, since #5848, the saved structure", () => {
   const points = [1, 2, 3].map((i) => ({ hole_id: "H1", assay: { sym: "Au", unit: "ppm", from: i, to: i + 1, value: i / 2 } }));
   const rule = savedRule(set(), [{ symbol: "Au", unit: "ppm" }]);
-  assert.deepEqual(rule, { cutoffs: { Au: 0.7 } });
+  assert.deepEqual(rule, { cutoffs: { Au: 0.7 }, trueWidth: { dipDir: 90, dip: 60 } });
   const r = reportIntercepts(points, rule);
-  assert.equal(r?.trueWidth, undefined);
+  assert.deepEqual(r?.trueWidth, { dipDir: 90, dip: 60 });
   if (r) assert.equal(r.cutoff, 0.7);
 });
 

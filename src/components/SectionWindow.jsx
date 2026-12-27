@@ -17,7 +17,7 @@ import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization g
 import { bentPoints } from "../lib/intervalPath.js"; // TASKS.csv #5534
 import { cssRgb } from "../lib/modelSection.js"; // TASKS.csv #5526
 import { exportSvgMarkup, FIGURE_FONT } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
-import { sectionFigureBox, SECTION_TEXT_MAX } from "../lib/sectionTextSize.js"; // #5710
+import { sectionFigureBox, reportPrintScale, SECTION_TEXT_MAX } from "../lib/sectionTextSize.js"; // #5710
 import { wrapText, sectionKeyFurniture } from "../lib/figureFurniture.js"; // sectionKeyFurniture: TASKS.csv #2523
 import { sectionPath, atDistance, liftedPieces, visibleEnds } from "../lib/sectionPath.js"; // TASKS.csv #3678; visibleEnds: #5595
 import { sectionHeaderLayout, stackEndLabels, endRows } from "../lib/sectionHeader.js"; // TASKS.csv #3410
@@ -29,7 +29,7 @@ import { flushSync } from "react-dom"; // TASKS.csv #1090 — render at print si
 import { hoverTitle } from "../lib/svgLazyTitle.js"; // TASKS.csv #2210
 import { gradeText } from "../lib/gradeText.js"; // TASKS.csv #2515
 import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #5021
-import { arrMax } from "../lib/arrayStats.js";
+import { arrMax, arrMin } from "../lib/arrayStats.js";
 import { numberChoice, withNumberSide, layoutNumbers } from "../lib/sectionNumbers.js"; // TASKS.csv #5356
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3573 — g/t for a precious metal stored in ppm in the top-grade labels
 import { sectionIntercepts, sectionAssayRows, gradeBarAxis, gradeBarFrac, interceptKeyRows } from "../lib/sectionIntercepts.js"; // TASKS.csv #3860; interceptKeyRows: #4303
@@ -313,10 +313,13 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const toggleKey = () => setShowKey((v) => { try { localStorage.setItem("geostrix.sectionKey", v ? "0" : "1"); } catch { /* private mode */ } return !v; });
   const exportOpts = () => (showKey && !report /* #5704: the Report figure holds its own key */ ? { furniture: sectionKeyFurniture(keyRows(true)) } : {});
   // TASKS.csv #1485 — textFactor: Layout placed the snapshot narrower (a plot scale), so the labels are drawn that much larger
+  // #5855: the Report's size is the one its own drawing needs (its width grows with its boxes)
+  const drawReport = (scale) => { flushSync(() => setPrintScale(scale)); const el = svgRef.current; return { smallest: el ? arrMin([...el.querySelectorAll("text")].map((x) => parseFloat(x.getAttribute("font-size")))) : 0, width: el?.viewBox?.baseVal?.width || 0 }; };
+  const fitReport = (textFactor) => report && reportPrintScale(Number(textScale) || 1, PLACED_W / (Number(textFactor) > 0 ? Number(textFactor) : 1), drawReport);
   const atPrintSize = (fn, textFactor = 1) => {
     const need = Math.max(Number(textScale) || 1, ((printPx(printPt.caption) * (SECTION_W / PLACED_W)) / 9) * (Number(textFactor) > 0 ? Number(textFactor) : 1));
-    flushSync(() => setPrintScale(+Math.min(SECTION_TEXT_MAX, need).toFixed(3))); // #5710
-    try { return fn(); } finally { setPrintScale(null); }
+    if (!report) flushSync(() => setPrintScale(+Math.min(SECTION_TEXT_MAX, need).toFixed(3))); // #5710
+    try { fitReport(textFactor); return fn(); } finally { setPrintScale(null); }
   };
   const snapshotToLayout = ({ textFactor = 1, replaceElementId = null, round = 0, worldWidthM = null } = {}) => atPrintSize(() => {
     const svgEl = svgRef.current;
@@ -331,7 +334,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
     const wantW = Number(worldWidthM) > 0 ? Number(worldWidthM) : null;
     if (wantW && fig.hScale > 0 && fig.span > 0) {
       const span = fig.span * (wantW / (fig.figW / fig.hScale));
-      if (span > fig.span * 1.001) { flushSync(() => setPrintSpan(span)); fig = drawn(); }
+      if (span > fig.span * 1.001) { flushSync(() => setPrintSpan(span)); fitReport(textFactor); fig = drawn(); }
     }
     const { dims, markup, figW, hScale } = fig;
     // #2610 — the payload is built now (at the print size); the font goes in before it is sent
@@ -341,7 +344,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       naturalW: figW, naturalH: dims.h, // figW: #3977, widened by the overview beside it
       plotW: hScale > 0 && fig.span > 0 ? hScale * fig.span : null, // #5710: the plot's width in the figure; Layout sizes the text from it
       barDrawn: report || undefined, // #5668 — the Report figure has its own scale bar: Layout adds none
-      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table", noDistance: labels.distance === false /* #5844 */ }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
+      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table", noDistance: labels.distance === false /* #5844 */, names: labels.names /* #5858 */ }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
       sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null, resnapRound: round, // #1485 — so Layout can ask for the text at its print size
       // TASKS.csv — Layout scale-bar assignment for cross-sections: the real-world horizontal span
       // this snapshot represents at its native (naturalW) pixel width, so Layout can derive a scale
@@ -867,8 +870,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             </div>
           </details>
           <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Hole labels")}
-            <select value={labels.mode} onChange={(e) => changeLabels({ mode: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Hole labels")}>
-              <option value="collar">{tr("at the collar")}</option><option value="end">{tr("at the end of the hole")}</option><option value="both">{tr("at both ends")}</option><option value="off">{tr("off")}</option>
+            <select value={report ? labels.names || "along" : labels.mode} onChange={(e) => changeLabels({ [report ? "names" /* #5858: the Report's own */ : "mode"]: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Hole labels")}>
+              {report && <option value="along">{tr("along the hole")}</option>}<option value="collar">{tr("at the collar")}</option><option value="end">{tr("at the end of the hole")}</option><option value="both">{tr("at both ends")}</option><option value="off">{tr("off")}</option>
             </select></label>
           <label style={{ display: "flex", alignItems: "center", gap: 4 }} title={tr("Leader lines from a label to its hole: automatic draws one when a label had to move away from its hole (crowded collars, or dragged)")}>{tr("Leaders")}
             <select value={labels.leaders} onChange={(e) => changeLabels({ leaders: e.target.value })} disabled={labels.mode === "off"} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Leader lines")}>
@@ -919,11 +922,11 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
         )}
         {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click deletes it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[0].name}</div>}
-        {report ? <SectionReport data={data} svgRef={svgRef} geomRef={geomRef} vExag={vExag} onAutoVE={setVExag} contacts={contacts} labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} textFont={textFont} textScale={textScale} printing={printScale != null} printSpanM={printSpan} /> : <SectionSVG wrongPaths={data.wrongPaths} numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
+        {report ? <SectionReport data={data} svgRef={svgRef} geomRef={geomRef} vExag={vExag} onAutoVE={setVExag} contacts={contacts} labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} textFont={textFont} textScale={printScale ?? textScale} printing={printScale != null} printSpanM={printSpan} /> : <SectionSVG wrongPaths={data.wrongPaths} numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
           snap={snapOn && !planning ? targets : null} projectSnaps={projectSnaps || outlineOnPlane} editingId={editingId} onEditPoints={editPoints} onCopyGhost={drawing || planning ? null : copyGhost}
           labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} /* #823 */ />}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[1].name}</div>}
-        {data.compare?.[1] && (report ? <SectionReport data={{ ...data, ...data.compare[1].draw }} onAutoVE={null} svgRef={compareSvgRef} geomRef={compareGeomRef} vExag={vExag} contacts={contacts} labels={labels} textFont={textFont} textScale={textScale} printing={printScale != null} printSpanM={printSpan} /> : <SectionSVG numberKeep={compareKeepRef} numberScale={exportScale} onNumbersOut={null} gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} textFont={textFont} textScale={printScale ?? textScale * autoText} holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel}
+        {data.compare?.[1] && (report ? <SectionReport data={{ ...data, ...data.compare[1].draw }} onAutoVE={null} svgRef={compareSvgRef} geomRef={compareGeomRef} vExag={vExag} contacts={contacts} labels={labels} textFont={textFont} textScale={printScale ?? textScale} printing={printScale != null} printSpanM={printSpan} /> : <SectionSVG numberKeep={compareKeepRef} numberScale={exportScale} onNumbersOut={null} gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} textFont={textFont} textScale={printScale ?? textScale * autoText} holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel}
           data={{ ...data, ...data.compare[1].draw }} svgRef={compareSvgRef} zoom={zoom} contacts={contacts} drawing={false} drawPoints={[]} onAddPoint={() => {}} vExag={vExag} geomRef={compareGeomRef} labels={labels} />)}{/* TASKS.csv #5302 — Compare: the same line for B, under A */}
         {!report && <><BlockModelKey slices={[...(data.voxelSlices || []), ...surveyKeys]} />{/* #3430: the surveys' ramps too */}
         <SectionKey rows={keyRows(false)} shown={showKey} onToggle={toggleKey} /></>}{/* #2523; the Report look keys itself */}

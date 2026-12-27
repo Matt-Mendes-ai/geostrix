@@ -3,7 +3,7 @@ import React from "react";
 import { t as tr } from "../lib/i18n.js";
 import { TABLE_GAP } from "../lib/sectionResultTable.js";
 
-export default function SectionResultTable({ form, x, y, fs, bars = true /* the drawing marks its results with these two bars; a sheet colours its holes by grade */, element, colours: { INK, QUIET, PAY, HIGH } }) {
+export default function SectionResultTable({ form, x, y, fs, noteSize = 10, bars = true /* the drawing marks its results with these two bars; a sheet colours its holes by grade */, element, colours: { INK, QUIET, PAY, HIGH } }) {
   const { halves, w, notes } = form, at = [0.02, 0.4, 0.56, 0.78, 0.985]; // the name's left edge, then each number's right edge
   const heads = [tr("Hole"), tr("From (m)"), tr("To (m)"), tr("Length (m)"), element];
   return (
@@ -30,7 +30,7 @@ export default function SectionResultTable({ form, x, y, fs, bars = true /* the 
           </g>
         );
       })}
-      {notes && <text x="0" y={form.h - fs(3)} fontSize={fs(10)} fill={QUIET}>{notes}</text>}
+      {notes && <text x="0" y={form.h - fs(3)} fontSize={fs(noteSize)} fill={QUIET}>{notes}</text>}
     </g>
   );
 }
