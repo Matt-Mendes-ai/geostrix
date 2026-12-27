@@ -79,7 +79,7 @@ export default [
       { name: "Size", gist: "strike line, metres", what: "The symbol size: the length of its strike line in metres.", more: "How to choose: Big enough to read without symbols overlapping. The rest of the symbol scales with it." },
       { name: "Line", what: "The width of the symbols' lines, as a multiple of the USGS standard (× 1).", more: "How to choose: It applies in the 3D view, the Google Earth icons, the legends and the Layout. Raise it for a printed map." },
       { name: "On terrain", what: "Places every symbol on the terrain; off, rows with an elevation use it.", more: "How to choose: Keep it on unless the elevations were surveyed. Handheld GPS elevations are often tens of metres off." },
-      { name: "Export…", what: "In the set's … menu: writes it as GeoPackage, KML (Google Earth) or CSV.", more: "How to choose: KML for a phone field check; GeoPackage for QGIS. Dip, dip direction and right-hand-rule strike are written in grid and true north." },
+      { name: "Export", what: "Writes the set as GeoPackage, KML (Google Earth) or CSV.", more: "How to choose: KML for a phone field check; GeoPackage for QGIS. Dip, dip direction and right-hand-rule strike are written in grid and true north." },
     ],
     warnings: [
       { says: "Pick at least easting, northing, dip, and either dip direction or strike.", do: "Match the missing columns.", more: "The same mistake shows as No rows had usable coordinates and dip (check the number format; quadrant bearings and text in a dip direction are not read), as Skipped 6 row(s): no azimuth or dip (fix those rows in the source and import again), and, for a MapInfo table, as Select the .TAB together with its .MAP, .ID and .DAT files." },

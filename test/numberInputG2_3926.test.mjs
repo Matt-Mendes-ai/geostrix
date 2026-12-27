@@ -52,7 +52,7 @@ test("the section window's buffer sends the corridor when the box commits, as it
 
 test("a box that filled its row still does (wrapStyle), and the survey grid's azimuth still wraps", () => {
   assert.match(read("components/CoreOrientationCalculator.jsx"), /const numWrap = \{ flex: 1, minWidth: 0 \}, numFill = \{ \.\.\.num, width: "100%", boxSizing: "border-box" \};/);
-  assert.match(read("components/SurfaceMappingPanel.jsx"), /aria-label=\{tr\("Easting"\)\} style=\{\{ \.\.\.select, width: "100%", boxSizing: "border-box" \}\} wrapStyle=\{\{ flex: 1, minWidth: 0 \}\}/);
+  assert.match(read("components/SurfaceMappingPanel.jsx"), /<UnitBox key="x" label=\{tr\("Easting"\)\}/);
   const sp = read("components/SurveyPlannerPanel.jsx");
   assert.match(sp, /<NumberInput value=\{grid\.azimuth\} onChange=\{\(v\) => setGrid\(\(g\) => \(\{ \.\.\.g, azimuth: \(\(v % 360\) \+ 360\) % 360 \}\)\)\}/);
   assert.match(sp, /<NumberInput min=\{5\} value=\{grid\.lineSpacing\}/);

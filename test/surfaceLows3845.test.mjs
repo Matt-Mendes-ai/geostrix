@@ -53,7 +53,7 @@ test("#3847 a strike or dip direction outside 0 to 360 is counted, not stored as
   assert.equal(dd.rows.length, 0); assert.equal(dd.skipWhy.badBearing, 1);
   const p = read("../src/components/SurfaceMappingPanel.jsx");
   assert.match(p, /w\.badBearing && tr\("\{n\} with a dip direction or strike outside 0 to 360 \(a typing slip\)"/);
-  assert.match(p, /<div key="strike" style=\{row\}>/);
+  assert.match(p, /<UnitBox key="strike" /);
   assert.match(p, /The strike must be from 0 to 360° \(typed: \{v\}\)\./);
   assert.ok(p.includes("Dip direction,Strike,Comments\\r\\n"));
   hasKeys(["{n} with a dip direction or strike outside 0 to 360 (a typing slip)", "or the strike (right-hand rule)", "The strike must be from 0 to 360° (typed: {v}).",
