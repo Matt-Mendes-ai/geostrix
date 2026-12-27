@@ -18,7 +18,7 @@ test("#2961 a saved per-hole key gives back its element / log, measure and cut-o
 test("#2961 the restore rebuilds a per-hole card the add list does not hold; the add form uses the same builder", () => {
   const s = fs.readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
   assert.ok(s.includes("const src = sources.find((x) => x.key === l.key) || perHoleFromKey(l.key);"));
-  assert.ok(s.includes("const add = () => { addLayer(null, perHoleSource(gtPick, gtPick.how, cut)); setGtPick(null); };"));
+  assert.ok(s.includes("const add = () => { addLayer(null, perHoleSource(gtPick, gtPick.how, cut)); setGtPick(null); setAddOpen(false); };" /* #5779: the list closes */));
   const fn = s.slice(s.indexOf("const perHoleFromKey = (key) => {"), s.indexOf("const addLayer = (key, given = null) => {"));
   assert.match(fn, /k\.startsWith\("numgt:"\) \? parseGtRef\(k\.slice\(3\)\)/);
   assert.match(fn, /labElements\.some\(\(e\) => e\.symbol === g\.symbol\)/, "only while the element still has assays");

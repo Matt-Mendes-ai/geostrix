@@ -40,7 +40,7 @@ test("(7) a pick on a collar marker returns the collar", () => {
 
 test("(1)(2)(6) the panes", () => {
   const e = read("components/EvidenceOverlayPane.jsx");
-  assert.ok(e.includes("setMsg(noGridText())") && e.includes(": noGridText()}") && e.includes("Type the box's West, South, East and North"));
+  assert.ok(e.includes("setMsg(noGridText())") && e.includes("{noGridText()}") && e.includes("Type the box's West, South, East and North"));
   assert.ok(e.includes('layers.length === 1 ? tr("Only {v} cells have a value of {label} ({p}%)'));
   const t = read("components/PlannedHoleTargeting.jsx");
   assert.ok(!t.includes("Typical diamond holes") && !t.includes("a voxel anomaly centre"));

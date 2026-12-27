@@ -22,10 +22,10 @@ test("#4286 with Mine Design off no Help page and no tooltip sends the user to t
 
 test("#4272 the Evidence overlay's result rows keep their text a readable width: the button beside it is not full width", () => {
   const s = read("src/components/EvidenceOverlayPane.jsx");
-  const row = s.slice(s.indexOf("{top.map((c, k) => ("), s.indexOf("{top.map((c, k) => (") + 1400);
+  const rows = read("src/components/TargetRows.jsx"), row = rows.slice(rows.indexOf("export default function PlaceRows")), css = read("src/styles/app.css"); // #5779: a shared row
+  assert.match(s, /<PlaceRows wide action=/);
   assert.doesNotMatch(row, /gs-btn--block/, "gs-btn--block is width 100 % and left the text 0 px wide");
-  assert.match(row, /flexWrap: "wrap"/);
-  assert.match(row, /flex: "1 1 120px", minWidth: 0/);
+  assert.match(css, /\.tl-places > div > div \{ flex: 1; min-width: 0; \}/, "the text takes the width the button leaves"); assert.match(css, /\.tl-places button \{[^}]*width: 28px;[^}]*flex-shrink: 0;/);
 });
 
 import { twinShare } from "../src/lib/drillPlanner/program.js";
@@ -53,7 +53,7 @@ test("#4269 Max. length starts from the drilled median, and an empty result says
   const d = read("src/components/DrillProgramSection.jsx");
   assert.match(d, /\[maxLength, setMaxLength\] = useState\(null\)/);
   assert.match(d, /Math\.max\(100, Math\.round\(L\[L\.length >> 1\] \/ 50\) \* 50\)/);
-  assert.match(d, /: noFitText\(result\)\}/);
+  assert.match(d, />\{noFitText\(result\)\}<\/div>/);
   assert.match(d, /No hole fits: \{t\} of \{n\} are twins, \{b\} beyond the drilling\./);
   const med = (L) => { const s = [...L].sort((a, b) => a - b); return Math.max(100, Math.round(s[s.length >> 1] / 50) * 50); };
   assert.equal(med([395, 508, 605, 450, 530]), 500, "holes of 395 to 605 m: 500, not the fixed 250");
@@ -67,7 +67,7 @@ test("#4270 the prediction line says how much of the hole it covers when more th
   assert.equal(coverageNote({ lengthM: 100, beyondM: 5 }), "Predicts 95 of 100 m; 5 m are beyond the drilling.", "5 % of a short hole");
   assert.equal(coverageNote({ lengthM: 354, beyondM: 354, beyond: true }), null, "fully beyond: the line already says so");
   assert.match(read("src/components/PlannedHoleParts.jsx"), /coverageNote\(p\) && <div data-prediction-coverage=""/);
-  assert.match(read("src/components/DrillProgramSection.jsx"), /pred && !pred\.beyond && coverageNote\(pred\)/);
+  assert.match(read("src/components/PlannedHoleGradeRows.jsx"), /ok = pred && !pred\.beyond[\s\S]*\{ok && coverageNote\(pred\) && <small/); // #5779
 });
 
 test("#4271 a handed-over target opens the Direction step and says what arrived; a pick opens Collar; a greyed Solve button says why", () => {
@@ -101,8 +101,7 @@ test("#4287 (1) a solved azimuth keeps the digits it was rounded to: 289.7 is no
 
 test("#4287 (2) (3) the drill program: no cost line that prints the metres again, no '1 holes', a decimal comma is said", () => {
   const d = read("src/components/DrillProgramSection.jsx");
-  assert.match(d, /result\.money \? tr\(n === 1 \? "\{n\} hole, \{m\} m, \{cost\}\." : "\{n\} holes, \{m\} m, \{cost\}\."/);
-  assert.match(d, /: tr\(n === 1 \? "\{n\} hole, \{m\} m\." : "\{n\} holes, \{m\} m\."/);
+  assert.match(d, /\[tr\("Holes"\), n\][\s\S]*\[tr\("Metres"\)[\s\S]*result\.money && \[tr\("Cost"\)/); // #5779: figures; no rate, no cost
   assert.match(d, /tr\("#\{n\} from \{pad\}: az \{a\}° \/ dip \{d\}° \/ \{L\} m \(total \{cum\}\)"/);
   assert.match(d, /Program of \{date\}: \{n\} hole, \{k\} drilled\./);
   assert.ok(d.includes('{/\\d,\\d/.test(dipsText) && <span role="note"'), "the dips box flags a comma between digits");

@@ -32,7 +32,7 @@ test("the kernel density integrates to the number of occurrences, and is 0 beyon
 
 test("the pane: the sd to the map, the AUC line, the density card (circular with the occurrences)", () => {
   const p = fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8");
-  assert.match(p, /onClick=\{\(\) => toMap\("posteriorSd"\)\}/);
+  assert.match(p, /onClick: \(\) => toMap\("posteriorSd"\)/);
   assert.match(p, /out\.auc = \{ fuzzy: rocAuc\(fuzzy, D, valid\)/);
   assert.match(p, /\{ key: "kde", label: tr\("Density of the known occurrences \(quartic kernel\)"\), kind: "kde"/);
   assert.match(p, /training\.source !== "none" && layers\.some\(\(l\) => l\.kind === "kde"\)/);

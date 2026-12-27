@@ -78,7 +78,7 @@ export function FillButtons({ field, onInsert }) { // field: a ref to the box th
   return (
     <div role="group" aria-label={tr("Add")} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
       <span className="tl-lab" title={tr("Filled in on show and print: project name, date, page number and name, page count, viewport scale, CRS, data credits, the maps' north and the grid-to-true angle.")}>{tr("Add")}</span>
-      <div className="tl-chips">
+      <div className="ly-chips">
         {TEXT_FILLS.map((k) => <button key={k} type="button" data-btn-own="" data-fill={k} className="tl-chip" title={`{${k}}`} onMouseDown={(e) => e.preventDefault() /* the cursor stays in the text */} onClick={() => put(k)}><span>{FILL_NAME[k]()}</span></button>)}
         <label className="tl-chip" title={tr("Left as written on this page; Atlas… fills them on each page it generates, from that page's hole or section.")}><span>⋯</span>
           <select value="" data-fill-more="" aria-label={tr("More")} onChange={(e) => e.target.value && put(e.target.value)}>
@@ -150,7 +150,7 @@ export function SeveralCard({ onAlign, onSpread, onDuplicate }) {
   return (<>
     <div className="tl-card">
       <span className="tl-lab">{tr("Align")}</span>
-      <div className="sp-squares tl-three" dir="ltr">{ALIGN.map(([k, Icon, label, title]) => <PicButton key={k} id={k} Icon={Icon} label={label()} title={title()} onClick={() => onAlign(k)} />)}</div>
+      <div className="sp-squares ly-three" dir="ltr">{ALIGN.map(([k, Icon, label, title]) => <PicButton key={k} id={k} Icon={Icon} label={label()} title={title()} onClick={() => onAlign(k)} />)}</div>
       <span className="tl-lab">{tr("Equal gaps")}</span>
       <div className="sp-squares tl-two-up">
         <PicButton id="h" Icon={AlignHorizontalSpaceBetween} label={tr("Across")} title={tr("Equal gaps left to right (3 or more elements)")} onClick={() => onSpread("h")} />

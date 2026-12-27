@@ -79,6 +79,7 @@ export const PANE_HELP = {
   // Targeting
   "Evidence overlay": "evidence-overlay",
   "Undrilled zones": "undrilled-zones",
+  "Probable grade": "planned-drillholes", // TASKS.csv #5779: a page inside Planned holes; before it, as the page's title is the last one here
   "Planned drillholes": "planned-drillholes",
   "Drill program": "drill-program", // TASKS.csv #3962 (P2) — the suggested program, in Planned drillholes
   "Voxel value ranges": "voxel-ranges",

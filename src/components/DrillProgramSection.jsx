@@ -8,11 +8,11 @@ import { useStore } from "../lib/store.jsx";
 import { setKept, useKeptResult } from "../lib/keptState.js"; // #5337
 import { landed, noJob } from "../lib/projectJobs.js"; // #5337
 import { t as trRaw } from "../lib/i18n.js";
+import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #5860
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js";
 import { drilledCollars } from "../lib/collarStatus.js";
 import { drilledSiteSpacing } from "../lib/evidenceSources.js";
 import { minSpacingFrom } from "../lib/plannedHoleChecks.js";
-import { coverageNote } from "../lib/drillPlanner/coverageNote.js"; // TASKS.csv #4270
 import { judgedCollarZ, distanceText } from "../lib/collarFill.js"; // TASKS.csv #4274 — a new pad's Elev goes through the same rule as every other collar route (#3335 / #3818 / #4265)
 import { collarHoleTypes, rateFor } from "../lib/drillProgram.js";
 import { nextHoleId } from "../lib/holeSeries.js";
@@ -33,20 +33,24 @@ import { saveFile } from "../lib/desktop.js";
 import { stampEpsg } from "../lib/provenance.js";
 import { programCsvText } from "../lib/drillPlanner/programExport.js";
 import { version as APP_VERSION } from "../../package.json";
-import NumberInput from "./NumberInput.jsx";
-import MoreFold from "./MoreFold.jsx"; // #3962: the detail behind More (Matt: less text first)
+import AdvancedFold from "./AdvancedFold.jsx";
+import StepPane from "./StepPane.jsx";
+import { StepBox, UnitBox, PictureChoice, Squares, PanelFigures } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A
+import { AboveIcon, DetailsIcon, WandIcon } from "./TargetRows.jsx";
+import { RightMark } from "./foldMarks.jsx";
+import { Download, Plus } from "./icons.js";
+import { ProgramRows, ruleOptions } from "./PlannedHoleGradeRows.jsx";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
-import { MetresNote } from "./MetresOnly.jsx";
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
 import { shownDay } from "../lib/localDate.js"; // TASKS.csv #5871
 
-const label = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
-const row = { display: "flex", gap: 4, marginBottom: 6, alignItems: "flex-end" };
-const RULE_KEYS = ["balanced", "hit", "metal", "learn"];
+const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 };
+let resultSeq = 0;
+const large = (v) => (v >= 1000 ? Math.round(v).toLocaleString() : fmt(v));
 // project data and export files stay English (CLAUDE.md): the same sentence, filled without translating
 const english = (k, v) => String(k).replace(/\{(\w+)\}/g, (_, n) => (v && v[n] != null ? v[n] : ""));
 
-export default function DrillProgramSection({ source, unit, step, prepare, rulesOf, onCutoff, collars, survey, plannedHoles, surfaces, busyElsewhere, sources = [], unitFor = () => unit, stepFor = () => step, method = null }) {
+export default function DrillProgramSection({ source, unit, step, prepare, rulesOf, onCutoff, collars, survey, plannedHoles, surfaces, busyElsewhere, sources = [], unitFor = () => unit, stepFor = () => step, method = null, hidden = false, modelField = null, ruleFields = null }) {
   const storeAll = useStore();
   const { project, terrain, assays, addPlannedHole, setDrillPrograms, undoCheckpoint, startProjectJob, getProjectToken } = storeAll;
   const projectKey = getProjectToken?.().key ?? ""; // #5337 — a suggested program belongs to the project it was run in
@@ -78,6 +82,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const result = useKeptResult(projectKey, "drill.program"), setResult = (v) => setKept(projectKey, "drill.program", v);
   const added = useKeptResult(projectKey, "drill.added"), setAdded = (v) => setKept(projectKey, "drill.added", v);
   const abort = useRef(null);
+  const [padsOpen, setPadsOpen] = useState(false), [details, setDetails] = useState(false);
+  const resKey = useMemo(() => (result ? ++resultSeq : null), [result]); // #5779 — a new result is brought into view, with the choices folded above it
   const ground = useMemo(() => (terrain ? (x, y) => terrainGroundAt(terrain, x, y) : collarGround(collars, survey)), [terrain, collars, survey]);
   const dipList = useMemo(() => parseDips(dipsText), [dipsText]); // #5136: a typed list is used as typed or refused
   const dips = dipList.dips;
@@ -165,7 +171,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const changed = rerunOf ? whatChanged(rerunOf.left, r.chosen) : null;
       done(); if (!(await landed(job))) return; // #5337 — into the project it started in; nothing awaited from here to the writes
       const toes = Object.fromEntries(r.chosen.map((h) => { const t = byId.get(h.id).trace; return [h.id, t[t.length - 1]]; })); // #5124: where a changed design now ends
-      setResult({ ...r, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
+      setResult({ ...r, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padShort: Object.fromEntries(runPads.map((p) => [p.id, p.isNew ? padName(p) : p.holes[0]])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
       if (rerunOf) { // the re-run is the program's next version, said with what it changed
         const v = { n: rerunOf.prog.versions.length + 1, date: new Date().toISOString(), stamp: stampNow, scenario: { ...scenarioOf(sc.source, sc.unit, sc.step, rules, method), ...(sc.changes?.length ? { changed: sc.changes } : {}) }, holes: r.chosen.map((h) => ({ order: h.order, x: h.x, y: h.y, azimuth: h.azimuth, dip: h.dip, length: h.length, score: h.score })), changes: { keep: changed.keep.length, drop: changed.drop.length, add: changed.add.length } };
         setDrillPrograms((ps) => ps.map((p) => (p.id === rerunOf.prog.id ? { ...p, versions: [...p.versions, v] } : p)));
@@ -226,79 +232,107 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   };
 
   const off = busy || busyElsewhere || !!metresBlock(); // TASKS.csv #5362
+  const ticked = pads.filter((p) => !unticked.has(p.id)).length, n = result?.chosen.length || 0, shownUnit = result ? gradeUnitLabel(result.src.element, result.unit) : "";
+  const whole = (h) => (result.money ? tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m, {cost} (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cost: money(h.cost), cum: money(h.cumCost) }) : tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cum: money(h.cumCost) }));
   return (
-    <div data-drill-program="" style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--color-divider)" }}>
-      <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", fontWeight: 600, marginBottom: 2 }}>{tr("Drill program")}</div>
-      <MoreFold style={{ marginBottom: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>
-        <div>{tr("Suggests holes from the pads, the best value per $ first, each chosen as if the ones before it were drilled. A suggestion: you decide.")}</div>
-        <div>{tr("Balanced: the middle grade × metres plus κ × its spread, per $.")}</div>
-        <div>{tr("Most likely to hit: the chance of an intercept, per $; near known grade.")}</div>
-        <div>{tr("Most metal found: the expected grade × metres, per $.")}</div>
-        <div>{tr("Learn the most: the ground the model knows least, per $; step-outs.")}</div>
-      </MoreFold>
-      <label style={{ ...label, marginBottom: 6 }}>{tr("Target")}
-        <select value={target.id} onChange={(e) => setTarget({ id: e.target.value, name: closed.find((s) => s.id === e.target.value)?.name || "" })} disabled={off} style={{ fontSize: "var(--font-size-base)" }}>
-          <option value="">{tr("Anywhere the model reaches")}</option>
-          {closed.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      </label>
-
-      <details style={{ marginBottom: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
-        <summary style={{ cursor: "pointer" }}>{tr("Pads: {k} of {n} ticked", { k: pads.filter((p) => !unticked.has(p.id)).length, n: pads.length })}</summary>
-        <div style={{ maxHeight: 140, overflowY: "auto", margin: "4px 0" }}>
-          {pads.map((p) => (
-            <label key={p.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <input type="checkbox" checked={!unticked.has(p.id)} onChange={(e) => setUnticked((s) => { const n = new Set(s); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })} disabled={off} />
-              <span>{padName(p)}{p.isNew && Number.isFinite(p.z) ? ` · ${tr("Elev")} ${Math.round(p.z * 10) / 10} m` : ""}</span>{/* #4274 — the new pad's Elev is shown when it is added */}
-            </label>))}
+    <div data-drill-program="" hidden={hidden}>
+      <StepPane id="program" label={tr("Drill program")} column needsMetres
+        fold={<><b>{ruleName(result?.rule || rule)}</b> <span><bdi>{(result?.src || source).element}</bdi> · {tr("up to {n}", { n: result?.inputs?.limits?.maxHoles ?? maxHoles })}</span></>}
+        steps={[
+          { key: "model", label: tr("Target"), body: (<div className="tl-pair">
+            {modelField}
+            <label className="tl-field"><span>{tr("Target")}</span><div className="tl-box"><select value={target.id} onChange={(e) => setTarget({ id: e.target.value, name: closed.find((s) => s.id === e.target.value)?.name || "" })} disabled={off}>
+              <option value="" title={tr("Anywhere the model reaches")}>{tr("Anywhere")}</option>
+              {closed.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select></div></label>
+          </div>) },
+          { key: "rule", label: tr("Rule"), body: (<>
+            <div className="tl-pics-four"><PictureChoice label={tr("Rule")} options={ruleOptions().map((o) => [...o, off])} value={rule} onChange={setRule} /></div>
+            {rule === "balanced" && <div className="tl-slider">
+              <input type="range" min={0} max={2} step={0.25} value={kappa} onChange={(e) => setKappa(Number(e.target.value))} disabled={off} aria-label={tr("Balance")} aria-valuetext={`κ ${kappa}`} title={`κ ${kappa}`} style={{ "--at": `${50 * kappa}%` }} />
+              <div className="tl-line"><small>{tr("Known grade")}</small><small>{tr("Unknown")}</small></div>
+            </div>}
+          </>) },
+          { key: "pads", label: tr("Pads"), body: (<>
+            <div className="tl-pair">
+              <StepBox label={tr("Holes, up to")} value={maxHoles} min={1} max={100} onChange={(v) => setMaxHoles(v ?? 1)} disabled={off} />
+              <div className="tl-field"><span>{tr("Pads")}</span><button type="button" data-btn-own="" className="tl-box tl-box--open" aria-expanded={padsOpen} aria-label={tr("Pads: {k} of {n} ticked", { k: ticked, n: pads.length })} onClick={() => setPadsOpen(!padsOpen)}><bdi>{tr("{k} of {n}", { k: ticked, n: pads.length })}</bdi><RightMark /></button></div>
+            </div>
+            {padsOpen && <div className="sp-stack">
+              <div style={{ ...small, maxHeight: 160, overflowY: "auto" }}>
+                {pads.map((p) => (
+                  <label key={p.id} style={{ display: "flex", gap: 6, alignItems: "center", minHeight: 22 }}>
+                    <input type="checkbox" checked={!unticked.has(p.id)} onChange={(e) => setUnticked((s) => { const n = new Set(s); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })} disabled={off} />
+                    <span>{padName(p)}{p.isNew && Number.isFinite(p.z) ? ` · ${tr("Elev")} ${Math.round(p.z * 10) / 10} m` : ""}</span>{/* #4274 — the new pad's Elev is shown when it is added */}
+                  </label>))}
+              </div>
+              <div className="tl-pair" style={{ alignItems: "end" }}>
+                <UnitBox label={tr("New pad E")} value={padE ?? ""} onChange={setPadE} disabled={off} />
+                <UnitBox label={tr("New pad N")} value={padN ?? ""} onChange={setPadN} disabled={off} />
+                <UnitBox label={tr("New pad Elev")} value={padZ ?? ""} onChange={setPadZ} disabled={off} />
+                <button type="button" onClick={addPad} disabled={off || !Number.isFinite(padE) || !Number.isFinite(padN)} className="gs-btn" style={{ width: "100%", justifyContent: "center" }}>{tr("Add pad")}</button>
+              </div>
+            </div>}
+          </>) },
+        ]}
+        fineTune={<>
+          <AdvancedFold summary={tr("Fine-tune…")} style={{ marginBottom: 0 }} data-fine-tune="program" note={<bdi>{tr("angles, lengths, budget")}</bdi>}><div className="sp-stack">
+            {ruleFields}
+            <div className="tl-pair">
+              <UnitBox label={tr("Azimuth step (°)")} value={azStep} min={5} max={180} onChange={(v) => setAzStep(v ?? PROGRAM_DEFAULTS.azStep)} disabled={off} />
+              <StepBox label={tr("Max. length (m)")} value={maxLength ?? autoMaxLength} min={10} onChange={setMaxLength} disabled={off} />
+            </div>
+            <label className="tl-field"><span>{tr("Dips (°)")}</span><div className="tl-box"><input dir="ltr" value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} aria-invalid={dipsBad || undefined} placeholder={PROGRAM_DEFAULTS.dips.join(", ")} /></div>{dipsBad && <span role="alert" style={{ color: "var(--color-danger-fg)" }}>{badDipsText()} <button type="button" className="gs-btn gs-btn--sm" onClick={() => setDipsText(PROGRAM_DEFAULTS.dips.join(", "))} disabled={off} style={{ width: "auto" }}>{tr("Reset")}</button></span>}{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("Write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
+            <div className="tl-pair">
+              <label className="tl-field"><span>{tr("Hole type")}</span><div className="tl-box"><input list="drill-program-types" value={type} onChange={(e) => setType(e.target.value)} disabled={off} /></div>
+                <datalist id="drill-program-types">{collarHoleTypes(collars).map((t) => <option key={t} value={t} />)}</datalist></label>
+              <StepBox label={tr("Holes per pad")} value={perPad} min={1} onChange={(v) => setPerPad(v ?? 1)} disabled={off} />
+              <UnitBox label={tr("Max. metres")} value={maxMetres ?? ""} placeholder={tr("none")} onChange={setMaxMetres} disabled={off} />
+              <UnitBox label={tr("Budget ($)")} value={budget ?? ""} placeholder={hasRate ? tr("none") : tr("no rate set")} title={hasRate ? undefined : tr("No drilling rate: compared per metre.")} onChange={setBudget} disabled={off || !hasRate} />
+              <UnitBox label={acrossLabel(tr("Min. spacing (m)"))} value={minSpacing || ""} placeholder={tr("none")} onChange={(v) => setSpacing(v == null ? 0 : Math.max(0, v))} disabled={off} />
+            </div>
+          </div></AdvancedFold>
+          {error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{error}</div>}
+          {busy && <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+            <span style={{ flex: 1 }} role="status">{tr("Suggesting… {p} %", { p: Math.round(progress * 100) })}</span>
+            <button type="button" onClick={() => abort.current?.abort()} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Cancel")}</button>
+          </div>}
+        </>}
+        action={busy ? null : { label: tr("Suggest a program"), onClick: suggest, disabled: off || dipsBad, icon: <WandIcon size={17} /> }}
+        result={{ key: resKey, body: result && (n ? <PanelFigures tiles={[
+          [tr("Holes"), n],
+          [tr("Metres"), <>{Math.round(result.chosen[n - 1].cumMetres).toLocaleString()} <small style={{ display: "inline", fontWeight: 400 }}>m</small></>],
+          result.money && [tr("Cost"), money(result.chosen[n - 1].cumCost)], /* TASKS.csv #4287 (2): no rate, no cost */
+          [tr("Expected grade × metres"), large(rows.reduce((t, r) => t + (r.pred?.gtMean || 0), 0))],
+          [tr("Expected holes with an intercept"), fmt(rows.reduce((t, r) => t + (r.pred?.pHit || 0), 0))],
+        ]} /> : <div role="status" style={{ ...small, color: "var(--color-warn-text)" }}>{noFitText(result)}</div>),
+        after: result && (<>
+      {result?.changed && (
+        <div data-what-changed="" role="status" className="tl-card" style={{ gap: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text)", lineHeight: 1.5 }}>
+          <div style={{ fontWeight: 600 }}>{tr("What changed (version {n})", { n: result.rerunOf.prog.versions.length + 1 })}</div>
+          {result.changed.keep.length > 0 && <div>{tr("Still suggested: {list}.", { list: result.changed.keep.map((k) => `${k.hole.name} (#${k.order})`).join(", ") })}</div>}
+          {result.changed.drop.length > 0 && <div style={{ color: "var(--color-warn-text)" }}>{tr("Consider dropping: {list}.", { list: result.changed.drop.map((h) => h.name).join(", ") })}</div>}
+          {result.changed.add.length > 0 && <div>{tr("Consider adding: {list}.", { list: result.changed.add.map((c) => { const e = result.toes?.[c.id]; return e ? tr("#{n} {pad} {a}° / {d}° / {L} m, {e} E, {nn} N, {z} Elev", { n: c.order, pad: result.padNames[c.pad] || "", a: c.azimuth, d: c.dip, L: c.length, e: Math.round(e.x), nn: Math.round(e.y), z: Math.round(e.z) }) : `#${c.order} ${result.padNames[c.pad] || ""} ${c.azimuth}° / ${c.dip}°`; }).join(", ") })}</div>}
+          {result.changed.add.length > 0 && <button type="button" onClick={() => addHoles(1, new Set(result.changed.add.map((c) => c.id)))} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4 }}>{tr(result.changed.add.length === 1 ? "Add the new one" : "Add the {n} new ones", { n: result.changed.add.length })}</button>}
         </div>
-        <div style={row}>
-          <label style={label}>{tr("New pad E")}<NumberInput value={padE ?? ""} allowEmpty onChange={setPadE} disabled={off} style={{ width: "100%" }} /></label>
-          <label style={label}>{tr("New pad N")}<NumberInput value={padN ?? ""} allowEmpty onChange={setPadN} disabled={off} style={{ width: "100%" }} /></label>
-          <label style={label}>{tr("New pad Elev")}<NumberInput value={padZ ?? ""} allowEmpty onChange={setPadZ} disabled={off} style={{ width: "100%" }} /></label>
-          <button type="button" onClick={addPad} disabled={off || !Number.isFinite(padE) || !Number.isFinite(padN)} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Add pad")}</button>
-        </div>
-      </details>
-      <details style={{ marginBottom: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
-        <summary style={{ cursor: "pointer" }}>{tr("Angles and limits: up to {n} holes", { n: maxHoles })}</summary>
-      <div style={row}>
-        <label style={label}>{tr("Azimuth step (°)")}<NumberInput value={azStep} min={5} max={180} onChange={setAzStep} disabled={off} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Dips (°)")}<input dir="ltr" value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} aria-invalid={dipsBad || undefined} placeholder={PROGRAM_DEFAULTS.dips.join(", ")} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />{dipsBad && <span role="alert" style={{ color: "var(--color-danger-fg)" }}>{badDipsText()} <button type="button" className="gs-btn gs-btn--sm" onClick={() => setDipsText(PROGRAM_DEFAULTS.dips.join(", "))} disabled={off} style={{ width: "auto" }}>{tr("Reset")}</button></span>}{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("Write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
-        <label style={label}>{tr("Max. length (m)")}<NumberInput value={maxLength ?? autoMaxLength} min={10} onChange={setMaxLength} disabled={off} style={{ width: "100%" }} /></label>
-      </div>
-      <div style={row}>
-        <label style={label}>{tr("Hole type")}<input list="drill-program-types" value={type} onChange={(e) => setType(e.target.value)} disabled={off} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />
-          <datalist id="drill-program-types">{collarHoleTypes(collars).map((t) => <option key={t} value={t} />)}</datalist></label>
-        <label style={label}>{tr("Max. holes")}<NumberInput value={maxHoles} min={1} max={100} onChange={setMaxHoles} disabled={off} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Holes per pad")}<NumberInput value={perPad} min={1} onChange={setPerPad} disabled={off} style={{ width: "100%" }} /></label>
-      </div>
-      <div style={row}>
-        <label style={label}>{tr("Max. metres")}<NumberInput value={maxMetres ?? ""} allowEmpty placeholder={tr("none")} onChange={setMaxMetres} disabled={off} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Budget ($)")}<NumberInput value={budget ?? ""} allowEmpty placeholder={hasRate ? tr("none") : tr("no rate set")} onChange={setBudget} disabled={off || !hasRate} style={{ width: "100%" }} /></label>
-        <label style={label}>{acrossLabel(tr("Min. spacing (m)"))}<NumberInput value={minSpacing || ""} allowEmpty placeholder={tr("none")} onChange={(v) => setSpacing(v == null ? 0 : Math.max(0, v))} disabled={off} style={{ width: "100%" }} /></label>
-      </div>
-      </details>
-      <label style={{ ...label, marginBottom: 2 }}>{tr("Rule")}
-        <select value={rule} onChange={(e) => setRule(e.target.value)} disabled={off} style={{ fontSize: "var(--font-size-base)" }}>
-          {RULE_KEYS.map((k) => <option key={k} value={k}>{ruleName(k)}</option>)}
-        </select>
-      </label>
-      {rule === "balanced" && <label style={{ ...label, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 6 }}>{/* #5217 B3: the labels wrap in a narrow pane, the slider keeps a line of its own */}
-        <span>{tr("Near known grade")}</span><input type="range" min={0} max={2} step={0.25} value={kappa} onChange={(e) => setKappa(Number(e.target.value))} disabled={off} style={{ flex: "1 1 80px", minWidth: 80 }} aria-label={tr("Balance")} /><span>{tr("Into the unknown")}</span>
-      </label>}
-      {!hasRate && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("No drilling rate: compared per metre.")}</div>}
-      {busy ? (
-        <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-          <span style={{ flex: 1 }} role="status">{tr("Suggesting… {p} %", { p: Math.round(progress * 100) })}</span>
-          <button type="button" onClick={() => abort.current?.abort()} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Cancel")}</button>
-        </div>
-      ) : (
-        <>{metresBlock() && <MetresNote />}
-        <button type="button" onClick={suggest} disabled={off || dipsBad} className="gs-btn gs-btn--sm" style={{ width: "100%" }}>{tr("Suggest a program")}</button></>
       )}
-      {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)", lineHeight: 1.4 }}>{error}</div>}
+          {n > 0 && <div className="tl-card" data-program-result=""><ProgramRows rows={rows} above={above} padOf={(h) => result.padShort?.[h.pad] || result.padNames[h.pad] || h.pad} whole={whole} why={why} /></div>}
+          <Squares items={[ /* a re-run adds only its new holes, from What changed */
+            n > 0 && !result.rerunOf && { id: "all", Icon: Plus, label: tr("Add all {n}", { n }), onClick: () => addHoles(n) },
+            n > 0 && !result.rerunOf && above > 0 && above < n && { id: "above", Icon: AboveIcon, label: tr("Add above line"), title: tr("Add the {n} above the line", { n: above }), onClick: () => addHoles(above) },
+            n > 0 && !result.rerunOf && { id: "csv", Icon: Download, label: tr("CSV"), title: tr("Export the program (CSV)"), onClick: exportCsv },
+            { id: "details", Icon: DetailsIcon, label: tr("Details"), onClick: () => setDetails(!details), on: details },
+          ]} />
+          {added && <div role="status" style={small}>{tr(added.n === 1 ? "Added {first}." : "Added {first} to {last}.", added)}</div>}
+          {details && <details open><summary style={{ display: "none" }} /><div data-program-details="" className="tl-card" style={small}>
+            <div>{tr("Suggests holes from the pads, the best value per $ first, each chosen as if the ones before it were drilled. A suggestion: you decide.")}</div>
+            <div>{tr("{symbol} ≥ {cutoff} {unit}, dilution ≤ {dil} m, min {min} m", { symbol: result.src.element, cutoff: fmt(result.rules.cutoff), unit: shownUnit, dil: fmt(result.rules.maxInternalDilution), min: fmt(result.rules.minLength) })}</div>
+            <div>{tr("From {c} candidates ({t} twins, {b} beyond the drilling).", { c: result.candidates, t: result.counts.twins, b: result.counts.beyond })}{result.outside > 0 && " " + tr("{n} never crossed the target.", { n: result.outside })}</div>
+            {!result.money && <div>{tr("No drilling rate: compared per metre.")}</div>}
+          </div></details>}
+        </>) }} />
       {programs.length > 0 && (
-        <div data-drill-programs="" style={{ marginTop: 8, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
+        <div data-drill-programs="" className="tl-card" style={{ marginTop: 10, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
           {programs.slice(-3).reverse().map((prog) => {
             const mine = plannedHoles.filter((h) => h.programId === prog.id), drilledN = mine.filter((h) => h.asDrilledHoleId).length, v = prog.versions[prog.versions.length - 1];
             // TASKS.csv #3962 (P5) — suggested by an AI app (run_drill_planner) and not added yet: added here in one Undo step, as add_program_holes does
@@ -315,48 +349,6 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
                 <button type="button" onClick={() => rerun(prog)} disabled={off || !mine.length || drilledN === mine.length} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Re-run")}</button>
               </div>);
           })}
-        </div>
-      )}
-      {result?.changed && (
-        <div data-what-changed="" role="status" style={{ marginTop: 8, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text)", lineHeight: 1.5 }}>
-          <div style={{ fontWeight: 600 }}>{tr("What changed (version {n})", { n: result.rerunOf.prog.versions.length + 1 })}</div>
-          {result.changed.keep.length > 0 && <div>{tr("Still suggested: {list}.", { list: result.changed.keep.map((k) => `${k.hole.name} (#${k.order})`).join(", ") })}</div>}
-          {result.changed.drop.length > 0 && <div style={{ color: "var(--color-warn-text)" }}>{tr("Consider dropping: {list}.", { list: result.changed.drop.map((h) => h.name).join(", ") })}</div>}
-          {result.changed.add.length > 0 && <div>{tr("Consider adding: {list}.", { list: result.changed.add.map((c) => { const e = result.toes?.[c.id]; return e ? tr("#{n} {pad} {a}° / {d}° / {L} m, {e} E, {nn} N, {z} Elev", { n: c.order, pad: result.padNames[c.pad] || "", a: c.azimuth, d: c.dip, L: c.length, e: Math.round(e.x), nn: Math.round(e.y), z: Math.round(e.z) }) : `#${c.order} ${result.padNames[c.pad] || ""} ${c.azimuth}° / ${c.dip}°`; }).join(", ") })}</div>}
-          {result.changed.add.length > 0 && <button type="button" onClick={() => addHoles(1, new Set(result.changed.add.map((c) => c.id)))} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4 }}>{tr(result.changed.add.length === 1 ? "Add the new one" : "Add the {n} new ones", { n: result.changed.add.length })}</button>}
-        </div>
-      )}
-      {result && (
-        <div data-program-result="" style={{ marginTop: 8 }}>
-          <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4, marginBottom: 6 }}>
-            {result.chosen.length ? (() => { const n = result.chosen.length, m = Math.round(result.chosen[n - 1].cumMetres).toLocaleString(); /* TASKS.csv #4287 (2): no rate, no cost line that prints the metres again; one hole is not "1 holes" */ return result.money ? tr(n === 1 ? "{n} hole, {m} m, {cost}." : "{n} holes, {m} m, {cost}.", { n, m, cost: money(result.chosen[n - 1].cumCost) }) : tr(n === 1 ? "{n} hole, {m} m." : "{n} holes, {m} m.", { n, m }); })() : noFitText(result)}
-          </div>
-          <MoreFold style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
-            {result.chosen.length > 0 && tr("Expected grade × metres, summed: {gt}; expected holes with an intercept: {hits}.", { gt: fmt(rows.reduce((t, r) => t + (r.pred?.gtMean || 0), 0)), hits: fmt(rows.reduce((t, r) => t + (r.pred?.pHit || 0), 0)) })}
-            {" "}{tr("From {c} candidates ({t} twins, {b} beyond the drilling).", { c: result.candidates, t: result.counts.twins, b: result.counts.beyond })}
-            {result.outside > 0 && " " + tr("{n} never crossed the target.", { n: result.outside })}
-          </MoreFold>
-          <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
-            {rows.map(({ h, i, pred }) => (
-              <React.Fragment key={h.id}>
-                {i === above && i < rows.length && <li data-program-line="" style={{ borderTop: "2px dashed var(--color-warn-border)", margin: "4px 0", paddingTop: 3, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Below the line: under a quarter of the first.")}</li>}
-                <li data-program-hole="" style={{ marginBottom: 6, padding: "5px 7px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", fontSize: "var(--font-size-xs)", color: "var(--color-text)", lineHeight: 1.4, opacity: i < above ? 1 : 0.65 }}>
-                  <div style={{ fontWeight: 600 }}>{result.money ? tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m, {cost} (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cost: money(h.cost), cum: money(h.cumCost) }) : tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cum: money(h.cumCost) })}</div>
-                  {pred && !pred.beyond ? <div>{tr("A {p} % chance of an intercept; grade × metres, low / middle / high: {a} / {b} / {c}", { p: Math.round(pred.pHit * 100), a: fmt(pred.gt[0]), b: fmt(pred.gt[1]), c: fmt(pred.gt[2]) })}</div> : <div>{tr("Beyond the drilling: no prediction.")}</div>}
-                  {pred && !pred.beyond && coverageNote(pred) && <div style={{ color: "var(--color-warn-text)" }}>{coverageNote(pred)}</div>}{/* #4270 */}
-                  <div style={{ color: "var(--color-text-secondary)" }}>{why(h)}</div>
-                </li>
-              </React.Fragment>
-            ))}
-          </ol>
-          {rows.length > 0 && !result.rerunOf && ( /* a re-run adds only its new holes, from What changed */
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              {above > 0 && above < rows.length && <button type="button" onClick={() => addHoles(above)} className="gs-btn gs-btn--sm" style={{ width: "100%" }}>{tr("Add the {n} above the line", { n: above })}</button>}
-              <button type="button" onClick={() => addHoles(rows.length)} className="gs-btn gs-btn--sm" style={{ width: "100%" }}>{tr("Add all {n}", { n: rows.length })}</button>
-              <button type="button" onClick={exportCsv} className="gs-btn gs-btn--sm" style={{ width: "100%" }}>{tr("Export the program (CSV)")}</button>
-            </div>
-          )}
-          {added && <div role="status" style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{tr(added.n === 1 ? "Added {first}." : "Added {first} to {last}.", added)}</div>}
         </div>
       )}
     </div>

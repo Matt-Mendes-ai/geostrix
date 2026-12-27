@@ -36,6 +36,9 @@ export function PickBox({ label, name = label, title, value, onChange, options, 
   );
 }
 
+// a list in a box, with a grey word at its end that says more of what is chosen ("2 m composites", a volume)
+export const NotedBox = ({ note, children }) => <div className={`tl-box${note ? " tl-box--note" : ""}`} style={note ? { "--note": String(note).length } : undefined}>{children}{note && <i dir="auto">{note}</i>}</div>;
+
 // one of a few, each with its picture: options [[value, name, tooltip, picture, disabled]]
 export function PictureChoice({ label, options, value, onChange }) {
   return (
@@ -52,7 +55,8 @@ export function PictureChoice({ label, options, value, onChange }) {
 export function Squares({ items }) {
   const box = useRef(null), [narrow, setNarrow] = useState(false), all = items.filter(Boolean);
   useLayoutEffect(() => {
-    const el = box.current, fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 4; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
+    const el = box.current; if (!el) return;
+    const fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 6; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   });
   return (

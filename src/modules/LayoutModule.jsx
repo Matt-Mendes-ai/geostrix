@@ -1731,7 +1731,7 @@ export default function LayoutModule() {
               const rowsStep = (<>
                 <input className="tl-in" type="text" value={sel.holeFilter || ""} placeholder={tr("All holes")} aria-label={tr("Holes containing")} title={tr("Holes containing")} onChange={(e) => updateSelected({ holeFilter: e.target.value, firstRow: 1 })} />
                 {(() => { const sg = sel.holeFilter ? filterSuggestion(tableCollars, sel.holeFilter) : null; return sg ? <Note warn role="note">{tr("A space ends a term: did you mean {term}? (_ stands for a space in a value.)", { term: sg })}</Note> : null; })()}{/* TASKS.csv #3716 (3) — the collar table's box says it as the drill plan's does */}
-                <div className="tl-pair">
+                <div className="ly-pair">
                   <Over label={tr("First row")}><NumBox min="1" step="1" aria-label={tr("First row")} value={sel.firstRow || 1} onChange={asEvent((e) => updateSelected({ firstRow: Math.max(1, Math.round(Number(e.target.value) || 1)) }))} /></Over>
                   <Over label={tr("Rows at most")}><NumBox min="1" step="1" aria-label={tr("Rows at most")} value={sel.maxRows || 40} onChange={asEvent((e) => updateSelected({ maxRows: Math.max(1, Math.round(Number(e.target.value) || 40)) }))} /></Over>
                 </div>
@@ -1740,7 +1740,7 @@ export default function LayoutModule() {
               const columnsStep = (<>
                 {choices.length > 0 && ( /* TASKS.csv #2717 — collar fields as extra columns */
                   <div role="group" aria-label={tr("Also as columns:")} className="tl-column" style={{ gap: 5 }}><span className="tl-lab">{tr("Also as columns:")}</span>
-                    <div className="tl-chips">{choices.map((k) => (
+                    <div className="ly-chips">{choices.map((k) => (
                       <label key={k} className="tl-check"><input type="checkbox" checked={(sel.extraCols || []).includes(k)} onChange={(e) => updateSelected({ extraCols: e.target.checked ? [...(sel.extraCols || []), k] : (sel.extraCols || []).filter((x) => x !== k) })} />{k}</label>
                     ))}</div>
                   </div>
@@ -1834,7 +1834,7 @@ export default function LayoutModule() {
               return (<>
                 <div className="tl-card" data-step-pane="layout-legend" style={{ gap: 7 }}>
                   {stale && <Note warn>{tr("The view was refreshed since these rows were edited: Reload to update them.")}</Note>}
-                  {sel.type === "legend" && <div data-legend-cols-side=""><Row label={tr("Columns")} as="div"><span className="tl-seg"><Segmented fill label={null} name={tr("Legend columns")} value={String(sel.legendCols ?? "auto")} onChange={(v) => setLegendColsFor(sel, v === "auto" ? undefined : Number(v))} options={[["auto", tr("Auto")], ...[1, 2, 3, 4].map((n) => [String(n), String(n)])]} /></span></Row></div>}{/* TASKS.csv #3959 — 1 / 2 / 3 / 4 in view (was a select) */}
+                  {sel.type === "legend" && <div data-legend-cols-side=""><Row label={tr("Columns")} as="div"><span className="ly-seg"><Segmented fill label={null} name={tr("Legend columns")} value={String(sel.legendCols ?? "auto")} onChange={(v) => setLegendColsFor(sel, v === "auto" ? undefined : Number(v))} options={[["auto", tr("Auto")], ...[1, 2, 3, 4].map((n) => [String(n), String(n)])]} /></span></Row></div>}{/* TASKS.csv #3959 — 1 / 2 / 3 / 4 in view (was a select) */}
                   {/* TASKS.csv #3021 — how many codes of each layer a view's legend lists (a section's legend carries its own rows) */}
                   {elements.some((e) => e.id === sel.boundViewportId && e.type !== "image") && (
                     <Row label={tr("Codes per layer")} title={tr("The commonest codes of each layer are listed; the rest are counted on one line. A long key flows into columns to fit the sheet.")}>
@@ -1888,13 +1888,13 @@ export default function LayoutModule() {
                     style={{ height: 6, ...(legendDropAt === sel.items.length ? { boxShadow: "0 -2px 0 var(--color-primary)" } : {}) }} />}{/* #3959 part C: drop here for the end */}
                   </div>
                   {((sel.type === "legend" && hasColumnBreaks(sel.items)) || canSplit || kin >= 2) && (
-                    <div className="tl-chips">
+                    <div className="ly-chips">
                       {sel.type === "legend" && hasColumnBreaks(sel.items) && <button type="button" onClick={() => updateSelected({ items: clearColumnBreaks(sel.items) })} className="gs-btn gs-btn--sm">{tr("Clear column breaks")}</button>}{/* #3959 */}
                       {canSplit && <button type="button" data-legend-split="" onClick={splitSelectedLegend} className="gs-btn gs-btn--sm" title={tr("Each group (Lithology, Alteration, ...) becomes a legend of its own, bound to the same view")}>{tr("Split into one legend per group")}</button>}
                       {kin >= 2 && <button type="button" data-legend-join="" onClick={joinSelectedLegend} className="gs-btn gs-btn--sm" title={tr("The legends bound to this view on this page become one again")}>{tr("Join legends")}</button>}
                     </div>
                   )}
-                  <div className="tl-pair">
+                  <div className="ly-pair">
                     <button type="button" onClick={() => updateSelected({ items: [...sel.items, ["Item", "#55606e"]] })} className="gs-btn gs-btn--block tl-btn" title={tr("Add row")} aria-label={tr("Add row")}><Plus size={14} />{tr("Row")}</button>
                     {/* gs-primary-alt: gold only while its rows are out of date */}<button type="button" data-legend-reload="" disabled={!canReload} onClick={reload} className={`gs-btn gs-btn--block tl-btn${stale ? " gs-btn--primary" : ""}`} title={tr("Load from view / section")}><RefreshCw size={14} />{tr("Reload")}</button>
                   </div>
@@ -1963,7 +1963,7 @@ export default function LayoutModule() {
                   <select className="tl-in" value={String(sel.scale)} onChange={(e) => updateSelected({ scale: Number(e.target.value) })}>
                     {[...new Set([...SCALE_PRESETS, sel.scale])].sort((a, b) => a - b).map((s) => <option key={s} value={String(s)}>{`1 : ${printedScale(Number(s)).toLocaleString()}`}</option>)}
                   </select></Row>
-                <div className="tl-pair">
+                <div className="ly-pair">
                   <button type="button" onClick={() => { const fit = fitDrillPlan(holesToFit(sel, tableCollars || [], plannedHoles) /* #2259 */, sel.w, sel.h, SCALE_PRESETS, traces /* #3367 */); if (fit) updateSelected(fit); }} className="gs-btn gs-btn--block tl-btn"><Maximize2 size={14} />{tr("Fit the holes")}</button>
                 <button type="button" onClick={() => { const fit = fillFrame({ format: pageFormat, credit: creditsRef.current, elements, selectedId: sel.id }); /* TASKS.csv #4301 — the room the title, scale bar and credit leave (none: 10 mm margins) */ updateSelected(fit ? fit.frame : { x: 10 * PX_PER_MM, y: 10 * PX_PER_MM, w: A4.w - 20 * PX_PER_MM, h: A4.h - 20 * PX_PER_MM }); if (fit) setElements((els) => els.map((e) => (northInBand(e, fit.frame) ? { ...e, ...fit.north } : e))); reorderSelected("back"); /* TASKS.csv #3707 — behind the page's title, north arrow, scale bar, title block and credit, which it covered */ }} title={tr("The frame fills the room the title, scale bar and credit leave, behind them.")} className="gs-btn gs-btn--block tl-btn"><Expand size={14} />{tr("Fill the page")}</button>{/* TASKS.csv #3611 */}
                 </div>
@@ -1981,7 +1981,7 @@ export default function LayoutModule() {
                 )}
                 <input className="tl-in" type="text" value={sel.holeFilter || ""} placeholder={tr("All holes")} aria-label={tr("Holes containing")} title={tr("Text in the hole id, or a collar field such as year=2024 (every field term must match)")} /* #2141 */ onChange={(e) => updateSelected({ holeFilter: e.target.value })} />
                 {(() => { const sg = sel.holeFilter ? filterSuggestion(tableCollars, sel.holeFilter) : null; return sg ? <Note warn role="note">{tr("A space ends a term: did you mean {term}?", { term: sg })}</Note> : null; })()}{/* TASKS.csv #3601 */}
-                <div className="tl-seg tl-seg--full"><Segmented fill label={tr("Labels")} value={sel.labels || "all"} onChange={(v) => updateSelected({ labels: v })} options={[["all", tr("Every hole")] /* TASKS.csv #3858 — with a leader where there is no room beside it */, ["room", tr("Where room"), tr("Only where there is room")], ["none", tr("None")]]} /></div>
+                <div className="ly-seg ly-seg--full"><Segmented fill label={tr("Labels")} value={sel.labels || "all"} onChange={(v) => updateSelected({ labels: v })} options={[["all", tr("Every hole")] /* TASKS.csv #3858 — with a leader where there is no room beside it */, ["room", tr("Where room"), tr("Only where there is room")], ["none", tr("None")]]} /></div>
                 {plannedHoles.length > 0 && <Switch label={tr("Show the planned holes ({n} in the frame)", { n: dd.planned.length })} title={tr("The program's planned holes, dashed in the planned colour and labelled '(planned)', as in the 3D view and on sections")} checked={showsPlanned(sel)} onChange={(e) => updateSelected({ showPlanned: e.target.checked })} />}{/* TASKS.csv #2259 */}
                 <div className="tl-column" style={{ gap: 5 }}>
                   {dd.labelled > 0 && <Line label={tr("Labelled")} value={`${dd.labels.placed.length.toLocaleString()} / ${dd.labelled.toLocaleString()}`} share={dd.labels.placed.length / dd.labelled} title={tr("Drawn from the collars and surveys, not the 3D view; the sheet says how the traces were drawn.") /* #3367 */} />}
@@ -1995,7 +1995,7 @@ export default function LayoutModule() {
                 <AdvancedFold data-fine-tune="drillplan" summary={tr("Fine-tune…")} note={[grid ? `${tr("Grid")} ${across(grid.spacing.toLocaleString())}` : `${tr("Grid")}: ${tr("none")}`, `${sel.fontPt || 7} pt`].join(" · ")} changes={changedOf([[tr("Labels"), (sel.labelWith || "id") !== "id" || !!sel.labelFilter, false], [tr("Key lines"), keyEdited, false]])}><div className="tl-column">
                   <Row label={tr("Typed scale 1 :")}><NumBox min="1" step="100" aria-label={tr("Typed scale 1 :")} value={Math.round(printedScale(sel.scale)) || ""} onChange={asEvent((e) => { const v = Number(e.target.value); if (v >= 1 && v !== Math.round(printedScale(sel.scale))) updateSelected({ scale: scaleFromPrinted(v) }); })} /></Row>
                   <Row label={tr("Grid")} title={tr("The coordinate grid's spacing. Blank: about five lines across the frame; 0: no grid.")}><NumBox unit={mapUnit()} allowEmpty min="0" value={sel.gridM ?? ""} placeholder={tr("auto")} onChange={asEvent((e) => updateSelected({ gridM: e.target.value === "" ? undefined : Number(e.target.value) }))} aria-label={acrossLabel(tr("Grid spacing (m)"))} /></Row>{/* #2301 */}
-                  <div className="tl-pair">
+                  <div className="ly-pair">
                     <Over label={tr("Centre E")}><NumBox aria-label={tr("Centre E")} value={Math.round(sel.centre?.x || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, x: Number(e.target.value) } }))} /></Over>
                     <Over label={tr("Centre N")}><NumBox aria-label={tr("Centre N")} value={Math.round(sel.centre?.y || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, y: Number(e.target.value) } }))} /></Over>
                   </div>
@@ -2520,7 +2520,7 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
   const tooBig = sel.w > pageW || sel.h > pageH;
   const pt = sectionTextPt(sel), showPt = pt != null && !sel.planMap; // TASKS.csv #1485 — the plot scale changes the geometry, not the type: say what the text prints at
   const off = showPt && Math.abs(pt - 7) > 1, exact = sectionScaleText(sel), says = sel.planMap || (sel.verticalExaggeration || 1) !== 1; // says: more than the list does (a plan; stretched heights)
-  const choose = (name, label, value, options, on, fallback) => <div className="tl-seg tl-seg--full"><Segmented fill label={label} name={name} value={value || fallback} onChange={on} options={options} /></div>;
+  const choose = (name, label, value, options, on, fallback) => <div className="ly-seg ly-seg--full"><Segmented fill label={label} name={name} value={value || fallback} onChange={on} options={options} /></div>;
   return (<>
     <div className="tl-card">
       <Row label={tr("Scale")} title={`${tr("An exact horizontal scale: the snapshot is sized so its length along the section is at 1 : N.")} ${exact || ""}. ${sel.mapsView ? tr("A Maps view as it was when sent, north up: send it again from Maps to change it.") /* #3194 */ : sel.planMap ? tr("A Geochem plan map as it was when sent: make a new one from Geochem > Plan map to change it.") : tr("A drawing of the section as it was when taken: take a new snapshot from the cross-section window to change it.")}`}>
