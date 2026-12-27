@@ -25,6 +25,7 @@ import { autoGridSize, isAutoGrid } from "../../lib/viewer/gridGroup.js"; // TAS
 import { useStore } from "../../lib/store.jsx"; // TASKS.csv #2517 — the collars
 import { requestModuleAction } from "../../lib/menuRequests.js"; // TASKS.csv #3914 — Add data hands files to the drop import
 import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { coveredPaneProps } from "./drawingPane.js"; // TASKS.csv #5872
 import { useTextSize } from "../../lib/useTextSize.js"; // TASKS.csv #3900 — the hole rows grow with the text size
 import { TEXT_BUMP } from "../../lib/textSize.js";
 import { acrossLabel } from "../../lib/metreUnits.js"; // TASKS.csv #5340
@@ -309,7 +310,8 @@ const popoverHeader = { display: "flex", alignItems: "center", justifyContent: "
 // TASKS.csv #1439 (review #1352, Silvertip) — the Surface Geology ribbon (moved here from ViewerModule, at its size cap): the
 // field data's tools beside the map and the outcrop measurements - Identify, the rock chips' style, interpretation lines and
 // unit polygons drawn in the app, so a geology map can be made here and Model it can use it.
-export function SurfaceRibbon({ show, paneProps, onStereonet, onModelIt, mapPolygons = true, identifyOn, onToggleIdentify, interpretOpen, onInterpret, onPolygons, onStyleSamples, sampleCount = 0 }) {
+export function SurfaceRibbon({ show, paneProps: ownProps, drawing, onShowPane, onStereonet, onModelIt, mapPolygons = true, identifyOn, onToggleIdentify, interpretOpen, onInterpret, onPolygons, onStyleSamples, sampleCount = 0 }) {
+  const paneProps = coveredPaneProps(ownProps, interpretOpen, drawing, onShowPane); // TASKS.csv #5872
   return (
     <Ribbon show={show} label="Geological Mapping tools">{/* TASKS.csv #3907 — Basic tools: the short list (load and read mapped data); drawing, the stereonet and Model it are Advanced */}
       <RibbonGroup label="Geological mapping">
