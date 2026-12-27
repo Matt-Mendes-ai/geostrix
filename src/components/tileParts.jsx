@@ -25,12 +25,12 @@ export function UnitBox({ label, title, ...box }) {
   return <label className="tl-field" title={title}><span>{name}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty aria-label={label} {...box} />{unit && <i>{unit}</i>}</div></label>;
 }
 
-// one of a few, each with its picture: options [[value, name, tooltip, picture]]
+// one of a few, each with its picture: options [[value, name, tooltip, picture, disabled]]
 export function PictureChoice({ label, options, value, onChange }) {
   return (
     <div className="tl-field tl-pics-in" role="group" aria-label={label}><span>{label}</span>
       <div className="tl-pics" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map(([v, name, tip, picture]) => <button key={v} type="button" data-btn-own="" aria-pressed={v === value} title={tip} onClick={() => onChange(v)}>{picture}<span>{name}</span></button>)}
+        {options.map(([v, name, tip, picture, off]) => <button key={v} type="button" data-btn-own="" aria-pressed={v === value} disabled={off} title={tip} onClick={() => onChange(v)}>{picture}<span>{name}</span></button>)}
       </div>
     </div>
   );
@@ -41,7 +41,8 @@ export function PictureChoice({ label, options, value, onChange }) {
 export function Squares({ items }) {
   const box = useRef(null), [narrow, setNarrow] = useState(false), all = items.filter(Boolean);
   useLayoutEffect(() => {
-    const el = box.current, fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 6; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
+    const el = box.current; if (!el) return;
+    const fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 6; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   });
   return (

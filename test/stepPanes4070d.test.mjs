@@ -107,7 +107,7 @@ test("Geology map and Outcrop structures: the layers and the sets as cards, one 
   assert.match(s, /disabled=\{busy\}[^\n]*busy \? tr\("Importing…"\) : tr\("Add map layer…"\)/);
   assert.match(s, /collars\.length \? setAdding\([^\n]*: chooseMap\(\)/, "nothing to choose from without holes: straight to the file");
   assert.match(s, /onClick=\{commitStructs\}>\{tr\("Import"\)\}/);
-  assert.match(s, /<MoreFold data-fine-tune="geomap"/);
+  assert.match(s, /<AdvancedFold data-fine-tune="geomap"/);
   assert.match(s, /\{pendingNow \? \(<>[^]*?\) : \(<>\s*\{surfaceStructures\.map/, "the check, or the sets: never two gold buttons");
   reachable(s, ["importMaps(", "readStructCsv(", "applyQmlToLayer(", "makeSubcrop(", "outlineSubcrop", "setSubDepth(", "<SourceCrsField", "<AzimuthRefPicker", "<CoveringLayers", "exportStructSet(", "changeStyleField(", "setOpenLegend(", "setTyping(", "setPendingStruct(",
     "updateSurfaceStructureSet(", "removeSurfaceStructureSet(", "removeMapLayer(", "setTypeSymbol("], "Surface mapping");

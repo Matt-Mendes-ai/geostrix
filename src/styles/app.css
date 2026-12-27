@@ -532,13 +532,13 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .ge-panel { width: 300px; flex-shrink: 0; background: var(--color-bg); border-inline-end: 1px solid var(--color-border); overflow-y: auto; } /* inline-end: #1118 */
 .ge-section-label { font-size: var(--font-size-sm); font-weight: var(--font-weight-title); /* #3892 */ letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); margin-bottom: 8px; }
 /* TASKS.csv #5853 (Matt's pick, style A "Tiles") — a side panel: white cards on light grey (components/tileParts.jsx, StepPane's column). Any pane inside [data-tiles] gets it. */
-.ge-panel:has([data-tiles], .sp-model) { background: var(--color-bg-subtle); }
+.ge-panel:has(> [data-tiles], :not([hidden]) > [data-tiles], .sp-model) { background: var(--color-bg-subtle); }
 .tl-card { display: flex; flex-direction: column; gap: 10px; padding: 10px 11px; border-radius: 12px; background: var(--color-bg); box-shadow: 0 1px 2px rgba(26, 32, 40, 0.1), 0 1px 6px rgba(26, 32, 40, 0.05); }
 .tl-card[hidden] { display: none; }
 [role="tabpanel"] .ge-pane-end { display: none; } /* the three tabs: nothing below the tool to part it from */
-.ge-pane-header:has(~ [data-tiles]) { gap: 9px; margin: -4px 0 10px; padding: 0; border: none; background: none; }
-.ge-pane-header:has(~ [data-tiles]) > svg { box-sizing: content-box; width: 18px; height: 18px; padding: 7px; flex-shrink: 0; border-radius: 8px; background: var(--color-tile-bg); stroke: var(--color-tile-icon); }
-.ge-pane-header:has(~ [data-tiles]) > .ge-pane-title { font-size: var(--font-size-lg); line-height: 1.15; }
+.ge-pane-header:has(~ [data-tiles], ~ div:not([hidden]) > [data-tiles]) { gap: 9px; margin: -4px 0 10px; padding: 0; border: none; background: none; }
+.ge-pane-header:has(~ [data-tiles], ~ div:not([hidden]) > [data-tiles]) > svg { box-sizing: content-box; width: 18px; height: 18px; padding: 7px; flex-shrink: 0; border-radius: 8px; background: var(--color-tile-bg); stroke: var(--color-tile-icon); }
+.ge-pane-header:has(~ [data-tiles], ~ div:not([hidden]) > [data-tiles]) > .ge-pane-title { font-size: var(--font-size-lg); line-height: 1.15; }
 .ge-pane-title > small { display: block; margin-top: 2px; font-size: var(--font-size-sm); font-weight: 400; color: var(--color-warn-text); }
 .tl-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 .tl-box { display: flex; align-items: center; gap: 4px; min-height: 34px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--color-border-light); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
@@ -557,6 +557,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-pics > button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 6px 0 5px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-bg); font: inherit; font-size: var(--font-size-sm); color: var(--color-text); cursor: pointer; }
 .tl-pics > button:hover { background: var(--color-bg-subtlest); }
 .tl-pics > button[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-chosen-bg); box-shadow: inset 0 0 0 1px var(--color-accent); font-weight: 600; }
+.tl-pics > button:disabled { opacity: 0.45; cursor: default; }
 .tl-pics svg { max-width: 100%; }
 .tl-pics-in { container-type: inline-size; }
 @container (max-width: 190px) { .tl-pics-in > .tl-pics { grid-template-columns: 1fr 1fr !important; } } /* a narrow panel: two by two, so no name is cut */
@@ -601,7 +602,7 @@ button.sp-group { cursor: pointer; }
 .sp-row:hover { background: var(--color-bg-subtlest); }
 .sp-row-more { display: flex; flex-shrink: 0; color: var(--color-text-muted); cursor: pointer; }
 /* the open row and its card are one white card in a gold line (#5853) */
-.sp-model div:has(> .sp-card) { margin-bottom: 7px; padding-bottom: 1px; border-radius: 12px; background: var(--color-bg); box-shadow: 0 0 0 1.5px var(--color-accent), 0 2px 8px rgba(26, 32, 40, 0.12); }
+:is(.sp-model, [data-tiles]) div:has(> .sp-card) { margin-bottom: 7px; padding-bottom: 1px; border-radius: 12px; background: var(--color-bg); box-shadow: 0 0 0 1.5px var(--color-accent), 0 2px 8px rgba(26, 32, 40, 0.12); }
 .sp-row--open, .sp-row--open:hover { margin-bottom: 0; background: none; box-shadow: none; }
 .sp-row--open .sp-row-name { font-weight: 600; }
 .sp-row--picked, .sp-row--picked:hover { background: var(--color-selected-bg); }
@@ -614,6 +615,18 @@ button.sp-group { cursor: pointer; }
 .sp-row-icon[aria-pressed="false"] { color: var(--color-text-disabled); }
 .sp-badge { flex-shrink: 0; padding: 1px 5px; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-bg-subtle); font: inherit; font-size: var(--font-size-xs); color: var(--color-text-secondary); cursor: pointer; }
 .sp-card { padding: 0 10px 10px; }
+/* TASKS.csv #5779 — a layer's row in the Geology map panel: its name over its count; the open card's parts one under another */
+[data-tiles] .sp-row, [data-tiles] div:has(> .sp-card) { margin-bottom: 0; }
+.sp-row:has(.sp-two) { min-height: 44px; }
+.sp-row-name > .sp-two { line-height: 1.25; }
+.sp-two > span, .sp-two > small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: match-parent; }
+.sp-two > small { font-size: var(--font-size-xs); font-weight: 400; color: var(--color-text-muted); }
+.sp-row--open .sp-two > small { white-space: normal; }
+.sp-two bdi { display: inline-block; }
+.sp-stack { display: flex; flex-direction: column; gap: 9px; padding-top: 2px; }
+.sp-stack .sp-squares { margin-top: 0; }
+.sp-line > b { font-weight: 600; }
+.tl-box select { flex: 1; min-width: 0; padding: 6px 0; border: none; background: none; font: inherit; font-size: var(--font-size-base); font-weight: 600; color: var(--color-text); }
 .sp-kv { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: var(--font-size-base); }
 .sp-kv > span:first-child { color: var(--color-text-secondary); }
 .sp-kv > b { font-weight: 600; }

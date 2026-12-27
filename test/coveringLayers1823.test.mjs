@@ -9,6 +9,6 @@ test("the list sets the same visible flag as the 3D View and sits under Map laye
   assert.ok(c.includes("updateRaster(r.id, { visible: on })"));
   assert.ok(c.includes("if (!items.length) return null;"), "nothing shown when nothing covers the map");
   const s = readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
-  const i = s.indexOf("<CoveringLayers />"), j = s.indexOf('{part !== "maps" && (<>');
+  const i = s.indexOf("<CoveringLayers card />"), j = s.indexOf('{part !== "maps" && (<>');
   assert.ok(i > 0 && i < j, "inside the maps part, before the structures part");
 });
