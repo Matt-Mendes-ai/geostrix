@@ -2622,7 +2622,6 @@
   "{nData} stations × {v}{nActiveEst} underground cells": "{nData} estações × {v}{nActiveEst} células sob o solo",
   "(adaptive mesh, cells {v} m; a uniform mesh would need ≈ {tensorActiveEst} — {v2}× more memory).": "(malha adaptativa, células {v} m; uma malha uniforme precisaria de ≈ {tensorActiveEst} — {v2}× mais memória).",
   "({meshShape} mesh).": "(malha {meshShape}).",
-  "Sensitivity matrix {v} of the {v2} this machine can spare right now; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "Matriz de sensibilidade {v} dos {v2} que esta máquina pode ceder agora; memória máxima ≈ {v3}, ≈ {v4} s para montá-la, depois alguns segundos por iteração.",
   "Forward only — no matrix is stored.": "Só modelagem direta — nenhuma matriz é guardada.",
   "OK to run.": "Pode rodar.",
   "Sensor clearance above the terrain: median {median} m, 5th percentile {p5} m, lowest {min} m ({n} stations). A steady offset from the survey height means different vertical datums.": "Altura do sensor acima do terreno: mediana {median} m, percentil 5 {p5} m, mínimo {min} m ({n} estações). Uma diferença constante em relação à altura do levantamento indica datums verticais diferentes.",
@@ -17873,5 +17872,15 @@
   "URL": "Endereço (URL)",
   "Layers ({n})": "Camadas ({n})",
   "Requests": "Solicitações",
-  "Nothing goes online until you press Fetch layers.": "Nada vai à internet até você pressionar Buscar camadas."
+  "Nothing goes online until you press Fetch layers.": "Nada vai à internet até você pressionar Buscar camadas.",
+  "Free memory fell from {a} to {b} GB since the estimate.": "A memória livre caiu de {a} para {b} GB desde a estimativa.",
+  "Use a larger core cell or thin the stations.": "Use uma célula central maior ou reduza as estações.",
+  "Every 2nd current position would fit.": "Uma a cada 2 posições de corrente caberia.",
+  "Cells of {m} m would fit.": "Células de {m} m caberiam.",
+  "Use fewer lines or a shallower depth.": "Use menos linhas ou uma profundidade menor.",
+  "This cell is finer than half the electrode spacing ({m} m).": "Esta célula é mais fina que a metade do espaçamento entre eletrodos ({m} m).",
+  "This needs {need} GB of memory; the limit is {limit} GB with {free} GB free now.": "Isto precisa de {need} GB de memória; o limite é {limit} GB com {free} GB livres agora.",
+  "This needs {need} GB of memory; the limit is {limit} GB on a computer with {total} GB.": "Isto precisa de {need} GB de memória; o limite é {limit} GB em um computador com {total} GB.",
+  "Close other programs.": "Feche outros programas.",
+  "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "Matriz {v} de {v2} permitidos; memória máxima ≈ {v3}, ≈ {v4} s para montá-la, depois alguns segundos por iteração."
 }

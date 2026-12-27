@@ -2622,7 +2622,6 @@
   "{nData} stations × {v}{nActiveEst} underground cells": "{nData} محطة × {v}{nActiveEst} خلية تحت الأرض",
   "(adaptive mesh, cells {v} m; a uniform mesh would need ≈ {tensorActiveEst} — {v2}× more memory).": "(شبكة متكيفة، خلايا {v} م؛ تحتاج الشبكة الموحدة ≈ {tensorActiveEst} — ذاكرة أكثر بـ{v2}×).",
   "({meshShape} mesh).": "(شبكة {meshShape}).",
-  "Sensitivity matrix {v} of the {v2} this machine can spare right now; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "مصفوفة الحساسية {v} من {v2} يمكن لهذا الجهاز توفيرها الآن؛ ذروة الذاكرة ≈ {v3}، ≈ {v4} ث لبنائها، ثم ثوانٍ قليلة لكل تكرار.",
   "Forward only — no matrix is stored.": "أمامي فقط — لا تُخزن مصفوفة.",
   "OK to run.": "جاهز للتشغيل.",
   "Sensor clearance above the terrain: median {median} m, 5th percentile {p5} m, lowest {min} m ({n} stations). A steady offset from the survey height means different vertical datums.": "خلوص المستشعر فوق التضاريس: الوسيط {median} م، المئين الخامس {p5} م، الأدنى {min} م ({n} محطة). الإزاحة الثابتة عن ارتفاع المسح تعني مرجعين رأسيين مختلفين.",
@@ -17873,5 +17872,15 @@
   "URL": "العنوان (URL)",
   "Layers ({n})": "الطبقات ({n})",
   "Requests": "الطلبات",
-  "Nothing goes online until you press Fetch layers.": "لا يُرسل شيء عبر الإنترنت حتى تضغط جلب الطبقات."
+  "Nothing goes online until you press Fetch layers.": "لا يُرسل شيء عبر الإنترنت حتى تضغط جلب الطبقات.",
+  "Free memory fell from {a} to {b} GB since the estimate.": "انخفضت الذاكرة الحرة من {a} إلى {b} غيغابايت منذ التقدير.",
+  "Use a larger core cell or thin the stations.": "استخدم خلية لب أكبر أو قلّل المحطات.",
+  "Every 2nd current position would fit.": "موضع تيار واحد من كل 2 يتسع له الحد.",
+  "Cells of {m} m would fit.": "خلايا بحجم {m} م يتسع لها الحد.",
+  "Use fewer lines or a shallower depth.": "استخدم خطوطًا أقل أو عمقًا أقل.",
+  "This cell is finer than half the electrode spacing ({m} m).": "هذه الخلية أصغر من نصف المسافة بين الأقطاب ({m} م).",
+  "This needs {need} GB of memory; the limit is {limit} GB with {free} GB free now.": "يحتاج هذا إلى {need} غيغابايت من الذاكرة؛ والحد {limit} غيغابايت مع {free} غيغابايت حرة الآن.",
+  "This needs {need} GB of memory; the limit is {limit} GB on a computer with {total} GB.": "يحتاج هذا إلى {need} غيغابايت من الذاكرة؛ والحد {limit} غيغابايت على حاسوب بذاكرة {total} غيغابايت.",
+  "Close other programs.": "أغلق البرامج الأخرى.",
+  "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "المصفوفة {v} من {v2} مسموح بها؛ ذروة الذاكرة ≈ {v3}، ≈ {v4} ث لبنائها، ثم ثوانٍ قليلة لكل تكرار."
 }

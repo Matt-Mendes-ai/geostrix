@@ -16,6 +16,7 @@ import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "..
 import { terrainElevationAt } from "../lib/inversion.js";
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
+import { planReasons, startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the intro and the filled-in settings behind folds
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
@@ -127,7 +128,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
           t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
     });
-    if (!res.ok) setMsg({ ok: false, text: res.error });
+    if (!res.ok) setMsg({ ok: false, text: startError(res, plan) });
     else setMsg({ ok: true, text: tr("Inverting {n} readings in 3D…", { n: req.rho.length.toLocaleString() }) });
   };
 
@@ -202,7 +203,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             <div style={{ ...small, marginTop: 6, color: plan.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>
               {tr("{readings} readings, {electrodes} electrodes; mesh {cells} cells ({active} below ground). Memory about {ram} GB; time about {t} on a typical laptop.", {
                 readings: plan.readings.toLocaleString(), electrodes: plan.electrodes, cells: plan.cells.toLocaleString(), active: plan.active.toLocaleString(), ram: ram.toFixed(1), t: minutes(plan.seconds),
-              })}{plan.ok ? "" : ` ${plan.reasons.join(" ")}`}{fellBackNote(plan)}
+              })}{plan.ok ? "" : ` ${planReasons(plan)}`}{fellBackNote(plan)}
             </div>
           )}
           {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}

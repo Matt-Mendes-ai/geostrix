@@ -44,6 +44,7 @@ import { constraintSamples, SUSC_UNITS, suscUnitHint, PHYSICAL_MAX_SI, EXTREME_X
 import { categoricalModels, modelUnits, unitMedians, modelBody } from "../lib/geologyForward.js"; // TASKS.csv #760
 const StructFitPanel = retryLazy(() => import("./StructFitPanel.jsx")); // TASKS.csv #2640 Stage 1 — loaded when the section is opened
 import { t as tr } from "../lib/i18n.js";
+import { planReasons, startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import { surveyChecksFor, surveyChecksKey } from "../lib/surveyChecksClient.js"; // TASKS.csv #3803 — the survey checks in a worker (downholeLikeness #1709, the spacing, the core cell, the thinning)
 import { SURVEY_METHODS } from "../lib/geophysSurveys.js";
 import { methodIsInvertible, inversionSurveyCounts, inversionSurveyChoices } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590 // TASKS.csv #1151; inversionSurveyCounts: #2403
@@ -407,7 +408,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     setPlanBusy(false);
     if (!r.ok) { setPlan(null); setMsg({ ok: false, text: r.error }); return null; }
     setPlan({ ...r.data, kind, notes: p.notes });
-    setMsg(r.data.ok ? null : { ok: false, text: r.data.reasons.join(" ") });
+    setMsg(r.data.ok ? null : { ok: false, text: planReasons(r.data, { stationsRun: true }) });
     return r.data.ok ? { ...p, clearance: r.data.clearance || null, octree: r.data.octree || null } : null; // clearance: #369; octree: #324
   };
 
@@ -484,7 +485,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
         setLastResult({ result, prepared: p, verdict });
       },
     });
-    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: res.error }); }
+    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: startError(res, plan, { stationsRun: true }) }); }
   };
 
   const platesFor = () => {
@@ -503,7 +504,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     if (!p || own.job.gone) { own.job.end(); return; }
     const meta = { label: `${M.label} forward model`, surveyName: `${planned.on ? tr("Planned grid") : activeSurvey}: ${rows.length} stations`, ...p.meta, plannedGrid: planned.on ? plannedGrid.stats : null }; // #364; plannedGrid: #1710
     const res = await startInversionJob(p.request, meta, { setTaskProgress, startJob: own.startJob /* #3953, #5487 */, onDone: (result) => setLastResult({ result, prepared: p, verdict: null, meta }) }); // meta: #1710
-    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: res.error }); }
+    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: startError(res, plan, { stationsRun: true }) }); }
   };
 
   // TASKS.csv #760 — the geology model's units, and the downhole logs' median in each (a hint, applied only on request)
@@ -531,7 +532,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     const meta = { label: `${M.label}: geology model "${geoModel.name}"`, surveyName: `${planned.on ? tr("Planned grid") : activeSurvey}: ${rows.length} stations`, ...p.meta, plannedGrid: planned.on ? plannedGrid.stats : null }; // plannedGrid: #1710
     const geoInfo = { modelName: geoModel.name, units: body.units, background: num(geo.background), cellsSent: body.cells.length };
     const res = await startInversionJob(p.request, meta, { setTaskProgress, startJob: own.startJob /* #3953, #5487 */, onDone: (result) => setLastResult({ result, prepared: p, verdict: null, geo: geoInfo, meta }) }); // meta: #1710
-    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: res.error }); }
+    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: startError(res, plan, { stationsRun: true }) }); }
   };
 
   const nearestOrientation = () => {
@@ -737,7 +738,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     ? <>{tr("(adaptive mesh, cells {v} m; a uniform mesh would need ≈ {tensorActiveEst} — {v2}× more memory).", { v: plan.octree.cellSizes.map((h) => `${h}`).join(" / "), tensorActiveEst: plan.octree.tensorActiveEst.toLocaleString(), v2: (plan.octree.tensorActiveEst / Math.max(1, plan.nActiveEst)).toFixed(1) })}{" "}</>
                     : <>{tr("({meshShape} mesh).", { meshShape: plan.meshShape.join(" × ") })}{" "}</>}
                   {plan.kind === "inversion"
-                    ? <>{tr("Sensitivity matrix {v} of the {v2} this machine can spare right now; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.", { v: formatBytes(plan.sensitivityBytes), v2: formatBytes(plan.ramCapBytes), v3: formatBytes(plan.peakRamEstimateBytes), v4: Math.max(1, Math.round(plan.buildSecondsEstimate)) })}</>
+                    ? <>{tr("Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration." /* #5862 */, { v: formatBytes(plan.sensitivityBytes), v2: formatBytes(plan.ramCapBytes), v3: formatBytes(plan.peakRamEstimateBytes), v4: Math.max(1, Math.round(plan.buildSecondsEstimate)) })}</>
                     : <>{tr("Forward only — no matrix is stored.")}</>}{" "}
                   {plan.ok ? tr("OK to run.") : ""}
                   {plan.clearance && <div style={{ marginTop: 3 }}>{tr("Sensor clearance above the terrain: median {median} m, 5th percentile {p5} m, lowest {min} m ({n} stations). A steady offset from the survey height means different vertical datums.", { median: plan.clearance.median.toFixed(1), p5: plan.clearance.p5.toFixed(1), min: plan.clearance.min.toFixed(1), n: plan.clearance.n.toLocaleString() })}</div>}

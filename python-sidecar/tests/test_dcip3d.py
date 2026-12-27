@@ -199,10 +199,95 @@ def test_plan_is_cheap_and_honest():
     print(f"  plan: {p['cells']} cells, {p['active']} active, {p['readings']} readings, {p['electrodes']} electrodes, ~{p['seconds']} s, solver {p['solver']}")
     assert p["ok"] and p["readings"] == len(rows) and p["electrodes"] == 63
     assert not D.plan(_req(rows, chain), 1e5)["ok"], "a matrix over the cap is refused"
-    # TASKS.csv #972 — under the matrix cap but over the peak-memory budget: refused, with the cheaper options named
-    tight = D.plan(_req(rows, chain), 1.5e9, p["peakRamBytes"] * 0.9)
-    assert not tight["ok"] and "every 2nd current position" in tight["reasons"][0], tight["reasons"]
+    # TASKS.csv #972 / #5862 — refused, and the cheaper options named when they really fit, else what else to do
+    half = D.plan(_req(rows, chain), p["sensitivityBytes"] * 0.6, 1e12)
+    assert not half["ok"] and "Every 2nd current position would fit." in half["reasons"][0], half["reasons"]
+    tight = D.plan(_req(rows, chain), 1.5e9, p["peakRamBytes"] * 0.9)  # the factorization's memory: fewer readings do not lower it
+    assert not tight["ok"] and "Every 2nd" not in tight["reasons"][0] and tight["limit"]["fits"]["core"] > 25, tight["reasons"]
+    none = D.plan(_req(rows, chain), 1.5e9, 0.2e9)
+    assert not none["ok"] and none["limit"]["fits"] == {} and "Use fewer lines or a shallower depth." in none["reasons"][0], none["reasons"]
     assert D.plan(_req(rows, chain), 1.5e9, p["peakRamBytes"] * 1.1)["ok"]
+
+
+def _survey(core, lines=4, n_el=30, sp=50.0):
+    """A run of the size refused on a 32 GB computer (TASKS.csv #5862): 4 lines of 30 electrodes, dipole-dipole, n 1-8, DC and IP."""
+    rows = []
+    for k in range(lines):
+        for a in range(n_el - 3):
+            for m in range(a + 2, min(a + 10, n_el - 1)):
+                rows.append([c for i in (a, a + 1, m, m + 1) for c in (500000.0 + i * sp, 7000000.0 + 200.0 * k, 300.0)])
+    return {"readings": rows, "rho": [100.0] * len(rows), "chargeability": [10.0] * len(rows), "mesh": {"core": core, "depth": 250.0},
+            "uncertainty": {"percent": 5.0}, "ipUncertainty": {"percent": 5.0}}
+
+
+def _with_memory(total_gb, free_gb, fn):
+    from app import jobs as J
+    keep, started = (J.total_ram_bytes, J.available_ram_bytes, J.promise_left_bytes), []
+    J.promise_left_bytes = lambda: None  # not this computer's own page file
+    J.total_ram_bytes, J.available_ram_bytes = (lambda: int(total_gb * 2 ** 30)), (lambda: int(free_gb * 2 ** 30))
+    J.manager.start = lambda kind, req, cap=None: started.append(cap) or "stub"  # shadows the method, on this instance only
+    try:
+        return fn(J, started)
+    finally:
+        J.total_ram_bytes, J.available_ram_bytes, J.promise_left_bytes = keep
+        del J.manager.start
+
+
+def test_estimate_and_start_agree():
+    """TASKS.csv #5862 - through the two routes themselves: a run the estimate accepts is started, one it refuses is refused in the same words."""
+    import json
+    from app import main as M
+
+    def both(req):
+        def go(J, started):
+            p, r = M.dcip3d_plan(req), M.start_job({"jobKind": "dcip3d", "request": req})
+            if p["ok"]:
+                assert r["id"] == "stub" and started == [J.memory_limits()["matrix"]], r  # and the run is judged by the limit its plan was
+            else:
+                assert not started and json.loads(r.body) == {"detail": " ".join(p["reasons"]), "limit": p["limit"]}, r
+            return p
+        return go
+    big, seen = _survey(5.5), {}
+    for total, free in ((8, 5.5), (8, 2.5), (16, 11), (16, 5), (32, 14.8), (32, 6)):
+        p = seen[total, free] = _with_memory(total, free, both(big))
+        print(f"  {total} GB, {free} free: {'ok' if p['ok'] else p['reasons'][0]}")
+    assert seen[32, 14.8]["ok"] and seen[16, 11]["ok"] and not seen[8, 5.5]["ok"]
+    # closing programs is advised only where the free memory decides
+    assert seen[8, 5.5]["limit"]["by"] == "computer" and "right now" not in seen[8, 5.5]["reasons"][0] and "Close other" not in seen[8, 5.5]["reasons"][0]
+    assert seen[32, 6]["limit"]["by"] == "free" and "Close other programs" in seen[32, 6]["reasons"][0]
+    # what the refusal says would fit does fit
+    for (total, free), p in seen.items():
+        core = p["limit"] and p["limit"]["fits"].get("core")
+        if core:
+            assert _with_memory(total, free, both(_survey(core)))["ok"], (total, free, core)
+    print("  what is said to fit fits")
+    # a cell finer than half the electrode spacing is named: it adds memory, hardly any detail
+    assert "finer than half" not in seen[8, 5.5]["reasons"][0]
+    p = _with_memory(8, 5.5, both({**big, "spacing": 50.0}))
+    assert p["limit"]["halfSpacing"] == 25 and "finer than half the electrode spacing (25 m)" in p["reasons"][0], p["reasons"]
+
+
+def test_memory_limits():
+    """TASKS.csv #5862 — the limits by computer: an 8 GB one as they always were, more above it, 6 GB at most; and Windows' own promise when it is fixed."""
+    from app import jobs as J
+    gb, keep = 2 ** 30, (J.total_ram_bytes, J.available_ram_bytes, J.promise_left_bytes)
+    try:
+        J.promise_left_bytes = lambda: None
+        for total, free in ((7.8, 7), (7.8, 5.5), (7.8, 2.5), (7.8, 0.5), (4, 3)):
+            J.total_ram_bytes, J.available_ram_bytes = (lambda: int(total * gb)), (lambda: int(free * gb))
+            before = int(max(50e6, min(1.5e9, 0.2 * int(total * gb), 0.6 * (int(free * gb) - 0.4e9) / 1.25)))
+            lim = J.memory_limits()
+            assert lim["matrix"] == before and lim["run"] == int(max(1.25 * before + 0.4e9, 0.6 * int(free * gb))), (total, free, lim)
+        seen = []
+        for total, free in ((8, 6), (16, 11), (32, 22), (64, 50)):
+            J.total_ram_bytes, J.available_ram_bytes = (lambda: int(total * gb)), (lambda: int(free * gb))
+            seen.append(J.memory_limits()["matrix"])
+        assert seen == [1.5e9, 3e9, 6e9, 6e9], seen
+        J.promise_left_bytes = lambda: int(4e9)  # a fixed page file with 4 GB left to promise, 50 GB free
+        lim = J.memory_limits()
+        assert lim["matrixBy"] == "free" and lim["free"] == 5e9 and lim["run"] <= 3.2e9, lim
+    finally:
+        J.total_ram_bytes, J.available_ram_bytes, J.promise_left_bytes = keep
 
 
 def test_per_reading_floors():
