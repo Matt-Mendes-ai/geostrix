@@ -15280,7 +15280,6 @@
   "Shallow (short periods) at the top. Click a column for its curves.": "Lo somero (periodos cortos) arriba. Haga clic en una columna para ver sus curvas.",
   "Which station?": "¿Qué estación?",
   "Elevation {z} m, {n} frequencies. Phase over 45°: more conductive with depth.": "Elevación {z} m, {n} frecuencias. Fase sobre 45°: más conductivo en profundidad.",
-  "Anomaly": "Anomalía",
   "Catchments need terrain: load or fetch one on the Maps tab.": "Las cuencas necesitan un terreno: cárguelo u obténgalo en la pestaña Mapas.",
   "Choose at least two elements.": "Elija al menos dos elementos.",
   "Elements (at least three)": "Elementos (al menos tres)",
@@ -15288,9 +15287,7 @@
   "Find domains": "Buscar dominios",
   "{n} of {k} domains: too few different compositions.": "{n} de {k} dominios: hay muy pocas composiciones distintas.",
   "Samples changed. Run again.": "Las muestras cambiaron. Ejecute de nuevo.",
-  "Next: anomaly": "Siguiente: anomalía",
   "Next: plots": "Siguiente: gráficos",
-  "Next: ranking": "Siguiente: clasificación",
   "Plots": "Gráficos",
   "Productivity = (value − background) × catchment area (Hawkes 1976), in the element's unit · km². It assumes uniform erosion, over-corrects big catchments with lakes or flat valleys, and misses metals carried in solution.": "Productividad = (valor − fondo) × área de la cuenca (Hawkes 1976), en la unidad del elemento · km². Supone erosión uniforme, sobrecorrige cuencas grandes con lagos o valles planos, y no capta metales transportados en solución.",
   "Ranking": "Clasificación",
@@ -17802,5 +17799,8 @@
   "With no anomalies, about 2.5 % lie above the line.": "Sin anomalías, cerca del 2.5 % queda sobre la línea.",
   "Scored": "Con puntaje",
   "Above the line": "Sobre la línea",
-  "Enriched": "Enriquecido"
+  "Enriched": "Enriquecido",
+  "Couldn't rank the sites.": "No se pudieron clasificar los sitios.",
+  "Fine-tune… (snapping, streams, geology)": "Ajuste fino… (ajuste al cauce, cauces, geología)",
+  "Anomalous": "Anómalos"
 }

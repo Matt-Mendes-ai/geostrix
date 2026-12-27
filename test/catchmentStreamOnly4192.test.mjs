@@ -20,8 +20,7 @@ test("wired: the panel uses it with no fallback, says so on the Sites step and k
   const p = read("../src/components/CatchmentsPanel.jsx");
   assert.match(p, /const media = useMemo\(\(\) => streamMediaOf\(surfaceSamples\), \[surfaceSamples\]\);/);
   assert.doesNotMatch(p, /\[\.\.\.have\]/, "no fall back to every medium");
-  assert.match(p, /\{!media\.length && <div role="status" style=\{note\}>\{tr\("No stream samples\."\)\}<\/div>\}/);
-  assert.match(p, /primary: \{ label: tr\("Next: anomaly"\), disabled: !route \|\| !media\.length \}/);
-  assert.match(p, /route && opts\.symbol && media\.length \? analyseCatchments\(/, "nothing is ranked without a stream sample");
+  assert.match(p, /const empty = !media\.length \? tr\("No stream samples\."\)/);
+  assert.match(p, /route && opts\.symbol && media\.length \? \{ samples: surfaceSamples, opts, ctx:/, "nothing is ranked without a stream sample");
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`../src/locales/${l}.json`)); assert.ok(d["No stream samples."], l); }
 });

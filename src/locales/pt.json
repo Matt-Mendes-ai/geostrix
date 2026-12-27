@@ -15280,7 +15280,6 @@
   "Shallow (short periods) at the top. Click a column for its curves.": "O raso (períodos curtos) no topo. Clique numa coluna para ver as suas curvas.",
   "Which station?": "Qual estação?",
   "Elevation {z} m, {n} frequencies. Phase over 45°: more conductive with depth.": "Elevação {z} m, {n} frequências. Fase acima de 45°: mais condutor em profundidade.",
-  "Anomaly": "Anomalia",
   "Catchments need terrain: load or fetch one on the Maps tab.": "As bacias precisam de um terreno: carregue ou obtenha um na aba Mapas.",
   "Choose at least two elements.": "Escolha pelo menos dois elementos.",
   "Elements (at least three)": "Elementos (pelo menos três)",
@@ -15288,9 +15287,7 @@
   "Find domains": "Encontrar domínios",
   "{n} of {k} domains: too few different compositions.": "{n} de {k} domínios: há poucas composições diferentes.",
   "Samples changed. Run again.": "As amostras mudaram. Execute novamente.",
-  "Next: anomaly": "Próximo: anomalia",
   "Next: plots": "Próximo: gráficos",
-  "Next: ranking": "Próximo: classificação",
   "Plots": "Gráficos",
   "Productivity = (value − background) × catchment area (Hawkes 1976), in the element's unit · km². It assumes uniform erosion, over-corrects big catchments with lakes or flat valleys, and misses metals carried in solution.": "Produtividade = (valor − fundo) × área da bacia (Hawkes 1976), na unidade do elemento · km². Supõe erosão uniforme, supercorrige bacias grandes com lagos ou vales planos, e não capta metais transportados em solução.",
   "Ranking": "Classificação",
@@ -17802,5 +17799,8 @@
   "With no anomalies, about 2.5 % lie above the line.": "Sem anomalias, cerca de 2,5 % ficam acima da linha.",
   "Scored": "Pontuadas",
   "Above the line": "Acima da linha",
-  "Enriched": "Enriquecido"
+  "Enriched": "Enriquecido",
+  "Couldn't rank the sites.": "Não foi possível classificar os pontos.",
+  "Fine-tune… (snapping, streams, geology)": "Ajuste fino… (encaixe, drenagens, geologia)",
+  "Anomalous": "Anômalos"
 }

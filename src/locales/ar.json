@@ -15280,7 +15280,6 @@
   "Shallow (short periods) at the top. Click a column for its curves.": "الضحل (الدورات القصيرة) في الأعلى. انقر على عمود لرؤية منحنياته.",
   "Which station?": "أي محطة؟",
   "Elevation {z} m, {n} frequencies. Phase over 45°: more conductive with depth.": "الارتفاع {z} م، {n} تردداً. طور فوق 45°: أكثر توصيلاً مع العمق.",
-  "Anomaly": "الشذوذ",
   "Catchments need terrain: load or fetch one on the Maps tab.": "تحتاج المستجمعات إلى تضاريس: حمّلها أو اجلبها من تبويب الخرائط.",
   "Choose at least two elements.": "اختر عنصرين على الأقل.",
   "Elements (at least three)": "العناصر (ثلاثة على الأقل)",
@@ -15288,9 +15287,7 @@
   "Find domains": "إيجاد النطاقات",
   "{n} of {k} domains: too few different compositions.": "{n} من {k} نطاقات: التراكيب المختلفة قليلة جدًا.",
   "Samples changed. Run again.": "تغيّرت العينات. أعد التشغيل.",
-  "Next: anomaly": "التالي: الشذوذ",
   "Next: plots": "التالي: المخططات",
-  "Next: ranking": "التالي: الترتيب",
   "Plots": "المخططات",
   "Productivity = (value − background) × catchment area (Hawkes 1976), in the element's unit · km². It assumes uniform erosion, over-corrects big catchments with lakes or flat valleys, and misses metals carried in solution.": "الإنتاجية = (القيمة − الخلفية) × مساحة المستجمع (Hawkes 1976)، بوحدة العنصر · km². تفترض تعرية منتظمة، وتفرط في تصحيح المستجمعات الكبيرة ذات البحيرات أو الأودية المسطحة، ولا ترصد الفلزات المنقولة في المحلول.",
   "Ranking": "الترتيب",
@@ -17802,5 +17799,8 @@
   "With no anomalies, about 2.5 % lie above the line.": "من دون شذوذات يقع نحو 2.5 % فوق الحد.",
   "Scored": "المقيَّمة",
   "Above the line": "فوق الحد",
-  "Enriched": "مُثرى"
+  "Enriched": "مُثرى",
+  "Couldn't rank the sites.": "تعذر ترتيب المواقع.",
+  "Fine-tune… (snapping, streams, geology)": "ضبط دقيق… (الالتقاط، المجاري، الجيولوجيا)",
+  "Anomalous": "شاذة"
 }

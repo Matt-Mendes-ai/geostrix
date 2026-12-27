@@ -15280,7 +15280,6 @@
   "Shallow (short periods) at the top. Click a column for its curves.": "Le peu profond (périodes courtes) en haut. Cliquez sur une colonne pour ses courbes.",
   "Which station?": "Quelle station ?",
   "Elevation {z} m, {n} frequencies. Phase over 45°: more conductive with depth.": "Altitude {z} m, {n} fréquences. Phase au-dessus de 45° : plus conducteur en profondeur.",
-  "Anomaly": "Anomalie",
   "Catchments need terrain: load or fetch one on the Maps tab.": "Les bassins ont besoin d'un terrain : chargez-en un ou récupérez-le dans l'onglet Cartes.",
   "Choose at least two elements.": "Choisissez au moins deux éléments.",
   "Elements (at least three)": "Éléments (au moins trois)",
@@ -15288,9 +15287,7 @@
   "Find domains": "Trouver les domaines",
   "{n} of {k} domains: too few different compositions.": "{n} domaines sur {k} : trop peu de compositions différentes.",
   "Samples changed. Run again.": "Les échantillons ont changé. Relancez.",
-  "Next: anomaly": "Suivant : anomalie",
   "Next: plots": "Suivant : graphiques",
-  "Next: ranking": "Suivant : classement",
   "Plots": "Graphiques",
   "Productivity = (value − background) × catchment area (Hawkes 1976), in the element's unit · km². It assumes uniform erosion, over-corrects big catchments with lakes or flat valleys, and misses metals carried in solution.": "Productivité = (valeur − fond) × aire du bassin (Hawkes 1976), dans l'unité de l'élément · km². Elle suppose une érosion uniforme, surcorrige les grands bassins avec lacs ou vallées plates, et ne voit pas les métaux transportés en solution.",
   "Ranking": "Classement",
@@ -17802,5 +17799,8 @@
   "With no anomalies, about 2.5 % lie above the line.": "Sans anomalie, environ 2,5 % dépassent la ligne.",
   "Scored": "Évalués",
   "Above the line": "Au-dessus de la ligne",
-  "Enriched": "Enrichi"
+  "Enriched": "Enrichi",
+  "Couldn't rank the sites.": "Impossible de classer les sites.",
+  "Fine-tune… (snapping, streams, geology)": "Réglage fin… (accrochage, cours d'eau, géologie)",
+  "Anomalous": "Anomaux"
 }

@@ -12,7 +12,7 @@ const PANES = {
   "ThresholdToolkit.jsx": [["data", "Data"], ["rules", "Rules"], ["plots", "Plots"]],
   "McdAnomalyPanel.jsx": [], // one screen (#5779)
   "DomainsPanel.jsx": [], // one screen (#5779)
-  "CatchmentsPanel.jsx": [["terrain", "Terrain"], ["sites", "Sites"], ["anomaly", "Anomaly"], ["ranking", "Ranking"]],
+  "CatchmentsPanel.jsx": [["terrain", "Terrain"], ["ranking", "Ranking"]], // one screen (#5779), and the small one without terrain
 };
 
 test("#4070 the four Geochem panes are StepDialogs with noun steps", () => {
@@ -41,10 +41,8 @@ test("#4070 each step names the next one, and the last does the job", () => {
   const d = read("DomainsPanel.jsx");
   assert.match(d, /primary: !result \? again : written \? \{ label: tr\("Done"\), onClick: onClose \} : \{ label: tr\("Write \\"\{attr\}\\" to samples", \{ attr: DOMAIN_ATTR \}\), onClick: write, disabled: !fresh \}/);
   const c = read("CatchmentsPanel.jsx");
-  assert.match(c, /\{ key: "sites", label: tr\("Sites"\), primary: \{ label: tr\("Next: anomaly"\), disabled: !route \|\| !media\.length \}, hint: noRoute/);
-  assert.match(c, /\{ key: "anomaly", label: tr\("Anomaly"\), primary: \{ label: tr\("Next: ranking"\), disabled: !a \}/);
   assert.match(c, /\{ key: "ranking", label: tr\("Ranking"\), primary: \{ label: tr\("Show catchments on the map"\), onClick: showCatchments, disabled: !a \}/);
-  assert.match(c, /\{ key: "terrain", label: tr\("Terrain"\), primary: \{ label: tr\("Close"\), onClick: onClose \}/, "no terrain: one step, Close alone");
+  assert.match(c, /\{ key: "terrain", label: tr\("Terrain"\), bodyStyle: \{ minHeight: 0 \}, primary: \{ label: tr\("Close"\), onClick: onClose \}/, "no terrain: one step, Close alone");
   assert.equal((c.match(/\{planLink\}/g) || []).length, 2, "the planner pointer with and without terrain");
 });
 
@@ -61,7 +59,7 @@ test("#4070 the panes' new words are in every language", () => {
   const keys = ["Next: plots", "Plots", "Values in {unit}; click a column to pick its rule.", "Robust rules need at least {a} samples, the probability-plot break {b}.",
     "Elements (at least three)", "Ticked first: elements with a value on 90 % of the samples, few below detection or on the floor.",
     "Find domains", "Choose at least two elements.", "Elements ({n} of {m})", "Ticked first: the elements with a value in 90 % of the samples.",
-    "Sites", "Anomaly", "Ranking", "Next: anomaly", "Next: ranking", "Catchments need terrain: load or fetch one on the Maps tab.",
+    "Sites", "Ranking", "Couldn't rank the sites.", "Catchments need terrain: load or fetch one on the Maps tab.",
     "{n} {medium} sites; background {bg} {unit} ({how}); anomalous from {thr} {unit} ({rule})."];
   for (const [l, j] of Object.entries(loc)) assert.deepEqual(keys.filter((k) => !j[k]), [], l);
 });
