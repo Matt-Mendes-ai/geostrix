@@ -17883,5 +17883,11 @@
   "Peak density": "Densidad máxima",
   "Longest petal": "Pétalo más largo",
   "Mean pole": "Polo medio",
-  "Add as trend": "Agregar como tendencia"
+  "Add as trend": "Agregar como tendencia",
+  "Downhole structure": "Estructuras en el sondaje",
+  "Frequency per": "Frecuencia cada",
+  "Alpha only": "Solo alfa",
+  "Most in {n} m": "Máximo en {n} m",
+  "Tail: dip direction, north up.": "Cola: dirección de manteo, norte arriba.",
+  "Each dot sits at its angle and its depth; the tail points in the structure's dip direction, north up the page: a tail pointing right is dipping east.": "Cada punto está en su ángulo y su profundidad; la cola apunta en la dirección de manteo, con el norte hacia arriba: una cola hacia la derecha mantea al este."
 }

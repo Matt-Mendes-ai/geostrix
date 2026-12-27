@@ -17883,5 +17883,11 @@
   "Peak density": "ذروة الكثافة",
   "Longest petal": "أطول بتلة",
   "Mean pole": "القطب المتوسط",
-  "Add as trend": "إضافة كاتجاه"
+  "Add as trend": "إضافة كاتجاه",
+  "Downhole structure": "بنى الثقب",
+  "Frequency per": "التكرار لكل",
+  "Alpha only": "ألفا فقط",
+  "Most in {n} m": "الأكثر في {n} م",
+  "Tail: dip direction, north up.": "الذيل: اتجاه الميل، والشمال للأعلى.",
+  "Each dot sits at its angle and its depth; the tail points in the structure's dip direction, north up the page: a tail pointing right is dipping east.": "كل نقطة عند زاويتها وعمقها؛ ويشير الذيل إلى اتجاه ميل البنية والشمال أعلى الصفحة: الذيل المتجه يمينًا يميل شرقًا."
 }

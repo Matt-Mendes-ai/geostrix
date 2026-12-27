@@ -17883,5 +17883,11 @@
   "Peak density": "Densidade máxima",
   "Longest petal": "Pétala mais longa",
   "Mean pole": "Polo médio",
-  "Add as trend": "Adicionar como tendência"
+  "Add as trend": "Adicionar como tendência",
+  "Downhole structure": "Estruturas no furo",
+  "Frequency per": "Frequência a cada",
+  "Alpha only": "Só alfa",
+  "Most in {n} m": "Máximo em {n} m",
+  "Tail: dip direction, north up.": "Cauda: direção de mergulho, norte para cima.",
+  "Each dot sits at its angle and its depth; the tail points in the structure's dip direction, north up the page: a tail pointing right is dipping east.": "Cada ponto está no seu ângulo e na sua profundidade; a cauda aponta na direção de mergulho, com o norte para cima: uma cauda para a direita mergulha para leste."
 }
