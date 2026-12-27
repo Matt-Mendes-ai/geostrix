@@ -15296,7 +15296,6 @@
   "Productivity = (value − background) × catchment area (Hawkes 1976), in the element's unit · km². It assumes uniform erosion, over-corrects big catchments with lakes or flat valleys, and misses metals carried in solution.": "الإنتاجية = (القيمة − الخلفية) × مساحة المستجمع (Hawkes 1976)، بوحدة العنصر · km². تفترض تعرية منتظمة، وتفرط في تصحيح المستجمعات الكبيرة ذات البحيرات أو الأودية المسطحة، ولا ترصد الفلزات المنقولة في المحلول.",
   "Ranking": "الترتيب",
   "Robust rules need at least {a} samples, the probability-plot break {b}.": "تحتاج القواعد المتينة إلى {a} عينات على الأقل، وانكسار مخطط الاحتمال إلى {b}.",
-  "Score the samples first.": "احسب درجة العينات أولًا.",
   "Sites": "المواقع",
   "Ticked first: the elements with a value in 90 % of the samples.": "المؤشَّر عليها في البداية: العناصر ذات القيمة في 90 % من العينات.",
   "Ticked first: elements with a value on 90 % of the samples, few below detection or on the floor.": "المؤشَّر عليها في البداية: عناصر ذات قيمة في 90 % من العينات، قليلة تحت الكشف أو على الأرضية.",
@@ -17798,5 +17797,10 @@
   "Find the scenes first.": "ابحث عن المشاهد أولًا.",
   "Scroll to zoom, drag to pan, drag a point to move it.": "مرّر للتكبير، واسحب للتحريك، واسحب نقطة لنقلها.",
   "{rmse} project units": "{rmse} من وحدات المشروع",
-  "Load an image.": "حمّل صورة."
+  "Load an image.": "حمّل صورة.",
+  "Choices changed. Run again.": "تغيّرت الاختيارات. أعد التشغيل.",
+  "Most unusual samples come here.": "تظهر هنا أكثر العينات شذوذًا.",
+  "With no anomalies, about 2.5 % lie above the line.": "من دون شذوذات يقع نحو 2.5 % فوق الحد.",
+  "Scored": "المقيَّمة",
+  "Above the line": "فوق الحد"
 }

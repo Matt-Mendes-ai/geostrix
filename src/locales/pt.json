@@ -15296,7 +15296,6 @@
   "Productivity = (value − background) × catchment area (Hawkes 1976), in the element's unit · km². It assumes uniform erosion, over-corrects big catchments with lakes or flat valleys, and misses metals carried in solution.": "Produtividade = (valor − fundo) × área da bacia (Hawkes 1976), na unidade do elemento · km². Supõe erosão uniforme, supercorrige bacias grandes com lagos ou vales planos, e não capta metais transportados em solução.",
   "Ranking": "Classificação",
   "Robust rules need at least {a} samples, the probability-plot break {b}.": "As regras robustas precisam de pelo menos {a} amostras, a quebra do gráfico de probabilidade de {b}.",
-  "Score the samples first.": "Calcule a pontuação das amostras primeiro.",
   "Sites": "Sítios",
   "Ticked first: the elements with a value in 90 % of the samples.": "Marcados no início: os elementos com valor em 90 % das amostras.",
   "Ticked first: elements with a value on 90 % of the samples, few below detection or on the floor.": "Marcados no início: elementos com valor em 90 % das amostras, poucos abaixo da detecção ou no piso.",
@@ -17798,5 +17797,10 @@
   "Find the scenes first.": "Procure primeiro as cenas.",
   "Scroll to zoom, drag to pan, drag a point to move it.": "Role para ampliar, arraste para deslocar, arraste um ponto para movê-lo.",
   "{rmse} project units": "{rmse} unidades do projeto",
-  "Load an image.": "Carregue uma imagem."
+  "Load an image.": "Carregue uma imagem.",
+  "Choices changed. Run again.": "As opções mudaram. Execute novamente.",
+  "Most unusual samples come here.": "As amostras mais incomuns aparecem aqui.",
+  "With no anomalies, about 2.5 % lie above the line.": "Sem anomalias, cerca de 2,5 % ficam acima da linha.",
+  "Scored": "Pontuadas",
+  "Above the line": "Acima da linha"
 }

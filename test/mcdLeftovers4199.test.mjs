@@ -26,8 +26,8 @@ test("the panel: the whole left-out list on demand, and the floor caution on the
   assert.match(p, /\(allLeft \? leftOut : leftOut\.slice\(0, 8\)\)\.map\(/);
   assert.match(p, /onClick=\{\(\) => setAllLeft\(\(v\) => !v\)\}>\{allLeft \? "−" : `\+\$\{leftOut\.length - 8\}`\}<\/button>/, "the control has no words: +N, then −");
   assert.match(p, /const floorPicked = useMemo\(\(\) => chosen\.filter\(\(s\) => \(floors\.get\(s\)\?\.share \|\| 0\) > 0\.25\)/);
-  assert.match(p, /\{floorPicked\.length > 0 && <div role="status"[^>]*>\{tr\("On the floor: \{list\}\. Near-constant log ratios\.", \{ list: floorPicked\.join\(", "\) \}\)\}<\/div>\}/);
-  assert.ok(p.indexOf("floorPicked.length > 0") > p.indexOf('key: "result"'), "on the result, where the score is read");
+  assert.match(p, /\{shown\.floor\.length > 0 && <div role="status"[^>]*>\{tr\("On the floor: \{list\}\. Near-constant log ratios\.", \{ list: shown\.floor\.join\(", "\) \}\)\}<\/div>\}/);
+  assert.ok(p.indexOf("shown.floor.length > 0") > p.indexOf("data-mcd-result") && p.includes("floor: floorPicked }"), "on the result, where the score is read");
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(read(`../src/locales/${l}.json`));
     for (const k of ["On the floor: {list}. Near-constant log ratios."]) assert.ok(d[k], `${l}: ${k}`);
