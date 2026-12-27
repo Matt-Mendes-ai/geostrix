@@ -21,6 +21,6 @@ test("a label that still does not fit is cut with an ellipsis; one that fits is 
 
 test("wired into BoxPlots, which Grade stats and the downhole-log pane share", () => {
   const g = readFileSync(new URL("../src/components/GradeStatistics.jsx", import.meta.url), "utf8");
-  assert.match(g, /const padL = labelMargin\(names, fontSizes\.sm, \{ min: fit \? 110 : 90, width: w \}\);/);
-  assert.match(g, /\{fitLabel\(names\[i\], padL - 12, fontSizes\.sm\)\}<title>\{names\[i\]\}<\/title>/);
+  assert.match(g, /const nameW = labelMargin\(names, fontSizes\.sm, \{ min: fit \? 40 : 90, width: w \}\), padL = nameW \+ countW;/);
+  assert.match(g, /\{fitLabel\(names\[i\], nameW - 12, fontSizes\.sm\)\}<title>\{names\[i\]\}<\/title>/);
 });

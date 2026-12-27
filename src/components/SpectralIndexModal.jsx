@@ -203,7 +203,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const run = async () => {
     if (parsed.error) return;
     madeRef.current = null;
-    setBusy(true); setError(null); setMemWarn(null);
+    setBusy(true); setError(null); setMemWarn(null); setColourNote(null);
     const job = startProjectJob ? startProjectJob({ label: tr("Spectral index") }) : noJob(tr("Spectral index")); // TASKS.csv #3953
     // TASKS.csv #3976 — a scene's download: the bar in the status bar, with Cancel stopping the reads (#3963's signal)
     const bar = fetchMode ? (await import("../lib/fetchProgress.js")).startFetchProgress(setTaskProgress, { label: tr("Spectral index"), stages: [["read", 0.85], ["index", 0.15]], onCancel: () => job.abort() }) : null;
@@ -231,7 +231,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         } else if (product) await makeProducts(file.file, map, sensor, "", job); else await makeIndex(file.file, map, sensor, "", vegOn, job);
       }
     } catch (e) {
-      if (!job.gone) setError(isCancelledError(e) ? tr("Spectral index cancelled.") /* #3976 */ : e.message); // #3963 — a project closed mid-download: the banner says it
+      if (!job.gone) setColourNote(isCancelledError(e) ? tr("Spectral index cancelled.") /* #3976, #5866: not drawn as a failure */ : null); if (!job.gone && !isCancelledError(e)) setError(e.message); // #3963 — a project closed mid-download: the banner says it
     } finally { setBusy(false); setProgress(null); bar?.end(); job.end(); } // job: TASKS.csv #3953; bar: #3976
   };
 
@@ -245,7 +245,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       if (!(await landed(job))) return;
       setColourNote(await onDrape(r));
     } catch (e) {
-      if (!job.gone) setError(isCancelledError(e) ? tr("Imagery fetch cancelled.") : e.message);
+      if (!job.gone) setColourNote(isCancelledError(e) ? tr("Imagery fetch cancelled.") /* #5866 */ : null); if (!job.gone && !isCancelledError(e)) setError(e.message);
     } finally { setBusy(false); setProgress(null); job.end(); }
   };
 

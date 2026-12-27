@@ -79,7 +79,7 @@ export default function UnsampledChoice({ u, style = null, selStyle = null }) {
           <option value="barren">{tr("barren: a value I type")}</option>
           {logChoices.length > 0 && <option value="log">{tr("from a downhole log I pick")}</option>}{/* #2721 */}
         </select>
-        {mode === "barren" && <NumberInput allowEmpty min="0" aria-label={tr("Value of the unsampled metres ({unit})", { unit })} placeholder={unit} value={value} onChange={(v) => set({ value: v == null ? "" : String(v) })} style={{ ...sel, width: 80 }} />}
+        {mode === "barren" && <NumberInput allowEmpty suggested={byDefault} min="0" aria-label={tr("Value of the unsampled metres ({unit})", { unit })} placeholder={unit} value={value} onChange={(v) => set({ value: v == null ? "" : String(v) })} style={{ ...sel, width: 80 }} />}
       </label>
       {mode === "barren" && unassayed.length > 0 && <label style={{ display: "flex", alignItems: "center", gap: 6 }} title={tr("Holes with no sample of the element, to their collar length or else their deepest logged interval: off by default, since a hole may be unassayed for reasons other than looking barren.")}><input type="checkbox" checked={alsoUnassayed} onChange={(e) => set({ alsoUnassayed: e.target.checked })} />{tr("Also the {n} hole(s) never assayed for {symbol}", { n: unassayed.length, symbol })}{/* #4090: the rest in the tooltip */}</label>}{/* #2736 */}
       {mode === "log" && (<div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>{/* TASKS.csv #2721 */}

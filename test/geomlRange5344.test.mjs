@@ -62,7 +62,7 @@ test("#5344 the grade's job is the same with the tick on or off, its own P10 / P
   assert.match(grade, /await again\(\{ range_only: true \}/);
   assert.equal(/\bb\.p[19]0/.test(grade), false);
   assert.ok(grade.indexOf("setResult(R.done())") < grade.indexOf("await again("), "the grade is in the Result before the range starts");
-  assert.match(grade, /\} catch \(e\) \{\n\s+if \(isProjectGone\(e\)\) throw e;\n\s+if \(e\.message === "Cancelled\."\) rangeNote/);
+  assert.match(grade, /\} catch \(e\) \{\n\s+if \(isProjectGone\(e\)\) throw e;\n\s+if \(isCancelledError\(e\)\) rangeNote/);
   const m = read("addons/geoml/geostrix_geoml/models.py"), s = read("addons/geoml/geostrix_geoml/server.py");
   assert.match(m, /"grade": \{[^}]*"range_only"/); assert.match(m, /^FULL_VARIANCE = False/m); assert.match(s, /"grade_range"/);
   for (const f of ["src/modules/GeophysicsModule.jsx", "src/modules/viewer/ModelCardParts.jsx", "src/modules/viewer/SidePanelModel.jsx"]) assert.match(read(f), /<NarrowRangeNote of=/, f);

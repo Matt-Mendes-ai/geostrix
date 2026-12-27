@@ -10,12 +10,13 @@ import { runEstimation } from "../lib/estimationClient.js";
 import { conductiveHotStops, spectrumStops } from "../lib/inversion.js";
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
+import CardPane from "./CardPane.jsx"; // TASKS.csv #5779
+import { PickBox, StepBox } from "./tileParts.jsx";
 
 const KINDS = { ip: { label: "Chargeability", unit: "mV/V", property: "Chargeability (mV/V)", line: "IP" }, ipp: { label: "IP phase", unit: "mrad", property: "IP phase (mrad)", line: "IP phase" } /* TASKS.csv #4059 */, dc: { label: "Resistivity", unit: "ohm·m", property: "Resistivity (ohm·m)", line: "DC" } };
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 
-export default function DcipMergePanel({ numInput }) {
+export default function DcipMergePanel() {
   const { voxelModels, addVoxelModelToTab, getProjectToken } = useStore();
   const byMethod = useMemo(() => sectionModelsByMethod(voxelModels), [voxelModels]);
   const kinds = Object.keys(KINDS).filter((k) => byMethod[k].length >= 2);
@@ -36,11 +37,7 @@ export default function DcipMergePanel({ numInput }) {
     return sizes.length ? Math.round(Math.min(...sizes) * 10) / 10 : 25;
   }, [kind, byMethod]);
 
-  if (!kinds.length) return null;
-  const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-  const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 5 };
-  const lbl = { width: 104, flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
-  const inp = { ...numInput, width: 78, flex: "0 1 78px", minWidth: 0 };
+  if (!kinds.length) return <div className="tl-card cp-note">{tr("Needs two inverted lines in the project.")}</div>;
 
   const run = async () => {
     const K = KINDS[kind], models = byMethod[kind];
@@ -79,29 +76,20 @@ export default function DcipMergePanel({ numInput }) {
     } finally { setBusy(null); abortRef.current = null; }
   };
 
-  return (
-    <div style={{ marginTop: 14 }}>
-      <div className="ge-section-label">{tr("Merge lines into 3D")}</div>
-      <div style={small}>{tr("Interpolates inverted lines into one block model where two or more are within the radius: a guide, not a 3D inversion.")}</div>
-      {kinds.length > 1 && (
-        <div style={row}><span style={lbl}>{tr("Property")}</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value)} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Property to merge")}>
-            {kinds.map((k) => <option key={k} value={k}>{tr("{kind} ({n} lines)", { kind: tr(KINDS[k].label), n: byMethod[k].length })}</option>)}
-          </select>
-        </div>
-      )}
-      {kinds.length === 1 && <div style={{ ...small, marginTop: 5 }}>{tr("{kind}: {n} inverted lines.", { kind: tr(KINDS[kind].label), n: byMethod[kind].length })}</div>}
-      <div style={row} title={tr("How far from a line a block still takes its values. The suggestion reaches the next line, so blocks between two lines use both.")}><span style={lbl}>{tr("Search radius (m)")}</span>
-        <NumberInput allowEmpty min={1} value={radius} placeholder={suggested ? String(suggested) : "m"} onChange={(v) => setRadius((v == null ? "" : String(v)))} style={inp} aria-label={tr("Merge search radius")} />
-      </div>
-      <div style={row} title={tr("Block size in plan; the vertical size is the lines' own cell height.")}><span style={lbl}>{tr("Block size (m)")}</span>
-        <NumberInput allowEmpty min={1} value={cell} placeholder={String(lineCell)} onChange={(v) => setCell((v == null ? "" : String(v)))} style={inp} aria-label={tr("Merge block size")} />
-      </div>
-      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-        <button className="gs-btn" style={{ flex: 1 }} onClick={run} disabled={busy != null}><Play size={14} /> {busy != null ? tr("Merging… {v}%", { v: Math.round(busy * 100) }) : tr("Merge {label} lines", { label: KINDS[kind].label.toLowerCase() })}</button>
-        {busy != null && <button className="gs-btn" onClick={() => abortRef.current?.abort()}>{tr("Cancel")}</button>}
-      </div>
-      {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+  const card = (<>
+    <div className="cp-note">{tr("Interpolates inverted lines into one block model where two or more are within the radius: a guide, not a 3D inversion.")}</div>
+    {kinds.length > 1
+      ? <PickBox label={tr("Property")} name={tr("Property to merge")} value={kind} onChange={setKind} options={kinds.map((k) => [k, tr("{kind} ({n} lines)", { kind: tr(KINDS[k].label), n: byMethod[k].length })])} />
+      : <div>{tr("{kind}: {n} inverted lines.", { kind: tr(KINDS[kind].label), n: byMethod[kind].length })}</div>}
+    <div className="tl-two">
+      <StepBox allowEmpty label={tr("Search radius (m)")} name={tr("Merge search radius")} title={tr("How far a block takes values from a line. Suggested: to the next line, so blocks between use both.")} min={1} value={radius} placeholder={suggested ? String(suggested) : ""} onChange={(v) => setRadius(v == null ? "" : String(v))} />
+      <StepBox allowEmpty label={tr("Block size (m)")} name={tr("Merge block size")} title={tr("In plan; the height is the lines' own.")} min={1} value={cell} placeholder={String(lineCell)} onChange={(v) => setCell(v == null ? "" : String(v))} />
     </div>
+  </>);
+  return (
+    <CardPane id="dcip-merge" label={tr("Merge lines into 3D")} message={msg ? { text: msg.text, level: msg.ok ? "info" : "error" } : null}
+      steps={[{ key: "merge", label: tr("Merge"), head: false, body: card }]}
+      action={{ label: busy != null ? tr("Merging… {v}%", { v: Math.round(busy * 100) }) : tr("Merge {label} lines", { label: KINDS[kind].label.toLowerCase() }), onClick: run, disabled: busy != null, icon: <Play size={14} /> }}
+      after={busy != null && <button type="button" className="gs-btn gs-btn--block" onClick={() => abortRef.current?.abort()}>{tr("Cancel")}</button>} />
   );
 }

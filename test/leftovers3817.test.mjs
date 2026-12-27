@@ -65,7 +65,7 @@ test("wiring: the drop notice leaves with its pane; Values are from a UBC file's
   assert.match(geo, /dropPane: edis\.length \? "mt" : geoPane/);
   assert.match(geo, /const guessed = guessVoxelProperty\(modelFile\.name\);/);
   assert.match(geo, /addVoxelModel\(\{ name: modelName, source: "ubc", cells, min, max, \.\.\.\(guessed \? \{ property: guessed \} : \{\}\)/);
-  assert.match(read("../src/components/SpatialAnalysis.jsx"), /value=\{fmtNum\(stats\.n\)/);
+  assert.match(read("../src/components/SpatialAnalysis.jsx"), /<b>\{fmtNum\(stats\.n\)/);
   assert.match(read("../src/components/SurfaceQueryModal.jsx"), /!\(m\.colorMode === "discrete" && m\.valueLabels\)/);
 });
 

@@ -324,7 +324,7 @@ const addonId = (id) => { if (!ADDON_IDS.has(id)) throw new Error("Unknown add-o
 ipcMain.handle("addon-status", (_e, id) => addons.status(addonId(id)));
 ipcMain.handle("addon-notices", (_e, id) => addons.notices(addonId(id))); // TASKS.csv #669
 ipcMain.handle("addon-cpu-check", () => addons.cpuCheck()); // TASKS.csv #689
-ipcMain.handle("addon-install", async (_e, id) => { try { return { ok: true, status: await addons.install(addonId(id)) }; } catch (err) { return { ok: false, error: err.message }; } });
+ipcMain.handle("addon-install", async (_e, id) => { try { return { ok: true, status: await addons.install(addonId(id)) }; } catch (err) { return { ok: false, error: err.message, cancelled: !!err.cancelled }; } });
 ipcMain.handle("addon-cancel-install", (_e, id) => addons.cancelInstall(addonId(id)));
 ipcMain.handle("addon-uninstall", (_e, id) => addons.uninstall(addonId(id)));
 ipcMain.handle("addon-ensure", async (_e, id) => { try { return { ok: true, ...(await addons.ensure(addonId(id))) }; } catch (err) { return { ok: false, error: err.message }; } });

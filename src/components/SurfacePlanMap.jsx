@@ -10,7 +10,8 @@ import DialogHelpCard from "./DialogHelpCard.jsx";
 import { Field } from "./toolParts.jsx";
 import { useStore } from "../lib/store.jsx";
 import { anomalyClasses } from "../lib/anomalyMap.js";
-import { colorForVoxelValue } from "../lib/layers.js";
+import { colorForVoxelValue, isGreyed, UNMEASURED_GREY } from "../lib/layers.js";
+import { voxelCellSupported } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import { planExtent, fitTransform, modelLevels, defaultPlanLevel, modelSliceAt, niceScaleBar, modelFootprint, padBox, inBox, planClassOf, BDL_COLOUR } from "../lib/surfacePlan.js";
 import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #4229
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #2902 — a model slice can hold 10^5 cells: no spread
@@ -53,7 +54,8 @@ export default function SurfacePlanMap({ onClose }) {
   const ofMedium = useMemo(() => surfaceSamples.map((s, i) => ({ s, i })).filter(({ s }) => Number.isFinite(s.x) && Number.isFinite(s.y) && (!medium || s.medium === medium)), [surfaceSamples, medium]);
   const extent = useMemo(() => (frame === "model" && footprint ? padBox(footprint, 0.08) : planExtent(ofMedium.map(({ s }) => s))), [frame, footprint, ofMedium]);
   const shown = useMemo(() => (extent ? ofMedium.filter(({ s }) => inBox(extent, s.x, s.y)) : []), [ofMedium, extent]);
-  const slice = useMemo(() => (model && level != null ? modelSliceAt(model, level) : []), [model, level]);
+  const slice = useMemo(() => (model && level != null ? modelSliceAt(model, level).filter((c) => voxelCellSupported(model, c)) : []), [model, level]); // hidden blocks left out: #5863
+  const seen = useMemo(() => slice.filter((c) => !isGreyed(model, c)), [slice, model]), grey = seen.length < slice.length;
   const unit = units[symbol] || "ppm";
   const title = `${symbol} (${gradeUnitLabel(symbol, unit)}) in ${medium || "all surface samples"}${model && level != null ? ` over ${model.name}${model.property ? ` (${model.property})` : ""} at ${fmtV(level)} m` : ""}`;
 
@@ -77,7 +79,7 @@ export default function SurfacePlanMap({ onClose }) {
       ctx.globalAlpha = opacity;
       for (const c of slice) {
         const [x0, y0] = T.toPx(c.x - c.dx / 2, c.y + c.dy / 2), [x1, y1] = T.toPx(c.x + c.dx / 2, c.y - c.dy / 2);
-        ctx.fillStyle = colorForVoxelValue(model, c.value);
+        ctx.fillStyle = colorForVoxelValue(model, c.value, c);
         ctx.fillRect(x0, y0, Math.max(1, x1 - x0 + 0.5), Math.max(1, y1 - y0 + 0.5));
       }
       ctx.globalAlpha = 1;
@@ -112,7 +114,8 @@ export default function SurfacePlanMap({ onClose }) {
     if (a) a.classes.forEach((c, k) => rows.push([`${pc.labels[k]} (${(counts.get(k) || 0).toLocaleString("en-US")})`, c.color]));
     if (counts.get(pc.bdlK)) rows.push([`below detection (${counts.get(pc.bdlK).toLocaleString("en-US")})`, BDL_COLOUR]);
     if (counts.get(-1)) rows.push([`no value (${counts.get(-1).toLocaleString("en-US")})`, a?.noDataColor || "#e6e6e6"]);
-    if (slice.length) { const vs = slice.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); rows.push([`${model.name} ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
+    if (seen.length) { const vs = seen.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); rows.push([`${model.name} ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
+    if (grey) rows.push([`${model.name} not measured`, UNMEASURED_GREY]); // English, as this picture's other rows
     ctx.font = "12px sans-serif";
     if (!rows.length) return T.mPerPx;
     const lw = Math.min(W - 40, 44 + Math.max(...rows.map(([t]) => ctx.measureText(t).width))), lh = 18 * rows.length + 14;
@@ -133,7 +136,8 @@ export default function SurfacePlanMap({ onClose }) {
     const g = `${symbol} in ${medium || "surface samples"}`, out = [];
     if (a) a.classes.forEach((c, k) => out.push([`${g}: ${pc.labels[k]}`, c.color]));
     if (counts.get(pc.bdlK)) out.push([`${g}: below detection`, BDL_COLOUR]);
-    if (slice.length) { const vs = slice.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); out.push([`${model.name} at ${fmtV(level)} m: ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} at ${fmtV(level)} m: ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
+    if (seen.length) { const vs = seen.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); out.push([`${model.name} at ${fmtV(level)} m: ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} at ${fmtV(level)} m: ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
+    if (grey) out.push([`${model.name} at ${fmtV(level)} m: not measured`, UNMEASURED_GREY]);
     return out;
   };
   const sendToLayout = () => {

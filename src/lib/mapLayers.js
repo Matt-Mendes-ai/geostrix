@@ -18,7 +18,7 @@
 // finite texel size, chosen per layer below (~1 m/px, capped).
 import { placeParts } from "./damagedParts.js"; // TASKS.csv #5425
 import { graduatedClassKey } from "./graduatedClass.js"; // TASKS.csv #1600
-import { lineWidthPx } from "./lineWidth.js"; // TASKS.csv #5230
+import { lineWidthPx, DEFAULT_LINE_PX } from "./lineWidth.js"; // TASKS.csv #5230
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4246
 import { assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
@@ -258,7 +258,7 @@ export function mapTextureSize(bbox, { targetMetresPerPixel = 1, maxSize = 4096 
 // Draws the layer into a 2D canvas context covering `bbox` (north up). Polygons fill with the even-odd
 // rule (every ring of a feature in one path, so holes and multipart units are right) and get a thin
 // outline; lines stroke; points dot. Hidden categories are skipped. Returns the number of features drawn.
-export function drawMapLayer(ctx, layer, bbox, width, height) {
+export function drawMapLayer(ctx, layer, bbox, width, height, { minLinePx = 1, thin = false } = {}) {
   const [xmin, ymin, xmax, ymax] = bbox;
   const sx = width / (xmax - xmin), sy = height / (ymax - ymin);
   const px = (x) => (x - xmin) * sx;
@@ -266,8 +266,11 @@ export function drawMapLayer(ctx, layer, bbox, width, height) {
   const catByValue = new Map((layer.categories || []).map((c) => [c.value, c]));
   const fallback = { color: layer.color || "#e2a63c", outline: null, visible: true };
   const outlineOn = layer.showOutlines !== false;
-  const lineWidth = Math.max(1, Math.min(4, (layer.lineWidthM || 2) * Math.min(sx, sy)));
+  const lineWidth = Math.max(minLinePx, Math.min(4, (layer.lineWidthM || 2) * Math.min(sx, sy)));
   ctx.clearRect(0, 0, width, height);
+  // thin (#5868, the smaller sizes): vertices within half a pixel of the last one kept, and dots on a pixel already dotted, add nothing to see
+  const along = !thin ? (line) => line : (line) => { let a = null; return line.filter((p, i) => { if (a && i < line.length - 1 && Math.abs(p[0] - a[0]) * sx < 0.5 && Math.abs(p[1] - a[1]) * sy < 0.5) return false; a = p; return true; }); };
+  const dotted = thin ? new Set() : null;
   let drawn = 0;
   const pass = (kind) => layer.features.forEach((f) => {
     const cat = layer.styleField ? (catByValue.get(layerCategoryValue(layer, f)) || fallback) : fallback; // #1600
@@ -285,21 +288,50 @@ export function drawMapLayer(ctx, layer, bbox, width, height) {
       ctx.strokeStyle = cat.color; ctx.lineWidth = lineWidth; ctx.lineJoin = "round"; ctx.lineCap = "round";
       f.parts.forEach((line) => {
         ctx.beginPath();
-        line.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
+        along(line).forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
         ctx.stroke();
       });
       drawn++;
     } else {
       if (kind !== "fill") return;
       ctx.fillStyle = cat.color;
-      const r = Math.max(2, lineWidth * 1.5);
-      f.parts.forEach((part) => part.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(px(x), py(y), r, 0, Math.PI * 2); ctx.fill(); }));
+      const r = thin ? 1 : Math.max(2, lineWidth * 1.5); // thin: 2 pixels across, or thousands of dots run together
+      f.parts.forEach((part) => part.forEach(([x, y]) => { if (dotted) { const k = `${cat.color}${Math.round(px(x))},${Math.round(py(y))}`; if (dotted.has(k)) return; dotted.add(k); } ctx.beginPath(); ctx.arc(px(x), py(y), r, 0, Math.PI * 2); ctx.fill(); }));
       drawn++;
     }
   });
   pass("fill");
   if (layer.geomType === "polygon") pass("outline"); // outlines after ALL fills, so a neighbour's fill never covers a shared edge
   return drawn;
+}
+
+// TASKS.csv #5868 (Matt: a finished line was gone from the 3D view over the Blake River grid) — a line is painted a few metres wide into the layer's picture, so seen
+// from far enough it is a fraction of a screen pixel, and the picture's smaller sizes (mipmaps), averaged from the full one, faded it to nothing. A line or point
+// layer paints each smaller size itself, its lines as wide there as on the Maps plan (1 pixel where so many would run together: over CROWDED of the picture). The full
+// size (near) is as it was, and so are polygon layers (null).
+// makeCanvas(w, h) -> a canvas. -> [the full canvas, then half, quarter ... 1 x 1]
+const CROWDED = 0.25;
+// The box a draped layer's picture covers: its bbox plus a little, so nothing on its edge is cut in half. A line running due east or north has a box as thin as
+// itself, with no room for a wider line in it: a line or point layer's box is at least 1/25 of its longer side across (the longer side, so the picture's scale, is as it was).
+export function mapDrapeBox(layer) {
+  const [x0, y0, x1, y1] = layer.bbox, w = x1 - x0, h = y1 - y0, pad = Math.max(w, h) / 2000 + 1;
+  const least = layer.geomType === "polygon" ? 0 : Math.max(w, h) / 25;
+  const px = Math.max(pad, (least - w) / 2), py = Math.max(pad, (least - h) / 2);
+  return [x0 - px, y0 - py, x1 + px, y1 + py];
+}
+const lineLengths = (parts) => (parts || []).reduce((n, p) => { for (let i = 1; i < p.length; i++) n += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return n; }, 0);
+export function mapMipCanvases(layer, bbox, full, makeCanvas) {
+  if (layer.geomType === "polygon") return null;
+  const out = [full], m = (bbox[2] - bbox[0]) * (bbox[3] - bbox[1]);
+  const length = layer.geomType === "polyline" ? layer.features.reduce((n, f) => n + lineLengths(f.parts), 0) : 0;
+  for (let w = full.width, h = full.height; w > 1 || h > 1;) {
+    w = Math.max(1, w >> 1); h = Math.max(1, h >> 1);
+    const c = makeCanvas(w, h);
+    const crowded = (length * DEFAULT_LINE_PX * (bbox[2] - bbox[0])) / w / m > CROWDED; // the share of the picture the lines would cover
+    drawMapLayer(c.getContext("2d"), layer, bbox, w, h, { minLinePx: crowded ? 1 : DEFAULT_LINE_PX, thin: true });
+    out.push(c);
+  }
+  return out;
 }
 
 // TASKS.csv #5230 — a line layer with a chosen width is drawn on the Maps plan as lines at that width (a texture's lines were a hairline once zoomed out): the
@@ -358,31 +390,60 @@ export function mapStyleSignature(layer) {
 // outer limit of mapping — are not contacts: projecting the edge of the mapped area underground would
 // invent a boundary that isn't geology.
 //
-// Returns { contacts: [{ key, units: [a, b], lines: [[[x,y], ...], ...], lengthM }], diagnostics }.
-export function extractMapContacts(layer, field, { tolerance = 2, spacing = 5 } = {}) {
+// Returns { contacts: [{ key, units: [a, b], lines: [[[x,y], ...], ...], lengthM }], diagnostics }, and tooLarge when the search was not started (contacts
+// is empty then): "map" (its edges are too long or too many: a wrong coordinate, or far more than a 1:250,000 sheet) or "tolerance" (too many edges within
+// reach of each point: a tolerance of kilometres, or a map in degrees). TASKS.csv #5886 — the limits, measured on Mount Raymond's map laid side by side:
+// 100 copies of it (230 x 280 km) at 2, 20 and 200 m pass.
+export const CONTACT_LIMITS = { cells: 20e6, samples: 20e6, compares: 2e9 };
+export function extractMapContacts(layer, field, { tolerance: tol = 2, spacing: step = 5 } = {}) {
+  // #5886 — a number whatever comes in: "2" was joined to a coordinate, and the grid below grew to millions of cells
+  const read = (v, d, ok) => { const n = v == null || v === "" ? NaN : Number(v); return Number.isFinite(n) && ok(n) ? n : d; };
+  const tolerance = read(tol, 2, (n) => n >= 0), spacing = read(step, 5, (n) => n > 0);
+  const refuse = (why) => ({ contacts: [], diagnostics: { samples: 0, contactSamples: 0, overlapSamples: 0 }, tooLarge: why });
   const feats = layer.features.map((f) => ({ unit: featureCategoryValue(f, field), parts: f.parts, bbox: ringsBbox(f.parts) }));
   // Uniform grid over all segments for nearest-boundary queries.
   const cell = Math.max(tolerance * 4, 25);
   const grid = new Map();
   const gkey = (i, j) => `${i},${j}`;
+  const at = (v) => Math.floor(v / cell);
+  // #5886 — the size first, by arithmetic: nothing is stored until it is known to fit
+  let cells = 0, toSample = 0;
+  for (const f of feats) for (const ring of f.parts) for (let i = 0; i < ring.length - 1; i++) {
+    const a = ring[i], b = ring[i + 1], dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
+    if (Number.isNaN(dx + dy)) continue; // no coordinate: it touches nothing
+    const nx = (dx + 2 * tolerance) / cell + 2, ny = (dy + 2 * tolerance) / cell + 2;
+    cells += Math.min(nx * ny, 3 * nx + 4 * ny); toSample += Math.hypot(dx, dy) / spacing + 1;
+  }
+  if (!(cells <= CONTACT_LIMITS.cells && toSample <= CONTACT_LIMITS.samples)) return refuse("map");
   feats.forEach((f, fi) => f.parts.forEach((ring) => {
     for (let i = 0; i < ring.length - 1; i++) {
-      const a = ring[i], b = ring[i + 1];
-      const i0 = Math.floor((Math.min(a[0], b[0]) - tolerance) / cell), i1 = Math.floor((Math.max(a[0], b[0]) + tolerance) / cell);
-      const j0 = Math.floor((Math.min(a[1], b[1]) - tolerance) / cell), j1 = Math.floor((Math.max(a[1], b[1]) + tolerance) / cell);
-      for (let gi = i0; gi <= i1; gi++) for (let gj = j0; gj <= j1; gj++) {
-        const k = gkey(gi, gj);
-        if (!grid.has(k)) grid.set(k, []);
-        grid.get(k).push([fi, a, b]);
+      const a = ring[i], b = ring[i + 1], edge = [fi, a, b, Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+      // only the cells within reach of the edge (#5886 — the whole box around it was filled, millions of cells for one long slanting edge)
+      const [l, r] = a[0] <= b[0] ? [a, b] : [b, a], slope = r[0] > l[0] ? (r[1] - l[1]) / (r[0] - l[0]) : 0, reach = tolerance + cell * 1e-6;
+      for (let gi = at(l[0] - tolerance), i1 = at(r[0] + tolerance); gi <= i1; gi++) {
+        let y0 = l[1], y1 = r[1];
+        if (slope) { y0 += slope * (Math.max(l[0], gi * cell - reach) - l[0]); y1 = l[1] + slope * (Math.min(r[0], (gi + 1) * cell + reach) - l[0]); }
+        for (let gj = at(Math.min(y0, y1) - reach), j1 = at(Math.max(y0, y1) + reach); gj <= j1; gj++) {
+          const k = gkey(gi, gj), list = grid.get(k);
+          if (list) list.push(edge); else grid.set(k, [edge]);
+        }
       }
     }
   }));
+  // how many edges the samples will be measured against
+  let compares = 0;
+  for (const f of feats) for (const ring of f.parts) for (let i = 0; i < ring.length - 1; i++) {
+    const a = ring[i], b = ring[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / cell)), each = Math.max(1, len / spacing) / n;
+    for (let s = 1; s <= n; s++) compares += each * (grid.get(gkey(at(a[0] + ((b[0] - a[0]) * (s - 0.5)) / n), at(a[1] + ((b[1] - a[1]) * (s - 0.5)) / n)))?.length || 0);
+  }
+  if (compares > CONTACT_LIMITS.compares) return refuse("tolerance");
   const neighbourUnit = (p, fi) => {
     const own = feats[fi].unit;
     let best = null, bestD = tolerance;
-    for (const [gj, a, b] of grid.get(gkey(Math.floor(p[0] / cell), Math.floor(p[1] / cell))) || []) {
-      if (gj === fi || feats[gj].unit === own) continue;
-      const d = pointSegDist(p, a, b);
+    for (const e of grid.get(gkey(at(p[0]), at(p[1]))) || []) {
+      const gj = e[0];
+      if (gj === fi || p[0] < e[3] - bestD || p[0] > e[4] + bestD || p[1] < e[5] - bestD || p[1] > e[6] + bestD || feats[gj].unit === own) continue;
+      const d = pointSegDist(p, e[1], e[2]);
       if (d <= bestD) { bestD = d; best = feats[gj].unit; }
     }
     if (best !== null || bestD < tolerance) return { unit: best, overlap: false };

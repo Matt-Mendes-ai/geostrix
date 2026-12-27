@@ -88,7 +88,7 @@ def test_pole_dipole_homogeneous():
            "uncertainty": {"percent": 3}, "maxIter": 10}
     out = D.run_job(req, lambda e: None)
     res = np.asarray(out["cells"]["resistivity"]); sup = np.asarray(out["cells"]["support"])
-    seen = res[sup > 0.01]
+    seen = res[sup > 0.5]  # #5876 — was 0.01 of the best-seen cell
     print(f"pole-dipole: {len(rows)} readings, phi_d {out['phi_d']:.1f} / {out['target']:.0f}, supported cells {seen.min():.1f}-{seen.max():.1f} ohm.m")
     assert out["reachedTarget"] and seen.min() > 85 and seen.max() < 115
 
@@ -96,7 +96,8 @@ def test_pole_dipole_homogeneous():
 def test_support_not_biased_against_conductors():
     """TASKS.csv #505 — support must not grey out conductive ground just because its apparent resistivities are
     small. Flat line, left half 1000 ohm.m, right half 30 ohm.m: the share of shallow cells under the panel's
-    default 0.02 cutoff must be about the same on both sides (unweighted support: ~77% conductive vs 0%)."""
+    default cutoff must be about the same on both sides (unweighted support: ~77% conductive vs 0% at 0.02 of the best-seen cell), and so must the depth
+    it reaches (#5876)."""
     from discretize.utils import active_from_xyz
     from simpeg import maps
     from simpeg.electromagnetics.static import resistivity as dc
@@ -122,10 +123,40 @@ def test_support_not_biased_against_conductors():
     s, z, sup = (np.asarray(c[k]) for k in ("s", "z", "support"))
     shallow = (1000 - z) < 10
     res_side, con_side = shallow & (s > 100) & (s < 260), shallow & (s > 370) & (s < 530)
-    g_res, g_con = np.mean(sup[res_side] < 0.02), np.mean(sup[con_side] < 0.02)
-    print(f"support (0-10 m, cutoff 0.02): greyed {g_res:.0%} on the 1000 ohm.m side, {g_con:.0%} on the 30 ohm.m side; "
+    g_res, g_con = np.mean(sup[res_side] < 0.5), np.mean(sup[con_side] < 0.5)
+    print(f"support (0-10 m, cutoff 0.5): greyed {g_res:.0%} on the 1000 ohm.m side, {g_con:.0%} on the 30 ohm.m side; "
           f"median support {np.median(sup[res_side]):.3f} vs {np.median(sup[con_side]):.3f}")
     assert abs(g_con - g_res) <= 0.15, (g_res, g_con)
+    d_res, d_con = (np.median(_seen_depth(s, 1000 - z, sup, lo, hi)) for lo, hi in ((100, 260), (370, 530)))
+    print(f"  seen to {d_res:.0f} m on the 1000 ohm.m side, {d_con:.0f} m on the 30 ohm.m side; the readings sense {out['supportReference']['depthM']} m")
+    assert abs(d_res - d_con) <= 0.35 * max(d_res, d_con), (d_res, d_con)
+
+
+def _seen_depth(s, depth, sup, lo, hi):
+    """Per column between lo and hi: the depth where the support falls under 0.5, read between two cell centres."""
+    out = []
+    for x in np.unique(s[(s > lo) & (s < hi)]):
+        i = np.where(s == x)[0]
+        i = i[np.argsort(depth[i])]
+        ok = np.where(sup[i] >= 0.5)[0]
+        k = int(ok.max()) if len(ok) else 0
+        out.append(np.interp(-0.5, -sup[i][k:k + 2], depth[i][k:k + 2]) if len(ok) else 0.0)
+    return out
+
+
+def test_support_same_at_every_cell_size():
+    """TASKS.csv #5876 - the same readings are seen to about the same depth with cells of 20, 10 and 5 m (against the best-seen cell the depth fell with the
+    cell), near the depth the deepest tenth of them sense."""
+    rows, rho, _, topo = _synthetic()
+    got, want = {}, None
+    for cell in (20.0, 10.0, 5.0):
+        out = D.run_job({"readings": rows.tolist(), "rho": rho.tolist(), "topo": topo.tolist(), "mesh": {"cell": cell, "depth": 120.0},
+                         "uncertainty": {"percent": 5, "floor": 0.0}, "maxIter": 2}, lambda e: None)
+        s, z, sup = (np.asarray(out["cells"][k]) for k in ("s", "z", "support"))
+        want = out["supportReference"]["depthM"]
+        got[cell] = float(np.median(_seen_depth(s, np.interp(s, topo[:, 0], topo[:, 1]) - z, sup, 150, 450)))
+    print(f"  the deepest tenth senses {want} m; seen to", {k: round(v) for k, v in got.items()})
+    assert max(got.values()) <= 1.25 * min(got.values()) and all(abs(v - want) <= 0.3 * want for v in got.values()), (want, got)
 
 
 def test_ip_zero_reading_needs_a_floor():
@@ -253,10 +284,10 @@ def test_depth_of_investigation_index():
     for x in np.unique(s[mid]):
         k = (s == x)
         seen = k & (doi <= 0.2)
-        reach.append((depth[seen].max() if seen.any() else 0.0, depth[k & (sup >= 0.02)].max() if (k & (sup >= 0.02)).any() else 0.0))
+        reach.append((depth[seen].max() if seen.any() else 0.0, depth[k & (sup >= 0.5)].max() if (k & (sup >= 0.5)).any() else 0.0))
     reach = np.asarray(reach)
     print(f"DOI: {out['seconds']:.0f} s, stages {sorted(stages)}; median doi 5-45 m {np.median(doi[shallow]):.3f}, block {np.median(doi[blk]):.3f}, deep {np.median(doi[deep]):.3f}; "
-          f"per column reach: DOI<=0.2 median {np.median(reach[:, 0]):.0f} m, support>=0.02 median {np.median(reach[:, 1]):.0f} m; method {out.get('doiMethod')}")
+          f"per column reach: DOI<=0.2 median {np.median(reach[:, 0]):.0f} m, support>=0.5 median {np.median(reach[:, 1]):.0f} m; method {out.get('doiMethod')}")
     assert {"doi-low", "doi-high"} <= stages and out["doiMethod"]["threshold"] == 0.2
     assert len(doi) == len(s) and np.all(doi >= 0)
     # The per-cell index INSIDE the block depends on how the two reference runs end (0.19 started from the main
@@ -337,7 +368,7 @@ def test_bad_readings_do_not_stripe_the_section():
     out = D.run_job({"readings": rows.tolist(), "rho": rho.tolist(), "topo": topo.tolist(), "mesh": {"cell": 10.0, "depth": 100.0},
                      "uncertainty": {"percent": 5, "floor": 0.0}, "maxIter": 12}, lambda e: None)
     s, sup, res = (np.asarray(out["cells"][k]) for k in ("s", "support", "resistivity"))
-    host = res[(sup >= 0.02) & ((s < 220) | (s > 420))]
+    host = res[(sup >= 0.5) & ((s < 220) | (s > 420))]
     p2, p98 = np.percentile(host, [2, 98])
     r = (rho - np.asarray(out["predicted"])) / np.asarray(out["standardDeviation"])
     print(f"bad readings: fit {out['phi_d'] / out['target']:.1f}x, {out['fitChoice']['how']}, iteration {out['fitChoice']['iteration']}; host 2-98 % {p2:.0f}-{p98:.0f} ohm.m; planted residuals {np.round(np.abs(r[bad]), 1).tolist()}")
@@ -355,6 +386,7 @@ if __name__ == "__main__":
     test_dcip2d_recovers_block()
     test_n_block_file_order()
     test_support_not_biased_against_conductors()
+    test_support_same_at_every_cell_size()
     test_flat_geometric_factor_on_a_ridge()
     test_per_reading_floor_from_the_file()
     test_depth_of_investigation_index()

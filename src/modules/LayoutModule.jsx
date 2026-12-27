@@ -48,7 +48,7 @@ import DrillPlanElement, { drillPlanDrawing, planDrawingOf /* #5779: kept while 
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
 import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
-import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx"; import { Untouched } from "../lib/untouched.js"; // #5779
+import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 
@@ -1615,7 +1615,6 @@ export default function LayoutModule() {
   return (
     <div className="ge-body" style={{ width: "100%" }}>
       {printing && <LayoutPrintRoot ref={printRootRef} plannedHoles={plannedHoles} /* #2259 */ survey={survey} /* #3367 */ mapLayers={mapLayers} boundaries={boundaries} /* #5247 */ sectionSource={sectionSource} pages={pagesWithPrintSrcs(printing.kind === "png" ? layoutPages.filter((pg) => pg.id === activeLayoutPageId) : layoutPages, printSrcs) /* #2303 — the 300 dpi images */} pageOffset={printing.kind === "png" ? Math.max(0, layoutPages.findIndex((pg) => pg.id === activeLayoutPageId)) : 0} pageTotal={layoutPages.length} /* #2614 — a PNG prints its one page, not the whole document */ project={project} collars={tableCollars} credits={credits} assays={assays} assayElements={assayElements} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} layers={layers} /* #1869 */ />}{/* TASKS.csv #908 */}
-      <Untouched.Provider value>
       <div className="ge-panel-outer" data-tiles="" style={{ width: sidebarWidth }}>{/* TASKS.csv #5779 — the tabs, the part that scrolls, the five squares */}
       <PanelTabs tab={tab} onTab={setPanelTab} />
       <div className="ge-panel" ref={panelRef} data-tiles="">
@@ -1780,7 +1779,7 @@ export default function LayoutModule() {
               const live = sel.boundTo ? northRotationOf(elements.find((v) => v.id === sel.boundTo)) : null;
               return (
                 <div className="tl-card">
-                  <Row label={tr("Rotation")}><NumBox unit="°" aria-label={tr("Rotation (°)")} value={Math.round((live ?? sel.rotation ?? 0) * 10) / 10} onChange={asEvent((e) => updateSelected({ rotation: Number(e.target.value) || 0, boundTo: null }))} /></Row>
+                  <Row label={tr("Rotation")}><NumBox unit="°" aria-label={tr("Rotation (°)")} suggested={live != null} value={Math.round((live ?? sel.rotation ?? 0) * 10) / 10} onChange={asEvent((e) => updateSelected({ rotation: Number(e.target.value) || 0, boundTo: null }))} /></Row>
                   {live != null && <Note>{tr("Follows its view's grid north (GN). Typing an angle frees it.") /* #2138 */}</Note>}
                 </div>);
             })()}
@@ -2112,7 +2111,6 @@ export default function LayoutModule() {
       {tab === "element" && (sel || multiSelected.size > 1) && <PanelFoot onFront={() => reorderSelected("front")} onBack={() => reorderSelected("back")} onCopy={duplicateSelected} onRemove={removeSelected}
         pages={multiSelected.size > 1 ? [] : layoutPages.filter((p) => p.id !== activeLayoutPageId)} onSend={(id, move) => { sendLayoutElement(sel.id, id, move); if (move) setSelected(null); }} />}{/* TASKS.csv #909, #1484, #5779 — for several selected: Remove and Copy take them all */}
       </div>
-      </Untouched.Provider>
 
       <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />
 

@@ -43,3 +43,12 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `Collar columns` | أعمدة الفوهات | Mine grid, a way to tie |
 | `The collars have no such columns.` | لا توجد هذه الأعمدة في الفوهات. | Mine grid, why that way is grey |
 | `A line each: mine E, N, then project E, N` | سطر لكل نقطة: المنجم E ثم N، ثم المشروع E ثم N | Mine grid, over the points |
+
+## New project window (TASKS.csv #5887)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `Fetch terrain` | جلب التضاريس | step 1, a button |
+| `OK. Fetched in the next step, once the place is known.` | حسنًا. تُجلب في الخطوة التالية بعد معرفة الموقع. | step 1, after the button |
+| `No terrain? GeoStrix can fetch it.` | لا توجد تضاريس؟ يستطيع GeoStrix جلبها. | the ? card |
+| `GeoStrix will fetch the terrain once your drill holes say where the project is.` | سيجلب GeoStrix التضاريس عندما تحدد ثقوب الحفر موقع المشروع. | step 2, before the drill holes are in |

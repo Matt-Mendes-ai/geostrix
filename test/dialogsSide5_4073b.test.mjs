@@ -12,11 +12,11 @@ const missing = (s, list) => list.filter((k) => !s.includes(k));
 const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: /g)].map((m) => m[1]);
 
 const D = {
-  AddWebLayerModal: { steps: ["service", "layer", "import"], fragment: true,
-    reach: ['aria-label={tr("Common services")}', "presetService(p, service)", "wantRef.current = p.layer || null", "setService(s)", "onChange={(e) => setUrl(e.target.value)}", 'if (e.key === "Enter") fetchAndNext()',
-      "onClick: fetchAndNext", "selectLayer(e.target.value)", "selectedLayer?.abstract", "error={dialogError}", "<AreaChooser options={options} area={area}", "onDraw={() => setAreaPickerOpen(true)}", "setWmsDetail(e.target.value)",
-      "{wmsPlan &&", "setClipToArea(e.target.checked)", "setWfsAs(e.target.value)", "onClick: doImport", "result.text", "<BasemapView", "area.setDrawn(bbox)", "if (e.target === e.currentTarget) onClose();"],
-    seen: ["Choosing a service only fills the URL. Nothing goes online until you press Fetch layers.", "Licence: {v}. Credit the publisher in figures you share.", "Use services whose terms allow saving their images."] },
+  AddWebLayerModal: { steps: ["layer"], fragment: true, // #5779: one screen
+    reach: ['aria-label={tr("Common services")}', "presetService(p, service)", "wantRef.current = p.layer || null", "setService(s)", "onChange={(e) => { setUrl(e.target.value); setResult(null);", 'if (e.key === "Enter") fetchLayers()',
+      "onClick={fetchLayers}", "onPick={selectLayer}", "{layer.abstract}", "error={dialogError}", "<AreaChooser options={options} area={area}", "onDraw={() => setAreaPickerOpen(true)}", "setWmsDetail(e.target.value)",
+      "{wmsPlan && <span", "wmsPlan.requests", "setClipToArea(e.target.checked)", "setWfsAs(e.target.value)", "onClick: doImport", "result.text", "<BasemapView", "area.setDrawn(bbox)", "if (e.target === e.currentTarget) onClose();"],
+    seen: ["Nothing goes online until you press Fetch layers.", "Licence: {v}. Credit the publisher in figures you share.", "Use services whose terms allow saving their images."] },
   MacrostratModal: { steps: ["area"], fragment: true,
     reach: ["onClick: addUnits", "onClick: addLayer", "onClick={addLayer}", "onClick={listUnits}", "<AreaChooser options={options} area={area} disabled={!!busy} onDraw={() => setPicking(true)} />", '<DropPicture picture="units" />',
       'className="spin" />{busy}', "msg.text", "units.map(", "<BasemapView", "area.setDrawn(b)", 'data-macrostrat-card=""', "if (e.target === e.currentTarget) onClose();", "credit: MACROSTRAT_CREDIT"],
@@ -79,8 +79,9 @@ test("the image is the gold button only without the units; Fetch layers is the o
   const m = read("MacrostratModal"), w = read("AddWebLayerModal");
   assert.match(m, /primary: addMapLayer \? \{ label: tr\("Add the units as a map layer"\), onClick: addUnits/);
   assert.match(m, /\{addMapLayer && <button className="gs-btn" type="button" disabled=\{!bboxLonLat \|\| !!busy\} onClick=\{addLayer\}/);
-  assert.match(w, /primary: fetched \? \{ label: tr\("Next: layer"\) \} : \{ label: loadingCaps \? tr\("Fetching…"\) : tr\("Fetch layers"\), onClick: fetchAndNext/);
-  assert.match(w, /disabled: !selectedLayer \|\| busy \|\| \(service === "wms" && !bboxLonLat\)/);
+  assert.equal((w.match(/fetchCapabilities\(\)/g) || []).length, 1, "asked for only in fetchLayers, the button and Enter in the URL box");
+  assert.match(w, /const layer = fetched \? selectedLayer : null;/, "a layer of another URL is not imported");
+  assert.match(w, /disabled: !layer \|\| busy \|\| \(service === "wms" && !bboxLonLat\)/);
   assert.match(w, /<input type="checkbox" checked=\{clipToArea\} disabled=\{!defaultBboxLonLat\}/);
 });
 
@@ -89,4 +90,10 @@ test("Match to terrain and the Georeferencer: the primary is the step's, with th
   assert.match(v, /primary: warp \? \{ label: tr\("Apply the fit at each point"\), onClick: applyWarp, disabled: !bitmap \} : \{ label: tr\("Apply"\), onClick: apply, disabled: !adj \|\| \(adj\.offset === 0 && adj\.scale === 1\) \}/);
   assert.match(v, /\{image\.corners0 && <button type="button" onClick=\{reset\} className="gs-btn"/);
   assert.match(g, /primary: \{ label: busy \? tr\("Georeferencing…"\) : tr\("Import"\), onClick: doImport, disabled: !fit \|\| busy \}/);
+});
+
+test("Add web layer: a failure is said in words (a drawn element in the error slot came out as an empty bar)", () => {
+  const src = readFileSync(new URL("../src/components/AddWebLayerModal.jsx", import.meta.url), "utf8");
+  assert.match(src, /const dialogError = capsError \|\| result\?\.notice \|\| null;/);
+  assert.doesNotMatch(src, /<PaneMsg/);
 });

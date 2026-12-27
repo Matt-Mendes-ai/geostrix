@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { addCompactBatch } from "./layerBatches.js";
 import { colorFrom } from "./pickStandIn.js";
 import { surveyKey, robustRange, surveyColourModel, tIn } from "../geophysSurveys.js";
+import { t as tr } from "../i18n.js"; // TASKS.csv #5865
 import { makeVoxelColorResolverRGB } from "../layers.js"; // TASKS.csv #4249 — the colour model compiled once per survey (colorForVoxelValue sorted the stops and parsed their hex strings for every one of 188,200 points)
 
 // a point's userData: its row, and its tooltip made when read (one small object per point, no closure; as lazyTip's TipData, #1500)
@@ -145,5 +146,5 @@ function buildSurveyBatch(group, key, list, model, { style, proto, minR, origin,
 // a point's tooltip, made when it is read (the survey's units as they are then)
 export function geophysTipText(row, surveys) {
   const units = surveys?.[row._src]?.units;
-  return `${row._src || "Geophysics point"}${row.line != null ? ` · line ${row.line}` : ""}${row.fid != null ? ` · fid ${row.fid}` : ""}\n${surveys?.[row._src]?.positionsOnly ? "no measured value (positions only)" : `${row.label || "value"}: ${row.value}${units ? ` ${units}` : ""}`}\n${row.x.toFixed(0)}E ${row.y.toFixed(0)}N ${row.z.toFixed(0)}Z`;
+  return `${row._src || "Geophysics point"}${row.line != null ? ` · line ${row.line}` : ""}${row.fid != null ? ` · fid ${row.fid}` : ""}\n${surveys?.[row._src]?.positionsOnly ? "no measured value (positions only)" : `${row.label || "value"}: ${row.value}${units ? ` ${units}` : ""}`}\n${row.x.toFixed(0)}E ${row.y.toFixed(0)}N ${row.z.toFixed(0)}Z${surveys?.[row._src]?.depthOf === "signal" ? `\n${tr("At the depth it senses: half of its signal comes from above, in uniform ground.")}` : ""}`; // #5865
 }

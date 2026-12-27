@@ -87,7 +87,7 @@ test("#5288: a pane that keeps its message draws a failed notice through PaneMsg
 
 // the dialogs: a failed run is shown in StepDialog's error slot (under the step, over the primary), not in the middle of a step's inputs, and what was typed is kept
 const DIALOG_ERRORS = {
-  "src/components/AddWebLayerModal.jsx": [/<StepDialog [^\n]*error=\{dialogError\}/, /const dialogError = capsError \? <PaneMsg msg=\{capsError\} \/> : result\?\.notice \? <PaneMsg msg=\{result\.notice\} \/> : null;/],
+  "src/components/AddWebLayerModal.jsx": [/<StepDialog [^\n]*error=\{dialogError\}/, /const dialogError = capsError \|\| result\?\.notice \|\| null;/],
   "src/components/MacrostratModal.jsx": [/<StepDialog [^\n]*error=\{msg\?\.notice \? <PaneMsg msg=\{msg\.notice\} \/> : null\}/],
   "src/components/CatchmentsPanel.jsx": [/<StepDialog [^\n]*steps=\{steps\}[^\n]*error=\{routeError\}/],
   "src/components/SurveyPlannerPanel.jsx": [/<StepDialog [^\n]*error=\{mode === "streams" && routeErr \? <PaneMsg msg=\{routeErr\} \/> : null\}/],

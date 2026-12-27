@@ -3,6 +3,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 
-export default function InResultArea({ slot, children }) {
-  return slot ? createPortal(<div style={{ width: "100%", maxWidth: 1000, boxSizing: "border-box", padding: "0 20px 16px" }}>{children}</div>, slot) : children;
+// wide (#5779): the views on cards take the whole width
+export default function InResultArea({ slot, wide = false, children }) {
+  return slot ? createPortal(<div style={{ width: "100%", maxWidth: wide ? 1500 : 1000, boxSizing: "border-box", padding: wide ? "0 14px 12px" : "0 20px 16px" }}>{children}</div>, slot) : children;
 }

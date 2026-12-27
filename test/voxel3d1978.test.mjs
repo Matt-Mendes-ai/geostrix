@@ -1,4 +1,4 @@
-// TASKS.csv #1978 — the true 3D inversion offers the Extrapolated voxel (the whole model to its depth) beside Observed, as the 2D lines do
+// TASKS.csv #1978 — the true 3D inversion gave an Observed and an Extrapolated voxel, as the 2D lines do; one model with its unmeasured blocks marked since #5863
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,38 +13,26 @@ for (let x = 5; x < 100; x += 10) for (let y = 5; y < 100; y += 10) for (const [
 const result = { cells, mesh: { core: 10, depth: 40 } };
 const request = { readings: [[20, 20, 0, 40, 20, 0, 60, 20, 0, 80, 20, 0], [20, 80, 0, 40, 80, 0, 60, 80, 0, 80, 80, 0]], topo: [], mesh: { core: 10, depth: 40 } };
 
-test("voxel3dModels: observed and extrapolated, named, see-through and honest about the extrapolation", () => {
+test("voxel3dModels: one model per property, whole to its depth, with the ground below the depth of investigation marked", () => {
   const fields = [["resistivity", "dc", "Resistivity (ohm·m)", "Resistivity (ohm·m) — 3D inversion (2 lines)"], ["chargeability", "ip", "Chargeability (mV/V)", "Chargeability (mV/V) — 3D inversion (2 lines)"]];
-  const params = { tool: "3D", supportCutoff: 0.02, interpretation: "cut below the deepest seen cell" };
-  const made = voxel3dModels(result, { cut: 0.02, request, kinds: ["observed", "extrapolated"], fields, params });
-  assert.deepEqual(made.map((m) => `${m.field}/${m.kind}`), ["resistivity/observed", "resistivity/extrapolated", "chargeability/observed", "chargeability/extrapolated"]);
-  const [obs, ext] = made;
-  const deepest = (m) => Math.min(...m.model.cells.map((c) => c.z - c.dz / 2));
-  assert.equal(deepest(obs), -25); assert.equal(deepest(ext), -40); // interpolated support reaches the cut-off in the next 5 m layer; no cut on the extrapolated one
-  assert.ok(ext.model.cells.every((c) => c.support >= 0)); // each cell keeps its support
-  assert.equal(obs.model.name, "Resistivity (ohm·m) — 3D inversion (2 lines)");
-  assert.equal(ext.model.name, "Resistivity (ohm·m) — 3D inversion (2 lines), extrapolated to the model depth");
-  assert.equal(obs.model.opacity, 0.85); assert.equal(ext.model.opacity, 0.6);
-  // the observed block is already cut: a per-cell cut-off in the view would punch holes into it (#5395)
-  assert.equal(obs.model.supportCutoff, 0); assert.equal(obs.model.params.supportCutoff, 0.02); assert.equal(ext.model.supportCutoff, 0);
-  assert.ok(obs.model.params.interpretation.startsWith(params.interpretation));
-  assert.match(ext.model.params.interpretation, /extrapolation, a prediction to test, not a measurement/);
-  assert.equal(ext.model.params.supportCutoff, 0);
-  assert.equal(ext.model.method, "dc-3d");
-  assert.deepEqual(voxel3dModels(result, { cut: 0.02, request, fields, params }).map((m) => m.kind), ["observed", "observed"]); // the default: as before
+  const params = { tool: "3D", supportCutoff: 0.02, interpretation: "one of many" };
+  const made = voxel3dModels(result, { cut: 0.02, request, fields, params });
+  assert.deepEqual(made.map((m) => m.field), ["resistivity", "chargeability"]);
+  const [{ model }] = made, deepest = (cells) => Math.min(...cells.map((c) => c.z - c.dz / 2));
+  assert.equal(deepest(model.cells), -40);
+  assert.equal(deepest(model.cells.filter((c) => !c.unmeasured)), -25); // interpolated support reaches the cut-off in the next 5 m layer
+  assert.ok(model.cells.every((c) => c.support >= 0)); // each cell keeps its support
+  assert.deepEqual([model.name, model.method, model.opacity, model.unmeasured], ["Resistivity (ohm·m) — 3D inversion (2 lines)", "dc-3d", 0.85, "grey"]);
+  // a per-cell cut-off in the view would punch holes into it (#5395)
+  assert.equal(model.supportCutoff, 0); assert.equal(model.params.supportCutoff, 0.02);
+  assert.ok(model.params.interpretation.startsWith(params.interpretation));
+  assert.match(model.params.unmeasured, /extrapolation, a prediction to test, not a measurement/);
 });
 
-test("both 3D panels offer the choice and use it", () => {
-  const p = readFileSync(new URL("../src/components/Dcip3dPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const a = readFileSync(new URL("../src/components/Dcip3dArrayPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(p, /export function VoxelChoice\(/);
-  assert.match(p, /Extrapolated \(the whole model, to its depth\)/);
-  for (const s of [p, a]) {
-    assert.match(s, /<VoxelChoice o=\{o\} setO=\{setO\}/);
-    assert.match(s, /voxel3dModels\(result, \{ cut, request: req, kinds: voxKinds\(o\)/);
-    assert.match(s, /voxObserved: true, voxExtrapolated: true/);
-    assert.match(s, /if \(!voxKinds\(o\)\.length\) p\.push/);
-  }
-  // TASKS.csv #5395: the comparison still skips what the data do not see (the block's own supportCutoff is 0)
-  assert.match(a, /minSupport: made\[field\]\.params\?\.supportCutoff \|\| null/);
+test("the 3D panels no longer ask for the two entries; the 2D lines still do", () => {
+  const read = (f) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), "utf8");
+  for (const f of ["Dcip3dPanel.jsx", "Dcip3dArrayPanel.jsx"]) assert.doesNotMatch(read(f), /voxObserved|voxExtrapolated|VoxelChoice|voxKinds/, f);
+  assert.match(read("DcipPanel.jsx"), /voxObserved/);
+  // TASKS.csv #5395: the comparison with a contractor's model still skips what the data do not see
+  assert.match(read("Dcip3dArrayPanel.jsx"), /compareBlockModels\(made\[field\]\.cells\.filter\(\(c\) => !c\.unmeasured\), bCells/);
 });

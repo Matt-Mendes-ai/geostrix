@@ -16,7 +16,7 @@ import { EXPORT_RESULT_EVENT } from "./desktop.js";
 import { collarCentreLonLat, crsCandidatesAt, utmZoneOf } from "./projectCrs.js";
 import { t as tr } from "./i18n.js";
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
-import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #4966
+import { projectTargetEpsg, onLocalGrid } from "./projectTarget.js"; // TASKS.csv #4966
 
 // TASKS.csv #4096 (Main's guard rails) — a project whose CRS was never set takes a file's declared CRS without a question (#615); a map
 // layer in latitude / longitude (a report-area outline in GDA2020 degrees, found live in #4056) made the whole project geographic, and the
@@ -96,7 +96,7 @@ export async function askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg, fileName
 // -> { adopted (the EPSG code to set as the project's, or null), target (the CRS to reproject into, or null) }
 export async function adoptImportCrs({ project, projectIsEmpty, declaredEpsg, fileName, at = null }, confirm = undefined) {
   const base = projectTargetEpsg(project), current = base == null ? null : Number(base);
-  if (!declaredEpsg) return { adopted: null, target: current };
+  if (!declaredEpsg || onLocalGrid(project) /* #5304 — an empty project too */) return { adopted: null, target: current };
   const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: current, declaredEpsg, fileName, at, crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false && !project?.localGrid }, confirm);
   if (adopted === undefined) return null; // #5436 taken down: no CRS to import into
   return { adopted: adopted ?? null, target: adopted ?? current };

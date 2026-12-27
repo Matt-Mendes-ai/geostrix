@@ -30,7 +30,7 @@ export default function CollarElevationChoice({ modal, onChange }) {
             <span>{tr("The median of the other collars")}</span></label>
           <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="radio" name="collarZFrom" checked={fixedOn} onChange={() => onChange({ ...modal, zFixedOn: true })} />
             <span>{tr("A fixed elevation (m)")}</span>
-            <NumberInput allowEmpty value={modal.zFixed ?? null} onChange={(n) => onChange({ ...modal, zFixedOn: true, zFixed: n })} style={{ width: 80, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "2px 6px", color: "var(--color-text)" }} /></label>
+            <NumberInput suggested={!fixedOn} allowEmpty value={modal.zFixed ?? null} onChange={(n) => onChange({ ...modal, zFixedOn: true, zFixed: n })} style={{ width: 80, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "2px 6px", color: "var(--color-text)" }} /></label>
           <div style={note}>{tr("Both flagged ASSUMED; the terrain is offered later.")}</div>
         </div>
       )}

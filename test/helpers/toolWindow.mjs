@@ -13,6 +13,7 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: 
 const here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, "..", "..", "src"), cache = path.join(here, "..", "..", "node_modules", ".cache");
 const STORE = `const g = (globalThis.__toolStore ??= { s: {}, l: new Set() });
   const put = (k, v) => { g.s = { ...g.s, [k]: typeof v === "function" ? v(g.s[k]) : v }; g.l.forEach((f) => f()); };
+  export const useStartProjectJob = () => null, useSetTaskProgress = () => () => {};
   export function useStore() { const [, f] = React.useReducer((x) => x + 1, 0); React.useEffect(() => { g.l.add(f); return () => g.l.delete(f); }, []);
     return new Proxy(g.s, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^set[A-Z]/.test(k) ? (v) => put(k[3].toLowerCase() + k.slice(4), v) : k === "getProjectToken" ? () => ({ key: 1 }) : undefined) }); }`;
 const NONE = "export const useFocusTrap = () => {}; export const useEscapeKey = () => {}; export const useTouchedDraft = () => [() => {}, () => {}]; export const keptFor = async () => false; export const useProjectDraft = () => {}; export const useLeaveGuard = (close) => close;";
@@ -27,7 +28,7 @@ export async function loadWindow(file) {
       b.onResolve({ filter: /\.wasm\?url$/ }, (x) => ({ path: x.path, namespace: "wasm" })); b.onLoad({ filter: /./, namespace: "wasm" }, () => ({ loader: "js", contents: "export default \"\";" }));
       b.onLoad({ filter: /[\\/]lib[\\/]store\.jsx$/ }, () => ({ loader: "jsx", contents: STORE }));
       b.onLoad({ filter: /[\\/]lib[\\/](useFocusTrap|useEscapeKey|leaveGuard)\.js$/ }, () => ({ loader: "js", contents: NONE }));
-      b.onLoad({ filter: /[\\/]lib[\\/]desktop\.js$/ }, () => ({ loader: "js", contents: "export const saveFile = async (o) => { (globalThis.__saves ??= []).push(o); return { ok: true, path: o.name }; }; export const desktop = null; export const canReadGpkgInPlace = () => false, tabSiblingShapefile = async () => null, gpkgIndex = async () => null, gpkgRead = async () => null, EXPORT_RESULT_EVENT = 'geostrix-export-result'; export const isDesktop = () => false;" }));
+      b.onLoad({ filter: /[\\/]lib[\\/]desktop\.js$/ }, () => ({ loader: "js", contents: "export const saveFile = async (o) => { (globalThis.__saves ??= []).push(o); return { ok: true, path: o.name }; }; export const desktop = null; export const canReadGpkgInPlace = () => false, tabSiblingShapefile = async () => null, gpkgIndex = async () => null, gpkgRead = async () => null, EXPORT_RESULT_EVENT = 'geostrix-export-result'; export const isDesktop = () => false; export const fetchWebLayerUrl = (u) => globalThis.__webFetch(u), cancelledError = () => new Error(\"cancelled\"), isCancelledError = () => false;" }));
     } }] });
   writeFileSync(out, r.outputFiles[0].text);
   await stop();

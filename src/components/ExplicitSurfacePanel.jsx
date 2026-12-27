@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Crosshair, Move, Undo2, Redo2, Ellipsis, X as XIcon, Pencil } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
+import NameInSentence, { NAME_HERE } from "./NameInSentence.jsx"; // TASKS.csv #5867
 import { LOO_MAX_POINTS, explicitPoints, sectionLinesOf, explicitTrustNotes /* #4207 */, weakBetween } from "../lib/explicitSurface.js"; // sectionLinesOf: #1691
 import { fitExplicitSurfaceAsync, releaseExplicitSurface } from "../lib/explicitSurfaceClient.js"; // TASKS.csv #865; release: #5173
 import { upperNeighbour, lowerNeighbour, pileBelow as pileBelowOf, meshHeightLookup, clampUnder, orderAgainst } from "../lib/pileTops.js"; // TASKS.csv #2921; lowerNeighbour: #3113; pileBelow: #3115
@@ -1250,7 +1251,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             </div>}
             {(def.lines || []).map((ln, i) => (
               <div key={ln.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", marginBottom: 2 }}>
-                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr("Line {i} on {image} · {n} points", { i: i + 1, image: sectionImages.find((im) => im.id === ln.imageId)?.name || tr("(image removed)"), n: ln.pts.length })}</span>
+                <NameInSentence style={{ flex: 1 }} text={tr("Line {i} on {image} · {n} points", { i: i + 1, image: NAME_HERE, n: ln.pts.length })} name={sectionImages.find((im) => im.id === ln.imageId)?.name || tr("(image removed)")} />
                 <button data-btn-own="" onClick={() => update({ lines: def.lines.filter((x) => x.id !== ln.id) })} aria-label={tr("Remove this line")} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: 0 }}><XIcon size={12} /></button>
               </div>
             ))}

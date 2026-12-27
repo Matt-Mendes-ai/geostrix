@@ -22,6 +22,7 @@ import time
 
 import numpy as np
 from . import fit_target  # TASKS.csv #536
+from .dcip3d import half_signal_depths  # TASKS.csv #5876
 
 
 def _mesh(stations_s, topo_sz, cell, depth, pad=8, factor=1.3):
@@ -72,6 +73,18 @@ def _survey_order(ab_mn, locs):
         _, order = generate_survey_from_abmn_locations(locations_a=a, locations_b=b, locations_m=m, locations_n=n,
                                                        data_type="apparent_resistivity", output_sorting=True)
     return np.asarray(order, dtype=int)
+
+
+def reference_sensitivity(mesh, active, density, elec, depth):
+    """TASKS.csv #5876 — the sensitivity per unit area at `depth` under the electrodes: read between the cell centres of each electrode's column (on a
+    log scale), the median over the electrodes (as dcip3d.reference_sensitivity, #5864)."""
+    cc, hh, seen = mesh.cell_centers[active], mesh.h_gridded[active], []
+    for x, z in elec:
+        i = np.where((np.abs(cc[:, 0] - x - 0.01) <= hh[:, 0] / 2) & (density > 0))[0]
+        if len(i):
+            i = i[np.argsort(-cc[i, 1])]
+            seen.append(np.interp(depth, z - cc[i, 1], np.log(density[i])))
+    return float(np.exp(np.median(seen))) if seen else 0.0
 
 
 def run_job(req, progress):
@@ -238,7 +251,15 @@ def run_job(req, progress):
     # two sides read the same (review494 geophysicist dcsupport.py).
     Jw = J / std[:, None]
     sens = np.sqrt(np.einsum("ij,ij->j", Jw, Jw))
-    sens = sens / sens.max() if sens.max() > 0 else sens
+    # TASKS.csv #5876 — against the best-seen cell this depended on the mesh: that cell touches an electrode, and its value climbs as it shrinks, so the
+    # same readings were "seen" less deep with finer cells. As in 3D (#5864), the measure is now the ground at the depth the deepest tenth of the
+    # readings sense (half of their signal comes from above it): support = r / (1 + r), r = this cell's sensitivity per area / that there. 0.5 = seen as
+    # well as that. The electrodes' real positions, a pole left out. Every cell of one run is divided by the same number: the order of the cells stays.
+    sens = sens / mesh.cell_volumes[active]
+    at3 = np.c_[locs[:, 0], np.zeros(len(locs)), locs[:, 1]]
+    ref_depth = float(np.nanpercentile(half_signal_depths(*(at3[idx[:, k]] for k in range(4))), 90))
+    ref = reference_sensitivity(mesh, active, sens, locs, ref_depth)
+    sens = sens / (sens + ref) if ref > 0 else np.zeros(n_act)
 
     # TASKS.csv #772 — optional depth-of-investigation index (Oldenburg & Li 1999, Geophysics 64(2)): invert again
     # with the reference model 10x below and 10x above the median apparent resistivity. Where the
@@ -330,6 +351,7 @@ def run_job(req, progress):
         "reachedTarget": phi_d <= 1.05 * len(rho), "history": hist_dc, "iterations": len(hist_dc), "fitChoice": fit_dc,
         "ip": ({k: v for k, v in out_ip.items() if k != "model"} if out_ip else None),
         "mesh": {"shape": list(mesh.shape_cells), "cell": cell, "depth": depth, "nActive": n_act, "nCore": int(keep_full.sum())},
+        "supportReference": {"depthM": round(ref_depth, 1)},  # #5876 — a result without it holds the older measure
         "geometricFactor": gf_mode,  # #580 — recorded with the result
         **({"doiMethod": {"name": "Oldenburg & Li (1999) DOI index", "referenceFactors": [0.1, 10.0], "of": "resistivity",
                           "threshold": 0.2, "misfitOfEachRun": doi_fit}} if doi is not None else {}),

@@ -13,6 +13,7 @@ import { sameLattice } from "./densityFromModel.js";
 import { blocksOnce } from "./repeatedBlocks.js"; // TASKS.csv #5549
 import { rowsDiffer } from "./rowsDiffer.js"; // TASKS.csv #5766
 import { t as tr } from "./i18n.js";
+import { blocksCounted } from "./viewer/geomath.js"; // TASKS.csv #5863
 
 const RESERVED = new Set(["and", "or", "not", "if"]);
 export const BLOCK_CALC_SLICE = 4096; // blocks between budget checks
@@ -207,6 +208,7 @@ export function calcModelRecord({ name, unit, formula, inputs, result }) {
     params: {
       tool: "Block calculator", element: n, unit: u,
       calc: { formula: String(formula).trim(), unit: u, inputs: inputs.filter((x) => read.has(x.var)).map((x) => ({ var: x.var, model: x.model.name, element: x.model.params?.element || null, unit: x.model.params?.unit || null })) },
+      ...(inputs.some((x) => read.has(x.var) && x.model.unmeasured) ? { blocksCounted: inputs.filter((x) => read.has(x.var) && x.model.unmeasured).map((x) => `${x.var}: ${blocksCounted(x.model)}`).join("; ") } : {}), // #5863
       blocksCalculated: result.blocks,
       ...inputsBasis(inputs.filter((x) => read.has(x.var)).map((x) => x.model)), // #3685
       ...(result.missing ? { blocksLeftOutMissingInput: result.missing } : {}),

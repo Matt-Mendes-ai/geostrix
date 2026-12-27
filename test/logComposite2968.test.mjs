@@ -61,7 +61,7 @@ test("the name is made unique; the pane's button loads the lib on the click and 
   assert.match(p, /lib = await import\("\.\.\/lib\/logComposite\.js"\)/);
   assert.match(p, /const res = lib\.compositeLogToAssays\(dataAll, assays\);/);
   assert.match(p, /binM: "assay", notes: lib\.compositeNotes\(/);
-  assert.match(p, /\{compositeMsg\?\.key === source\.key && <div role="status">/);
+  assert.match(p, /\{compositeMsg\?\.key === source\.key && <div role="status" style=\{note\}>/);
   assert.doesNotMatch(p, /import \{[^}]*\} from "\.\.\/lib\/logComposite\.js"/, "not a static import");
   assert.doesNotMatch(p, /useState\(/);
 });

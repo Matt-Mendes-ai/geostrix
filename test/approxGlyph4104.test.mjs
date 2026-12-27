@@ -82,7 +82,7 @@ test("#4104 the coverage line: 'every station' only when none is outside, else t
   assert.deepEqual(coverageCount({ outside: 3, total: 16633 }, { nData: 16633 }), { outside: 3, total: 16633 });
   assert.deepEqual(coverageCount(null, null), null);
   const inv = read("src/components/InversionPanel.jsx");
-  assert.match(inv, /covered\.outside === 0 \? tr\("The terrain covers every station\."\) : tr\("\{n\} of \{total\} stations are outside the terrain and would be left out\."/);
+  assert.match(inv, /covered\?\.outside === 0 \? tr\("The terrain covers every station\."\)[\s\S]*covered\?\.outside > 0 && [^\n]*tr\("\{n\} of \{total\} stations are outside the terrain and would be left out\."/);
   assert.doesNotMatch(inv, /pct >= 99\.95/);
   assert.match(read("python-sidecar/app/geophys/potential.py"), /"stationsOutside": outside\}/);
 });

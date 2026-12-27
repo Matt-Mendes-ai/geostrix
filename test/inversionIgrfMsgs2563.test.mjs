@@ -18,5 +18,5 @@ test("#2563 the panel's wiring", () => {
   assert.match(p, /\{igrfMsg && <div role=\{igrfMsg\.ok \? "status" : "alert"\}/);
   assert.match(p, /String\(p\.source \|\| ""\)\.startsWith\("IGRF"\) && !String\(p\.source\)\.startsWith\(`IGRF-14 for \$\{date\} `\) \? \{ source: "" \} : \{\}/);
   assert.match(p, /if \(noteSeen\.current !== k\) \{ noteSeen\.current = k; setMsg\(null\); setIgrfMsg\(null\); \}/);
-  assert.match(p, /String\(M\.property\)\.replace\(\/\^density contrast\/, "density"\)/);
+  assert.match(p, /tr\("A plate with a density contrast\."\) : tr\("A plate with a susceptibility contrast\."\)/); // #5779: two whole sentences
 });

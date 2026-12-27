@@ -57,7 +57,7 @@ export default function MineralPercentBox({ modal, onChange, sel = {} }) {
       {comp ? (single && ( /* #3052 — the purity threshold: under it an interval is MIXED */
         <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 8, fontSize: "var(--font-size-sm)" }}>
           {tr("MIXED where the largest share is under")}
-          <NumberInput allowEmpty min={0} max={100} value={modal.mixedBelow ?? mixedBelow} onChange={(v) => onChange({ ...modal, mixedBelow: v == null ? "" : String(v) })} style={{ ...sel, width: 60 }} aria-label={tr("Share under which an interval is MIXED, %")} />%
+          <NumberInput suggested={modal.mixedBelow == null} allowEmpty min={0} max={100} value={modal.mixedBelow ?? mixedBelow} onChange={(v) => onChange({ ...modal, mixedBelow: v == null ? "" : String(v) })} style={{ ...sel, width: 60 }} aria-label={tr("Share under which an interval is MIXED, %")} />%
         </label>
       )) : single ? (
         <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 8, fontSize: "var(--font-size-sm)" }}>

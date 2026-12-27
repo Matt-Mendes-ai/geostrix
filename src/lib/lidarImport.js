@@ -36,7 +36,8 @@ export function unitOfDef(def) {
 //   reproject: (x, y) -> { x, y } from the file's CRS to the project's, null when they are the same (or the file names none:
 //   its coordinates are taken as the project's, and noCrs says so).
 //   zFactor: the file's heights to the project's linear unit (the vertical unit when the file gives one, else its horizontal one).
-export async function lidarCrsPlan(info, projectEpsg) {
+// place (TASKS.csv #5304): lib/gridImport.js gridPlacer's, on a project on a tied local grid (projectEpsg null then)
+export async function lidarCrsPlan(info, projectEpsg, place = null) {
   const c = info.crs, fileEpsg = c.epsg, proj = Number(projectEpsg) || null;
   const fileDef = fileEpsg ? await getProj4Def(fileEpsg) : null, projDef = proj ? await getProj4Def(proj) : null;
   const hFile = c.hUnit ?? unitOfDef(fileDef) ?? 1;
@@ -46,7 +47,7 @@ export async function lidarCrsPlan(info, projectEpsg) {
   if (fileEpsg && proj && fileEpsg !== proj) {
     if (!fileDef || !projDef) out.problem = !fileDef ? "file" : "project";
     else out.reproject = (x, y) => reprojectXY(x, y, fileEpsg, proj);
-  }
+  } else if (fileEpsg && place) out.reproject = place;
   return out;
 }
 

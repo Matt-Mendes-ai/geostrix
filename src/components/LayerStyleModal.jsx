@@ -4,6 +4,7 @@ import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { activateOnKey } from "../lib/a11y.js";
 import { SHAPES, SIZE_MIN, SIZE_MAX, resolveLayerStyle } from "../lib/layerStyle.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
+import NameInSentence, { NAME_HERE } from "./NameInSentence.jsx"; // TASKS.csv #5867
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2367 — the custom layer's rows, for its default range
 import { customScaleDefault } from "../lib/customColour.js"; // TASKS.csv #2367
 import { useDragPanel } from "../lib/useDragPanel.js"; // TASKS.csv #3058
@@ -53,7 +54,7 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
     <div ref={panelRef} role="dialog" aria-label={tr("Style of {label}", { label: target.label })} style={{ position: "fixed", left: pos.left, top: pos.top, width: 300, zIndex: 60, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, boxShadow: "0 12px 32px rgba(0,0,0,0.25)", fontSize: "var(--font-size-base)" }}>
       <div {...dragProps} title={tr("Drag to move")} style={{ ...dragProps.style, display: "flex", alignItems: "center", padding: "10px 12px", borderBottom: "1px solid var(--color-border)" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr("Style: {label}", { label: target.label })}</div>
+          <div style={{ fontWeight: 600, fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", display: "flex" }}><NameInSentence text={tr("Style: {label}", { label: NAME_HERE })} name={target.label} /></div>
         </div>
         <button type="button" className="gs-btn gs-btn--icon" /* #5843: as the other windows' */ aria-label={tr("Help")} style={{ marginInlineEnd: 6 }} onPointerDown={(e) => e.stopPropagation()} onClick={() => { const d = helpRef.current; if (d) { d.open = !d.open; if (d.open) d.scrollIntoView?.({ block: "nearest" }); } }}>?</button>
         <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />

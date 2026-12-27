@@ -7,6 +7,20 @@
 import { localToWorld } from "./localGridTie.js";
 import { reprojectXY, getProj4DefSync } from "./reproject.js";
 import { mineToProject, projectToMine } from "./mineGrid.js"; // TASKS.csv #2684
+import { t as tr } from "./i18n.js";
+
+// what every importer says of a file whose CRS cannot be brought through the tie (one copy: #5304)
+export const noReachNote = (src, tieEpsg) => {
+  const note = tr("Check where it lies: it kept its own numbers, as GeoStrix cannot bring EPSG:{src} through the local grid's tie to EPSG:{tie} (no definition for one of them).", { src: src, tie: tieEpsg });
+  return note;
+};
+// ... and of one that was: a terrain (raster.js parseDEMFiles) or a raster (buildRasterImport)
+export const throughGridNote = (src, tieEpsg, label) => {
+  const note = Number(src) === Number(tieEpsg)
+    ? tr("Its EPSG:{src} ({label}) was brought into the local grid through the grid's tie, and resampled onto the grid's own north.", { src, label })
+    : tr("Its EPSG:{src} ({label}) was reprojected to EPSG:{tie} and brought into the local grid through the grid's tie, and resampled onto the grid's own north.", { src, tie: tieEpsg, label });
+  return note;
+};
 
 // can this file's CRS reach the tie's? (the same CRS, or both codes proj4 can build)
 export const tieReaches = (tie, srcEpsg) => !!tie && !!Number(srcEpsg) && (Number(srcEpsg) === Number(tie.epsg) || (!!getProj4DefSync(Number(srcEpsg)) && !!getProj4DefSync(Number(tie.epsg))));

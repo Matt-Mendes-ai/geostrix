@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 import { wait, until } from "./helpers/twoTabStore.mjs";
 import { pane, started, words } from "./helpers/inversionPane.mjs";
 
-const mode = (p, k) => p.all(p.body("data")).filter((e) => e.type === "input" && e.props.name === "inv-z")[k].props.onChange(); // 0 sensor, 1 ground, 2 drape
+const mode = (p, k) => p.field("Station heights", "data").onChange(["sensor", "ground", "drape"][k]);
 const height = (p) => p.field("Height above ground", "data");
-const ground = (p) => p.button("fit", /^Ground from the stations' own elevations…$/);
-const shown = (p) => p.all(p.body("fit")).map((e) => words(e.props.children)).join(" ");
+const ground = (p) => p.button("data", /^Ground from the stations' own elevations…$/);
+const shown = (p) => p.all(p.body("data")).map((e) => words(e.props.children)).join(" ");
 
 test("the sensor height is asked for, and the ground goes that far below the sensor", async () => {
   const p = await pane(802); // z: the sensor, 2 m over flat ground at 800 m
@@ -17,7 +17,7 @@ test("the sensor height is asked for, and the ground goes that far below the sen
   mode(p, 0); await wait();
   assert.ok(height(p), "the height is shown in this mode when there is no terrain");
   ground(p).props.onClick(); await wait();
-  assert.match(shown(p), /First enter Height above ground \(Data step\)\./); assert.ok(ground(p), "and no ground is made at the sensor");
+  assert.match(shown(p), /First enter Height above ground\./); assert.ok(ground(p), "and no ground is made at the sensor");
   height(p).onChange(2); await wait(); ground(p).props.onClick(); await wait(); assert.ok(!ground(p), "the ground is made");
   for (const [l, v] of [["Strength (nT)", 56000], ["Inclination (°)", 70], ["Declination (° true)", 18]]) { p.field(l, "field").onChange(v); await wait(); }
   p.field("Uncertainty floor").onChange(2); await wait(); p.field("Core cell").onChange(25); await wait(); p.field("Model depth").onChange(400); await wait();

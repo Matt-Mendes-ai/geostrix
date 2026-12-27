@@ -25,6 +25,6 @@ test("#2403 a survey with no Method set counts as usable; none usable is said; o
 
 test("#2403 the checklist uses the per-survey counts", () => {
   const p = readFileSync(new URL("../src/components/InversionPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(p, /const c = inversionSurveyCounts\(allRows, geophysSurveys\);/);
+  assert.match(p, /inversionSurveyCounts\(allRows, geophysSurveys\)/);
   assert.match(p, /survey\(s\) loaded; \{u\} can be inverted/);
 });

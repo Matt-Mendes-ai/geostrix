@@ -145,7 +145,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
           <option value="">{mode === "soil" ? tr("— choose —") : tr("Whole terrain")}</option>
           {areas.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select></Field>
-        {["x0", "y0", "x1", "y1"].map((k) => <Field key={k} label={{ x0: tr("West (E)"), y0: tr("South (N)"), x1: tr("East (E)"), y1: tr("North (N)") }[k]}><NumberInput allowEmpty value={rect[k] === "" ? null : rect[k]} onChange={(v) => { setRect((r) => ({ ...r, [k]: v == null ? "" : String(v) })); setAreaId("rect"); }} style={{ ...sel, width: 76 }} wrapStyle={{ display: "flex" }} /></Field>)}
+        {["x0", "y0", "x1", "y1"].map((k) => <Field key={k} label={{ x0: tr("West (E)"), y0: tr("South (N)"), x1: tr("East (E)"), y1: tr("North (N)") }[k]}><NumberInput suggested={areaId !== "rect"} allowEmpty value={rect[k] === "" ? null : rect[k]} onChange={(v) => { setRect((r) => ({ ...r, [k]: v == null ? "" : String(v) })); setAreaId("rect"); }} style={{ ...sel, width: 76 }} wrapStyle={{ display: "flex" }} /></Field>)}
         {areaCover != null && areaCover < 0.25 && <div style={{ ...warn, flexBasis: "100%" }}>{tr("Only {pct} % of this area lies within 250 m of a sample: it spans the ground between separate grids. Pick one grid's area, or type the corners.", { pct: Math.round(areaCover * 100) })}</div>}{/* #1795 */}
       </>, true)}
       {mode === "soil" ? row("grid", tr("Grid"), <>

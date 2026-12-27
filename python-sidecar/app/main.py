@@ -714,19 +714,19 @@ def dcip3d_plan(req: dict = Body(...)):
     """TASKS.csv #643 — the mesh, matrix size, peak memory and a time estimate, before anything is started."""
     _validate_dcip3d(req)
     from app.geophys.dcip3d import plan  # numpy + discretize only: no SimPEG import in this process
-    from app.jobs import sensitivity_cap_bytes, available_ram_bytes
-    cap = sensitivity_cap_bytes()
-    # TASKS.csv #972 — the peak may use 60 % of the memory free now, and never less than the potential-field rule allows
-    return plan(req, cap, max(1.25 * cap + 0.4e9, 0.6 * available_ram_bytes()))
+    from app.jobs import memory_limits
+    lim = memory_limits()  # #5862 — the one rule, start_job's too
+    return plan(req, lim["matrix"], lim["run"], lim)
 
 
 @app.post("/v1/geophys/plan")
 def geophys_plan(req: dict = Body(...)):
     _validate_potential(req)
     from app.geophys.potential import plan  # numpy/scipy only — no SimPEG import in the parent
-    from app.jobs import sensitivity_cap_bytes
+    from app.jobs import memory_limits
     try:
-        return plan(req, sensitivity_cap_bytes())
+        lim = memory_limits()
+        return plan(req, lim["matrix"], lim)
     except ValueError as exc:  # #324 follow-up — a request the plan can't use (e.g. octree settings) is the caller's to fix
         raise HTTPException(400, str(exc))
 
@@ -764,11 +764,12 @@ def start_job(req: dict = Body(...)):
         payload = req.get("request") or {}
         _validate_dcip3d(payload)
         from app.geophys.dcip3d import plan
-        from app.jobs import manager, sensitivity_cap_bytes
-        p = plan(payload, sensitivity_cap_bytes())
+        from app.jobs import manager, memory_limits
+        lim = memory_limits()  # #5862 — as dcip3d_plan: this had 2.3 GB on every computer where the estimate had 60 % of the free memory
+        p = plan(payload, lim["matrix"], lim["run"], lim)
         if not p["ok"]:
-            raise HTTPException(400, " ".join(p["reasons"]))
-        job_id = manager.start("dcip3d", payload)
+            return JSONResponse(status_code=400, content={"detail": " ".join(p["reasons"]), "limit": p["limit"]})
+        job_id = manager.start("dcip3d", payload, lim["matrix"])
         if job_id is None:
             return _job_slot_busy(manager)
         return {"id": job_id, "plan": p}
@@ -809,11 +810,12 @@ def start_job(req: dict = Body(...)):
     payload = req.get("request") or {}
     _validate_potential(payload)
     from app.geophys.potential import plan
-    from app.jobs import manager, sensitivity_cap_bytes
-    p = plan(payload, sensitivity_cap_bytes())
+    from app.jobs import manager, memory_limits
+    lim = memory_limits()
+    p = plan(payload, lim["matrix"], lim)
     if not p["ok"]:
-        raise HTTPException(400, " ".join(p["reasons"]))
-    job_id = manager.start("potential", payload)
+        return JSONResponse(status_code=400, content={"detail": " ".join(p["reasons"]), "limit": p["limit"]})
+    job_id = manager.start("potential", payload, lim["matrix"])
     if job_id is None:
         return _job_slot_busy(manager)
     return {"id": job_id, "plan": p}

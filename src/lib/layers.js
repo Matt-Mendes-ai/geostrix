@@ -612,7 +612,22 @@ export function paletteColorsHex(paletteKey, n) {
 // lookup/interpolation, in plain numbers — no strings anywhere in the hot path. Used by ViewerModule's
 // voxel-build effect; colorForVoxelValue itself is untouched and still used by every non-hot-loop
 // caller (legend swatches, the section/fence-diagram color lookup, etc) that wants a CSS string.
-export function makeVoxelColorResolverRGB(model) {
+// TASKS.csv #5863 — a block no reading reaches, on a model that shows those in grey: none of the default colours is a grey, and "no value" is #555
+export const UNMEASURED_GREY = "#a8a8a8";
+// what the legend says of it, when such a block is drawn: "grey" or "colour" (its row, or its line), else ""
+export const unmeasuredShown = (m) => ((m?.unmeasured === "grey" || m?.unmeasured === "colour") && m.cells.some((c) => c.unmeasured && !(c.value < m.threshold) && !(c.value > m.rangeMax)) ? m.unmeasured : "");
+// a colour of the model's own legend reads as the grey (the Greyscale palette): the two could not be told apart
+export function greyClash(model) {
+  const g = parseInt(UNMEASURED_GREY.slice(1, 3), 16), colour = valueResolverRGB(model), v = model.stops?.length ? model.stops.map((s) => s.value).sort((a, b) => a - b) : [model.min, model.max];
+  const at = model.colorMode === "discrete" ? v : v.flatMap((a, i) => (i + 1 < v.length ? Array.from({ length: 16 }, (_, k) => a + ((v[i + 1] - a) * k) / 16) : [a])); // between the stops too: a log ramp's lie close at one end
+  return at.some((x) => colour(x).every((c) => Math.abs(c - g) < 24));
+}
+export const isGreyed = (model, cell) => cell?.unmeasured === true && model?.unmeasured === "grey";
+export function makeVoxelColorResolverRGB(model) { // -> (value, cell) => [r, g, b]; cell: for the unmeasured ones (#5863)
+  const at = valueResolverRGB(model), grey = hexToRgb(UNMEASURED_GREY);
+  return model?.unmeasured === "grey" ? (value, cell) => (isGreyed(model, cell) ? grey : at(value)) : at;
+}
+function valueResolverRGB(model) {
   const stops = model?.stops;
   if (!stops || !stops.length) {
     const r = voxelStretch(model), min = r ? r[0] : model?.min, max = r ? r[1] : model?.max; // #1812
@@ -645,7 +660,8 @@ export function makeVoxelColorResolverRGB(model) {
 
 // Resolves a voxel/block-model cell's display color, honoring the model's own stops+colorMode when
 // present, else falling back to the original continuous 2-color magColor(value, min, max) behavior.
-export function colorForVoxelValue(model, value) {
+export function colorForVoxelValue(model, value, cell) { // cell: the block, where there is one (#5863)
+  if (isGreyed(model, cell)) return UNMEASURED_GREY;
   const stops = model?.stops;
   if (!stops || !stops.length) { const r = voxelStretch(model); return magColor(value, r ? r[0] : model?.min, r ? r[1] : model?.max); } // #1812 — the 2-98 % stretch
   const sorted = [...stops].sort((a, b) => a.value - b.value);

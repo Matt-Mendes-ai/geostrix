@@ -192,6 +192,8 @@ function createAddonManager({ app, net, send, platform = process.platform }) {
       delete installs[id];
       send({ id, phase: "done" });
       return status(id);
+    } catch (e) {
+      throw state.cancelled ? Object.assign(e, { cancelled: true }) : e; // TASKS.csv #5866 — stopped by the user: the panel says so, not that it failed
     } finally {
       fs.rmSync(zip, { force: true });
       delete installs[id];

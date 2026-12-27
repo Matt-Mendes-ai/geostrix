@@ -271,6 +271,7 @@ function describe(hit, ctx) {
     if (c) {
       // #1811 — the model's property and unit name the value ('Chargeability (mV/V): 12.09'), to 4 significant figures
       fields.push([blockValueLabel(m), m.valueLabels?.[c.value] ?? (Number.isFinite(c.value) ? num(+c.value.toPrecision(4), 6) : String(c.value))]);
+      if (c.unmeasured) fields.push([tr("Not measured"), tr("extrapolated")]); // #5863
       fields.push([tr("Block size"), `${num(c.dx ?? m.dx, 1)} × ${num(c.dy ?? m.dy, 1)} × ${num(c.dz ?? m.dz, 1)} m`]);
       fields.push([tr("Block centre"), `${num(c.x, 1)} E, ${num(c.y, 1)} N, ${num(c.z, 1)} m`]);
       const set = setValuesAt(m, c, ctx.setMembersOf?.(m)); // #3178

@@ -15,6 +15,7 @@ import { selectSql, countSql, chunkedReadPlan } from "./dbSql.js"; // TASKS.csv 
 import { dbLiveQuery } from "./desktop.js";
 import { useSetTaskProgress } from "./store.jsx";
 import { t as tr } from "./i18n.js";
+import { infoNotice } from "./notices.js";
 
 export const ROW_WARN_THRESHOLD = 50000;
 export const CHUNK_ROWS = 20000;
@@ -59,7 +60,7 @@ export async function pullAllRows({ liveId, engine = "postgres", schema, table, 
   }
 }
 
-// liveId: the live connection's id; profile: { engine, database }; onRows({ headers, rows, sourceName }); setError(text | null)
+// liveId: the live connection's id; profile: { engine, database }; onRows({ headers, rows, sourceName }); setError(text | an info notice (cancelled, TASKS.csv #5866) | null)
 export function useTablePull({ liveId, profile, onRows, setError }) {
   const [pending, setPending] = useState(null); // a counted, not yet fetched table: { t, total }
   const [busyTable, setBusyTable] = useState(null); // "schema.table" while counting / fetching
@@ -110,7 +111,7 @@ export function useTablePull({ liveId, profile, onRows, setError }) {
         if (!decl.ok) { setError(decl.error); return; }
       }
       while (rows.length < target) {
-        if (cancelRef.current) { setError(tr("Import cancelled — {rows} row(s) fetched, nothing imported.", { rows: rows.length.toLocaleString() })); return; }
+        if (cancelRef.current) { setError(infoNotice(tr("Import cancelled — {rows} row(s) fetched, nothing imported.", { rows: rows.length.toLocaleString() }))); return; }
         const want = Math.min(CHUNK_ROWS, target - rows.length);
         const res = await dbLiveQuery(liveId, plan.page(want, rows.length), IMPORT_STEP);
         if (!res.ok) { setError(res.error); return; }
