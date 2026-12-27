@@ -13,10 +13,17 @@ import { rowsOf } from "../lib/rowTable.js";
 
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 
+// #5892 — where one mineral had two different per cents: said in the window before the press, and by the notice after it
+const twoPerCents = (s) => (s?.both ? tr("One mineral, two per cents: the larger kept in {n} intervals.", { n: s.both.toLocaleString() }) : "");
+// the window's lines, [action, sentence]: the action is named only when Merge and Replace differ, as the older layer can bring a per cent of its own
+export const twoPerCentLines = (merged, fresh) => {
+  const a = twoPerCents(merged?.stats), b = twoPerCents(fresh?.stats);
+  return !merged || a === b ? (b ? [["", b]] : []) : [[tr("Merge"), a], [tr("Replace"), b]].filter((l) => l[1]);
+};
 // -> the sentence the notice says; counts are written as 'name: n' so no wording depends on a plural (a group is always 2 or more layers)
 export const groupedText = (s) => tr("Grouped {layers} layers: fields {fields}, intervals {intervals}, holes {holes}.", { layers: s.layers, fields: s.fields, intervals: s.intervals.toLocaleString(), holes: s.holes.toLocaleString() })
   + (s.skipped ? " " + tr("Rows left out (several minerals under one per cent): {skipped}.", { skipped: s.skipped }) : "")
-  + (s.both ? " " + tr("One mineral, two per cents: the larger kept in {n} intervals.", { n: s.both.toLocaleString() }) : ""); // #5892
+  + (s.both ? " " + twoPerCents(s) : "");
 
 // one way to group: its name (the action in bold, the rest of the sentence after it), then its minerals, intervals and holes; "—" while the pick cannot be grouped
 function Outcome({ action, sentence = action, res, ...rest }) {
@@ -84,6 +91,7 @@ export default function GroupMineralsModal({ customLayers, mnlgy, ids, ctx, onCl
           {hasOld && <Outcome data-group-preview-merge="" action={tr("Merge")} sentence={tr("Merge with the Mineralization layer")} res={ok && merged} />}
           <Outcome data-group-preview="" action={hasOld ? tr("Replace") : tr("Mineralization")} sentence={hasOld ? tr("Replace the Mineralization layer") : undefined} res={ok && fresh} />
           {one && <div data-one-mineral="" style={note}>{tr("Read as one mineral: {names}.", { names: one })}</div>}
+          {ok && twoPerCentLines(merged, fresh).map(([action, line]) => <div key={action} data-two-per-cents="" style={note}>{action && <b style={{ fontWeight: 600 }}>{action} · </b>}{line}</div>)}
           <Segmented fill label={tr("The layers, afterwards")} value={remove} onChange={setRemove} options={[[false, tr("Hide")], [true, tr("Remove")]]} />
         </div>
       </div>

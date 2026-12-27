@@ -32,7 +32,7 @@ test("with a Mineralization layer: a box for Merge, one for Replace, and both in
 test("one mineral under two names is one in Merge's count, and is named (#5892)", () => {
   const said = words(draw([PY, SP], [{ hole_id: "H1", from: 0, to: 5, value: "py", extra: 2 }]));
   assert.match(said, /Merge with the Mineralization layer Minerals 2 /);
-  assert.match(said, /Holes 2 Read as one mineral: py = Pyrite\. The layers, afterwards/);
+  assert.match(said, /Holes 2 Read as one mineral: py = Pyrite\. Merge · One mineral, two per cents: the larger kept in 1 intervals\. The layers, afterwards/);
 });
 
 test("with no Mineralization layer: one box and one gold button", () => {
@@ -47,4 +47,13 @@ test("what is wrong with the pick stands under the list, the figures wait and so
   assert.deepEqual(foot(html), [["Cancel", false, false], ["Replace", false, true], ["Merge", true, true]]);
   assert.match(words(draw([PY, SP], [], { ids: ["a"] })), /Tick at least two layers\. Mineralization Minerals —/);
   assert.match(words(draw([ZERO, { ...ZERO, id: "e", name: "Pyrite" }])), /No mineral above zero\./);
+});
+
+test("one mineral with two per cents: said under the figures, for Merge alone when only the older layer brings the second (#5892)", () => {
+  const LINE = "One mineral, two per cents: the larger kept in 1 intervals\\.", PY2 = layer("f", "py", "%", [["H1", 0, 5, 7]]), html = (...a) => words(draw(...a));
+  assert.match(html([PY, SP], [{ hole_id: "H1", from: 0, to: 5, value: "py", extra: 2 }]), new RegExp(`Read as one mineral: py = Pyrite\\. Merge · ${LINE} The layers, afterwards`));
+  assert.match(html([PY, PY2]), new RegExp(`Read as one mineral: [^.]*\\. ${LINE} The layers, afterwards`), "no Mineralization layer: no action to name");
+  assert.match(html([PY, PY2], [{ hole_id: "H3", from: 0, to: 5, value: "GN", extra: 2 }]), new RegExp(`\\. ${LINE} The layers, afterwards`), "the same for both: said once");
+  assert.doesNotMatch(html([PY, SP], [{ hole_id: "H3", from: 0, to: 5, value: "GN", extra: 2 }]), /two per cents/);
+  assert.doesNotMatch(html([PY, PPM, PY2]), /two per cents/, "nothing while the pick cannot be grouped");
 });
