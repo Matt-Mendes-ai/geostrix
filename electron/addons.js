@@ -104,39 +104,45 @@ function createAddonManager({ app, net, send, platform = process.platform }) {
     return new Promise((resolve, reject) => {
       const req = net.request({ url, redirect: "manual" });
       state.request = req;
+      // TASKS.csv #5926 — a request stopped by Cancel sends neither "error" nor "end": the wait ended with GeoStrix, and the part file stayed. The file is
+      // closed before the wait ends, so that it can be removed and written again.
+      let out = null, over = false;
+      const fail = (e) => { if (over) return; over = true; if (out && !out.closed) { out.once("close", () => reject(e)); out.destroy(); } else reject(e); };
+      state.stop = () => fail(new Error("Cancelled."));
       req.on("redirect", (code, method, redirectUrl) => {
-        if (redirects > 5) { req.abort(); reject(new Error("Too many redirects.")); return; }
+        if (over) return;
+        if (redirects > 5) { req.abort(); fail(new Error("Too many redirects.")); return; }
         req.abort();
         download(redirectUrl, dest, onProgress, state, redirects + 1).then(resolve, reject);
       });
       req.on("response", (res) => {
-        if (res.statusCode >= 300 && res.statusCode < 400) return; // handled by "redirect"
-        if (res.statusCode !== 200) { reject(new Error(`Download failed: HTTP ${res.statusCode}`)); return; }
+        if (over || (res.statusCode >= 300 && res.statusCode < 400)) return; // handled by "redirect"
+        if (res.statusCode !== 200) { fail(new Error(`Download failed: HTTP ${res.statusCode}`)); return; }
         const total = Number(res.headers["content-length"]) || 0;
-        const out = fs.createWriteStream(dest);
+        out = fs.createWriteStream(dest);
         const hash = crypto.createHash("sha256");
-        let got = 0, failed = false;
+        let got = 0;
         // TASKS.csv #666 — a failed WRITE (disk full, folder locked) had no listener: an uncaught main-process exception
         // and an install that then blamed the published checksum. Now it stops the download and says what happened;
         // and the response pauses while the file catches up (back-pressure) instead of buffering in memory.
-        out.on("error", (e) => { if (failed) return; failed = true; try { req.abort(); } catch (_) { /* gone */ } reject(diskError(e, dest)); });
+        out.on("error", (e) => { if (over) return; try { req.abort(); } catch (_) { /* gone */ } fail(diskError(e, dest)); });
         res.on("data", (chunk) => {
-          if (state.cancelled || failed) return;
+          if (over) return;
           hash.update(chunk); got += chunk.length; onProgress(got, total);
           if (!out.write(chunk)) { res.pause(); out.once("drain", () => res.resume()); }
         });
         // the end callback is handed the stream's error when a write failed after the last chunk arrived
         res.on("end", () => {
-          if (failed) return;
+          if (over) return;
           out.end((err) => {
-            if (failed) return;
-            if (err) { failed = true; reject(diskError(err, dest)); return; }
-            if (state.cancelled) reject(new Error("Cancelled.")); else resolve(hash.digest("hex"));
+            if (over) return;
+            if (err) { fail(diskError(err, dest)); return; }
+            over = true; resolve(hash.digest("hex"));
           });
         });
-        res.on("error", (e) => { out.destroy(); reject(e); });
+        res.on("error", fail);
       });
-      req.on("error", reject);
+      req.on("error", fail);
       req.end();
     });
   }
@@ -246,6 +252,7 @@ function createAddonManager({ app, net, send, platform = process.platform }) {
     if (!s) return false;
     s.cancelled = true;
     try { s.request?.abort(); } catch { /* already done */ }
+    s.stop?.(); // #5926
     return true;
   }
 
