@@ -490,9 +490,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               observed: f32ToB64(result.observedUsed || p.observed), predicted: f32ToB64(result.predicted), std: f32ToB64(result.standardDeviation) };
           })(),
         });
-        // #466 — say where it went when that is not the open project
-        if (where === "tab") setMsg({ ok: true, text: tr("The inversion is in the project tab it was started from (unsaved).") });
-        else if (where === "gone") setMsg({ ok: false, text: tr("Run it again: its project was closed before the inversion finished.") });
+        // #466 — say where it went when that is not the open project; either: on both tabs (#5914 — another project with no survey opens on Forward model)
+        if (where === "tab") setMsg({ ok: true, either: true, text: tr("The inversion is in the project tab it was started from (unsaved).") });
+        else if (where === "gone") setMsg({ ok: false, either: true, text: tr("Run it again: its project was closed before the inversion finished.") });
         setLastResult({ result, prepared: p, verdict });
       },
     });
@@ -577,7 +577,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               )}
               {job && !running && job.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{job.error}</div>}
               {job && !running && job.status?.state === "cancelled" && <div style={small}>{tr("Cancelled.")}</div>}
-              {msg && forwardRun === forward && <div role={msg.ok ? "status" : "alert"} style={{ ...small, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+              {msg && (msg.either || forwardRun === forward) && <div role={msg.ok ? "status" : "alert"} style={{ ...small, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
   </>);
   const stepsShown = !!engine?.available && (rows.length > 0 || surveyRowsAll.length > 0);
   const counts = useMemo(() => inversionSurveyCounts(allRows, geophysSurveys), [allRows, geophysSurveys]); // #2403 — counted per survey: only a magnetic or gravity survey can be inverted, and surveys are never mixed

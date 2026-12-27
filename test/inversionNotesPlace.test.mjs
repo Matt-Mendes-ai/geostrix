@@ -9,7 +9,7 @@ const src = fs.readFileSync(new URL("../src/components/InversionPanel.jsx", impo
 
 test("what a run says sits above Fine-tune…, each refusal in its own tab", () => {
   const notes = src.slice(src.indexOf("const runNotes = ("), src.indexOf("const stepsShown"));
-  for (const part of ["{running && (", "job.error && <div role=\"alert\"", "tr(\"Cancelled.\")", "{msg && forwardRun === forward && <div role={msg.ok ? \"status\" : \"alert\"}"]) {
+  for (const part of ["{running && (", "job.error && <div role=\"alert\"", "tr(\"Cancelled.\")", "{msg && (msg.either || forwardRun === forward) && <div role={msg.ok ? \"status\" : \"alert\"}"]) {
     assert.ok(notes.includes(part), part);
     assert.equal(src.split(part).length, 2, `${part}: once`);
   }
