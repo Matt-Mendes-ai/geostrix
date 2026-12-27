@@ -18672,5 +18672,9 @@
   "Connections": "Conexões",
   "Number {code}": "Numerar {code}",
   "Codes, youngest first": "Códigos, o mais jovem primeiro",
-  "Codes ({n})": "Códigos ({n})"
+  "Codes ({n})": "Códigos ({n})",
+  "Same rock, several codes": "Mesma rocha, vários códigos",
+  "Group all": "Agrupar todos",
+  "Role: {role}": "Papel: {role}",
+  "Suggest from rock names": "Sugerir pelos nomes de rocha"
 }

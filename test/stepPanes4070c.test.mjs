@@ -4,6 +4,7 @@
 // offered before the steps is still in it (a step, the Result step or Fine-tune), so nothing was lost in the move.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { runResult, stackResult, veinResult, alterationResult } from "../src/lib/paneSteps.js";
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs";
 
@@ -82,20 +83,19 @@ test("Grade estimation: one step, the estimation as the action; Grade x thicknes
   reachable(b, ["setGradeEstOpen(true)", "setGtOpen(true)", "setVariogramOpen(true)", "<GradeTonnageLauncher", "<BlockCalculatorLauncher", "<GradeThicknessModal"]);
 });
 
-test("Lithology groups: one step (which codes belong together), + New group as the action, the suggestions and the groups' list as they were", () => {
-  const b = block("groups");
+test("Lithology groups in one column (#5779), New group as the action, the suggestions and the groups' list with everything they had", () => {
+  const b = readFileSync(new URL("../src/modules/viewer/panes/LithoGroupsPane.jsx", import.meta.url), "utf8");
   assert.match(b, /<StepPane id="groups" label=\{tr\("Lithology groups"\)\}/);
   assert.ok(b.includes('key: "groups"'));
-  reachable(b, ["askPrompt(", "addLithoGroup(", "removeLithoGroup(", "updateLithoGroup(", "setExpandedLithoGroupId(", "caseVariantGroups(", "subdivisionGroups(", "groupOverlaps(", "<LithoSuggestBox", "No groups yet."]);
+  reachable(b, ["askPrompt(", "addLithoGroup(", "remove={removeLithoGroup}", "update={updateLithoGroup}", "setExpandedLithoGroupId(", 'tr("Rename")', "remove(g.id)", "{ color: e.target.value }", "caseVariantGroups(", "subdivisionGroups(", "groupOverlaps(", "<LithoSuggestBox", "No groups yet."]);
 });
 
 test("a pane's StepPane action is a handler, not a function that returns one (found live on Harry: the halo's click did nothing)", () => {
-  for (const id of ["vein", "alteration", "implicit", "structural", "gradeEst", "groups"]) assert.doesNotMatch(block(id), /onClick: \(\) => \(\) =>/, id);
+  for (const id of ["vein", "alteration", "implicit", "structural", "gradeEst"]) assert.doesNotMatch(block(id), /onClick: \(\) => \(\) =>/, id);
   assert.match(block("alteration"), /onClick: \(\) => runAlterationModel\(alterationTarget/);
 });
 
 test("the six panes' new strings are in every language", async () => {
-  const { readFileSync } = await import("node:fs");
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     for (const k of ["Which codes belong together?", "Fill a block model from the assays?", "True thickness", "Dip / dip direction",

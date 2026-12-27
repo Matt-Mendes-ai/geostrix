@@ -18672,5 +18672,9 @@
   "Connections": "الروابط",
   "Number {code}": "رقّم {code}",
   "Codes, youngest first": "الرموز، الأحدث أولًا",
-  "Codes ({n})": "الرموز ({n})"
+  "Codes ({n})": "الرموز ({n})",
+  "Same rock, several codes": "صخر واحد بعدة رموز",
+  "Group all": "تجميع الكل",
+  "Role: {role}": "الدور: {role}",
+  "Suggest from rock names": "اقتراح من أسماء الصخور"
 }

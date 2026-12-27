@@ -2,12 +2,14 @@ import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
 import { suggestGroups, groupingPlan } from "../lib/lithoHarmonize.js";
+import { muted } from "../modules/viewer/panes/paneParts.jsx";
+import { Lightbulb } from "lucide-react"; // its own chunk, not at startup (vite.config.js)
 
 // TASKS.csv #2004 (design docs/ideas/litho-code-harmonization.md) — "Suggest groups" in the Lithology groups pane: the ungrouped codes whose
 // meaning (the project's code dictionary, the code read as a rock word, a common abbreviation) names the same rock, listed by proposed group
 // with a tick each. Nothing is written until Apply; a close spelling or a code whose descriptions name different rocks starts unticked.
 // Lazy: the thesaurus and the matching load when the button is first clicked.
-const box = { fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 8, lineHeight: 1.45, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 };
+const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
 const SHOWN_GROUPS = 40;
 
 function sourceText(p) {
@@ -18,7 +20,8 @@ function sourceText(p) {
   return tr("the code read as a rock name");
 }
 
-export default function LithoSuggestBox({ pBtn }) {
+// noneYet: "No groups yet." (#5779: with no group the button stands in one card with it)
+export default function LithoSuggestBox({ noneYet = null }) {
   const { layers, lithoGroups, codeDictionary, addLithoGroup, updateLithoGroup } = useStore();
   const [open, setOpen] = useState(false);
   const [off, setOff] = useState({}); // code -> true: the user's change to the default tick
@@ -38,25 +41,23 @@ export default function LithoSuggestBox({ pBtn }) {
     setDone({ codes: picks.length, adds: plan.adds.length, ext: plan.extends.length });
     setOpen(false); setOff({});
   };
-  if (!(layers?.litho || []).length) return null;
+  if (!(layers?.litho || []).length) return noneYet && <div className="tl-card">{noneYet}</div>;
   if (!open) {
-    return (
-      <div style={{ marginBottom: 8 }}>
-        <button type="button" onClick={() => { setOpen(true); setDone(null); }} className="gs-btn gs-btn--sm" title={tr("Propose groups for the ungrouped codes that name the same rock (BAS, Bslt and Basalt), from what each code means. Nothing changes until you apply it.")}>{tr("Suggest groups from the rock names…")}</button>
-        {done && <div role="status" style={{ ...box, marginTop: 6, marginBottom: 0 }}>{tr("Grouped {n} codes: {adds} new group(s), {ext} existing group(s) extended.", { n: done.codes.toLocaleString(), adds: done.adds, ext: done.ext })}</div>}
-      </div>
-    );
+    const button = (<>
+      <button type="button" onClick={() => { setOpen(true); setDone(null); }} className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start" }} title={tr("Propose groups for the ungrouped codes that name the same rock (BAS, Bslt and Basalt), from what each code means. Nothing changes until you apply it.")}><Lightbulb size={13} />{tr("Suggest from rock names")}</button>
+      {done && <div role="status" style={muted}>{tr("Grouped {n} codes: {adds} new group(s), {ext} existing group(s) extended.", { n: done.codes.toLocaleString(), adds: done.adds, ext: done.ext })}</div>}
+    </>);
+    return noneYet ? <div className="tl-card" style={{ gap: 8 }}>{noneYet}{button}</div> : button;
   }
   return (
-    <div role="group" aria-label={tr("Suggested groups")} style={box}>
-      <div style={{ fontWeight: 600, marginBottom: 4 }}>{tr("Suggested groups")}</div>
-      <div style={{ marginBottom: 6 }}>{tr("Each code is read by its meaning in the code dictionary, then as a rock name, then as a common abbreviation. A near spelling, or a code whose descriptions name different rocks, starts unticked. Nothing changes until you apply.")}</div>
+    <div role="group" aria-label={tr("Suggested groups")} className="tl-card" style={{ ...small, gap: 7 }}>
+      <div style={{ fontWeight: 600 }}>{tr("Suggested groups")}</div>
       {!byGroup.length && <div>{tr("Nothing to suggest: no ungrouped code names a rock that another code names too, or that a group already holds.")}</div>}
       {byGroup.slice(0, SHOWN_GROUPS).map((g) => (
-        <div key={g.name + (g.id || "")} style={{ marginBottom: 6 }}>
+        <div key={g.name + (g.id || "")}>
           <div style={{ fontWeight: 600, color: "var(--color-text)" }}>{g.id ? tr("{name} (existing group)", { name: g.name }) : tr("{name} (new group)", { name: g.name })}</div>
           {g.list.map((p) => (
-            <label key={p.code} style={{ display: "flex", gap: 6, alignItems: "flex-start", marginLeft: 8, cursor: "pointer" }}>
+            <label key={p.code} style={{ display: "flex", gap: 6, alignItems: "flex-start", cursor: "pointer" }}>
               <input type="checkbox" checked={ticked(p)} onChange={(e) => setOff((o) => ({ ...o, [p.code]: !e.target.checked }))} style={{ marginTop: 2 }} />
               <span>
                 <b>{p.code}</b> ({p.total.toLocaleString()}) — {sourceText(p)}
@@ -67,9 +68,9 @@ export default function LithoSuggestBox({ pBtn }) {
         </div>
       ))}
       {byGroup.length > SHOWN_GROUPS && <div>{tr("({n} more not listed)", { n: byGroup.length - SHOWN_GROUPS })}</div>}
-      {sug.unrecognized.length > 0 && <div style={{ marginBottom: 6 }}>{tr("{n} code(s) were not recognized and are left alone: {codes}", { n: sug.unrecognized.length, codes: sug.unrecognized.slice(0, 12).map((u) => u.code).join(", ") + (sug.unrecognized.length > 12 ? ", …" : "") })}</div>}
+      {sug.unrecognized.length > 0 && <div>{tr("{n} code(s) were not recognized and are left alone: {codes}", { n: sug.unrecognized.length, codes: sug.unrecognized.slice(0, 12).map((u) => u.code).join(", ") + (sug.unrecognized.length > 12 ? ", …" : "") })}</div>}
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" onClick={apply} disabled={!picks.length} className="gs-btn gs-btn--primary gs-btn--sm">{tr("Apply {n} ticked", { n: picks.length.toLocaleString() })}</button>
+        <button type="button" onClick={apply} disabled={!picks.length} className="gs-btn gs-btn--primary gs-btn--sm" style={{ minHeight: 0, fontSize: "var(--font-size-sm)" }}>{tr("Apply {n} ticked", { n: picks.length.toLocaleString() })}</button>
         <button type="button" onClick={() => { setOpen(false); setOff({}); }} className="gs-btn gs-btn--sm">{tr("Close")}</button>
       </div>
     </div>

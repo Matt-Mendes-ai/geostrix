@@ -45,7 +45,7 @@ test("(7) a surface written as GOCAD TSurf reads back with the same vertices and
 test("(3) cluster buttons name the place; (6) the no-structures notice; the keys", () => {
   const p = modellingPanesSource();
   assert.match(p, /"Around E \{e\}, N \{nn\}: \{n\} holes over \{s\} km"/);
-  assert.match(p, /subdivisionGroups\(layers\.litho \|\| \[\], lithoGroups\)/);
+  assert.match(p, /parts = subdivisionGroups\(litho, lithoGroups\)/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.ok(!r.includes("Import a structure CSV for a more accurate result."));
   assert.ok(r.includes("contact points: the orientation comes from the contacts alone."));

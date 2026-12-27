@@ -154,8 +154,9 @@ export default [
     ],
     fields: [
       { name: "New group", gist: "then click each code into it", what: "Adds a group, opened so you can click its codes in; a code is in one group only.", choose: "Add the codes your logging used for one rock; check the strip logs when unsure.", more: "A dashed chip belongs to another group; clicking it moves it here." },
-      { name: "Suggest groups from the rock names…", what: "Lists codes whose meaning or name is the same rock, with Group them and Apply.", more: "A near spelling starts unticked. Nothing changes until you apply. Company abbreviations it does not know are left alone." },
-      { name: "Colour, name and bin", what: "The swatch sets the surface colour, a click on the name renames the group, the bin deletes it (its codes stay in the log)." },
+      { name: "Suggest from rock names", what: "Lists codes whose meaning or name is the same rock; Apply groups the ticked ones.", more: "A code is read by its meaning in the code dictionary, then as a rock name, then as a common abbreviation. A near spelling, or a code whose descriptions name different rocks, starts unticked. Nothing changes until you apply. Company abbreviations it does not know are left alone." },
+      { name: "Same rock, several codes", what: "Shown when codes differ only by case, spaces or a part suffix (_U, _M, _L). Group puts them together; Group all takes every spelling pair." },
+      { name: "Colour, Rename and Delete", what: "The swatch sets the surface colour; a click on the name opens the group. Rename and Delete are in its ⋯ (its codes stay in the log)." },
       { name: "X-cut / OB badges", gist: "cross-cutting; overburden", what: "X-cut: the group holds a cross-cutting code, so the Stratigraphic stack leaves it out. OB: every code in it is overburden.", choose: "X-cut on a stratigraphic unit means a fault, dyke or breccia code slipped in: take it out." },
     ],
     warnings: [
