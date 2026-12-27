@@ -8,7 +8,7 @@ let held = 0;
 const savers = new Set(); // the save of each window that holds edits it can apply
 const questions = new Set(); // such a window's question, while it is up: Save answers it (nothing is unsaved any more)
 const windows = new Set(); // every such window: it holds one project's rows, so it is left before the project changes (#5435)
-const drafts = new Set(); // unfinished work on screen (#5436): asked about or cleared before the project changes, never at app close
+const drafts = new Set(); // unfinished work on screen (#5436): asked about or cleared before the project changes; at app close only a drawing (atClose, #5875)
 const listeners = new Set();
 const tell = () => listeners.forEach((f) => f());
 const subscribe = (f) => { listeners.add(f); return () => listeners.delete(f); };
@@ -29,13 +29,18 @@ export function applyHeld() {
 // TASKS.csv #5436 — unfinished work (a line being drawn, a form typed into, a dialog) belongs to the project it was made in. draft: a ref of
 // { work, discard }: work is the name of what would be lost, falsy when there is nothing to lose. -> the function that takes it off the list.
 export function addDraft(draft) { drafts.add(draft); return () => drafts.delete(draft); }
-export function useProjectDraft(work, discard) {
+export function useProjectDraft(work, discard, atClose = false) {
   const draft = useRef(null);
-  draft.current = { work, discard };
+  draft.current = { work, discard, atClose };
   useEffect(() => addDraft(draft), []);
+  useEffect(() => { if (!atClose) return undefined; tell(); return tell; }, [work, atClose]);
 }
+// TASKS.csv #5875 (Matt, 2026-12-27: "Fix all three") — the names of the half-drawn outlines and lines, "" for none: closing the app asks about them too
+export const unfinishedDrawings = () => [...new Set([...drafts].map((d) => d.current.atClose && d.current.work).filter(Boolean))].join(" · ");
+export const useUnfinishedDrawings = () => useSyncExternalStore(subscribe, unfinishedDrawings, unfinishedDrawings);
+export const unfinishedText = (what) => tr("{what}: not finished, and not saved.", { what });
 // -> true: keep editing (Escape, or the question taken down)
-export const keptFor = async (names) => (await askChoice(tr("{what}: not finished, and not saved.", { what: [...new Set(names)].join(" · ") }), [{ label: tr("Keep editing"), value: "keep", primary: true }, { label: tr("Don't save"), value: "discard" }])) !== "discard";
+export const keptFor = async (names) => (await askChoice(unfinishedText([...new Set(names)].join(" · ")), [{ label: tr("Keep editing"), value: "keep", primary: true }, { label: tr("Don't save"), value: "discard" }])) !== "discard";
 const stay = () => {};
 // TASKS.csv #5465 — a change of language re-mounts the app (main.jsx), and unfinished work on screen went with it without a word: the same one question
 // first, naming too what is still running or waiting for its project (a model run's surfaces go into the view, and that view is gone after the

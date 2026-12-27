@@ -8,6 +8,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, session, shell, protocol, cli
 // event. Fixed at the source (see mainWindow.on("close", ...) below) with a real, always-visible native
 // confirm dialog instead, driven by a dirty-state flag the renderer now pushes over IPC.
 let rendererDirty = false;
+let unfinished = ""; // TASKS.csv #5875 — a half-drawn outline, in the words of its question (translated by the window); "" for none
 let dirtyNames = []; // TASKS.csv #5429 — the changed projects, sent only when one of them is not the one shown: the close question names them
 // TASKS.csv #3995 — the three questions the main process asks the person (install an update with unsaved work, quit without saving, close section windows with unsaved lines) are put in the
 // window's in-app dialog (electron/mainAsk.js: an IPC round trip), and in the OS box only when the window cannot answer (hung, gone, no dialog host): quitting a hung app still works.
@@ -357,6 +358,8 @@ ipcMain.handle("updater-download", async () => {
 // So the question is asked HERE, before anything is started, while the app is fully alive; only after an
 // explicit "install without saving" (or with nothing unsaved) does the install run, with the close guard
 // disarmed (rendererDirty cleared) and the Python engine stopped first so no job is cut mid-write.
+// TASKS.csv #5875 (Matt, 2026-12-27) — a half-drawn outline is in no save and marks nothing unsaved: with nothing else unsaved it is asked about by itself. -> true: it may go
+const mayDropUnfinished = async () => (await askRenderer(mainWindow, { title: "Unsaved changes", message: unfinished, buttons: [{ label: "Keep editing", value: "cancel", primary: true }, { label: "Don't save", value: "discard" }], cancelValue: "cancel" })) === "discard";
 ipcMain.handle("updater-install", async () => {
   if (rendererDirty && mainWindow && !mainWindow.isDestroyed()) {
     const answer = await askRenderer(mainWindow, { // #3995 — in the window's own dialog; the OS box when it cannot answer
@@ -366,8 +369,8 @@ ipcMain.handle("updater-install", async () => {
       buttons: [{ label: "Cancel — I'll save first", value: "cancel", primary: true }, { label: "Install without saving", value: "install" }], cancelValue: "cancel",
     });
     if (answer !== "install") return { ok: false, cancelled: true };
-  }
-  rendererDirty = false; // the close guard must not re-ask while the installer is closing the app
+  } else if (unfinished && mainWindow && !mainWindow.isDestroyed() && !(await mayDropUnfinished())) return { ok: false, cancelled: true };
+  rendererDirty = false; unfinished = ""; // the close guard must not re-ask while the installer is closing the app
   try { stopPythonSidecar(); } catch (_) { /* best effort */ }
   setImmediate(() => autoUpdater.quitAndInstall());
   return { ok: true };
@@ -465,7 +468,7 @@ function createMainWindow() {
   let closeAsking = false, closeConfirmed = false;
   mainWindow.on("close", (e) => {
     if (closeConfirmed) return;
-    if (!rendererDirty && ![...sectionTabs.keys()].some((id) => sectionUnsaved.has(id))) return; // nothing to ask: it closes as it is
+    if (!rendererDirty && !unfinished && ![...sectionTabs.keys()].some((id) => sectionUnsaved.has(id))) return; // nothing to ask: it closes as it is
     e.preventDefault();
     if (closeAsking) return; // a second click on the X while the question is up
     closeAsking = true;
@@ -475,12 +478,13 @@ function createMainWindow() {
           const answer = await askRenderer(mainWindow, {
             title: "Unsaved changes",
             ...(dirtyNames.length ? { message: "Unsaved changes in:", detail: dirtyNames.join(", ") } : { message: "This project has unsaved changes.", detail: "Autosave may not have your latest edits." }),
+            ...(unfinished ? { detail: [...dirtyNames.length ? [dirtyNames.join(", ")] : [], unfinished].join("\n\n") } : {}), // #5875: one question, which names the outline too
             buttons: [{ label: "Cancel", value: "cancel" }, { label: "Quit Without Saving", value: "quit" }, { label: "Save", value: "save", primary: true, needsWindow: true }], cancelValue: "cancel",
           });
           if (answer === "save") { if (!mainWindow || mainWindow.isDestroyed() || !(await saveForClose(mainWindow))) return; }
           else if (answer !== "quit") return;
           rendererDirty = false;
-        }
+        } else if (unfinished && !(await mayDropUnfinished())) return;
         if (!mainWindow || mainWindow.isDestroyed()) return;
         if (!(await mayCloseSectionsAsk(mainWindow, [...sectionTabs.keys()]))) return; // #1323 — section windows close with this one
         closeConfirmed = true;
@@ -497,7 +501,7 @@ function createMainWindow() {
   });
 }
 
-ipcMain.on("set-dirty-state", (_e, dirty, names) => { rendererDirty = !!dirty; dirtyNames = Array.isArray(names) ? names.slice(0, 12).map((n) => String(n).slice(0, 80)) : []; });
+ipcMain.on("set-dirty-state", (_e, dirty, names, drawing) => { rendererDirty = !!dirty; unfinished = typeof drawing === "string" ? drawing.slice(0, 200) : ""; dirtyNames = Array.isArray(names) ? names.slice(0, 12).map((n) => String(n).slice(0, 80)) : []; });
 
 // TASKS.csv #5429 — Save on the close question: the window saves (asking where for a new project) and says whether all of it is on disk. No time limit: a file dialog can be up.
 // A window that dies or hangs meanwhile answers no, and GeoStrix stays open.

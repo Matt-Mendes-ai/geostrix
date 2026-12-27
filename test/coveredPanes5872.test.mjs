@@ -105,10 +105,10 @@ test("a unit typed for the next polygon is asked about; one a polygon already ha
 test("ViewerModule hands the ribbon and the panes what this needs; the covered panes stay mounted", () => {
   const v = fs.readFileSync(path.join(root, "src/modules/ViewerModule.jsx"), "utf8");
   assert.match(v, /<SurfaceRibbon [^\n]*drawing=\{interpret\} onShowPane=\{\(id\) => \{ setInterpretOpen\(false\); stopInterpret\(\); setToolPane\(id\); \}\}/);
-  assert.match(v, /\{ drawing: interpret, onTyped: /);
-  assert.match(v, /useModuleAction\(\["interpret-lines"\], \(a, payload\) => leaveDrawing\(interpretOpen === "polygon" && interpretOpen, interpret, /, "Interpret from Geophysics or the Faults pane"); // #5874
+  assert.match(v, /\{ key: interpret\.fresh \|\| 0, drawing: interpret, onTyped: /);
+  assert.match(v, /useModuleAction\(\["interpret-lines"\], \(a, payload\) => \{ const other = interpretOpen === "polygon" \|\| \(interpret\.on && interpret\.tab !== "view"\); leaveDrawing\(other && interpretOpen, interpret, /, "Interpret from Geophysics or the Faults pane"); // #5874
   assert.match(v, /onClose: \(\) => leaveDrawing\(interpretOpen, interpret, /);
-  assert.match(v, /<div hidden=\{!!interpretOpen\}>/);
+  assert.match(v, /<div hidden=\{interpretShown\}>/);
   assert.match(v, /interpretOpen=\{interpretOpen === true [^\n]*onInterpret=/, "StrixViewer's Interpret is not lit for the Unit polygons pane carried over from Geological Mapping");
   assert.match(v, /setToolPane\("sgStructs"\); if \(!interpretRef\.current\.points\.length && !interpretRef\.current\.typed\) setInterpretOpen\(false\);/, "measurements handed over by Add data are shown");
 });

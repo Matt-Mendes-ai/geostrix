@@ -218,8 +218,8 @@ export async function autosaveWrite(content) {
 // Fixed by pushing dirty state to the main process instead, which owns a real dialog.showMessageBoxSync
 // confirm on the window's close event (see electron/main.js) — no-op in the browser fallback, where
 // the plain beforeunload prompt (still wired up in App.jsx for that path) works correctly on its own.
-export function setDirtyState(dirty, names = []) {
-  if (d) d.setDirtyState(dirty, names);
+export function setDirtyState(dirty, names = [], unfinished = "") { // unfinished: what the close question says of a half-drawn outline (#5875)
+  if (d) d.setDirtyState(dirty, names, unfinished);
 }
 
 // TASKS.csv #5429 — the answer to Save on the close question: is everything on disk?

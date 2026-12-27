@@ -126,7 +126,7 @@ test("#4262 wiring: the view renders, picks and projects with the active camera;
   assert.equal((v.match(/setFromCamera\([^;]*, orthoTop\.camera\(\)\)/g) || []).length, 2, "hover and the context menu");
   assert.match(v, /wheelZoom\(e, renderer\.domElement, orthoTop\.camera\(\)/);
   assert.equal((v.match(/raycaster\.setFromCamera\([^;]*, cameraRef\.current\)/g) || []).length, 0, "every click raycast takes the active camera");
-  assert.match(v, /const drawTool = !!\(sectionMode \|\| measureMode \|\| interpret\.on\);/);
+  assert.match(v, /const drawTool = !!\(sectionMode \|\| measureMode \|\| drawArmed\);/);
   assert.match(v, /\{drawTool && !flatMapOn && <button data-btn-own="" onClick=\{goFlatMap\}/);
   assert.match(v, /cs\.phi = holdTopPhi\(orthoTop, cs\.phi,/);
 });
