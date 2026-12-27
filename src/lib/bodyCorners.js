@@ -60,10 +60,11 @@ export function cornerNormals(w, idx) {
   return n;
 }
 
-const NOWHERE = { x: 0, y: 0, z: 0 };
+export const NOWHERE = { x: 0, y: 0, z: 0 };
 // A project that holds only solids (Matt, 2026-12-27): nothing gave its view an origin, so they stayed rounded. Their own centre is the origin then.
 // opened: the project's first time in this view; later only a centre more than FAR_M away moves it. The camera (scene coordinates, saved so with the project) goes
-// with it: it is read at whichever origin puts it nearest the solids (an earlier version saved it at 0, 0, 0), and one that looks at nothing frames them.
+// with it: cam.frame ({ o, t }: savedCamera.js) says which origin its saved target t was measured from; without it (an earlier version: 0, 0, 0) it is the origin that puts it
+// nearest the solids. One that looks at nothing frames them.
 // moveTo(origin) sets the origin and moves the bodies. -> true when it moved
 export function anchorOnBodies({ meshes, origin: o, cam, opened, moveTo, fit }) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -75,10 +76,18 @@ export function anchorOnBodies({ meshes, origin: o, cam, opened, moveTo, fit }) 
   const c = lo.map((v, i) => (v + hi[i]) / 2); // scene: east, up, south
   if (!c.every(Number.isFinite) || !c.some((v) => Math.abs(v) > (opened ? 1 : FAR_M))) return false;
   const to = { x: c[0] + o.x, y: o.y - c[2], z: c[1] + o.z }, t = cam.target, size = Math.hypot(...hi.map((v, i) => v - lo[i]));
-  const off = (f) => Math.hypot(t.x + f.x - to.x, t.y + f.z - to.z, t.z + to.y - f.y), from = opened ? [o, NOWHERE, to].sort((a, b) => off(a) - off(b))[0] : o;
+  const off = (f) => Math.hypot(t.x + f.x - to.x, t.y + f.z - to.z, t.z + to.y - f.y), f = cam.frame,
+    from = !opened ? o : f && f.t.x === t.x && f.t.y === t.y && f.t.z === t.z ? f.o : [o, NOWHERE, to].sort((a, b) => off(a) - off(b))[0];
   const lost = opened && ((cam.radius === 600 && !t.x && !t.y && !t.z) || off(from) > 2 * cam.radius + size); // 600 at 0, 0, 0: the camera of a project with none saved
   const p = [t.x, t.y, t.z]; shiftCorners(p, from, to); [t.x, t.y, t.z] = p;
   moveTo(to);
   if (lost) fit?.();
   return true;
+}
+// the target of a saved view (a theme's, a Layout viewport's), kept in scene coordinates, at the origin of now. origin: what it was measured from, kept since
+// #5928 when the project held only solids. Without it: the scene's own frame, as always, unless it was 0, 0, 0 (such a project in an earlier version)
+export function viewTarget(t, origin, now, solidsOnly) {
+  const here = Math.hypot(t.x, t.y, t.z), plain = Math.hypot(t.x - now.x, t.y - now.z, t.z + now.y);
+  const p = [t.x, t.y, t.z]; shiftCorners(p, origin || (plain < here && (solidsOnly || here > 10 * FAR_M) ? NOWHERE : now), now);
+  return { x: p[0], y: p[1], z: p[2] };
 }

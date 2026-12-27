@@ -187,7 +187,7 @@ import { blockUnitStats } from "../lib/blockUnitStats.js"; // TASKS.csv #877; un
 import { resolveLayerStyle, cleanLayerStyle } from "../lib/layerStyle.js"; // TASKS.csv #635
 import { assayClassRange } from "../lib/assayClasses.js"; // TASKS.csv #2519
 import { LAYER_META, colorForLithology, rqdColor, magColor, distinctValues, minMax, colorForVoxelValue, makeVoxelColorResolverRGB, roleForLithology, groupMcodeRole, isCrossCuttingRole, colorForMedium, veinSourceUnits } from "../lib/layers.js";
-import { anchorOnBodies, cornerNormals, drawnCorners, placeCorners, rebaseBodies, savedCorners } from "../lib/bodyCorners.js"; // #5928
+import { NOWHERE, anchorOnBodies, cornerNormals, drawnCorners, placeCorners, rebaseBodies, savedCorners, viewTarget } from "../lib/bodyCorners.js"; // #5928
 import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
@@ -595,7 +595,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // mounted (View<->Modelling round trip, or any other module round trip) — see lastCamState's own
   // comment in store.jsx for why this couldn't just live in React state directly.
   const camState = useRef(lastCamState
-    ? { theta: lastCamState.theta, phi: lastCamState.phi, radius: lastCamState.radius, target: new THREE.Vector3(lastCamState.target.x, lastCamState.target.y, lastCamState.target.z) }
+    ? { theta: lastCamState.theta, phi: lastCamState.phi, radius: lastCamState.radius, target: new THREE.Vector3(lastCamState.target.x, lastCamState.target.y, lastCamState.target.z), frame: lastCamState.origin && { o: lastCamState.origin, t: lastCamState.target } }
     : { theta: Math.PI / 4, phi: Math.PI / 3, radius: 600, target: new THREE.Vector3(0, 0, 0) });
   // TASKS.csv #225 — now effectively vestigial for its ORIGINAL purpose: this only ever fires on a real
   // component unmount, and since a single ViewerModule instance now stays mounted persistently across
@@ -604,12 +604,10 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // Left in place harmlessly (it still correctly persists the final camera position at real app
   // teardown/project-tab-close), not removed, since store.jsx's `lastCamState` is also still read by
   // the viewerUiStateSeq hydrate effect above on a genuine New/Open project.
-  useEffect(() => {
-    return () => {
-      const cs = camState.current;
-      setLastCamState({ theta: cs.theta, phi: cs.phi, radius: cs.radius, target: { x: cs.target.x, y: cs.target.y, z: cs.target.z } });
-    };
-  }, []); // unmount-only — see the comment above camState's declaration
+  const noAnchorRef = useRef(false), bodiesOpened = useRef(null); // TASKS.csv #5928 — no holes, terrain, map or model gives the view an origin; the project last opened so
+  const solidsOrigin = () => (noAnchorRef.current && bodiesOpened.current !== null ? { ...originRef.current } : undefined);
+  const camNow = () => { const cs = camState.current, origin = solidsOrigin(); return { theta: cs.theta, phi: cs.phi, radius: cs.radius, target: { x: cs.target.x, y: cs.target.y, z: cs.target.z }, ...(origin ? { origin } : {}) }; };
+  useEffect(() => () => setLastCamState(camNow()), []); // unmount-only — see the comment above camState's declaration
   const dragRef = useRef({ dragging: false, panning: false, lastX: 0, lastY: 0 });
   const originRef = useRef({ x: 0, y: 0, z: 0 });
   viewCentre.at = () => { const t = camState.current?.target, o = originRef.current; return t && { x: t.x + o.x, y: o.y - t.z, z: t.y + o.z }; }; // #5298 — the orbit target (scene: x E, y up, z south)
@@ -942,7 +940,6 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // rebuild effect sets a new origin, syncImplicitOrigin moves them with it, once (a removed one kept for Undo too).
   // TASKS.csv #5928 — far moves put an unedited body back from its saved corners (lib/bodyCorners.js); bodiesPlaced: the open card's volume is worked out again.
   const [bodiesPlaced, setBodiesPlaced] = useState(0);
-  const noAnchorRef = useRef(false), bodiesOpened = useRef(null); // no holes, terrain, map or model gives the view an origin; the project last opened so
   const meshOriginRef = useRef({ x: 0, y: 0, z: 0 }); // same starting value as originRef: anything built before the first rebuild used it
   const syncImplicitOrigin = () => {
     const o = originRef.current;
@@ -1598,7 +1595,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [hydratedFor, setHydratedFor] = useState(-1); // #1656 — the project the local UI state below was read from
   const baselineFor = useRef(-1);
   const [savedCamera, setSavedCamera] = useState(null); // #3624 — the camera as saved with the project; useSavedCamera keeps it current
-  useSavedCamera(camState, hydratedFor === viewerUiStateSeq, setSavedCamera);
+  useSavedCamera(camState, hydratedFor === viewerUiStateSeq, setSavedCamera, solidsOrigin);
   useEffect(() => {
     if (viewerUiStateSeq === lastHydratedSeq.current) return;
     lastHydratedSeq.current = viewerUiStateSeq;
@@ -2632,7 +2629,6 @@ ${describeTrend(t)}` };
   const themeObjRef = useRef(null);
   themeObjRef.current = { rasters, voxelModels, mapLayers, updateRaster, updateVoxelModel, updateMapLayer };
   const currentViewBundle = useCallback(() => {
-    const cs = camState.current;
     return {
       ...objectVisibilityBundle(themeObjRef.current), // #1535
       layerVisible, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle: assayStyleOwn, assaySource /* #1695 */,
@@ -2640,7 +2636,7 @@ ${describeTrend(t)}` };
       gridConfig,
       bgColor, holeLabelMode, figureOverlay, layerStyles, // TASKS.csv #1288 — these used to stay whatever was live
       ...surfaceVisibilityBundle(),
-      camState: { theta: cs.theta, phi: cs.phi, radius: cs.radius, target: { x: cs.target.x, y: cs.target.y, z: cs.target.z } },
+      camState: camNow(),
     };
   }, [layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyleOwn, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, surfaceVisibilityBundle]);
 
@@ -2660,7 +2656,6 @@ ${describeTrend(t)}` };
   // restore" bundle from viewerUiState directly, instead of from local state, sidesteps the race
   // entirely rather than trying to win it.
   const liveViewBundleFromStore = useCallback(() => {
-    const cs = camState.current;
     const s = viewerUiState;
     return {
       layerVisible: { ...DEFAULT_LAYER_VISIBLE, ...(s?.layerVisible || {}) },
@@ -2680,7 +2675,7 @@ ${describeTrend(t)}` };
       // a Layout-viewport render that applies a theme hiding a surface puts it back afterwards.
       ...surfaceVisibilityBundle(),
       ...objectVisibilityBundle(themeObjRef.current), // #1535 — the store's own lists, so the restore is right on a fresh mount too
-      camState: { theta: cs.theta, phi: cs.phi, radius: cs.radius, target: { x: cs.target.x, y: cs.target.y, z: cs.target.z } },
+      camState: camNow(),
     };
   }, [viewerUiState, surfaceVisibilityBundle]);
 
@@ -2737,7 +2732,7 @@ ${describeTrend(t)}` };
     if (theme.camState) {
       const cs = camState.current;
       cs.theta = theme.camState.theta; cs.phi = theme.camState.phi; cs.radius = theme.camState.radius;
-      const t = theme.camState.target || { x: 0, y: 0, z: 0 };
+      const t = viewTarget(theme.camState.target || NOWHERE, theme.camState.origin, originRef.current, noAnchorRef.current); // #5928
       cs.target.set(t.x, t.y, t.z);
       cameraRef.current?.__update?.();
     }

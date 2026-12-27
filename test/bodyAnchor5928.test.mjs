@@ -4,7 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { anchorOnBodies, drawnCorners, placeCorners, rebaseBodies } from "../src/lib/bodyCorners.js";
+import { anchorOnBodies, drawnCorners, placeCorners, rebaseBodies, viewTarget } from "../src/lib/bodyCorners.js";
+import { applySavedCamera, cameraKey, cameraSnapshot } from "../src/modules/viewer/savedCamera.js";
 import { computeMeshVolume } from "../src/lib/volumetrics.js";
 
 const NOWHERE = { x: 0, y: 0, z: 0 }, E = 458300.13, N = 6562000.27, Z = 310.4;
@@ -63,4 +64,31 @@ test("the 3D view asks for it only when nothing else gives an origin, and the re
   assert.match(sc, /noAnchorRef\.current = !collars\.length && !anchorBbox/); assert.match(sc, /noAnchorRef\.current = false/);
   assert.match(vm, /if \(!noAnchorRef\.current \|\| buildDefer\.skip\(\)\) return;/);
   assert.match(vm, /syncImplicitOrigin\(\); buildDefer\.mark\(\);/);
+});
+
+// A theme (saved view), a Layout viewport's own view and the project's camera keep a target in scene coordinates (east, up, south from the origin of then)
+const C = { x: E + 100, y: N + 0.2, z: Z + 50 }, scene = (w, o) => ({ x: w[0] - o.x, y: w[2] - o.z, z: o.y - w[1] }), world = (t, o) => [t.x + o.x, o.y - t.z, t.y + o.z];
+test("a saved view made in v0.2.46 in a solids-only project still looks at the same place, and so does one made now", () => {
+  const at = [E + 140, N - 20, Z + 30], old = scene(at, NOWHERE), now = { ...scene(at, C), origin: C };
+  near(world(viewTarget(old, null, C, true), C), at); near(world(viewTarget(now, C, C, true), C), at);
+  const holes = { x: E + 2300, y: N - 1800, z: 402 }; // holes added later: the origin is their mean
+  near(world(viewTarget(now, C, holes, false), holes), at); near(world(viewTarget(old, null, holes, false), holes), at);
+});
+test("a saved view of a project with holes is read as it always was", () => {
+  for (const o of [{ x: 458360, y: 6561970, z: 400 }, { x: 500, y: 480, z: 40 }, { x: -200, y: 90, z: 0 }]) for (const t of [{ x: 0, y: 0, z: 0 }, { x: 420.5, y: -30, z: -410 }, { x: -41000, y: 12, z: 38000 }]) {
+    const r = viewTarget(t, undefined, o, false); assert.deepEqual([r.x, r.y, r.z], [t.x, t.y, t.z]);
+  }
+});
+test("the camera kept with a solids-only project says which origin it is measured from; with holes the file is as before", () => {
+  const cs = { theta: 1, phi: 1, radius: 250, target: { x: 40, y: -20, z: 20.2 } };
+  assert.deepEqual(cameraSnapshot(cs, C).origin, C); assert.equal("origin" in cameraSnapshot(cs), false);
+  assert.notEqual(cameraKey(cameraSnapshot(cs, C)), cameraKey(cameraSnapshot(cs, { ...C, x: C.x + 5 })), "a moved origin is kept too");
+  // opened in a fresh window after the solids' centre has changed (one was removed in the other version, say): exact, not the nearest guess
+  const then = { x: C.x + 700, y: C.y - 300, z: C.z }, at = [E + 130, N - 10, Z + 20], s = view([slab()], NOWHERE, { radius: 250 });
+  assert.equal(applySavedCamera({ theta: 1, phi: 1, radius: 250, target: scene(at, then), origin: then }, { current: s.cam }, { current: null }, { current: false }), true);
+  anchor(s, true); near(lookedAt(s), at); assert.equal(s.fits, 0);
+});
+test("saved views carry it, and are read with it", () => {
+  const vm = read("modules/ViewerModule.jsx");
+  assert.equal((vm.match(/camState: camNow\(\)/g) || []).length, 2); assert.match(vm, /viewTarget\(theme\.camState\.target \|\| NOWHERE, theme\.camState\.origin, originRef\.current, noAnchorRef\.current\)/);
 });
