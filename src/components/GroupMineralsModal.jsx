@@ -14,7 +14,8 @@ const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)"
 
 // -> the sentence the notice says; counts are written as 'name: n' so no wording depends on a plural (a group is always 2 or more layers)
 export const groupedText = (s) => tr("Grouped {layers} layers: fields {fields}, intervals {intervals}, holes {holes}.", { layers: s.layers, fields: s.fields, intervals: s.intervals.toLocaleString(), holes: s.holes.toLocaleString() })
-  + (s.skipped ? " " + tr("Rows left out (several minerals under one per cent): {skipped}.", { skipped: s.skipped }) : "");
+  + (s.skipped ? " " + tr("Rows left out (several minerals under one per cent): {skipped}.", { skipped: s.skipped }) : "")
+  + (s.both ? " " + tr("One mineral, two per cents: the larger kept in {n} intervals.", { n: s.both.toLocaleString() }) : ""); // #5892
 
 export default function GroupMineralsModal({ customLayers, mnlgy, ids, ctx, onClose }) {
   const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
@@ -38,6 +39,7 @@ export default function GroupMineralsModal({ customLayers, mnlgy, ids, ctx, onCl
     onClose();
   };
   const stat = (r, what) => r && tr("{what}: fields {fields}, intervals {intervals}, holes {holes}.", { what, fields: r.stats.fields, intervals: r.stats.intervals.toLocaleString(), holes: r.stats.holes.toLocaleString() });
+  const oneMineral = (r) => (r?.fields || []).filter((f) => f.names).map((f) => f.names.join(" = ")).join(", "); // #5892
   const toggle = (id) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const ok = !problems.length && fresh?.rows?.length;
   // TASKS.csv #4073 (Matt: "similar for all pop up windows"; "too wordy … cut, don't just cap") — two steps, one question each: which layers (Layers,
@@ -73,6 +75,7 @@ export default function GroupMineralsModal({ customLayers, mnlgy, ids, ctx, onCl
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>
           <input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} />{tr("Remove the layers afterwards (otherwise hidden)")}</label>
         {hasOld && <div style={{ ...note, color: "var(--color-text-secondary)" }}>{tr("Replace swaps the Mineralization layer for these.")}</div>}
+        {ok && oneMineral(merged || fresh) && <div data-one-mineral style={note}>{tr("Read as one mineral: {names}.", { names: oneMineral(merged || fresh) })}</div>}
         {ok && merged && <div data-group-preview-merge style={note}>{stat(merged, tr("Merge"))}</div>}
         {ok && (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

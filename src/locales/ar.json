@@ -18339,5 +18339,7 @@
   "Too small chases noise; too large smooths real bodies away.": "صغير جدًا يلاحق الضجيج؛ وكبير جدًا يمحو الأجسام الحقيقية.",
   "One station per cell of this size, each a matrix row. Empty: every station.": "محطة واحدة لكل خلية بهذا الحجم: كل محطة تكلّف صفًا في المصفوفة. فارغ: كل المحطات.",
   "0.5 = support at the depth the deepest readings sense. Each column ends at its deepest cell reaching this; below is extrapolated, not data.": "0.5 = الدعم عند العمق الذي تستشعره أعمق القراءات. يتوقف كل عمود عند أعمق خلية تبلغ هذه القيمة؛ وما تحتها استقراء لا بيانات.",
-  "Uses the survey, field and mesh; no uncertainty or inversion.": "يستخدم المسح ومجال الأرض والشبكة؛ بلا عدم يقين أو نمذجة عكسية."
+  "Uses the survey, field and mesh; no uncertainty or inversion.": "يستخدم المسح ومجال الأرض والشبكة؛ بلا عدم يقين أو نمذجة عكسية.",
+  "Read as one mineral: {names}.": "تُقرأ كمعدن واحد: {names}.",
+  "One mineral, two per cents: the larger kept in {n} intervals.": "معدن واحد بنسبتين: أُبقيت الكبرى في {n} فترة."
 }

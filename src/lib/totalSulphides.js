@@ -52,6 +52,14 @@ export function normCode(v) {
 }
 // -> the sulphide's name, or null (magnetite, hematite, visible gold, quartz ... are not)
 export function sulphideName(code) { return BY_CODE.get(normCode(code)) || null; }
+// TASKS.csv #5892 — what a mineral is matched by when layers are joined: the list's name for it ('py' and 'Pyrite': pyrite). A code the list does not know is only
+// itself, however it is written ('MT_pct' and 'mt'); a sulphide that is not named is no one mineral, so 'SUL' and 'MSUL' stay two
+export function mineralKey(code) {
+  const raw = String(code ?? "").trim(), plain = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/[^\x00-\x7f]/.test(plain)) return raw.toLowerCase(); // letters the codes are not matched by
+  const name = sulphideName(plain);
+  return name && !name.includes("not named") ? name : normCode(plain) || raw.toLowerCase();
+}
 
 const LIST = /[;,/+&]/;
 const parts = (v) => String(v ?? "").split(LIST).map((p) => p.trim()).filter(Boolean);

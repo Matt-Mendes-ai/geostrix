@@ -18339,5 +18339,7 @@
   "Too small chases noise; too large smooths real bodies away.": "Pequeno demais persegue o ruído; grande demais suaviza corpos reais.",
   "One station per cell of this size, each a matrix row. Empty: every station.": "Uma estação por célula deste tamanho: cada uma custa uma linha da matriz. Vazio: todas as estações.",
   "0.5 = support at the depth the deepest readings sense. Each column ends at its deepest cell reaching this; below is extrapolated, not data.": "0,5 = suporte na profundidade que as leituras mais profundas alcançam. Cada coluna termina em sua célula mais profunda que atinge este valor; abaixo é extrapolado, não dados.",
-  "Uses the survey, field and mesh; no uncertainty or inversion.": "Usa o levantamento, o campo terrestre e a malha; sem incerteza nem inversão."
+  "Uses the survey, field and mesh; no uncertainty or inversion.": "Usa o levantamento, o campo terrestre e a malha; sem incerteza nem inversão.",
+  "Read as one mineral: {names}.": "Lidos como um só mineral: {names}.",
+  "One mineral, two per cents: the larger kept in {n} intervals.": "Um mineral, dois percentuais: mantido o maior em {n} intervalos."
 }
