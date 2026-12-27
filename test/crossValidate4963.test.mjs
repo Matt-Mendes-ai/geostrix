@@ -94,3 +94,11 @@ test("the line never reads -0, and the CSV header's unit goes through gradeUnitL
   assert.equal(sig(-0.0123), (-0.0123).toLocaleString());
   assert.match(c, /Element: \$\{symbol\} \(\$\{gradeUnitLabel\(symbol, unit\)\}\)/);
 });
+
+test("#5779: the hole-out errors and the plot's corners carry the unit; the swath legend names the method in words", () => {
+  const cv = readFileSync(new URL("../src/components/GradeEstimationCrossVal.jsx", import.meta.url), "utf8"), chk = readFileSync(new URL("../src/components/EstimateCheck.jsx", import.meta.url), "utf8");
+  assert.match(cv, /s2\(withU\(sig\(r\.rmse\)\)\)/);
+  assert.match(cv, /s2\(withU\(sig\(r\.meanError\)\)\)/);
+  assert.match(cv, /ends = \[sig\(lo\), withU\(sig\(hi\)\)\]/);
+  assert.match(chk, /tr\("estimate \(\{method\}\)", \{ method: tr\(ESTIMATION_METHODS\.find/); // not "estimate (ok)"
+});

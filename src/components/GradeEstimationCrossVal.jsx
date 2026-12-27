@@ -50,11 +50,12 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
     saveFile({ suggestedName: `${symbol}_${method}_hole_out.csv`.replace(/[^a-z0-9_.-]+/gi, "_"), filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(crossValRows(r, { symbol })), stamp) });
   };
   // the scatter: estimate against actual, the 1:1 line
-  const W = 300, H = 300, P = 8;
-  let plot = null;
+  const W = 300, H = 300, P = 8, u = gradeUnitLabel(symbol, unit), withU = (v) => (u ? `${v} ${u}` : v);
+  let plot = null, ends = null;
   if (r?.n) {
     let lo = Infinity, hi = -Infinity;
     for (const a of [r.actual, r.estimate]) for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    ends = [sig(lo), withU(sig(hi))]; // the plot's own corners: both axes run between them
     const s = (v) => (v - lo) / (hi - lo || 1);
     const step = Math.max(1, Math.ceil(r.n / 1500)); // at most ~1,500 dots drawn
     const dots = [];
@@ -80,13 +81,18 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
         {state?.error && <span style={{ color: "var(--color-warn-text)" }}><ErrorDetails error={state.error} /></span>}
       </div>
       {r && <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-        {plot && <div>{plot}<div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4 }}>{tr("Across: assayed. Up: estimated from the other holes.")}</div></div>}
+        {plot && <div>
+          <div dir="ltr" data-hole-out-axes="" style={{ display: "grid", gridTemplateColumns: "auto auto", columnGap: 4, width: "fit-content", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "flex-end" }}><span>{ends[1]}</span><span>{ends[0]}</span></div>{plot}
+            <span /><div style={{ display: "flex", justifyContent: "space-between" }}><span>{ends[0]}</span><span>{ends[1]}</span></div>
+          </div>
+          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4 }}>{tr("Across: assayed. Up: estimated from the other holes.")}</div></div>}
         <div style={{ flex: "1 1 240px", color: "var(--color-text)" }}>
           <Figures tight data-hole-out-line="" tiles={[
             [tr("Composites"), s2(`${r.n.toLocaleString()} / ${r.totalPoints.toLocaleString()}`), tr("{n} holes", { n: r.holesScored })],
             [tr("Correlation (r)"), s2(sig(r.correlation))],
-            [tr("Typical error (RMSE)"), s2(sig(r.rmse)), tr("plain average: {v}", { v: sig(r.averageRmse) }), r.rmse >= r.averageRmse ? "some" : null, tr("As good as the mean of the other holes, or worse, when it is not under the plain average.")],
-            [tr("Mean error"), s2(sig(r.meanError))],
+            [tr("Typical error (RMSE)"), s2(withU(sig(r.rmse))), tr("plain average: {v}", { v: withU(sig(r.averageRmse)) }), r.rmse >= r.averageRmse ? "some" : null, tr("As good as the mean of the other holes, or worse, when it is not under the plain average.")],
+            [tr("Mean error"), s2(withU(sig(r.meanError)))],
             r.keptFit > 0 && [tr("Full fit kept"), s2(r.keptFit), tr("holes")],
             r.holesNoEstimate > 0 && [tr("Holes with no estimate"), s2(r.holesNoEstimate), null, "some"], // #5481
           ]} />

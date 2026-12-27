@@ -10,6 +10,7 @@ import { saveFile } from "../lib/desktop.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp } from "../lib/provenance.js";
 import { estimateCheck, swath, swathRows } from "../lib/estimateCheck.js";
+import { ESTIMATION_METHODS } from "../lib/estimationMeta.js";
 import { version as APP_VERSION } from "../../package.json";
 
 const sig = (v) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(3)).toLocaleString());
@@ -50,7 +51,7 @@ export default function EstimateCheck({ cells, nnCells, points, unit, symbol, me
     if (cur.length) segs.push(cur);
     return segs;
   };
-  const SERIES = [["composite", "#55606e", "", composited ? tr("composites (length-weighted)") : tr("samples (length-weighted)")], ["nn", "#2f6fe0", "5 3", tr("nearest neighbour")], ["estimate", "#c0392b", "", tr("estimate ({method})", { method })]];
+  const SERIES = [["composite", "#55606e", "", composited ? tr("composites (length-weighted)") : tr("samples (length-weighted)")], ["nn", "#2f6fe0", "5 3", tr("nearest neighbour")], ["estimate", "#c0392b", "", tr("estimate ({method})", { method: tr(ESTIMATION_METHODS.find((m) => m.id === method)?.label || method) })]]; // #5779: "estimate (ok)" read as okay
 
   const exportCsv = () => {
     const rows = swathRows(bins, { axis, symbol }); // #1017 — rows in lib, tested
