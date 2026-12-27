@@ -89,9 +89,9 @@ function InvStyle() {
 // #4558 — From lines to 3D: the three tools under a DC / IP line, what each needs, gives and costs
 function DcipTo3d() {
   return <Table cols={[tr("Tool"), tr("Needs"), tr("Gives"), tr("Cost")]} rows={[
-    [tr("Merge lines into 3D"), tr("two inverted lines"), tr("blocks between lines, a guide"), tr("seconds")],
-    [tr("True 3D inversion"), tr("two placed lines"), tr("one 3D model"), tr("heavy: Estimate first")],
-    [tr("3D survey from electrode coordinates"), tr("a 3D array file"), tr("one 3D model"), tr("heavy: Estimate first")],
+    [tr("Merge"), tr("two inverted lines"), tr("blocks between lines, a guide"), tr("seconds")],
+    [tr("3D lines"), tr("two placed lines"), tr("one 3D model"), tr("heavy: Estimate first")],
+    [tr("3D array"), tr("a 3D array file"), tr("one 3D model"), tr("heavy: Estimate first")],
   ]} note={tr("No depth-of-investigation check in 3D.")} />;
 }
 
