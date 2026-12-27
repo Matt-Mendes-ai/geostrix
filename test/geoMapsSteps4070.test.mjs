@@ -60,7 +60,7 @@ test("Project CRS and A layer: one question each, the picker first, the change t
   const s = read("modules/CartographyModule.jsx");
   assert.match(s, /<StepPane id="crs" label=\{tr\("Project CRS"\)\}/);
   assert.match(s, /<StepPane id="layer" label=\{tr\("Reproject a layer"\)\}/);
-  assert.match(s, /<MoreFold summary=\{tr\("Mine grid beside this CRS…"\)\} data-more-minegrid=""><React\.Suspense fallback=\{null\}><MineGridPanel \/>/);
+  assert.match(s, /project\.epsg && <React\.Suspense fallback=\{null\}><MineGridPanel \/>/); assert.match(read("components/MineGridPanel.jsx"), /<details data-more-minegrid=""/); // #5779: its own head folds it
   assert.ok(s.indexOf("<LocalGridPanel />") < s.indexOf('<StepPane id="crs"'), "with no CRS yet, keeping a local grid is a way in: on top");
   assert.match(s, /className="gs-btn gs-btn--primary" disabled=\{busy\} onClick=\{moveAll\}/);
   assert.deepEqual(missing(s, ["setNewCrs", "setRotate(e.target.checked)", "onClick={setOnly}", "moveObject", "setObjKey(e.target.value)", "setObjFrom("]), []);

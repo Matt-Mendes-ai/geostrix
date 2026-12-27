@@ -21,3 +21,25 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `Nothing was classified: the {v} layer is kept.{detail}` | لم يُصنَّف شيء: أُبقيت طبقة {v}.{detail} | Geochem, a classifier that classified nothing |
 | `Nothing was classified.{detail}` | لم يُصنَّف شيء.{detail} | Geochem, a classifier that classified nothing |
 | `Tick at least one code.` | حدّد رمزًا واحدًا على الأقل. | AI / CCPI, why Classify waits |
+
+## Maps side panels (TASKS.csv #5779, group 11)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `Local grid, tied` | شبكة محلية مربوطة | Project CRS, under its name |
+| `Local grid, not tied to a CRS` | شبكة محلية غير مربوطة بنظام إحداثيات | Project CRS, under its name |
+| `Local grid's name` | اسم الشبكة المحلية | Local mine grid |
+| `RL datum (m)` | مرجع المنسوب (م) | Local mine grid |
+| `North, east of true (°)` | الشمال، شرق الحقيقي (°) | Local mine grid |
+| `Tie from` | الربط من | Local mine grid and Mine grid |
+| `2-3 points` | 2-3 نقاط | Local mine grid and Mine grid, a way to tie |
+| `Origin and angle` | نقطة أصل وزاوية | Local mine grid, a way to tie |
+| `A line each: local E, N, then CRS E, N` | سطر لكل نقطة: محلي E ثم N، ثم النظام E ثم N | Local mine grid, over the points |
+| `Error of each point` | خطأ كل نقطة | Both grids, under the fit |
+| `Two points fit exactly: a third shows whether the tie is right.` | نقطتان تتطابقان تمامًا: الثالثة تُظهر صحة الربط. | Both grids, with two points |
+| `The scale is {pct}% off 1: a unit (feet?) or a wrong point.` | المقياس ينحرف {pct}% عن 1: وحدة (أقدام؟) أو نقطة خاطئة. | Both grids, with a doubtful scale |
+| `Not tied yet` | غير مربوطة بعد | Mine grid, under its name |
+| `Tied to {crs}` | مربوطة بـ {crs} | Mine grid, under its name |
+| `Collar columns` | أعمدة الفوهات | Mine grid, a way to tie |
+| `The collars have no such columns.` | لا توجد هذه الأعمدة في الفوهات. | Mine grid, why that way is grey |
+| `A line each: mine E, N, then project E, N` | سطر لكل نقطة: المنجم E ثم N، ثم المشروع E ثم N | Mine grid, over the points |

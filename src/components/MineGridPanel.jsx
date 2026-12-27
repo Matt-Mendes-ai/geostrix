@@ -9,11 +9,12 @@ import { useStore } from "../lib/store.jsx";
 import { tieFromControlPoints } from "../lib/localGridTie.js";
 import { mineGridOf, collarCoordinateFields, collarControlText } from "../lib/mineGrid.js";
 import { crsName } from "../lib/reproject.js";
-import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
-
-const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
+import DialogHelpCard from "./DialogHelpCard.jsx";
+import { DownMark } from "./foldMarks.jsx";
+import { Grid3x3 } from "./icons.js";
+import { PickBox, PictureChoice } from "./tileParts.jsx"; // TASKS.csv #5779 (group 11), style A
+import { amber, ColumnsPicture, line, LinkMark, NameBox, PointsBox, PointsPicture, TieFigures, TieLine, UnlinkMark } from "./MineGridParts.jsx";
 
 export default function MineGridPanel() {
   const { project, collars = [], setMineGrid } = useStore();
@@ -25,6 +26,7 @@ export default function MineGridPanel() {
   const [mode, setMode] = useState(fields.length >= 2 ? "collars" : "points");
   const [text, setText] = useState(saved?.tie?.mode === "points" && saved.tie.from !== "collars" ? saved.tie.controlText || "" : "");
   const [msg, setMsg] = useState(null);
+  const [edit, setEdit] = useState(false), [open, setOpen] = useState(false), [help, setHelp] = useState(false), folded = !!saved && !edit; // a saved grid is folded behind its pencil
   const fit = useMemo(() => {
     try {
       const src = mode === "collars" ? (eField && nField && eField !== nField ? collarControlText(collars, eField, nField) : "") : text;
@@ -35,43 +37,40 @@ export default function MineGridPanel() {
   }, [mode, eField, nField, text, collars, project.epsg]);
   const save = () => {
     if (!fit?.tie) return;
-    setMineGrid({ name: name.trim(), tie: fit.tie });
+    setMineGrid({ name: name.trim(), tie: fit.tie }); setEdit(false);
     setMsg(tr("Saved. A file with no coordinate system whose coordinates lie on this grid (where the collars are on it) is read on it and brought into EPSG:{epsg}.", { epsg: project.epsg }));
   };
+  const shown = folded ? saved.tie : fit?.tie, title = tr("Mine grid beside this CRS"), columns = [["", "—"], ...fields.map((f) => [f, f])];
   return (
-    <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 10px", marginTop: 10 }}>
-      <div style={{ fontWeight: 600, color: "var(--color-text)", fontSize: "var(--font-size-sm)" }}>{tr("Mine grid beside this CRS")}</div>
-      <div style={{ ...note, marginTop: 4 }}>{saved
-        ? tr("\"{name}\" tied to {crs}: rotation {rot}°, scale {scale}{rms}.", { name: saved.name || tr("Mine grid"), crs: crsName(saved.tie.epsg) || `EPSG:${saved.tie.epsg}`, rot: saved.tie.rotationDeg.toFixed(4), scale: saved.tie.scale.toFixed(6), rms: saved.tie.rmsM != null ? tr(", {rms} m RMS over {n} point(s)", { rms: saved.tie.rmsM.toFixed(3), n: saved.tie.n }) : "" })
-        : tr("Optional: a local mine grid the plans, pit designs and pick-ups are drawn on. Files with no coordinate system whose coordinates lie on it are then read on it instead of being taken as this CRS.")}</div>
-      <label style={row}>{tr("Name")}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("e.g. Wallaby mine grid")} aria-label={tr("Mine grid name")} style={{ ...smallSel, flex: 1, minWidth: 0 }} /></label>
-      <label style={row}>{tr("From")}<select value={mode} onChange={(e) => setMode(e.target.value)} style={{ ...smallSel, flex: 1, minWidth: 0, maxWidth: "100%" /* #4290 (16): it ran 38 px past the pane at Larger */ }} aria-label={tr("How the mine grid is tied")}>
-        {fields.length >= 2 && <option value="collars">{tr("The collars' mine-grid columns")}</option>}
-        <option value="points">{tr("2-3 control points (least squares)")}</option>
-      </select></label>
-      {mode === "collars" ? (
-        <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-          <select value={eField} onChange={(e) => setEField(e.target.value)} aria-label={tr("Mine grid easting column")} style={{ ...smallSel, flex: 1, minWidth: 0 }}><option value="">{tr("Easting…")}</option>{fields.map((f) => <option key={f} value={f}>{f}</option>)}</select>
-          <select value={nField} onChange={(e) => setNField(e.target.value)} aria-label={tr("Mine grid northing column")} style={{ ...smallSel, flex: 1, minWidth: 0 }}><option value="">{tr("Northing…")}</option>{fields.map((f) => <option key={f} value={f}>{f}</option>)}</select>
+    <div className="tl-foldhead">
+      <details data-more-minegrid="" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary className="ge-pane-header" aria-label={title} aria-describedby="mine-grid-tied">
+          <Grid3x3 size={16} strokeWidth={1.8} aria-hidden="true" />
+          <span className="ge-pane-title">{title}<small id="mine-grid-tied" data-level={saved ? "ok" : undefined}>{saved ? tr("Tied to {crs}", { crs: crsName(saved.tie.epsg) || `EPSG:${saved.tie.epsg}` }) : tr("Not tied yet")}</small></span>
+          <DownMark />
+        </summary>
+        <div data-tiles="" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {help && <div className="tl-card" role="note"><DialogHelpCard page="coordinates" lines={[tr("Optional: a local mine grid the plans, pit designs and pick-ups are drawn on. Files with no coordinate system whose coordinates lie on it are then read on it instead of being taken as this CRS.")]} /></div>}
+          <div className="tl-card">
+            {folded ? <TieLine name={saved.name || tr("Mine grid")} end={tr("{n} points", { n: saved.tie.n.toLocaleString() })} open={false} onEdit={() => setEdit(true)} /> : <>
+              <NameBox label={tr("Name")} value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("e.g. Wallaby mine grid")} aria-label={tr("Mine grid name")} />
+              <PictureChoice label={tr("Tie from")} value={mode} onChange={setMode} options={[
+                ["points", tr("2-3 points"), tr("2-3 control points (least squares)"), <PointsPicture key="p" />],
+                ["collars", tr("Collar columns"), fields.length >= 2 ? tr("The collars' mine-grid columns") : tr("The collars have no such columns."), <ColumnsPicture key="c" />, fields.length < 2]]} />
+              {mode === "collars" ? <div className="tl-two">
+                <PickBox label={tr("Easting")} name={tr("Mine grid easting column")} value={eField} onChange={setEField} options={columns} />
+                <PickBox label={tr("Northing")} name={tr("Mine grid northing column")} value={nField} onChange={setNField} options={columns} />
+              </div> : <PointsBox label={tr("A line each: mine E, N, then project E, N")} name={tr("Mine grid control points")} value={text} onChange={setText} placeholder={"9500 10700 413601.6 6251524.7\n10500 10700 414564.2 6251794.3"} />}
+              {fit?.error && <PaneMsg msg={fit.error} style={amber} />}
+            </>}
+            {shown && <TieFigures tie={shown} />}
+            {saved && <button className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }} type="button" onClick={() => { setMineGrid(null); setEdit(false); setMsg(tr("The mine grid was removed.")); }}><UnlinkMark />{tr("Remove")}</button>}
+            {msg && <div role="status" style={line}>{msg}</div>}
+          </div>
+          {!folded && <button className="gs-btn gs-btn--primary gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }} type="button" onClick={save} disabled={!fit?.tie}><LinkMark />{tr("Save the mine grid")}</button>}
         </div>
-      ) : (
-        <>
-          <div style={{ ...note, marginTop: 6 }}>{tr("One point per line: mine-grid easting, mine-grid northing, then the same point's easting and northing in the project CRS.")}</div>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} spellCheck={false} placeholder={"9500 10700 413601.6 6251524.7\n10500 10700 414564.2 6251794.3"} aria-label={tr("Mine grid control points")} style={{ ...smallSel, width: "100%", boxSizing: "border-box", marginTop: 4, fontFamily: "monospace" }} />
-        </>
-      )}
-      {fit?.error && <PaneMsg msg={fit.error} style={{ ...note, color: "var(--color-warn-text)", marginTop: 4 }} />}
-      {fit?.tie && (
-        <div style={{ ...note, color: "var(--color-text-secondary)", marginTop: 6 }}>
-          {tr("Rotation {rot}°, scale {scale}", { rot: fit.tie.rotationDeg.toFixed(4), scale: fit.tie.scale.toFixed(6) })}{" · "}{tr("{rms} m RMS over {n} point(s)", { rms: fit.tie.rmsM.toFixed(3), n: fit.tie.n })}
-          {Math.abs(fit.tie.scale - 1) > 0.01 && <span style={{ color: "var(--color-warn-text)" }}>{" · "}{tr("the scale is {pct}% off 1: a unit (feet?) or a wrong point", { pct: (Math.abs(fit.tie.scale - 1) * 100).toFixed(1) })}</span>}
-        </div>
-      )}
-      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-        <button className="gs-btn" style={{ flex: 1 }} type="button" onClick={save} disabled={!fit?.tie}>{tr("Save the mine grid")}</button>
-        {saved && <button className="gs-btn" type="button" onClick={() => { setMineGrid(null); setMsg(tr("The mine grid was removed.")); }}>{tr("Remove")}</button>}
-      </div>
-      {msg && <div role="status" style={{ ...note, marginTop: 6 }}>{msg}</div>}
+      </details>
+      <button type="button" data-btn-own="" className="ge-pane-close ge-pane-help" aria-label={`? ${title}`} aria-expanded={help} onClick={() => { setHelp(!help || !open); setOpen(true); }}>?</button>
     </div>
   );
 }

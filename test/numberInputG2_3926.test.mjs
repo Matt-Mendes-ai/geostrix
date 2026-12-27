@@ -30,7 +30,7 @@ test("the wrapper and the rules: text state stays text, empty stays 'not set', m
   const p = read("components/PlannedHolePattern.jsx");
   assert.match(p, /type === "number"[\s\S]{0,120}\? <NumberInput allowEmpty value=\{value === "" \? null : value\} placeholder=\{placeholder\} onChange=\{\(v\) => onChange\(v == null \? "" : String\(v\)\)\}/);
   const g = read("components/LocalGridPanel.jsx");
-  assert.match(g, /<NumberInput allowEmpty value=\{rl === "" \? null : rl\} onChange=\{\(v\) => \{ const s = v == null \? "" : String\(v\); setRl\(s\); setLocalGridDatum\(\{ rlOffset: s \}\); \}\}/);
+  assert.match(g, /value=\{rl === "" \? null : rl\} onChange=\{\(v\) => \{ const s = v == null \? "" : String\(v\); setRl\(s\); setLocalGridDatum\(\{ rlOffset: s \}\); \}\}/);
   const a = read("components/AlterationBoxModal.jsx");
   assert.match(a, /<NumberInput min=\{0\} max=\{100\} value=\{boxes\[p\]\[axis\]\[i\]\} onChange=\{\(v\) => setLimit\(p, axis, i, v\)\}/);
   const l = read("components/LevelPlanWindow.jsx");

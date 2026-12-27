@@ -37,7 +37,7 @@ test("typing what a person wants finds the control, best first (it found nothing
   assert.equal(first("flat-lying").label, "Flat-lying");
   assert.equal(first("conformable").label, "Conformable");
   assert.equal(first("drill program").label, "Drill program");
-  assert.equal(first("mine grid").label, "Mine grid beside this CRS…");
+  assert.equal(first("mine grid").label, "Mine grid beside this CRS");
   assert.equal(first("occurrences").label, "Occurrences");
   assert.equal(first("model settings trend").label, "Trend", "the full name typed beats a longer neighbour ('I know my trend')");
   assert.equal(first("Model settings › Trend").label, "Trend");
