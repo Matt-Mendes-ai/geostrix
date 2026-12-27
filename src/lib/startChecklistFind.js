@@ -182,6 +182,10 @@ function ribbonButton(name) {
   const label = tr(name);
   return [...document.querySelectorAll(".ge-ribbon .ge-ribbon-btn")].find((b) => (b.getAttribute("aria-label") || noMarks(b.textContent).trim()) === label || noMarks(b.textContent).trim() === label);
 }
+// TASKS.csv #5880 — is the tool open already? Its button is a switch, so a press would shut it. Still pressed: Maps and Geophysics (their buttons only open, and also start the tool's own action), the
+// Layout grid (a setting), and an open tool behind another tab of the side panel (#5689: the press brings it in front)
+const isOpen = (b, cmd) => (b.getAttribute("aria-expanded") === "true" || (b.getAttribute("aria-pressed") === "true" && !["maps", "geophysics"].includes(cmd.tab) && cmd.name !== "Grid + snap"))
+  && !document.querySelector('[data-side-tab="tool"][aria-selected="false"]');
 // #5217 B2 — the control inside the pane the tool just opened: the first element, outside the ribbon, whose own text is the label (a step tab reads '2. Faults').
 // A tab is pressed, a fold opened; a button or a choice (role=radio, a setting) is only focused. -> Promise<element | null> (gives up after 8 s: the tool stays open)
 // a dialog's focus trap moves focus into its own first control on the frame after it mounts (useFocusTrap), which on a slow or busy computer can land after Find placed it:
@@ -244,7 +248,8 @@ export function runCommand(cmd, store) {
       if (b) {
         if (b.getAttribute("aria-disabled") === "true") return resolve({ ok: false, reason: b.getAttribute("aria-description") || "" });
         if (b.disabled) return resolve({ ok: false, reason: "" });
-        b.click(); return cmd.kind === "inner" ? focusInner(cmd.label).then(() => resolve({ ok: true })) : resolve({ ok: true });
+        if (!isOpen(b, cmd)) b.click();
+        return cmd.kind === "inner" ? focusInner(cmd.label).then(() => resolve({ ok: true })) : resolve({ ok: true });
       }
       if (++tries > 40) return resolve({ ok: false, reason: "" });
       setTimeout(look, 100);
