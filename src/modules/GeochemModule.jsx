@@ -153,7 +153,7 @@ const SURFACE_ID_ALIASES = ["sample_id", "sampleid", "samp_num", "sample_num", "
 // TASKS.csv #2035 — the side panel's counts with the QC samples and the calculated elements apart (each part its own sentence for the
 // dictionaries, so no English is glued to numbers)
 function headerCounts({ n, qc, e, calc }) {
-  const a = qc ? tr("{n} intervals + {q} QC samples", { n: n.toLocaleString(), q: qc.toLocaleString() }) : tr("{n} intervals", { n: n.toLocaleString() });
+  const a = qc ? tr("{n} intervals · QC {q}", { n: n.toLocaleString(), q: qc.toLocaleString() }) : tr("{n} intervals", { n: n.toLocaleString() });
   const b = calc ? tr("{e} elements + {c} calculated", { e, c: calc }) : e === 1 ? tr("1 element") : tr("{e} elements", { e });
   return `${a} · ${b}`;
 }
@@ -241,7 +241,7 @@ export default function GeochemModule() {
   // Compositing do (#219), with a tick to plot them.
   const [plotQc, setPlotQc] = useKeptState(keptScope, "geochem.plotQc", false);
   // TASKS.csv #2035 (review #2013, Woodjam) — the header counted 214 zero-length QC inserts as intervals and a calculated CuEq as an element:
-  // '1,750 intervals + 214 QC samples · 49 elements + 1 calculated'
+  // '1,750 intervals · QC 214 · 49 elements + 1 calculated' (#5779)
   // TASKS.csv #3923 — a calculated element (an index, a TREO, an AuEq) keeps its formula and says when the assays changed since: one click recalculates it
   const staleCalcs = useMemo(() => staleCalculated(assays, assayElements), [assays, assayElements]);
   const recalcStale = () => {

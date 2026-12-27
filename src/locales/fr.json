@@ -2154,7 +2154,7 @@
   " Box limits: your edited values.": " Limites de boîte : vos valeurs modifiées.",
   "Assays & pXRF": "Analyses et pXRF",
   "{assays} intervals · {assayElements} elements": "{assays} intervalles · {assayElements} éléments",
-  "{n} intervals + {q} QC samples": "{n} intervalles + {q} échantillons de contrôle",
+  "{n} intervals · QC {q}": "{n} intervalles · contrôle {q}",
   "{n} intervals": "{n} intervalles",
   "{e} elements + {c} calculated": "{e} éléments + {c} calculés",
   "1 element": "1 élément",

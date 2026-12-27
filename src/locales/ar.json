@@ -2154,7 +2154,7 @@
   " Box limits: your edited values.": " حدود الصناديق: قيمك المعدّلة.",
   "Assays & pXRF": "التحاليل وpXRF",
   "{assays} intervals · {assayElements} elements": "{assays} فترة · {assayElements} عنصر",
-  "{n} intervals + {q} QC samples": "{n} فترة + {q} عينة ضبط جودة",
+  "{n} intervals · QC {q}": "{n} فترة · ضبط الجودة {q}",
   "{n} intervals": "{n} فترة",
   "{e} elements + {c} calculated": "{e} عنصراً + {c} محسوب",
   "1 element": "عنصر واحد",
