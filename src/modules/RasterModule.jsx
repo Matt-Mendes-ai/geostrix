@@ -697,7 +697,7 @@ export default function RasterModule({ embedded = false } = {}) {
         <Ribbon label="Raster tools" show={!embedded}>
           <RibbonGroup label="Import">
             <RibbonButton icon={busy ? Loader2 : Image} label={busy ? "Reading…" : "GeoTIFF / GXF"} tone="data" disabled={busy} title="Import a georeferenced GeoTIFF, Geosoft .gxf or Geosoft / Surfer .grd grid (uses the Source CRS below)" /* #2856 */ onClick={() => fileInput.current.click()} />
-            <RibbonButton icon={Satellite} label={satProgress ? `Fetching ${satProgress.done}/${satProgress.total}` : "Satellite"} tone="data" disabled={satBusy} title="Free Sentinel-2 imagery, no account: the latest clear scene over a map area you pick, or an existing terrain, boundary or raster extent." onClick={openSatPicker} />
+            <RibbonButton icon={Satellite} label={satProgress ? tr("Fetching {done}/{total}…", { done: satProgress.done, total: satProgress.total }) : "Satellite"} tone="data" disabled={satBusy} title="Free Sentinel-2 imagery, no account: the latest clear scene over a map area you pick, or an existing terrain, boundary or raster extent." onClick={openSatPicker} />
             <RibbonButton icon={MapPinned} label="Georeference" tone="data" title="Georeference a scanned map or sketch with no coordinates: click matching points and type their real X/Y" onClick={() => setGeorefOpen(true)} />
             <RibbonButton icon={Rainbow} label="Spectral index" tone="data" title="Quartz / carbonate / mafic indices from ASTER emissivity, iron-oxide and clay ratios from Sentinel-2 or Landsat, or your own band arithmetic on a multiband GeoTIFF." onClick={openSpectral} />
           </RibbonGroup>

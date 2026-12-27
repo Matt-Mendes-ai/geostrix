@@ -320,7 +320,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (overLimit) {
       const parts = [];
       if (overLimit.overSurfaces) parts.push(stackOpts.fromMap
-        ? tr("Set the role of units you can spare to 'other (left out)', or build two models over parts of the order: GemPy takes at most {max} units, and this order has {n} stratigraphic ones.", { max: overLimit.maxSurfaces, n: overLimit.surfaces })
+        ? tr("Set the role of units you can spare to 'other (left out)', or build two models: GemPy takes at most {max} units, and this order has {n}.", { max: overLimit.maxSurfaces, n: overLimit.surfaces })
         : tr("Merge neighbouring units with Litho groups, take units out of the stack, or use the Layer-cake method (Flat-lying; it needs units logged in holes): GemPy takes at most {max} units, and this stack has {n}.", { max: overLimit.maxSurfaces, n: overLimit.surfaces }));
       if (overLimit.overFaults) parts.push(tr("GemPy takes at most {max} faults in one model, and this run has {n}: leave out the ones that offset the units least.", { max: overLimit.maxFaults, n: overLimit.faults }));
       setNotices((p) => [...p, withCode(errorNotice(tr("Not run: {why}", { why: parts.join(" ") })), "limit", { overSurfaces: !!overLimit.overSurfaces, surfaces: overLimit.surfaces, maxSurfaces: overLimit.maxSurfaces, overFaults: !!overLimit.overFaults, faults: overLimit.faults, maxFaults: overLimit.maxFaults, fromMap: !!stackOpts.fromMap })]); // code: #4034
@@ -1178,7 +1178,7 @@ export function createModellingRuns(ctx, mcRef) {
         const spent = (performance.now() - tStart) / 1000;
         const avg = i ? spent / i : estPerRun;
         if (spent + avg > ens.budgetS) { budgetStopped = true; break; }
-        setTaskProgress?.({ label: `Sensitivity ${i + 1}/${n}: ${bSpec.label}`, pct: Math.round(4 + (92 * i) / n), onCancel: () => ac.abort("user-cancelled") });
+        setTaskProgress?.({ label: tr("Sensitivity {i}/{n}: {label}", { i: i + 1, n, label: bSpec.label }), pct: Math.round(4 + (92 * i) / n), onCancel: () => ac.abort("user-cancelled") });
         const perturbed = {
           ...bSpec,
           points: perturbPoints(bSpec.points, ens.sigmaPos, rng),
@@ -2597,7 +2597,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const mc = marchingCubes(altCap.values, grid.nx, grid.ny, grid.nz, iso, {
           origin: grid.origin, spacing: grid.cellSize, noData: "outside",
         });
-        if (!mc.faces.length) throw new Error(isCode ? tr("The interpolated \"{altValue}\" indicator never reaches {iso} — no body to extract (try a lower Inside at or a smaller cell size).", { altValue, iso }) + (autoB.maxRunM && cell > autoB.maxRunM ? " " + tr("The {cell} m cells are larger than the thickest logged run of {code} ({max} m), and a body cannot be thinner than a cell: use a smaller cell over fewer holes (a domain or an intercept set).", { cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */, code: altValue, max: +autoB.maxRunM.toFixed(1) }) : "") : tr("The interpolated \"{altValue}\" indicator never crosses 0.5 — no envelope to extract (try a larger search radius or a smaller cell size).", { altValue }) + ((() => { const m = targetRows.reduce((t, r) => t + (Number(r.to) - Number(r.from)), 0); return m < cell ? " " + tr("\"{altValue}\" is logged over only {m} m ({n} interval(s)), less than one {cell} m cell, so no cell can be half altered. A smaller cell, or a code logged over more length, makes a halo.", { altValue, m: +m.toFixed(1), n: targetRows.length, cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */ }) : ""; })())); // #1421 — POT: one 0.5 m interval in 21 m cells
+        if (!mc.faces.length) throw new Error(isCode ? tr("The interpolated \"{altValue}\" indicator never reaches {iso} — no body to extract (try a lower Inside at or a smaller cell size).", { altValue, iso }) + (autoB.maxRunM && cell > autoB.maxRunM ? " " + tr("The {cell} m cells are larger than the thickest logged run of {code} ({max} m): use a smaller cell over fewer holes.", { cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */, code: altValue, max: +autoB.maxRunM.toFixed(1) }) : "") : tr("The interpolated \"{altValue}\" indicator never crosses 0.5 — no envelope to extract (try a larger search radius or a smaller cell size).", { altValue }) + ((() => { const m = targetRows.reduce((t, r) => t + (Number(r.to) - Number(r.from)), 0); return m < cell ? " " + tr("\"{altValue}\" is logged over only {m} m ({n} interval(s)), less than one {cell} m cell, so no cell can be half altered. A smaller cell, or a code logged over more length, makes a halo.", { altValue, m: +m.toFixed(1), n: targetRows.length, cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */ }) : ""; })())); // #1421 — POT: one 0.5 m interval in 21 m cells
         // TASKS.csv #1683 — does the body contain the sample points of the code it was built from? (the nearest grid node of each
         // inside point against the indicator field the body is the iso-surface of). Fewer than half inside: it is not the unit,
         // and its volume is withheld.
@@ -3489,7 +3489,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
             const far = fi > 0 && gsSpacing > 0 ? tr(" {p}% of its volume lies more than one sample spacing ({s} m) from every composite at the cut-off.", { p: Math.round((100 * ff) / fi), s: Math.round(gsSpacing) }) : "";
             // TASKS.csv #3876 (#3816 / #3785) — and the cell that would follow them: about the run, never under the composite length, with its cost
             const propose = atMed < cs ? Math.max(numericUseComposites ? Number(numericCompositeLength) || 0 : 0, niceNumber(atMed) || 0) : 0;
-            const cell = atMed < cs ? tr(" At {cs} m cells against {at} m runs at the cut-off, the shell cannot be much thinner than a cell or two. A Cell size of about {p} m (this pane) would follow the runs, with about {k} times as many cells.", { cs, at: r0(atMed), p: propose, k: Math.max(1, Math.round((cs / propose) ** 3)) }) : "";
+            const cell = atMed < cs ? tr(" At {cs} m cells against {at} m runs at the cut-off, the shell cannot be much thinner than a cell. A Cell size of about {p} m would follow the runs, with about {k} times as many cells.", { cs, at: r0(atMed), p: propose, k: Math.max(1, Math.round((cs / propose) ** 3)) }) : "";
             // TASKS.csv #3876 (#3785) — what the one-hole reach took off
             const trimN = B.reduce((s, b, gi) => s + (b.trim?.nodes || 0) * cellV(gi), 0), trimK = B.reduce((s, b) => s + (b.trim?.bodies || 0), 0);
             const trimmed = trimK ? (trimK === 1 ? tr(" One body that only one hole's composites at the cut-off hold was kept within {r} m of them (half the hole spacing): {v} m³ less.", { r: oneHoleReach, v: fig(roundVolume(trimN).toLocaleString()) }) : tr(" {k} bodies that only one hole's composites at the cut-off hold were kept within {r} m of them (half the hole spacing): {v} m³ less.", { k: trimK, r: oneHoleReach, v: fig(roundVolume(trimN).toLocaleString()) })) : "";

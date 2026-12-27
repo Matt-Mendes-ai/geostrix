@@ -2501,7 +2501,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const autoFitInitial = useCallback((traces, nHoles) => { const hole = nHoles ? traces.slice(0, nHoles) : traces, v = visibleHolesRef.current, shown = (tracesRef.current || []).filter((x) => v?.[x.hole_id] !== false).map((x) => x.pts); fitView(shown.length && shown.length < (tracesRef.current || []).length ? shown : hole); }, [fitView]);
   const zoomToLayer = useCallback((key) => {
     const group = layerGroupsRef.current[key];
-    if (!group || !group.children.length) { setNotices((p) => [...p, notice(!collars.length && layers[key]?.length ? "{v}: not drawn, its holes have no collars." : "{v}: nothing rendered to zoom to.", { v: LAYER_META[key]?.label || key })]); return; } // #1813
+    if (!group || !group.children.length) { setNotices((p) => [...p, notice(!collars.length && layers[key]?.length ? "{v}: not drawn, its holes have no collars." : "{v}: nothing rendered to zoom to.", { v: tr(LAYER_META[key]?.label || key) })]); return; } // #1813
     fitBox(new THREE.Box3().setFromObject(group));
   }, [fitBox, collars, layers]); // collars, layers: #1813
   const zoomToCustom = useCallback((id) => { const g = layerGroupsRef.current[id]; if (g && g.children.length) fitBox(new THREE.Box3().setFromObject(g)); }, [fitBox]);
@@ -3766,7 +3766,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       });
       const name = p.find((s) => s.id === id)?.name || "surface";
       const others = ids.size - 1;
-      setNotices((n) => [...n, notice("Accepted \"{name}\" as the version you are working from{v}. \"Accepted\" records your choice — it is not a check that this run is correct.", { name, v: others > 0 ? tr(others === 1 ? "; the other version in this lineage was hidden but NOT deleted (it still saves with the project and can be shown again from the list)" : "; the other {others} versions in this lineage were hidden but NOT deleted (they still save with the project and can be shown again from the list)", { others }) : "" })]);
+      setNotices((n) => [...n, notice("Accepted \"{name}\" as the version you are working from{v}. \"Accepted\" records your choice — it is not a check that this run is correct.", { name, v: others > 0 ? tr(others === 1 ? "; the other version in this lineage was hidden, not deleted (show it again from the list)" : "; the other {others} versions in this lineage were hidden, not deleted (show them again from the list)", { others }) : "" })]);
       return next;
     });
   }, []);
@@ -4950,9 +4950,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const clearLayer = async (layerKey) => {
     const n = (layers[layerKey] || []).length;
     if (!n) return;
-    if (!await confirmDestructive(tr("Remove all {n} row(s) from \"{label}\"?", { n, label: LAYER_META[layerKey].label }), { undoable: true })) return; // #386: layers are in Undo
+    if (!await confirmDestructive(tr("Remove all {n} row(s) from \"{label}\"?", { n, label: tr(LAYER_META[layerKey].label) }), { undoable: true })) return; // #386: layers are in Undo
     setLayers((p) => ({ ...p, [layerKey]: [] }));
-    setNotices((p) => [...p, notice("Cleared {n} row(s) from {label}.", { n, label: LAYER_META[layerKey].label })]);
+    setNotices((p) => [...p, notice("Cleared {n} row(s) from {label}.", { n, label: tr(LAYER_META[layerKey].label) })]);
   };
 
   // TASKS.csv — user request: right-click a vector layer (litho/alt/vein/etc., or collars/survey) to
@@ -5882,7 +5882,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             style={{ width: "100%", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, padding: "7px 8px", color: "var(--color-text-secondary)", fontSize: "var(--font-size-base)", marginBottom: 4 }}
           >
             <option value="">{tr("+ Add layer…")}</option>
-            {emptyLayerKeys.map((key) => <option key={key} value={key}>{LAYER_META[key].label}</option>)}
+            {emptyLayerKeys.map((key) => <option key={key} value={key}>{tr(LAYER_META[key].label)}</option>)}
           </select>
         )}
         {emptyLayerKeys.filter((key) => key !== "geophys_pts").map((key) => (
@@ -6055,9 +6055,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                     key={e.symbol}
                     title={on ? tr("Hide {symbol} — right-click for more", { symbol: e.symbol }) : tr("Show {symbol}", { symbol: e.symbol })}
                     onContextMenu={(ev) => openRowMenu(ev, `${e.symbol}${e.unit ? ` (${gradeUnitLabel(e.symbol, e.unit)})` : ""}`, [ // TASKS.csv #649; #3749 — g/t — like the other layers (#635)
-                      { label: on ? `Hide ${e.symbol}` : `Show ${e.symbol}`, onClick: () => toggleAssayElement(e.symbol) },
+                      { label: on ? tr("Hide {name}", { name: e.symbol }) : tr("Show {symbol}", { symbol: e.symbol }), onClick: () => toggleAssayElement(e.symbol) },
                       on && { label: tr("Style (colour, shape, size, classes)…"), onClick: () => setAssayStyleModalSymbol(e.symbol) },
-                      on && assayDisplayElements.length > 1 && { label: `Show only ${e.symbol}`, onClick: () => setAssayDisplayElements([e.symbol]) },
+                      on && assayDisplayElements.length > 1 && { label: tr("Show only {name}", { name: e.symbol }), onClick: () => setAssayDisplayElements([e.symbol]) },
                       "-", { label: tr("Import or edit assays — Geochem tab"), onClick: () => goToModule("geochem") }])}
                     style={{
                       display: "flex", alignItems: "center", gap: 5, padding: "4px 6px 4px 9px", borderRadius: 12, cursor: "pointer", fontSize: "var(--font-size-base)",

@@ -132,7 +132,7 @@ import SampleGridPanel from "../components/SampleGridPanel.jsx"; // TASKS.csv #1
 import { methodColumnFor, methodsIn, partialDigestionFor, partialMajorsFor, digestionUnknownFor, DIGESTION_ANSWERS } from "../lib/digestion.js"; // TASKS.csv #1518; the question and the majors: #4200
 import { colourFields, fieldColouring, AXIS_SCALES } from "../lib/geochemXYColour.js"; // TASKS.csv #3585
 import { axisOf, xyDiagram, xyStats, elementsWithoutValues, ternaryDiagram, TERNARY_LABEL, TERNARY_CAPTION } from "../lib/geochemXY.js"; // ternary: #3051 // TASKS.csv #1678; xyStats: #2353; elementsWithoutValues: #2719
-import { numericSourceChoices } from "../lib/numericSources.js"; // TASKS.csv #1678
+import { numericSourceChoices, sourceLabel } from "../lib/numericSources.js"; // TASKS.csv #1678
 import { keptMemo } from "../lib/keptMemo.js"; // TASKS.csv #3120 — the derived samples kept across tab visits
 import { surfaceDiagramRows, rockCodeFields, surfaceCodeMap } from "../lib/surfaceDiagramRows.js"; // TASKS.csv #4203 — the diagrams can read the surface samples
 import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #1445
@@ -1799,7 +1799,7 @@ export default function GeochemModule() {
                   <select aria-label={tr("{axis} axis", { axis })} value={value} onChange={(e) => set(e.target.value)} style={xyWide(96)}>
                     {!value && <option value="">{tr("— choose —")}</option>}{/* #2193 */}
                     <optgroup label={tr("Elements")}>{dEls.map((e) => { const none = xyEmptyElements.has(e.symbol), name = e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol; return <option key={e.symbol} value={`el:${e.symbol}`} disabled={none && value !== `el:${e.symbol}`}>{none ? tr("{name} — no value in these samples", { name }) : name}</option>; })}</optgroup>{/* none: #2719 */}
-                    {xyChoices.length > 0 && <optgroup label={tr("Downhole logs and custom fields (at each sample's depth)")}>{xyChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${c.label} (${c.unitLabel || c.unit})` : c.label /* #3564 — one name and one unit for a log wherever it is listed */}</option>)}</optgroup>}
+                    {xyChoices.length > 0 && <optgroup label={tr("Downhole logs and custom fields (at each sample's depth)")}>{xyChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${sourceLabel(c)} (${c.unitLabel || c.unit})` : sourceLabel(c) /* #3564 — one name and one unit for a log wherever it is listed */}</option>)}</optgroup>}
                   </select>
                 </label>
               ))}
@@ -1820,7 +1820,7 @@ export default function GeochemModule() {
                   <select aria-label={tr("{corner} corner", { corner })} value={ternKeysNow[i]} onChange={(e) => setTernKeys(ternKeysNow.map((k, j) => (j === i ? e.target.value : k)))} style={{ ...selectStyle, padding: "5px 8px", maxWidth: 180 }}>
                     {!ternKeysNow[i] && <option value="">{tr("— choose —")}</option>}
                     <optgroup label={tr("Elements")}>{dEls.map((e) => <option key={e.symbol} value={`el:${e.symbol}`}>{e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol}</option>)}</optgroup>
-                    {xyChoices.length > 0 && <optgroup label={tr("Downhole logs and custom fields (at each sample's depth)")}>{xyChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${c.label} (${c.unitLabel || c.unit})` : c.label /* #3564 — one name and one unit for a log wherever it is listed */}</option>)}</optgroup>}
+                    {xyChoices.length > 0 && <optgroup label={tr("Downhole logs and custom fields (at each sample's depth)")}>{xyChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${sourceLabel(c)} (${c.unitLabel || c.unit})` : sourceLabel(c) /* #3564 — one name and one unit for a log wherever it is listed */}</option>)}</optgroup>}
                   </select>
                   <span aria-hidden="true">×</span><NumberInput allowEmpty min="0" value={ternK?.[i] ?? "1"} onChange={(v) => setTernK([0, 1, 2].map((j) => (j === i ? (v == null ? "" : String(v)) : ternK?.[j] ?? "1")))} aria-label={tr("{corner} factor", { corner })} title={tr("A factor for this corner (0.01 for Ti/100, 3 for Y×3)")} style={{ ...selectStyle, width: 58, padding: "4px 6px" }} />
                 </label>

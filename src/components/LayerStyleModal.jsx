@@ -64,7 +64,7 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
         <div style={row}>
           <span style={lbl}>{tr("Shape")}</span>
           <select value={st.shape} onChange={(e) => onChange({ shape: e.target.value })} aria-label={tr("Shape")} style={{ flex: 1, padding: "4px 6px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", color: "var(--color-text)" }}>
-            {shapes.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            {shapes.map((s) => <option key={s.id} value={s.id}>{tr(s.label)}</option>)}
           </select>
         </div>
         {target.labelChoices && ( // TASKS.csv #1443 — a label beside each surface sample

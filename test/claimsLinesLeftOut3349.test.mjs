@@ -26,5 +26,5 @@ test("nothing to leave out, all lines, or no flags: the result is unchanged", ()
 test("the Claims route uses it and says what it left out", () => {
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(g, /const \{ result: p, lines \} = closedFeaturesOnly\(p0\);/);
-  assert.match(g, /tr\("\{name\}: \{n\} line feature\(s\) were not claims \(a claim is an area\): import them under Boundaries"/);
+  assert.match(g, /tr\("\{name\}: \{n\} line feature\(s\) were not claims: import them under Boundaries"/);
 });

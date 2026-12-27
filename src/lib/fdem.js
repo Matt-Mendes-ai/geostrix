@@ -8,6 +8,7 @@
 //   - Aarhus Workbench XYZ exports: *_dat.xyz (the processed data an inversion used: RhoA_<i> apparent resistivity, or ImagPPM_<i> /
 //     RealPPM_<i>) and *_inv.xyz (its models: RHO_<i> per layer, DEP_TOP / DEP_BOT, DOI). An inversion result read as a result.
 // Pure: no React. Readings are averaged into soundings every `spacing` metres along the path (the raw files log several a second).
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5352
 const num = (v) => { const t = String(v ?? "").trim().replace(/^\+/, ""); if (t === "") return NaN; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
 
@@ -35,7 +36,7 @@ export function parseWorkbenchXyz(text) {
     if (!cols) continue;
     rows.push(l.split(/\s+/).map(Number));
   }
-  if (!cols) throw new Error("No column header (a line starting \"/ LINE_NO\") in this Workbench export.");
+  if (!cols) throw new Error(tr("No column header (\"/ LINE_NO\")."));
   const dummy = num(header.DUMMY);
   const col = {};
   cols.forEach((c, i) => { col[c] = Float64Array.from(rows, (r) => (r[i] === dummy || !Number.isFinite(r[i]) ? NaN : r[i])); });
@@ -61,7 +62,7 @@ const stationsOf = (w) => ({
 export function fdemFromWorkbenchDat(w, name = "") {
   const coils = workbenchCoils(w.header), C = coils.length;
   const rhoa = w.cols.includes("RhoA_1"), ppm = w.cols.includes("ImagPPM_1");
-  if (!rhoa && !ppm) throw new Error("This Workbench export has no data columns (RhoA_1 or ImagPPM_1): an *_inv.xyz holds models, read it as an inversion result.");
+  if (!rhoa && !ppm) throw new Error(tr("No data columns (RhoA_1 or ImagPPM_1): an *_inv.xyz is an inversion result."));
   const data = [];
   for (let k = 0; k < w.n; k++) {
     const row = [];
@@ -79,13 +80,13 @@ export function fdemFromWorkbenchDat(w, name = "") {
 // a *_inv.xyz: Workbench's models, in the shape of an inversion result
 export function fdemFromWorkbenchInv(w, name = "") {
   const N = Number(w.header["NUMBER OF LAYERS"]) || w.cols.filter((c) => /^RHO_\d+$/.test(c)).length;
-  if (!N || !w.cols.includes("RHO_1")) throw new Error("This Workbench export has no models (RHO_1 ...): a *_dat.xyz holds data, read it to invert.");
+  if (!N || !w.cols.includes("RHO_1")) throw new Error(tr("No models (RHO_1 ...): a *_dat.xyz is data to invert."));
   // TASKS.csv #4951 — each station's own layer depths (the first station's were used for all); one without a full, downward set has no model
   const cols = []; for (let i = 1; i < N; i++) cols.push(w.col[`DEP_BOT_${i}`]);
   const grid = (k) => { const b = cols.map((c) => c?.[k]); return b.every((v, i) => Number.isFinite(v) && v > (i ? b[i - 1] : 0)) ? b.map((v, i) => +(v - (i ? b[i - 1] : 0)).toPrecision(9)) : null; };
   const grids = Array.from({ length: w.n }, (_, k) => grid(k));
   const deepest = grids.filter(Boolean).reduce((a, g) => (!a || g.reduce((s, v) => s + v, 0) > a.reduce((s, v) => s + v, 0) ? g : a), null);
-  if (!deepest) throw new Error("This Workbench export's layer depths (DEP_BOT_1 ...) are missing or do not increase downward.");
+  if (!deepest) throw new Error(tr("Layer depths (DEP_BOT_1 ...) are missing or don't increase."));
   const varies = grids.some((g) => g && g.some((v, i) => v !== deepest[i]));
   const condMs = [], doi = [], chi = [];
   for (let k = 0; k < w.n; k++) {
@@ -125,7 +126,7 @@ export function isFdemCsv(text) { return !!splitCsv(String(text).slice(0, 200000
 // -> { name, source, instrument, kind, coils, readings: { x?, y?, lon?, lat?, z, line, t }, data } (one row per reading)
 export function fdemFromCsv(text, name = "") {
   const t = splitCsv(text);
-  if (!t) throw new Error("No DUALEM (H1mS_m, P1mS_m ...) or GEM-2 (I_1530Hz, Q_1530Hz ...) columns in this file.");
+  if (!t) throw new Error(tr("No DUALEM (H1mS_m ...) or GEM-2 (Q_1530Hz ...) columns."));
   const { headers, rows } = t;
   const ix = (re) => headers.findIndex((h) => re.test(h));
   const col = (i) => (i < 0 ? null : rows.map((r) => num(r[i])));
@@ -139,7 +140,7 @@ export function fdemFromCsv(text, name = "") {
     data = rows.map((_, k) => cs.map((a) => (Number.isFinite(a[k]) ? a[k] : null)));
   } else {
     const fq = headers.map((h, i) => { const m = h.match(/^Q_(\d+(?:\.\d+)?)Hz$/i); return m ? { qi: i, ii: headers.findIndex((g) => g.toLowerCase() === `i_${m[1]}hz`), f: Number(m[1]) } : null; }).filter(Boolean).sort((a, b) => a.f - b.f);
-    if (!fq.length) throw new Error("No DUALEM (H1mS_m ...) or GEM-2 (Q_1530Hz ...) columns in this file.");
+    if (!fq.length) throw new Error(tr("No DUALEM (H1mS_m ...) or GEM-2 (Q_1530Hz ...) columns."));
     instrument = "GEM-2"; kind = "ppm";
     coils = fq.map((c) => ({ geom: "HCP", sep: 1.66, freq: c.f, use: true, inphase: false }));
     const qs = fq.map((c) => col(c.qi)), is = fq.map((c) => col(c.ii));

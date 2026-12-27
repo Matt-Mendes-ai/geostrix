@@ -39,7 +39,7 @@ const MacrostratModal = retryLazy(() => import("../components/MacrostratModal.js
 import { useStore } from "../lib/store.jsx";
 import { useKeptState, useKeptPane, keptRef, scopeOf, shownScope } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
-import { classifyBreaks, PALETTES, paletteShortName /* #1859 */, paletteColorsHex , colorForVoxelValue, readableValues /* #1422 */, rangeText /* #2402 */, classCountNote /* #1430 */ } from "../lib/layers.js";
+import { classifyBreaks, PALETTES, paletteLabel, paletteShortName /* #1859 */, paletteColorsHex , colorForVoxelValue, readableValues /* #1422 */, rangeText /* #2402 */, classCountNote /* #1430 */ } from "../lib/layers.js";
 import StopValueInput from "../components/StopValueInput.jsx"; // TASKS.csv #1422
 import { parseDEMFiles, buildRasterImport, terrainToGeoTIFFArrayBuffer, parseWorldFile } from "../lib/raster.js"; // parseWorldFile: #2901
 import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster
@@ -938,7 +938,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const picked = pickBenchGround(collarPts, benches.n ? benchMode : "all"); // #2589
       const points = [...samplePts, ...picked.points], nc = picked.points.length;
       const benchNote = !benches.n ? ""
-        : benchMode === "lowest" ? tr("Where collars stack, the lowest was kept ({n} higher collar(s) left out): the surface is the latest pit floor there, not the original topography.", { n: picked.dropped.toLocaleString() })
+        : benchMode === "lowest" ? tr("Where collars stack, the lowest was kept ({n} higher collar(s) left out): the latest pit floor, not the original topography.", { n: picked.dropped.toLocaleString() })
         : benchMode === "highest" ? tr("Where collars stack, the highest was kept ({n} lower collar(s) left out): the surface is nearest the original ground, without the pit floor.", { n: picked.dropped.toLocaleString() })
         : tr("{n} collars sit {dz} m or more above or below another within {r} m ({spots} place(s)): benches or levels? The surface there is not the topography." /* #3551: no pit assumed */, { n: benches.n.toLocaleString(), r: BENCH_R_M, dz: BENCH_DZ_M, spots: benches.spots.toLocaleString(), max: benches.maxDz.toFixed(1) });
       // TASKS.csv #2263 (review #2174) — collars drilled from underground levels make a surface through the mine, not the ground (a TIN at
@@ -1621,7 +1621,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           // attributes), every GeoPackage table; a file of more than MAX_CLAIMS_PER_FILE features stays one claim and says so
           for (const p0 of shapePolylines.multi || [shapePolylines]) {
             const { result: p, lines } = closedFeaturesOnly(p0); // #3349 — a road beside the claim is not a claim
-            if (lines) notes.push(tr("{name}: {n} line feature(s) were not claims (a claim is an area): import them under Boundaries", { name: file.name, n: lines.toLocaleString() }));
+            if (lines) notes.push(tr("{name}: {n} line feature(s) were not claims: import them under Boundaries", { name: file.name, n: lines.toLocaleString() }));
             const label = shapePolylines.multi ? `${base}: ${p.table}` : base;
             if (p.note) notes.push(`${file.name}: ${p.note}`); // #1035
             const split = claimsFromVector(p, label, MAX_CLAIMS_PER_FILE);
@@ -1750,7 +1750,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const cols = guessGeophysColumns(sn.headers);
     openPick(pick, { fileName: file.name, columns: sn.headers, rows: sn.sample, source: "csv", xCol: cols.x, yCol: cols.y, zCol: cols.z, valueCol: cols.value, lineCol: cols.line, fidCol: cols.fid, labelCol: cols.label, ...cleaningDefaults(sn.headers),
       stream: { file, delimiter: sn.delimiter, headers: sn.headers, skipLines: sn.headerLine + 1, estimate, keepEvery } });
-    setError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
+    setError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep below, then Import.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
   };
   // TASKS.csv #5439 — the read under way, stopped when its picker goes (Cancel, or another file): Cancel closed the picker and the survey was imported all the same
   const streamRead = keptRef(shownScope(), "geophys.stream"); // { file, stop }; #5483
@@ -1803,7 +1803,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; }
         openPick(pick, { fileName: file.name, columns, rows: sample, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), sample), header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns), ...xyzChannels(columns, headerless) /* #4241 */,
           stream: { file, kind: "xyz", columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } });
-        setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
+        setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep below, then Import.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
         return;
       }
       const text = await file.text();
@@ -1847,7 +1847,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       openPick(pick, { fileName: dat.name, columns, rows, source: "csv", xCol: xyGuess(columns, rows).x, yCol: xyGuess(columns, rows).y /* #4233 */, zCol: g.z, valueCol: g.value,
         lineCol: columns.find((c) => /^(line|line_?no|lineno|flight|flight_?line)$/i.test(c)) || "", ...cleaningDefaults(columns),
         ...(big ? { stream: { file: dat, kind: "gdf", layout, columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } } : {}) });
-      if (big) setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: dat.name, v: (dat.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
+      if (big) setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep below, then Import.", { name: dat.name, v: (dat.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
     } catch (err) {
       return { file: { name: dat?.name || dfn?.name }, error: err };
     }
@@ -2659,7 +2659,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                       onClick={async () => { if (await askConfirm(tr("Remove the {count} points of \"{key}\"?", { count: sv.count.toLocaleString(), key: sv.key }))) { setLayers((l) => ({ ...l, geophys_pts: (l.geophys_pts || []).filter((r) => surveyKey(r) !== sv.key) })); setGeophysSurveys((m) => { const { [sv.key]: _gone, ...rest } = m || {}; return rest; }); const about = (e) => (e && typeof e === "object" && String(e.text || "").includes(`"${sv.key}"`) ? null : e); setXyzError(about); setError(about); /* #3442 (3) — 'Imported … from "x"' goes with x */ /* TASKS.csv #3330 (2) — its Method, units and legend go with its last point: a later import under that name inherited them */ } }}><Trash2 size={12} aria-hidden="true" /></button>
                   </div>
                   <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>
-                    {meta.positionsOnly ? tr("{count} points{v}, {withZ} with elevation · positions only, no measured value", { count: sv.count.toLocaleString(), v: sv.lines ? (sv.ties ? tr(", {n} traverse and {m} tie lines", { n: sv.lines - sv.ties, m: sv.ties }) /* #4237 */ : `, ${sv.lines} line(s)`) : "", withZ: sv.withZ.toLocaleString() }) /* TASKS.csv #3447 */ : tr("{count} points{v}, {withZ} with elevation · values {v2}{v3}", { count: sv.count.toLocaleString(), v: sv.lines ? (sv.ties ? tr(", {n} traverse and {m} tie lines", { n: sv.lines - sv.ties, m: sv.ties }) /* #4237 */ : `, ${sv.lines} line(s)`) : "", withZ: sv.withZ.toLocaleString(), v2: Number.isFinite(sv.min) ? rangeText(sv.min, sv.max) /* #2402 — 57,392 to 57,571, not 5.739e+4 */ : "—", v3: meta.units ? ` ${meta.units}` : "" })}
+                    {meta.positionsOnly ? tr("{count} points{v}, {withZ} with elevation · positions only, no measured value", { count: sv.count.toLocaleString(), v: sv.lines ? (sv.ties ? tr(", {n} traverse and {m} tie lines", { n: sv.lines - sv.ties, m: sv.ties }) /* #4237 */ : ", " + tr("{n} line(s)", { n: sv.lines })) : "", withZ: sv.withZ.toLocaleString() }) /* TASKS.csv #3447 */ : tr("{count} points{v}, {withZ} with elevation · values {v2}{v3}", { count: sv.count.toLocaleString(), v: sv.lines ? (sv.ties ? tr(", {n} traverse and {m} tie lines", { n: sv.lines - sv.ties, m: sv.ties }) /* #4237 */ : ", " + tr("{n} line(s)", { n: sv.lines })) : "", withZ: sv.withZ.toLocaleString(), v2: Number.isFinite(sv.min) ? tr("{a} to {b}", (([a, b]) => ({ a, b }))(rangeText(sv.min, sv.max, true))) /* #2402 — 57,392 to 57,571, not 5.739e+4 */ : "—", v3: meta.units ? ` ${meta.units}` : "" })}
                   </div>
                   <FeetGridNote of={meta} project={project} />{/* #5352 */}
                   {/* TASKS.csv #1152 — interpretation lines over this survey, drawn in the 3D view */}
@@ -4124,10 +4124,10 @@ function VoxelLegendEditor({ model, onUpdate }) {
       <div style={{ marginTop: 10 }}>
         <div style={{ color: "var(--color-text-faint)", marginBottom: 4 }}>{tr("Colour palette")}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-          <select value={palette} onChange={(e) => setPalette(e.target.value)} style={{ ...numInput, flex: 1 }} title={PALETTES[palette]?.label}>
+          <select value={palette} onChange={(e) => setPalette(e.target.value)} style={{ ...numInput, flex: 1 }} title={PALETTES[palette] && paletteLabel(palette)}>
             {/* #1433 — the short name in the list (the full description widened the sidebar to 488 px); the full text on hover */}
             {palette === "__own" && <option value="__own">{tr("The model's own colours")}</option>}{/* #1788 */}
-            {Object.entries(PALETTES).map(([key, p]) => <option key={key} value={key} title={p.label}>{paletteShortName(key)}</option>)}
+            {Object.keys(PALETTES).map((key) => <option key={key} value={key} title={paletteLabel(key)}>{paletteShortName(key)}</option>)}
           </select>
           {stops.length > 0 && PALETTES[palette] && (
             <button className="gs-btn" onClick={recolorWithPalette} title={tr("Re-colour the existing stops with this palette, keeping their current values")}>{tr("Recolour")}</button>

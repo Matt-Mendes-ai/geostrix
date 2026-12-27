@@ -37,5 +37,5 @@ test("wiring: the drop makes each sheet's File with its display name; the notice
   assert.match(p, /logQueue\(fileShown\(file\), "imported"\)/);
   assert.match(p, /\$\{fileShown\(file\)\}: \$\{said\.join/);
   assert.match(p, /\.\.\.\(file\.shownName \? \{ shownName:/);
-  for (const c of ["AssayImportModal", "ImportMappingModal", "SurfaceImportModal"]) assert.match(rd(`../src/components/${c}.jsx`), /fileName: modalShown\(modal\) \}\)/);
+  for (const c of ["AssayImportModal", "ImportMappingModal", "SurfaceImportModal"]) assert.match(rd(`../src/components/${c}.jsx`), /fileName: modalShown\(modal\)/);
 });

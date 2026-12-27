@@ -10,6 +10,7 @@
 // A file with no EAST / NORTH has no coordinates: each station is placed on its line (the line's number is its northing or easting, the station the
 // other one), the way the survey was laid out, and the file says so. Repeated readings of a station and component are stacked (their mean).
 // Pure. Read by temLines.readTemText.
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { arrMin, arrMax } from "./arrayStats.js"; // no Math.min / max spread (#371)
 const TITLE_HEAD = (text) => String(text || "").slice(0, 6000);
 export const isMaxwellTem = (text) => /^\s*TEM File Created by MAXWELL/i.test(String(text || "").slice(0, 400)) || (/\bDATATYPE:TEM\b/.test(String(text || "").slice(0, 2000)) && /\bCONFIG:/.test(String(text || "").slice(0, 2000)));
@@ -144,8 +145,8 @@ export function parseTemReceiver(text, opts = {}) {
     }
     rows++;
   }
-  if (!cols) throw new Error("No column header line (EAST or STN first, then CH1 … CHn) found in this TEM file.");
-  if (!stations.length) throw new Error("No data rows found in this TEM file.");
+  if (!cols) throw Object.assign(new Error(tr("No column header (EAST or STN, CH1 …).")), { code: "header" });
+  if (!stations.length) throw new Error(tr("No data rows."));
   for (const s of stations) { s.comps = {}; for (const [c, a] of Object.entries(s.acc)) s.comps[c] = Float64Array.from(a.sum, (v, i) => (a.n[i] ? v / a.n[i] : NaN)); delete s.acc; }
   for (const s of stations) { if (s.noiseAcc) { s.noise = {}; for (const [c, [sum, n]] of Object.entries(s.noiseAcc)) s.noise[c] = n ? sum / n : NaN; delete s.noiseAcc; } } // #4142
   const gates = cols.filter((c) => GATE.test(c));
