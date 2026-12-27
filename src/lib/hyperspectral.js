@@ -266,16 +266,6 @@ export async function sampleEmptyBands(image, bands) {
   } catch { return []; }
 }
 
-// TASKS.csv #4987 — a chosen cube's band count and wavelengths, read from the file: { bands, width, height, wl (nm per band, or null), empty (#5929) }
-export async function readCubeInfo(f) {
-  const { fromArrayBuffer } = await import("geotiff");
-  const image = await (await fromArrayBuffer(await f.arrayBuffer())).getImage();
-  const bands = image.getSamplesPerPixel() || 1, meta = [];
-  if (bands >= 10) for (let b = 0; b < bands; b++) { let m = null; try { m = await image.getGDALMetadata(b); } catch { /* none */ } meta.push(m); }
-  let wl = null, wlError = null;
-  if (bands >= 10) try { wl = wavelengthsFromGdalMetadata(meta); } catch (e) { wlError = e.message; } // #5469 — a readable cube, a list to give by hand
-  return { bands, width: image.getWidth(), height: image.getHeight(), wl, wlError, empty: bands >= 10 ? await sampleEmptyBands(image, bands) : [] };
-}
 // TASKS.csv #4987 — each read belongs to the pick that started it: choosing cube A, then B before A's read ended, left B selected with A's
 // wavelengths. pick(f) reads it and calls onDone(f, info) / onError(e, f) only if no other file was picked meanwhile; guard() -> () => boolean,
 // true while the file picked when it was called is still the one (a header file read for it)

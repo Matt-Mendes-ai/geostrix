@@ -5,7 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { matchMap, emptyBands, comparedBands, EMPTY_SHARE } from "../src/lib/spectralMatch.js";
-import { readCubeInfo, featureBands, FEATURES } from "../src/lib/hyperspectral.js";
+import { featureBands, FEATURES } from "../src/lib/hyperspectral.js";
+import { cubeReader } from "../src/lib/cubeView.js";
 import { multibandTiff } from "./helpers/multibandTiff.mjs";
 
 const random = (seed) => { const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647; return { u, g: () => (u() + u() + u() + u() - 2) * 1.73 }; };
@@ -77,8 +78,9 @@ test("the 80 % is of the bands with data", () => {
 test("the file says which bands are empty as soon as it is chosen", async () => {
   const third = (c) => c.filter((_, b) => b % 3 === 0); // the test's own writer stops short of 200 bands
   const want = Array.from({ length: 95 }, (_, k) => k).filter((k) => gap[k * 3]);
-  assert.deepEqual((await readCubeInfo(multibandTiff(third(cube(() => -0.01)), 40, 25))).empty, want);
-  assert.deepEqual((await readCubeInfo(multibandTiff(third(cube()), 40, 25))).empty, []);
+  const told = async (c) => { const r = cubeReader(multibandTiff(third(c), 40, 25)); await r.open(); return r.empty(); };
+  assert.deepEqual(await told(cube(() => -0.01)), want);
+  assert.deepEqual(await told(cube()), []);
 });
 
 test("the tab counts what was used, says what was left out and keeps it with the raster; the three feature windows lie clear of the water vapour", () => {
