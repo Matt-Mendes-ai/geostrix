@@ -2,7 +2,7 @@
 // sample, imported as a custom layer. The Alteration halo read interval logs only, and its pane opened on an empty 'Choose a code…' with no word why.
 // A point log's numeric field is now a halo source: a reading at or above a value is altered (1), below it unaltered (0), a blank is unknown.
 import { numericLayerFields, numericCell } from "./evidenceSources.js";
-import { median as medianOf } from "./arrayStats.js"; // #1114 — the one median
+import { median as medianOf, pushAll } from "./arrayStats.js"; // #1114 — the one median; pushAll: #5888
 
 const pointRow = (r) => r && Number.isFinite(Number(r.depth)) && r.depth !== "" && r.depth != null && !(Number(r.to) > Number(r.from));
 
@@ -40,7 +40,7 @@ export function pointFlagIntervals(rows, field, min) {
     (by.get(r.hole_id) || by.set(r.hole_id, []).get(r.hole_id)).push([Number(r.depth), v]);
   }
   const steps = new Map(), all = [];
-  for (const [h, list] of by) { list.sort((a, b) => a[0] - b[0]); const s = list.slice(1).map((p, i) => p[0] - list[i][0]); steps.set(h, stepOf(s)); all.push(...s); }
+  for (const [h, list] of by) { list.sort((a, b) => a[0] - b[0]); const s = list.slice(1).map((p, i) => p[0] - list[i][0]); steps.set(h, stepOf(s)); pushAll(all, s); }
   const whole = stepOf(all), out = [], below = `${field} < ${min}`;
   for (const [h, list] of by) {
     const half = (Number.isFinite(steps.get(h)) ? steps.get(h) : Number.isFinite(whole) ? whole : 1) / 2;

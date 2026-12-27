@@ -10,7 +10,7 @@
 // Empty cells are NaN (OMF has no no-data sentinel; Leapfrog shows NaN as blank).
 import { tensorFromCells } from "./modelExport.js";
 import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
-import { blockNumber, blockFieldMap, valueUnit, NOT_A_RESOURCE_SOURCE, numericCellFields, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #529, #1026; numericCellFields: #1050
+import { blockNumber, blockFieldMap, valueUnit, NOT_A_RESOURCE_SOURCE, numericCellFields, domainLegendText, hasUnmeasured, MEASURED_TEXT } from "./blockModelExport.js"; // TASKS.csv #529, #1026; numericCellFields: #1050
 import { SUPPORT_CODES } from "./estimation.js";
 import { writtenModel } from "./viewer/geomath.js"; // TASKS.csv #5863
 import { NOT_A_RESOURCE } from "./provenance.js";
@@ -143,7 +143,7 @@ export function* volumeElementSteps(whole) { // in steps: TASKS.csv #5450
   });
   const valueName = map.value; // #529 — "Au_ppm"
   const estimate = NOT_A_RESOURCE_SOURCE.test(String(model.source || "")); // geoml: #677; kriging-variance: #1026
-  const codes = (model.cells.some((c) => typeof c.support === "string") ? ` support = ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} ${k}`).join(", ")}.` : "") + (domainLegendText(model.cells) ? ` ${domainLegendText(model.cells)}` : ""); // domainLegendText: #3179
+  const codes = (model.cells.some((c) => typeof c.support === "string") ? ` support = ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} ${k}`).join(", ")}.` : "") + (hasUnmeasured(model.cells) ? ` measured: ${MEASURED_TEXT}.` : "" /* #5906 */) + (domainLegendText(model.cells) ? ` ${domainLegendText(model.cells)}` : ""); // domainLegendText: #3179
   return {
     element: {
       type: "volume", name: model.name, description: `Exported from GeoStrix ${localDate()}${model.source ? ` (source: ${model.source})` : ""}${valueUnit(model) ? `; values in ${valueUnit(model)}` : ""}.${codes}${estimate ? ` ${NOT_A_RESOURCE}` : ""}`,

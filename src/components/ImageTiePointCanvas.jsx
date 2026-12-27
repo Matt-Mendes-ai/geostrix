@@ -19,7 +19,7 @@ export function ZoomRow({ onZoom, onFit, zoom = null, off = false, tip = false, 
       <button type="button" className="gs-btn gs-btn--sm" style={sq} disabled={off} onClick={() => onZoom(1.5)} aria-label={tr("Zoom in")} title={tr("Zoom in (+)")}>+</button>
       <button type="button" className="gs-btn gs-btn--sm" style={sq} disabled={off} onClick={() => onZoom(1 / 1.5)} aria-label={tr("Zoom out")} title={tr("Zoom out (−)")}>−</button>
       <button type="button" className="gs-btn gs-btn--sm" style={{ height: 26, width: "auto", padding: "0 8px" }} disabled={off} onClick={onFit} title={tr("Whole image (0)")}>{tr("Fit")}</button>
-      {zoom != null && <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>×{zoom.toFixed(zoom < 10 ? 1 : 0)}</span>}
+      {zoom != null && <span dir="ltr" title={tip ? undefined : tr("Scroll to zoom, drag to pan, drag a point to move it.")} style={{ fontVariantNumeric: "tabular-nums" }}>×{zoom.toFixed(zoom < 10 ? 1 : 0)}</span>}
       {tip && <span>{tr("· scroll to zoom, drag to pan, drag a point to move it")}</span>}
       {end && <><span style={{ flex: 1 }} />{end}</>}
     </div>

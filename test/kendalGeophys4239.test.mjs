@@ -92,10 +92,10 @@ test("#4250 the inversion area: the whole survey, the drillholes and a margin, o
 });
 
 // ---------- #4251
-test("#4251 the four Fine-tune selects take the rest of their row and clip their text", () => {
+test("#4251 the four Fine-tune selects take the rest of their row (since #5779 they show the whole choice, wrapped, instead of clipping it)", () => {
   const p = read("src/components/InversionPanel.jsx");
   for (const lab of ["Inversion mesh", "Base level removed before inverting", "Magnetization", "Model style"]) {
-    const re = new RegExp(`style=\\{\\{ \\.\\.\\.inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%"[^}]*\\}\\} aria-label=\\{tr\\("${lab}"\\)\\}`);
+    const re = new RegExp(`<RowPick [^\\n]*aria-label=\\{tr\\("${lab}"\\)\\}`);
     assert.match(p, re, lab);
   }
 });

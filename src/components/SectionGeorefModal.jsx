@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Upload, Trash2 } from "./icons.js";
 import ImageTiePointCanvas from "./ImageTiePointCanvas.jsx";
-import { sectionLine, fitSectionTransform, sectionResiduals, sectionImageCorners, sectionFitSummary, imagesOnLine, moveSectionImage } from "../lib/sectionGeoref.js";
+import { sectionLine, fitSectionTransform, sectionResiduals, sectionImageCorners, sectionFitSummary, imagesOnLine, moveSectionImage, planFrame } from "../lib/sectionGeoref.js";
 import { projectExtent, detectHKind, sectionLineFor, nearestSection, flowHint } from "../lib/sectionGeorefFlow.js"; // TASKS.csv #4071
 import SectionLinePlan from "./SectionLinePlan.jsx"; // TASKS.csv #3924
-import { StepNumbers } from "./StepPane.jsx";
+import { Field, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell: header, step bar, Back / the one gold primary, the Help card
 import { useLeaveGuard } from "../lib/leaveGuard.js"; // TASKS.csv #5397
 import { activateOnKey } from "../lib/a11y.js";
@@ -14,32 +14,37 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '
 // TASKS.csv #630 — georeferencing a VERTICAL image (a scanned or exported cross-section) so it stands in the 3D view where it belongs: click points on the
 // figure and type what it says there (the horizontal position and the elevation); the image then stands upright on its section line (sectionGeoref.js does the maths).
 // TASKS.csv #3924 — a figure is never placed on a line by default: the line is chosen, drawn or typed, and a figure already standing on it is said.
-// TASKS.csv #4071 — users were lost between three up-front choices before they had seen their figure. Now three steps, one on screen at a time, a step bar:
-//   1 Figure: load the PDF page or image;  2 Points: click labelled points and type what the figure says;  3 Place: check the placement on a small plan, Place.
+// TASKS.csv #4071, #5779 — users were lost between three up-front choices before they had seen their figure. So the figure comes first (the PDF page or image, a small
+// window); then one screen: the figure with the points clicked on it, and beside it what they say, and where and how large the figure will stand, as they are typed.
 // The line is no longer a choice up front: eastings alone give an east-west line at ONE typed northing (northings alone, a north-south line at one easting), an
 // easting AND a northing on each point give the line itself, and only distances along the line ask for one (a saved section, two clicks, typed ends — one recommended).
 // "Horizontal values are" is detected from the numbers typed (lib/sectionGeorefFlow.js) with a one-click override. The long explanations are in the Help card.
 // With `moveImage` the dialog is one screen: the new line for that figure (lib moveSectionImage).
-const DISPLAY_MAX = 620;
 const TEXTURE_MAX = 4096; // longest side kept — sharp enough to read, and every GPU takes a 4096 texture
 const KINDS = ["easting", "northing", "distance"];
 const kindLabel = (k) => (k === "easting" ? tr("Easting") : k === "northing" ? tr("Northing") : tr("Distance"));
 
 // the line of a distance figure: a saved section (the nearest the holes recommended), two clicks on the plan, or its typed ends
-function LinePicker({ sections, nearest, lineSrc, setLineSrc, drawing, setDrawing, manual, setManual, showEnds, setShowEnds, collars, images, line, lineOk, size = 260 }) {
+function LinePicker({ sections, nearest, lineSrc, setLineSrc, drawing, setDrawing, manual, setManual, showEnds, setShowEnds, list = false }) { // list (#5779): the saved sections in one list, the nearest marked
   const other = tr("Another saved section");
   const setEnd = (k) => (v) => setManual((m) => ({ ...m, [k]: v == null ? "" : String(v) }));
   const cell = (k, label) => <NumberInput allowEmpty aria-label={label} value={manual[k] === "" ? null : manual[k]} onChange={setEnd(k)} style={numInput} />;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={label}>{tr("Which line?")}</div>
-      {nearest && (
+      <div style={list ? { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: -6 } : label}>{tr("Which line?")}</div>
+      {list && sections.length > 0 && (
+        <select value={sections.some((s) => s.id === lineSrc) ? lineSrc : ""} onChange={(e) => { setLineSrc(e.target.value); setDrawing(false); setShowEnds(false); }} style={{ ...inputFull, padding: "6px 8px" }} aria-label={tr("Which line?")}>
+          <option value="">{tr("Choose…")}</option>
+          {sections.map((s) => <option key={s.id} value={s.id}>{s.id === nearest?.id ? `${s.name} · ${tr("Recommended")}` : s.name}</option>)}
+        </select>
+      )}
+      {!list && nearest && (
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <button type="button" className="gs-btn" aria-pressed={lineSrc === nearest.id} style={lineSrc === nearest.id ? { borderColor: "var(--color-accent)", fontWeight: 600 } : undefined} onClick={() => { setLineSrc(nearest.id); setDrawing(false); setShowEnds(false); }}>{tr("Use “{name}”", { name: nearest.name })}</button>
           <span style={note}>{tr("Recommended")}</span>
         </div>
       )}
-      {sections.length > 1 && (
+      {!list && sections.length > 1 && (
         <select value={sections.some((s) => s.id === lineSrc) ? lineSrc : ""} onChange={(e) => { if (e.target.value) { setLineSrc(e.target.value); setDrawing(false); setShowEnds(false); } }} style={inputFull} aria-label={other}>
           <option value="">{other}</option>
           {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -57,8 +62,6 @@ function LinePicker({ sections, nearest, lineSrc, setLineSrc, drawing, setDrawin
           <span>{tr("End")}</span>{cell("bx", `${tr("End")} ${kindLabel("easting")}`)}{cell("by", `${tr("End")} ${kindLabel("northing")}`)}
         </div>
       )}
-      {(drawing || (lineOk && size > 0)) && <SectionLinePlan collars={collars} sections={sections} images={images} line={lineOk ? line : null} pickedId={lineSrc !== "manual" ? lineSrc : null}
-        drawing={drawing} onPick={(id) => { setLineSrc(id); setDrawing(false); setShowEnds(false); }} onDrawn={(a, b) => { const r = (v) => String(Math.round(v * 10) / 10); setManual({ ax: r(a.x), ay: r(a.y), bx: r(b.x), by: r(b.y) }); setLineSrc("manual"); setDrawing(false); }} size={size} />}
     </div>
   );
 }
@@ -71,7 +74,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
   const [second, setSecond] = useState(false); // the "+ Northing" / "+ Easting" column
   const [cross, setCross] = useState(""); // the one northing (or easting) of a line given by eastings (northings) alone
   const [lineSrc, setLineSrc] = useState(""); // TASKS.csv #3924 — nothing preselected: "" until the user picks, draws or types the line of a distance figure
-  const [step, setStep] = useState(0); // 0 Figure, 1 Points, 2 Place
+  const [paging, setPaging] = useState(false); // a PDF's pages shown again, to take another
   const [drawing, setDrawing] = useState(false);
   const [showEnds, setShowEnds] = useState(false);
   const [manual, setManual] = useState({ ax: "", ay: "", bx: "", by: "" });
@@ -109,7 +112,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
       const { renderPdfPage } = await import("../lib/pdfPages.js");
       const canvas = await renderPdfPage(doc, n, 4000);
       setImg({ bitmap: canvas, width: canvas.width, height: canvas.height });
-      setPoints([]);
+      setPoints([]); setPaging(false);
       setName((cur) => cur || `${baseName} p.${n}`);
       setPdf((p) => (p ? { ...p, page: n } : p));
     } catch (err) {
@@ -121,7 +124,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
     setError(null); setPdf(null);
     const url = URL.createObjectURL(file);
     const bitmap = new window.Image();
-    bitmap.onload = () => { setImg({ bitmap, width: bitmap.naturalWidth, height: bitmap.naturalHeight }); setPoints([]); setName((n) => n || file.name.replace(/\.[^.]+$/, "")); URL.revokeObjectURL(url); };
+    bitmap.onload = () => { setImg({ bitmap, width: bitmap.naturalWidth, height: bitmap.naturalHeight }); setPoints([]); setPaging(false); setName((n) => n || file.name.replace(/\.[^.]+$/, "")); URL.revokeObjectURL(url); };
     bitmap.onerror = () => { setError(tr("Not a PDF, PNG or JPG.")); URL.revokeObjectURL(url); };
     bitmap.src = url;
   };
@@ -167,15 +170,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
   const hint = moveImage ? null : flowHint({ rows: points, hKind, need: hKind === "distance" ? (lineOk ? null : "line") : flow.need, lineOk, lineError });
   const hintText = !hint || hint.id === "two" ? "" : hint.id === "value" ? tr("Point {n} needs a value.", { n: hint.n }) : hint.id === "elevation" ? tr("Point {n} needs an elevation.", { n: hint.n })
     : hint.id === "northing" || hint.id === "easting" ? tr("Fill in “{what}”.", { what: crossLabel }) : hint.id === "line" ? tr("Choose a line.") : tr(hint.text);
-    const outlier = rmse != null ? res.findIndex((r) => r.error > Math.max(rmse * 2, 0.5) && r.error > rmse * 3 - 1e-9) : -1;
-  const thumb = useMemo(() => { // step 3: the figure beside its plan
-    if (step !== 2 || !img) return null;
-    const k = Math.min(1, 320 / Math.max(img.width, img.height)), c = document.createElement("canvas");
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img.bitmap, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.7);
-  }, [step, img]);
-
+  const outlier = rmse != null ? res.findIndex((r) => r.error > Math.max(rmse * 2, 0.5) && r.error > rmse * 3 - 1e-9) : -1;
   const updatePoint = (id, patch) => setPoints((p) => p.map((pt) => (pt.id === id ? { ...pt, ...patch } : pt)));
   const doMove = () => {
     if (!moveImage || !lineOk) return;
@@ -201,7 +196,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
       });
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
-  const pickerProps = { sections, nearest, lineSrc, setLineSrc, drawing, setDrawing, manual, setManual, showEnds, setShowEnds, collars, images, line, lineOk };
+  const pickerProps = { sections, nearest, lineSrc, setLineSrc, drawing, setDrawing, manual, setManual, showEnds, setShowEnds };
 
   const helpBody = (
     <details open>
@@ -219,6 +214,13 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
             <div style={note}><b>{tr("Later")}</b> {tr("Section images: Move to another line, Match to terrain.")}</div>
     </details>
   );
+  const pickLine = (id) => { setLineSrc(id); setDrawing(false); setShowEnds(false); };
+  const drawnLine = (a, b) => { const r = (v) => String(Math.round(v * 10) / 10); setManual({ ax: r(a.x), ay: r(a.y), bx: r(b.x), by: r(b.y) }); setLineSrc("manual"); setDrawing(false); };
+  const planSize = drawing ? 260 : 160; // larger while a line is drawn on it, and brought into view
+  const planBox = useRef(null);
+  useEffect(() => { if (drawing) planBox.current?.scrollIntoView({ block: "end" }); }, [drawing]);
+  const stat = (name, value, amber = false) => <span className="ge-stat" style={amber ? { background: "var(--color-warn-bg)", borderColor: "var(--color-warn-border)", color: "var(--color-warn-text)" } : undefined}>{name} <b><bdi>{value}</bdi></b></span>;
+  const picker = <input ref={fileInput} type="file" accept=".pdf,.png,.jpg,.jpeg" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) loadImage(f); e.target.value = ""; }} />;
   const steps = moveImage ? [
     { key: "move", label: title, render: () => (<>
             <div style={{ flex: 1, minWidth: 300, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -226,108 +228,104 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
               <SectionLinePlan collars={collars} sections={sections} images={images} line={lineOk ? line : null} pickedId={lineSrc !== "manual" ? lineSrc : null} drawing={drawing}
                 onPick={(id) => { setLineSrc(id); setDrawing(false); }} onDrawn={(a, b) => { const r = (v) => String(Math.round(v * 10) / 10); setManual({ ax: r(a.x), ay: r(a.y), bx: r(b.x), by: r(b.y) }); setLineSrc("manual"); setDrawing(false); }} size={340} />
             </div>
-            <div style={{ flex: 1, minWidth: 280 }}><LinePicker {...pickerProps} size={0} /></div>
+            <div style={{ flex: 1, minWidth: 280 }}><LinePicker {...pickerProps} /></div>
     </>), primary: { label: tr("Move"), onClick: doMove, disabled: !lineOk } },
-  ] : [
-    { key: "figure", label: tr("Figure"), render: () => (<>
-            {img ? (
-              <div style={{ flex: 1.6, minWidth: 320, maxWidth: DISPLAY_MAX, border: "1px solid var(--color-border)", borderRadius: 6, overflow: "hidden", alignSelf: "flex-start" }}>
-                <canvas ref={(c) => { if (c && img) { const k = Math.min(1, DISPLAY_MAX / Math.max(img.width, img.height)); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img.bitmap, 0, 0, c.width, c.height); } }} style={{ display: "block", width: "100%", background: "#fff" }} aria-label={tr("The figure")} role="img" />
+  ] : [!img || paging ? { key: "figure", label: title, bodyStyle: { minHeight: 0 }, primary: null, footer: img && <button type="button" className="gs-btn" style={{ minWidth: 90, justifyContent: "center" }} onClick={() => setPaging(false)}>{tr("Back")}</button>, render: () => (
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={dropZone} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) loadImage(f); }}>
+        <Upload size={30} />
+        <div style={{ fontSize: "var(--font-size-lg)" }}>{tr("Drop a PDF, PNG or JPG")}</div>
+        <button type="button" className="gs-btn" onClick={() => fileInput.current.click()}>{tr("Browse…")}</button>
+      </div>
+      {picker}
+      {pdfBusy && <div role="status" style={note}>{pdfBusy}</div>}
+      {pdf && pdf.numPages > 1 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
+          <div style={note}>{pdf.page ? tr("Page {page} of {numPages}", { page: pdf.page, numPages: pdf.numPages }) : tr("Pick the page.")}</div>
+          <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>
+            {pdf.thumbs.map((t) => (
+              <button key={t.page} type="button" data-btn-own onClick={() => pickPdfPage(pdf.doc, t.page, pdf.name)} disabled={!!pdfBusy} title={tr("Page {page}", { page: t.page })} aria-label={tr("Use page {page}", { page: t.page })}
+                style={{ flexShrink: 0, padding: 2, background: "var(--color-bg)", border: pdf.page === t.page ? "2px solid var(--color-accent)" : "1px solid var(--color-border)", borderRadius: 4, cursor: "pointer" }}>
+                <img src={t.dataUrl} alt="" width={Math.round(t.width * 0.6)} height={Math.round(t.height * 0.6)} style={{ display: "block" }} />
+                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{t.page}</div>
+              </button>
+            ))}
+          </div>
+          {pdf.numPages > pdf.thumbs.length && (
+            <label style={{ ...note, display: "flex", gap: 6, alignItems: "center" }}>{tr("Page number")}{" "}<NumberInput min={1} max={pdf.numPages} step={1} value={pageNo === "" ? null : pageNo} onChange={(v) => setPageNo(String(v))} style={{ ...numInput, width: 70 }} aria-label={tr("PDF page number")} />
+              <button type="button" className="gs-btn gs-btn--sm" disabled={!!pdfBusy || !(Number(pageNo) >= 1 && Number(pageNo) <= pdf.numPages)} onClick={() => pickPdfPage(pdf.doc, Math.round(Number(pageNo)), pdf.name)}>{tr("Open page")}</button>
+            </label>
+          )}
+        </div>
+      )}
+    </div>) } : { key: "place", label: title, bodyStyle: { minHeight: 0, flexWrap: "nowrap", gap: 18 }, hint: points.length > 0 ? hintText || (outlier >= 0 ? farOff(fitRows[outlier].i + 1) : "") : "",
+      primary: { label: busy ? tr("Placing…") : tr("Place in 3D"), onClick: doImport, disabled: !fit || !!hint || busy }, render: () => (<>
+    <div style={{ flex: "1.45 1 0", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+      <ImageTiePointCanvas image={img} points={points} fill // TASKS.csv #632 — zoom / pan / drag points
+        onAdd={(px, py) => setPoints((p) => [...p, { id: `sp_${Date.now()}_${p.length}`, px, py, h: "", h2: "", z: "" }])}
+        onMove={(id, px, py) => updatePoint(id, { px, py })}
+        end={<button type="button" className="gs-btn gs-btn--sm" onClick={() => (pdf?.numPages > 1 ? setPaging(true) : fileInput.current.click())}>{tr("Choose another…")}</button>} />
+      <div style={note}>{tr("Click a labelled point, then type its numbers.")}</div>
+      {picker}
+    </div>
+    <div style={{ flex: "0 0 clamp(376px, 34vw, 453px)", minWidth: 0, minHeight: 0, overflowY: "auto", borderInlineStart: "1px solid var(--color-border-subtle)", paddingInlineStart: 18, display: "flex", flexDirection: "column", gap: 10 }}>
+      <Segmented again label={tr("Values")} value={hKind} onChange={(k) => { setHKindUser(k); if (k === "distance") setSecond(false); setDrawing(false); }} options={KINDS.map((k) => [k, kindLabel(k), hKind === k && !hKindUser && detected ? tr("detected") : undefined])} />
+      {points.length > 0 && (
+        <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
+          <thead><tr><th style={th}>#</th><th style={th}>{kindLabel(hKind)}</th>{second && hKind !== "distance" && <th style={th}>{kindLabel(otherKind)}</th>}<th style={th}>{zLabel}</th><th style={th} /></tr></thead>
+          <tbody>
+            {points.map((p, i) => (
+              <tr key={p.id}>
+                <td style={td}>{i + 1}</td>
+                <td style={td}><NumberInput allowEmpty aria-label={`${kindLabel(hKind)} ${i + 1}`} value={p.h === "" ? null : p.h} onChange={(v) => updatePoint(p.id, { h: v == null ? "" : String(v) })} style={numInput} /></td>
+                {second && hKind !== "distance" && <td style={td}><NumberInput allowEmpty aria-label={`${kindLabel(otherKind)} ${i + 1}`} value={p.h2 === "" ? null : p.h2} onChange={(v) => updatePoint(p.id, { h2: v == null ? "" : String(v) })} style={numInput} /></td>}
+                <td style={td}><NumberInput allowEmpty aria-label={`${zLabel} ${i + 1}`} value={p.z === "" ? null : p.z} onChange={(v) => updatePoint(p.id, { z: v == null ? "" : String(v) })} style={numInput} /></td>
+                <td style={{ ...td, textAlign: "end", whiteSpace: "nowrap" }}>{outlier >= 0 && fitRows[outlier]?.i === i && <span style={{ color: "var(--color-danger-fg)", marginInlineEnd: 6 }} title={farOff(i + 1)}>!</span>}<Trash2 aria-label={tr("Remove this control point")} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={() => setPoints((q) => q.filter((x) => x.id !== p.id))} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {hKind !== "distance" && points.length > 0 && (flow.via !== "points" || !second) && (
+        <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+          {flow.via !== "points" && <Field label={crossLabel}><NumberInput allowEmpty value={cross === "" ? null : cross} onChange={(v) => setCross(v == null ? "" : String(v))} style={{ ...numInput, width: 124 }} aria-label={crossLabel} /></Field>}
+          {!second && <button type="button" className="gs-btn gs-btn--sm gs-btn--quiet" onClick={() => setSecond(true)}>{hKind === "easting" ? tr("+ Northing") : tr("+ Easting")}</button>}
+        </div>
+      )}
+      {hKind === "distance" && points.length > 0 && <LinePicker {...pickerProps} list />}
+      {fitError && <div style={errBox}>{tr(fitError)}</div>}
+      {points.length > 0 && (
+        <div style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 10, display: "flex", gap: 12, flexWrap: drawing ? "wrap" : "nowrap" }}>
+          {(hKind === "distance" || planFrame({ collars, sections, images, line: lineOk ? line : null })) && (
+            <div ref={planBox} style={{ width: planSize, flex: "none", maxWidth: "100%" }}>
+              <SectionLinePlan collars={collars} sections={sections} images={images} line={lineOk ? line : null} pickedId={lineSrc !== "manual" && hKind === "distance" ? lineSrc : null} drawing={drawing && hKind === "distance"} extent={summary ? { from: summary.fromDist, to: summary.toDist } : null} size={planSize}
+                onPick={hKind === "distance" ? pickLine : undefined} onDrawn={hKind === "distance" ? drawnLine : undefined} />
+            </div>
+          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, flex: "1 1 160px" }}>
+            {summary && <>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 7, fontSize: "var(--font-size-sm)" }}>
+                {stat(tr("Width"), `${Math.abs(summary.toDist - summary.fromDist).toFixed(0)} m`)}
+                {stat(tr("Height"), `${Math.abs(summary.zTop - summary.zBottom).toFixed(0)} m`)}
+                {rmse != null && stat(tr("Fit error"), `${rmse.toFixed(1)} m`, outlier >= 0)}
               </div>
-            ) : (
-              <div style={{ ...dropZone }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) loadImage(f); }}>
-                <Upload size={30} />
-                <div style={{ fontSize: "var(--font-size-lg)" }}>{tr("Drop a PDF, PNG or JPG")}</div>
-                <button type="button" className="gs-btn" onClick={() => fileInput.current.click()}>{tr("Browse…")}</button>
-              </div>
-            )}
-            <div style={{ flex: 1, minWidth: 260, display: "flex", flexDirection: "column", gap: 8 }}>
-              {img && <button type="button" className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => fileInput.current.click()}>{tr("Choose another…")}</button>}
-              <input ref={fileInput} type="file" accept=".pdf,.png,.jpg,.jpeg" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) loadImage(f); e.target.value = ""; }} />
-              {pdfBusy && <div style={note}>{pdfBusy}</div>}
-              {pdf && pdf.numPages > 1 && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  <div style={label}>{pdf.page ? tr("Page {page} of {numPages}", { page: pdf.page, numPages: pdf.numPages }) : tr("Pick the page.")}</div>
-                  <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>
-                    {pdf.thumbs.map((t) => (
-                      <button key={t.page} type="button" data-btn-own onClick={() => pickPdfPage(pdf.doc, t.page, pdf.name)} disabled={!!pdfBusy} title={tr("Page {page}", { page: t.page })} aria-label={tr("Use page {page}", { page: t.page })}
-                        style={{ flexShrink: 0, padding: 2, background: "var(--color-bg)", border: pdf.page === t.page ? "2px solid var(--color-accent)" : "1px solid var(--color-border)", borderRadius: 4, cursor: "pointer" }}>
-                        <img src={t.dataUrl} alt="" width={Math.round(t.width * 0.6)} height={Math.round(t.height * 0.6)} style={{ display: "block" }} />
-                        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{t.page}</div>
-                      </button>
-                    ))}
-                  </div>
-                  {pdf.numPages > pdf.thumbs.length && (
-                    <label style={{ ...note, display: "flex", gap: 6, alignItems: "center" }}>{tr("Page number")}{" "}<NumberInput min={1} max={pdf.numPages} step={1} value={pageNo === "" ? null : pageNo} onChange={(v) => setPageNo(String(v))} style={{ ...numInput, width: 70 }} aria-label={tr("PDF page number")} />
-                      <button type="button" className="gs-btn gs-btn--sm" disabled={!!pdfBusy || !(Number(pageNo) >= 1 && Number(pageNo) <= pdf.numPages)} onClick={() => pickPdfPage(pdf.doc, Math.round(Number(pageNo)), pdf.name)}>{tr("Open page")}</button>
-                    </label>
-                  )}
-                </div>
-              )}
-            </div>
-    </>), primary: { label: tr("Next: points"), disabled: !img }, hint: img ? "" : tr("Choose an image.") },
-    { key: "points", label: tr("Points"), render: () => (<>
-            <div style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
-              <ImageTiePointCanvas image={img} points={points} maxSize={DISPLAY_MAX} // TASKS.csv #632 — zoom / pan / drag points
-                onAdd={(px, py) => setPoints((p) => [...p, { id: `sp_${Date.now()}_${p.length}`, px, py, h: "", h2: "", z: "" }])}
-                onMove={(id, px, py) => updatePoint(id, { px, py })} />
-            </div>
-            <div style={{ flex: 1, minWidth: 300, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={note}>{tr("Click a labelled point, then type its numbers.")}</div>
-              <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                <span style={label}>{tr("Values")}</span>
-                {KINDS.map((k) => <button key={k} type="button" data-btn-own aria-pressed={hKind === k} onClick={() => { setHKindUser(k); if (k === "distance") setSecond(false); }} style={chip(hKind === k)}>{kindLabel(k)}{hKind === k && !hKindUser && detected ? " · " + tr("detected") : ""}</button>)}
-              </div>
-              {points.length > 0 && (
-                <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
-                  <thead><tr><th style={th}>#</th><th style={th}>{kindLabel(hKind)}</th>{second && hKind !== "distance" && <th style={th}>{kindLabel(otherKind)}</th>}<th style={th}>{zLabel}</th><th style={th} /></tr></thead>
-                  <tbody>
-                    {points.map((p, i) => (
-                      <tr key={p.id}>
-                        <td style={td}>{i + 1}</td>
-                        <td style={td}><NumberInput allowEmpty aria-label={`${kindLabel(hKind)} ${i + 1}`} value={p.h === "" ? null : p.h} onChange={(v) => updatePoint(p.id, { h: v == null ? "" : String(v) })} style={numInput} /></td>
-                        {second && hKind !== "distance" && <td style={td}><NumberInput allowEmpty aria-label={`${kindLabel(otherKind)} ${i + 1}`} value={p.h2 === "" ? null : p.h2} onChange={(v) => updatePoint(p.id, { h2: v == null ? "" : String(v) })} style={numInput} /></td>}
-                        <td style={td}><NumberInput allowEmpty aria-label={`${zLabel} ${i + 1}`} value={p.z === "" ? null : p.z} onChange={(v) => updatePoint(p.id, { z: v == null ? "" : String(v) })} style={numInput} /></td>
-                        <td style={td}>{outlier >= 0 && fitRows[outlier]?.i === i && <span style={{ color: "var(--color-danger-fg)", marginInlineEnd: 6 }} title={farOff(i + 1)}>!</span>}<Trash2 aria-label={tr("Remove this control point")} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={() => setPoints((q) => q.filter((x) => x.id !== p.id))} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {hKind !== "distance" && points.length > 0 && !second && <button type="button" className="gs-btn gs-btn--sm gs-btn--quiet" style={{ alignSelf: "flex-start" }} onClick={() => setSecond(true)}>{hKind === "easting" ? tr("+ Northing") : tr("+ Easting")}</button>}
-              {hKind !== "distance" && flow.via !== "points" && points.length > 0 && (
-                <label style={{ display: "flex", flexDirection: "column", gap: 4 }}><span style={label}>{crossLabel}</span>
-                  <NumberInput allowEmpty value={cross === "" ? null : cross} onChange={(v) => setCross(v == null ? "" : String(v))} style={inputFull} aria-label={crossLabel} /></label>
-              )}
-              {hKind === "distance" && points.length > 0 && <LinePicker {...pickerProps} />}
-              {fitError && <div style={errBox}>{tr(fitError)}</div>}
-            </div>
-    </>), primary: { label: tr("Next: place"), disabled: !fit || !!hint }, hint: points.length > 0 ? hintText : "" },
-    { key: "place", label: tr("Place"), render: () => (<>
-            <div style={{ flex: 1.2, minWidth: 300, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={label}>{tr("On the map")}</div>
-              <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
-                <SectionLinePlan collars={collars} sections={sections} images={images} line={lineOk ? line : null} pickedId={lineSrc !== "manual" && hKind === "distance" ? lineSrc : null} extent={summary ? { from: summary.fromDist, to: summary.toDist } : null} size={300} />
-                {thumb && <img src={thumb} alt="" style={{ maxWidth: 200, border: "1px solid var(--color-border)", borderRadius: 4 }} />}
-              </div>
-              {summary && <StepNumbers rows={[{ label: tr("Width"), value: `${Math.abs(summary.toDist - summary.fromDist).toFixed(0)} m` }, { label: tr("Height"), value: `${Math.min(summary.zBottom, summary.zTop).toFixed(0)}–${Math.max(summary.zBottom, summary.zTop).toFixed(0)} m` }, rmse != null && { label: tr("Fit error"), value: `${rmse.toFixed(1)} m` }]} />}{/* #4073 — StepPane's result rows: the same look as a pane's Result step */}
-              {summary?.upsideDown && <div style={warnBox}>{tr("Elevations fall going up: check them.")}</div>}
-              {outlier >= 0 && <div style={warnBox}>{farOff((fitRows[outlier]?.i ?? 0) + 1)}</div>}
-            </div>
-            <div style={{ flex: 1, minWidth: 260, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={label}>{nameLabel}</div>
-              <input value={name} onChange={(e) => setName(e.target.value)} style={inputFull} aria-label={nameLabel} />
-              {onLine.length > 0 && <div role="status" style={warnBox}>{tr("“{names}” already stands on this line.", { names: onLine.map((m) => m.name).join("”, “") })}</div>}
-            </div>
-    </>), primary: { label: busy ? tr("Placing…") : tr("Place in 3D"), onClick: doImport, disabled: !fit || busy } },
-  ];
-  return <StepDialog title={title} onClose={leave} steps={steps} at={moveImage ? 0 : step} onAt={(i) => { setDrawing(false); setStep(i); }} help={helpBody} error={error} />;
+              <div style={note}>{tr("Elevation {a} to {b} m", { a: Math.min(summary.zBottom, summary.zTop).toFixed(0), b: Math.max(summary.zBottom, summary.zTop).toFixed(0) })}</div>
+              {summary.upsideDown && <div style={warnBox}>{tr("Elevations fall going up: check them.")}</div>}
+            </>}
+            <Field label={nameLabel}><input value={name} onChange={(e) => setName(e.target.value)} style={{ ...inputFull, padding: "6px 8px" }} aria-label={nameLabel} /></Field>
+            {onLine.length > 0 && <div role="status" style={warnBox}>{tr("“{names}” already stands on this line.", { names: onLine.map((m) => m.name).join("”, “") })}</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  </>) }];
+  const wide = !moveImage && steps[0].key === "place";
+  return <StepDialog title={title} onClose={leave} key={steps[0].key /* the keyboard starts at the top of each */} steps={steps} at={0} onAt={() => {}} inlineHint={!moveImage} help={helpBody} error={error} {...(moveImage ? {} : { width: wide ? "min(1180px, 95vw)" : "min(760px, 95vw)", panelStyle: { height: wide ? "min(620px, 90vh)" : "min(480px, 90vh)" } })} />;
 }
 
 const { label, note, warn: warnBox, error: errBox, input } = stepDialogStyles;
-const dropZone = { flex: 1.6, minWidth: 320, minHeight: 320, border: "2px dashed var(--color-border-light)", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, color: "var(--color-text-muted)" };
-const chip = (on) => ({ padding: "3px 10px", borderRadius: 12, fontSize: "var(--font-size-sm)", cursor: "pointer", border: "1px solid " + (on ? "var(--color-selected-border)" : "var(--color-border-light)"), background: on ? "var(--color-selected-bg)" : "var(--color-bg)", color: on ? "var(--color-text)" : "var(--color-text-secondary)", fontWeight: on ? 600 : 400 });
+const dropZone = { flex: 1, minHeight: 170, border: "2px dashed var(--color-border-light)", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, color: "var(--color-text-muted)" };
 const th = { padding: "4px 6px", color: "var(--color-text-secondary)", fontWeight: 500, textAlign: "start", borderBottom: "1px solid var(--color-border)" };
 const td = { padding: "4px 6px", color: "var(--color-text)" };
-const numInput = { width: 96, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" };
+const numInput = { width: 100, boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" };
 const inputFull = { ...input, width: "100%" };

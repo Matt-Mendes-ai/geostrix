@@ -30,7 +30,7 @@ function Size({ plan, note, estimate, running, titled }) {
     </div>
     {open && <div className="cp-note" role="status">{tr("{readings} readings, {electrodes} electrodes; mesh {cells} cells ({active} below ground). Memory about {ram} GB; time about {t} on a typical laptop.", {
       readings: plan.readings.toLocaleString(), electrodes: plan.electrodes, cells: plan.cells.toLocaleString(), active: plan.active.toLocaleString(), ram: (plan.peakRamBytes / 1e9).toFixed(1), t: minutes(plan.seconds) })}</div>}
-    {!plan.ok && <div className="cp-note" role="alert" style={{ color: "var(--color-danger-fg)" }}>{planReasons(plan)}</div>}
+    {!plan.ok && <div className="cp-note" role="alert" style={{ color: "var(--color-danger-fg)" }}>{planReasons(plan, { fewer: plan.fewer })}</div>}
     {note && <div className="cp-note">{note}</div>}
   </>);
 }

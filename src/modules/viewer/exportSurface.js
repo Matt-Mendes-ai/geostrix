@@ -53,6 +53,7 @@ async function writeSurface(c, id, format, started) {
     // TASKS.csv #5504 — surfaces that cross: no volume and no tonnage in the file
     const { crossing, unchecked } = vol.watertight ? await solidCrossing(geometry) : {};
     if (crossing) { vol.watertight = false; prov = withoutVolume(prov); }
+    if (prov?.closed === false) prov = withoutVolume(prov); // TASKS.csv #5889 — an open result of Solid tools saved before it lost its volume
     // TASKS.csv #5720 — a volume withheld on its row and in its pane: the reason in the file instead, and no figure from its record or edit log either
     const withheld = withheldLine(surf), noVolume = !!(crossing || withheld);
     if (withheld) prov = withoutVolume(prov);

@@ -4,24 +4,23 @@
 // cut could not be closed, see the lib's header), never a change to the inputs.
 // TASKS.csv #5358 — an open excavation surface MERGED with the ground into one new ground surface (lib/mergeGround.js).
 // TASKS.csv #5359 — TRIM a surface or solid at a distance in plan from the holes shown, or from a line (lib/trimByDistance.js).
-// TASKS.csv #4073 — on the shared StepDialog: 1 Tool (clip or combine, the one the data allows chosen), 2 Setup (the surface or the
-// other solid, pre-filled), 3 Result (the new surface's volume, closure and pieces as numbers). The explanations are in the Help card.
+// TASKS.csv #4073, #5779 — one screen on the shared StepDialog: the tool (the one the data allows chosen), its choices (pre-filled), then what was added, its
+// volume and pieces as chips; the window stays ready for the next tool. The explanations are in the Help card.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { t as tr } from "../lib/i18n.js";
+import { t as tr, fmtNum } from "../lib/i18n.js";
 import { clipSolidBySurface, solidBoolean, terrainPatchMesh, meanNormalZ, meshBounds } from "../lib/solidBoolean.js";
 import { isMeshClosed } from "../lib/meshQuery.js";
 import { resultClosure, surfaceClosure } from "../lib/solidChoices.js"; // TASKS.csv #5336
-import { smallSel } from "../lib/sidebarStyles.js";
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
-import { StepNumbers } from "./StepPane.jsx";
+import { Field, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
 import { fig, mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { volumeWithheld, inheritWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
-import { withoutVolume } from "../lib/solidCrossing.js";
+import { withoutVolume, savedSolid /* TASKS.csv #5889 */ } from "../lib/solidCrossing.js";
 import { typicalSpacing } from "../lib/trimByDistance.js"; // TASKS.csv #5359
 import { runSolidToolAsync } from "../lib/solidToolsClient.js"; // TASKS.csv #5358, #5359 — in a worker
 import NumberInput from "./NumberInput.jsx";
 
-const { note, label, warn } = stepDialogStyles;
+const { note, warn } = stepDialogStyles;
 const big = (v) => Math.round(v).toLocaleString();
 
 // the other solids of Combine, each saying what it is (#5336)
@@ -55,14 +54,13 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const [otherId, setOtherId] = useState(() => solid.withId || others.find((s) => surfaceClosure(s, meshOf) !== "open")?.id || "");
   const [op, setOp] = useState("intersection");
   const [busy, setBusy] = useState(null);
-  const [msg, setMsg] = useState(null); // why nothing was added (said under the Setup step)
+  const [msg, setMsg] = useState(null); // why nothing was added (said under the choices)
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null); // { name, volumeM3, closed, boundaryEdges, components, notes }
   const me = useMemo(() => meshOf(solid.id), [meshOf, solid.id]);
   const meClosed = useMemo(() => (me ? isMeshClosed(me.positions, me.indices) : null), [me]);
   const canCombine = !(meClosed && !meClosed.closed) && others.some((s) => surfaceClosure(s, meshOf) !== "open");
   const [tool, setTool] = useState(() => (hasTerrain || others.length ? "clip" : canCombine ? "combine" : sources.length ? "trim" : "clip")); // #4073 — pre-filled: what the data allows
-  const [step, setStep] = useState(0);
   const [fill, setFill] = useState(false);
   const [cutToo, setCutToo] = useState(false);
   const canMerge = !!(terrain?.bbox && groundAt && meClosed && !meClosed.closed); // an excavation is an open surface
@@ -79,15 +77,15 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const taken = new Set(surfaces.map((s) => s.name));
   const unique = (base) => { let name = base; for (let k = 2; taken.has(name); k++) name = `${base} (${k})`; return name; };
   // TASKS.csv #5720 — a solid made from one whose volume is withheld gets none either: not on its record, not in Result. from: the solids it is made of
-  const add = (from, spec) => {
-    const no = inheritWithheld(...from);
+  const add = (from, made) => {
+    const no = inheritWithheld(...from), spec = savedSolid(made);
     onAdd(no.volumeWithheld ? { ...spec, volumeM3: null, params: { ...withoutVolume(spec.params), ...no } } : spec);
     return no.volumeWithheld ? { withheld: true } : {};
   };
-  const finish = (r, name, notes, no) => { setDone({ name, volumeM3: r.volumeM3, ...no, closed: r.closed, boundaryEdges: r.boundaryEdges, components: r.components, notes: notes.filter(Boolean) }); setStep(2); };
+  const finish = (r, name, notes, no) => { setDone({ name, volumeM3: r.volumeM3, ...no, closed: r.closed, boundaryEdges: r.boundaryEdges, components: r.components, notes: notes.filter(Boolean) }); };
   const runClip = () => {
     if (!me || !cutterMesh) return;
-    setBusy("clip"); setMsg(null); setError(null);
+    setBusy("clip"); setMsg(null); setError(null); setDone(null);
     setTimeout(() => {
       try {
         const r = clipSolidBySurface(me, cutterMesh, { keep });
@@ -104,16 +102,17 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       finally { setBusy(null); }
     }, 30);
   };
+  const nothingLeft = () => tr("Nothing left.");
   const other = others.find((s) => s.id === otherId) || null;
   const runBoolean = () => {
     if (!me || !other) return;
     const om = meshOf(other.id); if (!om) return;
-    setBusy("bool"); setMsg(null); setError(null);
+    setBusy("bool"); setMsg(null); setError(null); setDone(null);
     setTimeout(() => {
       try {
         const r = solidBoolean(me, om, op);
         if (!r.ok) { setError(r.reason === "cutter-not-closed" ? tr("Both solids must be closed ({n} open edges). Try Solid blocks from surfaces.", { n: r.closure?.boundaryEdges ?? "?" }) : tr("The operation failed: {v}", { v: r.reason })); return; }
-        if (r.empty) { setMsg(tr("\"{a}\" and \"{b}\" share no volume.", { a: solid.name, b: other.name })); return; }
+        if (r.empty) { setMsg(op === "difference" ? nothingLeft() /* #5889 */ : tr("\"{a}\" and \"{b}\" share no volume.", { a: solid.name, b: other.name })); return; }
         const opText = { intersection: tr("∩"), union: tr("∪"), difference: tr("−") }[op];
         const name = unique(`${solid.name} ${opText} ${other.name}`);
         const no = add([solid, other], { name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "boolean_solid", closure: resultClosure(r.closed, solid, others.find((s) => s.id === otherId)), color: "#00897b", tag: "boolean",
@@ -130,7 +129,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const nothingCut = () => tr("Nothing cut.");
   const words = { near: tr("Near"), distance: tr("Distance in plan"), keep: tr("Keep"), within: tr("within"), beyond: tr("beyond") };
   const run = async (kind, spec, then) => {
-    setBusy(kind); setMsg(null); setError(null);
+    setBusy(kind); setMsg(null); setError(null); setDone(null);
     try {
       job.current = runSolidToolAsync({ kind, mesh: { positions: me.positions, indices: me.indices }, ...spec });
       const r = await job.current.promise;
@@ -155,22 +154,21 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         if (!u.empty) {
           const cutName = unique(tr("{s} below {c}", { s: unit.name, c: name }));
           add([unit], { name: cutName, positions: u.positions, indices: u.indices, volumeM3: u.volumeM3, type: "clipped_solid", closure: resultClosure(u.closed, unit), color: "#7c4dff", tag: "clipped", tip: cutName,
-            params: { tool: "cut by ground merge", source: unit.name, sourceId: unit.id, cutter: name, removedM3: Math.round(u.removedM3), volumeM3: Math.round(u.volumeM3), closed: u.closed } });
+            params: { tool: "cut by ground merge", source: unit.name, sourceId: unit.id, cutter: name, ...(u.removedM3 == null ? {} : { removedM3: Math.round(u.removedM3) }), volumeM3: Math.round(u.volumeM3), closed: u.closed } });
         }
-        return { label: unit.name, value: volumeWithheld(unit) ? tr("Withheld") : `−${fig(big(u.removedM3))} m³` };
+        return { label: unit.name, value: volumeWithheld(unit) || u.removedM3 == null /* #5889: worked out from an open cut */ ? tr("Withheld") : `−${fig(big(u.removedM3))} m³` };
       });
       // one short line: the gap at the rim, the share off the terrain, the ground kept near the pit only
       const line = [r.gapM >= 1 && tr("Gap {v}", { v: `${Math.round(r.gapM).toLocaleString()} ${mapUnit()}`.trim() + ` (${Math.round((100 * r.gapM) / r.rimM)}%)` }),
         r.offShare >= 0.005 && tr("Off terrain {v}%", { v: Math.round(100 * r.offShare) }), !r.whole && tr("Near pit only"), hide && tr("Old terrain hidden")].filter(Boolean).join(" · ");
       setDone({ name, volumeM3: null, closed: null, cutM3: r.cutM3, fillM3: fill ? r.fillM3 : null, removed, notes: [line].filter(Boolean) });
-      setStep(2);
     });
   };
   const runTrim = () => {
     if (!me || !near || !(distance > 0)) return;
     run("trim", { lines: near.lines(), distance, keep: within ? "within" : "beyond" }, (r) => {
       if (!r.ok) throw new Error(r.reason);
-      if (r.empty) { setMsg(tr("Nothing left.")); return; }
+      if (r.empty) { setMsg(nothingLeft()); return; }
       if (r.unchanged) { setMsg(nothingCut()); return; }
       const d = `${distance} ${mapUnit()}`.trim(), c = near.id === "holes" ? tr("holes") : near.name;
       const name = unique(`${solid.name} ${within ? words.within : words.beyond} ${d} · ${c}`);
@@ -178,17 +176,8 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       const no = add([solid], { name, positions: r.positions, indices: r.indices, volumeM3, type: "trimmed_surface", closure: r.solid ? resultClosure(r.closed, solid) : "open", color: "#7c4dff", tag: "trimmed", tip: name,
         params: { tool: "distance trim", source: solid.name, sourceId: solid.id, sourceType: solid.type /* #5498 */, near: near.id === "holes" ? `${near.holes} holes` : near.name, distance, keep: within ? "within" : "beyond", volumeM3: r.solid ? Math.round(r.volumeM3) : undefined, closed: r.solid ? r.closed : false } });
       setDone({ name, volumeM3, ...no, closed: r.solid ? r.closed : null, notes: [[near.holes && tr("{n} holes", { n: near.holes.toLocaleString() }), r.approximate && tr("Approximate edge")].filter(Boolean).join(" · ")].filter(Boolean) });
-      setStep(2);
     });
   };
-  const inp = { ...smallSel, width: "100%" };
-  const choice = (k, title, sub, disabled) => (
-    <button key={k} type="button" data-btn-own aria-pressed={tool === k} disabled={disabled} onClick={() => { setTool(k); setMsg(null); setError(null); }}
-      style={{ flex: "1 1 200px", textAlign: "start", padding: "10px 12px", borderRadius: 8, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.55 : 1, background: tool === k ? "var(--color-selected-bg)" : "var(--color-bg)",
-        border: `1px solid ${tool === k ? "var(--color-selected-border)" : "var(--color-border)"}`, color: "var(--color-text)", fontFamily: "inherit" }}>
-      <div style={{ fontWeight: 600 }}>{title}</div>{sub && <div style={note}>{sub}</div>}
-    </button>
-  );
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
@@ -200,74 +189,70 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       <div style={note}>{tr("The result is a new surface in Generated surfaces; the inputs are not changed. A grade-tonnage inside it (Block models › Grade-tonnage) needs it closed.")}</div>
     </details>
   );
-  const setupClip = (
-    <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={label}>{tr("Surface to clip by")}</div>
-      <select value={cutterId} onChange={(e) => { setCutterId(e.target.value); setMsg(null); }} style={inp} aria-label={tr("Surface to clip by")}>
-        {hasTerrain && <option value="terrain">{tr("the terrain")}</option>}
-        {others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        {!hasTerrain && !others.length && <option value="">{tr("— no other surface —")}</option>}
-      </select>
-      <div style={label}>{tr("Side to keep")}</div>
-      <select value={keep} onChange={(e) => { setKeep(e.target.value); setMsg(null); }} style={inp} aria-label={tr("Side to keep")}><option value="positive">{tr("keep {side}", { side: sideLabel("positive") })}</option><option value="negative">{tr("keep {side}", { side: sideLabel("negative") })}</option></select>
-      {cutterId === "terrain" && cutterMesh && <div style={note}>{tr("Terrain sampled on {n} points.", { n: cutterMesh.sampled.toLocaleString() })}</div>}
-    </div>
-  );
-  const setupCombine = (
-    <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={label}>{tr("Operation")}</div>
-      <select value={op} onChange={(e) => { setOp(e.target.value); setMsg(null); }} style={inp} aria-label={tr("Operation")}><option value="intersection">{tr("intersection (common volume)")}</option><option value="union">{tr("union")}</option><option value="difference">{tr("difference (this minus the other)")}</option></select>
-      <div style={label}>{tr("The other solid")}</div>
-      <select value={otherId} onChange={(e) => { setOtherId(e.target.value); setMsg(null); }} style={inp} aria-label={tr("The other solid")}>
-        {!others.length && <option value="">{tr("— no other surface —")}</option>}
-        <OtherSolidOptions solids={others} meshOf={meshOf} />
-      </select>
-    </div>
-  );
-  const setupTrim = (
-    <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={label}>{words.near}</div>
-      <select value={near?.id || ""} onChange={(e) => { setNearId(e.target.value); setMsg(null); }} style={inp} aria-label={words.near}>
-        {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
-      <div style={label}>{words.distance} ({mapUnit()})</div>
-      <NumberInput value={distance} min={0} onChange={(v) => { setDistance(v); setMsg(null); }} style={inp} aria-label={words.distance} />
-      <div style={label}>{words.keep}</div>
-      <select value={within ? "within" : "beyond"} onChange={(e) => { setWithin(e.target.value === "within"); setMsg(null); }} style={inp} aria-label={words.keep}><option value="within">{words.within}</option><option value="beyond">{words.beyond}</option></select>
-    </div>
-  );
-  const setupMerge = (
-    <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
-      <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={fill} onChange={(e) => { setFill(e.target.checked); setMsg(null); }} />{tr("Fill too")}</label>
-      {units.length > 0 && <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={cutToo} onChange={(e) => setCutToo(e.target.checked)} />{tr("Cut units")}</label>}
-    </div>
-  );
   const clip = tool === "clip", trim = tool === "trim", merge = tool === "merge";
+  const edit = (set) => (v) => { set(v); setMsg(null); setError(null); setDone(null); }; // another choice: what the last run said goes
+  const box = { boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" }, tick = { display: "flex", gap: 7, alignItems: "center" };
+  const setup = clip ? <>
+    <Field label={tr("Surface to clip by")}><select value={cutterId} onChange={(e) => edit(setCutterId)(e.target.value)} style={{ ...box, width: 260 }} aria-label={tr("Surface to clip by")}>
+      {hasTerrain && <option value="terrain">{tr("the terrain")}</option>}
+      {others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      {!hasTerrain && !others.length && <option value="">{tr("— no other surface —")}</option>}
+    </select></Field>
+    <Segmented label={tr("Side to keep")} value={keep} onChange={edit(setKeep)} options={["positive", "negative"].map((side) => [side, sideLabel(side)])} />
+  </> : trim ? <>
+    <Field label={words.near}><select value={near?.id || ""} onChange={(e) => edit(setNearId)(e.target.value)} style={{ ...box, width: 220 }} aria-label={words.near}>
+      {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+    </select></Field>
+    <Field label={`${words.distance} (${mapUnit()})`}><NumberInput value={distance} min={0} onChange={edit(setDistance)} style={{ ...box, width: 110 }} aria-label={words.distance} /></Field>
+    <Segmented label={words.keep} value={within ? "within" : "beyond"} onChange={edit((v) => setWithin(v === "within"))} options={[["within", words.within], ["beyond", words.beyond]]} />
+  </> : merge ? <>
+    <label style={tick}><input type="checkbox" checked={fill} onChange={(e) => edit(setFill)(e.target.checked)} />{tr("Fill too")}</label>
+    {units.length > 0 && <label style={tick}><input type="checkbox" checked={cutToo} onChange={(e) => edit(setCutToo)(e.target.checked)} />{tr("Cut units")}</label>}
+  </> : <>
+    <Segmented label={tr("Operation")} value={op} onChange={edit(setOp)} options={[["intersection", tr("Intersection"), tr("intersection (common volume)")], ["union", tr("Union")], ["difference", tr("Difference"), tr("difference (this minus the other)")]]} />
+    <Field label={tr("The other solid")}><select value={otherId} onChange={(e) => edit(setOtherId)(e.target.value)} style={{ ...box, width: 300, maxWidth: "80vw" }} aria-label={tr("The other solid")}>
+      {!others.length && <option value="">{tr("— no other surface —")}</option>}
+      <OtherSolidOptions solids={others} meshOf={meshOf} />
+    </select></Field>
+  </>;
+  const stat = (name, value, amber = false) => <span className="ge-stat" style={amber ? { background: "var(--color-warn-bg)", borderColor: "var(--color-warn-border)", color: "var(--color-warn-text)" } : undefined}>{name} <b><bdi>{value}</bdi></b></span>;
+  const m3 = (v) => `${fig(big(v))} m³`;
+  const result = done && (
+    <div data-solid-result="" role="status" style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 11, display: "flex", flexDirection: "column", gap: 9 }}>
+      <div style={{ fontWeight: 600 }}>{tr("Added \"{name}\".", { name: done.name })}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 7, fontSize: "var(--font-size-sm)" }}>
+        {done.cutM3 != null && stat(tr("Cut volume"), m3(done.cutM3))}{done.fillM3 != null && stat(tr("Fill volume"), m3(done.fillM3))}
+        {done.volumeM3 != null && <>
+          {stat(tr("Volume"), done.withheld || !done.closed /* Matt, 2026-12-27: an open result shows none, as its record has none (#5889) */ ? tr("Withheld") : m3(done.volumeM3))}
+          {done.closed ? stat(tr("Closed"), tr("yes")) : stat(tr("Open edges"), fmtNum(done.boundaryEdges), true)}
+        </>}
+        {done.components > 1 && stat(tr("Bodies"), fmtNum(done.components))}
+        {(done.removed || []).map((r, i) => <React.Fragment key={i}>{stat(r.label, r.value, r.level === "some")}</React.Fragment>)}
+      </div>
+      {done.notes.map((n) => <div key={n} style={warn}>{n}</div>)}
+    </div>
+  );
   const ready = merge ? !!me && canMerge : trim ? !!me && !!near && distance > 0 : clip ? !!me && !!cutterMesh : !!me && !!other && !(meClosed && !meClosed.closed);
-  const steps = [
-    { key: "tool", label: tr("Tool"), render: () => (
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {choice("clip", tr("Clip by a surface"), tr("Keep one side of a surface."), !hasTerrain && !others.length)}
-          {choice("combine", tr("Combine with another solid"), tr("Intersection, union or difference."), !canCombine)}
-          {choice("trim", tr("Trim by distance"), null, !sources.length)}
-          {canMerge && choice("merge", tr("Merge ground"), null)}
-        </div>
+  const stops = busy === "trim" || busy === "merge", working = busy === "bool" ? tr("Combining…") : tr("Cutting…");
+  // TASKS.csv #5779 (group 16, Matt's yes of 2026-12-27) — one screen
+  const render = () => (
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 11 }}>
+      <fieldset disabled={!!busy} style={{ border: "none", padding: 0, margin: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: 11 }}>
+        <Segmented label={tr("Tool")} value={tool} onChange={edit(setTool)} options={[
+          ["clip", tr("Clip"), tr("Keep one side of a surface."), !hasTerrain && !others.length], ["combine", tr("Combine"), tr("Intersection, union or difference."), !canCombine],
+          ["trim", tr("Trim"), tr("Trim by distance"), !sources.length], ...(canMerge ? [["merge", tr("Merge ground")]] : [])]} />
         {!me && <div style={warn}>{tr("This surface's mesh is not in the view.")}</div>}
         {meClosed && !meClosed.closed && <div style={warn}>{tr("\"{name}\" is open ({n} edges): clip only, volume unreliable.", { name: solid.name, n: meClosed.boundaryEdges })}</div>}
-      </div>
-    ), primary: { label: tr("Next: setup"), disabled: !me } },
-    { key: "setup", label: tr("Setup"), render: () => (merge ? setupMerge : trim ? setupTrim : clip ? setupClip : setupCombine), hint: msg || "",
-      secondary: busy === "trim" || busy === "merge" ? { label: tr("Cancel"), onClick: () => job.current?.cancel() } : undefined,
-      primary: { label: busy ? (busy === "bool" ? tr("Combining…") : tr("Cutting…")) : merge ? tr("Merge") : trim ? tr("Trim") : clip ? tr("Clip") : tr("Combine"), onClick: merge ? runMerge : trim ? runTrim : clip ? runClip : runBoolean, disabled: !ready || !!busy } },
-    { key: "result", label: tr("Result"), render: () => (done ? (
-      <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ fontWeight: 600 }}>{tr("Added \"{name}\".", { name: done.name })}</div>
-        <div style={{ maxWidth: 380 }}><StepNumbers rows={[done.cutM3 != null && { label: tr("Cut volume"), value: `${fig(big(done.cutM3))} m³` }, done.fillM3 != null && { label: tr("Fill volume"), value: `${fig(big(done.fillM3))} m³` }, done.volumeM3 != null && { label: tr("Volume"), value: done.withheld ? tr("Withheld") : `${fig(big(done.volumeM3))} m³` }, done.volumeM3 != null && { label: tr("Closed"), value: done.closed ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: done.boundaryEdges }), level: done.closed ? undefined : "some" }, done.components > 1 && { label: tr("Bodies"), value: String(done.components) }, ...(done.removed || [])]} /></div>
-        {done.notes.map((n) => <div key={n} style={warn}>{n}</div>)}
-      </div>
-    ) : <div style={note}>{tr("Nothing added yet.")}</div>), primary: { label: tr("Done"), onClick: onClose } },
-  ];
+        <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>{setup}</div>
+      </fieldset>
+      {clip && cutterId === "terrain" && cutterMesh && <div style={note}>{tr("Terrain sampled on {n} points.", { n: cutterMesh.sampled.toLocaleString() })}</div>}
+      {stops && <div role="status" style={note}>{working}</div>}
+      {msg && <div role="status" style={warn}>{msg}</div>}
+      {result}
+    </div>
+  );
+  const primary = stops ? { label: tr("Cancel"), onClick: () => job.current?.cancel() }
+    : { label: busy ? working : merge ? tr("Merge") : trim ? tr("Trim") : clip ? tr("Clip") : tr("Combine"), onClick: merge ? runMerge : trim ? runTrim : clip ? runClip : runBoolean, disabled: !ready || !!busy };
   const heading = tr("Solid tools: {name}", { name: solid.name }); // the dialog's name (a title= attribute would read as a tooltip to scripts/word-count.mjs)
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={step} onAt={(i) => { setStep(i); if (i < 2) setDone(null); }} help={help} error={error} width="min(640px, 96vw)" />;
+  return <StepDialog title={heading} onClose={onClose} steps={[{ key: "solid", label: heading, bodyStyle: { minHeight: 0 }, primary, render }]} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} help={help} error={error} width="min(760px, 95vw)" />;
 }

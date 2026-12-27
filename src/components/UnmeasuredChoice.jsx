@@ -25,7 +25,8 @@ export default function UnmeasuredChoice({ model, onUpdate }) {
   const clash = greyClash(model); // a grey in the model's own colours: the unmeasured ground could not be told from it
   return (
     <div style={{ marginTop: 7 }}>
-      <Segmented fill label={tr("Unmeasured ground")} value={model.unmeasured} onChange={(v) => onUpdate(model.id, { unmeasured: v, greyOff: undefined })}
+      {/* again: #5911 — Hidden, lit because these colours hold a grey (greyOff), is chosen by pressing it: it then stays when the colours change */}
+      <Segmented fill again={!!model.greyOff} label={tr("Unmeasured ground")} value={model.unmeasured} onChange={(v) => onUpdate(model.id, { unmeasured: v, greyOff: undefined })}
         options={[!clash && ["grey", tr("Grey")], ["hide", tr("Hidden")], ["colour", tr("In colour")]].filter(Boolean)} />
       {clash && <div style={{ ...small, color: "var(--color-text-muted)" }}>{model.greyOff ? tr("Hidden while the colours hold a grey.") : tr("No grey: these colours hold one.")}</div>}
       {model.unmeasured === "colour" && <div style={{ ...small, color: "var(--color-warn-text)" }}>{groundIncluded()}</div>}

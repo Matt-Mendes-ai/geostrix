@@ -10,7 +10,7 @@ import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
 import { useKeptState, useKeptPane, useKeptOutcome, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174, #5476
 import { Upload, Play, Download, Trash2, Sheet, MapPin, Save } from "./icons.js";
 import CardPane, { Chip } from "./CardPane.jsx"; // TASKS.csv #5779
-import { PanelFigures, PickBox, Squares, StepBox, UnitBox } from "./tileParts.jsx";
+import { PanelFigures, PickBox, RowPick, Squares, StepBox, UnitBox } from "./tileParts.jsx";
 import { Segmented } from "./toolParts.jsx";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
@@ -88,6 +88,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const [mesh3d, setMesh3d] = useState(null); // TASKS.csv #3883 (#3812) — the files of a 3D UBC mesh chosen here, for 'Import as a block model'
   const [job, setJob] = useState(null);
   const [more, setMore] = useKeptPane(keptScope, "dcip.more", {}), moreOpen = more.open ?? !file; // #5779 — the 3D and merge tools: open or not, and which
+  const showLine = () => setMore((m) => ({ ...m, open: undefined })); // TASKS.csv #5912 — a line taken: its cards, not the tools opened by hand before it
   const [last, setLast] = useKeptPane(keptScope, "dcip.last", null); // { result, geom, name, restored? } — #5476: written where the run began
   const [pick, setPick] = useKeptState(keptScope, "dcip.pick", "");
   const [part, setPart] = useState(() => (file ? null : "import")), [leftOpen, setLeftOpen] = useState(false); // #5779 — the open form of the Line card; the left-out readings' list
@@ -234,7 +235,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       // TASKS.csv #2026 (review #2013, Woodjam) — one line file was read into the pane but not kept, while several files at once were: the
       // same rule now (kept unplaced, as the multi-file import keeps a line it cannot place); a line already in the project is left as it is
       const stem = f.name.replace(/\.(csv|txt|dat|ipg|ipd|ip|avg|gdd)$/i, ""), keptName = p?.readings.length ? lineNameFor(dcipLines, stem, p) : stem; // #5323
-      setFile(p?.readings.length ? { ...opened, lineAs: keptName } : opened); // #5323 — Keep and Invert save the line this file was kept as
+      showLine(); setFile(p?.readings.length ? { ...opened, lineAs: keptName } : opened); // #5323 — Keep and Invert save the line this file was kept as
       const newlyKept = !!(p?.readings.length && !(dcipLines || []).some((l) => l.name === keptName));
       if (p) setLast((l) => (l?.name === keptName && !l.imported && !sameReadings(l.obs, p) ? null : l)); // #4973 — not the old result beside new readings
       const placedNow = placedPts ? placementOf(placedPts) : null; // #4065 — a line placed by its electrodes or its name is kept placed, and its message does not say to place it
@@ -374,7 +375,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     f.lineAs = e.name; // #5323 — the line keeps its saved name
     if (e.currentUnit) f.currentUnit = e.currentUnit; // #5499
     setPart(null);
-    setFile(e.poleSide ? { ...f, plot: { poleSide: e.poleSide } } : f); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
+    showLine(); setFile(e.poleSide ? { ...f, plot: { poleSide: e.poleSide } } : f); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
     setLeftOutOf(e.leftOut?.length ? { revision: dcipRevision(parseDcipRows(f.rows, m)), at: e.leftOut } : null); // #5598
     const sl = e.section?.line;
     const sg = sl ? lineGeometry([sl.x0, sl.y0].map(Number), [sl.x1, sl.y1].map(Number), Number(sl.scale) || 1) : null;
@@ -524,7 +525,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
 
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
   const row = { display: "flex", alignItems: "center", gap: 6 };
-  const lbl = { width: 104, flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
+  const lbl = { width: 104, minWidth: "min-content", flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
   const inp = { ...numInput, width: 78, flex: "0 1 78px", minWidth: 0 }; // #602 — shrinks in a narrow sidebar
   const text = (v) => (v == null ? "" : String(v));
 
@@ -562,19 +563,19 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           {FIELDS.map(([k, label0]) => { const label = k === "ip" && ipKindOfColumn(mapping.ip) === "phase" ? "IP phase (mrad, optional)" : label0; return ( // #4059
             <div key={k} style={row}>
               <span style={lbl}>{tr(label)}</span>
-              <select value={mapping[k] || ""} onChange={(e) => setMapping((m) => ({ ...m, [k]: e.target.value || undefined }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr(label)}>
+              <RowPick value={mapping[k] || ""} onChange={(e) => setMapping((m) => ({ ...m, [k]: e.target.value || undefined }))} aria-label={tr(label)}>
                 <option value="">{k === "b" || k === "n" ? tr("(none — pole)") : k === "ip" ? tr("(none)") : tr("(choose)")}</option>
                 {file.headers.map((h) => <option key={h} value={h}>{h}</option>)}
-              </select>
+              </RowPick>
             </div>
           ); })}
           {file.plot && ( // TASKS.csv #4082 — a plot-point table: where was the current pole?
             <div style={row}>
               <span style={lbl}>{tr("Pole at the")}</span>
-              <select value={file.plot.poleSide} onChange={(e) => changePoleSide(e.target.value)} data-pole-side="" style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Pole at the")}>
+              <RowPick value={file.plot.poleSide} onChange={(e) => changePoleSide(e.target.value)} data-pole-side="" aria-label={tr("Pole at the")}>
                 <option value="low">{tr("lower-coordinate end")}</option>
                 <option value="high">{tr("higher-coordinate end")}</option>
-              </select>
+              </RowPick>
             </div>
           )}
           {parsed?.err && (
@@ -582,11 +583,11 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
             // chargeability or of the voltage between stacks), so GeoStrix does not guess: it is used only once chosen
             <div style={row} title={tr("Adds to your percent the larger of this floor and the file's error. Check the receiver's manual for this column.")}>
               <span style={lbl}>{tr("{err} column is", { err: mapping.err })}</span>
-              <select value={opts.errKind || ""} onChange={(e) => setOpts((o) => ({ ...o, errKind: e.target.value || undefined }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("What the error column measures")}>
+              <RowPick value={opts.errKind || ""} onChange={(e) => setOpts((o) => ({ ...o, errKind: e.target.value || undefined }))} aria-label={tr("What the error column measures")}>
                 <option value="">{tr("(choose — not used until you do)")}</option>
                 <option value="rhoPct">{tr("the resistivity error, in % of the reading")}</option>
                 {parsed.ip && <option value="ipMvV">{phase ? tr("IP phase error (mrad)") : tr("the chargeability error, in mV/V")}</option>}
-              </select>
+              </RowPick>
             </div>
           )}
   </>);
@@ -596,10 +597,10 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           {stationFile && (
             <div style={row}>
               <span style={lbl}>{tr("Which line?")}</span>
-              <select value="" onChange={(e) => e.target.value && applyStations(stationFile, e.target.value)} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Station file line")}>
+              <RowPick value="" onChange={(e) => e.target.value && applyStations(stationFile, e.target.value)} aria-label={tr("Station file line")}>
                 <option value="">{tr("{n} lines in {name}…", { n: Object.keys(stationFile.lines).length, name: stationFile.name })}</option>
                 {Object.entries(stationFile.lines).map(([k, v]) => <option key={k} value={k}>{tr("{v} — {v2} stations", { v: k || tr("(no line name)"), v2: v.length })}</option>)}
-              </select>
+              </RowPick>
             </div>
           )}
           {line.stations && (
@@ -676,19 +677,19 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const fineChanged = changedOf([["Positions are", line.positions || "horizontal", "horizontal"], ["Chaining scale", String(line.scale || ""), ""], ["Apparent resistivity computed for", opts.geomFactor || "flat", "flat"], ["Hide cells below support", sectionCut(last?.result, opts), oldCut ? 0.02 : SEEN], ["Depth of investigation", !!opts.doi, false], ["3D voxels", `${opts.voxObserved !== false}|${!!opts.voxExtrapolated}`, "true|false"]]); // #5214
   const fineTune = file ? (<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip" changes={fineChanged} note={tr("positions, support, DOI check")}>
           <div style={row} title={tr("Distances chained along a slope exceed the horizontal (cos 30° = 0.87); they are converted with the stations or terrain.")}><span style={lbl}>{tr("Positions are")}</span>
-            <select value={line.positions || "horizontal"} onChange={(e) => setLine((l) => ({ ...l, positions: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Electrode position convention")}>
+            <RowPick value={line.positions || "horizontal"} onChange={(e) => setLine((l) => ({ ...l, positions: e.target.value }))} aria-label={tr("Electrode position convention")}>
               <option value="horizontal">{tr("horizontal distances")}</option>
               <option value="slope">{tr("chained along the ground (slope)")}</option>
-            </select>
+            </RowPick>
           </div>
           <div style={row} title={tr("Ground metres per file metre, from a station fit; blank = 1. Moves the 3D section only, not the inversion.")}><span style={lbl}>{tr("Chaining scale")}</span><NumberInput allowEmpty step={0.001} value={line.scale} placeholder="1" disabled={line.positions === "slope"} onChange={(v) => setLine((l) => ({ ...l, scale: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Chaining scale")} />{line.positions === "slope" && <span style={small}>{tr("not used — slope positions are converted")}</span>}</div>
           {/* TASKS.csv #580 — which geometric factor the file's apparent resistivities were computed with */}
           <div style={row} title={tr("Usually for flat ground; GeoStrix converts its draped model the same way. The second is only for a topography-corrected file.")}>
             <span style={lbl}>{tr("Apparent resistivity computed for")}</span>
-            <select value={opts.geomFactor || "flat"} onChange={(e) => setOpts((o) => ({ ...o, geomFactor: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Geometric factor the apparent resistivities were computed with")}>
+            <RowPick value={opts.geomFactor || "flat"} onChange={(e) => setOpts((o) => ({ ...o, geomFactor: e.target.value }))} aria-label={tr("Geometric factor the apparent resistivities were computed with")}>
               <option value="flat">{tr("flat ground, nominal spacings (usual)")}</option>
               <option value="draped">{tr("the electrodes on the topography")}</option>
-            </select>
+            </RowPick>
           </div>
           <div style={row} title={`${oldCut ? tr("An older support measure (share of the best-seen cell); invert again for the new one.") : tr("0.5 = support at the depth the deepest readings sense.")} ${tr("In each column, cells below the deepest that reaches this: hatched, hidden in 3D.")}`}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty step={oldCut ? 0.005 : 0.05} min={0} max={1} value={opts[cutKey]} onChange={(v) => setOpts((o) => ({ ...o, [cutKey]: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
           {/* TASKS.csv #772 — the standard depth-of-investigation check */}

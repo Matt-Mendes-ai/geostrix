@@ -832,6 +832,8 @@ select.tl-in { font-weight: 600; cursor: pointer; }
 .cp > .tl-card { gap: 7px; padding-block: 8px; }
 .cp .tl-box { min-height: 32px; }
 .cp .tl-field { gap: 3px; }
+.cp .tl-box--step { gap: 1px; } /* room for 1245 m, typed or suggested, with Larger text */
+.cp .tl-box--step > button { width: 22px; }
 .cp .tl-two:has(select) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--font-size-base) * 7.4)), 1fr)); } /* two lists beside each other only where their words fit */
 .cp > .tl-card:has(> .cp-head[aria-expanded="false"]), .cp > .cp-fold:not([open]) { gap: 0; padding-block: 6px; }
 .cp > details:not(.tl-card) { margin-bottom: 0 !important; }
@@ -853,8 +855,8 @@ select.tl-in { font-weight: 600; cursor: pointer; }
 button.cp-chip { cursor: pointer; }
 .cp-chip b { color: var(--color-text); }
 .cp-chip--warn { border-color: var(--color-warn-border); background: var(--color-warn-bg); color: var(--color-warn-text); }
-.cp-err { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3.5em) minmax(0, 6.5em); gap: 5px; align-items: center; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
-.cp-err .tl-box { gap: 3px; padding: 0 6px; }
+.cp-err { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, calc(var(--font-size-base) * 2 + 24px)) minmax(0, calc(var(--font-size-base) * 4.8 + 14px)); gap: 5px; align-items: center; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.cp-err .tl-box { gap: 2px; padding: 0 5px; } /* wide enough for 12.5 % and 0.05 ohm·m at every text size */
 .cp-err .tl-box i { font-size: var(--font-size-xs); }
 .cp .cp-err .tl-box input::placeholder { font-size: var(--font-size-sm); }
 .cp-three { display: grid; grid-template-columns: 0.92fr 0.95fr 1.1fr; gap: 5px; }
@@ -866,6 +868,14 @@ button.cp-chip { cursor: pointer; }
 .cp-wide > :first-child { flex: 1.25 1 calc(var(--font-size-base) * 8); min-width: 0; }
 .cp-wide > :last-child { flex: 1 1 calc(var(--font-size-base) * 6.2); min-width: 0; }
 .cp .tl-box > input[type="date"] { min-width: 0; font-size: var(--font-size-sm); }
+.cp .tl-box:has(> input[type="date"]) { padding: 0 2px 0 5px; } /* the whole date beside its calendar; in a narrower panel the boxes go one under another */
+.cp .tl-two:has(input[type="date"]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--font-size-base) * 6.9)), 1fr)); }
+.cp input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; padding: 0; }
+.cp .gs-btn > svg { flex-shrink: 0; } /* a name on two lines does not squeeze its picture */
+/* a list beside its name shows its whole choice, on as many lines as it takes; it goes below the name only when its longest word does not fit there */
+div[style]:has(> .cp-pick) { flex-wrap: wrap; }
+.cp-pick { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: min-content; max-width: 100%; box-sizing: border-box; padding: 3px 6px; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-bg); color: var(--color-text); }
+.cp-pick > span { flex: 1; min-width: 0; white-space: normal; overflow-wrap: break-word; font-size: var(--font-size-sm); font-weight: 400; line-height: 1.3; }
 .cp-go { display: flex; gap: 6px; }
 .cp-go > .gs-btn { flex: 1; min-width: 0; }
 .cp-go > details > summary { height: 100%; box-sizing: border-box; display: grid; place-items: center; min-width: 42px; font-weight: 700; }
@@ -874,6 +884,7 @@ button.cp-chip { cursor: pointer; }
 .cp-inline > .tl-field > .tl-box { flex: 1; min-width: 0; }
 .cp-tick { display: flex; align-items: flex-start; gap: 7px; font-size: var(--font-size-sm); line-height: 1.35; cursor: pointer; }
 .cp-tick > input { flex-shrink: 0; margin: 1px 0 0; }
+@container (max-width: 18em) { .cp-err { grid-template-columns: 1fr 1fr; } .cp-err > span { grid-column: 1 / -1; } } /* em: with Larger text the name goes above its two boxes, which used to cover its end */
 @container (max-width: 240px) { .cp-err { grid-template-columns: 1fr 1fr; } .cp-err > span { grid-column: 1 / -1; } .cp-three { grid-template-columns: 1fr 1fr; } }
 .cp-list { display: flex; flex-direction: column; gap: 5px; max-height: 168px; overflow-y: auto; }
 .cp-list > label > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -884,7 +895,7 @@ button.cp-chip { cursor: pointer; }
 .ge-main:has(> .ge-geo-results .cp-main) { background: var(--color-bg-subtle); }
 .cp-main { display: flex; flex-direction: column; gap: 9px; font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-text-secondary); }
 .cp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.cp-bar > b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--font-size-lg); color: var(--color-text); }
+.cp-bar > b { flex: 1 0 auto; max-width: 100%; overflow-wrap: anywhere; font-size: var(--font-size-lg); color: var(--color-text); }
 .cp-bar > i { flex: 1; }
 .cp-side { display: flex; flex-wrap: wrap; gap: 12px 16px; }
 .cp-side > :first-child { flex: 3 1 480px; min-width: 0; }

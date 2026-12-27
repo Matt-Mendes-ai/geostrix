@@ -27,13 +27,13 @@ test("#5779 the short lines: their figures, and none when nothing is wrong", () 
     shown: { interpolatedShare: 0.33, beyondShare: 0.15 }, lowSupport: true, beyondKnown: true, floorKept: [{ kind: "flagged", sharePct: 46, symbol: "Au" }, { sharePct: 60, symbol: "Ag", floor: 0.25 }], noMetalFor: ["Ag"],
     modelUse: { f: 12 }, untyped: [["A", 5]], pooled: { holes: 62, types: [["RC", 32], ["DD", 30]] },
   });
-  assert.deepEqual(all, ["67 % of the volume is not interpolated", "Partly closed at the search radius: the volume depends on it.", "The 4.76 g/t cap removes 31.0 % of the metal", "The mean is 12 % above the nearest-neighbour model's", "Half of the metal is in 9 of 800 composites",
+  assert.deepEqual(all, ["67 % of the volume is not interpolated", "Partly closed at its search or reach limit: volume depends on it.", "The 4.76 g/t cap removes 31.0 % of the metal", "The mean is 12 % above the nearest-neighbour model's", "Half of the metal is in 9 of 800 composites",
     "46 % of the Au results are below detection", "60 % of the Ag results are at 0.25", "No contained metal for Ag", "15 % of the metal is beyond the samples", "12 block(s) with no density", "No density typed for 1 code(s)", "No domain: 62 holes pooled (RC 32, DD 30)"]);
   assert.deepEqual(say({ topCut: { kind: "uncapped" }, params: { estimateCheck: { departPct: -20 } }, pooled: { holes: 3, domain: "Vein" } }), ["No top cut", "The mean is 20 % below the nearest-neighbour model's", "Domain Vein: 3 holes pooled"]);
   assert.deepEqual(say({ params: { estimateCheck: { departPct: 9.9 } }, beyondKnown: true, shown: { beyondShare: 0.1, interpolatedShare: 1 } }), [], "at the limits of the full sentences");
 });
 
 test("#5779 its new messages are in every language", () => {
-  const keys = [...readSrc("src/lib/gradeCautions.js").matchAll(/"([^"\n]*\{[^"\n]*|No top cut)"/g)].map((x) => x[1]);
+  const keys = [...readSrc("src/lib/gradeCautions.js").matchAll(/"([A-Z{][^"\n]* [^"\n]*)"/g)].map((x) => x[1]); // #5904 — every sentence, not only those with a figure
   assert.ok(keys.length >= 13); assert.deepEqual(localeMissing([...keys, "In full", "Only interpolated blocks", "Tonnes ({unit})", "Volume ({unit})", "keep the density", "limits from the set", "density per code"]), []);
 });

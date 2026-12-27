@@ -178,9 +178,10 @@ export function medianRelErrorPct(parsed, idx) {
 // inside a cell of the second (air / no-data cells left out), the rank correlation of the values (of their logs when `log`), the
 // medians, and where each model's top 2 % sits. b's cells may be any rectilinear or octree set: found through a hash grid.
 // -> { n, rank | null, medianA, medianB, topA {x, y, z}, topB {x, y, z}, offsetM {plan, vertical} | null } | null (fewer than 30 shared cells)
+// TASKS.csv #5907 — a block marked not measured (a 3D inversion made here, #5863) holds an extrapolation: it takes no part, in either model
 export function compareBlockModels(aCells, bCells, { log = false, minSupport = null } = {}) {
-  const A = (aCells || []).filter((c) => Number.isFinite(c.value) && (minSupport == null || !(c.support < minSupport)));
-  const B = (bCells || []).filter((c) => Number.isFinite(c.value));
+  const A = (aCells || []).filter((c) => Number.isFinite(c.value) && !c.unmeasured && (minSupport == null || !(c.support < minSupport)));
+  const B = (bCells || []).filter((c) => Number.isFinite(c.value) && !c.unmeasured);
   if (A.length < 30 || B.length < 30) return null;
   const sizes = B.map((c) => Math.max(c.dx, c.dy)).sort((p, q) => p - q);
   const bin = Math.max(1, sizes[sizes.length >> 1]);

@@ -18,6 +18,7 @@ function near(mesh, box) {
 }
 
 // units: [{ id, positions, indices }]; ground: the merged ground; dug: the excavation's plan box; groundAt, step: the old terrain
+// removedM3 is null when one of the two cuts it comes from is open (TASKS.csv #5889)
 // -> [{ id, removedM3, positions, indices, volumeM3, closed } | { id, removedM3, empty: true } | { id, failed: reason }], only the units it takes from
 export function cutUnits(units, ground, dug, groundAt, step) {
   const out = [];
@@ -32,8 +33,8 @@ export function cutUnits(units, ground, dug, groundAt, step) {
     if (before.empty) continue;
     const after = clipSolidBySurface(unit, patch, { keep: belowOf(patch) });
     if (!after.ok) { out.push({ id: unit.id, failed: after.reason }); continue; }
-    const removedM3 = before.volumeM3 - (after.empty ? 0 : after.volumeM3);
-    if (!(removedM3 > Math.max(1, before.volumeM3 * 1e-4))) continue;
+    const taken = before.volumeM3 - (after.empty ? 0 : after.volumeM3), removedM3 = before.closed && (after.empty || after.closed) ? taken : null;
+    if (!(taken > Math.max(1, before.volumeM3 * 1e-4))) continue;
     out.push(after.empty ? { id: unit.id, removedM3, empty: true } : { id: unit.id, removedM3, positions: after.positions, indices: after.indices, volumeM3: after.volumeM3, closed: after.closed });
   }
   return out;

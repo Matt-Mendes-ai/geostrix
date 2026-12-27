@@ -19,7 +19,7 @@ import { useFarOffStations } from "./InversionFarOff.jsx"; // TASKS.csv #5600
 import { openAnomaly } from "../lib/inversionOpen.js"; // TASKS.csv #5601
 import { ChevronDown, ChevronRight, Square, Compass, Play, Grid3x3, Box, Layers, Eye } from "./icons.js";
 import CardPane, { Chip, TabBody } from "./CardPane.jsx"; // TASKS.csv #5779 — the inversion as cards (steps: #4070 part 2)
-import { PanelFigures, PickBox, Squares, StepBox, UnitBox, splitUnit } from "./tileParts.jsx";
+import { PanelFigures, PickBox, RowPick, Squares, StepBox, UnitBox, splitUnit } from "./tileParts.jsx";
 import { Segmented } from "./toolParts.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
@@ -384,7 +384,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
 
   const computeIgrf = async () => {
     if (!rows.length) return;
-    if (crsUnset) { setIgrfMsg({ ok: false, text: tr("IGRF needs the survey's real location: set the project CRS in the status bar first.") }); return; } // #2238
+    if (crsUnset) { setIgrfMsg({ ok: false, text: tr("IGRF needs the survey's real location: set the project CRS in the status bar.") }); return; } // #2238
     const d = decimalYear(field.date);
     const range = igrfYearRange(); // #2563 — refused here, with the date as typed
     if (Number.isFinite(d) && (d < range.first || d > range.last)) { setIgrfMsg({ ok: false, text: tr("IGRF-14 covers {first} to {last}; {date} is outside it.", { first: range.first, last: range.last, date: field.date }) }); return; }
@@ -561,7 +561,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // ---------- rendering ----------
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
   const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
-  const lbl = { width: 104, flexShrink: 0 };
+  const lbl = { width: 104, minWidth: "min-content", flexShrink: 0 };
   const inp = { ...numInput, width: 78, flex: "none" };
   const text = (v) => (v == null ? "" : String(v));
   const prog = job?.status?.progress || {};
@@ -658,6 +658,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   </>);
 
   // ---- Earth's field ----
+  // the record keeps its English words (it goes into the model's metadata); the card says them in the user's language (TASKS.csv #5779)
+  const igrfSaid = /^IGRF-14 for (\S+) at (.+) \(survey centre\)$/.exec(field.source || "");
+  const sourceShown = igrfSaid ? tr("IGRF-14 for {date} at {place} (survey centre)", { date: igrfSaid[1], place: `\u2066${igrfSaid[2]}\u2069` /* left to right in Arabic */ }) : field.source === "entered by user" ? tr("entered") : field.source;
   const fieldCard = (<>
     <div className="tl-two">
       <label className="tl-field"><span>{tr("Survey date")}</span><div className="tl-box" dir="ltr"><input type="date" aria-label={tr("Survey date")} value={field.date} onChange={(e) => { const date = e.target.value; setIgrfMsg(null); setField((p) => ({ ...p, date, ...(String(p.source || "").startsWith("IGRF") && !String(p.source).startsWith(`IGRF-14 for ${date} `) ? { source: "" } : {}) })); /* #2563 — an IGRF source for another date is dropped */ }} /></div></label>
@@ -665,8 +668,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     </div>
     <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={computeIgrf} disabled={!field.date || !rows.length || crsUnset} title={tr("IGRF-14 at the survey date and centre. Your survey report's values take precedence.")}>
       <Compass size={14} />{" "}{tr("Compute from IGRF-14 for the survey date")}</button>
-    {crsUnset && <div className="cp-warn">{tr("IGRF needs the survey's real location: set the project CRS in the status bar first.")}</div>}{/* #2238 */}
-    {field.source && <div className="cp-note">{tr("Source: {source}", { source: field.source })}</div>}
+    {crsUnset && <div className="cp-warn">{tr("IGRF needs the survey's real location: set the project CRS in the status bar.")}</div>}{/* #2238 */}
+    {field.source && <div className="cp-note">{tr("Source: {source}", { source: sourceShown })}</div>}
     {igrfMsg && <div role={igrfMsg.ok ? "status" : "alert"} className="cp-note" style={{ color: igrfMsg.ok ? undefined : "var(--color-danger-fg)" }}>{igrfMsg.text}</div>}{/* #2563 */}
   </>);
   const fieldSum = <bdi dir="ltr">{[field.date, field.strength && `${Number(field.strength).toLocaleString()} nT`, field.inclination && `${field.inclination}°`, field.declination && `${field.declination}°`].filter(Boolean).join(" · ")}</bdi>;
@@ -725,7 +728,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     // TASKS.csv #4136 — a <label>: its visible text names the input (they had no accessible name, and were typed into by position)
     <label key={k} className="tl-field" data-plate-field={k} title={name}><span>{splitUnit(label)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: text(v) }))} />{splitUnit(label)[1] && <i>{splitUnit(label)[1]}</i>}</div></label>);
   const gridForm = (<>{/* TASKS.csv #1710 — the planned grid the forward models can run on instead of a survey */}
-    <label className="cp-tick"><input type="checkbox" checked={!!planned.on} onChange={(e) => { const on = e.target.checked; setPlanned((p) => ({ ...p, on })); setPlan(null); }} /><span>{tr("Use a planned station grid instead of a survey")}</span></label>
+    <label className="cp-tick"><input type="checkbox" checked={!!planned.on} onChange={(e) => { const on = e.target.checked; setPlanned((p) => ({ ...p, on })); setPlan(null); setSub("grid"); /* #5913 — its stations open the other three, and Body took over while the extent was typed */ }} /><span>{tr("Use a planned station grid instead of a survey")}</span></label>
     <div className="cp-note">{tr("The body or geology model is forward-modelled at these stations, {h} m above the ground{v}. Blank extent: the collars' box, padded.", { h: planned.height, v: terrain ? tr(" (the terrain)") : tr(" (the collars' mean elevation; load a terrain for real ground)") })}</div>
     <div className="tl-two">
       {[["xmin", tr("E from")], ["xmax", tr("E to")], ["ymin", tr("N from")], ["ymax", tr("N to")]].map(([k, l]) => <UnitBox key={k} label={l} value={planned[k]} placeholder={plannedExtent ? String(plannedExtent[k]) : ""} onChange={(v) => setPlanned((p) => ({ ...p, [k]: text(v) }))} />)}
@@ -787,10 +790,10 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
                 <div style={row} title={tr("Uniform: all at core size. Octree: fine near the surface only, 4-6× less memory; exports a cell list and OcTree files.")}>
                   <span style={lbl}>{tr("Mesh")}</span>
-                  <select value={mesh.type} onChange={(e) => setMesh((p) => ({ ...p, type: e.target.value }))} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Inversion mesh")}>
+                  <RowPick value={mesh.type} onChange={(e) => setMesh((p) => ({ ...p, type: e.target.value }))} aria-label={tr("Inversion mesh")}>
                     <option value="tensor">{tr("Uniform (tensor)")}</option>
                     <option value="octree">{tr("Adaptive (octree) — less memory")}</option>
-                  </select>
+                  </RowPick>
                 </div>
                 {/* TASKS.csv #324 follow-up — the octree's shape; the plan shows the resulting cells and memory */}
                 {mesh.type === "octree" && (
@@ -804,49 +807,49 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 )}
                 <div style={row} title={tr("Removes the arbitrary base level of levelled TMI and Bouguer gravity, else fitted with false edge material. Stored with the model.")}>
                   <span style={lbl}>{tr("Remove base level")}</span>
-                  <select value={baseLevel} onChange={(e) => setBaseLevel(e.target.value)} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Base level removed before inverting")}>
+                  <RowPick value={baseLevel} onChange={(e) => setBaseLevel(e.target.value)} aria-label={tr("Base level removed before inverting")}>
                     <option value="mean">{tr("Mean of the data")}</option>
                     <option value="plane">{tr("Best-fit plane (regional tilt)")}</option>
                     <option value="none">{tr("None (data already levelled)")}</option>
                     {method === "mag" && <option value="igrf">{tr("Subtract the IGRF field (computed above), then the mean")}</option>}{/* #1591 */}
-                  </select>
+                  </RowPick>
                 </div>
                 {/* TASKS.csv #770 — induced only, or a vector inversion when remanence is possible */}
                 {method === "mag" && (
                   <div style={row} title={tr("Induced: susceptibility, fast. Remanence possible: magnetization amplitude and direction, for pyrrhotite- or magnetite-bearing rock; about 3× the memory, 5-30× the time.")}>
                     <span style={lbl}>{tr("Magnetization")}</span>
-                    <select value={magModel} onChange={(e) => setMagModel(e.target.value)} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Magnetization")}>
+                    <RowPick value={magModel} onChange={(e) => setMagModel(e.target.value)} aria-label={tr("Magnetization")}>
                       <option value="scalar">{tr("Induced (susceptibility)")}</option>
                       <option value="vector">{tr("Remanence possible (vector, slower)")}</option>
-                    </select>
+                    </RowPick>
                   </div>
                 )}
                 {/* TASKS.csv #769 — smooth (L2) or compact (sparse norms) */}
                 {!(method === "mag" && magModel === "vector") && <div style={row} title={tr("Smooth: bodies blurred, too deep, too weak. Compact: tighter, nearer the true depth, may overshoot, slower. Both fit equally: trust what they agree on.")}>
                   <span style={lbl}>{tr("Model style")}</span>
-                  <select value={regStyle} onChange={(e) => setRegStyle(e.target.value)} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Model style")}>
+                  <RowPick value={regStyle} onChange={(e) => setRegStyle(e.target.value)} aria-label={tr("Model style")}>
                     <option value="smooth">{tr("Smooth (L2)")}</option>
                     <option value="compact">{tr("Compact (sparse norms, slower)")}</option>
-                  </select>
+                  </RowPick>
                 </div>}
                 {/* TASKS.csv #323 — drillhole logs as constraints */}
                 <label style={{ ...row, cursor: "pointer" }} title={tr("Holds each cell a drillhole crosses close to its log. The other cells are inverted as before.")}>
                   <input type="checkbox" checked={dh.on} onChange={(e) => setDh((p) => ({ ...p, on: e.target.checked }))} />{tr("Constrain with drillhole {v} logs ({dhRows} rows)", { v: method === "grav" ? tr("specific gravity") : tr("susceptibility"), dhRows: dhRows.length.toLocaleString() })}</label>
                 {dh.on && dhSources.length > 0 && ( /* TASKS.csv #2950 — which log: the built-in layer or a custom log layer */
                   <div style={row}><span style={lbl}>{tr("Log")}</span>
-                    <select value={dhSource?.key || ""} onChange={(e) => setDh((p) => ({ ...p, [`source_${method}`]: e.target.value }))} style={{ ...inp, width: "auto", maxWidth: 220 }} aria-label={tr("Log that constrains the inversion")}>
+                    <RowPick value={dhSource?.key || ""} onChange={(e) => setDh((p) => ({ ...p, [`source_${method}`]: e.target.value }))} aria-label={tr("Log that constrains the inversion")}>
                       {!dhSource && <option value="">{tr("Choose…")}</option>}
                       {dhSources.map((s) => <option key={s.key} value={s.key}>{s.builtIn ? tr(s.label) : s.label} ({s.n.toLocaleString()})</option>)}
-                    </select>
+                    </RowPick>
                   </div>
                 )}
                 {dh.on && <>
                   {method === "mag" && (
                     <div style={row}><span style={lbl}>{tr("Log units")}</span>
-                      <select value={dh.units} onChange={(e) => setDh((p) => ({ ...p, units: e.target.value }))} style={{ ...inp, width: "auto" }} aria-label={tr("Susceptibility log units")}>
+                      <RowPick value={dh.units} onChange={(e) => setDh((p) => ({ ...p, units: e.target.value }))} aria-label={tr("Susceptibility log units")}>
                         <option value="">{tr("Choose…")}</option>
                         {Object.entries(SUSC_UNITS).map(([k, u]) => <option key={k} value={k}>{u.label}</option>)}
-                      </select>
+                      </RowPick>
                     </div>
                   )}
                   {method === "mag" && suscSaid && <div style={{ ...small, marginTop: 2 }}>{tr("The log's own rows say {said} ({field}): {unit}.", { said: suscSaid.said, field: suscSaid.field, unit: SUSC_UNITS[suscSaid.unit].label })}</div>}{/* #2668 */}

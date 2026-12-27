@@ -1,4 +1,4 @@
-// TASKS.csv #5779 (group 18) — Layout's side panel: which of its three tabs is open, and a placeholder written into a text. Pure: no DOM, no React, no text.
+// TASKS.csv #5779 (group 18) — Layout's side panel: which of its three tabs is open, and a placeholder written into a text. No React, no text.
 export const PANEL_TABS = ["element", "page", "templates"];
 
 // what: 'select' (one element or several, by a click, or just added) | 'empty' (a click on the empty page) | 'gone' (nothing is selected any more: removed, another page)
@@ -11,6 +11,10 @@ export function nextTab(tab, what) {
   if (what === "templates") return "templates";
   return tab;
 }
+
+// TASKS.csv #5900 — a press on the sheet changes the selection before the panel's box loses the cursor, so the number typed in it was written to the element pressed (or, on the empty page, lost).
+// The box is left first, while its own element is still the selected one
+export function leaveBox(panel, active = document.activeElement) { if (active && panel?.contains(active)) active.blur(); }
 
 // ← → among the tabs, the other way round on a right-to-left page; null for any other key
 export function tabBeside(tab, key, rtl = false) {

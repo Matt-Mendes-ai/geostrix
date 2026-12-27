@@ -33,7 +33,7 @@ test("#4089 DC / IP true 3D: lines, cell, depth, current positions and Estimate 
   for (const k of ["mixedIp &&", "ipLeftOut &&"]) assert.ok(!fold.includes(k), `${k}: a caution stays seen`);
   assert.match(src, /action=\{runAction\(\{ plan, estimate, run, running \}\)\}/);
   const parts = read("src/components/Dcip3dParts.jsx");
-  for (const k of ['tr("Estimate")', 'tr("Estimate again")', 'tr("Invert in 3D")', "planReasons(plan)", "cancelInversionJob()"]) assert.ok(parts.includes(k), k);
+  for (const k of ['tr("Estimate")', 'tr("Estimate again")', 'tr("Invert in 3D")', "planReasons(plan, { fewer: plan.fewer })", "cancelInversionJob()"]) assert.ok(parts.includes(k), k);
   assert.ok(read("src/components/DcipMoreTools.jsx").includes('tr("Inverts every reading of the chosen lines, cross lines included'), "the intro in the square's tooltip");
 });
 
