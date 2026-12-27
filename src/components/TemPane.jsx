@@ -11,6 +11,7 @@ import { idwGridToRasterInput, snappedGridExtent, uniqueName } from "../lib/idw.
 import { reprojectXY, crsName } from "../lib/reproject.js";
 import { acrossLabel, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5352
 import { metresToMap } from "../lib/temGridTie.js"; // TASKS.csv #5352
+import { xyOntoGrid } from "../lib/gridImport.js"; // TASKS.csv #5304 — a local mine grid: through its tie
 import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { smallSel } from "../lib/sidebarStyles.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spread (#371)
@@ -159,13 +160,15 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       if (!crs) return; // #5436 taken down
       const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
-      if (d.epsg && target && Number(d.epsg) !== Number(target)) {
+      const onto = await xyOntoGrid(project, d.x, d.y, d.epsg); // #5304
+      if (onto) onto.xy.forEach(([x, y], i) => { d.x[i] = x; d.y[i] = y; });
+      else if (d.epsg && target && Number(d.epsg) !== Number(target)) {
         for (let i = 0; i < d.n; i++) { const q = reprojectXY(d.x[i], d.y[i], d.epsg, target); d.x[i] = q ? q.x : NaN; d.y[i] = q ? q.y : NaN; }
       }
       metresToMap(d, mapUnitMetres(project)); // #5352 — a Crone file's metres, in a project in feet
       const g = 0, t = d.gateTimes(d.groups[g]);
       const L = linesOf(d);
-      const posNote = d.epsg ? (target && Number(d.epsg) !== Number(target) ? tr("Positions reprojected from EPSG:{a} to the project's {crs}.", { a: d.epsg, crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "") : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: d.xCol, y: d.yCol });
+      const posNote = onto ? onto.note.trim() /* #5304 */ : d.epsg ? (target && Number(d.epsg) !== Number(target) ? tr("Positions reprojected from EPSG:{a} to the project's {crs}.", { a: d.epsg, crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "") : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: d.xCol, y: d.yCol });
       save({ data: d, g, timesText: t ? t.join(" ") : "", line: L[0]?.key, sel: null, posNote });
       const more = [ // #5779 — the stations, lines, channels and gate times stand on the File card
         t ? "" : tr("No gate times in the file: type them below (ms, one per gate)."),

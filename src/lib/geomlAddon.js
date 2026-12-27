@@ -2,8 +2,9 @@
 // status through the desktop bridge (electron/addons.js), then jobs over the add-on's local API (127.0.0.1:8766) with the
 // per-launch token. Without the desktop app (browser preview) a developer can run the add-on by hand on 8766 with no
 // token, and this talks to it directly.
-import { sidecarProof } from "./desktop.js"; // TASKS.csv #667 — the same HMAC check as the engine
+import { sidecarProof, cancelledError, isCancelledError } from "./desktop.js"; // TASKS.csv #667 — the same HMAC check as the engine
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { errorNotice, infoNotice } from "./notices.js";
 const d = typeof window !== "undefined" ? window.desktop : null;
 const ID = "geoml";
 const DEFAULT_PORT = 8766;
@@ -146,10 +147,13 @@ export const cancelJob = (id) => call(`/v1/jobs/${encodeURIComponent(id)}/cancel
 // after a lost connection (the add-on was restarted) says what happened instead of a bare 404; and a 409 from a
 // model already running carries that job's id (err.busyJobId) so the panel can offer to cancel it.
 export const MAX_MISSES = 5;
+// TASKS.csv #5866 — what a cancelled run says, null for any other error. Told by a mark on the error, never by its words (they are in the interface
+// language): isCancelledError, it stopped; mayRun, the add-on did not answer the cancel, so the model may still be running, which is said.
+export const cancelNotice = (e) => (e?.mayRun ? errorNotice(`${tr("Cancelled.")} ${e.message}`) : isCancelledError(e) ? infoNotice(e.message) : null);
 export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 } = {}) {
   // TASKS.csv #5066 — the signal is checked before the start, after every awaited call and before returning: checked only at the top of each
   // poll, a Cancel during the last status call or the result download still returned the result, and a cancelled signal started a job
-  if (signal?.aborted) throw new Error("Cancelled.");
+  if (signal?.aborted) throw cancelledError();
   let job;
   try { job = await startJob(kind, params); }
   catch (e) {
@@ -161,7 +165,7 @@ export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 }
   const stop = () => cancelJob(job.id).then((r) => r?.cancelled !== false, () => null);
   const giveUp = async (err) => { await stop(); throw err; };
   let misses = 0, lastErr = null;
-  const cancelled = async () => new Error((await stop()) === null ? tr("Model may still be running.") : "Cancelled.");
+  const cancelled = async () => ((await stop()) === null ? Object.assign(new Error(tr("Model may still be running.")), { mayRun: true }) : cancelledError());
   for (;;) {
     if (signal?.aborted) throw await cancelled();
     await new Promise((r) => setTimeout(r, pollMs));
@@ -183,10 +187,10 @@ export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 }
     onProgress?.(s);
     if (s.state === "done") {
       const r = await jobResult(job.id); ranSinceRelease = true; // #4055: a model to say was dropped if the add-on is freed
-      if (signal?.aborted) throw new Error("Cancelled."); // #5066 — the model had ended: nothing to stop, nothing to publish
+      if (signal?.aborted) throw cancelledError(); // #5066 — the model had ended: nothing to stop, nothing to publish
       return r;
     }
     if (s.state === "error" || s.state === "failed") throw new Error(s.error || tr("The model failed."));
-    if (s.state === "cancelled") throw new Error("Cancelled.");
+    if (s.state === "cancelled") throw cancelledError();
   }
 }

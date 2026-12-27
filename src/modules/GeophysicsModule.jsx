@@ -150,6 +150,7 @@ import UnmeasuredChoice from "../components/UnmeasuredChoice.jsx"; // TASKS.csv 
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import { guessQualityColumn, filterSignalQuality, despikeAlongLines } from "../lib/surveyClean.js"; // TASKS.csv #1583 // TASKS.csv #786
 import { mineGridOf, mineSourceOf, isMineSource, mineRowsToProject } from "../lib/mineGrid.js"; // TASKS.csv #2586; the mine-grid Source CRS: #2684
+import { gridPlacer, rowsOntoGrid } from "../lib/gridImport.js"; // TASKS.csv #5304
 import { tieOf, fileToLocal, localToWorld } from "../lib/localGridTie.js"; // TASKS.csv #2587 — a tied local grid's way in; localToWorld: #2648
 import { tieTerrainToLocal } from "../lib/terrainTie.js"; // TASKS.csv #2648
 import { fetchAreaChoices, optionForBox, clipTerrainToOutline, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
@@ -180,7 +181,7 @@ import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2263
 import { undergroundCollars } from "../lib/collarGround.js"; // TASKS.csv #3551
 import { undergroundCollarsText } from "../lib/collarLevelsText.js"; // TASKS.csv #3551
 import { collarBenches, pickBenchGround, surfaceMisfit, BENCH_DZ_M, BENCH_R_M } from "../lib/collarBenches.js"; // TASKS.csv #2589
-import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
+import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { pointsAlongOneLine, surveyLabel } from "../lib/rasterMethod.js"; // TASKS.csv #2557; surveyLabel: #2559
 import { collarTerrainOffsets, collarTerrainSide } from "../lib/dataQC.js"; // TASKS.csv #3807
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
@@ -708,7 +709,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // TASKS.csv #4160 — a project whose CRS was never chosen takes the file's (#615), else keeps its coordinates: never the placeholder
         let toEpsg = projectTargetEpsg(project);
         if (!mineSrc && !toEpsg && srcEpsg && project?.crsSet === false) {
-          const a = unsetProjectCrs(srcEpsg, placeIn(srcEpsg, good), file?.name);
+          const g = await rowsOntoGrid(project, good, srcEpsg), a = g ? null : unsetProjectCrs(srcEpsg, placeIn(srcEpsg, good), file?.name); // g: #5304 — a local grid stays
+          if (g) { good = g.rows; reprojectNote += g.note; }
           if (a) { setEpsg(a); toEpsg = a; reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); }
         }
         if (mineSrc) { const m = mineRowsToProject(good, project); good = m.rows; reprojectNote = m.note; }
@@ -768,7 +770,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     try {
       const worldFile = side.world ? parseWorldFile(await side.world.text(), side.world.name) : null;
       const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
-      const { raster, msg } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
+      const { raster, msg } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
       if (!(await landed(job))) { setRasterError(null); return; } // TASKS.csv #3963 — into the project it started in (its message went with it)
       const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: file.name, stations: layers?.geophys_pts /* #2868 */ }); // #1856; #1505
       addRaster({ ...raster, elevation: drape.z });
@@ -800,7 +802,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const cc = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y));
       const cropTo = demCrop && cc.length ? (() => { const xs = cc.map((c) => c.x), ys = cc.map((c) => c.y); const b = Math.max(1000, Number(demCropBuffer) || 2000); return [arrMin(xs) - b, arrMin(ys) - b, arrMax(xs) + b, arrMax(ys) + b]; })() : null;
       const tie = tieOf(project); // TASKS.csv #2648 — a tied local grid: the DEM comes into the grid through the tie
-      const parsed = await parseDEMFiles(files, tie ? null : projectTargetEpsg(project) /* #4160 — not into the placeholder */, demSourceEpsg.trim() || null, { cropTo, gridMax: terrainDetail, tie, mineSource: mineSourceOf(project) /* #2684 */, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: files[0]?.name || "the DEM", live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), askUnit: askElevationUnit, askMerge: askMergeHeights }); // override: #419; chooser: #607; live: #3963
+      const parsed = await parseDEMFiles(files, tie ? null : projectTargetEpsg(project) /* #4160 — not into the placeholder */, demSourceEpsg.trim() || null, { cropTo, gridMax: terrainDetail, tie, mineSource: mineSourceOf(project) /* #2684 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: files[0]?.name || "the DEM", live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), askUnit: askElevationUnit, askMerge: askMergeHeights }); // override: #419; chooser: #607; live: #3963
       if (!parsed) return; // #5400 — the feet / metres question was dismissed
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       const [xmin, ymin, xmax, ymax] = parsed.bbox;
@@ -995,7 +997,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const inDegrees = all.length && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90);
       // TASKS.csv #4160 — a project whose CRS was never chosen takes the metric CRS of the points' place, not the placeholder
       let ptsTo = projectTargetEpsg(project);
-      if (!ptsTo && inDegrees && project?.crsSet === false) { ptsTo = unsetProjectCrs(4326, medianLonLat(all)); if (ptsTo) setEpsg(ptsTo); }
+      const g = inDegrees ? await gridPlacer(project, 4326) : null; // #5304 — a local grid: through its tie, never the CRS of the place
+      if (g?.place) { const mv = (p) => ({ ...(g.place(p.x, p.y) || { x: NaN, y: NaN }), z: p.z }), ok = (p) => Number.isFinite(p.x); points = points.map(mv).filter(ok); lines = lines.map((l) => l.map(mv).filter(ok)); }
+      if (g) unitNote = `${unitNote || ""}${g.note(points.length)}`.trim();
+      if (!g && !ptsTo && inDegrees && project?.crsSet === false) { ptsTo = unsetProjectCrs(4326, medianLonLat(all)); if (ptsTo) setEpsg(ptsTo); }
       if (ptsTo && Number(ptsTo) !== 4326 && inDegrees) {
         const mv = (p) => { const q = reprojectXY(p.x, p.y, 4326, Number(ptsTo)); return q ? { x: q.x, y: q.y, z: p.z } : { x: NaN, y: NaN, z: p.z }; };
         points = points.map(mv); lines = lines.map((l) => l.map(mv)); reprojected = Number(ptsTo); // the EPSG, for the message (#4160)
@@ -1052,7 +1057,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         return;
       }
       let epsg = projectTargetEpsg(project); // #4160 — not the placeholder
-      if (info.crs.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); epsg = adopted; } }
+      if (info.crs.epsg && !onLocalGrid(project) /* #5304 — placed through the tie by lidarCrsPlan */) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); epsg = adopted; } }
       setLidarPending({ file, info, epsg });
     } catch (err) {
       setTerrainError({ info: false, ...readFailure([{ file: file, error: err }]) }); // #5214
@@ -1090,7 +1095,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const job = beginJob(label); // TASKS.csv #3953
     try {
       const L = await import("../lib/lidarImport.js");
-      const plan = await L.lidarCrsPlan(info, epsg);
+      const grid = await gridPlacer(project, info.crs.epsg), plan = await L.lidarCrsPlan(info, epsg, grid?.place); // grid: #5304
       if (plan.problem) throw new Error(plan.problem === "file" ? tr("Its coordinate system (EPSG:{code}) is not one GeoStrix can convert, so the points cannot be placed in this project's EPSG:{p}.", { code: plan.fileEpsg, p: epsg }) : tr("The project's coordinate system (EPSG:{code}) is not one GeoStrix can convert to.", { code: epsg }));
       const toRead = L.pointsToRead(info), cell = L.lidarCellSize(h, terrainDetail, toRead);
       const keepEvery = wantCloud ? Math.max(1, Math.floor(toRead / (4 * target))) : 1;
@@ -1106,7 +1111,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const top = Object.entries(res.classCounts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, k]) => `${tr(CLASS_NAMES[c] || "Class {c}", { c })} ${k.toLocaleString()}`).join(", ");
       if (top) msg.push(tr("Classes: {list}.", { list: top }));
       if (res.noise || res.withheld) msg.push(tr("{noise} noise and {withheld} withheld point(s) left out.", { noise: res.noise.toLocaleString(), withheld: res.withheld.toLocaleString() }));
-      if (plan.reproject) msg.push(tr("Reprojected from EPSG:{a} to the project's EPSG:{b}.", { a: plan.fileEpsg, b: epsg }));
+      if (grid) msg.push(grid.note(res.seen).trim()); // #5304
+      else if (plan.reproject) msg.push(tr("Reprojected from EPSG:{a} to the project's EPSG:{b}.", { a: plan.fileEpsg, b: epsg }));
       if (plan.noCrs) msg.push(tr("The file names no coordinate system: its coordinates were taken as the project's (EPSG:{code}).", { code: epsg }));
       if (Math.abs(plan.zFactor - 1) > 1e-9) msg.push(tr("Heights multiplied by {f}: the file gives them in another unit than the project's.", { f: +plan.zFactor.toFixed(7) }));
       if (wantTerrain) {
@@ -1924,6 +1930,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     let dcFiles = 0, dcUsed = 0, dcLeft = 0; const noBase = []; // #1585
     const ownColumns = []; // #3319 — files read on their own value column
     let mineNote = ""; // #2684
+    const onGrid = { n: 0, out: 0 }; // #5304
     const here = startBatch(); // #5487 — as importFile
     setXyzPending(null);
     for (let i = 0; i < files.length; i++) {
@@ -1972,7 +1979,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           if (pl.epsg) mineSrc = false; // the GPS file's own CRS places them
         }
         if (mineSrc) { const m = mineRowsToProject(mapped, project); mapped = m.rows; mineNote = m.note.trim(); }
-        if (srcEpsg && !asked) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: placeIn(srcEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
+        const g = await rowsOntoGrid(project, mapped, srcEpsg, onGrid); if (g) { mapped = g.rows; mineNote = g.note.trim(); } // #5304
+        if (srcEpsg && !asked && !g) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: placeIn(srcEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
         if (srcEpsg && target && Number(srcEpsg) !== Number(target)) mapped = mapped.map((r) => { const p = reprojectXY(r.x, r.y, srcEpsg, target); return p ? { ...r, x: p.x, y: p.y } : r; });
         kept += mapped.length;
         collected.push(mapped);
@@ -2101,7 +2109,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const statedEpsg = placed?.epsg || (mineSrc ? null : geophysSourceEpsg) || (mineSrc ? null : xyzPending.headerEpsg) || (pickerDegrees ? 4326 : null) || null; // headerEpsg: #1329 — a GEM file says, a Source CRS set by hand still wins; degrees: #2832
     // TASKS.csv #2833 — the stations' place for a CRS in degrees (the metric CRS there is offered, never the degrees themselves), and nothing asked
     // once the project's CRS was chosen (it was replaced by EPSG:4269 on OK)
-    const adopted = statedEpsg ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: statedEpsg, fileName, at: placeIn(statedEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false /* #4160 */ }) : null;
+    const g = await rowsOntoGrid(project, mapped, statedEpsg); if (g) { mapped = g.rows; reprojectNote += g.note; } // #5304 — a local grid stays
+    const adopted = statedEpsg && !g ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: statedEpsg, fileName, at: placeIn(statedEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false /* #4160 */ }) : null;
     if (adopted === undefined) return; // #5436 taken down
     if (gone()) return; // #5487 — never into another project
     if (adopted) { setEpsg(adopted); reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: adopted }); }

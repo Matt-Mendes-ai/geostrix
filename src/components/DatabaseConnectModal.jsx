@@ -214,7 +214,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
             <div style={{ marginTop: 12 }}>
               <div style={label}>{tr("Tables & views ({tables})", { tables: tables.length })}</div>
               <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.45 }}>{tr("Click a table to import all of it (a table over {n} rows asks first). Use the query box below for your own SQL.", { n: ROW_WARN_THRESHOLD.toLocaleString() })}</div>
-              {pullError && <div style={{ color: "var(--color-danger-fg)", fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{pullError}</div>}
+              {pullError && <div style={{ color: pullError.level === "info" ? "var(--color-text-secondary)" : "var(--color-danger-fg)", fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{pullError.text ?? pullError}</div>}
               <TablePullConfirm pending={pending} onFirst={() => fetchTable(pending.t, pending.total, ROW_WARN_THRESHOLD)} onAll={() => fetchTable(pending.t, pending.total, null)} onCancel={() => setPending(null)} />
               {/* TASKS.csv #177 — a DBeaver-managed company database is exactly the case where the
                   useful thing to pull from is a pre-built VIEW (pre-joined/pre-cleaned), not a raw

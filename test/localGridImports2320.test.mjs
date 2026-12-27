@@ -26,8 +26,8 @@ test("the map-layer importers, the outcrop structures and the surface samples pa
   assert.match(sm, /\} else if \(project\?\.crsSet === false && project\?\.localGrid\) \{/); // no tie: kept
   assert.match(readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8"), /tie: tieOf\(live\.project\) \/\* #2320 \*\//);
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /const doReproject = !localNoTie && fromEpsg && toEpsg && fromEpsg !== toEpsg;/);
-  assert.match(g, /const p = gridTie \? fileToLocal\(gridTie, x, y, fromEpsg\) : reprojectXY\(x, y, fromEpsg, toEpsg\);/);
+  assert.match(g, /const doReproject = onto \? !!onto\.place : fromEpsg && toEpsg && fromEpsg !== toEpsg;/); // #5304
+  assert.match(g, /const p = onto \? onto\.place\(x, y\) : reprojectXY\(x, y, fromEpsg, toEpsg\);/);
 });
 
 test("the import review measures a table's distance from the project through the tie (found live: 808 km off)", () => {

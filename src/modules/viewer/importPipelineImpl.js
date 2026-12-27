@@ -27,6 +27,7 @@ import { azimuthToGridOffset, wrap360, loadIgrf, detectAzimuthRef, importHasAzim
 import { orientFromAlphaBeta, reorientAlphaBetaPicks } from "../../lib/coreOrientation.js";
 import { fitSimilarity, parseControlPoints, transformImportRows } from "../../lib/localGrid.js";
 import { importUnitPlan, readUnitRow, hasFeet, feetNames, convertedNote, askLine, unitRowNote } from "../../lib/headerUnits.js"; // TASKS.csv #5400
+import { throughTieNote, untiedNote } from "../../lib/gridImport.js"; // TASKS.csv #5304
 import { tieOf, fileToLocal, fileBearingToLocal } from "../../lib/localGridTie.js"; // TASKS.csv #2288; fileBearingToLocal: #4691
 import { localGridAzimuthOffset } from "../../lib/localGridNorth.js"; // TASKS.csv #2491
 import { untiedNorthOf, trueToUntiedGrid } from "../../lib/localGridDatum.js"; // TASKS.csv #2661
@@ -807,8 +808,8 @@ export function makeImportPipeline(ctx, h) {
           if (Number.isFinite(r.azimuth) && (!azimuthRef || azimuthRef === "grid")) r.azimuth = fileBearingToLocal(gridTie, x0, y0, fromEpsg, r.azimuth); // #4691: and the convergence to the tie's CRS
         });
         reprojectNote = gridTie
-          ? " " + tr("On import: {moved} row(s) brought into the local grid through its tie to EPSG:{tie}{v}.", { moved, tie: gridTie.epsg, v: failed ? tr("; {failed} could not be placed and kept their numbers", { failed }) : "" })
-          : " " + tr("Tie the mine grid to a CRS (Maps > Project CRS) to convert such files: this one declares a CRS, so its {kept} row(s) kept their numbers.", { kept });
+          ? throughTieNote(moved, gridTie.epsg, failed)
+          : untiedNote(kept);
       } else if (liveProject?.epsg && (perRowEpsgCol || (srcEpsg && Number(srcEpsg) !== Number(liveProject.epsg)))) {
         // TASKS.csv #4096 — never INTO the placeholder of a project whose CRS is not set (#2287): such rows keep their numbers (said below)
         const toEpsg = projectTargetEpsg(liveProject);

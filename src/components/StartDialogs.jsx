@@ -17,11 +17,12 @@ import { startOptedOut, setStartOptOut, shouldCloseStart } from "../lib/startFlo
 import { groundSplit, terrainSummary, crsWords, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
 import { crsName } from "../lib/reproject.js";
 import { projectEpsgChooser } from "../lib/adoptCrs.js";
-import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
+import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
 import { fetchAreaBox } from "../lib/dataExtent.js";
 import { tieOf } from "../lib/localGridTie.js";
 import { panel } from "../lib/modalStyles.js";
 import { t as tr } from "../lib/i18n.js";
+import { isCancelledError } from "../lib/desktop.js"; // TASKS.csv #5866
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3887 — the First steps guide
@@ -129,7 +130,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
     try {
       const { parseDEMFiles } = await import("../lib/raster.js");
       const tie = tieOf(project);
-      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, askUnit: askElevationUnit /* #5400 */, askMerge: askMergeHeights /* #5515 */, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
+      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, askUnit: askElevationUnit /* #5400 */, askMerge: askMergeHeights /* #5515 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
       if (!parsed) return; // #5400 — the feet / metres question was dismissed
       if (terrain && !await askConfirm(tr("Replace the current terrain (\"{name}\") with \"{name2}\"? Only one terrain surface is supported at a time.", { name: terrain.name, name2: parsed.name }))) { setBusy(false); return; }
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in; after the awaited question (#3957) (the finally clears the busy state)
@@ -198,6 +199,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
     } catch (e) {
       if (job.gone) return; // #3963 — its project closed mid-download: the banner says it
       if (typeof navigator !== "undefined" && navigator.onLine === false) offline();
+      else if (isCancelledError(e)) setStripDone({ text: tr("Terrain fetch cancelled.") }); // TASKS.csv #5866
       else setStripDone({ text: tr("The ground did not download ({error}). Using the collar heights; add a terrain later.", { error: String(e?.message || e) }), warn: true });
     } finally { setBusy(false); bar.end(); job.end(); } // job: TASKS.csv #3953; bar: #3976
   };
