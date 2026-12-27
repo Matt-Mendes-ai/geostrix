@@ -1,3 +1,4 @@
+import { pushAll } from "../arrayStats.js"; // TASKS.csv #5888 — one cell can hold every sample
 // TASKS.csv #3580 (a) (Main's go-ahead after Matt's Macpass report) — a grade shell's grid was one box round every sample: Macpass drills
 // clusters up to ~25 km apart, so the box was 533 x 356 x 26 nodes at 47.5 m with 0.12 % of them within the search of a sample, and the
 // block budget (which counts every node: marching cubes needs them) forced 47.5 m cells. The grid is now one box per drilled cluster:
@@ -23,7 +24,7 @@ export function drilledBoxes(points, { bounds, padM, linkM, maxShare = 0.5 }) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let l = -1; l <= 1; l++) { const o = key(a + i, b + j, c + l); if (parent.has(o)) { const r1 = find(o), r2 = find(k); if (r1 !== r2) parent.set(r1, r2); } }
   }
   const groups = new Map();
-  for (const [k, idx] of cell) { const r = find(k); (groups.get(r) || groups.set(r, []).get(r)).push(...idx); }
+  for (const [k, idx] of cell) { const r = find(k); pushAll(groups.get(r) || groups.set(r, []).get(r), idx); }
   if (groups.size < 2) return all();
   const pad = Math.max(0, Number(padM) || 0);
   const boxOf = (idx) => {
@@ -109,7 +110,7 @@ function linkGroups(points, idx, L) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let l = -1; l <= 1; l++) { const o = key(a + i, b + j, c + l); if (parent.has(o)) { const r1 = find(o), r2 = find(k); if (r1 !== r2) parent.set(r1, r2); } }
   }
   const groups = new Map();
-  for (const [k, list] of cell) { const r = find(k); (groups.get(r) || groups.set(r, []).get(r)).push(...list); }
+  for (const [k, list] of cell) { const r = find(k); pushAll(groups.get(r) || groups.set(r, []).get(r), list); }
   return [...groups.values()];
 }
 

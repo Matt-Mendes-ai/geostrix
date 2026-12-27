@@ -30,7 +30,7 @@ import { uniqueLayerName } from "../lib/interpretation.js"; // TASKS.csv #2573
 import { defaultDiscSize, discSizeMax } from "../lib/outcropDiscSize.js"; // TASKS.csv #2412
 import { SYMBOLS, FAMILIES, familyFor, projectSymbolChoices, symbolSvg, typeKey } from "../lib/structureSymbols.js"; // TASKS.csv #3066
 
-import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371
+import { arrMin, arrMax, pushAll } from "../lib/arrayStats.js"; // TASKS.csv #371
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { featureCountText } from "../lib/featureCount.js"; // TASKS.csv #1116
 import MapImportReview from "./MapImportReview.jsx"; // TASKS.csv #1325
@@ -597,7 +597,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         if (north.ref === "grid" && Number.isFinite(r.dipDir)) { const d = r.dipDir; r.dipDir = turnAt(x0, y0, d); if (firstTurn == null) firstTurn = bearingTurn(d, mineBearingToProject(ms.mg, dst, x0, y0, d)); if (Number.isFinite(r.strike)) r.strike = turnAt(x0, y0, r.strike); }
         return true;
         });
-        out.rows = cv.rows; unconverted.push(...cv.failed);
+        out.rows = cv.rows; pushAll(unconverted, cv.failed);
       }
       mineTurned = !!(T && north.ref === "grid");
       crsNote = mineSourceSentence(ms, dst) + (T && north.ref === "grid" && firstTurn ? " " + tr("Dip directions were turned from the mine grid's north to the project grid's ({deg}°).", { deg: firstTurn.toFixed(2) }) : "");
@@ -610,7 +610,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         if (north.ref === "grid" && Number.isFinite(r.dipDir)) { r.dipDir = fileBearingToLocal(gridTie, x0, y0, src, r.dipDir); if (Number.isFinite(r.strike)) r.strike = fileBearingToLocal(gridTie, x0, y0, src, r.strike); } // #4691: and the convergence to the tie's CRS
         return true;
       });
-      out.rows = cv.rows; unconverted.push(...cv.failed);
+      out.rows = cv.rows; pushAll(unconverted, cv.failed);
       crsNote = " " + tr("{n} brought into the local grid through its tie to EPSG:{tie}.", { n, tie: gridTie.epsg });
     } else if (project?.crsSet === false && project?.localGrid) {
       // a local grid with no tie: the numbers are kept (never 'reprojected' into the placeholder CRS)
@@ -634,7 +634,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         r.x = t.x; r.y = t.y;
         return true;
       });
-      out.rows = cv.rows; unconverted.push(...cv.failed);
+      out.rows = cv.rows; pushAll(unconverted, cv.failed);
       crsNote = tr(" Reprojected EPSG:{src} → EPSG:{dst}{v}.", { src, dst, v: gridNorth ? tr("; dip directions turned to the project grid (up to {maxTurn}°)", { maxTurn: maxTurn.toFixed(2) }) : "" });
     }
     if (!out.rows.length) { setStructMsg(noRows); return; } // #5004 — every conversion failed
