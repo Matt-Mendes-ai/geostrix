@@ -165,7 +165,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
 
   // TASKS.csv #3988 — the block count and its note beside the Build button; #5231 — typed settings the last model was not built with: said until Build runs
   const over = nCells > 2_000_000, blockM = cell ? (cellZ && cellZ !== cell ? `${cell} × ${cell} × ${cellZ} m` : `${cell} m`) : null;
-  const countNote = pending ? tr("Not applied yet: press Build.") : over ? tr("{n} blocks: over the 2,000,000 limit — use a larger block size.", { n: nCells.toLocaleString() }) : nCells > LIGHT_BLOCKS ? tr("{n} blocks: slow and memory-hungry to add as a block model or unit volumes. A larger block size keeps it light.", { n: nCells.toLocaleString() }) /* #891 */ : null;
+  const countNote = pending ? tr("Not applied yet: press Build.") : over ? tr("{n} blocks: over the 2,000,000 limit — use a larger block size.", { n: nCells.toLocaleString() }) : nCells > LIGHT_BLOCKS ? tr("{n} blocks: slow, and heavy on memory. Try a larger block size.", { n: nCells.toLocaleString() }) /* #891 */ : null;
   const shown = result && (!last || result.block === last.block) ? result : null; // another model has been run since: its figures are not these
   const name = (it) => `${runLabels.get(it.id) ?? it.name}${it.older ? tr(" (an older run)") : ""}`;
   return (

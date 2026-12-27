@@ -573,7 +573,7 @@ export function createModellingRuns(ctx, mcRef) {
         const info = await problemReportInfo().catch(() => null), ramGB = info?.memoryGB?.total > 0 ? info.memoryGB.total : null;
         if (gb > GEMPY_RAM_SHARE * (ramGB || GEMPY_ASSUMED_RAM_GB)) {
           setImplicitBusy(false);
-          setNotices((p) => [...p, errorNotice(tr("Not run: needs about {g} GB of memory, more than this computer can give ({ram} GB in all{assumed}). Use fewer units, a smaller Model area, Litho groups or the Layer-cake method (Flat-lying).", { g: Math.round(gb), ram: Math.round(ramGB || GEMPY_ASSUMED_RAM_GB), assumed: ramGB ? "" : tr(" (assumed: the computer's memory could not be read)") }))]);
+          setNotices((p) => [...p, errorNotice(tr("Not run: needs about {g} GB of memory; this computer has {ram} GB{assumed}. Use fewer units, a smaller Model area or the Layer-cake method (Flat-lying).", { g: Math.round(gb), ram: Math.round(ramGB || GEMPY_ASSUMED_RAM_GB), assumed: ramGB ? "" : tr(" (assumed: the computer's memory could not be read)") }))]);
           return;
         }
         const words = { g: gb < 10 ? gb.toFixed(1) : Math.round(gb), warn: "", m: mins.toLocaleString(), how, x: x < 10 ? x.toFixed(1) : Math.round(x), p: solid.reduce((t, q) => t + q.points.length, 0).toLocaleString(), o: new Set(solid.flatMap((q) => q.orientations.map((r) => `${r.x},${r.y},${r.z},${r.dip},${r.azimuth}`))).size.toLocaleString(), s: solid.length, b: workOpts.blockCells.toLocaleString() };
@@ -773,7 +773,7 @@ export function createModellingRuns(ctx, mcRef) {
         const why = [cover.byCut.ground ? tr("{n} where the part of it above the ground was cut away", { n: cover.byCut.ground }) : null, cover.byCut.reach ? tr("{n} past its contacts' outline", { n: cover.byCut.reach }) : null, cover.never ? tr("{n} where the model's surface never ran", { n: cover.never }) : null].filter(Boolean).join("; ");
         setNotices((p) => [...p, notice("\"{label}\": {k} of its {n} contact point(s) have no surface above or below them ({why}); its fit is measured over the other {m}.", { label: spec.label, k: cover.left, n: contactPts.length, why, m: contactPts.length - cover.left })]);
       }
-      if (fit) setNotices((p) => [...p, notice(fit.worst > 10 ? "\"{label}\" misses its {n} contact point(s) by {typical} m typically and {worst} m at worst, with mesh cells of about {cell} m. A finer Surface detail shrinks the cells; Surface query shows it hole by hole.{v}" : "\"{label}\" passes within {worst} m of its {n} contact point(s), with mesh cells of about {cell} m.", { label: spec.label, n: fit.n, typical: Math.round(fit.typical * 10) / 10, worst: Math.round(fit.worst * 10) / 10, cell: Math.round(fit.cell), v: missOverHalfCell(fit) ? tr(" The typical miss is over half a cell: model a smaller area first (Model settings › Holes, one prospect's holes).") : "" })]); // v: TASKS.csv #1546
+      if (fit) setNotices((p) => [...p, notice(fit.worst > 10 ? "\"{label}\" misses its {n} contact point(s) by {typical} m typically and {worst} m at worst, with mesh cells of about {cell} m. A finer Surface detail shrinks the cells; Surface query shows it hole by hole.{v}" : "\"{label}\" passes within {worst} m of its {n} contact point(s), with mesh cells of about {cell} m.", { label: spec.label, n: fit.n, typical: Math.round(fit.typical * 10) / 10, worst: Math.round(fit.worst * 10) / 10, cell: Math.round(fit.cell), v: missOverHalfCell(fit) ? tr(" The typical miss is over half a cell: model a smaller area first (Model settings › Holes).") : "" })]); // v: TASKS.csv #1546
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(sceneVerts.flatMap((v) => [v.x, v.y, v.z]), 3));
       geo.setIndex(faces.flat());
@@ -3071,7 +3071,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const inArea = modelArea === "checked";
         const area = inArea ? checkedHoleCount(collars, visibleHoles) : null;
         const srcRows = inArea ? restrictRowsToHoles(numSrc ? srcData.assays : assays, visibleHoles) : (numSrc ? srcData.assays : assays); // #1741
-        if (inArea && !srcRows.some((r) => r?.hole_id != null)) throw new Error(tr("None of the {n} hole(s) checked in the Holes list has {symbol} values (Model settings › Holes). Check the holes that hold them, or set Holes to Whole property.", { n: area.checked, symbol }));
+        if (inArea && !srcRows.some((r) => r?.hole_id != null)) throw new Error(tr("None of the {n} checked holes has {symbol} values. Check others, or set Holes to Whole property (Model settings).", { n: area.checked, symbol }));
         const srcAssays = numericIncludeQAQC ? srcRows : excludeQAQC(srcRows);
         // TASKS.csv #4215 (Kendal review, a regression of #3788 by another door) — an element mostly below detection, shelled at or below its limit: said
         const belowDl = numSrc ? null : belowDetection(srcAssays, symbol, unit, elementUnits);

@@ -14,7 +14,7 @@ test("each unit's volume with its ±, the block's size, and where the box cuts i
   assert.deepEqual(f.tiles.map((t) => t.slice(0, 2)).sort(), [["A", "0.40 Mm³"], ["B", "0.50 Mm³"]]); // 100 × 100 × 40 m and × 50 m
   assert.ok(f.tiles.every((t) => /^± \d/.test(t[2])));
   assert.equal(f.size, "10 × 10 × 10 m");
-  assert.deepEqual(f.cautions.slice().sort(), ["A is cut at the sides of the box.", "B runs down to the box base at 200 m and is cut at its sides."]); // the base in the project's elevations
+  assert.deepEqual(f.cautions.map((c) => c.replace(/^(Cut by the box: )(.+)\.$/, (m, a, l) => a + l.split(/, (?=[AB] )/).sort().join(" | "))), ["Cut by the box: A (sides) | B (sides, base at 200 m)"]); // the base in the project's elevations
 });
 
 test("the worst first: columns that cross, then surfaces mostly extrapolated, then thin units, the box, and a contact left as drawn", () => {
@@ -24,8 +24,8 @@ test("the worst first: columns that cross, then surfaces mostly extrapolated, th
   assert.match(c[0], /^In 3 of 100 columns the tops cross/);
   assert.equal(c[1], "Mostly extrapolated: 72 % of Top of A."); // under half is not named
   assert.match(c[2], /^Thinner than one block: B\./);
-  assert.equal(c.at(-1), "A stays as drawn: it covers 4 % of the box.");
-  assert.ok(!solidFigures({ r, extended: false }).cautions.some((t) => t.includes("stays as drawn")), "not asked to extend: nothing to say");
+  assert.equal(c.at(-1), "A not extended: 4 % of the box.");
+  assert.ok(!solidFigures({ r, extended: false }).cautions.some((t) => t.includes("not extended")), "not asked to extend: nothing to say");
 });
 
 test("Arabic: a unit's name is set apart from the next share, or \"TCLY, 52\" runs left to right and reads as 67 % of 52", () => {

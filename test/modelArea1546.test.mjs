@@ -41,5 +41,5 @@ test("the viewer feeds the modelling tools the checked holes when Holes (the mod
   assert.match(p, /<select aria-label=\{tr\("Holes"\)\} value=\{modelArea \|\| "all"\} onChange=\{\(e\) => setModelArea\(e\.target\.value\)\}/);
   assert.match(p, /Checked holes \(\{n\} of \{m\}\)/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(r, /v: missOverHalfCell\(fit\) \? tr\(" The typical miss is over half a cell: model a smaller area first \(Model settings › Holes, one prospect's holes\)\."\) : ""/);
+  assert.match(r, /v: missOverHalfCell\(fit\) \? tr\(" The typical miss is over half a cell: model a smaller area first \(Model settings › Holes\)\."\) : ""/);
 });
