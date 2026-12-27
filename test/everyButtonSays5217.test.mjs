@@ -10,7 +10,8 @@ test("a step dialog's disabled primary is tied to the hint that says why (title 
   assert.match(s, /id=\{hintId\}/); assert.match(s, /aria-describedby=\{p\.disabled && step\.hint \? hintId : undefined\}/); assert.match(s, /title=\{p\.disabled && step\.hint \? step\.hint : p\.title\}/);
 });
 test("the Section image / Georeferencer image step, and both Isocon steps, say what is missing", () => {
-  for (const f of ["src/components/GeoreferencerModal.jsx", "src/components/SectionGeorefModal.jsx"]) assert.match(src(f), /primary: \{ label: tr\("Next: points"\), disabled: !img \}[^\n]*hint: img \? "" : tr\("Choose an image\."\)|hint: img \? "" : tr\("Choose an image\."\)/, f);
+  assert.match(src("src/components/GeoreferencerModal.jsx"), /const hint = !img \? tr\("Load an image\."\) : usablePoints\.length < 3 \? tr\("Need at least 3 points/);
+  for (const f of ["src/components/SectionGeorefModal.jsx"]) assert.match(src(f), /primary: \{ label: tr\("Next: points"\), disabled: !img \}[^\n]*hint: img \? "" : tr\("Choose an image\."\)|hint: img \? "" : tr\("Choose an image\."\)/, f);
   const i = src("src/components/IsoconTool.jsx");
   assert.match(i, /hint: precursorIds\.size && alteredIds\.size \? "" : tr\("Pick both groups\."\)/); assert.match(i, /hint: immobile\.size \? "" : tr\("Pick an immobile element\."\)/);
 });

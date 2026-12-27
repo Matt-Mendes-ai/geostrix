@@ -11,8 +11,33 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 const ZOOM_MAX = 32;
 const HIT_PX = 10; // screen px around a point that grab it instead of adding / panning
 
-export default function ImageTiePointCanvas({ image, points, onAdd, onMove, maxSize = 680, ariaLabel = "Click to add a control point", overlayLines = [] }) { // overlayLines: TASKS.csv #3880 — [{ id, color, dash, runs: [[[px, py], ...]] }] drawn over the picture (the terrain along a section image)
-  const fit = Math.min(1, maxSize / Math.max(image.width, image.height));
+// the row over the picture; off: nothing loaded yet; end: a button at its far end
+export function ZoomRow({ onZoom, onFit, zoom = null, off = false, tip = false, end = null }) {
+  const sq = { width: 28, height: 26, padding: 0 };
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
+      <button type="button" className="gs-btn gs-btn--sm" style={sq} disabled={off} onClick={() => onZoom(1.5)} aria-label={tr("Zoom in")} title={tr("Zoom in (+)")}>+</button>
+      <button type="button" className="gs-btn gs-btn--sm" style={sq} disabled={off} onClick={() => onZoom(1 / 1.5)} aria-label={tr("Zoom out")} title={tr("Zoom out (−)")}>−</button>
+      <button type="button" className="gs-btn gs-btn--sm" style={{ height: 26, width: "auto", padding: "0 8px" }} disabled={off} onClick={onFit} title={tr("Whole image (0)")}>{tr("Fit")}</button>
+      {zoom != null && <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>×{zoom.toFixed(zoom < 10 ? 1 : 0)}</span>}
+      {tip && <span>{tr("· scroll to zoom, drag to pan, drag a point to move it")}</span>}
+      {end && <><span style={{ flex: 1 }} />{end}</>}
+    </div>
+  );
+}
+
+// fill (TASKS.csv #5779): the picture takes the room its parent gives it, in place of maxSize; end: at the far end of the row over it
+export default function ImageTiePointCanvas({ image, points, onAdd, onMove, maxSize = 680, ariaLabel = "Click to add a control point", overlayLines = [], fill = false, end = null }) { // overlayLines: TASKS.csv #3880 — [{ id, color, dash, runs: [[[px, py], ...]] }] drawn over the picture (the terrain along a section image)
+  const [room, setRoom] = useState(null), frameRef = useRef(null);
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return undefined;
+    const see = () => setRoom((r) => { const w = el.clientWidth, h = el.clientHeight; return r && r.w === w && r.h === h ? r : { w, h }; });
+    see();
+    const ro = new ResizeObserver(see); ro.observe(el);
+    return () => ro.disconnect();
+  }, [fill]);
+  const fit = fill ? Math.min(1, Math.max(60, (room?.w || 400) - 2) / image.width, Math.max(60, (room?.h || 300) - 2) / image.height) : Math.min(1, maxSize / Math.max(image.width, image.height));
   const W = Math.round(image.width * fit), H = Math.round(image.height * fit);
   const [view, setView] = useState({ zoom: 1, cx: image.width / 2, cy: image.height / 2 });
   const canvasRef = useRef(null), boxRef = useRef(null), dragRef = useRef(null);
@@ -84,18 +109,11 @@ export default function ImageTiePointCanvas({ image, points, onAdd, onMove, maxS
     else if (e.key === "0") { e.preventDefault(); setView({ zoom: 1, cx: image.width / 2, cy: image.height / 2 }); }
   };
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
-        <button type="button" className="gs-btn gs-btn--sm" style={{ width: 28, height: 26, padding: 0 }} onClick={() => zoomAt(1.5)} aria-label={tr("Zoom in")} title={tr("Zoom in (+)")}>+</button>
-        <button type="button" className="gs-btn gs-btn--sm" style={{ width: 28, height: 26, padding: 0 }} onClick={() => zoomAt(1 / 1.5)} aria-label={tr("Zoom out")} title={tr("Zoom out (−)")}>−</button>
-        <button type="button" className="gs-btn gs-btn--sm" style={{ height: 26, width: "auto", padding: "0 8px" }} onClick={() => setView({ zoom: 1, cx: image.width / 2, cy: image.height / 2 })} title={tr("Whole image (0)")}>{tr("Fit")}</button>
-        <span style={{ fontVariantNumeric: "tabular-nums" }}>×{view.zoom.toFixed(view.zoom < 10 ? 1 : 0)}</span>
-        <span>{tr("· scroll to zoom, drag to pan, drag a point to move it")}</span>
-      </div>
+  const row = <ZoomRow onZoom={zoomAt} onFit={() => setView({ zoom: 1, cx: image.width / 2, cy: image.height / 2 })} zoom={view.zoom} tip={!fill} end={end} />;
+  const picture = (
       <div ref={boxRef} role="button" tabIndex={0} aria-label={ariaLabel} onKeyDown={onKeyDown}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { dragRef.current = null; }}
-        style={{ position: "relative", width: W, height: H, cursor: "crosshair", border: "1px solid var(--color-border)", background: "#ececec", overflow: "hidden", touchAction: "none", userSelect: "none" }}>
+        style={{ position: "relative", boxSizing: "content-box", flexShrink: 0, width: W, height: H, cursor: "crosshair", border: "1px solid var(--color-border)", background: "#ececec", overflow: "hidden", touchAction: "none", userSelect: "none" }}>
         <canvas ref={canvasRef} width={W} height={H} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
         <svg width={W} height={H} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} aria-hidden="true">
           {overlayLines.map((l) => (l.runs || []).map((run, k) => (
@@ -117,6 +135,15 @@ export default function ImageTiePointCanvas({ image, points, onAdd, onMove, maxS
             );
           })}
         </svg>
+      </div>
+  );
+  if (!fill) return <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{row}{picture}</div>;
+  // the picture is taken out of the flow, so its own size never holds the frame open when the window gets smaller
+  return (
+    <div style={{ flex: "1 1 0", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 7 }}>
+      {row}
+      <div ref={frameRef} style={{ flex: "1 1 0", minHeight: 160, position: "relative", overflow: "hidden", borderRadius: 6, background: "var(--color-bg-subtle)" }}>
+        <div dir="ltr" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>{picture}</div>
       </div>
     </div>
   );

@@ -40,7 +40,7 @@ test("#1239 attitude: by line type, optional, in range, and a field appears with
 test("#1297 one focus ring; #1293 Export PDF and Report give up their labels first", () => {
   const css = readFileSync("src/styles/app.css", "utf8");
   assert.equal(css.split("outline: 2px solid").length - 1, 1);
-  assert.match(css, /button:focus-visible, select:focus-visible, input:focus-visible/);
+  assert.match(css, /button:focus-visible, (?:\.gs-pick-row:has\(input:focus-visible\), )?select:focus-visible, input:focus-visible/);
   assert.match(css, /\.ge-toolbar-snug \.ge-tool-label-first \{ display: none; \}/);
   const app = readFileSync("src/App.jsx", "utf8");
   assert.equal(app.split("ge-tool-label-first").length - 1, 3); // #3068 — the KMZ export beside Export PDF gives up its label with them
