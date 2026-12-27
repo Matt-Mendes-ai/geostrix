@@ -121,7 +121,7 @@ export function TypeRow({ sel, pt, onPt, ink, updateSelected }) {
       <NumBox min="5" step="0.5" unit="pt" value={pt} aria-label={tr("Size (pt)")} onChange={onPt} />
       <Swatch value={sel.color || ink} label={tr("Colour")} onChange={(v) => updateSelected({ color: v })} />
       <IconGroup label={tr("Typeface")}><IconButton Icon={Bold} label={tr("Bold")} on={!!bold} onClick={() => updateSelected({ bold: !bold })} /><IconButton Icon={Italic} label={tr("Italic")} on={!!sel.italic} onClick={() => updateSelected({ italic: !sel.italic })} /></IconGroup>
-      <IconGroup label={tr("Align")}>{[["left", AlignLeft, tr("Align left")], ["center", AlignCenter, tr("Align centre")], ["right", AlignRight, tr("Align right")]].map(([v, Icon, label]) => <IconButton key={v} Icon={Icon} label={label} on={align === v} onClick={() => updateSelected({ align: v })} />)}</IconGroup>
+      <IconGroup label={tr("Align")}>{[["left", AlignLeft, tr("Align left")], ["center", AlignCenter, tr("Align centre")], ["right", AlignRight, tr("Align right")]].map(([v, Icon, label]) => <IconButton key={v} Icon={Icon} label={label} on={align === v} onClick={() => { if (align !== v) updateSelected({ align: v }); }} />)}</IconGroup>
     </div>
   );
 }
