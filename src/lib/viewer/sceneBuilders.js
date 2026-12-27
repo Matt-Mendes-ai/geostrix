@@ -298,7 +298,7 @@ export function syncMapLayers(group, cache, mapLayers, { origin, terrain, render
   const { x: ox, y: oy, z: oz } = origin;
   const maxTex = Math.min(4096, renderer?.capabilities?.maxTextureSize || 4096);
   mapLayers.forEach((l0, li) => {
-    if (!l0.bbox || !l0.features?.length) return;
+    if (!l0.bbox || !l0.features?.length) { for (const k of [l0.id, `${l0.id}~level`]) if (cache[k]) { disposeMesh(cache[k]); delete cache[k]; } return; } // #5853: its last line or polygon was removed, and stayed drawn
     // TASKS.csv #3972 — an interpretation layer's lines drawn on a level (attributes.level_rl, z on each vertex): at that depth as segments, as a
     // layer at its own z is (#1601); the other lines of the layer are draped as before
     let l = l0;

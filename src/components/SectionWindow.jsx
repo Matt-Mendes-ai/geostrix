@@ -1446,7 +1446,7 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
         const idx = points.find((r) => r.assay?.sym === c.sym)?.assay?.idx || 0, off = laneBase(aShift + idx) + BAR_MAX + 3; // aShift: #4002
         const ax0 = x1 + nx * off, ay0 = y1 + ny * off, ax1 = x2 + nx * off, ay1 = y2 + ny * off, mx = (ax0 + ax1) / 2, my = (ay0 + ay1) / 2;
         floatLabels.push({ key: `bi_${i}`, text: c.outside ? `${c.text} (${tr("part outside the section")})` : c.text, size: fs(9), fill: "#1a2028", prio: 2, within: [PAD, W - PAD, PAD, H - PAD], cands: [{ x: mx + nx * 3, y: my + ny * 3 + 3, anchor: nx >= 0 ? "start" : "end" }, { x: mx + nx * 3, y: my + ny * 3 + 3 + fs(10), anchor: nx >= 0 ? "start" : "end" }, { x: mx + nx * 3, y: my + ny * 3 - fs(8), anchor: nx >= 0 ? "start" : "end" }] });
-        return <g key={`bi${i}`} stroke="#1a2028" strokeWidth="1.2" fill="none"><line x1={ax0} y1={ay0} x2={ax1} y2={ay1} /><line x1={ax0} y1={ay0} x2={ax0 - nx * 3} y2={ay0 - ny * 3} /><line x1={ax1} y1={ay1} x2={ax1 - nx * 3} y2={ay1 - ny * 3} /><title>{`${c.hole_id} ${+c.from.toFixed(2)}–${+c.to.toFixed(2)} m: ${c.text} (cut-off ${c.cutoff})`}</title></g>;
+        return <g key={`bi${i}`} stroke="#1a2028" strokeWidth="1.2" fill="none"><line x1={ax0} y1={ay0} x2={ax1} y2={ay1} /><line x1={ax0} y1={ay0} x2={ax0 - nx * 3} y2={ay0 - ny * 3} /><line x1={ax1} y1={ay1} x2={ax1 - nx * 3} y2={ay1 - ny * 3} /><title>{`${c.hole_id} ${+c.from.toFixed(2)}–${+c.to.toFixed(2)} m: ${c.text} (${tr("cut-off")} ${c.cutoff})`}</title></g>;
       })}
 
       {planes.map((row, i) => {
@@ -1559,7 +1559,7 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
         <g>
           <polyline points={drawPoints.map((p) => `${sx(p.l)},${sz(p.z)}`).join(" ")} fill="none" stroke="#e2a63c" strokeWidth="2" strokeDasharray="4 3" />
           {drawPoints.map((p, i) => (pushSnapOffset(p, `d${i}`), p.snap
-            ? <rect key={i} x={sx(p.l) - 3.5} y={sz(p.z) - 3.5} width="7" height="7" fill="#e2a63c" stroke="#1a2028" strokeWidth="1"><title>{`${p.hole_id} @ ${Number(p.md).toFixed(2)} m (snapped)`}</title></rect>
+            ? <rect key={i} x={sx(p.l) - 3.5} y={sz(p.z) - 3.5} width="7" height="7" fill="#e2a63c" stroke="#1a2028" strokeWidth="1"><title>{`${p.hole_id} @ ${Number(p.md).toFixed(2)} m (${tr("snapped")})`}</title></rect>
             : <circle key={i} cx={sx(p.l)} cy={sz(p.z)} r="3" fill="#e2a63c" stroke="#ffffff" strokeWidth="1" />))}
         </g>
       )}

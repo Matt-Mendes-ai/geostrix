@@ -1170,7 +1170,7 @@ export function makeImportPipeline(ctx, h) {
         const msg = importCheckSummary(rows, liveAtImport.collars, liveAtImport.survey, `${LAYER_META[target].label} rows from ${fileName}`, (target === "sg" ? densityRangeOf(liveAtImport.project) : PLAUSIBLE_RANGE[target]) || null, { density: target === "sg" /* #3682 */ }); // the project's density range: #3587 // #1508 — and values no rock has
         if (msg) setNotices((p) => [...p, msg]);
       }).catch(() => {});
-      setNotices((p) => [...p, tr("Loaded {rows} rows into {label} from {fileName}.", { rows: rows.length, label: LAYER_META[target].label, fileName })
+      setNotices((p) => [...p, tr("Loaded {rows} rows into {label} from {fileName}.", { rows: rows.length, label: tr(LAYER_META[target].label), fileName })
         + (target === "sg" ? densityNote(rows, customFields, tr).replace(/^(?=.)/, " ") : "") /* #3529 — this layer is the density the tonnes use, in t/m³ */
         + (recCalc ? " " + (recCalc.loss // #2891 — said: the file had no percentage
           ? tr("Recovery % computed from {loss} and {run}: (run − loss) / run × 100.", { loss: recCalc.loss, run: recCalc.drilled || tr("To − From") })
@@ -1431,7 +1431,7 @@ export function makeImportPipeline(ctx, h) {
     // sample five builds, every hole desurveyed twice). A single file builds at once, as before. Each file restarts the hold's 30 s guard.
     if (total > 1) buildDefer?.hold?.();
     const doneCount = total - importQueueRef.current.length; // this file counts as "now processing"
-    setTaskProgress?.({ label: `Importing files (${doneCount}/${total}): ${fileShown(file)}`, pct: Math.floor(((doneCount - 0.5) / total) * 100) }); // half-way through this file: under 100 while the last is read (#5465)
+    setTaskProgress?.({ label: tr("Importing files ({i}/{n}): {name}", { i: doneCount, n: total, name: fileShown(file) }), pct: Math.floor(((doneCount - 0.5) / total) * 100) }); // half-way through this file: under 100 while the last is read (#5465)
     parseVectorFile(file, (data, err, meta) => {
       if (queue.gone?.()) { if (importQueueRef.current === queue) dropQueue(); return; } // #5436 — another project was shown while it was read
       // TASKS.csv #288 — a multi-layer .zip/.gpkg in a multi-file drop opens the picker and pauses the

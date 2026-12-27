@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { checkGpkgSize, GPKG_MAX_BYTES } from "../src/lib/gpkgSize.js";
 
 test("791 MB refused with advice; a normal file passes", () => {
-  assert.throws(() => checkGpkgSize({ name: "v_260529.gpkg", size: 791298048 }), /v_260529\.gpkg is 755 MB: .*Export just the tables and the area you need/);
+  assert.throws(() => checkGpkgSize({ name: "v_260529.gpkg", size: 791298048 }), /v_260529\.gpkg is 755 MB, too big to read whole\. Export just the tables and the area you need/);
   assert.doesNotThrow(() => checkGpkgSize({ name: "small.gpkg", size: 4e6 }));
   assert.equal(GPKG_MAX_BYTES, 300 * 1024 * 1024);
 });

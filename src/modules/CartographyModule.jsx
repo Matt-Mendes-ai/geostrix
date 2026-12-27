@@ -50,11 +50,11 @@ const noCrsText = () => tr("The project's coordinate system is not chosen yet, s
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginTop: 8 };
 const box = (ok) => ({ marginTop: 10, padding: "8px 10px", borderRadius: 6, fontSize: "var(--font-size-base)", lineHeight: 1.5, background: ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${ok ? "var(--color-border)" : "var(--color-danger-border)"}`, color: ok ? "var(--color-text-secondary)" : "var(--color-danger-text)" });
 const selectStyle = { width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 7px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
-const nameOf = (epsg) => `${crsName(epsg) || "Unrecognized CRS"} (EPSG:${epsg})`;
+const nameOf = (epsg) => `${crsName(epsg) || tr("Unrecognized CRS")} (EPSG:${epsg})`;
 
 function reportText(report, verb) {
-  // #1473 — '1 boundaries': a count of one takes the singular (boundaries -> boundary, DC/IP lines -> DC/IP line)
-  const parts = Object.entries(report.counts || {}).map(([k, n]) => `${n.toLocaleString()} ${n === 1 ? k.replace(/ies$/, "y").replace(/s$/, "") : k}`);
+  // #5891 — the name, then its count: no singular to build (#1473: '1 boundaries'), and the name can be translated
+  const parts = Object.entries(report.counts || {}).map(([k, n]) => `${tr(k)} ${n.toLocaleString()}`);
   return `${verb}${parts.length ? `: ${parts.join(", ")}` : ""}.${report.notes?.length ? ` ${report.notes.join(" ")}` : ""}`;
 }
 
@@ -73,20 +73,20 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   // ---- what's loaded (and where) ----
   const inventory = useMemo(() => {
     const items = [];
-    if (collars.length) items.push({ key: "drillholes", kind: "drillholes", label: `Drillholes (${collars.length} collars, their surveys and structure picks)` });
-    if (plannedHoles?.length) items.push({ key: "plannedHoles", kind: "plannedHoles", label: `Planned holes (${plannedHoles.length})` });
+    if (collars.length) items.push({ key: "drillholes", kind: "drillholes", label: tr("Drillholes ({n} collars, their surveys and structure picks)", { n: collars.length }) });
+    if (plannedHoles?.length) items.push({ key: "plannedHoles", kind: "plannedHoles", label: `${tr("Planned holes")} (${plannedHoles.length})` });
     const surveys = new Map();
     (layers.geophys_pts || []).forEach((r) => surveys.set(r._src || "unnamed", (surveys.get(r._src || "unnamed") || 0) + 1));
-    surveys.forEach((n, src) => items.push({ key: `survey:${src}`, kind: "survey", id: src, label: `Point survey: ${src} (${n.toLocaleString()} points)` }));
-    if (surfaceSamples?.length) items.push({ key: "surfaceSamples", kind: "surfaceSamples", label: `Surface geochem samples (${surfaceSamples.length})` });
-    (voxelModels || []).forEach((m) => items.push({ key: `voxelModels:${m.id}`, kind: "voxelModels", id: m.id, label: `Voxel model: ${m.name}` }));
-    (generatedSurfaces || []).forEach((s) => items.push({ key: `generatedSurfaces:${s.id}`, kind: "generatedSurfaces", id: s.id, label: `Surface: ${s.name}` }));
-    (rasters || []).forEach((r) => items.push({ key: `rasters:${r.id}`, kind: "rasters", id: r.id, label: `Raster: ${r.name}` }));
-    if (terrain) items.push({ key: "terrain", kind: "terrain", label: `Terrain: ${terrain.name || "surface"}` });
-    (boundaries || []).forEach((b) => items.push({ key: `boundaries:${b.id}`, kind: "boundaries", id: b.id, label: `${b.kind === "claim" ? "Claim" : "Boundary"}: ${b.name}` /* TASKS.csv #3471 */ }));
-    (mapLayers || []).forEach((l) => items.push({ key: `mapLayers:${l.id}`, kind: "mapLayers", id: l.id, label: `Map layer: ${l.name}` }));
-    (surfaceStructures || []).forEach((st) => items.push({ key: `surfaceStructures:${st.id}`, kind: "surfaceStructures", id: st.id, label: `Outcrop structures: ${st.name}` }));
-    (omfObjects || []).forEach((o) => items.push({ key: `omfObjects:${o.id}`, kind: "omfObjects", id: o.id, label: `OMF object: ${o.name}` }));
+    surveys.forEach((n, src) => items.push({ key: `survey:${src}`, kind: "survey", id: src, label: `${tr("Point survey")}: ${src === "unnamed" ? tr(src) : src} (${tr("{n} points", { n: n.toLocaleString() })})` }));
+    if (surfaceSamples?.length) items.push({ key: "surfaceSamples", kind: "surfaceSamples", label: `${tr("Surface samples")} (${surfaceSamples.length})` });
+    (voxelModels || []).forEach((m) => items.push({ key: `voxelModels:${m.id}`, kind: "voxelModels", id: m.id, label: `${tr("Block model")}: ${m.name}` }));
+    (generatedSurfaces || []).forEach((s) => items.push({ key: `generatedSurfaces:${s.id}`, kind: "generatedSurfaces", id: s.id, label: `${tr("Surface")}: ${s.name}` }));
+    (rasters || []).forEach((r) => items.push({ key: `rasters:${r.id}`, kind: "rasters", id: r.id, label: `${tr("Raster")}: ${r.name}` }));
+    if (terrain) items.push({ key: "terrain", kind: "terrain", label: `${tr("Terrain")}: ${terrain.name || tr("surface")}` });
+    (boundaries || []).forEach((b) => items.push({ key: `boundaries:${b.id}`, kind: "boundaries", id: b.id, label: `${b.kind === "claim" ? tr("Claim") : tr("Boundary")}: ${b.name}` /* TASKS.csv #3471 */ }));
+    (mapLayers || []).forEach((l) => items.push({ key: `mapLayers:${l.id}`, kind: "mapLayers", id: l.id, label: `${tr("Map layer")}: ${l.name}` }));
+    (surfaceStructures || []).forEach((st) => items.push({ key: `surfaceStructures:${st.id}`, kind: "surfaceStructures", id: st.id, label: `${tr("Outcrop structures")}: ${st.name}` }));
+    (omfObjects || []).forEach((o) => items.push({ key: `omfObjects:${o.id}`, kind: "omfObjects", id: o.id, label: `${tr("OMF object")}: ${o.name}` }));
     return items;
   }, [collars, plannedHoles, layers.geophys_pts, surfaceSamples, voxelModels, generatedSurfaces, rasters, terrain, boundaries, mapLayers, surfaceStructures, omfObjects]);
   const hasData = inventory.length > 0 || (sections?.length || 0) > 0;
@@ -120,7 +120,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     const report = await reprojectProjectTo(to, { rotateAzimuths: rotate });
     if (report?.cancelled) { setMsg(null); return; } // #2620 — a section's unsaved lines were kept
     const nc = nadCsrsNote(from, to); // TASKS.csv #4159
-    setMsg({ ok: true, text: tr("{v} Undo history was cleared.", { v: reportText(report, `Moved the project from ${nameOf(from)} to ${nameOf(to)}`) }) + (nc ? ` ${nc}` : "") });
+    setMsg({ ok: true, text: tr("{v} Undo history was cleared.", { v: reportText(report, tr("Moved the project from {a} to {b}", { a: nameOf(from), b: nameOf(to) })) }) + (nc ? ` ${nc}` : "") });
     setNewCrs(null);
     });
   };
@@ -145,7 +145,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     const report = await reprojectObjectTo({ kind: obj.kind, id: obj.id }, fromMine ? MINE_SOURCE : Number(objFrom), { rotateAzimuths: rotate });
     const dn = fromMine ? "" : datumNote(objFrom, project.epsg) || datumNote(project.epsg); // with the project: #4159 // TASKS.csv #2467 — the datum shift applied, said (AGD84 -> GDA94: EPSG's national fit, ~1 m)
     const movedNote = before && after ? " " + tr("Its middle moved from {from} to {to}: {d}.", { from: eastNorth(before), to: eastNorth(after), d: distanceText(distanceM(before, after)) }) : ""; // TASKS.csv #3503
-    setMsg({ ok: true, text: reportText(report, `${obj.label} moved from ${fromMine ? `the mine grid${fileGrid?.name ? ` (${fileGrid.name})` : ""}` : nameOf(objFrom)} into the project CRS, ${nameOf(project.epsg)}`) + movedNote + (dn ? ` ${dn}` : "") });
+    setMsg({ ok: true, text: reportText(report, tr("{layer} moved from {from} into the project CRS, {to}", { layer: obj.label, from: fromMine ? `${tr("the mine grid")}${fileGrid?.name ? ` (${fileGrid.name})` : ""}` : nameOf(objFrom), to: nameOf(project.epsg) })) + movedNote + (dn ? ` ${dn}` : "") });
   });
 
   // ---- reproject a file pane ----

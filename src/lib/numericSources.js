@@ -3,6 +3,7 @@
 // grade. The rows are turned into assay-shaped intervals under one "element" so the estimation, compositing, capping and
 // variogram code runs unchanged. Values are used as logged: the import never rescales a susceptibility, so the unit label
 // says "SI" and the dialogs say "as logged". Pure.
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749
 import { logFilterOf, movingMedian } from "./logFilter.js"; // TASKS.csv #3241 — moved out so the 3D View can import it alone
 export { logFilterOf, filterLogRows, withFilteredLogs } from "./logFilter.js";
@@ -33,12 +34,15 @@ const BUILTIN_FIELD_LOGS = ["litho", "alt", "vein", "breccia", "weath", "formati
 // validRange / despikeM for an imported one) as the choice carries them, and the words its label adds so no tool reads filtered readings
 // unsaid: "Mag. susc. (range 0–5,000, despiked 1 m)"
 const fmt = (v) => Number(v).toLocaleString("en-US", { maximumSignificantDigits: 6 });
-export function logFilterLabel(f) {
-  const parts = [];
-  if (f?.validRange) parts.push(`range ${Number.isFinite(f.validRange[0]) ? fmt(f.validRange[0]) : "…"}–${Number.isFinite(f.validRange[1]) ? fmt(f.validRange[1]) : "…"}`);
-  if (f?.despikeM > 0) parts.push(`despiked ${fmt(f.despikeM)} m`);
+export function logFilterLabel(f, say = (k, v) => k.replace(/\{(\w)\}/g, (m, x) => v[x])) {
+  const parts = [], end = (v) => (Number.isFinite(v) ? fmt(v) : "…");
+  if (f?.validRange) parts.push(say("range {a}–{b}", { a: end(f.validRange[0]), b: end(f.validRange[1]) }));
+  if (f?.despikeM > 0) parts.push(say("despiked {v} m", { v: fmt(f.despikeM) }));
   return parts.length ? ` (${parts.join(", ")})` : "";
 }
+// TASKS.csv #5891 — a source's name as a list shows it: the built-in logs and the filter words in the window's language. label and symbol stay
+// English: they are saved with a model and matched by name
+export const sourceLabel = (s) => { const said = logFilterLabel(s), name = said && s.label.endsWith(said) ? s.label.slice(0, -said.length) : s.label; return (LOG_SOURCES[s.layerKey]?.label === name ? tr(name) : name) + (name === s.label ? "" : logFilterLabel(s, tr)); };
 export function numericSourceChoices({ layers, customLayers, models = true, builtinFields = null, logValidRange = null } = {}) { // models: #2397 — false leaves out layers evaluated from a model; logValidRange: #3116
   const out = [];
   for (const [k, m] of Object.entries(LOG_SOURCES)) {

@@ -49,7 +49,7 @@ export async function pullAllRows({ liveId, engine = "postgres", schema, table, 
       if (!res.ok) return { ok: false, error: res.error };
       if (!fields) fields = res.fields;
       for (const r of res.rows) rows.push(r);
-      setTaskProgress?.({ label: `${name} — ${rows.length.toLocaleString()} / ${target.toLocaleString()} rows`, pct: Math.min(99, (rows.length / Math.max(1, target)) * 100), onCancel: () => { cancelled = true; } });
+      setTaskProgress?.({ label: `${name} — ${tr("{n} rows", { n: `${rows.length.toLocaleString()} / ${target.toLocaleString()}` })}`, pct: Math.min(99, (rows.length / Math.max(1, target)) * 100), onCancel: () => { cancelled = true; } });
       if (res.rows.length < want) break;
     }
     return { ok: true, rows, fields: fields || [], total, truncated: limit != null && total > limit };
@@ -117,7 +117,7 @@ export function useTablePull({ liveId, profile, onRows, setError }) {
         if (!res.ok) { setError(res.error); return; }
         if (!fields) fields = res.fields;
         for (const r of res.rows) rows.push(r); // not push(...rows): a 20,000-row spread is near the argument limit
-        setTaskProgress?.({ label: `${label} — ${rows.length.toLocaleString()} / ${target.toLocaleString()} rows`, pct: Math.min(99, (rows.length / Math.max(1, target)) * 100), onCancel: () => { cancelRef.current = true; } });
+        setTaskProgress?.({ label: `${label} — ${tr("{n} rows", { n: `${rows.length.toLocaleString()} / ${target.toLocaleString()}` })}`, pct: Math.min(99, (rows.length / Math.max(1, target)) * 100), onCancel: () => { cancelRef.current = true; } });
         if (res.rows.length < want) break; // cursor exhausted early (rows removed since the COUNT)
       }
       finish(rows, fields || [], limit != null && total > limit);

@@ -552,6 +552,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-pick > select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: var(--font-size-base); } /* the list itself, over the box that says what is chosen */
 .tl-box > span, .tl-num > span { flex: 1; min-width: 0; }
 .tl-box input { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 0; border: none; background: none; font: inherit; font-size: var(--font-size-base); font-weight: 600; color: var(--color-text); }
+.tl-box input::placeholder { font-weight: 400; color: var(--color-text-muted); } /* a hint, not a typed value (#5853) */
 .tl-box i { flex-shrink: 0; font-style: normal; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .tl-box--step { padding: 0 3px; }
 .tl-num { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 4px; }
@@ -830,7 +831,6 @@ select.tl-in { font-weight: 600; cursor: pointer; }
 .cp .tl-box { min-height: 32px; }
 .cp .tl-field { gap: 3px; }
 .cp .tl-two:has(select) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--font-size-base) * 7.4)), 1fr)); } /* two lists beside each other only where their words fit */
-.cp .tl-box input::placeholder { font-weight: 400; color: var(--color-text-muted); }
 .cp > .tl-card:has(> .cp-head[aria-expanded="false"]), .cp > .cp-fold:not([open]) { gap: 0; padding-block: 6px; }
 .cp > details:not(.tl-card) { margin-bottom: 0 !important; }
 .cp-body[hidden] { display: none; }

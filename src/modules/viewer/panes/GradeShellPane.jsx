@@ -23,7 +23,7 @@ import { fetchBudgetMB } from "../../../lib/fetchMemory.js";
 import { gradeUnitLabel, PRECIOUS_METALS } from "../../../lib/geochem.js";
 import { cutoffPct } from "../../../lib/gradeTonnage.js";
 import { t as tr } from "../../../lib/i18n.js";
-import { findNumericSource } from "../../../lib/numericSources.js";
+import { findNumericSource, sourceLabel } from "../../../lib/numericSources.js";
 import { shapeOf, shapeSettings, shareAbove, shellResult, shellVolumeText } from "../../../lib/paneSteps.js";
 import { rememberElement } from "../../../lib/preferredElement.js";
 import { belowCutoffText } from "../../../lib/belowDetectionText.js"; // TASKS.csv #4215
@@ -111,7 +111,7 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
                       <select value={sym} onChange={(e) => { if (e.target.value) pickElement(e.target.value); }} aria-label={tr("Element")} style={box} disabled={!symbols.length && !numericSources.length}>
                         {!symbols.length && !numericSources.length && <option value="">{tr("— no assays —")}</option>}
                         {elements.map((c) => <option key={c.symbol} value={c.symbol}>{`${c.symbol} · ${c.n.toLocaleString()}`}</option>)}
-                        {numericSources.length > 0 && <optgroup label={tr("Downhole logs and numeric layers")}>{numericSources.map((s) => <option key={s.key} value={s.key}>{s.label} ({s.unitLabel || s.unit})</option>)}</optgroup>}{/* #1741 */}
+                        {numericSources.length > 0 && <optgroup label={tr("Downhole logs and numeric layers")}>{numericSources.map((s) => <option key={s.key} value={s.key}>{sourceLabel(s)} ({s.unitLabel || s.unit})</option>)}</optgroup>}{/* #1741 */}
                       </select>
                     </Field></div>
                     <div {...inUse} role="group" aria-label={tr("Cut-off")} onInput={(e) => { const r = parseDecimal(e.target.value); draft.current.set(r.ok && !r.empty ? r.value : null); } /* #5290: the cut-off being typed, for the preview and the histogram's line only (NumberInput commits on Enter / leaving) */} onBlur={(e) => { draft.current.set(null); inUse.onBlur(e); }} style={{ flex: "1 1 122px", minWidth: 0 }}>

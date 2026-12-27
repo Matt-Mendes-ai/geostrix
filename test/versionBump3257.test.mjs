@@ -24,7 +24,7 @@ test("#342 a file from a newer GeoStrix is opened with a warning, not refused; a
   const src = read("../src/lib/projectFileCheck.js"), store = read("../src/lib/store.jsx");
   const start = src.indexOf("export function checkProjectFile(data) {");
   const body = src.slice(start, src.indexOf("\n}\n", start) + 2).replace("export function", "function");
-  const checkProjectFile = new Function("PROJECT_VERSION", `${body}; return checkProjectFile;`)(PROJECT_VERSION);
+  const checkProjectFile = new Function("PROJECT_VERSION", "tr", `${body}; return checkProjectFile;`)(PROJECT_VERSION, (s) => s);
   assert.deepEqual(checkProjectFile({ version: PROJECT_VERSION + 1, collars: [] }), { ok: true, newer: PROJECT_VERSION + 1 }, "an older GeoStrix opening a v29 file: ok, with newer");
   assert.deepEqual(checkProjectFile({ version: 28, collars: [] }), { ok: true });
   assert.deepEqual(checkProjectFile({ version: PROJECT_VERSION, collars: [] }), { ok: true });

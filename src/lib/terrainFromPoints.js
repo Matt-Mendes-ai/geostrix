@@ -10,6 +10,7 @@
 //     vertices of the same contour (hilltops, valley floors); their share is reported, not hidden.
 // Pure: no React, no three.js. Points are { x, y, z } in the project CRS.
 import { Delaunay } from "d3-delaunay";
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { fillNoData } from "./demFill.js";
 import { idwGrid, suggestBlankingDistance } from "./idw.js"; // TASKS.csv #1589
 import { collarSpacing } from "./planDots.js"; // TASKS.csv #3036 — the median nearest-neighbour spacing
@@ -72,10 +73,10 @@ export function terrainFromSurveyElevations(points, { sensorHeight = 0, cellSize
   // puts each on its own elevation: lib/inversion.js withStationGround), and counted
   const out = elevationOutliers(all);
   const P = out.idx.size ? all.filter((_, i) => !out.idx.has(i)) : all;
-  if (P.length < 3) throw new Error("At least 3 stations with elevations are needed to build a ground surface.");
+  if (P.length < 3) throw new Error(tr("At least 3 stations with elevations are needed."));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of P) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
-  if (!(x1 > x0) || !(y1 > y0)) throw new Error("The stations lie on a line: a ground surface needs them spread over an area.");
+  if (!(x1 > x0) || !(y1 > y0)) throw new Error(tr("The stations lie on one line."));
   const sug = suggestBlankingDistance(P);
   const blank = blankM > 0 ? blankM : sug ? sug.distance : Infinity;
   const span = Math.max(x1 - x0, y1 - y0);
@@ -94,7 +95,7 @@ export function terrainFromSurveyElevations(points, { sensorHeight = 0, cellSize
   const after = res.reduce((m, r) => (Number.isFinite(r) ? Math.max(m, Math.abs(r)) : m), 0);
   let valid = 0, zmin = Infinity, zmax = -Infinity;
   for (let i = 0; i < values.length; i++) { const v = values[i]; if (Number.isFinite(v)) { valid++; if (v < zmin) zmin = v; if (v > zmax) zmax = v; } }
-  if (!valid) throw new Error("No ground could be gridded from these stations.");
+  if (!valid) throw new Error(tr("No ground could be gridded."));
   const fill = fillNoData(Array.from(values));
   return {
     bbox: [xmin + cell / 2, ymax - (gridH - 0.5) * cell, xmin + (gridW - 0.5) * cell, ymax - cell / 2], gridW, gridH,
@@ -135,10 +136,10 @@ export const REACH_SPACINGS = 5, REACH_FLOOR_M = 500;
 export function terrainFromPoints({ points = [], lines = [] } = {}, { gridMax = 200, maxEdgeFactor = 10, spacingFit = false, maxNodes = SPACING_FIT_MAX_NODES, reach = null } = {}) {
   const ok = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
   const raw = [...points.filter(ok), ...lines.flatMap((l) => l.filter(ok))];
-  if (raw.length < 3) throw new Error("At least 3 points with elevations are needed to build a terrain.");
+  if (raw.length < 3) throw new Error(tr("At least 3 points with elevations are needed."));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of raw) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
-  if (!(x1 > x0) || !(y1 > y0)) throw new Error("The points lie on a line: a terrain needs them spread over an area.");
+  if (!(x1 > x0) || !(y1 > y0)) throw new Error(tr("The points lie on one line."));
   const w = x1 - x0, h = y1 - y0;
   const chosen = gridMax;
   const spacingM = spacingFit && !lines.length ? collarSpacing(points.filter(ok)) : null; // #3036 — contours have their own densifying
@@ -161,7 +162,7 @@ export function terrainFromPoints({ points = [], lines = [] } = {}, { gridMax = 
   densify(clean, step).forEach(take);
   const del = Delaunay.from(P, (p) => p.x, (p) => p.y);
   const T = del.triangles;
-  if (!T.length) throw new Error("The points lie on a line: a terrain needs them spread over an area.");
+  if (!T.length) throw new Error(tr("The points lie on one line."));
   // the long-edge cut-off from the median edge length
   const edges = new Float64Array(T.length);
   for (let t = 0; t < T.length; t += 3) for (let k = 0; k < 3; k++) { const a = P[T[t + k]], b = P[T[t + (k + 1) % 3]]; edges[t + k] = Math.hypot(b.x - a.x, b.y - a.y); }
@@ -272,7 +273,7 @@ export function terrainFromPointsAsync(input, opts) {
   return new Promise((resolve, reject) => {
     let w;
     try { w = new Worker(new URL("./terrainFromPoints.worker.js", import.meta.url), { type: "module" }); } catch { try { resolve(terrainFromPoints(input, opts)); } catch (e) { reject(e); } return; }
-    w.onmessage = (e) => { w.terminate(); if (e.data.failed) reject(new Error(e.data.failed)); else resolve(e.data.res); };
+    w.onmessage = (e) => { w.terminate(); if (e.data.failed) reject(new Error(tr(e.data.failed))); else resolve(e.data.res); };
     w.onerror = (e) => { e.preventDefault?.(); w.terminate(); try { resolve(terrainFromPoints(input, opts)); } catch (err) { reject(err); } };
     w.postMessage({ input, opts });
   });

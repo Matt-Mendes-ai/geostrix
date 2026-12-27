@@ -72,7 +72,7 @@ export default function DcipMergePanel() {
       });
       setMsg({ ok: true, text: tr("{cells} blocks of {cell} m from {models} lines ({names}), search {R} m across and {v} m vertically.{v3}", { cells: cells.length.toLocaleString(), cell: req.cell, models: models.length, names, R, v: Math.round(R / req.stretch), v3: where === "tab" ? tr(" Added to the project it was started in.") : where === "gone" ? tr(" That project was closed — nothing was added.") : "" }) });
     } catch (e) {
-      setMsg(e.cancelled ? { ok: true, text: "Cancelled." } : { ok: false, text: e.message });
+      setMsg(e.cancelled ? { ok: true, text: tr("Cancelled.") } : { ok: false, text: e.message });
     } finally { setBusy(null); abortRef.current = null; }
   };
 

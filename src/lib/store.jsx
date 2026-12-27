@@ -1219,8 +1219,8 @@ export function StoreProvider({ children }) {
     // mine grid tie (mineToProject) instead of a CRS; the bearings turn with it (reprojectProject builds each from two transformed points)
     if (String(fromEpsg).toLowerCase() === "mine") {
       const { mineGridOf, mineToProject } = await import("./mineGrid.js"), mg = mineGridOf(live.project);
-      if (!mg) throw new Error("This project has no mine grid to read the layer on.");
-      if (target.kind === "rasters" || target.kind === "terrain") throw new Error("A raster or terrain is resampled between CRSs, not through a mine grid's tie: use Maps > Georeference, or reproject the file first.");
+      if (!mg) throw new Error(tr("This project has no mine grid."));
+      if (target.kind === "rasters" || target.kind === "terrain") throw new Error(tr("A raster or terrain needs Maps > Georeference, or reproject the file first."));
       opts = { ...opts, transform: mineToProject(mg, toEpsg) }; fromEpsg = Number(mg.tie.epsg);
     }
     let sub, merge;
@@ -1239,7 +1239,7 @@ export function StoreProvider({ children }) {
       merge = (f) => { const out = rows.slice(); at.forEach((i, n) => { out[i] = f.layers.geophys_pts[n]; }); return { layers: { ...live.layers, geophys_pts: out } }; };
     } else {
       const item = (live[k] || []).find((x) => x.id === target.id);
-      if (!item) throw new Error("That object is no longer in the project.");
+      if (!item) throw new Error(tr("That object was removed."));
       sub = { [k]: [item] };
       merge = (f) => ({ [k]: live[k].map((x) => (x.id === target.id ? (f[k] ? f[k][0] : x) : x)) });
     }

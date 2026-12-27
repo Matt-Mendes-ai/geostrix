@@ -6,6 +6,7 @@
 // length. Pure: no React, no three.js.
 import { median } from "./arrayStats.js";
 import { ringArea } from "./polygonRings.js"; // TASKS.csv #1439
+import { mapUnitMetres } from "./metreUnits.js"; // #5853 — in a project in feet, a length in metres and an area in m²
 import { hashColor, CATEGORICAL_SAFE_COLORS } from "./layers.js"; // #1439 — a drawn unit's colour; the curated palette: TASKS.csv #2088 / #2572
 
 export const INTERPRETATION_TYPES = [
@@ -75,7 +76,7 @@ export function interpretationLayer(name, survey = "") {
 export function lineLengthM(points) {
   let m = 0;
   for (let i = 1; i < points.length; i++) m += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-  return m;
+  return m * mapUnitMetres();
 }
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -237,7 +238,7 @@ export function addUnitPolygon(layer, points, attrs = {}, opts = {}) { // opts.e
   const ring = pts.map((p) => [r2(p.x), r2(p.y)]);
   ring.push(ring[0]);
   const unit = String(attrs.unit || "").trim() || "Unit";
-  const feature = { parts: [ring], attributes: { [unitFieldOf(layer)]: unit, area_m2: Math.round(ringArea(ring)), note: attrs.note || "" } }; // unitFieldOf: #2682
+  const feature = { parts: [ring], attributes: { [unitFieldOf(layer)]: unit, area_m2: Math.round(ringArea(ring) * mapUnitMetres() ** 2), note: attrs.note || "" } }; // unitFieldOf: #2682
   const z = Number.isFinite(opts.elevation) ? opts.elevation : median(pts.map((p) => p.z));
   const elevation = layer.features.length === 0 && Number.isFinite(z) ? r2(z) : layer.elevation;
   return withUnitBbox({ ...layer, elevation, features: [...layer.features, feature] }, opts.colorOf); // colorOf: #2572
@@ -261,6 +262,7 @@ export function removeUnitPolygon(layer, index) {
   if (index < 0 || index >= layer.features.length) return layer;
   return withUnitBbox({ ...layer, features: layer.features.filter((_, i) => i !== index) });
 }
+export const restoreUnitPolygon = (layer, index, feature) => withUnitBbox(restoreInterpretationLine(layer, index, feature)); // #2522, for a polygon
 
 // Two clicks at the same spot within `ms` (a double-click) end a line: the second click is not a vertex (TASKS.csv #3159: in repeatClick.js)
 export { isRepeatClick } from "./repeatClick.js";

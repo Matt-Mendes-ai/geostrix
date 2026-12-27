@@ -32,6 +32,6 @@ test("(2) (9) (12) the select shrinks to the sidebar, the net points at the tool
   assert.match(src("components/SurfaceAnomalyControls.jsx"), /fontFamily: "inherit", minWidth: 0, maxWidth: "100%" \}/);
   assert.match(src("components/StereonetModal.jsx"), /tr\("Outcrop: Geological Mapping › Outcrop structures\."\)/);
   const p = src("components/InterpretPane.jsx");
-  assert.match(p, /<Field label=\{`\$\{label\} \(°\)`\}>/); // #5779: the name is over the box
+  assert.match(p, /<UnitBox label=\{`\$\{label\} \(°\)`\}/); // #5779: the name is over the box, the unit in it
   assert.match(p, /aria-label=\{label\} title=\{tr\("\{v\} \(optional\)", \{ v: label \}\)\}/);
 });

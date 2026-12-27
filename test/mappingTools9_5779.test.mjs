@@ -98,7 +98,7 @@ test("Outcrop structures: a symbol a type, the size, the labels; an older set wi
   const rows = [["Bedding", "bedding"], ["Vein", "vein"], ["Vein", "vein"]].map(([type, cls], i) => ({ x: i * 50, y: 0, z: 900, dip: 30, dipDir: 90, type, cls }));
   const w = await mapsPane(project({ surfaceStructures: [{ id: "s1", name: "creek", rows }] }), "structures");
   assert.ok(w.one("select", "Symbol for Bedding") && w.one("select", "Symbol for Vein"));
-  assert.equal(w.one("input", "Symbol size").props.value, 25); assert.equal(pressed(w, "Dip labels"), false);
+  assert.equal(w.one("input", "Size (m)").props.value, "25"); assert.equal(pressed(w, "Dip labels"), false);
   await w.click("Dip labels"); assert.equal(w.store().surfaceStructures[0].labels, "dip");
   assert.equal(golds(w), 1);
 });

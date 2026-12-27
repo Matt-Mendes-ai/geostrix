@@ -36,7 +36,7 @@ test("Aarhus Workbench data: apparent resistivity to mS/m, the coils from the he
   assert.equal(g.kind, "ppm");
   assert.deepEqual(g.data[0], [null, 160.22, null, 846.75]);
   assert.ok(g.coils.every((c) => c.inphase === false), "the in-phase Workbench left out stays out");
-  assert.throws(() => fdemFromWorkbenchDat(parseWorkbenchXyz(INV)), /holds models/);
+  assert.throws(() => fdemFromWorkbenchDat(parseWorkbenchXyz(INV)), /an \*_inv\.xyz is an inversion result/);
 });
 
 test("Aarhus Workbench models: layers from DEP_BOT, conductivity per layer, the DOI and the residual", () => {
@@ -45,7 +45,7 @@ test("Aarhus Workbench models: layers from DEP_BOT, conductivity per layer, the 
   assert.deepEqual(r.condMs[0], [5, 10, 20]);
   assert.deepEqual(r.doi, [2, null]);
   assert.deepEqual(r.chi, [1.05, 1.271]);
-  assert.throws(() => fdemFromWorkbenchInv(parseWorkbenchXyz(DUALEM_DAT)), /holds data/);
+  assert.throws(() => fdemFromWorkbenchInv(parseWorkbenchXyz(DUALEM_DAT)), /a \*_dat\.xyz is data to invert/);
 });
 
 test("DUALEM and GEM-2 CSVs: a citation above the header, a leading slash, + signs; coil pairs from the column names", () => {

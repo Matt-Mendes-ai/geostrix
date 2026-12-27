@@ -9,6 +9,9 @@
 // FAST-MCD (Rousseeuw & Van Driessen 1999): random (p + 1)-subsets, concentration steps (C-steps), the best few iterated to convergence,
 // a subsample stage for large n, the consistency factor, and one reweighting step. Seeded, so the same data give the same scores. Pure.
 
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
+export const FEW_SAMPLES = "MCD needs more samples than {m} for {p} coordinates (has {n})."; // said again where the worker's failure lands (#5891)
+
 // ---- special functions -------------------------------------------------------------------------------
 function lnGamma(z) { // Lanczos, g = 7
   const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
@@ -133,8 +136,8 @@ function concentrate(X, p, h, idx, maxIt) {
 // -> { d2 (Float64Array, squared robust distances), mu, S, h, p, n } or throws when the covariance is singular
 export function fastMcd(X, { alpha = 0.75, starts = 50, seed = 1, subsample = 1500 } = {}) {
   const n = X.length, p = X[0]?.length || 0;
-  if (p < 1) throw new Error("MCD needs at least one coordinate.");
-  if (n < 2 * p + 2) throw new Error(`MCD needs more samples than ${2 * p + 1} for ${p} coordinates (has ${n}).`);
+  if (p < 1) throw new Error(tr("MCD needs at least one coordinate."));
+  if (n < 2 * p + 2) throw Object.assign(new Error(tr(FEW_SAMPLES, { m: 2 * p + 1, p, n })), { say: { m: 2 * p + 1, p, n } });
   const rand = mulberry32(seed);
   const h = Math.max(p + 1, Math.floor(alpha * n));
   // the starts on a subsample when there are many rows (the C-steps on all rows are the cost)
@@ -150,7 +153,7 @@ export function fastMcd(X, { alpha = 0.75, starts = 50, seed = 1, subsample = 15
     const f = concentrate(Xs, p, hs, smallest(d, hs), 2);
     if (f) cands.push(f);
   }
-  if (!cands.length) throw new Error("The covariance of these coordinates is singular: an element with too many identical values (below detection, a fill value) or two elements that move together exactly.");
+  if (!cands.length) throw new Error(tr("Singular covariance: an element with too many identical values, or two that move together."));
   cands.sort((a, b) => a.ld - b.ld);
   let best = null;
   for (const c of cands.slice(0, 10)) { const f = concentrate(Xs, p, hs, c.idx, 100); if (f && (!best || f.ld < best.ld)) best = f; }
@@ -177,7 +180,7 @@ export function fastMcd(X, { alpha = 0.75, starts = 50, seed = 1, subsample = 15
 // -> { scores: (number|null)[], cutoff, p, used, flagged, h } (score = robust distance, cutoff = sqrt of chi-square 97.5 %, p = D - 1)
 export function mcdAnomalyScores(rows, symbols, opts = {}) {
   const D = symbols.length;
-  if (D < 3) throw new Error("Choose at least three elements: the score is taken on their log ratios.");
+  if (D < 3) throw new Error(tr("Choose at least three elements."));
   return mcdFromPacked(mcdPack(rows, symbols), (rows || []).length, D, opts);
 }
 // TASKS.csv #3030 (split from #1999) — the score in a Web Worker for 10^5 samples (about 0.1 s per 1,000 on the main thread): the chosen
@@ -189,7 +192,7 @@ export function mcdPack(rows, symbols) {
   return out;
 }
 export function mcdFromPacked(packed, n, D, opts = {}) {
-  if (D < 3) throw new Error("Choose at least three elements: the score is taken on their log ratios.");
+  if (D < 3) throw new Error(tr("Choose at least three elements."));
   const idx = [], X = [];
   for (let i = 0; i < n; i++) {
     const x = Array.from(packed.subarray(i * D, i * D + D));

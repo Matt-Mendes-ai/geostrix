@@ -271,7 +271,7 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
     );
   };
   return (
-    <svg width={d.w} height={d.h} style={{ display: "block", background: "#ffffff" }} aria-label="drill plan">
+    <svg width={d.w} height={d.h} style={{ display: "block", background: "#ffffff" }} aria-label={tr("Drill plan")}>
       <defs><clipPath id={`dp_${el.id}`}><rect x="0" y="0" width={d.w} height={d.h} /></clipPath></defs>
       <g clipPath={`url(#dp_${el.id})`}>
         {layerDrawing.length > 0 && <g transform={`scale(${PATH_SCALE})`} data-plan-layers>{layerDrawing.map((p, i) => p.kind === "fill"

@@ -16,6 +16,6 @@ test("at least the units of the larger end; small values keep their figures", ()
 
 test("the card and the stretch option use it", () => {
   const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(src, /v2: Number\.isFinite\(sv\.min\) \? rangeText\(sv\.min, sv\.max\)/);
+  assert.match(src, /v2: Number\.isFinite\(sv\.min\) \? tr\("\{a\} to \{b\}", .*rangeText\(sv\.min, sv\.max, true\)/);
   assert.match(src, /const lim = r \? rangeText\(r\[0\], r\[1\], true\) : null;/);
 });

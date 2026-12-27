@@ -99,7 +99,7 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
     last.current = s.id; setPicked([]); setPage(null); setExpandedSurfaceId(expandedSurfaceId === s.id ? null : s.id);
   };
   const acts = surfaceActs(p), { rename, style, remove } = acts, words = said();
-  const menu = (e, s) => acts.menu(e, s, { label: "Type & relationships…", onClick: () => { setExpandedSurfaceId(s.id); go(s, "type"); } });
+  const menu = (e, s) => acts.menu(e, s, { label: `${tr("Type & relationships")}…`, onClick: () => { setExpandedSurfaceId(s.id); go(s, "type"); } });
 
   // More: what opens in place of the card. Only what this surface can use is listed
   const PAGES = {

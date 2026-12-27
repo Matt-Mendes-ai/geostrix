@@ -8,6 +8,7 @@
 //   the time block (seconds), a '$' line, then one record per station / component / reading: '<stn>[NSEW] <XYZ>R<n> ...', a flags line (D7 ... / D4 ...), the values (the
 //   first is the primary field, then one per gate).
 // Repeated readings of a station and component are stacked (their mean), as in the Maxwell reader. Pure.
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { placeLine } from "./maxwellTem.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // no Math.min / max spread (#371)
 
@@ -53,7 +54,7 @@ export function parseCronePemSurface(text, fileName = "") {
   const txs = tagNumbers("<TXS>" + tagLine("TXS")), txf = txs[2] === 1 ? FT : 1;
   const loopSize = txs.length >= 2 && Number.isFinite(txs[0]) && Number.isFinite(txs[1]) ? [txs[0] * txf, txs[1] * txf] : null;
   const dollar = all.findIndex((l) => /^\s*\$\s*$/.test(l));
-  if (dollar < 0) throw new Error("no '$' line before the readings");
+  if (dollar < 0) throw new Error(tr("no '$' line before the readings"));
   // the time block (seconds): the all-number lines just above the '$' line
   let a = dollar - 1;
   while (a >= 0 && !all[a].trim()) a--;
@@ -91,7 +92,7 @@ export function parseCronePemSurface(text, fileName = "") {
     for (let g = 0; g < nch; g++) { const x = v[g + 1]; if (Number.isFinite(x)) { acc.sum[g] += x; acc.n[g]++; } } // v[0] is the primary field
     rows++;
   }
-  if (!nch || !stations.length) throw new Error("no readings were found after the '$' line");
+  if (!nch || !stations.length) throw new Error(tr("no readings after the '$' line"));
   for (const s of stations) { s.comps = {}; for (const [c, q] of Object.entries(s.acc)) s.comps[c] = Float64Array.from(q.sum, (t, k) => (q.n[k] ? t / q.n[k] : NaN)); delete s.acc; }
   // positions: the file's <Pnn> (a station number each), else the stations placed along their line (the loop decides which way)
   let positions = "file", positionNote = null;

@@ -6,6 +6,7 @@
 //  - Crone PEM (<FMT> 210): the readings of each station, the time block in seconds, the loop and the hole's path in the tags.
 // No plate modelling: this only reads, matches the holes and draws. Pure: no UI. The parsers keep no file in memory beyond the averaged stations.
 
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { isCronePemSurface } from "./cronePem.js"; // TASKS.csv #4079 — a surface profile is a ground EM line: EM > TEM line data reads it
 import { parseTemReceiver } from "./maxwellTem.js"; // the one receiver-text parser (Maxwell / SMARTem / Crone tables), shared with the ground TEM reader
 
@@ -91,8 +92,8 @@ export function parseMaxwellDhem(text, fileName = "", companions = {}) {
   const idFromHeader = (h) => [h.HOLE, h.BOREHOLE, h.LINE && !/^MULTI$/i.test(h.LINE) ? h.LINE : null, h.SETTINGSFILENAME].find((v) => v && String(v).length) || stem;
   let r;
   try { r = parseTemReceiver(text, { placeLines: false, lineDefault: idFromHeader }); }
-  catch (e) { throw new Error(/column header/i.test(e.message) ? "no column line with CH1 … CHn was found" : "no readings were found under the column line"); }
-  if (!r.components.length || r.assumedComponent) throw new Error("no component column (COMPONENT or C)");
+  catch (e) { throw new Error(e.code === "header" ? tr("no column line (CH1 … CHn)") : tr("no readings under the column line")); }
+  if (!r.components.length || r.assumedComponent) throw new Error(tr("no component column (COMPONENT or C)"));
   const keys = r.header, nch = r.gates.length;
   const collar = num0(keys.XCOLLAR) != null && num0(keys.YCOLLAR) != null ? { x: num0(keys.XCOLLAR), y: num0(keys.YCOLLAR), z: num0(keys.ZCOLLAR) ?? 0 } : null;
   const units = r.units ? unitsOf(r.units) : "", loop = loopOf(keys);
@@ -128,7 +129,7 @@ export function parseMaxwellDhem(text, fileName = "", companions = {}) {
   }
   if (noDepth) warnings.push("the file has no station (depth) column: the depth is the distance from the collar to the receiver's position");
   if (r.adcLeftOut) warnings.push(`${r.adcLeftOut} readings of a second ADC were left out (one ADC per component is kept)`);
-  if (!used) throw new Error("no readings were found under the column line");
+  if (!used) throw new Error(tr("no readings under the column line"));
   return finish({ kind: "maxwell", format: formatName(r.title, keys), file: stem, units, holes, times, nch, loop, warnings, skipped, timesNote });
 }
 function formatName(line1, keys) {
@@ -153,7 +154,7 @@ export function parsePem(text, fileName = "") {
   let az = null, dip = null;
   { const t = tag("P01"); const v = t ? fl(t) : []; if (v.length >= 4 && v[3] >= 2) { az = v[0]; dip = v[1]; } }
   const dollar = all.findIndex((l) => /^\s*\$\s*$/.test(l));
-  if (dollar < 0) throw new Error("no '$' line before the readings");
+  if (dollar < 0) throw new Error(tr("no '$' line before the readings"));
   // the time block: the run of all-number lines just above the '$' line, in seconds
   let a = dollar - 1;
   while (a >= 0 && !all[a].trim()) a--;
@@ -190,7 +191,7 @@ export function parsePem(text, fileName = "") {
     if (!acc) h.comps.set(comp, (acc = stationAccumulator()));
     acc.add(stn, v.slice(1), null); // v[0] is the primary field
   }
-  if (!nch) throw new Error("no readings were found after the '$' line");
+  if (!nch) throw new Error(tr("no readings after the '$' line"));
   let times = null, timesNote = "";
   if (block.length >= nch) { const c = block.slice(block.length - nch).map((s) => s * 1000); times = { centres: c, widths: null, source: "the time block (seconds)" }; }
   else timesNote = "The time block of the file is shorter than the readings: the gate times are not shown.";
@@ -203,9 +204,9 @@ export function readDownholeEm(text, fileName = "", companions = {}) {
   const kind = downholeEmKind(String(text).slice(0, 40000), fileName);
   if (kind === "pem") return parsePem(text, fileName);
   if (kind === "maxwell") return parseMaxwellDhem(text, fileName, companions);
-  if (kind === "pem-surface") throw new Error("a surface PEM profile (stations along a line), not a hole: read it with EM › TEM line data.");
-  if (kind === "chn") throw new Error("this is a channel-time file: open it together with the survey file that names it");
-  throw new Error("not a downhole EM file this reader knows (Maxwell / SMARTem tables with CH1 … CHn, or Crone PEM)");
+  if (kind === "pem-surface") throw new Error(tr("a surface PEM profile: read it with EM › TEM line data."));
+  if (kind === "chn") throw new Error(tr("a channel-time file: open it with its survey file"));
+  throw new Error(tr("not a Maxwell, SMARTem or Crone PEM downhole file"));
 }
 
 // -- matching the file's holes to the project's -----------------------------------------------------------------------------------------------------

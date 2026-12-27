@@ -254,7 +254,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
         <Field title={usual ? tr("{length}: the commonest sample length ({pct} % of the samples)", { length: lengthText(usual.length), pct: Math.round(usual.share * 100) }) : undefined /* #1801 */} label={<span>{tr("Length (m)")}{usual && Number(length) === usual.length && <span style={{ color: "var(--color-success-fg)" }}> {tr("suggested")}</span>}</span>}><NumberInput min="0.1" value={length} onChange={(v) => setLength(Math.max(0.1, v ?? 2))} style={{ ...inp, width: 90 }} aria-label={tr("Length (m)")} /></Field>
         <Field label={tr("Honour domain")} title={tr("No composite crosses a change in this layer's value, even if that makes it shorter.")}><select value={domainKey} onChange={(e) => setDomainKey(e.target.value)} style={{ ...inp, width: 170 }}>
           <option value="">{tr("— none —")}</option>
-          {domainOptions.map((k) => <option key={k} value={k}>{LAYER_META[k].label}</option>)}
+          {domainOptions.map((k) => <option key={k} value={k}>{tr(LAYER_META[k].label)}</option>)}
           {customDomains.map((d) => <option key={d.key} value={d.key}>{d.attribute || d.grouped ? attributeDomainLabel(d, tr) : d.label}</option>)}{/* #1678; attributes: #2504 */}
         </select></Field>
         <Field label={tr("High-grade cap ({unit})", { unit: unitL })} title={tr("Caps each raw sample at this grade before it is averaged.")}><NumberInput allowEmpty min="0" placeholder={tr("none")} value={capValue} onChange={(v) => setCapStored(v == null ? null : fromDisplay(v, unit, shownUnit))} style={{ ...inp, width: 110 }} /></Field>

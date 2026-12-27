@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 test("a claim is listed as 'Claim:' in Maps > A layer", () => {
-  assert.match(read("modules/CartographyModule.jsx"), /label: `\$\{b\.kind === "claim" \? "Claim" : "Boundary"\}: \$\{b\.name\}`/);
+  assert.match(read("modules/CartographyModule.jsx"), /label: `\$\{b\.kind === "claim" \? tr\("Claim"\) : tr\("Boundary"\)\}: \$\{b\.name\}`/);
 });
 test("a first-over-threshold grid with the box empty says what to type, and editing it clears the old notice", () => {
   const h = read("components/HoleValueGridPanel.jsx");

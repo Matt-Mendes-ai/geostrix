@@ -23,7 +23,7 @@ import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #4675 — the i
 // table was read as "" in the app (Chromium's decoder gave an empty string) and the import said "no rows found". Over this size the read
 // stops at once with the real reason; reading such a file in chunks is its own row.
 export const TEXT_MAX_BYTES = 0x1fffffe8;
-const tooLargeForOneRead = (bytes) => new Error(bytes != null ? tr("it is {mb} MB, more than the 512 MB a single text read can hold, so it can't be opened in one piece: split it (by hole, or by columns) and open the parts", { mb: Math.round(bytes / 1048576).toLocaleString() }) : tr("it could not be read as text in one piece (too large for one read): split it (by hole, or by columns) and open the parts"));
+const tooLargeForOneRead = (bytes) => new Error(bytes != null ? tr("it is {mb} MB, more than the 512 MB a single text read can hold, so it can't be opened in one piece: split it (by hole, or by columns) and open the parts", { mb: Math.round(bytes / 1048576).toLocaleString() }) : tr("it is too large to read in one piece: split it (by hole, or by columns) and open the parts"));
 export function decodeTableBytes(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (u8.length > TEXT_MAX_BYTES) throw tooLargeForOneRead(u8.length); // #2344

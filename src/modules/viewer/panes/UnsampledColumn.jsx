@@ -4,6 +4,7 @@ import NumberInput from "../../../components/NumberInput.jsx";
 import { Field } from "../../../components/toolParts.jsx";
 import { gradeUnitLabel } from "../../../lib/geochemColumns.js";
 import { t as tr } from "../../../lib/i18n.js";
+import { sourceLabel } from "../../../lib/numericSources.js"; // TASKS.csv #5891
 import { ASK_BELOW_SHARE, logFactorOffer, unsampledReady } from "../../../lib/unsampledFill.js";
 import { Pair, Tick, amber, box, muted, num } from "./paneParts.jsx";
 
@@ -29,7 +30,7 @@ export default function UnsampledColumn({ u }) {
       <Field label={tr("Log")} title={tr("One that reads the same metal")}>
         <select aria-label={tr("Downhole log that fills the unsampled metres")} value={logKey} onChange={(e) => set({ logKey: e.target.value, factor: "" })} style={box}>
           <option value="">{tr("— pick a log —")}</option>
-          {logChoices.map((c) => <option key={c.key} value={c.key}>{String(c.label).endsWith(`(${c.unit})`) ? c.label : `${c.label} (${c.unitLabel || c.unit})`}</option>)}
+          {logChoices.map((c) => <option key={c.key} value={c.key}>{String(c.label).endsWith(`(${c.unit})`) ? sourceLabel(c) : `${sourceLabel(c)} (${c.unitLabel || c.unit})`}</option>)}
         </select>
       </Field>
       {logSource && <Field label={tr("{symbol} ({unit}) = reading ×", { symbol, unit: gradeUnitLabel(symbol, unit) })} title={tr("1 when it already reads {symbol}", { symbol })}>

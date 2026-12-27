@@ -150,10 +150,10 @@ test("Crone PEM 210: the tags, the time block's last gates, X / Y / Z records, t
 });
 
 test("refusals that say why: a surface PEM profile, a lone .CHN, a file that is no downhole EM", () => {
-  assert.throws(() => readDownholeEm(surfacePem(pem), "x.pem"), /surface PEM profile .* not a hole/);
+  assert.throws(() => readDownholeEm(surfacePem(pem), "x.pem"), /surface PEM profile: read it with EM › TEM line data/);
   assert.throws(() => readDownholeEm(chn, "x.chn"), /channel-time file/);
-  assert.throws(() => readDownholeEm("/X Y Z\n1 2 3\n", "x.xyz"), /not a downhole EM file/);
-  assert.throws(() => readDownholeEm(j("TEM File Created by MAXWELL", "LINE:H CONFIG:DOWNHOLE UNITS:(nT/s)", "STATION COMPONENT CH1 CH2 CH3 CH4", "10 A 1 2"), "x.tem"), /no readings were found/);
+  assert.throws(() => readDownholeEm("/X Y Z\n1 2 3\n", "x.xyz"), /not a Maxwell, SMARTem or Crone PEM downhole file/);
+  assert.throws(() => readDownholeEm(j("TEM File Created by MAXWELL", "LINE:H CONFIG:DOWNHOLE UNITS:(nT/s)", "STATION COMPONENT CH1 CH2 CH3 CH4", "10 A 1 2"), "x.tem"), /no readings under the column line/);
 });
 
 test("matching the file's holes to the project's: case, zeros, separators, loop and repeat suffixes, a unique prefix", () => {

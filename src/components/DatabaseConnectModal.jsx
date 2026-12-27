@@ -93,7 +93,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
 
   const run = async () => {
     const id = liveEntry?.id;
-    if (!id) { setQueryError("Not connected — click Test connection first."); return; }
+    if (!id) { setQueryError(tr("Click Test connection first.")); return; }
     setRunning(true); setQueryError(null);
     const res = await dbLiveQuery(id, sql);
     setRunning(false);

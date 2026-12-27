@@ -83,7 +83,7 @@ export function describeLayerStyle(style, kind) {
   const c = cleanLayerStyle(style, kind);
   if (!c) return "";
   const parts = [];
-  if (c.shape) parts.push((SHAPES[kind] || []).find((x) => x.id === c.shape)?.label || c.shape);
+  if (c.shape) parts.push(tr((SHAPES[kind] || []).find((x) => x.id === c.shape)?.label || c.shape));
   if (c.size) parts.push(`×${+c.size.toFixed(2)}`);
   if (c.opacity != null) parts.push(`${Math.round(c.opacity * 100)}%`);
   if (c.color) parts.push(tr("one colour"));
