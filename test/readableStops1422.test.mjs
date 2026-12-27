@@ -32,7 +32,7 @@ test("both legend editors show the stops rounded and keep what is typed (StopVal
   // TASKS.csv #3926 — the box is a NumberInput (it keeps what is typed until the box is left); the stored stop is rounded only by an edit
   assert.match(c, /<NumberInput value=\{shown \?\? value\} onChange=\{\(v\) => \{ if \(v != null && v !== value && !\(shown != null && v === Number\(shown\)\)\) onCommit\(v\); \}\}/);
   const g = read("../src/modules/GeophysicsModule.jsx");
-  assert.match(g, /const shown = useMemo\(\(\) => readableValues\(\[\.\.\.stops\.map\(\(s\) => s\.value\), model\.max\]\), \[stops, model\.max\]\);/);
+  assert.match(g, /const shown = useMemo\(\(\) => readableValues\(\[\.\.\.stops\.map\(\(s\) => s\.value\), top\]\), \[stops, top\]\);/);
   assert.match(g, /<StopValueInput value=\{s\.value\} shown=\{shown\[i\]\} onCommit=\{\(v\) => updateStop\(i, \{ value: v \}\)\}/);
   assert.match(g, /tr\("to \{v\}", \{ v: shown\[i \+ 1\] \}\) : tr\("to \{max\} \(max\)", \{ max: shown\[stops\.length\] \}\)/);
   assert.ok(g.includes('{tr("Recolour")}') && !g.includes('tr("Recolor")'));

@@ -23,6 +23,7 @@ import { airDilutedFloor, voxelStretch } from "./voxelStretch.js"; // TASKS.csv 
 import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
 import { fieldColourer, fieldValueOf } from "./fieldColours.js"; // TASKS.csv #3553
 import { breakLabels } from "./classBreaks.js"; // TASKS.csv #4846
+import { countedRange } from "./viewer/geomath.js"; // TASKS.csv #5882
 import { plainLith } from "./lithText.js"; // TASKS.csv #3936: a Macrostrat unit's lithology block in words
 
 // the per-element identity hues of assay markers (moved from ViewerModule; TASKS.csv #306)
@@ -170,6 +171,8 @@ export function assayLegendGroups({ assays, assayElements, assayVisible, assayDi
   return groups;
 }
 
+// a ramp whose ends leave values out reads <= / >= there; an end that reads so already is kept
+const openEnds = (ramp, below, above) => (!below && !above ? ramp : { ...ramp, minLabel: !below || ramp.minLabel.startsWith("≤") ? ramp.minLabel : `≤ ${ramp.minLabel}`, maxLabel: !above || ramp.maxLabel.startsWith("≥") ? ramp.maxLabel : `≥ ${ramp.maxLabel}`, stretched: true });
 // A model's own stops: classes as swatches, a continuous model as a ramp (log or linear, #498 / #522)
 export function scaleLegendGroup(key, label, model, lo, hi, opts = {}) { // opts: legendScale's (linearTicks: #4280)
   const L = legendScale(model, lo, hi, fmtLegendValue, opts);
@@ -196,7 +199,7 @@ export function rasterLegendGroups(rasters, { pictureNote = null } = {}) {
       const g = scaleLegendGroup(`raster_${r.id}`, r.colourStyle?.stretch === "equalise" ? `${named} (equalized)` : named, { colorMode: "continuous", stops: r.colourStops }, r.colourRange[0], r.colourRange[1], { linearTicks: true });
       // #4280 / #5594 — a bar's end that the grid goes past reads <= / >= (lib/legendScale clippedEnds)
       const ends = clippedEnds(r, r.colourRange[0], r.colourRange[1]);
-      if (g.ramp && (ends.below || ends.above)) g.ramp = { ...g.ramp, minLabel: !ends.below || g.ramp.minLabel.startsWith("≤") ? g.ramp.minLabel : `≤ ${g.ramp.minLabel}`, maxLabel: !ends.above || g.ramp.maxLabel.startsWith("≥") ? g.ramp.maxLabel : `≥ ${g.ramp.maxLabel}`, stretched: true };
+      if (g.ramp) g.ramp = openEnds(g.ramp, ends.below, ends.above);
       groups.push(g);
     }
     // TASKS.csv #2011 — a Macrostrat geology drape: its map units as swatches, youngest first (as the legend under the layer lists them);
@@ -223,8 +226,10 @@ export function voxelLegendGroups(voxelModels) {
   const groups = [];
   (voxelModels || []).forEach((m) => {
     if (m.visible === false || !Number.isFinite(m.min) || !Number.isFinite(m.max)) return;
-    const lo = airDilutedFloor(m, Number.isFinite(m.threshold) ? Math.max(m.min, m.threshold) : m.min); // #1872 — not the air-diluted blocks
-    const hi = Number.isFinite(m.rangeMax) ? Math.min(m.max, m.rangeMax) : m.max;
+    const within = ([a, b]) => [airDilutedFloor(m, Number.isFinite(m.threshold) ? Math.max(a, m.threshold) : a), Number.isFinite(m.rangeMax) ? Math.min(b, m.rangeMax) : b]; // #1872 — not the air-diluted blocks
+    // TASKS.csv #5882 — a 3D DC / IP model: its classes run from its lowest to its highest block; its ramp keeps the stretch, and says at which end blocks lie beyond
+    const counted = countedRange(m), all = counted && within(counted), scale = within([m.min, m.max]);
+    const [lo, hi] = all && ((m.colorMode === "discrete" && m.stops?.length) || !(scale[1] > scale[0])) ? all : scale;
     // TASKS.csv #356 — a model of named classes (e.g. the implicit model's units) gets swatches, not a numeric ramp.
     if (m.valueLabels && m.stops?.length) { groups.push({ key: `voxel_${m.id}`, label: m.name, items: m.stops.filter((st) => st.value >= lo && st.value <= hi).map((st) => [m.valueLabels[st.value] ?? String(st.value), st.color]) }); return; }
     const base = m.property && !m.name.includes(m.property) ? `${m.name} — ${m.property}` : m.name;
@@ -232,6 +237,7 @@ export function voxelLegendGroups(voxelModels) {
     const u = m.params?.unit ? (m.params?.element ? gradeUnitLabel(m.params.element, m.params.unit) : m.params.unit) : null;
     const from = Number.isFinite(m.shownFrom) && m.threshold === m.shownFrom ? ` ≥ ${fmtLegendValue(m.shownFrom)}` : Number.isFinite(m.shownTo) && m.rangeMax === m.shownTo ? ` ≤ ${fmtLegendValue(m.shownTo)}` : ""; // #5530 — opened without its lowest class; #5601
     const g = scaleLegendGroup(`voxel_${m.id}`, voxelLegendLabel(m, base, u) + from, m, lo, hi); // #711 — say what the values are
+    if (g.ramp && all) { const eps = 1e-6 * Math.max(Math.abs(lo), Math.abs(hi)); g.ramp = openEnds(g.ramp, all[0] < g.ramp.min - eps, all[1] > g.ramp.max + eps); } // #5882
     if (g.ramp && voxelStretch(m)) g.ramp = { ...g.ramp, ...(/^≤ /.test(g.ramp.minLabel) ? { minLabel: `${g.ramp.minLabel} (P2)` } : {}), ...(/^≥ /.test(g.ramp.maxLabel) ? { maxLabel: `${g.ramp.maxLabel} (P98)` } : {}) }; // #3765 — the clipped ends are the 2nd and 98th percentiles
     if (greyShown(m)) { const row = [tr("Not measured"), UNMEASURED_GREY]; if (g.ramp) g.after = [row]; else g.items = [...g.items, row]; } // TASKS.csv #5863 — after: swatches under a ramp
     groups.push(g);

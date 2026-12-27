@@ -67,6 +67,20 @@ export function voxelCellSupported(model, c) {
 }
 // #5863 — a cell a figure may count: a grey one is seen on screen but is not measured
 export const voxelCellCounted = (model, c) => !(c.unmeasured && model.unmeasured === "grey") && voxelCellSupported(model, c);
+// TASKS.csv #5882 — [lowest, highest] block a 3D DC / IP model's figures count, for its legend: its min and max are the 2nd and 98th percentiles its
+// colours are stretched over, and classes above the 98th were drawn in colours the legend left out. null: any other model, or no such block
+const countedEnds = new WeakMap(); // per cells array, then how the model is shown
+export function countedRange(model) {
+  if (!/^(dc|ip)-3d$/.test(model?.method || "") || !model.cells?.length) return null;
+  const key = `${model.unmeasured || ""}|${model.supportCutoff || 0}`, kept = countedEnds.get(model.cells) || {};
+  if (!(key in kept)) {
+    let lo = Infinity, hi = -Infinity;
+    for (const c of model.cells) if (Number.isFinite(c.value) && (c.value < lo || c.value > hi) && voxelCellCounted(model, c)) { lo = Math.min(lo, c.value); hi = Math.max(hi, c.value); }
+    kept[key] = hi >= lo ? [lo, hi] : null;
+    countedEnds.set(model.cells, kept);
+  }
+  return kept[key];
+}
 // the model a figure reads: its measured cells, or every one "In colour"; and the model a file holds: every cell but the hidden ones
 const without = (m) => ({ ...m, cells: m.cells.filter((c) => !c.unmeasured) });
 export const measuredModel = (m) => (m?.unmeasured === "grey" || m?.unmeasured === "hide" ? without(m) : m);

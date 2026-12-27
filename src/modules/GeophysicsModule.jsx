@@ -144,7 +144,7 @@ import { collarTerrainOffset, collarClusterAbove, collarClusterNote } from "../l
 import { voxelStretch, sortedShownValues } from "../lib/voxelStretch.js"; // TASKS.csv #1812 / #1781
 import { VoxelRangeRow } from "./viewer/ViewerPartsLate.jsx"; // TASKS.csv #1780
 import { terrainFromBlockModel } from "../lib/terrainFromModel.js"; // TASKS.csv #1806
-import { countedTag, writtenModel } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
+import { countedRange /* #5882 */, countedTag, writtenModel } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import UnmeasuredChoice from "../components/UnmeasuredChoice.jsx"; // TASKS.csv #5863
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import { guessQualityColumn, filterSignalQuality, despikeAlongLines } from "../lib/surveyClean.js"; // TASKS.csv #1583 // TASKS.csv #786
@@ -4012,7 +4012,8 @@ function VoxelLegendEditor({ model, onUpdate }) {
   // dropdown read 'Viridis' over a cream-to-plum legend
   const [palette, setPalette] = useState(() => (model.palette && PALETTES[model.palette] ? model.palette : (model.stops || []).length ? "__own" : "viridis")); // #382 — was the isoluminant blue-red
   const stops = model.stops || [];
-  const shown = useMemo(() => readableValues([...stops.map((s) => s.value), model.max]), [stops, model.max]); // #1422 — the stops (and the max) as read
+  const top = (model.colorMode === "discrete" && countedRange(model)?.[1]) || model.max; // TASKS.csv #5882 — where the last class ends
+  const shown = useMemo(() => readableValues([...stops.map((s) => s.value), top]), [stops, top]); // #1422 — the stops (and the max) as read
   // #1790; TASKS.csv #2969 — at layers.js rangeText's precision (the units of the larger end, #2402), as the Stretch beside it reads: the
   // boxes said 53000 / 53200 beside '2–98 % of the points (52,986 to 53,168)'
   const rangeShown = useMemo(() => { const m = Math.max(Math.abs(model.min), Math.abs(model.max)); return readableValues([model.min, model.max], Math.max(3, m >= 1 ? Math.floor(Math.log10(m)) + 1 : 3)); }, [model.min, model.max]);
