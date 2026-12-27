@@ -56,6 +56,9 @@ export function mapContactPairs(layer, field) {
   return contactsOf(layer, field).contacts.map((c) => ({ units: c.units, lengthM: c.lengthM }));
 }
 
+// why the search of this map was not started, or null (#5924)
+export const mapSearchRefused = (layer, field) => (layer?.features?.length && field ? contactsOf(layer, field).tooLarge || null : null);
+
 export function mapContactLines(layer, field, units, groundAt, { step = 25 } = {}) {
   const [a, b] = units || [];
   const out = { lines: [], lengthM: 0, offTerrain: 0 };

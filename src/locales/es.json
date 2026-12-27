@@ -18291,6 +18291,7 @@
   "3D array": "Arreglo 3D",
   "units, support": "unidades, soporte",
   "Map too large: check its coordinates.": "Mapa demasiado grande: revise sus coordenadas.",
+  "Mapped contact {units} not used: it gives no points.": "Contacto mapeado {units} no usado: no da puntos.",
   "Tolerance too large for this map.": "Tolerancia demasiado grande para este mapa.",
   "Smaller readings are left out of the decay fit (data units)": "Las lecturas más pequeñas se excluyen del ajuste del decaimiento (unidades de los datos)",
   "How far a block takes values from a line. Suggested: to the next line, so blocks between use both.": "Hasta dónde un bloque toma valores de una línea. Sugerido: hasta la línea siguiente, para que los bloques intermedios usen ambas.",

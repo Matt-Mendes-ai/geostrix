@@ -18291,6 +18291,7 @@
   "3D array": "مصفوفة 3D",
   "units, support": "الوحدات، الدعم",
   "Map too large: check its coordinates.": "الخريطة كبيرة جدًا: تحقق من إحداثياتها.",
+  "Mapped contact {units} not used: it gives no points.": "لم يُستخدم التماس المرسوم {units}: لا يعطي أي نقاط.",
   "Tolerance too large for this map.": "التسامح كبير جدًا لهذه الخريطة.",
   "Smaller readings are left out of the decay fit (data units)": "تُستبعد القراءات الأصغر من ملاءمة التخامد (بوحدات البيانات)",
   "How far a block takes values from a line. Suggested: to the next line, so blocks between use both.": "إلى أي مدى تأخذ الكتلة قيمًا من خط. المقترح: حتى الخط التالي، لتستخدم الكتل بينهما كليهما.",
