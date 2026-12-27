@@ -5,6 +5,13 @@ import fs from "node:fs";
 import React from "react";
 import { buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
 import { memoryRefusal, startError } from "../src/lib/memoryRefusal.js";
+import { blockModelCsvTextSync, blockModelParamLines, blockModelRows } from "../src/lib/blockModelExport.js";
+import { isBlockField } from "../src/lib/blockFields.js";
+import { volumeElementFromModel } from "../src/lib/omfWriter.js";
+import { blockModelToVtk } from "../src/lib/vtkExport.js";
+import { buildModelExportZip } from "../src/lib/modelExport.js";
+import { readZipEntries } from "../src/lib/shapefile.js";
+import { writtenModel } from "../src/lib/viewer/geomath.js";
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
 const engine = { runs: [], start: { ok: true, id: "j1" }, plan: null };
@@ -95,4 +102,32 @@ test("#5910 a start refused for two reasons says both; an older engine, which se
   assert.ok(s.startsWith(`${off} This needs 4.6 GB`), s); assert.doesNotMatch(s, /engine English/);
   assert.match(startError({ error: "x", data: { limit: LIMIT } }, null), /^This needs 4\.6 GB/);
   assert.match(startError({ error: "x", data }, { ok: true, memory: { free: 9e9 } }), /surface\. Free memory fell from 9\.0 to 5\.4 GB/);
+});
+
+// a block of 4 x 4 x 3 cells of 20 m, the lowest level not measured
+const block = (unmeasured = "grey") => ({ name: "rho", property: "Resistivity (ohm·m)", source: "simpeg", method: "dc-3d", unmeasured, colorMode: "continuous", min: 100, max: 200, params: {},
+  cells: Array.from({ length: 48 }, (_, i) => { const a = Math.floor(i / 12), b = Math.floor((i % 12) / 3), k = i % 3; return { x: 500010 + 20 * a, y: 6000010 + 20 * b, z: 90 - 20 * k, dx: 20, dy: 20, dz: 20, value: 100 + 50 * k + a, support: 0.9 - 0.3 * k, ...(k === 2 ? { unmeasured: true } : {}) }; }) });
+
+test("#5906 every export says which blocks are measured", async () => {
+  const csv = blockModelCsvTextSync(writtenModel(block())).split("\r\n").map((l) => l.split(",")), at = csv[0].indexOf("MEASURED");
+  assert.ok(at > 0, csv[0].join());
+  for (const r of csv.slice(1)) assert.equal(r[at], Number(r[2]) === 50 ? "0" : "1");
+  const m = block(), rows = blockModelRows(m); assert.deepEqual(Object.keys(rows[0]), csv[0]); assert.deepEqual(rows.map((r) => String(r.MEASURED)), csv.slice(1).map((r) => r[at]));
+  assert.ok(blockModelParamLines(m).some((l) => /^MEASURED: 1 = measured, 0 = /.test(l)));
+  const { element } = volumeElementFromModel(m), flag = element.data.find((d) => d.name === "measured").values; // w (z, from the bottom) fastest
+  assert.deepEqual([...flag.slice(0, 3)], [0, 1, 1]); assert.match(element.description, /measured: 1 = measured/);
+  assert.match(Buffer.from(blockModelToVtk(m).bytes).toString("latin1"), /SCALARS MEASURED float 1/);
+  assert.ok(isBlockField("measured")); // a file read back does not open on the flag
+  // none where every block in the file is measured, and none in any other model
+  for (const other of [writtenModel(block("hide")), { ...block(), cells: block().cells.map(({ unmeasured, ...c }) => c) }]) { assert.ok(!blockModelCsvTextSync(other).includes("MEASURED")); assert.ok(!volumeElementFromModel(other).element.data.some((d) => d.name === "measured")); }
+});
+
+test("#5906 the export package: a measured file beside the values, and no value in the depth slices where a block is grey", async () => {
+  const slices = async (mode) => { const r = await buildModelExportZip(writtenModel(block(mode)), 32609); return { files: r.files, z: await readZipEntries(r.zip, /./) }; };
+  const { files, z } = await slices("grey"), txt = (n) => new TextDecoder().decode(z[n]);
+  assert.deepEqual(txt("rho_measured.mod").trim().split("\n").slice(0, 3), ["1", "1", "0"]); // z from the top down
+  assert.match(txt("provenance.txt"), /Measured ground \(_measured\.mod/); assert.match(txt("provenance.txt"), /but the blocks that are not measured are no-data/);
+  assert.deepEqual(files.filter((f) => /\.tif$/.test(f)).length, 2); // the lowest level holds none
+  const colour = await slices("colour"); assert.equal(colour.files.filter((f) => /\.tif$/.test(f)).length, 3); // shown in colour, counted as everywhere else
+  assert.ok(colour.files.includes("rho_measured.mod")); assert.ok(!(await slices("hide")).files.includes("rho_measured.mod"));
 });
