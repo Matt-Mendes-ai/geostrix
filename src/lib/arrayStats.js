@@ -23,6 +23,12 @@ export function arrMax(arr) {
   return m;
 }
 
+// TASKS.csv #5888 — the same limit for push(...list): a list of any length added to another
+export function pushAll(into, list) {
+  for (let i = 0; i < list.length; i++) into.push(list[i]);
+  return into;
+}
+
 // TASKS.csv #740 — one percentile. There were eight copies with three index rules (floor(p*n), floor(p*(n-1)),
 // round(p*(n-1))), so a filtered raster stretched differently from an imported one. This is makeStretch's rule (#708):
 // the value nearest position p*(n-1) of the sorted list, p in 0..1. percentile() sorts a copy of the finite values.

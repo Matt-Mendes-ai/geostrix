@@ -401,6 +401,7 @@ export function extractMapContacts(layer, field, { tolerance: tol = 2, spacing: 
   const tolerance = read(tol, 2, (n) => n >= 0), spacing = read(step, 5, (n) => n > 0);
   const refuse = (why) => ({ contacts: [], diagnostics: { samples: 0, contactSamples: 0, overlapSamples: 0 }, tooLarge: why });
   const feats = layer.features.map((f) => ({ unit: featureCategoryValue(f, field), parts: f.parts, bbox: ringsBbox(f.parts) }));
+  if (feats.every((f) => f.unit === feats[0].unit)) return { contacts: [], diagnostics: { samples: 0, contactSamples: 0, overlapSamples: 0 } }; // TASKS.csv #5925 — one unit: it meets no other
   // Uniform grid over all segments for nearest-boundary queries.
   const cell = Math.max(tolerance * 4, 25);
   const grid = new Map();
@@ -437,6 +438,12 @@ export function extractMapContacts(layer, field, { tolerance: tol = 2, spacing: 
     for (let s = 1; s <= n; s++) compares += each * (grid.get(gkey(at(a[0] + ((b[0] - a[0]) * (s - 0.5)) / n), at(a[1] + ((b[1] - a[1]) * (s - 0.5)) / n)))?.length || 0);
   }
   if (compares > CONTACT_LIMITS.compares) return refuse("tolerance");
+  // TASKS.csv #5925 — the polygons that may hold a point, in draw order: those in its band of northings (every polygon was tried for every sample, 1,600 times on a map of 1,600)
+  let y0 = Infinity, y1 = -Infinity;
+  for (const f of feats) if (f.bbox) { y0 = Math.min(y0, f.bbox[1]); y1 = Math.max(y1, f.bbox[3]); }
+  const bands = Array.from({ length: Math.max(1, Math.min(256, feats.length, Math.floor(4e6 / feats.length))) }, () => []);
+  const bandOf = (y) => Math.max(0, Math.min(bands.length - 1, Math.floor(((y - y0) / (y1 - y0)) * bands.length) || 0));
+  feats.forEach((f, i) => { if (f.bbox) for (let k = bandOf(f.bbox[1]), end = bandOf(f.bbox[3]); k <= end; k++) bands[k].push(i); });
   const neighbourUnit = (p, fi) => {
     const own = feats[fi].unit;
     let best = null, bestD = tolerance;
@@ -451,9 +458,10 @@ export function extractMapContacts(layer, field, { tolerance: tol = 2, spacing: 
     // below, and ran a contact through two overlapping polygons of one unit). Its own unit on top: no change there. Else the topmost one under it is what it
     // lies against; with none under, the one over it, as before.
     let above = null;
-    for (let gj = feats.length - 1; gj >= 0; gj--) {
-      const g = feats[gj];
-      if (gj === fi || (gj > fi && above) || !g.bbox || p[0] < g.bbox[0] || p[0] > g.bbox[2] || p[1] < g.bbox[1] || p[1] > g.bbox[3] || !pointInRings(p, g.parts)) continue;
+    const near = bands[bandOf(p[1])];
+    for (let n = near.length - 1; n >= 0; n--) {
+      const gj = near[n], g = feats[gj];
+      if (gj === fi || (gj > fi && above) || p[0] < g.bbox[0] || p[0] > g.bbox[2] || p[1] < g.bbox[1] || p[1] > g.bbox[3] || !pointInRings(p, g.parts)) continue;
       if (gj > fi) { above = g; continue; }
       return above?.unit === own || g.unit === own ? null : { unit: g.unit, overlap: true };
     }

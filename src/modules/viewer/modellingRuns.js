@@ -100,6 +100,7 @@ import { sheetPoints } from "../../lib/faultSheetPoints.js"; // TASKS.csv #5258
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 import { veinMissM } from "../../lib/paneSteps.js"; // TASKS.csv #5586
 import { volumeWithheld } from "../../lib/paneSteps.js"; // TASKS.csv #5540
+import { extractMapContacts } from "../../lib/mapLayers.js"; // TASKS.csv #5924
 
 // TASKS.csv #803 — the interpolated grid intersected with "below the terrain" (lib/groundCap.js), so a grade shell or
 // alteration envelope that reaches the surface closes ON the ground instead of in the air. toReal: grid frame ->
@@ -1637,6 +1638,9 @@ export function createModellingRuns(ctx, mcRef) {
         used++;
       });
       if (!silent) setNotices((p) => [...p, notice("Included {used} point(s) along the mapped {units} contact as extra interface points for \"{unitName}\".", { used, units: mapC.units.join(" | "), unitName })]);
+    } else if (mapC && !silent) { // TASKS.csv #5924 — it was left out without a word, and recorded as used
+      const layer = mapLayers?.find((l) => l.id === mapC.layerId), why = layer && extractMapContacts(layer, layer.styleField, { tolerance: mapC.tolerance || 2 }).tooLarge;
+      setNotices((p) => [...p, ...(why ? [asFailure(why === "map" ? notice("Map too large: check its coordinates.") : notice("Tolerance too large for this map."))] : []), asFailure(notice("Mapped contact {units} not used: it gives no points.", { units: mapC.units.join(" | ") }))]);
     }
 
     if (!points.length) {
@@ -1748,9 +1752,10 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #318 — outcrop measurements of the chosen types within the search radius of the mapped
     // contact, as orientations at their own (terrain) position. Only when a map contact is in play: a
     // bedding reading 3 km from anything being modelled has no business steering this surface.
+    let mapReadings = 0;
     if (mapC && mapPts.length) {
       const o = originRef.current;
-      const near = surfaceOrientationsNear(mapPts, mapC);
+      const near = surfaceOrientationsNear(mapPts, mapC); mapReadings = near.length;
       near.forEach((m) => orientations.push({ x: m.x - o.x, y: m.y - o.y, z: m.z - o.z, dip: m.dip, azimuth: m.dipDir }));
       if (!silent) setNotices((p) => [...p, near.length ? notice("Added {near} outcrop measurement(s) ({classes}) within {radius} m of the mapped contact as orientations.", { near: near.length, classes: mapC.classes.join(", "), radius: mapC.radius }) : notice("No outcrop measurements of the chosen types lie within {radius} m of the mapped contact — none added as orientations.", { radius: mapC.radius })]);
     }
@@ -1791,7 +1796,7 @@ export function createModellingRuns(ctx, mcRef) {
     // A group's own assignable color drives its surface/legend; falls back to the first member's
     // per-code color if none set. Raw intervals in the 3D log keep their individual code colors.
     const color = isMcode ? (mcodeInfo.color || colorForLithology([...(mcodeLogged || [])][0] || unitName)) : isGroup ? (target.color || colorForLithology([...codes][0])) : colorForLithology(unitName);
-    return { label: isOverburdenUnit ? `Base of ${unitName}` : `Top of ${unitName}` /* #1684 */, meshName: unitName, ...(invertedUsed ? { invertedUsed } : {}) /* #5239 */, ...(orientationEstimated ? { orientationEstimated: true } : {}) /* #2539 */, ...(isMcode ? { contactHoles: holeCounts(points) } : {}), /* #1337 */ points, orientations, color, type, codes: isMcode ? [...mcodeLogged] : [...codes], sectionTags: [...sectionTags] /* #810 */, ...(isMcode ? { mcode: true } : {}), params: { ...(thinNote ? { orientationsAveraged: thinNote } : {}), ...(nearPicks.total ? { picksNearContacts: { kept: nearPicks.kept.length, of: nearPicks.total, withinM: reachM, automatic: !(orientationReachM > 0) } } : {}) } }; // codes: #356 model check (logged codes); mcode: #599
+    return { ...(mapReadings || points.some((q) => q.srcCode === "surface map") ? { mapUsed: true } : {}) /* #5924 */, label: isOverburdenUnit ? `Base of ${unitName}` : `Top of ${unitName}` /* #1684 */, meshName: unitName, ...(invertedUsed ? { invertedUsed } : {}) /* #5239 */, ...(orientationEstimated ? { orientationEstimated: true } : {}) /* #2539 */, ...(isMcode ? { contactHoles: holeCounts(points) } : {}), /* #1337 */ points, orientations, color, type, codes: isMcode ? [...mcodeLogged] : [...codes], sectionTags: [...sectionTags] /* #810 */, ...(isMcode ? { mcode: true } : {}), params: { ...(thinNote ? { orientationsAveraged: thinNote } : {}), ...(nearPicks.total ? { picksNearContacts: { kept: nearPicks.kept.length, of: nearPicks.total, withinM: reachM, automatic: !(orientationReachM > 0) } } : {}) } }; // codes: #356 model check (logged codes); mcode: #599
   };
 
   // TASKS.csv #810 — drawn upper contacts whose unit tag matches no unit of this run: name them, so a contact tagged
@@ -1814,7 +1819,7 @@ export function createModellingRuns(ctx, mcRef) {
     const spec = gatherLithoSurfaceSpec(target, traces, { mapConstraint });
     if (!spec) return;
     noteUnmatchedDrawnContacts([spec]);
-    if (mapConstraint) spec.params = { ...(spec.params || {}), surfaceMapContact: { units: mapConstraint.units, classes: mapConstraint.classes, radiusM: mapConstraint.radius } };
+    if (mapConstraint && spec.mapUsed) spec.params = { ...(spec.params || {}), surfaceMapContact: { units: mapConstraint.units, classes: mapConstraint.classes, radiusM: mapConstraint.radius } };
     // TASKS.csv #1191 / #1684 — an overburden unit's surface is its BASE (gatherLithoSurfaceSpec), typed overburden_base; the #1191
     // route through a stack did not work (the unit below never took the contact under overburden as its top)
     await runSurfaceModel(spec, runOpts.ensemble ? { ensemble: runOpts.ensemble } : undefined);
@@ -2090,7 +2095,7 @@ export function createModellingRuns(ctx, mcRef) {
       }
       return out;
     };
-    const { extractMapContacts, pointInRings, featureCategoryValue } = await import("../../lib/mapLayers.js");
+    const { pointInRings, featureCategoryValue } = await import("../../lib/mapLayers.js");
     const { contacts, tooLarge } = extractMapContacts(p.layer, p.field);
     if (tooLarge) { setNotices((q) => [...q, asFailure(notice("Map too large: check its coordinates."))]); return; } // TASKS.csv #5886 — not "no shared contact"
     const rank = new Map(order.map((u, i) => [u, i]));

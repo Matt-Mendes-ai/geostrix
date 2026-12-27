@@ -211,8 +211,8 @@ const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (
 const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.VoxelRangeRow })); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
-import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
-import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
+import { extractMapContacts, thinLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
+import { arrMin, arrMax, pushAll } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { noticeText, noticeLevel, notice, replaceNotices, asFailure, noticeBrief, pickToast } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
 import { userActions } from "../lib/userActions.js"; // TASKS.csv #5351
 import { assayMarkersFailed, surfaceSamplesFailed, surveyPointsNotLoaded, surveyPointsNotDrawn, renameRefused } from "../lib/viewerErrors.js"; // TASKS.csv #5217 B4b
@@ -3526,68 +3526,11 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     return id;
   }, []);
 
-  // "Project contact to depth": sweep the draped trace down-dip (mapLayers.js projectContactRibbon) and
-  // register the result exactly like an imported solid (#148) — in implicitMeshesRef/implicitSurfaces —
-  // so it gets show/hide, remove, query, export, persistence and section intersection for free. Tagged
-  // type "projected_contact" with the parameters that made it, so it can never be mistaken for a GemPy
-  // result: it is a geometric extrapolation of outcrop data, nothing more.
-  const projectMapContact = useCallback((settings, contact, layer, measurements) => {
+  // "Project contact to depth" (viewer/projectContactRun.js, loaded on use): a surface listed like an imported solid (#148)
+  const projectMapContact = useCallback(async (settings, contact, layer, measurements) => {
     if (!contact || !terrain) return;
-    const o = originRef.current;
-    const meas = measurements.map((r) => ({ ...r }));
-    let fromData = 0, fromManual = 0;
-    const orient = (x, y) => {
-      const hit = meas.length ? orientationAt(x, y, meas, settings.radius) : null;
-      if (hit) { fromData++; return hit; }
-      fromManual++;
-      return { dip: settings.manualDip, dipDir: settings.manualDipDir };
-    };
-    const allV = [];
-    const allI = [];
-    let clamped = 0;
-    contact.lines.forEach((line) => {
-      // Trace resampled every 10 m along its length so the draped top edge follows the ground between
-      // map vertices, then each vertex swept down-dip.
-      const trace = densifyLine(thinLine(line, 10), 10).map(([x, y]) => [x, y, sampleTerrainElevation(terrain, x, y)]);
-      if (trace.length < 2) return;
-      const rows = Math.max(4, Math.min(30, Math.round(settings.depth / 25)));
-      const rb = projectContactRibbon(trace, orient, { depth: settings.depth, rows, minDip: 10 });
-      clamped += rb.clampedDips;
-      const base = allV.length / 3;
-      allV.push(...rb.vertices);
-      rb.indices.forEach((i) => allI.push(i + base));
-    });
-    if (allV.length < 9) { setNotices((p) => [...p, asFailure(notice("That contact is too short to project."))]); return; }
-    const scene = new Float32Array(allV.length);
-    for (let i = 0; i < allV.length; i += 3) { scene[i] = allV[i] - o.x; scene[i + 1] = allV[i + 2] - o.z; scene[i + 2] = o.y - allV[i + 1]; }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(scene, 3));
-    geo.setIndex(allI);
-    geo.computeVertexNormals();
-    const labelFor = (v) => layer.categories?.find((c) => c.value === v)?.label || v || "(no value)";
-    const color = layer.categories?.find((c) => c.value === contact.units[0])?.color || "#c8a24a";
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
-    const name = `Projected contact: ${labelFor(contact.units[0])} | ${labelFor(contact.units[1])}`;
-    const nVerts = allV.length / 3;
-    mesh.userData = { tip: `${name}\n${settings.depth} m down-dip from the mapped trace` };
-    implicitGroupRef.current?.add(mesh);
-    const id = `impl_${Date.now()}_mapproj`;
-    implicitMeshesRef.current[id] = mesh;
-    const total = fromData + fromManual || 1;
-    setImplicitSurfaces((p) => [...p, {
-      id, name, visible: true, color, opacity: 0.7,
-      vertexCount: nVerts, faceCount: allI.length / 3,
-      type: "projected_contact", relationships: [], closure: null,
-      params: {
-        tool: "surface map dip projection", mapLayer: layer.name, attribute: layer.styleField, contact: contact.units,
-        depthM: settings.depth, measurementTypes: settings.classes, searchRadiusM: settings.radius,
-        fallbackDip: settings.manualDip, fallbackDipDirection: settings.manualDipDir,
-        traceVerticesDipFromMeasurements: fromData, traceVerticesDipFromFallback: fromManual, dipsClampedTo10: clamped,
-        snapToleranceM: settings.tolerance, createdAt: new Date().toISOString(),
-      },
-    }]);
-    const pct = Math.round((100 * fromData) / total);
-    setNotices((p) => [...p, notice("{name}: {v} m of mapped contact projected {depth} m below surface ({nVerts} vertices). Dip came from outcrop measurements along {pct}% of the trace{v2}{v3}. This is a straight dip extrapolation of surface data, not a model — check it against any drilling.", { name, v: Math.round(contact.lengthM).toLocaleString(), depth: settings.depth, nVerts: nVerts.toLocaleString(), pct, v2: fromManual ? tr(" and from the typed {manualDip}°→{manualDipDir}° along the rest (no chosen measurement within {radius} m)", { manualDip: settings.manualDip, manualDipDir: settings.manualDipDir, radius: settings.radius }) : "", v3: clamped ? tr("; {clamped} sub-10° dip(s) were steepened to 10°", { clamped }) : "" })]);
+    try { (await import("./viewer/projectContactRun.js")).projectContact({ settings, contact, layer, measurements }, { implicitGroupRef, implicitMeshesRef, originRef, setImplicitSurfaces, setNotices, terrain }); }
+    catch (err) { setNotices((p) => [...p, asFailure(notice("Could not project that contact: {error}", { error: err?.message || err }))]); } // TASKS.csv #5888 — it said nothing
   }, [terrain]);
 
   // TASKS.csv #1874 — a generated surface's mesh back in world E, N, Z (the list holds no positions; the mesh is in scene space)
@@ -5355,7 +5298,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         const vals = assays.filter((a) => holeIds.has(a.hole_id) && a.values[sym] != null && !isMarkedQcRow(a) && assayRowShown(a)); // QC / source: #2362, as the 3D markers
         const u = assayElements.find((e) => e.symbol === sym)?.unit || ""; // #1475 — the label carries its unit
         const made = sectionAssayPoints(vals, { sym, idx, u, style, color: (v) => assayColorFor(v, assayHueIndex(sym, assayElements), style), label: (a, px) => `${sym}: ${resultText(a, sym, gradeText)}${px ? " (pXRF)" : ""}` });
-        points.push(...made.points); below.push(...made.below); // below: #5020 — under the display minimum: not drawn, still in the intercepts
+        pushAll(points, made.points); pushAll(below, made.below); /* #5888: every assay of the section, more than a call can take */ // below: #5020 — under the display minimum: not drawn, still in the intercepts
       });
     }
 

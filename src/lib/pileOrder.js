@@ -137,7 +137,7 @@ export function suggestPileOrder({ layer, field, descField = null, bedding = [],
   const inUnit = (p, u) => units.get(u).polys.some((rings) => pointInRings(p, rings));
   const beds = bedding.filter((b) => [b.x, b.y, b.dip, b.dipDir].every(Number.isFinite) && b.dip > 2);
   const faultLines = faults.filter((l) => l && l.length > 1);
-  const { contacts } = extractMapContacts(layer, field);
+  const { contacts, tooLarge = null } = extractMapContacts(layer, field); // tooLarge: #5924
   const pairs = [];
   const elevSum = new Map(); // unit -> [sum, n] of ground elevation just inside its side of a contact
   for (const c of contacts) {
@@ -264,5 +264,5 @@ export function suggestPileOrder({ layer, field, descField = null, bedding = [],
     const i = info.find((x) => x.unit === u);
     return { unit: u, description: e.desc, role: roles[u], areaKm2: e.area / 1e6, score: i?.norm ?? null, overOthers: above.get(u) || 0, underOthers: below.get(u) || 0, meanElevation: meanElev(u), evidence: i?.norm != null ? (nearestHole && loggedContacts?.length ? "logged" : "bedding") : meanElev(u) != null ? "elevation" : roles[u] === "stratigraphic" ? "area" : "role" };
   });
-  return { order, roles, pairs, units: unitsOut };
+  return { order, roles, pairs, units: unitsOut, tooLarge };
 }

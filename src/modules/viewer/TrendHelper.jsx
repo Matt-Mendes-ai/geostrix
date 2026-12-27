@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { trendCandidates, trendFromCandidate, withHelperTrend, describeCandidate, candidateNumbers, strengthWord, STRENGTH_RATIOS, planeFromThreePoints, surfaceTrend } from "../../lib/trendCandidates.js"; // planeFromThreePoints, surfaceTrend: #3917
 import { trendBasis } from "../../lib/trend.js";
 import { gatherTrendData } from "../../lib/trendHelperData.js";
+import { mapTooLargeText } from "../../lib/mapTooLarge.js"; // TASKS.csv #5924
 import { colors } from "../../lib/theme.js";
 import { t as tr } from "../../lib/i18n.js";
 import { useStore } from "../../lib/store.jsx"; // TASKS.csv #3911 — the collars and the CRS, for the regional area
@@ -101,8 +102,8 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
   const shown = byId(hoverId) || chosen;
 
   const look = () => {
-    const r = trendCandidates(gatherTrendData({ ...sources, gradeElement, origin: originRef?.current, symbolByType: project?.structureSymbolByType }));
-    setResult(r); setSelId(r.suggestedId); setDone(null);
+    const d = gatherTrendData({ ...sources, gradeElement, origin: originRef?.current, symbolByType: project?.structureSymbolByType }), r = trendCandidates(d);
+    setResult({ ...r, mapTooLarge: d.mapTooLarge }); setSelId(r.suggestedId); setDone(null);
   };
   const use = () => {
     const t = trendFromCandidate(chosen, strength);
@@ -174,6 +175,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
       <button className="gs-btn" style={{ marginTop: 6 }} type="button" onClick={look}>{result ? tr("Look again") : tr("Look at my data")}</button>
 
       {result && (<>
+        {result.mapTooLarge && <div role="status" style={{ ...small, color: "var(--color-warn-text)", margin: "8px 0 4px" }}>{mapTooLargeText()}</div>}
         {(result.noneText || result.noPlaneText) && <div style={{ ...small, margin: "8px 0 4px" }}>{result.noneText || result.noPlaneText}</div>}{/* #5734 */}
         {cands.map(card)}
         {!regional?.cards?.length && (

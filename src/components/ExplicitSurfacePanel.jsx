@@ -18,7 +18,8 @@ import { findOnTraceWorld, traceDirWorld } from "../lib/viewer/modelHelpers.js";
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { voxelCellAt } from "../lib/viewer/identify.js"; // TASKS.csv #1840
 import { dragTarget, holeContacts, nearestContact, SNAP_REACH_M } from "../lib/explicitDrag.js"; // TASKS.csv #813; contacts: #868
-import { mapContactPairs, mapContactLines, dipGuideLines } from "../lib/explicitMapLines.js"; // TASKS.csv #817
+import { mapContactPairs, mapSearchRefused, mapContactLines, dipGuideLines } from "../lib/explicitMapLines.js"; // TASKS.csv #817
+import { mapTooLargeText } from "../lib/mapTooLarge.js"; // TASKS.csv #5924
 import { imagePlane, rayPlane, facingCamera, densify3, medianApparentDip, sectionSnapTargets, constrainOnImage, groundProfileOnImage, nearestOnPolyline, pointOnSegment, insertPoint, splitAt, joinLines, extendTo } from "../lib/sectionDigitize3d.js"; // TASKS.csv #824 / #825 / #828
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #828 — Undo / Redo
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a build lands only in the project it was made for
@@ -346,6 +347,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
   const [mapField, setMapField] = useState("");
   const unitField = fieldsOf(mapLayer).includes(mapField) ? mapField : (mapLayer?.styleField || fieldsOf(mapLayer)[0] || "");
   const pairs = useMemo(() => { try { return mapContactPairs(mapLayer, unitField); } catch { return []; } }, [mapLayer, unitField]);
+  const refused = useMemo(() => { try { return mapSearchRefused(mapLayer, unitField); } catch { return null; } }, [mapLayer, unitField]); // #5924
   const [pairKey, setPairKey] = useState("");
   const pair = pairs.find((p) => p.units.join("|") === pairKey) || pairs[0] || null;
 
@@ -1273,13 +1275,14 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             </div>
             <div style={row}>
               <select value={pair ? pair.units.join("|") : ""} onChange={(e) => setPairKey(e.target.value)} disabled={!pairs.length} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Mapped contact")}>
-                {!pairs.length && <option value="">{tr("No contacts between units on this map")}</option>}
+                {!pairs.length && <option value="">{refused ? "–" : tr("No contacts between units on this map")}</option>}
                 {pairs.map((p) => <option key={p.units.join("|")} value={p.units.join("|")}>{tr("{a} | {b} ({km} km)", { a: p.units[0], b: p.units[1], km: (p.lengthM / 1000).toFixed(2) })}</option>)}
               </select>
               <button disabled={!pair || !hasTerrain} title={hasTerrain ? tr("This mapped contact, draped on the terrain, becomes a hard line of the surface") : tr("Needs a terrain: the contact is placed on the ground")}
                 onClick={() => { const c = { layerId: mapLayer.id, field: unitField, units: pair.units }; if (!(def.mapContacts || []).some((x) => x.layerId === c.layerId && x.field === c.field && x.units.join("|") === c.units.join("|"))) update({ mapContacts: [...(def.mapContacts || []), c] }); }}
                 className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "5px 8px", opacity: pair && hasTerrain ? 1 : 0.5 }}>{tr("+ Add")}</button>
             </div>
+            {refused && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6 }}>{mapTooLargeText()}</div>}
             {(def.mapContacts || []).map((c, i) => (
               <div key={`${c.layerId}|${c.units.join("|")}`} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", marginBottom: 2 }}>
                 <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.units.join(" | ")} · {polys.find((l) => l.id === c.layerId)?.name || tr("(layer removed)")}</span>

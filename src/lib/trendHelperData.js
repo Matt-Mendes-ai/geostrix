@@ -24,12 +24,14 @@ export function gatherTrendData({ structurePicks, surfaceStructures, surfaces, s
     ...outcrops.map(({ r, set }) => ({ kind: tr("{kind} (outcrop)", { kind: (r.cls === "other" && r.type) || r.cls || r.type || "?" }), dip: r.dip, dipDir: r.dipDir, x: from(r.x, o.x), y: from(r.y, o.y), set })),
   ];
   const g = gradeElement ? safe(() => samplePoints?.(gradeElement), null) : null;
+  const maps = safe(() => (mapLayers || []).filter((l) => (l.geomType || "polygon") === "polygon" && l.styleField).map((l) => extractMapContacts(l, l.styleField)), []);
   return {
     structures,
     surfaces: safe(() => (surfaces || []).map((s) => ({ id: s.id, name: s.name, from: s.from ?? null, closed: !!s.closed /* #4209 */, pts: thin(surfacePoints?.(s.id)).map((p) => ({ x: p.x - o.x, y: p.y - o.y, z: p.z - o.z })) })), []),
     units: safe(() => (units || []).map((code) => ({ code, pts: unitTopPoints?.(code) || [], base: !!safe(() => unitIsBase?.(code), false) /* #4209 */ })), []),
     grade: g?.pts?.length ? { element: gradeElement, cutoff: g.cutoff, unit: g.unit, pts: g.pts } : null,
     drillingPts: safe(() => drillingPoints?.() || [], []),
-    mapContacts: safe(() => (mapLayers || []).filter((l) => (l.geomType || "polygon") === "polygon" && l.styleField).flatMap((l) => extractMapContacts(l, l.styleField).contacts.map((c) => ({ ...c, lines: c.lines.map((line) => line.map(([x, y]) => [x - o.x, y - o.y])) }))), []),
+    mapTooLarge: maps.some((m) => m.tooLarge), // #5924
+    mapContacts: safe(() => maps.flatMap((m) => m.contacts.map((c) => ({ ...c, lines: c.lines.map((line) => line.map(([x, y]) => [x - o.x, y - o.y])) }))), []),
   };
 }
