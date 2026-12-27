@@ -86,6 +86,19 @@ test("#5858: a collar at the side has its name over it where no elevation stands
   }
 });
 
+test("#5858: an end name is never nearer another hole's end than its own", async () => {
+  const { endNames } = await import("../src/lib/sectionReport.js"), fs = (v) => v, frame = { x: 0, y: 0, w: 400, h: 400 };
+  const own = { id: "MU-24-008", x: 300, y: 220, at: [300, 200], depthW: 40 }, other = { id: "MU-24-007", x: 236, y: 268, at: [236, 248], depthW: 40 };
+  const depths = [own, other].map((e) => ({ x: e.x - 20, y: e.y - 11, w: 40, h: 14 })), label = { x: 330, y: 215, w: 60, h: 30 }; // an elevation at the right
+  const marks = [own, other].map((e) => ({ id: e.id, x: e.at[0], y: e.at[1] })), off = ({ box: r }, [x, y]) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h));
+  const [a] = endNames([own], fs, { frame, rects: [...depths, label], marks });
+  assert.ok(!a.skip && off(a, own.at) <= off(a, other.at), "8 is by its own circle");
+  const [b] = endNames([own], fs, { frame, rects: [...depths, label], marks: [] });
+  assert.ok(!b.skip);
+  const [c] = endNames([own], fs, { frame, rects: [...depths, { x: 200, y: 186, w: 200, h: 45 }], marks: [marks[0], { id: "MU-24-007", x: 300, y: 262 }] });
+  assert.ok(c.skip, "with no such place it is left out, and counted");
+});
+
 test("#5858: a hole drilled upward is named under its collar, and one whose collar is outside the figure where it comes in", () => {
   const up = made([hole("MU-UP", 1150, 0, 100, -1), hole("MU-02", 1250, 0, 100)]), d = read(draw(up, { names: "collar" })), m = d.names.find((x) => x.id === "MU-UP");
   assert.ok(m.r.y > arrMin(d.collars.map((c) => c.y)), "not across its own trace"); clear(d);

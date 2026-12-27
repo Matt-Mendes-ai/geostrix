@@ -703,17 +703,21 @@ export function nameSpot(rings, tw, th, taken = []) {
 
 /**
  * TASKS.csv #5858 — each hole's name at its end: under its depth, else beside it (further off it would be read as another hole's), never on another name, a depth,
- * a mark or a result (bars), and on a hole only when `across`. ends [{ id, x, y }]: the depth's own place (its baseline); rects taken, holes [[x, y]] close together, px.
+ * a mark or a result (bars), on a hole only when `across`, and never nearer the end or the collar of another hole (marks [{ id, x, y }]) than its own end.
+ * ends [{ id, x, y, at }]: the depth's own place (its baseline), and the end itself; rects taken, holes [[x, y]] close together, px.
  * -> placed names, a box each; one with no place has `skip`, to be counted
  */
-export function endNames(ends, fs, { frame, rects = [], bars = [], holes = [], across = false }) {
+export function endNames(ends, fs, { frame, rects = [], bars = [], holes = [], marks = [], across = false }) {
   const put = [], h = fs(14);
   const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-  return ends.map(({ id, x, y, depthW = 0 }) => {
-    const w = String(id).length * fs(8) + 6, aside = (depthW + w) / 2 + 2;
-    const free = [...(depthW ? [] : [[0, 0]]), [0, 15], [-w / 2, 15], [w / 2, 15], [-aside, 0], [aside, 0]]
-      .map(([dx, dy]) => ({ x: x + dx - w / 2, y: y + fs(dy) - fs(11), w, h }))
-      .filter((r) => r.x >= frame.x && r.x + r.w <= frame.x + frame.w && r.y + r.h <= frame.y + frame.h && ![...rects, ...put].some((o) => meets(r, o)) && !bars.some((p) => inside(p, r)));
+  const away = (r, [x, y]) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h));
+  return ends.map(({ id, x, y, at = [x, y], depthW = 0 }) => {
+    const w = String(id).length * fs(8) + 6, aside = (depthW + w) / 2 + 2, beside = w / 2 + fs(9);
+    const others = marks.filter((m) => m.id !== id && Math.hypot(m.x - at[0], m.y - at[1]) > 4).map((m) => [m.x, m.y]);
+    const free = [...(depthW ? [] : [[0, 0]]), ...[0, 1 / 6, 1 / 3, 1 / 2].flatMap((k) => (k ? [[-k * w, 15], [k * w, 15]] : [[0, 15]])), [-aside, 0], [aside, 0]].map(([dx, dy]) => [x + dx, y + fs(dy) - fs(11)])
+      .concat([-beside, beside].map((dx) => [at[0] + dx, at[1] - h / 2])) // or beside the circle
+      .map(([cx, top]) => ({ x: cx - w / 2, y: top, w, h }))
+      .filter((r) => !others.some((o) => away(r, o) < away(r, at)) && r.x >= frame.x && r.x + r.w <= frame.x + frame.w && r.y + r.h <= frame.y + frame.h && ![...rects, ...put].some((o) => meets(r, o)) && !bars.some((p) => inside(p, r)));
     const box = free.find((r) => !holes.some((p) => inside(p, r))) || (across && free[0]);
     if (!box) return { id, key: `${id}|end`, x, y, ang: 0, collar: true, skip: true };
     put.push(box);

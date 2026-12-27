@@ -462,9 +462,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   ]).map((r) => r.key));
   if (atEnd) { // #5858: after the depths, so each depth keeps its place
     const said = new Map(sheet ? sheetDepths.labels.map((l) => [l.id, l.x]) : []), depthW = (h) => `${num(h.eoh)} m`.length * fs(7) + 2;
-    const ends = drawn.filter((h) => inFrame(lastOf(h))).map((h) => { const p = depthAt(h), shown = sheet ? said.has(h.id) : written.has(`d${h.id}`), l = sheet && shown ? sheetDepths.labels.find((o) => o.id === h.id) : p; return { id: h.id, x: l.x, y: l.y, depthW: shown ? depthW(h) : 0 }; });
+    const ends = drawn.filter((h) => inFrame(lastOf(h))).map((h) => { const p = depthAt(h), shown = sheet ? said.has(h.id) : written.has(`d${h.id}`), l = sheet && shown ? sheetDepths.labels.find((o) => o.id === h.id) : p; return { id: h.id, x: l.x, y: l.y, at: lastOf(h), depthW: shown ? depthW(h) : 0 }; });
     const depths = sheet ? sheetDepths.labels.map((l) => l.rect) : drawn.filter((h) => written.has(`d${h.id}`)).map((h) => { const p = depthAt(h), w = depthW(h); return { x: p.x - w / 2, y: p.y - fs(11), w, h: fs(14) }; });
-    const got = endNames(ends, fs, { frame, holes: drawn.flatMap((h) => densify(h.pts, 3)), across: !crowded && !sheet, bars: bars.flatMap((r) => r.paths.flatMap((p) => densify(p, 3))),
+    const got = endNames(ends, fs, { frame, marks: [...ends.map((e) => ({ id: e.id, x: e.at[0], y: e.at[1] })), ...pads.map((p) => ({ x: p.x, y: p.y }))], holes: drawn.flatMap((h) => densify(h.pts, 3)), across: !crowded && !sheet, bars: bars.flatMap((r) => r.paths.flatMap((p) => densify(p, 3))),
       rects: [...depths, ...elevations, ...corners, ...marksAt, ...drawn.map((h) => { const e = lastOf(h); return { x: e[0] - 4, y: e[1] - 4, w: 8, h: 8 }; }), ...placedNames.filter((n) => n.box && !n.skip).map((n) => n.box)] });
     placedNames.push(...got, ...drawn.filter((h) => !inFrame(lastOf(h))).map((h) => nearEdge(h, true)).filter(Boolean));
     for (const n of got) if (!n.skip) written.add(nameKey(n));
