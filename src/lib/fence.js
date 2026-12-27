@@ -340,6 +340,8 @@ export function correlationBands(a, b, byHole) {
 export const FENCE_LABEL_SLOTS = 3;
 // TASKS.csv #5861 — how many names that rule leaves out, for the chip over the panel
 export const hiddenNameCount = (slots) => Object.values(slots || {}).filter((s) => s >= FENCE_LABEL_SLOTS).length;
+// the same names for the exported file, which has no hover: left to right, the order of the panel's holes
+export const hiddenNames = (slots, holes) => (holes || []).filter((h) => (slots?.[h.hole_id] || 0) >= FENCE_LABEL_SLOTS).map((h) => h.hole_id);
 // TASKS.csv #2426 — the vertical exaggeration that makes a long shallow section readable: the length-to-depth ratio over about 3 (a
 // panel 3 × wider than tall), rounded down to an offered step; 1 when the section is already deep enough. -> one of FENCE_VE
 export const FENCE_VE = [1, 1.5, 2, 3, 5, 10, 20, 50];
