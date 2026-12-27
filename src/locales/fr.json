@@ -5304,7 +5304,7 @@
   "Fixed: {n} hole(s) × ${h} + {p} new pad(s) × ${c} = ${f}{t}": "Fixes : {n} sondage(s) × ${h} + {p} nouvelle(s) plateforme(s) × ${c} = ${f}{t}",
   "; program est. ${t}": " ; programme est. ${t}",
   "Fill E/N/Elev below from an existing real collar, to design a new hole starting there": "Remplir E/N/Élév ci-dessous à partir d'un collet réel existant, pour concevoir un nouveau sondage partant de là",
-  "Collar (E/N/Elev): custom, typed below": "Collet (E/N/Élév) : personnalisé, saisi ci-dessous",
+  "Collar (E/N/Elev): typed below": "Collet (E/N/Élév) : saisi ci-dessous",
   "Elev": "Élév",
   "Az°": "Az°",
   "Length m": "Longueur m",

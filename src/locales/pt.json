@@ -5304,7 +5304,7 @@
   "Fixed: {n} hole(s) × ${h} + {p} new pad(s) × ${c} = ${f}{t}": "Fixos: {n} furo(s) × ${h} + {p} praça(s) nova(s) × ${c} = ${f}{t}",
   "; program est. ${t}": "; programa est. ${t}",
   "Fill E/N/Elev below from an existing real collar, to design a new hole starting there": "Preencher E/N/Elev abaixo a partir de uma boca real existente, para projetar um furo novo começando ali",
-  "Collar (E/N/Elev): custom, typed below": "Boca (E/N/Elev): personalizada, digitada abaixo",
+  "Collar (E/N/Elev): typed below": "Boca (E/N/Elev): digitada abaixo",
   "Elev": "Elev",
   "Az°": "Az°",
   "Length m": "Compr. m",

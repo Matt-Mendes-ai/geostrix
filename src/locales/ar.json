@@ -5304,7 +5304,7 @@
   "Fixed: {n} hole(s) × ${h} + {p} new pad(s) × ${c} = ${f}{t}": "ثابتة: {n} ثقب × ${h} + {p} منصة جديدة × ${c} = ${f}{t}",
   "; program est. ${t}": "؛ البرنامج تقديريًا ${t}",
   "Fill E/N/Elev below from an existing real collar, to design a new hole starting there": "ملء E/N/الارتفاع أدناه من فوهة حقيقية موجودة، لتصميم ثقب جديد يبدأ منها",
-  "Collar (E/N/Elev): custom, typed below": "الفوهة (E/N/الارتفاع): مخصصة، مكتوبة أدناه",
+  "Collar (E/N/Elev): typed below": "الفوهة (E/N/الارتفاع): مكتوبة أدناه",
   "Elev": "الارتفاع",
   "Az°": "السمت°",
   "Length m": "الطول م",
