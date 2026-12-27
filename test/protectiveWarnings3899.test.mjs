@@ -26,8 +26,8 @@ export const PROTECTIVE = [
   // TASKS.csv #3962 (P1) — probable grade along the planned holes: targeting, a range from the spacing only, a prediction
   ["not a resource estimate (probable grade)", "components/ProbableGradePanel.jsx", ["not a resource estimate"]],
   ["not a Mineral Resource under NI 43-101 or JORC (probable grade)", "components/ProbableGradePanel.jsx", ["mineral resource", "43-101", "jorc"]],
-  ["the range comes from the spacing and the variogram only (probable grade)", "components/ProbableGradePanel.jsx", ["spacing of the holes", "variogram only", "geology"]],
-  ["a prediction from nearby holes, not a measurement (probable grade)", "components/ProbableGradePanel.jsx", ["prediction", "not a measurement"]],
+  ["the range comes from the spacing and the variogram only (probable grade)", "components/PlannedHoleGradeRows.jsx", ["hole spacing", "variogram only", "geology"]] /* #5779: one shorter caution over both halves; the whole sentences are in Help */,
+  ["a prediction from nearby holes, not a measurement (probable grade)", "components/PlannedHoleGradeRows.jsx", ["predicted", "not measured"]],
   ["beyond the drilling: no prediction (a planned hole's row)", "components/PlannedHoleParts.jsx", ["beyond the drilling", "no prediction"]],
   ["a suggested program, not an order: the geologist decides (drill program)", "components/DrillProgramSection.jsx", ["a suggestion", "you decide"]], // TASKS.csv #3962 (P2)
   ["a picture of where the grade is, not a resource estimate (guided tool)", "modules/viewer/guided/guidedTools.js", ["not a resource estimate"]],

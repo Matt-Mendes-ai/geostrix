@@ -18,7 +18,8 @@ test("an evidence whose occurrences sit at its LOW end gets a negative best cont
 test("the pane: negative contrast in the warning colour, bold only for C/s >= 2, the sentence and the flip", () => {
   const s = fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8");
   assert.match(s, /const against = !r\.none && r\.studC < 0, strongAgainst = against && r\.studC <= -2;/);
-  assert.match(s, /fontWeight: !r\.none && r\.studC >= 2 \? 600 : 400/);
+  assert.match(s, /\{!r\.none && <b style=\{\{ fontWeight: r\.studC >= 2 \? 600 : 400 \}\}>C\/s/);
+  assert.match(s, /data-level=\{against \? "some" : undefined\}/ /* #5779: the warning colour */);
   assert.doesNotMatch(s, /Math\.abs\(r\.studC\) >= 2/);
   assert.match(s, /updateLayer\(r\.id, \{ shape: r\.direction === "decreasing" \? "increasing" : "decreasing" \}\); setResult\(null\);/);
 });

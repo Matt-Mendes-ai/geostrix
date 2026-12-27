@@ -86,7 +86,7 @@ test("the surface, codes, fitting, long section, catchments, gridding, undrilled
   assert.match(c, /<NumberInput min="50" max="99\.9" step="1" value=\{opts\.percentile\} onChange=\{\(n\) => set\(\{ percentile: n \}\)\}/);
   assert.match(c, /allowEmpty value=\{opts\.backgroundValue \?\? null\} onChange=\{\(n\) => set\(\{ backgroundValue: n \|\| null \}\)\}/);
   assert.match(read("components/SampleGridPanel.jsx"), /<NumberInput min="0" max="1" step="0\.05" value=\{tension\} onChange=\{\(n\) => setTension\(n\)\}/);
-  assert.match(read("components/UndrilledZonesPane.jsx"), /<NumberInput min="1" step="5" value=\{coverM\} onChange=\{\(n\) => setCoverM\(n\)\}/);
+  assert.match(read("components/UndrilledZonesPane.jsx"), /<StepBox label=\{tr\("Covered within \(m\)"\)\}[^\n]* min=\{1\} value=\{coverM\} onChange=\{setCoverM\}/ /* #5779 */);
   assert.match(read("components/SurfaceSolidsPanel.jsx"), /<UnitBox label=\{tr\("Base \(m\)"\)\}[^\n]* value=\{baseIn === "" \|\| baseIn == null \? null : baseIn\}/ /* #5779 */);
 });
 

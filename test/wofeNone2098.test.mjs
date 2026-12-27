@@ -21,6 +21,6 @@ test("the pane keeps such a card as a 'none' row, out of the posterior, and says
   assert.match(p, /: \{ id: l\.id, label: l\.label, none: true, nCells: bc\.N, ndHere: bc\.ND, nMissing: bc\.nMissing \}\);/);
   assert.match(p, /r\.used = !r\.none && \(!r\.thin \|\| !anySound\);/);
   assert.match(p, /no weight: no occurrence lies where this evidence has a value/);
-  assert.match(p, /\{!r\.none && " · " \+ tr\("\{a\} of \{d\} occurrence cells inside the pattern/, "no crash on a row without counts");
+  assert.match(p, /title=\{r\.none \? undefined : \[[^\n]*tr\("\{a\} of \{d\} occurrence cells inside the pattern/, "no crash on a row without counts");
   assert.match(p, /else if \(rowsW\.length\) out\.wofeNone = \{ rows: rowsW, ND \};/);
 });

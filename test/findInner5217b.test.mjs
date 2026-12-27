@@ -99,6 +99,20 @@ test("#5779: a named group of choices (Shape, Cut-off) is reached at the choice 
   assert.deepEqual([used.focused > 0, used.clicked, fold.open], [true, 0, true]);
 });
 
+test("#5779: a door is pressed to reach what is behind it: Probable grade opens on its own name, Drill program goes one further, to its half", async () => {
+  const page = { list: [] };
+  const mk = (text, door, then) => ({ tagName: "BUTTON", textContent: text, disabled: false, parentElement: null, clicked: 0, focused: 0, closest: () => null, getAttribute: (a) => (a === "data-find-door" ? door : null), scrollIntoView() {}, click() { this.clicked++; then?.(); }, focus() { this.focused++; } });
+  const half = mk("New program", "Drill program"), door = mk("Probable grade", "Probable grade|Drill program", () => { page.list = [half]; }), root = { querySelectorAll: () => page.list };
+  page.list = [door]; assert.equal(await focusInner("Probable grade", root), door); assert.deepEqual([door.clicked, half.clicked], [1, 0]);
+  page.list = [door]; assert.equal(await focusInner("Drill program", root), half); assert.deepEqual([door.clicked, half.clicked, half.focused > 0], [2, 1, true]);
+});
+
+test("#5779: what Find names in the Targeting panels is there to be reached", () => {
+  const e = read("src/components/EvidenceOverlayPane.jsx"), u = read("src/components/UndrilledZonesPane.jsx"), p = read("src/components/PlannedHoleParts.jsx"), g = read("src/components/ProbableGradePanel.jsx");
+  assert.match(e, /key: "occurrences", label: tr\("Occurrences"\), named: true/); assert.match(u, /key: "cover", label: tr\("Coverage"\), named: true/);
+  assert.ok(p.includes('data-find-door={`${tr("Probable grade")}|${tr("Drill program")}`}')); assert.ok(g.includes('data-find-door={tr("Drill program")}'));
+});
+
 test("no control Find reaches that is a radio gets pressed: the stack and shell settings stay as they were", async () => {
   // the options, read from the panes' own StepChoices and (#5779) Segmented
   const radios = new Set();

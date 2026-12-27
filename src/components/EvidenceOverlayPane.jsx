@@ -6,7 +6,7 @@ import { createRecipeWriter } from "../lib/evidenceRecipe.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { collarAttrChoices } from "../lib/holeFilter.js"; import { collarsWithPick } from "../lib/holePick.js"; // TASKS.csv #2577; collarsWithPick: #2960
-import { Download, Layers } from "./icons.js";
+import { Calculator, ChevronDown, ChevronRight, Download, Layers, Map as MapIcon, Plus, Trash2 } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // TASKS.csv #4297 (9) — the occurrences open on the lead commodity
@@ -17,8 +17,11 @@ import { quantileSorted } from "../lib/arrayStats.js"; // TASKS.csv #1281
 import { defaultEvidenceEnds, gradeEndsFromSamples, topScoreShare, rampIsLog /* #2975 */ } from "../lib/evidenceEnds.js"; // TASKS.csv #1565; gradeEndsFromSamples: #2099; topScoreShare: #2448
 import { topCells, holesInCells /* #2964 */ } from "../lib/evidence.js"; // TASKS.csv #1456
 import EndInOreList from "./EndInOreList.jsx"; // TASKS.csv #2965 — holes that stopped in ore
-import MoreFold from "./MoreFold.jsx";
-import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 3
+import AdvancedFold from "./AdvancedFold.jsx";
+import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
+import { StepBox, UnitBox, PictureChoice, Squares, PanelFigures } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A, one column
+import PlaceRows, { DetailsIcon, PlanButton, SpreadIcon } from "./TargetRows.jsx";
+import { evidenceNeedsLook, tiedPlaces, weightBars } from "../lib/targetingRows.js";
 import { pointOnTrace } from "../lib/desurvey.js"; // TASKS.csv #2964 — each training sample's place, for the hole counts
 import { evidenceCoverage, LOW_COVERAGE, scoreBlockers } from "../lib/evidence.js"; // TASKS.csv #2252
 import { drilledTrainingMask, evidenceGrid, evidenceExtent, rasterEvidence, distanceEvidence, pointEvidence, sampleValues, indexRecipe, indexReport, indexNote, membership, fuzzyCombine, FUZZY_OPERATORS, trainingCells, trainingCoverage, bestCutoff, MIN_SIDE, posterior, predictionArea, scoreImage, scoreTop /* #1731 */, rocAuc, kdeEvidence /* #2001 */, isOverlayOutput, coveringLayers } from "../lib/evidence.js"; // coveringLayers: #1563
@@ -59,8 +62,7 @@ const DRILL_KINDS = new Set(["grade", "pxrf", "pick", "numeric", "zone"]); // TA
 import { SOLID_SURFACE_TYPES } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #1567
 import { solidFootprintEvidence } from "../lib/evidence.js"; // TASKS.csv #1567
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
-import { acrossLabel, across, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5340, #5592
-import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
+import { acrossLabel, across, acrossFilled, mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #5340, #5592
 const circularText = () => tr("Circular: the same samples are evidence and occurrences, so the weights will flatter the evidence."); // TASKS.csv #5288 — one string, said where it is shown
 export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids = [], solidMesh = null, checkedHoleIds = null }) { // onPlanTo: #1456; solids, solidMesh: #1567; checkedHoleIds: #3344
   const { rasters = [], mapLayers = [], surfaceSamples = [], surfaceElements = [], terrain, collars = [], survey = [], assays = [], assayElements = [], layers: projectLayers, customLayers = [], voxelModels = [], project, addRaster, updateRaster, updateVoxelModel, evidenceOverlay, setEvidenceOverlay, geophysSurveys = {} } = useStore();
@@ -77,6 +79,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   const [training, setTraining] = useState({ source: "none", layerId: "", symbol: assayElements[0]?.symbol || surfaceElements[0]?.symbol || "", min: "" });
   const [result, setResult] = useState(null);
   const [msg, setMsg] = useState(null);
+  const [openEv, setOpenEv] = useState(undefined), [addOpen, setAddOpen] = useState(false), [shown, setShown] = useState("fuzzy"), [details, setDetails] = useState(false); // #5779 — openEv: the evidence whose row is open (null: none; undefined: the one that needs a look)
   const [cover, setCover] = useState(null); // #1563 — { rasters, models } over the score just sent to the map
   const cleanAssays = useMemo(() => excludeQAQC(assays), [assays]); // TASKS.csv #933: standards and blanks are not grades; #1673: nor pXRF
   // TASKS.csv #1723 (review #1645, Copley) — pXRF readings are screening numbers, not assays: two 0 m readings of 5,700 ppm Cu made two
@@ -611,50 +614,141 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   };
   const toTif = async (which) => { const tx = await import("../lib/tiedExport.js"); const ex = await tx.exportCrs(project); if (!ex) return; /* #1021; #2322 — a tied local grid: resampled through its tie */ const score = which === "posterior" ? result.wofe.post.prob : result.fuzzy; saveGeoTIFF(`${which === "posterior" ? "wofe_posterior" : "fuzzy_overlay"}.tif`, gridToGeoTIFF({ ...tx.gridBandsToWorld({ ...grid, bands: [{ values: score }] }, ex.tie), epsg: ex.epsg })); };
 
-  const resKey = useMemo(() => (result ? ++evSeq : null), [result]); // TASKS.csv #4070 part 3 — a new result opens the Result step
+  const resKey = useMemo(() => (result ? ++evSeq : null), [result]); // TASKS.csv #4070 part 3 — a new result is brought into view
+  const which = result?.wofe && shown === "posterior" ? "posterior" : "fuzzy", auc = result?.auc?.[which === "posterior" ? "post" : "fuzzy"], ratio = result?.wofe?.post.ratio;
   const nums = result && [
-    { label: tr("Cells scored"), value: `${result.nValid.toLocaleString()} / ${result.n.toLocaleString()}`, title: tr("Fuzzy score on {v} of {n} cells (the rest lack evidence).", { v: result.nValid.toLocaleString(), n: result.n.toLocaleString() }) },
-    result.wofe && { label: tr("Occurrence cells"), value: result.wofe.ND.toLocaleString(), level: result.wofe.ND < 10 ? "some" : undefined },
-    result.wofe && { label: tr("Posterior / known"), value: result.wofe.post.ratio.toFixed(2), level: result.wofe.post.ratio < 0.85 ? "some" : undefined, title: tr("Conditional independence check: the posterior predicts {e} occurrences for {d} known (ratio {r}).", { e: result.wofe.post.expected.toFixed(1), d: result.wofe.ND, r: result.wofe.post.ratio.toFixed(2) }) },
-    result.auc && result.auc.fuzzy != null && { label: tr("ROC-AUC"), value: result.auc.post != null ? `${result.auc.fuzzy.toFixed(2)} / ${result.auc.post.toFixed(2)}` : result.auc.fuzzy.toFixed(2) },
+    [tr("Cells scored"), <>{result.nValid.toLocaleString()} <small style={{ display: "inline", fontWeight: 400 }}>/ {result.n.toLocaleString()}</small></>, null, null, tr("Fuzzy score on {v} of {n} cells (the rest lack evidence).", /* #1734 */ { v: result.nValid.toLocaleString(), n: result.n.toLocaleString() })],
+    auc != null && [tr("ROC-AUC"), auc.toFixed(2), null, null, result.auc.post != null ? tr("ROC-AUC on the occurrence cells: fuzzy {a}, posterior {b} (0.5 is chance; on the points the map was made from, so optimistic).", { a: result.auc.fuzzy.toFixed(2), b: result.auc.post.toFixed(2) }) : tr("ROC-AUC on the occurrence cells: fuzzy {a} (0.5 is chance; on the points the map was made from, so optimistic).", { a: result.auc.fuzzy.toFixed(2) })], /* TASKS.csv #2001 */
+    result.wofe && [tr("Occurrence cells"), result.wofe.ND.toLocaleString(), null, result.wofe.ND < 10 ? "some" : null],
+    result.wofe && [tr("Posterior / known"), ratio.toFixed(2), null, ratio < 0.85 ? "some" : null, tr("Conditional independence check: the posterior predicts {e} occurrences for {d} known (ratio {r}).", { e: result.wofe.post.expected.toFixed(1), d: result.wofe.ND, r: ratio.toFixed(2) })],
   ];
+  const gridText = grid ? acrossFilled(tr("Grid: {nx} × {ny} cells of {dx} × {dy} m{src}."), { nx: grid.nx, ny: grid.ny, dx: Math.round(grid.dx), dy: Math.round(grid.dy), src: grid.from === "terrain" ? tr(" (the terrain)") : gridArea === "samples" ? tr(" (the surface samples)") : gridArea === "drilling" ? tr(" (the drilling)") : gridArea === "model" ? tr(" (the block models)") : gridArea === "box" ? tr(" (the typed box)") : gridArea === "checked" && holeArea ? tr(" (the checked holes)") : gridArea.startsWith("holes:") && holeArea ? tr(" (the holes where {pick})", { pick: gridArea.slice(6) }) /* TASKS.csv #3824 (6) — 'zone = Contact' was labelled the data's extent */ : tr(" (the data's extent)") /* area: #1450 */ }) : null;
+  const areaName = cap(gridArea === "samples" ? tr("the surface samples") : gridArea === "drilling" ? tr("the drilling") : gridArea === "checked" ? tr("the checked holes ({n} of {total})", { n: nChecked, total: collars.length }) : gridArea === "model" ? tr("the block models' footprint") : gridArea === "box" ? tr("a box (typed)") : gridArea.startsWith("holes:") ? gridArea.slice(6) : terrain ? tr("the terrain / every source") : tr("every source"));
+  // TASKS.csv #5779 (group 10, as drawn): a row per evidence, one open at a time. What its row needs to know, once
+  const about = (l) => {
+    const cover = l.values?.length > 0 ? evidenceCoverage(l.values) : null, low = cover != null && cover < LOW_COVERAGE; // #2252
+    const rd = l.kind === "grade" || l.kind === "pxrf" ? gradeCardReads(gradeAssaysOf(l.kind === "pxrf" ? pxrfAssays : cleanAssays, l), l.ref, assayUnits[l.ref] || "ppm", assayUnits) : null; // #2577 — which holes the card reads, and what it read
+    const cloud = l.kind === "survey" && cloudInfo(l.ref)?.cloud ? cloudInfo(l.ref) : null; // #3333
+    const custom = l.kind === "numeric" && /^custom:/.test(l.ref || ""), code = custom ? (() => { const { rows, field } = numericRowsOf(l.ref); return codeLikeField(rows, field); })() : null; // TASKS.csv #2260 — a custom layer's field is not known to be a grade
+    const zr = l.kind === "voxel" ? voxelZRange(voxelModels.find((x) => (x.id ?? x.name) === l.ref)) : null, noBand = l.kind === "voxel" && l.zMin == null && l.zMax == null, whole = noBand && !(level?.zMin != null || level?.zMax != null);
+    return { cover, low, rd, cloud, custom, code, zr, noBand, whole, warning: low || !!code || whole || (!!cloud && !levelSet(level)) || rd?.holes === 0 };
+  };
+  const seen = new Map(layers.map((l) => [l.id, about(l)])), auto = layers.find((l) => evidenceNeedsLook(l, seen.get(l.id).warning))?.id ?? null, openId = openEv === undefined ? auto : openEv;
+  const unitOf = (l) => (l.kind === "grade" || l.kind === "pxrf" ? gradeUnitLabel(l.ref, assayUnits[l.ref] || "ppm") : l.kind === "distance" || l.kind === "solid" || l.kind === "pick" || l.kind === "zone" || l.kind === "drilled" ? mapUnit() : "");
+  const shortName = (l) => (l.kind === "grade" ? tr("{el} grade", { el: l.ref }) : l.kind === "pxrf" ? `${l.ref} pXRF` : l.kind === "pick" ? tr("Distance to {name}", { name: l.ref }) : l.kind === "distance" ? tr("Distance to {name}", { name: mapLayers.find((x) => String(x.id) === String(l.ref))?.name || l.ref }) : l.kind === "raster" ? rasters.find((x) => x.id === l.ref)?.name || l.label : l.label); // the whole name is the row's tooltip
+  const setEnd = (l, k) => (v) => updateLayer(l.id, { [`${k}Text`]: v == null ? "" : String(v), [k]: v == null ? NaN : v, endsEdited: true /* #1565 */ });
+  const endBox = (l, k, one) => { const u = unitOf(l), name = one ? tr("1 at") : tr("0 at"); return <UnitBox label={u ? `${name} (${u})` : name} title={l.endsFrom && !l.endsEdited ? l.endsFrom.kind === "assays" && l.lowest ? acrossFilled(tr("Each 25 m bin maps its lowest value (favourable when low). Ends: the {a}th and {b}th percentile of the {n} {sym} assays (length-weighted, QC left out); set your own cut-offs."), { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), sym: l.ref }) /* #2578 */ : l.endsFrom.kind === "assays" && l.endsFrom.highFrom === "mapped" ? tr("Ends: the {a}th percentile of {n} {sym} assays (length-weighted, QC left out) and the 90th of the {m} values this card maps (each bin's highest), above the assays' {b}th. Set your own cut-offs.", { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), m: (l.endsFrom.m || 0).toLocaleString(), sym: l.ref }) /* #2448 */ : l.endsFrom.kind === "assays" ? tr("Ends: the {a}th and {b}th percentile of the {n} {sym} assays (length-weighted, QC left out). Set them from your own cut-offs.", { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), sym: l.ref }) : tr("Ends: the {a}th and {b}th percentile of this evidence over the grid, not of your deposit. Set them from your own cut-offs.", { a: l.endsFrom.q[0], b: l.endsFrom.q[1] }) : undefined /* #2099 — where its ends come from */} value={l[`${k}Text`]} onChange={setEnd(l, k)} aria-label={one ? tr("Membership 1 at") : tr("Membership 0 at")} />; };
+  const evidenceCard = (l) => {
+    const a = seen.get(l.id), open = openId === l.id, down = l.shape === "decreasing", share = a.cover == null ? null : (a.cover * 100).toFixed(a.cover < 0.01 ? 2 : a.low ? 1 : 0), toggle = () => setOpenEv(open ? null : l.id);
+    const reach = l.kind === "element" || l.kind === "index" || l.kind === "survey" || l.kind === "grade" || l.kind === "pxrf" || l.kind === "numeric" || l.kind === "kde";
+    const u = l.kind === "zone" ? (() => { const z = parseCodedRef(l.ref), rows = z ? codedRowsOf(z.l, projectLayers, customLayers) : projectLayers?.[String(l.ref).slice(0, String(l.ref).indexOf(":"))];
+              const u = unloggedHoles(rows, traces); return u; })() : { none: 0 };
+    const holes = l.kind === "drilled" && holeAttrChoices.length > 0 ? <select value={l.hpick || "\u0000all"} onChange={(e) => updateLayer(l.id, { hpick: e.target.value === "\u0000all" ? "" : e.target.value }, true)} aria-label={tr("Holes this card measures from")}>
+                  <option value={"\u0000all"}>{tr("all holes")}</option>{holeAttrChoices.flatMap((ch) => ch.values.map((v) => <option key={`${ch.key}=${v}`} value={`${ch.key}=${v}`}>{`${ch.key} = ${v}`}</option>))}</select> /* TASKS.csv #3439 — which holes the card measures from, by a collar field */
+      : (l.kind === "grade" || l.kind === "pxrf") && holeAttrChoices.length > 0 ? <select value={l.field === "holes" ? l.value : "\u0000all"} onChange={(e) => { const v = e.target.value === "\u0000all" ? null : e.target.value; updateLayer(l.id, v == null ? { field: "", value: "" } : { field: "holes", value: v }, true); }} aria-label={tr("Holes this card reads")}>
+                  <option value={"\u0000all"}>{tr("all holes")}</option>{holeAttrChoices.flatMap((ch) => ch.values.map((v) => <option key={`${ch.key}=${v}`} value={`${ch.key}=${v}`}>{`${ch.key} = ${v}`}</option>))}</select> : null;
+    return (
+      <div key={l.id} data-evidence-card={open ? "open" : ""}>
+        <div className={`sp-row${open ? " sp-row--open" : ""}`}>
+          <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={[l.label, a.rd ? a.rd.holes && levelSet(level) && levelKind(l) /* TASKS.csv #3436 — with a Level typed the card reads that elevation band, not a depth range down the hole */ ? tr("Reads {n} hole(s), samples at {band} (the Level above): a hole that does not reach that band reads as untested there.", { n: a.rd.holes.toLocaleString(), band: levelBandText(level) }) : a.rd.holes ? tr("Reads {n} hole(s), samples from {a} to {b} m down hole: a hole that stopped above the target reads as low here, not as untested.", { n: a.rd.holes.toLocaleString(), a: Math.round(a.rd.from ?? 0), b: Math.round(a.rd.to ?? 0) }) : null : null, l.kind === "index" ? indexNotes[l.ref] : null /* TASKS.csv #3819 */,
+    u.none > 0 ? tr(u.none === 1 ? "1 of the {m} holes has no log of this layer: the distance is measured from the logged holes only." : "{n} of the {m} holes have no log of this layer: the distance is measured from the logged holes only.", { n: u.none, m: u.total }) /* TASKS.csv #2656 — the holes that never logged the layer are not read */ : null,
+    l.kind === "numeric" && l.ref === "depth:assays" ? tr("Elevation of each hole's deepest sample, between the holes: high where drilling stopped shallow. Favourable when high asks for ground untested at depth. No value beyond every hole's reach.") : null, /* #2643 */
+    a.custom && !a.code ? tr("A field of a custom layer: check that higher means more favourable here, or choose favourable when low.") : null].filter(Boolean).join("\n") /* what the card measured */} onClick={toggle}>
+            <span className="sp-two" style={{ flex: 1 }}><span dir="auto">{shortName(l)}</span>{share != null && <small style={a.warning ? amber : undefined}>{a.rd?.holes ? tr("{p} % of the grid · {n} holes", { p: share, n: a.rd.holes.toLocaleString() }) : tr("{p} % of the grid", { p: share })}</small>}</span><Ramp down={down} /></button>
+          <span className="sp-row-more" aria-hidden="true" onClick={toggle}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
+        </div>
+        {open && (<div className="sp-card sp-stack">
+          {a.low && <div style={warnNote}>{tr("Values on {p}% of the grid only: with fuzzy AND, the algebraic product or gamma every other cell scores nothing.", { p: (a.cover * 100).toFixed(a.cover < 0.01 ? 2 : 1) })}</div>}{/* #2252 */}
+          {l.kind === "drilled" && (() => { const ah = assayedHoles(); return pick(tr("Which drilling counts"), <select value={l.field === "assayed" && l.value ? l.value : "all"} onChange={(e) => updateLayer(l.id, { field: "assayed", value: e.target.value === "all" ? "" : e.target.value }, true)} aria-label={tr("Which drilling counts")}>
+                <option value="all">{tr("every hole ({n})", { n: traces.size })}</option>
+                <option value="holes">{tr("holes with assays ({n})", { n: ah.holes })}</option>
+                <option value="intervals">{tr("the assayed intervals only")}</option>
+              </select>, ah.none > 0 && <span>{tr("{k} of the {n} holes have no assay.", { k: ah.none, n: traces.size })}</span>); })()}{/* #3345 */}
+          {a.cloud && !levelSet(level) && pick(tr("Readings"), <select value={l.field === "column" && l.value ? l.value : "mixed"} onChange={(e) => updateLayer(l.id, { field: "column", value: e.target.value === "mixed" ? "" : e.target.value }, true)} aria-label={tr("How the readings of a map cell are reduced")}>
+              <option value="mixed">{tr("every reading, every depth (mixed)")}</option>
+              <option value="max">{tr("the highest in each map cell")}</option>
+              <option value="mean">{tr("the mean in each map cell")}</option>
+            </select>)}{/* #3421 */}
+          {a.cloud && (() => { const ci = a.cloud, rl = { a: Math.round(ci.zMin).toLocaleString(), b: Math.round(ci.zMax).toLocaleString() }; return <div style={levelSet(level) ? note : warnNote}>{levelSet(level) ? tr("A 3D survey (readings at RL {a} to {b} m): read inside the Level, {n} of its {total} readings.", { ...rl, n: surveyPoints(geophysPts, l.ref, level).length.toLocaleString(), total: ci.n.toLocaleString() }) : tr("A 3D survey (readings at RL {a} to {b} m): each cell mixes the nearest readings at every depth. Set a Level to read one depth band.", rl)}</div>; })()}{/* #3333 */}
+          {l.kind === "distance" && (() => { const ml = mapLayers.find((x) => String(x.id) === String(l.ref)); const vals = l.field ? [...new Set((ml?.features || []).map((f) => String(f.attributes?.[l.field] ?? "")))].slice(0, 60) : []; return <div style={l.field ? pair : undefined}>
+            {pick(tr("Only features where"), <select value={l.field} onChange={(e) => updateLayer(l.id, { field: e.target.value, value: "" }, false)} aria-label={tr("Only features where")}><option value="">{tr("every feature")}</option>{(ml?.fields || []).map((f) => <option key={f} value={f}>{f}</option>)}</select>)}
+            {l.field && pick(tr("equals"), <select value={l.value} onChange={(e) => updateLayer(l.id, { value: e.target.value }, true)} aria-label={tr("equals")}><option value="">{tr("— value —")}</option>{vals.map((v) => <option key={v} value={v}>{v || "(blank)"}</option>)}</select>)}</div>; })()}
+          {(l.kind === "element" || l.kind === "index") && media.length > 1 && pick(tr("Samples"), <select value={l.field === "medium" ? l.value : "\u0000all"} onChange={(e) => { const m = e.target.value === "\u0000all" ? null : e.target.value; updateLayer(l.id, m == null ? { field: "", value: "", reach: reachOf(l) } : { field: "medium", value: m, reach: reachOf(l, m) }, true); }} aria-label={tr("Samples of one medium")}>{media.map((m) => <option key={m} value={m}>{m || tr("(no medium)")}</option>)}<option value={"\u0000all"}>{tr("all media together")}</option></select>)}
+          {l.kind === "voxel" && (() => { // TASKS.csv #1831 — the elevation band the column is read over (blank = the whole column)
+            const zr = a.zr; const setZ = (k, txt) => { const v = txt === "" ? null : Number(txt); updateLayer(l.id, { [k]: Number.isFinite(v) ? v : null }, true); };
+            return (<><div style={pair}>
+              <UnitBox label={tr("Elevation from (m)")} value={l.zMin ?? ""} placeholder={zr ? String(Math.round(zr[0])) : ""} onChange={(v) => setZ("zMin", v == null ? "" : String(v))} />
+              <UnitBox label={tr("to (m)")} value={l.zMax ?? ""} placeholder={zr ? String(Math.round(zr[1])) : ""} onChange={(v) => setZ("zMax", v == null ? "" : String(v))} /></div>
+              {a.noBand && !a.whole /* TASKS.csv #3824 (5) — the card reads the Level, not the whole column */ && <div style={note}>{tr("Reads the Level ({band}), not the whole column.", { band: levelBandText({ zMin: level.zMin, zMax: level.zMax }) })}</div>}
+              {a.whole && <div style={warnNote}>{zr ? tr("Whole column: every depth of the model ({z0}–{z1} m RL) counts, projected to the map. Set an elevation band to read one level.", { z0: Math.round(zr[0]).toLocaleString(), z1: Math.round(zr[1]).toLocaleString() }) /* #1458 */ : tr("Whole column: every depth of the model counts. Set an elevation band to read one level.")}</div>}</>);
+          })()}
+          <PictureChoice label={tr("Favourable")} value={down ? "decreasing" : "increasing"} onChange={(shape) => { const hole = l.kind === "grade" || l.kind === "pxrf"; updateLayer(l.id, { shape, ...(hole ? { lowest: shape === "decreasing" } : {}) }, hole); /* #2578 — a drillhole card maps each bin's lowest when favourable when low */ }}
+            options={[["increasing", tr("High"), tr("favourable when high"), <Ramp key="h" />], ["decreasing", tr("Low"), tr("favourable when low"), <Ramp key="l" down />]]} />
+          <div style={pair}>{endBox(l, "low", down)}{endBox(l, "high", !down)}</div>
+          {(reach || holes) && <div style={reach && holes ? pair : undefined}>
+            {reach && <StepBox label={acrossLabel(tr("Reach (m)"))} title={(l.kind === "grade" || l.kind === "pxrf" || l.kind === "numeric") && siteSpacing > 0 ? (holeSpacing > 0 && holeSpacing < 0.9 * siteSpacing ? acrossFilled(tr("Starts at twice the smaller typical spacing: {s} m between the drill sites, {h} m between the holes where they are (the nearest other hole, in 3D)."), { s: Math.round(siteSpacing), h: Math.round(holeSpacing) }) /* #3820 */ : acrossLabel(tr("Starts at twice the typical drill-site spacing ({s} m).", { s: Math.round(siteSpacing) }))) : undefined /* #2644 */} min={10} value={l.reach} onChange={(v) => updateLayer(l.id, { reach: Math.max(10, v ?? reachOf(l, l.field === "medium" ? l.value : null)) }, true)} />}
+            {holes && pick(tr("Holes"), holes)}</div>}
+          {a.rd?.holes === 0 && <div style={warnNote}>{tr("No hole of this set has a value of {el}.", { el: l.ref })}</div>}
+          {a.code && <div role="note" style={warnNote}>{tr("Its values are {n} whole numbers ({list}), perhaps a class code, not a measure; a ramp treats their order as meaningful. Check that, and the direction above.", { n: a.code.values.length, list: a.code.values.join(", ") })}</div>}
+          <div className="tl-line">
+            <div className="tl-chips">{l.kind !== "distance" && l.kind !== "pick" && l.low > 0 && l.high > 0 && <button type="button" data-btn-own="" aria-pressed={!!l.log} onClick={() => updateLayer(l.id, { log: !l.log })} title={tr("Runs the ramp on the logarithm of the values. Off, it runs on the values and is flat over most of a skewed layer.")}>{tr("Log ramp")}</button>}{/* #1555 */}</div>
+            <button type="button" data-btn-own="" className="sp-row-icon" onClick={() => { setLayers((L) => L.filter((x) => x.id !== l.id)); setOpenEv(undefined); setResult(null); }} aria-label={tr("Remove this evidence")} title={tr("Remove this evidence")}><Trash2 size={15} /></button>
+          </div>
+        </div>)}
+      </div>
+    );
+  };
+  // the occurrences: the source and its element in one list, "samples:Au". The first is the element the cards or the project point to (#2656 — the first grade card's; #4297 (9): else the lead commodity)
+  const trainKey = training.source === "layer" ? `layer:${training.layerId}` : training.source === "none" ? "none" : `${training.source}:${training.symbol}`;
+  const trainEls = (source, list) => { const first = list.length ? occurrenceSymbol(source === "collars" ? layers : [], list, training.symbol, lead) : ""; return [...list].sort((x, y) => (y.symbol === first) - (x.symbol === first)); };
+  const setTrain = (k) => { const i = k.indexOf(":"), source = i < 0 ? k : k.slice(0, i), rest = k.slice(i + 1); setTraining((t) => ({ ...t, source, ...(source === "layer" ? { layerId: pointLayers.find((l) => String(l.id) === rest)?.id ?? "" } : source === "none" ? {} : { symbol: rest }) })); };
+  const trainEl = (training.source === "collars" ? labElements : training.source === "samples" ? surfaceElements : []).find((e) => e.symbol === training.symbol), trainUnit = trainEl ? gradeUnitLabel(trainEl.symbol, trainEl.unit) : "";
+  const bars = result?.wofe ? weightBars(result.wofe.rows) : [];
+  const adding = addOpen || (!layers.length && sources.length > 0);
   return (
     <>
-      <TaskPaneHeader title={tr("Evidence overlay")} helpId="evidence-overlay" icon={Layers} tone="model" onClose={onClose} />
+      <TaskPaneHeader title={tr("Evidence overlay")} helpId="evidence-overlay" icon={Layers} tone="model" onClose={onClose} sub={<small title={tr("Treat the score as a ranking of where to look, not a probability of a deposit. Weights rest on few points (± shown), assume independent layers, and are circular when occurrences are the drilled targets.")}>{tr("A ranking, not a probability")}</small>} />
       <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)" }}>
-        {/* TASKS.csv #4070 part 3 (Matt's layout C): one question per step, Compute as the one gold primary, the score's numbers in Result, the cell / level / combine settings in Fine-tune */}
-        <StepPane id="evidence" label={tr("Evidence overlay")}
+        {/* TASKS.csv #5779 (group 10, as drawn): one column: the area, a row per evidence, the known occurrences, Compute as the one gold primary; the run folds them to one line above its figures */}
+        <StepPane id="evidence" label={tr("Evidence overlay")} column fold={<><b>{tr("{n} evidence", { n: layers.length })}</b> <span><bdi>{areaName}</bdi>{grid && <> · <bdi>{across(Math.round(grid.dx))}</bdi></>}</span></>}
           steps={[
-            { key: "area", label: tr("Area"), question: tr("Which area?"), body: (<>
-          <label style={row}>{tr("Area")}<select value={gridArea} onChange={(e) => { setGridArea(e.target.value); setResult(null); }} style={sel} aria-label={tr("Grid area")}>
-            <option value="all">{terrain ? tr("the terrain / every source") : tr("every source")}</option>
-            {extents.samples && <option value="samples">{tr("the surface samples")}</option>}
-            {extents.drilling && <option value="drilling">{tr("the drilling")}</option>}
-            {extents.drilling && nChecked > 0 && nChecked < collars.length && <option value="checked">{tr("the checked holes ({n} of {total})", { n: nChecked, total: collars.length })}</option>}{/* #3344 */}
+            { key: "area", label: tr("Area"), body: (<>
+        <div style={pair} title={gridText || undefined}>
+          {pick(tr("Area"), <select value={gridArea} onChange={(e) => { setGridArea(e.target.value); setResult(null); }} aria-label={tr("Grid area")}>
+            <option value="all">{cap(terrain ? tr("the terrain / every source") : tr("every source"))}</option>
+            {extents.samples && <option value="samples">{cap(tr("the surface samples"))}</option>}
+            {extents.drilling && <option value="drilling">{cap(tr("the drilling"))}</option>}
+            {extents.drilling && nChecked > 0 && nChecked < collars.length && <option value="checked">{cap(tr("the checked holes ({n} of {total})", { n: nChecked, total: collars.length }))}</option>}{/* #3344 */}
             {extents.drilling && holeAttrChoices.length > 0 && <optgroup label={tr("Holes where…")}>{holeAttrChoices.flatMap((ch) => ch.values.map((v) => <option key={`holes:${ch.key}=${v}`} value={`holes:${ch.key}=${v}`}>{`${ch.key} = ${v}`}</option>))}</optgroup>}{/* #3344 */}
-            {extents.model && <option value="model">{tr("the block models' footprint")}</option>}{/* #1834 */}
-            <option value="box">{tr("a box (typed)")}</option>
-          </select></label>
-        <div style={note}>{grid ? acrossFilled(tr("Grid: {nx} × {ny} cells of {dx} × {dy} m{src}."), { nx: grid.nx, ny: grid.ny, dx: Math.round(grid.dx), dy: Math.round(grid.dy), src: grid.from === "terrain" ? tr(" (the terrain)") : gridArea === "samples" ? tr(" (the surface samples)") : gridArea === "drilling" ? tr(" (the drilling)") : gridArea === "model" ? tr(" (the block models)") : gridArea === "box" ? tr(" (the typed box)") : gridArea === "checked" && holeArea ? tr(" (the checked holes)") : gridArea.startsWith("holes:") && holeArea ? tr(" (the holes where {pick})", { pick: gridArea.slice(6) }) /* TASKS.csv #3824 (6) — 'zone = Contact' was labelled the data's extent */ : tr(" (the data's extent)") /* area: #1450 */ }) : noGridText()}{grid && grid.from !== "terrain" && sampleCore.dropped > 0 ? tr(" {n} surface sample(s) far from the rest are outside it.", { n: sampleCore.dropped }) : ""}</div>
+            {extents.model && <option value="model">{cap(tr("the block models' footprint"))}</option>}{/* #1834 */}
+            <option value="box">{cap(tr("a box (typed)"))}</option>
+          </select>)}
+          <UnitBox label={acrossLabel(tr("Cell (m)"))} title={tr("Blank = automatic: the longest side / 500, coarsened at the cell limit. A soil grid at 25-50 m wants a cell about half its spacing.")} min="1" value={gridCell} placeholder={grid ? String(Math.round(grid.dx)) : tr("auto")} onChange={(v) => { setGridCell(v == null ? "" : String(v)); setResult(null); }} aria-label={acrossLabel(tr("Grid cell size (m)"))} />
+        </div>
+        {!grid && <div style={note}>{noGridText()}</div>}
+        {grid && grid.from !== "terrain" && sampleCore.dropped > 0 && <div style={note}>{tr(" {n} surface sample(s) far from the rest are outside it.", { n: sampleCore.dropped }).trim()}</div>}
         {gridArea === "box" && (
-          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+          <div style={pair}>
             {[tr("West (E)"), tr("South (N)"), tr("East (E)"), tr("North (N)")].map((lab, i) => (
-              <NumberInput allowEmpty value={gridBox[i]} placeholder={lab} aria-label={lab} title={lab} onChange={(v) => { setGridBox((b) => b.map((x, j) => (j === i ? (v == null ? "" : String(v)) : x))); setResult(null); }} style={{ ...sel, width: 92 }} />
+              <label key={i} className="tl-field"><span>{lab}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={gridBox[i]} aria-label={lab} onChange={(v) => { setGridBox((b) => b.map((x, j) => (j === i ? (v == null ? "" : String(v)) : x))); setResult(null); }} /></div></label>
             ))}
           </div>
         )}
-        {grid && cellTyped && Math.round(grid.dx) > Math.round(cellTyped) && <div style={{ ...note, color: "var(--color-warn-text)" }}>{acrossFilled(tr("The {c} m cell exceeds the grid's cell limit here: coarsened to {d} m. A smaller area keeps it."), { c: cellTyped, d: Math.round(grid.dx) })}</div>}
+        {grid && cellTyped && Math.round(grid.dx) > Math.round(cellTyped) && <div style={warnNote}>{acrossFilled(tr("The {c} m cell exceeds the grid's cell limit here: coarsened to {d} m. A smaller area keeps it."), { c: cellTyped, d: Math.round(grid.dx) })}</div>}
             </>) },
-            { key: "evidence", label: tr("Evidence"), question: tr("What counts as evidence?"), body: (<>
-        {sources.length > 15 && <input type="search" value={evQuery} onChange={(e) => setEvQuery(e.target.value)} placeholder={tr("Search the {n} evidence sources…", { n: sources.length })} aria-label={tr("Search the evidence sources")} style={{ ...sel, width: "100%" }} />}{/* #2654 */}
-        <select value="" onChange={(e) => { const k = e.target.value; if (k.startsWith("gtpick:")) setGtPick({ symbol: k.slice(7), how: "gt", cut: "" }); else if (k.startsWith("gtlpick:")) { const s0 = sources.find((x) => x.key === k); setGtPick({ layer: { ref: s0.ref, name: s0.name }, how: "gt", cut: "" }); } /* #2781 */ else addLayer(k); }} style={sel} aria-label={tr("Add evidence")} disabled={!grid || !sources.length}>
-          <option value="">{evQuery.trim() ? tr("+ add evidence… ({n} found)", { n: filterSources(sources, evQuery).length }) : tr("+ add evidence…")}</option>
-          {groupSources(filterSources(sources, evQuery)).map(([g, list]) => <optgroup key={g} label={`${tr(g)} (${list.length})` /* #4297 (10) — how long each part is */}>{list.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</optgroup>)}{/* #2654 — grouped, searched */}
+            { key: "evidence", label: tr("Evidence"), named: true, body: (<>
+        <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Evidence")}</div>
+        {layers.map(evidenceCard)}
+        {!adding && <button type="button" data-btn-own="" className="tl-add" aria-expanded={false} onClick={() => setAddOpen(true)}><Plus size={14} />{tr("Add evidence")}</button>}
+        {adding && <div className="tl-add-list" onKeyDown={(e) => { if (e.key === "Escape" && layers.length) { e.stopPropagation(); setAddOpen(false); setGtPick(null); } }}>
+        {sources.length > 15 && <input type="search" value={evQuery} autoFocus={addOpen} onChange={(e) => setEvQuery(e.target.value)} placeholder={tr("Search the {n} evidence sources…", { n: sources.length })} aria-label={tr("Search the evidence sources")} style={{ ...sel, width: "100%" }} />}{/* #2654 */}
+        <select value="" size={Math.min(9, sources.length + 1)} onChange={(e) => { const k = e.target.value; if (k.startsWith("gtpick:")) setGtPick({ symbol: k.slice(7), how: "gt", cut: "" }); else if (k.startsWith("gtlpick:")) { const s0 = sources.find((x) => x.key === k); setGtPick({ layer: { ref: s0.ref, name: s0.name }, how: "gt", cut: "" }); } /* #2781 */ else { addLayer(k); setAddOpen(false); } }} style={{ ...sel, width: "100%" }} aria-label={tr("Add evidence")} disabled={!grid || !sources.length}>
+          {groupSources(filterSources(sources, evQuery)).map(([g, list]) => <optgroup key={g} label={`${tr(g)} (${list.length})` /* #4297 (10) — how long each part is */}>{list.map((s) => <option key={s.key} value={s.key} title={s.label}>{s.label}</option>)}</optgroup>)}{/* #2654 — grouped, searched */}
         </select>
         {gtPick && (() => { // TASKS.csv #2653 — the cut-off first (none is chosen for you), then the card
           const u = assayUnits[gtPick.symbol] || "ppm", cut = gtPick.cut === "" ? NaN : Number(gtPick.cut), ok = Number.isFinite(cut) && cut >= 0;
           const lg = gtPick.layer; // #2781 — a numeric log, in its own units
-          const add = () => { addLayer(null, perHoleSource(gtPick, gtPick.how, cut)); setGtPick(null); }; // #2961: the same builder as the restore
+          const add = () => { addLayer(null, perHoleSource(gtPick, gtPick.how, cut)); setGtPick(null); setAddOpen(false); }; // #2961: the same builder as the restore
           return (<div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}>
             <select value={gtPick.how} onChange={(e) => setGtPick((p) => ({ ...p, how: e.target.value }))} style={sel} aria-label={tr("Per-hole measure")}><option value="gt">{tr("grade × thickness")}</option><option value="m">{tr("metres")}</option></select>
             <label style={row}>{lg ? tr("at or above ({name})", { name: lg.name }) : tr("at or above ({u} {sym})", { u, sym: gtPick.symbol })}<NumberInput allowEmpty min={0} value={gtPick.cut} onChange={(v) => setGtPick((p) => ({ ...p, cut: v == null ? "" : String(v) }))} style={{ ...sel, width: 70 }} aria-label={tr("Intercept cut-off")} /></label>
@@ -663,150 +757,67 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
             <span style={note}>{tr("Intervals at or above the cut-off, by Best intercepts' rules (2 m dilution, no minimum), summed per hole; an assayed hole with none is 0.")}</span>
           </div>);
         })()}
+        </div>}
         {/* TASKS.csv #2010 — a multiband satellite picture becomes evidence through a band ratio, made in Maps */}
         {pictureRasters.length > 0 && <div style={note}>{tr("A multiband satellite scene needs a band ratio first: make one under Maps > Spectral index and it is listed here.")}</div>}
         {pictureRasters.length > 0 && <div style={note}>{tr("{n} raster(s) are pictures without values ({names}) and cannot be scored. Import the data grid (a single-band GeoTIFF, .grd or .gxf) instead.", { n: pictureRasters.length, names: pictureRasters.slice(0, 3).map((r) => r.name).join(", ") + (pictureRasters.length > 3 ? ", …" : "") })}</div>}{/* #1567 */}
         {grid && !sources.length && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("No evidence yet: add a raster, map layer, surface samples, geophysics survey, block model, assays or structures.")}</div>}
-        {layers.map((l) => (
-          <div key={l.id} style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--color-text)" }} title={l.label}>{l.label}</span><button data-btn-own="" type="button" style={linkBtn} onClick={() => { setLayers((L) => L.filter((x) => x.id !== l.id)); setResult(null); }} aria-label={tr("Remove this evidence")}>×</button></div>
-            {l.values?.length > 0 && (() => { const c = evidenceCoverage(l.values); return <div style={{ fontSize: "var(--font-size-xs)", color: c < LOW_COVERAGE ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{c < LOW_COVERAGE ? tr("Values on {p}% of the grid only: with fuzzy AND, the algebraic product or gamma every other cell scores nothing.", { p: (c * 100).toFixed(c < 0.01 ? 2 : 1) }) : tr("Values on {p}% of the grid.", { p: Math.round(c * 100) })}</div>; })()}{/* #2252 */}
-            {l.kind === "drilled" && (() => { const ah = assayedHoles(); return (<div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{/* #3345 */}
-              <select value={l.field === "assayed" && l.value ? l.value : "all"} onChange={(e) => updateLayer(l.id, { field: "assayed", value: e.target.value === "all" ? "" : e.target.value }, true)} style={sel} aria-label={tr("Which drilling counts")}>
-                <option value="all">{tr("every hole ({n})", { n: traces.size })}</option>
-                <option value="holes">{tr("holes with assays ({n})", { n: ah.holes })}</option>
-                <option value="intervals">{tr("the assayed intervals only")}</option>
-              </select>
-              {ah.none > 0 && <span>{tr("{k} of the {n} holes have no assay.", { k: ah.none, n: traces.size })}</span>}
-              {holeAttrChoices.length > 0 && ( /* TASKS.csv #3439 — which holes the card measures from, by a collar field */
-                <label style={{ ...row, minWidth: 0, maxWidth: "100%" }}>{tr("Holes")}<select value={l.hpick || "\u0000all"} onChange={(e) => updateLayer(l.id, { hpick: e.target.value === "\u0000all" ? "" : e.target.value }, true)} style={{ ...sel, minWidth: 0, flex: "1 1 0", textOverflow: "ellipsis" }} aria-label={tr("Holes this card measures from")}>
-                  <option value={"\u0000all"}>{tr("all holes")}</option>{holeAttrChoices.flatMap((ch) => ch.values.map((v) => <option key={`${ch.key}=${v}`} value={`${ch.key}=${v}`}>{`${ch.key} = ${v}`}</option>))}</select></label>
-              )}
-            </div>); })()}
-            {l.kind === "survey" && cloudInfo(l.ref)?.cloud && !levelSet(level) && <select value={l.field === "column" && l.value ? l.value : "mixed"} onChange={(e) => updateLayer(l.id, { field: "column", value: e.target.value === "mixed" ? "" : e.target.value }, true)} style={sel} aria-label={tr("How the readings of a map cell are reduced")}>{/* #3421 */}
-              <option value="mixed">{tr("every reading, every depth (mixed)")}</option>
-              <option value="max">{tr("the highest in each map cell")}</option>
-              <option value="mean">{tr("the mean in each map cell")}</option>
-            </select>}
-            {l.kind === "survey" && cloudInfo(l.ref)?.cloud && (() => { const ci = cloudInfo(l.ref), rl = { a: Math.round(ci.zMin).toLocaleString(), b: Math.round(ci.zMax).toLocaleString() }; return <div style={{ fontSize: "var(--font-size-xs)", color: levelSet(level) ? "var(--color-text-muted)" : "var(--color-warn-text)" }}>{levelSet(level) ? tr("A 3D survey (readings at RL {a} to {b} m): read inside the Level, {n} of its {total} readings.", { ...rl, n: surveyPoints(geophysPts, l.ref, level).length.toLocaleString(), total: ci.n.toLocaleString() }) : tr("A 3D survey (readings at RL {a} to {b} m): each cell mixes the nearest readings at every depth. Set a Level to read one depth band.", rl)}</div>; })()}{/* #3333 */}
-            {l.kind === "distance" && (() => { const ml = mapLayers.find((x) => String(x.id) === String(l.ref)); const vals = l.field ? [...new Set((ml?.features || []).map((f) => String(f.attributes?.[l.field] ?? "")))].slice(0, 60) : []; return (
-              <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                <select value={l.field} onChange={(e) => updateLayer(l.id, { field: e.target.value, value: "" }, false)} style={sel} aria-label={tr("Only features where")}><option value="">{tr("every feature")}</option>{(ml?.fields || []).map((f) => <option key={f} value={f}>{f}</option>)}</select>
-                {l.field && <select value={l.value} onChange={(e) => updateLayer(l.id, { value: e.target.value }, true)} style={sel} aria-label={tr("equals")}><option value="">{tr("— value —")}</option>{vals.map((v) => <option key={v} value={v}>{v || "(blank)"}</option>)}</select>}
-              </div>); })()}
-            {(l.kind === "grade" || l.kind === "pxrf") && (() => { /* #2577 — which holes the card reads, and what it read */
-              const rd = gradeCardReads(gradeAssaysOf(l.kind === "pxrf" ? pxrfAssays : cleanAssays, l), l.ref, assayUnits[l.ref] || "ppm", assayUnits);
-              return <>
-                {holeAttrChoices.length > 0 && <label style={{ ...row, minWidth: 0, maxWidth: "100%" } /* TASKS.csv #3434 — a long 'field = value' option no longer widens the card past the pane */}>{tr("Holes")}<select value={l.field === "holes" ? l.value : "\u0000all"} onChange={(e) => { const v = e.target.value === "\u0000all" ? null : e.target.value; updateLayer(l.id, v == null ? { field: "", value: "" } : { field: "holes", value: v }, true); }} style={{ ...sel, minWidth: 0, flex: "1 1 0", textOverflow: "ellipsis" }} aria-label={tr("Holes this card reads")}>
-                  <option value={"\u0000all"}>{tr("all holes")}</option>{holeAttrChoices.flatMap((ch) => ch.values.map((v) => <option key={`${ch.key}=${v}`} value={`${ch.key}=${v}`}>{`${ch.key} = ${v}`}</option>))}</select></label>}
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 2 }}>{rd.holes && levelSet(level) && levelKind(l) /* TASKS.csv #3436 — with a Level typed the card reads that elevation band, not a depth range down the hole */ ? tr("Reads {n} hole(s), samples at {band} (the Level above): a hole that does not reach that band reads as untested there.", { n: rd.holes.toLocaleString(), band: levelBandText(level) }) : rd.holes ? tr("Reads {n} hole(s), samples from {a} to {b} m down hole: a hole that stopped above the target reads as low here, not as untested.", { n: rd.holes.toLocaleString(), a: Math.round(rd.from ?? 0), b: Math.round(rd.to ?? 0) }) : tr("No hole of this set has a value of {el}.", { el: l.ref })}</div>
-              </>; })()}
-            {l.kind === "index" && (() => { const note = indexNotes[l.ref]; return note ? <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 2 }}>{note}</div> : null; })() /* TASKS.csv #3819 */}
-            {(l.kind === "element" || l.kind === "index") && media.length > 1 && <label style={row}>{tr("Samples")}<select value={l.field === "medium" ? l.value : "\u0000all"} onChange={(e) => { const m = e.target.value === "\u0000all" ? null : e.target.value; updateLayer(l.id, m == null ? { field: "", value: "", reach: reachOf(l) } : { field: "medium", value: m, reach: reachOf(l, m) }, true); }} style={sel} aria-label={tr("Samples of one medium")}>{media.map((m) => <option key={m} value={m}>{m || tr("(no medium)")}</option>)}<option value={"\u0000all"}>{tr("all media together")}</option></select></label>}
-            {l.kind === "voxel" && (() => { // TASKS.csv #1831 — the elevation band the column is read over (blank = the whole column)
-              const zr = voxelZRange(voxelModels.find((x) => (x.id ?? x.name) === l.ref));
-              const setZ = (k, txt) => { const v = txt === "" ? null : Number(txt); updateLayer(l.id, { [k]: Number.isFinite(v) ? v : null }, true); };
-              return (<div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
-                <label style={row}>{tr("Elevation from (m)")}<NumberInput allowEmpty step="10" value={l.zMin ?? ""} placeholder={zr ? String(Math.round(zr[0])) : ""} onChange={(v) => setZ("zMin", v == null ? "" : String(v))} style={{ ...sel, width: 70 }} /></label>
-                <label style={row}>{tr("to (m)")}<NumberInput allowEmpty step="10" value={l.zMax ?? ""} placeholder={zr ? String(Math.round(zr[1])) : ""} onChange={(v) => setZ("zMax", v == null ? "" : String(v))} style={{ ...sel, width: 70 }} /></label>
-                {l.zMin == null && l.zMax == null && (level?.zMin != null || level?.zMax != null) /* TASKS.csv #3824 (5) — the card reads the Level, not the whole column */ && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Reads the Level ({band}), not the whole column.", { band: levelBandText({ zMin: level.zMin, zMax: level.zMax }) })}</span>}
-                {l.zMin == null && l.zMax == null && !(level?.zMin != null || level?.zMax != null) && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{zr ? tr("Whole column: every depth of the model ({z0}–{z1} m RL) counts, projected to the map. Set an elevation band to read one level.", { z0: Math.round(zr[0]).toLocaleString(), z1: Math.round(zr[1]).toLocaleString() }) /* #1458 */ : tr("Whole column: every depth of the model counts. Set an elevation band to read one level.")}</span>}
-              </div>);
-            })()}
-            {(l.kind === "element" || l.kind === "index" || l.kind === "survey" || l.kind === "grade" || l.kind === "pxrf" || l.kind === "numeric" || l.kind === "kde") && <label style={row} title={(l.kind === "grade" || l.kind === "pxrf" || l.kind === "numeric") && siteSpacing > 0 ? (holeSpacing > 0 && holeSpacing < 0.9 * siteSpacing ? acrossFilled(tr("Starts at twice the smaller typical spacing: {s} m between the drill sites, {h} m between the holes where they are (the nearest other hole, in 3D)."), { s: Math.round(siteSpacing), h: Math.round(holeSpacing) }) /* #3820 */ : acrossLabel(tr("Starts at twice the typical drill-site spacing ({s} m).", { s: Math.round(siteSpacing) }))) : undefined /* #2644 */}>{acrossLabel(tr("Reach (m)"))}<NumberInput min="10" step="50" value={l.reach} onChange={(v) => updateLayer(l.id, { reach: Math.max(10, v ?? reachOf(l, l.field === "medium" ? l.value : null)) }, true)} style={{ ...sel, width: 70 }} /></label>}
-            <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
-              <select value={l.shape} onChange={(e) => { const shape = e.target.value, hole = l.kind === "grade" || l.kind === "pxrf"; updateLayer(l.id, { shape, ...(hole ? { lowest: shape === "decreasing" } : {}) }, hole); /* #2578 — a drillhole card maps each bin's lowest when favourable when low */ }} style={sel} aria-label={tr("Membership")}><option value="increasing">{tr("favourable when high")}</option><option value="decreasing">{tr("favourable when low")}</option></select>
-              <label style={row}>{l.shape === "decreasing" ? "1" : "0"} ={" "}<NumberInput allowEmpty value={l.lowText} onChange={(v) => updateLayer(l.id, { lowText: v == null ? "" : String(v), low: v == null ? NaN : v, endsEdited: true /* #1565 */ })} style={{ ...sel, width: 76 }} aria-label={l.shape === "decreasing" ? tr("Membership 1 at") : tr("Membership 0 at")} /></label>
-              <label style={row}>{l.shape === "decreasing" ? "0" : "1"} ={" "}<NumberInput allowEmpty value={l.highText} onChange={(v) => updateLayer(l.id, { highText: v == null ? "" : String(v), high: v == null ? NaN : v, endsEdited: true /* #1565 */ })} style={{ ...sel, width: 76 }} aria-label={l.shape === "decreasing" ? tr("Membership 0 at") : tr("Membership 1 at")} /></label>
-              {l.kind !== "distance" && l.kind !== "pick" && l.low > 0 && l.high > 0 && <label style={{ ...row, cursor: "pointer" }} title={tr("Runs the ramp on the logarithm of the values. Off, it runs on the values and is flat over most of a skewed layer.")}><input type="checkbox" checked={!!l.log} onChange={(e) => updateLayer(l.id, { log: e.target.checked })} />{tr("log ramp")}</label>}{/* #1555 */}
-            </div>
-            {l.kind === "zone" && (() => { // TASKS.csv #2656 — the holes that never logged the layer are not read
-              const z = parseCodedRef(l.ref), rows = z ? codedRowsOf(z.l, projectLayers, customLayers) : projectLayers?.[String(l.ref).slice(0, String(l.ref).indexOf(":"))];
-              const u = unloggedHoles(rows, traces);
-              return u.none > 0 ? <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.35 }}>{tr(u.none === 1 ? "1 of the {m} holes has no log of this layer: the distance is measured from the logged holes only." : "{n} of the {m} holes have no log of this layer: the distance is measured from the logged holes only.", { n: u.none, m: u.total })}</div> : null;
-            })()}
-            {l.kind === "numeric" && l.ref === "depth:assays" && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.35 }}>{tr("Elevation of each hole's deepest sample, between the holes: high where drilling stopped shallow. Favourable when high asks for ground untested at depth. No value beyond every hole's reach.")}</div>}{/* #2643 */}
-            {l.kind === "numeric" && /^custom:/.test(l.ref || "") && (() => { // TASKS.csv #2260 — a custom layer's field is not known to be a grade
-              const { rows, field } = numericRowsOf(l.ref), code = codeLikeField(rows, field);
-              return <div role="note" style={{ fontSize: "var(--font-size-xs)", color: code ? "var(--color-warn-text)" : "var(--color-text-muted)", lineHeight: 1.35 }}>{code
-                ? tr("Its values are {n} whole numbers ({list}), perhaps a class code, not a measure; a ramp treats their order as meaningful. Check that, and the direction above.", { n: code.values.length, list: code.values.join(", ") })
-                : tr("A field of a custom layer: check that higher means more favourable here, or choose favourable when low.")}</div>;
-            })()}
-            {l.endsFrom && !l.endsEdited && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.35 }}>{l.endsFrom.kind === "assays" && l.lowest ? acrossFilled(tr("Each 25 m bin maps its lowest value (favourable when low). Ends: the {a}th and {b}th percentile of the {n} {sym} assays (length-weighted, QC left out); set your own cut-offs."), { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), sym: l.ref }) /* #2578 */ : l.endsFrom.kind === "assays" && l.endsFrom.highFrom === "mapped" ? tr("Ends: the {a}th percentile of {n} {sym} assays (length-weighted, QC left out) and the 90th of the {m} values this card maps (each bin's highest), above the assays' {b}th. Set your own cut-offs.", { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), m: (l.endsFrom.m || 0).toLocaleString(), sym: l.ref }) /* #2448 */ : l.endsFrom.kind === "assays" ? tr("Ends: the {a}th and {b}th percentile of the {n} {sym} assays (length-weighted, QC left out). Set them from your own cut-offs.", { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), sym: l.ref }) : tr("Ends: the {a}th and {b}th percentile of this evidence over the grid, not of your deposit. Set them from your own cut-offs.", { a: l.endsFrom.q[0], b: l.endsFrom.q[1] })}</div>}{/* #2099 */}
-          </div>
-        ))}
-        {grid && !layers.length && sources.length > 0 && <div style={note}>{tr("Add at least one evidence from the list above, then Compute.")}</div>}
             </>) },
-            { key: "occurrences", label: tr("Occurrences"), question: tr("Known occurrences? (optional)"), body: (<>
-        <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-          <select value={training.source} onChange={(e) => { const source = e.target.value, list = source === "collars" ? labElements : source === "samples" ? surfaceElements : null; setTraining((t) => ({ ...t, source, ...(source === "collars" && list?.length ? { symbol: occurrenceSymbol(layers, list, t.symbol, lead) } /* #2656 — the first grade card's element; #4297 (9): else the lead commodity */ : list && list.length && !list.some((x) => x.symbol === t.symbol) ? { symbol: occurrenceSymbol([], list, t.symbol, lead) } : {}) })); }} style={sel} aria-label={tr("Known occurrences")}>{/* symbol: #1836 — a surface element for samples, a lab element for holes */}
-            <option value="none">{tr("none")}</option>
-            {pointLayers.length > 0 && <option value="layer">{tr("a point map layer")}</option>}
-            {collars.length > 0 && labElements.length > 0 && <option value="collars">{tr("drillholes with a grade")}</option>}{/* #1723: lab grades */}
-            {surfaceSamples.length > 0 && <option value="samples">{tr("surface samples above a value")}</option>}
-          </select>
-          {training.source === "layer" && <select value={training.layerId} onChange={(e) => setTraining((t) => ({ ...t, layerId: e.target.value }))} style={sel}><option value="">{tr("— choose —")}</option>{pointLayers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}
-          {(training.source === "collars" || training.source === "samples") && (
-            <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
-              <select value={training.symbol} onChange={(e) => setTraining((t) => ({ ...t, symbol: e.target.value }))} style={sel}>{(training.source === "collars" ? labElements : surfaceElements).map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol} ({gradeUnitLabel(e.symbol, e.unit)})</option>)}</select>
-              ≥ <NumberInput allowEmpty value={training.min} onChange={(v) => setTraining((t) => ({ ...t, min: v == null ? "" : String(v) }))} style={{ ...sel, width: 80 }} aria-label={tr("At least")} />
-              {training.source === "collars" && <label style={{ display: "flex", gap: 4, alignItems: "center" }} title={tr("Optional: minimum metres at or above the cut-off, summed down the hole, for an occurrence. Blank: one sample is enough.")}>{tr("over at least")}<NumberInput allowEmpty min={0} value={training.minM ?? ""} placeholder={tr("any")} onChange={(v) => setTraining((t) => ({ ...t, minM: v == null ? "" : String(v) }))} style={{ ...sel, width: 56 }} aria-label={tr("Metres at or above the cut-off in a hole")} />{tr("m")}</label>}{/* #2964 */}
-              {training.source === "samples" && media.length > 1 && <select value={training.medium || ""} onChange={(e) => setTraining((t) => ({ ...t, medium: e.target.value }))} style={sel} aria-label={tr("Sample medium of the occurrences")}>{/* #1836 */}
-                <option value="">{tr("every medium")}</option>{media.map((m) => <option key={m} value={m}>{m || tr("(no medium)")}</option>)}
-              </select>}
-            </div>
-          )}
-          {training.source !== "none" && <div style={note}>{tr(trainingPoints.length === 1 ? "{n} occurrence point." : "{n} occurrence points.", { n: trainingPoints.length }) /* #1734 */}{training.source === "collars" && pxrfAssays.length ? " " + tr("Lab assays only: the {n} pXRF readings are not occurrences.", { n: pxrfAssays.length.toLocaleString() }) : ""}{circular ? " " + circularText() : ""}</div>}{/* pXRF: #1723 */}
-        </div>
+            { key: "occurrences", label: tr("Occurrences"), named: true /* Find goes to it (#5217) */, body: (<>
+          <div style={training.source === "collars" || training.source === "samples" ? pair : undefined}>
+          {pick(tr("Known occurrences"), <select value={trainKey} onChange={(e) => setTrain(e.target.value)} aria-label={tr("Known occurrences")}>{/* symbol: #1836 — a surface element for samples, a lab element for holes */}
+            <option value="none">{cap(tr("none"))}</option>
+            {collars.length > 0 && labElements.length > 0 && <optgroup label={tr("drillholes with a grade")}>{trainEls("collars", labElements).map((e) => <option key={e.symbol} value={`collars:${e.symbol}`}>{tr("Holes, {el}", { el: e.symbol })}</option>)}</optgroup>}{/* #1723: lab grades */}
+            {surfaceSamples.length > 0 && surfaceElements.length > 0 && <optgroup label={tr("surface samples above a value")}>{trainEls("samples", surfaceElements).map((e) => <option key={e.symbol} value={`samples:${e.symbol}`}>{tr("Samples, {el}", { el: e.symbol })}</option>)}</optgroup>}
+            {pointLayers.length > 0 && <optgroup label={tr("a point map layer")}>{pointLayers.map((l) => <option key={l.id} value={`layer:${l.id}`}>{l.name}</option>)}</optgroup>}
+          </select>)}
+          {(training.source === "collars" || training.source === "samples") && <UnitBox label={trainUnit ? `${tr("At or above")} (${trainUnit})` : tr("At or above")} value={training.min} onChange={(v) => setTraining((t) => ({ ...t, min: v == null ? "" : String(v) }))} aria-label={tr("At least")} />}
+          </div>
+          {training.source === "collars" && <UnitBox label={tr("Over at least (m)")} title={tr("Optional: minimum metres at or above the cut-off, summed down the hole, for an occurrence. Blank: one sample is enough.")} min={0} value={training.minM ?? ""} placeholder={tr("any")} onChange={(v) => setTraining((t) => ({ ...t, minM: v == null ? "" : String(v) }))} aria-label={tr("Metres at or above the cut-off in a hole")} />}{/* #2964 */}
+          {training.source === "samples" && media.length > 1 && pick(tr("Medium"), <select value={training.medium || ""} onChange={(e) => setTraining((t) => ({ ...t, medium: e.target.value }))} aria-label={tr("Sample medium of the occurrences")}>{/* #1836 */}
+            <option value="">{tr("every medium")}</option>{media.map((m) => <option key={m} value={m}>{m || tr("(no medium)")}</option>)}
+          </select>)}
+          {training.source !== "none" && <div style={circular ? warnNote : note} title={[circular && circularText(), training.source === "collars" && pxrfAssays.length > 0 && tr("Lab assays only: the {n} pXRF readings are not occurrences.", { n: pxrfAssays.length.toLocaleString() })].filter(Boolean).join("\n") || undefined}>{circular ? tr("{n} points. The same samples are evidence: circular.", { n: trainingPoints.length }) : tr(trainingPoints.length === 1 ? "{n} occurrence point." : "{n} occurrence points.", { n: trainingPoints.length }) /* #1734 */}</div>}{/* pXRF: #1723 */}
             </>) },
           ]}
-          action={{ label: tr("Compute"), onClick: compute, disabled: !grid || !layers.length }}
+          action={{ label: tr("Compute"), onClick: compute, disabled: !grid || !layers.length, icon: <Calculator size={15} /> }}
           result={{ key: resKey, body: result && (<>
-            <StepNumbers rows={nums} />
+            <PanelFigures tiles={nums} />
             {result.blockers?.length > 0 && <div role="alert" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.45 }}>{layers.length === 1 ? tr("Only {v} cells have a value of {label} ({p}%): only those are scored. A wider reach on the card scores more of the grid.", { v: result.nValid.toLocaleString(), label: result.blockers[0].label, p: (result.blockers[0].coverage * 100).toFixed(result.blockers[0].coverage < 0.01 ? 2 : 1) }) /* #2978 (2) — one evidence: nothing to combine */ : tr("Only the {v} cells with every evidence are scored (fewest values: {list}). Use fuzzy OR or the algebraic sum, which skip a missing evidence, or remove those.", { /* #3348 (9) — it said 'empty or nearly so' of a score filling those cells */ v: result.nValid.toLocaleString(), list: result.blockers.map((b) => `${b.label} (${(b.coverage * 100).toFixed(b.coverage < 0.01 ? 2 : 1)}%)`).join(", ") })}</div>}{/* #2252 */}
             {result.nValid > 0 && result.atMin / result.nValid > 0.5 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr(floor > 0 ? "{p}% of the scored cells sit at the lowest score ({v}), so the top cells are only those no evidence vetoed, not the most favourable. Widen the 0 = points, or combine with OR / algebraic sum." : "{p}% of the scored cells sit at the lowest score ({v}), so the top cells are only those no evidence vetoed, not the most favourable. Turn on the 0.01–0.99 floor, widen the 0 = points, or combine with OR / algebraic sum.", { p: Math.round((100 * result.atMin) / result.nValid), v: fmt(result.minScore) }) /* #2457 (2) / #2585 (1) — no "turn on the floor" when it is on */}</div>}{/* #1555 */}
-            <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-              <button type="button" className="gs-btn gs-btn--block" style={{ opacity: result.nValid ? 1 : 0.5 }} disabled={!result.nValid} onClick={() => toMap("fuzzy")}>{tr("Fuzzy score → map")}</button>
-              <button type="button" className="gs-btn gs-btn--block" style={{ display: "flex", alignItems: "center", gap: 4, opacity: result.nValid ? 1 : 0.5 }} disabled={!result.nValid} onClick={() => toTif("fuzzy")}><Download size={12} />GeoTIFF</button>{/* #2252 — never an empty score */}
-            </div>
             {result.topShare && result.topShare.share > 1 / 3 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{pct} % of the scored cells are at the top score ({top}) and cannot be told apart. Raise a card's 1 = point.", { pct: Math.round(result.topShare.share * 100), top: fmt(result.topShare.top, 3) })}</div>}{/* #2448 */}
-            <TopPlaces score={result.fuzzy} grid={grid} onPlanTo={onPlanTo} note={note} pBtn={pBtn} cardPts={result.cardPts} cardCols={result.cardCols} level={result.level} levelUsed={result.levelUsed} /* #1456; cardPts / level: #2326; levelUsed: #3333; cardCols: #3822 */ />
+            {ratio < 0.85 && <div style={warnNote}>{tr("Under 0.85: the layers double-count each other; the posterior is too high.")}</div>}
+            {result.circular && <div style={warnNote} title={circularText()}>{tr("Circular: the same samples are evidence and occurrences.")}</div>}{/* #1836 */}
             {result.wofe && (<>
-                <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                  <button type="button" className="gs-btn gs-btn--block" onClick={() => toMap("posterior")}>{tr("Posterior → map")}</button>
-                  <button type="button" className="gs-btn gs-btn--block" onClick={() => toMap("posteriorSd")} title={tr("The posterior's standard deviation from the weights' own uncertainty (missing evidence not included): where it is large beside the posterior, the score is not sure.")}>{tr("Its standard deviation → map")}</button>{/* #2001 */}
-                  <button type="button" className="gs-btn gs-btn--block" style={{ display: "flex", alignItems: "center", gap: 4 }} onClick={() => toTif("posterior")}><Download size={12} />GeoTIFF</button>
-                </div>
-                <TopPlaces score={result.wofe.post.prob} grid={grid} onPlanTo={onPlanTo} note={note} pBtn={pBtn} posterior cardPts={result.cardPts} cardCols={result.cardCols} level={result.level} levelUsed={result.levelUsed} /* #1456; #2326; #3333; #3822 */ />
-            </>)}
-            {result.wofe && (<>
-                {result.circular && <div style={{ color: "var(--color-warn-text)", marginTop: 2 }}>{circularText()}</div>}{/* #1836 */}
                 {result.wofe.mostAreHits && <div style={{ color: "var(--color-warn-text)", marginTop: 2 }}>{tr("Use a stricter rule (a higher cut-off or more metres): {p} % of the drilled cells are occurrences, so the posterior cannot rank them.", { p: Math.round((100 * result.wofe.ND) / result.wofe.N) })}</div>}{/* #2964 */}
                 {result.wofe.ND < 10 && <div style={{ color: "var(--color-warn-text)", marginTop: 2 }}>{tr("Fewer than 10 occurrence cells: the weights, the posterior and the prediction-area figures are not interpretable — read them as a sketch.")}</div>}{/* #1452 */}
             </>)}
-            {drillOnly && <div style={{ ...note, color: "var(--color-warn-text)" }}>{acrossFilled(tr("The score exists only within {reach} m of the holes the cards read: it ranks drilled ground, not untested targets. Add a surface evidence to score beyond them."), { reach: Math.round(drillPad) })}{/* #3348 (10) — it said all {n} holes when the grade cards read fewer */}</div>}{/* #1727 */}
-            <MoreFold summary={tr("Details")} data-fine-tune="evidence-details">
-        <div style={note}>{tr("Plan view: each evidence is one value per map cell. Depth comes from the holes and models.")}{drillZ && layers.some((l) => DRILL_KINDS.has(l.kind)) ? " " + tr("The drillhole evidence here comes from holes between {top} and {bottom} m RL.", { top: Math.round(drillZ[1]).toLocaleString(), bottom: Math.round(drillZ[0]).toLocaleString() }) : ""}</div>
-            <div style={note}>{tr("Fuzzy score on {v} of {n} cells (the rest lack evidence).", /* #1734 */ { v: result.nValid.toLocaleString(), n: result.n.toLocaleString() })}{result.fewMisses ? " " + tr("{h} of the {n} drilled cells hold a hole over the cut-off: weights of evidence need at least 3 without one to weigh against.", { h: result.fewMisses.hits, n: result.fewMisses.drilled }) : ""}{result.fewPoints != null ? " " + tr(result.fewPoints === 1 ? "Only {k} occurrence cell: weights of evidence need at least 3." : "Only {k} occurrence cells: weights of evidence need at least 3.", { k: result.fewPoints }) /* #1734 */ + (result.cover && result.cover.inGrid < result.cover.points ? " " + tr(result.cover.inGrid === 0 ? "All {n} occurrence point(s) lie outside this grid: choose an Area that holds them (every source, or the surface samples)." : "{m} of the {n} occurrence point(s) lie outside this grid.", { n: result.cover.points.toLocaleString(), m: (result.cover.points - result.cover.inGrid).toLocaleString() }) : result.cover && result.cover.droppedCells > 0 ? " " + tr("{d} occurrence cell(s) lie where an evidence has no value and are not used.", { d: result.cover.droppedCells.toLocaleString() }) : "") /* #2103 */ : ""}</div>
-            {!result.wofe && result.wofeNone && ( /* TASKS.csv #2098 */
-              <div style={{ ...note, color: "var(--color-warn-text)", marginTop: 4 }}>{tr("Weights of evidence: no card gives a weight with these {d} occurrence cells: {list}.", { d: result.wofeNone.ND, list: result.wofeNone.rows.map((r) => `${r.label} (${r.ndHere ?? 0} of them where it has a value)`).join("; ") })}</div>
-            )}
-              {result.wofe && (<>
-                <div style={{ color: "var(--color-text-secondary)", marginTop: 4 }}>{result.wofe.drilled /* #2446 */
-                  ? tr("Weights of evidence over the {n} drilled cells (with a {sym} sample, in {h} holes): {d} with a sample at or over the cut-off (in {hh} holes), {m} without. Undrilled ground is not counted as barren; the posterior is the chance a hole drilled in a cell would meet the cut-off.", { n: result.wofe.N.toLocaleString(), sym: result.wofe.symbol, d: result.wofe.ND.toLocaleString(), m: (result.wofe.N - result.wofe.ND).toLocaleString(), h: (result.wofe.holes?.any ?? 0).toLocaleString(), hh: (result.wofe.holes?.hit ?? 0).toLocaleString() }) /* #2618 */
-                  : tr("Weights of evidence: {d} occurrence cells in {n} cells", { d: result.wofe.ND, n: result.wofe.N.toLocaleString() })}</div>
-                {result.cover && (result.cover.droppedCells > 0 || result.cover.inGrid < result.cover.points) && <div style={{ ...note, marginTop: 2, color: result.cover.droppedShare > 0.25 ? "var(--color-warn-text)" : undefined }}>{tr("{p} occurrence points in {c} cells; {d} cell(s) lie outside the area where every evidence has a value and are not used ({pct} %).{v}", { p: result.cover.points.toLocaleString(), c: result.cover.cells.toLocaleString(), d: result.cover.droppedCells.toLocaleString(), pct: Math.round(result.cover.droppedShare * 100), v: result.cover.inGrid < result.cover.points ? " " + tr("{m} point(s) are outside the grid.", { m: (result.cover.points - result.cover.inGrid).toLocaleString() }) : "" })}</div>}{/* #1558 */}
-                {result.wofe.anyMissing && <div style={{ ...note, marginTop: 2 }}>{tr("An evidence adds nothing (weight 0) where it has no value, so drill evidence alone cannot score past the drilled ground.")}</div>}{/* #1556 */}
-                {result.wofe.rows.map((r, i) => { // wrapped lines, not a table: the sidebar is narrow
+            {drillOnly && <div style={warnNote} title={acrossFilled(tr("The score exists only within {reach} m of the holes the cards read: it ranks drilled ground, not untested targets. Add a surface evidence to score beyond them."), { reach: Math.round(drillPad) })}>{acrossFilled(tr("Only within {m} m of the holes: it ranks drilled ground."), { m: Math.round(drillPad) })}{/* #3348 (10) — it said all {n} holes when the grade cards read fewer */}</div>}{/* #1727 */}
+          </>), after: result && (<>
+            {result.nValid > 0 && <div className="tl-card">
+              {result.wofe && <div className="tl-seg" role="group" aria-label={tr("Score")}>{[["fuzzy", tr("Fuzzy score")], ["posterior", tr("Posterior")]].map(([k, name]) => <button key={k} type="button" data-btn-own="" aria-pressed={which === k} onClick={() => setShown(k)}>{name}</button>)}</div>}
+              <TopPlaces score={which === "posterior" ? result.wofe.post.prob : result.fuzzy} posterior={which === "posterior"} grid={grid} onPlanTo={onPlanTo} cardPts={result.cardPts} cardCols={result.cardCols} level={result.level} levelUsed={result.levelUsed} /* #1456; cardPts / level: #2326; levelUsed: #3333; cardCols: #3822 */ />
+            </div>}
+            <Squares items={[
+              { id: "map", Icon: MapIcon, label: tr("On map"), title: which === "posterior" ? tr("Posterior → map") : tr("Fuzzy score → map"), onClick: () => toMap(which), disabled: !result.nValid },
+              { id: "tif", Icon: Download, label: "GeoTIFF", onClick: () => toTif(which), disabled: !result.nValid }, /* #2252 — never an empty score */
+              which === "posterior" && { id: "sd", Icon: SpreadIcon, label: tr("Std. dev."), title: tr("The posterior's standard deviation from the weights' own uncertainty (missing evidence not included): where it is large beside the posterior, the score is not sure."), onClick: () => toMap("posteriorSd") }, /* #2001 */
+              { id: "details", Icon: DetailsIcon, label: tr("Details"), onClick: () => setDetails(!details), on: details },
+            ]} />
+            {details && <details open><summary style={{ display: "none" }} /><div data-evidence-details="" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {(result.pa || result.paPost) && <div className="tl-card"><PAPlot fuzzy={result.pa} post={result.paPost} /></div>}
+              {result.wofe && <div className="tl-card"><b style={{ fontWeight: 600 }}>{tr("Weight of each evidence")}</b>
+                {result.wofe.rows.map((r, i) => {
                   // TASKS.csv #1566 (review #1497, Lawyers) — a negative contrast: the occurrences sit on the other side of the cutoff, so the
                   // card's 'favourable when high' (or low) is the wrong way round for the fuzzy score. It was printed bold like strong
                   // evidence. Its weights stay in the posterior (a negative W+ lowers the probability inside the pattern, as weights of
                   // evidence intends); the card's direction is what to fix, one click.
                   const against = !r.none && r.studC < 0, strongAgainst = against && r.studC <= -2;
                   return (
-                  <div key={i} style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>
-                    <div style={{ color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.label}>{r.label}</div>
-                    <div style={{ color: against ? "var(--color-warn-text)" : "var(--color-text-secondary)", fontWeight: !r.none && r.studC >= 2 ? 600 : 400 }}>{r.none ? (r.ndHere === 0 ? tr("no weight: no occurrence lies where this evidence has a value (0 of {nd} occurrence cells in its {n} cells)", { nd: result.wofe?.ND ?? "", n: (r.nCells ?? 0).toLocaleString() }) : tr("no usable cut-off ({k} of the occurrence cells lie where this evidence has a value)", { k: r.ndHere })) /* #2098 */ : (r.corrected ? tr("every occurrence inside the pattern: 0.5 added to the zero count · ") : "") + tr("cut-off {c} · W+ {wp} ± {sp} · W− {wm} ± {sm} · C/s {s}", { c: fmt(r.cutoff), wp: fmt(r.wPlus), sp: fmt(r.sPlus), wm: fmt(r.wMinus), sm: fmt(r.sMinus), s: fmt(r.studC, 1) })}{!r.none && " · " + tr("{a} of {d} occurrence cells inside the pattern ({b} cells)", { a: r.nBD, d: r.nD, b: r.nB.toLocaleString() })}{/* !r.none: #2098 */}{r.thin ? " · " + tr("thin: fewer than {m} occurrence cells on one side, a weak basis for this weight", { m: MIN_SIDE }) + (r.used === false ? " · " + tr("left out of the posterior") : "") : ""}{/* #1559 */}{r.nMissing > 0 ? " · " + tr("on {n} cells with a value; {m} without count 0", { n: r.nCells.toLocaleString(), m: r.nMissing.toLocaleString() }) : ""}</div>
+                  <div key={i} className="tl-figures" style={{ gap: 3 }}>
+                    <div data-level={against ? "some" : undefined}><div className="tl-line" title={r.label}><span style={{ overflowWrap: "anywhere" }}>{shortName(layers.find((l) => l.id === r.id) || r)}</span>{!r.none && <b style={{ fontWeight: r.studC >= 2 ? 600 : 400 }}>C/s {fmt(r.studC, 1)}</b>}</div>
+                    {bars[i].bar != null && <div className="tl-bar" aria-hidden="true"><i style={{ width: `${Math.round(100 * bars[i].bar)}%` }} /></div>}</div>
+                    <div style={note} title={r.none ? undefined : [r.corrected ? tr("every occurrence inside the pattern: 0.5 added to the zero count · ").replace(/ · $/, "") : "", tr("{a} of {d} occurrence cells inside the pattern ({b} cells)", { a: r.nBD, d: r.nD, b: r.nB.toLocaleString() }), r.nMissing > 0 ? tr("on {n} cells with a value; {m} without count 0", { n: r.nCells.toLocaleString(), m: r.nMissing.toLocaleString() }) : ""].filter(Boolean).join("\n")}>{r.none ? (r.ndHere === 0 ? tr("no weight: no occurrence lies where this evidence has a value (0 of {nd} occurrence cells in its {n} cells)", { nd: result.wofe?.ND ?? "", n: (r.nCells ?? 0).toLocaleString() }) : tr("no usable cut-off ({k} of the occurrence cells lie where this evidence has a value)", { k: r.ndHere })) /* #2098 */ : tr("cut-off {c} · W+ {wp} ± {sp} · W− {wm} ± {sm} · {a} of {d}", { c: fmt(r.cutoff), wp: fmt(r.wPlus).replace("-", "−"), sp: fmt(r.sPlus), wm: fmt(r.wMinus).replace("-", "−"), sm: fmt(r.sMinus), a: r.nBD, d: r.nD })}{r.thin ? " · " + tr("thin: fewer than {m} occurrence cells on one side, a weak basis for this weight", { m: MIN_SIDE }) + (r.used === false ? " · " + tr("left out of the posterior") : "") : ""}{/* #1559 */}</div>
                     {against && (
                       <div style={{ color: "var(--color-warn-text)" }}>
                         {tr(r.direction === "decreasing" ? "Points the other way: occurrences sit where this evidence is HIGH (C/s {s}), but the card favours low, so the fuzzy score counts it against them." : "Points the other way: occurrences sit where this evidence is LOW (C/s {s}), but the card favours high, so the fuzzy score counts it against them.", { s: fmt(r.studC, 1) })}
@@ -817,30 +828,38 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
                   </div>
                   );
                 })}
-                <div style={{ ...note, color: result.wofe.post.ratio < 0.85 ? "var(--color-warn-text)" : undefined }}>{tr("Conditional independence check: the posterior predicts {e} occurrences for {d} known (ratio {r}).", { e: result.wofe.post.expected.toFixed(1), d: result.wofe.ND, r: result.wofe.post.ratio.toFixed(2) })}{result.wofe.post.ratio < 0.85 ? " " + tr("Under 0.85: the layers double-count each other; the posterior is too high.") : ""}</div>
-              </>)}
-            {(result.pa || result.paPost) && <PAPlot fuzzy={result.pa} post={result.paPost} />}
-            {result.auc && result.auc.fuzzy != null && <div style={note}>{result.auc.post != null ? tr("ROC-AUC on the occurrence cells: fuzzy {a}, posterior {b} (0.5 is chance; on the points the map was made from, so optimistic).", { a: result.auc.fuzzy.toFixed(2), b: result.auc.post.toFixed(2) }) : tr("ROC-AUC on the occurrence cells: fuzzy {a} (0.5 is chance; on the points the map was made from, so optimistic).", { a: result.auc.fuzzy.toFixed(2) })}</div>}{/* TASKS.csv #2001 */}
-            <div style={note}>{tr("Treat the score as a ranking of where to look, not a probability of a deposit. Weights rest on few points (± shown), assume independent layers, and are circular when occurrences are the drilled targets.")}</div>
-            </MoreFold>
+              </div>}
+              <div className="tl-card">
+                <div style={note}>{tr("Plan view: each evidence is one value per map cell. Depth comes from the holes and models.")}{drillZ && layers.some((l) => DRILL_KINDS.has(l.kind)) ? " " + tr("The drillhole evidence here comes from holes between {top} and {bottom} m RL.", { top: Math.round(drillZ[1]).toLocaleString(), bottom: Math.round(drillZ[0]).toLocaleString() }) : ""}</div>
+                {(result.fewMisses || result.fewPoints != null) && <div style={note}>{result.fewMisses ? " " + tr("{h} of the {n} drilled cells hold a hole over the cut-off: weights of evidence need at least 3 without one to weigh against.", { h: result.fewMisses.hits, n: result.fewMisses.drilled }) : ""}{result.fewPoints != null ? " " + tr(result.fewPoints === 1 ? "Only {k} occurrence cell: weights of evidence need at least 3." : "Only {k} occurrence cells: weights of evidence need at least 3.", { k: result.fewPoints }) /* #1734 */ + (result.cover && result.cover.inGrid < result.cover.points ? " " + tr(result.cover.inGrid === 0 ? "All {n} occurrence point(s) lie outside this grid: choose an Area that holds them (every source, or the surface samples)." : "{m} of the {n} occurrence point(s) lie outside this grid.", { n: result.cover.points.toLocaleString(), m: (result.cover.points - result.cover.inGrid).toLocaleString() }) : result.cover && result.cover.droppedCells > 0 ? " " + tr("{d} occurrence cell(s) lie where an evidence has no value and are not used.", { d: result.cover.droppedCells.toLocaleString() }) : "") /* #2103 */ : ""}</div>}
+            {!result.wofe && result.wofeNone && ( /* TASKS.csv #2098 */
+              <div style={{ ...note, color: "var(--color-warn-text)", marginTop: 4 }}>{tr("Weights of evidence: no card gives a weight with these {d} occurrence cells: {list}.", { d: result.wofeNone.ND, list: result.wofeNone.rows.map((r) => `${r.label} (${r.ndHere ?? 0} of them where it has a value)`).join("; ") })}</div>
+            )}
+                {result.wofe && (<>
+                  <div style={note} title={result.wofe.drilled /* #2446 */
+                  ? tr("Weights of evidence over the {n} drilled cells (with a {sym} sample, in {h} holes): {d} with a sample at or over the cut-off (in {hh} holes), {m} without. Undrilled ground is not counted as barren; the posterior is the chance a hole drilled in a cell would meet the cut-off.", { n: result.wofe.N.toLocaleString(), sym: result.wofe.symbol, d: result.wofe.ND.toLocaleString(), m: (result.wofe.N - result.wofe.ND).toLocaleString(), h: (result.wofe.holes?.any ?? 0).toLocaleString(), hh: (result.wofe.holes?.hit ?? 0).toLocaleString() }) /* #2618 */
+                  : tr("Weights of evidence: {d} occurrence cells in {n} cells", { d: result.wofe.ND, n: result.wofe.N.toLocaleString() })}>{result.wofe.drilled /* #2446 */ ? tr("{n} drilled cells in {h} holes: {d} at or over the cut-off, {m} without.", { n: result.wofe.N.toLocaleString(), h: (result.wofe.holes?.any ?? 0).toLocaleString(), d: result.wofe.ND.toLocaleString(), m: (result.wofe.N - result.wofe.ND).toLocaleString() }) /* #2618 */ : tr("Weights of evidence: {d} occurrence cells in {n} cells", { d: result.wofe.ND, n: result.wofe.N.toLocaleString() })}</div>
+                  {result.cover && (result.cover.droppedCells > 0 || result.cover.inGrid < result.cover.points) && <div style={{ ...note, color: result.cover.droppedShare > 0.25 ? "var(--color-warn-text)" : undefined }} title={tr("{p} occurrence points in {c} cells; {d} cell(s) lie outside the area where every evidence has a value and are not used ({pct} %).{v}", { p: result.cover.points.toLocaleString(), c: result.cover.cells.toLocaleString(), d: result.cover.droppedCells.toLocaleString(), pct: Math.round(result.cover.droppedShare * 100), v: result.cover.inGrid < result.cover.points ? " " + tr("{m} point(s) are outside the grid.", { m: (result.cover.points - result.cover.inGrid).toLocaleString() }) : "" })}>{result.cover.droppedCells > 0 ? tr("{d} occurrence cells lie where an evidence has no value: not used ({pct} %).", { d: result.cover.droppedCells.toLocaleString(), pct: Math.round(result.cover.droppedShare * 100) }) : ""}{result.cover.inGrid < result.cover.points ? " " + tr("{m} point(s) are outside the grid.", { m: (result.cover.points - result.cover.inGrid).toLocaleString() }) : ""}</div>}{/* #1558 */}
+                  {result.wofe.anyMissing && <div style={note}>{tr("An evidence adds nothing (weight 0) where it has no value, so drill evidence alone cannot score past the drilled ground.")}</div>}{/* #1556 */}
+                  <div style={note}>{tr("The posterior predicts {e} occurrences for {d} known.", { e: result.wofe.post.expected.toFixed(1), d: result.wofe.ND })}</div>
+                </>)}
+              </div>
+            </div></details>}
           </>) }}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="evidence">
-            <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-          <label style={row} title={tr("Blank = automatic: the longest side / 500, coarsened at the cell limit. A soil grid at 25-50 m wants a cell about half its spacing.")}>{acrossLabel(tr("Cell (m)"))}<NumberInput allowEmpty min="1" step="5" value={gridCell} placeholder={tr("auto")} onChange={(v) => { setGridCell(v == null ? "" : String(v)); setResult(null); }} style={{ ...sel, width: 64 }} aria-label={acrossLabel(tr("Grid cell size (m)"))} /></label>
+          fineTune={<AdvancedFold summary={tr("Fine-tune…")} style={{ marginBottom: 0 }} data-fine-tune="evidence" note={<bdi>{operator === "gamma" ? `${tr("gamma")} ${gamma}` : tr(OPERATOR_NAMES[operator])}{levelSet(level) && <> · {levelBandText(level)}</>}</bdi>}><div className="sp-stack">
           <label style={row} title={tr("Blank = every depth. On a deposit drilled from underground, the hole-based cards otherwise project every depth onto one plan.")}>{tr("Level RL (m)")}<NumberInput allowEmpty step="10" value={levelText[0]} placeholder={tr("from")} onChange={(v) => setLevelAt(0, v)} style={{ ...sel, width: 64 }} aria-label={tr("Level from (m RL)")} />–<NumberInput allowEmpty step="10" value={levelText[1]} placeholder={tr("to")} onChange={(v) => setLevelAt(1, v)} style={{ ...sel, width: 64 }} aria-label={tr("Level to (m RL)")} /></label>
           <label style={row} title={tr("Blank = every depth. Metres vertically below each hole's collar, for collars at different elevations: the same depth band of every hole.")}>{/* TASKS.csv #3438 */}{tr("Depth below collar (m)")}<NumberInput allowEmpty step="10" min="0" value={levelText[2]} placeholder={tr("from")} onChange={(v) => setLevelAt(2, v)} style={{ ...sel, width: 64 }} aria-label={tr("Depth from (m below the collar)")} />–<NumberInput allowEmpty step="10" min="0" value={levelText[3]} placeholder={tr("to")} onChange={(v) => setLevelAt(3, v)} style={{ ...sel, width: 64 }} aria-label={tr("Depth to (m below the collar)")} /></label>
           {(levelPending || levelBusy) && <div role="status" style={{ ...note, marginTop: 2 }}>{levelBusy ? tr("Reading the hole-based cards at the new Level…") : tr("The Level is applied when you press Enter or leave the field.")}</div>}{/* #2575 */}{/* #2326 */}
-            </div>
-        {layers.length > 0 && (
-          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-            <label style={row}>{tr("Combine")}<select value={operator} onChange={(e) => setOperator(e.target.value)} style={sel}>{FUZZY_OPERATORS.map((o) => <option key={o} value={o}>{tr({ and: "fuzzy AND (min)", or: "fuzzy OR (max)", product: "algebraic product", sum: "algebraic sum", gamma: "gamma" }[o])}</option>)}</select></label>
-            {operator === "gamma" && <label style={row}>γ<NumberInput min="0" max="1" step="0.05" value={gamma} onChange={(v) => setGamma(Math.max(0, Math.min(1, v ?? 0)))} style={{ ...sel, width: 60 }} /></label>}
-            {/* TASKS.csv #1555 — one membership of exactly 0 zeroes the product, and so AND, product and gamma, whatever the other evidence says */}
-            <label style={{ ...row, cursor: "pointer" }} title={tr("Memberships run 0.01 to 0.99, so one evidence at its lowest cannot veto a cell under AND, product or gamma. Off, a 0 membership scores the cell 0.")}><input type="checkbox" checked={floor > 0} onChange={(e) => { setFloor(e.target.checked ? 0.01 : 0); setResult(null); }} />{tr("no single evidence vetoes a cell (0.01–0.99)")}</label>
+        {layers.length > 0 && (<>
+          <div style={operator === "gamma" ? pair : undefined}>
+            {pick(tr("Combine"), <select value={operator} onChange={(e) => setOperator(e.target.value)}>{FUZZY_OPERATORS.map((o) => <option key={o} value={o}>{tr(OPERATOR_NAMES[o])}</option>)}</select>)}
+            {operator === "gamma" && <StepBox label={tr("gamma")} min={0} max={1} value={gamma} onChange={(v) => setGamma(Math.max(0, Math.min(1, v ?? 0)))} />}
           </div>
-        )}
+            {/* TASKS.csv #1555 — one membership of exactly 0 zeroes the product, and so AND, product and gamma, whatever the other evidence says */}
+          <div className="tl-chips"><button type="button" data-btn-own="" aria-pressed={floor > 0} title={tr("Memberships run 0.01 to 0.99, so one evidence at its lowest cannot veto a cell under AND, product or gamma. Off, a 0 membership scores the cell 0.")} onClick={() => { setFloor(floor > 0 ? 0 : 0.01); setResult(null); }}>{tr("no single evidence vetoes a cell (0.01–0.99)")}</button></div>
+        </>)}
         {traces.size > 0 && labElements.length > 0 && <EndInOreList assays={cleanAssays} elements={labElements} units={assayUnits} traces={traces} collars={collars} survey={survey} onPlanTo={onPlanTo} sel={sel} pBtn={pBtn} note={note} />}{/* #2965 */}
-          </MoreFold>} />
+          </div></AdvancedFold>} />
         {msg && <div style={note}>{msg}</div>}
         {msg && cover && cover.forMsg === msg && ( // #1563 — the score cannot be seen under these from here; one click hides them (the 3D View's eyes bring them back)
           <div style={{ ...note, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
@@ -854,51 +873,45 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   );
 }
 
-// prediction rate and occupied area against the score threshold rank; the P-A point where they cross
 // TASKS.csv #1456 (review #1352, Silvertip) — the overlay's best places as a short list, each one a click from a planned hole: the
 // target's easting / northing go to Planned holes; a plan-view score has no depth, so the target elevation is left for the geologist
-function TopPlaces({ score, grid, onPlanTo, note, pBtn, posterior = false, cardPts = null, cardCols = null /* #3822 */, level = null /* #2326 */, levelUsed = false /* #3333 */ }) {
+function TopPlaces({ score, grid, onPlanTo, posterior = false, cardPts = null, cardCols = null /* #3822 */, level = null /* #2326 */, levelUsed = false /* #3333 */ }) {
   const top = useMemo(() => topCells(score, grid, { n: 5 }), [score, grid]);
   const zs = useMemo(() => top.map((c) => targetElevation(c, cardPts, grid, level, undefined, cardCols)), [top, cardPts, grid, level, cardCols]); // #2326
   if (!top.length) return null;
-  return (
-    <div style={{ marginTop: 4 }}>
-      <div style={{ color: "var(--color-text-secondary)" }}>{posterior ? acrossFilled(tr("Highest posterior (at least {d} m apart):"), { d: Math.round(5 * Math.max(grid.dx, grid.dy)) }) : acrossFilled(tr("Highest fuzzy scores (at least {d} m apart):"), { d: Math.round(5 * Math.max(grid.dx, grid.dy)) })}</div>
+  const most = top.reduce((m, c) => Math.max(m, c.score), 0), apart = { d: Math.round(5 * Math.max(grid.dx, grid.dy)) };
+  return (<>
+      <PlaceRows wide action={onPlanTo && ((r, k) => { const z = zs[k]; return <PlanButton n={r.n} onClick={() => onPlanTo(r.to)} title={(z?.from === "point" ? (levelSet(level) ? tr("Opens Planned holes at this easting and northing, RL {z} m: the highest value of the first grade / numeric card within {r} m ({d} m away in plan; and the Level).", { z: Math.round(z.z).toLocaleString(), r: Math.round(z.within), d: Math.round(z.dist ?? 0) }) : tr("Opens Planned holes at this easting and northing, RL {z} m: the highest value of the first grade / numeric card within {r} m ({d} m away in plan).", { z: Math.round(z.z).toLocaleString(), r: Math.round(z.within), d: Math.round(z.dist ?? 0) })) : z?.from === "mean" ? (levelSet(level) ? tr("Opens Planned holes at this easting and northing, RL {z} m: with no grade / numeric card point under this cell, this is the distance-weighted mean elevation of {n} points within {r} m (and the Level).", { z: Math.round(z.z).toLocaleString(), n: z.n, r: Math.round(z.within) }) : tr("Opens Planned holes at this easting and northing, RL {z} m: with no grade / numeric card point under this cell, this is the distance-weighted mean elevation of {n} points within {r} m.", { z: Math.round(z.z).toLocaleString(), n: z.n, r: Math.round(z.within) })) /* #3422 — 'and the Level' only when one is set */ /* #2579 */ : z?.from === "column" ? tr("Opens Planned holes with this easting and northing as the target, at RL {z} m: {what} of the column under this cell in {name} ({v}).", { z: Math.round(z.z).toLocaleString(), what: z.how === "min" ? tr("the centre of the lowest block") : z.how === "mean" ? tr("the mean elevation of the blocks") : tr("the centre of the highest block"), name: z.name, v: fmt(z.value, 3) }) /* #3822 */ : z?.from === "level" ? tr("Opens Planned holes at this easting and northing, RL {z} m: the middle of the Level (no grade point in this cell).", { z: Math.round(z.z).toLocaleString() }) : tr("Opens Planned holes at this easting and northing; type the target elevation there, as the score is in plan with no depth. For a depth from a block model, add its card here or run Undrilled zones on its grade shell (Voxel ranges)."))} />; })} label={posterior ? acrossFilled(tr("Highest posterior (at least {d} m apart):"), apart) : acrossFilled(tr("Highest fuzzy scores (at least {d} m apart):"), apart)}
+        rows={top.map((c, k) => ({ n: k + 1, figure: fmt(c.score, 3), bar: c.score / (posterior ? most || 1 : 1), place: tr("E {x} N {y}", { x: Math.round(c.x).toLocaleString(), y: Math.round(c.y).toLocaleString() }), to: { x: c.x, y: c.y, z: zs[k]?.z ?? null } }))} />
+      {tiedPlaces(top).map(([a, b]) => <div key={a} style={warnNote}>{b > a ? tr("{a} to {b} are tied, ranked by the mean score around them.", { a, b }) : tr("{a} is tied with a place that is not listed.", { a })}</div>)}{/* #2255 */}
       {levelSet(level) && <div style={note}>{levelUsed ? tr("Read at {band} (the Level).", { band: levelBandText(level) }) : tr("The Level ({band}) was not used: none of these cards reads elevations.", { band: levelBandText(level) })}</div>}{/* #3333 */}{/* #2326 */}
-      {top.some((c) => c.tied) && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Some score the same, ranked by the mean score around them: a tie.")}</div>}{/* #2255 */}
-      {top.map((c, k) => (
-        <div key={k} style={{ ...note, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", color: "var(--color-text-secondary)" }}>
-          <span style={{ flex: "1 1 120px", minWidth: 0 }}>{tr("{k}. {score} at E {x}, N {y}", { k: k + 1, score: fmt(c.score, 3), x: Math.round(c.x).toLocaleString(), y: Math.round(c.y).toLocaleString() })}{c.tied ? " " + tr("(tied)") : ""}</span>
-          {onPlanTo && <button type="button" disabled={!!metresBlock()} className="gs-btn gs-btn--sm" style={{ padding: "2px 7px", flexShrink: 0, width: "auto", margin: 0 }} /* TASKS.csv #4272 — a full-width block button left the text 0 px wide */ onClick={() => onPlanTo({ x: c.x, y: c.y, z: zs[k]?.z ?? null })} title={metresBlock() || (zs[k]?.from === "point" ? (levelSet(level) ? tr("Opens Planned holes at this easting and northing, RL {z} m: the highest value of the first grade / numeric card within {r} m ({d} m away in plan; and the Level).", { z: Math.round(zs[k].z).toLocaleString(), r: Math.round(zs[k].within), d: Math.round(zs[k].dist ?? 0) }) : tr("Opens Planned holes at this easting and northing, RL {z} m: the highest value of the first grade / numeric card within {r} m ({d} m away in plan).", { z: Math.round(zs[k].z).toLocaleString(), r: Math.round(zs[k].within), d: Math.round(zs[k].dist ?? 0) })) : zs[k]?.from === "mean" ? (levelSet(level) ? tr("Opens Planned holes at this easting and northing, RL {z} m: with no grade / numeric card point under this cell, this is the distance-weighted mean elevation of {n} points within {r} m (and the Level).", { z: Math.round(zs[k].z).toLocaleString(), n: zs[k].n, r: Math.round(zs[k].within) }) : tr("Opens Planned holes at this easting and northing, RL {z} m: with no grade / numeric card point under this cell, this is the distance-weighted mean elevation of {n} points within {r} m.", { z: Math.round(zs[k].z).toLocaleString(), n: zs[k].n, r: Math.round(zs[k].within) })) /* #3422 — 'and the Level' only when one is set */ /* #2579 */ : zs[k]?.from === "column" ? tr("Opens Planned holes with this easting and northing as the target, at RL {z} m: {what} of the column under this cell in {name} ({v}).", { z: Math.round(zs[k].z).toLocaleString(), what: zs[k].how === "min" ? tr("the centre of the lowest block") : zs[k].how === "mean" ? tr("the mean elevation of the blocks") : tr("the centre of the highest block"), name: zs[k].name, v: fmt(zs[k].value, 3) }) /* #3822 */ : zs[k]?.from === "level" ? tr("Opens Planned holes at this easting and northing, RL {z} m: the middle of the Level (no grade point in this cell).", { z: Math.round(zs[k].z).toLocaleString() }) : tr("Opens Planned holes at this easting and northing; type the target elevation there, as the score is in plan with no depth. For a depth from a block model, add its card here or run Undrilled zones on its grade shell (Voxel ranges)."))}>{tr("Plan a hole to here")}</button>}
-        </div>
-      ))}
-    </div>
-  );
+  </>);
 }
 
+// prediction rate and occupied area against the score threshold rank; the P-A point where they cross
 function PAPlot({ fuzzy, post }) {
   const w = 280, h = 150, pl = 28, pr = 8, pt = 8, pb = 20;
   const X = (i, n) => pl + (i / (n - 1)) * (w - pl - pr), Y = (v) => h - pb - v * (h - pb - pt);
   const line = (c, key, colour, dash) => c && <polyline points={c.curve.map((p, i) => `${X(i, c.curve.length)},${Y(p[key])}`).join(" ")} style={{ fill: "none", stroke: colour, strokeWidth: 1.5, strokeDasharray: dash }} />;
   const pt1 = fuzzy?.point, pt2 = post?.point, st1 = fuzzy?.step, st2 = post?.step; // #1555: a step where no threshold reaches the crossing
   const stepText = (s) => tr("no threshold reaches the crossing: the score jumps from {r1}% in {a1}% of the area to {r2}% in {a2}% (Nd {nd} at the nearer one)", { r1: (100 * s.below.rate).toFixed(0), a1: (100 * s.below.area).toFixed(0), r2: (100 * s.above.rate).toFixed(0), a2: (100 * s.above.area).toFixed(0), nd: Number.isFinite(s.nd) ? s.nd.toFixed(1) : "—" });
+  const stepShort = (key, s) => tr(key, { r: (100 * s.below.rate).toFixed(0), a: (100 * s.below.area).toFixed(0) }); // the nearer side of the jump; the tooltip says both
+  const nd = (p) => p && Number.isFinite(p.nd) && `Nd ${p.nd.toFixed(1)}`;
   return (
     <div>
+      <div style={{ fontWeight: 600, marginBottom: 6 }}>{tr("Share of occurrences found")}</div>
       <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={tr("Prediction-area plot")} style={{ display: "block" }}>
         <line x1={pl} x2={w - pr} y1={h - pb} y2={h - pb} style={{ stroke: "var(--color-border)" }} /><line x1={pl} x2={pl} y1={pt} y2={h - pb} style={{ stroke: "var(--color-border)" }} />
         {[0, 0.5, 1].map((v) => <text key={v} x={pl - 3} y={Y(v) + 3} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{v * 100}%</text>)}
         {line(fuzzy, "rate", "#D55E00")}{line(fuzzy, "area", "#D55E00", "3 3")}{line(post, "rate", "#0072B2")}{line(post, "area", "#0072B2", "3 3")}
         <text x={w - pr} y={h - 5} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{tr("score threshold, low → high")}</text>
       </svg>
-      <div style={note}>
-        {tr("Solid: share of occurrences predicted; dashed: share of the area. Where they cross:")}{" "}
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "2px 8px", fontSize: "var(--font-size-xs)", marginTop: 4 }} title={`${tr("Solid: share of occurrences predicted; dashed: share of the area. Where they cross:")} ${[nd(pt1) || (st1 && stepText(st1)), nd(pt2) || (st2 && stepText(st2))].filter(Boolean).join(", ")} ${tr("(Yousefi & Carranza 2015; Nd = 1 is no better than chance)")}`}>
         {/* TASKS.csv #1730 — under 10 occurrence cells: counts on the step, no Nd */}
-        {pt1 && <span style={{ color: "#D55E00" }}>{fuzzy.nTrain < 10 ? tr("fuzzy {k} of {n} occurrence cells in {a}% of the area", { k: pt1.hits, n: fuzzy.nTrain, a: (100 * pt1.area).toFixed(0) }) : tr("fuzzy {r}% in {a}% of the area (Nd {nd})", { r: (100 * pt1.rate).toFixed(0), a: (100 * pt1.area).toFixed(0), nd: pt1.nd.toFixed(1) })}</span>}
-        {!pt1 && st1 && <span style={{ color: "#D55E00" }}>{tr("fuzzy")}: {stepText(st1)}</span>}{(pt1 || st1) && (pt2 || st2) ? " · " : ""}
-        {pt2 && <span style={{ color: "#0072B2" }}>{post.nTrain < 10 ? tr("posterior {k} of {n} occurrence cells in {a}% of the area", { k: pt2.hits, n: post.nTrain, a: (100 * pt2.area).toFixed(0) }) : tr("posterior {r}% in {a}% of the area (Nd {nd})", { r: (100 * pt2.rate).toFixed(0), a: (100 * pt2.area).toFixed(0), nd: pt2.nd.toFixed(1) })}</span>}
-        {!pt2 && st2 && <span style={{ color: "#0072B2" }}>{tr("posterior")}: {stepText(st2)}</span>}
-        {" "}{tr("(Yousefi & Carranza 2015; Nd = 1 is no better than chance)")}
+        {(pt1 || st1) && <span style={{ color: "#D55E00" }}>● {pt1 ? (fuzzy.nTrain < 10 ? tr("fuzzy {k} of {n} occurrence cells in {a}% of the area", { k: pt1.hits, n: fuzzy.nTrain, a: (100 * pt1.area).toFixed(0) }) : tr("Fuzzy {r} % in {a} %", { r: (100 * pt1.rate).toFixed(0), a: (100 * pt1.area).toFixed(0) })) : stepShort("Fuzzy {r} % in {a} %", st1)}</span>}
+        {(pt2 || st2) && <span style={{ color: "#0072B2" }}>● {pt2 ? (post.nTrain < 10 ? tr("posterior {k} of {n} occurrence cells in {a}% of the area", { k: pt2.hits, n: post.nTrain, a: (100 * pt2.area).toFixed(0) }) : tr("Posterior {r} % in {a} %", { r: (100 * pt2.rate).toFixed(0), a: (100 * pt2.area).toFixed(0) })) : stepShort("Posterior {r} % in {a} %", st2)}</span>}
       </div>
+      <div style={{ ...note, marginTop: 4 }}>{tr("Solid: occurrences. Dashed: area.")}</div>
     </div>
   );
 }
@@ -908,5 +921,12 @@ function PAPlot({ fuzzy, post }) {
 const sel = { ...smallSel, fontFamily: "inherit", maxWidth: "100%" };
 const row = { display: "flex", alignItems: "center", gap: 4, color: "var(--color-text-secondary)" };
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
+const amber = { color: "var(--color-warn-text)" }, warnNote = { ...note, ...amber }, pair = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 6.2em), 1fr))", gap: 8, alignItems: "end" };
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1); // a list's own words, at the start of a line
+const OPERATOR_NAMES = { and: "fuzzy AND (min)", or: "fuzzy OR (max)", product: "algebraic product", sum: "algebraic sum", gamma: "gamma" };
+// a list in a box, under its name
+const pick = (name, list, below = null) => <label className="tl-field"><span>{name}</span><div className="tl-box">{list}</div>{below}</label>;
+// how the favour rises (or falls) with the value
+const Ramp = ({ down = false }) => { const d = down ? "M2 3H13L29 17H38" : "M2 17H11L27 3H38"; return <svg width="40" height="20" viewBox="0 0 40 20" aria-hidden="true" style={{ flexShrink: 0 }}><path d={`${d}V19H2Z`} fill="var(--color-tile-bg)" /><path d={d} fill="none" stroke="var(--color-tile-icon)" strokeWidth="2" strokeLinejoin="round" /></svg>; };
 const linkBtn = { background: "none", border: "none", padding: "0 2px", color: "var(--color-text-secondary)", cursor: "pointer", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
 const pBtn = { ...sidebarBtn, width: "auto", marginBottom: 0, fontFamily: "inherit" };

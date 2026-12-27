@@ -6358,7 +6358,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         )}
         {toolPane === "plan" && (<>
         {paneHeader("Planned drillholes", Target, "model", true /* #4070 part 3: the form is a StepPane (components/PlannedHoleParts.jsx): Collar, Direction, the holes */)}
-        <PlannedHoleAddForm presetTarget={planTarget} noTerrain={!terrain} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} /* #1835 */ onAdd={addPlannedHole} pickMode={pickHoleMode} onStartPick={() => setPickHoleMode((v) => !v)} pickedPoint={pickedHolePoint} surfaces={pierceSurfaces} /* #3962 */ collars={collars} epsg={project?.epsg} survey={survey}
+        <PlannedHoleAddForm presetTarget={planTarget} onClose={() => setToolPane(null)} noTerrain={!terrain} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} /* #1835 */ onAdd={addPlannedHole} pickMode={pickHoleMode} onStartPick={() => setPickHoleMode((v) => !v)} pickedPoint={pickedHolePoint} surfaces={pierceSurfaces} /* #3962 */ collars={collars} epsg={project?.epsg} survey={survey}
           resultBody={<>
             <div style={{ marginTop: 2 }}>
               {daughtersOrder(plannedHoles).map((hole) => (

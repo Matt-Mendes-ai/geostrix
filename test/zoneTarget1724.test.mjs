@@ -23,6 +23,6 @@ test("a zone touching no covered block keeps its centroid", () => {
   assert.deepEqual(r.zones[0].target, r.zones[0].centre);
 });
 
-test("the pane plans to the target", () => {
-  assert.ok(readFileSync(new URL("../src/components/UndrilledZonesPane.jsx", import.meta.url), "utf8").includes("onPlanTo(z.target || z.centre)"));
+test("the pane plans to the target", () => { // #5779: at = z.target || z.centre is lib/targetingRows.js's, run in targetingRows5779
+  assert.ok(readFileSync(new URL("../src/components/UndrilledZonesPane.jsx", import.meta.url), "utf8").includes("to: z.at"));
 });

@@ -33,7 +33,7 @@ test("drilledParts: every hole, the holes with assays, the assayed parts", () =>
 test("wiring: the card's choice and count; Undrilled zones' box, its traces and its line; keys", () => {
   const p = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
   assert.ok(p.includes('aria-label={tr("Which drilling counts")}'));
-  assert.ok(p.includes('{ah.none > 0 && <span>{tr("{k} of the {n} holes have no assay.", { k: ah.none, n: traces.size })}</span>}'));
+  assert.ok(p.includes('ah.none > 0 && <span>{tr("{k} of the {n} holes have no assay.", { k: ah.none, n: traces.size })}</span>'));
   const u = readFileSync(new URL("../src/components/UndrilledZonesPane.jsx", import.meta.url), "utf8");
   assert.ok(u.includes("const spans = useMemo(() => (assayedOnly ? assayedSpans(excludeQAQC(assays)) : null), [assayedOnly, assays]);"));
   assert.ok(u.includes("for (const [a, b] of sp) { const part = cutTrace(t, a, b); if (part.length > 1) out.push(part); }"));

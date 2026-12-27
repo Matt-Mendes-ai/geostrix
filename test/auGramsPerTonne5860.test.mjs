@@ -23,6 +23,7 @@ const plug = { name: "au", setup(b) {
   b.onLoad({ filter: /[\\/]lib[\\/]store\.jsx$/ }, () => ({ contents: STORE }));
   // a made-up deposit can fit weakly: the question is answered yes, as a person would
   b.onLoad({ filter: /[\\/]lib[\\/]confirmDialog\.js$/ }, (x) => { const t = fs.readFileSync(x.path, "utf8"), y = t.replace(/export (async function|function|const) askConfirm\b/, "$1 plainAsk"); assert.notEqual(t, y); return { resolveDir: path.dirname(x.path), contents: y + "\nexport const askConfirm = async () => true;" }; });
+  b.onLoad({ filter: /[\\/]components[\\/]Ribbon\.jsx$/ }, () => ({ loader: "js", contents: "export const TaskPaneHeader = () => null;" })); // #5779: a page of its own; its header listens to the page
   b.onLoad({ filter: client }, (a) => { const t = fs.readFileSync(a.path, "utf8"); assert.ok(t.includes("export function runPlanner(")); return { resolveDir: path.dirname(a.path), contents: t.replace("export function runPlanner(", "function plain(") + "\nexport const runPlanner = (j, o) => { globalThis.__jobs5860.push(j); return plain(j, o); };" }; });
 } };
 const out = path.join(dir, "panel.mjs");
@@ -42,24 +43,27 @@ const open = async (symbol, unit, { voxelModels = [], props } = {}) => {
   globalThis.__jobs5860 = []; const saved = {};
   globalThis.__au5860 = { project: { epsg: 26908, crsSet: true, drillPrograms: [] }, collars, survey, plannedHoles: planned, voxelModels, layers: {}, assayElements: [{ symbol, unit }], assays: grades.map(({ g, ...a }) => ({ ...a, [symbol]: g, values: { [symbol]: g } })),
     getProjectToken: () => ({ key: `${symbol}|${unit}` }), isSameProject: () => true, undoCheckpoint() {}, setDrillPrograms() {}, addPlannedHole() {}, updatePlannedHole: (id, p) => { saved[id] = { ...saved[id], ...p }; }, updatePlannedHoles: (l) => l.forEach(([id, p]) => { saved[id] = { ...saved[id], ...p }; }) };
-  let r; await TR.act(async () => { r = TR.create(React.createElement(L.Panel, { plannedHoles: planned, collars, survey, voxelModels, desurveyMethod: "minimum_curvature", surfaces: [], ...props })); });
-  return { r, saved, close: () => TR.act(async () => r.unmount()) };
+  const el = (plannedHoles) => React.createElement(L.Panel, { plannedHoles, collars, survey, voxelModels, desurveyMethod: "minimum_curvature", surfaces: [], ...props });
+  let r; await TR.act(async () => { r = TR.create(el(planned)); });
+  return { r, saved, stored: () => TR.act(async () => r.update(el(planned.map((h) => ({ ...h, ...saved[h.id] }))))) /* the holes as the project now holds them */, close: () => TR.act(async () => r.unmount()) };
 };
 const predict = async (w) => {
   await TR.act(async () => { w.r.root.findAll((n) => n.type === "button" && /^Predict 2 /.test(words(n)))[0].props.onClick({}); });
-  for (let i = 0; i < 400 && !/Predicted 2 holes/.test(text(w.r)); i++) await TR.act(async () => { await new Promise((q) => setTimeout(q, 25)); });
+  for (let i = 0; i < 400 && Object.keys(w.saved).length < 2; i++) await TR.act(async () => { await new Promise((q) => setTimeout(q, 25)); });
+  await w.stored(); // #5779: the chances are the holes' own; what the run used and said is behind the Details square
+  await TR.act(async () => { w.r.root.findAll((n) => n.type === "button" && words(n) === "Details")[0].props.onClick({}); });
   assert.match(text(w.r), /Predicted 2 holes/);
 };
 const line = async (prediction) => { let r; await TR.act(async () => { r = TR.create(React.createElement(L.PlannedHoleRow, { hole: { ...planned[0], prediction }, collars, survey, onUpdate() {}, onRemove() {} })); }); const t = text(r); await TR.act(async () => r.unmount()); return /At [\d.,]+ .*?(?:intercept|m at [^:]*?)\./.exec(t)?.[0] ?? t; };
 const plainPrediction = (saved) => JSON.stringify(Object.values(saved).map(({ prediction: { date, stamp, element, unit, ...rest } }) => rest), (k, v) => (["date", "element", "unit", "name", "source"].includes(k) ? undefined : v));
 
 for (const [symbol, unit, shown] of [["Au", "ppm", "g/t"], ["AuEq", "ppm", "g/t"], ["Ag", "ppm", "g/t"], ["Au", "ppb", "ppb"], ["Au", "g/t", "g/t"], ["Cu", "ppm", "ppm"], ["Cu", "%", "%"]]) {
-  test(`the cut-off's label: ${symbol} in ${unit} reads ${shown}`, async () => { const w = await open(symbol, unit); assert.ok(text(w.r).includes(`Cut-off (${shown})`), text(w.r).match(/Cut-off \([^)]*\)/)?.[0]); await w.close(); });
+  test(`the cut-off's label: ${symbol} in ${unit} reads ${shown}`, async () => { const w = await open(symbol, unit); assert.ok(text(w.r).includes(`Cut-off${shown}Min.`), text(w.r).match(/Cut-off.{0,12}/)?.[0]); /* #5779: the unit stands inside the box */ await w.close(); });
 }
 
 test("a cap from Grade estimation is said in the same unit", async () => {
   const w = await open("Au", "ppm", { voxelModels: [{ id: "v1", name: "Au estimate", property: "Au", cells: [], source: "estimate-ok", params: { element: "Au", unit: "ppm", capValue: 2.5, compositeLengthM: 2 } }] });
-  const t = text(w.r); if (!/Capped at/.test(t)) assert.fail("the made-up estimate is not offered as a grade model: " + t.slice(0, 300));
+  const t = text(w.r) + w.r.root.findAll((n) => n.type === "label").map((n) => n.props.title || "").join(" ") /* #5779: the model's tooltip, and Details after a run */; if (!/Capped at/.test(t)) assert.fail("the made-up estimate is not offered as a grade model: " + t.slice(0, 300));
   assert.match(t, /Capped at 2\.5 g\/t/); await w.close();
 });
 
