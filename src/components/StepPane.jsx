@@ -28,6 +28,7 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // TASKS.csv #4202 (6): fresh — a pane that is a short form opened and closed with its own state (Geochem's Calculated element) starts on its first step every time it opens, not on the step it was left on
 // TASKS.csv #5779 — column: everything in one column, with no step bar: the choices, Fine-tune, the action, then the result under it (result.title: its heading);
 // fold: the choices in one line; with it, a result folds everything above it to that line
+// a step's `bare`: no card round it, it draws its own (#5779 group 17: Lithology groups)
 // a step's `named`: its card is a group with the step's name (Find and a screen reader know it by it)
 // TASKS.csv #5853 (style A, "Tiles") — a column is white cards on light grey: a card per step, one for the result (result.after: what stands under that card); a pane of steps asks for it with `tiles`
 export default function StepPane(props) { return props.column ? <ColumnPane {...props} /> : <Steps {...props} />; }
@@ -46,7 +47,7 @@ function ColumnPane({ id, label, steps, action, result, fineTune, top, fold = nu
     return () => window.removeEventListener(STEP_EVENT, on);
   }, [id]);
   const choices = <>
-      {steps.map((s) => <div key={s.key} data-step-body={s.key} className="tl-card" {...(s.named ? { role: "group", "aria-label": s.label } : {})}>{s.body}</div>)}
+      {steps.map((s) => <div key={s.key} data-step-body={s.key} className={s.bare ? "tl-bare" : "tl-card"} {...(s.named ? { role: "group", "aria-label": s.label } : {})}>{s.body}</div>)}
       {fineTune}
       {blocked && <MetresLine>{blocked}</MetresLine>}
       {action && <PrimaryAction action={action} blocked={blocked} />}

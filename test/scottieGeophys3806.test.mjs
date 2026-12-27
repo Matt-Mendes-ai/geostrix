@@ -42,8 +42,10 @@ test("#3808: AppMx / AppRho are apparent methods at pseudo-depths, labelled so; 
 });
 test("#3809: conductivity to resistivity is a 1 / x copy, and relabelling one as the other asks first; the block calculator says why a model is refused before any pick", () => {
   assert.match(geo, /const reciprocalCopy = \(model\) =>/);
-  assert.match(geo, /cells\.push\(\{ \.\.\.c, value: 1 \/ v \}\)/);
-  assert.match(geo, /threshold: _t, rangeMax: _r, stretch: _st, \.\.\.rest \} = model;/); // the copy shows every block, not the source's band
+  assert.match(geo, /reciprocalModel\(model\)/);
+  const copy = fs.readFileSync(new URL("../src/lib/reciprocalModel.js", import.meta.url), "utf8"); // #5909
+  assert.match(copy, /cells\.push\(\{ \.\.\.c, value: 1 \/ v \}\)/);
+  assert.match(copy, /threshold: _t, rangeMax: _r, stretch: _st, \.\.\.rest \} = model;/); // the copy shows every block, not the source's band
   assert.match(geo, /if \(flip && !await askConfirm\(/);
   const bc = fs.readFileSync(new URL("../src/components/BlockCalculatorModal.jsx", import.meta.url), "utf8");
   assert.match(bc, /\{choices\.some\(\(c\) => c\.why\) && \(/);

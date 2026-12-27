@@ -9,6 +9,7 @@ import { contactOrientationNear } from "../lib/sheetFromContacts.js"; // TASKS.c
 import { fitSheetToLogs } from "../lib/sheetLogCheck.js"; // TASKS.csv #2724
 import { overlapNote } from "../lib/mapFit.js"; // TASKS.csv #5583
 import { featureCategoryValue, extractMapContacts } from "../lib/mapLayers.js"; // TASKS.csv #2724; extractMapContacts: #2959
+import { mapTooLargeText } from "../lib/mapTooLarge.js"; // TASKS.csv #5924
 import { mapGroundCount, contactsInArea } from "../lib/mapGroundCount.js"; // TASKS.csv #2959; contactsInArea: #2973
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2724 — the collars and survey the logged intercepts are placed on
 import { useTouchedDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
@@ -313,6 +314,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
           { key: "order", label: tr("Order"), body: (<div ref={roleListRef} /* the cut offer's "change the roles" scrolls here (#3936) */ style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {plan && <CutOffer plan={plan} onTake={() => takeCut(false)} onChange={() => takeCut(true)} />}
       {cut && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "6px 0 4px", lineHeight: 1.4 }}>{tr("Cut down for GemPy: {m} merged, {o} left out (listed under the order). Their roles can be changed there.", { m: Object.keys(cut.merge).length, o: cut.out.length })}{" "}<button type="button" onClick={() => { setCut(null); setOrderByHand(false); }} className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 4px" }}>{tr("Undo the cut")}</button></div>}
+      {suggestion?.tooLarge && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{mapTooLargeText()}</div>}
       <Head end={<span style={{ ...muted, fontWeight: 400, marginInlineStart: "auto" }}>{tr("youngest at the top")}</span>}>{tr("Order")} <span style={{ fontWeight: 400 }}>{order.length}</span></Head>
       <div data-map-order="" style={{ border: "1px solid var(--color-border)", borderRadius: 8, maxHeight: 236, overflowY: "auto" }}>
         {order.map((u, i) => <OrderUnit key={u} name={plainLith(u)} about={plainLith(unitInfo.get(u)?.description || "")} why={byAge && ages?.[u] ? ages[u].text : why(u)} role={roles[u] || "stratigraphic"} onRole={(r) => setRole(u, r)} first={!i} last={i === order.length - 1} onMove={(d) => move(i, d)}

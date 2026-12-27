@@ -4,11 +4,13 @@
 // offered before the steps is still in it (a step, the Result step or Fine-tune), so nothing was lost in the move.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { runResult, stackResult, veinResult, alterationResult } from "../src/lib/paneSteps.js";
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs";
 
 const panes = modellingPanesSource();
-const block = (id) => { const a = panes.indexOf(`{toolPane === "${id}" && (<>`); const b = panes.indexOf("{toolPane === ", a + 10); return panes.slice(a, b > a ? b : undefined); };
+const OWN = { groups: "LithoGroupsPane", alteration: "AlterationPane" }; // #5779: rewritten in one column, in a file of their own
+const block = (id) => { if (OWN[id]) return readFileSync(new URL(`../src/modules/viewer/panes/${OWN[id]}.jsx`, import.meta.url), "utf8"); const a = panes.indexOf(`{toolPane === "${id}" && (<>`); const b = panes.indexOf("{toolPane === ", a + 10); return panes.slice(a, b > a ? b : undefined); };
 const reachable = (b, list) => assert.deepEqual(list.filter((k) => !b.includes(k)), []);
 
 test("Result of the surface tools: the newest run (its surfaces share runId), the median typical miss, the worst, the contacts left out; the stack's own is looked up by its contacts", () => {
@@ -50,11 +52,10 @@ test("Vein / dyke (#5779: one column): the vein and its attitude, Build vein, th
     "The list holds the Veins log", "No Veins log or cross-cutting code yet." /* #4224 (7): reworded, shortened */]);
 });
 
-test("Alteration: one step (the layer and its intensity floor, the code), Build halo as the action, the numbers in Result; the cell and search in Fine-tune", () => {
+test("Alteration in one column (#5779): the layer, the code and its floor, the cell and search in view, Build halo as the action, the numbers under it", () => {
   const b = block("alteration");
   assert.match(b, /<StepPane id="alteration" label=\{tr\("Alteration modelling"\)\}/);
   assert.ok(b.includes('key: "code"'));
-  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="alteration">/); // #5287: with its changed count
   reachable(b, ["runAlterationModel(alterationTarget", "setAltSource(", "setAlterationTarget(", "setAlterationCellSize(", "setAlterationSearchRadius(", "altSourceCodes.map", "altGroups.map", "altVocabFields", "altNumericFields",
     'tr("Alteration layer")', 'tr("Intensity field")', 'tr("Only where")', "alterationResult(implicitSurfaces)", "unloggedZero"]);
 });
@@ -82,11 +83,11 @@ test("Grade estimation: one step, the estimation as the action; Grade x thicknes
   reachable(b, ["setGradeEstOpen(true)", "setGtOpen(true)", "setVariogramOpen(true)", "<GradeTonnageLauncher", "<BlockCalculatorLauncher", "<GradeThicknessModal"]);
 });
 
-test("Lithology groups: one step (which codes belong together), + New group as the action, the suggestions and the groups' list as they were", () => {
+test("Lithology groups in one column (#5779), New group as the action, the suggestions and the groups' list with everything they had", () => {
   const b = block("groups");
   assert.match(b, /<StepPane id="groups" label=\{tr\("Lithology groups"\)\}/);
   assert.ok(b.includes('key: "groups"'));
-  reachable(b, ["askPrompt(", "addLithoGroup(", "removeLithoGroup(", "updateLithoGroup(", "setExpandedLithoGroupId(", "caseVariantGroups(", "subdivisionGroups(", "groupOverlaps(", "<LithoSuggestBox", "No groups yet."]);
+  reachable(b, ["askPrompt(", "addLithoGroup(", "remove={removeLithoGroup}", "update={updateLithoGroup}", "setExpandedLithoGroupId(", 'tr("Rename")', "remove(g.id)", "{ color: e.target.value }", "caseVariantGroups(", "subdivisionGroups(", "groupOverlaps(", "<LithoSuggestBox", "No groups yet."]);
 });
 
 test("a pane's StepPane action is a handler, not a function that returns one (found live on Harry: the halo's click did nothing)", () => {
@@ -95,7 +96,6 @@ test("a pane's StepPane action is a handler, not a function that returns one (fo
 });
 
 test("the six panes' new strings are in every language", async () => {
-  const { readFileSync } = await import("node:fs");
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     for (const k of ["Which codes belong together?", "Fill a block model from the assays?", "True thickness", "Dip / dip direction",

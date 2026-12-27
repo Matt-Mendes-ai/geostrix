@@ -26,14 +26,21 @@ export function UnitBox({ label, title, ...box }) {
 }
 
 // a list with the chosen one's unit at the end of the box: options [[value, text]]; short: what the closed box shows (the list keeps the whole text); name: what a screen reader calls it
-export function PickBox({ label, name = label, title, value, onChange, options, short, unit = "" }) {
-  const full = options.find(([v]) => v === value)?.[1] ?? "";
+// children: the options themselves, for a list with groups or greyed ones (short says what is chosen); onChange also gets the event
+export function PickBox({ label, name = label, title, value, onChange, options = [], short, unit = "", children }) {
+  const full = short ?? options.find(([v]) => v === value)?.[1] ?? "";
   return (
     <label className="tl-field" title={title || full}><span>{label}</span>
-      <div className="tl-box tl-pick"><span aria-hidden="true">{short ?? full}</span>{unit && <i aria-hidden="true">{unit}</i>}<DownMark />
-        <select aria-label={name} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></div>
+      <div className="tl-box tl-pick"><span aria-hidden="true">{full}</span>{unit && <i aria-hidden="true">{unit}</i>}<DownMark />
+        <select aria-label={name} value={value} onChange={(e) => onChange(e.target.value, e)}>{children || options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></div>
     </label>
   );
+}
+
+// an ordinary list beside its name (a row of Fine-tune or Columns): the box shows the whole choice, on as many lines as it takes. A drop-down list alone cuts it (TASKS.csv #5779)
+export function RowPick({ value, children, ...list }) {
+  const all = React.Children.toArray(children), chosen = all.find((o) => o.props?.value === value) || all[0]; // [0]: as the list itself does for a value it does not hold
+  return <div className="tl-pick cp-pick"><span aria-hidden="true">{chosen?.props.children}</span><DownMark /><select value={value} {...list}>{children}</select></div>;
 }
 
 // a list in a box, with a grey word at its end that says more of what is chosen ("2 m composites", a volume)

@@ -100,6 +100,7 @@ import { sheetPoints } from "../../lib/faultSheetPoints.js"; // TASKS.csv #5258
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 import { veinMissM } from "../../lib/paneSteps.js"; // TASKS.csv #5586
 import { volumeWithheld } from "../../lib/paneSteps.js"; // TASKS.csv #5540
+import { extractMapContacts } from "../../lib/mapLayers.js"; // TASKS.csv #5924
 
 // TASKS.csv #803 — the interpolated grid intersected with "below the terrain" (lib/groundCap.js), so a grade shell or
 // alteration envelope that reaches the surface closes ON the ground instead of in the air. toReal: grid frame ->
@@ -1543,7 +1544,7 @@ export function createModellingRuns(ctx, mcRef) {
     { const per = new Map(); points.forEach((p) => { if (p.hole_id != null) per.set(p.hole_id, (per.get(p.hole_id) || 0) + 1); });
       const multi = [...per].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
       // TASKS.csv #5244 — in folded layers (the stack found them) a unit crossed twice by a hole is one folded surface: neither advice applies
-      if (multi.length && !folded) setNotices((p) => [...p, notice("{unitName}: {n} hole(s) give more than one top of this one surface ({list}), so it is forced through all of them. A repeated unit is several surfaces: split it with Modelling codes (Auto-number or Connect) or an intercept set.", { unitName, n: multi.length, list: multi.slice(0, 6).map(([h, k]) => `${h} ${k}`).join(", ") + (multi.length > 6 ? ", …" : "") })]);
+      if (multi.length && !folded) setNotices((p) => [...p, notice("{unitName}: {n} hole(s) give more than one top of this one surface ({list}), so it is forced through all of them. A repeated unit is several surfaces: split it with Modelling codes (Number or Connect) or an intercept set.", { unitName, n: multi.length, list: multi.slice(0, 6).map(([h, k]) => `${h} ${k}`).join(", ") + (multi.length > 6 ? ", …" : "") })]);
       // TASKS.csv #2234 (review #2174, WA gold) — a unit repeated in most of its holes (a steep monzonite: 57 holes, 75 near-vertical pick pairs) is
       // not a layer: one 'top of' surface folds back over itself; the closed-body and vein tools model it as a body
       // TASKS.csv #2927 (review #2876, WA iron) — on a near-flat pile whose repeats are split by the same neighbours (SONAM / ONAM / SONAM, 2 m
@@ -1558,7 +1559,7 @@ export function createModellingRuns(ctx, mcRef) {
         const ib = pile && unitVals ? interbeds(multi.map(([h]) => h), (h) => byH.get(h), (v) => unitVals.has(v)) : [];
         const split = ib.filter((q) => q.holes >= 0.5 * ib.of).slice(0, 3);
         if (split.length) setNotices((p) => [...p, notice("{unitName} repeats in {p} % of the holes that log it, interbedded with {list} (in {n} of those {m} holes), and its first tops lie near flat (dipping {d}°): thin beds of its neighbours in a flat pile, not a steep body. One surface through each hole's first top is what the Strat. stack's Layer-cake method and the Explicit surface's 'Add the logged tops' build.", { unitName, p: Math.round((100 * multi.length) / per.size), list: split.map((q) => q.code).join(", "), n: split[0].holes, m: ib.of, d: dip.toFixed(1) })]);
-        else setNotices((p) => [...p, notice("{unitName} repeats in {p} % of the holes that log it: it behaves like a steep body or a set of sheets, not one layer. A closed body (Modelling codes › Closed body) or Veins / dykes models it as a body.", { unitName, p: Math.round((100 * multi.length) / per.size) })]);
+        else setNotices((p) => [...p, notice("{unitName} repeats in {p} % of the holes that log it: it behaves like a steep body or a set of sheets, not one layer. A closed body (Modelling codes › Body) or Veins / dykes models it as a body.", { unitName, p: Math.round((100 * multi.length) / per.size) })]);
       } }
     // #1367 — said inside a stack too: it changes which picks the surface follows
     if (belowRoleSkipped) setNotices((p) => [...p, notice("{unitName}: {n} interval start(s) right under a fault, breccia, vein, dyke, no-recovery or casing interval were not used as tops (roles in Modelling codes).", { unitName, n: belowRoleSkipped })]);
@@ -1637,6 +1638,9 @@ export function createModellingRuns(ctx, mcRef) {
         used++;
       });
       if (!silent) setNotices((p) => [...p, notice("Included {used} point(s) along the mapped {units} contact as extra interface points for \"{unitName}\".", { used, units: mapC.units.join(" | "), unitName })]);
+    } else if (mapC && !silent) { // TASKS.csv #5924 — it was left out without a word, and recorded as used
+      const layer = mapLayers?.find((l) => l.id === mapC.layerId), why = layer && extractMapContacts(layer, layer.styleField, { tolerance: mapC.tolerance || 2 }).tooLarge;
+      setNotices((p) => [...p, ...(why ? [asFailure(why === "map" ? notice("Map too large: check its coordinates.") : notice("Tolerance too large for this map."))] : []), asFailure(notice("Mapped contact {units} not used: it gives no points.", { units: mapC.units.join(" | ") }))]);
     }
 
     if (!points.length) {
@@ -1748,9 +1752,10 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #318 — outcrop measurements of the chosen types within the search radius of the mapped
     // contact, as orientations at their own (terrain) position. Only when a map contact is in play: a
     // bedding reading 3 km from anything being modelled has no business steering this surface.
+    let mapReadings = 0;
     if (mapC && mapPts.length) {
       const o = originRef.current;
-      const near = surfaceOrientationsNear(mapPts, mapC);
+      const near = surfaceOrientationsNear(mapPts, mapC); mapReadings = near.length;
       near.forEach((m) => orientations.push({ x: m.x - o.x, y: m.y - o.y, z: m.z - o.z, dip: m.dip, azimuth: m.dipDir }));
       if (!silent) setNotices((p) => [...p, near.length ? notice("Added {near} outcrop measurement(s) ({classes}) within {radius} m of the mapped contact as orientations.", { near: near.length, classes: mapC.classes.join(", "), radius: mapC.radius }) : notice("No outcrop measurements of the chosen types lie within {radius} m of the mapped contact — none added as orientations.", { radius: mapC.radius })]);
     }
@@ -1791,7 +1796,7 @@ export function createModellingRuns(ctx, mcRef) {
     // A group's own assignable color drives its surface/legend; falls back to the first member's
     // per-code color if none set. Raw intervals in the 3D log keep their individual code colors.
     const color = isMcode ? (mcodeInfo.color || colorForLithology([...(mcodeLogged || [])][0] || unitName)) : isGroup ? (target.color || colorForLithology([...codes][0])) : colorForLithology(unitName);
-    return { label: isOverburdenUnit ? `Base of ${unitName}` : `Top of ${unitName}` /* #1684 */, meshName: unitName, ...(invertedUsed ? { invertedUsed } : {}) /* #5239 */, ...(orientationEstimated ? { orientationEstimated: true } : {}) /* #2539 */, ...(isMcode ? { contactHoles: holeCounts(points) } : {}), /* #1337 */ points, orientations, color, type, codes: isMcode ? [...mcodeLogged] : [...codes], sectionTags: [...sectionTags] /* #810 */, ...(isMcode ? { mcode: true } : {}), params: { ...(thinNote ? { orientationsAveraged: thinNote } : {}), ...(nearPicks.total ? { picksNearContacts: { kept: nearPicks.kept.length, of: nearPicks.total, withinM: reachM, automatic: !(orientationReachM > 0) } } : {}) } }; // codes: #356 model check (logged codes); mcode: #599
+    return { ...(mapReadings || points.some((q) => q.srcCode === "surface map") ? { mapUsed: true } : {}) /* #5924 */, label: isOverburdenUnit ? `Base of ${unitName}` : `Top of ${unitName}` /* #1684 */, meshName: unitName, ...(invertedUsed ? { invertedUsed } : {}) /* #5239 */, ...(orientationEstimated ? { orientationEstimated: true } : {}) /* #2539 */, ...(isMcode ? { contactHoles: holeCounts(points) } : {}), /* #1337 */ points, orientations, color, type, codes: isMcode ? [...mcodeLogged] : [...codes], sectionTags: [...sectionTags] /* #810 */, ...(isMcode ? { mcode: true } : {}), params: { ...(thinNote ? { orientationsAveraged: thinNote } : {}), ...(nearPicks.total ? { picksNearContacts: { kept: nearPicks.kept.length, of: nearPicks.total, withinM: reachM, automatic: !(orientationReachM > 0) } } : {}) } }; // codes: #356 model check (logged codes); mcode: #599
   };
 
   // TASKS.csv #810 — drawn upper contacts whose unit tag matches no unit of this run: name them, so a contact tagged
@@ -1814,7 +1819,7 @@ export function createModellingRuns(ctx, mcRef) {
     const spec = gatherLithoSurfaceSpec(target, traces, { mapConstraint });
     if (!spec) return;
     noteUnmatchedDrawnContacts([spec]);
-    if (mapConstraint) spec.params = { ...(spec.params || {}), surfaceMapContact: { units: mapConstraint.units, classes: mapConstraint.classes, radiusM: mapConstraint.radius } };
+    if (mapConstraint && spec.mapUsed) spec.params = { ...(spec.params || {}), surfaceMapContact: { units: mapConstraint.units, classes: mapConstraint.classes, radiusM: mapConstraint.radius } };
     // TASKS.csv #1191 / #1684 — an overburden unit's surface is its BASE (gatherLithoSurfaceSpec), typed overburden_base; the #1191
     // route through a stack did not work (the unit below never took the contact under overburden as its top)
     await runSurfaceModel(spec, runOpts.ensemble ? { ensemble: runOpts.ensemble } : undefined);
@@ -2090,7 +2095,7 @@ export function createModellingRuns(ctx, mcRef) {
       }
       return out;
     };
-    const { extractMapContacts, pointInRings, featureCategoryValue } = await import("../../lib/mapLayers.js");
+    const { pointInRings, featureCategoryValue } = await import("../../lib/mapLayers.js");
     const { contacts, tooLarge } = extractMapContacts(p.layer, p.field);
     if (tooLarge) { setNotices((q) => [...q, asFailure(notice("Map too large: check its coordinates."))]); return; } // TASKS.csv #5886 — not "no shared contact"
     const rank = new Map(order.map((u, i) => [u, i]));
@@ -2933,7 +2938,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // 1.6° midplane pair across clusters 3-5 km apart, two meaningless surfaces in the project. Such a code now adds nothing.
         const setPerHole = used.length / Math.max(1, new Set(used.map((i) => i.holeId)).size);
         if ((pl.rmsOffPlane != null && pl.rmsOffPlane > 10 * Math.max(th.trueMean || 0, 0.5)) || setPerHole > 2.5) {
-          setNotices((p) => [...p, asFailure(notice("\"{label}\": no surface, solid or volume was made: the intercepts do not behave like one vein (midpoints {v} m RMS off one plane for a {v2} m mean thickness, {v3} intercepts in {holes} hole(s), {v4} per hole). This code is a vein SET or stockwork: split it into single veins (Modelling codes: number it or connect intervals between holes, set the new codes cross-cutting, then model each here) or model the set as an envelope of where it occurs ({route}).", { route: veinLayer === "litho" ? tr("Alteration > Layer: Lithology, or Modelling codes > Build a closed body") : tr("Alteration > Layer: Veins, with its density as the floor when logged"), /* #2533 — a route that works for the layer the code is in */ label, v: pl.rmsOffPlane != null ? Number(pl.rmsOffPlane).toFixed(1) : "?", v2: Number(th.trueMean || 0).toFixed(2), v3: used.length, holes: new Set(used.map((i) => i.holeId)).size, v4: setPerHole.toFixed(1) }))]);
+          setNotices((p) => [...p, asFailure(notice("\"{label}\": no surface, solid or volume was made: the intercepts do not behave like one vein (midpoints {v} m RMS off one plane for a {v2} m mean thickness, {v3} intercepts in {holes} hole(s), {v4} per hole). This code is a vein SET or stockwork: split it into single veins (Modelling codes: number it or connect intervals between holes, set the new codes cross-cutting, then model each here) or model the set as an envelope of where it occurs ({route}).", { route: veinLayer === "litho" ? tr("Alteration > Layer: Lithology, or Modelling codes > Body") : tr("Alteration > Layer: Veins, with its density as the floor when logged"), /* #2533 — a route that works for the layer the code is in */ label, v: pl.rmsOffPlane != null ? Number(pl.rmsOffPlane).toFixed(1) : "?", v2: Number(th.trueMean || 0).toFixed(2), v3: used.length, holes: new Set(used.map((i) => i.holeId)).size, v4: setPerHole.toFixed(1) }))]);
           return true; // #4014: the next sheet still lands
         }
         const fwSurf = stamp(model.footwall, "footwall", 0x3d8ecf, 0.75, "vein_footwall");

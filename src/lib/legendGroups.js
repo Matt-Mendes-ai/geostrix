@@ -228,7 +228,7 @@ export function voxelLegendGroups(voxelModels, { ground = true } = {}) { // grou
   (voxelModels || []).forEach((m) => {
     if (m.visible === false || !Number.isFinite(m.min) || !Number.isFinite(m.max)) return;
     const within = ([a, b]) => [airDilutedFloor(m, Number.isFinite(m.threshold) ? Math.max(a, m.threshold) : a), Number.isFinite(m.rangeMax) ? Math.min(b, m.rangeMax) : b]; // #1872 — not the air-diluted blocks
-    // TASKS.csv #5882 — a 3D DC / IP model: its classes run from its lowest to its highest block; its ramp keeps the stretch, and says at which end blocks lie beyond
+    // TASKS.csv #5882, #5890 — a DC / IP model, 3D or one line's: its classes run from its lowest to its highest block; its ramp keeps the stretch, and says at which end blocks lie beyond
     const counted = countedRange(m), all = counted && within(counted), scale = within([m.min, m.max]);
     const [lo, hi] = all && ((m.colorMode === "discrete" && m.stops?.length) || !(scale[1] > scale[0])) ? all : scale;
     // TASKS.csv #356 — a model of named classes (e.g. the implicit model's units) gets swatches, not a numeric ramp.

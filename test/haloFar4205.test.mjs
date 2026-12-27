@@ -28,7 +28,7 @@ test("#4205 the Result step reads the volume, or why it is withheld", () => {
   assert.deepEqual([b.volumeM3, b.withheld], [2400000, null]);
   assert.equal(alterationResult([{ name: "x", params: { tool: "unit body (indicator envelope)", volumeWithheld: true } }]).withheld, "samples");
   const pane = read("../src/modules/viewer/panes/AlterationPane.jsx");
-  assert.ok(pane.includes('ar.withheld ? { label: tr("Volume"), value: ar.farBeforeLimit == null ? tr("Withheld") : tr("Withheld ({p}% before the limit)", { p: Math.round(ar.farBeforeLimit * 100) }) /* #5695 */, title: ar.withheld === "far" ? tr("Over {d} m from logs", { d: Math.round(ar.farM) }) : ar.withheld === "one" ? tr("One hole gives no spacing: no reach limit, no volume.") /* #5720 */ : tr("Misses its samples"), level: "high" }'));
+  assert.ok(pane.includes("ar.withheld ? withheldTile(ar) : ar.volumeM3 != null && [tr(\"Volume\")")); // what each shows: test/alterationColumn5779.test.mjs
 });
 
 test("#4205 the run: far from the logs at half or more means faint, no volume in the tooltip, the message or the list", () => {

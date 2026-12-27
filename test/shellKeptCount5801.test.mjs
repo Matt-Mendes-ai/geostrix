@@ -16,14 +16,14 @@ const rows = (s) => Object.fromEntries(paramRows(s.params).map((r) => [r.label, 
 
 test("#5801 the blocks in range are counted again, once; a half-filled one counts for half in the volume", () => {
   const [s] = settleShells([{ params: { ...record, cellsInRange: 18, cellVolumeM3: 14000, largestBodyOnly: false } }], [twice]);
-  assert.equal(rows(s)["Cells In Range"], "9");
-  assert.equal(rows(s)["Cell Volume M3"], (7000).toLocaleString());
+  assert.equal(rows(s)["Cells in range"], "9");
+  assert.equal(rows(s)["Cell volume (m³)"], (7000).toLocaleString());
 });
 
 test("#5801 Largest body only: a kept count taken with the repeats is not shown beside the new count", () => {
   const old = { params: { ...record, cellsInRange: 18, cellVolumeM3: 14000, cellsKept: 16, largestBodyOnly: true } };
   const [s] = settleShells([old], [twice]);
-  assert.equal(rows(s)["Cells In Range"], "9");
+  assert.equal(rows(s)["Cells in range"], "9");
   assert.equal("Cells Kept" in rows(s), false, JSON.stringify(rows(s)));
   assert.equal(s.params.volumeM3, 7300, "the drawn surface's, as it was");
 });

@@ -41,5 +41,6 @@ test("note rules: half of a code's noted rows decide; a passing mention does not
 
 test("the store registers them from the lithology layer, and Modelling codes says the roles are guesses", () => {
   assert.match(read("src/lib/store.jsx"), /useMemo\(\(\) => setLithologyNoteRoles\(lithologyNoteRoles\(layers\.litho\)\), \[layers\.litho\]\);/);
-  assert.match(read("src/components/ModellingCodesPane.jsx"), /An unrecognized code is assumed stratigraphic: check the roles before modelling\./ /* #3899 */);
+  assert.match(read("src/components/ModellingCodesPane.jsx"), /Not recognized: assumed stratigraphic\. Check it before modelling\./);
+  assert.match(read("src/help/pages/modelling.js"), /A code not recognized is assumed stratigraphic, in grey: check it\./); // #5779: the "?"
 });

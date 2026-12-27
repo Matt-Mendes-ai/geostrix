@@ -158,8 +158,9 @@ test("a pane whose build needs metres keeps its steps, shows the reason and has 
 test("every place with a build button asks for metres", () => {
   const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
   for (const f of ["modules/viewer/panes/AlterationPane.jsx", "modules/viewer/panes/GradeShellPane.jsx", "modules/viewer/panes/ImplicitPane.jsx", "modules/viewer/panes/StackPane.jsx", "modules/viewer/panes/StructuralPane.jsx",
-    "modules/viewer/panes/VeinPane.jsx", "modules/viewer/panes/EstimationPane.jsx", "modules/viewer/FaultBuilder.jsx", "components/MapModelPanel.jsx", "components/ModellingCodesPane.jsx"])
+    "modules/viewer/panes/VeinPane.jsx", "modules/viewer/panes/EstimationPane.jsx", "modules/viewer/FaultBuilder.jsx", "components/MapModelPanel.jsx"])
     assert.match(read(f), /needsMetres action=\{/, f); // on the pane's own build button
+  assert.match(read("components/ModellingCodesPane.jsx"), /needsMetres=\{job === "body"\}/); // #5779: only the body is built in metres
   for (const f of ["components/GradeEstimationModal.jsx", "components/ExplicitSurfacePanel.jsx", "components/StructFitPanel.jsx", "modules/viewer/guided/GuidedTool.jsx", "modules/viewer/panes/ImplicitPane.jsx", "components/MapModelPanel.jsx", "components/ModellingCodesPane.jsx"])
     assert.match(read(f), /metresBlock\(/, f);
 });

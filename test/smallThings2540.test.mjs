@@ -17,7 +17,7 @@ test("(2) the halo starts on a layer that has codes, and says when Alteration is
   assert.match(panes, /const altEmpty = !\(storeLayers\.alt \|\| \[\]\)\.length;/);
   assert.match(panes, /if \(altSource\.layer !== "alt" \|\| !altEmpty\) return;/);
   assert.match(panes, /const first = \(storeLayers\.vein \|\| \[\]\)\.length \? "vein" : \(storeLayers\.litho \|\| \[\]\)\.length \? "litho"/);
-  assert.match(panes, /\{altEmpty \? tr\("Alteration \(none logged\)"\) : tr\("Alteration"\)\}/);
+  assert.match(panes, /\["alt", altEmpty \? tr\("Alteration \(none logged\)"\) : tr\("Alteration"\)\]/);
 });
 
 test("(4) a type-ahead over a long hole list, the chosen hole always kept", () => {

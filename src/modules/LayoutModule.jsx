@@ -102,7 +102,7 @@ import { roundLongNumbersInSnapshot } from "../lib/svgNumbers.js"; // TASKS.csv 
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3603
 import { FillButtons, FontRow, FrameFields, FrameFold, LookFold, Line, Note, NumBox, Over, PanelFoot, PanelHead, PanelPart, PanelTabs, PlaceCard, Row, SeveralCard, Swatch, Switch, TextCard, TypeRow, fontOf, frameNote } from "../components/layoutPanelParts.jsx"; // TASKS.csv #5779 (group 18) — the side panel's parts
 import { Segmented } from "../components/toolParts.jsx"; import { splitUnit } from "../components/tileParts.jsx";
-import { nextTab } from "../lib/layoutPanel.js";
+import { leaveBox, nextTab } from "../lib/layoutPanel.js";
 import { isMany } from "../lib/pluralForm.js";
 import { ArrowLeftRight, BoxSelect, ChevronDown, ChevronUp, Expand, LayoutTemplate, List, Type } from "lucide-react";
 // (The page size used to be a fixed `const A4 = { w: 1123, h: 794 }` here; it is now per page — see
@@ -1325,6 +1325,7 @@ export default function LayoutModule() {
   };
   useEffect(() => {
     const onKeyDown = (e) => {
+      if (e.defaultPrevented) return; // TASKS.csv #5918 — taken already: the arrow keys on the panel's tabs moved the element as well
       const active = document.activeElement;
       const tag = active?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable) return;
@@ -1587,16 +1588,16 @@ export default function LayoutModule() {
     return { Icon, name: tr(name) };
   };
   const viewNameOf = (id) => { const v = elements.find((e) => e.id === id); return !v ? null : v.type === "viewport" ? viewportName(v, elements.filter((e) => e.type === "viewport").indexOf(v), themes) : v.type === "drillplan" ? tr("Drill plan") : v.label || tr("Cross-section"); };
-  // #5779 — a legend made from a drill plan: which plan (legend.planId, or the plan whose rows it holds), and that plan's rows now
+  // #5779 — a legend made from a drill plan: which plan (legend.planId; null: none, as chosen, #5919; else the plan whose rows it holds), and that plan's rows now
   const planRowsKept = useMemo(() => new WeakMap(), [tableCollars, assays, assayElements, plannedHoles, survey, project, mapLayers, boundaries, sectionSource]);
   const plansHere = sel?.type === "legend" ? elements.filter((e) => e.type === "drillplan") : [];
   const planRowsOf = (plan) => { if (!planRowsKept.has(plan)) planRowsKept.set(plan, planLegendRows(plan, { d: planDrawingOf(plan, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource), assays, assayElements, displayUnits: project?.displayUnits, mapLayers, boundaries })); return planRowsKept.get(plan); };
-  const planOfLegend = plansHere.length && !elements.some((e) => e.id === sel.boundViewportId) ? plansHere.find((p) => p.id === sel.planId) || plansHere.find((p) => sameKey(sel.items, planRowsOf(p))) || null : null;
+  const planOfLegend = plansHere.length && sel.planId !== null && !elements.some((e) => e.id === sel.boundViewportId) ? plansHere.find((p) => p.id === sel.planId) || plansHere.find((p) => sameKey(sel.items, planRowsOf(p))) || null : null;
   // the short line under the name: a legend's source (the list that changes it), what a text prints, how many holes a plan shows, what a view, a bar or an arrow is tied to
   const headLine = () => {
     if (sel.type === "legend") return (
       <select className="tl-source" value={planOfLegend ? `plan:${planOfLegend.id}` : sel.boundViewportId || ""} aria-label={tr("Bound viewport / cross-section")} title={tr("Bound viewport / cross-section")}
-        onChange={(e) => { const v = e.target.value; updateSelected(v.startsWith("plan:") ? { boundViewportId: null, planId: v.slice(5) } : { boundViewportId: v || null, planId: undefined }); }}>
+        onChange={(e) => { const v = e.target.value; updateSelected(v.startsWith("plan:") ? { boundViewportId: null, planId: v.slice(5) } : { boundViewportId: v || null, planId: v ? undefined : null }); }}>
         <option value="">{tr("— none —")}</option>
         {plansHere.map((p) => <option key={p.id} value={`plan:${p.id}`}>{tr("From the drill plan")}{plansHere.length > 1 ? ` (1 : ${printedScale(p.scale).toLocaleString()})` : ""}</option>)}
         {elements.filter((el) => el.type === "viewport").map((el, i) => <option key={el.id} value={el.id}>{tr("From {name}", { name: viewportName(el, i, themes) })}</option>)}
@@ -1688,7 +1689,7 @@ export default function LayoutModule() {
           <Note>{elements.length ? tr("Click an element to edit it, Ctrl+click for several.") : tr("The sheet is empty: pick a sheet on the page.")}</Note>
         ) : (<>
             <PanelHead {...headOf(sel)} sub={headLine()} locked={!!sel.locked} onLock={() => updateSelected({ locked: !sel.locked })} onClose={() => setSelected(null)} />
-            <PlaceControls sel={sel} updateSelected={(patch) => { updateSelected(patch); if (sel.type === "viewport" && ("w" in patch || "h" in patch)) askRecapture(sel.id, 700); }} onLegendBox={() => { /* turning the box on with a bound 3D view: its codes are loaded in full, the box decides what shows */ if (sel.codesPerLayer == null && elements.some((e) => e.id === sel.boundViewportId && e.type === "viewport")) syncLegendFromView(sel.id, { perGroup: "all" }); }} fit={sel.type === "legend" ? legendLayout(sel, A4.w, A4.h) : null} />{/* TASKS.csv #906 — position and size in mm; #3965; a legend's box: #3395 */}
+            <PlaceControls key={`place_${sel.id}` /* #5900: an entry that is no number stays behind */} sel={sel} updateSelected={(patch) => { updateSelected(patch); if (sel.type === "viewport" && ("w" in patch || "h" in patch)) askRecapture(sel.id, 700); }} onLegendBox={() => { /* turning the box on with a bound 3D view: its codes are loaded in full, the box decides what shows */ if (sel.codesPerLayer == null && elements.some((e) => e.id === sel.boundViewportId && e.type === "viewport")) syncLegendFromView(sel.id, { perGroup: "all" }); }} fit={sel.type === "legend" ? legendLayout(sel, A4.w, A4.h) : null} />{/* TASKS.csv #906 — position and size in mm; #3965; a legend's box: #3395 */}
             {selPast.length > 0 && <Note warn>{tr(selPast.includes("out") ? "This element lies wholly outside the sheet (past its {sides}): it is left out of the export. Move it back onto the sheet, or delete it." : "Part of this element reaches past the sheet's {sides}: that part is left out of the export, the rest prints. Move it, or make it smaller.", { sides: selPast.filter((sd) => sd !== "out").map((sd) => ({ left: tr("left edge"), top: tr("top edge"), right: tr("right edge"), bottom: tr("bottom edge") })[sd]).join(" / ") })}{/* #3703 — what is left out, plainly */}</Note>}{/* #3612 (7) */}
             {syncNotice && (sel.type === "legend" || sel.type === "viewport" || isDepthImage(sel) || (sel.type === "image" && sel.worldWidthAtCaptureM != null)) && <Note role="status">{syncNotice}</Note>}{/* what the last Reload, link or split said (#3372) */}
             {"text" in sel && <TextCard key={sel.id} sel={sel} onText={(text) => updateSelected({ text })} fills={sel.type !== "callout"} />}
@@ -2283,7 +2284,7 @@ export default function LayoutModule() {
             // reaches any child element, means a freehand stroke always starts exactly where the user
             // pressed down, regardless of what's underneath — and reliably turns the tool back off on
             // mouseup every time.
-            onMouseDownCapture={(e) => { if (freehandTool) { e.stopPropagation(); startFreehand(e); } }}
+            onMouseDownCapture={(e) => { leaveBox(panelRef.current); /* #5900 */ if (freehandTool) { e.stopPropagation(); startFreehand(e); } }}
             onMouseDown={(e) => { if (freehandTool) return; setSelected(null); setMultiSelected(new Set()); setPanelTab((t) => nextTab(t, "empty")); }}
             onDragOver={(e) => { e.preventDefault(); setDragOverPage(true); }}
             onDragLeave={() => setDragOverPage(false)}

@@ -11,7 +11,7 @@ test("#4220 the Result step reads the points inside from the record", () => {
   assert.deepEqual([a.inside, a.insideOf, a.altered, a.samples, a.searchM], [101, 123, 123, 225, 602.405]);
   assert.deepEqual([alterationResult([{ params: { tool: "unit body (indicator envelope)" } }]).inside], [null]);
   const pane = read("../src/modules/viewer/panes/AlterationPane.jsx");
-  assert.ok(pane.includes('ar.inside != null ? { label: tr("Samples inside"), value: `${Number(ar.inside).toLocaleString()} / ${Number(ar.insideOf).toLocaleString()}`'));
-  assert.ok(pane.includes('{ label: tr("Altered samples"), value: `${Number(ar.altered).toLocaleString()} / ${Number(ar.samples).toLocaleString()}`'));
+  assert.ok(pane.includes('ar.inside != null && [tr("Samples inside"), of(ar.inside, ar.insideOf)'));
+  assert.ok(pane.includes('[tr("Altered samples"), of(ar.altered, ar.samples)'));
   assert.ok(pane.includes("m(ar.searchM == null ? null : Math.round(ar.searchM))"));
 });

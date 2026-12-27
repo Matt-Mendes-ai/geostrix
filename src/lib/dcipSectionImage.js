@@ -138,7 +138,8 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
   }
   g.font = font(fpx(printPt.caption)); g.fillStyle = colors.textSecondary;
   caption.forEach((line, i) => g.fillText(line, L, fpx(printPt.label) * 1.15 + fpx(printPt.caption) * 1.5 + i * lineH));
-  // colour bar
+  // colour bar; an end reads ≤ / ≥ where a cell drawn in colour lies beyond it (#5890: '≤ 0' under a chargeability with nothing below 0)
+  const drawn = vals.filter((v, i) => !(env[i] < cutoff) && Number.isFinite(v)), eps = 1e-6 * hi, below = drawn.some((v) => v < lo - eps), above = drawn.some((v) => v > hi + eps);
   const by = T + plotH + 16 + fpx(printPt.small) * 3, bw = Math.min(Math.round(width * 0.325), plotW), bh = Math.round(fpx(printPt.caption) * 0.8);
   for (let k = 0; k < bw; k++) { // lo / hi: the seen cells' 2-98 % range (#1096)
     const t = k / (bw - 1);
@@ -147,8 +148,8 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
   }
   g.strokeStyle = colors.textSecondary; g.strokeRect(L, by, bw, bh);
   g.fillStyle = colors.textSecondary; g.font = font(fpx(printPt.caption)); g.textBaseline = "top";
-  g.textAlign = "left"; g.fillText(`≤ ${sig3(lo)}`, L, by + bh + 5); // ≤ / ≥: values past the range take the end colours (#1096)
-  g.textAlign = "right"; g.fillText(`≥ ${sig3(hi)}`, L + bw, by + bh + 5);
+  g.textAlign = "left"; g.fillText(`${below ? "≤ " : ""}${sig3(lo)}`, L, by + bh + 5); // values past the range take the end colours (#1096)
+  g.textAlign = "right"; g.fillText(`${above ? "≥ " : ""}${sig3(hi)}`, L + bw, by + bh + 5);
   // #585 — the caption on its own line under the end values (at print size the three no longer fit on one)
   g.textAlign = "center"; g.fillText(isRho ? "Resistivity (ohm·m, log scale) — red = conductive" : result.ipKind === "phase" ? "IP phase (mrad)" : "Chargeability (mV/V)", L + bw / 2, by + bh + 5 + fpx(printPt.caption) * 1.3);
   // #535 — the hatch in the legend, next to the colour bar

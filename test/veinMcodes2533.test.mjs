@@ -27,7 +27,7 @@ test("cross-cutting modelling codes some interval carries are vein sources; a ra
 test("wired: the vein run reads an mcode source by effective code; the refusal names a route for the layer; Auto-number follows the Model area", () => {
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /isMcodeVein \? effectiveCode\(r, modellingCodes, mcodeGroupOf\) === veinValue : r\.value === veinValue/);
-  assert.match(r, /route: veinLayer === "litho" \? tr\("Alteration > Layer: Lithology, or Modelling codes > Build a closed body"\)/);
+  assert.match(r, /route: veinLayer === "litho" \? tr\("Alteration > Layer: Lithology, or Modelling codes > Body"\)/);
   const panes = modellingPanesSource();
   assert.match(panes, /u\.startsWith\("mcode:"\) \? tr\("\{code\} \(Modelling code\)"/);
   assert.match(panes, /inArea=\{modelArea === "checked" \? \(id\) => visibleHoles\?\.\[id\] !== false : null\}/);

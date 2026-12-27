@@ -20,7 +20,7 @@ test("the run reads the chosen layer; the halo offers Lithology; the pane says w
   assert.ok(runs.includes("const ofVein = (r) => (isMcodeVein ? effectiveCode(r, modellingCodes, mcodeGroupOf) === veinValue : r.value === veinValue);"));
   assert.ok(runs.includes('source?.layer === "litho" ? "litho" : "alt"'));
   const panes = modellingPanesSource();
-  assert.ok(panes.includes('<option value="litho">{tr("Lithology (a code set as an envelope)")}</option>'));
+  assert.ok(panes.includes('layered("litho") && ["litho", tr("Lithology (a code set as an envelope)")]')); // #5779: a list of choices
   assert.ok(panes.includes('{vein_units.length === 0 && <div'));
   assert.ok(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").includes("const vein_units = veinSourceUnits(layers, modellingCodes, lithoGroups);"));
 });

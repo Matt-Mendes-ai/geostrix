@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"
 // files whose number boxes are all converted (none left as <input type="number">), with how many NumberInputs each has
 const DONE = {
   "modules/viewer/panes/GradeShellPane.jsx": 12, "modules/viewer/panes/SettingsPane.jsx": 4 /* #5779: the ellipsoid's six by one line */, "modules/viewer/panes/VeinPane.jsx": 4, // #4070: ModellingPanes' 31, by pane
-  "modules/viewer/panes/AlterationPane.jsx": 4 /* #4210: Altered at or above */, "modules/viewer/panes/ImplicitPane.jsx": 3,
+  "modules/viewer/panes/AlterationPane.jsx": 4 /* #4210: Altered from */, "modules/viewer/panes/ImplicitPane.jsx": 3,
   "components/GradeEstimationModal.jsx": 18,
   "components/VariogramModal.jsx": 11,
   "components/ExplicitSurfacePanel.jsx": 6,
@@ -22,7 +22,7 @@ const DONE = {
   "components/UndrilledZonesPane.jsx": 4,
   "components/SurfaceSolidsPanel.jsx": 3,
   "modules/viewer/DomainUpdateSection.jsx": 3,
-  "components/SculptPanel.jsx": 2,
+  "components/SculptPanel.jsx": 2 /* #5779: StepBox */,
   "components/SpatialAnalysis.jsx": 2,
   "components/SpectralIndexModal.jsx": 4 /* #4666: the iron-mineral limits; #5779: the two mask limits share one line */,
   "modules/viewer/TrendHelper.jsx": 2,
@@ -33,7 +33,7 @@ const DONE = {
 test("every G3 box in these files is a NumberInput", () => {
   for (const [f, n] of Object.entries(DONE)) {
     const s = read(f);
-    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926|import \{[^}]*UnitBox[^}]*\} from "(\.\.\/\.\.\/\.\.\/components|\.)\/tileParts\.jsx"/, f); // StepBox and UnitBox are NumberInput with a unit (#5853)
+    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926|import \{[^}]*(?:UnitBox|StepBox)[^}]*\} from "(\.\.\/\.\.\/\.\.\/components|\.)\/tileParts\.jsx"/, f); // StepBox and UnitBox are NumberInput with a unit (#5853)
     assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
     assert.equal((s.match(/<(?:NumberInput|StepBox|UnitBox)\s/g) || []).length, n, f);
   }
@@ -78,8 +78,8 @@ test("the surface, codes, fitting, long section, catchments, gridding, undrilled
   assert.match(x, /<NumberInput min=\{0\.5\} step=\{0\.5\} value=\{def\.downholeGuide\.windowM \?\? 3\} onChange=\{\(n\) => update\(\{ downholeGuide: \{ \.\.\.def\.downholeGuide, windowM: n \} \}\)\}/);
   assert.match(x, /allowEmpty value=\{def\.margin \?\? null\} placeholder=\{tr\("auto"\)\} onChange=\{\(n\) => update\(\{ margin: n \}\)\}/);
   const m = read("components/ModellingCodesPane.jsx");
-  assert.match(m, /allowEmpty value=\{unitBody\.search \|\| null\} placeholder=\{tr\("auto"\)\} onChange=\{\(n\) => setUnitBody\(\(b\) => \(\{ \.\.\.b, search: n \?\? 0 \}\)\)\}/);
-  assert.match(m, /setSheetAtt\(\(a\) => \(\{ \.\.\.a, dip: n == null \? "" : String\(n\) \}\)\)/);
+  assert.match(m, /<UnitBox label=\{tr\("Search \(m\)"\)\} min=\{0\} step=\{50\} value=\{unitBody\.search \|\| null\} placeholder=\{tr\("auto"\)\} onChange=\{\(n\) => setUnitBody\(\(b\) => \(\{ \.\.\.b, search: n \?\? 0 \}\)\)\}/);
+  assert.match(m, /type = \(k\) => \(n\) => setSheetAtt\(\(a\) => \(\{ \.\.\.a, \[k\]: n == null \? "" : String\(n\) \}\)\)/);
   assert.match(read("components/StructFitPanel.jsx"), /set\(\{ bounds: \{ \.\.\.st\.bounds, \[u\.id\]: \{ \.\.\.st\.bounds\?\.\[u\.id\], lo: n == null \? "" : String\(n\) \} \} \}\)/);
   assert.match(read("components/LongSectionGT.jsx"), /onChange=\{\(n\) => setAzText\(n == null \? "" : String\(n\)\)\}/); // #5779: a changed choice greys the figure
   const c = read("components/CatchmentsPanel.jsx");

@@ -75,13 +75,19 @@ export function sectionHeaderLine(model) {
   return `2D section of DC/IP ${/^line(?![a-z])/i.test(s.line || "") ? "" : "line " /* #5772 */}${s.line || ""}: each block is a cell of the 2D inversion, true size (along the line) x ${s.widthM} m (across) x dz, on a line at azimuth ${s.azimuthDeg} deg (grid). XINC / YINC are the axis-aligned box around that rotated cell, so on an oblique line the boxes overlap their neighbours and hold more than the cell's volume: take volumes from VOLUME_M3 (the true cell), and the exact geometry from the DC/IP section CSV (distance, x, y, z, ds, dz).`;
 }
 
+// TASKS.csv #5906 — a 3D DC / IP model's blocks below the depth of investigation hold the inversion's extrapolation: 1 for a measured block, 0 for one of those. Only
+// in a model that has some: a file of its measured blocks alone ("Hidden") needs no such column
+export const hasUnmeasured = (cells) => (cells || []).some((c) => c.unmeasured);
+export const measuredFlag = (c) => (c.unmeasured ? 0 : 1);
+export const MEASURED_TEXT = "1 = measured, 0 = below the depth of investigation (the inversion's extrapolation, not data)";
 // extra (TASKS.csv #3014 part c): [{ name, get }] value columns of the model's set (model.exportExtra), written first, where some cell has one
 export function numericCellFields(cells, extra = []) {
   const own = CELL_FIELDS.filter(([, get]) => (cells || []).some((c) => get(c) != null)).map(([name, get]) => ({ name, get }));
   // TASKS.csv #3179 — DOMAIN is text, which a VTK / OMF numeric array cannot hold: its code (1, 2 … in the order the domains first appear), with the legend in the file's title / description
   const dl = domainLegend(cells), codeOf = new Map(dl.map(([code, name]) => [name, code]));
   const dom = dl.length ? [{ name: "DOMAIN_CODE", get: (c) => (c.domain == null ? null : codeOf.get(String(c.domain)) ?? null) }] : [];
-  return [...(extra || []).filter((e) => (cells || []).some((c) => e.get(c) != null)), ...own, ...dom];
+  const seen = hasUnmeasured(cells) ? [{ name: "MEASURED", get: measuredFlag }] : []; // #5906
+  return [...(extra || []).filter((e) => (cells || []).some((c) => e.get(c) != null)), ...seen, ...own, ...dom];
 }
 // the domains of a hard-boundary estimate as [[1, 'name'], …], in the order they first appear; [] when no block has one
 export function domainLegend(cells) {
@@ -98,11 +104,11 @@ export const BLOCK_COLUMN_NAMES = {
   micromine: ["EAST", "NORTH", "RL", "_EAST", "_NORTH", "_RL"],
 };
 // the optional per-block columns, in the CSV's order of preference, and which of them a cell carries
-const OPT = ["N_SAMPLES", "N_HOLES", "SUPPORT", "SUPPORT_CODE", "SUPPORT_INDEX", "ONE_SIDED", "COVERAGE", "VOLUME_M3", "KV", "NEAREST_M", "INC_DEG", "DEC_GRID_DEG", "HOLE_SHARE", "DOMAIN", "DENSITY"]; // DENSITY: #3297; KV / NEAREST_M: #1049; INC / DEC: #1044; HOLE_SHARE: #1617
-const optHas = (model, c) => [c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), c.oneSided === true, Number.isFinite(c.coverage), !figuresOff() /* #5334 */ && (Number.isFinite(c.coverage) || !!sectionTrueSize(model, c)) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
+const OPT = ["MEASURED", "N_SAMPLES", "N_HOLES", "SUPPORT", "SUPPORT_CODE", "SUPPORT_INDEX", "ONE_SIDED", "COVERAGE", "VOLUME_M3", "KV", "NEAREST_M", "INC_DEG", "DEC_GRID_DEG", "HOLE_SHARE", "DOMAIN", "DENSITY"]; // DENSITY: #3297; KV / NEAREST_M: #1049; INC / DEC: #1044; HOLE_SHARE: #1617
+const optHas = (model, c, flagged) => [flagged, c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), c.oneSided === true, Number.isFinite(c.coverage), !figuresOff() /* #5334 */ && (Number.isFinite(c.coverage) || !!sectionTrueSize(model, c)) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
 function* optScan(model) { // the optional columns some cell carries, in the order they first appear; in steps (#5438)
-  const cells = model.cells || [], out = [], seen = new Set();
-  for (let i = 0; i < cells.length && seen.size < OPT.length; i++) { optHas(model, cells[i]).forEach((h, k) => { if (h && !seen.has(k)) { seen.add(k); out.push(OPT[k]); } }); if (i % 4096 === 4095) yield; }
+  const cells = model.cells || [], out = [], seen = new Set(), flagged = hasUnmeasured(cells); // flagged: #5906
+  for (let i = 0; i < cells.length && seen.size < OPT.length; i++) { optHas(model, cells[i], flagged).forEach((h, k) => { if (h && !seen.has(k)) { seen.add(k); out.push(OPT[k]); } }); if (i % 4096 === 4095) yield; }
   return out;
 }
 const optPresent = (model) => { const it = optScan(model); let r = it.next(); while (!r.done) r = it.next(); return r.value; };
@@ -129,10 +135,11 @@ export function blockFieldMap(model, names = "datamine", { fields = !!names, fou
 }
 export function blockModelRows(model, names = "datamine") {
   const map = blockFieldMap(model, names), valueName = map.value; // #4677 — unique names
-  const [X, Y, Z, DX, DY, DZ] = map.coords;
+  const [X, Y, Z, DX, DY, DZ] = map.coords, flagged = hasUnmeasured(model.cells); // #5906
   return (model.cells || []).map((c) => {
     const row = { [X]: +c.x.toFixed(3), [Y]: +c.y.toFixed(3), [Z]: +c.z.toFixed(3), [DX]: +Number(c.dx).toFixed(4), [DY]: +Number(c.dy).toFixed(4), [DZ]: +Number(c.dz).toFixed(4), /* #978 — sizes saved as Float32 read back as 3.3329999446868896 */ [valueName]: c.value };
     for (const e of map.extraFields) row[e.name] = e.get(c); // #3014 part c — the set's other elements beside the value (null: no estimate there)
+    if (flagged) row.MEASURED = measuredFlag(c);
     if (c.nSamples != null) row.N_SAMPLES = c.nSamples;
     if (c.nHoles != null) row.N_HOLES = c.nHoles;
     if (Number.isFinite(c.holeShare)) row.HOLE_SHARE = +c.holeShare.toFixed(3); // #1617
@@ -191,6 +198,7 @@ export function* blockModelCsvChunks(model, names = "datamine", chunk = 50000, f
     row[3] = String(+Number(c.dx).toFixed(4)); row[4] = String(+Number(c.dy).toFixed(4)); row[5] = String(+Number(c.dz).toFixed(4));
     row[6] = csvCell(c.value);
     for (let k = 0; k < extra.length; k++) row[7 + k] = csvCell(extra[k].get(c)); // #3014 part c
+    if (col.MEASURED >= 0) row[col.MEASURED] = String(measuredFlag(c)); // #5906
     if (c.nSamples != null) row[col.N_SAMPLES] = csvCell(c.nSamples);
     if (c.nHoles != null) row[col.N_HOLES] = csvCell(c.nHoles);
     if (Number.isFinite(c.holeShare)) row[col.HOLE_SHARE] = String(+c.holeShare.toFixed(3)); // #1617
@@ -250,6 +258,7 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   if (derivedValue(model)) lines.push(`Values: ${vname}${valueUnit(model) ? ` in ${valueUnit(model)}` : " (no unit)"}`); // #1026
   else if (p.unit) lines.push(`Values: ${vname} in ${p.unit}${p.capValue != null ? `; cap ${p.capValue} ${p.capUnit || p.unit}` : ""}`); // #529
   if ((model.cells || []).some((c) => Number.isFinite(c.coverage))) lines.push("COVERAGE: the share of each block the model fills (a partial block, or blocks merged on import to fit the cell budget)" + (figuresOff() ? `. ${WITHHELD}.` : "; VOLUME_M3 = COVERAGE x the block size. Take volume and tonnage from VOLUME_M3, not from the block size.")); // #943
+  if (hasUnmeasured(model.cells)) lines.push(`MEASURED: ${MEASURED_TEXT}`); // #5906
   if ((model.cells || []).some((c) => typeof c.support === "string")) lines.push(`SUPPORT_CODE: ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} = ${k}`).join(", ")}`);
   if ((model.cells || []).some((c) => c.oneSided === true)) lines.push("ONE_SIDED: 1 = the drill holes within the search are all on one side of the block; a grade-tonnage table of interpolated blocks leaves it out"); // #5522
   Object.entries(p).forEach(([k, v]) => {

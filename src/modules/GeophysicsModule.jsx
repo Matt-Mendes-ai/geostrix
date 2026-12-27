@@ -136,6 +136,7 @@ import { surveyMetaFor } from "../lib/surveyLegendDefault.js"; // TASKS.csv #332
 import { sampleSurveyOnHoles } from "../lib/surveyOnHoles.js"; // TASKS.csv #3324
 import { pointDefaultsFor, surveyChecksKey } from "../lib/surveyChecksClient.js"; // TASKS.csv #3883 (#3803) — the Point survey defaults in the worker
 import { defaultModelLegend } from "../lib/modelDefaultStops.js"; // TASKS.csv #2400
+import { reciprocalModel } from "../lib/reciprocalModel.js"; // TASKS.csv #5909
 import { guessVoxelProperty, isLogProperty, propertyRamp, parseGradeLabel } from "../lib/voxelProperty.js"; // TASKS.csv #1786; propertyRamp: #1788; parseGradeLabel: #2667
 import { isRes3dinvText, parseRes3dinvModel, res3dinvTensor, res3dinvIpProperty } from "../lib/res3dinv.js"; // TASKS.csv #4078 — a Res3DInv .inv as block models
 import { UBC_MESH_NAME, isGeosoftControlText } from "../lib/ubcFiles.js"; // TASKS.csv #4078 — a .mesh is a mesh; a Geosoft .con is not a model
@@ -150,7 +151,7 @@ import UnmeasuredChoice from "../components/UnmeasuredChoice.jsx"; // TASKS.csv 
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import { guessQualityColumn, filterSignalQuality, despikeAlongLines } from "../lib/surveyClean.js"; // TASKS.csv #1583 // TASKS.csv #786
 import { mineGridOf, mineSourceOf, isMineSource, mineRowsToProject } from "../lib/mineGrid.js"; // TASKS.csv #2586; the mine-grid Source CRS: #2684
-import { gridPlacer, rowsOntoGrid } from "../lib/gridImport.js"; // TASKS.csv #5304
+import { gridPlacer, rowsOntoGrid, gridPointsInDegrees } from "../lib/gridImport.js"; // TASKS.csv #5304
 import { tieOf, fileToLocal, localToWorld } from "../lib/localGridTie.js"; // TASKS.csv #2587 — a tied local grid's way in; localToWorld: #2648
 import { tieTerrainToLocal } from "../lib/terrainTie.js"; // TASKS.csv #2648
 import { fetchAreaChoices, optionForBox, clipTerrainToOutline, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
@@ -186,7 +187,7 @@ import { pointsAlongOneLine, surveyLabel } from "../lib/rasterMethod.js"; // TAS
 import { collarTerrainOffsets, collarTerrainSide } from "../lib/dataQC.js"; // TASKS.csv #3807
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 — the model's own scale for its on-hole layer
-import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
 import FeetGridNote from "../components/FeetGridNote.jsx"; // TASKS.csv #5352
@@ -321,11 +322,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setVoxelError({ info: true, text: tr("Evaluating \"{name}\" ({cells} cells) along {holes} hole(s)…", { name: model.name, cells: (model.cells?.length || 0).toLocaleString(), holes: nHoles.toLocaleString() }) });
     await new Promise((r) => setTimeout(r, 30)); // let the line paint before the work holds the window
     const t0 = performance.now();
-    let rows, holes;
-    try { ({ rows, holes } = sampleModelOnHoles({ model, collars, survey, desurveyMethod })); } finally { evaluatingRef.current = false; }
+    let rows, holes, beyond; // beyond: blocks, not intervals (#5908)
+    try { ({ rows, holes, unmeasured: beyond } = sampleModelOnHoles({ model, collars, survey, desurveyMethod })); } finally { evaluatingRef.current = false; }
     // TASKS.csv #5863 — a hole reads measured blocks only, unless the model shows the others in colour; either way the message says so
     let ground = model.unmeasured ? " " + groundCounted(model) : "";
-    const beyond = rows.filter((r) => r.unmeasured).length, onHoles = `On holes: ${model.name}${countedTag(model)}`;
+    const onHoles = `On holes: ${model.name}${countedTag(model)}`;
     if (beyond && model.unmeasured !== "colour") { rows = rows.filter((r) => !r.unmeasured); holes = new Set(rows.map((r) => r.hole_id)).size; ground += " " + groundLeftOut(beyond); }
     const secs = (performance.now() - t0) / 1000;
     if (!rows.length) { setVoxelError({ text: tr("No drillhole passes through \"{name}\".", { name: model.name }) + ground }); return; }
@@ -802,7 +803,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const cc = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y));
       const cropTo = demCrop && cc.length ? (() => { const xs = cc.map((c) => c.x), ys = cc.map((c) => c.y); const b = Math.max(1000, Number(demCropBuffer) || 2000); return [arrMin(xs) - b, arrMin(ys) - b, arrMax(xs) + b, arrMax(ys) + b]; })() : null;
       const tie = tieOf(project); // TASKS.csv #2648 — a tied local grid: the DEM comes into the grid through the tie
-      const parsed = await parseDEMFiles(files, tie ? null : projectTargetEpsg(project) /* #4160 — not into the placeholder */, demSourceEpsg.trim() || null, { cropTo, gridMax: terrainDetail, tie, mineSource: mineSourceOf(project) /* #2684 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: files[0]?.name || "the DEM", live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), askUnit: askElevationUnit, askMerge: askMergeHeights }); // override: #419; chooser: #607; live: #3963
+      const parsed = await parseDEMFiles(files, tie ? null : projectTargetEpsg(project) /* #4160 — not into the placeholder */, demSourceEpsg.trim() || null, { cropTo, gridMax: terrainDetail, tie, untiedGrid: onLocalGrid(project) && !tie /* #5902 */, mineSource: mineSourceOf(project) /* #2684 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: files[0]?.name || "the DEM", live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), askUnit: askElevationUnit, askMerge: askMergeHeights }); // override: #419; chooser: #607; live: #3963
       if (!parsed) return; // #5400 — the feet / metres question was dismissed
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       const [xmin, ymin, xmax, ymax] = parsed.bbox;
@@ -963,7 +964,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // survey's own parser and laid out as a table (a missing cell written NaN keeps the columns aligned); it was refused as
       // 'no X, Y and elevation columns found'
       if (/\.xyz$/i.test(file.name) && /^\s*\//.test(raw)) { const { columns, rows: xr } = parseXYZ(raw); text = [columns.join(" "), ...xr.map((r) => columns.map((c) => (r[c] == null || r[c] === "" ? "NaN" : r[c])).join(" "))].join("\n"); }
-      let points = [], lines = [], what, unitNote = "";
+      let points = [], lines = [], what, unitNote = "", named = {};
       if (/\.dxf$/i.test(file.name)) {
         const d = parseDXF(text); unitNote = dxfUnitNote(text); // #5685
         for (const pl of d.polylines || []) {
@@ -980,6 +981,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const { guessXYZ } = await import("../lib/terrainFromPoints.js");
         const g = header ? guessXYZ(header) : { x: 0, y: 1, z: 2 };
         const col = (k) => (header ? header.indexOf(g[k]) : g[k]);
+        if (header) named = g; // #5903
         const [ix, iy, iz] = [col("x"), col("y"), col("z")];
         if (ix < 0 || iy < 0 || iz < 0) throw new Error(tr("{name}: no X, Y and elevation columns found (headers such as Easting, Northing, Elevation, or three numbers per line).", { name: file.name }));
         // TASKS.csv #1436 — a blank cell is no value (Number("") is 0: Silvertip's blank elevations became sea level), and a 0 among
@@ -994,7 +996,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // longitude / latitude in a projected project: reproject from WGS 84
       const all = [...points, ...lines.flat()];
       let reprojected = false;
-      const inDegrees = all.length && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90);
+      let inDegrees = all.length > 0 && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90);
+      if (inDegrees) inDegrees = await gridPointsInDegrees(project, { name: file.name, x: named.x, y: named.y }, askChoice); // #5903 — a mine grid's small numbers: asked
+      if (inDegrees === null) return;
       // TASKS.csv #4160 — a project whose CRS was never chosen takes the metric CRS of the points' place, not the placeholder
       let ptsTo = projectTargetEpsg(project);
       const g = inDegrees ? await gridPlacer(project, 4326) : null; // #5304 — a local grid: through its tie, never the CRS of the place
@@ -2085,6 +2089,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setXyzError({ info: false, text: tr("None of the {parsedRows} row(s) had usable values in the chosen columns (likely all \"*\"/no-data for this combination) — try different columns.", { parsedRows: parsedRows.length }) });
       return;
     }
+    const skipped = (jobs ? cleanedRows.length * jobs.length : cleanedRows.length) - mapped.length - noFix; // #538; #2395: per channel survey; #5923: before a GPS file or the grid's tie leaves rows out, which they say themselves
     let reprojectNote = streamNote; // #1351
     // #1326 — the local grid first: its GPS file says what CRS the result is in
     const placed = xyzPending.grid;
@@ -2139,7 +2144,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if (!jobs && valueCol !== NO_VALUE /* #3447 — no value, no method to guess */) { const guess0 = guessSurveyMethodFrom(valueCol, mapped.map((r) => r.label), { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), g = methodWithHint(guess0, methodHint, { header: valueCol }) /* #3400; #4248 */, mm = doorMismatch(guess0, methodHint, valueCol); if (mm) doorNote = tr(" \"{col}\" reads as {kind}: imported as {kind}.", { col: valueCol, kind: tr(mm.kind) }); /* #4248 */ const m0 = geophysSurveys[keyOf(fileName)]; if (g && (!m0?.method || (replacedN && (m0.fromColumn ? m0.fromColumn !== valueCol : m0.unitsGuessed)))) updateGeophysSurvey(keyOf(fileName), { ...surveyMetaFor(g, mapped.map((r) => r.value)), fromColumn: valueCol }); } // #1151; hints: #1586; #3323; #4241 — a replace from another column (fromColumn) re-sets a guessed method and unit
     if (valueCol === NO_VALUE) { updateGeophysSurvey(keyOf(fileName), { positionsOnly: true, units: "" }); reprojectNote += " " + tr("Positions only: it has no measured value, so every point is drawn in one colour and the survey cannot be gridded or inverted."); } // TASKS.csv #3447
     if (replacedN) reprojectNote += tr(" Replaced the {replacedN} point(s) of the earlier import of this file.", { replacedN: replacedN.toLocaleString() });
-    const skipped = (jobs ? cleanedRows.length * jobs.length : cleanedRows.length) - mapped.length - noFix; // #538; #2395: per channel survey
     if (jobs) reprojectNote += tr(" As {k} survey(s): {list}.", { k: jobs.length, list: jobs.map((j) => j.src).join(", ") }); // #2395 — the no-fix readings are reported separately; #1583: after the cleaning
     if (noFix) reprojectNote += tr(" Left out {noFix} reading(s) at X = 0, Y = 0 (no GPS fix).", { noFix });
     const dcNote = valueCol === xyzPending.dcCol && xyzPending.diurnalNote ? ` ${xyzPending.diurnalNote}` : ""; // #610; the step's own column, not any *_dc: #4936
@@ -2155,16 +2159,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #1806 — the top of a block model's non-air cells as a terrain (lib/terrainFromModel.js)
   // TASKS.csv #3809 (Scottie Gold) — a conductivity model seen as resistivity (or back): a copy at 1 / x, with its own log colours; blocks at 0 or below are left out
   const reciprocalCopy = (model) => {
-    const toRes = /^Conductivity/.test(model.property || "");
-    const prop = toRes ? "Resistivity (ohm·m)" : "Conductivity (S/m)";
-    const cells = [], dropped = { n: 0 };
-    for (const c of model.cells || []) { const v = Number(c.value); if (Number.isFinite(v) && v > 0) cells.push({ ...c, value: 1 / v }); else dropped.n++; }
-    if (!cells.length) { setVoxelError({ info: false, text: tr("\"{name}\" has no value above 0 to turn into {prop}.", { name: model.name, prop }) }); return; }
-    const { min, max } = cellValueRange(cells), ramp = propertyRamp(prop);
-    const { id: _id, stops: _s, colorMode: _c, logScale: _l, palette: _p, threshold: _t, rangeMax: _r, stretch: _st, ...rest } = model; // the shown band and stretch are in the source's units, not 1 / x
-    const name = tr("{name} as {prop} (1 / x)", { name: model.name, prop: toRes ? tr("resistivity") : tr("conductivity") });
-    addVoxelModel({ ...rest, name, cells, min, max, property: prop, propertyChosen: true, params: { ...(model.params || {}), reciprocalOf: model.name }, ...(isLogProperty(prop, min, max) ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}) });
-    setVoxelError({ info: true, text: tr("Added \"{name}\": every value of \"{from}\" at 1 / x, {min} to {max}.{v}", { name, from: model.name, min: sigFigs(min), max: sigFigs(max), v: dropped.n ? tr(" {n} block(s) at 0 or below have no reciprocal and were left out.", { n: dropped.n.toLocaleString() }) : "" }) });
+    const { prop, dropped, model: made, min, max } = reciprocalModel(model); // #5909
+    if (!made) { setVoxelError({ info: false, text: tr("\"{name}\" has no value above 0 to turn into {prop}.", { name: model.name, prop }) }); return; }
+    const name = tr("{name} as {prop} (1 / x)", { name: model.name, prop: /^Res/.test(prop) ? tr("resistivity") : tr("conductivity") });
+    addVoxelModel({ ...made, name });
+    setVoxelError({ info: true, text: tr("Added \"{name}\": every value of \"{from}\" at 1 / x, {min} to {max}.{v}", { name, from: model.name, min: sigFigs(min), max: sigFigs(max), v: dropped ? tr(" {n} block(s) at 0 or below have no reciprocal and were left out.", { n: dropped.toLocaleString() }) : "" }) });
   };
   // TASKS.csv #3807 — the collars inside the new terrain's footprint, signed: every collar sat below the model's top by a steady offset, which the notice did not say
   const collarsUnderNote = (t) => {

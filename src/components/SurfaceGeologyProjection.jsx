@@ -15,6 +15,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine } from "./icons.js";
 import { extractMapContacts, STRUCTURE_CLASS_LABELS } from "../lib/mapLayers.js";
+import { mapTooLargeText } from "../lib/mapTooLarge.js"; // TASKS.csv #5924
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
@@ -83,7 +84,7 @@ export default function SurfaceGeologyProjection({ mapLayers, surfaceStructures,
           </select>
           <div style={row} title={tr("How close two units' boundaries must be to count as touching.")}>{tr("Snap tolerance")}{" "}<NumberInput min={0.1} step={0.5} value={tolerance} onChange={setTolerance /* #5886 — the number: as text it was joined to a coordinate, and the window ran out of memory */} style={num} /> m
           </div>
-          {tooLarge && <div role="status" style={{ ...small, color: "var(--color-warn-text)", marginBottom: 6 }}>{tooLarge === "map" ? tr("Map too large: check its coordinates.") : tr("Tolerance too large for this map.")}</div>}
+          {tooLarge && <div role="status" style={{ ...small, color: "var(--color-warn-text)", marginBottom: 6 }}>{tooLarge === "map" ? mapTooLargeText() : tr("Tolerance too large for this map.")}</div>}
 
           <div style={{ ...small, marginBottom: 4 }}>{tr("Dip from outcrop measurements of type:")}</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6 }}>

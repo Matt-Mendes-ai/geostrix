@@ -22,7 +22,7 @@ test("#5346 Parameters used names both, also for a model saved before", () => {
   const rows = (p) => Object.fromEntries(paramRows(p).map((r) => [r.label, r.text]));
   const now = rows({ tool: "geoML grade shell", ...rangeParams(report, 322) }), before = rows(old);
   assert.equal(now["Range in use (m)"], "1117 / 1059 / 775 (longest / middle / shortest axis)"); assert.equal(now["Blocks within (m of a sample)"], "322");
-  assert.equal(before["Blocks within (m of a sample)"], "322.400"); assert.ok(!("Range in use (m)" in before) && !("Trained Range M" in before));
+  assert.equal(before["Blocks within (m of a sample)"], "322.4"); assert.ok(!("Range in use (m)" in before) && !("Trained Range M" in before));
   assert.deepEqual(Object.keys(rangeNamed(old)), ["tool", "element", "unit", "startingRangeM", "blocksWithinM", "kernel"]); assert.equal(old.trainedRangeM, 322.4, "the project is not changed");
   assert.equal(rangeNamed(null), null); const p = { a: 1 }; assert.equal(rangeNamed(p), p);
 });

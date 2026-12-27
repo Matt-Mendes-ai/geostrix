@@ -115,6 +115,8 @@ export default defineConfig({
           if (id.includes("papaparse")) return "vendor-papaparse";
           // TASKS.csv #5779 — the icons that came with Layout's side panel load with it, not at startup (7 kB). An icon that components/icons.js also has loads at startup anyway: never on this list.
           if (/lucide-react[\\/].*[\\/]icons[\\/](align-(center|end|start)-(horizontal|vertical)|align-(horizontal|vertical)-space-between|arrow-left-right|box-select|bring-to-front|copy|expand|file-output|lock-open|send-to-back)\.js$/.test(id)) return "layout-icons";
+          // #5779 group 17 — and the two that came with Modelling codes and Lithology groups
+          if (/lucide-react[\\/].*[\\/]icons[\\/](lightbulb|list-ordered)\.js$/.test(id)) return "pane-icons";
           if (id.includes("lucide-react")) return "vendor-lucide";
           if (id.includes("react-dom") || id.includes("/react/") || id.includes("scheduler")) return "vendor-react";
           // TASKS.csv #439 — packages that only lazily-loaded code uses must NOT be forced into the eager

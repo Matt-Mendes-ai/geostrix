@@ -911,6 +911,25 @@ def test_inversion_records_5494():
     assert P.MVI_MAX_AMPLITUDE == 10.0
 
 
+def test_start_refusal_keeps_every_reason():
+    """TASKS.csv #5910 - through the route itself: a run refused for a station off the terrain and for its memory gives both, the memory one last (the
+    app writes that one in its own language from `limit`)."""
+    import json
+    from app import jobs as J, main as M
+    st = _grid_stations(13, 40.0, 1030.0).tolist()
+    st[0][0] -= 5000.0
+    req = {"kind": "inversion", "method": "mag", "observed": [0.0] * len(st), "uncertainty": {"floor": 2.0, "percent": 0}, "stations": st, "topo": _grid_stations(30, 25.0, 1000.0).tolist(), "field": {"strength": 56000.0, "inclination": 75.0, "declination": 18.0},
+           "mesh": {"coreCell": 20.0, "depth": 400.0, "padCells": 4}}
+    keep = J.memory_limits
+    try:
+        J.memory_limits = lambda: {"matrix": int(1e6), "run": int(500e6), "matrixBy": "free", "matrixCeiling": int(1.5e9), "total": 8 * 2 ** 30, "free": int(1e9)}
+        body = json.loads(M.start_job({"jobKind": "potential", "request": req}).body)
+    finally:
+        J.memory_limits = keep
+    assert len(body["reasons"]) == 2 and "outside the terrain" in body["reasons"][0] and "memory" in body["reasons"][1] and body["limit"], body
+    assert body["detail"] == " ".join(body["reasons"])
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

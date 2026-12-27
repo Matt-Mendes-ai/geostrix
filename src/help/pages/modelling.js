@@ -154,8 +154,9 @@ export default [
     ],
     fields: [
       { name: "New group", gist: "then click each code into it", what: "Adds a group, opened so you can click its codes in; a code is in one group only.", choose: "Add the codes your logging used for one rock; check the strip logs when unsure.", more: "A dashed chip belongs to another group; clicking it moves it here." },
-      { name: "Suggest groups from the rock names…", what: "Lists codes whose meaning or name is the same rock, with Group them and Apply.", more: "A near spelling starts unticked. Nothing changes until you apply. Company abbreviations it does not know are left alone." },
-      { name: "Colour, name and bin", what: "The swatch sets the surface colour, a click on the name renames the group, the bin deletes it (its codes stay in the log)." },
+      { name: "Suggest from rock names", what: "Lists codes whose meaning or name is the same rock; Apply groups the ticked ones.", more: "A code is read by its meaning in the code dictionary, then as a rock name, then as a common abbreviation. A near spelling, or a code whose descriptions name different rocks, starts unticked. Nothing changes until you apply. Company abbreviations it does not know are left alone." },
+      { name: "Same rock, several codes", what: "Shown when codes differ only by case, spaces or a part suffix (_U, _M, _L). Group puts them together; Group all takes every spelling pair." },
+      { name: "Colour, Rename and Delete", what: "The swatch sets the surface colour; a click on the name opens the group. Rename and Delete are in its ⋯ (its codes stay in the log)." },
       { name: "X-cut / OB badges", gist: "cross-cutting; overburden", what: "X-cut: the group holds a cross-cutting code, so the Stratigraphic stack leaves it out. OB: every code in it is overburden.", choose: "X-cut on a stratigraphic unit means a fault, dyke or breccia code slipped in: take it out." },
     ],
     warnings: [
@@ -180,30 +181,30 @@ export default [
     area: "3D Modelling",
     title: "Modelling codes",
     // TASKS.csv #3980 — the card (#3967's plan, section 8, batch C2); the summary and the rest are in its folds
-    // TASKS.csv #4517 / #4518 (manual review) — role and order first, the pane's four steps, the closed body and picking folded; walk-through on WA lode gold
+    // TASKS.csv #4517 / #4518 (manual review) — role and order first, the pane's four jobs, the closed body and picking folded; walk-through on WA lode gold
     line: "Sets each code's role and order, and numbers repeated flows.",
     picture: { diagram: "autoNumber", alt: "Two holes: the logged codes, the same holes auto-numbered with a flow missing in one, and a connection that gives the matching interval the same code." },
     cautions: ["Connecting intervals records your correlation; it does not test it."],
     instead: [{ text: "A rock at the top of most holes", to: "Model > Cover and weathering", page: "cover-weathering" }],
-    keys: ["Role", "Order", "Auto-number alternations"],
-    strip: ["TCLY and RSO: overburden", "Order from the holes", "Number: Auto-number PF"],
-    summary: "Gives logged intervals a modelling code of their own, in four steps: Codes (each code's role and order), Re-code, Number (repeated flows) and Body (a closed body of one code).",
+    keys: ["Role", "Order", "Number"],
+    strip: ["TCLY and RSO: overburden", "Order from the holes", "Number: PF"],
+    summary: "Gives logged intervals a modelling code of their own. The list sets each code's role and order; Pick and Box re-code intervals, Number numbers repeated flows, Body builds a closed body.",
     more: "By default an interval's code is its logged code or its lithology group. A contact is taken where the code changes down the hole below a younger stratigraphic unit. The codes you make appear in the Implicit surface and Strat. stack pickers; two intervals given one code are one surface whether or not the geology agrees.",
     notFor: [
       "It does not change the lithology log.",
-      "Auto-number is a start, not a correlation: a flow that pinches out gets wrong numbers below it.",
+      "Number is a start, not a correlation: a flow that pinches out gets wrong numbers below it.",
     ],
     fields: [
-      { name: "Role", gist: "stratigraphic, intrusion, overburden…", what: "stratigraphic, intrusion, cross-cutting, overburden or ignore.", choose: "Intrusion for dykes and sills, cross-cutting for faults and breccias, overburden for cover and casing, ignore for no recovery.", more: "Only a stratigraphic unit above makes a contact a top. A role read from the code's name is shown in italics: check it." },
-      { name: "Order", gist: "youngest at the top", what: "The ▲ ▼ arrows, or Use the order from the holes, set which code is younger.", more: "Use the order from the holes counts, over the holes that log two codes, which starts higher. Steep units crossed at an angle can give the drill's order, not the age." },
-      { name: "Leave out / Put back", what: "Pick codes in the list to leave them out of every model; the log keeps them." },
-      { name: "Pick an interval / Select intervals with a box", what: "Re-code: click an interval in 3D, or drag a box (Shift adds, Ctrl removes).", more: "The box takes every drawn interval it touches, at any depth: hide units in the legend first to leave them out." },
-      { name: "Modelling code of the selected intervals", what: "Give them a code…, New code…, or Back to the logged code (or its group).", choose: "One code per real unit level, named so the order reads (DAC1 above DAC2)." },
-      { name: "Connect to an interval in another hole", what: "After picking one interval, click the matching one in another hole: it gets the same code.", choose: "Connect only where you would draw the same contact on your section." },
-      { name: "Auto-number alternations", gist: "PF → PF1, PF2…", what: "Number: tick codes under Codes to number, then Auto-number numbers each run top-down in every hole.", more: "Fix a hole where a flow is missing by connecting intervals. Codes you set by hand are replaced after a confirmation." },
-      { name: "Correlate sheets between holes (optional)", what: "Matches runs of the ticked codes between holes along an attitude (pegmatites, dykes, stacked reefs) and numbers them for the Vein tool.", more: "Preview the sheets in 3D first, and change the gap or the attitude if the matches are wrong." },
-      { name: "Closed body", what: "Body: one code's intervals inside, every other logged interval outside, built with Build a closed body.", more: "Inside at 0.5 stops about halfway to the nearest other interval. Under Fine-tune…, keep Cell size below the thinnest run; a larger Search invents rock between holes. Limit reach (on by default) stops it three quarters of a hole spacing from the nearest interval inside; a thin, flat unit may fit better in Veins / dykes." },
-      { name: "Reset all", what: "Returns every interval to its logged code and removes the connections; Undo brings them back." },
+      { name: "Role", gist: "stratigraphic, intrusion, overburden…", what: "stratigraphic, intrusion, cross-cutting, overburden or ignore.", choose: "Intrusion for dykes and sills, cross-cutting for faults and breccias, overburden for cover and casing, ignore for no recovery.", more: "Only a stratigraphic unit above makes a contact a top. Roles are suggested from code names and the intervals' notes. A code not recognized is assumed stratigraphic, in grey: check it." },
+      { name: "Order", gist: "youngest at the top", what: "The arrows of a clicked code, or ⋯ > Use the order from the holes, set which code is younger.", more: "Use the order from the holes counts, over the holes that log two codes, which starts higher. Steep units crossed at an angle can give the drill's order, not the age." },
+      { name: "Leave out / Put back", what: "Click a code (Ctrl or Shift + click for several) to leave it out of every model; the log keeps it." },
+      { name: "Pick / Box", what: "Click an interval in 3D, or drag a box (Shift adds, Ctrl removes).", more: "The box takes every drawn interval it touches, at any depth: hide units in the legend first to leave them out." },
+      { name: "Give them a code", what: "A code of the list, New code…, or Back to the logged code (or its group).", choose: "One code per real unit level, named so the order reads (DAC1 above DAC2)." },
+      { name: "Connect", what: "After picking one interval, click the matching one in another hole: it gets the same code.", choose: "Connect only where you would draw the same contact on your section." },
+      { name: "Number", gist: "PF → PF1, PF2…", what: "Choose codes under Codes to number; the gold button numbers each run top-down in every hole.", more: "Fix a hole where a flow is missing by connecting intervals. Codes you set by hand are replaced after a confirmation." },
+      { name: "Match sheets between holes", what: "Matches runs of the chosen codes between holes along an attitude (pegmatites, dykes, stacked reefs) and numbers them for the Vein tool.", more: "Preview the sheets in 3D first, and change the gap or the attitude if the matches are wrong." },
+      { name: "Body", what: "Builds one closed body: that code's intervals inside, every other logged interval outside.", more: "Inside at 0.5 stops about halfway to the nearest other interval. Under Fine-tune, keep Cell size below the thinnest run; a larger Search invents rock between holes. It follows the geology trend in Model settings. Limit reach (on by default) stops it three quarters of a hole spacing from the nearest interval inside; a thin, flat unit may fit better in Veins / dykes." },
+      { name: "Reset all interval codes", what: "In ⋯: returns every interval to its logged code and removes the connections; Undo brings them back." },
     ],
     warnings: [
       { says: "6 hole(s) have QV in more than one run: a closed body treats them as one unit, an implicit surface uses the top of every run.", do: "Separate units: number them. One body: keep it for a closed body." },
@@ -218,8 +219,8 @@ export default [
         "File > Open Sample Project > WA lode gold (66 drillholes, oriented structures).",
         "3D Modelling > Modelling codes.",
         "Set the role of TCLY and RSO (transported clay and soil) to overburden.",
-        "Press Use the order from the holes.",
-        "Go to Number, tick PF under Codes to number and press Auto-number PF.",
+        "Press ⋯, then Use the order from the holes.",
+        "Press Number, choose PF under Codes to number and press Number PF.",
         "Read the line: 188 intervals of PF numbered in 51 holes. Check a few holes in 3D.",
       ],
     },
@@ -342,7 +343,7 @@ export default [
     warnings: [
       { says: "No structure picks found — estimated a single dip/azimuth (≈ 62°/≈ 110°) from the shape of the \"Rhyolite\" contact points: …", do: "Import oriented picks, or tick a contact type in Model settings.", more: "With few holes the dip is a guess." },
       { says: "Too few contacts to shape a surface: Rhyolite (2 contacts). …", means: "Fewer than three contacts, or all in a line.", do: "Add holes, drawn section contacts or an explicit surface." },
-      { says: "Basalt: 4 hole(s) give more than one top of this one surface (NB23-001, NB23-004), …", do: "Split it with Auto-number in Modelling codes; model each level." },
+      { says: "Basalt: 4 hole(s) give more than one top of this one surface (NB23-001, NB23-004), …", do: "Split it with Number in Modelling codes; model each level." },
       { says: "Model check: the model puts 38,420 of 41,900 logged metres of the modelled units in the unit they were logged as. …", means: "How much logged length the model reproduces.", do: "Check the worst holes first." },
       { says: "Model check baseline: calling every one of these logged metres Basalt would score 62%, …", means: "A score counts only if it clearly beats calling everything the most-logged unit.", do: "Judge the surface on sections, and run the sensitivity spread." },
       { says: "6 of 9 \"Rhyolite\" contact points are in NB23-007: the estimated dip follows that hole, not the unit. …", do: "Add structure picks or contacts from other holes, and run again." },
@@ -703,7 +704,7 @@ export default [
     warnings: [
       { says: "\"Vein: QV\": no surface, solid or volume was made: the intercepts do not behave like one vein (…). This code is a vein SET or stockwork: …", do: "Split it into single veins in Modelling codes, or model the set as an envelope (Alteration > Layer: Veins)." },
       { says: "Vein model failed: Enter the vein's dip and dip direction to model it: …", do: "Type the Dip and Dip direction, then Build vein again." },
-      { says: "\"Vein QV\": 46 intercepts in 12 hole(s) — about 3.8 per hole. …", means: "One vein is cut once per hole; this code behaves like a vein set.", do: "Split it with Auto-number in Modelling codes, or read the result as an envelope." },
+      { says: "\"Vein QV\": 46 intercepts in 12 hole(s) — about 3.8 per hole. …", means: "One vein is cut once per hole; this code behaves like a vein set.", do: "Split it with Number in Modelling codes, or read the result as an envelope." },
       { says: "Vein \"QV\": 2 touching or overlapping row(s) merged into single intercepts.", means: "Rows of this vein that meet, or that cover the same metres of a hole, are one intercept, down to the deeper end. The log is not changed.", do: "Nothing, or check the log where rows overlap: a depth may be mistyped." },
       { says: "The holes that cut this vein lie along one line (one section of holes), …", do: "Type the dip and dip direction, or add a hole off the line." },
       { says: "\"Vein QV\": no solid and no volume were made — …", do: "Split the code into single veins and model each." },
@@ -739,7 +740,7 @@ export default [
     picture: { diagram: "alterationHalo", alt: "Four holes with altered, unaltered and not-logged intervals: the halo closes half-way between altered and unaltered rock; round a hole with no unaltered rock logged it balloons." },
     cautions: ["Between distant holes the halo is the interpolator's shape."],
     instead: [{ text: "Assays", to: "Grade shell", page: "grade-shell" }],
-    keys: ["Code", "Count logged rock with no alteration row as unaltered"],
+    keys: ["Code", "Count blanks as unaltered"],
     strip: ["Alteration (All tools)", "Code: BIO", "Build halo"],
     summary: "Builds a closed halo round one alteration code from the logged intervals, each interval altered or not. It runs on this computer.",
     more: "Each logged interval becomes an altered / not altered sample down its hole, interpolated onto a grid; the halo is the half-way level. Intervals with nothing logged are neither inside nor outside, so log fresh rock too.",
@@ -749,20 +750,20 @@ export default [
     fields: [
       { name: "Layer", what: "The log the halo is read from: Alteration, Veins, Lithology, Weathering, a custom layer or a point log." },
       { name: "Code", gist: "one code logged across the holes", what: "Which alteration? A code of that layer; intervals with none logged are not offered.", choose: "One logged consistently across the holes." },
-      { name: "Count logged rock with no alteration row as unaltered", gist: "for logs of altered zones only", what: "Rock logged in Lithology between the alteration rows counts as unaltered, closing the halo there.", choose: "Tick it when the log records altered zones only." },
+      { name: "Count blanks as unaltered", gist: "for logs of altered zones only", what: "Rock logged in Lithology between the alteration rows counts as unaltered, closing the halo there.", choose: "Tick it when the log records altered zones only." },
       { name: "Build halo", what: "Builds the closed halo; the result shows Samples inside, Altered samples, Over 50 m from logs, Beyond the drilling, Reach limit, Envelope and Volume." },
       { name: "Limit reach", gist: "stops it near the logs", what: "On by default: the halo stops three quarters of a hole spacing from the nearest altered sample.", more: "On made-up bodies it brought the middle size close to the truth, where it was about a third too large; thin lenses can come out too small. Where the holes at the unit are farther apart than in most of the project, the body can come out at half its size or less. Build it with the limit off too and compare: with the limit off it can still be too small, or too large. Off: the search alone decides. Halos already built stay as they are." }, // TASKS.csv #5590, #5754
-      { name: "Only where … At least", what: "Only intervals whose field is at or above this value count as altered." },
+      { name: "Only where … ≥", what: "Only intervals whose field is at or above this value count as altered." },
       { name: "Altered from", what: "For a point log: a reading at or above it is altered, below it unaltered, a blank unknown.", more: "Each reading stands for the core half-way to its neighbours, at most half the hole's usual step." }, // TASKS.csv #4210
-      { name: "Cell size (m) / Search (m)", what: "Under Advanced: grid cell, and how far past the last altered sample the halo may close; 0 is automatic.", choose: "Leave 0; shorten Search if it joins holes that log no alteration between them." },
-      { name: "Export", what: "Open its row in Generated surfaces (▾), then Export mesh.", choose: "See Export: what goes where." },
+      { name: "Cell / Search", what: "The grid cell, and how far past the last altered sample the halo may close; empty is automatic.", choose: "Leave them empty; shorten Search if it joins holes that log no alteration between them." },
+      { name: "Style / Export / Model", what: "Under the result: the halo's look, its export, and its row in the Model tab. The line above the figures opens the choices again.", choose: "See Export: what goes where." },
     ],
     warnings: [
-      { says: "Volume: Withheld (over 50 m from logs).", means: "Half or more of what the search drew is far from any logged interval, with Limit reach on or off: its size is the search's.", do: "Shorten Search (Advanced), or model fewer, closer holes." }, // TASKS.csv #4205
+      { says: "Volume: Withheld (over 50 m from logs).", means: "Half or more of what the search drew is far from any logged interval, with Limit reach on or off: its size is the search's.", do: "Shorten Search, or model fewer, closer holes." }, // TASKS.csv #4205
       { says: "One hole gives no spacing: no reach limit, no volume.", means: "Only one hole is logged, so there is no hole spacing to limit the body by, and its size is the search's. Any volume GeoStrix withholds is left out of exported files too: the file gives the reason instead. A solid cut or combined from such a body has no volume either.", do: "Log more holes, or use the body for its position only." }, // TASKS.csv #5720
       { says: "Limit reach cut away 25% between holes that all hit the body: switch it off and compare.", means: "The limit follows the nearest hole. On lines far apart, or round a tight cluster of holes, it also cuts the ground between holes that all log the unit. Shown from about 5%; the volume beside it is without that ground.", do: "Build it again with Limit reach off and compare. If it is still in pieces, the search is too short for the lines: raise Search (m), knowing the logs say nothing between the holes." }, // TASKS.csv #5721
       { says: "No alteration intervals found for \"Sericite\" — nothing to model.", do: "Check the code and the intercept set in Model settings." },
-      { says: "No grid cell had an alteration sample within the search radius — increase the search radius.", do: "Raise Search, or leave it on 0." },
+      { says: "No grid cell had an alteration sample within the search radius — increase the search radius.", do: "Raise Search, or leave it empty." },
       { says: "The interpolated \"Sericite\" indicator never crosses 0.5 — no envelope to extract …", do: "Use a smaller cell or a larger search." },
       { says: "No \"Sericite\" intervals fall inside domain \"Domain 1\" — nothing to model.", do: "Choose None or another domain in Model settings." },
     ],
