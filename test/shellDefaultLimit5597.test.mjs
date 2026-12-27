@@ -21,7 +21,8 @@ const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/GradeEstimationModal.jsx")}; export { StoreProvider } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")};`, resolveDir: src, loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }, jsx: "transform", external: ["react", "react-dom", "react-test-renderer"], loader: { ".js": "jsx" }, logLevel: "silent",
   // only the step shell (a portal) is replaced: every step is shown, and the last one's button runs, then adds the model
-  plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { const p = steps.at(-1).primary; return React.createElement("div", null, steps.map((s) => React.createElement("div", { key: s.key }, s.render())), React.createElement("button", { "data-run": "", disabled: !!p.disabled, onClick: p.onClick })); }` })); } }] })).outputFiles[0].text);
+  plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]PromptModal\.jsx$/ }, () => ({ loader: "jsx", contents: 'export default ({ defaultValue, onConfirm }) => React.createElement("button", { "data-name": defaultValue, onClick: () => onConfirm(defaultValue) }, "OK");' })); // the name question needs a page
+    b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { const p = steps.at(-1).primary; return React.createElement("div", null, steps.map((s) => React.createElement("div", { key: s.key }, s.render())), React.createElement("button", { "data-run": "", disabled: !!p.disabled, onClick: p.onClick })); }` })); } }] })).outputFiles[0].text);
 await stop(); // its helper process holds the test runner's pipes open
 const B = await import(pathToFileURL(out).href);
 
@@ -43,37 +44,38 @@ async function open(sh, saved) {
   const all = (f) => r.root.findAll(f), txt = (n) => (typeof n === "string" ? n : (n?.children || []).map(txt).join(""));
   const seen = (n) => (typeof n === "string" ? n : n?.props?.["data-advanced-fold"] != null ? "" : (n?.children || []).map(seen).join("")); // #5618: what shows with the Advanced folds closed
   const press = async (b) => { await TestRenderer.act(async () => { b.props.onClick(); }); await wait(200); };
+  const nameIt = async () => { const ok = all((n) => n.type === "button" && txt(n) === "OK")[0]; assert.ok(ok, "the name is asked"); await press(ok); }; // #5779: asked when the result is added
   const runButton = () => all((n) => n.props["data-run"] != null)[0];
   return {
     text: () => txt(r.root), open: () => seen(r.root), limitedTo: () => all((n) => n.type === "select" && n.props["aria-label"] === "Restrict to a modelled volume")[0].props.value,
-    tick: async () => { await TestRenderer.act(async () => { all((n) => n.type === "label" && txt(n).includes("Limit to the grade shell"))[0].findAll((n) => n.type === "input")[0].props.onChange({ target: { checked: true } }); }); await wait(200); },
+    tick: async () => { await TestRenderer.act(async () => { all((n) => n.type === "select" && n.props["aria-label"] === "Restrict to a modelled volume")[0].props.onChange({ target: { value: "s1" } }); }); await wait(200); },
     model: async () => {
       assert.equal(runButton().props.disabled, false); await press(runButton());
       for (let i = 0; i < 300 && !all((n) => n.props["data-mcp"] === "estimate-result").length; i++) await wait(100);
-      await press(runButton()); return added.at(-1);
+      await press(runButton()); await nameIt(); return added.at(-1);
     },
     close: () => TestRenderer.act(() => r.unmount()),
   };
 }
 const inBox = (c) => c.x >= BOX.x0 && c.x <= BOX.x1 && c.y >= BOX.x0 && c.y <= BOX.x1 && c.z >= BOX.z0 && c.z <= BOX.z1;
 
-test("a sound shell, with or without a little artificial wall, is offered unticked and limits only when ticked", async () => {
+test("a sound shell, with or without a little artificial wall, is offered, not chosen, and limits only when chosen", async () => {
   for (const params of [{}, { wallShare: 0.13, wallAreaShare: 0.08 }]) {
-    let d = await open(shell(params)); assert.equal(d.limitedTo(), ""); assert.match(d.open(), /Limit to the grade shell "Zn shell"/); assert.doesNotMatch(d.text(), /Not limited|Restricted to/);
+    let d = await open(shell(params)); assert.equal(d.limitedTo(), ""); assert.match(d.open(), /Grade shell does not limit it/); assert.doesNotMatch(d.text(), /search radius, not on|under half of its|Restricted to/);
     let m = await d.model(); assert.equal(m.params.restrictedToVolumeName, undefined); assert.ok(m.cells.some((c) => !inBox(c))); d.close();
     d = await open(shell(params)); await d.tick(); assert.equal(d.limitedTo(), "s1");
     m = await d.model(); assert.equal(m.params.restrictedToVolumeName, "Zn shell"); assert.equal(m.params.restrictedByDefault, undefined); assert.ok(m.cells.length > 0 && m.cells.every(inBox)); d.close();
   }
 });
 
-test("over 20 % of artificial wall, or under half of its composites: the reason said under the tick box, and ticking limits the estimate", async () => {
-  for (const [params, why] of [[{ wallShare: 0.1, wallAreaShare: 0.31 }, /Not limited to the grade shell "Zn shell"\. 31% of it lies on the search radius, not on a grade boundary\./], [{ compositesInShell: { above: 100, inside: 30 } }, /Not limited to the grade shell "Zn shell"\. /]]) {
-    const d = await open(shell(params)); assert.equal(d.limitedTo(), ""); assert.match(d.open(), why);
+test("over 20 % of artificial wall, or under half of its composites: the reason said under the list of volumes, and choosing it limits the estimate", async () => {
+  for (const [params, why] of [[{ wallShare: 0.1, wallAreaShare: 0.31 }, /Not limited to the grade shell "Zn shell"\. 31% of it lies on its search or reach limit, not on a grade boundary\./], [{ compositesInShell: { above: 100, inside: 30 } }, /Not limited to the grade shell "Zn shell"\. /]]) {
+    const d = await open(shell(params)); assert.equal(d.limitedTo(), ""); assert.match(d.open(), /Grade shell does not limit it/); assert.match(d.text(), why);
     await d.tick(); assert.equal(d.limitedTo(), "s1"); assert.doesNotMatch(d.text(), why);
     const m = await d.model(); assert.equal(m.params.restrictedToVolumeName, "Zn shell"); assert.ok(m.cells.length > 0 && m.cells.every(inBox)); d.close();
   }
 });
 
-test("#5618: with heights from a surface the tick box limits there too", async () => {
+test("#5618: with heights from a surface the choice limits there too", async () => {
   const d = await open(shell({}), { heightsFrom: "ground" }); assert.equal(d.limitedTo(), ""); await d.tick(); assert.equal(d.limitedTo(), "s1"); d.close();
 });

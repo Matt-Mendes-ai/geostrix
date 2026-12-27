@@ -285,7 +285,7 @@ export function PaneNotice({ notices, compact = false }) {
     </div>
   );
 }
-export function TaskPaneHeader({ title, onClose, icon: Icon, tone = "neutral", helpId = null }) {
+export function TaskPaneHeader({ title, onClose, icon: Icon, tone = "neutral", helpId = null, sub = null /* #5853: a line under the name */ }) {
   const help = helpId || helpIdForPane(title); // #1966 — a pane whose title is passed already translated gives its helpId
   const titleRef = useRef(null);
   useEffect(() => {
@@ -300,7 +300,7 @@ export function TaskPaneHeader({ title, onClose, icon: Icon, tone = "neutral", h
   return (
     <div className="ge-pane-header">
       {Icon && <Icon size={16} strokeWidth={1.8} color={RIBBON_TONES[tone] || tone} aria-hidden="true" />}
-      <span ref={titleRef} tabIndex={-1} className="ge-pane-title">{t(title)}</span>
+      <span ref={titleRef} tabIndex={-1} className="ge-pane-title">{t(title)}{sub}</span>
       {help && <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp(help)} aria-label={t("Help: {name}", { name: t(title) })} title={t("Help for this tool (F1, works offline)")}>?</button>}
       {onClose && <button data-btn-own="" type="button" className="ge-pane-close" onClick={onClose} aria-label={t("Close {name}", { name: t(title) })} title={t("Close — back to the data")}><X size={14} /></button>}
     </div>

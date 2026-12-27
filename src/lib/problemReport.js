@@ -2,6 +2,7 @@
 // gathers the inputs; this decides what goes in. Only what the user can see listed in the dialog is included: no
 // passwords, no account details, the project only when they tick it.
 import { buildZip } from "./shapefile.js";
+import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
 export function buildProblemReport({ what, steps = "", crashed = false, info = {}, screenshot = null, includeShot = true, includeLog = true, includeProject = false, projectPayload = null, files = [], errors = [], project = null, userAgent = "" }) {
   const enc = new TextEncoder();
@@ -14,7 +15,7 @@ export function buildProblemReport({ what, steps = "", crashed = false, info = {
     includeProject && projectPayload ? "project.geostrix.json" : null,
   ].filter(Boolean);
   const text = [
-    `GeoStrix problem report — ${new Date().toISOString()}`,
+    `GeoStrix problem report — ${localStamp()}`,
     `Version: ${version}${sys.packaged === false ? " (development build)" : ""}`,
     crashed ? "The previous session did not close normally." : null,
     "", "WHAT HAPPENED", String(what || "").trim(), "", "WHAT I WAS DOING", String(steps || "").trim() || "(not given)", "",

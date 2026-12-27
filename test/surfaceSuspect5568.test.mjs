@@ -34,7 +34,7 @@ const importOff = (m) => /<button[^>]* disabled=""[^>]*>Import \d elements?</.te
 
 test("#5568 a 9999 among the grades holds Import until it is answered", () => {
   assert.equal(importOff(modal), true);
-  assert.match(html(modal), /One thing needs a look before you import\./);
+  assert.match(html(modal), /id="step-hint-0" role="status"[^>]*>Answer about codes\.</); // #5779: the reason stands beside Import
   assert.equal(importOff({ ...modal, suspectMode: "real" }), false);
   assert.equal(importOff({ ...modal, elements: [{ ...modal.elements[0], checked: false }, modal.elements[1]] }), false, "only ticked elements are asked about");
 });

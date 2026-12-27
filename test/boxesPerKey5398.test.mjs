@@ -54,6 +54,6 @@ test("the rows box can be emptied and typed again", async () => {
 });
 
 test("both panes use that box, with those limits", () => {
-  assert.match(read("src/components/PredictivePanel.jsx"), /<NumberInput min=\{5\} max=\{95\} step=\{5\} value=\{bodyPct\} onChange=\{\(v\) => setBodyPct\(v\)\}/);
+  assert.match(read("src/components/PredictivePanel.jsx"), /<UnitBox [^\n]*allowEmpty=\{false\} min=\{5\} max=\{95\} step=\{5\} value=\{bodyPct\} onChange=\{\(v\) => setBodyPct\(v\)\}/); // #5779: UnitBox is a NumberInput with its unit inside
   assert.match(read("src/components/CorePhotoViewer.jsx"), /<NumberInput min=\{1\} max=\{30\} step=\{1\} value=\{rows\} onChange=\{setRows\}/);
 });

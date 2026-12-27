@@ -63,7 +63,7 @@ test("an automatic variogram is fitted to the residuals", () => {
 test("wired: the dialog sends the drift, records it, and the Variogram tool can remove it", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /\.\.\.\(method === "ok" && drift !== "none" \? \{ drift \} : \{\}\)/);
-  assert.match(m, /<DriftSelect value=\{drift\}/);
+  assert.match(m, /<select value=\{drift\} onChange=\{\(e\) => setDrift\(e\.target\.value\)\}[^\n]*DRIFTS\.map/);
   const v = readFileSync(new URL("../src/components/VariogramModal.jsx", import.meta.url), "utf8");
   assert.match(v, /detrendPoints\(/);
   assert.match(v, /<DriftSelect value=\{drift\}/);

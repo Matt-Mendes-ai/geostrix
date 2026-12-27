@@ -32,6 +32,7 @@ import { thinBodyCells, thinTrendCell, THIN_MAX_BLOCKS } from "../viewer/thinBod
 import { trendCellM } from "../trendCell.js"; // TASKS.csv #5544
 import { floorBreak, edgeSharpness } from "./sharpBreak.js"; // TASKS.csv #5542
 import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_PAD_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../estimationMeta.js";
+import { cellStep } from "../viewer/shellReach.js"; // TASKS.csv #5852 (it was here)
 
 export const CLEAR_VALLEY = 0.5;
 const BINS = 64;
@@ -87,7 +88,7 @@ export function bestSplit(logs, weights) {
 }
 
 // a cell rounded DOWN to a step that reads as chosen (5 m from 20 m, 1 m from 5 m, else 0.5 m), and the next step up
-export const cellStep = (v) => (v >= 20 ? Math.floor(v / 5) * 5 : v >= 5 ? Math.floor(v) : Math.max(0.5, Math.floor(v * 2) / 2));
+export { cellStep };
 const stepUp = (c) => (c >= 20 ? c + 5 : c >= 5 ? c + 1 : c + 0.5);
 const searchStep = (v) => (v >= 20 ? Math.round(v / 5) * 5 : Math.max(1, Math.round(v)));
 

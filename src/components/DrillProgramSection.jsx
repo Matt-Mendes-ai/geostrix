@@ -38,6 +38,7 @@ import MoreFold from "./MoreFold.jsx"; // #3962: the detail behind More (Matt: l
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import { MetresNote } from "./MetresOnly.jsx";
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
+import { shownDay } from "../lib/localDate.js"; // TASKS.csv #5871
 
 const label = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
 const row = { display: "flex", gap: 4, marginBottom: 6, alignItems: "flex-end" };
@@ -262,7 +263,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
         <summary style={{ cursor: "pointer" }}>{tr("Angles and limits: up to {n} holes", { n: maxHoles })}</summary>
       <div style={row}>
         <label style={label}>{tr("Azimuth step (°)")}<NumberInput value={azStep} min={5} max={180} onChange={setAzStep} disabled={off} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Dips (°)")}<input value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} aria-invalid={dipsBad || undefined} placeholder={PROGRAM_DEFAULTS.dips.join(", ")} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />{dipsBad && <span role="alert" style={{ color: "var(--color-danger-fg)" }}>{badDipsText()} <button type="button" className="gs-btn gs-btn--sm" onClick={() => setDipsText(PROGRAM_DEFAULTS.dips.join(", "))} disabled={off} style={{ width: "auto" }}>{tr("Reset")}</button></span>}{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("Write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
+        <label style={label}>{tr("Dips (°)")}<input dir="ltr" value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} aria-invalid={dipsBad || undefined} placeholder={PROGRAM_DEFAULTS.dips.join(", ")} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />{dipsBad && <span role="alert" style={{ color: "var(--color-danger-fg)" }}>{badDipsText()} <button type="button" className="gs-btn gs-btn--sm" onClick={() => setDipsText(PROGRAM_DEFAULTS.dips.join(", "))} disabled={off} style={{ width: "auto" }}>{tr("Reset")}</button></span>}{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("Write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
         <label style={label}>{tr("Max. length (m)")}<NumberInput value={maxLength ?? autoMaxLength} min={10} onChange={setMaxLength} disabled={off} style={{ width: "100%" }} /></label>
       </div>
       <div style={row}>
@@ -303,12 +304,12 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
             // TASKS.csv #3962 (P5) — suggested by an AI app (run_drill_planner) and not added yet: added here in one Undo step, as add_program_holes does
             if (prog.scenario && mine.length === 0) return (
               <div key={prog.id} data-drill-program-row="" style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-                <span style={{ flex: 1 }}>{tr(v.holes.length === 1 ? "Program of {date} by {by}: {n} hole suggested, not added." : "Program of {date} by {by}: {n} holes suggested, not added.", { date: String(prog.date).slice(0, 10), by: prog.by || "?", n: v.holes.length })}</span>
+                <span style={{ flex: 1 }}>{tr(v.holes.length === 1 ? "Program of {date} by {by}: {n} hole suggested, not added." : "Program of {date} by {by}: {n} holes suggested, not added.", { date: shownDay(prog.date), by: prog.by || "?", n: v.holes.length })}</span>
                 <button type="button" disabled={off} onClick={() => { try { undoCheckpoint?.(); } catch { /* no history */ } add_program_holes({ program_id: prog.id, holes: "all" }, { ...storeAll, plannedHoles }); try { undoCheckpoint?.(trRaw("Add the suggested drill program")); } catch { /* no history */ } }} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Add")}</button>
               </div>);
             return (
               <div key={prog.id} data-drill-program-row="" style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-                <span style={{ flex: 1 }}>{tr(mine.length === 1 ? "Program of {date}: {n} hole, {k} drilled." : "Program of {date}: {n} holes, {k} drilled.", { date: String(prog.date).slice(0, 10), n: mine.length, k: drilledN })}
+                <span style={{ flex: 1 }}>{tr(mine.length === 1 ? "Program of {date}: {n} hole, {k} drilled." : "Program of {date}: {n} holes, {k} drilled.", { date: shownDay(prog.date), n: mine.length, k: drilledN })}
                   {v.stamp !== stampNow && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("New data since.")}</span>}
                   {v.stamp === stampNow && v.scenario?.method && method && v.scenario.method !== method && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("Desurvey method changed.")}</span> /* #5135: a method-only change is not new data */}</span>
                 <button type="button" onClick={() => rerun(prog)} disabled={off || !mine.length || drilledN === mine.length} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Re-run")}</button>

@@ -41,16 +41,12 @@ export function useEstimationHeights({ from, surfaces, terrain, groundAt, ground
   };
 }
 
-export function HeightsFromRow({ h, from, onChange, labelStyle, inputStyle }) {
-  const out = h.before ? h.before.none + h.before.many : 0;
-  return (
-    <div data-heights-from="" style={{ marginBottom: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>
-      <label style={labelStyle} title={tr("Keep Sea level for level or thick bodies.")}>{tr("Heights from")}
-        <select value={from} onChange={(e) => onChange(e.target.value)} style={inputStyle}>{h.options.map(([v, t, off]) => <option key={v} value={v} disabled={!!off}>{t}</option>)}</select>
-      </label>
-      {h.on && !h.gone && <div>{from === "ground" ? tr("Only for a thin body that follows the ground.") : tr("For a thin body that bends.")}</div>}
-      {h.gone && <div style={{ color: "var(--color-warn-text)" }}>{tr("That surface is gone. Choose again.")}</div>}
-      {out > 0 && <div style={{ color: "var(--color-warn-text)" }} title={[...h.before.holes].slice(0, 20).join(", ")}>{tr("No height for {k} of {n} samples: left out.", { k: out.toLocaleString(), n: (out + h.before.points.length).toLocaleString() })}</div>}
-    </div>
-  );
+// what the choice of a surface needs said, under it
+export function HeightsNotes({ h, from, style }) {
+  const out = h.before ? h.before.none + h.before.many : 0, base = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, ...style }, warn = { ...base, color: "var(--color-warn-text)" };
+  return <>
+    {h.on && !h.gone && <div style={base}>{from === "ground" ? tr("Only for a thin body that follows the ground.") : tr("For a thin body that bends.")}</div>}
+    {h.gone && <div style={warn}>{tr("That surface is gone. Choose again.")}</div>}
+    {out > 0 && <div style={warn} title={[...h.before.holes].slice(0, 20).join(", ")}>{tr("No height for {k} of {n} samples: left out.", { k: out.toLocaleString(), n: (out + h.before.points.length).toLocaleString() })}</div>}
+  </>;
 }

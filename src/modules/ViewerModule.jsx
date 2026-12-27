@@ -206,7 +206,7 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3159: g
 const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx"), (m) => ({ default: m[name] }));
 const NO_SURFACES = []; // TASKS.csv #5277 — the pierce surfaces while the Planned drillholes pane is closed (one array, so nothing re-renders)
 const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks"), PlannedWidthField = plannedPart("PlannedWidthField") /* #4165 */;
-import { ViewToolbar, SurfaceRibbon, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx";
+import { ViewToolbar, SurfaceRibbon, leaveDrawing /* #5874 */, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx";
 const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.LayerQuickPanel })); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
 const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.VoxelRangeRow })); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
@@ -306,6 +306,7 @@ import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
 import { metresBlock, feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5362; feetHolesNote: #5753
 import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { inputsElsewhere } from "../lib/oldInputs.js"; // TASKS.csv #5401
+import { noMarks } from "../lib/pageText.js"; // TASKS.csv #5857
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 const IdentifyPanel = retryLazy(() => import("../components/IdentifyPanel.jsx"));
 const UnitPolygonPane = retryLazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
@@ -735,7 +736,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     if (!el) return;
     if (!t) { if (el.style.display !== "none") el.style.display = "none"; return; }
     const text = clipTipText(t.text); // #4016 — a long description is cut, not shown in full
-    if (el.textContent !== text) el.textContent = text;
+    if (noMarks(el.textContent) !== text) el.textContent = text;
     el.style.display = "block";
     const w = el.offsetWidth, h = el.offsetHeight; // #1821 — kept inside the window
     const { left, top } = placeTip(t.x, t.y, w, h, innerWidth, innerHeight); el.style.left = `${left}px`; el.style.top = `${top}px`;
@@ -1146,13 +1147,13 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const pendingPaneRef = useRef(null);
   const minePaneRef = useRef("pit"); // #1360 — the Mine Design pane last open
   useEffect(() => { setToolPane(pendingPaneRef.current || (mode === "targeting" ? "plan" : mode === "minedesign" ? minePaneRef.current : null)); pendingPaneRef.current = null; }, [mode]);
-  useEffect(() => { if (mode !== "surface") return undefined; const run = () => { const f = takeHandedStructureFiles(); if (f) { setHandedStructs(f); setToolPane("sgStructs"); } }; run(); return onStructureHandoff(run); }, [mode]); // TASKS.csv #4128 — after the mode effect above, so its reset does not undo the pane
+  useEffect(() => { if (mode !== "surface") return undefined; const run = () => { const f = takeHandedStructureFiles(); if (f) { setHandedStructs(f); setToolPane("sgStructs"); if (!interpretRef.current.points.length && !interpretRef.current.typed) setInterpretOpen(false); /* #5872: shown, not left under an empty drawing pane */ } }; run(); return onStructureHandoff(run); }, [mode]); // TASKS.csv #4128 — after the mode effect above, so its reset does not undo the pane
   useEffect(() => { if (mode === "minedesign" && toolPane) minePaneRef.current = toolPane; }, [mode, toolPane]);
   const surfaceTopRef = useRef(false); // TASKS.csv #3046 (4) — a map reads north up: the tab's first visit opens in Top view (as the Top button)
   useEffect(() => { if (mode !== "surface" || surfaceTopRef.current || !camState.current || !cameraRef.current?.__update) return; surfaceTopRef.current = true; camState.current.theta = 0; camState.current.phi = 0.02; cameraRef.current.__update(); }, [mode]);
   const paneGateRef = useRef(null), [ownHoles, setOwnHoles] = useState(false); // #5689 — viewer/SidePanelTabs.jsx: the open tool's ribbon button, and who draws the holes
   const paneProps = (id) => ({ active: toolPane === id, expanded: toolPane === id, onClick: () => paneGateRef.current?.(id) || setToolPane((p) => (p === id ? null : id)) }); // expanded: #595; the gate: #5689
-  const paneHeader = (title, icon, tone, compact) => <><TaskPaneHeader title={title} icon={icon} tone={tone} onClose={() => setToolPane(null)} /><PaneNotice key={toolPane} notices={notices} compact={compact} /></>; // #1602; compact: the step panes (#4070)
+  const paneHeader = (title, icon, tone, compact, sub) => <><TaskPaneHeader title={title} icon={icon} tone={tone} sub={sub} onClose={() => setToolPane(null)} /><PaneNotice key={toolPane} notices={notices} compact={compact} /></>; // #1602; compact: the step panes (#4070)
   // TASKS.csv #572 — a modelling pane with nothing to model says what to load, instead of an empty "Choose…" select
   const emptyPaneHint = (text) => <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text-strong)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", marginBottom: 8, lineHeight: 1.4 }}>{text}</div>;
   // TASKS.csv #155 — QGIS-style toolbar (view mode only, this pass): which of the Grid/Themes
@@ -3286,15 +3287,15 @@ ${describeTrend(t)}` };
       const q = bs.units[u];
       return tr("{unit} {v} ± {b} Mm³", { unit: u, v: fig(((n * sum.cellVolume) / 1e6).toFixed(2)), b: fig(((q?.bandM3 || 0) / 1e6).toFixed(2)) })
         + (q?.box.includes("base") ? ` ${tr("(to the box base at {z} m)", { z: zb })}` : "") + (q?.box.includes("sides") ? ` ${tr("(cut at the box sides)")}` : "");
-    }).join(", ") + (Object.keys(sum.counts).length ? ` — ${tr("± is the most a count of {b} m blocks can be off by (half a block at every contact)", { b: bs.blockM.map((v) => +v.toFixed(1)).join(" × ") })}` : "");
+    }).join(", ") + (Object.keys(sum.counts).length ? ` — ${tr("±: half a {b} m block at every contact", { b: bs.blockM.map((v) => +v.toFixed(1)).join(" × ") })}` : "");
     const out = [], say = (n) => { out.push(n.text); setNotices((p) => [...p, n]); };
     if (sum.topUnit?.ground === "collars") say(notice("{unit} reaches up to the ground through the collars: no terrain is loaded.", { unit: sum.topUnit.unit })); // #4123
     if (sum.notExtended?.length) say(notice("Not extended: {names}. A contact under 5% of the box stays as drawn; others reach at most three times their own radius.", { names: sum.notExtended.join(", ") })); // #1194
     if (sum.thinner?.length) say(notice("Thinner than one block: {list}. Lower Block height.", { list: sum.thinner.join(", ") })); // #5527
     const partial = Object.entries(sum.coverage).filter(([, f]) => f < 0.999).map(([u, f]) => tr("{unit} covers {pct}% of the box", { unit: u, pct: Math.round(100 * f) }));
     say(notice("Built {n} blocks ({nx} × {ny} × {nz}, {box} m): {units}. Use \"Add unit volumes (closed)\" or \"Add as block model\" in the Result block.{v}", { n: sum.resolution.reduce((a, b) => a * b, 1).toLocaleString(), nx: sum.resolution[0], ny: sum.resolution[1], nz: sum.resolution[2], box: [0, 1, 2].map((a) => Math.round(lb.block.extent[2 * a + 1] - lb.block.extent[2 * a])).join(" × ") /* #5527: not the model box */, units: units || tr("no unit cells"), v: (partial.length ? (sum.extended /* #1138 */ ? tr(" Contacts were extended past their own edges until they meet ({list} as drawn).", { list: partial.join("; ") }) : tr(" Beyond a top's footprint the unit above it continues down: {list}.", { list: partial.join("; ") })) : "")
-      + (sum.inverted?.baseAboveTop ? tr(" In {n} of {m} columns a unit's base lies above its own top (negative thickness): the blocks there follow the rules but not the geology.", { n: sum.inverted.baseAboveTop, m: sum.inverted.columns }) : "") // #860
-      + (sum.inverted?.crossingTops ? tr(" In {n} of {m} columns the tops cross (a lower unit's top above a higher one's): check the stack order and the surfaces there.", { n: sum.inverted.crossingTops, m: sum.inverted.columns }) : "") }));
+      + (sum.inverted?.baseAboveTop ? tr(" In {n} of {m} columns a unit's base lies above its own top: check the surfaces there.", { n: sum.inverted.baseAboveTop, m: sum.inverted.columns }) : "") // #860
+      + (sum.inverted?.crossingTops ? tr(" In {n} of {m} columns the tops cross: check the stack order and the surfaces there.", { n: sum.inverted.crossingTops, m: sum.inverted.columns }) : "") }));
     { const xn = extrapolationNotice(implicitSurfaces.filter((s) => lb.source?.ids?.includes(s.id))); if (xn) say(xn); } // #1840
     return out;
   };
@@ -5145,7 +5146,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     syncInterpretPreview(interpretGroupRef.current, interpret.on ? interpret.points : [], originRef.current);
     addLevelPlane(interpretGroupRef.current, interpret.on ? interpret.level : null, originRef.current, tracesRef.current); // TASKS.csv #3972
   }, [interpret]);
-  useModuleAction(["interpret-lines"], (a, payload) => { setInterpretOpen(true); setInterpret((s) => ({ ...s, survey: payload?.survey || null })); });
+  useModuleAction(["interpret-lines"], (a, payload) => leaveDrawing(interpretOpen === "polygon" && interpretOpen, interpret, () => { if (interpretOpen === "polygon") stopInterpret(); setInterpretOpen(true); setInterpret((s) => ({ ...s, survey: payload?.survey || null })); })); // #5874: a half-drawn unit outline became a line
   // TASKS.csv #1780 (review #1646, Kodiak) — a block model's value range as a closed solid: the chargeability high, the resistivity
   // low or a band becomes a generated surface to section, query and target (lib/voxelShell.js: marching cubes on the model's grid)
   const makeVoxelShell = useCallback(async (model, opts) => { if (model) (await import("./viewer/voxelShellRun.js")).makeVoxelShellWith({ setNotices, addUndrilledSolid }, model, opts); }, [addUndrilledSolid]); // TASKS.csv #5725: loaded on use
@@ -5627,10 +5628,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
 
   // TASKS.csv #1152 / #1439 — the interpretation-lines or unit-polygon pane, on the 3D View and the Surface Geology sidebars
   const toggleIdentify = () => { if (identify.on) { identify.stop(); return; } setRectZoomMode(false); setSectionMode(false); sectionPts.current = []; setSectionPreview(null); setMeasureMode(null); setMeasurePts([]); identify.setOn(true); if (interpret.on) stopInterpret(); /* TASKS.csv #4129 — one tool at a time: Identify and a line / polygon being drawn took the same clicks */ };
-  const openInterpret = (kind) => { if (interpretOpen) stopInterpret(); setInterpretOpen((v) => (v === kind ? false : kind)); };
-  const interpretPane = interpretOpen && (<Suspense fallback={null}>{React.createElement(interpretOpen === "polygon" ? UnitPolygonPane : InterpretPane, { drawing: interpret, presetSurvey: interpret.survey,
+  const openInterpret = (kind) => leaveDrawing(interpretOpen, interpret, () => { if (interpretOpen) stopInterpret(); setInterpretOpen(interpretOpen === kind ? false : kind); }); // #5874
+  const interpretPane = interpretOpen && (<Suspense fallback={null}>{React.createElement(interpretOpen === "polygon" ? UnitPolygonPane : InterpretPane, { drawing: interpret, onTyped: (typed) => setInterpret((s) => (!!s.typed === typed ? s : { ...s, typed })) /* #5872 */, presetSurvey: interpret.survey,
     onStart: () => { setRectZoomMode(false); setSectionMode(false); setMeasureMode(null); setMeasurePts([]); setPickHoleMode(false); if (identify.on) identify.stop(); /* #4129 */ setInterpret((s) => ({ ...s, on: true, points: [], ring: interpretOpen === "polygon" /* #2682 */ })); },
-    onUndo: () => setInterpret((s) => ({ ...s, points: s.points.slice(0, -1) })), onSnap: (v) => setInterpret((s) => ({ ...s, snap: v })) /* #2630 */, onLevel: (v) => setInterpret((s) => ({ ...s, level: Number.isFinite(v) ? v : null })), sliceRL: slice3d.on && slice3d.mode === "horizontal" && sliceExtent ? sliceExtent.y0 + slice3d.pos * (sliceExtent.y1 - sliceExtent.y0) + originRef.current.z : null /* #3972 */, view: { scene: sceneRef, camera: activeCameraRef /* #4262 */, renderer: rendererRef, dragHook: viewDragHookRef, origin: originRef, activity: lastActivityRef }, snapCtx: () => ({ traces: tracesRef.current, layers, visible: layerVisible }) /* #2767 */, onCancel: stopInterpret, onDone: stopInterpret, onClose: () => { setInterpretOpen(false); stopInterpret(); } })}</Suspense>);
+    onUndo: () => setInterpret((s) => ({ ...s, points: s.points.slice(0, -1) })), onSnap: (v) => setInterpret((s) => ({ ...s, snap: v })) /* #2630 */, onLevel: (v) => setInterpret((s) => ({ ...s, level: Number.isFinite(v) ? v : null })), sliceRL: slice3d.on && slice3d.mode === "horizontal" && sliceExtent ? sliceExtent.y0 + slice3d.pos * (sliceExtent.y1 - sliceExtent.y0) + originRef.current.z : null /* #3972 */, view: { scene: sceneRef, camera: activeCameraRef /* #4262 */, renderer: rendererRef, dragHook: viewDragHookRef, origin: originRef, activity: lastActivityRef }, snapCtx: () => ({ traces: tracesRef.current, layers, visible: layerVisible }) /* #2767 */, onCancel: stopInterpret, onDone: stopInterpret, onClose: () => leaveDrawing(interpretOpen, interpret, () => { setInterpretOpen(false); stopInterpret(); }) /* #5874 */ })}</Suspense>);
   const assayChipCounts = useMemo(() => assayValueCounts(assays), [assays]); // #2374
   // TASKS.csv #3908 — the api the guided card (Model > Start here) gets; #3932 batch 2: an AI app's build_surface / build_grade_shell use it
   const gradePrep = useMemo(() => ({ includeQAQC: numericIncludeQAQC, modelArea, visibleHoles, capValue: numericCapValue, desurveyMethod }), [numericIncludeQAQC, modelArea, visibleHoles, numericCapValue, desurveyMethod]); // TASKS.csv #5068, #5069, #5071, #5070 — the grade run's sample settings, read by the guide
@@ -5698,13 +5699,13 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           sectionStart={sectionPreview?.a || null} getTraces={() => tracesRef.current} visibleHoles={visibleHoles} collarCount={collars.length} /* TASKS.csv #5210 — the Buffer read-out */
           identifyOn={identify.on} onToggleIdentify={toggleIdentify}
           measureMode={measureMode} onToggleMeasure={toggleMeasureOnOff} onSwitchMeasureMode={switchMeasureMode} measurePts={measurePts} clearMeasure={clearMeasure} setMeasurePts={setMeasurePts}
-          interpretOpen={!!interpretOpen} onInterpret={() => openInterpret(true)} /* TASKS.csv #1152 */
+          interpretOpen={interpretOpen === true /* #5872 */} onInterpret={() => openInterpret(true)} /* TASKS.csv #1152 */
           show={visible && !bare} paneProps={paneProps}
         />
       )}
       <ModeRibbons {...{ mode, paneProps, simpleTools, project, plannedHoles, pickHoleMode, setPickHoleMode, setToolPane, exportPlannedHoles, setTadpoleOpen, setCoreOrientOpen, setVariogramOpen, setFenceOpen, setSurfaceQueryOpen, setStereonetOpen }} show={visible && !bare} />{/* #3904: 3D Modelling, Mine Design, Targeting */}
       {/* TASKS.csv #820 — Surface Geology ribbon: the mapping workflow (3D model building stays in 3D Modelling) */}
-      {mode === "surface" && <SurfaceRibbon show={visible && !bare} paneProps={paneProps} onStereonet={() => setStereonetOpen(true)} onModelIt={() => { pendingPaneRef.current = "mapmodel"; store.goToModule("modelling"); }} mapPolygons={(mapLayers || []).some((l) => l.geomType === "polygon")} /* #1447 */ identifyOn={identify.on} onToggleIdentify={toggleIdentify} interpretOpen={interpretOpen} onInterpret={() => openInterpret(true)} onPolygons={() => openInterpret("polygon")} onStyleSamples={() => openLayerStyle("surface_samples", "Surface samples")} sampleCount={surfaceSamples.length} />}{/* #1439 */}
+      {mode === "surface" && <SurfaceRibbon show={visible && !bare} paneProps={paneProps} drawing={interpret} onShowPane={(id) => { setInterpretOpen(false); stopInterpret(); setToolPane(id); }} /* #5872 */ onStereonet={() => setStereonetOpen(true)} onModelIt={() => { pendingPaneRef.current = "mapmodel"; store.goToModule("modelling"); }} mapPolygons={(mapLayers || []).some((l) => l.geomType === "polygon")} /* #1447 */ identifyOn={identify.on} onToggleIdentify={toggleIdentify} interpretOpen={interpretOpen} onInterpret={() => openInterpret(true)} onPolygons={() => openInterpret("polygon")} onStyleSamples={() => openLayerStyle("surface_samples", "Surface samples")} sampleCount={surfaceSamples.length} />}{/* #1439 */}
       <div className="ge-body" style={{ width: "100%" }} onDragOver={(e) => { e.preventDefault(); if (!bare) setDragOver(true); }} onDragLeave={() => setDragOver(false)} onDrop={bare ? (e) => { e.preventDefault(); requestModuleAction("geophysics-drop", { files: Array.from(e.dataTransfer.files || []) }); } /* #2848 — the Geophysics tab's viewport: its tab imports the drop */ : handleDrop}>
       <div className="ge-panel-outer" style={{ width: sidebarWidth, flexShrink: 0, display: bare ? "none" : "flex", flexDirection: "column", minHeight: 0, background: "var(--color-bg)", borderRight: "1px solid var(--color-border)" }}>
       <div className="ge-panel" ref={panelScrollRef} style={{ padding: "16px 14px", border: "none", width: "100%", flex: "1 1 auto", minHeight: 0, overflowY: "auto" }}>
@@ -6320,8 +6321,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             {surfaceSamples.length > 0 && anomalyControls}{/* #1603 */}
           </div>
         )}
-        {toolPane === "sgMaps" && paneHeader("Geology map", MapIcon, "data")}
-        {toolPane === "sgStructs" && paneHeader("Outcrop structures", Compass, "data")}
+        {toolPane === "sgMaps" && !interpretOpen && paneHeader("Geology map", MapIcon, "data")}
+        {toolPane === "sgStructs" && !interpretOpen && paneHeader("Outcrop structures", Compass, "data")}
         <div hidden={!!interpretOpen}>{/* TASKS.csv #4070 part 5 (side 2's pass): with Unit polygons or Interpret open the map layers' and structures' step panes are hidden (two step bars, two gold buttons); mounted, so a pending import survives */}
         <Suspense fallback={null}>
           <SurfaceMappingPanel handedFiles={handedStructs} onHandedTaken={() => setHandedStructs(null)} part={toolPane === "sgMaps" ? "maps" : toolPane === "sgStructs" ? "structures" : null} pBtn={pBtn} numInput={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", width: 70 }} />
@@ -6857,7 +6858,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             const t = { ...cleanTrend({ name: name || `Stereonet mean${terzaghi ? " (Terzaghi-weighted)" : ""} (${dip.toFixed(0)}° → ${azimuth.toFixed(0)}°)`, dip: Math.round(dip * 10) / 10, dipAzimuth: Math.round(azimuth * 10) / 10, pitch: 90 }), id: `trend_${Date.now().toString(36)}` };
             setStructuralTrends((s) => ({ ...s, trends: [...(s.trends || []), t] }));
             setStereonetOpen(false);
-            setNotices((p) => [...p, notice("Trend \"{name}\" added from the stereonet mean orientation — choose which models use it in 3D Modelling → Model settings → Structural trends.", { name: t.name })]);
+            setNotices((p) => [...p, notice("Trend \"{name}\" added from the stereonet mean orientation — choose which models use it in 3D Modelling → Model settings → Trends.", { name: t.name })]);
           }}
         />
       )}

@@ -84,7 +84,7 @@ test("#4226 small slips: the suggestion's reason only while kept, no negative as
   assert.match(src("modules/viewer/guided/GuidedTool.jsx"), /\{sug\?\.reason && keptSuggestion /);
   const p = src("modules/viewer/panes/GradeShellPane.jsx");
   assert.match(p, /<NumberInput allowEmpty min=\{numSrc \? null : 0/);
-  assert.match(p, /Number\(res\.volumeM3\.toPrecision\(3\)\)\.toLocaleString\(\)/);
+  assert.match(p, /fig\(shellVolumeText\(res\.volumeM3\)\)/); // fig: a dash where the project is not in metres; the three figures: test/volumeWithheld5720.test.mjs
   assert.ok(!/ounces/.test(src("components/GradeEstimationModal.jsx")) && !/changes the ounces/.test(src("components/GradeTonnageModal.jsx")));
   assert.ok(!/of those are above the/.test(src("components/GradeEstimationModal.jsx")));
 });

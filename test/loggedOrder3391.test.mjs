@@ -34,5 +34,6 @@ test("wiring in the panel", () => {
 test("#3384: each member of an estimated set gets its swaths", () => {
   const s = fs.readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(s, /checkNn: mNn \? mNn\.checkColumns : t\.cells, checkPoints: mp/);
-  assert.match(s, /<EstimateCheck cells=\{m\.cells\} nnCells=\{m\.checkNn\} points=\{m\.checkPoints\}/);
+  assert.match(s, /const seen = [\s\S]{0,60}\? \{ el: one\.element, [^\n]*cells: one\.cells, nn: one\.checkNn, points: one\.checkPoints/); // #5779: one element at a time, chosen by Check
+  assert.match(s, /<EstimateCheck [^\n]*cells=\{seen\.cells\} nnCells=\{seen\.nn\} points=\{seen\.points\}/);
 });

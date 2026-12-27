@@ -9,7 +9,7 @@ test("#1472: Custom starts from a valid formula; the download note only where so
   const s = read("../src/components/SpectralIndexModal.jsx");
   assert.match(s, /if \(v === CUSTOM\) setCustom\(fetchMode \? \(preset\?\.expr \|\| /);
   assert.ok(s.includes('v: fetchMode ? tr(" Downloads one more band.") : ""'));
-  assert.ok(read("../src/components/HyperspectralTab.jsx").includes('{file ? tr("3. Feature") : tr("2. Feature")}'));
+  assert.doesNotMatch(read("../src/components/HyperspectralTab.jsx"), /tr\("\d\. /); // #5779: no step numbers, so none can skip
 });
 
 test("#1473: a count of one in the singular; the message cleared when the pane changes", () => {

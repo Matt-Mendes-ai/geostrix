@@ -32,12 +32,12 @@ test("a drawn geology layer: polygon map layer with a unit field; a polygon clos
 
 test("the Surface Geology ribbon carries Unit polygons, Interpret, Identify and Rock chips; the viewer mounts it and the pane", () => {
   const parts = readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8");
-  assert.match(parts, /export function SurfaceRibbon\(\{ show, paneProps, onStereonet, onModelIt, mapPolygons = true, identifyOn, onToggleIdentify, interpretOpen, onInterpret, onPolygons, onStyleSamples, sampleCount = 0 \}\)/);
+  assert.match(parts, /export function SurfaceRibbon\(\{ show, paneProps: ownProps, drawing, onShowPane, onStereonet, onModelIt, mapPolygons = true, identifyOn, onToggleIdentify, interpretOpen, onInterpret, onPolygons, onStyleSamples, sampleCount = 0 \}\)/);
   for (const l of ["Unit polygons", "Interpret", "Identify", "Rock chips", "Geology map", "Outcrop structures", "Stereonet", "Model it"]) assert.ok(parts.includes(`label="${l}"`), l);
   const v = viewerWithSidebar();
   assert.match(v, /\{mode === "surface" && <SurfaceRibbon show=\{visible && !bare\}/); // bare: #1979
   assert.ok(!v.includes('label="Geological Mapping tools"'), "the surface ribbon left ViewerModule");
-  assert.match(v, /const openInterpret = \(kind\) => \{ if \(interpretOpen\) stopInterpret\(\); setInterpretOpen\(\(v\) => \(v === kind \? false : kind\)\); \};/);
+  assert.match(v, /const openInterpret = \(kind\) => leaveDrawing\(interpretOpen, interpret, \(\) => \{ if \(interpretOpen\) stopInterpret\(\); setInterpretOpen\(interpretOpen === kind \? false : kind\); \}\);/); // the question: #5874
   assert.match(v, /React\.createElement\(interpretOpen === "polygon" \? UnitPolygonPane : InterpretPane/);
   assert.equal((v.match(/\{interpretPane\}/g) || []).length, 2, "the pane on the 3D View and the Surface Geology sidebars");
   assert.match(v, /onToggleIdentify=\{toggleIdentify\}/);

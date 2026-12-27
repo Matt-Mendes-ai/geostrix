@@ -10,6 +10,7 @@ import { collarAttrNames, collarAttrPairs } from "./collarAttrExport.js"; // TAS
 import { gradeUnitLabel } from "./geochemColumns.js";
 import { saveFile, safeFileName, EXPORT_RESULT_EVENT } from "./desktop.js";
 import { t as tr } from "./i18n.js";
+import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 const f8 = (a) => Float64Array.from(a);
 // geoh5's block order k + i·nZ + j·nU·nZ -> OMF's (i·nV + j)·nW + k (w fastest, then v, then u)
@@ -112,7 +113,7 @@ export function omfElementsFromProject(store) {
 }
 
 // TASKS.csv #3712 / #3717 — what the file says of itself: the date, the coordinates' system (an OMF v1 project has no field for it) and the data owner's credit
-export function omfProjectDescription(project = {}, date = new Date().toISOString().slice(0, 10)) {
+export function omfProjectDescription(project = {}, date = localDate()) {
   const crs = project.crsSet !== false && project.epsg ? `EPSG:${project.epsg}` : "not set (the project's local grid)";
   return `Exported from GeoStrix ${date}; coordinates are the project's (CRS: ${crs}; an OMF file holds none).${project.dataCredit ? ` Data credit: ${String(project.dataCredit).replace(/\s+/g, " ")}` : ""}`;
 }

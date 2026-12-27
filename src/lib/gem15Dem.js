@@ -17,6 +17,7 @@ import { fillWithDelta, seamJump } from "./gapFill.js"; // TASKS.csv #3871
 import { smoothSteps as smoothGemSteps } from "./stepSmooth.js"; // TASKS.csv #3950 — optional; this module is itself loaded on demand
 import { pointTransform } from "./reproject.js";
 import { t as tr } from "./i18n.js";
+import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 export const GEM_BASE = "https://storage.googleapis.com/climate-and-sustainability/gem-15";
 export const GEM_STAC = `${GEM_BASE}/stac/gem-15`;
@@ -123,7 +124,7 @@ export async function fetchGemTerrain({ lonMin, latMin, lonMax, latMax, targetEp
     bbox: fin.bbox, gridW: fin.gridW, gridH: fin.gridH, elevations: fin.elevations,
     reprojectedTo: fin.reprojectedTo, reprojectNote: fin.reprojectNote, tileCount: r.read,
     source: {
-      service: band === "dtm" ? "Google GEM-15 (15 m bare-earth terrain model)" : "Google GEM-15 (15 m surface model)", zoom: null, sourcePixelM: 15, nodeM, bareEarth: band === "dtm", fetched: new Date().toISOString().slice(0, 10),
+      service: band === "dtm" ? "Google GEM-15 (15 m bare-earth terrain model)" : "Google GEM-15 (15 m surface model)", zoom: null, sourcePixelM: 15, nodeM, bareEarth: band === "dtm", fetched: localDate(),
       gapFilledNodes: filled, gapNodes: total - own, totalNodes: total, ...(stepSmooth ? { stepSmooth } : {}), gapFilledFrom: filled ? (seam?.deltaFilled ? "Copernicus GLO-30 plus the interpolated GEM-15 - GLO-30 difference" : "Copernicus GLO-30") : null, ...(seam ? { gapSeam: seam } : {}), ...(copFailed ? { gapFillFailed: copFailed } : {}),
     },
     noDataMask: fin.noDataMask, noDataNote: fin.noDataNote,

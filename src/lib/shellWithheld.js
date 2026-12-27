@@ -4,7 +4,7 @@ import { t as tr } from "./i18n.js";
 import { withheldWhy, wallShareOf } from "./paneSteps.js";
 
 // how much of a shell is closed at the search radius (said by ShellNotLimiting.jsx too)
-export const wallText = (share) => tr("{p}% of it lies on the search radius, not on a grade boundary.", { p: Math.round(100 * share) });
+export const wallText = (share) => tr("{p}% of it lies on its search or reach limit, not on a grade boundary.", { p: Math.round(100 * share) });
 
 // TASKS.csv #5721 — the reach limit cut away part of a halo or closed body between holes that all hit it (lib/cutBetweenHoles.js, from 5 %): one
 // sentence, for the run's messages, the body's card, the Alteration pane's result and the guided card. It says to compare, not that the body will

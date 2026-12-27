@@ -11,6 +11,7 @@ import { openCog } from "./imageryFetch.js";
 import { cancelledError, isCancelledError } from "./desktop.js"; // TASKS.csv #3963 — a cancelled job stops its reads
 import { gridDims, finishTerrain } from "./terrainGrid.js";
 import { t as tr } from "./i18n.js";
+import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 const HOST = "https://copernicus-dem-30m.s3.amazonaws.com";
 
@@ -130,7 +131,7 @@ export async function fetchCopernicusTerrain({ lonMin, latMin, lonMax, latMax, t
     name: `Terrain (Copernicus GLO-30, ≈ ${Math.round(nodeM)} m grid)`,
     bbox: out.bbox, gridW: out.gridW, gridH: out.gridH, elevations: out.elevations,
     reprojectedTo: out.reprojectedTo, reprojectNote: out.reprojectNote, tileCount: r.got,
-    source: { service: "Copernicus DEM GLO-30 (ESA, surface model ≈ 30 m)", zoom: null, sourcePixelM: 30, nodeM, fetched: new Date().toISOString().slice(0, 10) },
+    source: { service: "Copernicus DEM GLO-30 (ESA, surface model ≈ 30 m)", zoom: null, sourcePixelM: 30, nodeM, fetched: localDate() },
     noDataMask: out.noDataMask, noDataNote: out.noDataNote,
     failedTiles: r.failed.length,
   };

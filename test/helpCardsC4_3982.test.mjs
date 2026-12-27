@@ -22,7 +22,7 @@ const CAUTIONS = {
   "maps-plan-view": [["where a hole goes", "not what it hit"], ["degrees", "not to scale", "crs"]],
   "section-window": [["dashed", "projected", "no data"]],
   "unit-polygons": [["trace", "snap"]], // #4585
-  "geology-map": [["nothing imported", "source crs"], ["no unit colours", "dbf"]], // #4357
+  "geology-map": [["nothing imported", "file crs"], ["no unit colours", "dbf"]], // #4357
   "outcrop-structures": [["compass", "magnetic"]], // #4359
   claims: [["checks no registry", "status current"]],
   boundaries: [["far from", "crs"]], // #4485

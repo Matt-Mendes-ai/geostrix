@@ -21,7 +21,8 @@ const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/GradeEstimationModal.jsx")}; export { StoreProvider, useStore } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")}; export { default as HeightsRecord } from ${js("components/GradeEstimationHeightsRecord.jsx")};`, resolveDir: src, loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }, jsx: "transform", external: ["react", "react-dom", "react-test-renderer"], loader: { ".js": "jsx" }, logLevel: "silent",
   // only the step shell (a portal) is replaced: every step is shown, and the last one's button runs it
-  plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { return React.createElement("div", null, steps.map((s) => React.createElement("div", { key: s.key, "data-step": s.key }, s.render())), React.createElement("button", { "data-run": "", disabled: !!steps.at(-1).primary?.disabled, onClick: steps.at(-1).primary?.onClick })); }` })); } }] })).outputFiles[0].text);
+  plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]PromptModal\.jsx$/ }, () => ({ loader: "jsx", contents: 'export default ({ defaultValue, onConfirm }) => React.createElement("button", { "data-name": defaultValue, onClick: () => onConfirm(defaultValue) }, "OK");' })); // the name question needs a page
+    b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { return React.createElement("div", null, steps.map((s) => React.createElement("div", { key: s.key, "data-step": s.key }, s.render())), React.createElement("button", { "data-run": "", disabled: !!steps.at(-1).primary?.disabled, onClick: steps.at(-1).primary?.onClick })); }` })); } }] })).outputFiles[0].text);
 await stop();
 const B = await import(pathToFileURL(out).href);
 
@@ -55,26 +56,27 @@ async function open(surfaces, { saved = null, props = {}, body = drill() } = {})
   let r; await TestRenderer.act(async () => { r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(Gate))); }); mounted.add(r);
   await wait(300);
   const one = (f) => r.root.findAll(f)[0], txt = (n) => (typeof n === "string" ? n : (n?.children || []).map(txt).join(""));
-  const row = () => one((n) => n.props["data-heights-from"] != null), select = () => row().findByType("select");
+  const select = () => one((n) => n.type === "select" && n.props["data-heights-from"] != null), notes = () => one((n) => n.type?.name === "HeightsNotes"); // #5779: the notes stand under the list
+  const press = async (b) => { await TestRenderer.act(async () => b.props.onClick()); await wait(100); };
   return {
-    st: () => st, added, wait, row: () => txt(row()), options: () => select().findAllByType("option").map((o) => [o.props.value, txt(o), ...(o.props.disabled ? ["off"] : [])]),
+    st: () => st, added, wait, row: () => txt(select()) + txt(notes()), options: () => select().findAllByType("option").map((o) => [o.props.value, txt(o), ...(o.props.disabled ? ["off"] : [])]),
     choose: async (v) => { await TestRenderer.act(async () => select().props.onChange({ target: { value: v } })); await wait(200); },
     run: async () => { const b = one((n) => n.props["data-run"] != null); assert.equal(b.props.disabled, false); await TestRenderer.act(async () => b.props.onClick());
-      for (let i = 0; i < 300; i++) { await wait(100); const err = one((n) => n.type?.name === "ErrorDetails"), res = one((n) => n.props["data-mcp"] === "estimate-result"); if (err || res) return { error: err ? txt(err) : null, text: res ? txt(res) : "", record: txt(one((n) => n.props["data-heights-record"] != null)) }; } throw new Error("no answer"); },
-    add: async () => { await TestRenderer.act(async () => one((n) => n.props["data-run"] != null).props.onClick()); return added.at(-1); }, settings: () => { TestRenderer.act(() => r.unmount()); mounted.delete(r); return [...B.lastEstimateSettings.values()].at(-1); },
+      for (let i = 0; i < 300; i++) { await wait(100); const err = one((n) => n.type?.name === "ErrorDetails"), res = one((n) => n.props["data-mcp"] === "estimate-result"); if (err || res) return { error: err ? txt(err) : null, text: res ? txt(res) : "", record: res ? txt(r.root.findAll((n) => n.type === "li" && /^Heights from "/.test(txt(n)))[0]) : "" }; } throw new Error("no answer"); },
+    add: async () => { await press(one((n) => n.props["data-run"] != null)); await press(one((n) => n.type === "button" && txt(n) === "OK")); return added.at(-1); }, settings: () => { TestRenderer.act(() => r.unmount()); mounted.delete(r); return [...B.lastEstimateSettings.values()].at(-1); },
   };
 }
 
 test("sea level is the default and changes nothing; closed solids are not offered", async () => {
   const box = { id: "b", name: "Box", vertices: [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10], indices: [0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2] };
   const d = await open([TOP, box]);
-  assert.deepEqual(d.options(), [["", "Sea level"], ["ground", "Ground (load a terrain)", "off"], ["surface:t1", "Top"]]); assert.equal(d.row(), "Heights fromSea levelGround (load a terrain)Top");
+  assert.deepEqual(d.options(), [["", "Sea level"], ["ground", "Ground (load a terrain)", "off"], ["surface:t1", "Top"]]); assert.equal(d.row(), "Sea levelGround (load a terrain)Top");
   const s = d.settings(); assert.deepEqual([s.heightsFrom, s.flatReach, s.cellTyped], ["", "", false]);
 });
 
 test("a surface brings a flat search and thin cells, sea level brings back what was there, and what the user typed stays", async () => {
   let d = await open([TOP]); const was = await open([TOP]).then((x) => x.settings());
-  await d.choose("surface:t1"); assert.match(d.row(), /a thin body that bends/); await d.choose(""); let s = d.settings();
+  await d.choose("surface:t1"); assert.match(d.row(), /thin body that bends/); await d.choose(""); let s = d.settings();
   assert.deepEqual([s.flatReach, s.cellSize, s.cellHeight], [was.flatReach, was.cellSize, was.cellHeight]);
   d = await open([TOP]); await d.choose("surface:t1"); s = d.settings();
   assert.deepEqual([s.heightsFrom, s.flatReach, s.cellSize, s.cellHeight, s.searchRadius], ["surface:t1", 3, 13, 2, 130]);

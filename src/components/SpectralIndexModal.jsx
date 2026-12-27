@@ -4,14 +4,15 @@
 // TASKS.csv #784 — or FETCH the bands in the app: pick an area and a scene (Sentinel-2 from Earth Search, ASTER from the
 // Planetary Computer, no account), only that area's window of the bands the index uses is read (lib/imageryFetch.js),
 // and the same importer takes it from there.
-// TASKS.csv #4073 — on the shared StepDialog: fetch is 1 Imagery (source, area, dates: pre-filled) -> Find scenes, 2 Scene (the first chosen), 3 Index
-// -> Fetch and make the index; a file is 1 File (its bands and size as numbers) -> 2 Index (with the band mapping); Hyperspectral is one screen (its tab, bare).
+// TASKS.csv #5779 (group 11, approved as drawn 2026-12-26) — one screen: the scenes come up under Find scenes, beside the index; a file's bands and size are chips; the masks
+// are in Fine-tune. Hyperspectral (EMIT) is the third choice of the same switch (its tab, bare).
 import React, { useMemo, useRef, useState } from "react";
 import { isCancelledError, problemReportInfo /* #5225: free memory */ } from "../lib/desktop.js"; // TASKS.csv #3976
 import { Upload, Search } from "./icons.js";
 import { sel } from "../lib/modalStyles.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
-import { StepNumbers } from "./StepPane.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { Field, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
 import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding, ndviLimitOf, cloudLimitOf /* #4999 */, fileEncodingFor /* #5000 */, FE_LIMITS /* #4666 */ } from "../lib/spectralIndices.js";
 import { buildRasterImport } from "../lib/raster.js";
 import { IMAGERY_SOURCES, searchScenes, fetchSceneStack, fetchSceneTrueColour, stackInCrs, stackFile } from "../lib/imageryFetch.js"; // stackInCrs / stackFile: #4829
@@ -70,7 +71,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const [colourNote, setColourNote] = useState(null);
   const [smoothTir, setSmoothTir] = useState(true); // TASKS.csv #4052 — a 3 x 3 mean of the thermal bands (their speckle is as wide as an index of a few per cent)
   const [advice, setAdvice] = useState(null);
-  const [step, setStep] = useState(0); // TASKS.csv #4073
+  const [none, setNone] = useState(null); // no scene found: said where the scenes would stand (#5779)
   const [hyperPrimary, setHyperPrimary] = useState(null); // the Hyperspectral tab's run, as the dialog's one primary
 
   const fetchMode = mode === "fetch";
@@ -97,7 +98,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const vegUnmapped = fetchMode ? [] : vegRoles.filter((r) => !(bandOf(r) >= 1 && bandOf(r) <= (file?.bands || 0)));
 
   const pickSensor = (s) => { setSensor(s); setPresetId(INDEX_PRESETS.find((p) => p.sensor === s)?.id || CUSTOM); setMapping({}); };
-  const pickSource = (s) => { setSource(s); setScenes(null); setSceneId(""); const sen = IMAGERY_SOURCES[s].sensor; setPresetId(INDEX_PRESETS.find((p) => p.sensor === sen)?.id || CUSTOM); if (isCustom) setCustom(sen === "aster_tir" ? "B11/B13" : "B11/B12"); };
+  const pickSource = (s) => { setSource(s); setScenes(null); setNone(null); setSceneId(""); const sen = IMAGERY_SOURCES[s].sensor; setPresetId(INDEX_PRESETS.find((p) => p.sensor === sen)?.id || CUSTOM); if (isCustom) setCustom(sen === "aster_tir" ? "B11/B13" : "B11/B12"); };
 
   const pickFile = async (f) => {
     setError(null);
@@ -134,12 +135,12 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
 
   const search = async () => {
     if (!area) return;
-    setBusy(true); setError(null); setScenes(null); setSceneId(""); setAdvice(null);
+    setBusy(true); setError(null); setScenes(null); setSceneId(""); setAdvice(null); setNone(null);
     try {
       const list = await searchScenes(source, area.bboxLonLat, { ...dates, maxCloud: cloudLimitOf(maxCloud) });
       setScenes(list); setAdvice(source === "aster_tir" ? searchAdvice(list) : null); // #4052
-      if (list.length) { setSceneId(list[0].id); setStep(1); }
-      else setError(tr("No {v} scene{v2} under {maxCloud}% cloud covers this area. Widen the dates or allow more cloud.", { v: IMAGERY_SOURCES[source].label.split(" (")[0], v2: source === "sentinel2" ? tr(" in those dates") : "", maxCloud: cloudLimitOf(maxCloud) }));
+      if (list.length) setSceneId(list[0].id);
+      else setNone(tr("No {v} scene{v2} under {maxCloud}% cloud covers this area. Widen the dates or allow more cloud.", { v: IMAGERY_SOURCES[source].label.split(" (")[0], v2: source === "sentinel2" ? tr(" in those dates") : "", maxCloud: cloudLimitOf(maxCloud) }));
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
@@ -250,11 +251,11 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
 
   const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
   const label = { fontSize: "var(--font-size-sm)", color: "var(--color-text-caption)", marginBottom: 4 };
-  const chip = (on) => ({ padding: "4px 12px", borderRadius: 12, fontSize: "var(--font-size-sm)", cursor: "pointer", border: "1px solid " + (on ? "var(--color-selected-border)" : "var(--color-border-light)"), background: on ? "var(--color-selected-bg)" : "var(--color-bg)", color: on ? "var(--color-text)" : "var(--color-text-secondary)", fontWeight: on ? 600 : 400, fontFamily: "inherit" });
-  const tab = (m, text) => <button type="button" data-btn-own onClick={() => { setMode(m); setError(null); setStep(0); if (m === "file") pickSensor(sensor); else if (m === "fetch") pickSource(source); }} style={chip(mode === m)} aria-pressed={mode === m}>{text}</button>;
+  const high = "max(32px, 2.3em)"; // the larger text sizes need more than 32 px
+  const wide = { ...sel, width: "100%", minWidth: 0, boxSizing: "border-box", height: high };
+  const pickMode = (m) => { setMode(m); setError(null); setNone(null); if (m === "file") pickSensor(sensor); else if (m === "fetch") pickSource(source); };
   const canRun = !parsed.error && !busy && (fetchMode ? !!scene : !!file && !unmapped.length);
-  const modes = <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{tab("fetch", tr("Fetch imagery"))}{tab("file", tr("Use a file"))}{tab("hyper", tr("Hyperspectral (EMIT)"))}</div>;
-  const col = (children) => <div style={{ flex: 1, minWidth: 300, display: "flex", flexDirection: "column", gap: 10 }}>{children}</div>;
+  const modes = <Segmented name={tr("Source")} value={mode} onChange={pickMode} options={[["fetch", tr("Fetch imagery")], ["file", tr("Use a file")], ["hyper", tr("Hyperspectral (EMIT)")]]} />;
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
@@ -264,85 +265,42 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       <div style={small}><b>{tr("Thermal bands")}</b> {tr("Scan-line stripes and pixels colder than 0 °C are always taken out.")}</div>
     </details>
   );
-  // fetch: 1 Imagery (source, area, dates) -> Find scenes; 2 Scene; 3 Index -> Fetch and make the index
   // the area: a fetch's, and a .SAFE folder's window (#4829)
   const areaSelect = (
-    <select value={areaId} onChange={(e) => { if (e.target.value === "__draw") { setDrawing(true); return; } setAreaId(e.target.value); setScenes(null); }} style={{ ...sel, maxWidth: 240 }} aria-label={tr("Area")}>
+    <select value={areaId} onChange={(e) => { if (e.target.value === "__draw") { setDrawing(true); return; } setAreaId(e.target.value); setScenes(null); setNone(null); }} style={wide} aria-label={tr("Area")}>
       {areaOptions.map((o) => <option key={o.id} value={o.id}>{tr(o.label)}</option>)}
       {drawn && <option value="drawn">{tr("The area drawn on the map")}</option>}
       <option value="__draw">{tr("Draw an area on a map…")}</option>
     </select>
   );
-  const imageryStep = col(<>
-    {modes}
-    <div style={label}>{tr("Imagery")}</div>
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-      <select value={source} onChange={(e) => pickSource(e.target.value)} style={sel} aria-label={tr("Imagery source")}>
-        {Object.entries(IMAGERY_SOURCES).map(([k, s]) => <option key={k} value={k}>{tr(s.label)}</option>)}
-      </select>
-      {areaSelect}
+  const box = { display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }, rule = { borderTop: "1px solid var(--color-border-subtle)", paddingTop: 11 }, grow = { flex: "1 1 150px", minWidth: 0 };
+  const mayVeg = reflective && !product && !(preset?.veg && !isCustom) && !!sens.nir, maySnow = fetchMode && source === "sentinel2", maySmooth = fetchMode && source === "aster_tir";
+  // one mask, one line: its limit beside it, what it reads and costs in the tooltips
+  const maskLine = (on, setOn, text, tip, value, setValue, name, usual) => (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, ...small }}>
+      <label title={tip} style={{ display: "flex", alignItems: "center", gap: 6, flex: "0 1 auto" }}><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />{text}</label>
+      <span title={usual} style={{ marginInlineStart: "auto" }}><NumberInput step="0.05" min="-1" max="1" allowEmpty disabled={!on} value={value === "" || value == null ? null : value} onChange={(n) => setValue(n == null ? "" : String(n))} aria-label={name} style={{ ...sel, width: 60 }} /></span>
     </div>
-    {source === "sentinel2" && (
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", ...small }}>{tr("From")}{" "}<input type="date" value={dates.from} onChange={(e) => setDates((d) => ({ ...d, from: e.target.value }))} style={sel} aria-label={tr("From date")} />{tr("to")}{" "}<input type="date" value={dates.to} onChange={(e) => setDates((d) => ({ ...d, to: e.target.value }))} style={sel} aria-label={tr("To date")} />{tr("cloud under")}{" "}<NumberInput min={0} max={100} allowEmpty value={maxCloud === "" || maxCloud == null ? null : maxCloud} onChange={(n) => setMaxCloud(n == null ? "" : String(n))} style={{ ...sel, width: 56 }} aria-label={tr("Maximum cloud cover")} />%
+  );
+  const fine = (mayVeg || maySnow || maySmooth) && (
+    <AdvancedFold summary={tr("Fine-tune… (masks)")} data-fine-tune="spectral-index" changes={changedOf([...(mayVeg ? [["Vegetation", maskVeg, false], ...(maskVeg ? [["NDVI", vegMaxN, VEG_NDVI_MAX]] : [])] : []), ...(maySnow ? [["Snow", snowOn, true], ...(snowOn ? [["NDSI", snowMinN, NDSI_SNOW_MIN]] : [])] : []), ...(maySmooth ? [["Thermal bands", smoothTir, true]] : [])])}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 4, maxWidth: 440 }}>
+        {mayVeg && maskLine(maskVeg, setMaskVeg, tr("Leave out vegetation, NDVI above"), tr("Leave out vegetation (NDVI above {max}, from {nir} and {red}).{v}", { max: vegMaxN, nir: sens.nir, red: sens.red, v: fetchMode ? tr(" Downloads one more band.") : "" }) /* #1472 — nothing is downloaded from a file */, vegMax, setVegMax, tr("NDVI above which a pixel is vegetated"), tr("(0.4 is usual; sparse cover reads lower)"))}
+        {maySnow && maskLine(snowOn, setSnowOn, tr("Leave out missed snow, NDSI above"), tr("Also leave out snow the scene classification missed (NDSI). Downloads up to two bands."), snowMin, setSnowMin, tr("NDSI above which a pixel is snow"), tr("(usually 0.4; thin snow reads lower)"))}
+        {maySmooth && <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={smoothTir} onChange={(e) => setSmoothTir(e.target.checked)} />{tr("Average the thermal bands 3 × 3 (about 270 m)")}</label>}
       </div>
-    )}
-  </>);
-  const sceneStep = col(<>
-    {scenes && scenes.length > 0 && (
-      <select value={sceneId} onChange={(e) => setSceneId(e.target.value)} style={{ ...sel, width: "100%" }} aria-label={tr("Scene")} size={Math.min(6, scenes.length)}>
-        {scenes.map((s) => <option key={s.id} value={s.id}>{tr("{date} — {v}% cloud, covers {v2}% of the area", { date: s.date, v: Number(s.cloud).toFixed(s.cloud < 10 ? 1 : 0), v2: Math.round(100 * s.coverage) })}{s.source === "aster_tir" ? ` · ${monthName(s.month)}, ${s.day === false ? tr("night") : tr("day")}${s.inSeason ? "" : ", " + tr("outside the clear months")}` /* #4052 */ : ""}</option>)}
-      </select>
-    )}
-    {source === "aster_tir" && advice && ( /* TASKS.csv #4052 — what the first scene does not give */
-      <div role="note" style={{ ...small, color: "var(--color-warn-text)" }}>
-        {advice.coverage != null && <div>{tr("No scene covers the whole area: the best covers {v}% of it.", { v: advice.coverage })}</div>}
-        {advice.offSeasonMonth != null && <div>{tr("The first scene is from {month}, outside the clear months: snow and cold ground leave a thermal index only noise. Check the dates of the others.", { month: monthName(advice.offSeasonMonth) })}</div>}
-        {advice.night && <div>{tr("The first scene is a night pass: its thermal index is not comparable with a daytime one.")}</div>}
-      </div>
-    )}
-    {source === "aster_tir" && (
-      <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
-        <input type="checkbox" checked={smoothTir} onChange={(e) => setSmoothTir(e.target.checked)} style={{ marginTop: 2 }} />
-        <span>{tr("Average the thermal bands 3 × 3 (about 270 m)")}</span>
-      </label>
-    )}
-    {fetchMode && source === "sentinel2" && onDrape && <button type="button" className="gs-btn" onClick={showColour} disabled={!scene || busy} style={{ alignSelf: "flex-start" }} title={tr("This scene in true colour, as a layer named with its date: what the index saw (snow, cloud, shadow).")}>{tr("Show the scene in true colour")}</button>}
-    {colourNote && <div role="status" style={small}>{colourNote}</div>}
-  </>);
-  // file: 1 File -> 2 Index (with the band mapping) -> Make the index raster
-  const fileStep = col(<>
-    {modes}
-    <div style={label}>{tr("File")}</div>
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button type="button" className="gs-btn" onClick={() => fileInput.current.click()}><Upload size={14} /> {tr("Choose a file…")}</button>
-      <button type="button" className="gs-btn" onClick={() => folderInput.current.click()}><Upload size={14} /> {tr("Sentinel-2 folder…")}</button>
-    </div>
-    <input ref={fileInput} type="file" multiple accept=".tif,.tiff,.jp2,.j2k" style={{ display: "none" }} onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
-    <input ref={folderInput} type="file" webkitdirectory="" style={{ display: "none" }} onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
-    {file?.s2 && areaSelect}
-    {file && <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("File"), value: file.s2 ? file.name : file.file.name }, { label: tr("Bands"), value: file.s2 ? file.roles.join(", ") : String(file.bands) }, !file.s2 && { label: tr("Size"), value: `${file.width.toLocaleString()} × ${file.height.toLocaleString()} px` }, file.bits === 8 && reflective && { label: tr("Pixel values"), value: tr("8-bit"), level: "some", title: tr("8-bit values: a picture or raw counts, not surface reflectance.") }]} /></div>}
-    {file && sens.reflectance && !file.meta && ( /* TASKS.csv #928; #5000: for a custom expression too; #4829: a .SAFE folder's metadata says it */
-      <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{tr("Pixel values")}
-        <select value={dnEnc} onChange={(e) => setDnEnc(e.target.value)} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }} aria-label={tr("How the file's pixel values become reflectance")}>
-          <option value="auto">{tr("Guess from the values")}</option>
-          {isCustom && <option value="raw">{tr("As stored")}</option>}
-          {Object.entries(DN_ENCODINGS).map(([k, e]) => <option key={k} value={k}>{tr(e.label)}</option>)}
-        </select>
-      </label>
-    )}
-  </>);
-  const indexStep = col(<>
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      {!fetchMode && !file?.s2 && (
-        <select value={sensor} onChange={(e) => pickSensor(e.target.value)} style={sel} aria-label={tr("Sensor")}>
-          {Object.entries(SENSORS).map(([k, s]) => <option key={k} value={k}>{tr(s.label)}</option>)}
-        </select>
-      )}
-      <select value={presetId} onChange={(e) => { const v = e.target.value; /* #1472 — Custom starts from a formula valid for the sensor (was 'b1/b2', an error on fetched imagery) */ if (v === CUSTOM) setCustom(fetchMode ? (preset?.expr || `${SENSORS[activeSensor].roles[0]}/${SENSORS[activeSensor].roles[1]}`) : "b1/b2"); setPresetId(v); }} style={sel} aria-label={tr("Index")}>
+    </AdvancedFold>
+  );
+  const indexField = (
+    <Field label={tr("Index")}>
+      <select value={presetId} onChange={(e) => { const v = e.target.value; /* #1472 — Custom starts from a formula valid for the sensor (was 'b1/b2', an error on fetched imagery) */ if (v === CUSTOM) setCustom(fetchMode ? (preset?.expr || `${SENSORS[activeSensor].roles[0]}/${SENSORS[activeSensor].roles[1]}`) : "b1/b2"); setPresetId(v); }} style={wide} aria-label={tr("Index")}>
         {presets.map((p) => <option key={p.id} value={p.id}>{tr(p.label)}</option>)}
         <option value={CUSTOM}>{tr("Custom expression…")}</option>
       </select>
-    </div>
+    </Field>
+  );
+  // under the Index: its formula and what it shows, or the expression; then what only that index has
+  const about = (<>
     {isCustom
       ? <input value={custom} onChange={(e) => setCustom(e.target.value)} style={{ ...sel, width: "100%", boxSizing: "border-box", fontFamily: "monospace" }} aria-label={tr("Expression")} placeholder={fetchMode ? "e.g. (B8 - B4) / (B8 + B4)" : "e.g. (b4 - b3) / (b4 + b3)"} />
       : product ? <div style={small}><code>{product.formula}</code></div>
@@ -351,7 +309,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     {parsed.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{parsed.error}</div>}
     {product?.pca && ( /* TASKS.csv #4828 */
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{tr("Components")}
-        <NumberInput min={2} max={8} step="1" allowEmpty value={pcCount === "" ? null : pcCount} onChange={(n) => setPcCount(n == null ? "" : String(n))} style={{ width: 56, fontSize: "var(--font-size-sm)" }} />
+        <NumberInput min={2} max={8} step="1" allowEmpty value={pcCount === "" ? null : pcCount} onChange={(n) => setPcCount(n == null ? "" : String(n))} style={{ ...sel, width: 62 }} />
       </label>
     )}
     {product?.femin && ( /* TASKS.csv #4826 — NDVI 0-0.3 and NDWI <= 0 are kept */
@@ -363,86 +321,161 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     {product?.femin && (() => { /* TASKS.csv #4666 — the class and mask limits; defaults FE_LIMITS (spectralIndices.js cites the sources) */
       const m = product.femin === "peak" ? "peak" : "ratio", lim = feLimits;
       const put = (path, k, v) => setFeLimits((o) => { const c = JSON.parse(JSON.stringify(o)), t = path.reduce((a, p) => a[p], c); t[k] = v; return c; });
-      const num = (path, k, label) => <NumberInput aria-label={label} step="any" value={path.reduce((a, p) => a[p], lim)[k]} onChange={(n) => n != null && put(path, k, n)} style={{ width: 56, fontSize: "var(--font-size-sm)" }} />;
+      const num = (path, k, label) => <NumberInput aria-label={label} step="any" value={path.reduce((a, p) => a[p], lim)[k]} onChange={(n) => n != null && put(path, k, n)} style={{ ...sel, width: 62 }} />;
       const pair = (label, path) => (
-        <div key={label} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+        <div key={label} style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ minWidth: 64 }}>{label}</span>{num(path, 0, label)}–{num(path, 1, label)}
         </div>
       );
       return (
         <MoreFold summary={tr("Limits")} style={small}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(215px, 1fr))", gap: "6px 14px", margin: "4px 0 6px" }}>
           {pair(tr("Goethite"), [m, "goethite"])}{pair(tr("Jarosite"), [m, "jarosite"])}{pair(tr("Hematite"), [m, "hematite"])}
-          {maskFe && <>{pair("NDVI", ["ndvi"])}<div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}><span style={{ minWidth: 64 }}>NDWI ≤</span>{num([], "ndwiMax", "NDWI")}</div></>}
+          {maskFe && <>{pair("NDVI", ["ndvi"])}<div style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ minWidth: 64 }}>NDWI ≤</span>{num([], "ndwiMax", "NDWI")}</div></>}
+          </div>
           <div>{tr("Defaults: {source}.", { source: "Grant Boxer, Sent2_Processing v1.23.0; Cudahy; Van der Werff & Van der Meer" })}{" "}
             <button type="button" className="gs-btn gs-btn--quiet gs-btn--sm" onClick={() => setFeLimits(FE_LIMITS)}>{tr("Reset")}</button></div>
         </MoreFold>
       );
     })()}
-    {reflective && !product && !(preset?.veg && !isCustom) && sens.nir && (
-      <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
-        <input type="checkbox" checked={maskVeg} onChange={(e) => setMaskVeg(e.target.checked)} style={{ marginTop: 2 }} />
-        <span>{tr("Leave out vegetation (NDVI above {max}, from {nir} and {red}).{v}", { max: vegMaxN, nir: sens.nir, red: sens.red, v: fetchMode ? tr(" Downloads one more band.") : "" })}{/* #1472 — nothing is downloaded from a file */}</span>
-      </label>
-    )}
-    {reflective && !product && !(preset?.veg && !isCustom) && sens.nir && maskVeg && ( /* TASKS.csv #2010 — the threshold is the user's */
-      <label style={{ ...small, display: "flex", alignItems: "center", gap: 6, marginInlineStart: 22 }}>
-        {tr("Vegetated above NDVI")}
-        <NumberInput step="0.05" min="-1" max="1" allowEmpty value={vegMax === "" || vegMax == null ? null : vegMax} onChange={(n) => setVegMax(n == null ? "" : String(n))} aria-label={tr("NDVI above which a pixel is vegetated")} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
-        <span>{tr("(0.4 is usual; sparse cover reads lower)")}</span>
-      </label>
-    )}
-    {fetchMode && source === "sentinel2" && ( /* TASKS.csv #4051 — the second snow test, on by default */
-      <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
-        <input type="checkbox" checked={snowOn} onChange={(e) => setSnowOn(e.target.checked)} style={{ marginTop: 2 }} />
-        <span>{tr("Also leave out snow the scene classification missed (NDSI). Downloads up to two bands.")}</span>
-      </label>
-    )}
-    {fetchMode && source === "sentinel2" && snowOn && (
-      <label style={{ ...small, display: "flex", alignItems: "center", gap: 6, marginInlineStart: 22, flexWrap: "wrap" }}>
-        {tr("Snow above NDSI")}
-        <NumberInput step="0.05" min="-1" max="1" allowEmpty value={snowMin === "" || snowMin == null ? null : snowMin} onChange={(n) => setSnowMin(n == null ? "" : String(n))} aria-label={tr("NDSI above which a pixel is snow")} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
-        <span>{tr("(usually 0.4; thin snow reads lower)")}</span>
-      </label>
-    )}
-    {!fetchMode && !isCustom && file && !file.s2 && (
-      <div>
-        <div style={label}>{tr("Which file band is which")}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 6 }}>
-          {mapRoles.map((r) => (
-            <label key={r} style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{r}
-              <select value={Number.isFinite(bandOf(r)) ? bandOf(r) : ""} onChange={(e) => setMapping((m) => ({ ...m, [r]: Number(e.target.value) }))} style={sel} aria-label={tr("File band for {r}", { r })}>
-                <option value="">—</option>
-                {Array.from({ length: file.bands }, (_, k) => <option key={k} value={k + 1}>{tr("band {v}", { v: k + 1 })}</option>)}
-              </select>
-            </label>
-          ))}
+  </>);
+  const cell = { padding: "5px 9px", textAlign: "end", whiteSpace: "nowrap" }, first = { ...cell, textAlign: "start" }, aster = source === "aster_tir";
+  const sceneList = (
+    <div style={{ flex: "1 1 300px", minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Scenes")}{scenes?.length ? ` (${scenes.length})` : ""}</div>
+      {none ? <div role="status" style={{ ...small, color: "var(--color-warn-text)" }}>{none}</div> : (
+        <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, overflow: "auto", maxHeight: 210, minHeight: 60 }}>
+          <table role="radiogroup" aria-label={tr("Scene")} style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-sm)" }}>
+            <thead><tr style={{ color: "var(--color-text-secondary)", borderBottom: "1px solid var(--color-border)" }}><th style={first}>{tr("Date")}</th><th style={cell}>{tr("Cloud (%)")}</th><th style={cell}>{tr("Covers (%)")}</th>{aster && <th style={first}>{tr("Month and pass")}</th>}</tr></thead>
+            <tbody>
+              {(scenes || []).map((x) => { const on = x.id === sceneId; return (
+                <tr key={x.id} className="gs-pick-row" onClick={() => setSceneId(x.id)} style={{ cursor: "pointer", background: on ? "var(--color-selected-bg)" : undefined, fontWeight: on ? 600 : 400, borderBottom: "1px solid var(--color-border-subtle)" }}>
+                  <td style={first}><label style={{ position: "relative", display: "block", cursor: "pointer" }}>
+                    <input type="radio" name="spectral-scene" checked={on} onChange={() => setSceneId(x.id)} aria-label={tr("{date} — {v}% cloud, covers {v2}% of the area", { date: x.date, v: Number(x.cloud).toFixed(x.cloud < 10 ? 1 : 0), v2: Math.round(100 * x.coverage) })} style={{ position: "absolute", opacity: 0, pointerEvents: "none" }} /><bdi dir="ltr">{x.date}</bdi></label></td>
+                  <td style={cell}>{Number(x.cloud).toFixed(x.cloud < 10 ? 1 : 0)}</td><td style={cell}>{Math.round(100 * x.coverage)}</td>
+                  {aster && <td style={{ ...first, whiteSpace: "normal" }}>{monthName(x.month)}, {x.day === false ? tr("night") : tr("day")}{!x.inSeason && <span style={{ color: "var(--color-warn-text)" }}>, {tr("outside the clear months")}</span>}</td>}
+                </tr>
+              ); })}
+            </tbody>
+          </table>
         </div>
+      )}
+      {source === "aster_tir" && advice && ( /* TASKS.csv #4052 — what the first scene does not give */
+        <div role="note" style={{ ...small, color: "var(--color-warn-text)" }}>
+          {advice.coverage != null && <div>{tr("No scene covers the whole area: the best covers {v}% of it.", { v: advice.coverage })}</div>}
+          {advice.offSeasonMonth != null && <div>{tr("The first scene is from {month}, outside the clear months: snow and cold ground leave a thermal index only noise. Check the dates of the others.", { month: monthName(advice.offSeasonMonth) })}</div>}
+          {advice.night && <div>{tr("The first scene is a night pass: its thermal index is not comparable with a daytime one.")}</div>}
+        </div>
+      )}
+      {colourNote && <div role="status" style={small}>{colourNote}</div>}
+    </div>
+  );
+  const foot = (progress || memWarn) && (
+    <div style={{ position: "sticky", bottom: -16, background: "var(--color-bg)", padding: "4px 0" }}>
+      {progress && <div role="status" style={small}>{tr("Reading band {v} of {n}…", { v: Math.min(progress.d + 1, progress.n), n: progress.n })}</div>}
+      {memWarn && <div role="status" style={{ ...small, color: "var(--color-warn-text)" }}>{memWarn}</div>}
+    </div>
+  );
+  const page = (children) => <div style={{ flex: "1 1 100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 11 }}>{children}</div>;
+  const dateBox = { ...wide, width: 138 };
+  const fetchPage = () => page(<>
+    <div style={box}>
+      {modes}
+      <div style={{ flex: "1 1 240px", minWidth: 0 }}><Field label={tr("Imagery")}>
+        <select value={source} onChange={(e) => pickSource(e.target.value)} style={wide} aria-label={tr("Imagery source")}>
+          {Object.entries(IMAGERY_SOURCES).map(([k, x]) => <option key={k} value={k}>{tr(x.label)}</option>)}
+        </select>
+      </Field></div>
+    </div>
+    <div style={box}>
+      <div style={grow}><Field label={tr("Area")}>{areaSelect}</Field></div>
+      {source === "sentinel2" && (<>
+        <Field label={tr("From")}><input type="date" value={dates.from} onChange={(e) => setDates((d) => ({ ...d, from: e.target.value }))} style={dateBox} aria-label={tr("From date")} /></Field>
+        <Field label={tr("To")}><input type="date" value={dates.to} onChange={(e) => setDates((d) => ({ ...d, to: e.target.value }))} style={dateBox} aria-label={tr("To date")} /></Field>
+        <Field label={tr("Cloud under (%)")}><NumberInput min={0} max={100} allowEmpty value={maxCloud === "" || maxCloud == null ? null : maxCloud} onChange={(n) => setMaxCloud(n == null ? "" : String(n))} style={{ ...wide, width: 100 }} aria-label={tr("Maximum cloud cover")} /></Field>
+      </>)}
+      <button type="button" className="gs-btn" data-find-scenes="" onClick={search} disabled={!area || busy} style={{ height: high }}>{busy && !scenes ? tr("Fetching…") : <><Search size={14} />{" "}{tr("Find scenes")}</>}</button>
+    </div>
+    <div style={{ ...rule, display: "flex", gap: 16, flexWrap: "wrap" }}>
+      {sceneList}
+      <div style={{ flex: "1 1 300px", minWidth: 0, display: "flex", flexDirection: "column", gap: 9 }}>{indexField}{about}{fine}</div>
+    </div>
+    {foot}
+  </>);
+  const stat = (name, value, amber, title) => <span className="ge-stat" title={title} style={amber ? { color: "var(--color-warn-text)" } : undefined}>{name} <b>{value}</b></span>;
+  const filePage = () => page(<>
+    <div>{modes}</div>
+    <div style={{ ...box, alignItems: file?.s2 ? "flex-end" : "center" }}>
+      <button type="button" className="gs-btn" onClick={() => fileInput.current.click()}><Upload size={14} /> {tr("Choose a file…")}</button>
+      <button type="button" className="gs-btn" onClick={() => folderInput.current.click()}><Upload size={14} /> {tr("Sentinel-2 folder…")}</button>
+      {file?.s2 && <div style={{ flex: "0 1 220px", minWidth: 0 }}><Field label={tr("Area")}>{areaSelect}</Field></div>}
+      {file && (
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}>
+          {stat(tr("File"), <bdi>{file.s2 ? file.name : file.file.name}</bdi>)}
+          {stat(tr("Bands"), file.s2 ? file.roles.join(", ") : String(file.bands))}
+          {!file.s2 && stat(tr("Size"), <bdi dir="ltr">{`${file.width.toLocaleString()} × ${file.height.toLocaleString()} px`}</bdi>)}
+          {file.bits === 8 && reflective && stat(tr("Pixel values"), tr("8-bit"), true, tr("8-bit values: a picture or raw counts, not surface reflectance."))}
+        </div>
+      )}
+    </div>
+    <input ref={fileInput} type="file" multiple accept=".tif,.tiff,.jp2,.j2k" style={{ display: "none" }} onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
+    <input ref={folderInput} type="file" webkitdirectory="" style={{ display: "none" }} onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
+    {file && (<>
+      <div style={{ ...box, ...rule }}>
+        {!file.s2 && (
+          <div style={grow}><Field label={tr("Sensor")}>
+            <select value={sensor} onChange={(e) => pickSensor(e.target.value)} style={wide} aria-label={tr("Sensor")}>
+              {Object.entries(SENSORS).map(([k, s]) => <option key={k} value={k}>{tr(s.label)}</option>)}
+            </select>
+          </Field></div>
+        )}
+        {sens.reflectance && !file.meta && ( /* TASKS.csv #928; #5000: for a custom expression too; #4829: a .SAFE folder's metadata says it */
+          <div style={grow}><Field label={tr("Pixel values")}>
+            <select value={dnEnc} onChange={(e) => setDnEnc(e.target.value)} style={wide} aria-label={tr("How the file's pixel values become reflectance")}>
+              <option value="auto">{tr("Guess from the values")}</option>
+              {isCustom && <option value="raw">{tr("As stored")}</option>}
+              {Object.entries(DN_ENCODINGS).map(([k, e]) => <option key={k} value={k}>{tr(e.label)}</option>)}
+            </select>
+          </Field></div>
+        )}
+        <div style={{ ...grow, flexGrow: 1.25 }}>{indexField}</div>
       </div>
-    )}
-    {progress && <div role="status" style={small}>{tr("Reading band {v} of {n}…", { v: Math.min(progress.d + 1, progress.n), n: progress.n })}</div>}
-    {memWarn && <div role="status" style={{ ...small, color: "var(--color-warn-text)" }}>{memWarn}</div>}
+      {about}
+      {!fetchMode && !isCustom && file && !file.s2 && (
+        <div>
+          <div style={label}>{tr("Which file band is which")}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 6 }}>
+            {mapRoles.map((r) => (
+              <label key={r} style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{r}
+                <select value={Number.isFinite(bandOf(r)) ? bandOf(r) : ""} onChange={(e) => setMapping((m) => ({ ...m, [r]: Number(e.target.value) }))} style={sel} aria-label={tr("File band for {r}", { r })}>
+                  <option value="">—</option>
+                  {Array.from({ length: file.bands }, (_, k) => <option key={k} value={k + 1}>{tr("band {v}", { v: k + 1 })}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      {fine}
+    </>)}
+    {foot}
   </>);
   const bandHint = !fetchMode && file && unmapped.length ? (file.s2 ? tr("No {bands} band.", { bands: unmapped.join(", ") }) /* #4829: no band selects */ : tr("Say which file band holds {unmapped}.", { unmapped: unmapped.join(", ") })) : !fetchMode && vegUnmapped.length ? tr("Map {v} for the vegetation mask, or untick it.", { v: vegUnmapped.join(", ") }) : "";
   const runLabel = busy ? (fetchMode ? tr("Fetching…") : tr("Computing…")) : fetchMode ? tr("Fetch and make the index") : tr("Make the index raster");
+  const hint = busy ? "" : fetchMode ? (scene || none ? "" : tr("Find the scenes first.")) : !file ? tr("Choose a file first.") : bandHint;
   const steps = mode === "hyper"
-    ? [{ key: "hyper", label: tr("Hyperspectral (EMIT)"), render: () => col(<>{modes}<HyperspectralTab epsg={epsg} tie={tie} defaultElevation={defaultElevation} sourceEpsg={sourceEpsg} onImport={onImport} onClose={onClose} bare onPrimary={setHyperPrimary} /></>),
+    ? [{ key: "hyper", label: tr("Hyperspectral (EMIT)"), render: () => page(<><div>{modes}</div><HyperspectralTab epsg={epsg} tie={tie} defaultElevation={defaultElevation} sourceEpsg={sourceEpsg} onImport={onImport} onClose={onClose} bare onPrimary={setHyperPrimary} /></>),
         primary: hyperPrimary || { label: tr("Make the feature maps"), disabled: true } }]
-    : fetchMode ? [
-      { key: "imagery", label: tr("Imagery"), render: () => imageryStep, primary: { label: busy ? tr("Fetching…") : <><Search size={14} />{" "}{tr("Find scenes")}</>, onClick: search, disabled: !area || busy } },
-      { key: "scene", label: tr("Scene"), render: () => sceneStep, primary: { label: tr("Next: index"), disabled: !scene } },
-      { key: "index", label: tr("Index"), render: () => indexStep, primary: { label: runLabel, onClick: run, disabled: !canRun } },
-    ] : [
-      { key: "file", label: tr("File"), render: () => fileStep, primary: { label: tr("Next: index"), disabled: !file } },
-      { key: "index", label: tr("Index"), render: () => indexStep, hint: bandHint, primary: { label: runLabel, onClick: run, disabled: !canRun } },
-    ];
+    : [{ key: mode, label: tr("Spectral index"), render: fetchMode ? fetchPage : filePage, hint, primary: { label: runLabel, onClick: run, disabled: !canRun },
+        secondary: fetchMode && source === "sentinel2" && onDrape ? { label: tr("Show the scene in true colour"), onClick: showColour, disabled: !scene || busy, title: tr("This scene in true colour, as a layer named with its date: what the index saw (snow, cloud, shadow).") } : null }];
   const heading = tr("Spectral index");
   return (<>
     {/* TASKS.csv #968 — no backdrop close (#387: it holds a file, a scene, band choices); Esc or Close */}
-    <StepDialog title={heading} onClose={onClose} steps={steps} at={mode === "hyper" ? 0 : step} onAt={setStep} help={help} error={error} width="min(640px, 96vw)" />
+    <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint help={help} error={error} width="min(960px, 95vw)" />
     {drawing && (
       <BasemapView mode="draw" title={tr("Draw the area to fetch imagery for")} confirmLabel="Use this area" initialBboxLonLat={area?.bboxLonLat || null}
         lon={area ? (area.bboxLonLat[0] + area.bboxLonLat[2]) / 2 : undefined} lat={area ? (area.bboxLonLat[1] + area.bboxLonLat[3]) / 2 : undefined}
-        onClose={() => setDrawing(false)} onConfirm={(b) => { setDrawn(b); setAreaId("drawn"); setScenes(null); setDrawing(false); }} />
+        onClose={() => setDrawing(false)} onConfirm={(b) => { setDrawn(b); setAreaId("drawn"); setScenes(null); setNone(null); setDrawing(false); }} />
     )}
   </>);
 }

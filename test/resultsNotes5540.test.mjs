@@ -59,9 +59,9 @@ test("a withheld volume is given nowhere else: the tooltip, the exported file, t
   assert.deepEqual([0.204, 0.19].map((w) => { const r = shellResult(shell(w), vol); return [r.volumeM3, r.partly]; }), [[null, false], [8.9e6, true]]);
   assert.equal(shellResult(shell(0, "natural"), vol).partly, false);
   assert.equal(shellResult({ closure: "artificial", params: {} }, vol).partly, true, "an envelope's shell keeps no wall share");
-  assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /res\.partly && <div[^>]*>\{tr\("Partly closed at the search radius: the volume depends on it\."\)\}/);
-  assert.ok(src("modules/viewer/modellingRuns.js").includes('${volumeWithheld({ closure, params }) ? "\\n(no volume: closed at the search radius)"'));
-  assert.ok(src("modules/viewer/modellingRuns.js").includes('v9: volumeWithheld({ closure, params }) ? tr(", closed at the search radius: no volume") :'), "the run's own message");
+  assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /res\.partly && <div[^>]*>\{tr\("Partly closed at its search or reach limit: volume depends on it\."\)\}/);
+  assert.ok(src("modules/viewer/modellingRuns.js").includes('${volumeWithheld({ closure, params }) ? "\\n(no volume: closed at its search or reach limit)"'));
+  assert.ok(src("modules/viewer/modellingRuns.js").includes('v9: volumeWithheld({ closure, params }) ? tr(", closed at its limit: no volume") :'), "the run's own message");
   assert.match(src("modules/viewer/exportSurface.js"), /volumeM3: vol\.watertight && !withheld [^?]*\? vol\.volumeM3 : null/);
   const mesh = { geometry: { attributes: { position: { array: new Float32Array(9), version: 0 } }, index: { array: Uint32Array.of(0, 1, 2) } } };
   const [listed] = closedShellsOf([{ id: "s", name: "S", type: "mineralization_envelope", ...shell(0.204) }], { s: mesh }, { x: 0, y: 0, z: 0 });
@@ -74,5 +74,5 @@ test("the shell's cells as a block model keep how it was closed, and Grade-tonna
   const of = (closure) => shellBlockModel(rec, { surfaces: [{ id: "s", name: "S", closure }] }).model.params.closedAtSearch;
   assert.equal(of("artificial"), true);
   assert.equal(of("natural"), undefined);
-  assert.match(src("components/GradeTonnageModal.jsx"), /model\.params\?\.closedAtSearch && <div[^>]*>\{tr\("Partly closed at the search radius: the volume depends on it\."\)\}/);
+  assert.match(src("components/GradeTonnageModal.jsx"), /model\.params\?\.closedAtSearch && <div[^>]*>\{tr\("Partly closed at its search or reach limit: volume depends on it\."\)\}/);
 });

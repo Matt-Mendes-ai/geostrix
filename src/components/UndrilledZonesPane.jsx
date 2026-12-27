@@ -82,7 +82,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
   // 7.5 m cube re-blocking of a body made of 4 m-thick cells); any other unit, cubes as before. A typed size or height wins.
   const own = useMemo(() => shellOwnCells(unit), [unit]);
   const origin = useMemo(() => shellOrigin(unit, voxelModels), [unit, voxelModels]); // TASKS.csv #5727 — on the model's own blocks, not half a block beside them
-  const autoCell = useMemo(() => (own ? own.cellM : unit && coverM > 0 ? defaultCellSize(unit.positions, coverM) : null), [unit, coverM, own]);
+  const autoCell = useMemo(() => (own ? own.cellM : unit && coverM > 0 ? defaultCellSize(unit.positions, coverM, undefined, undefined, origin /* #5859 */) : null), [unit, coverM, own, origin]);
   const autoZ = Number(cellText) > 0 ? null : own?.cellZM ?? null; // a typed plan size: cubes unless a height is typed too
   const cellZ = Number(cellZText) > 0 ? Number(cellZText) : autoZ;
   const blockCount = useMemo(() => { const c = Number(cellText) > 0 ? Number(cellText) : autoCell; return unit && c > 0 ? undrilledBlockCount(unit.positions, c, cellZ, origin) : 0; }, [unit, cellText, autoCell, cellZ, origin]); // #2258 — said before Run

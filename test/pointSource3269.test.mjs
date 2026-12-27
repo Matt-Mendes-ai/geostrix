@@ -27,8 +27,8 @@ test("wiring: a source of readings under a quarter of the composite is not compo
   assert.match(m, /const compositingSkipped = useComposites && readMedian != null && readMedian < compositeLength \/ 4 \? \{ medianM: readMedian, lengthM: compositeLength \} : null;/);
   assert.match(m, /if \(useComposites && !compositingSkipped\) \{\s*(\/\/[^\n]*\n\s*)?intervals = await compositeDownholeSliced\(runAssays, symbol, unit, elementUnits, \{\s*stats: coverageStats,/);
   assert.match(m, /composited: useComposites && !compositingSkipped,/);
-  assert.match(m, /\{result\.compositingSkipped && <div role="note">\{tr\("Not composited: the readings are \{m\} m long \(median\)/);
-  assert.match(m, /\{result\.coverageLeftOut && <div role="note"/);
+  assert.match(m, /if \(result\.compositingSkipped\) say\(tr\("Not composited: the readings are \{m\} m long \(median\)/);
+  assert.match(m, /const cl = result\.coverageLeftOut; if \(cl\) add\(/);
   // no composite kept: the run says the coverage left every reading out, not 'check that holes have collars' (found live)
   assert.match(m, /if \(!points\.length && !intervals\.length && coverageStats\.readings > 0 && coverageStats\.leftOut === coverageStats\.readings\) \{ setError\(tr\("All \{n\} readings were left out/);
   assert.ok(m.indexOf("All {n} readings were left out") < m.indexOf("No sample points could be placed in 3D"));

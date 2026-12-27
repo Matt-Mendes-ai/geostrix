@@ -5,6 +5,7 @@
 // frozen on its hole (`prediction`): Predict again replaces it on purpose, a drilled hole keeps its own. Loaded with the pane, not at start.
 import React, { useMemo, useRef, useState } from "react";
 import { useStore } from "../lib/store.jsx";
+import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #5860
 import { setKept, useKeptResult } from "../lib/keptState.js"; // #5337
 import { landed, noJob } from "../lib/projectJobs.js"; // #5337
 import { t as tr } from "../lib/i18n.js";
@@ -47,6 +48,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
   const [pick, setPick] = useState(null); // null: the newest Grade estimation run, else the lead commodity fitted now
   const source = options.find((o) => o.id === pick) || options.find((o) => o.id === (estimates[0]?.id || `fit:${preferredElement(symbols, "intercepts", lead)}`)) || options[0] || null;
   const unit = source ? source.unit || elementUnits[source.element] || "" : "";
+  const shown = source && unit ? gradeUnitLabel(source.element, unit) : unit; // TASKS.csv #5860 — gold in ppm reads g/t; the calculation and the saved record keep `unit`
   const [cutoff, setCutoff] = useState(null), [minLength, setMinLength] = useState(null), [dilution, setDilution] = useState(null);
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0);
   const note = useKeptResult(projectKey, "drill.note"), setNote = (v) => setKept(projectKey, "drill.note", v);
@@ -157,11 +159,11 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
       </label>
       {source && <MoreFold style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>
         {tr("{m} m composites of {element}; the variogram is fitted when you press Predict.", { m: fmt(step), element: source.element })}
-        {source.capValue ? " " + tr("Capped at {v} {unit}, as in Grade estimation.", { v: source.capValue, unit }) : ""}
+        {source.capValue ? " " + tr("Capped at {v} {unit}, as in Grade estimation.", { v: source.capValue, unit: shown }) : ""}
         {source.searchTrend ? " " + tr("In the trend \"{name}\".", { name: source.searchTrend.name }) : ""}
       </MoreFold>}
       <div style={{ display: "flex", gap: 4, marginBottom: 6, alignItems: "flex-end" }}>
-        <label style={label}>{tr("Cut-off ({unit})", { unit })}<NumberInput value={cutoff ?? ""} allowEmpty placeholder={tr("upper quartile")} onChange={(v) => setCutoff(v == null ? null : Math.max(0, v))} disabled={busy} style={{ width: "100%" }} /></label>
+        <label style={label}>{tr("Cut-off ({unit})", { unit: shown })}<NumberInput value={cutoff ?? ""} allowEmpty placeholder={tr("upper quartile")} onChange={(v) => setCutoff(v == null ? null : Math.max(0, v))} disabled={busy} style={{ width: "100%" }} /></label>
         <label style={label}>{tr("Min. length (m)")}<NumberInput value={minL} onChange={(v) => setMinLength(Math.max(0, v))} disabled={busy} style={{ width: "100%" }} /></label>
         <label style={label}>{tr("Internal dilution (m)")}<NumberInput value={dil} onChange={(v) => setDilution(Math.max(0, v))} disabled={busy} style={{ width: "100%" }} /></label>
       </div>
@@ -189,7 +191,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
       {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)", lineHeight: 1.4 }}>{error}</div>}
       {note?.compared != null && <div role="status" style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{note.other > 0 ? tr("Compared {n}; {o} are for another element or length.", { n: note.compared, o: note.other }) : tr("Compared {n}.", { n: note.compared })}</div>}
       {note && note.compared == null && <div role="status" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
-        {tr(note.n === 1 ? "Predicted {n} hole at a cut-off of {c} {unit}." : "Predicted {n} holes at a cut-off of {c} {unit}.", { n: note.n, c: fmt(note.cut), unit })}
+        {tr(note.n === 1 ? "Predicted {n} hole at a cut-off of {c} {unit}." : "Predicted {n} holes at a cut-off of {c} {unit}.", { n: note.n, c: fmt(note.cut), unit: shown })}
         {note.beyond > 0 && " " + tr(note.beyond === 1 ? "{n} hole is beyond the drilling: no prediction." : "{n} holes are beyond the drilling: no prediction.", { n: note.beyond })}
         <MoreFold style={{ marginTop: 2, marginBottom: 0 }}>{tr("From {d} composites in {h} holes. Normal-score variogram: {model}, range {r} m, nugget {nug} % of the sill (r² {r2}).", { d: note.model.n, h: note.model.holes, model: note.model.vg.model, r: fmt(note.model.vg.range), nug: Math.round(note.model.vg.nugget * 100), r2: fmt(note.model.fit.rSquared) })}</MoreFold>
       </div>}

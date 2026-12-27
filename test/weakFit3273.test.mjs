@@ -51,13 +51,13 @@ test("wiring: the dialog asks, the Variogram tool sends, semivariances with thei
   assert.match(m, /onClick=\{\(\) => \{ setWeakFitAsk\(null\); setMethod\("idw2"\); setRerun\(\(k\) => k \+ 1\); \}\}/);
   assert.match(m, /onClick=\{\(\) => \{ setWeakFitAsk\(null\); weakFitAccepted\.current = true; setRerun\(\(k\) => k \+ 1\); \}\}/);
   assert.match(m, /useEffect\(\(\) => \{ if \(rerun\) run\(\); \}, \[rerun\]\);/);
-  assert.match(m, /v2: `\$\{fmtSemi\(result\.variogram\.nugget\)\}/);
+  assert.match(m, /v2: `\$\{fmtSemi\(vg\.nugget\)\}/);
   assert.match(m, /tr\("With the trend \\"\{name\}\\", kriging reads distances in its frame/);
   assert.match(m, /tr\("From the Variogram tool: \{how\}\."/);
   const v = src("components/VariogramModal.jsx");
   assert.match(v, /sendVariogramToEstimation\(result\.projectKey, \{ symbol, model: result\.fit\.model, nugget: result\.fit\.nugget, sill: result\.fit\.sill, range: result\.fit\.range, from: how(, drift: result\.drift \|\| "none" \/\* #4964 \*\/)?, heights: result\.heights \|\| null [^}]*\}\);/);
-  assert.match(v, /result\.fit && result\.fit\.range > 0 && result\.transform === "none" && \(/);
-  assert.match(v, /<Stat label=\{tr\("Sill"\)\} value=\{semi\(result\.fit\.sill\)\} \/>/);
+  assert.match(v, /const sendable = !!result && !stale && result\.fit && result\.fit\.range > 0 && result\.transform === "none";/);
+  assert.match(v, /\[tr\("Sill"\), semi\(fit\.sill\), semiUnit\]/);
   // a Downhole-only model sends a range measured along the holes: said when it is sent (found live: 4.7 m on holes 23 m apart)
   assert.match(v, /setSentToEst\(\{ symbol, how, downhole: result\.holeMode === "downhole", range: result\.fit\.range \}\)/);
   assert.match(v, /sentToEst\.downhole \? ` \$\{tr\("Its range \(\{r\} m\) is measured down the holes;/);

@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { provenanceLines } from "../src/lib/meshExport.js";
+import { localStamp } from "../src/lib/localDate.js"; // TASKS.csv #5871 — a header gives a stored time by this computer's clock
 
 const at = "2026-12-23T00:00:00Z", trend = { trend: "T1", dip: 60, dipAzimuth: 135, pitch: 90, ratios: { max: 3, int: 2, min: 1 } };
 const own = { tool: "numeric grade shell", assayStamp: "5:abc", element: "Cu", unit: "%", cutoff: 0.5, method: "idw2", searchRadiusM: 150, searchRadiusWasUnlimited: false, cellSizeM: 10, paddingM: 25, closure: "natural", composited: true, compositeLengthM: 2, minCoverage: 0.5, capValue: null, minHoles: 2, includeQAQC: false, anisotropy: null, shellMode: "tight", domain: null, samplePoints: 400, cellsEstimated: 9000, singleHoleCells: 12, meanGradeInShell: 0.8123, generatedAt: at };
@@ -64,7 +65,7 @@ test("#5448 only the Grade shell of GeoStrix gets its header; every other surfac
 
 test("#5448 the own shell's header is as it was, and does not deny a variogram, a search plane or a later cut it has", () => {
   const s = text(own);
-  for (const want of ["Element: Cu (%) | cutoff: 0.5", "Method: idw2 | search radius: 150 m | cell size: 10 m | padding: 25 m", "Compositing: 2 m, min coverage 50% | high-grade cap: none | min distinct holes: 2 | QC samples: excluded", "Closure mode: natural", "Sample points: 400 | cells estimated: 9000 (12 informed by a single hole)", "Mean interpolated grade inside the shell: 0.812 % (not a resource grade)", `Generated: ${at}`, "No anisotropy, no variogram, no classification, no dilution"]) assert.ok(s.split("\n").some((l) => l.startsWith(want)), `${want}\n${s}`);
+  for (const want of ["Element: Cu (%) | cutoff: 0.5", "Method: idw2 | search radius: 150 m | cell size: 10 m | padding: 25 m", "Compositing: 2 m, min coverage 50% | high-grade cap: none | min distinct holes: 2 | QC samples: excluded", "Closure mode: natural", "Sample points: 400 | cells estimated: 9000 (12 informed by a single hole)", "Mean interpolated grade inside the shell: 0.812 % (not a resource grade)", `Generated: ${localStamp(at)}`, "No anisotropy, no variogram, no classification, no dilution"]) assert.ok(s.split("\n").some((l) => l.startsWith(want)), `${want}\n${s}`);
   const k = text(KINDS["own shell, kriged, planes, cut by a fault"]);
   assert.match(k, /Variogram: \{"nugget":0\.1,"sill":1,"range":120\}/); assert.match(k, /Cut after it was made by: F1/); assert.match(k, /\nNo classification, no dilution/); assert.match(k, /Search planes, one per drilled area: n\/a, \{"dip":60/);
   const edited = text(KINDS["own shell, sculpted"], { manualEdits: { count: 1, edits: [{ kind: "piece", at, action: "removed", piece: 1, piecesBefore: 2, facesBefore: 9, facesAfter: 5 }], volumeAsGeneratedM3: null, volumeNowM3: null } });

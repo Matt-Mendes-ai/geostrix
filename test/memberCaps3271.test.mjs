@@ -37,13 +37,14 @@ test("wiring: the members' top cuts in the dialog, used in the run, recorded, ch
   assert.match(m, /const mNn = mMethod === "nn" \/\* #3164 \*\/ \? null : j >= 0 \? \{ checkColumns: nnEst\.memberCheckColumns\[j\] \} \/\* #3163 \*\/ : await runEstimation\("block", mp, nnOpts, \{ signal: ac\.signal, checkOnly: true \}\);/);
   assert.match(m, /const nnEst = method === "nn" \? est : await runEstimation\("block", estPts, \{ \.\.\.nnOpts, \.\.\.\(sharedValues \? \{ members: \{ values: sharedValues \} \} : \{\}\) \/\* #3163 \*\/ \}, \{/);
   assert.match(m, /aria-label=\{tr\("Top cut of the other elements"\)\}/);
-  assert.match(m, /tr\("check: composites \{c\}, nearest neighbour \{nn\}, estimate \{e\} \{unit\} \(\{d\} against the nearest neighbour\)"/);
+  assert.match(m, /const checkChoice = members\.length > 0 && <Segmented label=\{tr\("Check"\)\}/); // #5779: its three means are the figures, when it is the element looked at
+  assert.match(m, /const away = \[\{ el: p0, d: mainCheck\?\.departPct \}, \.\.\.\(result\.members \|\| \[\]\)\.map\(\(m\) => \(\{ el: m\.element, d: m\.check\?\.departPct \}\)\)\];/); // and a gap of 10 % is said whichever is looked at
   assert.match(m, /tr\("\{el\} capped at \{cap\} \{unit\} before estimating\."/);
   assert.ok(!m.includes("The top cut and a typed variogram apply to {symbol} only"));
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     for (const k of ["Top cut of the other elements", "Top cut for {el}", "its P99: the CV is over 150 %", "typed", "not capped, though the CV is over 150 %", "not capped: the CV is 150 % or under",
       "{el} capped at {cap} {unit} before estimating.", "capped at {cap} {unit} ({k} of {n} samples)", "not capped",
-      "check: composites {c}, nearest neighbour {nn}, estimate {e} {unit} ({d} against the nearest neighbour)", "Coefficient of variation of the assays (standard deviation / mean)", "Element", "CV", "Top cut"]) assert.ok(d[k], `${l}: ${k}`);
+      "{el}: the estimate is {pct} % above its nearest neighbour mean.", "Coefficient of variation of the assays (standard deviation / mean)", "Element", "CV", "Top cut"]) assert.ok(d[k], `${l}: ${k}`);
   }
 });

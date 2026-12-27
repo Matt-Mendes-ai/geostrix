@@ -19,40 +19,42 @@ test("Modelling codes: 1 Codes, 2 Re-code, 3 Number, 4 Body -> Build; the Correl
     "setNumberCodes(", "autoNumber(", "mode: e.target.value", "dip: n == null", "dipDir: n == null", "gap: n == null", "computeSheets()", "setSheetPreview(", "assign: {}, ties: []"]), []);
 });
 
-test("Model settings: 1 Area, 2 Detail, 3 Trend (its label the run messages name); the rest in Fine-tune; the Guide's door opens its step", () => {
+test("Model settings in one column (#5779): which holes, how fine, the trends; the rest in Fine-tune; the Guide's door opens its step", () => {
   const s = read("modules/viewer/panes/SettingsPane.jsx");
-  assert.match(s, /<StepPane id="settings" label=\{tr\("Model settings"\)\}/);
+  assert.match(s, /<StepPane id="settings" label=\{tr\("Model settings"\)\} column/);
   for (const k of ['key: "area"', 'key: "detail"', 'key: "trend"']) assert.ok(s.includes(k), k);
-  assert.match(s, /question: tr\("Structural trends"\)/);
-  assert.deepEqual(missing(s, ["setModelArea(", "setModelDomainId(", "<ModelAreaRange", "clusterNote(", "setUnitField(", "setActiveInterceptSetId(", "setClipToDomainBoundary(", "setClipToTopo(",
-    "setLimitToContacts(", "setContactReachM(", "setOrientTypesSel(", "setModelResolution(", "setSurfaceDetail(", "setRangeMultiplier(", "setThinPicks(", "setThinWindowM(", "setOrientationReachM(",
-    "setSmoothClusters(", "enabled: e.target.checked", "azimuth: v", "dip: v", "major: v", "semiMajor: v", "minor: v", "minSamples:", "<TrendHelper", "<TrendsPanel"]), []);
+  assert.match(s, /hasTrends \? tr\("Trends"\) : tr\("Trend"\)/); // the name the run messages give
+  assert.deepEqual(missing(s, ["setModelArea(", "setModelDomainId(", "<ModelAreaRange", "clusterNote(", "setUnitField(", "setActiveInterceptSetId(", "onChange={setClipToDomainBoundary}", "onChange={setClipToTopo}",
+    "onChange={setLimitToContacts}", "setContactReachM(", "setOrientTypesSel(", "setModelResolution(", "onChange={setSurfaceDetail}", "setRangeMultiplier(", "setThinPicks(", "setThinWindowM(", "setOrientationReachM(",
+    "setSmoothClusters", "enabled: v", 'ell("azimuth"', 'ell("dip"', 'ell("major"', 'ell("semiMajor"', 'ell("minor"', 'ell("minSamples"', "<TrendHelper", "<TrendsPanel"]), []);
   const mp = read("modules/viewer/ModellingPanes.jsx");
   assert.match(mp, /requestStep\("settings", s\.resolution && !s\.area && !s\.holes \? "detail" : "area"\)/);
 });
 
-test("geoML models: 1 Model (rock unit / grade, quality), 2 What, 3 Shape -> Model, 4 Result; the job, an earlier job and the update stay on top", () => {
+test("geoML models, one column (#5779): the model, its codes or element, how it is drawn; the run's limits, size and time over the gold button, this session under it", () => {
   const s = read("components/PredictivePanel.jsx");
-  assert.match(s, /<StepPane id="geoml" label=\{tr\("geoML models"\)\}/);
+  assert.match(s, /<StepPane id="geoml" label=\{tr\("geoML models"\)\} column/);
   for (const k of ['key: "kind"', 'key: "what"', 'key: "shape"']) assert.ok(s.includes(k), k);
-  assert.match(s, /action=\{kind === "rock" \? \{ label: /);
+  assert.match(s, /action=\{kind === "rock" \? \{ icon: <Sparkles size=\{15\} \/>, label: /);
+  const over = s.slice(s.indexOf("</AdvancedFold>", s.indexOf('id="geoml"'))); // not in the closed Fine-tune
+  for (const k of ["unitPlan.focused", "unitPlan.factor > 1", "unitPlan.capped", "gradePlan.factor > 1", "<BlockWarnings plan={unitBlocks} />", "<BlockWarnings plan={gradeBlocks} />", 'data-geoml-job=""', "cancelRun("]) assert.ok(over.includes(k), k);
   assert.ok(s.includes("onClick: runUnit, disabled: !ready || !unit.size || rockEmpty }"));
   assert.ok(s.includes("onClick: runGrade, disabled: !ready || !element || gradeEmpty }"));
   assert.match(s, /result=\{\{ key: runs\.length \? runs\.length : null/);
-  assert.deepEqual(missing(s, ["setKind", "setQuality(", "setUnit(", "setLeaveOut(", "setUnitName(", "setDeep(", "setUseHidden(", "setDenseNear(", "setHeldOut(", "setShapePick(", "setBodyPct(",
-    "blockSizes.setUnit", "setElement(", "setShellsOn(", "setCutoffText(", "setBandsOn(", "blockSizes.setGrade", "cancelRun(", "cancelJob(busyJob)", "addonUninstall()", "Update to {v}…",
+  assert.deepEqual(missing(s, ["setKind", "setQuality(", "setUnit(", "setLeaveOut(", "setUnitName(", "onChange={setDeep}", "onChange={setUseHidden}", "onChange={setDenseNear}", "onChange={setHeldOut}", "setShapePick(", "setBodyPct(",
+    "blockSizes.setUnit", "setElement(", "onChange={setShellsOn}", "setCutoffText(", "onChange={setBandsOn}", "blockSizes.setGrade", "cancelRun(", "cancelJob(busyJob)", "addonUninstall()", "Update to {v}…",
     "<GeomlRunAdvice", "<GeomlMissedIntercepts", 'tr("Not a resource estimate.")']), []);
 });
 
-test("Model from map: 1 Map, 2 Order, 3 Data -> Build (still data-mcp=map-run for the AI app), 4 Result (the fit card)", () => {
+test("Model from map in one column (#5779): map, order, data -> Build (still data-mcp=map-run for the AI app), then the fit card", () => {
   const s = read("components/MapModelPanel.jsx");
-  assert.match(s, /<StepPane id="mapmodel" label=\{tr\("Model from map"\)\}/);
+  assert.match(s, /<StepPane id="mapmodel" label=\{tr\("Model from map"\)\} column fold=/);
   for (const k of ['key: "map"', 'key: "order"', 'key: "data"']) assert.ok(s.includes(k), k);
   assert.match(s, /attrs: \{ "data-mcp": "map-run" \}/);
-  assert.match(s, /result=\{\{ key: fit && !busy \? fit : null, body: fit && !busy \? <MapFitCard/);
-  assert.match(s, /<div ref=\{roleListRef\} \/>/, "the cut offer's 'change the roles' still scrolls to the order");
+  assert.match(s, /result=\{\{ key: fit && !busy \? fit : null, title: tr\("Match to the map"\), body: fit && !busy \? <MapFitCard/);
+  assert.match(s, /<div ref=\{roleListRef\} /, "the cut offer's 'change the roles' still scrolls to the order");
   assert.deepEqual(missing(s, ["setLayerId(", "setField(", "setDescField(", "setClasses(", "setFaultLayerId(", "setFault(f.i, { on:", "setFault(f.i, { dip:", "setFault(f.i, { dipDir:", "<FaultPickOffer",
-    "undoFaults", "<CutOffer", "setCut(null)", "setOrderFrom(", "move(i, -1)", "move(i, 1)", "setRole(u,", "setBreaks(", "setShowWhy(", "setRelation(", "setUseHoles(", "setCodeEdit(", "setFullDetail(",
+    "undoFaults", "<CutOffer", "setCut(null)", "setOrderFrom(", "move(i, d)", "step(-1, first", "step(1, last", "setRole(u,", "setBreaks(", "setShowWhy(", "setRelation(", "setUseHoles(", "setCodeEdit(", "onChange={setFullDetail}",
     "setBodyOff(", "setBodyDepth(", "setBodyShape(", "setSheetDip(", "setSheetDipDir(", "fitToLogs", "setBodyDip(", "setBodyFlare(", "onBuildBodies?.("]), []);
 });
 

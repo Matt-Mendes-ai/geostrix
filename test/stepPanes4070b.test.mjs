@@ -35,17 +35,17 @@ test("Section correlation: the three tools are the steps (Fence, Intervals, Map 
   assert.doesNotMatch(sg, /ge-section-label/, "the step's question names it");
 });
 
-test("Explicit surface: Picks, Lines, Unit and Shape steps; every setting and tool it had is still in the pane (a step or More)", () => {
+test("Explicit surface: one column (#5779): unit, picks with the lines, shape; every setting and tool it had is still in the pane", () => {
   const b = block("explicit");
   assert.match(b, /paneHeader\("Explicit surface", PenTool, "model", true/);
   const x = read("../src/components/ExplicitSurfacePanel.jsx");
-  assert.match(x, /<StepPane id="explicit" label=\{tr\("Explicit surface"\)\}/);
-  for (const k of ['key: "picks"', 'key: "lines"', 'key: "unit"', 'key: "shape"']) assert.ok(x.includes(k), k);
-  assert.match(x, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="explicit">/);
+  assert.match(x, /<StepPane id="explicit" column label=\{tr\("Explicit surface"\)\}/);
+  for (const k of ['key: "unit"', 'key: "picks"', 'key: "shape"', 'tr("Lines (section image, geological map)")']) assert.ok(x.includes(k), k);
+  assert.match(x, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="explicit" changes=\{changed\}/);
   const reach = ["update({ boundedBy", "update({ color", "update({ contact", "update({ cutAtTerrain", "update({ dipGuide", "update({ downholeGuide", "update({ extent", "update({ keepOrder", "update({ layer", "update({ lines",
     "update({ mapContacts", "update({ margin", "update({ picks", "update({ resolution", "update({ shape", "update({ tin",
     "exportInputs(", "faceImage", "isopachMap", "keepShallowest", "keepVersion", "measureThickness", "newSurface", "otherBlock", "rebuildPile", "redo", "seedAbsent", "seedBases", "seedEvents", "seedTops", "splitUnit", "undo",
-    "setDigDrawing(", "setDigImageId(", "setDigPts(", "setEditing(", "setEventKey(", "setImageSnapM(", "setLineTool(", "setMapField(", "setMapLayerId(", "setPairKey(", "setPickFor(", "setSelId(", "setShowPicks(", "setSnap(", "setToolHint(", "setUnitNote(",
+    "setDigDrawing(", "setDigImageId(", "setDigPts(", "setEditing(", "setEventKey(", "setImageSnapM(", "setLineTool(", "setMapField(", "setMapLayerId(", "setPairKey(", "setPickFor(", "setSelId(", "setShowPicks(", "onChange={setSnap}", "setToolHint(", "setUnitNote(",
     "dxfInputRef", "startDigitizing()", "stopDigitizing()", "finishLine()"];
   assert.deepEqual(missing(x, reach), []);
   // the long intro and the build hint moved to Help; the protective framing stays in the Help page's cautions
@@ -55,6 +55,6 @@ test("Explicit surface: Picks, Lines, Unit and Shape steps; every setting and to
 test("the three panes' new strings are in every language", () => {
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(read(`../src/locales/${lang}.json`));
-    for (const k of ["Where does it pass?", "Which lines hold it?", "Which unit and side?", "How is it meshed?", "Which panel?", "Which surface?", "Which evidence?", "Which faults?", "Other fault tools…", "In the ribbon: {tools}."]) assert.ok(d[k], `${lang}: ${k}`);
+    for (const k of ["Which panel?", "Lines (section image, geological map)", "Built from {n} points", "Which evidence?", "Which faults?", "Other fault tools…", "In the ribbon: {tools}."]) assert.ok(d[k], `${lang}: ${k}`);
   }
 });

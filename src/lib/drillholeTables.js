@@ -15,6 +15,7 @@ import { collarAttrPairs, collarAttrNames, collarsWithFirstStation, attFromText 
 import { LAYER_META } from "./layers.js";
 import { qualifierOf } from "./assayFlags.js";
 import { reportedLimit } from "./detectionLimit.js"; // TASKS.csv #5474
+import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
 // the value column under a name the importer maps to that layer on its own (TARGET_SCHEMAS aliases), and a file name
 // its filename hint (NAME_HINTS) sends to the same layer
@@ -140,7 +141,7 @@ export function drillholeTableFiles({ collars = [], survey = [], layers = {}, cu
   }
   if (files.length) {
     const lines = [
-      `GeoStrix drillhole tables${version ? ` | GeoStrix ${version}` : ""} | generated ${new Date().toISOString()}`,
+      `GeoStrix drillhole tables${version ? ` | GeoStrix ${version}` : ""} | generated ${localStamp()}`,
       dataCredit ? `Data credit: ${String(dataCredit).replace(/\s+/g, " ")}` : null, // #3659
       epsg === "unset" ? "Project CRS: not set (local grid, no CRS: the coordinates are the project's own numbers, with no real-world reference)" : epsgNum ? `Project CRS: EPSG:${epsgNum}` : null,
       "Depths, lengths and elevations: metres. x and y: the project CRS's own units.", // #5537
@@ -152,4 +153,3 @@ export function drillholeTableFiles({ collars = [], survey = [], layers = {}, cu
   }
   return files;
 }
-

@@ -12,10 +12,13 @@ import { featureCategoryValue, extractMapContacts } from "../lib/mapLayers.js"; 
 import { mapGroundCount, contactsInArea } from "../lib/mapGroundCount.js"; // TASKS.csv #2959; contactsInArea: #2973
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2724 — the collars and survey the logged intercepts are placed on
 import { useTouchedDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
-import { ChevronUp, ChevronDown } from "./icons.js";
+import { ChevronUp, ChevronDown, Waves } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the pane as steps
-import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { Field } from "./toolParts.jsx";
+import { PanelFigures } from "./tileParts.jsx";
+import { box, Head, muted, Pair, Tick } from "../modules/viewer/panes/paneParts.jsx"; // TASKS.csv #5779
 import { suggestPileOrder, mapRoleFromLog } from "../lib/pileOrder.js"; // mapRoleFromLog: #3369
 import { roleWithCodes } from "../lib/collarSubcrop.js"; // TASKS.csv #3369 — the logs' role of a code (Modelling codes first)
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
@@ -137,12 +140,14 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   const move = (i, d) => { touch(); setOrderByHand(true); setOrder((p) => { const q = p.slice(); const j = i + d; if (j < 0 || j >= q.length) return p; [q[i], q[j]] = [q[j], q[i]]; return q; }); };
   const setRole = (u, r) => {
     setOrderByHand(true);
+    if (r === "intrusion") setFine(true);
     setRoles((p) => ({ ...p, [u]: r }));
     setOrder((p) => (r === "stratigraphic" ? (p.includes(u) ? p : [...p, u]) : p.filter((x) => x !== u)));
   };
   const [relation, setRelation] = useState("onlap");
   const [fullDetail, setFullDetail] = useState(false); // TASKS.csv #3162 follow-up — skip the work budget for one run (#3198)
   const [showWhy, setShowWhy] = useState(false);
+  const [fine, setFine] = useState(false); // #5779 — Fine-tune, open once a unit is given the intrusion role: its bodies are there
   const [fit, setFit] = useState(null); // TASKS.csv #3989 — the last run's fit against this map, and its 'where it differs' overlay
   const [showDiff, setShowDiff] = useState(false);
   useEffect(() => { if (busy) { setFit(null); setShowDiff(false); } }, [busy]); // a new run: the card waits for its own fit
@@ -278,53 +283,46 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   // #1447 — only what is missing: Silvertip's 51 outcrop measurements were loaded and the message still asked for them
   // TASKS.csv #4125 (#4107 sweep) — the message sent the user to another tab with no way there: a dead end
   if (!polys.length) return <>{holesNote}<div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{noMapMsg}</div>{goToModule && <button type="button" data-open-mapping="" className="gs-btn" style={{ marginTop: 6 }} onClick={() => goToModule("surface")}>{tr("Open Geological Mapping")}</button>}</>;
+  const changed = changedOf([["Contacts", relation, "onlap"], ["Description", desc, descGuess], ["Full detail", fullDetail, false]]);
+  // #5779 — what stops or weakens the run, said right above its button
+  const warnings = [
+    !groundAt && <div key="0" role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{noTerrainMsg}</div>,
+    groundCount && (groundCount.pointsOnGround < groundCount.points || groundCount.measurementsOnGround < groundCount.measurements) && ( /* TASKS.csv #2959 */
+        <div key="1" role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 4, lineHeight: 1.4 }}>
+          {tr("Terrain under {a} of {n} contact point(s) and {b} of {m} measurement(s). The rest sit at the map layer's elevation{z}, where the surfaces are cut; a terrain over the whole map (Maps > Terrain) fixes that.", { a: groundCount.pointsOnGround, n: groundCount.points, b: groundCount.measurementsOnGround, m: groundCount.measurements, z: Number.isFinite(Number(layer?.elevation)) ? tr(" (RL {z})", { z: Math.round(Number(layer.elevation)) }) : "" })}
+        </div>
+      ),
+    groundAt && order.length < 2 && !busy && <div key="2" role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 4, lineHeight: 1.4 }}>{fewUnitsMsg}</div>, // TASKS.csv #2086 — Build was disabled with no word
+    holeFit && <div key="3" role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{tr("No outcrop orientation: each top will get one fitted from its logged contacts ({n} in use), a least-squares plane through its contact points.", { n: holePreview.contacts.length.toLocaleString() })}</div>, // #2409
+    noOrient && lithoRows?.length > 0 && <div key="4" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{tr("From drillholes alone: 3D Modelling > Stratigraphic stack or Implicit surface; or tick 'Use the drillholes' logged contacts' above with each code's unit.")}</div>, // #2409
+    noOrient && <div key="5" role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 4, lineHeight: 1.4 }}>{noOrientMsg}</div>, // #1604
+  ];
   return (
     <div onChangeCapture={touch} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
       {holeCount > 0 && !codes.length && holesNote}
-      {/* TASKS.csv #4070 (Matt's layout C) — the pane as steps: 1 Map, 2 Order, 3 Data -> Build, 4 Result (the fit card); the rarer settings and the
-          intrusion bodies in Fine-tune. What it does: the first question's tooltip and Help. */}
-      <StepPane id="mapmodel" label={tr("Model from map")}
+      {/* TASKS.csv #5779 (Matt's yes, 2026-12-26: style A) — one column: the map, the order in a list of its own height, the data, Fine-tune, Build; then the match */}
+      <StepPane id="mapmodel" label={tr("Model from map")} column fold={`${unitField} · ${tr("{n} units", { n: order.length })}`}
         steps={[
-          { key: "map", label: tr("Map"), question: tr("Which map?"), hint: tr("Builds a stratigraphic model from the geological map and outcrop measurements alone: contacts become unit tops, bedding and contact dips become orientations. Check the suggested order below."), body: (<>
-      <div style={row}><span style={{ width: 70, flexShrink: 0 }}>{tr("Map")}</span>
-        <select value={layer?.id || ""} onChange={(e) => setLayerId(e.target.value)} style={sel} aria-label={tr("Geological map")}>{polys.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+          { key: "map", label: tr("Map"), body: (<>
+      <Pair>
+        <Field label={tr("Map")} title={tr("Builds a stratigraphic model from the geological map and outcrop measurements alone: contacts become unit tops, bedding and contact dips become orientations. Check the suggested order below.")}><select value={layer?.id || ""} onChange={(e) => setLayerId(e.target.value)} style={box} aria-label={tr("Geological map")}>{polys.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
+        <Field label={tr("Unit field")}><select value={unitField} onChange={(e) => setField(e.target.value)} style={box} aria-label={tr("Unit field")}>{fieldsOf(layer).map((f) => <option key={f} value={f}>{f}</option>)}</select></Field>
+      </Pair>
       {nearestHole && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 8, lineHeight: 1.4 }}>{tr("This map is the nearest-hole subcrop: its borders lie half-way between holes, so they say nothing of order. Intrusive and cross-cutting codes start out of the pile. Set the order by hand, check it against the logged contacts below, or choose a mapped layer.")}</div>}
-      <div style={row}><span style={{ width: 70, flexShrink: 0 }}>{tr("Unit field")}</span>
-        <select value={unitField} onChange={(e) => setField(e.target.value)} style={sel} aria-label={tr("Unit field")}>{fieldsOf(layer).map((f) => <option key={f} value={f}>{f}</option>)}</select></div>
           </>) },
-          { key: "order", label: tr("Order"), question: tr("Stratigraphic order (youngest at the top)"), body: (<>
-            <div ref={roleListRef} />{/* the cut offer's "change the roles" scrolls here (#3936) */}
+          { key: "order", label: tr("Order"), body: (<div ref={roleListRef} /* the cut offer's "change the roles" scrolls here (#3936) */ style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {plan && <CutOffer plan={plan} onTake={() => takeCut(false)} onChange={() => takeCut(true)} />}
       {cut && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "6px 0 4px", lineHeight: 1.4 }}>{tr("Cut down for GemPy: {m} merged, {o} left out (listed under the order). Their roles can be changed there.", { m: Object.keys(cut.merge).length, o: cut.out.length })}{" "}<button type="button" onClick={() => { setCut(null); setOrderByHand(false); }} className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 4px" }}>{tr("Undo the cut")}</button></div>}
-      {ageSug?.use && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{byAge ? tr("By the map's ages ({n} of {m} units).", { n: ageSug.dated, m: ageSug.total }) : tr("By bedding younging.")}{" "}<button type="button" onClick={() => { setOrderFrom(byAge ? "bedding" : "age"); setOrderByHand(false); }} className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 4px" }}>{byAge ? tr("Use the bedding order") : tr("Use the map's ages")}</button></div> /* #4001 */}
-      {!groundAt && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 4 }}>{noTerrainMsg}</div>}
-      {order.map((u, i) => (
-        <React.Fragment key={u}>
-        <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "3px 6px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 5, marginBottom: 3, fontSize: "var(--font-size-xs)" }}>
-          <button data-btn-own="" onClick={() => move(i, -1)} disabled={!i} aria-label={tr("Move up")} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, opacity: i ? 1 : 0.3 }}><ChevronUp size={13} /></button>
-          <button data-btn-own="" onClick={() => move(i, 1)} disabled={i === order.length - 1} aria-label={tr("Move down")} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, opacity: i < order.length - 1 ? 1 : 0.3 }}><ChevronDown size={13} /></button>
-          <span style={{ fontWeight: 600 }}>{plainLith(u)}</span>
-          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--color-text-muted)" }} title={plainLith(unitInfo.get(u)?.description || "")}>{plainLith(unitInfo.get(u)?.description || "")} · {why(u)}</span>
-          <select value={roles[u] || "stratigraphic"} onChange={(e) => setRole(u, e.target.value)} style={{ ...smallSel, width: 96 }} aria-label={tr("Role of {u}", { u })}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select>
-        </div>
-        {i < order.length - 1 && (
-          <button data-btn-own="" type="button" aria-pressed={breaks.includes(u)} onClick={() => setBreaks((p) => (p.includes(u) ? p.filter((x) => x !== u) : [...p, u]))}
-            title={tr("Units above and below an unconformity are fitted as separate conformable packages. The top of the unit below it follows the upper package.")}
-            style={{ display: "block", width: "100%", background: "none", border: "none", borderTop: breaks.includes(u) ? "2px dashed var(--color-accent)" : "none", padding: "0 0 2px", marginBottom: 3, cursor: "pointer", textAlign: "center", fontSize: "var(--font-size-xs)", color: breaks.includes(u) ? "var(--color-accent-dark)" : "var(--color-text-muted)" }}>
-            {breaks.includes(u) ? tr("Unconformity here (click to remove)") : tr("Mark an unconformity here")}
-          </button>
-        )}
-        </React.Fragment>
-      ))}
-      {leftOut.length > 0 && (
-        <div style={{ fontSize: "var(--font-size-xs)", marginTop: 4, marginBottom: 6 }}>
-          {tr("Left out of the stack:")}{" "}
-          {leftOut.map((u) => (
-            <span key={u} style={{ marginRight: 6, whiteSpace: "nowrap" }}>{plainLith(u)} <select value={roles[u]} onChange={(e) => setRole(u, e.target.value)} style={{ ...smallSel, width: 90 }} aria-label={tr("Role of {u}", { u })}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select></span>
-          ))}
-        </div>
-      )}
-      <div role="button" tabIndex={0} onClick={() => setShowWhy((v) => !v)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setShowWhy((v) => !v); }} style={{ cursor: "pointer", fontSize: "var(--font-size-xs)", marginBottom: 4 }}>{showWhy ? "▾" : "▸"} {tr("Why this order (contact by contact)")}</div>
+      <Head end={<span style={{ ...muted, fontWeight: 400, marginInlineStart: "auto" }}>{tr("youngest at the top")}</span>}>{tr("Order")} <span style={{ fontWeight: 400 }}>{order.length}</span></Head>
+      <div data-map-order="" style={{ border: "1px solid var(--color-border)", borderRadius: 8, maxHeight: 236, overflowY: "auto" }}>
+        {order.map((u, i) => <OrderUnit key={u} name={plainLith(u)} about={plainLith(unitInfo.get(u)?.description || "")} why={byAge && ages?.[u] ? ages[u].text : why(u)} role={roles[u] || "stratigraphic"} onRole={(r) => setRole(u, r)} first={!i} last={i === order.length - 1} onMove={(d) => move(i, d)}
+          split={breaks.includes(u)} onSplit={() => setBreaks((p) => (p.includes(u) ? p.filter((x) => x !== u) : [...p, u]))} />)}
+        {leftOut.map((u) => <OrderUnit key={u} out name={plainLith(u)} about={plainLith(unitInfo.get(u)?.description || "")} role={roles[u]} onRole={(r) => setRole(u, r)} />)}
+      </div>
+      <div style={{ ...muted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 6px" }}>
+        {ageSug?.use && <><span>{!byAge ? tr("By bedding") : ageSug.dated < ageSug.total ? tr("By map ages ({n} of {m})", { n: ageSug.dated, m: ageSug.total }) : tr("By map ages")}</span><button type="button" data-btn-own="" className="sp-link" onClick={() => { setOrderFrom(byAge ? "bedding" : "age"); setOrderByHand(false); }}>{byAge ? tr("Use bedding") : tr("Use map ages")}</button></> /* #4001 */}
+        <button type="button" data-btn-own="" className="sp-link" aria-expanded={showWhy} title={tr("Why this order (contact by contact)")} style={{ marginInlineStart: "auto" }} onClick={() => setShowWhy((v) => !v)}>{tr("Why?")}</button>
+      </div>
       {showWhy && byAge && <div style={{ fontSize: "var(--font-size-xs)", marginBottom: 2 }}>{tr("The order follows the map's ages; units of one age, or with none, keep their bedding order. The contacts below are the bedding evidence.")}</div> /* #4001 */}
       {showWhy && nearestHole && <div style={{ fontSize: "var(--font-size-xs)", marginBottom: 2 }}>{tr("{n} border(s) between nearest-hole outlines: not contacts, not used.", { n: (suggestion?.pairs || []).filter((p) => p.nearestHole).length })}</div>}
       {showWhy && (suggestion?.pairs || []).filter((p) => p.weight || p.faulted).sort((a, b) => (b.weight || 0) - (a.weight || 0)).map((p) => (
@@ -333,37 +331,32 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
             : tr("{y} over {o}: {pct}% agreement ({beds} bedding, {planes} contact dips)", { y: p.younger, o: p.older, pct: Math.round(100 * p.agreement), beds: p.measurements, planes: p.trace?.planes || 0 })}
         </div>
       ))}
-      {hasBreaks ? <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.45 }}>{tr("Packages: units between unconformities share one field and stay parallel; each package truncates the ones below. Units missing inside a package cannot pinch out. Surfaces flatten beyond their contacts: compare the predicted map with yours.")}</div> : <div style={row}><span style={{ width: 70, flexShrink: 0 }}>{tr("Contacts")}</span>
-        <select value={relation} onChange={(e) => setRelation(e.target.value)} style={sel} aria-label={tr("Contact relation")}>
-          <option value="onlap">{tr("Conformable (one shared field: units cannot pinch out)")}</option><option value="erode">{tr("Erosional (each unit truncates those below)")}</option>
-        </select></div>}
-          </>) },
-          { key: "data", label: tr("Data"), question: tr("What else goes in?"), body: (<>
-      <div style={{ marginBottom: 6 }}>
-        <div style={{ marginBottom: 3 }}>{tr("Orientations from")}</div>
-        {classCounts.length ? classCounts.map(([c, n]) => (
-          <label key={c} style={{ marginRight: 8, cursor: "pointer", whiteSpace: "nowrap" }}><input type="checkbox" checked={classes.includes(c)} onChange={(e) => setClasses((p) => (e.target.checked ? [...p, c] : p.filter((x) => x !== c)))} /> {c} ({n})</label>
-        )) : <span style={{ fontSize: "var(--font-size-xs)", color: noOrient ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{orientCount ? tr("no outcrop measurements imported — the contacts' own dips are used: {n} fitted from the map traces on this terrain", { n: orientCount.planes }) : tr("no outcrop measurements imported — the contacts' own dips are used")}</span>}{/* #1604 */}
+          </div>) },
+          { key: "data", label: tr("Data"), body: (<>
+      <div style={{ ...muted, color: "var(--color-text-secondary)" }} role="group" aria-label={tr("Orientations from")}>{tr("Dips from")}
+        {classCounts.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 3 }}>{classCounts.map(([c, n]) => { const on = classes.includes(c); return (
+          <button key={c} type="button" className="gs-btn gs-btn--sm" aria-pressed={on} onClick={() => { touch(); setClasses((p) => (on ? p.filter((x) => x !== c) : [...p, c])); }} style={on ? { background: "var(--color-bg)", color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : undefined}>{c} {n}</button>); })}</div>
+          : <div style={{ color: noOrient ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{orientCount ? tr("no outcrop measurements imported — the contacts' own dips are used: {n} fitted from the map traces on this terrain", { n: orientCount.planes }) : tr("no outcrop measurements imported — the contacts' own dips are used")}</div>}{/* #1604 */}
       </div>
-      <div style={row}><span style={{ width: 70, flexShrink: 0 }}>{tr("Faults")}</span>
-        <select value={faultLayer?.id || ""} onChange={(e) => setFaultLayerId(e.target.value)} style={sel} aria-label={tr("Fault lines")}><option value="">{tr("(none)")}</option>{lines.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+      <Field label={tr("Faults")}><select value={faultLayer?.id || ""} onChange={(e) => setFaultLayerId(e.target.value)} style={box} aria-label={tr("Fault lines")}><option value="">{tr("(none)")}</option>{lines.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
+      {faults.length > 0 && <div data-map-faults="" style={{ maxHeight: 180, overflowY: "auto" }}>
       {faults.map((f) => (
-        <div key={f.i} style={{ ...row, fontSize: "var(--font-size-xs)" }}>
+        <div key={f.i} style={{ ...row, flexWrap: "wrap", gap: "2px 6px", fontSize: "var(--font-size-xs)" }}>{/* #5779: its name on a line of its own */}
           <input type="checkbox" checked={f.on} onChange={(e) => setFault(f.i, { on: e.target.checked })} aria-label={f.name} />
-          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${f.name}\n${f.measured ? tr("dip and side from the nearest measured fault") : tr("no measured fault nearby: set the dip")}${faultWhy[f.i] ? `\n${faultWhy[f.i]}` : ""}`}>{tr(FAULT_TYPE_LABEL[f.type])} · {fmtLen(f.lengthM)}{faultWhy[f.i] ? <span style={{ color: "var(--color-text-muted)" }}> · {faultWhy[f.i]}</span> : null}</span>{/* #3985 — type and length; the pick's reason */}
-          {f.dipIsDefault && <span style={{ color: "var(--color-text-muted)" }} title={tr("From the line type: set the dip if you know it")}>{tr("default")}</span>}
+          <span style={{ flex: "1 1 calc(100% - 28px)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${f.name}\n${f.measured ? tr("dip and side from the nearest measured fault") : tr("no measured fault nearby: set the dip")}${faultWhy[f.i] ? `\n${faultWhy[f.i]}` : ""}`}>{tr(FAULT_TYPE_LABEL[f.type])} · {fmtLen(f.lengthM)}{faultWhy[f.i] ? <span style={{ color: "var(--color-text-muted)" }}> · {faultWhy[f.i]}</span> : null}</span>{/* #3985 — type and length; the pick's reason */}
+          <span style={{ width: 13 }} />{f.dipIsDefault && <span style={{ color: "var(--color-text-muted)" }} title={tr("From the line type: set the dip if you know it")}>{tr("default")}</span>}
           <NumberInput min={1} max={90} value={f.dip} onChange={(v) => setFault(f.i, { dip: v })} style={{ ...smallSel, width: 46 }} aria-label={tr("Dip")} />°
-          <select value={Math.round(f.dipDir)} onChange={(e) => setFault(f.i, { dipDir: Number(e.target.value) })} style={{ ...smallSel, width: 62 }} aria-label={tr("Dips towards")}>
+          <select value={Math.round(f.dipDir)} onChange={(e) => setFault(f.i, { dipDir: Number(e.target.value) })} style={{ ...smallSel, width: 76 }} aria-label={tr("Dips towards")}>
             {f.perp.map((a) => <option key={a} value={Math.round(a)}>{tr("to {a}°", { a: Math.round(a) })}</option>)}
           </select>
         </div>
       ))}
+      </div>}
       {faultPlan && <FaultPickOffer plan={faultPlan} names={Object.fromEntries(faults.map((f) => [f.i, `${tr(FAULT_TYPE_LABEL[f.type])} · ${fmtLen(f.lengthM)}`]))} reason={reasonOf} onTake={takeFaults} /> /* TASKS.csv #3985 */}
       {faultPick && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "6px 0 4px", lineHeight: 1.4 }}>{tr("Picked {k} of {n} faults for GemPy; the rest are unticked.", { k: faultPick.keep, n: faultPick.before })} <button type="button" onClick={undoFaults} className="gs-btn gs-btn--quiet gs-btn--sm">{tr("Undo")}</button></div>}
       {holeCount > 0 && codes.length > 0 && ( /* TASKS.csv #1718 */
-        <div style={{ margin: "8px 0", padding: 6, border: "1px solid var(--color-border)", borderRadius: 6 }} aria-label={tr("Drillhole contacts")}>
-          <label style={{ ...row, cursor: "pointer", color: "var(--color-text)" }}><input type="checkbox" checked={useHoles} onChange={(e) => setUseHoles(e.target.checked)} />{loggedHoles < holeCount ? tr("Use the drillholes' logged contacts ({n} of the {m} holes have a lithology log)", { n: loggedHoles, m: holeCount }) : tr("Use the drillholes' logged contacts ({n} holes)", { n: loggedHoles })}</label>
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("Give each logged code its map unit: where a hole passes from one unit of the order to another, that depth is a contact, like those on the map.")}</div>
+        <div aria-label={tr("Drillhole contacts")}><Head>{tr("Holes")}</Head>
+          <label title={tr("Give each logged code its map unit: where a hole passes from one unit of the order to another, that depth is a contact, like those on the map.")} style={{ ...row, cursor: "pointer", color: "var(--color-text)", margin: "4px 0 6px" }}><input type="checkbox" checked={useHoles} onChange={(e) => setUseHoles(e.target.checked)} />{loggedHoles < holeCount ? tr("Use the drillholes' logged contacts ({n} of the {m} holes have a lithology log)", { n: loggedHoles, m: holeCount }) : tr("Use the drillholes' logged contacts ({n} holes)", { n: loggedHoles })}</label>
           {useHoles && (
             <div style={{ maxHeight: 170, overflowY: "auto", marginBottom: 6 }}>
               {codes.map(({ code, n }) => (
@@ -389,29 +382,21 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
           </div>}
         </div>
       )}
-      {groundCount && (groundCount.pointsOnGround < groundCount.points || groundCount.measurementsOnGround < groundCount.measurements) && ( /* TASKS.csv #2959 */
-        <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 4, lineHeight: 1.4 }}>
-          {tr("Terrain under {a} of {n} contact point(s) and {b} of {m} measurement(s). The rest sit at the map layer's elevation{z}, where the surfaces are cut; a terrain over the whole map (Maps > Terrain) fixes that.", { a: groundCount.pointsOnGround, n: groundCount.points, b: groundCount.measurementsOnGround, m: groundCount.measurements, z: Number.isFinite(Number(layer?.elevation)) ? tr(" (RL {z})", { z: Math.round(Number(layer.elevation)) }) : "" })}
-        </div>
-      )}
-      {groundAt && order.length < 2 && !busy && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 4, lineHeight: 1.4 }}>{fewUnitsMsg}</div>}{/* TASKS.csv #2086 — Build was disabled with no word */}
-      {holeFit && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{tr("No outcrop orientation: each top will get one fitted from its logged contacts ({n} in use), a least-squares plane through its contact points.", { n: holePreview.contacts.length.toLocaleString() })}</div>}{/* #2409 */}
-      {noOrient && lithoRows?.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{tr("From drillholes alone: 3D Modelling > Stratigraphic stack or Implicit surface; or tick 'Use the drillholes' logged contacts' above with each code's unit.")}</div>}{/* #2409 */}
-      {noOrient && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 4, lineHeight: 1.4 }}>{noOrientMsg}</div>}{/* #1604 */}
           </>) },
         ]}
         needsMetres action={{ label: busy ? tr("Running…") : tr("Build the model (GemPy)"), onClick: () => built() || onRun({ layer: effLayer /* #3936: merged units, if the cut was taken */, field: unitField, order, breaks: runBreaks /* #4001 */, facies: runFacies, bedding, planes, faults: runFaults /* #3985 — merged pieces as one trace */, relation, leftOut, onFit: setFit /* #3989 */, holeCodes: useHoles && holeCount > 0 ? codeUnit : null, fullDetail }), disabled: busy || !groundAt || order.length < 2 || noOrient,
           attrs: { "data-mcp": "map-run" } /* #4053 — the AI app's model_from_map presses it (useMcpMapModel asks for this step first) */ }}
-        result={{ key: fit && !busy ? fit : null, body: fit && !busy ? <MapFitCard fit={fit} shown={showDiff} onShow={(on) => { setShowDiff(on); fit.show(on); }} /> : null }}
-        fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="mapmodel">
-      <div style={row}><span style={{ width: 70, flexShrink: 0 }}>{tr("Description")}</span>
-        <select value={desc} onChange={(e) => setDescField(e.target.value)} style={sel} aria-label={tr("Description field")}><option value="">{tr("(none)")}</option>{fieldsOf(layer).filter((f) => f !== unitField).map((f) => <option key={f} value={f}>{f}</option>)}</select></div>
-      <label style={{ ...row, cursor: "pointer", fontSize: "var(--font-size-xs)", lineHeight: 1.4, alignItems: "flex-start" }} title={tr("A large map is thinned to keep the run to a few minutes. Ticked, every contact point and orientation goes to GemPy: it can take many times longer, the 15-minute stop is off, and Cancel on the status bar stops it.")}>
-        <input type="checkbox" checked={fullDetail} onChange={(e) => setFullDetail(e.target.checked)} style={{ marginTop: 2 }} />{tr("Full detail: send all the sampled contacts (can take much longer)")}
-      </label>{/* TASKS.csv #3162 follow-up */}
+        result={{ key: fit && !busy ? fit : null, title: tr("Match to the map"), body: fit && !busy ? <MapFitCard fit={fit} shown={showDiff} onShow={(on) => { setShowDiff(on); fit.show(on); }} /> : null }}
+        fineTune={<><AdvancedFold summary={tr("Fine-tune…")} changes={changed} note={changed.length ? "" : tr("contacts, detail, intrusions")} style={{ marginBottom: 0 }} data-fine-tune="mapmodel" open={fine} onToggle={(e) => { if (e.target === e.currentTarget) setFine(e.currentTarget.open); }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+      {hasBreaks ? <div style={muted}>{tr("Packages: units between unconformities share one field and stay parallel; each package truncates the ones below. Units missing inside a package cannot pinch out. Surfaces flatten beyond their contacts: compare the predicted map with yours.")}</div>
+        : <Field label={tr("Contacts")}><select value={relation} onChange={(e) => setRelation(e.target.value)} style={box} aria-label={tr("Contact relation")}>
+          <option value="onlap">{tr("Conformable (one shared field: units cannot pinch out)")}</option><option value="erode">{tr("Erosional (each unit truncates those below)")}</option>
+        </select></Field>}
+      <Field label={tr("Description")}><select value={desc} onChange={(e) => setDescField(e.target.value)} style={box} aria-label={tr("Description field")}><option value="">{tr("(none)")}</option>{fieldsOf(layer).filter((f) => f !== unitField).map((f) => <option key={f} value={f}>{f}</option>)}</select></Field>
+      <Tick checked={fullDetail} onChange={setFullDetail} title={tr("A large map is thinned to keep the run to a few minutes. Ticked, every contact point and orientation goes to GemPy: it can take many times longer, the 15-minute stop is off, and Cancel on the status bar stops it.")}>{tr("Full detail: send all the sampled contacts (can take much longer)")}</Tick>{/* TASKS.csv #3162 follow-up */}
       {/* TASKS.csv #821 — intrusions as bodies */}
-      <div style={{ borderTop: "1px solid var(--color-border)", paddingTop: 6, marginTop: 6 }}>
-        <div style={{ fontWeight: 600, marginBottom: 4 }}>{tr("Intrusions as bodies")}</div>
+      <div><Head>{tr("Intrusions as bodies")}</Head>
         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginBottom: 6 }}>
           {tr("Each polygon of an intrusion-role unit becomes a closed body: the ground on top, walls down to a flat base. A construction from the map and the settings below, not a fitted model.")}
         </div>
@@ -461,7 +446,8 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
           </div>}
         </>)}
       </div>
-        </MoreFold>} />
+      </div>
+        </AdvancedFold>{warnings.some(Boolean) && <div data-map-warnings="" style={{ display: "flex", flexDirection: "column", gap: 4 }}>{warnings}</div>}</>} />
     </div>
   );
 }
@@ -474,17 +460,30 @@ const fmtLen = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round
 // says what the model has there instead), and the 'where it differs' overlay on the terrain, hidden until ticked
 const pctOf = (v) => (v == null ? "–" : `${Math.round(100 * v)} %`);
 function MapFitCard({ fit, shown, onShow }) {
-  const line = { fontSize: "var(--font-size-xs)", lineHeight: 1.45, color: "var(--color-text)" };
-  const units = fit.units.slice(0, 8);
+  const units = fit.units.slice(0, 8).sort((p, q) => (q.pct ?? -1) - (p.pct ?? -1)), elsewhere = (u) => (u.pct != null && u.pct < 0.5 && u.modelledAs ? tr("elsewhere mostly {unit}", { unit: u.modelledAs }) : null);
   return (
-    <div role="status" style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", margin: "6px 0" }}>
-      <div style={{ ...line, fontWeight: 600 }}>{fit.overall == null ? tr("The model has none of the mapped units here, so its fit to the map cannot be scored.") : tr("Matches the map on {pct} of the mapped ground", { pct: pctOf(fit.overall) })}</div>
-      {units.map((u) => <div key={u.unit} style={line}>{u.unit}: {pctOf(u.pct)}{u.pct != null && u.pct < 0.5 && u.modelledAs ? <span style={{ color: "var(--color-text-muted)" }}> {tr("(mostly {unit})", { unit: u.modelledAs })}</span> : null}</div>)}
-      {fit.unscored.length > 0 && <div style={{ ...line, color: "var(--color-text-muted)" }}>{tr("Not scored, not in the model: {list}", { list: fit.unscored.slice(0, 6).join(", ") + (fit.unscored.length > 6 ? "…" : "") })}</div>}
-      {fit.overlapNodes > 0 && <div style={{ ...line, color: "var(--color-text-muted)" }}>{overlapNote(fit.overlapNodes)}</div>}
-      {fit.differ > 0 && <label style={{ ...line, display: "flex", gap: 6, alignItems: "center", marginTop: 4, cursor: "pointer" }}>
-        <input type="checkbox" checked={shown} onChange={(e) => onShow(e.target.checked)} />{tr("Show where it differs (red, on the terrain)")}
-      </label>}
+    <div role="status" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+      {fit.overall == null && <div style={muted}>{tr("The model has none of the mapped units here, so its fit to the map cannot be scored.")}</div>}
+      <PanelFigures tiles={[fit.overall != null && [tr("Mapped ground"), pctOf(fit.overall)], ...units.map((u) => [u.unit, pctOf(u.pct), elsewhere(u), u.pct != null && u.pct < 0.5 ? "some" : null, null, u.pct ?? 0])]} />
+      {fit.unscored.length > 0 && <div style={muted}>{tr("Not scored, not in the model: {list}", { list: fit.unscored.slice(0, 6).join(", ") + (fit.unscored.length > 6 ? "…" : "") })}</div>}
+      {fit.overlapNodes > 0 && <div style={muted}>{overlapNote(fit.overlapNodes)}</div>}
+      {fit.differ > 0 && <Tick checked={shown} onChange={onShow} title={tr("Show where it differs (red, on the terrain)")}>{tr("Show where it differs")}</Tick>}
+    </div>
+  );
+}
+// TASKS.csv #5779 — a unit of the order: its name with its age or evidence, then up, down, role and the unconformity below it; `out`: one left out of the pile
+function OrderUnit({ name, about, why, role, onRole, first, last, onMove, split = false, onSplit, out = false }) {
+  const step = (dir, off, label, Icon) => <button type="button" data-btn-own="" onClick={() => onMove(dir)} disabled={off} aria-label={label} style={{ display: "flex", background: "none", border: "none", padding: 0, cursor: off ? "default" : "pointer", opacity: off ? 0.3 : 1 }}><Icon size={14} /></button>;
+  const cut = split && !last && !out;
+  return (
+    <div data-order-unit={out ? "out" : ""} style={{ padding: "5px 8px", background: out ? "var(--color-bg-subtle)" : undefined, borderBottom: cut ? "2px dashed var(--color-accent)" : "1px solid var(--color-border-light)", lineHeight: 1.35, overflowWrap: "anywhere" }}>
+      <div title={about || undefined} style={{ color: out ? "var(--color-text-muted)" : "var(--color-text)" }}><span style={{ fontWeight: 600 }}>{name}</span>{why && <span style={muted}> {why}</span>}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}>
+        {!out && step(-1, first, tr("Move up"), ChevronUp)}{!out && step(1, last, tr("Move down"), ChevronDown)}
+        <select value={role} onChange={(e) => onRole(e.target.value)} style={{ ...box, flex: 1, minHeight: 26, padding: "2px 6px", fontSize: "var(--font-size-sm)" }} aria-label={tr("Role of {u}", { u: name })}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select>
+        {!out && !last && <button type="button" data-btn-own="" aria-pressed={split} onClick={onSplit} aria-label={`${tr("Unconformity below this unit")}: ${name}`} title={`${tr("Unconformity below this unit")}. ${tr("Units above and below an unconformity are fitted as separate conformable packages. The top of the unit below it follows the upper package.")}`}
+          style={{ display: "flex", background: "none", border: "none", padding: 2, cursor: "pointer", color: split ? "var(--color-accent-dark)" : "var(--color-text-faint)" }}><Waves size={15} /></button>}
+      </div>
     </div>
   );
 }

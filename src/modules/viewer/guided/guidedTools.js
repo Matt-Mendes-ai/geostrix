@@ -450,10 +450,10 @@ export const GRADE = {
       // TASKS.csv #4204 (Kendal review) — an open sheet of 2 faces was given '360,000 m³ above the cut-off': a volume only for a closed shell, else what was built
       const geo = api?.meshOf?.(s.id)?.geometry, mv = geo ? computeMeshVolume(geo) : null, vol = mv ? (mv.watertight ? mv.volumeM3 : 0) : Number(s.params?.volumeM3);
       if (mv && !mv.watertight) out.push(tr("{name} is an open surface of {f} faces, not a closed shell: no volume.", { name: s.name, f: fmtNum(mv.triangleCount) }));
-      else if (volumeWithheld(s)) out.push(tr("Closed at the search radius: no volume.")); // #4257 — the volume would be mostly the search radius's
+      else if (volumeWithheld(s)) out.push(tr("Closed at its limit: no volume.")); // #4257 — the volume would be mostly the search radius's
       else if (shellMisses(s)) out.push(tr("Holds {n} of {m} composites: no volume.", { n: fmtNum(s.params.compositesInShell.inside), m: fmtNum(s.params.compositesInShell.above) })); // #5521
       else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fig(fmtNum(Number(vol.toPrecision(3)))) }));
-      if (s.closure === "artificial" && !volumeWithheld(s) && !shellMisses(s)) out.push(tr("Partly closed at the search radius: the volume depends on it."));
+      if (s.closure === "artificial" && !volumeWithheld(s) && !shellMisses(s)) out.push(tr("Partly closed at its search or reach limit: volume depends on it."));
       if (!s.params?.anisotropy) { // #5530
         const pl = [...new Set((s.params?.searchPlanes || []).filter(Boolean).sort((a, b) => b.composites - a.composites).map((p) => tr("{dip}° towards {dir}°", { dip: Math.round(p.dip), dir: String(Math.round(p.dipAzimuth) % 360).padStart(3, "0") })))];
         out.push(pl.length ? tr("Searched along the plane of the grades: {list}.", { list: pl.slice(0, 3).join("; ") }) : tr("No trend is set: the shell grows evenly in every direction."));

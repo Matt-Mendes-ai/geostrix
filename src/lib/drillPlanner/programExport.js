@@ -3,10 +3,12 @@
 import { toExportCsv } from "../tabular.js";
 import { stampLines, withStamp } from "../provenance.js";
 import { fmt } from "./predictionInputs.js";
+import { gradeUnitLabel } from "../geochemColumns.js"; // TASKS.csv #5860
 import { figuresOff } from "../metreUnits.js"; // TASKS.csv #5362
 
 // rows: [{ h (selectProgram's hole), pred (its 200-run prediction) }]; names: the suggested hole names; why(h) and padName(id): English
-export function programCsvText({ rows, names, above, money, cur, unit, type, why, padName, rule, ruleName, kappa, source, model, rules, step, target, version, epsg }) {
+export function programCsvText({ rows, names, above, money, cur, unit: stored, type, why, padName, rule, ruleName, kappa, source, model, rules, step, target, version, epsg }) {
+  const unit = stored ? gradeUnitLabel(source.element, stored) : stored; // TASKS.csv #5860 — gold and silver in ppm are named g/t, as on screen: the same numbers
   const p4 = (x) => (x == null || !Number.isFinite(x) ? "" : +x.toPrecision(4));
   const csv = toExportCsv(rows.map(({ h, pred }, i) => {
     const ok = pred && !pred.beyond;

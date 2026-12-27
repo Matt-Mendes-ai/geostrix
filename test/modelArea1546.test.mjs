@@ -32,14 +32,14 @@ test("the half-cell rule", () => {
   assert.equal(missOverHalfCell(null), false);
 });
 
-test("the viewer feeds the modelling tools the checked holes when Model area says so; the pane offers it; the fit notice advises", () => {
+test("the viewer feeds the modelling tools the checked holes when Holes (the model area) says so; the pane offers it; the fit notice advises", () => {
   const v = viewerWithSidebar();
   assert.match(v, /const modelLayers = useMemo\(\(\) => \(modelArea === "checked" \? restrictLayersToHoles\(unitLayersP, visibleHoles\) : unitLayersP\), \[unitLayersP, modelArea, visibleHoles\]\);/); // unitLayersP: #3266
   assert.match(v, /    layers: modelLayersM, \/\/ TASKS\.csv #1546/);
   assert.match(v, /modelDomainId, modelArea, setModelArea, \/\* #1546 \*\/ modelResolution,/);
   const p = modellingPanesSource();
-  assert.match(p, /aria-label=\{tr\("Model area"\)\}/);
-  assert.match(p, /Holes checked in the Holes list \(\{n\} of \{m\}\)/);
+  assert.match(p, /<select aria-label=\{tr\("Holes"\)\} value=\{modelArea \|\| "all"\} onChange=\{\(e\) => setModelArea\(e\.target\.value\)\}/);
+  assert.match(p, /Checked holes \(\{n\} of \{m\}\)/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(r, /v: missOverHalfCell\(fit\) \? tr\(" The typical miss is over half a cell: model a smaller area first \(Model settings › Model area, one prospect's holes\)\."\) : ""/);
+  assert.match(r, /v: missOverHalfCell\(fit\) \? tr\(" The typical miss is over half a cell: model a smaller area first \(Model settings › Holes\)\."\) : ""/);
 });

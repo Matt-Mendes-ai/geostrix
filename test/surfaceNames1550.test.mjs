@@ -27,6 +27,6 @@ test("the list, the relationship check, Surface query, Solid blocks and the trim
   assert.match((src("../src/modules/viewer/useSurfaceChecks.js") + src("../src/modules/viewer/surfaceChecksRun.js")), /\}, \[implicitSurfaces, surfaceLabels\]\);/);
   assert.match(v, /return \{ id: s\.id, name: surfaceLabels\.get\(s\.id\) \?\? s\.name, positions:/);
   assert.match(v, /askPrompt\("Rename surface:", s\.name, \(n\) => \{ if \(n\?\.trim\(\)\) setImplicitSurfaces\(\(p\) => p\.map\(\(x\) => \(x\.id === s\.id \? \{ \.\.\.x, name: n\.trim\(\) \} : x\)\)\);/);
-  assert.match(src("../src/components/SurfaceSolidsPanel.jsx"), />\{runLabels\.get\(it\.id\) \?\? it\.name\}/);
+  assert.match(src("../src/components/SurfaceSolidsPanel.jsx"), /\$\{runLabels\.get\(it\.id\) \?\? it\.name\}/);
   assert.match(src("../src/components/ExplicitSurfacePanel.jsx"), /surfaceNames\.get\(x\.id\) \?\? x\.name/);
 });

@@ -20,11 +20,12 @@ import {
 import { trendFromDirections, describeTrend, directionSpreadDeg, TREND_MIN_SPREAD_DEG } from "../lib/trend.js"; // TASKS.csv #3385; spread: #3787 / #3825
 import { holeSpacingSummary } from "../lib/holeSpacing.js"; // TASKS.csv #2221
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
-import MoreFold from "./MoreFold.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
 import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287 — a failed run: what failed, how to go on, the raw words behind More
-import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
+import { Field, Figures, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
+import { Cautions, StaleLine, Stat, TuneGroup, TuneGroups, choiceBox as inp, choiceRow, stats, wide } from "./windowParts.jsx";
+import UnsampledColumn from "../modules/viewer/panes/UnsampledColumn.jsx"; // TASKS.csv #5779 — the choice as the Grade shell pane draws it
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { cleanTrend, trendBasis } from "../lib/trend.js"; // TASKS.csv #2424 — the block-estimation trend's plane
 import { flattenOnSurface } from "../lib/flattenOnSurface.js"; // TASKS.csv #2710 — pairs below a modelled contact
@@ -36,7 +37,7 @@ import { fontSizes } from "../lib/theme.js"; // TASKS.csv #385 — SVG font-size
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { noCollarsNotice } from "../lib/noCollars.js"; // TASKS.csv #1841
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // TASKS.csv #1571; foldDomainRows: #2427
-import UnsampledChoice, { useUnsampled, unsampledResultLine } from "./UnsampledChoice.jsx"; // TASKS.csv #2417 / #2542
+import { useUnsampled, unsampledResultLine } from "./UnsampledChoice.jsx"; // TASKS.csv #2417 / #2542
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "./MetresOnly.jsx";
@@ -82,7 +83,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   const unit = elementUnits[symbol] || "ppm";
   const [sentToEst, setSentToEst] = useState(null); // TASKS.csv #3273
   // TASKS.csv #3273 — a semivariance with separators and its squared unit (the review read 'nugget 22800000' with none); transformed values have no grade unit
-  const semi = (v) => { const t = Number.isFinite(v) && Math.abs(v) >= 1000 && Math.abs(v) < 1e15 ? Math.round(v).toLocaleString() : fmtNum(v); return result?.transform === "none" && Number.isFinite(v) ? `${t} ${gradeUnitLabel(symbol, unit)}²` : t; };
+  const semi = (v) => { const t = Number.isFinite(v) && Math.abs(v) >= 1000 && Math.abs(v) < 1e15 ? Math.round(v).toLocaleString() : fmtNum(v); return t; }; // the unit stands under it (#5779)
 
   // --- input / compositing (mirrors GradeEstimationModal so the variogram characterises the SAME
   // support the estimator would consume; see the module header of lib/variogram.js for why a variogram
@@ -169,6 +170,9 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   }, [domainKey, domainChoice]);
 
   // TASKS.csv #3500 — the body takes the hole mode and the plane choice as arguments (they shadow the dialog's own), so Compute both can run Downhole pairs and then In the plane
+  // TASKS.csv #5779 — what a run is made with: once a choice differs its result stays, greyed, and is not sent to Estimation
+  const madeWith = (hole, plane) => [srcAssays, symbol, uns.mode, uns.value, uns.logKey, uns.logFactor, uns.alsoUnassayed, compositeLength, minCoverage, domainKey, domainKey ? domainValue : "", transform, transform === "cap" ? capPercentile : 0, drift, estimator, model, lagDistance, nLags, lagTolerance, hole,
+    plane ? `${planeKind} ${planeHalf}` : directional ? [azimuth, dip, angleTol, bandwidth].join(" ") : ""];
   const run = () => runAs(holeMode, inPlane);
   const runAs = (holeMode, inPlane) => new Promise((done) => {
     if (metresBlock()) { setError(metresBlock()); done(); return; } // TASKS.csv #5340: pairs are measured across and up
@@ -260,6 +264,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
         const fit = fitVariogramModel(vg.bins, { model });
         if (fit && transform === "none" && fit.range > 0 && vg.maxReliableLag > 0 /* #4707 — no reliable lag: no anisotropy from it */) { const f = { range: fit.range, nugget: fit.nugget, sill: fit.sill, rSquared: fit.rSquared, lag, label: usePlane ? usePlane.label : "" }; const side = holeMode === "downhole" ? "downhole" : holeMode === "between" || usePlane ? "across" : null, at = { symbol, projectKey, population: populationOf() }; if (side) setKept((k) => keepAnisotropyFit(k, at, side, f)); } // #3080; by population: #4850
         setResult({
+          made: madeWith(holeMode, inPlane), directional: !inPlane && directional, // #5779
           projectKey, vg, fit, lag, suggested, capValue, domainLabel, spacing, nLagsUsed, fromSites: !!site, heights: usePlane?.surface ? { from: usePlane.from, print: heightsPrint(usePlane.from, { surfaces: generatedSurfaces, terrain }) } : null /* #5543 */, planeLagFrom, // #2221; planeLagFrom: #3015
           nLagsTyped: nLags, plane: usePlane ? { label: usePlane.label, half, outside: flatOutside, folded: flatFolded } : null, holeMode, compositeLength, medianSampleM: medianSampleLength(srcAssays, symbol), // #2424
           nComposites: points.length, dropped, transform, model, tP95, tFloor, drift, // #1746; drift: #4964
@@ -273,7 +278,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
       done();
     }, 40);
   });
-  const runBoth = async () => { await runAs("downhole", false); await runAs("all", true); }; // #3500: the second result stays on screen, with the Anisotropy line under it
+  const runBoth = async () => { setHoleMode("all"); setView("plot"); await runAs("downhole", false); await runAs("all", true); }; // #3500: the second result stays on screen, with the Anisotropy line under it
 
   // ---------------------------------------------------------------------------------------------
   // Plot. Plain inline SVG (no chart dependency — same approach as the other small plots in here).
@@ -282,7 +287,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
     const { vg, fit } = result;
     const pts = vg.bins.filter((b) => b.gamma != null);
     if (!pts.length) return null;
-    const W = 640, H = 300, ML = 62, MR = 14, MT = 12, MB = 40;
+    const W = 760, H = 360, ML = 62, MR = 14, MT = 12, MB = 40;
     const xMax = arrMax(pts.map((b) => b.h)) * 1.05;
     const yMax = Math.max(arrMax(pts.map((b) => b.gamma)), vg.variance, fit ? fit.sill : 0) * 1.12 || 1;
     const X = (h) => ML + (h / xMax) * (W - ML - MR);
@@ -294,8 +299,9 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
           return `${i === 0 ? "M" : "L"}${X(h).toFixed(1)},${Y(variogramModelValue(h, { model: fit.model, nugget: fit.nugget, sill: fit.sill, range: fit.range })).toFixed(1)}`;
         }).join(" ")
       : null;
-    const fmtY = (v) => (yMax < 0.01 ? v.toExponential(1) : yMax < 10 ? v.toFixed(3) : v.toFixed(0));
-    return { W, H, ML, MR, MT, MB, xMax, yMax, X, Y, pts, maxPairs, curve, fmtY };
+    const xTicks = roundTicks(xMax), yTicks = roundTicks(yMax), digits = Math.max(0, -Math.floor(Math.log10(yTicks[1] || 1) + 1e-9));
+    const fmtY = (v) => (v !== 0 && (yMax < 0.001 || yMax >= 1e8) ? v.toExponential(1) : v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+    return { xTicks, yTicks, W, H, ML, MR, MT, MB, xMax, yMax, X, Y, pts, maxPairs, curve, fmtY };
   }, [result]);
 
   const nPairsLow = result && result.vg.bins.some((b) => b.nPairs > 0 && b.nPairs < 30);
@@ -306,326 +312,278 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   const nuggetFree = !!(result && result.fit && !(result.vg.reliableFromLag > 0 && result.vg.reliableFromLag <= result.lag * 1.01));
   const stat = result ? variogramStationarity(result.vg, result.fit) : null; // TASKS.csv #1576
 
-  // TASKS.csv #4073 — the dialog as steps on the shared StepDialog (Data, Model, Run): the answers that matter in each, every other setting in its Fine-tune fold, the notes in Help.
-  const [stepAt, setStepAt] = useState(0);
-  const col = { display: "flex", flexDirection: "column", gap: 14, width: "100%" };
-  const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
+  // TASKS.csv #5779 (Matt's yes, 2026-12-26) — one window, no steps: the choices nearly everyone sets, Fine-tune, then the plot (or the 13 directions) beside the
+  // figures and the cautions, each caution one short line that opens to its reasons. A result made with other settings is greyed and is not sent to Estimation.
+  const [view, setView] = useState("plot"); // the plot, or the direction table
+  const compute = () => { setView("plot"); run(); };
+  const stale = !!result && madeWith(holeMode, inPlane).some((v, k) => v !== result.made[k]);
   const canRun = !(running || !symbols.length || !uns.ready || metresBlock() /* #5340 */);
+  const line = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 };
+  const tableOffered = !!lastRun.current && result?.holeMode !== "downhole";
+  const startTable = () => { // TASKS.csv #1996 — 13 directions, each fitted, one per tick so the window keeps painting; on the pairs of the LAST Compute (#3787), so not while the settings differ from it
+    const run = lastRun.current; if (!run || dirTable || stale) return;
+    const rows = []; setDirTable({ rows, done: false });
+    const step = (i) => { if (lastRun.current !== run) return; if (i >= DIRECTION_TABLE.length) { setDirTable({ rows: [...rows], done: true }); return; } vgClient.current.directionRow(run.points, run.base, DIRECTION_TABLE[i], run.model).then((row) => { if (lastRun.current !== run) return; rows.push(row); setDirTable({ rows: [...rows], done: false }); step(i + 1); }).catch(() => {}); /* in the worker: #3009 */ };
+    step(0);
+  };
+  const shownTable = view === "table" && tableOffered && (dirTable || !stale);
   const helpCard = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
-<div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 2 }}>{tr("Experimental variogram + fitted nugget / sill / range, from composited assays. {collars} holes, {assays} raw intervals loaded.", { collars: samplesFrom === "checked" ? checkedN : collars.length, assays: assays.length })}</div>
+      <div style={line}>{tr("Experimental variogram + fitted nugget / sill / range, from composited assays. {collars} holes, {assays} raw intervals loaded.", { collars: samplesFrom === "checked" ? checkedN : collars.length, assays: assays.length })}</div>
+      <div style={{ ...line, marginTop: 6 }}><b>{tr("A diagnostic, not an estimator.")}</b>{" "}{tr("GeoStrix computes and fits a variogram here so you can see and measure a domain's grade continuity. It does")}{" "}<b>{tr("not")}</b>{" "}{tr("feed the estimator by itself: ordinary kriging in Estimation takes its own nugget, sill and range (type these, or leave them blank to fit at run time), and nearest-neighbour and inverse distance use none. Fitting here changes no estimate already run.")}</div>
+      <div style={{ ...line, marginTop: 6 }}>{tr("What the numbers are genuinely good for: the")}{" "}<b>{tr("range")}</b>{" "}{tr("is a defensible search radius (past it, a sample tells you nothing about a block); the")}{" "}<b>{tr("nugget / sill ratio")}</b>{" "}{tr("is how much of the variability is short-scale noise no smooth interpolation can recover; and ranges in two directions measure the anisotropy ratio the Modelling tab otherwise asks you to judge by eye.")}</div>
+      <div style={{ ...line, marginTop: 6 }}>{tr("{v} The fit is a weighted least-squares starting point, not an answer: override it if the curve misses the points you trust.", { v: tr(VARIOGRAM_MODELS[model].note) })}</div>
     </details>
   );
-  // TASKS.csv #5287 — the short labels of the Advanced fold's changed count (the controls keep their own)
-  const adv = { samples: tr("Samples from"), coverage: tr("Min coverage (%)"), transform: tr("Value transform"), drift: tr("Drift"), estimator: tr("Estimator"), capPct: tr("Cap percentile"), lagTol: tr("Lag tolerance"), pairs: tr("Pairs"), directional: tr("Directional"), inPlane: tr("Plane") };
-  const samplesUsual = modelArea === "checked" && checkedHoleIds?.size ? "checked" : "all";
-  const changedOnce = (pairs) => [...new Set(changedOf(pairs))];
-  const steps = [
-    { key: "data", label: tr("Data"), primary: { label: tr("Next: model") }, render: () => (
-      <div style={col}>
-        <div style={row}>
-            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => setSymbol(e.target.value)} style={inp}>
-                {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s] || "ppm")})</option>)}{/* #2429 */}
-              </select>
-            </label>
-            <label style={fieldLabel} title={tr("A variogram assumes a common support — every sample the same volume. Compositing to a fixed length is what provides that; raw ragged intervals do not.")}>{tr("Composite length (m)")}<NumberInput min="0.1" value={compositeLength} onChange={(n) => setCompositeLength(n)} style={inp} />
-              <CompositeLengthNote assays={srcAssays} symbol={symbol} length={compositeLength} onUse={(m) => { setCompositeLength(m); setResult(null); }} variogram />{/* #2549 */}
-            </label>
-            <label style={fieldLabel}>{tr("Domain layer")}<select value={domainKey} onChange={(e) => { setDomainKey(e.target.value); setDomainValue("__all__"); }} style={inp}>
-                <option value="">{tr("(none)")}</option>
-                {domainChoices.map((c) => <option key={c.key} value={c.key}>{c.custom ? tr("{name} (custom layer)", { name: c.label }) : c.label}</option>)}
-              </select>
-            </label>
-            {domainFold?.folded.length > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", gridColumn: "1 / -1" }}>{tr("Spellings that differ only by case or spaces are one domain here: {list}.", { list: domainFold.folded.map((f) => f.codes.join(" = ")).join("; ") })}</div>}{/* #2427 */}
-            {domainKey && (
-              <label style={fieldLabel} title={tr("A variogram over two geologically different populations measures the contrast between them, not the continuity within either — run one domain at a time.")}>{tr("Domain")}<select value={domainValue} onChange={(e) => setDomainValue(e.target.value)} style={inp}>
-                  <option value="__all__">{tr("All domains together")}</option>
-                  {domainValues.map((v) => <option key={v} value={v}>{v}</option>)}
-                  <option value="__none__">{tr("(unassigned)")}</option>
-                </select>
-              </label>
-            )}
-        </div>
-        <AdvancedFold changes={changedOnce([[adv.samples, samplesFrom, samplesUsual], [adv.coverage, minCoverage, 0.5]])}>
-            {checkedHoleIds && checkedN > 0 && checkedN < collars.length && <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>{tr("Samples from")}{/* #2544 */}
-              <select value={samplesFrom} onChange={(e) => { setSamplesFrom(e.target.value); setResult(null); }} aria-label={tr("Samples from")} style={{ fontSize: "var(--font-size-sm)", padding: "2px 6px", border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)", color: "var(--color-text)" }}>
-                <option value="all">{tr("Every hole")}</option>
-                <option value="checked">{tr("The checked holes ({n} of {total})", { n: checkedN, total: collars.length })}</option>
-              </select>
-            </label>}
-          <div style={row}>
-            <label style={fieldLabel} title={tr("Minimum fraction of a composite that must be covered by real assay material.")}>{tr("Min coverage (%)")}<NumberInput min="0" max="100" step="1" value={Math.round(minCoverage * 100)} onChange={(n) => setMinCoverage(n / 100)} style={inp} />{/* #3286 (7) — in %, as Estimation's */}
-            </label>
-          </div>
-          <UnsampledChoice u={uns} selStyle={{ ...inp, width: "auto", padding: "3px 6px" }} />{/* TASKS.csv #2417 / #2542 */}
-        </AdvancedFold>
-      </div>) },
-    { key: "model", label: tr("Model"), primary: { label: tr("Next: run") }, render: () => (
-      <div style={col}>
-        <div style={row}>
-            <label style={fieldLabel}>{tr("Model")}<select value={model} onChange={(e) => setModel(e.target.value)} style={inp}>
-                {Object.entries(VARIOGRAM_MODELS).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
-              </select>
-            </label>
-            <label style={fieldLabel} title={tr("Bin width. 0 uses a quarter of the median spacing between holes (composite to nearest composite in another hole), like ordinary kriging's automatic fit, or the downhole spacing with downhole-only pairs.")}>{tr("Lag distance (m, 0 = auto)")}<NumberInput min="0" value={lagDistance} onChange={(n) => setLagDistance(n)} style={inp} />
-            </label>
-            <label style={fieldLabel} title={tr("Number of lag bins. lags x lag distance should be about half the field's extent — beyond that, pair counts collapse and the plot is noise.")}>{tr("Number of lags")}<NumberInput min="3" max="60" step="1" value={nLags} onChange={(n) => setNLags(Math.round(n))} style={inp} />
-            </label>
-        </div>
-        <AdvancedFold changes={changedOnce([[adv.transform, transform, "none"], [adv.drift, drift, "none"], [adv.estimator, estimator, "matheron"], [adv.capPct, capPercentile, 98], [adv.lagTol, lagTolerance, 0.5], [adv.pairs, holeMode, holeModeUsual], [adv.directional, directional, false], [adv.inPlane, inPlane, false]])}>
-          <div style={row}>
-            <label style={fieldLabel} title={tr("The Matheron estimator squares differences, so a few very high grades can dominate every lag bin and hide real structure.")}>{tr("Value transform")}<select value={transform} onChange={(e) => setTransform(e.target.value)} style={inp}>
-                {Object.entries(VALUE_TRANSFORMS).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
-              </select>
-            </label>
-            <DriftSelect value={drift} onChange={setDrift} labelStyle={fieldLabel} inputStyle={inp} />
-            <label style={fieldLabel} title={tr("How each lag's semivariance comes from its pairs. Matheron, the mean of half the squared differences, can be dictated by a few extreme pairs (a massive-sulphide composite); Cressie-Hawkins and Dowd follow the bulk of the pairs.")}>{tr("Estimator")}<select value={estimator} onChange={(e) => setEstimator(e.target.value)} style={inp} aria-label={tr("Variogram estimator")}>
-                <option value="matheron">{tr("Matheron (classical)")}</option>
-                <option value="cressie">{tr("Cressie-Hawkins (robust)")}</option>
-                <option value="dowd">{tr("Dowd (median, robust)")}</option>
-              </select></label>{/* #1996 */}
-            {transform === "cap" && (
-              <label style={fieldLabel}>{tr("Cap percentile")}<NumberInput min="50" max="100" step="0.5" value={capPercentile} onChange={(n) => setCapPercentile(n)} style={inp} />
-              </label>
-            )}
-            <label style={fieldLabel} title={tr("Half-width of a bin as a fraction of the lag, up to 0.5 (contiguous bins).")}>{tr("Lag tolerance")}<NumberInput min="0.1" max="0.5" step="0.05" value={lagTolerance} onChange={(n) => setLagTolerance(n)} style={inp} />
-            </label>
-            <label style={fieldLabel} title={tr("Downhole-only pairs are the classic way to resolve the nugget — only samples in the same hole get close enough together to see it.")}>{tr("Pairs")}<select value={holeMode} onChange={(e) => setHoleMode(e.target.value)} style={inp}>
-                <option value="all">{tr("All pairs")}</option>
-                <option value="downhole">{tr("Downhole only (resolves nugget)")}</option>
-                <option value="between">{tr("Between holes only")}</option>
-              </select>
-            </label>
-          </div>
-          <div>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }}>
-              <input type="checkbox" checked={directional} onChange={(e) => setDirectional(e.target.checked)} />{tr("Directional variogram (same azimuth / dip convention as the anisotropy and search-ellipsoid fields)")}</label>
-            {directional && (
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end", marginTop: 8 }}>
-                <label style={fieldLabel}>{tr("Azimuth (deg)")}<NumberInput value={azimuth} onChange={(n) => setAzimuth(n)} style={inp} />
-                </label>
-                <label style={fieldLabel}>{tr("Dip (deg below horizontal)")}<NumberInput value={dip} onChange={(n) => setDip(n)} style={inp} />
-                </label>
-                <label style={fieldLabel} title={tr("Half-angle of the cone of accepted pair directions. Too tight and there are no pairs; too wide and the direction means nothing.")}>{tr("Angular tolerance (deg)")}<NumberInput min="1" max="89" value={angleTol} onChange={(n) => setAngleTol(n)} style={inp} />
-                </label>
-                <label style={fieldLabel} title={tr("Caps how far a pair may sit off the direction line. Without it, a wide cone swallows far off-axis pairs at long lags. 0 = no cap.")}>{tr("Bandwidth (m, 0 = none)")}<NumberInput min="0" value={bandwidth} onChange={(n) => setBandwidth(n)} style={inp} />
-                </label>
-              </div>
-            )}
-            {directional && (
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 6 }}>{tr("Check the pair counts and fit quality below before trusting a directional range: directional variograms use far fewer pairs, so they are much noisier.")}</div>
-            )}
-            {/* TASKS.csv #2424 — every azimuth within a plane (the bedding), within ± a half-width across it */}
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer", marginTop: 8 }} title={tr("For a layered deposit: pairs in every direction within a plane, kept only within the half-width across it, so a layer's samples pair across holes and other layers' do not. Replaces the single direction above.")}>
-              <input type="checkbox" checked={inPlane} onChange={(e) => setInPlane(e.target.checked)} />{tr("In a plane, all azimuths (bedding)")}</label>
-            {inPlane && (() => { const pl = planeChoice(planeKind); return (
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end", marginTop: 8 }}>
-                <label style={fieldLabel}>{tr("Plane")}<select value={planeKind} onChange={(e) => setPlaneKind(e.target.value)} style={inp} aria-label={tr("Plane of the pairs")}>
-                    <option value="auto">{estTrend ? tr("The block-estimation trend \"{name}\"", { name: estTrend.name }) : tr("Horizontal (no trend is set for block estimation)")}</option>
-                    {estTrend && <option value="horizontal">{tr("Horizontal")}</option>}
-                    {(terrain || flatSurfaces.length > 0) && <optgroup label={tr("Below a generated surface (flattened)")}>{terrain && <option value="ground">{tr("Ground")}</option>}{flatSurfaces.map((x) => <option key={x.id} value={`surface:${x.id}`}>{flatLabels.get(x.id) ?? x.name}</option>)}</optgroup>}{/* #2710 */}
-                  </select>
-                </label>
-                <label style={fieldLabel} title={tr("How far a pair may sit across the plane. Blank = the composite length.")}>{tr("Half-width across it (m)")}<NumberInput min="0" allowEmpty value={planeHalf === "" || planeHalf == null ? null : planeHalf} placeholder={String(compositeLength)} onChange={(n) => setPlaneHalf(n == null ? "" : n)} style={inp} aria-label={tr("Half-width across the plane (m)")} />
-                </label>
-                <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", flex: "1 1 200px" }}>{tr("Pairs within ± {w} m of the plane {p}.", { w: Number(planeHalf) > 0 ? Number(planeHalf) : compositeLength, p: pl.label })}</span>
-              </div>); })()}
-          </div>
-        </AdvancedFold>
-      </div>) },
-    { key: "run", label: tr("Run"), primary: { label: <><Play size={14} /> {running ? tr("Running…") : tr("Compute variogram")}</>, onClick: run, disabled: !canRun }, render: () => (
-      <div style={col}>
-        {metresBlock() && <MetresNote />}
-          <div style={noteBox("#f6f8fb", "#a9c6e0")}>
-            <b>{tr("A diagnostic, not an estimator.")}</b>{" "}<MoreFold summary={tr("Why")} style={{ display: "inline-block", marginBottom: 0 }}>{tr("GeoStrix computes and fits a variogram here so you can see and measure a domain's grade continuity. It does")}{" "}<b>{tr("not")}</b>{" "}{tr("feed the estimator by itself: ordinary kriging in Estimation takes its own nugget, sill and range (type these, or leave them blank to fit at run time), and nearest-neighbour and inverse distance use none. Fitting here changes no estimate already run.")}<div style={{ marginTop: 6 }}>{tr("What the numbers are genuinely good for: the")}{" "}<b>{tr("range")}</b>{" "}{tr("is a defensible search radius (past it, a sample tells you nothing about a block); the")}{" "}<b>{tr("nugget / sill ratio")}</b>{" "}{tr("is how much of the variability is short-scale noise no smooth interpolation can recover; and ranges in two directions measure the anisotropy ratio the Modelling tab otherwise asks you to judge by eye.")}</div></MoreFold>
-          </div>
-          {verticalShare(collars, survey) >= 0.5 && <button className="gs-btn" style={{ width: "100%" }} onClick={runBoth} disabled={!canRun} title={tr("Computes the downhole variogram and then the in-plane one, and states the anisotropy between them. Needs a plane (the trend, or horizontal).")}>{tr("Compute both: downhole and in the plane")}</button>}{/* TASKS.csv #3500 */}
-          {running && <button className="gs-btn gs-btn--sm" style={{ marginTop: 4 }} type="button" onClick={() => { vgClient.current.cancel(); setRunning(false); }}>{tr("Cancel")}</button>}{/* #3009 */}
-          {error && <div style={noteBox("#fbf0f0", "#e0a9a9")}><ErrorDetails error={error} /></div>}
-          {result && plot && (
-            <>
-              <CautionFold>
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-                {tr("{nComposites} composites{v}{v2} · {nPairsUsed} pairs used · lag {lag} m{v4}{v5}{v6}", { nComposites: result.nComposites.toLocaleString(), v: result.domainLabel ? tr(" in domain \"{domainLabel}\"", { domainLabel: result.domainLabel }) : "", v2: !result.vg.subsampled ? "" : result.vg.holesTotal != null ? tr(result.vg.holesSplit > 0 ? " ({used} of {total} holes for the pair loop, long holes in runs)" : " ({used} of {total} holes, whole holes, for the pair loop)", { used: result.vg.holesUsed.toLocaleString(), total: result.vg.holesTotal.toLocaleString() }) /* #1572; runs: #4860 */ : result.vg.firstPairLag != null ? tr(" (subsampled to {nPoints} for the pair loop; no pairs closer than {h} m — Downhole only resolves the nugget)", { nPoints: result.vg.nPoints.toLocaleString(), h: result.vg.firstPairLag.toFixed(1) }) : tr(" (subsampled to {nPoints} for the pair loop)", { nPoints: result.vg.nPoints.toLocaleString() }), nPairsUsed: result.vg.nPairsUsed.toLocaleString(), lag: result.lag, v4: result.planeLagFrom ? tr(" (the median hole spacing, {s} m, out to a third of the drilling's width)", { s: Math.round(result.planeLagFrom) }) /* #3015 */ : result.suggested != null ? (result.fromSites ? tr(" (suggested {suggested} m from the drill-site spacing)", { suggested: result.suggested.toFixed(1) }) : tr(" (suggested {suggested} m)", { suggested: result.suggested.toFixed(1) })) : "", v5: result.dropped ? tr(" · {dropped} composites could not be placed in 3D", { dropped: result.dropped }) : "", v6: result.capValue != null ? tr(" · capped at {capValue}", { capValue: +Number(result.capValue).toPrecision(4) /* #1420: was 2.7857037499998807 */ }) : "" })}
-              </div>
-
-              {/* TASKS.csv #1996 — the direction table: 13 directions, each fitted, one per tick so the window keeps painting */}
-              {/* TASKS.csv #3787 (Scottie Gold) — the table runs on the pairs of the LAST Compute: after a Downhole run, switching Pairs to 'Between holes only' showed the button and gave down-the-hole pairs
-                  (and offered a trend straight down the drill holes). It is offered only when the Pairs and the transform shown are the ones last computed; otherwise the note says to compute first */}
-              {lastRun.current && holeMode !== "downhole" && (result.holeMode !== holeMode || result.transform !== transform) && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("The direction table uses the pairs of the last Compute ({then}); the Pairs and transform now chosen are different. Compute again first.", { then: result.holeMode === "downhole" ? tr("downhole pairs only") : result.holeMode === "between" ? tr("between-holes pairs only") : tr("all pairs") })}</div>}
-              {lastRun.current && holeMode !== "downhole" && result.holeMode === holeMode && result.transform === transform && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-                {!dirTable && <button className="gs-btn gs-btn--sm" type="button" onClick={() => { const run = lastRun.current; if (!run) return; const rows = []; setDirTable({ rows, done: false }); const step = (i) => { if (lastRun.current !== run) return; if (i >= DIRECTION_TABLE.length) { setDirTable({ rows: [...rows], done: true }); return; } vgClient.current.directionRow(run.points, run.base, DIRECTION_TABLE[i], run.model).then((row) => { if (lastRun.current !== run) return; rows.push(row); setDirTable({ rows: [...rows], done: false }); step(i + 1); }).catch(() => {}); /* in the worker: #3009 */ }; step(0); }}>{tr("Direction table (13 directions)")}</button>}
-                {dirTable && (() => { const best = dirTable.done ? longestDirection(dirTable.rows) : null; return <>
-                  <table style={{ borderCollapse: "collapse", marginTop: 4 }}><thead><tr>{[tr("Azimuth (°)"), tr("Dip (°)"), tr("Pairs"), tr("Range (m)"), tr("Nugget / sill"), tr("Fit r²")].map((h) => <th key={h} style={{ textAlign: "start", padding: "2px 8px", fontWeight: 600 }}>{h}</th>)}</tr></thead>
-                  <tbody>{dirTable.rows.map((r) => <tr key={`${r.azimuth}_${r.dip}`} style={{ background: best && r === best ? "#eef6ee" : undefined }}><td style={{ padding: "1px 8px" }}>{r.dip === 90 ? "—" : r.azimuth}</td><td style={{ padding: "1px 8px" }}>{r.dip}</td><td style={{ padding: "1px 8px" }}>{r.nPairs.toLocaleString()}</td><td style={{ padding: "1px 8px", color: r.range != null && r.maxReliableLag != null && r.range > r.maxReliableLag ? "var(--color-warn-text)" : undefined }}>{r.range == null ? "—" : Math.round(r.range)}</td><td style={{ padding: "1px 8px" }}>{r.sill > 0 ? `${Math.round((100 * r.nugget) / r.sill)}%` : "—"}</td><td style={{ padding: "1px 8px" }}>{r.rSquared != null ? r.rSquared.toFixed(2) : "—"}</td></tr>)}</tbody></table>
-                  {!dirTable.done && <div>{tr("Computing {n} of {m}…", { n: dirTable.rows.length + 1, m: DIRECTION_TABLE.length })}</div>}
-                  {best && <div style={{ marginTop: 3 }}>{tr("Longest well-fitted range: azimuth {a}°, dip {d}°, {r} m (shaded; r² 0.5 or more, within reliable lags). An amber range is past its reliable lags; a weak r² is no direction. Treat it as a guide; check that direction with its own variogram.", { a: best.azimuth, d: best.dip, r: Math.round(best.range) })}</div>}
-                  {best && (() => { const tr3 = trendFromDirections(wellFittedDirections(dirTable.rows), directionVector); return tr3 ? <div style={{ marginTop: 4, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{/* TASKS.csv #3385 — the table's axes as a structural trend, so kriging's anisotropy follows what it measured */}
-                    <button className="gs-btn gs-btn--sm" type="button" onClick={() => { setStructuralTrends((st) => ({ ...st, trends: [...(st.trends || []), { ...tr3, name: tr("Trend from the direction table ({symbol})", { symbol }), id: `trend_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}` }] })); setTrendMade(describeTrend(tr3)); }} title={tr("Adds a structural trend along the longest well-fitted direction, with ratios from the ranges on its three axes; choose it in Estimation to krige with that anisotropy.")}>{tr("Make a structural trend from this table")}</button>
-                    {trendMade && <span>{tr("Added: {t}. Choose it for block estimation in Trends.", { t: trendMade })}</span>}
-                  </div> : (() => { /* TASKS.csv #3787 / #3825 — said, not a button that silently is not there */ const fitted = wellFittedDirections(dirTable.rows), sp = directionSpreadDeg(fitted, directionVector); return fitted.length >= 2 && sp < TREND_MIN_SPREAD_DEG ? <div style={{ marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("No structural trend from this table: the fitted directions are at most {d}° apart. A trend needs {min}°; otherwise its short axis is only the least-sampled direction.", { d: Math.round(sp), min: TREND_MIN_SPREAD_DEG })}</div> : null; })(); })()}
-                  {dirTable.done && !best && <div style={{ marginTop: 3, color: "var(--color-warn-text)" }}>{tr("No direction fits well enough (r² 0.5 or more, within its reliable lags) to name a long axis: no clear anisotropy at these lags.")}</div>}
-                </>; })()}
-              </div>}
-              {result.vg.estimator && result.vg.estimator !== "matheron" && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr(result.vg.estimator === "cressie" ? "Semivariances by the Cressie-Hawkins estimator, led by the bulk of the pairs. A Matheron sill well above this one comes from a few outlier pairs." : "Semivariances by Dowd's median estimator, led by the bulk of the pairs. A Matheron sill well above this one comes from a few outlier pairs.")}</div>}{/* #1996 */}
-              {result.byDepthHoles > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr(result.byDepthHoles === 1 ? "One hole has no collar or trace: its composites are paired by their depths down the hole, which is all Downhole only needs." : "{n} holes have no collar or trace: their composites are paired by their depths down each hole, which is all Downhole only needs.", { n: result.byDepthHoles })}</div>}{/* #1843 */}
-              {result.plane && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Pairs in the plane {p}, every azimuth, within ± {w} m across it.", { p: result.plane.label, w: result.plane.half })}</div>}{/* #2424 */}
-              {result.plane?.outside > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("{n} composites lie outside the surface's footprint and are left out.", { n: result.plane.outside.toLocaleString() })}</div>}{/* #2710 */}
-              {result.plane?.folded > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("{n} composites under a fold are left out.", { n: result.plane.folded.toLocaleString() })}</div>}{/* #5578 */}
-              {result.nLagsUsed !== result.nLagsTyped && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("{n} lags drawn, out to {max} m, to reach the farthest drill site ({typed} typed).", { n: result.nLagsUsed, max: Math.round(result.nLagsUsed * result.lag), typed: result.nLagsTyped })}</div>}{/* #2424: the lag count actually used (#2221) */}
-              {result.holeMode === "downhole" && result.fit?.nuggetRatio >= 0.95 && result.medianSampleM > 0 && result.medianSampleM < 0.75 * result.compositeLength && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45 }}>{tr("Composites as long as the samples (typically {s} m) may show the short range: on {c} m composites the downhole pairs are pure nugget.", { c: result.compositeLength, s: +result.medianSampleM.toFixed(2) })}</div>}{/* #2424 */}
-              {result.unsampled?.unsampledFilledM != null && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{unsampledResultLine(result.unsampled, symbol)}</div>}{/* #2417 */}
-              {lagsShortOfSpacing(result.lag, result.nLagsUsed, result.spacing) && ( /* TASKS.csv #2221 */
-                <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45 }}>{tr("The lags stop at {max} m; the {sites} drill sites are typically {typ} m apart (nearest {near} m, up to {far} m): raise the lag or the number of lags to see continuity between holes.", { max: Math.round(result.lag * result.nLagsUsed), sites: result.spacing.sites, typ: Math.round(result.spacing.medianM), near: Math.round(result.spacing.nearestM), far: Math.round(result.spacing.farthestM) })}</div>
-              )}
-              {/* TASKS.csv #3789 (Scottie Gold) — a raw variogram of a nuggety element: its first lag was 71 % of the sill, 77.5 % of it carried by 10 of 3,778 pairs, and a model fitted at r² 0.93 */}
-              {result.transform === "none" && (() => {
-                const heavy = (result.vg.bins || []).find((b) => b.top10Share != null && b.top10Share > 0.5 && b.nPairs >= 30);
-                const cv = result.vg.mean > 0 && result.vg.variance >= 0 ? (Math.sqrt(result.vg.variance) / result.vg.mean) * 100 : null;
-                if (!heavy && !(cv > 150)) return null;
-                return <div role="note" style={noteBox("#fdf7ea", "#e2a63c")}>
-                  {heavy ? tr("This raw variogram rests on a few high pairs: at {lag} m the ten largest of {n} pairs carry {pct}% of the semivariance, so the fit is mostly to those ten.", { lag: +Number(heavy.lag).toPrecision(3), n: heavy.nPairs.toLocaleString(), pct: Math.round(heavy.top10Share * 100) }) : ""}
-                  {cv > 150 ? " " + tr("The coefficient of variation of {symbol} is {cv}% (the Grade shell and Estimation cap it by default): compute again with the log or capped transform to see the bulk of the grades.", { symbol, cv: Math.round(cv) }) : ""}
-                </div>;
-              })()}
-              {result.transform === "log" && result.tP95 != null && result.tP95 < 0.2 && <div role="note" style={noteBox("#fdf7ea", "#e2a63c")}>{tr("Choose \"log10(value), zeros at half the smallest value\": 95 % of these values are below {p} {unit}, where log10(value + 1) is nearly linear, so this variogram is nearly the raw one rescaled.", { p: +result.tP95.toPrecision(2), unit: gradeUnitLabel(symbol, unit) })}</div>}{/* #1746 */}
-              {result.transform === "logfloor" && result.tFloor != null && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Zeros and values below {f} {unit} (half the smallest positive value) were set to {f} before the log.", { f: +result.tFloor.toPrecision(3), unit: gradeUnitLabel(symbol, unit) })}</div>}{/* #1746 */}
-
-              {holePairsLow && <div role="note" style={noteBox("#fdf7ea", "#e2a63c")}>{tr("Between holes, some lags (in red) rest on under {m} pairs of holes, each counted many times among the composite pairs: read them as a few hole-to-hole comparisons, not as that many measurements.", { m: MIN_HOLE_PAIRS })}</div>}{/* #3285 */}
-              {nPairsLow && (
-                <div style={noteBox("#fdf7ea", "#e2a63c")}>{result.vg.reliableFromLag > result.lag * 1.01 && result.vg.maxReliableLag > 0 /* #2065 — the first lags fail: name the usable run */
-                  ? (result.vg.maxReliableLag > result.vg.reliableFromLag
-                    ? tr("Some lag bins, the first ones among them, hold under 30 pairs (in red): too few for a measurement. Read only lags {a}–{b} m, the run that clears 30 pairs, or widen the lag distance or loosen the angular tolerance.", { a: Math.round(result.vg.reliableFromLag), b: Math.round(result.vg.maxReliableLag) })
-                    : tr("Some lag bins, the first ones among them, hold under 30 pairs (in red): too few for a measurement. Read only the {a} m lag, the one that clears 30 pairs, or widen the lag distance or loosen the angular tolerance.", { a: Math.round(result.vg.reliableFromLag) }))
-                  : <>{tr("Some lag bins hold under 30 pairs (in red): too few for a measurement. Widen the lag distance, loosen the angular tolerance, or read only out to")}{" "}<b>{result.vg.maxReliableLag} m</b>{tr(", the furthest lag that clears 30 pairs contiguously.")}</>}</div>
-              )}
-              {nuggetFree && <div role="note" style={noteBox("#fdf7ea", "#e2a63c")}>{result.holeMode === "between" /* #3285 — between holes a lag also needs MIN_HOLE_PAIRS pairs of holes */
-                ? (result.vg.reliableFromLag > 0
-                  ? tr("The nugget is not constrained: between holes, no lag closer than {h} m holds 30 pairs from {m} or more pairs of holes, so the fitted nugget is the model's guess, not a measurement.", { h: Math.round(result.vg.reliableFromLag), m: MIN_HOLE_PAIRS })
-                  : tr("The nugget is not constrained: between holes, no lag holds 30 pairs from {m} or more pairs of holes, so the fitted nugget is the model's guess, not a measurement.", { m: MIN_HOLE_PAIRS }))
-                : result.vg.reliableFromLag > 0
-                ? tr("The nugget is not constrained: no lag closer than {h} m holds 30 pairs, so the fitted nugget is the model's guess, not a measurement.", { h: Math.round(result.vg.reliableFromLag) })
-                : tr("The nugget is not constrained: no lag holds 30 pairs, so the fitted nugget is the model's guess, not a measurement.")}
-                {result.holeMode !== "downhole" ? " " + tr("Take it from Downhole only, where samples in one hole are close enough to see it.") : ""}</div>}{/* #2065 */}
-
-              {stat?.noSill && <div style={noteBox("#fdf7ea", "#e2a63c")}>{tr("No sill at the population variance: at the last reliable lags the variogram is {r}× it{v}, which points to a trend or mixed domains, not a stationary grade. Estimate within a domain, or remove the trend, before trusting the range.", { r: stat.endRatio.toFixed(2), v: stat.rising ? tr(" and still rising") : "" })}</div>}{/* #1576 */}
-              {stat?.rangeBeyond && <div style={noteBox("#fdf7ea", "#e2a63c")}>{tr("The fitted range ({range} m) is beyond the furthest reliable lag ({lag} m): it is extrapolated past the measured pairs, not read from them.", { range: Math.round(result.fit.range), lag: Math.round(stat.reliableLagM) })}</div>}
-
-              {fitWeak && vertical && result.holeMode === "all" && ( /* TASKS.csv #3015 */
-                <div style={noteBox("#fdf7ea", "#e2a63c")}>
-                  <b>{tr("Weak fit (r² = {rSquared}).", { rSquared: result.fit.rSquared.toFixed(3) })}</b>{" "}{tr("These holes are near-vertical, so 'All pairs' mixes pairs down each hole with pairs between holes: a weak fit here does not mean no spatial structure. Compute Downhole only (nugget, short range), then Between holes only or In a plane (range along bedding), separately.")}
-                </div>
-              )}
-              {fitWeak && !(vertical && result.holeMode === "all") && (
-                <div style={noteBox("#fdf7ea", "#e2a63c")}>
-                  <b>{tr("Weak fit (r² = {rSquared}).", { rSquared: result.fit.rSquared.toFixed(3) })}</b>{" "}{tr("Try a value transform, another domain or a smaller lag: the points do not follow the {v} shape well, so the nugget, sill and range above are not constrained. If the variogram is flat near the population variance, there is no resolvable spatial structure at these lags, and a smooth shell draws continuity the data does not support.", { v: tr(VARIOGRAM_MODELS[result.fit.model]?.label || "").toLowerCase() })}</div>
-              )}
-
-              {result.fit && result.fit.nuggetRatio != null && result.fit.nuggetRatio > 0.5 && !fitWeak && !nuggetFree /* #2065 */ && (
-                <div style={noteBox("#fdf7ea", "#e2a63c")}>
-                  <b>{tr("High nugget ({v}% of the sill).", { v: (result.fit.nuggetRatio * 100).toFixed(0) })}</b>{" "}{tr("Over half the variability is short-scale noise no interpolation can recover: estimates will be smooth because the method smooths, not because the grade is continuous. Treat any shell from it with caution.")}</div>
-              )}
-              </CautionFold>
-              {/* flexShrink: 0 + an explicit aspectRatio are both load-bearing, not decoration. This
-                  modal's body is a `display:flex; flexDirection:column` container, and an SVG with only
-                  width="100%" and a viewBox has no intrinsic height a flex item can be sized from — it
-                  collapsed to 811 x 2 px in the live check, drawing the whole plot into a 2-pixel strip
-                  while every element was technically present in the DOM. */}
-              <svg
-                width="100%"
-                viewBox={`0 0 ${plot.W} ${plot.H}`}
-                preserveAspectRatio="xMidYMid meet"
-                style={{ display: "block", width: "100%", height: "auto", aspectRatio: `${plot.W} / ${plot.H}`, flexShrink: 0, background: "var(--color-bg-subtlest)", border: "1px solid var(--color-border)", borderRadius: 6 }}
-              >
-                {/* axes */}
-                <line x1={plot.ML} y1={plot.H - plot.MB} x2={plot.W - plot.MR} y2={plot.H - plot.MB} stroke="#c7ccd3" />
-                <line x1={plot.ML} y1={plot.MT} x2={plot.ML} y2={plot.H - plot.MB} stroke="#c7ccd3" />
-                {[0, 0.25, 0.5, 0.75, 1].map((f) => {
-                  const g = plot.yMax * f;
-                  return (
-                    <g key={f}>
-                      <line x1={plot.ML} y1={plot.Y(g)} x2={plot.W - plot.MR} y2={plot.Y(g)} stroke="#eef0f3" />
-                      <text x={plot.ML - 6} y={plot.Y(g) + 3} textAnchor="end" fontSize={fontSizes.xs} fill="#65717e">{plot.fmtY(g)}</text>
-                    </g>
-                  );
-                })}
-                {[0, 0.25, 0.5, 0.75, 1].map((f) => {
-                  const h = plot.xMax * f;
-                  return <text key={f} x={plot.X(h)} y={plot.H - plot.MB + 14} textAnchor="middle" fontSize={fontSizes.xs} fill="#65717e">{h.toFixed(0)}</text>;
-                })}
-                <text x={(plot.ML + plot.W - plot.MR) / 2} y={plot.H - 6} textAnchor="middle" fontSize="10" fill="#55606e">{tr("Lag distance h (m)")}</text>
-                <text x={12} y={(plot.MT + plot.H - plot.MB) / 2} textAnchor="middle" fontSize="10" fill="#55606e" transform={`rotate(-90 12 ${(plot.MT + plot.H - plot.MB) / 2})`}>{tr("Semivariance γ(h)")}</text>
-
-                {/* population variance — the level a stationary variable's variogram should flatten at */}
-                <line x1={plot.ML} y1={plot.Y(result.vg.variance)} x2={plot.W - plot.MR} y2={plot.Y(result.vg.variance)} stroke="#94a1b0" strokeDasharray="4 3" />
-                <text x={plot.W - plot.MR - 4} y={plot.Y(result.vg.variance) - 4} textAnchor="end" fontSize={fontSizes.xs} fill="#65717e">{tr("population variance")}</text>
-
-                {/* fitted model */}
-                {plot.curve && <path d={plot.curve} fill="none" stroke="#e2a63c" strokeWidth="2" />}
-                {result.fit && result.fit.range > 0 && result.fit.range < plot.xMax && (
-                  <line x1={plot.X(result.fit.range)} y1={plot.MT} x2={plot.X(result.fit.range)} y2={plot.H - plot.MB} stroke="#e2a63c" strokeDasharray="3 3" opacity="0.7" />
-                )}
-
-                {/* experimental points, radius scaled by pair count (a lag built from 12 pairs is not
-                    the same measurement as one built from 4,000, and the plot should show that) */}
-                {plot.pts.map((b, i) => (
-                  <circle key={i} cx={plot.X(b.h)} cy={plot.Y(b.gamma)} r={3 + 4 * Math.sqrt(b.nPairs / plot.maxPairs)}
-                    fill={(b.reliable ?? b.nPairs >= 30) ? "#4a9be0" : "#d98f8f"} opacity="0.85">{/* reliable: #3285 */}
-                    <title>{`h = ${b.h.toFixed(1)} m\nγ = ${b.gamma.toPrecision(4)}\n${b.nPairs.toLocaleString()} pairs${b.holePairs != null && b.holePairs > 0 ? tr(" from {h} hole pair(s)", { h: b.holePairs.toLocaleString() }) : ""}${b.nPairs < 30 ? tr(" (under 30 — not a reliable measurement)") : result.holeMode === "between" && b.holePairs != null && b.holePairs < MIN_HOLE_PAIRS ? tr(" (from under {m} pairs of holes — not a reliable measurement between holes)", { m: MIN_HOLE_PAIRS }) : ""}`}</title>
-                  </circle>
-                ))}
-              </svg>
-
-              <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>
-                {result.fit ? (
-                  <>
-                    <Stat label={tr("Nugget")} value={nuggetFree ? tr("{v} (not constrained)", { v: semi(result.fit.nugget) }) : semi(result.fit.nugget)} />
-                    <Stat label={tr("Sill")} value={semi(result.fit.sill)} />{/* semi: #3273 — separators and the squared unit */}
-                    <Stat label={tr("Variogram range")} value={result.fit.pureNugget ? tr("pure nugget") : result.fit.beyondData ? tr("{v} m: past the furthest lag ({max} m), not measured", { v: result.fit.range.toFixed(1), max: result.fit.maxLag.toFixed(0) }) : `${result.fit.range.toFixed(1)} m`} />{/* #1420 */}
-                    <Stat label={tr("Nugget / sill")} value={result.fit.nuggetRatio == null ? "—" : nuggetFree ? tr("{v} (not constrained)", { v: `${(result.fit.nuggetRatio * 100).toFixed(0)}%` }) : `${(result.fit.nuggetRatio * 100).toFixed(0)}%`} />
-                    <Stat label={tr("Fit r²")} value={result.fit.rSquared != null ? result.fit.rSquared.toFixed(3) : "—"} />
-                    <Stat label={tr("Model")} value={VARIOGRAM_MODELS[result.fit.model] ? tr(VARIOGRAM_MODELS[result.fit.model].label) : result.fit.model} />
-                  </>
-                ) : <div style={{ color: "var(--color-text-muted)" }}>{tr("Too few usable lag bins to fit a model.")}</div>}
-              </div>
-              {result.fit && result.fit.range > 0 && result.transform === "none" && ( /* TASKS.csv #3273 — the model to Estimation, not retyped (a transformed variogram is not in grade units) */
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <button className="gs-btn gs-btn--sm" type="button" onClick={() => {
-                    const how = tr("{mode}, lag {lag} m, r² {r}", { mode: result.holeMode === "downhole" ? tr("Downhole only (resolves nugget)") : result.holeMode === "between" ? tr("Between holes only") : tr("All pairs"), lag: +Number(result.lag).toPrecision(3), r: result.fit.rSquared != null ? result.fit.rSquared.toFixed(2) : "—" });
-                    sendVariogramToEstimation(result.projectKey, { symbol, model: result.fit.model, nugget: result.fit.nugget, sill: result.fit.sill, range: result.fit.range, from: how, drift: result.drift || "none" /* #4964 */, heights: result.heights || null /* #5543 */ });
-                    setSentToEst({ symbol, how, downhole: result.holeMode === "downhole", range: result.fit.range }); // downhole: the range is along the holes
-                  }} title={tr("The next Estimation dialog for {el} opens on ordinary kriging with this model, nugget, sill and range", { el: symbol })}>{tr("Use this model in Estimation")}</button>
-                  {sentToEst && sentToEst.symbol === symbol && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Sent: the next Estimation dialog for {el} opens on ordinary kriging with it ({how}). With a structural trend, its range runs along the trend's major axis.", { el: symbol, how: sentToEst.how })}{sentToEst.downhole ? ` ${tr("Its range ({r} m) is measured down the holes; between holes it may differ. Compare All pairs or Between holes only before kriging with it.", { r: +Number(sentToEst.range).toPrecision(3) })}` : ""}</span>}
-                </div>
-              )}
-              {(() => { const an = keptAn; return an && an.weak ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.55, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>{/* #3786 */}<b>{tr("Anisotropy of {el}", { el: symbol })}</b>{": "}{tr("the range {where} could not be measured: its fit has r² {r}, too weak to compare. No anisotropy and no flat search are drawn from it.", { where: an.weakFit === "across" ? tr("between the holes") : tr("down the holes"), r: ((an.weakFit === "across" ? kept.across : kept.downhole).rSquared ?? 0).toFixed(2) })}</div> : an ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.55, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>{/* TASKS.csv #3080 / #3079 — downhole and across-the-holes fits of this element together, the anisotropy stated */}
-                <b>{tr("Anisotropy of {el}", { el: symbol })}</b>{": "}{tr("range down the holes {a} m ({ra} r²), across them {b} m ({rb} r²): the grade is continuous {x} times as far across as down.", { a: Math.round(an.downholeM), ra: kept.downhole.rSquared != null ? kept.downhole.rSquared.toFixed(2) : "—", b: Math.round(an.acrossM), rb: kept.across.rSquared != null ? kept.across.rSquared.toFixed(2) : "—", x: +an.ratio.toFixed(1) })}{" "}{an.flat ? tr("A flat search fits: {b} m across and {a} m up and down.", { a: Math.round(an.downholeM), b: Math.round(an.acrossM) }) : an.unknownAttitude && an.ratio >= 2 ? tr("Hole attitudes not all measured: no flat search.") : an.inclined && an.ratio >= 2 ? tr("The holes are inclined, so 'down the holes' is not 'up and down': no flat search is offered. A search trend along the zone fits better.") : tr("The two ranges are close: a sphere is as good as a flat search.")}
-                {an.flat && <> <button className="gs-btn gs-btn--sm" type="button" onClick={() => { sendFlatSearchToEstimation(kept.projectKey, { radiusM: an.acrossM, reachM: an.downholeM }); setKept((k) => ({ ...k, flatSent: true })); }} title={tr("The next Estimation dialog opens with this Search radius and Vertical reach. Nothing is applied until you run it.")}>{tr("Use as the flat search in Estimation")}</button>{kept.flatSent && <span> {tr("Sent.")}</span>}</>}
-              </div> : null; })()}
-              {result.fit && (
-                <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.55 }}>
-                  {tr("{v} The fit is a weighted least-squares starting point, not an answer: override it if the curve misses the points you trust.", { v: VARIOGRAM_MODELS[result.fit.model] ? tr(VARIOGRAM_MODELS[result.fit.model].note) : "" })}</div>
-              )}
-
-              {result.transform !== "none" && (
-                <div style={noteBox("#fdf7ea", "#e2a63c")}>
-                  <b>{tr("Transformed values ({label}).", { label: tr((VALUE_TRANSFORMS[result.transform] || VALUE_TRANSFORMS.none).label) })}</b> {tr("{note}{v} The", { note: tr((VALUE_TRANSFORMS[result.transform] || VALUE_TRANSFORMS.none).note), v: (result.transform === "log" || result.transform === "logfloor") && tr(" In particular, do not quote this sill as a grade variance — back-transforming it correctly needs a lognormal correction GeoStrix does not apply.") })}{" "}<b>{tr("range")}</b>{" "}{tr("is still a distance in metres and is the number to carry into a search radius.")}</div>
-              )}
-            </>
-          )}
-      </div>) },
-  ];
-  return <StepDialog title={tr("Variogram — spatial continuity")} width="min(860px, 95vw)" onClose={onClose} steps={steps} at={stepAt} onAt={setStepAt} help={helpCard} />;
-}
-
-function Stat({ label, value }) {
-  return (
-    <div>
-      <div style={{ fontSize: "var(--font-size-xs)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)" }}>{label}</div>
-      <div style={{ fontSize: "var(--font-size-lg)", fontWeight: 600, color: "var(--color-text)" }}>{value}</div>
+  const box = (w, child) => <div style={{ width: w, maxWidth: "100%" }}>{child}</div>;
+  const choices = (
+    <div style={choiceRow}>
+      {box(125, <Field label={tr("Element")}><select value={symbol} onChange={(e) => setSymbol(e.target.value)} style={inp}>
+        {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s] || "ppm")})</option>)}{/* #2429 */}
+      </select></Field>)}
+      {box(100, <Field label={tr("Composite (m)")} title={tr("A variogram assumes a common support — every sample the same volume. Compositing to a fixed length is what provides that; raw ragged intervals do not.")}><NumberInput min="0.1" value={compositeLength} onChange={(n) => setCompositeLength(n)} style={inp} aria-label={tr("Composite length (m)")} /></Field>)}
+      {box(150, <Field label={tr("Domain layer")}><select value={domainKey} onChange={(e) => { setDomainKey(e.target.value); setDomainValue("__all__"); }} style={inp}>
+        <option value="">{tr("(none)")}</option>
+        {domainChoices.map((c) => <option key={c.key} value={c.key}>{c.custom ? tr("{name} (custom layer)", { name: c.label }) : c.label}</option>)}
+      </select></Field>)}
+      {domainKey && box(150, <Field label={tr("Domain")} title={tr("A variogram over two geologically different populations measures the contrast between them, not the continuity within either — run one domain at a time.")}><select value={domainValue} onChange={(e) => setDomainValue(e.target.value)} style={inp}>
+        <option value="__all__">{tr("All domains together")}</option>
+        {domainValues.map((v) => <option key={v} value={v}>{v}</option>)}
+        <option value="__none__">{tr("(unassigned)")}</option>
+      </select></Field>)}
+      {box(170, <Field label={tr("Pairs")} title={tr("Downhole-only pairs are the classic way to resolve the nugget — only samples in the same hole get close enough together to see it.")}><select value={holeMode} onChange={(e) => setHoleMode(e.target.value)} style={inp}>
+        <option value="all">{tr("All pairs")}</option>
+        <option value="downhole">{tr("Downhole only (resolves nugget)")}</option>
+        <option value="between">{tr("Between holes only")}</option>
+      </select></Field>)}
+      <Segmented label={tr("Model")} options={Object.entries(VARIOGRAM_MODELS).map(([k, v]) => [k, tr(v.label), tr(v.note)])} value={model} onChange={setModel} />
     </div>
   );
+  // TASKS.csv #5287 — what differs from the usual, named in the fold's own line
+  const changes = changedOf([["Samples from", samplesFrom, modelArea === "checked" && checkedHoleIds?.size ? "checked" : "all"], ["Coverage (%)", minCoverage, 0.5], ["Transform", transform, "none"], ["Estimator", estimator, "matheron"], ["Drift", drift, "none"], ["Cap percentile", capPercentile, 98],
+    ["Lag (m)", lagDistance, 0], ["Lags", nLags, 12], ["Tolerance (× lag)", lagTolerance, 0.5], ["Direction", directional || inPlane, false]]);
+  const fineTune = (
+    <AdvancedFold data-fine-tune="variogram" style={{ marginBottom: 0 }} changes={changes} summary={changes.length ? tr("Fine-tune…") : tr("Fine-tune… (samples, values, lags, direction)")}>
+      <TuneGroups>
+        <TuneGroup title={tr("Samples")}>
+          {checkedHoleIds && checkedN > 0 && checkedN < collars.length && <div style={wide}><Field label={tr("Samples from")}>{/* #2544 */}
+            <select value={samplesFrom} onChange={(e) => setSamplesFrom(e.target.value)} aria-label={tr("Samples from")} style={inp}>
+              <option value="all">{tr("Every hole")}</option>
+              <option value="checked">{tr("The checked holes ({n} of {total})", { n: checkedN, total: collars.length })}</option>
+            </select></Field></div>}
+          <Field label={tr("Coverage (%)")} title={tr("Minimum fraction of a composite that must be covered by real assay material.")}><NumberInput min="0" max="100" step="1" value={Math.round(minCoverage * 100)} onChange={(n) => setMinCoverage(n / 100)} style={inp} aria-label={tr("Min coverage (%)")} />{/* #3286 (7) — in %, as Estimation's */}</Field>
+          <div style={{ ...wide, display: "flex", flexDirection: "column", gap: 6 }}><UnsampledColumn u={uns} />{/* TASKS.csv #2417 / #2542 */}</div>
+        </TuneGroup>
+        <TuneGroup title={tr("Values")}>
+          <div style={wide}><Field label={tr("Transform")} title={tr("The Matheron estimator squares differences, so a few very high grades can dominate every lag bin and hide real structure.")}><select value={transform} onChange={(e) => setTransform(e.target.value)} style={inp} aria-label={tr("Value transform")}>
+            {Object.entries(VALUE_TRANSFORMS).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
+          </select></Field></div>
+          {transform === "cap" && <Field label={tr("Cap percentile")}><NumberInput min="50" max="100" step="0.5" value={capPercentile} onChange={(n) => setCapPercentile(n)} style={inp} /></Field>}
+          <div style={wide}><Field label={tr("Estimator")} title={tr("How each lag's semivariance comes from its pairs. Matheron, the mean of half the squared differences, can be dictated by a few extreme pairs (a massive-sulphide composite); Cressie-Hawkins and Dowd follow the bulk of the pairs.")}><select value={estimator} onChange={(e) => setEstimator(e.target.value)} style={inp} aria-label={tr("Variogram estimator")}>
+            <option value="matheron">{tr("Matheron (classical)")}</option>
+            <option value="cressie">{tr("Cressie-Hawkins (robust)")}</option>
+            <option value="dowd">{tr("Dowd (median, robust)")}</option>
+          </select></Field></div>{/* #1996 */}
+          <div style={wide}><DriftSelect value={drift} onChange={setDrift} labelStyle={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} inputStyle={inp} /></div>
+        </TuneGroup>
+        <TuneGroup title={tr("Lags")}>
+          <Field label={tr("Lag (m)")} title={tr("Bin width. 0 uses a quarter of the median spacing between holes (composite to nearest composite in another hole), like ordinary kriging's automatic fit, or the downhole spacing with downhole-only pairs.")}><NumberInput min="0" allowEmpty value={lagDistance || null} placeholder={tr("auto")} onChange={(n) => setLagDistance(n ?? 0)} style={inp} aria-label={tr("Lag distance (m, 0 = auto)")} /></Field>
+          <Field label={tr("Lags")} title={tr("Number of lag bins. lags x lag distance should be about half the field's extent — beyond that, pair counts collapse and the plot is noise.")}><NumberInput min="3" max="60" step="1" value={nLags} onChange={(n) => setNLags(Math.round(n))} style={inp} aria-label={tr("Number of lags")} /></Field>
+          <Field label={tr("Tolerance (× lag)")} title={tr("Half-width of a bin as a fraction of the lag, up to 0.5 (contiguous bins).")}><NumberInput min="0.1" max="0.5" step="0.05" value={lagTolerance} onChange={(n) => setLagTolerance(n)} style={inp} aria-label={tr("Lag tolerance")} /></Field>
+        </TuneGroup>
+        <TuneGroup title={tr("Direction")}>
+          <div style={wide}><Segmented fill label={tr("Pairs run")} options={[["any", tr("Any way")], ["one", tr("One way"), tr("Directional variogram (same azimuth / dip convention as the anisotropy and search-ellipsoid fields)")], ["plane", tr("In a plane"), tr("For a layered deposit: pairs in every direction within a plane, kept only within the half-width across it, so a layer's samples pair across holes and other layers' do not. Replaces the single direction above.")]]} value={inPlane ? "plane" : directional ? "one" : "any"} onChange={(v) => { setDirectional(v === "one"); setInPlane(v === "plane"); }} /></div>
+          {directional && !inPlane && <>
+            <Field label={tr("Azimuth (°)")}><NumberInput value={azimuth} onChange={(n) => setAzimuth(n)} style={inp} aria-label={tr("Azimuth (deg)")} /></Field>
+            <Field label={tr("Dip (°)")} title={tr("Dip (deg below horizontal)")}><NumberInput value={dip} onChange={(n) => setDip(n)} style={inp} aria-label={tr("Dip (deg below horizontal)")} /></Field>
+            <Field label={tr("Angle (± °)")} title={tr("Half-angle of the cone of accepted pair directions. Too tight and there are no pairs; too wide and the direction means nothing.")}><NumberInput min="1" max="89" value={angleTol} onChange={(n) => setAngleTol(n)} style={inp} aria-label={tr("Angular tolerance (deg)")} /></Field>
+            <Field label={tr("Bandwidth (m)")} title={tr("Caps how far a pair may sit off the direction line. Without it, a wide cone swallows far off-axis pairs at long lags. 0 = no cap.")}><NumberInput min="0" allowEmpty value={bandwidth || null} placeholder={tr("none")} onChange={(n) => setBandwidth(n ?? 0)} style={inp} aria-label={tr("Bandwidth (m, 0 = none)")} /></Field>
+          </>}
+          {inPlane && <>{/* TASKS.csv #2424 — every azimuth within a plane (the bedding), within ± a half-width across it */}
+            <div style={wide}><Field label={tr("Plane")} title={tr("Pairs within ± {w} m of the plane {p}.", { w: Number(planeHalf) > 0 ? Number(planeHalf) : compositeLength, p: planeChoice(planeKind).label })}><select value={planeKind} onChange={(e) => setPlaneKind(e.target.value)} style={inp} aria-label={tr("Plane of the pairs")}>
+              <option value="auto">{estTrend ? tr("The block-estimation trend \"{name}\"", { name: estTrend.name }) : tr("Horizontal (no trend is set for block estimation)")}</option>
+              {estTrend && <option value="horizontal">{tr("Horizontal")}</option>}
+              {(terrain || flatSurfaces.length > 0) && <optgroup label={tr("Below a generated surface (flattened)")}>{terrain && <option value="ground">{tr("Ground")}</option>}{flatSurfaces.map((x) => <option key={x.id} value={`surface:${x.id}`}>{flatLabels.get(x.id) ?? x.name}</option>)}</optgroup>}{/* #2710 */}
+            </select></Field></div>
+            <Field label={tr("Half-width (m)")} title={tr("How far a pair may sit across the plane. Blank = the composite length.")}><NumberInput min="0" allowEmpty value={planeHalf === "" || planeHalf == null ? null : planeHalf} placeholder={String(compositeLength)} onChange={(n) => setPlaneHalf(n == null ? "" : n)} style={inp} aria-label={tr("Half-width across the plane (m)")} /></Field>
+          </>}
+        </TuneGroup>
+      </TuneGroups>
+    </AdvancedFold>
+  );
+
+  const fit = result?.fit, vg = result?.vg, r3 = (v) => +Number(v).toPrecision(3);
+  // the run's cautions, the worst first: { short, full }; then what the run did, in its own words
+  const cautions = [], did = [];
+  if (result && plot) {
+    if (fitWeak) cautions.push({ short: tr("Weak fit: nugget, sill and range are not constrained."), full: `${tr("Weak fit (r² = {rSquared}).", { rSquared: fit.rSquared.toFixed(3) })} ${vertical && result.holeMode === "all" /* TASKS.csv #3015 */
+      ? tr("The holes are near-vertical, so 'All pairs' mixes pairs down and between holes. Compute Downhole only, then Between holes only or In a plane, separately.")
+      : tr("The points do not follow the {v} shape. Try a value transform, another domain or a smaller lag. A variogram flat near the variance shows no structure at these lags.", { v: tr(VARIOGRAM_MODELS[fit.model]?.label || "").toLowerCase() })}` });
+    if (nuggetFree) cautions.push({ short: tr("The nugget is the model's guess, not measured."), full: (result.holeMode === "between" /* #3285 — between holes a lag also needs MIN_HOLE_PAIRS pairs of holes */
+      ? (vg.reliableFromLag > 0
+        ? tr("Between holes, no lag closer than {h} m holds 30 pairs from {m} or more pairs of holes.", { h: Math.round(vg.reliableFromLag), m: MIN_HOLE_PAIRS })
+        : tr("Between holes, no lag holds 30 pairs from {m} or more pairs of holes.", { m: MIN_HOLE_PAIRS }))
+      : vg.reliableFromLag > 0
+      ? tr("No lag closer than {h} m holds 30 pairs.", { h: Math.round(vg.reliableFromLag) })
+      : tr("No lag holds 30 pairs."))
+      + (result.holeMode !== "downhole" ? " " + tr("Take it from Downhole only, where samples in one hole are close enough to see it.") : "") }); // #2065
+    if (result.transform === "none") { // TASKS.csv #3789 (Scottie Gold) — a raw variogram of a nuggety element: its first lag was 71 % of the sill, 77.5 % of it carried by 10 of 3,778 pairs, and a model fitted at r² 0.93
+      const heavy = (vg.bins || []).find((b) => b.top10Share != null && b.top10Share > 0.5 && b.nPairs >= 30);
+      const cv = vg.mean > 0 && vg.variance >= 0 ? (Math.sqrt(vg.variance) / vg.mean) * 100 : null;
+      if (heavy || cv > 150) cautions.push({ short: heavy ? tr("Ten pairs carry {pct} % of the {lag} m lag: try log10 or a cap.", { pct: Math.round(heavy.top10Share * 100), lag: r3(heavy.lag) }) : tr("Grades vary widely (CV {cv} %): try log10 or a cap.", { cv: Math.round(cv) }), full: [
+        heavy ? tr("This raw variogram rests on a few high pairs: at {lag} m the ten largest of {n} pairs carry {pct}% of the semivariance, so the fit is mostly to those ten.", { lag: r3(heavy.lag), n: heavy.nPairs.toLocaleString(), pct: Math.round(heavy.top10Share * 100) }) : "",
+        cv > 150 ? tr("{symbol} has a CV of {cv}%: compute again with log10 or a cap to see most of the grades.", { symbol, cv: Math.round(cv) }) : ""].filter(Boolean).join(" ") });
+    }
+    if (stat?.noSill) cautions.push({ short: tr("No sill: {r} × the variance at the last lags.", { r: stat.endRatio.toFixed(2) }), full: tr("The variogram reaches {r}× the variance{v}: a trend or mixed domains. Estimate within a domain, or remove the trend, before trusting the range.", { r: stat.endRatio.toFixed(2), v: stat.rising ? tr(" and still rising") : "" }) }); // #1576
+    if (stat?.rangeBeyond) cautions.push({ short: tr("Range past the last reliable lag ({lag} m): not measured.", { lag: Math.round(stat.reliableLagM) }), full: tr("The fitted range ({range} m) is beyond the furthest reliable lag ({lag} m): it is extrapolated past the measured pairs, not read from them.", { range: Math.round(fit.range), lag: Math.round(stat.reliableLagM) }) });
+    if (fit && fit.nuggetRatio != null && fit.nuggetRatio > 0.5 && !fitWeak && !nuggetFree /* #2065 */) cautions.push({ short: tr("High nugget ({v}% of the sill).", { v: (fit.nuggetRatio * 100).toFixed(0) }), full: tr("Over half the variability is short-scale noise, which no interpolation recovers. Treat a smooth shell with caution.") });
+    if (holePairsLow) cautions.push({ short: tr("Lags in red: under {m} pairs of holes.", { m: MIN_HOLE_PAIRS }), full: tr("Each pair of holes is counted many times: read these lags as a few hole-to-hole comparisons.", { m: MIN_HOLE_PAIRS }) }); // #3285
+    if (nPairsLow) cautions.push({ short: tr("Lags in red: under 30 pairs."), full: vg.reliableFromLag > result.lag * 1.01 && vg.maxReliableLag > 0 /* #2065 — the first lags fail: name the usable run */
+      ? (vg.maxReliableLag > vg.reliableFromLag
+        ? tr("The first lags hold under 30 pairs. Read only lags {a}–{b} m, widen the lag or loosen the angular tolerance.", { a: Math.round(vg.reliableFromLag), b: Math.round(vg.maxReliableLag) })
+        : tr("The first lags hold under 30 pairs. Read only the {a} m lag, widen the lag or loosen the angular tolerance.", { a: Math.round(vg.reliableFromLag) }))
+      : `${tr("Some lag bins hold under 30 pairs (in red): too few for a measurement. Widen the lag distance, loosen the angular tolerance, or read only out to")} ${vg.maxReliableLag} m${tr(", the furthest lag that clears 30 pairs contiguously.")}` });
+    if (lagsShortOfSpacing(result.lag, result.nLagsUsed, result.spacing)) cautions.push({ short: tr("The lags stop at {max} m, short of the hole spacing ({typ} m).", { max: Math.round(result.lag * result.nLagsUsed), typ: Math.round(result.spacing.medianM) }), full: tr("The {sites} drill sites are {near} to {far} m apart, typically {typ} m: raise the lag or the number of lags.", { max: Math.round(result.lag * result.nLagsUsed), sites: result.spacing.sites, typ: Math.round(result.spacing.medianM), near: Math.round(result.spacing.nearestM), far: Math.round(result.spacing.farthestM) }) }); // TASKS.csv #2221
+    if (result.holeMode === "downhole" && fit?.nuggetRatio >= 0.95 && result.medianSampleM > 0 && result.medianSampleM < 0.75 * result.compositeLength) cautions.push({ short: tr("Pure nugget: try {s} m composites, the samples' length.", { s: +result.medianSampleM.toFixed(2) }), full: tr("Composites as long as the samples (typically {s} m) may show the short range: on {c} m composites the downhole pairs are pure nugget.", { c: result.compositeLength, s: +result.medianSampleM.toFixed(2) }) }); // #2424
+    if (result.transform !== "none") cautions.push({ short: tr("Transformed values: only the range is in real units."), full: `${tr("Transformed values ({label}).", { label: tr((VALUE_TRANSFORMS[result.transform] || VALUE_TRANSFORMS.none).label) })} ${tr("{note}{v} The", { note: tr((VALUE_TRANSFORMS[result.transform] || VALUE_TRANSFORMS.none).note), v: (result.transform === "log" || result.transform === "logfloor") && tr(" In particular, do not quote this sill as a grade variance — back-transforming it correctly needs a lognormal correction GeoStrix does not apply.") })} ${tr("range")} ${tr("is still a distance in metres and is the number to carry into a search radius.")}` });
+    if (result.transform === "log" && result.tP95 != null && result.tP95 < 0.2) cautions.push({ short: tr("log10(value + 1) changes little at these grades."), full: tr("Choose \"log10(value), zeros at half the smallest value\": 95 % of these values are below {p} {unit}, where log10(value + 1) is nearly linear, so this variogram is nearly the raw one rescaled.", { p: +result.tP95.toPrecision(2), unit: gradeUnitLabel(symbol, unit) }) }); // #1746
+
+    if (result.domainLabel || vg.subsampled || result.planeLagFrom || result.fromSites || result.dropped || result.capValue != null) did.push(tr("{nComposites} composites{v}{v2} · {nPairsUsed} pairs used · lag {lag} m{v4}{v5}{v6}", { nComposites: result.nComposites.toLocaleString(), v: result.domainLabel ? tr(" in domain \"{domainLabel}\"", { domainLabel: result.domainLabel }) : "", v2: !vg.subsampled ? "" : vg.holesTotal != null ? tr(vg.holesSplit > 0 ? " ({used} of {total} holes for the pair loop, long holes in runs)" : " ({used} of {total} holes, whole holes, for the pair loop)", { used: vg.holesUsed.toLocaleString(), total: vg.holesTotal.toLocaleString() }) /* #1572; runs: #4860 */ : vg.firstPairLag != null ? tr(" (subsampled to {nPoints} for the pair loop; no pairs closer than {h} m — Downhole only resolves the nugget)", { nPoints: vg.nPoints.toLocaleString(), h: vg.firstPairLag.toFixed(1) }) : tr(" (subsampled to {nPoints} for the pair loop)", { nPoints: vg.nPoints.toLocaleString() }), nPairsUsed: vg.nPairsUsed.toLocaleString(), lag: result.lag, v4: result.planeLagFrom ? tr(" (the median hole spacing, {s} m, out to a third of the drilling's width)", { s: Math.round(result.planeLagFrom) }) /* #3015 */ : result.suggested != null ? (result.fromSites ? tr(" (suggested {suggested} m from the drill-site spacing)", { suggested: result.suggested.toFixed(1) }) : tr(" (suggested {suggested} m)", { suggested: result.suggested.toFixed(1) })) : "", v5: result.dropped ? tr(" · {dropped} composites could not be placed in 3D", { dropped: result.dropped }) : "", v6: result.capValue != null ? tr(" · capped at {capValue}", { capValue: +Number(result.capValue).toPrecision(4) /* #1420: was 2.7857037499998807 */ }) : "" }));
+    if (vg.estimator && vg.estimator !== "matheron") did.push(tr(vg.estimator === "cressie" ? "Semivariances by the Cressie-Hawkins estimator, led by the bulk of the pairs. A Matheron sill well above this one comes from a few outlier pairs." : "Semivariances by Dowd's median estimator, led by the bulk of the pairs. A Matheron sill well above this one comes from a few outlier pairs.")); // #1996
+    if (result.byDepthHoles > 0) did.push(tr(result.byDepthHoles === 1 ? "One hole has no collar or trace: its composites are paired by their depths down the hole, which is all Downhole only needs." : "{n} holes have no collar or trace: their composites are paired by their depths down each hole, which is all Downhole only needs.", { n: result.byDepthHoles })); // #1843
+    if (result.plane) did.push(tr("Pairs in the plane {p}, every azimuth, within ± {w} m across it.", { p: result.plane.label, w: result.plane.half })); // #2424
+    if (result.plane?.outside > 0) did.push(tr("{n} composites lie outside the surface's footprint and are left out.", { n: result.plane.outside.toLocaleString() })); // #2710
+    if (result.plane?.folded > 0) did.push(tr("{n} composites under a fold are left out.", { n: result.plane.folded.toLocaleString() })); // #5578
+    if (result.directional) did.push(tr("Check the pair counts and fit quality below before trusting a directional range: directional variograms use far fewer pairs, so they are much noisier."));
+    if (result.nLagsUsed !== result.nLagsTyped) did.push(tr("{n} lags drawn, out to {max} m, to reach the farthest drill site ({typed} typed).", { n: result.nLagsUsed, max: Math.round(result.nLagsUsed * result.lag), typed: result.nLagsTyped })); // #2424: the lag count actually used (#2221)
+    if (result.unsampled?.unsampledFilledM != null) did.push(unsampledResultLine(result.unsampled, symbol)); // #2417
+    if (result.transform === "logfloor" && result.tFloor != null) did.push(tr("Zeros and values below {f} {unit} (half the smallest positive value) were set to {f} before the log.", { f: +result.tFloor.toPrecision(3), unit: gradeUnitLabel(symbol, unit) })); // #1746
+  }
+
+  const semiUnit = result?.transform === "none" ? `${gradeUnitLabel(symbol, unit)}²` : null, guess = nuggetFree ? tr("not constrained") : null;
+  const figures = result && plot && (
+    <div style={{ flex: "0 1 300px", minWidth: 240, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, opacity: stale ? 0.45 : 1 }}>
+        {fit ? <Figures tiles={[
+          [tr("Range (m)"), fit.pureNugget ? tr("pure nugget") : fit.range.toFixed(1), fit.beyondData ? tr("past the furthest lag ({max} m), not measured", { max: fit.maxLag.toFixed(0) }) : null, fit.beyondData ? "some" : null, tr("Variogram range")],
+          [tr("Fit r²"), fit.rSquared != null ? fit.rSquared.toFixed(3) : "—", fitWeak ? tr("weak") : null, fitWeak ? "high" : null],
+          [tr("Nugget"), semi(fit.nugget), guess || semiUnit, nuggetFree ? "some" : null],
+          [tr("Sill"), semi(fit.sill), semiUnit],
+          [tr("Nugget / sill"), fit.nuggetRatio == null ? "—" : `${(fit.nuggetRatio * 100).toFixed(0)} %`, guess, nuggetFree ? "some" : null],
+        ]} /> : <div style={line}>{tr("Too few usable lag bins to fit a model.")}</div>}
+        <Cautions list={cautions} did={did} />
+      </div>
+      {sentToEst && sentToEst.symbol === symbol && <div role="status" style={line}>{tr("Sent: the next Estimation dialog for {el} opens on ordinary kriging with it ({how}). With a structural trend, its range runs along the trend's major axis.", { el: symbol, how: sentToEst.how })}{sentToEst.downhole ? ` ${tr("Its range ({r} m) is measured down the holes; between holes it may differ. Compare All pairs or Between holes only before kriging with it.", { r: r3(sentToEst.range) })}` : ""}</div>}
+      {keptAn && (() => { const an = keptAn, frame = { ...line, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }; /* TASKS.csv #3080 / #3079 — downhole and across-the-holes fits of this element together, the anisotropy stated; weak: #3786 */
+        return an.weak ? <div style={{ ...frame, color: "var(--color-warn-text)" }}><b>{tr("Anisotropy of {el}", { el: symbol })}</b>{": "}{tr("the range {where} could not be measured: its fit has r² {r}, too weak to compare. No anisotropy and no flat search are drawn from it.", { where: an.weakFit === "across" ? tr("between the holes") : tr("down the holes"), r: ((an.weakFit === "across" ? kept.across : kept.downhole).rSquared ?? 0).toFixed(2) })}</div> : <div style={frame}>
+          <b>{tr("Anisotropy of {el}", { el: symbol })}</b>{": "}{tr("range down the holes {a} m ({ra} r²), across them {b} m ({rb} r²): the grade is continuous {x} times as far across as down.", { a: Math.round(an.downholeM), ra: kept.downhole.rSquared != null ? kept.downhole.rSquared.toFixed(2) : "—", b: Math.round(an.acrossM), rb: kept.across.rSquared != null ? kept.across.rSquared.toFixed(2) : "—", x: +an.ratio.toFixed(1) })}{" "}{an.flat ? tr("A flat search fits: {b} m across and {a} m up and down.", { a: Math.round(an.downholeM), b: Math.round(an.acrossM) }) : an.unknownAttitude && an.ratio >= 2 ? tr("Hole attitudes not all measured: no flat search.") : an.inclined && an.ratio >= 2 ? tr("The holes are inclined, so 'down the holes' is not 'up and down': no flat search is offered. A search trend along the zone fits better.") : tr("The two ranges are close: a sphere is as good as a flat search.")}
+          {an.flat && <> <button className="gs-btn gs-btn--sm" type="button" onClick={() => { sendFlatSearchToEstimation(kept.projectKey, { radiusM: an.acrossM, reachM: an.downholeM }); setKept((k) => ({ ...k, flatSent: true })); }} title={tr("The next Estimation dialog opens with this Search radius and Vertical reach. Nothing is applied until you run it.")}>{tr("Use as the flat search in Estimation")}</button>{kept.flatSent && <span> {tr("Sent.")}</span>}</>}
+        </div>; })()}
+      <div style={{ ...line, color: "var(--color-text-muted)" }}>{tr("Changes no estimate until you send it to Estimation.")}</div>
+    </div>
+  );
+  const cell = { padding: "3px 8px", textAlign: "end", borderBottom: "1px solid var(--color-border-light)", fontVariantNumeric: "tabular-nums", fontSize: "var(--font-size-base)" };
+  const directions = shownTable && dirTable && (() => { const best = dirTable.done ? longestDirection(dirTable.rows) : null; return (
+    <div style={{ ...line, opacity: stale ? 0.45 : 1 }}>
+      <table style={{ borderCollapse: "collapse", width: "100%" }}><thead><tr>{[tr("Azimuth (°)"), tr("Dip (°)"), tr("Pairs"), tr("Range (m)"), tr("Nugget / sill"), tr("Fit r²")].map((h) => <th key={h} style={{ ...cell, fontWeight: 600, fontSize: "var(--font-size-sm)" }}>{h}</th>)}</tr></thead>
+        <tbody>{dirTable.rows.map((r) => <tr key={`${r.azimuth}_${r.dip}`} style={{ background: best && r === best ? "#eef6ee" : undefined }}><td style={cell}>{r.dip === 90 ? "—" : r.azimuth}</td><td style={cell}>{r.dip}</td><td style={cell}>{r.nPairs.toLocaleString()}</td><td style={{ ...cell, color: r.range != null && r.maxReliableLag != null && r.range > r.maxReliableLag ? "var(--color-warn-text)" : undefined }}>{r.range == null ? "—" : Math.round(r.range)}</td><td style={cell}>{r.sill > 0 ? `${Math.round((100 * r.nugget) / r.sill)} %` : "—"}</td><td style={cell}>{r.rSquared != null ? r.rSquared.toFixed(2) : "—"}</td></tr>)}</tbody></table>
+      {!dirTable.done && <div style={{ marginTop: 6 }}>{tr("Computing {n} of {m}…", { n: dirTable.rows.length + 1, m: DIRECTION_TABLE.length })}</div>}
+      {best && <div style={{ marginTop: 6 }}>{tr("Longest well-fitted range (shaded): azimuth {a}°, dip {d}°, {r} m. Amber is past the reliable lags. Check it with its own variogram.", { a: best.azimuth, d: best.dip, r: Math.round(best.range) })}</div>}
+      {best && (() => { const tr3 = trendFromDirections(wellFittedDirections(dirTable.rows), directionVector); return tr3 ? <div style={{ marginTop: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{/* TASKS.csv #3385 — the table's axes as a structural trend, so kriging's anisotropy follows what it measured */}
+        <button className="gs-btn gs-btn--sm" type="button" disabled={stale} onClick={() => { setStructuralTrends((st) => ({ ...st, trends: [...(st.trends || []), { ...tr3, name: tr("Trend from the direction table ({symbol})", { symbol }), id: `trend_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}` }] })); setTrendMade(describeTrend(tr3)); }} title={tr("Adds a structural trend along the longest well-fitted direction, with ratios from the ranges on its three axes; choose it in Estimation to krige with that anisotropy.")}>{tr("Make a structural trend from this table")}</button>
+        {trendMade && <span>{tr("Added: {t}. Choose it for block estimation in Trends.", { t: trendMade })}</span>}
+      </div> : (() => { /* TASKS.csv #3787 / #3825 — said, not a button that silently is not there */ const fitted = wellFittedDirections(dirTable.rows), sp = directionSpreadDeg(fitted, directionVector); return fitted.length >= 2 && sp < TREND_MIN_SPREAD_DEG ? <div style={{ marginTop: 6, color: "var(--color-text-muted)" }}>{tr("No structural trend from this table: the fitted directions are at most {d}° apart. A trend needs {min}°; otherwise its short axis is only the least-sampled direction.", { d: Math.round(sp), min: TREND_MIN_SPREAD_DEG })}</div> : null; })(); })()}
+      {dirTable.done && !best && <div style={{ marginTop: 6, color: "var(--color-warn-text)" }}>{tr("No direction fits well enough (r² 0.5 or more, within its reliable lags) to name a long axis: no clear anisotropy at these lags.")}</div>}
+    </div>); })();
+  const picture = plot && (
+    /* flexShrink: 0 + an explicit aspectRatio are both load-bearing, not decoration: an SVG with only width="100%" and a viewBox has no intrinsic height a flex
+       item can be sized from — it collapsed to 811 x 2 px in the live check, drawing the whole plot into a 2-pixel strip while every element was in the DOM. */
+    <svg
+      width="100%"
+      viewBox={`0 0 ${plot.W} ${plot.H}`}
+      preserveAspectRatio="xMidYMid meet"
+      role="img" aria-label={tr("Variogram")}
+      style={{ display: "block", width: "100%", height: "auto", aspectRatio: `${plot.W} / ${plot.H}`, flexShrink: 0, opacity: stale ? 0.45 : 1, background: "var(--color-bg-subtlest)", border: "1px solid var(--color-border)", borderRadius: 6 }}
+    >
+      {/* axes */}
+      <line x1={plot.ML} y1={plot.H - plot.MB} x2={plot.W - plot.MR} y2={plot.H - plot.MB} stroke="#c7ccd3" />
+      <line x1={plot.ML} y1={plot.MT} x2={plot.ML} y2={plot.H - plot.MB} stroke="#c7ccd3" />
+      {plot.yTicks.map((g) => (
+        <g key={g}>
+          <line x1={plot.ML} y1={plot.Y(g)} x2={plot.W - plot.MR} y2={plot.Y(g)} stroke="#eef0f3" />
+          <text x={plot.ML - 6} y={plot.Y(g) + 3} textAnchor="end" fontSize={fontSizes.sm} fill="#65717e">{plot.fmtY(g)}</text>
+        </g>
+      ))}
+      {plot.xTicks.map((h) => <text key={h} x={plot.X(h)} y={plot.H - plot.MB + 14} textAnchor="middle" fontSize={fontSizes.sm} fill="#65717e">{h.toLocaleString()}</text>)}
+      <text x={(plot.ML + plot.W - plot.MR) / 2} y={plot.H - 6} textAnchor="middle" fontSize={fontSizes.sm} fill="#55606e">{tr("Lag distance h (m)")}</text>
+      <text x={12} y={(plot.MT + plot.H - plot.MB) / 2} textAnchor="middle" fontSize={fontSizes.sm} fill="#55606e" transform={`rotate(-90 12 ${(plot.MT + plot.H - plot.MB) / 2})`}>{tr("Semivariance γ(h)")}</text>
+
+      {/* population variance — the level a stationary variable's variogram should flatten at */}
+      <line x1={plot.ML} y1={plot.Y(result.vg.variance)} x2={plot.W - plot.MR} y2={plot.Y(result.vg.variance)} stroke="#94a1b0" strokeDasharray="4 3" />
+      <text x={plot.W - plot.MR - 4} y={plot.Y(result.vg.variance) - 4} textAnchor="end" fontSize={fontSizes.sm} fill="#65717e">{tr("population variance")}</text>
+
+      {/* fitted model */}
+      {plot.curve && <path d={plot.curve} fill="none" stroke="#e2a63c" strokeWidth="2" />}
+      {result.fit && result.fit.range > 0 && result.fit.range < plot.xMax && (
+        <line x1={plot.X(result.fit.range)} y1={plot.MT} x2={plot.X(result.fit.range)} y2={plot.H - plot.MB} stroke="#e2a63c" strokeDasharray="3 3" opacity="0.7" />
+      )}
+
+      {/* experimental points, radius scaled by pair count (a lag built from 12 pairs is not
+          the same measurement as one built from 4,000, and the plot should show that) */}
+      {plot.pts.map((b, i) => (
+        <circle key={i} cx={plot.X(b.h)} cy={plot.Y(b.gamma)} r={3 + 4 * Math.sqrt(b.nPairs / plot.maxPairs)}
+          fill={(b.reliable ?? b.nPairs >= 30) ? "#4a9be0" : "#d98f8f"} opacity="0.85">{/* reliable: #3285 */}
+          <title>{`h = ${b.h.toFixed(1)} m\nγ = ${b.gamma.toPrecision(4)}\n${b.nPairs.toLocaleString()} pairs${b.holePairs != null && b.holePairs > 0 ? tr(" from {h} hole pair(s)", { h: b.holePairs.toLocaleString() }) : ""}${b.nPairs < 30 ? tr(" (under 30 — not a reliable measurement)") : result.holeMode === "between" && b.holePairs != null && b.holePairs < MIN_HOLE_PAIRS ? tr(" (from under {m} pairs of holes — not a reliable measurement between holes)", { m: MIN_HOLE_PAIRS }) : ""}`}</title>
+        </circle>
+      ))}
+    </svg>
+  );
+  const sendable = !!result && !stale && result.fit && result.fit.range > 0 && result.transform === "none"; // TASKS.csv #3273 — the model to Estimation, not retyped (a transformed variogram is not in grade units)
+  const send = () => {
+    const how = tr("{mode}, lag {lag} m, r² {r}", { mode: result.holeMode === "downhole" ? tr("Downhole only (resolves nugget)") : result.holeMode === "between" ? tr("Between holes only") : tr("All pairs"), lag: +Number(result.lag).toPrecision(3), r: result.fit.rSquared != null ? result.fit.rSquared.toFixed(2) : "—" });
+    sendVariogramToEstimation(result.projectKey, { symbol, model: result.fit.model, nugget: result.fit.nugget, sill: result.fit.sill, range: result.fit.range, from: how, drift: result.drift || "none" /* #4964 */, heights: result.heights || null /* #5543 */ });
+    setSentToEst({ symbol, how, downhole: result.holeMode === "downhole", range: result.fit.range }); // downhole: the range is along the holes
+  };
+  const steps = [{
+    key: "variogram", label: tr("Variogram"),
+    primary: { label: <><Play size={14} /> {running ? tr("Running…") : tr("Compute")}</>, onClick: compute, disabled: !canRun },
+    secondary: sendable ? { label: tr("Use in Estimation"), title: tr("The next Estimation dialog for {el} opens on ordinary kriging with this model, nugget, sill and range", { el: symbol }), onClick: send } : null,
+    footer: <>
+      {running && <button className="gs-btn" type="button" onClick={() => { vgClient.current.cancel(); setRunning(false); }}>{tr("Cancel")}</button>}{/* #3009 */}
+      {inPlane && !running && verticalShare(collars, survey) >= 0.5 && <button className="gs-btn" type="button" onClick={runBoth} disabled={!canRun} title={tr("Computes the downhole variogram and then the in-plane one, and states the anisotropy between them. Needs a plane (the trend, or horizontal).")} aria-label={tr("Compute both: downhole and in the plane")}>{tr("Compute both")}</button>}{/* TASKS.csv #3500 */}
+    </>,
+    hint: symbols.length && !uns.ready ? tr("Fine-tune: say how the unsampled metres are read.") : "",
+    render: () => (
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", minWidth: 0 }}>
+        {choices}
+        <CompositeLengthNote assays={srcAssays} symbol={symbol} length={compositeLength} onUse={(m) => setCompositeLength(m)} variogram />{/* #2549 */}
+        {domainFold?.folded.length > 0 && <div style={line}>{tr("Spellings that differ only by case or spaces are one domain here: {list}.", { list: domainFold.folded.map((f) => f.codes.join(" = ")).join("; ") })}</div>}{/* #2427 */}
+        {fineTune}
+        {metresBlock() && <MetresNote />}
+        {error && <div role="alert" style={{ background: "#fbf0f0", border: "1px solid #e0a9a9", borderRadius: 6, padding: "9px 11px", ...line }}><ErrorDetails error={error} /></div>}
+        {stale && <StaleLine />}
+        {running && <div role="status" style={{ ...line, minHeight: 340 }}>{tr("Running…")}</div>}
+        {result && plot && (
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
+            <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 12px", alignItems: "flex-end" }}>
+                {tableOffered && <Segmented label={tr("Show")} options={[["plot", tr("Variogram")], ["table", tr("13 directions"), tr("Direction table (13 directions)")]]} value={shownTable ? "table" : "plot"} onChange={(v) => { setView(v); if (v === "table") startTable(); }} />}
+                <div role="status" style={{ ...stats, paddingBottom: 3 }}>
+                  <Stat name={tr("Composites")} value={result.nComposites.toLocaleString()} />
+                  <Stat name={tr("Pairs")} value={result.vg.nPairsUsed.toLocaleString()} />
+                  <Stat name={tr("Lag")} value={`${result.lag} m`} title={result.suggested != null && !result.fromSites && !result.planeLagFrom ? tr(" (suggested {suggested} m)", { suggested: result.suggested.toFixed(1) }).trim() : undefined} />
+                </div>
+              </div>
+              {shownTable ? directions : picture}
+            </div>
+            {figures}
+          </div>
+        )}
+      </div>
+    ),
+  }];
+  return <StepDialog title={tr("Variogram")} width="min(1120px, 95vw)" onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} help={helpCard} />;
 }
 
 function fmtNum(v) {
@@ -638,14 +596,16 @@ function fmtNum(v) {
   return v.toFixed(0);
 }
 
-const noteBox = (bg, border) => ({ background: bg, border: `1px solid ${border}`, borderRadius: 6, padding: "9px 11px", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.55 });
-const fieldLabel = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", flexDirection: "column", gap: 4 };
-const inp = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit", width: 150 };
 
 // TASKS.csv #2424 — the plane of the in-plane pairs: the block-estimation trend's (its minor axis is the normal) or horizontal
 function planeOf(kind, trend) {
   if (trend && kind !== "horizontal") { const m = trendBasis(trend).minor; return { normal: { x: m.x, y: m.y, z: m.z }, label: tr("of the trend \"{name}\"", { name: trend.name }) }; }
   return { normal: { x: 0, y: 0, z: 1 }, label: tr("horizontal") };
+}
+// 0 and up to five round values (1, 2, 3 or 5 x 10^n apart) up to max
+function roundTicks(max) {
+  const p = 10 ** Math.floor(Math.log10(max / 5)), step = [1, 2, 3, 5, 10].map((m) => m * p).find((x) => max / x <= 5.0001) || max;
+  return Array.from({ length: Math.floor(max / step + 1e-9) + 1 }, (_, i) => +(i * step).toPrecision(6));
 }
 // the median length of the assayed samples of this element (the composite-length hint for a pure-nugget downhole variogram)
 function medianSampleLength(assays, symbol) {

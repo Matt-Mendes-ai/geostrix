@@ -112,6 +112,6 @@ test("holeTotals carries each hole's pierce elevation and direction; the modal o
   assert.ok(Math.abs(t[0].z - 89) < 1e-9);
   assert.ok(Math.abs(t[0].dir.x - Math.SQRT1_2) < 1e-9 && Math.abs(t[0].dir.z + Math.SQRT1_2) < 1e-9);
   const m = readFileSync(new URL("../src/components/GradeThicknessModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /<option value="long">/);
-  assert.match(m, /<LongSectionGT /);
+  assert.match(m, /\["plan", tr\("Plan"\)[^\n]*\["long", tr\("Long section"\)/); // #5779: two buttons
+  assert.match(m, /const long = useLongSection\(\{ holes: isLong \? totals\?\.holes : null/);
 });

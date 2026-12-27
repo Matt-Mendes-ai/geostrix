@@ -56,7 +56,7 @@ test("a real plan grid goes through the GeoTIFF writer", () => {
 
 test("wiring: the two buttons under a plan grid, the CRS, the message; keys", () => {
   const m = readFileSync(new URL("../src/components/GradeThicknessModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(m, /\{grid && <div style=\{\{ display: "flex", gap: 8, flexWrap: "wrap" \}\}>\{\/\* #2880 \*\/\}/);
+  assert.match(m, /\{grid && <>\{\/\* #2880 \*\/\}/); // #5779: in the footer's "⋯"
   assert.match(m, /await planGridTiff\(grid, project\)/); // #5738: through exportCrs
   assert.match(m, /const \{ desurveyMethod, addMapLayer, project \} = useStore\(\);/);
   const keys = ["Export the plan grid (CSV)", "Export the plan grid (GeoTIFF)", "GT, thickness and, with kriging, their standard deviations, one band each, in the project's CRS", "GeoTIFF of the plan grid: {n} bands in this order: {names}; {nx} × {ny} nodes of {c} m, no data where no hole is in reach."];

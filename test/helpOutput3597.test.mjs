@@ -40,7 +40,7 @@ test("the rules are the app's own: the 60 s autosave, the dip sign, the OMF's nu
   // each field a page names is a label the dialog shows
   const gt = read("../src/components/GradeTonnageModal.jsx"), bc = read("../src/components/BlockCalculatorModal.jsx"), uc = read("../src/components/UnsampledChoice.jsx");
   for (const n of ["Density by", "By bench", "Bench height (m)", "Datum (m)", "Inside the solid", "Export CSV"]) assert.ok(gt.includes(`tr("${n}")`), n);
-  for (const n of ["Block models in the formula", "Formula", "Name of the new block model", "Unit of the new value"]) assert.ok(bc.includes(`tr("${n}")`), n);
+  for (const n of ["Block models, with the name each has in the formula", "Formula", "Name", "Unit"]) assert.ok(bc.includes(`tr("${n}")`), n);
   assert.ok(uc.includes('tr("Unsampled metres inside a sampled hole")'));
 });
 
@@ -52,7 +52,7 @@ test("the Grade shell and Grade estimation pages print no raw placeholder in a f
   }
   const gs = pageById("grade-shell").fields.map((f) => f.name), ge = pageById("grade-estimation").fields.map((f) => f.name);
   assert.ok(gs.includes("Unsampled metres inside a sampled hole") && gs.includes("Cell height (m)"));
-  for (const n of ["Source", "Also estimate other elements… / Top cut", "Only blocks below the ground", "Grade-tonnage and Block calculator"]) assert.ok(ge.includes(n), n);
+  for (const n of ["Source", "Also", "Below the ground", "Grade-tonnage and Block calculator"]) assert.ok(ge.includes(n), n);
   assert.ok(pageById("grade-estimation").related.includes("grade-tonnage") && pageById("grade-shell").related.includes("unsampled-metres"));
 });
 

@@ -18,17 +18,18 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
 const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-calc4780-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
-// the real component; the store and the two dialog hooks (they need a DOM) stubbed
+// the real component; the store and the window's own hooks (they need a DOM) stubbed
 const STUBS = {
   "store.jsx": "export const useStore = () => ({ project: { crsSet: true } });",
   "useEscapeKey.js": "export const useEscapeKey = () => {};",
   "useFocusTrap.js": "export const useFocusTrap = () => {};",
+  "leaveGuard.js": "export const useTouchedDraft = () => [() => {}, () => {}]; export const useProjectDraft = () => {}; export const useLeaveGuard = (close) => close;", // #5779: the window is a StepDialog
 };
 const bundle = await build({
   entryPoints: [path.join(here, "..", "src", "components", "CoreOrientationCalculator.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
   external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], loader: { ".js": "jsx" }, logLevel: "silent",
   plugins: [{ name: "stubs", setup(b) {
-    b.onResolve({ filter: /(store\.jsx|useEscapeKey\.js|useFocusTrap\.js)$/ }, (a) => ({ path: path.basename(a.path), namespace: "stub" }));
+    b.onResolve({ filter: /(store\.jsx|useEscapeKey\.js|useFocusTrap\.js|leaveGuard\.js)$/ }, (a) => ({ path: path.basename(a.path), namespace: "stub" }));
     b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: STUBS[a.path], loader: "js" }));
   } }],
 });
@@ -40,13 +41,13 @@ const collar = (id, dip) => ({ hole_id: id, x: 0, y: 0, z: 0, azimuth: 90, dip, 
 const stations = (id, dip) => [{ hole_id: id, depth: 0, azimuth: 90, dip }, { hole_id: id, depth: 100, azimuth: 90, dip }];
 const bare = (id) => ({ hole_id: id, x: 0, y: 0, z: 0, length: 100 });
 // Codex's readings: reference 45° toward 000; reference alpha 20.705 / beta 35; unknown alpha 40 / beta 70
-const READINGS = [["Known dip-dir (°)", 0], ["Known dip (°)", 45], ["Measured alpha (°)", 20.705], ["Measured beta (°)", 35], ["Measured alpha (°)", 40], ["Measured beta (°)", 70]];
+const READINGS = [["Dip direction (°)", 0], ["Dip (°)", 45], ["Alpha (°)", 20.705], ["Beta (°)", 35], ["Alpha (°)", 40], ["Beta (°)", 70]];
 
 // drives the dialog: hole, depth, the readings; then whatever `type` changes by hand; returns what the screen says and the saved pick
 async function solve({ collars, survey = [], hole, type }) {
   let saved = null, r;
   await act(async () => { r = TestRenderer.create(React.createElement(Calculator, { collars, survey, fieldStructuralRefs: [], addFieldRef() {}, removeFieldRef() {}, onSaveStructurePick: (p) => { saved = p; }, onClose() {} })); });
-  const boxes = (ph) => r.root.findAll((n) => typeof n.type === "function" && n.props.placeholder === ph);
+  const boxes = (ph) => r.root.findAll((n) => typeof n.type === "function" && n.props["aria-label"] === ph && "allowEmpty" in n.props);
   const put = (node, v) => act(async () => { node.props.onChange(v); });
   await put(r.root.findByProps({ "aria-label": "Hole for the core orientation" }), { target: { value: hole } });
   await put(boxes("Depth (m)")[0], 40);

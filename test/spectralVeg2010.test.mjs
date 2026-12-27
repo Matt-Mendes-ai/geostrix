@@ -17,6 +17,7 @@ test("the vegetation mask follows the NDVI the user enters", () => {
 });
 test("wired: the threshold input, its use, the evidence pointer", () => {
   assert.match(s, /veg: vegOn \? \{ nir: sens\.nir, red: sens\.red, max: vegMaxN \} : null/);
-  assert.match(s, /aria-label=\{tr\("NDVI above which a pixel is vegetated"\)\}/);
+  assert.match(s, /maskLine\(maskVeg, setMaskVeg, [^\n]*vegMax, setVegMax, tr\("NDVI above which a pixel is vegetated"\)/);
+  assert.match(s, /<NumberInput step="0\.05"[^\n]*onChange=\{\(n\) => setValue\(n == null \? "" : String\(n\)\)\} aria-label=\{name\}/);
   assert.match(e, /make one under Maps > Spectral index and it is listed here/);
 });

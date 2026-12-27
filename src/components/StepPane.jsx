@@ -10,6 +10,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { t as tr } from "../lib/i18n.js";
 
 import { openHelp } from "../lib/help.js";
+import { PencilMark } from "./foldMarks.jsx";
 import { requestStep, takeStep, STEP_EVENT } from "../lib/stepRequest.js"; // a step asked for from outside the pane (lib/stepRequest.js)
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 export { requestStep };
@@ -27,6 +28,8 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // TASKS.csv #4202 (6): fresh — a pane that is a short form opened and closed with its own state (Geochem's Calculated element) starts on its first step every time it opens, not on the step it was left on
 // TASKS.csv #5779 — column: everything in one column, with no step bar: the choices, Fine-tune, the action, then the result under it (result.title: its heading);
 // fold: the choices in one line; with it, a result folds everything above it to that line
+// a step's `named`: its card is a group with the step's name (Find and a screen reader know it by it)
+// TASKS.csv #5853 (style A, "Tiles") — a column is white cards on light grey: a card per step, one for the result (result.after: what stands under that card); a pane of steps asks for it with `tiles`
 export default function StepPane(props) { return props.column ? <ColumnPane {...props} /> : <Steps {...props} />; }
 
 function ColumnPane({ id, label, steps, action, result, fineTune, top, fold = null, needsMetres = false }) {
@@ -43,21 +46,21 @@ function ColumnPane({ id, label, steps, action, result, fineTune, top, fold = nu
     return () => window.removeEventListener(STEP_EVENT, on);
   }, [id]);
   const choices = <>
-      {steps.map((s) => <div key={s.key} data-step-body={s.key} style={{ display: "flex", flexDirection: "column", gap: 10 }}>{s.body}</div>)}
+      {steps.map((s) => <div key={s.key} data-step-body={s.key} className="tl-card" {...(s.named ? { role: "group", "aria-label": s.label } : {})}>{s.body}</div>)}
       {fineTune}
       {blocked && <MetresLine>{blocked}</MetresLine>}
       {action && <PrimaryAction action={action} blocked={blocked} />}
   </>;
   return (
-    <div ref={box} className="gs-steps" data-step-pane={id} data-step={ready ? "result" : steps[0].key} data-column="" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div ref={box} className="gs-steps" data-step-pane={id} data-step={ready ? "result" : steps[0].key} data-column="" data-tiles="" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       {top}
       {/* one tree with and without a result: the parts inside stay mounted when it folds (the automatic cap is set by one of them) */}
       {fold ? <details data-choices-fold="" open={open || !ready} onToggle={(e) => { if (e.target === e.currentTarget && ready) setOpen(e.currentTarget.open); }}>
-        <summary style={{ display: ready ? undefined : "none", cursor: "pointer", color: "var(--color-link)", fontSize: "var(--font-size-sm)", marginBottom: open ? 8 : 0 }}>{fold}</summary>
+        <summary className="tl-card tl-fold" style={{ display: ready ? undefined : "none", marginBottom: open ? 10 : 0 }}><span>{fold}</span><PencilMark /></summary>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{choices}</div>
       </details> : choices}
-      {ready && <div data-step-body="result" role="region" aria-label={`${label}: ${tr("Result")}`} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 9, display: "flex", flexDirection: "column", gap: 8 }}>
-        {result.title && <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}><bdi>{result.title}</bdi></div>}{result.body}</div>}
+      {ready && <div data-step-body="result" role="region" aria-label={`${label}: ${tr("Result")}`} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="tl-card">{result.title && <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}><bdi>{result.title}</bdi></div>}{result.body}</div>{result.after}</div>}
     </div>
   );
 }
@@ -71,7 +74,7 @@ const PrimaryAction = ({ action, blocked, style }) => (
 // the step's name under its number, while the pointer or the keyboard is on it
 const StepName = ({ tip }) => <div role="tooltip" style={{ position: "absolute", top: "100%", ...tip.at, marginTop: 3, zIndex: 6, padding: "2px 7px", borderRadius: 5, fontSize: "var(--font-size-xs)", whiteSpace: "nowrap", pointerEvents: "none", background: "var(--color-text)", color: "var(--color-bg)" }}>{tip.text}</div>;
 
-function Steps({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false, names = false }) {
+function Steps({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false, names = false, tiles: cards = false }) {
   const [tip, setTip] = useState(null);
   const blocked = needsMetres ? metresBlock() : null;
   const resultLabel = result?.label || tr("Result");
@@ -108,7 +111,7 @@ function Steps({ id, label, steps, action, result, fineTune, top, start = 0, mes
   };
   const tiles = all.every((s) => s.icon); // TASKS.csv #5706 — steps that all bring an icon are named square buttons, not numbers
   return (
-    <div className="gs-steps" data-step-pane={id} data-step={step.key}>
+    <div className="gs-steps" data-step-pane={id} data-step={step.key} data-tiles={cards ? "" : undefined}>
       {top}
       {!one && (
         <div role="tablist" aria-label={label} style={{ display: "flex", gap: 4, margin: "2px 0 8px", flexWrap: tiles ? "wrap" : undefined, position: names ? "relative" : undefined }}>
@@ -139,7 +142,7 @@ function Steps({ id, label, steps, action, result, fineTune, top, start = 0, mes
       {/* every step stays mounted, only the shown one visible: a step's parts that set a value when they mount (the Grade shell's automatic cap,
           ShellCapNote) do so whichever step is open, as they did in the one long pane */}
       {all.map((s, i) => (
-        <div key={s.key} data-step-body={s.key} hidden={i !== at}>
+        <div key={s.key} data-step-body={s.key} hidden={i !== at} className={cards ? "tl-card" : undefined}>
           {s.question && <div style={{ fontWeight: 600, marginBottom: 6 }} title={s.hint || undefined}>{s.question}</div>}
           {s.body}
         </div>

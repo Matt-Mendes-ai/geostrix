@@ -30,6 +30,6 @@ test("a fitted range past the furthest lag is flagged, one inside is not", () =>
 
 test("the panel says so, and rounds the cap", () => {
   const s = readFileSync(new URL("../src/components/VariogramModal.jsx", import.meta.url), "utf8");
-  assert.match(s, /result\.fit\.beyondData \? tr\("\{v\} m: past the furthest lag \(\{max\} m\), not measured"/);
+  assert.match(s, /fit\.beyondData \? tr\("past the furthest lag \(\{max\} m\), not measured"/);
   assert.match(s, /capValue: \+Number\(result\.capValue\)\.toPrecision\(4\)/);
 });

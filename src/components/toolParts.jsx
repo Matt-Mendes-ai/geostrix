@@ -6,23 +6,23 @@ export function Field({ label, size = "var(--font-size-xs)", title, children }) 
   return <label title={title} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: size, color: "var(--color-text-muted)", minWidth: 0 }}>{label}{children}</label>;
 }
 
-// one choice of two or three, side by side: options [[value, name, tooltip]]; value null: none chosen yet; fill: they share out the width (a side panel)
-export function Segmented({ label, options, value, onChange, fill = false }) {
+// one choice of two or three, side by side: options [[value, name, tooltip]]; value null: none chosen yet; fill: they share out the width (a side panel); heading: what stands over it, when it is more than the name
+export function Segmented({ label, name = label, heading = label, options, value, onChange, fill = false, disabled = false }) { // name: what it is called when no heading stands over it
   return (
-    <div role="group" aria-label={label} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{label}
+    <div role="group" aria-label={name} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{heading}
       <div style={{ display: "flex" }}>
         {options.map(([v, name, tip], i) => { const on = v === value, a = i === 0 ? 6 : 0, z = i === options.length - 1 ? 6 : 0; return (
-          <button key={v} type="button" className="gs-btn" aria-pressed={on} title={tip} onClick={() => onChange(v)} style={{ ...(fill ? { flex: "1 1 auto", minWidth: 0, justifyContent: "center", padding: "5px 3px", fontSize: "var(--font-size-sm)" } : { padding: "5px 13px" }), borderRadius: 0, borderStartStartRadius: a, borderEndStartRadius: a, borderStartEndRadius: z, borderEndEndRadius: z, marginInlineStart: i ? -1 : 0, position: "relative", zIndex: on ? 1 : 0, ...(on ? { background: "var(--color-bg)", color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)", borderColor: "var(--color-border)" }) }}>{name}</button>); })}
+          <button key={v} type="button" className="gs-btn" disabled={disabled} aria-pressed={on} title={tip} onClick={() => onChange(v)} style={{ ...(fill ? { flex: "1 1 auto", minWidth: 0, justifyContent: "center", padding: "5px 3px", fontSize: "var(--font-size-sm)" } : { padding: "5px 13px" }), borderRadius: 0, borderStartStartRadius: a, borderEndStartRadius: a, borderStartEndRadius: z, borderEndEndRadius: z, marginInlineStart: i ? -1 : 0, position: "relative", zIndex: on ? 1 : 0, ...(on ? { background: "var(--color-bg)", color: "var(--color-accent-dark)", borderColor: "var(--color-accent)" } : { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)", borderColor: "var(--color-border)" }) }}>{name}</button>); })}
       </div>
     </div>
   );
 }
 
-// key figures: [name, value, note, level, tooltip] tiles, two across (level: "high" red, "some" amber); tight: a side panel's
+// key figures: [name, value, note, level, tooltip] tiles, two across (`across`: more, in a wide window; level: "high" red, "some" amber); tight: a side panel's
 const LEVEL = { high: "var(--color-danger-fg)", some: "var(--color-warn-text-strong)" };
-export function Figures({ tiles, tight = false, ...rest }) {
+export function Figures({ tiles, tight = false, across = 2, ...rest }) {
   return (
-    <div {...rest} style={{ flex: tight ? "none" : "0 1 240px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: tight ? 6 : 8 }}>
+    <div {...rest} style={{ flex: tight ? "none" : "0 1 240px", display: "grid", gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap: tight ? 6 : 8 }}>
       {tiles.filter(Boolean).map(([name, value, note, level, tip]) => <div key={name} title={tip} style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: tight ? "5px 7px" : "7px 10px", overflowWrap: "anywhere" }}><div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, color: LEVEL[level] }}>{value}</div>{note && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{note}</div>}</div>)}
     </div>
   );

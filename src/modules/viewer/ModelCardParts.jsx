@@ -263,7 +263,7 @@ export function SurfaceVolume({ s, p, bare = false }) {
                   : !s.params.samplesInside ? tr("{name}: no volume.", { name: s.params.volumeWithheldFrom || s.name }) // a solid made from such a body
                   : tr("Holds only {n} of its {m} {code} samples: no volume. Rebuild with a smaller cell and search.", { n: s.params.samplesInside?.inside ?? 0, m: s.params.samplesInside?.of ?? 0, code: s.params.target })}</div>
             ) : volumeWithheld(s) ? ( /* TASKS.csv #5540 — the pane's rule (#4257): the row printed 11.2 Mm³ and 17.9 Mt where the pane said Withheld */
-              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>{tr("Closed at the search radius: no volume.")}</div>
+              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>{tr("Closed at its limit: no volume.")}</div>
             ) : (
             <>
             {expandedSurfaceVolume.watertight && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Volume:")}{" "}<strong title={volumeTitle(expandedSurfaceVolume)}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()} m³</strong>{/* title: #3284 */}{expandedSurfaceVolume.unchecked && ` (${said().unchecked})`}
@@ -460,7 +460,7 @@ export function ExportMesh({ s, p, bare = false }) {
   return (
     <>
       {!bare && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 10, marginBottom: 4, borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>{said().exportMesh}</div>}
-      <div style={{ display: "flex", gap: 4 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
         <button onClick={() => exportImplicitSurface(s.id, "obj")} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0, padding: "5px 6px", fontSize: "var(--font-size-sm)" }} title={tr("Wavefront OBJ — universal, human-readable")}>{tr("OBJ")}</button>
         <button onClick={() => exportImplicitSurface(s.id, "dxf")} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0, padding: "5px 6px", fontSize: "var(--font-size-sm)" }} title={tr("AutoCAD DXF (3DFACE) — Vulcan/Surpac/Datamine and most mining software read this")}>{tr("DXF")}</button>
         <button onClick={() => exportImplicitSurface(s.id, "glb")} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0, padding: "5px 6px", fontSize: "var(--font-size-sm)" }} title={tr("glTF Binary — modern standard, keeps normals, good for Blender/web viewers")}>{tr("glTF")}</button>

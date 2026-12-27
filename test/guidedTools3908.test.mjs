@@ -188,7 +188,7 @@ test("#3909 Grade model: the cut-off from the grades, cells and search from the 
   assert.equal(GRADE.ready(api, r.values), true);
   const lines = GRADE.result([{ name: "Au shell", params: { volumeM3: 123000 }, closure: "artificial" }]); // no mesh: the params value, shown to three figures
   assert.match(lines[0], /^Au shell: 123,000 m³ above the cut-off\.$/);
-  assert.match(lines.join(" "), /closed at the search radius/);
+  assert.match(lines.join(" "), /closed at its search or reach limit/);
   assert.match(lines[lines.length - 1], /not a resource estimate/);
   assert.equal(GRADE.actions[0].label, "Set a trend");
 });

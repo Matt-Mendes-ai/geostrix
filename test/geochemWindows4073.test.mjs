@@ -10,13 +10,20 @@ const level = read("../src/components/LevellingPanel.jsx");
 const stats = read("../src/components/GradeStatistics.jsx");
 const missing = (text, list) => list.filter((k) => !text.includes(k));
 
-test("Surface QA/QC: Data, Rules and one step per check, the report as the last step's one gold primary, and every control is still there", () => {
+test("Surface QA/QC (#5779): one window, a button per check with its rules beside it, the report's gold button on every check, and every control is still there", () => {
   assert.match(qaqc, /<StepDialog title=\{tr\("Surface QA\/QC"\)\}/);
-  for (const k of ['["data", tr("Data")]', '["rules", tr("Rules")]', '["batches"', '["standards"', '["blanks"', '["duplicates"', '["limits"']) assert.ok(qaqc.includes(k), k);
+  assert.match(qaqc, /const CHECKS = \[\["standards", tr\("Standards"\), counts\.standard\], \["blanks", tr\("Blanks"\), counts\.blank\], \["duplicates", tr\("Duplicates"\), counts\.duplicate\], \["batches", tr\("Batches"\)\], \["limits", tr\("Detection limits"\)\]\];/);
+  assert.match(qaqc, /steps=\{steps\} at=\{0\} onAt=\{\(\) => \{\}\} inlineHint/, "no steps");
+  // each rule stands on the check it controls
+  const view = (k) => { const i = qaqc.indexOf(`const ${k}View = () => {`); assert.ok(i > 0, k); return qaqc.slice(i, qaqc.indexOf("\n  };\n", i)); };
+  assert.match(view("batches"), /setSettings\(\{ batchBy[\s\S]*setSettings\(\{ targets/);
+  assert.match(view("blanks"), /setSettings\(\{ blankMultiple/);
+  assert.match(view("duplicates"), /setSettings\(\{ rpd[\s\S]*setSettings\(\{ pairFloorMultiple/);
+  assert.match(view("limits"), /"More than one method: not comparable\."/);
   assert.match(qaqc, /label: tr\("QC report \(CSV\)"\), onClick: exportReport/);
   assert.deepEqual(missing(qaqc, ["addCertificates", "setSettings({ batchBy", "settings.targets", "settings.blankMultiple", "settings.rpd", "settings.pairFloorMultiple",
-    "setStdCode", "setCrmCertificate(std.code", "setSymbol(", 'aria-label={tr("Control chart")}', 'aria-label={tr("Original against duplicate")}', "setSurfaceQc(", "Remove QC results"]), []);
-  assert.doesNotMatch(qaqc, /role="tablist"/, "the old tab strip is gone");
+    "setStdCode", "setCrmCertificate(std.code", "setSymbol(", "<ControlChart ", "Add lab certificates…", "data-flag-offer", "No QC results yet: add lab certificates", "* sample count from the certificate", 'aria-label={tr("Original against duplicate")}', "setSurfaceQc(", "Remove QC results"]), []);
+  assert.match(read("../src/components/QAQCControlChart.jsx"), /aria-label=\{tr\("Control chart"\)\}/); // shared with the drillhole QAQC
   assert.match(qaqc, /<DialogHelpCard page="qaqc"/);
 });
 

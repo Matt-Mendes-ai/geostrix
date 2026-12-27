@@ -55,5 +55,5 @@ test("#2424: the dialog offers the plane (the block-estimation trend's, else hor
   assert.match(s, /structuralTrends\?\.use\?\.estimation/);
   assert.match(s, /trendBasis\(trend\)\.minor/);
   assert.ok(s.includes('tr("{n} lags drawn, out to {max} m, to reach the farthest drill site ({typed} typed).",'));
-  assert.ok(s.includes('do not follow the {v} shape well') && !s.includes('do not follow a {v} shape'));
+  assert.ok(s.includes('do not follow the {v} shape.') && !s.includes('do not follow a {v} shape'));
 });

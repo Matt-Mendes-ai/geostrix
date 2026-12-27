@@ -22,12 +22,10 @@ test("(1) one direction for an offline terrain; (2) the export where it is; (6) 
   assert.ok(sm.includes("(make one in Maps > Terrain first)"));
   for (const f of ["../src/components/InterpretPane.jsx", "../src/components/UnitPolygonPane.jsx"]) {
     const s = rd(f);
-    assert.ok(!s.includes("Show, hide, export or remove") && s.includes("<UnitPolygonNote"), f); // the line is one shared component since #5288
+    assert.ok(!s.includes("Show, hide, export or remove"), f);
   }
-  {
-    const n = rd("../src/components/UnitPolygonNote.jsx");
-    assert.ok(!n.includes("Show, hide, export or remove") && n.includes("export it from its right-click menu in StrixViewer's layer list (Map layers)"));
-  }
+  // since #5779 the line is on both "?" pages
+  assert.equal(rd("../src/help/pages/view.js").split("export it from its right-click menu in StrixViewer's layer list").length - 1, 2);
   assert.ok(rd("../src/modules/viewer/ViewerParts.jsx").includes('disabledReason="No surface samples yet: drop a rock-chip or soil file on the 3D view, or import it on the Geochem tab"'));
   // the 3D View's Map layers rows do carry the export (the panes now point there)
   assert.match(rd("../src/modules/ViewerModule.jsx"), /overlayExportItems\(l\.name, async \(\) => \(await overlayLib\(\)\)\.mapLayerFeatures\(l\)/);
