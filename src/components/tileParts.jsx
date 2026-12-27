@@ -2,19 +2,19 @@
 // square buttons, number boxes with − and +, two large figures with bars under them. Gold is for the main action and what is chosen. The looks are app.css's tl-*. Imported only by lazy panels.
 import React, { useLayoutEffect, useRef, useState } from "react";
 import NumberInput from "./NumberInput.jsx";
-import { MinusMark, PlusMark } from "./foldMarks.jsx";
+import { DownMark, MinusMark, PlusMark } from "./foldMarks.jsx";
 import { stepped, niceStep } from "../lib/niceStep.js";
 
 // "Cell (m)" → ["Cell", "m"]: a box shows its unit inside; the whole label stays the box's name for a screen reader
 export const splitUnit = (label) => { const m = /^(.*?)\s*[((]([^()()]*)[))]\s*$/.exec(label); return m ? [m[1], m[2]] : [label, ""]; };
 
-// − value unit +; the arrow keys step it too
-export function StepBox({ label, title, value, onChange, min = 0, max = null, disabled = false }) {
+// − value unit +; the arrow keys step it too. note: a word beside the name ("suggested"); allowEmpty: emptied, onChange(null)
+export function StepBox({ label, title, note = null, value, onChange, min = 0, max = null, disabled = false, allowEmpty = false }) {
   const [name, unit] = splitUnit(label), go = (dir) => onChange(stepped(value, dir, min, max)), at = Number(value) || 0;
   const b = (dir, Icon) => <button type="button" data-btn-own="" tabIndex={-1} disabled={disabled || (dir < 0 && at <= (Number(min) || 0)) || (dir > 0 && max != null && at >= max)} aria-label={`${label} ${dir < 0 ? "−" : "+"}`} onClick={() => go(dir)}><Icon /></button>;
   return (
-    <div className="tl-field" title={title}><span>{name}</span>
-      <div className="tl-box tl-box--step" dir="ltr">{b(-1, MinusMark)}<div className="tl-num"><NumberInput min={min} max={max} step={niceStep(at)} value={value} onChange={onChange} disabled={disabled} aria-label={label} />{unit && <i>{unit}</i>}</div>{b(1, PlusMark)}</div>
+    <div className="tl-field" title={title}><span>{name}{note && <em> {note}</em>}</span>
+      <div className="tl-box tl-box--step" dir="ltr">{b(-1, MinusMark)}<div className="tl-num"><NumberInput min={min} max={max} step={niceStep(at)} value={value} onChange={onChange} disabled={disabled} allowEmpty={allowEmpty} aria-label={label} />{unit && <i>{unit}</i>}</div>{b(1, PlusMark)}</div>
     </div>
   );
 }
@@ -25,12 +25,23 @@ export function UnitBox({ label, title, ...box }) {
   return <label className="tl-field" title={title}><span>{name}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty aria-label={label} {...box} />{unit && <i>{unit}</i>}</div></label>;
 }
 
-// one of a few, each with its picture: options [[value, name, tooltip, picture]]
+// a list with the chosen one's unit at the end of the box: options [[value, text]]; short: what the closed box shows (the list keeps the whole text); name: what a screen reader calls it
+export function PickBox({ label, name = label, title, value, onChange, options, short, unit = "" }) {
+  const full = options.find(([v]) => v === value)?.[1] ?? "";
+  return (
+    <label className="tl-field" title={title || full}><span>{label}</span>
+      <div className="tl-box tl-pick"><span aria-hidden="true">{short ?? full}</span>{unit && <i aria-hidden="true">{unit}</i>}<DownMark />
+        <select aria-label={name} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></div>
+    </label>
+  );
+}
+
+// one of a few, each with its picture: options [[value, name, tooltip, picture, disabled]]
 export function PictureChoice({ label, options, value, onChange }) {
   return (
     <div className="tl-field tl-pics-in" role="group" aria-label={label}><span>{label}</span>
       <div className="tl-pics" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map(([v, name, tip, picture]) => <button key={v} type="button" data-btn-own="" aria-pressed={v === value} title={tip} onClick={() => onChange(v)}>{picture}<span>{name}</span></button>)}
+        {options.map(([v, name, tip, picture, off]) => <button key={v} type="button" data-btn-own="" aria-pressed={v === value} disabled={off} title={tip} onClick={() => onChange(v)}>{picture}<span>{name}</span></button>)}
       </div>
     </div>
   );

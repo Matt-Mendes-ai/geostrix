@@ -60,13 +60,13 @@ test("QAQC: one window (#5779), a button per check (Standards, Blanks, Duplicate
   assert.doesNotMatch(qc, /role="dialog"/);
 });
 
-test("Grid a per-hole value: What, Where, How on a StepPane, Grid to raster the one action, the result in numbers", () => {
+test("Grid a per-hole value: one form (#5779), Grid to raster the one action, the result in numbers", () => {
   assert.match(hv, /<StepPane id="maps-hole-value"/);
-  for (const k of ['key: "what"', 'key: "where"', 'key: "how"']) assert.ok(hv.includes(k), k);
-  assert.match(hv, /action=\{\{ label: tr\("Grid to raster"\), onClick: run/);
+  assert.match(hv, /label=\{tr\("Grid a per-hole value"\)\} column steps=\{\[\{ key: "what", body: whatCard\(\) \}, \{ key: "how", body: howCard\(\) \}\]\}/);
+  assert.match(hv, /action=\{\{ label: tr\("Grid to raster"\), icon: [^\n]*, onClick: run/);
   // the step bodies are functions: built eagerly they read source.id while the panel is closed (source null) and crashed the Maps tab (found live, #4088)
-  for (const k of ["const whatStep = () =>", "const whereStep = () =>", "const howStep = () =>", "body: whatStep()", "body: whereStep()", "body: howStep()"]) assert.ok(hv.includes(k), k);
-  assert.deepEqual(missing(hv, ["setSourceId(","setCodes(", "setStat(", "setThreshold(", "setPlaceAtChoice(", "setDepthAs(", "setMethod(", "setCell(", "setBlank(", "setLogChoice(", "<StepNumbers"]), []);
+  for (const k of ["const whatCard = () =>", "const howCard = () =>"]) assert.ok(hv.includes(k), k);
+  assert.deepEqual(missing(hv, ["setSourceId(", "setCodes(", "onChange={setStat}", "setThreshold(", "onChange={setPlaceAtChoice}", "onChange={setDepthAs}", "onChange={setMethod}", "typed(setCell)", "typed(setBlank)", "setLogChoice(", "<PanelFigures"]), []);
 });
 
 test("Isocon: Groups, Immobile and Result, Export as the result's primary, 'only samples with every immobile element' in Fine-tune", () => {
