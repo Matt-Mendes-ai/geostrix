@@ -2088,6 +2088,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setXyzError({ info: false, text: tr("None of the {parsedRows} row(s) had usable values in the chosen columns (likely all \"*\"/no-data for this combination) — try different columns.", { parsedRows: parsedRows.length }) });
       return;
     }
+    const skipped = (jobs ? cleanedRows.length * jobs.length : cleanedRows.length) - mapped.length - noFix; // #538; #2395: per channel survey; #5923: before a GPS file or the grid's tie leaves rows out, which they say themselves
     let reprojectNote = streamNote; // #1351
     // #1326 — the local grid first: its GPS file says what CRS the result is in
     const placed = xyzPending.grid;
@@ -2142,7 +2143,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if (!jobs && valueCol !== NO_VALUE /* #3447 — no value, no method to guess */) { const guess0 = guessSurveyMethodFrom(valueCol, mapped.map((r) => r.label), { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), g = methodWithHint(guess0, methodHint, { header: valueCol }) /* #3400; #4248 */, mm = doorMismatch(guess0, methodHint, valueCol); if (mm) doorNote = tr(" \"{col}\" reads as {kind}: imported as {kind}.", { col: valueCol, kind: tr(mm.kind) }); /* #4248 */ const m0 = geophysSurveys[keyOf(fileName)]; if (g && (!m0?.method || (replacedN && (m0.fromColumn ? m0.fromColumn !== valueCol : m0.unitsGuessed)))) updateGeophysSurvey(keyOf(fileName), { ...surveyMetaFor(g, mapped.map((r) => r.value)), fromColumn: valueCol }); } // #1151; hints: #1586; #3323; #4241 — a replace from another column (fromColumn) re-sets a guessed method and unit
     if (valueCol === NO_VALUE) { updateGeophysSurvey(keyOf(fileName), { positionsOnly: true, units: "" }); reprojectNote += " " + tr("Positions only: it has no measured value, so every point is drawn in one colour and the survey cannot be gridded or inverted."); } // TASKS.csv #3447
     if (replacedN) reprojectNote += tr(" Replaced the {replacedN} point(s) of the earlier import of this file.", { replacedN: replacedN.toLocaleString() });
-    const skipped = (jobs ? cleanedRows.length * jobs.length : cleanedRows.length) - mapped.length - noFix; // #538; #2395: per channel survey
     if (jobs) reprojectNote += tr(" As {k} survey(s): {list}.", { k: jobs.length, list: jobs.map((j) => j.src).join(", ") }); // #2395 — the no-fix readings are reported separately; #1583: after the cleaning
     if (noFix) reprojectNote += tr(" Left out {noFix} reading(s) at X = 0, Y = 0 (no GPS fix).", { noFix });
     const dcNote = valueCol === xyzPending.dcCol && xyzPending.diurnalNote ? ` ${xyzPending.diurnalNote}` : ""; // #610; the step's own column, not any *_dc: #4936
