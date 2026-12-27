@@ -117,7 +117,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const blockK = printing ? 11 / 9.5 : 1, bf = (n) => fs(n * blockK);
   // #5827 / #5828: boxes and wrapped lines are sized from a count of characters fitted to the figure font; where the page can measure, a wider font is allowed for
   const face = typeof document === "undefined" ? null : measureTableText(textFont || "'Exo 2', sans-serif"), SAMPLE = "Section looking north: 12.5 m @ 0.45 g/t Au";
-  const wide = face ? Math.max(1, face(SAMPLE, 100) / measureTableText("'Exo 2', sans-serif")(SAMPLE, 100)) : 1;
+  const wide = face ? Math.max(1, face(SAMPLE, 100) / measureTableText("'Exo 2', sans-serif")(SAMPLE, 100)) * (printing ? 1.05 : 1) /* #5855: print has room to spare, a line of wide letters has not */ : 1;
   const W = sheet ? sheet.w : 900, PAD = sheet ? SHEET_PAD.x : Math.round(24 * ts), HEAD = sheet ? SHEET_PAD.top : Math.round(44 * ts);
   const { ax, ay, bx, by } = section;
   const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
@@ -179,7 +179,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
     const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : (kind === "column" ? 176 * textScale : 290 * ts) * blockK);
-    const headW = strip ? bf(230) : w - 20, sideW = headW;
+    const headW = strip ? Math.min(bf(230), w - 28 /* #5855: text so large that the name is as wide as the strip */) : w - 20, sideW = headW;
     // a strip with no room for two key columns beside the name (large print text) carries the key on a second row
     const beside = Math.floor((w - headW - 28) / bf(112)), stacked = strip && beside < 2;
     const cols = strip ? Math.max(1, stacked ? Math.min(4, Math.floor((w - 28) / bf(132))) : Math.max(2, Math.min(beside, Math.ceil(keys.length / 5)))) /* about as tall as the name and scale bar beside it */ : kind === "column" ? 1 : 2;

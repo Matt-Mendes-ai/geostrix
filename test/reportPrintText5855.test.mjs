@@ -43,14 +43,14 @@ const past = (svg, font) => {
   return out;
 };
 
-test("#5855: 7 pt on paper and no text past its box, in every typeface of the list, small and large, in English, French and Arabic", async (t) => {
+test("#5855: 7 pt on paper and no text past its box, in every typeface of the list, small and large, in all five languages", async (t) => {
   assert.equal(FONTS.length, 6);
   let font = "";
   globalThis.document = { createElement: () => ({ getContext: () => ({ set font(v) { font = v; }, get font() { return font; }, measureText: (s) => ({ width: measured(s, 100, font, /^600/.test(font)) }) }) }) };
   t.after(() => { delete globalThis.document; });
   const { draw, useDictionary } = await report();
   let boxes = 0, wasPast = 0;
-  for (const lang of ["en", "fr", "ar"]) {
+  for (const lang of ["en", "fr", "ar", "es", "pt"]) {
     useDictionary(lang, lang === "en" ? null : JSON.parse(read(`locales/${lang}.json`)));
     for (const { label, stack } of FONTS) for (const [n, block] of [[1, "section"], [6, "section"], [6, "left"], [14, "below"]]) {
       const data = section(n), said = `${lang} ${label} ${n} holes, block ${block}`;
@@ -59,6 +59,7 @@ test("#5855: 7 pt on paper and no text past its box, in every typeface of the li
       assert.ok(pt >= FLOOR_PT - 1e-6, `${said}: ${pt.toFixed(2)} pt at x ${at}`);
       assert.deepEqual(past(svg, stack), [], said);
       boxes += svg.split('data-result-box=""').length - 1;
+      if (n === 6) for (const large of [3, 4]) assert.deepEqual(past(draw(data, stack, large, block), stack), [], `${said}, text x ${large}`); // Spanish in Courier New: the strip was narrower than its own text
       wasPast += past(draw(data, stack, 1, "left"), stack).length; // at the window's size, as it was exported before
     }
   }
@@ -73,6 +74,10 @@ test("#5855: the size stops where it holds, and a figure that already prints at 
   const grows = (s) => ({ smallest: 12.32 * s, width: 900 + 260 * s }), at = reportPrintScale(1, 700, grows), g = grows(at);
   assert.ok(at > 1 && at < 1.6 && (g.smallest * 700) / g.width >= 28 / 3, `${at}`);
   assert.equal(reportPrintScale(1, 1400, grows), 1, "placed twice as wide it needs none");
+  // from x 1.5 the boxes no longer fit beside the holes and the figure is narrow again: the steps land far past it, and the size goes back to about there
+  const drops = (s) => ({ smallest: 12.32 * s, width: s < 1.5 ? 900 + 1200 * s : 900 }); let left = 0; const near = reportPrintScale(1, 700, (s) => { left = s; return drops(s); });
+  assert.ok(near >= 1.5 && near < 1.56, `${near}`);
+  assert.equal(left, near, "the drawing left on the screen is the one of that size");
   assert.equal(reportPrintScale(1, 700, () => ({ smallest: 5, width: 9000 })), 4, "never past the largest text");
   assert.equal(reportPrintScale(1, 700, () => ({ smallest: 0, width: 0 })), 1, "nothing drawn");
 });

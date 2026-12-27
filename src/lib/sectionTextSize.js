@@ -31,13 +31,19 @@ export function sectionTextRequest(el) {
 
 // TASKS.csv #5855 — the text size a Report is drawn at for a picture placedW page px wide, so its smallest text prints at 7 pt and its boxes are
 // sized for it (the export used to raise the text after they were: it ran past every box). Larger text widens the figure, so the size is asked for
-// again until it holds. draw(scale) draws the Report -> { smallest: its smallest text, width: the figure's, both in figure units }
+// again until it holds. Where a step lands well past it (a larger text can leave out boxes, and the figure is narrow again), a smaller size that
+// holds is looked for in between. draw(scale) draws the Report -> { smallest: its smallest text, width: the figure's, both in figure units }
 export function reportPrintScale(scale, placedW, draw) {
-  let at = scale;
+  const over = (s) => { const { smallest, width } = draw(s); return smallest > 0 ? (smallest * (placedW > 0 ? placedW : PLACED_W)) / (CAPTION_PX * width) : Infinity; };
+  let at = scale, low = 0, last = 0;
   for (let n = 0; n < 14; n++) {
-    const { smallest, width } = draw(at), need = (CAPTION_PX * width) / (placedW > 0 ? placedW : PLACED_W);
-    if (!(smallest > 0) || smallest >= need || at >= SECTION_TEXT_MAX) break;
-    at = +Math.min(SECTION_TEXT_MAX, at * (need / smallest) ** (n ? 1.6 : 1) * 1.005).toFixed(4);
+    last = over(at);
+    if (last >= 1 || at >= SECTION_TEXT_MAX) break;
+    low = at;
+    at = +Math.min(SECTION_TEXT_MAX, at * last ** -(n ? 1.6 : 1) * 1.005).toFixed(4);
   }
+  if (!low || !(last > 1.1) || last === Infinity) return at;
+  for (let n = 0; n < 6 && at / low > 1.02; n++) { const mid = +Math.sqrt(low * at).toFixed(4); if (over(mid) >= 1) at = mid; else low = mid; }
+  draw(at); // the drawing that is left is the one used
   return at;
 }
