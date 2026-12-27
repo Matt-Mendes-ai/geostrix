@@ -34,5 +34,5 @@ test("the 3D panels no longer ask for the two entries; the 2D lines still do", (
   for (const f of ["Dcip3dPanel.jsx", "Dcip3dArrayPanel.jsx"]) assert.doesNotMatch(read(f), /voxObserved|voxExtrapolated|VoxelChoice|voxKinds/, f);
   assert.match(read("DcipPanel.jsx"), /voxObserved/);
   // TASKS.csv #5395: the comparison with a contractor's model still skips what the data do not see
-  assert.match(read("Dcip3dArrayPanel.jsx"), /compareBlockModels\(made\[field\]\.cells\.filter\(\(c\) => !c\.unmeasured\), bCells/);
+  assert.match(read("Dcip3dArrayPanel.jsx"), /compareBlockModels\(made\[field\]\.cells, bCells/); // the measured blocks of both: inside it (#5907, test/dcip3dFindings5896.test.mjs)
 });

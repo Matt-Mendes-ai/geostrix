@@ -11,6 +11,7 @@ import { volumeElementFromModel } from "../src/lib/omfWriter.js";
 import { blockModelToVtk } from "../src/lib/vtkExport.js";
 import { buildModelExportZip } from "../src/lib/modelExport.js";
 import { readZipEntries } from "../src/lib/shapefile.js";
+import { compareBlockModels } from "../src/lib/dcipArray.js";
 import { writtenModel } from "../src/lib/viewer/geomath.js";
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
@@ -130,4 +131,11 @@ test("#5906 the export package: a measured file beside the values, and no value 
   assert.deepEqual(files.filter((f) => /\.tif$/.test(f)).length, 2); // the lowest level holds none
   const colour = await slices("colour"); assert.equal(colour.files.filter((f) => /\.tif$/.test(f)).length, 3); // shown in colour, counted as everywhere else
   assert.ok(colour.files.includes("rho_measured.mod")); assert.ok(!(await slices("hide")).files.includes("rho_measured.mod"));
+});
+
+test("#5907 two models made here are compared over the blocks measured in both", () => {
+  const cells = (off, to) => Array.from({ length: 200 }, (_, i) => { const k = i % 5, x = 20 * Math.floor(i / 5); return { x, y: 0, z: -20 * k, dx: 20, dy: 20, dz: 20, value: k > to ? 9999 : 100 + x + k + off, ...(k > to ? { unmeasured: true } : {}) }; });
+  const r = compareBlockModels(cells(0, 3), cells(1, 2));
+  assert.equal(r.n, 120); // three of the five levels are measured in both
+  assert.ok(r.rank > 0.999, `${r.rank}`); assert.equal(r.medianB - r.medianA, 1); assert.ok(r.topB.value !== 9999);
 });

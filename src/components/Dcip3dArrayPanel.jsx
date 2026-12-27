@@ -136,7 +136,7 @@ export default function Dcip3dArrayPanel() {
     if (!made?.[field] || !b) return null;
     const conductivity = field === "resistivity" && /conduct|\(con\)|\.con\b|S\/m/i.test(`${b.property || ""} ${b.name}`); // a UBC .con model: 1 / conductivity
     const bCells = conductivity ? b.cells.map((c) => ({ ...c, value: c.value > 0 ? 1 / c.value : NaN })) : b.cells;
-    return compareBlockModels(made[field].cells.filter((c) => !c.unmeasured), bCells, { log: field === "resistivity" }); // #5863: the measured blocks
+    return compareBlockModels(made[field].cells, bCells, { log: field === "resistivity" }); // its measured blocks, #5863, #5907
   };
   const pick = (<>
     <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => fileRef.current?.click()} disabled={running}><Upload size={14} />{" "}{tr("Read a 3D array file…")}</button>
