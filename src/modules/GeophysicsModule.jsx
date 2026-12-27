@@ -150,7 +150,7 @@ import UnmeasuredChoice from "../components/UnmeasuredChoice.jsx"; // TASKS.csv 
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import { guessQualityColumn, filterSignalQuality, despikeAlongLines } from "../lib/surveyClean.js"; // TASKS.csv #1583 // TASKS.csv #786
 import { mineGridOf, mineSourceOf, isMineSource, mineRowsToProject } from "../lib/mineGrid.js"; // TASKS.csv #2586; the mine-grid Source CRS: #2684
-import { gridPlacer, rowsOntoGrid } from "../lib/gridImport.js"; // TASKS.csv #5304
+import { gridPlacer, rowsOntoGrid, gridPointsInDegrees } from "../lib/gridImport.js"; // TASKS.csv #5304
 import { tieOf, fileToLocal, localToWorld } from "../lib/localGridTie.js"; // TASKS.csv #2587 — a tied local grid's way in; localToWorld: #2648
 import { tieTerrainToLocal } from "../lib/terrainTie.js"; // TASKS.csv #2648
 import { fetchAreaChoices, optionForBox, clipTerrainToOutline, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
@@ -186,7 +186,7 @@ import { pointsAlongOneLine, surveyLabel } from "../lib/rasterMethod.js"; // TAS
 import { collarTerrainOffsets, collarTerrainSide } from "../lib/dataQC.js"; // TASKS.csv #3807
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 — the model's own scale for its on-hole layer
-import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
 import FeetGridNote from "../components/FeetGridNote.jsx"; // TASKS.csv #5352
@@ -963,7 +963,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // survey's own parser and laid out as a table (a missing cell written NaN keeps the columns aligned); it was refused as
       // 'no X, Y and elevation columns found'
       if (/\.xyz$/i.test(file.name) && /^\s*\//.test(raw)) { const { columns, rows: xr } = parseXYZ(raw); text = [columns.join(" "), ...xr.map((r) => columns.map((c) => (r[c] == null || r[c] === "" ? "NaN" : r[c])).join(" "))].join("\n"); }
-      let points = [], lines = [], what, unitNote = "";
+      let points = [], lines = [], what, unitNote = "", named = {};
       if (/\.dxf$/i.test(file.name)) {
         const d = parseDXF(text); unitNote = dxfUnitNote(text); // #5685
         for (const pl of d.polylines || []) {
@@ -980,6 +980,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const { guessXYZ } = await import("../lib/terrainFromPoints.js");
         const g = header ? guessXYZ(header) : { x: 0, y: 1, z: 2 };
         const col = (k) => (header ? header.indexOf(g[k]) : g[k]);
+        if (header) named = g; // #5903
         const [ix, iy, iz] = [col("x"), col("y"), col("z")];
         if (ix < 0 || iy < 0 || iz < 0) throw new Error(tr("{name}: no X, Y and elevation columns found (headers such as Easting, Northing, Elevation, or three numbers per line).", { name: file.name }));
         // TASKS.csv #1436 — a blank cell is no value (Number("") is 0: Silvertip's blank elevations became sea level), and a 0 among
@@ -994,7 +995,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // longitude / latitude in a projected project: reproject from WGS 84
       const all = [...points, ...lines.flat()];
       let reprojected = false;
-      const inDegrees = all.length && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90);
+      let inDegrees = all.length > 0 && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90);
+      if (inDegrees) inDegrees = await gridPointsInDegrees(project, { name: file.name, x: named.x, y: named.y }, askChoice); // #5903 — a mine grid's small numbers: asked
+      if (inDegrees === null) return;
       // TASKS.csv #4160 — a project whose CRS was never chosen takes the metric CRS of the points' place, not the placeholder
       let ptsTo = projectTargetEpsg(project);
       const g = inDegrees ? await gridPlacer(project, 4326) : null; // #5304 — a local grid: through its tie, never the CRS of the place

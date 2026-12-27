@@ -24,6 +24,19 @@ export const untiedPlace = () => tr("Tie the mine grid to a CRS first (Maps > Pr
 // a terrain file with a CRS on a grid with no tie (TASKS.csv #5902)
 export const untiedTerrainNote = (src) => `${tr("It kept its EPSG:{src} numbers.", { src })} ${untiedPlace()}`;
 
+// TASKS.csv #5903 — points whose every X and Y could be degrees, on a local grid: small grid numbers look the same, so it is asked as a survey's columns are
+// (#5611); columns named longitude and latitude say it. x, y: the columns' names. -> true (degrees) | false | null (dismissed)
+export async function gridPointsInDegrees(project, { name, x = "", y = "" }, ask) {
+  if (!onLocalGrid(project)) return true;
+  if (!(/lon/i.test(x) && /lat/i.test(y))) {
+    const a = await ask(`${name}: ${tr("x / y look like degrees, not metres.")}`, [{ label: "WGS 84", value: "wgs84" }, { label: tr("Metres"), value: "metres" }]);
+    if (a == null) return null;
+    if (a !== "wgs84") return false;
+  }
+  if (!tieOf(project)) throw Object.assign(new Error(untiedPlace()), { said: true });
+  return true;
+}
+
 // null when the project is not on a local grid or the file states no CRS (the caller's own way then), else
 // { place(x, y) -> { x, y } | null (it cannot be placed), or null = keep the file's numbers; note(n rows) -> the sentence for the message }
 export async function gridPlacer(project, srcEpsg) {
