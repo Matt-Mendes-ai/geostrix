@@ -18,6 +18,6 @@ test("the busy state is reset in a finally, so the early stop leaves the pane us
 test("the halo takes the Vein log as its source: a vein set as an envelope", () => {
   const p = modellingPanesSource().replace(/\r\n/g, "\n");
   assert.match(p, /altSource\.layer === "vein" \? storeLayers\.vein \|\| \[\]/);
-  assert.match(p, /<option value="vein">\{tr\("Veins \(a vein set as an envelope\)"\)\}<\/option>/);
+  assert.match(p, /layered\("vein"\) && \["vein", tr\("Veins \(a vein set as an envelope\)"\)\]/); // #5779: a list of choices
   assert.match(r, /sourceKey = isCode \? "litho" : source\?\.layer === "vein" \? "vein" : source\?\.layer === "litho" \? "litho" : "alt";/); // litho: #2226
 });
