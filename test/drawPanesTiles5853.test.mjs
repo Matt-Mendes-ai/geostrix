@@ -55,3 +55,18 @@ test("Unit polygons: white cards; every polygon is a row with its colour, area a
   await w.click("Remove polygon 1"); assert.equal(of(w, "sp-row").length, 0); await w.click(/^Restore "Basalt"/); assert.deepEqual(of(w, "sp-row").map((r) => w.words(r)), ["Basalt6.00 ha"]); // the only polygon comes back
   assert.equal(w.store().mapLayers[0].features[0].attributes.area_m2, 60000); assert.equal(w.host((x) => x.type === "button" && /^Restore/.test(w.words(x))).length, 0);
 });
+test("a hint in an empty box is not bold: normal weight in the muted colour, wherever the box is, and readable on it; a typed value stays bold", async () => {
+  const css = (await import("node:fs")).readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
+  const rule = (sel) => { const i = css.indexOf(`\n${sel} {`); return i < 0 ? "" : css.slice(i + 1, css.indexOf("}", i)); };
+  assert.match(rule(".tl-box input"), /font-weight: 600/); assert.match(rule(".tl-box input::placeholder"), /font-weight: 400; color: var\(--color-text-muted\);/);
+  assert.equal((css.match(/\.tl-box input::placeholder \{[^}]*font-weight/g) || []).length, 1, "one rule for every pane");
+  const of = (name) => css.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`, "i"))[1]; // the app has no dark theme (app.css: its dark block holds figure colours only)
+  const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (lum(of("bg")) + 0.05) / (lum(of("text-muted")) + 0.05); assert.ok(ratio >= 4.5, `contrast ${ratio.toFixed(2)}`);
+});
+test("Unit polygons: the Unit box's hint is short enough for the narrowest pane with a scroll bar, in every language", async () => {
+  const { readFileSync } = await import("node:fs"), read = (p) => readFileSync(new URL("../src/" + p, import.meta.url), "utf8");
+  const hint = read("components/UnitPolygonPane.jsx").match(/list="ge-unit-polygon-units" placeholder=\{tr\("([^"]+)"\)\}/)[1];
+  // 136 px of box at 220 px wide, about 7.4 px a letter at the Larger text size (measured in the app)
+  for (const l of ["en", "es", "pt", "fr", "ar"]) { const said = l === "en" ? hint : JSON.parse(read(`locales/${l}.json`))[hint]; assert.ok(said && said.length * 7.4 <= 136, `${l}: ${said}`); }
+});

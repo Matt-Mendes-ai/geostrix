@@ -123,7 +123,7 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
           </select></Boxed>
         {copySrc && <div style={note}>{tr("Your first polygon goes on a copy of \"{name}\" with all its features; the imported layer is unchanged. The unit goes in its {field} field.", { name: copySrc.name, field: copySrc.styleField })}</div>}
         {layerId === NEW_LAYER && !drawing.on && <div className="tl-box"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr("Geology (drawn)")} aria-label={tr("New layer name")} /></div>}
-        <Boxed label={tr("Unit")}><input value={unit} onChange={(e) => setUnit(e.target.value)} list="ge-unit-polygon-units" placeholder={tr("For example Basalt")} /></Boxed>
+        <Boxed label={tr("Unit")}><input value={unit} onChange={(e) => setUnit(e.target.value)} list="ge-unit-polygon-units" placeholder={tr("such as Basalt")} /></Boxed>
         <datalist id="ge-unit-polygon-units">{knownUnits.map((u) => <option key={u} value={u} />)}</datalist>
         {drawing.on && (
           <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)" }}>
