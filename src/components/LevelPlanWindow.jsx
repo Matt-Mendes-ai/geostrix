@@ -14,7 +14,7 @@ import { levelPlanFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #10
 import { saveFile } from "../lib/desktop.js"; // TASKS.csv #1114 — the native save dialog, as every other export (#444)
 import { planLegend } from "../lib/levelPlanLegend.js"; // TASKS.csv #1404
 import { resolveLabels, clusterLabelPoints, groupLabelText, labelWidth } from "../lib/sectionLabels.js"; // TASKS.csv #1404 — the sections' label declutter (#1144); clusters: #2212
-import { LAYER_META } from "../lib/layers.js";
+import { LAYER_META, UNMEASURED_GREY } from "../lib/layers.js";
 import { usePrompt } from "./usePrompt.jsx"; // TASKS.csv #1779
 import { mergedPath, pathsByColour, dotsPath, segmentFinder, f1, dotsByColour, pointFinder } from "../lib/levelPlanDraw.js"; // dots: #3191 // f1: #3137 // TASKS.csv #2982
 import { planBuild, runSliced, hiddenPlanLayers } from "../modules/viewer/levelPlanBuild.js"; // TASKS.csv #3137 — the build, a slice at a time (loads with this window)
@@ -158,7 +158,7 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
     const L = data.assayLegends?.[activeLayer] || planLegend(data.intervals.some((iv) => iv.layer === activeLayer) ? data.intervals : pointLogs, activeLayer, { numeric: activeLayer.startsWith("custom:") ? "auto" : !!LAYER_META[activeLayer]?.numeric }); // #1537 — an assay element: its classes or ramp
     const structs = (data.legendItems || []).filter(([label]) => /^Structure/.test(label));
     let none = 0; for (const h of data.holes) for (const pc of h.pierce) if (!(pc.logs || []).some((l) => l.layer === activeLayer)) none++; // #3261
-    return { title: L.title || "", items: [...L.items.map(([n, c]) => [L.title ? `${L.title}: ${n}` : n, c]), ...(none && L.items.length ? [[tr(none === 1 ? "No value here: {n} pierce point (hollow ring)" : "No value here: {n} pierce points (hollow ring)", { n: none }), "#ffffff", { ring: true }]] : []), ...structs] };
+    return { title: L.title || "", items: [...L.items.map(([n, c]) => [L.title ? `${L.title}: ${n}` : n, c]), ...(none && L.items.length ? [[tr(none === 1 ? "No value here: {n} pierce point (hollow ring)" : "No value here: {n} pierce points (hollow ring)", { n: none }), "#ffffff", { ring: true }]] : []), ...structs, ...(data.voxelSlices.some((v) => v.rects.some((r) => r.grey)) ? [[tr("Not measured"), UNMEASURED_GREY]] : []) /* #5863 */] };
   }, [data, activeLayer]);
 
   // a fixed frame for the whole project (from every hole's full trace), so moving the RL doesn't rescale the plan

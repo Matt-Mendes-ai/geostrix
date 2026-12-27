@@ -7,7 +7,7 @@
 // Same answers as before: test/plannedHoleChecks1039.test.mjs compares them with the brute-force version.
 import { desurveyHole, holeAttitudeAssumed } from "./desurvey.js"; // holeAttitudeAssumed: #2097
 import { drilledCollars } from "./collarStatus.js"; // #2097
-import { voxelCellSupported } from "./viewer/geomath.js";
+import { voxelCellCounted } from "./viewer/geomath.js";
 import { plannedTrace } from "./plannedTrace.js"; // TASKS.csv #3159: not holePlanning.js, which put the targeting solvers in startup
 import { BAND_MIN_SHARE, hiddenShare, isTargetModel } from "./targetModel.js"; // TASKS.csv #1832, moved: startup size
 // (the unit is the model's own params.unit: blockModelExport.js reaches tabular.js and papaparse, which the 3D view must not load at start, #1493)
@@ -144,7 +144,7 @@ export const targetBandText = (m) => {
 };
 // a narrowed model's in-band cells in a hash grid (bucket = the largest cell side, so a cell touches at most 8 buckets)
 export function targetBandIndex(model) {
-  const cells = (model.cells || []).filter((c) => c.value >= model.threshold && c.value <= model.rangeMax && voxelCellSupported(model, c));
+  const cells = (model.cells || []).filter((c) => c.value >= model.threshold && c.value <= model.rangeMax && voxelCellCounted(model, c));
   let size = 0;
   for (const c of cells) size = Math.max(size, c.dx, c.dy, c.dz);
   const grid = new Map(), b = size || 1;
@@ -173,7 +173,7 @@ export function targetBandIndex(model) {
     }
     return out;
   };
-  return { modelId: model.id, modelName: model.name, band: targetBandText(model), hits, estimate: !!model.params?.tool || !!model.params?.element, cells: cells.length }; // band: #1832
+  return { modelId: model.id, modelName: model.name, band: targetBandText(model), hits, estimate: !!model.params?.tool || !!model.params?.element, cells: cells.length, ...(model.unmeasured ? { unmeasured: model.unmeasured } : {}) }; // unmeasured: which blocks were counted (#5863) // band: #1832
 }
 
 // TASKS.csv #1454 (review #1352, Silvertip) — a hole drilled from an existing pad was always "0.0 m from" its neighbour: the
@@ -311,6 +311,6 @@ function targetHitsOf(pts, targets) {
         // each stretch counted once however many blocks share it (a trace along a face), and one-hole / extrapolated over the metres inside only
         metres += covered(found) * m; oneHole += covered(found.filter(([, , c]) => oneHoleBlock(c))) * m; extrap += covered(found.filter(([, , c]) => unsupported(c))) * m;
       }
-      return { modelId: t.modelId, modelName: t.modelName, band: t.band, metres, estimate: !!t.estimate, ...(t.estimate && metres > 0 ? { oneHoleM: oneHole, extrapM: extrap } : {}) };
+      return { modelId: t.modelId, modelName: t.modelName, band: t.band, metres, estimate: !!t.estimate, ...(t.included && metres > 0 ? { included: true } : {}), ...(t.estimate && metres > 0 ? { oneHoleM: oneHole, extrapM: extrap } : {}) };
     });
 }

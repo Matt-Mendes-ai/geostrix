@@ -581,10 +581,18 @@ def run_job(req, progress, cap_bytes=None):
     pred = sim.dpred(m_dc)
     phi_d = float(np.sum(((rho - pred) / std) ** 2))
     J = sim.getJ(m_dc)
+    # TASKS.csv #1967 — ipUse (request order): readings kept for resistivity whose chargeability the contractor removed
+    # (Mx_deleted) take no part in the IP fit; the misfit target counts only the readings used
+    ip_keep = np.ones(len(rho), dtype=bool) if req.get("ipUse") is None else np.asarray(req["ipUse"], dtype=bool)[order]
     sens = np.zeros(n_act)
+    # TASKS.csv #5863 — a chargeability model is drawn as measured only where the readings that carry one reach
+    sens_ip = np.zeros(n_act) if charge is not None and not ip_keep.all() else None
     for k in range(len(rho)):  # reading by reading: no weighted copy of the whole matrix (#5862), the same sum to the last bit
         w = J[k] / std[k]
-        sens += w * w
+        w = w * w
+        sens += w
+        if sens_ip is not None and ip_keep[k]:
+            sens_ip += w
     sens = np.sqrt(sens)
     # TASKS.csv #1045 (review #1016, geophysicist) — per unit VOLUME, as potential.py does since #506: a column of J scales
     # with its cell's volume, and this octree mixes 25, 50 and 100 m cells (8x per step), so the deep coarse cells read as
@@ -597,14 +605,14 @@ def run_job(req, progress, cap_bytes=None):
     ref_depth = float(np.nanpercentile(half_signal_depths(*_electrodes(req)), 90))
     ref = reference_sensitivity(mesh, active, sens, elec, ref_depth)
     sens = sens / (sens + ref) if ref > 0 else np.zeros(n_act)
+    if sens_ip is not None:  # against the same ground as the resistivity's, so fewer readings see less
+        sens_ip = np.sqrt(sens_ip) / mesh.cell_volumes[active]
+        sens_ip = sens_ip / (sens_ip + ref) if ref > 0 else np.zeros(n_act)
 
     out_ip = None
     if charge is not None:
         progress({"stage": "ip", "iter": 0, "maxIter": max_iter, "message": "Inverting chargeability in 3D"})
         eta_obs = charge / 1000.0
-        # TASKS.csv #1967 — ipUse (request order): readings kept for resistivity whose chargeability the contractor removed
-        # (Mx_deleted) take no part in the IP fit; the misfit target counts only the readings used
-        ip_keep = np.ones(len(rho), dtype=bool) if req.get("ipUse") is None else np.asarray(req["ipUse"], dtype=bool)[order]
         # Seigel, see the header. TASKS.csv #5862 — in the resistivity matrix's own memory: its last use was the support above, and the IP stage
         # held three copies (that matrix, this one and the readings used)
         G_ip = np.negative(J, out=J)
@@ -635,7 +643,8 @@ def run_job(req, progress, cap_bytes=None):
         "cells": {"x": np.round(cc[keep, 0], 2).tolist(), "y": np.round(cc[keep, 1], 2).tolist(), "z": np.round(cc[keep, 2], 2).tolist(),
                   "dx": np.round(hh[keep, 0], 2).tolist(), "dy": np.round(hh[keep, 1], 2).tolist(), "dz": np.round(hh[keep, 2], 2).tolist(),
                   "resistivity": f32(1.0 / np.exp(m_dc[keep])), "support": np.round(sens[keep], 4).tolist(),
-                  **({"chargeability": f32(out_ip["model"][keep] * 1000)} if out_ip else {})},
+                  **({"chargeability": f32(out_ip["model"][keep] * 1000)} if out_ip else {}),
+                  **({"supportIp": np.round(sens_ip[keep], 4).tolist()} if sens_ip is not None else {})},
         "predicted": pred[back].tolist(), "standardDeviation": std[back].tolist(), "phi_d": phi_d, "target": float(len(rho)),
         "reachedTarget": phi_d <= 1.05 * len(rho), "history": hist_dc, "iterations": len(hist_dc), "fitChoice": fit_dc,
         "ip": ({k: v for k, v in out_ip.items() if k != "model"} if out_ip else None),

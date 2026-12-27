@@ -9,7 +9,7 @@ import { Play, Box, Upload } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest, suggestArrayMesh, medianRelErrorPct, compareBlockModels } from "../lib/dcipArray.js";
 import { voxel3dModels, SEEN, supportRecord, planDefaultCell } from "../lib/dcip3d.js";
-import { voxKinds, addedText, aboveTargetHint, VoxelChoice, fellBackNote } from "./Dcip3dPanel.jsx"; // TASKS.csv #1978
+import { addedText, aboveTargetHint, fellBackNote } from "./Dcip3dPanel.jsx";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
@@ -35,7 +35,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const scope = scopeOf(getProjectToken()); // #5476 — the file, the settings, the outcome and the block to compare stay with the project
   const [file, setFile] = useKeptPane(scope, "dcip3dArray.file", null); // { name, parsed }
   const [readMsg, setReadMsg] = useState(null);
-  const [o, setO] = useKeptPane(scope, "dcip3dArray.options", { core: "", depth: "", step: 1, honour: true, fileErr: true, pct: "", floor: "", useIp: true, ipUnits: "ms", ipPct: "", ipFloor: "", maxIter: 12, cutoff: SEEN, voxObserved: true, voxExtrapolated: true }); // vox*: #1978
+  const [o, setO] = useKeptPane(scope, "dcip3dArray.options", { core: "", depth: "", step: 1, honour: true, fileErr: true, pct: "", floor: "", useIp: true, ipUnits: "ms", ipPct: "", ipFloor: "", maxIter: 12, cutoff: SEEN });
   const [plan, setPlan] = useState(null);
   const [msg, setMsg, sayDone] = useKeptOutcome(scope, "dcip3dArray.done");
   const [job, setJob] = useState(null);
@@ -78,7 +78,6 @@ export default function Dcip3dArrayPanel({ numInput }) {
     if (!(num(o.pct) > 0) && !(num(o.floor) > 0)) p.push(tr("Enter the resistivity uncertainty (% and / or a floor): how far you trust each reading."));
     if (o.useIp && ipCount > 0 && !(num(o.ipPct) > 0) && !(num(o.ipFloor) > 0)) p.push(tr("Enter the chargeability uncertainty (% and / or a floor, in {u}).", { u: ipUnitLabel }));
     if (!(num(o.core !== "" ? o.core : sug.core) >= 5)) p.push(tr("The cell size must be at least 5 m."));
-    if (!voxKinds(o).length) p.push(tr("Tick Observed and / or Extrapolated under 3D voxels: with neither, the run would add no block model.")); // #1978
     if (o.useIp && ipCount > 0 && o.ipUnits === "mVV" && !parsed?.mxWindowMs) p.push(tr("No usable chargeability window in the file: keep ms."));
     return p;
   };
@@ -107,7 +106,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
       uncertainty: { resistivityPercent: req.uncertainty.percent, resistivityFloor: req.uncertainty.floor, fileErrorsAsFloors: !!req.uncertainty.floorPerReadingPercent,
         ...(req.ipUncertainty ? { chargeabilityPercent: req.ipUncertainty.percent, chargeabilityFloor: req.ipUncertainty.floor, chargeabilityUnit: ipUnitLabel, fileErrorsAsFloors: !!req.ipUncertainty.floorPerReadingMvV } : {}) },
       ...(req.chargeability ? { chargeability: o.ipUnits === "mVV" ? `Mx (ms) x 1000 / ${parsed.mxWindowMs[1] - parsed.mxWindowMs[0]} ms window = mV/V` : "Mx in ms as the file gives it (the decay integrated over the window): comparable with a contractor model made from the same Mx", ...(req.ipUse ? { readingsLeftOutOfIp: req.ipUse.filter((v) => !v).length } : {}) } : {}),
-      interpretation: "One smooth 3D model fitting the readings to the stated uncertainty. In each column, cells below the deepest one the data see (support at or above the cut-off) are left out of the block model: below that the values are the regularization's extrapolation.",
+      interpretation: "One smooth 3D model fitting the readings to the stated uncertainty.",
     };
     const base = file.name.replace(/\.[^.]+$/, "");
     const res = await startInversionJob(req, { label: tr("3D DC/IP inversion ({name})", { name: base }), dcip3d: true }, {
@@ -116,11 +115,10 @@ export default function Dcip3dArrayPanel({ numInput }) {
         const cut = Number(o.cutoff) || 0;
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, ...(result.ip ? { ip: { phiD: result.ip.phi_d, target: result.ip.target, reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations } } : {}) },
           solver: result.solver, versions: result.versions, ...supportRecord(result), ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
-        // TASKS.csv #1978 — Observed and / or Extrapolated, as the 2D lines' "3D voxels"; the comparison below uses the observed one when made
-        const made = voxel3dModels(result, { cut, request: req, kinds: voxKinds(o), params: runParams,
+        const made = voxel3dModels(result, { cut, request: req, params: runParams,
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion of ${base}`], ["chargeability", "ip", `Chargeability (${ipUnitLabel})`, `Chargeability (${ipUnitLabel}) — 3D inversion of ${base}`]] });
         const models = {};
-        for (const m of made) { addVoxelModelToTab(token, m.model); if (!models[m.field] || m.kind === "observed") models[m.field] = m.model; }
+        for (const m of made) { addVoxelModelToTab(token, m.model); models[m.field] = m.model; }
         setMade({ ...models, names: made.map((m) => m.model.name) });
         setPicture(pictureOf(made)); // #5601
         const fit = result.phi_d / result.target;
@@ -143,7 +141,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
     if (!made?.[field] || !b) return null;
     const conductivity = field === "resistivity" && /conduct|\(con\)|\.con\b|S\/m/i.test(`${b.property || ""} ${b.name}`); // a UBC .con model: 1 / conductivity
     const bCells = conductivity ? b.cells.map((c) => ({ ...c, value: c.value > 0 ? 1 / c.value : NaN })) : b.cells;
-    return compareBlockModels(made[field].cells, bCells, { log: field === "resistivity", minSupport: made[field].params?.supportCutoff || null }); // #5395: the block carries its cut in params
+    return compareBlockModels(made[field].cells.filter((c) => !c.unmeasured), bCells, { log: field === "resistivity" }); // #5863: the measured blocks
   };
   return (
     <div style={{ marginTop: 14 }}>
@@ -184,7 +182,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             {running && job?.meta?.dcip3d && <button className="gs-btn" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
           </div>
           {/* TASKS.csv #4089 — the settings with a filled-in answer, behind Fine-tune… below the run buttons */}
-          <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}|${o.fileErr}`, "||true"], ["Chargeability units", o.ipUnits, "ms"], ...(hasIp && o.useIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN], ["3D voxels", `${o.voxObserved !== false}|${!!o.voxExtrapolated}`, "true|true"]])} style={{ marginTop: 6, marginBottom: 0 }}>
+          <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}|${o.fileErr}`, "||true"], ["Chargeability units", o.ipUnits, "ms"], ...(hasIp && o.useIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN]])} style={{ marginTop: 6, marginBottom: 0 }}>
             <div style={row}><span style={lbl}>{tr("Uncertainty")}</span><NumberInput allowEmpty min={0} value={o.pct} placeholder="%" onChange={(v) => set("pct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty (%)")} /><NumberInput allowEmpty min={0} value={o.floor} placeholder={tr("floor Ω·m")} onChange={(v) => set("floor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty floor (ohm·m)")} /></div>
             {parsed.rhoErr && <label style={{ ...row, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.fileErr} onChange={(e) => set("fileErr", e.target.checked)} />{tr("Each reading's uncertainty is at least its own error from the file (median {p} % of the value)", { p: relErr != null ? relErr.toFixed(1) : "?" })}</label>}
             {hasIp && o.useIp && (<>
@@ -197,7 +195,6 @@ export default function Dcip3dArrayPanel({ numInput }) {
                       <div style={row}><span style={lbl}>{tr("IP uncertainty")}</span><NumberInput allowEmpty min={0} value={o.ipPct} placeholder="%" onChange={(v) => set("ipPct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Chargeability uncertainty (%)")} /><NumberInput allowEmpty min={0} value={o.ipFloor} placeholder={tr("floor {u}", { u: ipUnitLabel })} onChange={(v) => set("ipFloor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Chargeability uncertainty floor")} /></div>
             </>)}
             <div style={row} title={tr("0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.")}><span style={lbl}>{tr("Support cut-off")}</span><NumberInput allowEmpty min={0} max={1} step={0.05} value={o.cutoff} onChange={(v) => set("cutoff", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Support cut-off")} /></div>
-            <VoxelChoice o={o} setO={setO} lbl={lbl} row={row} />{/* #1978 */}
           </AdvancedFold>
           {plan && (
             <div style={{ ...small, marginTop: 6, color: plan.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>

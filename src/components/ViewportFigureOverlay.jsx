@@ -96,7 +96,7 @@ export const LEGEND_AUTO_MS = 8000;
 export const legendTooBig = (w, h, boxW, boxH) => boxW > 0 && boxH > 0 && w * h > 0.25 * boxW * boxH;
 // 'would cover': the whole legend, before the fit below cuts it to the view's height (#1534) — cut, it is rarely a quarter of any view (a
 // 974 x 543 view held WA gold's 80 rows as 250 x 417 px, 20 %). A row is about 17 px, a heading one row, a colour ramp about two, 250 px wide.
-export const legendFullSize = (groups) => { let rows = 1; for (const g of groups || []) rows += g.ramp ? 2 : (g.items?.length || 0) + 1; return [250, rows * 17 + 16]; };
+export const legendFullSize = (groups) => { let rows = 1; for (const g of groups || []) rows += g.ramp ? 2 + (g.after?.length || 0) : (g.items?.length || 0) + 1; return [250, rows * 17 + 16]; };
 
 // TASKS.csv #3398 (Matt: 'make the legend in the 3d view always collapsable') — the legend's collapse and each group's fold are the user's,
 // kept in the figure settings (config.legendCollapsed, config.legendFolded: saved with the view, per project, and with its themes) through
@@ -311,6 +311,7 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
                   .map((t) => <span key={t.label} style={{ position: "absolute", left: `${t.at * 100}%`, transform: "translateX(-50%)" }}>{t.label}</span>)}
                 <span style={{ position: "absolute", right: 0, ...(split ? { top: 14 } : {}) }}>{hi}</span>
               </div>); })()}
+              {(g.after || []).map(([name, colour]) => <div key={name} style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}><span style={{ width: 11, height: 11, borderRadius: 2, background: colour, border: "1px solid var(--color-border-light)" }} />{name}</div>)}{/* #5863 */}
             </div>
           ))}
           {images.map((g) => ( /* #2747 */

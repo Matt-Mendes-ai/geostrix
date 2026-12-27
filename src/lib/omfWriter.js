@@ -12,6 +12,7 @@ import { tensorFromCells } from "./modelExport.js";
 import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { blockNumber, blockFieldMap, valueUnit, NOT_A_RESOURCE_SOURCE, numericCellFields, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #529, #1026; numericCellFields: #1050
 import { SUPPORT_CODES } from "./estimation.js";
+import { writtenModel } from "./viewer/geomath.js"; // TASKS.csv #5863
 import { NOT_A_RESOURCE } from "./provenance.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5692
@@ -114,7 +115,8 @@ export async function writeOMF({ name = "GeoStrix export", description = "", ele
 
 // A GeoStrix block model (cells on one tensor grid) as an OMF VolumeElement: value (+ support when present).
 export const volumeElementFromModel = (model) => runSteps(volumeElementSteps(model));
-export function* volumeElementSteps(model) { // in steps: TASKS.csv #5450
+export function* volumeElementSteps(whole) { // in steps: TASKS.csv #5450
+  const model = writtenModel(whole); // TASKS.csv #5863
   const t = tensorFromCells(model.cells || []);
   if (t.error) return { error: t.error };
   const n = t.nx * t.ny * t.nz;

@@ -150,7 +150,7 @@ export function sectionModelLegend(surfaceTraces, voxelSlices, surfaceGroup = "M
   for (const vs of voxelSlices || []) {
     // the heading is everything before the first ": " (groupSectionLegend): a name such as "Model units: stack SLST" keeps its colon as a dash
     const g = vs.legend, name = String(g?.label || vs.name).replace(/: /g, " – ");
-    const rows = g ? (g.ramp ? rampRows(g.ramp) : g.items || []) : [];
+    const rows = g ? (g.ramp ? [...rampRows(g.ramp), ...(g.after || []) /* #5863 */] : g.items || []) : [];
     for (const [label, color] of rows) if (color && color !== "transparent") out.push([`${name}: ${label}`, color]);
   }
   return out;

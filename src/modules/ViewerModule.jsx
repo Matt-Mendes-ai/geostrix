@@ -4509,7 +4509,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         const sx = Math.max(c.dx, 0.01), sy = Math.max(c.dz, 0.01), sz = Math.max(c.dy, 0.01);
         tmpMatrix.compose(new THREE.Vector3(lx, ly, lz), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
         mesh.setMatrixAt(i, tmpMatrix);
-        const [cr, cg, cb] = resolveColorRGB(c.value);
+        const [cr, cg, cb] = resolveColorRGB(c.value, c);
         // setRGB's default colorSpace is ColorManagement.workingColorSpace (linear), NOT sRGB — unlike
         // setStyle's own default (SRGBColorSpace). Passing SRGBColorSpace explicitly here is required
         // to reproduce the exact same displayed color setStyle("rgb(...)") used to produce; omitting

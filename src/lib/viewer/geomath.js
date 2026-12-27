@@ -57,11 +57,30 @@ export function voxelCellShown(model, c) {
   const lo = Number.isFinite(model.threshold) ? model.threshold : -Infinity, hi = Number.isFinite(model.rangeMax) ? model.rangeMax : Infinity;
   return c.value >= lo && c.value <= hi && voxelCellSupported(model, c);
 }
+// TASKS.csv #5863 — a 3D DC / IP model keeps the whole block, each cell the readings do not reach marked `unmeasured` (dcip3d.js), and the card says how those
+// are shown (model.unmeasured): "grey", "hide" or "colour". Hidden ones are not there for anything, as in the Observed model before.
 export function voxelCellSupported(model, c) {
+  if (c.unmeasured && model.unmeasured === "hide") return false;
   if (!(model.supportCutoff > 0 && c.support != null)) return true;
   const s = model.method === "dc" || model.method === "ip" ? cellSupportEnvelope(model.cells).get(c) ?? c.support : c.support;
   return !(s < model.supportCutoff);
 }
+// #5863 — a cell a figure may count: a grey one is seen on screen but is not measured
+export const voxelCellCounted = (model, c) => !(c.unmeasured && model.unmeasured === "grey") && voxelCellSupported(model, c);
+// the model a figure reads: its measured cells, or every one "In colour"; and the model a file holds: every cell but the hidden ones
+const without = (m) => ({ ...m, cells: m.cells.filter((c) => !c.unmeasured) });
+export const measuredModel = (m) => (m?.unmeasured === "grey" || m?.unmeasured === "hide" ? without(m) : m);
+const FILE_HOLDS = { hide: (n, of) => `${n} measured of ${of}; the unmeasured ones are left out`, grey: (n, of) => `all ${of}, ${n} of them measured` };
+export function writtenModel(m) {
+  if (!m?.unmeasured) return m;
+  const n = without(m).cells.length, w = m.unmeasured === "hide" ? without(m) : m;
+  return { ...w, params: { ...m.params, blocksInFile: (FILE_HOLDS[m.unmeasured] || FILE_HOLDS.grey)(n, m.cells.length) } };
+}
+// what a figure made from the model counts, for its record (params.blocksCounted) and, in brackets, its name: "" for a model with no such ground.
+// Project data and files: English. On screen: lib/unmeasuredText.js groundCounted
+export const MEASURED_ONLY = "measured blocks only";
+export const blocksCounted = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? "all blocks, unmeasured ground included" : MEASURED_ONLY);
+export const countedTag = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? " (unmeasured included)" : " (measured blocks)");
 
 export function sampleTerrainElevation(terrain, x, y) {
   const [xmin, ymin, xmax, ymax] = terrain.bbox;

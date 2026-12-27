@@ -53,7 +53,7 @@ test("#3813 wiring: the pane lists it, keeps the model's scale, never pairs it w
   assert.match(p, /const modelLayer = onHolesVs\.find/);
   assert.match(p, /source\?\.evaluated && <div style=\{note\}>\{tr\("\\"\{name\}\\" is a block model evaluated onto the holes/);
   const g = read("modules/GeophysicsModule.jsx");
-  assert.match(g, /String\(l\.name\) === `On holes: \$\{model\.name\}`/);
+  assert.match(g, /String\(l\.name\) === onHoles/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const loc = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     for (const k of ["\"{name}\" is a block model evaluated onto the holes, read here as a log.",

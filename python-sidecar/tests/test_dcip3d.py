@@ -191,6 +191,15 @@ def test_ip_use_mask():
     assert a["ip"]["readingsUsed"] == sum(use) and a["ip"]["target"] == float(sum(use))
     assert abs(a["ip"]["phi_d"] - b["ip"]["phi_d"]) <= 1e-6 * max(1.0, a["ip"]["phi_d"])
     assert np.allclose(a["cells"]["chargeability"], b["cells"]["chargeability"])
+    # TASKS.csv #5863 — the chargeability's own support: that of the readings used, so nowhere above the resistivity's, and lower where fewer reach
+    s, s_ip = np.array(a["cells"]["support"]), np.array(a["cells"]["supportIp"])
+    print(f"  supportIp: {(s >= 0.5).sum()} cells measured for resistivity, {(s_ip >= 0.5).sum()} for chargeability")
+    assert (s_ip <= s + 1e-9).all() and (s_ip < s - 0.01).any()
+    far = [i < len(rows) // 2 for i in range(len(rows))]
+    c = D.run_job({**req, **base, "chargeability": ip.tolist(), "ipUse": far, "maxIter": 1}, lambda e: None)
+    assert (np.array(c["cells"]["supportIp"]) >= 0.5).sum() < 0.8 * (s >= 0.5).sum()
+    d = D.run_job({**req, **base, "chargeability": ip.tolist(), "ipUse": [True] * len(rows), "maxIter": 1}, lambda e: None)
+    assert "supportIp" not in d["cells"]  # every reading used: one support serves both
 
 
 def test_plan_is_cheap_and_honest():

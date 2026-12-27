@@ -16,7 +16,9 @@ import { blockCalc, calcModelRecord, calcMean, calcVarFor, isCalcVar, joinRefusa
 import { setMembersOf } from "../lib/estimateSet.js";
 import { budgetPause } from "../lib/compactTable.js";
 import { gradeStops } from "../lib/inversion.js";
+import { measuredModel } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import { t as tr } from "../lib/i18n.js";
+import { groundCounted, groundLeftOut } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
 import { dialogError } from "../lib/describeError.js"; // TASKS.csv #5287
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #4125
 
@@ -54,7 +56,7 @@ export default function BlockCalculatorModal({ onClose }) {
   const run = async () => {
     setError(null); setResult(null); setAdded(null); setRunning(true); setProgress(null);
     const ac = new AbortController(); acRef.current = ac;
-    try { setResult(await blockCalc(picked.map((x) => ({ var: x.var, model: x.model })), decimalCommaFormula(formula) /* #4225 */, { pause: budgetPause(), signal: ac.signal, onProgress: setProgress /* #3521 */ })); }
+    try { setResult(await blockCalc(picked.map((x) => ({ var: x.var, model: measuredModel(x.model) } /* #5863 */)), decimalCommaFormula(formula) /* #4225 */, { pause: budgetPause(), signal: ac.signal, onProgress: setProgress /* #3521 */ })); }
     catch (err) { if (!err.cancelled) setError(dialogError(tr("Calculation failed."), err)); }
     finally { setRunning(false); acRef.current = null; }
   };
@@ -148,6 +150,7 @@ export default function BlockCalculatorModal({ onClose }) {
           <div style={{ fontSize: "var(--font-size-sm)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 9px", marginBottom: 12, lineHeight: 1.5 }}>
             <div>{result.cells.length ? tr(result.blocks === 1 ? "1 block calculated; value {mean}." : "{blocks} blocks calculated; mean {mean}, from {min} to {max}.", { blocks: result.blocks.toLocaleString(), mean: fmt(mean) + unitSuffix, min: fmt(rampOf(result.cells).min) + unitSuffix, max: fmt(rampOf(result.cells).max) + unitSuffix } /* #3607 (7): with its unit */) : tr("No block got a value.")}</div>
             {result.missing > 0 && <div>{tr(result.missing === 1 ? "1 block left out: no value in a model." : "{n} blocks left out: no value in a model.", { n: result.missing.toLocaleString() })}</div>}
+            {picked.map((x) => [x, x.model.cells.length - measuredModel(x.model).cells.length]).filter(([x]) => x.model.unmeasured).map(([x, n]) => <div key={x.key}>{x.var}: {groundCounted(x.model)} {n > 0 && groundLeftOut(n)}</div>)}{/* #5863 */}
             {result.repeated > 0 && <div>{tr("{n} repeated block(s) counted once.", { n: result.repeated.toLocaleString() })}</div>}{/* #5549 */}
             {result.sharesDiffer > 0 && <div>{tr("{n} blocks: smallest filled share used.", { n: result.sharesDiffer.toLocaleString() })}</div>}{/* #5667 */}
             {result.blank > 0 && <div>{tr(result.blank === 1 ? "1 block left out: no number there (e.g. division by zero)." : "{n} blocks left out: no number there (e.g. division by zero).", { n: result.blank.toLocaleString() })}</div>}

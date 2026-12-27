@@ -1224,7 +1224,7 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
             <g key={vs.id}>
               {vs.rects.map((r, i) => (
                 <rect key={i} x={sx(r.l0)} y={sz(r.z1)} width={Math.max(0.5, sx(r.l1) - sx(r.l0))} height={Math.max(0.5, sz(r.z0) - sz(r.z1))} fill={r.color} stroke="#ffffff" strokeWidth="0.15" strokeOpacity="0.35">
-                  <title>{vs.name}</title>
+                  <title>{r.grey ? `${vs.name}: ${tr("Not measured")}` : vs.name}</title>
                 </rect>
               ))}
             </g>
@@ -1783,6 +1783,7 @@ function BlockModelKey({ slices }) {
                 <span>{g.ramp.minLabel}</span>
                 <span title={rampRows(g.ramp).map(([v]) => v).join(" · ")} style={{ width: 120, height: 10, borderRadius: 2, border: "1px solid #d9dce1", background: `linear-gradient(to right, ${g.ramp.colors.join(", ")})` }} />
                 <span>{g.ramp.maxLabel}{g.ramp.log ? ` ${tr("(log)")}` : ""}</span>
+                {(g.after || []).map(([label, color]) => <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />{label}</span>)}{/* #5863 */}
               </>
             ) : (g.items || []).slice(0, 12).map(([label, color]) => (
               <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />{label}</span>

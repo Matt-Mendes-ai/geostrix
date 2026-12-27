@@ -1,12 +1,15 @@
 // What "Shell at this range" does (lib/voxelShell.js): moved out of ViewerModule.jsx for TASKS.csv #5725, loaded on use. c: { setNotices, addUndrilledSolid }.
 import { fig } from "../../lib/metreUnits.js";
 import { t as tr } from "../../lib/i18n.js";
+import { groundCounted } from "../../lib/unmeasuredText.js"; // TASKS.csv #5863
 import { asFailure, errorNotice, notice } from "../../lib/notices.js";
 import { unitSupport } from "../../lib/unitSupport.js"; // #2096
 import { blocksOnce } from "../../lib/repeatedBlocks.js"; // TASKS.csv #5761
 import { rowsDiffer } from "../../lib/rowsDiffer.js"; // TASKS.csv #5766
+import { blocksCounted, countedTag, measuredModel } from "../../lib/viewer/geomath.js"; // TASKS.csv #5863
 
-export async function makeVoxelShellWith({ setNotices, addUndrilledSolid }, model, { largestOnly = false } = {}) { // largestOnly: #1840
+export async function makeVoxelShellWith({ setNotices, addUndrilledSolid }, whole, { largestOnly = false } = {}) { // largestOnly: #1840
+  const model = measuredModel(whole), counts = blocksCounted(whole); // #5863
   const lo = Number.isFinite(model.threshold) ? model.threshold : -Infinity, hi = Number.isFinite(model.rangeMax) ? model.rangeMax : Infinity;
   const { voxelShell, shellRecord } = await import("../../lib/voxelShell.js");
   const twice = blocksOnce(model.cells), no = rowsDiffer(model); // #5761 — as Grade-tonnage: once when the rows agree, nothing when they do not
@@ -18,11 +21,14 @@ export async function makeVoxelShellWith({ setNotices, addUndrilledSolid }, mode
   const hiBinds = Number.isFinite(hi) && !(Number.isFinite(model.max) && hi >= model.max);
   const rangeText = Number.isFinite(lo) && hiBinds ? `${fmtB(lo)}–${fmtB(hi)}` : Number.isFinite(lo) ? `≥ ${fmtB(lo)}` : `≤ ${fmtB(hi)}`;
   const kept = largestOnly && r.bodies > 1;
-  const name = `${model.name} ${rangeText}${model.property ? ` ${model.property}` : ""} shell${kept ? " (largest body)" : ""}`;
+  const name = `${model.name} ${rangeText}${model.property ? ` ${model.property}` : ""} shell${kept ? " (largest body)" : ""}${countedTag(whole)}`;
   const closure = r.closingVertices > 0 ? "artificial" : "natural";
-  const { volumeM3, params } = shellRecord(model, { lo, hi }, r, kept), cells = (kept ? r.keptCells : r.cellsInside).toLocaleString(), vol = fig(Math.round(volumeM3).toLocaleString()); // TASKS.csv #5725 — its blocks' volume
+  const { volumeM3, params } = shellRecord(model, { lo, hi }, r, kept), included = model.cells.filter((c) => c.unmeasured && c.value >= lo && c.value <= hi).length;
+  if (counts) Object.assign(params, { blocksCounted: counts, ...(included ? { unmeasuredCellsInRange: included } : {}) });
+  const cells = (kept ? r.keptCells : r.cellsInside).toLocaleString(), vol = fig(Math.round(volumeM3).toLocaleString()); // TASKS.csv #5725 — its blocks' volume
   addUndrilledSolid({ name, positions: r.positions, indices: r.indices, volumeM3, type: "geophysical_shell", closure, color: "#7b3fa0", tag: "voxelshell", params, tip: `${name}\n${cells} cells in the range\n${vol} m³` });
   setNotices((p) => [...p, notice("Added \"{name}\": {cells} cell(s) in the range, {vol} m³ → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces{v2}. A property's shell is a target outline, not a geological contact.", { name, cells, vol, nx: r.nodes[0], ny: r.nodes[1], nz: r.nodes[2], dx: +r.spacing[0].toFixed(1), v: r.coarsened ? tr(" (coarser than the blocks: approximate shape)") : "", faces: (r.indices.length / 3).toLocaleString(), v2: r.closingVertices ? tr("; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly", { n: r.closingVertices.toLocaleString() }) : "" })]);
+  if (counts) setNotices((p) => [...p, groundCounted(whole)]); // #5863
   if (twice.same) setNotices((p) => [...p, notice("{n} repeated block(s) counted once.", { n: twice.same.toLocaleString() })]);
   // #2096 (review #2013, Woodjam) — a shell cut from a one-hole / extrapolated estimate says so here too, not only in Undrilled zones
   const sup = unitSupport(r.support);

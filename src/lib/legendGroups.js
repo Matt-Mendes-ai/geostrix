@@ -10,7 +10,7 @@ import { fieldRamp, fieldRampLegend } from "./customColour.js"; // TASKS.csv #39
 import { widthScale, widthLegendGroup } from "./widthBy.js"; // TASKS.csv #3942
 import { assayBarScale, mineralBarScale, barLegendGroup, mineralBarColour } from "./traceBarsData.js"; // TASKS.csv #3943
 import { slicesModule } from "./viewer/slicesRegistry.js"; // TASKS.csv #3990 — the slices' module when loaded (it is, while a layer draws in slices)
-import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium } from "./layers.js";
+import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium, greyShown, UNMEASURED_GREY } from "./layers.js";
 import { STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS } from "./mapLayers.js"; // TASKS.csv #1437
 import { legendScale, clippedEnds, distinctBoundFormat } from "./legendScale.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #3719 (g) — the unsampled group's two words follow the language
@@ -233,6 +233,7 @@ export function voxelLegendGroups(voxelModels) {
     const from = Number.isFinite(m.shownFrom) && m.threshold === m.shownFrom ? ` ≥ ${fmtLegendValue(m.shownFrom)}` : Number.isFinite(m.shownTo) && m.rangeMax === m.shownTo ? ` ≤ ${fmtLegendValue(m.shownTo)}` : ""; // #5530 — opened without its lowest class; #5601
     const g = scaleLegendGroup(`voxel_${m.id}`, voxelLegendLabel(m, base, u) + from, m, lo, hi); // #711 — say what the values are
     if (g.ramp && voxelStretch(m)) g.ramp = { ...g.ramp, ...(/^≤ /.test(g.ramp.minLabel) ? { minLabel: `${g.ramp.minLabel} (P2)` } : {}), ...(/^≥ /.test(g.ramp.maxLabel) ? { maxLabel: `${g.ramp.maxLabel} (P98)` } : {}) }; // #3765 — the clipped ends are the 2nd and 98th percentiles
+    if (greyShown(m)) { const row = [tr("Not measured"), UNMEASURED_GREY]; if (g.ramp) g.after = [row]; else g.items = [...g.items, row]; } // TASKS.csv #5863 — after: swatches under a ramp
     groups.push(g);
   });
   return groups;
@@ -331,7 +332,7 @@ export function legendGroupsToItems(groups) {
   const multi = groups.length > 1;
   const items = [];
   groups.forEach((g) => {
-    if (g.ramp) { items.push([g.label, null, { ramp: { colors: g.ramp.colors, minLabel: g.ramp.minLabel, maxLabel: g.ramp.maxLabel, log: !!g.ramp.log, ...(g.unit ? { unit: g.unit } : {}) /* TASKS.csv #3529 */, ...(g.ramp.ticks?.length ? { ticks: g.ramp.ticks } : {}) /* #4280 — the values between the ends */ } }]); if (g.note) items.push([g.note, null, { note: true }]); /* #5865 */ return; }
+    if (g.ramp) { items.push([g.label, null, { ramp: { colors: g.ramp.colors, minLabel: g.ramp.minLabel, maxLabel: g.ramp.maxLabel, log: !!g.ramp.log, ...(g.unit ? { unit: g.unit } : {}) /* TASKS.csv #3529 */, ...(g.ramp.ticks?.length ? { ticks: g.ramp.ticks } : {}) /* #4280 — the values between the ends */ } }]); if (g.note) items.push([g.note, null, { note: true }]); /* #5865 */ items.push(...(g.after || [])); /* #5863 */ return; }
     if (g.image) { items.push([g.label, null, { image: g.image.src }]); return; } // #2747 — a picture raster's colour bar
     if (multi || g.alwaysHead) items.push([g.label, null, { heading: true }]); // TASKS.csv #843 — the anomaly map's rule is always printed
     g.items.forEach(([label, color, opt]) => items.push(opt ? [label, color, opt] : [label, color]));

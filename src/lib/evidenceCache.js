@@ -39,7 +39,7 @@ export function evidenceDeps(src, opts = {}, d = {}) {
     case "distance": return [(d.mapLayers || []).find((l) => String(l.id) === String(src.ref))?.features];
     case "element": case "index": return [d.surfaceSamples, d.surfaceElements];
     case "survey": return [d.geophysPts];
-    case "voxel": { const m = (d.voxelModels || []).find((x) => (x.id ?? x.name) === src.ref); return [m?.cells, m?.supportCutoff, m?.method]; }
+    case "voxel": { const m = (d.voxelModels || []).find((x) => (x.id ?? x.name) === src.ref); return [m?.cells, m?.supportCutoff, m?.method, m?.unmeasured]; }
     case "grade": case "pxrf": return [d.assays, d.assayElements, ...holes];
     case "pick": return [d.structurePicks, ...holes];
     case "numeric": {

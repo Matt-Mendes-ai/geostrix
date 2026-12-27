@@ -6,6 +6,9 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ChevronDown, ChevronUp, Eye, EyeOff, Trash2 } from "./icons.js";
 import { activateOnKey, iconAction } from "../lib/a11y.js";
 import { t as tr, t as trRaw } from "../lib/i18n.js";
+import { groundCounted } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
+// what the hole crosses in each model; one that marks its unmeasured ground says, after its own metres, which blocks were counted (#5863)
+const inOrder = (hits, text) => hits.map((h, i) => { const g = groundCounted(h); return text(h) + (g ? `. ${g}` : i + 1 < hits.length ? ";" : ""); }).join(" ");
 import { currencyOf, withCurrency } from "../lib/currency.js"; // TASKS.csv #3877 - the project currency
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import { colors } from "../lib/theme.js";
@@ -463,7 +466,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur); // TASKS.csv #3877 - the drilling rates and the program cost print the project currency (blank: $), as the mine-design panes do (#3797)
   const rates = project?.drillRates || {};
   const drilled = useMemo(() => drilledTraceIndex(collars, survey, desurveyMethod), [collars, survey, desurveyMethod]);
-  const targetKey = voxelModels.filter(isTargetModel).map((m) => `${m.id}|${m.threshold}|${m.rangeMax}|${m.min}|${m.max}|${m.supportCutoff ?? ""}|${cellsVersion(m.cells)}`).join(";"); // not opacity / colour
+  const targetKey = voxelModels.filter(isTargetModel).map((m) => `${m.id}|${m.threshold}|${m.rangeMax}|${m.min}|${m.max}|${m.supportCutoff ?? ""}|${m.unmeasured ?? ""}|${cellsVersion(m.cells)}`).join(";"); // not opacity / colour
   const modelsRef = useRef(voxelModels);
   modelsRef.current = voxelModels;
   const targets = useMemo(() => modelsRef.current.filter(isTargetModel).map(targetBandIndex), [targetKey]);
@@ -532,7 +535,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
             {nearestPlanned && <div style={{ color: plannedClose ? "var(--color-danger-fg)" : "var(--color-text-caption)" }}>{tr("Nearest planned hole: {name} — {distance} m{v}, at {md} m down this hole{pad}", { name: nearestPlanned.name || tr("Planned hole"), distance: nearestPlanned.distance.toFixed(1), v: plannedClose ? tr(" (within the {minSpacing} m minimum)", { minSpacing }) : "", md: Math.round(nearestPlanned.md), pad: nearestPlanned.samePad ? tr(" (same pad: the first {m} m of both are not compared)", { m: COLLAR_ZONE_M }) : "" })}</div>}{/* #3343 */}
             {targetHits.length > 0 && (
               <div style={{ color: "var(--color-link)", marginTop: 2 }}>
-                {targetHits.map((h) => tr("{m} m in the {band} band of \"{model}\"", { m: h.metres.toFixed(h.metres > 0 && h.metres < 10 ? 1 : 0) /* #4901 */, band: h.band || tr("target"), model: h.modelName }) + (h.estimate ? " " + (h.metres > 0 && (h.oneHoleM > 0 || h.extrapM > 0) ? tr("(blocks of an estimate, not an intercept: {a} m in blocks informed by one hole, {b} m extrapolated)", { a: Math.round(h.oneHoleM), b: Math.round(h.extrapM) }) : tr("(blocks of an estimate, not an intercept)")) : "")).join("; ")}{/* #1832 — the band's range and property; #3821 — every band, 0 m too, with its unit and what the blocks rest on */}
+                {inOrder(targetHits, (h) => tr("{m} m in the {band} band of \"{model}\"", { m: h.metres.toFixed(h.metres > 0 && h.metres < 10 ? 1 : 0) /* #4901 */, band: h.band || tr("target"), model: h.modelName }) + (h.estimate ? " " + (h.metres > 0 && (h.oneHoleM > 0 || h.extrapM > 0) ? tr("(blocks of an estimate, not an intercept: {a} m in blocks informed by one hole, {b} m extrapolated)", { a: Math.round(h.oneHoleM), b: Math.round(h.extrapM) }) : tr("(blocks of an estimate, not an intercept)")) : ""))}{/* #1832 — the band's range and property; #3821 — every band, 0 m too, with its unit and what the blocks rest on */}
               </div>
             )}
             {/* TASKS.csv #1009 — pierce points */}

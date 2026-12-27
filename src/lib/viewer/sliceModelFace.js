@@ -88,7 +88,7 @@ export function applySliceFace({ voxelMeshesRef, slicePlanesRef, voxelModels, on
     if (!on || !slab || mesh.userData?.exposedFaces) { m.visible = true; continue; } // off, a cut with no thickness, or a hollow face mesh (not built with a slice)
     const model = (voxelModels || []).find((v) => String(v.id) === String(id)) || mesh.userData?.srcModel;
     const { cells, lookup } = modelCells(model);
-    const img = sliceImage({ cells, lookup, slab: { n: { x: slab.n.x, y: slab.n.y, z: slab.n.z }, nc: slab.nc, t: slab.t }, origin, rgb: makeVoxelColorResolverRGB(model), discrete: model?.colorMode === "discrete" });
+    const img = sliceImage({ cells, lookup, slab: { n: { x: slab.n.x, y: slab.n.y, z: slab.n.z }, nc: slab.nc, t: slab.t }, origin, rgb: makeVoxelColorResolverRGB(model), discrete: model?.colorMode === "discrete", greyed: model?.unmeasured === "grey" });
     m.visible = false; // the boxes, clipped, are walls only: the face shows the slab (and nothing when the slab misses the model)
     if (!img) continue;
     const face = faceMesh(img, model, slicePlanesRef);
