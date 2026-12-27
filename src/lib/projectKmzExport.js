@@ -51,7 +51,7 @@ function dataUrlBytes(url) {
   return m ? { bytes: b64ToBytes(m[2]), ext: m[1].toLowerCase() === "jpeg" ? "jpg" : m[1].toLowerCase() } : null;
 }
 
-// a legend group ({ label, items: [[label, colour]], ramp?: { colors, minLabel, maxLabel } }) drawn on a canvas -> { bytes, width, height }
+// a legend group ({ label, items: [[label, colour]], ramp?: { colors, minLabel, maxLabel }, note? }) drawn on a canvas -> { bytes, width, height }
 export function legendCanvasPng(group) {
   if (typeof document === "undefined") return null;
   const items = [...(group.items || []), ...(group.after || []) /* #5863 */].filter(([, c]) => c).slice(0, 30);
@@ -60,9 +60,10 @@ export function legendCanvasPng(group) {
   g.font = font;
   const rampH = group.ramp ? 34 : 0;
   const more = (group.items || []).length > items.length ? 1 : 0;
-  const textW = Math.max(120, ...items.map(([l]) => g.measureText(String(l)).width + 26), (g.font = head, g.measureText(group.label).width));
+  const noted = group.note ? 1 : 0; // TASKS.csv #5890 — 'Includes unmeasured ground (extrapolated).' (#5863), as the 3D View's legend says it
+  const textW = Math.max(120, noted && g.measureText(group.note).width, ...items.map(([l]) => g.measureText(String(l)).width + 26), (g.font = head, g.measureText(group.label).width));
   cv.width = Math.ceil(Math.min(360, textW + pad * 2));
-  cv.height = Math.ceil(pad * 2 + 18 + items.length * row + rampH + more * row);
+  cv.height = Math.ceil(pad * 2 + 18 + items.length * row + rampH + (more + noted) * row);
   g.fillStyle = "rgba(255,255,255,0.92)"; g.fillRect(0, 0, cv.width, cv.height);
   g.strokeStyle = "#8a96a3"; g.strokeRect(0.5, 0.5, cv.width - 1, cv.height - 1);
   g.fillStyle = "#1f2933"; g.font = head; g.textBaseline = "middle";
@@ -81,6 +82,7 @@ export function legendCanvasPng(group) {
     g.fillStyle = "#1f2933"; g.textAlign = "left"; g.fillText(group.ramp.minLabel ?? "", pad, y + 24);
     g.textAlign = "right"; g.fillText(group.ramp.maxLabel ?? "", cv.width - pad, y + 24); g.textAlign = "left";
   }
+  if (noted) { g.fillStyle = "#55606e"; g.fillText(group.note, pad, y + (group.ramp?.colors?.length ? rampH : 0) + 9, cv.width - pad * 2); }
   const bytes = dataUrlBytes(cv.toDataURL("image/png"))?.bytes;
   return bytes ? { bytes, width: cv.width, height: cv.height } : null;
 }

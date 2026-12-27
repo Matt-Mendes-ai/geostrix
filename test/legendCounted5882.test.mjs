@@ -61,7 +61,7 @@ test("a model saved before the grey ground, cut by its support, has the same leg
 });
 
 test("no other model's legend changes, and no block's colour", () => {
-  for (const method of ["dc", "ip", "mag", "dc-merged", undefined]) {
+  for (const method of ["mag", "dc-merged", undefined]) /* dc, ip: test/legendLines5890.test.mjs */ {
     assert.equal(countedRange({ ...model, method }), null);
     const r = group({ ...model, method }).ramp;
     assert.deepEqual([/^≤/.test(r.minLabel), /^≥/.test(r.maxLabel)], [false, false], String(method));
