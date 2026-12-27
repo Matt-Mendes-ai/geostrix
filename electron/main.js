@@ -8,6 +8,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, session, shell, protocol, cli
 // event. Fixed at the source (see mainWindow.on("close", ...) below) with a real, always-visible native
 // confirm dialog instead, driven by a dirty-state flag the renderer now pushes over IPC.
 let rendererDirty = false;
+let installing = false; // the user agreed to close for an update: the close guard lets the window go. rendererDirty and unfinished stay as the window last said, since a close can still be cancelled (#5875)
 let unfinished = ""; // TASKS.csv #5875 — a half-drawn outline, in the words of its question (translated by the window); "" for none
 let dirtyNames = []; // TASKS.csv #5429 — the changed projects, sent only when one of them is not the one shown: the close question names them
 // TASKS.csv #3995 — the three questions the main process asks the person (install an update with unsaved work, quit without saving, close section windows with unsaved lines) are put in the
@@ -301,7 +302,7 @@ function setupAutoUpdater() {
   autoUpdater.on("checking-for-update", () => send("checking", { manual: manualCheckInFlight }));
   autoUpdater.on("update-available", (info) => { send("available", { version: info.version, manual: manualCheckInFlight, portable: IS_PORTABLE }); manualCheckInFlight = false; }); // #473
   autoUpdater.on("update-not-available", () => { send("not-available", { manual: manualCheckInFlight, currentVersion: app.getVersion() }); manualCheckInFlight = false; });
-  autoUpdater.on("error", (err) => { send("error", { message: err.message, manual: manualCheckInFlight }); manualCheckInFlight = false; });
+  autoUpdater.on("error", (err) => { installing = false; send("error", { message: err.message, manual: manualCheckInFlight }); manualCheckInFlight = false; });
   autoUpdater.on("download-progress", (p) => send("downloading", { percent: Math.round(p.percent) }));
   autoUpdater.on("update-downloaded", (info) => send("downloaded", { version: info.version }));
 }
@@ -357,7 +358,7 @@ ipcMain.handle("updater-download", async () => {
 // dialog at that moment, and the process was killed whatever the user clicked — losing unsaved work.
 // So the question is asked HERE, before anything is started, while the app is fully alive; only after an
 // explicit "install without saving" (or with nothing unsaved) does the install run, with the close guard
-// disarmed (rendererDirty cleared) and the Python engine stopped first so no job is cut mid-write.
+// disarmed (installing) and the Python engine stopped first so no job is cut mid-write.
 // TASKS.csv #5875 (Matt, 2026-12-27) — a half-drawn outline is in no save and marks nothing unsaved: with nothing else unsaved it is asked about by itself. -> true: it may go
 const mayDropUnfinished = async () => (await askRenderer(mainWindow, { title: "Unsaved changes", message: unfinished, buttons: [{ label: "Keep editing", value: "cancel", primary: true }, { label: "Don't save", value: "discard" }], cancelValue: "cancel" })) === "discard";
 ipcMain.handle("updater-install", async () => {
@@ -370,7 +371,8 @@ ipcMain.handle("updater-install", async () => {
     });
     if (answer !== "install") return { ok: false, cancelled: true };
   } else if (unfinished && mainWindow && !mainWindow.isDestroyed() && !(await mayDropUnfinished())) return { ok: false, cancelled: true };
-  rendererDirty = false; unfinished = ""; // the close guard must not re-ask while the installer is closing the app
+  if (mainWindow && !mainWindow.isDestroyed() && !(await mayCloseSectionsAsk(mainWindow, [...sectionTabs.keys()]))) return { ok: false, cancelled: true }; // sections' unsaved lines too: once the installer runs it is too late to ask
+  installing = true; // the close guard must not re-ask while the installer is closing the app
   try { stopPythonSidecar(); } catch (_) { /* best effort */ }
   setImmediate(() => autoUpdater.quitAndInstall());
   return { ok: true };
@@ -467,7 +469,7 @@ function createMainWindow() {
   // and a close the person has confirmed is let through the listener when it is re-issued.
   let closeAsking = false, closeConfirmed = false;
   mainWindow.on("close", (e) => {
-    if (closeConfirmed) return;
+    if (closeConfirmed || installing) return;
     if (!rendererDirty && !unfinished && ![...sectionTabs.keys()].some((id) => sectionUnsaved.has(id))) return; // nothing to ask: it closes as it is
     e.preventDefault();
     if (closeAsking) return; // a second click on the X while the question is up
@@ -482,8 +484,7 @@ function createMainWindow() {
             buttons: [{ label: "Cancel", value: "cancel" }, { label: "Quit Without Saving", value: "quit" }, { label: "Save", value: "save", primary: true, needsWindow: true }], cancelValue: "cancel",
           });
           if (answer === "save") { if (!mainWindow || mainWindow.isDestroyed() || !(await saveForClose(mainWindow))) return; }
-          else if (answer !== "quit") return;
-          rendererDirty = false;
+          else if (answer !== "quit") return; // the project stays marked as unsaved: Cancel on the sections' question below keeps GeoStrix open, and the next close must ask again
         } else if (unfinished && !(await mayDropUnfinished())) return;
         if (!mainWindow || mainWindow.isDestroyed()) return;
         if (!(await mayCloseSectionsAsk(mainWindow, [...sectionTabs.keys()]))) return; // #1323 — section windows close with this one

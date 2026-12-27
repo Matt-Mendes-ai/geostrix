@@ -15,19 +15,20 @@ const read = (f) => fs.readFileSync(new URL("../" + f, import.meta.url), "utf8")
 // --- closing the app: the close handler and the two set-dirty-state lines as main.js has them
 const main = read("electron/main.js"), cut = (a, b, keep = "") => { const i = main.indexOf(a); assert.ok(i >= 0, a); const j = main.indexOf(b, i); assert.ok(j > i, b); return main.slice(i, j) + keep; };
 function appWindow({ sections = [], saves = true } = {}) {
-  const w = { questions: [], closed: 0, answers: [], saved: 0, on: {} };
-  const mainWindow = { isDestroyed: () => false, on: (n, f) => { w.on[n] = f; }, close: () => w.x() };
-  const code = `let rendererDirty = false, dirtyNames = []; let unfinished = "";
+  const w = { questions: [], closed: 0, answers: [], saved: 0, sent: [], on: {} };
+  const mainWindow = { webContents: { send: (n, p) => w.sent.push([n, p]) }, isDestroyed: () => false, on: (n, f) => { w.on[n] = f; }, close: () => w.x() };
+  const code = `let rendererDirty = false, dirtyNames = [], installing = false; let unfinished = "";
 ${main.includes("const mayDropUnfinished") ? cut("const mayDropUnfinished", "ipcMain.handle(\"updater-install\"") : ""}
+${cut("let sectionUnsavedText = ", "\n}\n", "\n}\n")}
 ${cut("let closeAsking = false", "  // #5328 — Windows signing out")}
 ${cut("ipcMain.on(\"set-dirty-state\"", "\n")}
 ipcMain.handle(${cut("\"updater-install\"", "  try { stopPythonSidecar()", "return { ok: true }; });")}
-return () => rendererDirty;`;
-  const dirtyNow = new Function("mainWindow", "askRenderer", "saveForClose", "mayCloseSectionsAsk", "sectionTabs", "sectionUnsaved", "ipcMain", code)(mainWindow,
-    async (_w, spec) => { w.questions.push(spec); return w.answers.shift(); }, async () => { w.saved++; return saves; }, async () => true, new Map(sections.map((s) => [s, 1])), new Set(sections),
+return { dirty: () => rendererDirty, failed: () => { ${/installing = false;/.exec(cut("autoUpdater.on(\"error\"", "\n"))?.[0] ?? ""} } };`;
+  const dirtyNow = new Function("mainWindow", "askRenderer", "saveForClose", "sectionTabs", "sectionUnsaved", "ipcMain", code)(mainWindow,
+    async (_w, spec) => { w.questions.push(spec); return w.answers.shift(); }, async () => { w.saved++; return saves; }, new Map(sections.map((s) => [s, 1])), new Set(sections),
     { on: (n, f) => { w.ipc = f; }, handle: (n, f) => { w.install = f; } });
   w.x = () => { let held = false; w.on.close({ preventDefault: () => { held = true; } }); if (!held) w.closed++; };
-  w.say = (dirty, names, drawing) => w.ipc({}, dirty, names, drawing); w.dirty = dirtyNow;
+  w.say = (dirty, names, drawing) => w.ipc({}, dirty, names, drawing); w.dirty = dirtyNow.dirty; w.failed = dirtyNow.failed;
   w.press = async (...answers) => { w.answers = answers; w.questions.length = 0; w.x(); await new Promise((r) => setTimeout(r, 5)); return w.closed; };
   return w;
 }
@@ -53,6 +54,23 @@ test("an update's restart asks about an outline too", async () => {
   const w = appWindow(); w.say(false, [], OUTLINE); w.answers = ["cancel"];
   assert.deepEqual(await w.install(), { ok: false, cancelled: true }); assert.equal(w.questions[0].message, OUTLINE);
   w.answers = ["discard"]; assert.deepEqual(await w.install(), { ok: true }); assert.equal(await w.press(), 1, "and the close that follows is let through");
+});
+
+test("Quit Without Saving, then Cancel on the sections' question: GeoStrix stays, still unsaved, and the next close asks both again", async () => {
+  const w = appWindow({ sections: ["a"] }); w.say(true, [], OUTLINE);
+  assert.equal(await w.press("quit", "cancel"), 0); assert.deepEqual(w.questions.map((q) => q.title), ["Unsaved changes", "Unsaved lines"]); assert.equal(w.dirty(), true);
+  assert.equal(await w.press("cancel"), 0); assert.equal(w.questions[0].message, "This project has unsaved changes."); assert.match(w.questions[0].detail, /Unit polygons/);
+  assert.equal(await w.press("quit", "close"), 1); assert.equal(w.questions.length, 2); assert.deepEqual(w.sent, [["section-contacts", { id: "a", draft: null }]]);
+});
+test("an update's restart asks about the sections' lines before anything is installed; Cancel leaves everything to be asked about again", async () => {
+  const w = appWindow({ sections: ["a"] }); w.say(true, [], ""); w.answers = ["install", "cancel"];
+  assert.deepEqual(await w.install(), { ok: false, cancelled: true }); assert.equal(w.questions.at(-1).title, "Unsaved lines");
+  assert.equal(await w.press("cancel"), 0); assert.equal(w.questions[0].title, "Unsaved changes");
+  w.answers = ["install", "close"]; assert.deepEqual(await w.install(), { ok: true }); assert.equal(await w.press(), 1); assert.equal(w.questions.length, 0, "the installer's close is let through");
+});
+test("an update that fails to install leaves the close question in place", async () => {
+  const w = appWindow(); w.say(true, [], ""); w.answers = ["install"]; assert.deepEqual(await w.install(), { ok: true });
+  w.failed(); assert.equal(await w.press("cancel"), 0); assert.equal(w.questions.length, 1);
 });
 
 // --- what the window tells the main process
