@@ -34,3 +34,18 @@ test("#5917 the curve follows the window's width, also when it comes back after 
   await w.resize(620); assert.equal(w.width(), 620, "the new box is measured");
   await TestRenderer.act(async () => w.r.unmount()); assert.equal(watched.size, 0);
 });
+
+// seen in the built app: "00,000" for 400,000 m³ (the left margin was a fixed 46 px, room for six characters)
+test("#5917 the curve's amounts and grades have room beside the plot", async () => {
+  const model = (n, k) => ({ id: "m", name: "Model", cells: Array.from({ length: n }, (_, i) => ({ x: 500000 + i * 10, y: 6200000, z: 100, dx: 10, dy: 10, dz: 10, value: (i % 37) * k })), params: { element: "Au", unit: "g/t" } });
+  for (const [n, k] of [[400, 0.25], [900, 0.25], [20, 0.25], [400, 1000]]) {
+    let r; await TestRenderer.act(async () => { r = TestRenderer.create(React.createElement(GradeTonnageModal, { model: model(n, k), epsg: 32609, onClose() {} }), { createNodeMock: () => ({ closest: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}, clientWidth: 609 }) }); });
+    await wait();
+    const svg = r.root.findAll((e) => e.type === "svg" && e.props["aria-label"] === "Grade-tonnage curve")[0], texts = svg.findAll((e) => e.type === "text"), str = (e) => [].concat(e.props.children).join("");
+    const left = texts.filter((e) => e.props.textAnchor === "end"), right = texts.filter((e) => e.props.fill === "#c0392b" && e.props.textAnchor !== "middle" && e.props.textAnchor !== "end");
+    assert.ok(left.length > 1 && right.length > 1, "both scales are there");
+    for (const e of left) assert.ok(e.props.x - 6.6 * str(e).length >= 0, `${str(e)} starts at ${e.props.x - 6.6 * str(e).length}`);
+    for (const e of right) assert.ok(e.props.x + 6.6 * str(e).length <= 609, `${str(e)} ends at ${e.props.x + 6.6 * str(e).length}`);
+    await TestRenderer.act(async () => r.unmount());
+  }
+});

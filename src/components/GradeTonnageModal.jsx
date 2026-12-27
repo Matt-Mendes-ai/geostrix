@@ -231,9 +231,10 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
     ro.observe(box);
     return () => ro.disconnect();
   }, [drawn]);
-  const H = 218, L = 46, R = 44, T = 12, B = 36;
+  const H = 218, T = 12, B = 36;
   const xs = rows.map((r) => r.cutoff), qty = rows.map((r) => (tonnesOn ? r.tonnes : r.volumeM3) ?? null), gr = rows.map((r) => r.meanGrade); // #4629 — unknown is null: a gap
   const qm = Math.max(...qty.filter(Number.isFinite), 1), [qs, qu] = scaleOf(qm, tonnesOn), qt = axisOf(qm / qs), gt = axisOf(Math.max(...gr.filter(Number.isFinite), 1e-9));
+  const room = (vs, text, least) => vs.reduce((w, v) => Math.max(w, 7 + 7 * text(v).length), least), L = room(qt, (v) => fmtNum(v), 46), R = room(gt, sig4, 44); // #5917 — '400,000' lost its first figure
   const x0 = Math.min(...xs, 0), xm = Math.max(...xs), x1 = xm > x0 ? xm : x0 + 1, q1 = qt[qt.length - 1] * qs, g1 = gt[gt.length - 1];
   const sx = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - R), sq = (v) => T + (1 - v / q1) * (H - T - B), sg = (v) => T + (1 - v / g1) * (H - T - B);
   // one line per unbroken run; a lone point between gaps as a dot
