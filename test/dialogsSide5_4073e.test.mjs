@@ -25,12 +25,11 @@ const D = {
       '{ label: tr("Merge"), onClick: () => apply(merged), disabled: !ok || !merged?.rows?.length }', '{ label: tr("Group"), onClick: () => apply(fresh), disabled: !ok }',
       'onClick={() => apply(fresh)} className="gs-btn gs-btn--sm">{tr("Replace")}', "ctx.undoCheckpoint?.()", "ctx.removeCustomLayer(l.id)", "infoNotice(groupedText(res.stats))", "overlayProps={backdropProps(onClose)}"],
     seen: { layers: ['problems.map((p) => <div key={p.kind} role="alert"'], group: ["Remove the layers afterwards (otherwise hidden)", "Replace swaps the Mineralization layer for these."] } },
-  BlockModelMappingModal: { steps: ["columns", "models"], help: true,
+  BlockModelMappingModal: { steps: ["columns"], help: true, // #5779: one screen
     reach: ["ROLES.map(([k, label, required])", "setMapping((m) => ({ ...m, [k]: e.target.value }))", 'tr("— pick a column —")', 'tr("infer from spacing")', 'required ? " *" : ""',
-      "setAttrs((s) => { const n = new Set(s); n.has(h) ? n.delete(h) : n.add(h); return n; })", 'tr("No numeric attribute columns found.")', "disabled: !placed",
+      "setAttrs((s) => { const n = new Set(s); n.has(h) ? n.delete(h) : n.add(h); return n; })", 'tr("No numeric attribute columns found.")', "!placed ? tr(", "rows.slice(0, 5)",
       "onClick: () => onImport(mapping, [...attrs]), disabled: !ready", "overlayProps={backdropProps(null)}"],
-    seen: { columns: ["{rowCount} rows.", "Rotated block models are not supported: they would be drawn in the wrong place."],
-      models: ["rowCount > maxCells && (", "Over the {maxCells}-cell budget: blocks will be merged (volume-weighted mean), meaningless for coded attributes."] } },
+    whole: true, seen: { columns: ['{tr("Rows")} <b>{rowCount.toLocaleString()}</b>', "Rotated block models are not supported: they would be drawn in the wrong place.", "rowCount > maxCells && (", "Over the {maxCells}-cell budget: blocks will be merged (volume-weighted mean), meaningless for coded attributes."] } },
   SampleDownloadModal: { steps: ["download"], help: true,
     reach: ["if (busy) sampleDownloadCancel(); onClose();", "onClose={close}", "onClick: start", 'tr("Download ({size} MB)"', 'tr("Try again")', 'tr("Downloading…"), disabled: true',
       'tr("Downloading: {got} of {all} MB"', 'tr("Converting the report\'s files…")', "No connection to {host}: check this computer's internet connection, then try again.",
@@ -56,7 +55,7 @@ for (const [f, d] of Object.entries(D)) {
     assert.deepEqual(keys(s), d.steps, "its steps, in order");
     if (d.help) { assert.match(s, /const help = \(\n\s*<details open>/, "the long explanations in the Help card (folded for the word count)"); assert.match(s, /help=\{help\}/); }
     assert.deepEqual(missing(s, d.reach), [], "every control and action is still reachable");
-    for (const [step, lines] of Object.entries(d.seen)) assert.deepEqual(missing(stepOf(s, step), lines), [], `the protective lines stay seen on ${step}`);
+    for (const [step, lines] of Object.entries(d.seen)) assert.deepEqual(missing(d.whole ? s : stepOf(s, step), lines), [], `the protective lines stay seen on ${step}`);
     assert.ok(!/useEscapeKey\(|useFocusTrap\(/.test(s), "Escape and the focus trap are StepDialog's");
     assert.ok(!/<div style=\{overlay\}|className="gs-btn gs-btn--primary"/.test(s), "no overlay or gold button of its own: StepDialog draws them");
   });

@@ -124,7 +124,7 @@ export function sampleModelOnHoles({ model, collars, survey, desurveyMethod }) {
     const close = () => {
       if (!cur) return;
       const from = +cur.from.toFixed(2), to = +cur.to.toFixed(2);
-      if (to > from) { rows.push({ hole_id: c.hole_id, from, to, value: cur.cell.value }); hit = true; } // a corner cut by under a centimetre is no interval
+      if (to > from) { rows.push({ hole_id: c.hole_id, from, to, value: cur.cell.value, ...(cur.cell.unmeasured ? { unmeasured: true } : {}) }); hit = true; } // a corner cut by under a centimetre is no interval
       cur = null;
     };
     for (let i = 1; i < t.length; i++) {

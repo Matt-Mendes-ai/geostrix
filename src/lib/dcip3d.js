@@ -8,10 +8,11 @@ import { lineGeometry, terrainProfile, slopeToHorizontalFromProfile, slopeToHori
 import { stationGroundProfile } from "./dcipStations.js";
 import { terrainElevationAt, conductiveHotStops, spectrumStops } from "./inversion.js";
 import { percentile, arrMin, arrMax } from "./arrayStats.js";
-import { block3d, blockCells } from "./dcip3dBlock.js";
+import { block3d, blockCells, investigationDepth } from "./dcip3dBlock.js";
+import { surveyReach } from "./dcip3dReach.js";
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
-function interp(pts, x) { // pts [[x, y]] sorted by x; held at the ends
+export function interp(pts, x) { // pts [[x, y]] sorted by x; held at the ends
   if (x <= pts[0][0]) return pts[0][1];
   const n = pts.length;
   if (x >= pts[n - 1][0]) return pts[n - 1][1];
@@ -156,12 +157,11 @@ export function build3dRequest(lines, terrain, { core, depth, step = 1, pct, flo
   };
 }
 
-// TASKS.csv #1978 — the 2D lines' "3D voxels" choice for a 3D run (Matt: the extrapolation to the whole model depth was 2D only).
-// Observed: down to the depth of investigation. Extrapolated: the whole block to the model depth, drawn see-through: below the
-// depth of investigation the values are the regularization's, not data. Both come from one filled block (#5395, dcip3dBlock.js).
-// Nothing is hidden on opening: the cutoff sliders start at the model's own lowest and highest values, and the observed model
-// carries no per-cell support cut-off (it is already cut, and the view would punch holes into it).
-// fields: [[field, method ("dc" | "ip"), property, name]]. Returns [{ kind, field, model }].
+// TASKS.csv #5863 (it was two entries, Observed and Extrapolated: #1978) — one block model per property, whole from the ground to the model depth (#5395,
+// dcip3dBlock.js). The blocks below the depth of investigation are marked `unmeasured`: their values are the regularization's, not data. How they show
+// is on the model's card (model.unmeasured: "grey" as it opens, "hide", "colour"; lib/viewer/geomath.js). One colour scale for the three, from the
+// measured blocks. No block is cut off by the Min / Max range on opening, and supportCutoff stays 0: a cut-off per block would punch holes in the
+// shallow ground. lines: dcip3dReach.js lineElectrodes, null for an array. fields: [[field, method ("dc" | "ip"), property, name]]. -> [{ field, model }]
 // TASKS.csv #5395 — a run that ends above its target says so and names the finer cell (on Edinburgh Park 100 m cells
 // stopped at 1.70x the target, 50 m reached it). -> null when both fits reached it, else { m }: the cell to try, or null.
 // TASKS.csv #5432 — never a cell finer than `half`, half the electrode spacing (a quarter gave a larger model error and alternating
@@ -175,26 +175,28 @@ export function aboveTarget(result, core, half = 0, refused) {
 }
 
 const SMOOTHING = "Between the survey lines the values are the inversion's smoothing, not data.";
-export function voxel3dModels(result, { cut, request, kinds = ["observed"], fields, params, maxCells }) {
+// TASKS.csv #5864 — the default cut-off: 0.5 is the ground seen as well as at the depth the deepest tenth of the readings sense (dcip3d.py), at any cell
+// size. It was 0.02 of the best-seen cell, which moved with the cell: the same readings reached 170 m with 100 m cells and 54 m with 17.5 m.
+export const SEEN = 0.5;
+// what a model's record says of its support: a model made before this has no supportMeasure
+export const supportRecord = (result, per = "volume") => (result.supportReference ? { supportMeasure: `r / (1 + r), r = the cell's sensitivity per ${per} over that at ${result.supportReference.depthM} m under the electrodes, the depth the deepest tenth of the readings sense (half their signal from above it)` } : {});
+const reachText = (r) => (r.side == null ? [] : [r.apart && `lines ${r.apart.map(Math.round).join(" to ")} m apart`, `data reach about ${Math.round(r.side)} m to each side and ${Math.round(r.down)} m down`]).concat(`${Math.round(100 * r.share)} % of the area is not measured`).filter(Boolean).join("; ");
+export function voxel3dModels(result, { cut, request, lines = null, fields, params, maxCells }) {
   const out = [], block = block3d(result, request, fields.map((f) => f[0]), { maxCells });
   for (const [field, method, property, name] of fields) {
-    for (const kind of kinds) {
-      const obs = kind === "observed";
-      const cells = blockCells(block, field, obs ? cut : null);
-      if (!cells.length) continue;
-      const v = cells.map((c) => c.value), lo = percentile(v, 0.02), hi = percentile(v, 0.98);
-      const size = `${+block.dx.toFixed(1)} m cells, ${+block.dz.toFixed(1)} m high, filled from the mesh`;
-      out.push({ kind, field, model: {
-        name: obs ? name : `${name}, extrapolated to the model depth`, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
-        min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(v), rangeMax: arrMax(v),
-        opacity: obs ? 0.85 : 0.6, supportCutoff: 0,
-        ...(obs && kinds.includes("extrapolated") ? { visible: false } : {}), // #5395: with both, the filled block is the one shown
-        ...(out.length && out[0].field !== field ? { visible: false } : {}), // #5601: one property at a time, else they draw through each other
-        params: obs ? { ...params, voxel: `${size}, cut at the depth of investigation (support ${cut}), smoothed over neighbouring columns`, interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() }
-          : { ...params, supportCutoff: 0, voxel: `${size}, down to the model depth, not cut at the depth of investigation: below it the values are the inversion's extrapolation, not data`,
-            interpretation: `One smooth 3D model fitting the readings to the stated uncertainty. The whole block down to the model depth is kept, including what the data do not see (support below the cut-off): there the values are the regularization's extrapolation, a prediction to test, not a measurement. ${SMOOTHING} Each cell keeps its support.` },
-      } });
-    }
+    const depths = block && cut > 0 ? investigationDepth(block, cut, field) : null, cells = blockCells(block, field, depths);
+    if (!cells.length) continue;
+    const seen = cells.filter((c) => !c.unmeasured), some = seen.length < cells.length, all = cells.map((c) => c.value), v = seen.length ? seen.map((c) => c.value) : all;
+    const lo = percentile(v, 0.02), hi = percentile(v, 0.98), reach = some ? surveyReach(block, depths, lines) : null;
+    out.push({ field, model: {
+      name, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
+      min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(all), rangeMax: arrMax(all),
+      opacity: 0.85, supportCutoff: 0, ...(some ? { unmeasured: "grey", reach } : {}),
+      ...(out.length ? { visible: false } : {}), // #5601: one property at a time, else they draw through each other
+      params: { ...params, voxel: `${+block.dx.toFixed(1)} m cells, ${+block.dz.toFixed(1)} m high, filled from the mesh, down to the model depth`,
+        ...(some ? { unmeasured: `${cells.length - seen.length} of ${cells.length} blocks lie below the depth of investigation (support ${cut}, by column, smoothed over neighbouring columns): their values are the inversion's extrapolation, a prediction to test, not a measurement`, surveyReach: reachText(reach) } : {}),
+        interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() },
+    } });
   }
   return out;
 }

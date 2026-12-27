@@ -16,7 +16,7 @@ test("#5287 Grade estimation: its Fine-tune fold (one since #5779) counts its ch
   // a cap per domain and a floor rule count too; the element's own cap is on the row, in view
   assert.ok(m.includes("[adv.cap, capByDomainOn, false]") && m.includes("[adv.floor, floorOn, false]"));
   assert.ok(m.includes("const changedOnce = (pairs) => [...new Set(changedOf(pairs))];"));
-  assert.match(m, /else setError\(e\.cancelled \? tr\("Estimation cancelled\."\) : describeError\(runFailure\(tr\("Estimation failed\."\), e\)\)\);/);
+  assert.match(m, /else setError\(e\.cancelled \? infoNotice\(tr\("Estimation cancelled\."\)\)[^\n]*? : describeError\(runFailure\(tr\("Estimation failed\."\), e\)\)\);/);
   assert.match(m, /<ErrorDetails error=\{error\} \/>/);
 });
 

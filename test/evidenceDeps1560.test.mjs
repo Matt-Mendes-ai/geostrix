@@ -20,7 +20,7 @@ test("a raster layer depends on its grid only; a map layer on its features; a bl
   const d = data();
   assert.deepEqual(evidenceDeps({ kind: "raster", ref: 7 }, {}, d), [grid]);
   assert.deepEqual(evidenceDeps({ kind: "distance", ref: "3" }, {}, d), [features]);
-  assert.deepEqual(evidenceDeps({ kind: "voxel", ref: "bm", how: "max" }, {}, d), [cells, 0, "ip"]);
+  assert.deepEqual(evidenceDeps({ kind: "voxel", ref: "bm", how: "max" }, {}, d), [cells, 0, "ip", undefined]);
   assert.deepEqual(evidenceDeps({ kind: "survey", ref: "k" }, {}, d), [d.geophysPts]);
   assert.deepEqual(evidenceDeps({ kind: "element", ref: "Au" }, {}, d), [d.surfaceSamples, d.surfaceElements]);
 });

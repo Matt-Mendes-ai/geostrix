@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
+import { groundCounted, groundLeftOut } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
+import { blocksCounted, countedTag } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import { f32ToB64 } from "../lib/inversion.js";
 import { ringArea } from "../lib/planSurveys.js";
 import { modelExtent, modelFootprintBoundary, modelLevelSlice, sliceColours, propertyUnit, surfaceOutlineBoundary, surfaceCutBoundary } from "../lib/planModels.js";
@@ -29,7 +31,9 @@ export default function PlanModelsList() {
   const sliceModel = (m) => {
     if (needRl()) return;
     const s = modelLevelSlice(m, rl);
+    const ground = m.unmeasured ? ` ${groundCounted(m)}${s.leftOut ? " " + groundLeftOut(s.leftOut) : ""}` : "", tag = countedTag(m), counts = blocksCounted(m); // #5863
     if (s.error === "empty") { say(tr("{name} has no cells.", { name: m.name })); return; }
+    if (s.error === "unmeasured") { say(ground.trim()); return; }
     if (s.error === "outside") { say(tr("{name} lies between RL {lo} m and {hi} m: there is no slice at {rl} m.", { name: m.name, lo: Math.round(s.zmin).toLocaleString(), hi: Math.round(s.zmax).toLocaleString(), rl })); return; }
     const col = sliceColours(m, s.values), c = document.createElement("canvas");
     c.width = s.nx; c.height = s.ny;
@@ -37,12 +41,12 @@ export default function PlanModelsList() {
     img.data.set(col.rgba); g.putImageData(img, 0, 0);
     const unit = propertyUnit(m.property || m.params?.property);
     addRaster({
-      name: `${m.name} at RL ${rl} m`, bbox: s.bbox, dataUrl: c.toDataURL("image/png"), elevation: rl, drapeMode: "flat", ...(unit ? { unit } : {}),
+      name: `${m.name} at RL ${rl} m${tag}`, bbox: s.bbox, dataUrl: c.toDataURL("image/png"), elevation: rl, drapeMode: "flat", ...(unit ? { unit } : {}),
       colourRange: [col.lo, col.hi], colourStops: col.stops,
       grid: { nx: s.nx, ny: s.ny, x0: s.x0, yTop: s.yTop, dx: s.dx, dy: s.dy, values: f32ToB64(s.values), valid: s.valid },
-      provenance: { tool: `Level slice of the block model "${m.name}" at RL ${rl} m (the cells that hold the level, ${s.dx} m x ${s.dy} m nodes, the model's own colours)` },
+      provenance: { tool: `Level slice of the block model "${m.name}" at RL ${rl} m (the cells that hold the level, ${s.dx} m x ${s.dy} m nodes, the model's own colours)${counts ? `; ${counts}` : ""}` },
     });
-    say(tr("Added \"{name} at RL {rl} m\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.", { name: m.name, rl, n: s.cells.toLocaleString(), cell: Math.round(s.dx * 10) / 10, lo: fmt(col.lo), hi: fmt(col.hi), unit: unit ? ` ${unit}` : "" }) + (s.coarsened ? " " + tr("The grid was made coarser to keep it light.") : ""));
+    say(tr("Added \"{name} at RL {rl} m\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.", { name: m.name, rl, n: s.cells.toLocaleString(), cell: Math.round(s.dx * 10) / 10, lo: fmt(col.lo), hi: fmt(col.hi), unit: unit ? ` ${unit}` : "" }) + ground + (s.coarsened ? " " + tr("The grid was made coarser to keep it light.") : ""));
   };
   const outlineSurface = (sf) => {
     const b = surfaceOutlineBoundary(sf);

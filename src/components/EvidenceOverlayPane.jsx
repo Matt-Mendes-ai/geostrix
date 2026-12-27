@@ -38,6 +38,8 @@ import { gridToGeoTIFF, saveGeoTIFF } from "../lib/gridExport.js";
 import { fontSizes } from "../lib/theme.js";
 import { pBtn as sidebarBtn, smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #997
 import { t as tr } from "../lib/i18n.js";
+import { groundCounted } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
+import { blocksCounted } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import { computeBestIntercepts } from "../lib/geochem.js"; // TASKS.csv #2653 — Best intercepts' rules
 import { holeTotals } from "../lib/accumulation.js"; // TASKS.csv #2653 — #2419's per-hole totals
 import { LAYER_META, roleForLithology } from "../lib/layers.js"; // TASKS.csv #1728; roleForLithology: #3346
@@ -597,11 +599,12 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     const name = which === "posteriorSd" ? tr("Plan-view standard deviation of the weights-of-evidence posterior ({n} occurrence cells)", { n: result.wofe.nD }) /* #2001 */ : which === "posterior" ? tr("Plan-view weights-of-evidence posterior ({n} occurrence cells)", { n: result.wofe.nD }) /* #1558: cells, not points; plan view: #1458 */ : tr(layers.length === 1 ? "Plan-view fuzzy overlay ({op}) of {n} evidence layer" : "Plan-view fuzzy overlay ({op}) of {n} evidence layers", { op: operator === "gamma" ? `gamma ${gamma}` : operator, n: layers.length }) /* singular: #1731 */;
     const nameGrid = `${name}, ${grid.nx} × ${grid.ny} × ${across(Math.round(grid.dx))}`; // #2585 (2) — two score maps over different areas told apart
     const valid = score.reduce((a, v) => a + (Number.isFinite(v) ? 1 : 0), 0);
+    const counts = [...new Set(layers.filter((l) => l.kind === "voxel").map((l) => voxelModels.find((x) => (x.id ?? x.name) === l.ref)).filter((m) => m?.unmeasured))].map((m) => `${m.name}: ${blocksCounted(m)}`); // #5863
     // TASKS.csv #1204 — a sheet at the origin elevation cut through the holes; #2447 — under the drilling it sat 43-137 m off its holes in Top view
     const place = scoreRasterPlacement(terrain, drilledCollars(collars).collars, survey, traces, voxelModels) /* voxelModels: #1837 */, floorZ = place.kind === "floor" ? place.elevation : null;
     addRaster({ name: nameGrid /* #2585 */, bbox: [grid.x0 - grid.dx / 2, grid.yTop + grid.dy / 2 - grid.ny * grid.dy, grid.x0 - grid.dx / 2 + grid.nx * grid.dx, grid.yTop + grid.dy / 2], dataUrl: c.toDataURL("image/png"), drapeMode: place.drapeMode, opacity: 0.75, ...(place.elevation != null ? { elevation: place.elevation } : {}),
       grid: { nx: grid.nx, ny: grid.ny, x0: grid.x0, yTop: grid.yTop, dx: grid.dx, dy: grid.dy, values: f32ToB64(score), valid, averagedBy: 1, sourceSize: [grid.nx, grid.ny] },
-      params: { tool: which === "posteriorSd" ? "weights of evidence (posterior standard deviation)" : which === "posterior" ? "weights of evidence (posterior probability)" : "fuzzy overlay", recipe, trainingPoints: trainingPoints.length, displayRange: [0, +top.toPrecision(3)] /* #1731 */, builtAt: new Date().toISOString() } }); // TASKS.csv #1003 — how it was made
+      params: { tool: which === "posteriorSd" ? "weights of evidence (posterior standard deviation)" : which === "posterior" ? "weights of evidence (posterior probability)" : "fuzzy overlay", recipe, ...(counts.length ? { blocksCounted: counts.join("; ") } : {}), trainingPoints: trainingPoints.length, displayRange: [0, +top.toPrecision(3)] /* #1731 */, builtAt: new Date().toISOString() } }); // TASKS.csv #1003 — how it was made
     // TASKS.csv #1731 — the earlier score maps lay at the same place and mixed with the new one: hidden (their eyes bring them back)
     const earlier = rasters.filter((r) => isOverlayOutput(r) && r.visible !== false);
     earlier.forEach((r) => updateRaster(r.id, { visible: false }));
@@ -630,8 +633,8 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     const rd = l.kind === "grade" || l.kind === "pxrf" ? gradeCardReads(gradeAssaysOf(l.kind === "pxrf" ? pxrfAssays : cleanAssays, l), l.ref, assayUnits[l.ref] || "ppm", assayUnits) : null; // #2577 — which holes the card reads, and what it read
     const cloud = l.kind === "survey" && cloudInfo(l.ref)?.cloud ? cloudInfo(l.ref) : null; // #3333
     const custom = l.kind === "numeric" && /^custom:/.test(l.ref || ""), code = custom ? (() => { const { rows, field } = numericRowsOf(l.ref); return codeLikeField(rows, field); })() : null; // TASKS.csv #2260 — a custom layer's field is not known to be a grade
-    const zr = l.kind === "voxel" ? voxelZRange(voxelModels.find((x) => (x.id ?? x.name) === l.ref)) : null, noBand = l.kind === "voxel" && l.zMin == null && l.zMax == null, whole = noBand && !(level?.zMin != null || level?.zMax != null);
-    return { cover, low, rd, cloud, custom, code, zr, noBand, whole, warning: low || !!code || whole || (!!cloud && !levelSet(level)) || rd?.holes === 0 };
+    const model = l.kind === "voxel" ? voxelModels.find((x) => (x.id ?? x.name) === l.ref) : null, zr = model ? voxelZRange(model) : null, ground = groundCounted(model) /* #5863 */, noBand = l.kind === "voxel" && l.zMin == null && l.zMax == null, whole = noBand && !(level?.zMin != null || level?.zMax != null);
+    return { cover, low, rd, cloud, custom, code, zr, ground, groundIn: model?.unmeasured === "colour", noBand, whole, warning: low || !!code || whole || model?.unmeasured === "colour" || (!!cloud && !levelSet(level)) || rd?.holes === 0 };
   };
   const seen = new Map(layers.map((l) => [l.id, about(l)])), auto = layers.find((l) => evidenceNeedsLook(l, seen.get(l.id).warning))?.id ?? null, openId = openEv === undefined ? auto : openEv;
   const unitOf = (l) => (l.kind === "grade" || l.kind === "pxrf" ? gradeUnitLabel(l.ref, assayUnits[l.ref] || "ppm") : l.kind === "distance" || l.kind === "solid" || l.kind === "pick" || l.kind === "zone" || l.kind === "drilled" ? mapUnit() : "");
@@ -680,7 +683,8 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
               <UnitBox label={tr("Elevation from (m)")} value={l.zMin ?? ""} placeholder={zr ? String(Math.round(zr[0])) : ""} onChange={(v) => setZ("zMin", v == null ? "" : String(v))} />
               <UnitBox label={tr("to (m)")} value={l.zMax ?? ""} placeholder={zr ? String(Math.round(zr[1])) : ""} onChange={(v) => setZ("zMax", v == null ? "" : String(v))} /></div>
               {a.noBand && !a.whole /* TASKS.csv #3824 (5) — the card reads the Level, not the whole column */ && <div style={note}>{tr("Reads the Level ({band}), not the whole column.", { band: levelBandText({ zMin: level.zMin, zMax: level.zMax }) })}</div>}
-              {a.whole && <div style={warnNote}>{zr ? tr("Whole column: every depth of the model ({z0}–{z1} m RL) counts, projected to the map. Set an elevation band to read one level.", { z0: Math.round(zr[0]).toLocaleString(), z1: Math.round(zr[1]).toLocaleString() }) /* #1458 */ : tr("Whole column: every depth of the model counts. Set an elevation band to read one level.")}</div>}</>);
+              {a.whole && <div style={warnNote}>{zr ? tr("Whole column: every depth of the model ({z0}–{z1} m RL) counts, projected to the map. Set an elevation band to read one level.", { z0: Math.round(zr[0]).toLocaleString(), z1: Math.round(zr[1]).toLocaleString() }) /* #1458 */ : tr("Whole column: every depth of the model counts. Set an elevation band to read one level.")}</div>}
+              {a.ground && <div style={a.groundIn ? warnNote : note}>{a.ground}</div>}</>);
           })()}
           <PictureChoice label={tr("Favourable")} value={down ? "decreasing" : "increasing"} onChange={(shape) => { const hole = l.kind === "grade" || l.kind === "pxrf"; updateLayer(l.id, { shape, ...(hole ? { lowest: shape === "decreasing" } : {}) }, hole); /* #2578 — a drillhole card maps each bin's lowest when favourable when low */ }}
             options={[["increasing", tr("High"), tr("favourable when high"), <Ramp key="h" />], ["decreasing", tr("Low"), tr("favourable when low"), <Ramp key="l" down />]]} />

@@ -8,13 +8,16 @@ import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import { tableRefusal } from "../lib/tableRefusal.js"; // TASKS.csv #3320
 import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
 import { useKeptState, useKeptPane, useKeptOutcome, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174, #5476
-import { Upload, Play, Download, Trash2 } from "./icons.js";
+import { Upload, Play, Download, Trash2, Sheet, MapPin, Save } from "./icons.js";
+import CardPane, { Chip } from "./CardPane.jsx"; // TASKS.csv #5779
+import { PanelFigures, PickBox, Squares, StepBox, UnitBox } from "./tileParts.jsx";
+import { Segmented } from "./toolParts.jsx";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
 import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
-import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
+import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, oldSupport, sectionCut, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { askChoice } from "../lib/confirmDialog.js";
 import { sameReadings } from "../lib/dcipBind.js"; // TASKS.csv #4973
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
@@ -27,13 +30,13 @@ import { conductiveHotStops, spectrumStops, divergingStops, fitVerdict, ipFitOf,
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { pythonHealth, ensureSidecarUp, saveFile, safeFileName } from "../lib/desktop.js"; // safeFileName: #1114
 import { colorForVoxelValue } from "../lib/layers.js";
+import { stationFilesOntoGrid, rowsOntoGrid } from "../lib/gridImport.js"; // TASKS.csv #5304 — a local mine grid: through its tie
 import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #1328; adoptImportCrs: #4966 — the project's CRS only when it is set
 import { arrMin, arrMax } from "../lib/arrayStats.js";
 import { HATCH } from "../lib/supportHatch.js"; // TASKS.csv #535
 import { supportEnvelope } from "../lib/supportEnvelope.js"; // TASKS.csv #641
-import DcipMergePanel from "./DcipMergePanel.jsx"; // TASKS.csv #640
-import Dcip3dPanel from "./Dcip3dPanel.jsx"; // TASKS.csv #643
-import Dcip3dArrayPanel from "./Dcip3dArrayPanel.jsx"; // TASKS.csv #1967 — a 3D array from its electrode coordinates
+import { SEEN, supportRecord } from "../lib/dcip3d.js"; // TASKS.csv #5876
+import DcipMoreTools from "./DcipMoreTools.jsx"; // TASKS.csv #640, #643, #1967
 import { percentile } from "../lib/sectionMerge.js";
 import { pseudoFrame, pseudoColourScale } from "../lib/pseudosectionPlot.js"; // TASKS.csv #2074
 import { parseStationFile, matchStationLine, fitStationLine, stationGroundProfile, linePlacement } from "../lib/dcipStations.js";
@@ -45,7 +48,7 @@ import { zongeKind, zongeRefusal, crAvgToTable } from "../lib/zonge.js"; // TASK
 import { isUBCMeshText } from "../lib/voxel.js"; // TASKS.csv #3812 — a 3D UBC mesh offered to the 2D import
 import { isDcip2dMeshText, looksLikeDcip2dModel, parseDcip2dMesh, parseDcip2dModel, parseDcip2dTopo, dcip2dSection, meshCore } from "../lib/ubc2d.js"; // TASKS.csv #1348
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
-import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 2 — the line as steps
+ // TASKS.csv #4070 part 2 — the line as steps
 import MoreFold from "./MoreFold.jsx";
 import { shownDay } from "../lib/localDate.js"; // TASKS.csv #5871
 
@@ -80,12 +83,14 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const [mapping, setMapping] = useKeptState(keptScope, "dcip.mapping", {});
   // #602 — scale: chaining scale ("" = 1); stations: { file, line, list: [{s, x, y, z}] } from a station / GPS file
   const [line, setLine] = useKeptState(keptScope, "dcip.line", { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null });
-  const [opts, setOpts] = useKeptState(keptScope, "dcip.opts", { cell: "", depth: "", pct: "", floor: "", ipPct: "", ipFloor: "", maxIter: 20, supportCutoff: 0.02, voxObserved: true, voxExtrapolated: false, doi: false }); // vox*: #683 follow-up; doi: #772
+  const [opts, setOpts] = useKeptState(keptScope, "dcip.opts", { cell: "", depth: "", pct: "", floor: "", ipPct: "", ipFloor: "", maxIter: 20, supportCutoff: 0.02, seenCutoff: SEEN, voxObserved: true, voxExtrapolated: false, doi: false }); // supportCutoff: a section saved before #5876, seenCutoff: the ones since; vox*: #683 follow-up; doi: #772
   const [msg, setMsg, sayDone] = useKeptOutcome(keptScope, "dcip.done"); // #5476
   const [mesh3d, setMesh3d] = useState(null); // TASKS.csv #3883 (#3812) — the files of a 3D UBC mesh chosen here, for 'Import as a block model'
   const [job, setJob] = useState(null);
+  const [more, setMore] = useKeptPane(keptScope, "dcip.more", {}), moreOpen = more.open ?? !file; // #5779 — the 3D and merge tools: open or not, and which
   const [last, setLast] = useKeptPane(keptScope, "dcip.last", null); // { result, geom, name, restored? } — #5476: written where the run began
   const [pick, setPick] = useKeptState(keptScope, "dcip.pick", "");
+  const [part, setPart] = useState(() => (file ? null : "import")), [leftOpen, setLeftOpen] = useState(false); // #5779 — the open form of the Line card; the left-out readings' list
   // TASKS.csv #1348 — a contractor's UBC-GIF DCIP2D inversion read as a section: { name, result, thick, sEnd, topElevation, pts, summary, placeNote }
   const ubcRef = useRef(null);
   const [ubc, setUbc] = useState(null);
@@ -222,7 +227,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       // carry over, silently putting e.g. 8575E on 9000E's coordinates. Reloading the same file keeps it.
       if (f.name !== file?.name) setLine((l) => ({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, pts: null, positions: l.positions }));
       const opened = { name: f.name, headers: t.headers, rows: t.rows, ...(plotSide ? { plot: { poleSide: plotSide } } : {}), ...(currentUnit ? { currentUnit } : {}) };
-      setMapping(m);
+      setMapping(m); setPart("columns");
       { const pl = placedPts ? placementOf(placedPts) : null; if (pl) setLine((l) => ({ ...l, ...pl })); } // #4065
       const p = m.a && m.m && m.rho ? parseDcipRows(t.rows, m) : null;
       if (p?.spacing) setOpts((o) => ({ ...o, cell: o.cell || String(+(p.spacing / 2).toFixed(2)), depth: o.depth || String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) })); // #680
@@ -285,9 +290,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       if (/\.txt$/i.test(f.name) && !guessDcipColumns((await parseTableFile(f).catch(() => ({ headers: [] }))).headers).a) { stationFiles.push(f); continue; }
       lineFiles.push(f);
     }
-    const problems = [], files = [];
+    const problems = [], read = [];
     for (const f of stationFiles) {
-      try { files.push({ name: f.name, ...parseStationFile(decodeTableBytes(await f.arrayBuffer()).text, f.name) }); } catch (e) { problems.push(`${f.name}: ${e.message}`); }
+      try { read.push({ name: f.name, ...parseStationFile(decodeTableBytes(await f.arrayBuffer()).text, f.name) }); } catch (e) { problems.push(`${f.name}: ${e.message}`); }
     }
     // #5499 — what needs a current unit is found and asked first; #5570 — one question for files of similar current, apart where they differ
     const needs = [];
@@ -299,8 +304,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       for (const n of group) unitOf.set(n.name, answer);
     }
     const unit = [...new Set(unitOf.values())].join(" / "); // said at the end
-    const stated = files.find((x) => x.epsg)?.epsg;
-    const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: files.find((x) => x.epsg)?.name || "" }); // #4966
+    const stated = read.find((x) => x.epsg)?.epsg;
+    const { files, note: gridNote } = await stationFilesOntoGrid(project, read); // #5304
+    const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: read.find((x) => x.epsg)?.name || "" }); // #4966
     if (!crs) return; // #5436 taken down
     const { adopted, target } = crs;
     if (adopted) setEpsg(adopted);
@@ -327,6 +333,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     }
     setMsg({ ok: !problems.length, text: [
       tr("Kept {kept} lines in the project ({readings} readings).", { kept, readings: readings.toLocaleString() }),
+      gridNote.trim(),
       renamed.length ? keptAs(renamed.join(", ")) : "",
       unplaced.length ? tr("No stations found for: {names}. Place those lines before inverting.", { names: unplaced.join(", ") }) : "",
       unplaced.length && files.length ? tr("The station file(s) name these lines: {lines}.", { lines: [...new Set(files.flatMap((x) => Object.keys(x.lines || {}).filter(Boolean)))].slice(0, 12).join(", ") || "—" }) : "", // #2020 — what could be matched
@@ -366,23 +373,26 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const { file: f, mapping: m } = savedLineToFile(e);
     f.lineAs = e.name; // #5323 — the line keeps its saved name
     if (e.currentUnit) f.currentUnit = e.currentUnit; // #5499
+    setPart(null);
     setFile(e.poleSide ? { ...f, plot: { poleSide: e.poleSide } } : f); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
     setLeftOutOf(e.leftOut?.length ? { revision: dcipRevision(parseDcipRows(f.rows, m)), at: e.leftOut } : null); // #5598
     const sl = e.section?.line;
     const sg = sl ? lineGeometry([sl.x0, sl.y0].map(Number), [sl.x1, sl.y1].map(Number), Number(sl.scale) || 1) : null;
     setLast(e.section && sg ? { result: e.section.result, geom: sg, name: e.name, restored: e.section.ranAt, thick: Number(e.section.opts?.cell) || Number(e.opts?.cell) || null, obs: { readings: e.readings, rho: e.rho, ip: e.ip, leftOut: e.section.leftOut } } : null); // obs: #683
-    setMsg({ ok: true, text: tr("{name}: {readings} readings from the project{v}.", { name: e.name, readings: e.readings.length, v: e.section ? tr(", with its last inverted section") : "" }) });
+    setMsg(null); // #5779 — the card says it: the line, its readings, and the section beside it
   };
 
   // TASKS.csv #602 — a station / GPS file: pick this line's stations, reproject them into the project CRS when the file
   // names its own (GPS Utility: UTM zone + WGS 84), fit the line (start / end / chaining scale) and keep the
   // elevations as the ground profile.
-  const applyStations = (sf, lineKey) => {
+  const applyStations = async (sf, lineKey) => {
     setStationFile(null);
     let list = sf.lines[lineKey].map((p) => ({ s: p.s, x: p.x, y: p.y, z: p.z }));
     let crsText = sf.crsNote ? ` (${sf.crsNote})` : "";
     const dst = Number(projectTargetEpsg(project)); // #2242 — no reprojection INTO the placeholder while the CRS is not set (#2287's rule)
-    if (sf.epsg && dst && sf.epsg !== dst) {
+    const onto = await rowsOntoGrid(project, list, sf.epsg); // #5304
+    if (onto) list = onto.rows;
+    else if (sf.epsg && dst && sf.epsg !== dst) {
       if (getProj4DefSync(sf.epsg) && getProj4DefSync(dst)) {
         list = list.map((p) => { const q = reprojectXY(p.x, p.y, sf.epsg, dst); return q ? { ...p, x: q.x, y: q.y } : p; });
         crsText = tr(" (reprojected EPSG:{epsg} → EPSG:{dst})", { epsg: sf.epsg, dst });
@@ -397,7 +407,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const scaleText = scale ? tr(fit.scale < 1 ? " Chaining scale {scale}: the file's distances are {v}% longer than the ground between the stations (slope chaining?) — applied to the 3D placement only." : " Chaining scale {scale}: the file's distances are {v}% shorter than the ground between the stations (slope chaining?) — applied to the 3D placement only.", { scale, v: Math.abs((1 / fit.scale - 1) * 100).toFixed(1) }) : "";
     const sp = parsed?.span;
     const reach = sp && (sp[0] < list[0].s || sp[1] > list[list.length - 1].s) ? ` Electrodes ${sp[0]}–${sp[1]} m reach past the stations (${list[0].s}–${list[list.length - 1].s} m).` : "";
-    setMsg({ ok: true, text: tr("{name}: line {lineKey}, {list} stations {s}–{s2} m{crsText}. Placed by a best fit, azimuth {azimuth}°; stations sit within {maxAcross} m of the line.{scaleText}{v}{reach}{v2}", { name: sf.name, lineKey, list: list.length, s: list[0].s, s2: list[list.length - 1].s, crsText, azimuth: fit.azimuth.toFixed(1), maxAcross: fit.maxAcross.toFixed(1), scaleText, v: zs.length >= 2 ? tr(" Ground profile from {zs} station elevations ({v}–{v2} m).", { zs: zs.length, v: arrMin(zs).toFixed(1), v2: arrMax(zs).toFixed(1) }) : tr(" The file has no elevations — terrain or the flat ground is used."), reach, v2: sf.other?.length ? tr(" Not stations: {v}.", { v: sf.other.map((o) => (/infin/i.test(o.name) ? tr("{name} (the remote \"infinite\" current electrode, for pole arrays)", { name: o.name }) : o.name)).join(", ") }) : "" }) });
+    setMsg({ ok: true, text: tr("{name}: line {lineKey}, {list} stations {s}–{s2} m{crsText}. Placed by a best fit, azimuth {azimuth}°; stations sit within {maxAcross} m of the line.{scaleText}{v}{reach}{v2}", { name: sf.name, lineKey, list: list.length, s: list[0].s, s2: list[list.length - 1].s, crsText, azimuth: fit.azimuth.toFixed(1), maxAcross: fit.maxAcross.toFixed(1), scaleText, v: zs.length >= 2 ? tr(" Ground profile from {zs} station elevations ({v}–{v2} m).", { zs: zs.length, v: arrMin(zs).toFixed(1), v2: arrMax(zs).toFixed(1) }) : tr(" The file has no elevations — terrain or the flat ground is used."), reach, v2: sf.other?.length ? tr(" Not stations: {v}.", { v: sf.other.map((o) => (/infin/i.test(o.name) ? tr("{name} (the remote \"infinite\" current electrode, for pole arrays)", { name: o.name }) : o.name)).join(", ") }) : "" }) + (onto?.note || "") });
   };
   const onStationFile = async (f) => {
     if (!f) return;
@@ -408,7 +418,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       // TASKS.csv #3320 — a file with no stations in it said nothing at all
       if (!keys.length) { setMsg({ ok: false, text: tr("\"{name}\" has no line stations. Use GPS waypoints named '<line> <station>' (e.g. '8575E 750N') or a table of line, station, X and Y.", { name: f.name }) }); return; }
       const k = matchStationLine(keys, ...hints);
-      if (k != null) applyStations(sf, k);
+      if (k != null) await applyStations(sf, k);
       else { setStationFile(sf); setMsg({ ok: true, text: tr("{name} has {keys} lines and none is named like \"{lineName}\" — choose this line's stations.", { name: f.name, keys: keys.length, lineName }) }); }
     } catch (e) { setMsg({ ok: false, text: e.message }); }
   };
@@ -502,7 +512,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.history?.length }, versions: result.versions, generatedAt: new Date().toISOString(), runSeconds: Math.round(result.seconds) };
         // #683 follow-up — the observed and / or the extrapolated voxel, as chosen under "3D voxels"
         const kinds = [opts.voxObserved !== false && "observed", opts.voxExtrapolated && "extrapolated"].filter(Boolean);
-        lineVoxelModels(result, lineGeom, { name, thick: num(opts.cell), cut: Number(opts.supportCutoff) || 0, params: runParams, kinds, dataRho: cut.rho }).forEach((m, i, all) => addVoxelModelToTab(token, m.property === all[0].property ? m : { ...m, visible: false })); // dataRho: #2072; one property shown: #5601
+        lineVoxelModels(result, lineGeom, { name, thick: num(opts.cell), cut: sectionCut(result, opts), params: runParams, kinds, dataRho: cut.rho }).forEach((m, i, all) => addVoxelModelToTab(token, m.property === all[0].property ? m : { ...m, visible: false })); // dataRho: #2072; one property shown: #5601
         // TASKS.csv #2077 (review #2013, Woodjam) — the status line kept 'Inverting 335 readings …' after the result was on screen
         if (!attached) sayDone({ ok: false, text: tr("\"{name}\" was removed or re-imported while inverting: its section was not saved.", { name }) }); // #4816
         else sayDone({ ok: true, text: Number.isFinite(result?.seconds) ? `${tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: cut.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote })}${leftOut}` : `${tr("Inverted {readings} readings ({groundNote}).", { readings: cut.readings.length, groundNote })}${leftOut}` });
@@ -513,45 +523,42 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   };
 
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-  const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 5 };
+  const row = { display: "flex", alignItems: "center", gap: 6 };
   const lbl = { width: 104, flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
-  const inp = { ...numInput, width: 78, flex: "0 1 78px", minWidth: 0 }; // #602 — shrinks in a narrow sidebar (two of them overflowed it)
+  const inp = { ...numInput, width: 78, flex: "0 1 78px", minWidth: 0 }; // #602 — shrinks in a narrow sidebar
+  const text = (v) => (v == null ? "" : String(v));
 
-  // TASKS.csv #4070 part 2 (side 2, Matt's layout C) — the line as steps: 1 Line (read and map it), 2 Place (stations or two points), 3 Fit (how far the
-  // readings are trusted) -> Invert, the one gold primary; 4 Result in numbers, the section in the result area. Every other setting is in Fine-tune.
-  // Before a line is read the pane is one step: the three ways in (a line file, a UBC DCIP2D inversion, the 3D tools below).
+  // TASKS.csv #5779 (group 8, in place of #4070's steps) — two cards, Line and Cells and errors, then Fine-tune and Invert, the one gold button. The line's own tools
+  // (Import, Columns, Place, Keep) are square buttons that open their form in the card. A result folds the cards; its section, data and fit are in the main area.
+  // Before a line is read the pane is the ways in: a line file, a UBC DCIP2D inversion, a line of the project, the 3D tools below.
   const dcResult = last && !last.imported ? fitVerdict(last.result) : null, ipResult = last?.result?.ip && !last.imported ? ipFitOf(last.result) : null;
-  const reachM = last?.result?.cells ? dataReachM(observedResult(last.result).cells, Number(opts.supportCutoff) || 0) : null; // the Result step's "Data reach (median)"
+  const reachM = last?.result?.cells ? dataReachM(observedResult(last.result).cells, sectionCut(last.result, opts)) : null; // the result's "Data reach (median)"
   const fitLevel = (v) => (v.level === "ok" ? undefined : v.level === "under" || v.level === "dc-unfitted" ? "high" : "some");
-  const lineStep = (<>
-      <button className="gs-btn gs-btn--block" style={{ marginTop: 8 }} onClick={() => fileRef.current?.click()} title={tr("A CSV, or a contractor TDIP line file (.dat / .ipg: T1X T2X R1X R2X ... RHO ... MX, '*' = electrode at infinity)")}><Upload size={14} />{" "}{tr("Import line (CSV / .dat)…")}</button>
-      {dcipLines.length > 0 && (
-        <div style={row}>
-          <select value={pick} onChange={(e) => { setPick(e.target.value); if (e.target.value) loadSaved(e.target.value); }} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Lines saved in the project")}>
-            <option value="">{tr("Lines in this project ({dcipLines})…", { dcipLines: dcipLines.length })}</option>
-            {dcipLines.map((l) => <option key={l.id} value={l.id}>{tr("{name} — {readings} readings{v}", { name: l.name, readings: l.readings.length, v: l.section ? tr(", inverted") : "" })}</option>)}
-          </select>
-          {pick && <button className="gs-btn gs-btn--icon gs-btn--sm" onClick={async () => { const e = dcipLines.find((l) => l.id === pick); if (!await confirmDestructive(tr("Remove the saved line \"{name}\"{inv} from the project?", { name: e?.name || "", inv: e?.section ? tr(" and its inversion result") : "" }), { recover: e?.section ? tr("re-import the line file and run the inversion again.") : tr("re-import the line file.") })) return; removeDcipLine(pick); setPick(""); }} /* confirm: #322 */ title={tr("Remove this line from the project")} aria-label={tr("Remove saved line")}><Trash2 size={14} /></button>}
-        </div>
-      )}
+  const cur = (file?.lineAs && dcipLines.find((l) => l.name === file.lineAs)) || dcipLines.find((l) => l.id === pick) || null; // the line of the project shown in the list
+  const stationsZ = !!line.stations?.list.some((p) => Number.isFinite(p.z)), groundTyped = Number.isFinite(num(line.ground));
+  const phase = parsed?.ipKind === "phase", ready = parsed?.readings.length > 0;
+  const placedText = geom ? tr("Line placed: azimuth {azimuth}° (grid){v}.{v2}", { azimuth: geom.azimuth.toFixed(1), v: span ? tr("; electrodes {v}–{v2} m run from {v3} to {v4}", { v: span[0], v2: span[1], v3: geom.at(span[0]).map((v) => v.toFixed(0)).join(", "), v4: geom.at(span[1]).map((v) => v.toFixed(0)).join(", ") }) : "", v2: line.stations ? "" : tr(" Check these against your GPS file or map.") }) : "";
+  const importForm = (<>
+      <button className="gs-btn gs-btn--block" onClick={() => fileRef.current?.click()} title={tr("CSV, or contractor TDIP line file (.dat / .ipg: T1X T2X R1X R2X ... RHO ... MX, '*' = electrode at infinity)")}><Upload size={14} />{" "}{tr("Import line (CSV / .dat)…")}</button>
       <input ref={fileRef} type="file" multiple accept=".csv,.txt,.dat,.ipg,.arw,.gpx,.wpt,.xyz,.dc,.ip,.ipd,.gdd,.avg,.stn" style={{ display: "none" }} onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
       {/* TASKS.csv #1348 — a contractor's UBC-GIF DCIP2D inversion (dcinv2d.msh + dcinv2d.con / ipinv2d.chg), placed along its line */}
-      <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => ubcRef.current?.click()} title={tr("The mesh (dcinv2d.msh) with its .con and / or .chg model, the topography file and the line's station file to place it")}><Upload size={14} />{" "}{tr("Import a UBC DCIP2D inversion (mesh + model)…")}</button>
-      <div style={{ ...small, marginTop: 4 }}>{tr("One 2D line only. A UBC 3D mesh goes to Block models; a cloud of apparent values (X Y Z value) to Point survey.")}</div>{/* TASKS.csv #3812 */}
+      <button className="gs-btn gs-btn--block" onClick={() => ubcRef.current?.click()} title={tr("The mesh (dcinv2d.msh), its .con and / or .chg model, the topography file, and the station file to place the line")}><Upload size={14} />{" "}{tr("Import a UBC DCIP2D inversion (mesh + model)…")}</button>
+      <div className="cp-note">{tr("One 2D line only. A UBC 3D mesh goes to Block models; a cloud of apparent values (X Y Z value) to Point survey.")}</div>{/* TASKS.csv #3812 */}
       <input ref={ubcRef} type="file" multiple accept=".msh,.con,.chg,.txt,.dat,.csv,.mod" style={{ display: "none" }} onChange={(e) => { onUbcFiles(e.target.files); e.target.value = ""; }} />
       {ubc && (
-        <div style={{ marginTop: 8, border: "1px solid var(--color-border)", borderRadius: 6, padding: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={small}>{ubc.summary}</div>
-          <div style={row}><span>{tr("Name")}</span><input value={ubc.name} onChange={(e) => setUbc((u) => ({ ...u, name: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Section name")} /></div>
-          <div style={row} title={tr("The elevation of the mesh top (z = 0 of the mesh): the topography file's first line gives it; without one, type it")}><span>{tr("Mesh top elevation (m)")}</span><NumberInput allowEmpty value={ubc.topElevation} onChange={(v) => setUbc((u) => ({ ...u, topElevation: (v == null ? "" : String(v)) }))} style={{ ...numInput, width: 90 }} aria-label={tr("Mesh top elevation (m)")} /></div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-            {[["x0", tr("X at 0 m")], ["y0", tr("Y at 0 m")], ["x1", tr("X at {s} m", { s: ubc.sEnd })], ["y1", tr("Y at {s} m", { s: ubc.sEnd })]].map(([k, l]) => <label key={k} style={row}><span>{l}</span><input value={ubc.pts[k]} onChange={(e) => setUbc((u) => ({ ...u, pts: { ...u.pts, [k]: e.target.value } }))} style={{ ...numInput, width: 90 }} aria-label={l} /></label>)}
+          <label className="tl-field"><span>{tr("Name")}</span><div className="tl-box"><input value={ubc.name} onChange={(e) => setUbc((u) => ({ ...u, name: e.target.value }))} aria-label={tr("Section name")} /></div></label>
+          <UnitBox label={tr("Mesh top elevation (m)")} title={tr("The mesh's z = 0: the topography file's first line gives it; without one, type it")} value={ubc.topElevation} onChange={(v) => setUbc((u) => ({ ...u, topElevation: text(v) }))} />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+            {[["x0", tr("X at 0 m")], ["y0", tr("Y at 0 m")], ["x1", tr("X at {s} m", { s: ubc.sEnd })], ["y1", tr("Y at {s} m", { s: ubc.sEnd })]].map(([k, l]) => <label key={k} className="tl-field"><span>{l}</span><div className="tl-box" dir="ltr"><input value={ubc.pts[k]} onChange={(e) => setUbc((u) => ({ ...u, pts: { ...u.pts, [k]: e.target.value } }))} aria-label={l} /></div></label>)}
           </div>
           <div style={small}>{ubc.placeNote}</div>
           <div style={{ display: "flex", gap: 6 }}><button className="gs-btn" style={{ flex: 1 }} onClick={addUbcSection}>{tr("Add the section to the project")}</button><button className="gs-btn" onClick={() => setUbc(null)}>{tr("Cancel")}</button></div>
         </div>
       )}
-      {file && (<div style={{ marginTop: 8 }}>
+  </>);
+  const columnsForm = file && (<>
           {FIELDS.map(([k, label0]) => { const label = k === "ip" && ipKindOfColumn(mapping.ip) === "phase" ? "IP phase (mrad, optional)" : label0; return ( // #4059
             <div key={k} style={row}>
               <span style={lbl}>{tr(label)}</span>
@@ -573,24 +580,18 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           {parsed?.err && (
             // TASKS.csv #683 — what a receiver writes in its error column differs (IRIS-style SD: the deviation of the
             // chargeability or of the voltage between stacks), so GeoStrix does not guess: it is used only once chosen
-            <div style={row} title={tr("A per-reading floor: each uncertainty is your percent plus the larger of this floor and the file's error. Check the receiver's manual for this column.")}>
+            <div style={row} title={tr("Adds to your percent the larger of this floor and the file's error. Check the receiver's manual for this column.")}>
               <span style={lbl}>{tr("{err} column is", { err: mapping.err })}</span>
               <select value={opts.errKind || ""} onChange={(e) => setOpts((o) => ({ ...o, errKind: e.target.value || undefined }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("What the error column measures")}>
                 <option value="">{tr("(choose — not used until you do)")}</option>
                 <option value="rhoPct">{tr("the resistivity error, in % of the reading")}</option>
-                {parsed.ip && <option value="ipMvV">{parsed.ipKind === "phase" ? tr("IP phase error (mrad)") : tr("the chargeability error, in mV/V")}</option>}
+                {parsed.ip && <option value="ipMvV">{phase ? tr("IP phase error (mrad)") : tr("the chargeability error, in mV/V")}</option>}
               </select>
             </div>
           )}
-          {parsed?.readings.length > 0 && <InResultArea slot={resultSlot}><Pseudosection parsed={parsed} large={!!resultSlot} /></InResultArea>}
-          {parsed?.readings.length > 0 && (
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => { const name = boundName(); keepLine(); setMsg({ ok: true, text: tr("{lineName} kept in the project (saved with it; also kept automatically when you invert).", { lineName: name }) }); }}
-              title={tr("Store the readings, line position and settings in the project file, so the line can be reloaded and re-inverted without the CSV.")}>{tr("Keep line in project")}</button>
-          )}
-      </div>)}
   </>);
-  const placeStep = (<>
-          <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => stationRef.current?.click()} title={tr("GPS waypoints named '<line> <station>' (e.g. '8575E 750N'), or a table of station, X, Y and optional elevation: places the line and its ground profile")}><Upload size={14} />{" "}{tr("Load the line stations (GPS / station file)…")}</button>
+  const placeForm = (<>
+          <button className="gs-btn gs-btn--block" onClick={() => stationRef.current?.click()} title={tr("GPS waypoints named '<line> <station>' ('8575E 750N'), or a table (station, X, Y, optional elevation): places line and ground profile")}><Upload size={14} />{" "}{tr("Load the line stations (GPS / station file)…")}</button>
           <input ref={stationRef} type="file" accept=".txt,.csv,.dat,.gpx,.wpt,.xyz,.stn" style={{ display: "none" }} onChange={(e) => { onStationFile(e.target.files[0]); e.target.value = ""; }} />
           {stationFile && (
             <div style={row}>
@@ -603,123 +604,175 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           )}
           {line.stations && (
             <div style={{ ...small, display: "flex", gap: 6, alignItems: "baseline" }}>
-              <span style={{ flex: 1 }}>{line.stations.line ? tr("Stations: {list} from {file} (line {line}){v}.", { list: line.stations.list.length, file: line.stations.file, line: line.stations.line, v: line.stations.list.some((p) => Number.isFinite(p.z)) ? tr(" — used as the ground profile") : tr(" — no elevations") }) : tr("Stations: {list} from {file}{v}.", { list: line.stations.list.length, file: line.stations.file, v: line.stations.list.some((p) => Number.isFinite(p.z)) ? tr(" — used as the ground profile") : tr(" — no elevations") }) /* #2247 — no '(line )' */}</span>
+              <span style={{ flex: 1 }}>{line.stations.line ? tr("Stations: {list} from {file} (line {line}){v}.", { list: line.stations.list.length, file: line.stations.file, line: line.stations.line, v: stationsZ ? tr(" — used as the ground profile") : tr(" — no elevations") }) : tr("Stations: {list} from {file}{v}.", { list: line.stations.list.length, file: line.stations.file, v: stationsZ ? tr(" — used as the ground profile") : tr(" — no elevations") }) /* #2247 — no '(line )' */}</span>
               <button className="gs-btn gs-btn--sm" onClick={() => setLine((l) => ({ ...l, stations: null }))} title={tr("Stop using the station elevations (the placement stays)")}>{tr("Clear")}</button>
             </div>
           )}
-          <div style={{ ...small, margin: "6px 0 4px" }}>{tr("Or two points: distance along the line, then x / y{v}.", { v: project?.epsg && project?.crsSet !== false /* #2242 */ ? ` (EPSG:${project.epsg})` : "" })}</div>
+          <div className="cp-note">{tr("Or two points: distance along the line, then x / y{v}.", { v: project?.epsg && project?.crsSet !== false /* #2242 */ ? ` (EPSG:${project.epsg})` : "" })}</div>
           {[["1", "s1", "x1", "y1", span && Number(shownPts.s1) === span[0] ? tr("first electrode") : ""], ["2", "s2", "x2", "y2", span && Number(shownPts.s2) === span[1] ? tr("last electrode") : ""]].map(([n, sk, xk, yk, tag]) => (
-            <div key={n} style={row} title={tr("Point {n}: its position along the line in the data file's distances, and its coordinates in the project CRS.", { n })}>
-              <span style={lbl}>{tr("Point {n}", { n })}{tag ? <span style={{ color: "var(--color-text-muted)" }}> ({tag})</span> : null}</span>
-              <NumberInput allowEmpty value={shownPts[sk]} onChange={(v) => setPt(sk, (v == null ? "" : String(v)))} style={{ ...inp, width: 64, flex: "0 0 auto" }} aria-label={tr("Point {n} position along the line (m)", { n })} placeholder="m" />
-              <NumberInput allowEmpty value={shownPts[xk]} onChange={(v) => setPt(xk, (v == null ? "" : String(v)))} style={inp} aria-label={tr("Point {n} x", { n })} placeholder="x" />
-              <NumberInput allowEmpty value={shownPts[yk]} onChange={(v) => setPt(yk, (v == null ? "" : String(v)))} style={inp} aria-label={tr("Point {n} y", { n })} placeholder="y" />
+            <div key={n} className="tl-field" title={tr("Point {n}: distance along the line as in the file, and project coordinates.", { n })}>
+              <span>{tr("Point {n}", { n })}{tag ? ` (${tag})` : null}</span>
+              <div className="cp-three" dir="ltr">
+                <Box unit="m"><NumberInput allowEmpty value={shownPts[sk]} onChange={(v) => setPt(sk, text(v))} aria-label={tr("Point {n} position along the line (m)", { n })} /></Box>
+                <Box><NumberInput allowEmpty value={shownPts[xk]} onChange={(v) => setPt(xk, text(v))} aria-label={tr("Point {n} x", { n })} placeholder="x" /></Box>
+                <Box><NumberInput allowEmpty value={shownPts[yk]} onChange={(v) => setPt(yk, text(v))} aria-label={tr("Point {n} y", { n })} placeholder="y" /></Box>
+              </div>
             </div>
           ))}
-          {geom && <div style={small}>{tr("Line placed: azimuth {azimuth}° (grid){v}.{v2}", { azimuth: geom.azimuth.toFixed(1), v: span ? tr("; electrodes {v}–{v2} m run from {v3} to {v4}", { v: span[0], v2: span[1], v3: geom.at(span[0]).map((v) => v.toFixed(0)).join(", "), v4: geom.at(span[1]).map((v) => v.toFixed(0)).join(", ") }) : "", v2: line.stations ? "" : tr(" Check these against your GPS file or map.") })}</div>}
-          {/* TASKS.csv #712 — a chaining scale from the stations was applied silently (Woodjam 109N / 112N, 3 %): said whenever the line is shown */}
-          {!line.pts && Number(line.scale) > 0 && Math.abs(Number(line.scale) - 1) > 0.01 && (
-            <div style={{ ...small, color: "var(--color-warn-text)" }}>{tr(Number(line.scale) < 1 ? "Chaining scale {v}: the file's electrode distances are {v2}% longer than the ground between stations{v4}. The 3D section is stretched to fit; the inversion uses the file's{v5}." : "Chaining scale {v}: the file's electrode distances are {v2}% shorter than the ground between stations{v4}. The 3D section is stretched to fit; the inversion uses the file's{v5}.", { v: Number(line.scale).toFixed(3), v2: Math.abs((1 / Number(line.scale) - 1) * 100).toFixed(1), v4: line.fitRmsM != null ? tr(" (station scatter rms {fitRmsM} m)", { fitRmsM: line.fitRmsM }) : "", v5: (line.positions || "horizontal") === "horizontal" ? tr(" — if they were chained along the slope, set the electrode positions below to “chained along the ground (slope)”") : "" })}</div>
-          )}
-          {ptScaleOff && <div style={{ ...small, color: "var(--color-warn-text)" }}>{tr(ptScaleOff > 1 ? "The two points are {v}% further apart than their positions say — check the positions and coordinates (or the distances were chained along a slope)." : "The two points are {v}% closer together than their positions say — check the positions and coordinates (or the distances were chained along a slope).", { v: Math.abs((ptScaleOff - 1) * 100).toFixed(0) })}</div>}
-          <div style={row} /* #4070 part 2: needed when there is no terrain or station elevations, so in Place, not Fine-tune */ title={tr("Used when there are no station elevations and no terrain under the line.")}><span style={lbl}>{tr("Flat ground (m)")}</span><NumberInput allowEmpty value={line.ground} onChange={(v) => setLine((l) => ({ ...l, ground: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Flat ground elevation")} /><span style={small}>{line.stations?.list.some((p) => Number.isFinite(p.z)) ? tr("not used — station elevations") : terrain ? tr("only if the line leaves the terrain") : tr("no terrain loaded")}</span></div>
+          {geom && <div className="cp-note">{placedText}</div>}
+          <UnitBox label={tr("Flat ground (m)")} /* #4070 part 2: needed when there is no terrain or station elevations, so here, not in Fine-tune */ title={tr("Used without station elevations or terrain under the line.")} value={line.ground} onChange={(v) => setLine((l) => ({ ...l, ground: (v == null ? "" : String(v)) }))} />
+          <div className="cp-note">{stationsZ ? tr("not used — station elevations") : terrain ? tr("only if the line leaves the terrain") : tr("no terrain loaded")}</div>
   </>);
-  const fitStep = (<>
-          <div style={row} title={tr("Horizontal cell size: start at half the smallest electrode spacing. Model depth starts at 0.3 × the widest array, at most a quarter of the line.")}><span style={lbl}>{tr("Cell / depth (m)")}</span><NumberInput allowEmpty value={opts.cell} onChange={(v) => setOpts((o) => ({ ...o, cell: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Cell size")} /><NumberInput allowEmpty value={opts.depth} onChange={(v) => setOpts((o) => ({ ...o, depth: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Model depth")} /></div>
-          <div style={row} title={tr("How far you trust each reading. No default: too small and the model invents detail, too large and it smooths real bodies away.")}><span style={lbl}>{tr("Resistivity ± %, floor")}</span><NumberInput allowEmpty value={opts.pct} onChange={(v) => setOpts((o) => ({ ...o, pct: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Resistivity uncertainty percent")} /><NumberInput allowEmpty value={opts.floor} onChange={(v) => setOpts((o) => ({ ...o, floor: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Resistivity uncertainty floor")} /></div>
+  const removeSaved = async () => { if (!await confirmDestructive(tr("Remove the saved line \"{name}\"{inv} from the project?", { name: cur?.name || "", inv: cur?.section ? tr(" and its inversion result") : "" }), { recover: cur?.section ? tr("re-import the line file and run the inversion again.") : tr("re-import the line file.") })) return; removeDcipLine(cur.id); setPick(""); }; /* confirm: #322 */
+  const keepForm = (<>
+          {ready && <button className="gs-btn gs-btn--block" onClick={() => { const name = boundName(); keepLine(); setMsg({ ok: true, text: tr("{lineName} kept in the project (saved with it; also kept automatically when you invert).", { lineName: name }) }); }}
+            title={tr("Stores readings, line position and settings in the project, to invert again without the CSV.")}>{tr("Keep line in project")}</button>}
+          {cur && <button className="gs-btn gs-btn--block" onClick={removeSaved} aria-label={tr("Remove saved line")}><Trash2 size={14} />{" "}{tr("Remove this line from the project")}</button>}
+  </>);
+  const forms = { import: importForm, columns: columnsForm, place: placeForm, keep: keepForm };
+  const square = (id, Icon, label, disabled) => ({ id, Icon, label, disabled, on: part === id, onClick: () => setPart(part === id ? null : id) });
+  const lineCard = (<>
+      {dcipLines.length > 0 && <PickBox label={tr("Line")} name={tr("Lines saved in the project")} value={cur?.id || ""} short={cur?.name || (file ? file.name : tr("Lines in this project ({dcipLines})…", { dcipLines: dcipLines.length }))} onChange={(v) => { setPick(v); if (v) loadSaved(v); }}
+        options={[["", tr("Lines in this project ({dcipLines})…", { dcipLines: dcipLines.length })], ...dcipLines.map((l) => [l.id, tr("{name} — {readings} readings{v}", { name: l.name, readings: l.readings.length, v: l.section ? tr(", inverted") : "" })])]} />}
+      {ready && <div className="cp-chips">
+        <Chip>{tr("{n} readings", { n: (parsed.readings.length - leftOut.length).toLocaleString() })}</Chip>
+        {geom ? <Chip title={placedText}><bdi dir="ltr">{geom.azimuth.toFixed(1)}°</bdi></Chip> : <Chip warn onClick={() => setPart("place")}>{tr("not placed")}</Chip>}
+        {stationsZ ? <Chip>{tr("ground: stations")}</Chip> : terrain ? <Chip>{tr("ground: terrain")}</Chip> : groundTyped ? <Chip>{tr("ground {z} m", { z: num(line.ground) })}</Chip> : <Chip warn onClick={() => setPart("place")}>{tr("no terrain loaded")}</Chip>}
+        {leftOut.length > 0 && <Chip warn open={leftOpen} onClick={() => setLeftOpen((v) => !v)}>{tr("{n} left out", { n: leftOut.length })}</Chip>}
+      </div>}
+      {leftOut.length > 0 && leftOpen && <div className="cp-note" data-left-out="">{leftOutText(leftOut, parsed.readings.length)}{" "}<button className="gs-btn gs-btn--sm" type="button" onClick={() => setLeftOut([])}>{tr("Put them back")}</button></div>}{/* #5598 */}
+      {/* TASKS.csv #712 — a chaining scale from the stations was applied silently (Woodjam 109N / 112N, 3 %): said whenever the line is shown */}
+      {file && !line.pts && Number(line.scale) > 0 && Math.abs(Number(line.scale) - 1) > 0.01 && (
+        <div className="cp-warn">{tr(Number(line.scale) < 1 ? "Chaining scale {v}: the file's electrode distances are {v2}% longer than the ground between stations{v4}. The 3D section is stretched to fit; the inversion uses the file's{v5}." : "Chaining scale {v}: the file's electrode distances are {v2}% shorter than the ground between stations{v4}. The 3D section is stretched to fit; the inversion uses the file's{v5}.", { v: Number(line.scale).toFixed(3), v2: Math.abs((1 / Number(line.scale) - 1) * 100).toFixed(1), v4: line.fitRmsM != null ? tr(" (station scatter rms {fitRmsM} m)", { fitRmsM: line.fitRmsM }) : "", v5: (line.positions || "horizontal") === "horizontal" ? tr(" — if they were chained along the slope, set the electrode positions below to “chained along the ground (slope)”") : "" })}</div>
+      )}
+      {file && ptScaleOff && <div className="cp-warn">{tr(ptScaleOff > 1 ? "The two points are {v}% further apart than their positions say — check the positions and coordinates (or the distances were chained along a slope)." : "The two points are {v}% closer together than their positions say — check the positions and coordinates (or the distances were chained along a slope).", { v: Math.abs((ptScaleOff - 1) * 100).toFixed(0) })}</div>}
+      <Squares items={[square("import", Upload, tr("Import")), square("columns", Sheet, tr("Columns"), !file), square("place", MapPin, tr("Place"), !file), square("keep", Save, tr("Keep"), !ready && !cur)]} />
+      {Object.entries(forms).map(([id, form]) => <div key={id} className="cp-body" hidden={part !== id} data-line-part={id}>{form}</div>)}
+  </>);
+  const deep = ready ? deepestPseudoDepth(parsed.readings) : 0; // #683 follow-up — a deeper model on request: down to the deepest pseudo-depth of the data
+  const ipName = phase ? tr("IP phase ±") : tr("Chargeability ±");
+  const fitCard = (<>
+          <div className="tl-two" title={tr("Start with half the smallest electrode spacing; depth 0.3 × the widest array, at most a quarter of the line.")}>
+            <StepBox allowEmpty label={tr("Cell (m)")} value={opts.cell} onChange={(v) => setOpts((o) => ({ ...o, cell: (v == null ? "" : String(v)) }))} />
+            <StepBox allowEmpty label={tr("Depth (m)")} value={opts.depth} onChange={(v) => setOpts((o) => ({ ...o, depth: (v == null ? "" : String(v)) }))} />
+          </div>
           {/* TASKS.csv #775 — what SimPEG's own tutorials use, as hints only (nothing is filled in) */}
-          <div style={{ ...small, marginTop: -2, marginBottom: 4 }}>{tr("SimPEG's DC tutorials: 2–10% plus a small floor{v}; repeat or reciprocal readings guide it better.", { v: parsed?.ip && parsed.ipKind !== "phase" ? tr("; chargeability floor about 5 mV/V") : "" })}</div>
-          {parsed?.ip && <div style={row}><span style={lbl}>{parsed.ipKind === "phase" ? tr("IP phase ± %, floor mrad") : tr("Chargeability ± %, floor mV/V")}</span><NumberInput allowEmpty value={opts.ipPct} onChange={(v) => setOpts((o) => ({ ...o, ipPct: (v == null ? "" : String(v)) }))} style={inp} aria-label={parsed.ipKind === "phase" ? tr("Phase uncertainty %") : tr("Chargeability uncertainty percent")} /><NumberInput allowEmpty value={opts.ipFloor} onChange={(v) => setOpts((o) => ({ ...o, ipFloor: (v == null ? "" : String(v)) }))} style={inp} aria-label={parsed.ipKind === "phase" ? tr("Phase floor") : tr("Chargeability uncertainty floor")} /></div>}
-          {parsed?.readings.length > 0 && (() => {
-            // #683 follow-up — a deeper model on request: down to the deepest pseudo-depth of the data
-            const deep = deepestPseudoDepth(parsed.readings);
-            return deep > (num(opts.depth) || 0) + 1 ? (
-              <div style={{ ...small, marginTop: -2, marginBottom: 4 }}>{tr("The data plot down to {deep} m (pseudo-depth: half the largest current-to-potential separation).", { deep })}{" "}
-                <button className="gs-btn gs-btn--sm" type="button" onClick={() => setOpts((o) => ({ ...o, depth: String(deep), voxExtrapolated: true }))}>{tr("Model to {deep} m", { deep })}</button>
-                {" "}{tr("Below the depth of investigation the cells are extrapolated, not seen by the data; a deeper mesh runs longer.")}</div>
-            ) : null;
-          })()}
-          {leftOut.length > 0 && <div style={{ ...small, marginBottom: 4 }} data-left-out="">{leftOutText(leftOut, parsed.readings.length)}{" "}<button className="gs-btn gs-btn--sm" type="button" onClick={() => setLeftOut([])}>{tr("Put them back")}</button></div>}{/* #5598 */}
-          {running && <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
+          <div className="cp-err" title={`${tr("No default: too small invents detail, too large smooths real bodies away.")} ${tr("SimPEG's DC tutorials: 2–10% plus a small floor{v}; repeat or reciprocal readings guide better.", { v: parsed?.ip && !phase ? tr("; chargeability floor about 5 mV/V") : "" })}`}>
+            <span>{tr("Resistivity ±")}</span>
+            <Box unit="%"><NumberInput allowEmpty value={opts.pct} onChange={(v) => setOpts((o) => ({ ...o, pct: (v == null ? "" : String(v)) }))} aria-label={tr("Resistivity uncertainty percent")} /></Box>
+            <Box unit="ohm·m"><NumberInput allowEmpty value={opts.floor} onChange={(v) => setOpts((o) => ({ ...o, floor: (v == null ? "" : String(v)) }))} aria-label={tr("Resistivity uncertainty floor")} placeholder={tr("floor")} /></Box>
+            {parsed?.ip && <>
+              <span>{ipName}</span>
+              <Box unit="%"><NumberInput allowEmpty value={opts.ipPct} onChange={(v) => setOpts((o) => ({ ...o, ipPct: (v == null ? "" : String(v)) }))} aria-label={phase ? tr("Phase uncertainty %") : tr("Chargeability uncertainty percent")} /></Box>
+              <Box unit={phase ? "mrad" : "mV/V"}><NumberInput allowEmpty value={opts.ipFloor} onChange={(v) => setOpts((o) => ({ ...o, ipFloor: (v == null ? "" : String(v)) }))} aria-label={phase ? tr("Phase floor") : tr("Chargeability uncertainty floor")} placeholder={tr("floor")} /></Box>
+            </>}
+          </div>
+          {deep > (num(opts.depth) || 0) + 1 && <div className="cp-note" title={`${tr("The data plot to {deep} m (pseudo-depth: half the largest current-to-potential separation).", { deep })} ${tr("Below the depth of investigation: extrapolated, not seen by the data. A deeper mesh runs longer.")}`}>{tr("Data to {n} m.", { n: deep })}{" "}<button data-btn-own="" className="sp-link" type="button" onClick={() => setOpts((o) => ({ ...o, depth: String(deep), voxExtrapolated: true }))}>{tr("Model to {deep} m", { deep })}</button></div>}
   </>);
-  const fineChanged = changedOf([["Positions are", line.positions || "horizontal", "horizontal"], ["Chaining scale", String(line.scale || ""), ""], ["Apparent resistivity computed for", opts.geomFactor || "flat", "flat"], ["Hide cells below support", Number(opts.supportCutoff), 0.02], ["Depth of investigation", !!opts.doi, false], ["3D voxels", `${opts.voxObserved !== false}|${!!opts.voxExtrapolated}`, "true|false"]]); // #5214
-  const fineTune = file ? (<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip" changes={fineChanged}>
-          <div style={row} title={tr("How the file's electrode distances were measured. Chained along a slope they exceed the horizontal (cos 30° = 0.87); converted with the stations or terrain.")}><span style={lbl}>{tr("Positions are")}</span>
+  const pm = (p, f, unit) => [p && `±${p} %`, f && `${p ? "+ " : "±"}${f} ${unit}`].filter(Boolean).join(" ");
+  const fitSum = <bdi dir="ltr">{[opts.cell && `${opts.cell} m`, opts.depth && `${opts.depth} m`, pm(opts.pct, opts.floor, "ohm·m"), parsed?.ip && pm(opts.ipPct, opts.ipFloor, phase ? "mrad" : "mV/V")].filter(Boolean).join(" · ")}</bdi>;
+  const lineSum = [ready ? lineName : cur?.name, ready && tr("{n} readings", { n: (parsed.readings.length - leftOut.length).toLocaleString() }), leftOut.length > 0 && tr("{n} left out", { n: leftOut.length })].filter(Boolean).join(" · ");
+  const oldCut = oldSupport(last?.result), cutKey = oldCut ? "supportCutoff" : "seenCutoff"; // #5876 — the box is the shown section's
+  const fineChanged = changedOf([["Positions are", line.positions || "horizontal", "horizontal"], ["Chaining scale", String(line.scale || ""), ""], ["Apparent resistivity computed for", opts.geomFactor || "flat", "flat"], ["Hide cells below support", sectionCut(last?.result, opts), oldCut ? 0.02 : SEEN], ["Depth of investigation", !!opts.doi, false], ["3D voxels", `${opts.voxObserved !== false}|${!!opts.voxExtrapolated}`, "true|false"]]); // #5214
+  const fineTune = file ? (<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip" changes={fineChanged} note={tr("positions, support, DOI check")}>
+          <div style={row} title={tr("Distances chained along a slope exceed the horizontal (cos 30° = 0.87); they are converted with the stations or terrain.")}><span style={lbl}>{tr("Positions are")}</span>
             <select value={line.positions || "horizontal"} onChange={(e) => setLine((l) => ({ ...l, positions: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Electrode position convention")}>
               <option value="horizontal">{tr("horizontal distances")}</option>
               <option value="slope">{tr("chained along the ground (slope)")}</option>
             </select>
           </div>
-          <div style={row} title={tr("Ground metres per metre of the file's distances (from a station fit; blank = 1). Moves the 3D section only; the inversion uses the file's distances.")}><span style={lbl}>{tr("Chaining scale")}</span><NumberInput allowEmpty step={0.001} value={line.scale} placeholder="1" disabled={line.positions === "slope"} onChange={(v) => setLine((l) => ({ ...l, scale: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Chaining scale")} />{line.positions === "slope" && <span style={small}>{tr("not used — slope positions are converted")}</span>}</div>
+          <div style={row} title={tr("Ground metres per file metre, from a station fit; blank = 1. Moves the 3D section only, not the inversion.")}><span style={lbl}>{tr("Chaining scale")}</span><NumberInput allowEmpty step={0.001} value={line.scale} placeholder="1" disabled={line.positions === "slope"} onChange={(v) => setLine((l) => ({ ...l, scale: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Chaining scale")} />{line.positions === "slope" && <span style={small}>{tr("not used — slope positions are converted")}</span>}</div>
           {/* TASKS.csv #580 — which geometric factor the file's apparent resistivities were computed with */}
-          <div style={row} title={tr("Files usually give apparent resistivity for flat ground, and GeoStrix converts its draped model the same way. Choose the second only for a topography-corrected file.")}>
+          <div style={row} title={tr("Usually for flat ground; GeoStrix converts its draped model the same way. The second is only for a topography-corrected file.")}>
             <span style={lbl}>{tr("Apparent resistivity computed for")}</span>
             <select value={opts.geomFactor || "flat"} onChange={(e) => setOpts((o) => ({ ...o, geomFactor: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Geometric factor the apparent resistivities were computed with")}>
               <option value="flat">{tr("flat ground, nominal spacings (usual)")}</option>
               <option value="draped">{tr("the electrodes on the topography")}</option>
             </select>
           </div>
-          <div style={row} title={tr("Depth of investigation: in each column, cells below the deepest one whose normalized sensitivity reaches this are greyed in the section and hidden in 3D.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty step={0.005} min={0} max={1} value={opts.supportCutoff} onChange={(v) => setOpts((o) => ({ ...o, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
+          <div style={row} title={`${oldCut ? tr("An older support measure (share of the best-seen cell); invert again for the new one.") : tr("0.5 = support at the depth the deepest readings sense.")} ${tr("In each column, cells below the deepest that reaches this: hatched, hidden in 3D.")}`}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty step={oldCut ? 0.005 : 0.05} min={0} max={1} value={opts[cutKey]} onChange={(v) => setOpts((o) => ({ ...o, [cutKey]: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
           {/* TASKS.csv #772 — the standard depth-of-investigation check */}
-          <label style={{ ...row, cursor: "pointer" }} title={tr("Two more runs, reference 10× lower and higher (Oldenburg & Li, 1999); a dashed line marks where the data stop controlling the model. Triples the time.")}>
+          <label style={{ ...row, cursor: "pointer" }} title={tr("Two more runs, reference 10× lower and higher (Oldenburg & Li, 1999). Dashed: where the data stop controlling the model. Triples the time.")}>
             <input type="checkbox" checked={!!opts.doi} onChange={(e) => setOpts((o) => ({ ...o, doi: e.target.checked }))} />{tr("Depth-of-investigation check (DOI index — about 3× the time)")}</label>
           {/* #683 follow-up — which 3D voxels a run adds */}
           <div className="ge-dcip-voxels" style={{ ...row, alignItems: "flex-start" }}>
             <span style={lbl}>{tr("3D voxels")}</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
               <label title={tr("Only cells the data see (support cut-off above).")}><input type="checkbox" checked={opts.voxObserved !== false} onChange={(e) => setOpts((o) => ({ ...o, voxObserved: e.target.checked }))} />{" "}{tr("Observed (the cells the data see)")}</label>
-              <label title={tr("Every cell down to the model depth. Below the depth of investigation the values are the inversion's smoothing, not data: a prediction to test.")}><input type="checkbox" checked={!!opts.voxExtrapolated} onChange={(e) => setOpts((o) => ({ ...o, voxExtrapolated: e.target.checked }))} />{" "}{tr("Extrapolated (the whole model, to its depth)")}</label>
+              <label title={tr("Every cell to the model depth. Below the depth of investigation: the inversion's smoothing, not data, a prediction to test.")}><input type="checkbox" checked={!!opts.voxExtrapolated} onChange={(e) => setOpts((o) => ({ ...o, voxExtrapolated: e.target.checked }))} />{" "}{tr("Extrapolated (the whole model, to its depth)")}</label>
             </div>
           </div>
   </AdvancedFold>) : null;
   return (
-    <div className="ge-dcip" style={{ fontSize: "var(--font-size-sm)" }}>
-      <StepPane id="dcip" label={tr("DC / IP line")}
-        top={engine && !engine.available ? <div style={{ ...small, color: "var(--color-danger-fg)", marginBottom: 8 }}>{tr("Needs GeoStrix's Python engine with SimPEG (status bar: Py).")}</div> : null}
-        steps={file ? [
-          { key: "line", label: tr("Line"), question: tr("Which line, which columns?"), body: lineStep },
-          { key: "place", label: tr("Place"), question: tr("Where is the line?"), body: placeStep },
-          { key: "fit", label: tr("Fit"), question: tr("How far do you trust each reading?"), body: fitStep },
-        ] : [{ key: "line", label: tr("Line"), question: tr("Which line, which columns?"), body: lineStep }]}
+    <div className="ge-dcip" data-tiles="" style={{ fontSize: "var(--font-size-sm)" }}>
+      <div hidden={!!file && moreOpen}><CardPane id="dcip" label={tr("DC / IP line")}
+        top={engine && !engine.available ? <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Needs GeoStrix's Python engine with SimPEG (status bar: Py).")}</div> : null}
+        steps={[
+          { key: "line", label: tr("Line"), sum: lineSum, head: false, body: lineCard },
+          file && { key: "fit", label: tr("Cells and errors"), sum: fitSum, head: false, body: fitCard },
+        ].filter(Boolean)}
         needsMetres action={file ? { label: running ? tr("Inverting…") : tr("Invert"), onClick: () => run(), disabled: running, icon: <Play size={14} /> } : null}
         result={last ? { key: last, body: (<>
-          <StepNumbers rows={[
-            last.imported ? { label: tr("Fit"), value: tr("not in the files") } : { label: tr("Resistivity fit"), value: tr("{x}× the target", { x: dcResult.chi.toFixed(2) }), level: fitLevel(dcResult), title: dcResult.shown },
-            ipResult ? { label: last.result.ipKind === "phase" ? tr("IP phase fit") : tr("Chargeability fit"), value: tr("{x}× the target", { x: Number(ipResult.chi).toFixed(2) }), level: fitLevel(ipResult), title: ipResult.shown } : null,
-            { label: tr("Cells"), value: last.result.cells.s.length.toLocaleString() },
-            reachM != null ? { label: tr("Data reach (median)"), value: `${reachM} m` } : null,
+          {last.name !== lineName && <b><bdi>{last.name}</bdi></b>}
+          <PanelFigures tiles={[
+            last.imported ? [tr("Fit"), tr("not in the files")] : [tr("Resistivity fit"), `${dcResult.chi.toFixed(2)}×`, tr("the target"), fitLevel(dcResult), dcResult.shown],
+            ipResult ? [last.result.ipKind === "phase" ? tr("IP phase fit") : tr("Chargeability fit"), `${Number(ipResult.chi).toFixed(2)}×`, tr("the target"), fitLevel(ipResult), ipResult.shown] : null,
+            [tr("Cells"), last.result.cells.s.length.toLocaleString()],
+            reachM != null ? [tr("Data reach (median)"), `${reachM} m`] : null,
           ]} />
-          {<InResultArea slot={resultSlot}><SectionResult last={last} cutoff={Number(opts.supportCutoff) || 0} epsg={stampEpsg(project)} large={!!resultSlot} onRunWithout={parsed && !running && last.obs && sameReadings(last.obs, parsed) ? run : null} /></InResultArea>}
         </>) } : null}
         fineTune={fineTune}
-        message={msg || job?.error ? <>{/* #4070: what the last action said, under the step bar (it sat below the fold) */}
-        {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}{msg.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{msg.more}</div></MoreFold>}</div>}
+        after={<>
+          {running && <button className="gs-btn gs-btn--block" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
+        </>}
+        message={msg || job?.error ? <>{/* #4070: what the last action said, over the cards (it sat below the fold) */}
+        {msg && <div role="status" style={{ ...small, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}{msg.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{msg.more}</div></MoreFold>}</div>}
         {mesh3d && msg && !msg.ok && ( /* TASKS.csv #3883 (#3812) — the same files to Block models' Import UBC mesh + model (geophysics-ubc: that pane opens and reads them) */
           <button className="gs-btn gs-btn--block" style={{ marginTop: 4 }} type="button" data-ubc-to-blocks="" onClick={() => { const files = mesh3d; setMesh3d(null); setMsg(null); requestModuleAction("geophysics-ubc", { files }); }}>{tr("Import as a block model")}</button>
         )}
         {job?.error && <div style={{ ...small, marginTop: 6, color: "var(--color-danger-fg)" }}>{job.error}</div>}
-        </> : null} />
-      {/* the other DC / IP tools: open before a line is read (they are ways in too), folded once one is; one tree, so their state survives */}
-      <MoreFold summary={tr("Merge lines, 3D arrays…")} data-more-dcip="" open={!file}>
-      <DcipMergePanel numInput={numInput} />
-      <Dcip3dPanel numInput={numInput} />
-      <Dcip3dArrayPanel numInput={numInput} />
-      </MoreFold>
+        </> : null} /></div>
+      {/* the other DC / IP tools: open before a line is read (they are ways in too), folded once one is */}
+      <div className="gs-steps cp" style={{ marginTop: file && moreOpen ? 0 : 6 }}><DcipMoreTools lines={dcipLines.length} open={moreOpen} setOpen={(on) => setMore((m) => ({ ...m, open: on }))} tool={more.tool} setTool={(tool) => setMore((m) => ({ ...m, tool }))} /></div>
+      {(ready || last) && <InResultArea slot={resultSlot} wide><LineViews parsed={ready ? parsed : null} name={lineName} file={file} last={last} large={!!resultSlot} cutoff={sectionCut(last?.result, opts)} epsg={stampEpsg(project)} onRunWithout={ready && !running && last?.obs && sameReadings(last.obs, parsed) ? run : null} /></InResultArea>}
+    </div>
+  );
+}
+
+const Box = ({ unit, children }) => <div className="tl-box" dir="ltr">{children}{unit && <i>{unit}</i>}</div>;
+
+// TASKS.csv #5779 (group 8) — the main area: the inverted section, the readings as they were taken, and how well the model gives them back, one at a time, all three in
+// resistivity or in chargeability by one switch. A new result opens its section; a new line opens its readings.
+function LineViews({ parsed, name, file, last, large, cutoff, epsg, onRunWithout }) {
+  const [at, setAt] = useState({ last: null, file: null, tab: null }), [kind, setKind] = useState("resistivity");
+  const imported = !!last && !!(last.result.imported || last.result.mesh?.imported);
+  const tabs = [last && ["section", tr("Section")], parsed && ["data", tr("Data")], last?.obs && !imported && ["fit", tr("Data fit")]].filter(Boolean);
+  const asked = last && at.last !== last ? "section" : at.file !== file ? "data" : at.tab;
+  useEffect(() => { setAt((a) => (a.last === last && a.file === file ? a : { last, file, tab: asked })); }, [last, file]);
+  const tab = tabs.some(([k]) => k === asked) ? asked : tabs[0][0], show = (t) => setAt({ last, file, tab: t });
+  const hasIp = tab === "section" ? !!last.result.cells.chargeability : tab === "data" ? Array.isArray(parsed.ip) && parsed.ip.some(Number.isFinite) : !!(last.result.ip?.predicted && last.obs.ip);
+  const phase = (tab === "data" ? parsed.ipKind : last.result.ipKind) === "phase", field = hasIp ? kind : "resistivity";
+  return (
+    <div className="cp-main" data-tiles="" data-line-view={tab}>
+      <div className="cp-bar"><b><bdi>{tab === "data" ? name : last.name}</bdi></b>
+        {tabs.length > 1 && <Segmented label={null} name={tr("Result")} options={tabs} value={tab} onChange={show} />}
+        {hasIp && <Segmented label={null} name={tr("Property")} options={[["resistivity", tr("Resistivity")], ["chargeability", phase ? tr("IP phase") : tr("Chargeability")]]} value={field} onChange={setKind} />}
+      </div>
+      {tab === "section" ? <SectionResult last={last} field={field} cutoff={cutoff} epsg={epsg} large={large} offerFit={onRunWithout ? () => show("fit") : null} />
+        : tab === "data" ? <Pseudosection parsed={parsed} field={field} large={large} />
+        : <DataFit obs={last.obs} result={last.result} field={field} onRunWithout={onRunWithout} />}
     </div>
   );
 }
 
 // the data as a pseudosection: each reading at its mid-point / pseudo-depth, coloured by log resistivity
-// TASKS.csv #2074 — with a station axis, a pseudo-depth axis, a colour bar, a Resistivity / Chargeability toggle and the plotting convention
-function Pseudosection({ parsed, large = false }) {
-  const hasIp = Array.isArray(parsed.ip) && parsed.ip.some(Number.isFinite);
-  const [kind, setKind] = useState("resistivity");
-  const field = hasIp ? kind : "resistivity";
+// TASKS.csv #2074 — with a station axis, a pseudo-depth axis, a colour bar and the plotting convention
+function Pseudosection({ parsed, field, large = false }) {
   const pts = useMemo(() => pseudoPositions(parsed.readings), [parsed.readings]);
   // TASKS.csv #3900 T2 — the 10 px floor: the side panel draws the 320-unit plot at about 0.8 (256 px), so its text is 13 units there (10.4 px); the
-  // large one is drawn at its size, 10. The margins grow for it (the depth ticks beside the rotated title, the distance ticks above their title).
-  const FS = large ? 10 : 13;
-  const f = useMemo(() => pseudoFrame(pts, large ? { W: 640, H: 270, left: 44, bottom: 30 } : { H: 166, left: 48, bottom: 36 }), [pts, large]); // large: drawn bigger, not scaled up
+  // large one is drawn at its size, 11. The margins grow for it (the depth ticks beside the rotated title, the distance ticks above their title).
+  const FS = large ? 11 : 13;
+  const f = useMemo(() => pseudoFrame(pts, large ? { W: 820, H: 350, left: 50, bottom: 34 } : { H: 166, left: 48, bottom: 36 }), [pts, large]); // large: drawn bigger, not scaled up
   const vals = field === "resistivity" ? parsed.rho : parsed.ip;
   const sc = useMemo(() => pseudoColourScale(vals, field, 24, parsed.ipKind === "phase" ? "mrad" : "mV/V"), [vals, field, parsed.ipKind]);
   const { W, H } = f;
@@ -727,17 +780,12 @@ function Pseudosection({ parsed, large = false }) {
   const tick = { fontSize: FS, fill: "var(--color-text-muted)" };
   const BW = Math.round(W / 2);
   return (
-    <div style={{ marginTop: 8 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-        <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{field === "resistivity"
+    <div className="tl-card">
+      <div>{field === "resistivity"
           ? tr("Data (pseudosection): apparent resistivity {v}–{v2} ohm·m", { v: sig3(arrMin(parsed.rho)), v2: sig3(arrMax(parsed.rho)) })
           : parsed.ipKind === "phase" ? tr("Apparent IP phase {v}–{v2} mrad", { v: sig3(arrMin(parsed.ip.filter(Number.isFinite))), v2: sig3(arrMax(parsed.ip.filter(Number.isFinite))) })
-          : tr("Data (pseudosection): apparent chargeability {v}–{v2} mV/V", { v: sig3(arrMin(parsed.ip.filter(Number.isFinite))), v2: sig3(arrMax(parsed.ip.filter(Number.isFinite))) })}</span>
-        {hasIp && [["resistivity", tr("Resistivity")], ["chargeability", parsed.ipKind === "phase" ? tr("IP phase") : tr("Chargeability")]].map(([v, l]) => (
-          <button data-btn-own="" key={v} onClick={() => setKind(v)} aria-pressed={v === field} style={{ fontSize: "var(--font-size-xs)", padding: "1px 7px", border: "1px solid var(--color-border)", borderRadius: 4, background: v === field ? "var(--color-selected-bg)" : "var(--color-bg)", color: "var(--color-text)", cursor: "pointer" }}>{l}</button>
-        ))}
-      </div>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} style={{ display: "block", width: "100%", maxWidth: W, height: "auto", background: "var(--color-bg-subtle)", borderRadius: 4 }}>
+          : tr("Data (pseudosection): apparent chargeability {v}–{v2} mV/V", { v: sig3(arrMin(parsed.ip.filter(Number.isFinite))), v2: sig3(arrMax(parsed.ip.filter(Number.isFinite))) })}</div>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} style={{ display: "block", width: "100%", maxWidth: W, height: "auto" }}>
         {f.sTicks.map((s) => <g key={`s${s}`}><line x1={f.x(s)} x2={f.x(s)} y1={H - f.bottom} y2={H - f.bottom + 3} stroke="var(--color-text-muted)" strokeWidth={0.6} /><text x={f.x(s)} y={H - f.bottom + FS + 3} textAnchor="middle" style={tick}>{sig3(s)}</text></g>)}
         {f.dTicks.map((d) => <g key={`d${d}`}><line x1={f.left - 3} x2={f.left} y1={f.y(d)} y2={f.y(d)} stroke="var(--color-text-muted)" strokeWidth={0.6} /><text x={f.left - 5} y={f.y(d) + FS * 0.35} textAnchor="end" style={tick}>{sig3(d)}</text></g>)}
         <line x1={f.left} x2={W - f.right} y1={H - f.bottom} y2={H - f.bottom} stroke="var(--color-border)" strokeWidth={0.6} />
@@ -753,20 +801,19 @@ function Pseudosection({ parsed, large = false }) {
           <text x={f.left + BW + 6} y={7 + FS * 0.35} style={tick}>{sc.log ? tr("{unit}, log scale", { unit: sc.unit }) : sc.unit}</text>
         </svg>
       )}
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 2, lineHeight: 1.35 }}>{tr("Each reading sits midway between the current electrode(s) and the potential dipole's centre, at half their separation. Compare shapes, not depths.")}{sc && sc.usable < vals.length ? " " + tr("{n} reading(s) with no usable value are grey.", { n: vals.length - sc.usable }) : ""}</div>
+      <div>{tr("Each reading sits midway between the current electrode(s) and the potential dipole's centre, at half their separation. Compare shapes, not depths.")}{sc && sc.usable < vals.length ? " " + tr("{n} reading(s) with no usable value are grey.", { n: vals.length - sc.usable }) : ""}</div>
     </div>
   );
 }
 
-// the inverted section: cells coloured by resistivity (log) and chargeability, poorly supported cells greyed
-function SectionResult({ last, cutoff, epsg, large = false, onRunWithout = null }) {
+// the inverted section: cells coloured by resistivity (log) or chargeability, poorly supported cells greyed; offerFit: opens the data fit, where readings far from the model can be left out
+function SectionResult({ last, field, cutoff, epsg, large = false, offerFit = null }) {
   const { result } = last;
   const { addLayoutImage, goToModule, addVoxelModel, voxelModels, updateVoxelModel } = useStore();
   const [note, setNote] = useState(null);
   const c = useMemo(() => observedResult(result).cells, [result]); // #5696 — between the end electrodes
   const outline = useMemo(() => readingsOutline(result, last.obs), [result, last.obs]); // #5697
   const ipPhase = result.ipKind === "phase"; // TASKS.csv #4059 — the IP model is of a frequency-domain phase (mrad)
-  const [field, setField] = useState("resistivity");
   const hatchId = `dcipHatch${useId().replace(/:/g, "")}`; // #535 — one pattern per section on the page
   const vals = c[field];
   const env = useMemo(() => supportEnvelope(c.s, c.z, c.support), [c]); // TASKS.csv #641
@@ -790,20 +837,11 @@ function SectionResult({ last, cutoff, epsg, large = false, onRunWithout = null 
   // (#1096): the 2nd-98th percentile of the cells the data see; values beyond take the end colours.
   const ramp = useMemo(() => rampRange(vals, env, cutoff, field === "resistivity"), [vals, env, cutoff, field]);
   const model = field === "resistivity" ? { stops: conductiveHotStops(ramp.lo, ramp.hi), colorMode: "continuous" } : { stops: spectrumStops(0, ramp.hi), colorMode: "continuous" };
-  return (
-    <div style={{ marginTop: 10 }}>
-      <div className="ge-section-label">{tr("Result — {name}", { name: last.name })}</div>
-      {imported ? <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Imported {v} inversion: its fit and data are not in the files, so GeoStrix does not judge it.", { v: imported })}</div>
-      : <div role="status" style={{ fontSize: "var(--font-size-sm)", color: verdict.level === "ok" ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{tr("Resistivity: {text}", { text: verdict.shown })}</div>}
-      {!imported && outside > 0 && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("{k} of {n} resistivity cells the data see lie below 1/{f} or above {f}× the apparent range ({a}–{b} ohm·m; model {lo}–{hi}): artefacts, not resolved bodies.", { k: outside.toLocaleString(), n: rangeCheck.n.toLocaleString(), f: rangeCheck.factor, a: sig3(rangeCheck.dataMin), b: sig3(rangeCheck.dataMax), lo: sig3(rangeCheck.lo), hi: sig3(rangeCheck.hi) })}</div>}{/* #2072 */}
-      {/* TASKS.csv #581 — chargeability judged on its own, in its own colour (a good DC fit used to paint a failed IP fit as fine) */}
-      {result.ip && !imported && (() => { const iv = ipFitOf(result); return <div role="status" style={{ fontSize: "var(--font-size-sm)", color: iv.level === "ok" ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{ipPhase ? tr("IP phase: {verdict}", { verdict: iv.shown }) : tr("Chargeability: {verdict}", { verdict: iv.shown })}</div>; })()}
-      {c.chargeability && (
-        <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-          {["resistivity", "chargeability"].map((f) => <button data-btn-own="" key={f} onClick={() => setField(f)} style={{ fontSize: "var(--font-size-xs)", padding: "2px 8px", border: "1px solid var(--color-border)", borderRadius: 4, background: f === field ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{f === "resistivity" ? tr("Resistivity") : ipPhase ? tr("IP phase") : tr("Chargeability")}</button>)}
-        </div>
-      )}
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Inverted {field} section", { field })} style={{ display: "block", marginTop: 4, width: "100%", maxWidth: large ? "none" : W, height: "auto" }}>
+  const suspects = offerFit && Array.isArray(result.predicted) && verdict.level === "under" ? suspectReadings(dataFitRows(last.obs.readings, last.obs.rho, result.predicted, result.standardDeviation, last.obs.leftOut)) : []; // #5598 — what the data fit offers to leave out, said here too
+  return (<>
+    <div className="tl-card"><div className="cp-side">
+      <div dir="ltr">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Inverted {field} section", { field })} style={{ maxWidth: large ? "none" : W }}>
         {/* TASKS.csv #535 — low-support cells hatched (a flat grey matched mid-range resistivity) */}
         <defs><pattern id={hatchId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill={HATCH.bg} /><line x1="0" y1="0" x2="0" y2="5" stroke={HATCH.line} strokeWidth="1.2" /></pattern></defs>
         {vals.map((v, i) => {
@@ -817,32 +855,40 @@ function SectionResult({ last, cutoff, epsg, large = false, onRunWithout = null 
           </g>); })()}
         {result.electrodes.map((e, i) => <circle key={i} cx={5 + (e[0] - s0) * sx} cy={5 + (z1 - e[1]) * sz} r={1.6} fill="#1a2028" />)}
       </svg>
-      {reach && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{tr("Dashed line = DOI index {doiT} (Oldenburg & Li): below it the resistivity follows the reference, not the data. Median reach {median} m by DOI, {median2} m by support ({cutoff}).{v}", { doiT, median: reach.doi.median.toFixed(0), median2: reach.sup.median.toFixed(0), cutoff, v: doiFits ? tr(" The two reference runs fit {v} the target{v2}.", { v: doiFits.map((v) => `${v.toFixed(2)}×`).join(" and "), v2: doiFits.some((v) => v < 0.5) ? tr(" — unequal fits inflate the index, so read the line as approximate") : "" }) : "" })}</div>}
-      {doiFailed && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-fg)" }}>{tr("No depth-of-investigation check: a reference run missed the target fit ({v}), so the index would measure that failure, not the data's reach.", { v: doiFits.map((v) => `${v.toFixed(2)}×`).join(" and ") })}</div>}
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>
+      </div>
+      <div>
+      {imported ? <div role="status">{tr("Imported {v} inversion: its fit and data are not in the files, so GeoStrix does not judge it.", { v: imported })}</div>
+      : <div role="status" style={{ color: verdict.level === "ok" ? undefined : "var(--color-danger-fg)" }}>{tr("Resistivity: {text}", { text: verdict.shown })}</div>}
+      {suspects.length > 0 && <button data-btn-own="" type="button" className="sp-link" onClick={offerFit}>{tr("Far from the model: {list}. Some may be good.", { list: readingNumbers(suspects.map((x) => x.i)) })}</button>}
+      {last.obs?.leftOut?.length > 0 && <div>{leftOutText(last.obs.leftOut, last.obs.rho.length)}</div>}
+      {!imported && outside > 0 && <div role="alert" className="cp-warn">{tr("{k} of {n} resistivity cells the data see lie below 1/{f} or above {f}× the apparent range ({a}–{b} ohm·m; model {lo}–{hi}): artefacts, not resolved bodies.", { k: outside.toLocaleString(), n: rangeCheck.n.toLocaleString(), f: rangeCheck.factor, a: sig3(rangeCheck.dataMin), b: sig3(rangeCheck.dataMax), lo: sig3(rangeCheck.lo), hi: sig3(rangeCheck.hi) })}</div>}{/* #2072 */}
+      {/* TASKS.csv #581 — chargeability judged on its own, in its own colour (a good DC fit used to paint a failed IP fit as fine) */}
+      {result.ip && !imported && (() => { const iv = ipFitOf(result); return <div role="status" style={{ color: iv.level === "ok" ? undefined : "var(--color-danger-fg)" }}>{ipPhase ? tr("IP phase: {verdict}", { verdict: iv.shown }) : tr("Chargeability: {verdict}", { verdict: iv.shown })}</div>; })()}
+      {reach && <div>{tr("Dashed line = DOI index {doiT} (Oldenburg & Li): below it the resistivity follows the reference, not the data. Median reach {median} m by DOI, {median2} m by support ({cutoff}).{v}", { doiT, median: reach.doi.median.toFixed(0), median2: reach.sup.median.toFixed(0), cutoff, v: doiFits ? tr(" The two reference runs fit {v} the target{v2}.", { v: doiFits.map((v) => `${v.toFixed(2)}×`).join(" and "), v2: doiFits.some((v) => v < 0.5) ? tr(" — unequal fits inflate the index, so read the line as approximate") : "" }) : "" })}</div>}
+      {doiFailed && <div role="alert" style={{ color: "var(--color-danger-fg)" }}>{tr("No depth-of-investigation check: a reference run missed the target fit ({v}), so the index would measure that failure, not the data's reach.", { v: doiFits.map((v) => `${v.toFixed(2)}×`).join(" and ") })}</div>}
+      <div>
         {tr("{v} · {v2} m × {v3} m, vertical exaggeration {v4}× ·", { v: field === "resistivity" ? tr("colours over {v}–{v2} ohm·m (log: red conductive → blue resistive; the 2nd–98th percentile of the cells the data see, the model runs {a}–{b})", { v: sig3(ramp.lo), v2: sig3(ramp.hi), a: sig3(arrMin(vals)), b: sig3(arrMax(vals)) }) : (ipPhase ? tr("colours over 0–{v} mrad (98th percentile; the model runs to {b})", { v: sig3(ramp.hi), b: sig3(arrMax(vals)) }) : tr("colours over 0–{v} mV/V (the 98th percentile of the cells the data see; the model runs to {b})", { v: sig3(ramp.hi), b: sig3(arrMax(vals)) })), v2: (s1 - s0).toFixed(0), v3: (z1 - z0).toFixed(0), v4: (sz / sx).toFixed(1) })}{" "}<svg width="14" height="9" style={{ verticalAlign: "middle" }} aria-hidden="true"><rect width="14" height="9" fill={`url(#${hatchId})`} stroke={HATCH.line} strokeWidth="0.5" /></svg>{" "}{tr("hatched = barely seen by the data. {v}", { v: imported ? tr("Imported from the contractor's files (kept in the project).") : last.restored ? tr("Inverted {v} (kept in the project).", { v: shownDay(last.restored) }) : tr("Added to Block models (3D, along the line).") })}
       </div>
-      <div style={{ display: "flex", gap: 4, marginTop: 6, flexWrap: "wrap" }}>
-        <button className="gs-btn" style={{ flex: 1 }} onClick={() => exportCsv(last, epsg, cutoff)} title={tr("Section cells: distance, x / y (project CRS), elevation, size, values, support")}><Download size={14} />{" "}{tr("CSV")}</button>
-        <button className="gs-btn" style={{ flex: 1 }} onClick={async () => { const img = await sectionImage(last, field, cutoff); saveFile({ suggestedName: `dcip_${safeFileName(last.name, "line")}_${field}.png`, filters: [{ name: "PNG", extensions: ["png"] }], content: img.dataUrl.split(",")[1], encoding: "base64" }); }}><Download size={14} />{" "}{tr("PNG")}</button>
-        <button className="gs-btn" style={{ flex: 1 }} onClick={async () => { const img = await sectionImage(last, field, cutoff); addLayoutImage({ label: `DC/IP ${last.name} — ${field}`, src: img.dataUrl, naturalW: img.width, naturalH: img.height }); goToModule("layout"); setNote(tr("Section added to the Layout page.")); }}>{tr("Add to Layout")}</button>
       </div>
-      <div style={{ display: "flex", gap: 4, marginTop: 4, flexWrap: "wrap" }}>
+    </div></div>
+    <div className="cp-bar">
+        <button className="gs-btn" onClick={async () => { const img = await sectionImage(last, field, cutoff); addLayoutImage({ label: `DC/IP ${last.name} — ${field}`, src: img.dataUrl, naturalW: img.width, naturalH: img.height }); goToModule("layout"); setNote(tr("Section added to the Layout page.")); }}>{tr("Add to Layout")}</button>
         {[["observed", tr("Add observed voxel")], ["extrapolated", tr("Add extrapolated voxel (to {v} m)", { v: (z1 - z0).toFixed(0) })]].map(([k, label]) => (
-          <button className="gs-btn" style={{ flex: 1 }} key={k} onClick={() => {
+          <button className="gs-btn" key={k} onClick={() => {
             const ms = lineVoxelModels(result, last.geom, { name: last.name, thick: last.thick || c.ds[0] || 10, cut: cutoff, params: { tool: "2D DC resistivity / IP inversion (SimPEG)", line: last.name, versions: result.versions, inverted: last.restored || "this session" }, kinds: [k], dataRho: used }); // dataRho: #2072
             const { add, there } = placeBlockModels(voxelModels, ms); // #5449 — the run added these itself: show them, no second pair
             add.forEach((m) => addVoxelModel(m));
             there.forEach((m) => updateVoxelModel(m.id, { visible: true }));
             setNote(add.length ? tr("Added {v} to Block models.", { v: add.map((m) => `"${m.name}"`).join(" and ") }) : tr("Already in Block models."));
           }}
-            title={k === "observed" ? tr("The cells within the depth of investigation only") : tr("Every cell of the model; below the depth of investigation the values are the inversion's extrapolation, not data")}>{label}</button>
+            title={k === "observed" ? tr("Only cells within the depth of investigation") : tr("Every cell; below the depth of investigation, the inversion's extrapolation, not data")}>{label}</button>
         ))}
-      </div>
-      {note && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 4 }}>{note}</div>}
-      {last.obs && !imported && <DataFit obs={last.obs} result={result} onRunWithout={onRunWithout} />}
+        <i />
+        <button className="gs-btn" onClick={() => exportCsv(last, epsg, cutoff)} title={tr("Section cells: distance, x / y (project CRS), elevation, size, values, support")}><Download size={14} />{" "}{tr("CSV")}</button>
+        <button className="gs-btn" onClick={async () => { const img = await sectionImage(last, field, cutoff); saveFile({ suggestedName: `dcip_${safeFileName(last.name, "line")}_${field}.png`, filters: [{ name: "PNG", extensions: ["png"] }], content: img.dataUrl.split(",")[1], encoding: "base64" }); }}><Download size={14} />{" "}{tr("PNG")}</button>
     </div>
-  );
+    {note && <div role="status">{note}</div>}
+  </>);
 }
 
 // TASKS.csv #5598 — the file's own numbering, as the list of the worst readings has it
@@ -853,15 +899,14 @@ const leftOutText = (at, total) => tr("Left out, {n} of {total}: {list}.", { n: 
 // (obs - pred) / std as pseudosections, for resistivity and (when inverted) chargeability, plus the readings beyond 3 sigma.
 // A residual that is structured (a whole stretch or depth level one colour) means the model or the survey geometry is
 // wrong, not the noise; on the file-order Woodjam runs (#652) it would have shown the ordering bug at once.
-function DataFit({ obs, result, onRunWithout }) {
+function DataFit({ obs, result, field, onRunWithout }) {
   const hasIp = !!(result.ip?.predicted && obs.ip);
-  const [kind, setKind] = useState("dc");
-  const k = hasIp ? kind : "dc";
+  const k = hasIp && field !== "resistivity" ? "ip" : "dc";
   const rows = useMemo(() => (k === "dc"
     ? dataFitRows(obs.readings, obs.rho, result.predicted, result.standardDeviation, obs.leftOut)
     : dataFitRows(obs.readings, obs.ip, result.ip.predicted, result.ip.standardDeviation, obs.leftOut)), [k, obs, result]);
   if (!Array.isArray(result.predicted) || rows.length !== result.predicted.length) {
-    return <div style={{ marginTop: 8, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("No data fit kept. Run the inversion again.")}</div>;
+    return <div className="tl-card">{tr("No data fit kept. Run the inversion again.")}</div>;
   }
   const worst = worstReadings(rows, 3);
   // TASKS.csv #5598 — a few bad readings keep the fit out of reach: offered when it missed the target, never done by itself
@@ -875,36 +920,32 @@ function DataFit({ obs, result, onRunWithout }) {
   const X = (s) => 6 + ((s - smin) / (smax - smin || 1)) * (W - 12), Y = (d) => 6 + (d / dmax) * (H - 12);
   const unit = k === "dc" ? "ohm·m" : result.ipKind === "phase" ? "mrad" : "mV/V"; // #4059
   const fmt = (v) => (Number.isFinite(v) ? Number(v.toPrecision(3)).toString() : "—");
-  const plot = (label, colorOf) => (
-    <div style={{ marginTop: 4 }}>
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{label}</div>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} style={{ display: "block", width: "100%", maxWidth: W, height: "auto", background: "var(--color-bg-subtle)", borderRadius: 4 }}>
+  const plot = (label, colorOf, title = label) => (
+    <div title={title}>
+      <div style={{ fontWeight: 600, color: "var(--color-text)" }}>{label}</div>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
         {rows.map((x) => { const c = colorOf(x); return c ? <circle key={x.i} cx={X(x.s)} cy={Y(x.depth)} r={2.4} fill={c} /> : null; })}
       </svg>
     </div>
   );
   const inside = rows.filter((x) => x.r != null && Math.abs(x.r) <= 1).length, withR = rows.filter((x) => x.r != null).length;
   return (
-    <div style={{ marginTop: 10 }}>
-      <div className="ge-section-label">{tr("Data fit")}</div>
-      {hasIp && (
-        <div style={{ display: "flex", gap: 4, marginBottom: 2 }}>
-          {[["dc", tr("Resistivity")], ["ip", result.ipKind === "phase" ? tr("IP phase") : tr("Chargeability")]].map(([v, l]) => <button data-btn-own="" key={v} onClick={() => setKind(v)} style={{ fontSize: "var(--font-size-xs)", padding: "2px 8px", border: "1px solid var(--color-border)", borderRadius: 4, background: v === k ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{l}</button>)}
-        </div>
-      )}
+    <div className="tl-card"><div className="cp-plots">
       {plot(tr("Observed ({v}–{v2} {unit})", { v: fmt(lo), v2: fmt(hi), unit }), (x) => (Number.isFinite(x.obs) ? colorForVoxelValue(valModel, x.obs) : null))}
       {plot(tr("Predicted by the model (same colours)"), (x) => (Number.isFinite(x.pred) ? colorForVoxelValue(valModel, x.pred) : null))}
       {plot(tr("Residual: (observed − predicted) / error"), (x) => (x.r != null ? colorForVoxelValue(resModel, Math.max(-3, Math.min(3, x.r))) : null))}
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr("Blue (−3): the model predicts more than measured; red (+3): less. {inside} of {withR} within one error ({v}%; about 68% expected). One-colour patches: a geometry or model problem.", { inside, withR, v: withR ? Math.round((100 * inside) / withR) : 0 })}</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div>{tr("Blue (−3): the model predicts more than measured; red (+3): less. {inside} of {withR} within one error ({v}%; about 68% expected). One-colour patches: a geometry or model problem.", { inside, withR, v: withR ? Math.round((100 * inside) / withR) : 0 })}</div>
       {worst.length > 0 ? (
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 4 }}>
+        <div>
           {tr("{worst} {v} beyond 3 errors. Worst: {v2}.", { worst: worst.length, v: tr(worst.length > 1 ? "readings" : "reading"), v2: worst.slice(0, 5).map((x) => `#${x.i + 1} (A ${x.reading[0]}, M ${x.reading[2]}: ${fmt(x.obs)} vs ${fmt(x.pred)} ${unit}, ${x.r > 0 ? "+" : ""}${x.r.toFixed(1)})`).join("; ") })}</div>
-      ) : <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 4 }}>{tr("No reading is more than 3 errors from the model.")}</div>}
-      {suspects.length > 0 && <div data-suspects="" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 4 }}>{tr("Far from the model: {list}. Some may be good.", { list: readingNumbers(suspects) })}
+      ) : <div>{tr("No reading is more than 3 errors from the model.")}</div>}
+      {suspects.length > 0 && <div data-suspects="">{tr("Far from the model: {list}. Some may be good.", { list: readingNumbers(suspects) })}
         <button type="button" className="gs-btn gs-btn--block" style={{ marginTop: 4 }} onClick={() => onRunWithout([...gone, ...suspects].sort((a, b) => a - b))}>{suspects.length === 1 ? tr("Leave out {n} reading and invert again", { n: 1 }) : tr("Leave out {n} readings and invert again", { n: suspects.length })}</button></div>}
-      {gone.length > 0 && <div data-left-out="" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 4 }}>{leftOutText(gone, rows.length)}
+      {gone.length > 0 && <div data-left-out="">{leftOutText(gone, rows.length)}
         {onRunWithout && <button type="button" className="gs-btn gs-btn--block" style={{ marginTop: 4 }} onClick={() => onRunWithout([])}>{tr("Put them back and invert again")}</button>}</div>}
-    </div>
+      </div>
+    </div></div>
   );
 }
 
@@ -941,7 +982,7 @@ function lineVoxelModels(result, geom, { name, thick, cut, params, kinds, dataRh
         supportCutoff: kind === "observed" ? cut : 0,
         ...(kind === "extrapolated" ? { opacity: 0.6 } : {}), // see-through: less reliable, and the observed voxel stays readable inside it
         name: kind === "observed" ? `${property} — ${lineLabel}` : `${property} — ${lineLabel}, extrapolated to the model depth`,
-        params: { ...params, voxel: kind === "observed" ? `cells within the depth of investigation (support cutoff ${cut}), between the end electrodes` : "every cell of the model: below the depth of investigation the values are the inversion's extrapolation, not data", ...(kind === "observed" && own ? { colourRange: "from the cells whose own support passes the cut-off" } : {}), ...(method === "dc" && rangeCheck && (rangeCheck.below || rangeCheck.above) ? { outsideDataRange: `${rangeCheck.below + rangeCheck.above} of ${rangeCheck.n} cells within the depth of investigation are below 1/${rangeCheck.factor} or above ${rangeCheck.factor}x the apparent-resistivity range ${+rangeCheck.dataMin.toPrecision(3)}-${+rangeCheck.dataMax.toPrecision(3)} ohm·m (model ${+rangeCheck.lo.toPrecision(3)}-${+rangeCheck.hi.toPrecision(3)}): smoothing or noise artefacts, not resolved bodies` } : {}), /* #2072 */ ...(params.fit ? { fit: { ...params.fit, ...ipFit } } : {}) },
+        params: { ...params, voxel: kind === "observed" ? `cells within the depth of investigation (support cutoff ${cut}), between the end electrodes` : "every cell of the model: below the depth of investigation the values are the inversion's extrapolation, not data", ...(kind === "observed" ? supportRecord(result, "area") : {}), ...(kind === "observed" && own ? { colourRange: "from the cells whose own support passes the cut-off" } : {}), ...(method === "dc" && rangeCheck && (rangeCheck.below || rangeCheck.above) ? { outsideDataRange: `${rangeCheck.below + rangeCheck.above} of ${rangeCheck.n} cells within the depth of investigation are below 1/${rangeCheck.factor} or above ${rangeCheck.factor}x the apparent-resistivity range ${+rangeCheck.dataMin.toPrecision(3)}-${+rangeCheck.dataMax.toPrecision(3)} ohm·m (model ${+rangeCheck.lo.toPrecision(3)}-${+rangeCheck.hi.toPrecision(3)}): smoothing or noise artefacts, not resolved bodies` } : {}), /* #2072 */ ...(params.fit ? { fit: { ...params.fit, ...ipFit } } : {}) },
       });
     }
   }
@@ -960,7 +1001,7 @@ function exportCsv(last, epsg, cutoff) {
     `Fit: resistivity misfit ${(r.phi_d / r.target).toFixed(2)}x the target${r.ip ? `, ${r.ipKind === "phase" ? "IP phase" : "chargeability"} ${(r.ip.phi_d / (r.ip.target ?? r.target)).toFixed(2)}x` : ""}`,
     ...(r.electrodes.length ? ["Cells between the first and last electrode used; the mesh beyond them is left off"] : []), // #5696
     ...(last.obs?.leftOut?.length ? [`Left out by the user: ${last.obs.leftOut.length} of ${last.obs.readings.length} readings (${readingNumbers(last.obs.leftOut)})`] : []), // #5598
-    "support = normalized sensitivity (how much the data see the cell); low-support cells are poorly constrained",
+    `support = ${supportRecord(r, "area").supportMeasure || "sensitivity over that of the best-seen cell"}; low-support cells are poorly constrained`,
     `envelope_support = the largest support at or below the cell in its column; shown = envelope_support >= the cutoff (${cutoff}): cells below the deepest well-seen cell of their column are hidden`,
     ...(r.cells.doi ? [`doi_index = Oldenburg & Li (1999) depth-of-investigation index from resistivity inversions with reference models ${(r.doiMethod?.referenceFactors || [0.1, 10]).join(" and ")}x the median: ≈ 0 = data-controlled, ≈ 1 = reference-controlled (threshold ${r.doiMethod?.threshold ?? 0.2}); single-cell values depend on how closely the two runs fit (${(r.doiMethod?.misfitOfEachRun || []).map((v) => `${v}x`).join(" / ")}) - read the depth per column, not one cell`] : []), // #772
   ] });

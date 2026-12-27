@@ -67,6 +67,6 @@ test("Geophysics' block models: the option, off by default, reaches the CSV, VTK
   assert.match(g, /localStorage\.getItem\("geostrix\.blockExportWithSet"\) === "1"/);
   assert.match(g, /exportBlockModelCSV\(withSet \? withSetColumns\(model, others\) : model,/);
   assert.match(g, /exportBlockModelVTK\(withSet \? withSetColumns\(model, others\) : model,/);
-  assert.match(g, /buildModelExportZip\(bmWithSet \? withSetColumns\(model, voxelModels\) : model, epsg\)/);
+  assert.match(g, /buildModelExportZip\(writtenModel\(bmWithSet \? withSetColumns\(model, voxelModels\) : model\), epsg\)/);
   assert.match(readFileSync(new URL("../src/lib/modelExport.js", import.meta.url), "utf8"), /if \(model\.exportExtraNote\) notes\.push/);
 });

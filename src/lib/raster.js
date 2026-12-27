@@ -37,7 +37,7 @@ import { t as tr, currentLanguage, currentDictionary } from "./i18n.js"; // TASK
 import { b64ToBytes, bytesToB64 } from "./base64.js"; // TASKS.csv #1114; bytesToB64: #3188
 import { gridPicture } from "./gridPicture.js"; // TASKS.csv #3033 — the picture of a value grid, shared with the filter worker
 import { borderKeyColour, colourFraction, hexRgb } from "./rasterKey.js"; // TASKS.csv #1623
-import { tieReaches, tieImageToLocal, tieGridToLocal, mineReaches, mineImageToProject, mineGridToProject, mineBoxOf } from "./rasterTie.js"; // TASKS.csv #2587 / #2322; mine*: #2684
+import { tieReaches, noReachNote, throughGridNote, tieImageToLocal, tieGridToLocal, mineReaches, mineImageToProject, mineGridToProject, mineBoxOf } from "./rasterTie.js"; // TASKS.csv #2587 / #2322; mine*: #2684
 import { isMineSource, mineSourceSentence } from "./mineGrid.js"; // TASKS.csv #2684
 import { tieDemGridToLocal, tieWorldBox } from "./terrainTie.js"; // TASKS.csv #2648
 import { verticalSystem, heightCodeOf } from "./verticalCrs.js"; // TASKS.csv #5514, #5515
@@ -796,7 +796,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
   const viaTie = !!(tieTo && epsgTag && tieReaches(tie, epsgTag));
   let tiedNote = null;
   if (viaTie) targetEpsg = tieTo;
-  else if (tieTo && epsgTag) tiedNote = tr("Check where it lies: it kept its own numbers, as GeoStrix cannot bring EPSG:{src} through the local grid's tie to EPSG:{tie} (no definition for one of them).", { src: epsgTag, tie: tieTo });
+  else if (tieTo && epsgTag) tiedNote = noReachNote(epsgTag, tieTo);
 
   let outBbox = [xmin, ymin, xmax, ymax];
   let outGridW = gridW, outGridH = gridH;
@@ -825,9 +825,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
     if (!g) throw noTileOverlaps();
     outBbox = g.bbox; outGridW = g.gridW; outGridH = g.gridH; outElevations = g.values;
     const label = sourceEpsgOverride ? tr("the Source CRS you set") : tr("this file's own CRS tag");
-    tiedNote = Number(epsgTag) === tieTo
-      ? tr("Its EPSG:{src} ({label}) was brought into the local grid through the grid's tie, and resampled onto the grid's own north.", { src: epsgTag, label })
-      : tr("Its EPSG:{src} ({label}) was reprojected to EPSG:{tie} and brought into the local grid through the grid's tie, and resampled onto the grid's own north.", { src: epsgTag, tie: tieTo, label });
+    tiedNote = throughGridNote(epsgTag, tieTo, label);
     reprojectedTo = null;
   }
 
@@ -1121,11 +1119,9 @@ export async function buildRasterImport(file, { parsed: ready = null /* #5638 �
     bbox = tied.bbox; px = tied;
     dataUrl = keepDetail ? imageDataUrl(canvas) : canvas.toDataURL("image/png");
     if (parsed.grid) tiedGrid = tieGridToLocal(parsed.grid, tie, srcEpsg, GRID_MAX);
-    crsNote = " " + (Number(srcEpsg) === Number(tie.epsg)
-      ? tr("Its EPSG:{src} ({label}) was brought into the local grid through the grid's tie, and resampled onto the grid's own north.", { src: srcEpsg, label: srcLabelTr })
-      : tr("Its EPSG:{src} ({label}) was reprojected to EPSG:{tie} and brought into the local grid through the grid's tie, and resampled onto the grid's own north.", { src: srcEpsg, tie: tie.epsg, label: srcLabelTr }));
+    crsNote = " " + throughGridNote(srcEpsg, tie.epsg, srcLabelTr);
   } else if (tie && srcEpsg && !projEpsg) {
-    crsNote = " " + tr("Check where it lies: it kept its own numbers, as GeoStrix cannot bring EPSG:{src} through the local grid's tie to EPSG:{tie} (no definition for one of them).", { src: srcEpsg, tie: tie.epsg });
+    crsNote = " " + noReachNote(srcEpsg, tie.epsg);
   } else if (srcEpsg && projEpsg && srcEpsg !== projEpsg && notDegrees(srcEpsg, parsed.bbox)) {
     // TASKS.csv #1862 (review #1646, Kodiak) — a file tagged WGS 84 degrees whose bounds run lon -180..1900, lat -2290..90 was
     // 'reprojected' into a raster 15,500 x 38,600 km wide, unsaid: degrees outside +-180 / +-90 are not degrees

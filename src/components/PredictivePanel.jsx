@@ -16,7 +16,8 @@ import { planDomain, planGrade, roughTime, INDUCING_CAP, INDUCING_LIMIT_NO_CAP, 
 import { heldOutSplit, heldOutPlan, heldOutRequest, heldOutDistance } from "../lib/geomlHoldout.js"; // TASKS.csv #5579, #5580
 import { useSetTaskProgress, useStartProjectJob } from "../lib/store.jsx"; // useStartProjectJob: TASKS.csv #3953 (stable, like the progress setter)
 import { noJob, isProjectGone } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a geoML model lands only in the project it was run for
-import { addonStatus, addonCpuCheck, addonInstall, addonCancelInstall, addonUninstall, onAddonEvent, addonReady, runJob, cancelJob, addonHas, addonWarm, addonHold, addonRelease, takeFreedNote, addonCanRange } from "../lib/geomlAddon.js";
+import { addonStatus, addonCpuCheck, addonInstall, addonCancelInstall, addonUninstall, onAddonEvent, addonReady, runJob, cancelJob, addonHas, addonWarm, addonHold, addonRelease, takeFreedNote, addonCanRange, cancelNotice } from "../lib/geomlAddon.js";
+import { cancelledError, isCancelledError } from "../lib/desktop.js"; // TASKS.csv #5866
 import { gradeStops, labStopsAt, sequentialStops } from "../lib/inversion.js";
 import { trendToGeoml } from "../lib/trend.js"; // TASKS.csv #650
 import { beddingBothWays, beddingPlanes } from "../lib/foldedLayers.js"; // TASKS.csv #5244
@@ -220,7 +221,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
     const t0 = Date.now();
     try {
       const health = await addonReady((s) => updateRun({ message: tr("Starting the add-on ({s} s; slower the first time)", { s }) }));
-      if (ctrl.signal.aborted) throw new Error("Cancelled."); // TASKS.csv #5066 — cancelled while the add-on started: no job
+      if (ctrl.signal.aborted) throw cancelledError(); // TASKS.csv #5066 — cancelled while the add-on started: no job
       // TASKS.csv #650 — the structural trend chosen for geoML (Model settings → Trends); add-on 0.1.0 ignores it
       const oldAddon = !addonHas(health, "trend"); // #692 — asked, not guessed from the version string
       // TASKS.csv #1158 — an add-on that cannot cap the inducing points would fill the memory and sit at 8 %: say so instead of starting
@@ -232,7 +233,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       const part = twice ? 0.5 : 1;
       const step = (from) => (s) => { const progress = from + part * (s.progress || 0); if (!getRun()?.cancelling) updateRun({ progress, message: s.message, elapsed: from ? (Date.now() - t0) / 1000 : s.elapsed }); toBar(progress); };
       const res = await runJob(kind, params, step(0), ctrl.signal);
-      if (ctrl.signal.aborted) throw new Error("Cancelled."); // #5066 — never publish a run cancelled while its result arrived
+      if (ctrl.signal.aborted) throw cancelledError(); // #5066 — never publish a run cancelled while its result arrived
       const again = async (extra, land) => { // #5344
         if (!addonHas(health, "grade_range")) throw new Error(tr("Needs add-on {v}", { v: "0.1.9" }));
         const pj2 = startProjectJob ? startProjectJob({ label: tr("geoML: {label}", { label }), cancel: () => ctrl.abort() }) : noJob(label); // its own: the first has landed, so a closed project no longer stops it
@@ -246,7 +247,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       setNotices((p) => [...p, notice("geoML — {label}: {note} ({secs} s).", { label, note, secs })]);
     } catch (e) {
       if (e.busyJobId) setBusyJob(e.busyJobId); // #691 — a model left running earlier: offer to cancel it
-      if (!isProjectGone(e) && !pj.gone) setNotices((p) => [...p, failedNotice(tr("geoML — {label} failed.", { label }), e)]); // #739, #5288; its project closed: the store said so (TASKS.csv #3953)
+      if (!isProjectGone(e) && !pj.gone) setNotices((p) => [...p, cancelNotice(e) || failedNotice(tr("geoML — {label} failed.", { label }), e)]); // #739, #5288; a cancel is no failure (#5866); its project closed: the store said so (TASKS.csv #3953)
     } finally { endRun(record); setTaskProgress(null); refresh(); pj.end(); } // pj: TASKS.csv #3953
   };
 
@@ -434,8 +435,8 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           });
         } catch (e) {
           if (isProjectGone(e)) throw e;
-          if (e.message === "Cancelled.") rangeNote = ` ${tr("No range; grade kept.")}`;
-          else setNotices((q) => [...q, failedNotice(tr("No range; grade kept."), e)]);
+          if (isCancelledError(e)) rangeNote = ` ${tr("No range; grade kept.")}`;
+          else setNotices((q) => [...q, cancelNotice(e) || failedNotice(tr("No range; grade kept."), e)]);
         }
       }
       // TASKS.csv #4137 — whole sentences through tr(), and shorter: the top quarter shown, the hidden P90 - P10 model and the shells are in
@@ -475,7 +476,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
             {confirmInstall && !inst?.phase ? (
               <>
                 <span style={{ flex: 1 }}>{cpu?.avx === false ? tr("Download anyway?") : tr("Download{v} now?", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</span>
-                <button type="button" className="gs-btn gs-btn--primary gs-btn--sm" onClick={async () => { setConfirmInstall(false); setInst({ phase: "download", got: 0, total: st.downloadBytes || 0 }); const r = await addonInstall(); if (!r.ok) setInst({ error: r.error }); refresh(); }}>{tr("Download{v}", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</button>
+                <button type="button" className="gs-btn gs-btn--primary gs-btn--sm" onClick={async () => { setConfirmInstall(false); setInst({ phase: "download", got: 0, total: st.downloadBytes || 0 }); const r = await addonInstall(); if (!r.ok) setInst(r.cancelled ? { said: tr("Cancelled.") } : { error: r.error }); refresh(); }}>{tr("Download{v}", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</button>
                 <button type="button" className="gs-btn gs-btn--sm" onClick={() => setConfirmInstall(false)}>{tr("Not now")}</button>
               </>
             ) : inst?.phase ? (
@@ -489,7 +490,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           </div>
           {!st.url && !st.browser && <div style={{ marginTop: 6 }}>{tr("The add-on isn't available here yet.")}</div>}
           {st.browser && <div style={{ marginTop: 6 }}>{tr("Browser preview: run the add-on by hand (addons/geoml/README.md).")}</div>}
-          {inst?.error && <div style={{ marginTop: 6, color: "var(--color-danger-fg)" }}>{inst.error}</div>}
+          {(inst?.error || inst?.said) && <div role="status" style={{ marginTop: 6, color: inst.error ? "var(--color-danger-fg)" : undefined }}>{inst.error || inst.said}</div>}
         </div>
       ) : (
         <>
@@ -501,7 +502,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                 {confirmInstall && !inst?.phase ? (
                   <>
                     <span style={{ flex: 1 }}>{tr("Download{v} now?", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</span>
-                    <button type="button" className="gs-btn gs-btn--primary gs-btn--sm" /* gs-primary-alt: the update confirmation replaces the install one */ onClick={async () => { setConfirmInstall(false); setInst({ phase: "download", got: 0, total: st.downloadBytes || 0 }); const r = await addonInstall(); if (!r.ok) setInst({ error: r.error }); refresh(); }}>{tr("Download{v}", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</button>
+                    <button type="button" className="gs-btn gs-btn--primary gs-btn--sm" /* gs-primary-alt: the update confirmation replaces the install one */ onClick={async () => { setConfirmInstall(false); setInst({ phase: "download", got: 0, total: st.downloadBytes || 0 }); const r = await addonInstall(); if (!r.ok) setInst(r.cancelled ? { said: tr("Cancelled.") } : { error: r.error }); refresh(); }}>{tr("Download{v}", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</button>
                     <button type="button" className="gs-btn gs-btn--sm" onClick={() => setConfirmInstall(false)}>{tr("Not now")}</button>
                   </>
                 ) : inst?.phase ? (
@@ -513,7 +514,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                   <button type="button" className="gs-btn gs-btn--sm" disabled={!!job} onClick={() => setConfirmInstall(true)}>{tr("Update to {v}…", { v: st.latestVersion })}</button>
                 )}
               </div>
-              {inst?.error && <div style={{ marginTop: 6, color: "var(--color-danger-fg)" }}>{inst.error}</div>}
+              {(inst?.error || inst?.said) && <div role="status" style={{ marginTop: 6, color: inst.error ? "var(--color-danger-fg)" : undefined }}>{inst.error || inst.said}</div>}
             </div>
           )}
           {/* TASKS.csv #5779 (Matt, 2026-12-26: yes) — one column in place of the steps (#4070): the model, its codes or element, how it is drawn; the rest in Fine-tune; what the run

@@ -37,6 +37,7 @@ half the fill of the default and a 3.4x faster factorization on the Woodjam mesh
 factorized as SimPEG does by default (bfgsH0): with SuperLU that alone took over 20 minutes on Woodjam; a Jacobi
 preconditioner (UpdatePreconditioner) is used instead, as in 2D.
 """
+import math
 import time
 
 import numpy as np
@@ -84,6 +85,9 @@ def _reciprocal_class(dc):
             if self._E is not None and np.array_equal(self._Ekey, m):
                 return self._E
             self.model = m
+            # TASKS.csv #5862 — the fields and the matrix of the model before are of no use any more: they went after this factorization, the
+            # run's highest point, so it stood on top of a whole matrix it did not need
+            self._E = self._Ekey = self._J = self._Jkey = None
             Ainv = self.solver(self.getA(), **(self.solver_opts or {}))
             E = Ainv * self._Q.toarray()
             if hasattr(Ainv, "clean"):
@@ -247,15 +251,73 @@ def build_mesh(req):
 K_SECONDS = {"superlu-symmetric": 8.6e-7}
 
 
-def plan(req, cap_bytes, ram_budget_bytes=None):
+def memory_need(n_data, n_act, n_nodes, n_elec, ip_part=0.0):
+    """-> (the sensitivity matrix, the whole run's peak), bytes. ip_part: the share of the readings in the IP stage's own copy of the matrix (0 when
+    every reading is used: it works in the resistivity matrix's memory).
+    TASKS.csv #5862 — measured, 4 lines of 30 electrodes: 21,352 nodes 0.51 GB (0.51 here), 57,550 nodes 1.14 (1.12), 92,392 nodes 1.68 (1.76); the rule
+    before it, 5.4 kB per node for the factorization, gave 1.17 GB for a run that took 1.70. The two highest points are not reached together: the
+    factorization with two fields per electrode, and the matrix with one."""
+    j_bytes = n_data * n_act * 8
+    base = 0.22e9 + 4000 * n_nodes  # Python, SimPEG and the mesh
+    factorization = 1934 * n_nodes ** 1.15 + 16 * n_nodes * n_elec
+    matrix = j_bytes * (1 + ip_part) + 8 * n_nodes * n_elec + 3200 * n_nodes
+    return j_bytes, base + max(factorization, matrix)
+
+
+def _round_up(core):
+    unit = 0.5 if core < 20 else 1 if core < 50 else 5
+    return math.ceil(core / unit - 1e-9) * unit
+
+
+def what_fits(req, n_data, n_act, n_nodes, n_elec, ip_part, cap_bytes, budget):
+    """TASKS.csv #5862 — what would really fit, tried, not guessed: "step" 2 when every 2nd current position does, "core" the first
+    larger cell that does (its mesh is built: about a second, less for each coarser one). Neither: fewer lines or a shallower model."""
+    fits = lambda need: need[0] <= cap_bytes and need[1] <= budget
+    out = {}
+    if fits(memory_need((n_data + 1) // 2, n_act, n_nodes, n_elec, ip_part)):
+        out["step"] = 2
+    core, last = float(req["mesh"]["core"]), None
+    for f in (1.1, 1.2, 1.35, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0):
+        c = _round_up(core * f)
+        if c == last:
+            continue
+        last = c
+        mesh, active, elec, _ = build_mesh({**req, "mesh": {**req["mesh"], "core": c}})
+        if fits(memory_need(n_data, int(active.sum()), mesh.n_nodes, len(elec), ip_part)):
+            out["core"] = c
+            break
+    return out
+
+
+def refusal(limit):
+    """The refusal in words. The app writes the same in its own languages from `limit` (src/lib/memoryRefusal.js)."""
+    near = abs(limit["need"] - limit["allowed"]) < 1e8
+    gb = lambda v: f"{v / 1e9:.{2 if near else 1}f} GB"
+    what = "The sensitivity matrix needs" if limit["what"] == "matrix" else "The run needs about"
+    peak = "" if limit["what"] == "matrix" else " of memory at its peak"
+    text = [f"{what} {gb(limit['need'])}{peak}; the limit is {gb(limit['allowed'])} " + (f"with {gb(limit['free'])} of memory free right now." if limit["by"] == "free" else f"on a computer with {limit['total'] / 2 ** 30:.0f} GB of memory.")]
+    if limit["by"] == "free":
+        text.append("Close other programs, or make the run smaller.")
+    fit = limit["fits"]
+    if "step" in fit:
+        text.append("Every 2nd current position would fit.")
+    if "core" in fit:
+        text.append(f"Cells of {fit['core']:g} m would fit.")
+    if not fit:
+        text.append("Use fewer lines or a shallower depth.")
+    if limit.get("halfSpacing"):
+        text.append(f"This cell is finer than half the electrode spacing ({limit['halfSpacing']:g} m).")
+    return " ".join(text)
+
+
+def plan(req, cap_bytes, ram_budget_bytes=None, limits=None):
     """ram_budget_bytes (TASKS.csv #972): the peak memory the run may take, else 1.25 x the sensitivity cap + 0.4 GB (the
-    potential-field plan's own peak rule at its cap)."""
+    potential-field plan's own peak rule at its cap). limits: jobs.memory_limits(), which gives both and says what set them."""
     mesh, active, elec, _ = build_mesh(req)
     a, b, _, _ = _electrodes(req)
     n_data = len(a)
     n_src = len(np.unique(np.round(np.hstack([a, b]), 1), axis=0))
     n_act = int(active.sum())
-    j_bytes = n_data * n_act * 8
     solver = solver_name()
     it = K_SECONDS[solver] * len(elec) * mesh.n_nodes ** 1.13
     max_iter = int(req.get("maxIter", 12))
@@ -263,19 +325,66 @@ def plan(req, cap_bytes, ram_budget_bytes=None):
     # Woodjam reached the target in 6 iterations; allow 8 plus up to 2 retried steps (#536). IP is linear on the stored
     # sensitivities: seconds, not iterations' worth of solves
     seconds = it * (min(max_iter, 8) + 2) + 15
-    # the sensitivities (and their IP copy), one field per electrode, the factorization (~5.4 kB per node at Woodjam)
-    ram = j_bytes * (2 if ip else 1) + 8 * mesh.n_nodes * len(elec) + 5400 * mesh.n_nodes + 0.4e9
-    reasons = []
-    if j_bytes > cap_bytes:
-        reasons.append(f"The sensitivity matrix would need {j_bytes / 1e9:.1f} GB; this computer allows {cap_bytes / 1e9:.1f} GB right now. Use a larger cell or every 2nd current position.")
-    # TASKS.csv #972 — the matrix alone was judged, while the run also holds its IP copy, one field per electrode and the
-    # factorization: Woodjam's six lines passed at J 0.94 GB with a 2.7 GB peak, the OOM case of #321 on an 8 GB laptop
+    used = np.asarray(req["ipUse"], dtype=bool) if ip and req.get("ipUse") is not None else np.ones(1, dtype=bool)
+    ip_part = 0.0 if used.all() else float(used.mean())
+    j_bytes, ram = memory_need(n_data, n_act, mesh.n_nodes, len(elec), ip_part)
+    reasons, limit = [], None
+    # TASKS.csv #972 — the matrix alone was judged, while the run also holds a field per electrode and the factorization
     budget = ram_budget_bytes if ram_budget_bytes else 1.25 * cap_bytes + 0.4e9
-    if not reasons and ram > budget:
-        reasons.append(f"The run would need about {ram / 1e9:.1f} GB of memory at its peak; this computer can spare about {budget / 1e9:.1f} GB right now. Use every 2nd current position or a larger cell, or close other programs.")
-    return {"ok": not reasons, "reasons": reasons, "cells": int(mesh.n_cells), "active": n_act, "nodes": int(mesh.n_nodes), "readings": n_data, "sources": n_src,
+    if j_bytes > cap_bytes or ram > budget:
+        lim = limits or {"matrixBy": "free", "matrixCeiling": cap_bytes, "total": budget, "free": budget}
+        what, need, allowed = ("matrix", j_bytes, cap_bytes) if j_bytes > cap_bytes else ("run", ram, budget)
+        # "free": closing programs can help. A run that would not pass with nearly all the memory free is stopped by the computer
+        most = lim["matrixCeiling"] if what == "matrix" else 0.6 * 0.85 * lim["total"]
+        by = "free" if (what == "run" or lim["matrixBy"] == "free") and need <= most or not limits else "computer"
+        if by == "computer":
+            allowed = max(allowed, most)
+        limit = {"what": what, "need": int(need), "allowed": int(allowed), "by": by, "total": int(lim["total"]), "free": int(lim["free"]),
+                 "fits": what_fits(req, n_data, n_act, mesh.n_nodes, len(elec), ip_part, cap_bytes, budget)}
+        spacing = req.get("spacing")
+        if spacing and float(req["mesh"]["core"]) < spacing / 2:
+            limit["halfSpacing"] = spacing / 2
+        reasons.append(refusal(limit))
+    return {"ok": not reasons, "limit": limit, "memory": limits, "reasons": reasons, "cells": int(mesh.n_cells), "active": n_act, "nodes": int(mesh.n_nodes), "readings": n_data, "sources": n_src,
             "electrodes": int(len(elec)), "sensitivityBytes": int(j_bytes), "peakRamBytes": int(ram), "secondsPerIteration": round(it, 1), "seconds": round(seconds),
             "solver": solver, "maxIter": max_iter, "ramBudgetBytes": int(budget)}
+
+
+def half_signal_depths(a, b, m, n):
+    """Each reading's depth of investigation in uniform ground (Roy & Apparao 1971; Edwards 1977): half of its signal comes from above it. From the
+    electrodes alone (rows of x, y, z; a pole's far electrode = its partner, as _electrodes gives it), so it knows nothing of the mesh. NaN where the
+    array has no signal in uniform ground."""
+    a, b, m, n = (np.asarray(v, dtype=float) for v in (a, b, m, n))
+    far_b, far_n, d, w = np.all(b == a, axis=1), np.all(n == m, axis=1), [], []
+    for p, q, sign, far in ((a, m, 1.0, np.zeros(len(a), dtype=bool)), (a, n, -1.0, far_n), (b, m, -1.0, far_b), (b, n, 1.0, far_b | far_n)):
+        r = np.sqrt(np.sum((p - q) ** 2, axis=1))
+        ok = (r > 0) & ~far
+        d.append(np.where(ok, r, 1.0))
+        w.append(np.where(ok, sign, 0.0))
+    d, w = np.array(d), np.array(w)
+    total = np.sum(w / d, axis=0)
+    ok = np.abs(total) > 1e-9 * np.sum(np.abs(w) / d, axis=0)
+    lo, hi = np.zeros(d.shape[1]), np.full(d.shape[1], 10.0 * float(d.max()))
+    for _ in range(50):
+        z = (lo + hi) / 2
+        above = np.sum(w * (1 / d - 1 / np.sqrt(d * d + 4 * z * z)), axis=0) / np.where(ok, total, 1.0)
+        lo, hi = np.where(above < 0.5, z, lo), np.where(above < 0.5, hi, z)
+    return np.where(ok, lo, np.nan)
+
+
+def reference_sensitivity(mesh, active, density, elec, depth):
+    """The sensitivity per unit volume at `depth` under the electrodes: read between the cell centres of each electrode's column (on a log scale), the
+    median over the electrodes."""
+    cc, hh, top = mesh.cell_centers[active], mesh.h_gridded[active], {}
+    for x, y, z in elec:
+        top[x, y] = max(z, top.get((x, y), -np.inf))
+    seen = []
+    for (x, y), z in top.items():
+        i = np.where((np.abs(cc[:, 0] - x - 0.01) <= hh[:, 0] / 2) & (np.abs(cc[:, 1] - y - 0.01) <= hh[:, 1] / 2) & (density > 0))[0]
+        if len(i):
+            i = i[np.argsort(-cc[i, 2])]
+            seen.append(np.interp(depth, z - cc[i, 2], np.log(density[i])))
+    return float(np.exp(np.median(seen))) if seen else 0.0
 
 
 def data_std(req, rho, charge, order):
@@ -345,7 +454,7 @@ def run_job(req, progress, cap_bytes=None):
     rho = np.asarray(req["rho"], dtype=float)
     charge = np.asarray(req["chargeability"], dtype=float) if req.get("chargeability") is not None else None
     if cap_bytes and len(rho) * n_act * 8 > cap_bytes:
-        raise ValueError(f"The sensitivity matrix would need {len(rho) * n_act * 8 / 1e9:.1f} GB; this computer allows {cap_bytes / 1e9:.1f} GB right now. Use a larger cell or every 2nd current position.")
+        raise ValueError(f"The sensitivity matrix would need {len(rho) * n_act * 8 / 1e9:.1f} GB; this run was given {cap_bytes / 1e9:.1f} GB. Use a larger cell or every 2nd current position.")
 
     # #652 — SimPEG groups readings by source; every per-reading vector goes in ITS order, outputs back to the request's
     with warnings.catch_warnings():
@@ -472,23 +581,44 @@ def run_job(req, progress, cap_bytes=None):
     pred = sim.dpred(m_dc)
     phi_d = float(np.sum(((rho - pred) / std) ** 2))
     J = sim.getJ(m_dc)
-    sens = np.sqrt(np.einsum("ij,ij->j", J / std[:, None], J / std[:, None]))
+    # TASKS.csv #1967 — ipUse (request order): readings kept for resistivity whose chargeability the contractor removed
+    # (Mx_deleted) take no part in the IP fit; the misfit target counts only the readings used
+    ip_keep = np.ones(len(rho), dtype=bool) if req.get("ipUse") is None else np.asarray(req["ipUse"], dtype=bool)[order]
+    sens = np.zeros(n_act)
+    # TASKS.csv #5863 — a chargeability model is drawn as measured only where the readings that carry one reach
+    sens_ip = np.zeros(n_act) if charge is not None and not ip_keep.all() else None
+    for k in range(len(rho)):  # reading by reading: no weighted copy of the whole matrix (#5862), the same sum to the last bit
+        w = J[k] / std[k]
+        w = w * w
+        sens += w
+        if sens_ip is not None and ip_keep[k]:
+            sens_ip += w
+    sens = np.sqrt(sens)
     # TASKS.csv #1045 (review #1016, geophysicist) — per unit VOLUME, as potential.py does since #506: a column of J scales
     # with its cell's volume, and this octree mixes 25, 50 and 100 m cells (8x per step), so the deep coarse cells read as
     # better seen than the fine ones above them (median raw support 0.0027 at 300-400 m vs 0.0016 at 200-300 m on the test
     # survey) and the 0.02 cutoff kept 50 m cells to 125 m on an array that reaches ~70 m of pseudo-depth.
     sens = sens / mesh.cell_volumes[active]
-    sens = sens / sens.max() if sens.max() > 0 else sens
+    # TASKS.csv #5864 — against the best-seen cell this depended on the mesh: that cell touches an electrode, and its value climbs as it shrinks, so the
+    # same readings were "seen" to 288 m with 100 m cells and to 119 m with 17.5 m ones. The measure is now the ground at the depth the deepest tenth of
+    # the readings sense (half_signal_depths): support = r / (1 + r), r = this cell's sensitivity / the sensitivity there. 0.5 = seen as well as that.
+    ref_depth = float(np.nanpercentile(half_signal_depths(*_electrodes(req)), 90))
+    ref = reference_sensitivity(mesh, active, sens, elec, ref_depth)
+    sens = sens / (sens + ref) if ref > 0 else np.zeros(n_act)
+    if sens_ip is not None:  # against the same ground as the resistivity's, so fewer readings see less
+        sens_ip = np.sqrt(sens_ip) / mesh.cell_volumes[active]
+        sens_ip = sens_ip / (sens_ip + ref) if ref > 0 else np.zeros(n_act)
 
     out_ip = None
     if charge is not None:
         progress({"stage": "ip", "iter": 0, "maxIter": max_iter, "message": "Inverting chargeability in 3D"})
         eta_obs = charge / 1000.0
-        # TASKS.csv #1967 — ipUse (request order): readings kept for resistivity whose chargeability the contractor removed
-        # (Mx_deleted) take no part in the IP fit; the misfit target counts only the readings used
-        ip_keep = np.ones(len(rho), dtype=bool) if req.get("ipUse") is None else np.asarray(req["ipUse"], dtype=bool)[order]
-        G_ip = -J / pred[:, None]  # Seigel, see the header
-        ip_sim = _linear_class()(G=G_ip[ip_keep], model_map=maps.IdentityMap(nP=n_act))
+        # Seigel, see the header. TASKS.csv #5862 — in the resistivity matrix's own memory: its last use was the support above, and the IP stage
+        # held three copies (that matrix, this one and the readings used)
+        G_ip = np.negative(J, out=J)
+        G_ip /= pred[:, None]
+        sim._J = sim._Jkey = sim._E = sim._Ekey = None
+        ip_sim = _linear_class()(G=G_ip if ip_keep.all() else G_ip[ip_keep], model_map=maps.IdentityMap(nP=n_act))
         ip_data = sdata.Data(ip_sim.survey, dobs=eta_obs[ip_keep], standard_deviation=ip_std[ip_keep])
         ip_reg = regularization.WeightedLeastSquares(mesh, active_cells=active, mapping=maps.IdentityMap(nP=n_act), **scales)
         ip_opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0)
@@ -513,12 +643,14 @@ def run_job(req, progress, cap_bytes=None):
         "cells": {"x": np.round(cc[keep, 0], 2).tolist(), "y": np.round(cc[keep, 1], 2).tolist(), "z": np.round(cc[keep, 2], 2).tolist(),
                   "dx": np.round(hh[keep, 0], 2).tolist(), "dy": np.round(hh[keep, 1], 2).tolist(), "dz": np.round(hh[keep, 2], 2).tolist(),
                   "resistivity": f32(1.0 / np.exp(m_dc[keep])), "support": np.round(sens[keep], 4).tolist(),
-                  **({"chargeability": f32(out_ip["model"][keep] * 1000)} if out_ip else {})},
+                  **({"chargeability": f32(out_ip["model"][keep] * 1000)} if out_ip else {}),
+                  **({"supportIp": np.round(sens_ip[keep], 4).tolist()} if sens_ip is not None else {})},
         "predicted": pred[back].tolist(), "standardDeviation": std[back].tolist(), "phi_d": phi_d, "target": float(len(rho)),
         "reachedTarget": phi_d <= 1.05 * len(rho), "history": hist_dc, "iterations": len(hist_dc), "fitChoice": fit_dc,
         "ip": ({k: v for k, v in out_ip.items() if k != "model"} if out_ip else None),
         "mesh": {"cells": int(mesh.n_cells), "nActive": n_act, "core": float(req["mesh"]["core"]), "depth": depth, "kept": int(keep.sum()), "sources": n_src, **({} if smooth is None else {"smoothingM": smooth})},
         "geometricFactor": gf_mode, "solver": solver_name(), "seconds": time.time() - t0,
+        "supportReference": {"depthM": round(ref_depth, 1)},
     }
     import simpeg
     import discretize

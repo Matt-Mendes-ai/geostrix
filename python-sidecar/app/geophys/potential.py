@@ -183,12 +183,15 @@ def _is_vector(req):
     return req.get("method") == "mag" and (req.get("magModel") or "scalar") == "vector"
 
 
-def _too_big(sens, cap):
+def _too_big(sens, cap, limit=None):
+    # TASKS.csv #5862 — what set the limit: the free memory (closing programs helps) or the computer
+    why = "" if not limit else f" with {limit['free'] / 1e9:.1f} GB of memory free right now" if limit["by"] == "free" else f" on a computer with {limit['total'] / 2 ** 30:.0f} GB of memory"
     return (f"The sensitivity matrix would need ≈ {sens / 1e9:.2f} GB (data x active cells x 4 bytes); "  # ≈: #4104, '~' read as a minus
-            f"the limit is {cap / 1e9:.2f} GB. Use a larger core cell or thin the stations.")
+            f"the limit is {cap / 1e9:.2f} GB{why}. {'Close other programs, use' if limit and limit['by'] == 'free' else 'Use'} a larger core cell or thin the stations.")
 
 
-def plan(req, ram_cap_bytes):
+def plan(req, ram_cap_bytes, limits=None):
+    """limits: jobs.memory_limits(), which gives ram_cap_bytes and says what set it (#5862)."""
     stations = np.asarray(req["stations"], dtype=float)
     local = _local_origin(stations)
     st = stations - local
@@ -248,8 +251,12 @@ def plan(req, ram_cap_bytes):
                            "must be above ground — check the height setting, or the station and terrain datums.")
         if outside:
             reasons.append(f"{outside} station(s) lie outside the terrain surface. Load terrain that covers the whole survey.")
+    limit = None
     if sens > ram_cap_bytes:
-        reasons.append(_too_big(sens, ram_cap_bytes))
+        if limits:
+            by = "free" if limits["matrixBy"] == "free" and sens <= limits["matrixCeiling"] else "computer"
+            limit = {"what": "matrix", "need": int(sens), "allowed": int(ram_cap_bytes if by == "free" else limits["matrixCeiling"]), "by": by, "total": limits["total"], "free": limits["free"]}
+        reasons.append(_too_big(sens, limit["allowed"] if limit else ram_cap_bytes, limit))
     # Measured on an i7-1165G7 / 16 GB (#321 performance review): peak RAM ~= 1.2 x matrix + 250-350 MB;
     # building the matrix ~10 s per GB. Reported so the user sees the cost before committing to it.
     peak = int(1.25 * sens + 0.4e9) if kind == "inversion" else int(0.4e9)
@@ -257,7 +264,7 @@ def plan(req, ram_cap_bytes):
             "nData": n_data, "nCells": octree_info["nCells"] if octree_info else spec["nCells"], "nActiveEst": n_active, "meshShape": spec["n"],
             "meshType": mesh_type, "octree": octree_info,
             "coreCell": req["mesh"]["coreCell"], "sensitivityBytes": sens, "ramCapBytes": ram_cap_bytes,
-            "localOrigin": local.tolist(), "core": spec["core"], "ok": not reasons, "reasons": reasons,
+            "localOrigin": local.tolist(), "core": spec["core"], "ok": not reasons, "reasons": reasons, "limit": limit, "memory": limits,
             "clearance": clearance_stats, "stationsOutside": outside}
 
 

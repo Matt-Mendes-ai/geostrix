@@ -50,7 +50,7 @@ import { canReadGpkgInPlace, tabSiblingShapefile } from "../lib/desktop.js"; // 
 import CoveringLayers from "./CoveringLayers.jsx"; // TASKS.csv #1823
 import { MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5779
 import { graduatedStyle, graduatedCategories, parseBreaks, isMostlyNumeric } from "../lib/mapGraduated.js"; // TASKS.csv #1600
-import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
+import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { tieOf, fileToLocal, fileBearingToLocal } from "../lib/localGridTie.js"; // TASKS.csv #2320; fileBearingToLocal: #4691
 import { structureIconSet, lineScaleOf } from "../lib/structureKmzIcons.js"; // TASKS.csv #3066 / #3068 — the USGS symbols replace #2681's strike icon (shared with the project KMZ)
 import { mineGridOf, mineSourceOf, isMineSource, mineChoiceToProject, mineSourceSentence, mineBearingToProject } from "../lib/mineGrid.js"; // mineBearingToProject: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2684
@@ -196,7 +196,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       const qml = qmlByBase[sourceName.toLowerCase()] || soleQml || null;
       // #1106 — a GPX / GeoJSON file is in longitude / latitude: never offered as the project CRS (not metric)
       const mineSrc = isMineSource(mapSourceEpsg), srcOv = wgs84 && mineSrc ? "" : mapSourceEpsg; // #2684 — a GPX / GeoJSON / KML is longitude / latitude, never on the mine grid
-      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs( /* #5436 taken down: below */ { isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, at: isFootCrs(mapSourceEpsg || parsed.epsg) ? placeIn(mapSourceEpsg || parsed.epsg, (parsed.features || []).slice(0, 500).flatMap((f) => (f.parts || [f.geometry || []]).flat().slice(0, 50).map((q) => ({ x: q?.[0], y: q?.[1] })))) : null, // #5334
+      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs( /* #5436 taken down: below */ { isEmpty: empty && !onLocalGrid(project), currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, at: isFootCrs(mapSourceEpsg || parsed.epsg) ? placeIn(mapSourceEpsg || parsed.epsg, (parsed.features || []).slice(0, 500).flatMap((f) => (f.parts || [f.geometry || []]).flat().slice(0, 50).map((q) => ({ x: q?.[0], y: q?.[1] })))) : null, // #5334
         crsUnset: project?.crsSet === false && !project?.localGrid && !projectEpsg /* #4160 */ });
       if (adopted === undefined) { gone = true; return; } // #5436 taken down
       if (adopted) { setEpsg(adopted); projectEpsg = adopted; done.push(tr("project CRS set to EPSG:{epsg}", { epsg: adopted })); }

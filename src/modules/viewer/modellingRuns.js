@@ -645,7 +645,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (!res.ok) {
       setTaskProgress?.(null);
       // #3986 — a singular matrix: one short line with the likely cause; the stack's names and the engine's words behind More
-      if (!res.cancelled) setNotices((p) => [...p, isSingularError(res.error) ? withCode(errorNotice(tr("GemPy could not solve this model (singular matrix): {cause}", { cause: singularCause(inputCheck.risks) }), `${stackNames}: ${plainEngineError(res.error)}`), "singular", { kind: inputCheck.risks?.[0]?.kind || null, unit: unitOfLabel(inputCheck.risks?.[0]?.label), other: unitOfLabel(inputCheck.risks?.[0]?.other) }) // code: #4034
+      setNotices((p) => [...p, res.cancelled ? notice("Cancelled.") /* #5866: the line above still read "Running …" */ : isSingularError(res.error) ? withCode(errorNotice(tr("GemPy could not solve this model (singular matrix): {cause}", { cause: singularCause(inputCheck.risks) }), `${stackNames}: ${plainEngineError(res.error)}`), "singular", { kind: inputCheck.risks?.[0]?.kind || null, unit: unitOfLabel(inputCheck.risks?.[0]?.label), other: unitOfLabel(inputCheck.risks?.[0]?.other) }) // code: #4034
         : describeError(runFailure(tr("{label} failed.", { label }), res.error, { names: specs.length > 1 ? stackNames : null, word: plainEngineError /* #3162 */ }))]); // #5287
       return;
     }
@@ -1221,7 +1221,8 @@ export function createModellingRuns(ctx, mcRef) {
       const spreadTo = owner.away(), madeVox = [], addOwn = (m) => madeVox.push(addVoxelModel(spreadTo ? { ...m, visible: false } : m)); // #5322
       const elapsed = (performance.now() - tStart) / 1000;
       if (distances.length < 3) {
-        setNotices((p) => [...p, asFailure(notice("Sensitivity for \"{label}\" {v} after {distances} usable realization(s){v2} — at least 3 are needed, so no spread was produced.", { label: bSpec.label, v: cancelled ? tr("cancelled") : tr("stopped"), distances: distances.length, v2: failed ? tr(" ({failed} failed in GemPy)", { failed }) : "" }))]);
+        const few = asFailure(notice("Sensitivity for \"{label}\" {v} after {distances} usable realization(s){v2} — at least 3 are needed, so no spread was produced.", { label: bSpec.label, v: cancelled ? tr("cancelled") : tr("stopped"), distances: distances.length, v2: failed ? tr(" ({failed} failed in GemPy)", { failed }) : "" }));
+        setNotices((p) => [...p, cancelled ? infoNotice(few.text) /* #5866: not in red */ : few]);
         return;
       }
       const summary = spreadSummary(distances); // over the ON-SURFACE vertices only (see `measured`)

@@ -223,7 +223,7 @@ function PgTreeNode({ profile, live, connectDb, disconnectDb, onImportRows }) {
               </div>
             </div>
           )}
-          {error && <div style={{ color: "var(--color-danger-solid)", marginBottom: 6 }}>{error}</div>}
+          {error && <div style={{ color: error.level === "info" ? "var(--color-text-secondary)" : "var(--color-danger-solid)", marginBottom: 6 }}>{error.text ?? error}</div>}
           <TablePullConfirm pending={pending} onFirst={() => fetchTable(pending.t, pending.total, ROW_WARN_THRESHOLD)} onAll={() => fetchTable(pending.t, pending.total, null)} onCancel={() => setPending(null)} />
           {tablesLoading && <div style={{ color: "var(--color-text-muted)" }}><Loader2 size={12} className="spin" />{" "}{tr("Loading tables…")}</div>}
           {tables && tables.map((t, i) => {

@@ -17,5 +17,5 @@ test("#2638 the station ground no longer replaces the project's terrain", () => 
   assert.match(body, /setRunGround\(\{ survey: activeSurvey, t: \{ name,/);
   assert.match(p, /const groundToProject = async \(\) => \{[\s\S]*?if \(!\(await confirmReplaceTerrain\(projectTerrain, t\.name\)\)\) return;/);
   assert.match(p, /ground: runGround && runGround\.survey === activeSurvey \? `this run's own: \$\{runGround\.stats\.stations\} station elevations/);
-  assert.match(p, /tr\("Use the project's terrain instead"\)/);
+  assert.match(p, /if \(v === "stations"\) groundFromStations\(\); else \{ setRunGround\(null\); setGroundNote\(null\); \}/); // #5779: the project's terrain is the other line of the Ground list
 });

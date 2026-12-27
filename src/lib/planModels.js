@@ -2,6 +2,7 @@
 // form: no footprint, no outline, no level slice under the collars (a point survey had 'Outline as boundary', a block model nothing). Pure: a model's
 // footprint, its slice at an RL as a grid and its own colours, a surface's outline and its cut at an RL. The Maps plan adds them as a boundary or a raster.
 import { colorForVoxelValue } from "./layers.js";
+import { voxelCellCounted } from "./viewer/geomath.js"; // TASKS.csv #5863
 import { hexToRgb } from "./colorRamp.js";
 import { convexHull } from "./planSurveys.js";
 import { meshPlanCut } from "./levelPlan.js";
@@ -37,8 +38,11 @@ export function modelFootprintBoundary(model) {
 // or { error: "empty" }. Cell sizes may differ; each cell paints every node centre inside it.
 export function modelLevelSlice(model, rl, { maxCells = 1_500_000 } = {}) {
   { const e = modelExtent(model); if (e && Math.abs(rl - e.zmax) < 1e-6) rl = e.zmax - 1e-6; } // the model's own top face belongs to its top layer
-  const sel = [];
-  for (const c of model?.cells || []) if (sound(c) && rl >= c.z - c.dz / 2 && rl < c.z + c.dz / 2) sel.push(c);
+  const sel = [], at = [];
+  for (const c of model?.cells || []) if (sound(c) && rl >= c.z - c.dz / 2 && rl < c.z + c.dz / 2) at.push(c);
+  for (const c of at) if (voxelCellCounted(model, c)) sel.push(c); // TASKS.csv #5863 — a grid of values holds measured ground, unless the model shows the rest in colour
+  const leftOut = at.length - sel.length;
+  if (at.length && !sel.length) return { error: "unmeasured", leftOut };
   if (!sel.length) { const e = modelExtent(model); return e ? { error: "outside", zmin: e.zmin, zmax: e.zmax } : { error: "empty" }; }
   let dx = median(sampleOf(sel).map((c) => c.dx)), dy = median(sampleOf(sel).map((c) => c.dy));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -57,7 +61,7 @@ export function modelLevelSlice(model, rl, { maxCells = 1_500_000 } = {}) {
   }
   let valid = 0;
   for (let k = 0; k < values.length; k++) if (Number.isFinite(values[k])) valid++;
-  return { nx, ny, x0: x0 + dx / 2, yTop: y1 - dy / 2, dx, dy, values, valid, bbox: [x0, y1 - ny * dy, x0 + nx * dx, y1], min: arrMin(values.filter(Number.isFinite)), max: arrMax(values.filter(Number.isFinite)), cells: sel.length, coarsened };
+  return { nx, ny, x0: x0 + dx / 2, yTop: y1 - dy / 2, dx, dy, values, valid, bbox: [x0, y1 - ny * dy, x0 + nx * dx, y1], min: arrMin(values.filter(Number.isFinite)), max: arrMax(values.filter(Number.isFinite)), cells: sel.length, coarsened, ...(leftOut ? { leftOut } : {}), ...(sel.some((c) => c.unmeasured) ? { included: true } : {}) };
 }
 
 // the model's own colours for a slice: a lookup of 4096 colours over the values' range (log-spaced when the values are positive over two decades or more,

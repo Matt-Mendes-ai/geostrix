@@ -13,10 +13,16 @@ export const AboveIcon = draw(<path d="M12 11V3M8 7h8M4 15h2M10 15h4M18 15h2M4 2
 export const WandIcon = draw(<path d="m4 20 11-11M13 7l4 4M18 3v3M16.5 4.5h3M7 4v3M5.5 5.5h3M19 14v3M17.5 15.5h3" />);
 export const SpreadIcon = draw(<path d="M3 19c5 0 5-13 9-13s4 13 9 13M12 6v13M7 21h10" />);
 
+// TASKS.csv #5881 (Matt, 2026-12-27: "Grey them all out") — what every button that hands a target to Planned holes takes: grey, with the form's own reason, where the form cannot aim
+// (metresBlock, the one check). aria-disabled, as the ribbon's (#566): the keyboard still reaches it, and its card says why
+export function planProps(onClick, title) {
+  const no = metresBlock(); // TASKS.csv #5362
+  return { type: "button", title: no || title, "aria-disabled": no ? true : undefined, onClick: no ? undefined : onClick };
+}
 // the round button of a row: plan a hole to that place
 export function PlanButton({ n, onClick, title }) {
-  const no = metresBlock(), name = tr("Plan a hole to here"); // TASKS.csv #5362
-  return <button type="button" data-btn-own="" onClick={onClick} disabled={!!no} title={no || `${name}. ${title}`} aria-label={`${name}: ${n}`}><Target size={16} /></button>;
+  const name = tr("Plan a hole to here");
+  return <button data-btn-own="" {...planProps(onClick, `${name}. ${title}`)} aria-label={`${name}: ${n}`}><Target size={16} /></button>;
 }
 
 // rows: [{ n, figure, bar (0 to 1), place, tip, to }]; action(row, i): its PlanButton; wide: the figure and the place on one line, the bar under them (else the bar beside the figure)

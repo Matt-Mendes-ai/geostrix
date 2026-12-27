@@ -2,7 +2,7 @@
 
 Why not the synchronous request pattern /implicit-model uses (TASKS #231): there, "Cancel" only aborts the
 renderer's fetch — the sync FastAPI handler keeps computing in its threadpool, holding the CPU and its RAM
-until it finishes. For an inversion holding a sensitivity matrix of up to ~1.5 GB that is not acceptable
+until it finishes. For an inversion holding a sensitivity matrix of up to ~6 GB that is not acceptable
 on an 8 GB laptop. So each job runs in its OWN PROCESS (multiprocessing, spawn): progress comes back over a
 queue, and cancel terminates the process, which hands every byte back to the OS at once.
 
@@ -43,53 +43,102 @@ KEEP_JOBS = 8
 KEEP_BYTES = 200_000_000
 
 
+def memory_status():
+    """(physical memory, free now, what Windows can still promise, all it can promise), bytes; the last two None elsewhere."""
+    if sys.platform == "win32":
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        st = MEMORYSTATUSEX()
+        st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+        return int(st.ullTotalPhys), int(st.ullAvailPhys), int(st.ullAvailPageFile), int(st.ullTotalPageFile)
+    page = os.sysconf("SC_PAGE_SIZE")
+    return int(page * os.sysconf("SC_PHYS_PAGES")), int(page * os.sysconf("SC_AVPHYS_PAGES")), None, None
+
+
 def total_ram_bytes():
     try:
-        if sys.platform == "win32":
-            class MEMORYSTATUSEX(ctypes.Structure):
-                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
-                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
-                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
-                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
-                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-            st = MEMORYSTATUSEX()
-            st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
-            return int(st.ullTotalPhys)
-        return int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
+        return memory_status()[0]
     except Exception:
         return 8 * 1024 ** 3
 
 
 def available_ram_bytes():
     try:
-        if sys.platform == "win32":
-            class MEMORYSTATUSEX(ctypes.Structure):
-                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
-                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
-                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
-                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
-                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-            st = MEMORYSTATUSEX()
-            st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
-            return int(st.ullAvailPhys)
-        return int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_AVPHYS_PAGES"))
+        return memory_status()[1]
     except Exception:
         return total_ram_bytes() // 2
 
 
-# Sensitivity-matrix budget: at most 1.5 GB and 20% of physical RAM, AND bounded by what is FREE right now
-# (performance review): a 1.5 GB matrix is fine on an idle 8 GB
-# laptop and not with a browser holding 5 GB. Peak RAM is ~1.25 x the matrix + 0.4 GB (measured), so the
-# matrix may take at most ~60% of free memory.
+def page_file_max_bytes():
+    """TASKS.csv #5862 — how large Windows' page file may become when its size is fixed, 0 with none; None when Windows sizes it itself (it was seen
+    to grow from 3.2 to 6.6 GB in one day as programs asked for more) and off Windows."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import shutil
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management") as k:
+            files = [f for f in winreg.QueryValueEx(k, "PagingFiles")[0] if f.strip()]
+        sizes = [int(f.rsplit(None, 2)[2]) if len(f.rsplit(None, 2)) == 3 and f.rsplit(None, 2)[2].isdigit() else 0 for f in files]  # "C:\pagefile.sys 4096 8192" (MB); "?:\pagefile.sys" or 0 0: by Windows
+        if not files:
+            return 0
+        if all(sizes):
+            return sum(sizes) * 1024 ** 2
+        room = shutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\").free
+        if room > 20e9:
+            return None
+        promised = memory_status()[3]
+        return int(max(0, promised - total_ram_bytes()) + max(0, room - 4e9))  # by Windows, on a disk that is almost full
+    except Exception:
+        return None
+
+
+def promise_left_bytes():
+    """What Windows can still promise to programs, a fixed page file at its largest; None when that is no limit (page_file_max_bytes)."""
+    try:
+        top = page_file_max_bytes()
+        if top is None:
+            return None
+        total, _, left, limit = memory_status()
+        return int(left + max(0, top - (limit - total)))
+    except Exception:
+        return None
+
+
+def matrix_ceiling_bytes(total):
+    """TASKS.csv #5862 — 1.5 GB on a computer with 8 GB (as on every computer until then), in proportion above it, and 6 GB at most: about what
+    could be measured (a 32 GB computer)."""
+    return min(6e9, 1.5e9 * max(1.0, total / (8 * 1024 ** 3)))
+
+
+# The memory an inversion may use, asked ONCE per click and used by the estimate, by the start and by the run itself (TASKS.csv #5862: the 3D DC/IP
+# estimate allowed 60 % of the free memory and the start 2.3 GB on every computer, so Estimate accepted runs that Invert refused).
+#   matrix  the sensitivity matrix: a ceiling set by the computer (matrix_ceiling_bytes, and 20 % of its memory), AND bounded by what is FREE right
+#           now (performance review): a 1.5 GB matrix is fine on an idle 8 GB laptop and not with a browser holding 5 GB. A magnetic or gravity
+#           run's peak is ~1.25 x the matrix + 0.4 GB (measured), so the matrix may take at most ~60 % of the free memory.
+#   run     a whole run's peak: 60 % of the free memory, and never less than that rule gives at the matrix ceiling (#972)
+#   matrixBy  what set the matrix's limit: "free" (closing programs raises it) or "computer"
+def memory_limits():
+    total, free, left = total_ram_bytes(), available_ram_bytes(), promise_left_bytes()
+    if left is not None and 1.25 * left < free:  # what is promised is up to a third more than what is used: 0.6 x 1.25 = 0.75 of what is left
+        free = int(1.25 * left)
+    fixed, by_free = min(matrix_ceiling_bytes(total), 0.20 * total), 0.6 * (free - 0.4e9) / 1.25
+    matrix = int(max(50e6, min(fixed, by_free)))
+    return {"matrix": matrix, "run": int(max(1.25 * matrix + 0.4e9, 0.6 * free)), "matrixBy": "free" if by_free < fixed else "computer", "matrixCeiling": int(fixed), "total": int(total), "free": int(free)}
+
+
 def sensitivity_cap_bytes():
-    return int(max(50e6, min(1.5e9, 0.20 * total_ram_bytes(), 0.6 * (available_ram_bytes() - 0.4e9) / 1.25)))
+    return memory_limits()["matrix"]
 
 
 def _watch_parent():
     # If the sidecar dies (app quit, crash, or Electron's kill() — TerminateProcess on Windows, which does NOT
-    # take child processes with it), this job must not live on as an orphan holding up to ~1.5 GB of RAM.
+    # take child processes with it), this job must not live on as an orphan holding gigabytes of memory.
     parent = mp.parent_process()
     while True:
         time.sleep(2)
@@ -187,7 +236,8 @@ class JobManager:
         j = self._job
         return j["id"] if self.busy() else None
 
-    def start(self, kind, req):
+    def start(self, kind, req, cap=None):
+        """cap: the matrix limit the caller's plan was judged by, so the run is judged by the same one (#5862); None: read now."""
         with self._lock:
             if self.busy():
                 return None
@@ -200,7 +250,7 @@ class JobManager:
                 self._retire_warm()  # an inversion, another kind, or an expired worker: its memory back first
                 ctx = mp.get_context("spawn")
                 q = ctx.Queue()
-                cap = sensitivity_cap_bytes()
+                cap = cap or sensitivity_cap_bytes()
                 inbox = ctx.Queue() if kind in WARM_KINDS else None
                 proc = ctx.Process(target=_child, args=(kind, req, q, cap, inbox, WARM_IDLE_S), daemon=True)
                 proc.start()

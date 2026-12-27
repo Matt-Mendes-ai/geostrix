@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { X, Download, Info } from "./icons.js";
+import { Download } from "./icons.js";
+import StepDialog from "./StepDialog.jsx"; // TASKS.csv #5779
+import DialogHelpCard from "./DialogHelpCard.jsx";
+import { Field, Figures } from "./toolParts.jsx";
 import { toExportCsv, crsCell } from "../lib/tabular.js"; // TASKS.csv #444; crsCell: #1053
 import { voronoiRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1053 — the project CRS for the CSV
 import { saveFile } from "../lib/desktop.js";
 import { surveyKey } from "../lib/geophysSurveys.js"; // TASKS.csv #1588 — one survey at a time, its units
-import { ASK_FROM, mapTransform } from "../lib/voronoiDecluster.js"; // TASKS.csv #3310
-import { useEscapeKey } from "../lib/useEscapeKey.js";
-import { useFocusTrap } from "../lib/useFocusTrap.js";
-import { overlay, backdropProps } from "../lib/modalStyles.js";
-import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
+import { ASK_FROM, mapTransform, rampColor } from "../lib/voronoiDecluster.js"; // TASKS.csv #3310
 import { t as tr, fmtNum } from "../lib/i18n.js"; // TASKS.csv #786; fmtNum: #3817
 import { isMetricProjectedEpsg } from "../lib/reproject.js"; // TASKS.csv #2247
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -24,15 +23,15 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 // statistics and the map are computed in lib/voronoi.worker.js (lib/voronoiDecluster.js: one pass over flat arrays, the map drawn on a
 // canvas, not one SVG polygon and circle per point); a survey above ASK_FROM points, or one cloudShape calls 3D, shows its count and a
 // Run button first, a 3D cloud with an elevation range to tessellate one level; a run shows its progress and can be cancelled.
-const SVG_W = 560, SVG_H = 460, PAD = 16;
+const PAD = 16, SIDE = 290; // SIDE: the figures and the colour bar beside the map
+// TASKS.csv #5779 — the map takes the height the window leaves it (the shape it always had, 560 x 460), read as the window opens
+const mapRoom = (taken) => { const bump = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--text-bump")) || 0 /* the text size */, h = Math.round(Math.max(260, Math.min(640, window.innerHeight * 0.92 - 250 - bump * 9 - taken, (window.innerWidth * 0.96 - SIDE - 74) / 1.217))); return { w: Math.round(h * 1.217), h }; };
 
 // TASKS.csv #1588 (review #1497, Lawyers) — surveys: [{ key, count, units, method }] of the loaded point surveys. Two mag surveys
 // and a VLF survey used to become one tessellation with a 'declustered mean 55,226.635' and no unit: the panel takes ONE
 // survey (a Survey select when there are several, as Grid to raster does), says its units, and colours on a 2-98 % stretch.
 export default function SpatialAnalysis({ points, surveys = [], onClose }) {
   const { project } = useStore();
-  useEscapeKey(onClose); // TASKS.csv #238
-  useFocusTrap(); // TASKS.csv #238
   const [hoverIdx, setHoverIdx] = useState(null);
   const [survey, setSurvey] = useState("");
   const key = surveys.some((s) => s.key === survey) ? survey : surveys[0]?.key || null;
@@ -60,6 +59,7 @@ export default function SpatialAnalysis({ points, surveys = [], onClose }) {
   // the cloud's shape (#1783), read in the worker: a 3D cloud is asked about before it is tessellated
   const [shapeOf, setShapeOf] = useState(null); // { of: valid, shape }
   const shape = shapeOf?.of === valid ? shapeOf.shape : null, shapeReady = shapeOf?.of === valid || valid.length < 20;
+  const { w: SVG_W, h: SVG_H } = useMemo(() => mapRoom(shape?.is3D ? 48 : 0), [shape?.is3D]); // a 3D cloud's note stands over the map; its shape is known before anything is drawn
   useEffect(() => {
     if (valid.length < 20) return undefined;
     const id = ++seqRef.current;
@@ -129,101 +129,76 @@ export default function SpatialAnalysis({ points, surveys = [], onClose }) {
   };
 
   const phaseText = (p) => (p.phase === "triangulate" ? tr("Triangulating {n} points…", { n: p.total.toLocaleString() }) : p.phase === "draw" ? tr("Drawing the map…") : tr("Measuring the cells: {done} of {total}", { done: p.done.toLocaleString(), total: p.total.toLocaleString() }));
-  const inp = { width: 90, padding: "3px 6px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, color: "var(--color-text)", fontSize: "var(--font-size-sm)" };
+  // TASKS.csv #5779 — an area in km² from a million m² up; a CRS that is not in metres has no unit to give (#2247)
+  const metric = isMetricProjectedEpsg(project?.epsg);
+  const areaText = (a) => (metric && a >= 1e4 ? tr("{a} km²", { a: fmtNum(Number((a / 1e6).toPrecision(a >= 1e9 ? 4 : 2))) }) : fmtNum(a, { maximumFractionDigits: a < 100 ? 1 : 0 }) + (metric ? " m²" : ""));
+  const weightText = (i) => { const w = (shown.areas[i] / stats.totalArea) * 100; return w >= 0.01 ? w.toFixed(2) : w.toPrecision(2); }; // #3310 — this cell's own weight; 0.0012 %, not 0.00 %, among 270,000
+  const num = (v) => <bdi dir="ltr">{v == null ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: 3 })}</bdi>, ltr = (s) => `\u2066${s}\u2069`; // a minus sign keeps its side in Arabic
+  const inp = { width: 100, padding: "4px 6px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, color: "var(--color-text)", fontSize: "var(--font-size-base)", minHeight: 30, boxSizing: "border-box" };
+  const line = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }, amber = { ...line, color: "var(--color-warn-text)" }, chip = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", whiteSpace: "nowrap" };
+  const levels = { lo: Math.round(shape?.zMin || 0).toLocaleString(), hi: Math.round(shape?.zMax || 0).toLocaleString() };
 
-  return (
-    <div style={overlay} {...backdropProps(onClose)}>
-      <div style={panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div style={header}>
-          <div style={{ color: "var(--color-text)", fontSize: "var(--font-size-lg)", fontWeight: 600 }}>{tr("Spatial analysis — Voronoi / declustering")}</div>
-          <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />
+  // what stands in the map's place until there is a map
+  const waiting = valid.length < 3 ? <div style={line}>{tr("Need at least 3 points with valid x, y and value: currently {valid}.", { valid: valid.length })}</div> : (
+    <div style={{ ...line, fontSize: "var(--font-size-base)", display: "flex", flexDirection: "column", gap: 10, alignItems: "center", textAlign: "center", maxWidth: 420 }}>
+      {!shapeReady && <div>{tr("Reading the survey ({n} points)…", { n: valid.length.toLocaleString() })}</div>}
+      {shapeReady && askFirst && !running && <div>{tr("{n} points to tessellate: it runs in the background and can take a while on a large survey.", { n: sliced.length.toLocaleString() })}</div>}
+      {shapeReady && !running && (askFirst || error || held) && <button type="button" onClick={run} disabled={sliced.length < 3} className="gs-btn" style={{ minWidth: 120 }}>{tr("Run")}</button>}
+      {running && (
+        <div role="status" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
+          <progress value={progress.phase === "cells" ? progress.done : undefined} max={progress.total || 1} style={{ width: 220 }} />
+          <span>{phaseText(progress)}</span>
+          <button type="button" onClick={cancel} className="gs-btn" style={{ minWidth: 120 }}>{tr("Cancel")}</button>
         </div>
+      )}
+      {error && <div role="alert" style={{ color: "var(--color-danger-fg)" }}>{tr("The tessellation failed: {error}", { error })}</div>}
+    </div>
+  );
 
-        {surveys.length > 1 && (
-          <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "10px 14px 0", fontSize: "var(--font-size-sm)" }}>
-            <span style={{ color: "var(--color-text-faint)", flexShrink: 0 }}>{tr("Survey")}</span>
-            <select value={key || ""} onChange={(e) => { setSurvey(e.target.value); setHoverIdx(null); setZFrom(""); setZTo(""); }} aria-label={tr("Survey to analyse")} style={{ flex: "0 1 420px", minWidth: 0 }}>
-              {surveys.map((s) => <option key={s.key} value={s.key}>{s.key} ({s.count.toLocaleString()}{s.units ? `, ${s.units}` : ""})</option>)}
-            </select>
-            <span style={{ color: "var(--color-text-faint)" }}>{tr("Surveys are never mixed: each has its own units and spacing.")}</span>
-          </div>
-        )}
-        {valid.length < 3 ? (
-          <div style={{ padding: 20, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Need at least 3 points with valid x, y and value: currently {valid}.", { valid: valid.length })}</div>
-        ) : !shown ? (
-          <div style={{ padding: 20, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 10, maxWidth: 640 }}>
-            {!shapeReady && <div>{tr("Reading the survey ({n} points)…", { n: valid.length.toLocaleString() })}</div>}
-            {shapeReady && shape?.is3D && <div style={{ color: "var(--color-warn-text)" }}>{tr("A 3D point cloud ({lo} to {hi} m elevation): a plan tessellation treats every point as lying on one surface. Give an elevation range for one level, or run the whole cloud.", { lo: Math.round(shape.zMin).toLocaleString(), hi: Math.round(shape.zMax).toLocaleString() })}</div>}
-            {shapeReady && shape?.is3D && (
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}>
-                <label style={{ display: "flex", gap: 5, alignItems: "center" }}>{tr("Elevation from (m)")}<NumberInput allowEmpty value={zFrom === "" || zFrom == null ? null : zFrom} onChange={(n) => setZFrom(n == null ? "" : String(n))} disabled={running} style={inp} /></label>
-                <label style={{ display: "flex", gap: 5, alignItems: "center" }}>{tr("to (m)")}<NumberInput allowEmpty value={zTo === "" || zTo == null ? null : zTo} onChange={(n) => setZTo(n == null ? "" : String(n))} disabled={running} style={inp} /></label>
-                <span>{tr("{n} of {all} points in the range", { n: sliced.length.toLocaleString(), all: valid.length.toLocaleString() })}</span>
-              </div>
-            )}
-            {shapeReady && askFirst && !running && <div>{tr("{n} points to tessellate: it runs in the background and can take a while on a large survey.", { n: sliced.length.toLocaleString() })}</div>}
-            {shapeReady && !running && (askFirst || error || held) && (
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" onClick={run} disabled={sliced.length < 3} className="gs-btn gs-btn--block" style={{ width: "auto", padding: "6px 16px" }}>{tr("Run")}</button>
-              </div>
-            )}
-            {running && (
-              <div role="status" style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <progress value={progress.phase === "cells" ? progress.done : undefined} max={progress.total || 1} style={{ width: 220 }} />
-                <span>{phaseText(progress)}</span>
-                <button type="button" onClick={cancel} className="gs-btn gs-btn--block" style={{ width: "auto", padding: "4px 12px" }}>{tr("Cancel")}</button>
-              </div>
-            )}
-            {error && <div style={{ color: "var(--color-danger-fg)" }}>{tr("The tessellation failed: {error}", { error })}</div>}
-          </div>
-        ) : (
-          <div style={{ display: "flex", gap: 14, padding: 14, overflow: "auto" }}>
-            <div>
-              <div style={{ position: "relative", width: SVG_W, height: SVG_H }}>
-                <canvas ref={canvasRef} width={Math.round(SVG_W * Math.min(2, window.devicePixelRatio || 1))} height={Math.round(SVG_H * Math.min(2, window.devicePixelRatio || 1))} onMouseMove={onMove} onMouseLeave={() => setHoverIdx(null)}
-                  aria-label={tr("Voronoi cells coloured by value")} style={{ width: SVG_W, height: SVG_H, background: "var(--color-bg)", borderRadius: 6, border: "1px solid var(--color-border)", display: "block" }} />
-                {hp && (() => { const [x, y] = tf.toPx(hp.x, hp.y); return <svg width={SVG_W} height={SVG_H} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}><circle cx={x} cy={y} r={3.5} fill="#ffffff" stroke="#1a2028" strokeWidth={1} /></svg>; })()}
-              </div>
-              {hp && (
-                <div style={{ marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-caption)" }}>
-                  {tr("{v}value {value}, cell area {area} units², decluster weight {v2}%", { v: hp.label ? `${hp.label} — ` : "", value: fmt(hp.value) /* #1588 */ || hp.value.toLocaleString(), area: shown.areas[hoverIdx].toFixed(1), v2: (() => { const w = (shown.areas[hoverIdx] / stats.totalArea) * 100; return w >= 0.01 ? w.toFixed(2) : w.toPrecision(2); })() /* #3310 — this cell's own weight; 0.0012 %, not 0.00 %, among 270,000 */ })}</div>
-              )}
+  const help = <DialogHelpCard page="point-survey" lines={[tr("Each point's Voronoi cell area is its declustering weight (polygonal method): clustered points get low weight, isolated ones high, correcting a naive mean's bias toward over-sampled areas."), tr("Surveys are never mixed: each has its own units and spacing.")]} />;
+  const body = () => (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", minWidth: 0 }}>
+      <div style={{ display: "flex", gap: "8px 12px", flexWrap: "wrap", alignItems: "flex-end" }}>
+        {surveys.length > 0 && <Field label={tr("Survey")}>
+          <select value={key || ""} onChange={(e) => { setSurvey(e.target.value); setHoverIdx(null); setZFrom(""); setZTo(""); }} aria-label={tr("Survey to analyse")} style={{ ...inp, width: 340, maxWidth: "100%" }}>
+            {surveys.map((s) => <option key={s.key} value={s.key}>{s.key} ({s.count.toLocaleString()}{s.units ? `, ${s.units}` : ""})</option>)}
+          </select></Field>}
+        {shape?.is3D && <Field label={tr("Elevation from (m)")}><NumberInput allowEmpty value={zFrom === "" || zFrom == null ? null : zFrom} placeholder={levels.lo} onChange={(n) => setZFrom(n == null ? "" : String(n))} disabled={running} style={inp} /></Field>}
+        {shape?.is3D && <Field label={tr("to (m)")}><NumberInput allowEmpty value={zTo === "" || zTo == null ? null : zTo} placeholder={levels.hi} onChange={(n) => setZTo(n == null ? "" : String(n))} disabled={running} style={inp} /></Field>}
+      </div>
+      {shape?.is3D && <div role="note" style={amber}>{shown ? tr("A 3D point cloud ({lo} to {hi} m elevation): cells and means use its plan projection, as if on one surface. Points at the same plan position are averaged.", levels) : tr("A 3D point cloud ({lo} to {hi} m elevation): a plan tessellation treats every point as lying on one surface. Give an elevation range for one level, or run the whole cloud.", levels)}</div>}{/* #1783 */}
+      {(shown || shape?.is3D) && (
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+          {shape?.is3D && <span className="ge-stat" style={chip}>{tr("{n} of {all} points in the range", { n: sliced.length.toLocaleString(), all: valid.length.toLocaleString() })}</span>}{/* #3310 */}
+          {shown && <span className="ge-stat" style={chip}>{tr("Points")} <b>{fmtNum(stats.n) /* #3817 (#3815 (2)) — with its separators */}</b></span>}
+          {shown && stats.shared > 0 && <span className="ge-stat" style={chip} title={tr("Averaged (same plan position)")}>{tr("Averaged at one place")} <b>{fmtNum(stats.shared)}</b></span>}{/* #1783 — said, not silent; averaged: #5550 */}
+          {shown && <span className="ge-stat" style={chip} title={tr("Total tessellated area")}>{tr("Area")} <b>{areaText(stats.totalArea)}</b></span>}
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
+        <div>
+          {!shown ? <div data-map-place="" style={{ width: SVG_W, height: SVG_H, maxWidth: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)" }}>{waiting}</div> : (
+            <div style={{ position: "relative", width: SVG_W, height: SVG_H }}>
+              <canvas ref={canvasRef} width={Math.round(SVG_W * Math.min(2, window.devicePixelRatio || 1))} height={Math.round(SVG_H * Math.min(2, window.devicePixelRatio || 1))} onMouseMove={onMove} onMouseLeave={() => setHoverIdx(null)}
+                aria-label={tr("Voronoi cells coloured by value")} style={{ width: SVG_W, height: SVG_H, background: "var(--color-bg)", borderRadius: 6, border: "1px solid var(--color-border)", display: "block" }} />
+              {hp && (() => { const [x, y] = tf.toPx(hp.x, hp.y); return <svg width={SVG_W} height={SVG_H} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}><circle cx={x} cy={y} r={3.5} fill="#ffffff" stroke="#1a2028" strokeWidth={1} /></svg>; })()}
             </div>
-
-            <div style={{ width: 220, flexShrink: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.6, display: "flex", gap: 6 }}>
-                <Info size={14} style={{ flexShrink: 0, marginTop: 1 }} />
-                <span>{tr("Each point's Voronoi cell area is its declustering weight (polygonal method): clustered points get low weight, isolated ones high, correcting a naive mean's bias toward over-sampled areas.")}</span>
-              </div>
-
-              {shape?.is3D && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("A 3D point cloud ({lo} to {hi} m elevation): cells and means use its plan projection, as if on one surface. Points at the same plan position are averaged.", { lo: Math.round(shape.zMin).toLocaleString(), hi: Math.round(shape.zMax).toLocaleString() })}</div>}{/* #1783 */}
-              {shown.of !== valid && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Elevation {lo} to {hi} m only.", { lo: lo === -Infinity ? "…" : lo.toLocaleString(), hi: hi === Infinity ? "…" : hi.toLocaleString() })}</div>}{/* #3310 */}
-              <StatRow label={tr("Points")} value={fmtNum(stats.n) /* #3817 (#3815 (2)) — with its separators */} />
-              {stats.shared > 0 && <StatRow label={tr("Averaged (same plan position)")} value={fmtNum(stats.shared)} />}{/* #1783 — said, not silent; averaged: #5550 */}
-              <StatRow label={tr("Naive mean")} value={fmt(stats.naiveMean)} />
-              <StatRow label={tr("Declustered mean")} value={fmt(stats.declusteredMean)} highlight />
-              {stats.declusteredStd !== null && <StatRow label={tr("Declustered std dev")} value={fmt(stats.declusteredStd)} />}
-              <StatRow label={tr("Total tessellated area")} value={stats.totalArea.toLocaleString(undefined, { maximumFractionDigits: 0 }) + (isMetricProjectedEpsg(project?.epsg) ? " m²" : "") /* #2247 — the unit */} />
-
-              <button onClick={exportCSV} className="gs-btn gs-btn--block">
-                <Download size={14} />{" "}{tr("Export cells (CSV)")}</button>
-              {shape?.is3D && <button type="button" onClick={() => setResult(null)} className="gs-btn gs-btn--block">{tr("Change the elevation range")}</button>}
-            </div>
+          )}
+          <div data-cell-line="" style={{ ...line, marginTop: 6, minHeight: "1.45em" }}>{hp && [hp.label ? tr("Point {name}", { name: hp.label }) : null, ltr(fmt(hp.value) /* #1588 */ || hp.value.toLocaleString()), tr("cell {area}", { area: areaText(shown.areas[hoverIdx]) }), tr("weight {w} %", { w: weightText(hoverIdx) })].filter(Boolean).join(" · ")}</div>
+        </div>
+        {shown && (
+          <div style={{ flex: `0 1 ${SIDE}px`, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div><Figures tiles={[[tr("Naive mean"), num(stats.naiveMean), units], [tr("Declustered mean"), num(stats.declusteredMean), units, "main"], stats.declusteredStd !== null && [tr("Declustered std dev"), num(stats.declusteredStd), units], stats.declusteredMean != null && stats.naiveMean != null && [tr("Difference"), num(stats.declusteredMean - stats.naiveMean), units, null, tr("Declustered mean less naive mean")]]} /></div>
+            {shown.stretch && <div data-colour-bar="" style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={tr("The colours run from the 2 % to the 98 % value; what lies past an end takes its colour.")}>{units || tr("Value")}
+              <div dir="ltr" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}><span>≤ {fmt3(shown.stretch.min)}</span><span style={{ flex: 1, height: 12, borderRadius: 3, opacity: 0.85 /* the map's own (drawDecluster) */, background: `linear-gradient(90deg, ${rampColor(0)}, ${rampColor(0.5)}, ${rampColor(1)})` }} /><span>≥ {fmt3(shown.stretch.max)}</span></div>
+            </div>}
           </div>
         )}
       </div>
     </div>
   );
+  const steps = [{ key: "map", label: tr("Spatial analysis"), primary: { label: <><Download size={14} /> {tr("Export cells (CSV)")}</>, onClick: exportCSV, disabled: !shown }, render: body }];
+  return <StepDialog title={tr("Spatial analysis")} width={`min(${SVG_W + SIDE + 74}px, 96vw)`} onClose={onClose} steps={steps} at={0} onAt={() => {}} help={help} cancelLabel={tr("Close")} inlineHint />;
 }
 
-function StatRow({ label, value, highlight }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 8px", background: highlight ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", border: `1px solid ${highlight ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 5, fontSize: "var(--font-size-base)" }}>
-      <span style={{ color: "var(--color-text-secondary)" }}>{label}</span>
-      <span style={{ color: highlight ? "var(--color-accent-dark)" : "var(--color-text)", fontWeight: highlight ? 600 : 400 }}>{value ?? "—"}</span>
-    </div>
-  );
-}
-
-const panel = { width: "min(880px, 94vw)", maxHeight: "88vh", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden" };
-const header = { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderBottom: "1px solid var(--color-border)" };
+const fmt3 = (v) => fmtNum(Number(v.toPrecision(3)), { maximumFractionDigits: 10 }); // the bar's ends

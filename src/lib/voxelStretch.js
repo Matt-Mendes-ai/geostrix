@@ -14,7 +14,8 @@ export function sortedShownValues(model) {
   if (!Array.isArray(cells) || !cells.length) return null;
   const hit = cache.get(cells);
   if (hit) return hit;
-  const v = Float64Array.from(cells, (c) => c.value);
+  const seen = cells.some((c) => c.unmeasured) ? cells.filter((c) => !c.unmeasured) : cells; // TASKS.csv #5863 — the colours are the measured ground's
+  const v = Float64Array.from(seen.length ? seen : cells, (c) => c.value);
   const air = maskAirCells(Float64Array.from(v)).value;
   const kept = v.filter((x) => Number.isFinite(x) && x !== air).sort();
   cache.set(cells, kept);

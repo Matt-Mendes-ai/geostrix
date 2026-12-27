@@ -12,6 +12,7 @@ import { excludeQAQC } from "../lib/qaqc.js";
 import { sampledByHole, sampledMetres } from "../lib/insideSampling.js"; // TASKS.csv #2626
 import { pointFromInputs } from "../lib/pointInput.js"; // TASKS.csv #1743
 import { buildVoxelLookup, sampleModelOnHoles, holesInBlockModel } from "../lib/voxelSample.js"; // TASKS.csv #2727
+import { measuredModel } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
@@ -80,7 +81,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
   const bmCutoff = bmCut !== "" && Number.isFinite(Number(bmCut)) ? Number(bmCut) : null;
   const bmLookup = useMemo(() => (bm ? buildVoxelLookup(bm.cells) : null), [bm]);
   const showing = at === 1; // the sweeps run on the Result step only
-  const bmHoles = useMemo(() => (bm && showing && tab === "holes" ? sampleModelOnHoles({ model: bm, collars, survey, desurveyMethod }).rows : null), [bm, showing, tab, collars, survey, desurveyMethod]);
+  const bmHoles = useMemo(() => (bm && showing && tab === "holes" ? sampleModelOnHoles({ model: measuredModel(bm), collars, survey, desurveyMethod }).rows : null), [bm, showing, tab, collars, survey, desurveyMethod]);
   const bmRows = useMemo(() => (bmHoles ? holesInBlockModel(bmHoles, bmCutoff) : []), [bmHoles, bmCutoff]);
   const bmPoint = useMemo(() => { if (!bmLookup || tab !== "point") return undefined; const p = pointFromInputs(ptX, ptY, ptZ); return p ? bmLookup.find(p.x, p.y, p.z) : undefined; }, [bmLookup, tab, ptX, ptY, ptZ]);
   const shellEl = useMemo(() => { const el = generatedSurfaces.find((g) => g.id === surface?.id)?.params?.element; return el && assayElements.some((e) => e.symbol === el) ? el : null; }, [generatedSurfaces, surface, assayElements]);
@@ -275,7 +276,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
             <div style={note}>{tr("Nearest point on surface: {x}, {y}, {z}", { x: pointResult.worldNearest.x.toFixed(1), y: pointResult.worldNearest.y.toFixed(1), z: pointResult.worldNearest.z.toFixed(1) })}</div>
           </>
         )}
-        {bm && <div style={{ fontSize: "var(--font-size-base)", lineHeight: 1.7 }}>{bmPoint === undefined ? null : !bmPoint ? tr("The point is outside every block of \"{name}\".", { name: bm.name }) : <>{tr("Block value at the point: {v} {unit}", { v: +Number(bmPoint.value).toPrecision(5), unit: bmUnit })}{bmCutoff != null ? " · " + (Number(bmPoint.value) >= bmCutoff ? tr("at or above the cut-off") : tr("below the cut-off")) : ""}{bmPoint.support ? " · " + tr("support: {s}", { s: bmPoint.support }) : ""}</>}</div>}
+        {bm && <div style={{ fontSize: "var(--font-size-base)", lineHeight: 1.7 }}>{bmPoint === undefined ? null : !bmPoint ? tr("The point is outside every block of \"{name}\".", { name: bm.name }) : <>{tr("Block value at the point: {v} {unit}", { v: +Number(bmPoint.value).toPrecision(5), unit: bmUnit })}{bmCutoff != null ? " · " + (Number(bmPoint.value) >= bmCutoff ? tr("at or above the cut-off") : tr("below the cut-off")) : ""}{bmPoint.support ? " · " + tr("support: {s}", { s: bmPoint.support }) : ""}{bmPoint.unmeasured ? " · " + tr("Not measured") : ""}</>}</div>}
       </div>
     </div>
   );

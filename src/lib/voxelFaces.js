@@ -169,7 +169,7 @@ export function buildExposedFaces(cells, grid, origin, colorRGB, { maxGrid = 64e
     for (let fi = 0; fi < 6; fi++) {
       if (!((m >> fi) & 1)) continue;
       const f = FACES[fi];
-      if (r < 0) { const L = linear(colorRGB(cv)); r = L[0]; g = L[1]; b = L[2]; }
+      if (r < 0) { const L = linear(colorRGB(cv, cells[t])); r = L[0]; g = L[1]; b = L[2]; }
       for (let vv = 0; vv < 4; vv++) {
         const p = f.quad[vv], o = (q4 * 4 + vv) * 3;
         positions[o] = B[0][p[0]]; positions[o + 1] = B[1][p[1]]; positions[o + 2] = B[2][p[2]];

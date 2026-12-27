@@ -35,7 +35,7 @@ function worldBox(cells) {
 // cells: the model's shown cells (world x, y, z, dx, dy, dz, value); lookup: buildVoxelLookup(cells) (find(x, y, z) -> cell, minCell);
 // slab: { n (scene unit normal), nc (n . the slab's middle), t (thickness) }; origin: the scene origin in world coordinates; rgb(value) -> [r, g, b] 0-255
 // -> null (nothing in the slab) | { width, height, rgba, centre (scene, at the slab's middle), e1, e2, sizeA, sizeB, reduce: "middle" | "mean", filled }
-export function sliceImage({ cells, lookup, slab, origin, rgb, discrete = false, maxTex = 384 }) {
+export function sliceImage({ cells, lookup, slab, origin, rgb, discrete = false, greyed = false, maxTex = 384 }) {
   if (!cells?.length || !lookup || !slab || !(slab.t > 0)) return null;
   const { n, nc, t } = slab, { e1, e2 } = planeAxes(n), o = origin || { x: 0, y: 0, z: 0 };
   // the model's extent in scene coordinates along the plane's axes (and along n, to skip a slab that misses it): its world box's eight corners
@@ -58,17 +58,19 @@ export function sliceImage({ cells, lookup, slab, origin, rgb, discrete = false,
     const b = b0 + (j + 0.5) * step;
     for (let i = 0; i < width; i++) {
       const a = a0 + (i + 0.5) * step;
-      let sum = 0, k = 0, hit = null;
+      let sum = 0, k = 0, hit = null, one = null, grey = null; // grey: a block drawn grey (#5863), said only where the slab holds no measured one
       for (const u of us) {
         const sx = e1.x * a + e2.x * b + n.x * u, sy = e1.y * a + e2.y * b + n.y * u, sz = e1.z * a + e2.z * b + n.z * u;
         const c = lookup.find(sx + o.x, o.y - sz, sy + o.z); // scene -> world
         if (!c || !Number.isFinite(c.value)) continue;
-        if (!mean) { hit = c.value; break; }
+        if (!mean) { hit = c.value; one = c; break; }
+        if (greyed && c.unmeasured) { grey ??= c; continue; }
         sum += c.value; k++;
       }
-      const v = mean ? (k ? sum / k : null) : hit;
+      if (!k && grey) one = grey;
+      const v = mean ? (k ? sum / k : grey ? grey.value : null) : hit;
       if (v == null) continue;
-      const [r, g, bl] = rgb(v), q = (j * width + i) * 4;
+      const [r, g, bl] = rgb(v, one), q = (j * width + i) * 4;
       rgba[q] = r; rgba[q + 1] = g; rgba[q + 2] = bl; rgba[q + 3] = 255;
       filled++;
     }

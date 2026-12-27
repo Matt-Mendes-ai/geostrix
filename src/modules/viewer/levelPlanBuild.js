@@ -8,6 +8,7 @@
 // - it loads with the window (LevelPlanWindow's chunk), not at startup (#3159).
 // ctx: what the build reads from the 3D view, as ViewerModule's planCtx() gives it (data and its resolvers: colours, labels, filters).
 // What the RL does not change (each hole's trace, the layers' primitives) is kept in ctx.cache (#2982) until the view's inputs change.
+import { isGreyed } from "../../lib/layers.js"; // TASKS.csv #5863
 import { slabRuns, piercePoints, tracePolylines, pointAtMd, voxelPlanRects, meshPlanCut, planAssayLayers, groupByHole, atDepth } from "../../lib/levelPlan.js";
 import { t as tr } from "../../lib/i18n.js";
 
@@ -117,8 +118,8 @@ export function* planBuild(ctx, rl, half, { holesOnly = false } = {}) {
   const voxelSlices = [];
   (ctx.voxelModels || []).forEach((model) => {
     if (!model.cells?.length || model.visible === false) return;
-    const rects = voxelPlanRects(model.cells.filter((c) => ctx.voxelCellShown(model, c)), rl).map((r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, color: ctx.colorForVoxelValue(model, r.value) }));
-    if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects });
+    const cut = voxelPlanRects(model.cells.filter((c) => ctx.voxelCellShown(model, c)), rl), rects = cut.map((r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, color: ctx.colorForVoxelValue(model, r.value, r.cell), ...(isGreyed(model, r.cell) ? { grey: true } : {}) }));
+    if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects, ...(model.unmeasured === "colour" && cut.some((r) => r.cell?.unmeasured) ? { ground: true } : {}) }); // ground: #5863
   });
   yield 0.95;
   const surfaceCuts = [];

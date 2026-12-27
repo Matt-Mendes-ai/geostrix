@@ -218,8 +218,8 @@ export async function autosaveWrite(content) {
 // Fixed by pushing dirty state to the main process instead, which owns a real dialog.showMessageBoxSync
 // confirm on the window's close event (see electron/main.js) — no-op in the browser fallback, where
 // the plain beforeunload prompt (still wired up in App.jsx for that path) works correctly on its own.
-export function setDirtyState(dirty, names = []) {
-  if (d) d.setDirtyState(dirty, names);
+export function setDirtyState(dirty, names = [], unfinished = "") { // unfinished: what the close question says of a half-drawn outline (#5875)
+  if (d) d.setDirtyState(dirty, names, unfinished);
 }
 
 // TASKS.csv #5429 — the answer to Save on the close question: is everything on disk?
@@ -693,7 +693,7 @@ export async function sidecarJson(path, { method = "GET", body, timeoutMs = 3000
     // TASKS.csv #563 — say WHY: every failure used to read "isn't reachable", so a slow /result on a weak machine
     // or a user cancel looked like a missing engine. reason: identity | aborted | timeout | unreachable.
     if (err?.code === "SIDECAR_IDENTITY") return { ok: false, status: 0, reason: "identity", error: err.message }; // #353
-    if (signal?.aborted) return { ok: false, status: 0, reason: "aborted", error: "Cancelled." };
+    if (signal?.aborted) return { ok: false, status: 0, reason: "aborted", error: tr("Cancelled.") };
     if (err?.name === "TimeoutError" || err?.name === "AbortError") return { ok: false, status: 0, reason: "timeout", error: `GeoStrix's Python engine didn't answer within ${Math.round(timeoutMs / 1000)} s — it may still be busy (a first run, or a slower machine, takes longer). Try again in a moment.` };
     return { ok: false, status: 0, reason: "unreachable", error: SIDECAR_UNREACHABLE + DEV_PIP_HINT() };
   }

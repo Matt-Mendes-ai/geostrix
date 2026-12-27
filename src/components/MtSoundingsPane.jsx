@@ -8,6 +8,7 @@ import { parseEdi, ediStations, bostickPoints, mtSurveyName, mergeStations, uniq
 import { reprojectXY, crsName } from "../lib/reproject.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #3931 — projectLoading / whenProjectLoaded
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
+import { gridPlacer, untiedPlace } from "../lib/gridImport.js"; // TASKS.csv #5304 — a local mine grid: through its tie
 import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { smallSel } from "../lib/sidebarStyles.js";
@@ -160,7 +161,8 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
       if (!crs) return; // #5436 taken down
       const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
-      const toXY = (lon, lat) => reprojectXY(lon, lat, 4326, target);
+      const onto = first ? await gridPlacer(project, 4326) : null; // #5304
+      const toXY = (lon, lat) => (onto ? onto.place?.(lon, lat) ?? null : reprojectXY(lon, lat, 4326, target));
       const name = mtSurveyName(parsed);
       const read = uniqueStationIds(ediStations(parsed, toXY)); // #4961
       const merged = mergeStations(geophysSurveys?.[name]?.mt?.stations, read.stations);
@@ -181,9 +183,9 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
         merged.length > parsed.length ? tr("The survey \"{name}\" now holds {n} stations.", { name, n: merged.length }) : "",
         read.numbered.length ? tr("Repeated names numbered: {v}.", { v: read.numbered.slice(0, 4).join(", ") }) : "",
         rows.length ? tr("{pts} Niblett–Bostick point(s) under {st} station(s) are the point survey \"{name}\" in 3D, coloured by log₁₀ of the resistivity: approximate 1D depths, not an inversion.", { pts: rows.length.toLocaleString(), st: merged.length - noPlace, name }) : "",
-        noPlace ? tr("{n} station(s) have no latitude / longitude or no elevation: their curves are here, with no points in 3D.", { n: noPlace }) : "",
+        onto && !onto.place ? untiedPlace() : noPlace ? tr("{n} station(s) have no latitude / longitude or no elevation: their curves are here, with no points in 3D.", { n: noPlace }) : "",
         outside ? tr("{n} reading(s) were left out of the depth transform: their phase is outside 0 to 90°.", { n: outside }) : "",
-        first ? tr("Positions are the files' latitude and longitude, taken as WGS 84, in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "",
+        onto ? (onto.place ? onto.note(parsed.filter((e) => Number.isFinite(e.lat) && Number.isFinite(e.lon)).length).trim() : "") : first ? tr("Positions are the files' latitude and longitude, taken as WGS 84, in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "",
         parsed.some((e) => e.xy) ? tr("CSAMT positions are the .stn's (or each station's $Rx.Center) as X / Y in {crs}: the files name no coordinate system.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "", // #4076
         ...parsed.flatMap((e) => e.warnings.map((wn) => `${e.id}: ${wn}`)).slice(0, 3),
         othersNote, // #2078

@@ -57,11 +57,44 @@ export function voxelCellShown(model, c) {
   const lo = Number.isFinite(model.threshold) ? model.threshold : -Infinity, hi = Number.isFinite(model.rangeMax) ? model.rangeMax : Infinity;
   return c.value >= lo && c.value <= hi && voxelCellSupported(model, c);
 }
+// TASKS.csv #5863 — a 3D DC / IP model keeps the whole block, each cell the readings do not reach marked `unmeasured` (dcip3d.js), and the card says how those
+// are shown (model.unmeasured): "grey", "hide" or "colour". Hidden ones are not there for anything, as in the Observed model before.
 export function voxelCellSupported(model, c) {
+  if (c.unmeasured && model.unmeasured === "hide") return false;
   if (!(model.supportCutoff > 0 && c.support != null)) return true;
   const s = model.method === "dc" || model.method === "ip" ? cellSupportEnvelope(model.cells).get(c) ?? c.support : c.support;
   return !(s < model.supportCutoff);
 }
+// #5863 — a cell a figure may count: a grey one is seen on screen but is not measured
+export const voxelCellCounted = (model, c) => !(c.unmeasured && model.unmeasured === "grey") && voxelCellSupported(model, c);
+// TASKS.csv #5882 — [lowest, highest] block a 3D DC / IP model's figures count, for its legend: its min and max are the 2nd and 98th percentiles its
+// colours are stretched over, and classes above the 98th were drawn in colours the legend left out. null: any other model, or no such block
+const countedEnds = new WeakMap(); // per cells array, then how the model is shown
+export function countedRange(model) {
+  if (!/^(dc|ip)-3d$/.test(model?.method || "") || !model.cells?.length) return null;
+  const key = `${model.unmeasured || ""}|${model.supportCutoff || 0}`, kept = countedEnds.get(model.cells) || {};
+  if (!(key in kept)) {
+    let lo = Infinity, hi = -Infinity;
+    for (const c of model.cells) if (Number.isFinite(c.value) && (c.value < lo || c.value > hi) && voxelCellCounted(model, c)) { lo = Math.min(lo, c.value); hi = Math.max(hi, c.value); }
+    kept[key] = hi >= lo ? [lo, hi] : null;
+    countedEnds.set(model.cells, kept);
+  }
+  return kept[key];
+}
+// the model a figure reads: its measured cells, or every one "In colour"; and the model a file holds: every cell but the hidden ones
+const without = (m) => ({ ...m, cells: m.cells.filter((c) => !c.unmeasured) });
+export const measuredModel = (m) => (m?.unmeasured === "grey" || m?.unmeasured === "hide" ? without(m) : m);
+const FILE_HOLDS = { hide: (n, of) => `${n} measured of ${of}; the unmeasured ones are left out`, grey: (n, of) => `all ${of}, ${n} of them measured` };
+export function writtenModel(m) {
+  if (!m?.unmeasured) return m;
+  const n = without(m).cells.length, w = m.unmeasured === "hide" ? without(m) : m;
+  return { ...w, params: { ...m.params, blocksInFile: (FILE_HOLDS[m.unmeasured] || FILE_HOLDS.grey)(n, m.cells.length) } };
+}
+// what a figure made from the model counts, for its record (params.blocksCounted) and, in brackets, its name: "" for a model with no such ground.
+// Project data and files: English. On screen: lib/unmeasuredText.js groundCounted
+export const MEASURED_ONLY = "measured blocks only";
+export const blocksCounted = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? "all blocks, unmeasured ground included" : MEASURED_ONLY);
+export const countedTag = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? " (unmeasured included)" : " (measured blocks)");
 
 export function sampleTerrainElevation(terrain, x, y) {
   const [xmin, ymin, xmax, ymax] = terrain.bbox;

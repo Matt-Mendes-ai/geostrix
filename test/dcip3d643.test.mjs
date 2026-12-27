@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lineIn3d, suggest3d, build3dRequest } from "../src/lib/dcip3d.js";
-import { block3d, blockCells } from "../src/lib/dcip3dBlock.js";
+import { block3d, blockCells, investigationDepth } from "../src/lib/dcip3dBlock.js";
 
 // a pole-dipole line due east from (1000, 5000): electrodes every 25 m, stations with elevations falling 1 m per 25 m
 const line = (name, y, extra = {}) => ({
@@ -67,7 +67,7 @@ test("#643 result cells: nothing outside the survey's area, nothing for a field 
 test("#926 the 3D cutoff is a depth-of-investigation envelope per column", () => {
   // one column: support wobbles (0.03, 0.01, 0.04) then fades (0.005)
   const col = (support) => ({ dx: 25, dz: 12.5, columns: [{ i: 0, j: 0, x: 12.5, y: 12.5, ground: 0, cells: support.map((s, k) => ({ z: -6.25 - 12.5 * k, support: s, values: { r: k + 1 } })) }] });
-  const block = col([0.03, 0.01, 0.04, 0.005]), kept = (cut) => blockCells(block, "r", cut).map((c) => c.value);
+  const block = col([0.03, 0.01, 0.04, 0.005]), kept = (cut) => blockCells(block, "r", investigationDepth(block, cut, "r")).filter((c) => !c.unmeasured).map((c) => c.value);
   // at 0.02: the weak cell between two seen ones stays (no hole), the one under the deepest seen one goes
   assert.deepEqual(kept(0.02), [1, 2, 3]);
   assert.deepEqual(kept(0.035), [1, 2, 3]);

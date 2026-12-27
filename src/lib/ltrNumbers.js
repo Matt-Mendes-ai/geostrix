@@ -23,6 +23,20 @@ export function markRun(texts) {
   });
 }
 
+// TASKS.csv #5867 — app.css gives a name cut with "…", and an option, the direction of its first letter. A text that goes on in Arabic after a Latin word ("Pearson على …") is
+// an Arabic one, and an Arabic name in a <bdi> gives the box around it no letter: data-stays-rtl on the page keeps both right to left. The same places as in app.css.
+export const CUT_NAMES = '[style*="ellipsis"], .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .gs-mapcard-row > span:nth-child(2)';
+const CUT = "option, " + CUT_NAMES, LETTER = /\p{L}/u, ARABIC = /^[^\p{L}]*\p{Script=Arabic}/u, MIXED = /^[^\p{L}]*\p{Script=Latin}.*\p{Script=Arabic}/su;
+export const staysRtl = (text, inBdi = false) => MIXED.test(text) || (inBdi && ARABIC.test(text));
+function markStays(el) {
+  const cut = el?.closest(CUT);
+  if (!cut) return;
+  const w = document.createTreeWalker(cut, 4 /* text */);
+  let n = w.nextNode();
+  while (n && !LETTER.test(n.data)) n = w.nextNode(); // the first text with a letter decides
+  cut.toggleAttribute("data-stays-rtl", !!n && staysRtl(n.data, !!n.parentElement.closest("bdi")));
+}
+
 const NEVER = "svg, canvas, script, style, textarea, [contenteditable]", LIMIT = NEVER + ", [dir]";
 const reads = (el) => { const s = el?.closest(LIMIT); return !!el && !(el.tagName === "OPTION" && !el.hasAttribute("value")) /* its text is its value */ && (!s || (!s.matches(NEVER) && s.getAttribute("dir") !== "ltr")); }; // a figure and a dir="ltr" part read left to right already
 const wrote = new WeakMap(); // text node -> [what the app wrote, what the page shows]
@@ -41,11 +55,11 @@ function markIn(el) {
 function markUnder(root) {
   const seen = new Set();
   const add = (el) => { if (seen.has(el)) return; seen.add(el); if (reads(el)) markIn(el); };
-  if (root.nodeType === 3) { add(root.parentElement); return; }
+  if (root.nodeType === 3) { add(root.parentElement); markStays(root.parentElement); return; }
   if (root.nodeType !== 1) return;
   add(root);
   const w = document.createTreeWalker(root, 4 /* text */);
-  for (let n; (n = w.nextNode());) if (/\d/.test(n.data) || wrote.has(n)) add(n.parentElement);
+  for (let n; (n = w.nextNode());) { if (/\d/.test(n.data) || wrote.has(n)) add(n.parentElement); if (staysRtl(n.data, n.parentElement?.tagName === "BDI")) markStays(n.parentElement); }
 }
 
 // what is copied from the page is plain text again
@@ -73,7 +87,7 @@ export function watchNumbers(on) {
   watcher = new MutationObserver((records) => {
     const done = new Set();
     for (const r of records) {
-      if (!done.has(r.target)) { done.add(r.target); if (r.type === "characterData") markUnder(r.target); else if (reads(r.target)) markIn(r.target); }
+      if (!done.has(r.target)) { done.add(r.target); if (r.type === "characterData") markUnder(r.target); else { if (reads(r.target)) markIn(r.target); markStays(r.target); } }
       for (const n of r.addedNodes) if (n.nodeType === 1 && n.isConnected && !done.has(n)) { done.add(n); markUnder(n); }
     }
     watcher?.takeRecords(); // our own

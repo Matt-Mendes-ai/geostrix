@@ -25,23 +25,26 @@ test("#4089 TEM 1D inversion: system, offset, height, waveform, stations and the
   assert.equal((src.match(/gs-btn--primary/g) || []).length, 1);
 });
 
-test("#4089 DC / IP true 3D: lines, cell, depth, current positions and Estimate / Invert seen; uncertainties, cut-off and the block models behind Fine-tune…", () => {
+test("#4089 DC / IP true 3D: lines, cell, depth, current positions and Estimate / Invert seen; the cut-off, and the uncertainties the lines already share, behind Fine-tune…", () => {
   const src = read("src/components/Dcip3dPanel.jsx");
   const fold = fineTune(src, "dcip3d");
-  for (const k of ['tr("Uncertainty")', 'tr("IP uncertainty")', "errLines(", 'tr("Support cut-off")', "<VoxelChoice"]) assert.ok(fold.includes(k), k);
+  for (const k of ["!askErr && errors", "!askErr && ipErrors", "errOwn &&", "<SupportBox"]) assert.ok(fold.includes(k), k);
+  assert.ok(src.includes("{askErr && <>{errors}{ipErrors}</>}"), "#5779: an uncertainty with no answer yet is asked in the card");
   for (const k of ["mixedIp &&", "ipLeftOut &&"]) assert.ok(!fold.includes(k), `${k}: a caution stays seen`);
-  assert.ok(before(src, 'tr("Invert in 3D")', 'data-fine-tune="dcip3d"'));
-  assert.ok(/<MoreFold style=\{\{ \.\.\.small, marginBottom: 0 \}\}>\{tr\("Inverts every reading of the chosen lines/.test(src), "the intro behind More");
+  assert.match(src, /action=\{runAction\(\{ plan, estimate, run, running \}\)\}/);
+  const parts = read("src/components/Dcip3dParts.jsx");
+  for (const k of ['tr("Estimate")', 'tr("Estimate again")', 'tr("Invert in 3D")', "planReasons(plan)", "cancelInversionJob()"]) assert.ok(parts.includes(k), k);
+  assert.ok(read("src/components/DcipMoreTools.jsx").includes('tr("Inverts every reading of the chosen lines, cross lines included'), "the intro in the square's tooltip");
 });
 
-test("#4089 DC / IP 3D array: the read summary and the run seen; uncertainties, chargeability units, cut-off and the block models behind Fine-tune…", () => {
+test("#4089 DC / IP 3D array: the read summary and the run seen; uncertainties, chargeability units, cut-off behind Fine-tune…", () => {
   const src = read("src/components/Dcip3dArrayPanel.jsx");
   const fold = fineTune(src, "dcip3d-array");
-  for (const k of ['tr("Uncertainty")', "parsed.rhoErr &&", 'tr("Chargeability in")', 'tr("IP uncertainty")', 'tr("Support cut-off")', "<VoxelChoice"]) assert.ok(fold.includes(k), k);
+  for (const k of ["parsed.rhoErr &&", 'tr("Chargeability in")', "<SupportBox"]) assert.ok(fold.includes(k), k);
   assert.deepEqual(missingFrom(src, ['tr("Read a 3D array file…")', "Leave out the readings the contractor flagged as deleted", 'tr("Current positions")', 'tr("Cell size (m)")',
-    'tr("Depth (m)")', "{hasIp && <label", 'tr("Invert the chargeability too")', 'tr("Estimate")', 'tr("Invert in 3D")', 'tr("Compare with a loaded model")']), []);
+    'tr("Depth (m)")', "{hasIp && <label", 'tr("Invert the chargeability too")', "runAction({ plan, estimate, run, running })", 'tr("Compare with a loaded model")', 'tr("Resistivity ±")', 'tr("Chargeability ±")']), []);
   assert.ok(!fold.includes('tr("Invert the chargeability too")'), "whether to invert IP stays seen");
-  assert.ok(/<MoreFold style=\{\{ \.\.\.small, marginBottom: 0 \}\}>\{tr\("Inverts a 3D array whose readings/.test(src) && /<MoreFold style=\{\{ \.\.\.small, marginBottom: 0 \}\}>\{tr\("Load the contractor's model/.test(src));
+  assert.ok(/!parsed \? \(<>\n\s*<div className="cp-note">\{tr\("Inverts a 3D array whose readings/.test(src) && /<MoreFold style=\{\{ marginBottom: 0 \}\}>\{tr\("Load the contractor's model/.test(src));
 });
 
 test("#4089 the equivalent-sources and gravity-reduction boxes: the standing notes behind More, a run's note as its first sentence, the cautions seen", () => {

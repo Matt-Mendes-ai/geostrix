@@ -22,12 +22,12 @@ const another = (p) => [...p, { id: "other", name: "Another layer", rows: [] }];
 
 test("#5709 'On holes' run again for a model: the 3D view shows the new values, and its next change keeps them in the project", () => {
   const line = /setCustomLayers\((\(p\) => \(p\.some\(\(l\) => l\.id === id\).*)\);\r?\n/.exec(src("modules/GeophysicsModule.jsx"))[1];
-  const update = new Function("id", "model", "out", "scale", `return ${line};`);
+  const update = new Function("id", "model", "out", "scale", "onHoles", `return ${line};`);
   const rows = (v) => [{ hole_id: "DH-23-001", from: 0, to: 5, value: v, modelled: true }], model = { id: "m1", name: "Model A", property: "SI" }, a = app();
-  a.set(update("custom_1", model, rows(1), "linear"));
+  a.set(update("custom_1", model, rows(1), "linear", "On holes: Model A"));
   assert.equal(shown(a, "custom_1").rows[0].value, 1);
   const first = a.store;
-  a.set(update("custom_1", model, rows(9), "linear"));
+  a.set(update("custom_1", model, rows(9), "linear", "On holes: Model A"));
   assert.equal(shown(a, "custom_1").rows[0].value, 9, "the 3D view takes the new values");
   a.edit(another);
   assert.equal(kept(a, "custom_1").rows[0].value, 9, "the project keeps them after a change in the view");

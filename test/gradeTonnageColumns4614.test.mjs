@@ -65,19 +65,19 @@ test("#4614 every Grade-tonnage table: the header counts the cells of every row,
     assert.ok(t.rows.length > 0, `rows under ${t.headText}`);
     for (const n of t.rows) assert.equal(n, t.header, `a row of ${n} cells under the header ${t.headText}`);
   }
-  const [bench, main] = ts;
+  const [main, bench] = ts; // #5779: the main table first
   assert.ok(/Bench floor/.test(bench.headText) && /Cut-off/.test(main.headText));
   // every optional column is really on in the main table, so the count above covers them
   for (const col of ["Interpolated", "Beyond the samples", "Tonnes", "Composites / blocks", "From the log", "Mean Pb"]) assert.ok(main.headText.includes(col), `main table has ${col}`);
   assert.ok(bench.headText.includes("Interpolated") && bench.headText.includes("Mean Pb"), "the bench table has its support and member columns");
-  // the support columns sit before the tonnes, beside their headers (#4214's order)
+  // #5779: tonnes and grade first, in view at once (#4214 had the support before them, when the tonnes were behind a scroll bar)
   const order = main.headText.split("|").filter(Boolean);
-  assert.ok(order.indexOf("Interpolated") < order.indexOf("Tonnes") && order.indexOf("Beyond the samples") < order.indexOf("Tonnes"));
+  assert.equal(order[1], "Tonnes"); assert.ok(order.indexOf("Mean grade (%)") === 2 && order.indexOf("Blocks") < order.indexOf("Interpolated"));
 });
 
 test("#4614 the No density column (by-code and by-model densities) has its cell in the same table as its header", () => {
   const src = readFileSync(path.join(root, "src/components/GradeTonnageModal.jsx"), "utf8");
-  const [benchPart, mainPart] = src.split("{tonnesOn && own && <div data-density-used");
+  const [mainPart, benchPart] = src.split("{tonnesOn && own && (fromSg || !own.from.typed || own.from.over) && <div data-density-used");
   assert.equal((benchPart.match(/noDensBench && <th/g) || []).length, 1); assert.equal((benchPart.match(/noDensBench && <td/g) || []).length, 1);
   assert.equal((mainPart.match(/noDensCol && <th/g) || []).length, 1); assert.equal((mainPart.match(/noDensCol && <td/g) || []).length, 1);
 });
@@ -92,21 +92,23 @@ test("#5549 a block listed twice: once when the rows agree, and no tonnage when 
   assert.notEqual(differ.text, plain.text);
 });
 
+// #5779: a density typed for a model that has none of its own is in its box, so no line repeats it
 // TASKS.csv #5762 (Matt's decision, 2026-12-25) — the densities kept with the blocks count, unless one is typed here. By hand: 32 blocks of 1,000 m³, 3.0 kept 96,000 t, 2.5 typed 80,000 t
 test("#5762 kept densities weigh the blocks, a typed one wins, and the source is said", () => {
   const cells = (rho) => Array.from({ length: 32 }, (_, n) => ({ x: 5 + 10 * (n % 4), y: 5 + 10 * (Math.floor(n / 4) % 4), z: 5 + 10 * (n >> 4), dx: 10, dy: 10, dz: 10, value: 2, ...(rho(n) ? { density: rho(n) } : {}) }));
   const shown = (rho, more = {}) => {
     const html = renderToStaticMarkup(h(StoreProvider, null, h(M, { model: { id: "d1", name: "Made-up", cells: cells(rho), params: { element: "Zn", unit: "%" }, ...more }, epsg: 32609, onClose: () => {} })));
-    const box = html.match(/>Density \(t\/m³\).*?<input[^>]*>/)?.[0] || "";
-    return { tonnes: (html.match(/title="([\d,.]+) t?"[^>]*>[^<]*<\/td>/g) || []).join(" "), said: html.match(/data-density-used=""[^>]*>([^<]*)</)?.[1]?.replace(/&#x27;/g, "'"), html, value: box.match(/value="([^"]*)"/)?.[1], grey: box.match(/placeholder="([^"]*)"/)?.[1] };
+    const box = html.match(/<label[^>]*>Density \(t\/m³\).*?<input[^>]*>/)?.[0] || "";
+    return { tonnes: (html.match(/title="([\d,.]+) t?"[^>]*>[^<]*<\/td>/g) || []).join(" "), said: html.match(/data-density-used=""[^>]*>([^<]*)</)?.[1]?.replace(/&#x27;/g, "'"), html, value: box.match(/value="([^"]*)"/)?.[1], grey: box.match(/placeholder="([^"]*)"/)?.[1], tip: box.match(/^<label title="([^"]*)"/)?.[1] };
   };
   const has = (r, t) => assert.ok(tables(r.html).length && r.html.includes(t.toLocaleString("en")), `${t} t in the table`);
   const kept = shown(() => 3), typed = shown(() => 3, { tonnageDensity: 2.5 }), bare = shown(() => 0), one = shown(() => 0, { tonnageDensity: 2.5 }), gap = shown((n) => (n ? 3 : 0));
   has(kept, 96000); has(typed, 80000); has(one, 80000); has(gap, 93000);
   assert.deepEqual([kept.said, kept.value, kept.grey], ["Block densities 3, mean 3.", "", "3"]);
   assert.deepEqual([typed.said, typed.value], ["Your density, not the blocks'.", "2.5"]);
-  assert.deepEqual([one.said, one.value], ["Density: 2.5 t/m³, typed.", "2.5"]);
+  assert.deepEqual([one.said, one.value], [undefined, "2.5"]);
   assert.deepEqual([bare.said, bare.value, bare.grey], [undefined, "", "required for tonnes"]);
+  assert.equal(bare.tip, "Enter a density to get tonnes: no default is assumed."); for (const r of [kept, typed, one, gap]) assert.equal(r.tip, undefined, "only where there are no tonnes"); // #5779: the whole sentence, on the field
   assert.equal(gap.said, "Block densities 3, mean 3. 1 without one left out.");
   // a density that had only filled the gaps of the kept ones is not one typed; one typed since is
   const filled = { tonnageDensity: 2.7, params: { element: "Zn", unit: "%", densityKept: "by litho", densityDefault: 2.7 } };
