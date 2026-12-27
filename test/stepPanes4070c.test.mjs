@@ -9,7 +9,8 @@ import { runResult, stackResult, veinResult, alterationResult } from "../src/lib
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs";
 
 const panes = modellingPanesSource();
-const block = (id) => { const a = panes.indexOf(`{toolPane === "${id}" && (<>`); const b = panes.indexOf("{toolPane === ", a + 10); return panes.slice(a, b > a ? b : undefined); };
+const OWN = { groups: "LithoGroupsPane", alteration: "AlterationPane" }; // #5779: rewritten in one column, in a file of their own
+const block = (id) => { if (OWN[id]) return readFileSync(new URL(`../src/modules/viewer/panes/${OWN[id]}.jsx`, import.meta.url), "utf8"); const a = panes.indexOf(`{toolPane === "${id}" && (<>`); const b = panes.indexOf("{toolPane === ", a + 10); return panes.slice(a, b > a ? b : undefined); };
 const reachable = (b, list) => assert.deepEqual(list.filter((k) => !b.includes(k)), []);
 
 test("Result of the surface tools: the newest run (its surfaces share runId), the median typical miss, the worst, the contacts left out; the stack's own is looked up by its contacts", () => {
@@ -51,11 +52,10 @@ test("Vein / dyke (#5779: one column): the vein and its attitude, Build vein, th
     "The list holds the Veins log", "No Veins log or cross-cutting code yet." /* #4224 (7): reworded, shortened */]);
 });
 
-test("Alteration: one step (the layer and its intensity floor, the code), Build halo as the action, the numbers in Result; the cell and search in Fine-tune", () => {
+test("Alteration in one column (#5779): the layer, the code and its floor, the cell and search in view, Build halo as the action, the numbers under it", () => {
   const b = block("alteration");
   assert.match(b, /<StepPane id="alteration" label=\{tr\("Alteration modelling"\)\}/);
   assert.ok(b.includes('key: "code"'));
-  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="alteration">/); // #5287: with its changed count
   reachable(b, ["runAlterationModel(alterationTarget", "setAltSource(", "setAlterationTarget(", "setAlterationCellSize(", "setAlterationSearchRadius(", "altSourceCodes.map", "altGroups.map", "altVocabFields", "altNumericFields",
     'tr("Alteration layer")', 'tr("Intensity field")', 'tr("Only where")', "alterationResult(implicitSurfaces)", "unloggedZero"]);
 });
@@ -84,14 +84,14 @@ test("Grade estimation: one step, the estimation as the action; Grade x thicknes
 });
 
 test("Lithology groups in one column (#5779), New group as the action, the suggestions and the groups' list with everything they had", () => {
-  const b = readFileSync(new URL("../src/modules/viewer/panes/LithoGroupsPane.jsx", import.meta.url), "utf8");
+  const b = block("groups");
   assert.match(b, /<StepPane id="groups" label=\{tr\("Lithology groups"\)\}/);
   assert.ok(b.includes('key: "groups"'));
   reachable(b, ["askPrompt(", "addLithoGroup(", "remove={removeLithoGroup}", "update={updateLithoGroup}", "setExpandedLithoGroupId(", 'tr("Rename")', "remove(g.id)", "{ color: e.target.value }", "caseVariantGroups(", "subdivisionGroups(", "groupOverlaps(", "<LithoSuggestBox", "No groups yet."]);
 });
 
 test("a pane's StepPane action is a handler, not a function that returns one (found live on Harry: the halo's click did nothing)", () => {
-  for (const id of ["vein", "alteration", "implicit", "structural", "gradeEst"]) assert.doesNotMatch(block(id), /onClick: \(\) => \(\) =>/, id);
+  for (const id of ["vein", "alteration", "implicit", "structural", "gradeEst", "groups"]) assert.doesNotMatch(block(id), /onClick: \(\) => \(\) =>/, id);
   assert.match(block("alteration"), /onClick: \(\) => runAlterationModel\(alterationTarget/);
 });
 

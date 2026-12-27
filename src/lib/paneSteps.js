@@ -156,7 +156,7 @@ export function alterationResult(surfaces) {
   const v = (surfaces || []).filter((s) => /^(alteration halo|unit body)/.test(String(s?.params?.tool || "")));
   if (!v.length) return null;
   const p = v[v.length - 1].params;
-  return { key: p.generatedAt || null, target: p.target, samples: p.samplePoints ?? null, altered: p.alteredSamplePoints ?? null,
+  return { key: p.generatedAt || null, surface: v[v.length - 1], target: p.target, samples: p.samplePoints ?? null, altered: p.alteredSamplePoints ?? null,
     inside: p.samplesInside?.inside ?? null, insideOf: p.samplesInside?.of ?? null, // #4220 — the code's points the body holds (the row read altered / all)
     farShare: Number.isFinite(p.farFromLogs?.share) ? p.farFromLogs.share : null, beyondShare: Number.isFinite(p.beyondDrilling?.share) ? p.beyondDrilling.share : null,
     farM: p.farFromLogs?.beyondM ?? 50, // #5590: not recorded only with the reach limit on, where it is 50 m

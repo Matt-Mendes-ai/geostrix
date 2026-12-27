@@ -740,7 +740,7 @@ export default [
     picture: { diagram: "alterationHalo", alt: "Four holes with altered, unaltered and not-logged intervals: the halo closes half-way between altered and unaltered rock; round a hole with no unaltered rock logged it balloons." },
     cautions: ["Between distant holes the halo is the interpolator's shape."],
     instead: [{ text: "Assays", to: "Grade shell", page: "grade-shell" }],
-    keys: ["Code", "Count logged rock with no alteration row as unaltered"],
+    keys: ["Code", "Count blanks as unaltered"],
     strip: ["Alteration (All tools)", "Code: BIO", "Build halo"],
     summary: "Builds a closed halo round one alteration code from the logged intervals, each interval altered or not. It runs on this computer.",
     more: "Each logged interval becomes an altered / not altered sample down its hole, interpolated onto a grid; the halo is the half-way level. Intervals with nothing logged are neither inside nor outside, so log fresh rock too.",
@@ -750,20 +750,20 @@ export default [
     fields: [
       { name: "Layer", what: "The log the halo is read from: Alteration, Veins, Lithology, Weathering, a custom layer or a point log." },
       { name: "Code", gist: "one code logged across the holes", what: "Which alteration? A code of that layer; intervals with none logged are not offered.", choose: "One logged consistently across the holes." },
-      { name: "Count logged rock with no alteration row as unaltered", gist: "for logs of altered zones only", what: "Rock logged in Lithology between the alteration rows counts as unaltered, closing the halo there.", choose: "Tick it when the log records altered zones only." },
+      { name: "Count blanks as unaltered", gist: "for logs of altered zones only", what: "Rock logged in Lithology between the alteration rows counts as unaltered, closing the halo there.", choose: "Tick it when the log records altered zones only." },
       { name: "Build halo", what: "Builds the closed halo; the result shows Samples inside, Altered samples, Over 50 m from logs, Beyond the drilling, Reach limit, Envelope and Volume." },
       { name: "Limit reach", gist: "stops it near the logs", what: "On by default: the halo stops three quarters of a hole spacing from the nearest altered sample.", more: "On made-up bodies it brought the middle size close to the truth, where it was about a third too large; thin lenses can come out too small. Where the holes at the unit are farther apart than in most of the project, the body can come out at half its size or less. Build it with the limit off too and compare: with the limit off it can still be too small, or too large. Off: the search alone decides. Halos already built stay as they are." }, // TASKS.csv #5590, #5754
-      { name: "Only where … At least", what: "Only intervals whose field is at or above this value count as altered." },
+      { name: "Only where … ≥", what: "Only intervals whose field is at or above this value count as altered." },
       { name: "Altered from", what: "For a point log: a reading at or above it is altered, below it unaltered, a blank unknown.", more: "Each reading stands for the core half-way to its neighbours, at most half the hole's usual step." }, // TASKS.csv #4210
-      { name: "Cell size (m) / Search (m)", what: "Under Advanced: grid cell, and how far past the last altered sample the halo may close; 0 is automatic.", choose: "Leave 0; shorten Search if it joins holes that log no alteration between them." },
-      { name: "Export", what: "Open its row in Generated surfaces (▾), then Export mesh.", choose: "See Export: what goes where." },
+      { name: "Cell / Search", what: "The grid cell, and how far past the last altered sample the halo may close; empty is automatic.", choose: "Leave them empty; shorten Search if it joins holes that log no alteration between them." },
+      { name: "Style / Export / Model", what: "Under the result: the halo's look, its export, and its row in the Model tab. The line above the figures opens the choices again.", choose: "See Export: what goes where." },
     ],
     warnings: [
-      { says: "Volume: Withheld (over 50 m from logs).", means: "Half or more of what the search drew is far from any logged interval, with Limit reach on or off: its size is the search's.", do: "Shorten Search (Advanced), or model fewer, closer holes." }, // TASKS.csv #4205
+      { says: "Volume: Withheld (over 50 m from logs).", means: "Half or more of what the search drew is far from any logged interval, with Limit reach on or off: its size is the search's.", do: "Shorten Search, or model fewer, closer holes." }, // TASKS.csv #4205
       { says: "One hole gives no spacing: no reach limit, no volume.", means: "Only one hole is logged, so there is no hole spacing to limit the body by, and its size is the search's. Any volume GeoStrix withholds is left out of exported files too: the file gives the reason instead. A solid cut or combined from such a body has no volume either.", do: "Log more holes, or use the body for its position only." }, // TASKS.csv #5720
       { says: "Limit reach cut away 25% between holes that all hit the body: switch it off and compare.", means: "The limit follows the nearest hole. On lines far apart, or round a tight cluster of holes, it also cuts the ground between holes that all log the unit. Shown from about 5%; the volume beside it is without that ground.", do: "Build it again with Limit reach off and compare. If it is still in pieces, the search is too short for the lines: raise Search (m), knowing the logs say nothing between the holes." }, // TASKS.csv #5721
       { says: "No alteration intervals found for \"Sericite\" — nothing to model.", do: "Check the code and the intercept set in Model settings." },
-      { says: "No grid cell had an alteration sample within the search radius — increase the search radius.", do: "Raise Search, or leave it on 0." },
+      { says: "No grid cell had an alteration sample within the search radius — increase the search radius.", do: "Raise Search, or leave it empty." },
       { says: "The interpolated \"Sericite\" indicator never crosses 0.5 — no envelope to extract …", do: "Use a smaller cell or a larger search." },
       { says: "No \"Sericite\" intervals fall inside domain \"Domain 1\" — nothing to model.", do: "Choose None or another domain in Model settings." },
     ],

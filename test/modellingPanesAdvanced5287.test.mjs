@@ -22,7 +22,7 @@ test("#5287 the usual values are the defaults the app starts with", () => {
 test("#5287 Vein, Alteration and Implicit count their run-changing choices", () => {
   assert.match(pane("VeinPane"), /changed = changedOf\(\[\[tr\("Search"\), veinSearchRadius, 0\], \[tr\("Cell size"\), veinCellSize, 0\]\]\)/); // #5779: the dip is in view
   assert.match(pane("VeinPane"), /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="vein">/);
-  assert.match(pane("AlterationPane"), /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Cell size"\), alterationCellSize, 0\], \[tr\("Search"\), alterationSearchRadius, 0\]\]\)\} data-fine-tune="alteration">/);
+  assert.doesNotMatch(pane("AlterationPane"), /AdvancedFold|fineTune/); // #5779: its cell and search are in view, so nothing is folded away
   // the sensitivity inputs feed only their own button (Build with spread), so the drawn contacts are the one choice of the run
   assert.match(pane("ImplicitPane"), /changed = changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)/);
   assert.match(pane("ImplicitPane"), /fineTune=\{<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="implicit">/);
