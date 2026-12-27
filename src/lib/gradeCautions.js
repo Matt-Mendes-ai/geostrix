@@ -8,7 +8,7 @@ const pct = (share) => Math.round(share * 100);
 export function gradeCautions({ params = {}, unitL = "", shown = null, lowSupport = false, beyondKnown = false, topCut = null, floorKept = [], noMetalFor = [], pooled = null, modelUse = null, untyped = [], tr, fmtNum }) {
   const P = params || {}, out = [], ck = P.estimateCheck, mc = P.metalCarriers;
   if (lowSupport) out.push(tr("{p} % of the volume is not interpolated", { p: 100 - pct(shown.interpolatedShare) }));
-  if (P.closedAtSearch) out.push(tr("Partly closed at the search radius: the volume depends on it."));
+  if (P.closedAtSearch) out.push(tr("Partly closed at its search or reach limit: volume depends on it."));
   if (P.capValue != null && P.capAudit) out.push(tr("The {cap} {unit} cap removes {p} % of the metal", { cap: P.capValue, unit: unitL, p: Number(P.capAudit.pctMetalRemoved ?? 0).toFixed(1) }));
   if (topCut?.kind === "uncapped") out.push(tr("No top cut"));
   if (ck?.departPct != null && Math.abs(ck.departPct) >= 10) out.push(tr(ck.departPct > 0 ? "The mean is {p} % above the nearest-neighbour model's" : "The mean is {p} % below the nearest-neighbour model's", { p: Math.round(Math.abs(ck.departPct)) }));
