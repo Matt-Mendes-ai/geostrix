@@ -171,7 +171,7 @@ export default function PublicGeochemModal({ onLoaded, onClose }) {
   // TASKS.csv #5779 (group 15, Matt's yes) — one screen instead of two steps: the area and what is sent in one row, the surveys on the left, the chosen one on the right
   const chip = (label, value, amber) => <span className="ge-stat" style={amber ? { color: "var(--color-warn-text)" } : undefined}>{label} <b><bdi dir="ltr">{value}</bdi></b></span>;
   const large = tooBig ? tr("The area is larger than {n}° in one direction. Draw a smaller one: this is for a project, not a province.", { n: MAX_DEG }) : ""; // under the area, where it is put right
-  const quiet = { ...small, color: "var(--color-text-muted)" };
+  const quiet = { ...small, color: "var(--color-text-muted)" }, link = { color: "var(--color-accent-dark)" };
   const choose = (e) => { setSelId(e.id); setNgsa(null); setCdogs(null); setError(null); setLayerIx(0); };
   const screen = () => (
     <div data-public-geochem="" style={{ flex: 1, minWidth: 0, minHeight: 0, height: "100%", display: "flex", flexDirection: "column", gap: 11 }}>
@@ -230,8 +230,8 @@ export default function PublicGeochemModal({ onLoaded, onClose }) {
             )}
             <span style={{ flex: 1 }} />
             {busy && <div role="status" style={small}>{busy}</div>}
-            <div style={small}>{tr("Licence:")}{" "}<a href={entry.licenceUrl} target="_blank" rel="noreferrer"><bdi>{entry.licence}</bdi></a>{". "}{tr("Attribution: {text}", { text: entry.attribution })}</div>
-            <div style={quiet}>{tr("Last checked {date}.", { date: entry.checked || CATALOGUE_CHECKED })}{" "}<a href={entry.page} target="_blank" rel="noreferrer">{tr("Agency page")}</a></div>
+            <div style={small}>{tr("Licence:")}{" "}<a href={entry.licenceUrl} style={link} target="_blank" rel="noreferrer"><bdi>{entry.licence}</bdi></a>{". "}{tr("Attribution: {text}", { text: entry.attribution })}</div>
+            <div style={quiet}>{tr("Last checked {date}.", { date: entry.checked || CATALOGUE_CHECKED })}{" "}<a href={entry.page} style={link} target="_blank" rel="noreferrer">{tr("Agency page")}</a></div>
           </>)}
         </div>
       </div>

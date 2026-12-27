@@ -112,7 +112,6 @@ export default function McdAnomalyPanel({ assays, assayElements, surfaceSamples,
       <div data-mcd-result="" data-out-of-date={shown && !res ? "" : undefined} style={{ ...half, borderInlineStart: "1px solid var(--color-border-subtle)", paddingInlineStart: 20, minHeight: 330 }}>
         {!shown ? <div style={{ ...muted, margin: "auto" }}>{busy ? tr("Scoring…") : tr("Most unusual samples come here.")}</div> : (
           <>
-            {why ? <div id="step-hint-0" role="status" style={{ ...muted, color: "var(--color-warn-text)" }}>{why}</div> : <div style={muted}>{busy ? tr("Scoring…") : tr("With no anomalies, about 2.5 % lie above the line.")}</div>}
             <div aria-busy={busy || undefined} style={{ display: "flex", flexDirection: "column", gap: 10, opacity: res ? 1 : 0.45 }}>
             {shown.floor.length > 0 && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("On the floor: {list}. Near-constant log ratios.", { list: shown.floor.join(", ") })}</div>}
             <div style={chips}>
@@ -120,11 +119,12 @@ export default function McdAnomalyPanel({ assays, assayElements, surfaceSamples,
               {chip(tr("Above the line"), shown.r.flagged.toLocaleString())}
               {chip(tr("Line"), shown.r.cutoff.toFixed(2), tr("{used} of {n} sample(s) scored on {d} elements: {k} above the 97.5 % chi-square line ({cut}), where about 2.5 % lie with no anomalies.", { used: shown.r.used.toLocaleString(), n: shown.pool.length.toLocaleString(), d: shown.symbols.length, p: shown.r.p, k: shown.r.flagged.toLocaleString(), cut: shown.r.cutoff.toFixed(2) }))}
             </div>
-            {top.length > 0 && <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-sm)" }}>
+            </div>
+            {why ? <div id="step-hint-0" role="status" style={{ ...muted, color: "var(--color-warn-text)" }}>{why}</div> : <div style={muted}>{busy ? tr("Scoring…") : tr("With no anomalies, about 2.5 % lie above the line.")}</div>}
+            {top.length > 0 && <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-sm)", opacity: res ? 1 : 0.45 }}>
               <thead><tr><th style={{ ...thS, textAlign: "start" }}>{tr("Most unusual")}</th><th style={{ ...thS, textAlign: "end" }}>{tr("Score")}</th></tr></thead>
               <tbody>{top.map(([r, v], i) => <tr key={i}><td style={{ ...tdS, textAlign: "start" }}><bdi>{where(r)}</bdi></td><td style={{ ...tdS, textAlign: "end", fontVariantNumeric: "tabular-nums" }}>{v.toFixed(2)}</td></tr>)}</tbody>
             </table>}
-            </div>
           </>
         )}
       </div>
