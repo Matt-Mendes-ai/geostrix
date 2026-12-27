@@ -216,7 +216,9 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
   );
   const pickLine = (id) => { setLineSrc(id); setDrawing(false); setShowEnds(false); };
   const drawnLine = (a, b) => { const r = (v) => String(Math.round(v * 10) / 10); setManual({ ax: r(a.x), ay: r(a.y), bx: r(b.x), by: r(b.y) }); setLineSrc("manual"); setDrawing(false); };
-  const planSize = drawing ? 320 : 160; // larger while a line is drawn on it
+  const planSize = drawing ? 260 : 160; // larger while a line is drawn on it, and brought into view
+  const planBox = useRef(null);
+  useEffect(() => { if (drawing) planBox.current?.scrollIntoView({ block: "end" }); }, [drawing]);
   const stat = (name, value, amber = false) => <span className="ge-stat" style={amber ? { background: "var(--color-warn-bg)", borderColor: "var(--color-warn-border)", color: "var(--color-warn-text)" } : undefined}>{name} <b><bdi>{value}</bdi></b></span>;
   const picker = <input ref={fileInput} type="file" accept=".pdf,.png,.jpg,.jpeg" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) loadImage(f); e.target.value = ""; }} />;
   const steps = moveImage ? [
@@ -295,7 +297,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
       {points.length > 0 && (
         <div style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 10, display: "flex", gap: 12, flexWrap: drawing ? "wrap" : "nowrap" }}>
           {(hKind === "distance" || planFrame({ collars, sections, images, line: lineOk ? line : null })) && (
-            <div style={{ width: planSize, flex: "none", maxWidth: "100%" }}>
+            <div ref={planBox} style={{ width: planSize, flex: "none", maxWidth: "100%" }}>
               <SectionLinePlan collars={collars} sections={sections} images={images} line={lineOk ? line : null} pickedId={lineSrc !== "manual" && hKind === "distance" ? lineSrc : null} drawing={drawing && hKind === "distance"} extent={summary ? { from: summary.fromDist, to: summary.toDist } : null} size={planSize}
                 onPick={hKind === "distance" ? pickLine : undefined} onDrawn={hKind === "distance" ? drawnLine : undefined} />
             </div>

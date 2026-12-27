@@ -41,6 +41,14 @@ test("#5779 Surface query: one screen; another surface, step or block model take
   assert.ok(!s.includes("(intersects)") && s.includes('r.minDistance === 0 ? "0"'));
 });
 
+test("#5779 Connect to database: the first rows scroll in their own box, with decimals sent as text to the right", () => {
+  const s = read("DatabaseConnectModal");
+  assert.match(s, /key: "data"[^\n]*overflow: "hidden", flexWrap: "nowrap"/, "in a wrapping body the table ran out under the buttons, with no way to its last rows");
+  const re = new RegExp(/typeof r\[h\] === "string" && \/(.+?)\/\.test/.exec(s)[1]);
+  for (const v of ["5.03", "-12", "0"]) assert.ok(re.test(v), v);
+  for (const v of ["C680156", "2024-01-05", "", "1e"]) assert.ok(!re.test(v), v);
+});
+
 test("#5779 Georeference a section: the figure, then points and placement on one screen, and another page of the same PDF", () => {
   const s = read("SectionGeorefModal");
   assert.ok(s.includes('stat(tr("Height"), `${Math.abs(summary.zTop - summary.zBottom).toFixed(0)} m`)'), "Height is the height, not the two elevations");

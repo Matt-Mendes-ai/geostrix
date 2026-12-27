@@ -212,7 +212,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
       </div>
     );
   };
-  const shown = result?.rows.slice(0, 20) || [], numeric = (h) => shown.some((r) => r[h] != null) && shown.every((r) => r[h] == null || typeof r[h] === "number");
+  const shown = result?.rows.slice(0, 20) || [], numeric = (h) => shown.some((r) => r[h] != null) && shown.every((r) => r[h] == null || typeof r[h] === "number" || (typeof r[h] === "string" && /^-?\d+(\.\d+)?$/.test(r[h]))); // a database hands its decimals over as text
   const data = () => (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 11 }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: "var(--font-size-sm)", paddingBottom: 10, borderBottom: "1px solid var(--color-border-subtle)" }}>
@@ -268,7 +268,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
   const heading = tr("Connect to database"); // the dialog's name, seen (not a tooltip)
   const flow = login
     ? [{ key: "connect", label: tr("Connection"), bodyStyle: { minHeight: 0 }, primary: { label: testing ? <Loader2 size={14} className="spin" aria-label={tr("Connect")} /> : tr("Connect"), onClick: connect, disabled: testing }, render: loginForm }]
-    : [{ key: "data", label: tr("Data"), bodyStyle: { minHeight: 0, overflow: "hidden" }, primary: result ? { label: tr("Import these {v} rows…", { v: fmtNum(result.rowCount || 0) }), onClick: useResults, disabled: !result.rows.length } : null, render: data }];
+    : [{ key: "data", label: tr("Data"), bodyStyle: { minHeight: 0, overflow: "hidden", flexWrap: "nowrap" /* the rows scroll in their own box */ }, primary: result ? { label: tr("Import these {v} rows…", { v: fmtNum(result.rowCount || 0) }), onClick: useResults, disabled: !result.rows.length } : null, render: data }];
   return <StepDialog title={heading} key={login ? "login" : "data" /* the keyboard starts at the top of each */} onClose={onCancel} steps={flow} at={0} onAt={() => {}} inlineHint help={help} error={login ? error : null} {...(login ? { width: "min(620px, 95vw)" } : { width: "min(1100px, 95vw)", panelStyle: { height: "min(680px, 90vh)" } })} />;
 }
 
