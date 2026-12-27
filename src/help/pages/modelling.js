@@ -256,7 +256,7 @@ export default [
       { name: "Depth below surface / Project contact to depth / Use this contact in the next implicit model run", what: "Sweeps the contact down its dip to a vertical depth, or adds it to the next Implicit surface run.", choose: "Keep the depth to what the dips can support." },
     ],
     warnings: [
-      { says: "No desurveyed holes yet. Import collars and survey data (and a lithology layer) and this panel will fill in.", do: "Import collars and surveys, or open a sample project." },
+      { says: "No desurveyed holes yet. Import collars and surveys (and a lithology layer) to fill this panel.", do: "Import collars and surveys, or open a sample project." },
       { says: "No lithology intervals for the selected holes — the panel shows the projected traces only.", do: "Import lithology or pick other holes." },
       { says: "No contacts found between different units", means: "No two units' polygons touch within the snap tolerance.", do: "Raise Snap tolerance, or check the map's unit field." },
       { says: "Load a terrain first.", means: "Map contacts drapes the contact on the terrain.", do: "Fetch or import one (Maps > Terrain)." },

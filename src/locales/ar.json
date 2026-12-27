@@ -4016,7 +4016,7 @@
   "— {holes} {v}, section {azimuth}°{v2}": "— {holes} {v}، المقطع {azimuth}°{v2}",
   " · {ve}× vertical exaggeration": " · مبالغة رأسية {ve}×",
   " · true scale": " · المقياس الحقيقي",
-  "No desurveyed holes yet. Import collars and survey data (and a lithology layer) and this panel will fill in.": "لا ثقوب مصححة المسار بعد. استورد الفوهات وبيانات المسح (وطبقة ليثولوجيا) وستمتلئ هذه اللوحة.",
+  "No desurveyed holes yet. Import collars and surveys (and a lithology layer) to fill this panel.": "لا ثقوب مصححة المسار بعد. استورد الفوهات وبيانات المسح (وطبقة ليثولوجيا) وستمتلئ هذه اللوحة.",
   "Offset from section plane (same scale as the section)": "الإزاحة عن مستوى المقطع (بمقياس المقطع نفسه)",
   "{hole_id}: collar {offset} m off section, max {maxAbsOffset} m along the hole": "{hole_id}: الفوهة على بعد {offset} م من المقطع، والأقصى {maxAbsOffset} م على طول الثقب",
   "{code} correlated between adjacent holes (shallowest occurrence in each) — an interpretation, not a measurement": "{code} مترابط بين الثقوب المتجاورة (أقرب ظهور للسطح في كل منها) — تفسير لا قياس",
@@ -17902,5 +17902,8 @@
   "{n} class": "{n} فئة",
   "{n} classes": "{n} فئات",
   "{n} type": "{n} نوع",
-  "{n} types": "{n} أنواع"
+  "{n} types": "{n} أنواع",
+  "{n} name hidden": "اسم مخفي: {n}",
+  "{n} names hidden": "أسماء مخفية: {n}",
+  "Point at a hole to see its name.": "أشر إلى ثقب لرؤية اسمه."
 }

@@ -4016,7 +4016,7 @@
   "— {holes} {v}, section {azimuth}°{v2}": "— {holes} {v}, seção {azimuth}°{v2}",
   " · {ve}× vertical exaggeration": " · exagero vertical {ve}×",
   " · true scale": " · escala real",
-  "No desurveyed holes yet. Import collars and survey data (and a lithology layer) and this panel will fill in.": "Ainda não há furos desurveyados. Importe bocas e dados de survey (e uma camada de litologia) e este painel vai se preencher.",
+  "No desurveyed holes yet. Import collars and surveys (and a lithology layer) to fill this panel.": "Ainda não há furos desurveyados. Importe bocas e dados de survey (e uma camada de litologia) e este painel vai se preencher.",
   "Offset from section plane (same scale as the section)": "Afastamento do plano da seção (mesma escala da seção)",
   "{hole_id}: collar {offset} m off section, max {maxAbsOffset} m along the hole": "{hole_id}: boca a {offset} m da seção, máx. {maxAbsOffset} m ao longo do furo",
   "{code} correlated between adjacent holes (shallowest occurrence in each) — an interpretation, not a measurement": "{code} correlacionado entre furos vizinhos (a ocorrência mais rasa em cada um) — uma interpretação, não uma medição",
@@ -17902,5 +17902,8 @@
   "{n} class": "{n} classe",
   "{n} classes": "{n} classes",
   "{n} type": "{n} tipo",
-  "{n} types": "{n} tipos"
+  "{n} types": "{n} tipos",
+  "{n} name hidden": "{n} nome oculto",
+  "{n} names hidden": "{n} nomes ocultos",
+  "Point at a hole to see its name.": "Aponte para um furo para ver o nome."
 }

@@ -4016,7 +4016,7 @@
   "— {holes} {v}, section {azimuth}°{v2}": "— {holes} {v}, sección {azimuth}°{v2}",
   " · {ve}× vertical exaggeration": " · exageración vertical {ve}×",
   " · true scale": " · escala real",
-  "No desurveyed holes yet. Import collars and survey data (and a lithology layer) and this panel will fill in.": "Aún no hay sondajes desurveyados. Importe collares y datos de survey (y una capa de litología) y este panel se completará.",
+  "No desurveyed holes yet. Import collars and surveys (and a lithology layer) to fill this panel.": "Aún no hay sondajes desurveyados. Importe collares y datos de survey (y una capa de litología) y este panel se completará.",
   "Offset from section plane (same scale as the section)": "Desplazamiento desde el plano de la sección (misma escala que la sección)",
   "{hole_id}: collar {offset} m off section, max {maxAbsOffset} m along the hole": "{hole_id}: collar a {offset} m de la sección, máx. {maxAbsOffset} m a lo largo del sondaje",
   "{code} correlated between adjacent holes (shallowest occurrence in each) — an interpretation, not a measurement": "{code} correlacionado entre sondajes vecinos (la ocurrencia más somera en cada uno) — una interpretación, no una medición",
@@ -17902,5 +17902,8 @@
   "{n} class": "{n} clase",
   "{n} classes": "{n} clases",
   "{n} type": "{n} tipo",
-  "{n} types": "{n} tipos"
+  "{n} types": "{n} tipos",
+  "{n} name hidden": "{n} nombre oculto",
+  "{n} names hidden": "{n} nombres ocultos",
+  "Point at a hole to see its name.": "Apunte a un sondaje para ver su nombre."
 }
