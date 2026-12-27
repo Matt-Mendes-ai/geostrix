@@ -41,6 +41,15 @@ test("#5779 Surface query: one screen; another surface, step or block model take
   assert.ok(!s.includes("(intersects)") && s.includes('r.minDistance === 0 ? "0"'));
 });
 
+test("#5779 Solid tools: one screen; a result with open edges shows no volume, as its record has none (#5889), and its open edges in amber", () => {
+  const s = read("SolidToolsModal");
+  assert.match(s, /stat\(tr\("Volume"\), done\.withheld \|\| !done\.closed [^\n]*\? tr\("Withheld"\) : m3\(done\.volumeM3\)\)/);
+  assert.match(s, /done\.closed \? stat\(tr\("Closed"\), tr\("yes"\)\) : stat\(tr\("Open edges"\), fmtNum\(done\.boundaryEdges\), true\)/);
+  assert.ok(s.includes("setMsg(null); setError(null); setDone(null); }; // another choice"), "another choice takes the last result's words away");
+  assert.match(s, /const primary = stops \? \{ label: tr\("Cancel"\), onClick: \(\) => job\.current\?\.cancel\(\) \}/);
+  assert.match(read("toolParts"), /disabled=\{disabled \|\| !!off\}/, "a tool the data does not allow cannot be chosen");
+});
+
 test("#5779 SQL workspace: what limits the answer stays in view: the first 500 rows, the oxide columns left out, the snapshot", () => {
   const s = read("SQLWorkspaceModal"), body = s.slice(s.indexOf("const render = "));
   for (const k of ["Showing the first 500 of {rows} rows — export to CSV for the full result.", "{list} are computed oxide columns, left out of SELECT *: name them to include them.", "The data as it was when this window opened."]) assert.ok(body.includes(k), k);

@@ -81,7 +81,7 @@ test("a solid made from an artificially closed one is itself marked artificial",
 const combineCard = (full) => {
   const v = inView(...full);
   const html = renderToStaticMarkup(React.createElement(SolidToolsModal, { solid: v.records[0], surfaces: v.records, meshOf: v.meshOf, onAdd() {}, onClose() {} }));
-  const card = /<button[^>]*>(?:(?!<\/button>).)*Combine with another solid/.exec(html)?.[0];
+  const card = /<button[^>]*aria-pressed[^>]*>Combine</.exec(html)?.[0];
   assert.ok(card, "the Combine card is drawn");
   return !/<button[^>]*\sdisabled=""[^>]*>(?:(?!<button).)*$/.test(card);
 };
