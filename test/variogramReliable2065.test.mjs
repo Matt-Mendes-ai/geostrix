@@ -41,9 +41,9 @@ test("no bin clears 30 pairs: both 0", () => {
 
 test("the panel names the run and flags an unconstrained nugget", () => {
   const src = readFileSync(new URL("../src/components/VariogramModal.jsx", import.meta.url), "utf8");
-  assert.match(src, /Read only lags \{a\}–\{b\} m, the run that clears 30 pairs/);
+  assert.match(src, /The first lags hold under 30 pairs\. Read only lags \{a\}–\{b\} m/);
   assert.match(src, /const nuggetFree = .*reliableFromLag <= result\.lag \* 1\.01/);
-  assert.match(src, /The nugget is not constrained: no lag closer than \{h\} m holds 30 pairs/);
+  assert.match(src, /No lag closer than \{h\} m holds 30 pairs/);
   assert.match(src, /guess = nuggetFree \? tr\("not constrained"\) : null;[\s\S]*\[tr\("Nugget"\), semi\(fit\.nugget\), guess \|\| semiUnit/);
   assert.match(src, /nuggetRatio > 0\.5 && !fitWeak && !nuggetFree/, "no 'High nugget' advice on a guessed nugget");
   assert.match(src, /result\.holeMode !== "downhole" \? " " \+ tr\("Take it from Downhole only/);

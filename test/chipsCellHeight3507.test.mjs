@@ -22,6 +22,6 @@ test("the cell height is a quarter of the downhole range, to the half metre, at 
   assert.equal(cellHeightFromRange(0), null);
 });
 test("wiring", () => {
-  assert.match(src("../src/components/GradeEstimationModal.jsx"), /tr\(chips \? \(nonMetal \? "[^\n]*unsampled chips/);
+  assert.doesNotMatch(src("../src/components/GradeEstimationModal.jsx"), /unsampled core/, "drill chips are never called core"); // #5779: the line names neither
   assert.match(modellingPanesSource(), /setNumericCellHeight\(cellHeightFromRange\(an\.downholeM\)\)/);
 });

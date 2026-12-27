@@ -41,10 +41,10 @@ test("wiring: the point colour and tooltip, the note; keys", () => {
   assert.match(m, /if \(holePairsLow\) cautions\.push\(/);
   // the nugget note between holes names the hole-pair rule (found live: 'no lag holds 30 pairs' beside lags of 1,631 pairs from 2 hole pairs)
   assert.match(m, /result\.holeMode === "between" \/\* #3285[^*]*\*\/\s*\? \(vg\.reliableFromLag > 0/);
-  assert.match(m, /tr\("The nugget is not constrained: between holes, no lag holds 30 pairs from \{m\} or more pairs of holes/);
+  assert.match(m, /tr\("Between holes, no lag holds 30 pairs from \{m\} or more pairs of holes/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     for (const k of [" from {h} hole pair(s)", " (from under {m} pairs of holes — not a reliable measurement between holes)",
-      "Between holes, some lags (in red) rest on under {m} pairs of holes, each counted many times among the composite pairs: read them as a few hole-to-hole comparisons, not as that many measurements."]) assert.ok(d[k], `${l}: ${k}`);
+      "Each pair of holes is counted many times: read these lags as a few hole-to-hole comparisons."]) assert.ok(d[k], `${l}: ${k}`);
   }
 });

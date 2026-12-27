@@ -33,7 +33,7 @@ test("#4090 the cautions stay in view; the how is behind a closed More", () => {
   const gt = read("components/GradeThicknessModal.jsx"); // #5779: one window: the line beside Close, the method sentence in the ? card
   assert.ok(gt.includes("aside: <NotAnEstimate />") && read("components/windowParts.jsx").includes('tr("Not a resource estimate.")'));
   const how = ls.slice(ls.indexOf("const how = ["), ls.indexOf("return { choices"));
-  assert.ok(how.includes("Ordinary kriging of the pierce points") && how.includes("Inverse-distance interpolation of the pierce points") && gt.includes('long.how.join(" ")'), "the method sentence in the ? card");
+  assert.ok(how.includes("Ordinary kriging on the section") && how.includes("Inverse distance on the section") && gt.includes('long.how.join(" ")'), "the method sentence in the ? card");
   assert.ok(!folded(ls, "Against a typed vertical plane") && !folded(ls, "have no direction across their intercept"), "the thickness cautions in view");
   const st = read("modules/viewer/SurfaceTonnage.jsx");
   assert.ok(!folded(st, "Exploration target volume only") && !folded(st, "Public disclosure of a tonnage requires an estimate prepared by a Qualified Person."), "the resource caution in view");

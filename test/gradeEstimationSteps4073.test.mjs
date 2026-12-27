@@ -50,7 +50,7 @@ test("the figures first, then the cautions with four in view; Not a resource est
   const help = between("const helpCard = (", "const adv = ");
   assert.ok(help.includes("<details open>") && help.includes('data-mcp="estimate-not-resource"') && help.includes("{notResourceText()}"));
   assert.ok(m.includes("Nothing it produces is a Mineral Resource under NI 43-101 or JORC"));
-  assert.ok(m.includes("Nearest neighbour, inverse distance and moving least squares are complete estimation methods") && help.includes("Nearest-neighbour, inverse-distance, moving-least-squares or ordinary-kriging interpolation"));
+  assert.ok(m.includes("its variance measures the samples' layout, not the grade's uncertainty") && help.includes("Nearest-neighbour, inverse-distance, moving-least-squares or ordinary-kriging interpolation"));
 });
 
 test("AI app access: the cautions and what the run did are given as sentences, from the result, not read off the page", () => {

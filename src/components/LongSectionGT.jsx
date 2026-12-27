@@ -156,7 +156,7 @@ export function useLongSection({ holes, zeros, symbol, shownGrade, gtLabel, cut,
   const drawIt = { label: fig ? tr("Draw again") : tr("Draw the long section"), onClick: draw, disabled: !!frame.error || points.length < 2 || !cellM || !radiusM };
   const how = [
     tr("Thickness: {k}; GT counts the sampled metres only.", { k: kindLabel[used] }),
-    (fig && !stale ? fig.ok : method === "ok") ? /* what the figure was made with */ tr("Ordinary kriging of the pierce points' thickness and GT on the section, grade as GT over thickness; no declustering or classification. Between pierce points the numbers are the method's; the panels stop where the drilling does, and an assayed hole with no intercept counts as 0.") : tr("Inverse-distance interpolation of the pierce points' thickness and GT on the section, grade as GT over thickness; no declustering, variogram or classification. Between pierce points the numbers are the method's; the panels stop where the drilling does, and an assayed hole with no intercept counts as 0."), // #3122
+    (fig && !stale ? fig.ok : method === "ok") ? /* what the figure was made with */ tr("Ordinary kriging on the section; grade is GT over thickness. No declustering or classification. An assayed hole with no intercept counts as 0.") : tr("Inverse distance on the section; grade is GT over thickness. No declustering, variogram or classification. An assayed hole with no intercept counts as 0."), // #3122
   ];
   return { choices, groups, changes, counts, result, menu, how, hint: frame.error === "azimuth" ? tr("Type the azimuth along strike: none is chosen for you.") : "",
     primary: drawn ? { label: tr("Add to Layout"), onClick: toLayout } : drawIt, secondary: drawn ? drawIt : null };

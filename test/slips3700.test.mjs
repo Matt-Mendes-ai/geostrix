@@ -14,9 +14,8 @@ test("(1) the shell is named for what Automatic made of it (tight / envelope / b
 
 test("(2) a density estimate speaks of value, not grade or metal", () => {
   const e = read("components/GradeEstimationModal.jsx");
-  assert.match(e, /the value was carried across unsampled core, which is unknown here \(Unsampled metres inside a sampled hole decides how it is read\)/);
-  assert.match(e, /the value was carried across unsampled chips/);
-  assert.match(e, /tr\(nonMetal \? "\{k\} of the \{n\} highest composites[^"]*puts the value away from where it was measured/);
+  assert.match(e, /nonMetal \? "\{p\} % of the value \(\{n\} blocks\) is nearest to drilling never sampled for \{el\}: unknown there\."/);
+  assert.match(e, /full: tr\("\{list\}\. The blocks around them failed Min holes/); // #5779: no word of grade or metal in it
 });
 
 test("(6) the model's legend carries the layer's unit (t/m³ for the density)", () => {
@@ -29,4 +28,11 @@ test("(7) 'not known: left out' follows the user to the tool's next element", ()
   const u = read("components/UnsampledChoice.jsx");
   assert.match(read("lib/unsampledChoices.js") /* #3920: moved */, /if \(patch\.mode !== undefined\) \{ if \(patch\.mode === "unknown"\) lastUnknown\.set\(tool, true\); else lastUnknown\.delete\(tool\); \}/);
   assert.match(u, /saved\?\.mode \?\? \(lastUnknown\.get\(tool\) \? "unknown" : defaultUnsampledMode\(inf\.share\)\)/);
+});
+
+test("#5779: the notes of an estimate give gold in g/t, as the window does, not ppm", () => {
+  assert.match(read("components/GradeEstimationModal.jsx"), /top\.unsupported\.slice\(0, 3\)[^\n]*\$\{shownUnit\}/);
+  const u = read("components/UnsampledChoice.jsx");
+  assert.equal(u.split("${p.unsampledValue} ${gradeUnitLabel(symbol, p.unsampledUnit)}").length - 1, 2);
+  assert.doesNotMatch(u, /\$\{p\.unsampledValue\} \$\{p\.unsampledUnit\}/);
 });
