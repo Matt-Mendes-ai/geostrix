@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { provenanceLines } from "../src/lib/meshExport.js";
+import { localStamp } from "../src/lib/localDate.js"; // TASKS.csv #5871 — a header gives a stored time by this computer's clock
 import { blockModelParamLines } from "../src/lib/blockModelExport.js";
 
 const trend = { trend: "GnD", dip: 43.85, dipAzimuth: 175.15, pitch: 179.42, ratios: { max: 3, int: 2, min: 1 } };
@@ -31,7 +32,7 @@ test("block-model headers carry the search ellipsoid, the per-hole limit, the ca
 // TASKS.csv #862 — explicit surfaces, wireframes, vein solids and unit volumes say how they were built
 test("#862 hand-built meshes export their inputs, and unknown fields are never dropped", () => {
   const ex = provenanceLines("Top", { tool: "explicit surface (thin-plate spline exactly through hand-picked contacts)", picks: 14, sectionLines: 2, sections: ["S1", "S2"], lineSpacingM: 5, points: 40, mapContacts: [], mapLines: 0, dipGuide: null, frame: "elevation over the map", maxMisfitM: 1e-9, marginM: 50, looRmsM: 3.2, looMaxM: 7.5, overshootM: 0, extrapolatedPct: 22, furthestFromInputM: 180, cutAtTerrain: true, builtAt: "2026-10-24T00:00:00Z", builtKey: "k", faultTrim: { fault: "F1", side: 1 } }).join("\n");
-  for (const want of ["14 pick(s)", "2 section line(s) on S1, S2", "Leave-one-out at the inputs: 3.2 m RMS", "22% of the surface", "Cut at the terrain: yes", "Built: 2026-10-24", "Other parameters: faultTrim = {\"fault\":\"F1\",\"side\":1}", "A geological interpretation"]) assert.ok(ex.includes(want), `${want}\n${ex}`);
+  for (const want of ["14 pick(s)", "2 section line(s) on S1, S2", "Leave-one-out at the inputs: 3.2 m RMS", "22% of the surface", "Cut at the terrain: yes", `Built: ${localStamp("2026-10-24T00:00:00Z")}`, "Other parameters: faultTrim = {\"fault\":\"F1\",\"side\":1}", "A geological interpretation"]) assert.ok(ex.includes(want), `${want}\n${ex}`);
   assert.ok(!/No anisotropy/.test(ex) && !/builtKey/.test(ex) && !/undefined/.test(ex), ex);
   const wf = provenanceLines("Body", { tool: "explicit wireframe from linked section outlines", body: "Ore", sections: ["A", "B", "C"], pointsPerOutline: 64, volumeM3: 12000, ends: "flat caps", builtAt: "t" }).join("\n");
   assert.ok(/3 section\(s\): A, B, C/.test(wf) && /64 points per outline/.test(wf) && /12,000 m3/.test(wf) && !/Other parameters/.test(wf), wf);

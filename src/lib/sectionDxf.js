@@ -8,6 +8,7 @@ import { gradeText } from "./gradeText.js";
 import { labelShow } from "./sectionLabelKinds.js";
 import { numberChoice } from "./sectionNumbers.js";
 import { sectionIntercepts, sectionAssayRows } from "./sectionIntercepts.js";
+import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 export const MAX_BLOCK_OUTLINES = 20000; // past this a block model is left out whole and NOTES says so: a part of one would read as all of it
 const US_FT = 1200 / 3937, INT_FT = 0.3048;
@@ -352,7 +353,7 @@ export function sectionDxf(input, { mode = "section", contacts = [], labels = nu
   const end = (x, y) => `E ${x.toFixed(2)}, N ${y.toFixed(2)}`;
   const text = [
     String(data.title || "Cross-section"),
-    `GeoStrix cross-section, ${date.toISOString().slice(0, 10)}`,
+    `GeoStrix cross-section, ${localDate(date)}`,
     flat ? "Flat section drawing: X is the distance along the line from A, Y is elevation. Scale 1:1, no vertical exaggeration."
       : "Section stood on its line in project coordinates. EVERYTHING IS PROJECTED ONTO THE SECTION PLANE: these are not true hole positions.",
     `A: ${end(s.ax, s.ay)}    B: ${end(s.bx, s.by)}`,

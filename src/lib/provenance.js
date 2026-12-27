@@ -1,3 +1,4 @@
+import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 // TASKS.csv #404 — parameter stamps for tabular outputs (intercepts, composites, block models), the
 // JORC Table 1 / NI 43-101 audit-trail point: a CSV of intercepts or composites that does not say which
 // cutoff, dilution, minimum length, below-detection rule, cap and QAQC handling produced it cannot be
@@ -18,7 +19,7 @@ export const stampEpsg = (project) => (project?.crsSet === false ? "unset" : pro
 export function stampLines({ tool, version, epsg, params = [] }) {
   return [
     NOT_A_RESOURCE,
-    `Tool: ${tool}${version ? ` | GeoStrix ${version}` : ""} | generated ${new Date().toISOString()}`,
+    `Tool: ${tool}${version ? ` | GeoStrix ${version}` : ""} | generated ${localStamp()}`,
     ...(epsg === "unset" ? ["Project CRS: not set (the coordinates are the project's own numbers, with no real-world reference)"] : epsg ? [`Project CRS: EPSG:${epsg}`] : []), // unset: #2195
     ...params.filter(Boolean),
   ];

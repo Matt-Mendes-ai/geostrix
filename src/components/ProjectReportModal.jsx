@@ -20,6 +20,7 @@ import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #405
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { projectReportRows, sampleCoverage, holeDepths } from "../lib/analysisExports.js"; // TASKS.csv #1083, #5647
+import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
 
 // TASKS.csv #405 — `weighted` (drillhole assays): the mean is length-weighted (interval to - from), the
 // same basis as Grade Statistics (#267); an unweighted mean over 0.3 m and 3 m intervals is biased toward
@@ -63,7 +64,7 @@ export default function ProjectReportModal({ store, onClose }) {
   }, [collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements]);
 
   const exportCSV = () => {
-    const rows = projectReportRows({ project, collars, survey, surfaceSampleCount: surfaceSamples.length, report, generated: new Date().toISOString().slice(0, 19).replace("T", " ") }); // #1083 — in lib, tested
+    const rows = projectReportRows({ project, collars, survey, surfaceSampleCount: surfaceSamples.length, report, generated: localStamp().slice(0, 19).replace("T", " ") }); // #1083 — in lib, tested
 
     const csv = toExportCsv(rows);
     saveFile({ suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}_report.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: csv });

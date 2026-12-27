@@ -8,6 +8,7 @@ import { labelPieces, keepPieces, pieceIndex, pieceParts, pieceName, pieceEdit }
 import { piecesOf, WORKER_MIN_FACES } from "../src/lib/meshPiecesClient.js";
 import { computeMeshVolume } from "../src/lib/volumetrics.js";
 import { provenanceLines } from "../src/lib/meshExport.js";
+import { localStamp } from "../src/lib/localDate.js"; // TASKS.csv #5871 — a header gives a stored time by this computer's clock
 import { reconcileSurfaces } from "../src/modules/viewer/surfaceUndo.js";
 import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
@@ -51,7 +52,7 @@ test("#3991 the edits: delete a piece, keep only it, split into one mesh per pie
   assert.equal(e.action, "piece removed by the user"); assert.equal(e.kind, "piece"); assert.equal(e.piece, 2);
   const lines = provenanceLines("Test surface", { method: "made-up" }, { manualEdits: { count: 1, edits: [e], volumeAsGeneratedM3: null, volumeNowM3: 1000 } }).join("\n");
   assert.match(lines, /1 manual edit applied/);
-  assert.match(lines, /edit 1: 2026-11-21T00:00:00Z — piece removed by the user: piece 2 of 2, 14 -> 12 triangles/);
+  assert.ok(lines.includes(`edit 1: ${localStamp("2026-11-21T00:00:00Z")} — piece removed by the user: piece 2 of 2, 14 -> 12 triangles`), lines);
   assert.match(lines, /A piece edit removes whole separate pieces/);
   assert.doesNotMatch(lines, /triangle connectivity is unchanged/, "that line is for sculpts");
 });

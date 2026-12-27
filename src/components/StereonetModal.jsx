@@ -21,6 +21,7 @@ import { stereonetFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #10
 import { betaReferenceCounts } from "../lib/coreOrientation.js"; // TASKS.csv #2055
 import { pointInDomain } from "../lib/viewer/faultSide.js"; // TASKS.csv #5671
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
 const deg1 = (v) => (Number.isFinite(Number(v)) ? +Number(v).toFixed(1) : v); // TASKS.csv #1238 — alpha/beta picks carry full double precision
 
 // TASKS.csv #141 — stereonet QC for structure picks (Leapfrog-specialist audit finding: dip/azimuth
@@ -190,7 +191,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
       domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats: cut ? cut.stats : stats, shape: (cut ? cut.fabric : fabric)?.shape, showMean, roseN: rose?.n, roseFlat, 
       contour: showContours && view === "stereonet" ? contour : null, contourLevels: CONTOUR_LEVELS, contourColors: CONTOUR_COLORS,
       selection: selectionLine({ area: areaFilter, boundary: (locate?.boundaries || []).find((b) => b.id === boundaryId) || null, viewOnly: viewOnly && !!locate?.inView, qualityMax: oriLayer ? qualityMax : "", qualityLayer: oriLayer?.name }), // #5015
-      types: plottedTypes(cut ? cut.rows : filtered, typeList).map((t) => ({ label: t.label, color: colorForStructure(t.label) })), date: new Date().toISOString().slice(0, 10) });
+      types: plottedTypes(cut ? cut.rows : filtered, typeList).map((t) => ({ label: t.label, color: colorForStructure(t.label) })), date: localDate() });
     const content = exportSvgMarkup(svgEl, { furniture }).markup;
     saveFile({ suggestedName: view === "rose" ? "rose-diagram.svg" : "stereonet.svg", filters: [{ name: "SVG", extensions: ["svg"] }], content, encoding: "text" });
   };

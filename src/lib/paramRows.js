@@ -3,6 +3,7 @@
 // origin, not project coordinates). The rows now carry readable labels, and the extent is given in project coordinates when the run
 // stored its origin (extentOrigin, from this change on) and no trend warp applies; otherwise it says which frame it is in.
 // -> [{ key, label, text }] with English labels (the caller translates them); pure, no React.
+import { shownMinute } from "./localDate.js"; // TASKS.csv #5871
 const LABELS = {
   gempyCO: "GemPy covariance at lag zero (c_o)", gempyRange: "GemPy potential-field range", gempyRangeDefault: "GemPy default range",
   gempyRangeMultiplier: "Range multiplier", engineDtype: "Engine precision", surfaceDetail: "Surface detail (octree level)",
@@ -15,7 +16,7 @@ const LABELS = {
 const SKIP = new Set(["twoVeins" /* asked in words above the rows */, "generatedAt", "builtAt", "importedAt", "extentOrigin", "reachCut" /* #5590 */, "blockVolumeM3", "savedEarlier", "modelId" /* #5725 */]);
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };
 const keyLabel = (k) => LABELS[k] || k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
-const valueText = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(3)) : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(", ") /* #5585: hole names */ : typeof v === "object" ? JSON.stringify(v) : String(v));
+const valueText = (v) => (typeof v === "string" ? shownMinute(v) /* #5871 — a stored time; other words as they are */ : typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(3)) : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(", ") /* #5585: hole names */ : typeof v === "object" ? JSON.stringify(v) : String(v));
 
 export function extentText(params) {
   const e = params?.extent, o = params?.extentOrigin;
