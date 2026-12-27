@@ -3,7 +3,7 @@ import { unitIntercepts, interceptCheckPoints, scoreIntercepts } from "../lib/ge
 import GeomlMissedIntercepts, { GeomlRunAdvice, mixText } from "./GeomlMissedIntercepts.jsx"; // TASKS.csv #1318; advice: #4019
 import { unitMix, runAdvice } from "../lib/geomlIntercepts.js"; // TASKS.csv #4019 — why intercepts are missed, and what to change
 import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, readShellCutoffs, shellCutoffKey, shellEmptyReason, BODY_LEVEL } from "../lib/geomlBodies.js"; // TASKS.csv #4017 — closed bodies from the probability blocks
-import GeomlBlockSize from "./GeomlBlockSize.jsx"; // TASKS.csv #4054 — the Block size boxes
+import GeomlBlockSize, { BlockWarnings, blocksChip } from "./GeomlBlockSize.jsx"; // TASKS.csv #4054 — the Block size boxes
 import { resolveBlockM, blockSizePlan } from "../lib/geomlBlockSize.js";
 import { useGeomlBlockSize } from "../lib/useGeomlBlockSize.js";
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
@@ -22,7 +22,6 @@ import { trendToGeoml } from "../lib/trend.js"; // TASKS.csv #650
 import { beddingBothWays, beddingPlanes } from "../lib/foldedLayers.js"; // TASKS.csv #5244
 import { outcropBeddingRows } from "../lib/viewer/outcropBedding.js"; // TASKS.csv #5244
 import { isOverturnedValue } from "../lib/layers.js"; // TASKS.csv #5244
-import { smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704
 import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
 import { limitCounts, limitText, limitParams } from "../lib/limitCounts.js"; // TASKS.csv #5582
@@ -32,9 +31,12 @@ import { describeError } from "../lib/describeError.js"; // TASKS.csv #5217 B4
 import { percentileSorted, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #740
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import StepPane, { StepChoices } from "./StepPane.jsx"; // TASKS.csv #4070 — the panel as steps
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #5398
-import MoreFold from "./MoreFold.jsx";
+import StepPane from "./StepPane.jsx"; // TASKS.csv #4070; one column: #5779
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { Field, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
+import { UnitBox } from "./tileParts.jsx"; // TASKS.csv #5853
+import { amber, amberBox, box as input, Chips, Head, muted, num, Pair, Tick } from "../modules/viewer/panes/paneParts.jsx"; // TASKS.csv #5779
+import { Sparkles, Trash2 } from "./icons.js";
 import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
@@ -445,6 +447,15 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
   const box = { background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, padding: 10, marginBottom: 10, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
   const h = { fontWeight: 600, color: "var(--color-text)", fontSize: "var(--font-size-base)", marginBottom: 6 };
   const ready = st?.installed && !job;
+  const card = { display: "flex", flexDirection: "column", gap: 8 };
+  const unitExtra = unitBlocks ? extraTime(bodiesExtraSeconds(unitBlocks.blocks, unitBlocks.baseBlocks)) : "", gradeExtra = gradeBlocks ? extraTime(gradeExtraSeconds(gradeBlocks.blocks, gradeBlocks.baseBlocks)) : "";
+  const cs = gradePlan?.cutSuggestion, gradeUnit = (assayElements || []).find((e) => e.symbol === element)?.unit || "", badCuts = readShellCutoffs(cutoffText).bad.length > 0;
+  // what in the closed Fine-tune is not the usual, named on it
+  const hidden = ["Hidden holes", hiddenCount > 0 && useHidden, false];
+  const changed = changedOf(kind === "rock" ? [["Body level (%)", shape === "bodies" ? bodyPct : 50, 50], ["Block size (m)", blockSizes.unit ?? null, null], ["Follow folds (slower)", deep, false], ["Sample densely near the unit", denseNear, null], ["Score on held-back holes", heldOut, false], hidden] : [["P10–P90 range", rangeOn, false], hidden]);
+  const qualityBox = <Field label={tr("Quality")} title={tr("Time grows with holes and quality: start with Fast. {v}", { v: st?.dev ? tr("(Using a development copy of the add-on.)") : "" })}><select value={quality} onChange={(e) => setQuality(e.target.value)} aria-label={tr("Model quality")} style={input}>
+    {Object.entries(QUALITY).map(([k, q]) => <option key={k} value={k}>{tr(q.label)}</option>)}
+  </select></Field>;
 
   return (
     <div>
@@ -505,164 +516,158 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
               {inst?.error && <div style={{ marginTop: 6, color: "var(--color-danger-fg)" }}>{inst.error}</div>}
             </div>
           )}
-          {/* TASKS.csv #4070 (Matt's layout C) — the panel as steps: 1 Model (a rock unit or a grade, the quality), 2 What, 3 Shape -> Model, 4 Result (this
-              session's runs); the rarer options in Fine-tune. What geoML is: the first question's tooltip and Help. */}
-          <StepPane id="geoml" label={tr("geoML models")}
-            top={<>
-            {busyJob && (
-              <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "5px 7px", marginBottom: 6 }}>{tr("An earlier model is still running in the add-on.")}{" "}
+          {/* TASKS.csv #5779 (Matt, 2026-12-26: yes) — one column in place of the steps (#4070): the model, its codes or element, how it is drawn; the rest in Fine-tune; what the run
+              will be in chips and its limits in amber over the gold button; this session's runs under it. What geoML is: the first card's tooltip and Help. */}
+          <StepPane id="geoml" label={tr("geoML models")} column
+            top={busyJob && (
+              <div role="status" style={amberBox}>{tr("An earlier model is still running in the add-on.")}{" "}
                 <button type="button" onClick={() => cancelJob(busyJob).then((r) => { setBusyJob(null); setNotices((p) => [...p, r?.cancelled === false ? notice("geoML: it had already ended.") : notice("geoML: the earlier model was cancelled.")]); }, (e) => setNotices((p) => [...p, failedNotice(tr("geoML: couldn't cancel it."), e)]))} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }}>{tr("Cancel it")}</button>
               </div>
             )}
-          {job && (
-            <div style={{ ...box, borderColor: "var(--color-accent)" }}>
-              <div style={h}>{job.label}</div>
-              <div style={{ height: 6, background: "var(--color-border)", borderRadius: 3, overflow: "hidden", margin: "4px 0 6px" }}>
-                <div style={{ width: `${Math.round((job.progress || 0) * 100)}%`, height: "100%", background: "var(--color-accent)" }} />
-              </div>
-              <div>{job.message}{job.elapsed ? ` · ${formatElapsed(job.elapsed)}` : ""}</div>
-              {/* #1142 — the add-on's block prediction says nothing until it ends: a still bar is not a frozen app */}
-              {!job.cancelling && quietFor(job) >= 60 && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No progress for {t}: steps can be long. Cancel is safe.", { t: formatElapsed(quietFor(job)) })}</div>}
-              <button type="button" disabled={!!job.cancelling} className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} onClick={() => cancelRun(tr("Cancelling…"))}>{tr("Cancel")}</button>
-            </div>
-          )}
-            </>}
             steps={[
-              { key: "kind", label: tr("Model"), question: tr("A rock unit or a grade?"), hint: `${tr("Models with")} ${tr("uncertainty")} ${tr("from Gaussian processes (")}geoML${tr(", Ítalo Gonçalves). Results appear in the 3D view. Everything runs on this computer.")}`, body: (<>
-                <StepChoices label={tr("Model")} columns={2} value={kind} onChange={setKind} options={[
-                  { value: "rock", label: tr("Rock unit"), title: rockEmpty ? tr("Load drillholes with a lithology log first.") : undefined },
-                  { value: "grade", label: tr("Grade"), title: gradeEmpty ? tr("Load assays (Geochem tab) first.") : undefined },
-                ]} />
-                <div style={{ marginTop: 8 }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-              <span style={{ flex: 1 }}>{tr("Quality")}</span>
-              <select value={quality} onChange={(e) => setQuality(e.target.value)} aria-label={tr("Model quality")} style={{ ...smallSel, flex: 2 }}>
-                {Object.entries(QUALITY).map(([k, q]) => <option key={k} value={k}>{tr(q.label)}</option>)}
-              </select>
-            </div>{tr("Time grows with holes and quality: start with Fast. {v}", { v: st.dev ? tr("(Using a development copy of the add-on.)") : "" })}
-                </div>
-              </>) },
-              { key: "what", label: kind === "rock" ? tr("Codes") : tr("Element"), question: kind === "rock" ? tr("Which codes make up the unit?") : tr("Which element?"), body: kind === "rock" ? (
-                rockEmpty ? tr("Load drillholes with a lithology log first.") : (<>
-                <div style={{ maxHeight: 150, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 5, padding: 4, background: "var(--color-bg)" }}>
+              { key: "kind", label: tr("Model"), body: (
+                <div style={card} title={`${tr("Models with")} ${tr("uncertainty")} ${tr("from Gaussian processes (")}geoML${tr(", Ítalo Gonçalves). Results appear in the 3D view. Everything runs on this computer.")}`}>
+                  <Segmented fill label={tr("Model")} value={kind} onChange={setKind} options={[
+                    ["rock", tr("Rock unit"), rockEmpty ? tr("Load drillholes with a lithology log first.") : undefined],
+                    ["grade", tr("Grade"), gradeEmpty ? tr("Load assays (Geochem tab) first.") : undefined],
+                  ]} />
+                  {/* TASKS.csv #677 — the one grade-estimation tool that said nothing about what its output is not: one line now (#4070), the rest in its tooltip */}
+                  {kind === "grade" && <div role="note" title={tr("A targeting aid with uncertainty: no classification, dilution or recovery. Nothing it produces is a Mineral Resource under NI 43-101 or JORC.")} style={amber}><strong>{tr("Not a resource estimate.")}</strong></div>}
+                </div>) },
+              { key: "what", label: kind === "rock" ? tr("Codes") : tr("Element"), body: kind === "rock" ? (
+                rockEmpty ? <div style={muted}>{tr("Load drillholes with a lithology log first.")}</div> : (
+                <div style={card}>
+                <div role="group" aria-label={tr("Codes in the unit")} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <Head>{tr("Codes in the unit")}</Head>
+                <div style={{ maxHeight: 128, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 8, padding: "4px 8px", background: "var(--color-bg)" }}>
                   {lithoMetres.map(([code, m]) => (
                     // TASKS.csv #687 — the "use / left out" toggle was a span INSIDE the checkbox's <label>, so one click flipped
                     // both (the code ended up in the unit AND left out, and the exclusion was then dropped). Now a real button
                     // outside the label, and the two states exclude each other: leaving a code out takes it out of the unit,
                     // ticking it into the unit brings it back in.
-                    <div key={code} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)" }}>
+                    <div key={code} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", minHeight: 24 }}>
                       <label style={{ display: "flex", gap: 6, alignItems: "center", flex: 1, minWidth: 0 }}>
                         <input type="checkbox" checked={unit.has(code)} onChange={() => {
                           const adding = !unit.has(code);
                           setUnit((u) => { const n = new Set(u); adding ? n.add(code) : n.delete(code); return n; });
                           if (adding) setLeaveOut((s) => { if (!s.has(code)) return s; const n = new Set(s); n.delete(code); return n; });
                         }} />
-                        <span style={{ flex: 1 }}>{code}</span><span style={{ color: "var(--color-text-muted)" }}>{Math.round(m).toLocaleString()} m</span>
+                        <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}><bdi>{code}</bdi></span><span style={{ color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>{num(`${Math.round(m).toLocaleString()} m`)}</span>
                       </label>
-                      <button type="button" aria-pressed={leaveOut.has(code)} aria-label={`${leaveOut.has(code) ? tr("Use") : tr("Leave out")} ${code}`} title={tr("Leave this code out of the model (e.g. overburden)")}
+                      <button type="button" data-btn-own="" aria-pressed={leaveOut.has(code)} aria-label={`${leaveOut.has(code) ? tr("Use") : tr("Leave out")} ${code}`} title={tr("Leave this code out of the model (e.g. overburden)")}
                         onClick={() => {
                           const leaving = !leaveOut.has(code);
                           setLeaveOut((s) => { const n = new Set(s); leaving ? n.add(code) : n.delete(code); return n; });
                           if (leaving) setUnit((u) => { if (!u.has(code)) return u; const n = new Set(u); n.delete(code); return n; });
                         }}
-                        className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 2px", ...(leaveOut.has(code) ? { color: "var(--color-warn-text)" } : {}) }}>{leaveOut.has(code) ? tr("left out") : "use"}</button>
+                        className="sp-link" style={{ flexShrink: 0, ...(leaveOut.has(code) ? { color: "var(--color-warn-text)" } : {}) }}>{leaveOut.has(code) ? tr("left out") : tr("use")}</button>
                     </div>
                   ))}
                 </div>
-                <input value={unitName} onChange={(e) => setUnitName(e.target.value)} placeholder={tr("Name (optional)")} aria-label={tr("Unit name")} style={{ ...smallSel, width: "100%", boxSizing: "border-box", marginTop: 6 }} />
+                </div>
                 {mix?.mixed && ( /* TASKS.csv #4019 — before the run: one unit (or one package) per run models best */
-                  <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "5px 7px", marginTop: 6, lineHeight: 1.4 }}>
+                  <div role="status" style={amberBox}>
                     {mixText(mix)}{" "}<button type="button" className="gs-btn gs-btn--sm" onClick={() => setUnit(new Set([mix.largest]))}>{tr("Model {u} alone", { u: mix.largest })}</button>
                   </div>
                 )}
-                </>)) : (<>
-                  {/* TASKS.csv #677 — the one grade-estimation tool that said nothing about what its output is not: one line now (#4070), the rest in its tooltip */}
-                  <div role="note" title={tr("A targeting aid with uncertainty: no classification, dilution or recovery. Nothing it produces is a Mineral Resource under NI 43-101 or JORC.")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6 }}><strong>{tr("Not a resource estimate.")}</strong></div>
-                  {gradeEmpty ? tr("Load assays (Geochem tab) first.") : (
-                <select value={element} onChange={(e) => setElement(e.target.value)} aria-label={tr("Element")} style={{ ...smallSel, width: "100%" }}>
-                  {elements.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-                  )}
-                  {gradePlan?.limits && <div data-lab-limits="" style={{ fontSize: "var(--font-size-xs)", marginTop: 4 }}>{gradePlan.limits}</div>}{/* TASKS.csv #5582 */}
-                </>) },
-              { key: "shape", label: tr("Shape"), question: kind === "rock" ? tr("Draw it how?") : tr("Shells and blocks"), body: kind === "rock" ? (<>
-                {unit.size > 0 && (
-                  <div style={{ marginTop: 6, fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>
-                    <div style={{ marginBottom: 2 }}>{tr("Draw the unit as")}</div>
-                    {[["bodies", tr("Enclosed bodies (closed solids)")], ["layers", tr("Layers (open contact)")]].map(([k, text]) => (
-                      <label key={k} style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 2 }}>
-                        <input type="radio" name="geoml-shape" checked={shape === k} onChange={() => setShapePick(k)} />{" "}<span>{text}{suggestion?.shape === k && !shapePick ? ` (${tr("suggested")})` : ""}</span></label>
-                    ))}
-                    {suggestion && <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{shapeWhy(suggestion)}</div>}
-                    {shape === "bodies" && (
-                      <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
-                        <span>{tr("Body level (probability, %)")}</span><NumberInput min={5} max={95} step={5} value={bodyPct} onChange={(v) => setBodyPct(v)} style={{ ...smallSel, width: 56 }} />{/* TASKS.csv #5398 — read on leaving: clamped at every key, a typed 20 became 50 */}</label>
-                    )}
-                    <GeomlBlockSize size={unitSize} plan={unitBlocks} typed={blockSizes.unit} onChange={blockSizes.setUnit} extra={unitBlocks ? extraTime(bodiesExtraSeconds(unitBlocks.blocks, unitBlocks.baseBlocks)) : ""} smallSel={smallSel} />{/* TASKS.csv #4054 */}
-                  </div>
-                )}
-              </>) : (gradeEmpty ? null : <>
-                <div style={{ marginTop: 6, fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>
-                  <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={shellsOn} onChange={(e) => setShellsOn(e.target.checked)} />{tr("Also draw grade shells")}</label>
-                  {shellsOn && (() => { const cs = gradePlan?.cutSuggestion, u = (assayElements || []).find((e) => e.symbol === element)?.unit || ""; return (
-                    <>
-                      <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
-                        <span>{tr("Cut-offs ({unit})", { unit: u })}</span><input value={cutoffText} onChange={(e) => setCutoffText(e.target.value)} placeholder={cs?.first != null ? String(cs.first) : ""} aria-invalid={readShellCutoffs(cutoffText).bad.length > 0 || undefined /* #5057 */} style={{ ...smallSel, width: 110, ...(readShellCutoffs(cutoffText).bad.length ? { borderColor: "var(--color-warn-text)" } : {}) }} /></label>
-                      {cs?.first != null && <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{tr("Median {m}, Q3 {q}, P90 {p}", { m: cs.median, q: cs.q3, p: cs.p90 })}</div>}
-                    </>); })()}
-                  {/* TASKS.csv #5344 — the range costs a second prediction, so it is asked for; an older add-on cannot make it */}
-                  <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, ...(canRange ? {} : { color: "var(--color-text-muted)" }) }} title={canRange ? tr("About {t} more, up to 3.5 GB of memory.", { t: extraTime(rangeExtraSeconds(gradeBlocks?.blocks || 0, QUALITY[quality].grade.simulations)) }) : undefined}>
-                    <input type="checkbox" disabled={!canRange} checked={rangeOn} onChange={(e) => setRangeTick(e.target.checked)} />{tr("P10–P90 range")}{!canRange && ` (${tr("Needs add-on {v}", { v: "0.1.9" })})`}</label>
-                  {rangeOn && shellsOn && <label style={{ display: "flex", gap: 6, alignItems: "center", margin: "4px 0 0 18px" }}><input type="checkbox" checked={bandsOn} onChange={(e) => setBandsOn(e.target.checked)} />{tr("P10 and P90 shells")}</label>}
+                <Pair>
+                  <Field label={tr("Name")}><input value={unitName} onChange={(e) => setUnitName(e.target.value)} placeholder={tr("optional")} aria-label={tr("Unit name")} style={input} /></Field>
+                  {qualityBox}
+                </Pair>
+                </div>)) : (
+                gradeEmpty ? <div style={muted}>{tr("Load assays (Geochem tab) first.")}</div> : (
+                <div style={card}>
+                <Pair>
+                  <Field label={tr("Element")}><select value={element} onChange={(e) => setElement(e.target.value)} aria-label={tr("Element")} style={input}>
+                    {elements.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select></Field>
+                  {qualityBox}
+                </Pair>
+                {gradePlan?.limits && <div data-lab-limits="" style={muted}>{gradePlan.limits}</div>}{/* TASKS.csv #5582 */}
+                </div>)) },
+              { key: "shape", label: tr("Shape"), body: kind === "rock" ? (unit.size > 0 && !rockEmpty && (
+                <Segmented fill label={tr("Drawn as")} value={shape} onChange={setShapePick}
+                  heading={<span>{tr("Drawn as")}{suggestion?.shape === shape && !shapePick && <>{" "}<span data-suggested="" style={{ color: "var(--color-success-fg)" }} title={shapeWhy(suggestion)}>{tr("suggested")}</span></>}</span>}
+                  options={[["bodies", tr("Enclosed bodies"), tr("Enclosed bodies (closed solids)")], ["layers", tr("Layers"), tr("Layers (open contact)")]].map(([k, name, tip]) => [k, name, suggestion?.shape === k ? `${tip}. ${shapeWhy(suggestion)}` : tip])} />
+              )) : (!gradeEmpty && (
+                <div style={card}>
+                  <Tick checked={shellsOn} onChange={setShellsOn} title={tr("Also draw grade shells")}>{tr("Grade shells")}</Tick>
+                  <Pair>
+                    {shellsOn && <label className="tl-field"><span>{tr("Cut-offs")}</span><div className="tl-box" dir="ltr" style={badCuts ? { borderColor: "var(--color-warn-text)" } : undefined}><input value={cutoffText} onChange={(e) => setCutoffText(e.target.value)} placeholder={cs?.first != null ? String(cs.first) : ""} aria-label={tr("Cut-offs ({unit})", { unit: gradeUnit })} aria-invalid={badCuts || undefined /* #5057 */} /><i>{gradeUnit}</i></div></label>}
+                    <GeomlBlockSize size={gradeSize} plan={gradeBlocks} typed={blockSizes.grade} onChange={blockSizes.setGrade} extra={gradeExtra} />{/* TASKS.csv #4054 */}
+                  </Pair>
+                  {shellsOn && cs?.first != null && <Chips items={[[tr("Median"), cs.median], ["Q3", cs.q3], ["P90", cs.p90]]} />}
                 </div>
-                <GeomlBlockSize size={gradeSize} plan={gradeBlocks} typed={blockSizes.grade} onChange={blockSizes.setGrade} extra={gradeBlocks ? extraTime(gradeExtraSeconds(gradeBlocks.blocks, gradeBlocks.baseBlocks)) : ""} smallSel={smallSel} />{/* TASKS.csv #4054 */}
-              </>) },
-            ]}
-            needsMetres action={kind === "rock" ? { label: tr("Model {v}", { v: unit.size ? (unitName.trim() || [...unit].join(" + ")) : tr("the unit") }), onClick: runUnit, disabled: !ready || !unit.size || rockEmpty } : { label: tr("Model {v}", { v: element || tr("a grade") }), onClick: runGrade, disabled: !ready || !element || gradeEmpty }}
-            result={{ key: runs.length ? runs.length : null, body: (
-            <div style={box}>
-              <div style={h}>{tr("This session")}</div>
-              {runs.map((r, i) => <div key={i} style={{ marginBottom: 4 }}><strong>{r.label}</strong> · {r.secs} s · {r.at}<br /><span title={r.tested}>{r.note}</span><GeomlRunAdvice advice={r.advice} mix={r.mix} blockM={r.blockM} onFix={applyFix} /* #4019 */ /><GeomlMissedIntercepts result={r.intercepts} label={r.label} /></div>)}
+              )) },
+            ].filter((s) => s.body)}
+            needsMetres action={kind === "rock" ? { icon: <Sparkles size={15} />, label: tr("Model {v}", { v: unit.size ? (unitName.trim() || [...unit].join(" + ")) : tr("the unit") }), onClick: runUnit, disabled: !ready || !unit.size || rockEmpty } : { icon: <Sparkles size={15} />, label: tr("Model {v}", { v: element || tr("a grade") }), onClick: runGrade, disabled: !ready || !element || gradeEmpty }}
+            result={{ key: runs.length ? runs.length : null, title: tr("This session"), body: runs.length > 0 && (
+            <div style={{ ...muted, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+              {runs.map((r, i) => <div key={i} style={{ marginTop: 6, overflowWrap: "anywhere" }}><strong>{r.label}</strong> · {r.secs} s · {r.at}<br /><span title={r.tested}>{r.note}</span><GeomlRunAdvice advice={r.advice} mix={r.mix} blockM={r.blockM} onFix={applyFix} /* #4019 */ /><GeomlMissedIntercepts result={r.intercepts} label={r.label} /></div>)}
             </div>
             ) }}
-            fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="geoml">
+            fineTune={<><AdvancedFold summary={tr("Fine-tune…")} changes={changed} note={changed.length ? "" : kind === "rock" ? tr("body level, blocks, folds, checks") : tr("range, holes")} style={{ marginBottom: 0 }} data-fine-tune="geoml">
+              <div style={{ ...card, gap: 9 }}>
               {kind === "rock" && !rockEmpty && (<>
-                <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }} title={tr("geoML's deep model (GPWalk): a vector field bends the space so the contact can follow folds. Slower.")}>
-                  <input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} />{" "}{tr("Follow folds (deep model, slower)")}</label>
-                {hiddenCount > 0 && (
-                  <label style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 6 }} title={tr("Holes unchecked in the hole list are left out of the model. Tick this to use them anyway.")}>
-                    <input type="checkbox" checked={useHidden} onChange={(e) => setUseHidden(e.target.checked)} />{" "}<span>{useHidden ? tr("Also using the {n} holes unchecked in the hole list", { n: hiddenCount }) : tr("Leaving out the {n} holes unchecked in the hole list (tick to use them)", { n: hiddenCount })}</span></label>
-                )}
+                <Pair>
+                  {shape === "bodies" && <UnitBox label={tr("Body level (%)")} title={tr("Body level (probability, %)")} allowEmpty={false} min={5} max={95} step={5} value={bodyPct} onChange={(v) => setBodyPct(v)} />}{/* TASKS.csv #5398 — read on leaving: clamped at every key, a typed 20 became 50 */}
+                  <GeomlBlockSize size={unitSize} plan={unitBlocks} typed={blockSizes.unit} onChange={blockSizes.setUnit} extra={unitExtra} />{/* TASKS.csv #4054 */}
+                </Pair>
+                <Tick checked={deep} onChange={setDeep} title={tr("geoML's deep model (GPWalk): a vector field bends the space so the contact can follow folds. Slower.")}>{tr("Follow folds (slower)")}</Tick>
                 {unitPlan?.focus?.available && (
-                  <label style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 6 }} title={tr("Trains on a point every {s} m in the unit and its contacts, plus a thinned sample of other rock. It helped thin units but not a thick one: check unseen holes.", { s: FOCUS_SPACING })}>
-                    <input type="checkbox" checked={!!unitPlan.denseOn} onChange={(e) => setDenseNear(e.target.checked)} />{" "}<span>{tr("Sample densely near the unit")}{unitPlan.focus.thin ? ` ${tr("(on by default: its runs are thin, median {m} m)", { m: unitPlan.focus.medianRunM })}` : ""}</span></label>
+                  <Tick checked={!!unitPlan.denseOn} onChange={setDenseNear} title={`${tr("Trains on a point every {s} m in the unit and its contacts, plus a thinned sample of other rock. It helped thin units but not a thick one: check unseen holes.", { s: FOCUS_SPACING })}${unitPlan.focus.thin ? ` ${tr("(on by default: its runs are thin, median {m} m)", { m: unitPlan.focus.medianRunM })}` : ""}`}>{tr("Sample densely near the unit")}</Tick>
                 )}
-                <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }} title={tr("Trains again without every 4th hole and scores the model on those holes. About twice the time.")}>
-                  <input type="checkbox" checked={heldOut} onChange={(e) => setHeldOut(e.target.checked)} />{" "}{tr("Also score the model on holes held back from training (about twice the time)")}</label>
-                {unitPlan && (
-                  <div style={{ marginTop: 6, fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>
-                    {(unitPlan.focused || unitPlan.factor > 1) && <div style={{ color: "var(--color-warn-text)" }}>
-                      {tr("The whole project would be {p} points, {t} of training, more than a computer can hold.", { p: unitPlan.wanted.points.toLocaleString(), t: roughTime(unitPlan.wanted.seconds) })}
-                      {unitPlan.focused && <>{" "}{tr("So only the {n} of {total} holes within {d} m of this unit go in, and the model covers that area.", { n: unitPlan.nHoles, total: unitPlan.totalHoles, d: unitPlan.focusM.toLocaleString() })}</>}
-                      {unitPlan.factor > 1 && <>{" "}{tr("The spacing is widened to {s} m to fit.", { s: unitPlan.trainSpacing })}</>}
-                    </div>}
-                    <div style={{ color: "var(--color-text-muted)" }}>{tr("This run: {p} points, {t} of training{v}, then the blocks.", { p: unitPlan.points.toLocaleString(), t: roughTime(unitPlan.seconds), v: deep ? tr(", longer with folds") : "" })}</div>
-                    {unitPlan.capped && <div style={{ color: "var(--color-text-muted)" }}>{tr("{c} contacts need {n} inducing points; an up-to-date add-on keeps {cap} along the holes, so the model will be coarse. Check its fit to the logs.", { c: unitPlan.contacts.toLocaleString(), n: unitPlan.inducingBuilt.toLocaleString(), cap: INDUCING_CAP })}</div>}
-                  </div>
-                )}
+                <Tick checked={heldOut} onChange={setHeldOut} title={tr("Trains again without every 4th hole and scores the model on those holes. About twice the time.")}>{tr("Score on held-back holes (twice the time)")}</Tick>
               </>)}
               {kind === "grade" && !gradeEmpty && (<>
-                {gradePlan && (
-                  <div style={{ marginTop: 6, fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>
-                    {gradePlan.factor > 1 && <div style={{ color: "var(--color-warn-text)" }}>{tr("{n} composites would be {t} of training, more than a computer can hold, so composites are {c} m here instead of {base} m.", { n: gradePlan.wanted.composites.toLocaleString(), t: roughTime(gradePlan.wanted.seconds), c: gradePlan.composite, base: QUALITY[quality].grade.composite })}</div>}
-                    <div style={{ color: "var(--color-text-muted)" }}>{tr("This run: {n} composites, {t} of training, then the blocks.", { n: gradePlan.composites.toLocaleString(), t: roughTime(gradePlan.seconds) })}</div>
-                  </div>
-                )}
+                {/* TASKS.csv #5344 — the range costs a second prediction, so it is asked for; an older add-on cannot make it */}
+                <Tick disabled={!canRange} checked={rangeOn} onChange={setRangeTick} title={canRange ? tr("About {t} more, up to 3.5 GB of memory.", { t: extraTime(rangeExtraSeconds(gradeBlocks?.blocks || 0, QUALITY[quality].grade.simulations)) }) : undefined}>{tr("P10–P90 range")}{!canRange && ` (${tr("Needs add-on {v}", { v: "0.1.9" })})`}</Tick>
+                {rangeOn && shellsOn && <div style={{ marginInlineStart: 18 }}><Tick checked={bandsOn} onChange={setBandsOn}>{tr("P10 and P90 shells")}</Tick></div>}
               </>)}
-              <div style={{ marginTop: 8 }}>
-          {!st.dev && <button type="button" className="gs-btn gs-btn--danger gs-btn--sm" disabled={!!job} onClick={async () => { if (await askConfirm(tr("Remove the predictive-modelling add-on from this computer? Models already in your project stay."))) { await addonUninstall(); refresh(); } }}>{tr("Remove the add-on")}</button>}
+              {hiddenCount > 0 && (
+                <Tick checked={useHidden} onChange={setUseHidden} title={tr("Holes unchecked in the hole list are left out of the model. Tick this to use them anyway.")}>{useHidden ? tr("Also using the {n} holes unchecked in the hole list", { n: hiddenCount }) : tr("Leaving out the {n} holes unchecked in the hole list (tick to use them)", { n: hiddenCount })}</Tick>
+              )}
+              {!st.dev && <div><button type="button" className="gs-btn gs-btn--sm" disabled={!!job} onClick={async () => { if (await askConfirm(tr("Remove the predictive-modelling add-on from this computer? Models already in your project stay."))) { await addonUninstall(); refresh(); } }}><Trash2 size={13} />{" "}{tr("Remove the add-on")}</button></div>}
               </div>
-            </MoreFold>} />
+            </AdvancedFold>
+            {/* what the run will be: its limits in amber, then its size and time */}
+            {kind === "rock" && !rockEmpty && unitPlan && (<>
+              {(unitPlan.focused || unitPlan.factor > 1) && <div role="status" style={amber}>
+                {tr("The whole project would be {p} points, {t} of training, more than a computer can hold.", { p: unitPlan.wanted.points.toLocaleString(), t: roughTime(unitPlan.wanted.seconds) })}
+                {unitPlan.focused && <>{" "}{tr("So only the {n} of {total} holes within {d} m of this unit go in, and the model covers that area.", { n: unitPlan.nHoles, total: unitPlan.totalHoles, d: unitPlan.focusM.toLocaleString() })}</>}
+                {unitPlan.factor > 1 && <>{" "}{tr("The spacing is widened to {s} m to fit.", { s: unitPlan.trainSpacing })}</>}
+              </div>}
+              {unitPlan.capped && <div role="status" style={amber} title={tr("{c} contacts need {n} inducing points; an up-to-date add-on keeps {cap} along the holes, so the model will be coarse. Check its fit to the logs.", { c: unitPlan.contacts.toLocaleString(), n: unitPlan.inducingBuilt.toLocaleString(), cap: INDUCING_CAP })}>{tr("Coarse: {c} contacts need {n} points; the add-on keeps {cap}.", { c: unitPlan.contacts.toLocaleString(), n: unitPlan.inducingBuilt.toLocaleString(), cap: INDUCING_CAP })}</div>}
+              <BlockWarnings plan={unitBlocks} />
+              <Chips items={[
+                [tr("Points"), unitPlan.points.toLocaleString(), tr("This run: {p} points, {t} of training{v}, then the blocks.", { p: unitPlan.points.toLocaleString(), t: roughTime(unitPlan.seconds), v: deep ? tr(", longer with folds") : "" })],
+                [tr("Training"), roughTime(unitPlan.seconds), deep ? tr("Follow folds (slower)") : undefined],
+                blocksChip(unitBlocks, unitExtra),
+              ]} />
+            </>)}
+            {kind === "grade" && !gradeEmpty && gradePlan && (<>
+              {gradePlan.factor > 1 && <div role="status" style={amber}>{tr("{n} composites would be {t} of training, more than a computer can hold, so composites are {c} m here instead of {base} m.", { n: gradePlan.wanted.composites.toLocaleString(), t: roughTime(gradePlan.wanted.seconds), c: gradePlan.composite, base: QUALITY[quality].grade.composite })}</div>}
+              <BlockWarnings plan={gradeBlocks} />
+              <Chips items={[
+                [tr("Composites"), gradePlan.composites.toLocaleString(), tr("This run: {n} composites, {t} of training, then the blocks.", { n: gradePlan.composites.toLocaleString(), t: roughTime(gradePlan.seconds) })],
+                [tr("Training"), roughTime(gradePlan.seconds)],
+                blocksChip(gradeBlocks, gradeExtra),
+              ]} />
+            </>)}
+            {/* the run beside the button that started it: in one column the top of the pane is out of sight */}
+            {job && (
+              <div className="tl-card" data-geoml-job="" style={{ borderColor: "var(--color-accent)", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }}>
+                <div style={h}>{job.label}</div>
+                <div style={{ height: 6, background: "var(--color-border)", borderRadius: 3, overflow: "hidden", margin: "4px 0 6px" }}>
+                  <div style={{ width: `${Math.round((job.progress || 0) * 100)}%`, height: "100%", background: "var(--color-accent)" }} />
+                </div>
+                <div>{job.message}{job.elapsed ? ` · ${formatElapsed(job.elapsed)}` : ""}</div>
+                {/* #1142 — the add-on's block prediction says nothing until it ends: a still bar is not a frozen app */}
+                {!job.cancelling && quietFor(job) >= 60 && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No progress for {t}: steps can be long. Cancel is safe.", { t: formatElapsed(quietFor(job)) })}</div>}
+                <button type="button" disabled={!!job.cancelling} className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} onClick={() => cancelRun(tr("Cancelling…"))}>{tr("Cancel")}</button>
+              </div>
+            )}
+            </>} />
         </>
       )}
     </div>

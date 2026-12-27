@@ -22,7 +22,7 @@ test("geoML opens on Fast; its block sizes are rounded and the note has no '(abo
   assert.match(p, /c: \+Number\(b\.cell\)\.toFixed\(1\)/);
   assert.match(p, /tr\("\{n\} blocks of \{c\} m from \{k\} composites: \{element\} \{min\}–\{max\}\{unit\}\.", \{ n: cells\.length\.toLocaleString\(\), c: \+Number\(b\.cell\)\.toFixed\(1\)/); // #4137: now through tr()
   const g = src("components/GeomlBlockSize.jsx");
-  assert.match(g, /tr\("\{c\} m blocks, about \{n\}: \{t\} more after training\.", \{ c: \+Number\(plan\.cell\)\.toFixed\(1\)/);
+  assert.match(g, /tr\("\{c\} m blocks, about \{n\}: \{t\} more after training\.", \{ c: cellOf\(plan\)/); assert.match(g, /cellOf = \(plan\) => \+Number\(plan\.cell\)\.toFixed\(1\)/);
   assert.ok(!/not \{n0\}/.test(g));
 });
 

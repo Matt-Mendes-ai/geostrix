@@ -18054,5 +18054,17 @@
   "{unit} is cut at the sides of the box.": "{unit} مقطوعة عند جوانب الصندوق.",
   "{unit} runs down to the box base at {z} m and is cut at its sides.": "{unit} تمتد إلى قاعدة الصندوق عند {z} م وهي مقطوعة عند جوانبه.",
   "{unit} runs down to the box base at {z} m.": "{unit} تمتد إلى قاعدة الصندوق عند {z} م.",
-  "{name} stays as drawn: it covers {p} % of the box.": "{name} يبقى كما رُسم: يغطي {p} % من الصندوق."
+  "{name} stays as drawn: it covers {p} % of the box.": "{name} يبقى كما رُسم: يغطي {p} % من الصندوق.",
+  "Codes in the unit": "رموز الوحدة",
+  "Drawn as": "تُرسم على شكل",
+  "Enclosed bodies": "أجسام مغلقة",
+  "Body level (%)": "مستوى الجسم (%)",
+  "Training": "التدريب",
+  "use": "استخدام",
+  "Follow folds (slower)": "اتباع الطيات (أبطأ)",
+  "Score on held-back holes (twice the time)": "التقييم على ثقوب محجوزة (ضعف الوقت)",
+  "Coarse: {c} contacts need {n} points; the add-on keeps {cap}.": "خشن: يتطلب {c} تماسًا {n} نقطة؛ وتحتفظ الإضافة بـ {cap}.",
+  "body level, blocks, folds, checks": "مستوى الجسم، الكتل، الطيات، الفحوص",
+  "range, holes": "النطاق، الثقوب",
+  "Hidden holes": "الثقوب المخفية"
 }

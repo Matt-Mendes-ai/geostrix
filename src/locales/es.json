@@ -18054,5 +18054,17 @@
   "{unit} is cut at the sides of the box.": "{unit} está cortada en los lados de la caja.",
   "{unit} runs down to the box base at {z} m and is cut at its sides.": "{unit} baja hasta la base de la caja a {z} m y está cortada en sus lados.",
   "{unit} runs down to the box base at {z} m.": "{unit} baja hasta la base de la caja a {z} m.",
-  "{name} stays as drawn: it covers {p} % of the box.": "{name} queda como se dibujó: cubre el {p} % de la caja."
+  "{name} stays as drawn: it covers {p} % of the box.": "{name} queda como se dibujó: cubre el {p} % de la caja.",
+  "Codes in the unit": "Códigos de la unidad",
+  "Drawn as": "Dibujada como",
+  "Enclosed bodies": "Cuerpos cerrados",
+  "Body level (%)": "Nivel del cuerpo (%)",
+  "Training": "Entrenamiento",
+  "use": "usar",
+  "Follow folds (slower)": "Seguir pliegues (más lento)",
+  "Score on held-back holes (twice the time)": "Evaluar en sondajes reservados (el doble de tiempo)",
+  "Coarse: {c} contacts need {n} points; the add-on keeps {cap}.": "Grueso: {c} contactos requieren {n} puntos; el complemento conserva {cap}.",
+  "body level, blocks, folds, checks": "nivel del cuerpo, bloques, pliegues, pruebas",
+  "range, holes": "rango, sondajes",
+  "Hidden holes": "Sondajes ocultos"
 }

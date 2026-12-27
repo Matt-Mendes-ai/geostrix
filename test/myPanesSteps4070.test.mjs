@@ -31,16 +31,18 @@ test("Model settings in one column (#5779): which holes, how fine, the trends; t
   assert.match(mp, /requestStep\("settings", s\.resolution && !s\.area && !s\.holes \? "detail" : "area"\)/);
 });
 
-test("geoML models: 1 Model (rock unit / grade, quality), 2 What, 3 Shape -> Model, 4 Result; the job, an earlier job and the update stay on top", () => {
+test("geoML models, one column (#5779): the model, its codes or element, how it is drawn; the run's limits, size and time over the gold button, this session under it", () => {
   const s = read("components/PredictivePanel.jsx");
-  assert.match(s, /<StepPane id="geoml" label=\{tr\("geoML models"\)\}/);
+  assert.match(s, /<StepPane id="geoml" label=\{tr\("geoML models"\)\} column/);
   for (const k of ['key: "kind"', 'key: "what"', 'key: "shape"']) assert.ok(s.includes(k), k);
-  assert.match(s, /action=\{kind === "rock" \? \{ label: /);
+  assert.match(s, /action=\{kind === "rock" \? \{ icon: <Sparkles size=\{15\} \/>, label: /);
+  const over = s.slice(s.indexOf("</AdvancedFold>", s.indexOf('id="geoml"'))); // not in the closed Fine-tune
+  for (const k of ["unitPlan.focused", "unitPlan.factor > 1", "unitPlan.capped", "gradePlan.factor > 1", "<BlockWarnings plan={unitBlocks} />", "<BlockWarnings plan={gradeBlocks} />", 'data-geoml-job=""', "cancelRun("]) assert.ok(over.includes(k), k);
   assert.ok(s.includes("onClick: runUnit, disabled: !ready || !unit.size || rockEmpty }"));
   assert.ok(s.includes("onClick: runGrade, disabled: !ready || !element || gradeEmpty }"));
   assert.match(s, /result=\{\{ key: runs\.length \? runs\.length : null/);
-  assert.deepEqual(missing(s, ["setKind", "setQuality(", "setUnit(", "setLeaveOut(", "setUnitName(", "setDeep(", "setUseHidden(", "setDenseNear(", "setHeldOut(", "setShapePick(", "setBodyPct(",
-    "blockSizes.setUnit", "setElement(", "setShellsOn(", "setCutoffText(", "setBandsOn(", "blockSizes.setGrade", "cancelRun(", "cancelJob(busyJob)", "addonUninstall()", "Update to {v}…",
+  assert.deepEqual(missing(s, ["setKind", "setQuality(", "setUnit(", "setLeaveOut(", "setUnitName(", "onChange={setDeep}", "onChange={setUseHidden}", "onChange={setDenseNear}", "onChange={setHeldOut}", "setShapePick(", "setBodyPct(",
+    "blockSizes.setUnit", "setElement(", "onChange={setShellsOn}", "setCutoffText(", "onChange={setBandsOn}", "blockSizes.setGrade", "cancelRun(", "cancelJob(busyJob)", "addonUninstall()", "Update to {v}…",
     "<GeomlRunAdvice", "<GeomlMissedIntercepts", 'tr("Not a resource estimate.")']), []);
 });
 
