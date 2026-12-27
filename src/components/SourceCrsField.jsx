@@ -23,7 +23,7 @@ export default function SourceCrsField({ value, onChange, defaultText, label = "
   return (
     <div style={{ marginBottom: 10 }} title={title}>
       <div style={{ display: "flex", flexWrap: set && !line ? "wrap" : "nowrap" /* in a narrow card the name takes a line of its own */, alignItems: "baseline", gap: "2px 6px", fontSize: "var(--font-size-sm)" }}>
-        <span style={{ color: "var(--color-text-faint)", flexShrink: 0 }}>{line ? "CRS:" : tr(label)}</span>
+        <span style={{ color: "var(--color-text-faint)", flexShrink: 0, marginInlineEnd: near ? -3 : undefined /* #5779: one sentence, so a word space */ }}>{line ? "CRS:" : tr(label)}</span>
         <span style={{ flex: line || near /* #5779: Change stands after the text */ ? "0 1 auto" : set ? "1 1 130px" : 1, minWidth: 0, color: set || mine ? "var(--color-text)" : "var(--color-text-secondary)", ...(set || mine || line ? null : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }} title={set || mine ? undefined : defaultText /* #1301 — one line; the whole sentence on hover */}>
           {mine ? mineText : set ? <>{name || tr("Unrecognized CRS")} <span style={{ color: "var(--color-text-muted)" }}>{tr("· EPSG:{value}", { value })}</span></> : defaultText}
         </span>

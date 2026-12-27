@@ -120,13 +120,13 @@ test("#4073 Compare versions: every control of the old dialog is still reachable
     "paramDiff.outcomes", "result.sampledOnly", "result.identical", "result.bothClosed", "Exploration target volume only"]), []);
 });
 
-test("#4073 Public geochemistry: Area (from the project's data), then Survey; Download or Continue to the import is the one primary; the privacy line stays in view", async () => {
+test("#4073 Public geochemistry: one screen (#5779); Download or Continue to the import is the one primary; the privacy line stays in view", async () => {
   const src = read("src/components/PublicGeochemModal.jsx");
   onShell(src, "Public geochemistry");
-  for (const k of ['key: "area"', 'key: "survey"', "setStep(1); // #4073", "onClick: importCdogs", "onClick: importNgsa", "onClick: download"]) assert.ok(src.includes(k), k);
+  for (const k of ['key: "survey"', "onClick: importCdogs", "onClick: importNgsa", "onClick: download"]) assert.ok(src.includes(k), k);
   const { StoreProvider, M } = await import(withStore("src/components/PublicGeochemModal.jsx", "pg.mjs"));
   const s = renderToStaticMarkup(h(StoreProvider, null, h(M, { onLoaded: () => {}, onClose: () => {} })));
-  assert.equal(count(s, /role="listitem"/g), 2);
+  assert.equal(count(s, /role="listitem"/g), 0);
   assert.equal(count(s, /gs-btn--primary/g), 1);
   assert.ok(s.includes("Only the area is sent, never your project&#x27;s data.") && s.includes(">Draw area…<"), "no located data: the area is drawn; what is sent is said");
 });

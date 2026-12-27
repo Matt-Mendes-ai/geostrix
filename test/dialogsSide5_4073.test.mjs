@@ -12,7 +12,7 @@ const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: tr\(/g)].map((m) 
 const D = {
   AiAccessModal: { steps: ["access", "connect", "activity"], reach: ["flip(e.target.checked)", "setRemember(", "mcpSetEnabled(true, e.target.checked)", "mcpSetChanges(e.target.checked)", "onClick={copy}",
     "mcpStop()", "mcpForgetClients()", "c.undo()", "act.slice().reverse()"], seen: ["What it reads goes to the AI app's provider"] },
-  AlterationBoxModal: { steps: ["protolith", "boxes"], reach: ["setSource(", "setFitCodes(", "setMap(", "setTrendRoles(", "setBoxes(PROVISIONAL_ALTERATION_BOXES)", "setLimit(p, axis, i, v)",
+  AlterationBoxModal: { steps: ["setup"], reach: ["setSource(", "setFitCodes(", "setMap(", "setTrendRoles(", "setBoxes(PROVISIONAL_ALTERATION_BOXES)", "setLimit(p, axis, i, v)",
     "onRun({ boxes, map, source, fitCodes, trendRoles })"], seen: ["Screening only: the protolith is assumed, not measured.", "Provisional limits: not yet checked against Large et al. (2001)."] },
   TableColumnsModal: { steps: ["columns", "rows", "read"], reach: ["setQ(", "setKeep((s) => new Set([...s, ...shown]))", "toggle(h)", "setRowsBy(", "setHoleCol(", "on: e.target.checked", "lengthM:", "from: e.target.value",
     "to: e.target.value", "onDone(true)", "onDone({ keep:"], seen: [] },

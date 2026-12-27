@@ -10,6 +10,7 @@
 // TASKS.csv #5214 — optional slots on a step, drawn in the standard order: purpose (one line), the inputs (render), advanced <AdvancedFold changes={…}>…</AdvancedFold> ("Advanced · N changed"),
 // preview { node, stale?, onCancel? } (tagged Approximate; Cancel while it is stale), then the hint / error and the named primary. A step with none of them is drawn as before.
 // The parts are exported too, with the shared styles, so a dialog that cannot be steps yet looks like the same family.
+// TASKS.csv #5779 — hintIn: true: the step draws its hint itself (id "step-hint-<step>"), where the footer has no room for it; the gold button still points at it. bodyStyle: the body's own style on top (a window with two lines in it is small).
 // TASKS.csv #5653 — missing: true (something on this step is still needed: no tick once passed); hintGo: () => … makes the hint a button that goes there.
 // steps: [{ key, label, render: () => node, primary: { label, onClick?, disabled?, title?, attrs? }, secondary?: { label, onClick, disabled?, title? } (#4169: a plain button beside the primary), footer?: node (#5779: before it), hint?: string }] (labels already translated); at / onAt: the step index, owned by the dialog
 // (it needs to know it); panelStyle: extra panel styles merged last (a resizable dialog); help: node | null (a <details open>); error: string | null; title: the dialog's name; extra: header controls before the Help button.
@@ -74,7 +75,8 @@ export function StepBar({ steps, at, onAt, label, reachAll = false }) {
 // way out when it is not a cancel ("Decide later" on an unset CRS); overlayProps: spread on the overlay (the first-run wizard swallows a file dropped
 // beside its drop area, so the 3D view under it does not import it); a step's primary.attrs: spread on the gold button (data-start-next / data-start-done,
 // which the tests and the Guide find it by, as StepPane's action does, #4070). All optional (TASKS.csv #4073, side 2).
-export default function StepDialog({ asks = false, title, onClose, steps, at, onAt, help = null, error = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false, inlineHint = false }) {
+export default function StepDialog({ asks = false, title, onClose, steps, at, onAt, help = null, error: given = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false, inlineHint = false }) {
+  const error = React.isValidElement(given) ? given.props.msg ?? null : given; // TASKS.csv #5870 — a dialog may hand over its <PaneMsg msg>: its words are read here, else the bar is empty
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [touch] = useTouchedDraft(asks ? title : null); // #5436 — asks: a project switch asks once anything in it was changed
   useEscapeKey(() => (helpOpen ? setHelpOpen(false) : onClose()));
@@ -84,7 +86,7 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
   const hintId = "step-hint-" + i; // #5217 — a disabled primary points at the hint that says why
   const reserveHint = steps.some((s) => "hint" in s); // a dialog with a hint keeps its slot, so the dialog does not change height as the hint comes and goes
   // #5779 — inlineHint: the reason Import waits stands in the footer beside it, not on a line above
-  const hintEl = step.hint && <div id={hintId} role="status" style={S.warn}>{step.hintGo ? <button type="button" data-btn-own="" onClick={step.hintGo} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", textDecoration: "underline", cursor: "pointer" }}>{step.hint}</button> : step.hint}</div>;
+  const hintEl = step.hint && !step.hintIn && <div id={hintId} role="status" style={S.warn}>{step.hintGo ? <button type="button" data-btn-own="" onClick={step.hintGo} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", textDecoration: "underline", cursor: "pointer" }}>{step.hint}</button> : step.hint}</div>;
   const go = () => { if (p.onClick) p.onClick(); else onAt(Math.min(steps.length - 1, i + 1)); };
   return (
     <div style={zIndex != null ? { ...overlay, zIndex } : overlay} {...overlayProps}>
@@ -104,7 +106,7 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
           </div>
         )}
         {!one && <StepBar steps={steps} at={i} onAt={onAt} label={title} reachAll={reachAll} />}
-        <div style={S.body} data-step-body={step.key}>
+        <div style={step.bodyStyle ? { ...S.body, ...step.bodyStyle } : S.body} data-step-body={step.key}>
           {step.purpose && <div data-step-purpose="" style={{ ...S.note, flexBasis: "100%" }}>{step.purpose}</div>}
           {step.render()}
           {step.advanced && <div style={{ flexBasis: "100%" }}>{step.advanced}</div>}

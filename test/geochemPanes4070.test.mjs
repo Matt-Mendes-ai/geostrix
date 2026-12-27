@@ -10,9 +10,9 @@ const stepKeys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: tr\("([^"]+)"
 
 const PANES = {
   "ThresholdToolkit.jsx": [["data", "Data"], ["rules", "Rules"], ["plots", "Plots"]],
-  "McdAnomalyPanel.jsx": [["elements", "Elements"], ["result", "Result"]],
-  "DomainsPanel.jsx": [["samples", "Samples"], ["domains", "Domains"]],
-  "CatchmentsPanel.jsx": [["terrain", "Terrain"], ["sites", "Sites"], ["anomaly", "Anomaly"], ["ranking", "Ranking"]],
+  "McdAnomalyPanel.jsx": [], // one screen (#5779)
+  "DomainsPanel.jsx": [], // one screen (#5779)
+  "CatchmentsPanel.jsx": [["terrain", "Terrain"], ["ranking", "Ranking"]], // one screen (#5779), and the small one without terrain
 };
 
 test("#4070 the four Geochem panes are StepDialogs with noun steps", () => {
@@ -36,17 +36,13 @@ test("#4070 each step names the next one, and the last does the job", () => {
   assert.match(t, /tr\("Save \{rule\} for \{symbol\}", \{ rule: ruleLabel, symbol \}\)/);
   assert.match(t, /\{pops\.length > 1 && <label style=\{ctl\}>\{tr\("Population"\)\}<select value=\{view\?\.key \?\? ""\} onChange=\{\(e\) => setViewKey\(e\.target\.value\)\}/, "the Plots step picks its population");
   const m = read("McdAnomalyPanel.jsx");
-  assert.match(m, /primary: \{ label: busy \? tr\("Scoring…"\) : tr\("Score"\), onClick: run, disabled: busy \|\| chosen\.length < 3 \}/);
-  assert.match(m, /setRes\(r\); setBusy\(false\); setAt\(1\);/, "a finished score opens the Result step");
-  assert.match(m, /primary: \{ label: tr\("Write the score"\), onClick: write, disabled: !res \|\| !validName \}/);
+  assert.match(m, /const again = \{ label: busy \? tr\("Scoring…"\) : tr\("Score"\), onClick: run, disabled: busy \|\| chosen\.length < 3 \};/);
+  assert.match(m, /primary: shown \? \{ label: tr\("Write the score"\), onClick: write, disabled: !res \|\| !validName \} : again,\r?\n\s*secondary: shown \? again : undefined,/, "#5779: Score is gold until there is a score, then Write is");
   const d = read("DomainsPanel.jsx");
-  assert.match(d, /if \(!r\.error\) setAt\(1\);/);
-  assert.match(d, /primary: written \? \{ label: tr\("Done"\), onClick: onClose \} : \{ label: tr\("Write \\"\{attr\}\\" to samples", \{ attr: DOMAIN_ATTR \}\), onClick: write, disabled: !result \}/);
+  assert.match(d, /primary: !result \? again : written \? \{ label: tr\("Done"\), onClick: onClose \} : \{ label: tr\("Write \\"\{attr\}\\" to samples", \{ attr: DOMAIN_ATTR \}\), onClick: write, disabled: !fresh \}/);
   const c = read("CatchmentsPanel.jsx");
-  assert.match(c, /\{ key: "sites", label: tr\("Sites"\), primary: \{ label: tr\("Next: anomaly"\), disabled: !route \|\| !media\.length \}, hint: noRoute/);
-  assert.match(c, /\{ key: "anomaly", label: tr\("Anomaly"\), primary: \{ label: tr\("Next: ranking"\), disabled: !a \}/);
   assert.match(c, /\{ key: "ranking", label: tr\("Ranking"\), primary: \{ label: tr\("Show catchments on the map"\), onClick: showCatchments, disabled: !a \}/);
-  assert.match(c, /\{ key: "terrain", label: tr\("Terrain"\), primary: \{ label: tr\("Close"\), onClick: onClose \}/, "no terrain: one step, Close alone");
+  assert.match(c, /\{ key: "terrain", label: tr\("Terrain"\), bodyStyle: \{ minHeight: 0 \}, primary: \{ label: tr\("Close"\), onClick: onClose \}/, "no terrain: one step, Close alone");
   assert.equal((c.match(/\{planLink\}/g) || []).length, 2, "the planner pointer with and without terrain");
 });
 
@@ -61,9 +57,9 @@ test("#4070 the explanations moved, not lost", () => {
 
 test("#4070 the panes' new words are in every language", () => {
   const keys = ["Next: plots", "Plots", "Values in {unit}; click a column to pick its rule.", "Robust rules need at least {a} samples, the probability-plot break {b}.",
-    "Elements (at least three)", "Score the samples first.", "Ticked first: elements with a value on 90 % of the samples, few below detection or on the floor.",
-    "Find domains", "Find domains first.", "Choose at least two elements.", "Elements ({n} of {m})", "Ticked first: the elements with a value in 90 % of the samples.",
-    "Sites", "Anomaly", "Ranking", "Next: anomaly", "Next: ranking", "Catchments need terrain: load or fetch one on the Maps tab.",
+    "Elements (at least three)", "Ticked first: elements with a value on 90 % of the samples, few below detection or on the floor.",
+    "Find domains", "Choose at least two elements.", "Elements ({n} of {m})", "Ticked first: the elements with a value in 90 % of the samples.",
+    "Sites", "Ranking", "Couldn't rank the sites.", "Catchments need terrain: load or fetch one on the Maps tab.",
     "{n} {medium} sites; background {bg} {unit} ({how}); anomalous from {thr} {unit} ({rule})."];
   for (const [l, j] of Object.entries(loc)) assert.deepEqual(keys.filter((k) => !j[k]), [], l);
 });

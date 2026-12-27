@@ -61,7 +61,7 @@ test("#4623 the panel: a run token, the inputs off while it runs, checked on arr
   assert.match(p, /const token = \+\+runNo\.current, asked = \{ samples: surfaceSamples, elements: surfaceElements, analysed: subset \};/);
   assert.match(p, /if \(token !== runNo\.current\) return;/);
   assert.match(p, /if \(!sameInputs\(asked, latest\.current\.samples, latest\.current\.elements\)\)/);
-  assert.match(p, /if \(!sameInputs\(result\.asked, surfaceSamples, surfaceElements\)\)/);
+  assert.match(p, /if \(!sameInputs\(result\.asked, latest\.current\.samples, latest\.current\.elements\)\)/);
   assert.match(p, /prev === samples \? writeDomainsTo\(prev, analysed, result\) : prev/);
   assert.equal((p.match(/disabled=\{busy\}/g) || []).length, 3, "Samples, k and the element boxes");
 });

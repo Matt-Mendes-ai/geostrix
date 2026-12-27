@@ -1446,9 +1446,9 @@ export default function GeochemModule() {
     // TASKS.csv #503 — the box plot needs its protolith set-up first (dialog), then classifies per sample
     if (methodKey === "alteration_boxplot" && !altSetup) { setAltBoxOpen(true); return; }
     const targetKey = method.target === "litho" ? "litho_gc" : "alt_gc";
-    // TASKS.csv #1380 — replacing a geochem layer asks first (Winchester silently replaced Jensen's)
-    if ((layers[targetKey] || []).length && !await askConfirm(tr("Replace the {n} intervals already in the {v} layer?", { n: layers[targetKey].length, v: method.target === "litho" ? tr("Lithology (geochem)") : tr("Alteration (geochem)") }))) return;
+    const old = (layers[targetKey] || []).length, layerName = method.target === "litho" ? tr("Lithology (geochem)") : tr("Alteration (geochem)");
     let lithoByHole = null, noProtolith = 0;
+    const short = { n: 0, of: new Set() }; // #5873 — samples without a value the classifier needs, and of which elements
     const bdlLeft = {}; // #2501 — element -> samples left out of a ratio classifier (a below-detection operand)
     const sedSkipped = {}; // #1380 — logged code -> samples left out of a volcanic classifier
     if ((altSetup && altSetup.source === "logged") || method.volcanicOnly) {
@@ -1482,18 +1482,15 @@ export default function GeochemModule() {
       if (method.volcanicOnly && method.requires.every((el) => a.values?.[el] != null)) { const code = loggedCodeAt(a, lithoByHole); /* #2352: counted only where the classifier could run */ if (volcanic ? !volcanic.has(code ?? NOT_LOGGED_CODE) : isSedimentaryCode(code)) { const k = code || tr("no code logged") /* #2510 */; sedSkipped[k] = (sedSkipped[k] || 0) + 1; return null; } } // #2352: the ticked codes
       if (method.ratio) { const c = censoredOperand(a, method.requires); if (c) { bdlLeft[c] = (bdlLeft[c] || 0) + 1; return null; } } // #2501
       let value = method.classify(a.values, assayUnits, a, opts);
-      if (!value) return null;
+      if (!value) { const no = method.requires.filter((s) => a.values?.[s] == null); if (no.length) { short.n++; no.forEach((s) => short.of.add(s)); } return null; }
       if (value === "SER" && altSetup) { value = nameAiUpTrend(value, trendRoles ? loggedCodeAt(a, altByHole) : null, trendRoles); trendBasis[value === "SER" ? "chem" : "log"]++; } // #2145
       counts[value] = (counts[value] || 0) + 1;
       return { hole_id: a.hole_id, from: a.from, to: a.to, value };
     }).filter(Boolean);
     const runs = mergeClassRuns(rows); // #1513 — touching samples of one class: one interval
-    if (pxrfLeft) setNotices((p) => [...p, notice("{n} pXRF reading(s) were left out of the classification: it uses lab assays only.", { n: pxrfLeft })]); // #1673
-    if (qcLeft) setNotices((p) => [...p, notice("{n} QC insert(s) (standards, blanks, duplicates) were left out of the classification: they are not rock samples.", { n: qcLeft })]); // #2027
-    replaceLayer(targetKey, runs);
-    // #1393 — with no class counted, ' {v}.' left a lone '.' ("layer. . 1339 sample(s) not classified")
     const countList = Object.entries(counts).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${GEOCHEM_LABELS[k] || k} ${n}`).join(", ");
-    const detail = altSetup ? tr(countList ? " {v}.{v2}{v3} Screening level: protolith assumed." : "{v2}{v3} Screening level: protolith assumed.", { v: countList, v2: noProtolith ? tr(" {noProtolith} sample(s) not classified: no protolith (unmapped lithology code or no logged interval).", { noProtolith }) : "", v3: JSON.stringify(altSetup.boxes) === JSON.stringify(PROVISIONAL_ALTERATION_BOXES) ? tr(" Box limits are the PROVISIONAL defaults (not yet checked against Large et al. 2001).") : tr(" Box limits: your edited values.") }) : "";
+    const protText = noProtolith ? tr(" {noProtolith} sample(s) not classified: no protolith (unmapped lithology code or no logged interval).", { noProtolith }) : "";
+    const detail = altSetup ? tr(" {v}.{v2}{v3} Screening level: protolith assumed.", { v: countList, v2: protText, v3: JSON.stringify(altSetup.boxes) === JSON.stringify(PROVISIONAL_ALTERATION_BOXES) ? tr(" Box limits are the PROVISIONAL defaults (not yet checked against Large et al. 2001).") : tr(" Box limits: your edited values.") }) : "";
     const fitText = fitted ? tr(" Least-altered box fitted to the {n} samples logged {codes}: AI {a0}–{a1}, CCPI {c0}–{c1} (5th to 95th percentile).", { n: fitted.n, codes: (altSetup.fitCodes || []).join(", "), a0: fitted.ai[0], a1: fitted.ai[1], c0: fitted.ccpi[0], c1: fitted.ccpi[1] }) : ""; // #2028
     const trendText = trendBasis.log + trendBasis.chem ? (trendBasis.log ? tr(" AI-up trend: {log} sample(s) named potassic or phyllic from the logged alteration, {chem} by geochemistry only (joint name; the Molar K/Al vs Na/Al diagram separates them).", trendBasis) : tr(" AI-up trend: all {chem} sample(s) by geochemistry only (joint name; no logged code is marked potassic or phyllic; the Molar K/Al vs Na/Al diagram separates them).", trendBasis)) : ""; // #2145
     const sedN = Object.values(sedSkipped).reduce((s, n) => s + n, 0);
@@ -1501,7 +1498,17 @@ export default function GeochemModule() {
     const bdlText = bdlN ? tr(" {n} sample(s) were not classified: a below-detection operand is not a measurement ({list}).", { n: bdlN, list: Object.entries(bdlLeft).sort((x, y) => y[1] - x[1]).map(([k, n]) => tr("{el} below detection in {n}", { el: k, n })).join(", ") }) : "";
     const sedText = sedN && volcanic ? tr(" {n} sample(s) were not classified: their logged codes were not ticked as volcanic ({codes}); this classifier is for volcanic rocks.", { n: sedN, codes: Object.entries(sedSkipped).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k}${codeMeaning(k)} ${n}`).join(", ") }) /* #2352 */ : sedN ? tr(" {n} sample(s) in logged sedimentary or carbonate codes ({codes}) were not classified: this classifier is for volcanic rocks.", { n: sedN, codes: Object.entries(sedSkipped).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k}${codeMeaning(k)} ${n}`).join(", ") }) : "";
     const jensenText = methodKey === "litho_jensen" ? tr(" The classes are a simplified threshold split of the cation ternary, not the published Jensen fields.") : "";
-    setNotices((p) => [...p, notice(runs.length ? (collars.length ? "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} Switch to StrixViewer to see it." : "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} No collars are loaded, so they cannot be drawn until collars with these hole ids are imported.") /* #1800 */ : "No interval was generated from {n} samples, so the {v} layer is empty.{detail}", { rows: runs.length, n: rows.length, v: method.target === "litho" ? tr("Lithology (geochem)") : tr("Alteration (geochem)"), detail: (fitted ? (countList ? ` ${countList}.` : "") + fitText + tr(" Screening level.") : detail) + trendText + sedText + bdlText + jensenText })]); // fitted: #2028; trendText: #2145; bdlText: #2501
+    // TASKS.csv #1380 — replacing a geochem layer asks first (Winchester silently replaced Jensen's); #5873 — once there is something to put in its place: a run that classified nothing emptied it
+    if (runs.length && old && !await askConfirm(tr("Replace the {n} intervals already in the {v} layer?", { n: old, v: layerName }))) return;
+    if (pxrfLeft) setNotices((p) => [...p, notice("{n} pXRF reading(s) were left out of the classification: it uses lab assays only.", { n: pxrfLeft })]); // #1673
+    if (qcLeft) setNotices((p) => [...p, notice("{n} QC insert(s) (standards, blanks, duplicates) were left out of the classification: they are not rock samples.", { n: qcLeft })]); // #2027
+    if (!runs.length) {
+      const why = protText + (short.n ? tr(" {n} sample(s) miss one of {list}.", { n: short.n, list: [...short.of].join(", ") }) : "") + sedText + bdlText;
+      setNotices((p) => [...p, asFailure(notice(old ? "Nothing was classified: the {v} layer is kept.{detail}" : "Nothing was classified.{detail}", { v: layerName, detail: why }))]);
+      return;
+    }
+    replaceLayer(targetKey, runs);
+    setNotices((p) => [...p, notice(collars.length ? "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} Switch to StrixViewer to see it." : "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} No collars are loaded, so they cannot be drawn until collars with these hole ids are imported." /* #1800 */, { rows: runs.length, n: rows.length, v: layerName, detail: (fitted ? (countList ? ` ${countList}.` : "") + fitText + tr(" Screening level.") : detail) + trendText + sedText + bdlText + jensenText })]); // fitted: #2028; trendText: #2145; bdlText: #2501
     { const pd = partialDigestionFor(els, method.requires); if (pd.length) setNotices((p) => [...p, notice("Partial digestion: {list}. Classifiers and immobile-element diagrams need a total digestion: four-acid or aqua regia leaves zircon, and aqua regia silicates, undissolved.", { list: pd.map(([s, m]) => `${s} ${m}`).join(", ") })]); } // #1518
   };
 
