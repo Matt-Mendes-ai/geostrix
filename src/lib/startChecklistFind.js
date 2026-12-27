@@ -209,7 +209,7 @@ export function focusInner(label, root = typeof document !== "undefined" ? docum
         for (let d = el.parentElement?.closest?.("details:not([open])"); d; d = d.parentElement?.closest?.("details:not([open])")) d.open = true; // TASKS.csv #5779: a pane's choices, folded after a run
         el.scrollIntoView?.({ block: "nearest" });
         const role = el.getAttribute("role");
-        if (role === "group") { const c = el.querySelector('[aria-pressed="true"], input, select') || el.querySelector("button"); c?.focus?.(); holdFocus(c || el); return resolve(el); } // a named group of choices: the one in use
+        if (role === "group") { const c = [...(el.querySelectorAll?.('[aria-pressed="true"], input, select') || [])].find((x) => !x.closest?.("details:not([open])")) /* #5779: not one inside a closed fold */ || el.querySelector("summary, button"); c?.focus?.(); holdFocus(c || el); return resolve(el); } // a named group of choices: the one in use
         if (!el.disabled && (role === "tab" || (el.tagName === "SUMMARY" && !el.parentElement?.open))) el.click();
         if (el.tagName === "BUTTON" || role === "tab" || role === "radio" || el.tagName === "SUMMARY") el.focus?.(); else { el.tabIndex = -1; el.focus?.(); }
         holdFocus(el);

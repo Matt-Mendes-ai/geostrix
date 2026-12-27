@@ -11,13 +11,12 @@ export default function ModelAreaRange({ collars = [], visibleHoles = {}, setVis
   const box = useMemo(() => { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const k of collars) { if (Number.isFinite(k.x)) { a = Math.min(a, k.x); b = Math.max(b, k.x); } if (Number.isFinite(k.y)) { c = Math.min(c, k.y); d = Math.max(d, k.y); } } return Number.isFinite(a) ? { e0: Math.floor(a), e1: Math.ceil(b), n0: Math.floor(c), n1: Math.ceil(d) } : null; }, [collars]);
   const typed = ["e0", "e1", "n0", "n1"].every((k) => r[k] !== "" && Number.isFinite(Number(r[k])));
   const hit = useMemo(() => (typed ? holesInRange(collars, { e0: Number(r.e0), e1: Number(r.e1), n0: Number(r.n0), n1: Number(r.n1) }) : null), [collars, r, typed]);
-  const field = (k, label) => <label style={{ display: "flex", alignItems: "center", gap: 3 }}>{label}<NumberInput allowEmpty value={r[k] === "" || r[k] == null ? null : r[k]} placeholder={box ? String(box[k]) : ""} onChange={(v) => setR((p) => ({ ...p, [k]: v == null ? "" : String(v) }))} /* #3926 */ aria-label={tr("Model area range: {v}", { v: label })} style={{ ...inp, width: 86 }} /></label>;
+  const field = (k, label) => <label style={{ ...small, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>{label}<NumberInput allowEmpty value={r[k] === "" || r[k] == null ? null : r[k]} placeholder={box ? String(box[k]) : ""} onChange={(v) => setR((p) => ({ ...p, [k]: v == null ? "" : String(v) }))} /* #3926 */ aria-label={tr("Model area range: {v}", { v: label })} style={{ ...inp, width: "100%" }} /></label>;
   if (!collars.length || !setVisibleHoles) return null;
   return (
-    <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={small}>{tr("Or check the holes whose collars lie in an E / N range (the grey numbers are the collars' extent):")}</div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{field("e0", tr("E from"))}{field("e1", tr("to"))}</div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{field("n0", tr("N from"))}{field("n1", tr("to"))}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>{field("e0", tr("E from"))}{field("e1", tr("to"))}{field("n0", tr("N from"))}{field("n1", tr("to"))}</div>
       {hit && <div style={small}>{tr("{n} of {m} holes in {w} × {h} m.", { n: hit.ids.length.toLocaleString(), m: collars.length.toLocaleString(), w: Math.round(hit.width).toLocaleString(), h: Math.round(hit.height).toLocaleString() })}</div>}
       <button className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start" }} type="button" disabled={!hit || !hit.ids.length} onClick={() => setVisibleHoles((v) => visibilityPatch(v, collars.map((c) => c.hole_id), hit.ids, "only"))}>{tr("Check only these holes")}</button>
     </div>

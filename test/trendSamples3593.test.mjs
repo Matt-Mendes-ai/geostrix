@@ -38,11 +38,11 @@ test("Macpass Tom West: the Zn composites at or above 2 % and 5 % (Review's hand
   assert.deepEqual(t2.ratios, { max: 6, int: 2.8, min: 1 });
 });
 
-test("wiring: 'Set the plane from' offers an element's samples; the panes say 'isotropic' with no trend", () => {
+test("wiring: 'Plane from' offers an element's samples; the panes say 'isotropic' with no trend", () => {
   const p = readFileSync(new URL("../src/components/TrendsPanel.jsx", import.meta.url), "utf8");
   assert.match(p, /<option key=\{el\} value=\{`samples:\$\{el\}`\}>/);
   assert.match(p, /const area = r\?\.pts\?\.length \? samplesTrendByArea\(r\.pts\) : null, st = area\?\.trend \|\| null;/);
-  assert.match(p, /update\(t\.id, \{ dip: Math\.round\(st\.dip \* 10\) \/ 10, dipAzimuth: Math\.round\(st\.dipAzimuth \* 10\) \/ 10, pitch: st\.pitch, ratios: st\.ratios/);
+  assert.match(p, /take\(t, src, \{ dip: Math\.round\(st\.dip \* 10\) \/ 10, dipAzimuth: Math\.round\(st\.dipAzimuth \* 10\) \/ 10, pitch: st\.pitch, ratios: st\.ratios/);
   const m = modellingPanesSource();
   assert.match(m, /sampleElements=\{trendSymbols\} samplePoints=\{trendSamplePoints\}/); // #4208: the elements mostly below detection are left out
   // #3655 — with no trend and no flat search the grade shell searches along its composites' plane unless unticked; unticked, it says 'isotropic'

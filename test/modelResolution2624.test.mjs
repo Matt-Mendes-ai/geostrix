@@ -46,5 +46,5 @@ test("the runs send the shaped counts and say the box, the block cells and the m
   assert.match(s, /blockCellM: blockCellsM\(extent, resolution\)/);
   assert.equal(Math.round(octreeCellM([0, 13000, 0, 13000, 0, 150], 4)), 813); // the mesh cell the notice states (Standard)
   const p = modellingPanesSource();
-  assert.match(p, /the last box got \{nx\} x \{ny\} x \{nz\} cells of/);
+  assert.match(p, /tr\("Last box:"\)\} \{num\(`\$\{last\.resolution\.join\(" × "\)\}\$\{Array\.isArray\(last\.blockCellM\)/);
 });

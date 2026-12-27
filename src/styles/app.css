@@ -574,6 +574,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-fold > svg { flex-shrink: 0; color: var(--color-text-secondary); }
 [data-tiles] [data-fine-tune] > summary { display: flex; align-items: center; gap: 7px; padding: 2px 4px; list-style: none; font-size: var(--font-size-base) !important; color: var(--color-text-secondary) !important; }
 [data-tiles] [data-fine-tune] > summary > svg { flex-shrink: 0; }
+[data-tiles] [data-fine-tune] > summary > span { white-space: nowrap; }
 [data-tiles] [data-fine-tune] > summary > svg:last-child { margin-inline-start: auto; }
 [dir="rtl"] [data-tiles] [data-fine-tune] > summary > svg:last-child { transform: rotate(180deg); }
 [data-tiles] [data-fine-tune][open] > summary > svg:last-child { transform: rotate(90deg); }

@@ -219,7 +219,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
     try {
       const health = await addonReady((s) => updateRun({ message: tr("Starting the add-on ({s} s; slower the first time)", { s }) }));
       if (ctrl.signal.aborted) throw new Error("Cancelled."); // TASKS.csv #5066 — cancelled while the add-on started: no job
-      // TASKS.csv #650 — the structural trend chosen for geoML (Model settings → Structural trends); add-on 0.1.0 ignores it
+      // TASKS.csv #650 — the structural trend chosen for geoML (Model settings → Trends); add-on 0.1.0 ignores it
       const oldAddon = !addonHas(health, "trend"); // #692 — asked, not guessed from the version string
       // TASKS.csv #1158 — an add-on that cannot cap the inducing points would fill the memory and sit at 8 %: say so instead of starting
       if (kind === "domain" && (unitPlan?.inducingBuilt || 0) > INDUCING_LIMIT_NO_CAP && !addonHas(health, "max_inducing")) {

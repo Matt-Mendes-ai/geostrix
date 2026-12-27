@@ -5,7 +5,7 @@ import { iconAction } from "../lib/a11y.js"; // TASKS.csv #687 — Enter / Space
 // azimuth), the direction of greatest continuity in it (pitch) and the ellipsoid ratios; every model type picks
 // one or none. The maths is lib/trend.js; this is the list, the editor and the "used by" table.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, Pencil } from "./icons.js";
+import { Eye, EyeOff, Plus, Trash2, Pencil } from "./icons.js";
 import { cleanTrend, describeTrend, DEFAULT_TREND, planeFromPoles, poleOf, planeFromPoints } from "../lib/trend.js";
 import { fisherStats, fabricShape } from "../lib/stereonet.js"; // TASKS.csv #672
 import { fitPlane } from "../lib/vein.js"; // TASKS.csv #672 — planarity / collinearity
@@ -86,18 +86,19 @@ function RatiosEditor({ trend, onApply, field, inputStyle, small }) {
   );
   return (
     <>
-      <div style={{ display: "flex", gap: 6, marginBottom: msg ? 2 : 6 }}>{box("max", tr("Maximum"))}{box("int", tr("Intermediate"))}{box("min", tr("Minimum"))}</div>
-      {msg && <div role="status" style={{ ...small, color: "var(--color-warn-text)", marginBottom: 6 }}>{msg}</div>}
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>{box("max", tr("Maximum"))}{box("int", tr("Intermediate"))}{box("min", tr("Minimum"))}</div>
+      {msg && <div role="status" style={{ ...small, color: "var(--color-warn-text)" }}>{msg}</div>}
     </>
   );
 }
 
 // structurePicks: [{ value (code), dip, azimuth (dip direction) }]; surfaces: [{ id, name }]; surfacePoints(id) -> [{x, y, z}]
 // units: the logged lithology codes; unitTopPoints(code) -> [{x, y, z}] (east, north, up) of each hole's top of it (#2428)
-export default function TrendsPanel({ structuralTrends, setStructuralTrends, structurePicks, surfaces, surfacePoints, units = [], unitTopPoints = null, sampleElements = [], samplePoints = null /* #3593 */, drillingPoints = null /* #3769 */, onView, viewingId, small, inputStyle, btnStyle }) {
+export default function TrendsPanel({ structuralTrends, setStructuralTrends, structurePicks, surfaces, surfacePoints, units = [], unitTopPoints = null, sampleElements = [], samplePoints = null /* #3593 */, drillingPoints = null /* #3769 */, onView, viewingId, small, inputStyle }) {
   const { trends = [], use = {} } = structuralTrends || {};
   const [editId, setEditId] = useState(null);
-  const [note, setNote] = useState(null);
+  const [note, setNote] = useState(null); // { id, text, short (the line in view; the text is a click away), calm (not amber) }
+  const [chosen, setChosen] = useState({}); // TASKS.csv #5779 — trend id -> { src, at }: what "Plane from" set, shown until a number of the plane is changed
   // TASKS.csv #2779 — how thin each trend's search is across its plane, against the drill spacing and a typical sample (only with a trend)
   const { collars = [], assays = [], layers = {} } = useStore() || {};
   const hasTrends = trends.length > 0;
@@ -110,6 +111,8 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
   }, [structurePicks]);
 
   const update = (id, patch) => setStructuralTrends((s) => ({ ...s, trends: s.trends.map((t) => (t.id === id ? cleanTrend({ ...t, ...patch }) : t)) }));
+  const planeOf = (t) => [t.dip, t.dipAzimuth, t.pitch, t.ratios.max, t.ratios.int, t.ratios.min].join("|");
+  const take = (t, src, patch) => { setChosen((c) => ({ ...c, [t.id]: { src, at: planeOf(cleanTrend({ ...t, ...patch })) } })); update(t.id, patch); };
   // TASKS.csv #2428 — a new trend starts from the data (the tops of the unit logged in the most holes), or flat, never at a
   // steep made-up plane; the note says which, and that the ratios are a starting guess
   const add = () => {
@@ -117,7 +120,7 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
     const t = { ...cleanTrend({ ...DEFAULT_TREND, name: `Trend ${trends.length + 1}`, dip: start.dip, ...(start.dipAzimuth != null ? { dipAzimuth: start.dipAzimuth } : {}) }), id: newId() };
     setStructuralTrends((s) => ({ ...s, trends: [...(s.trends || []), t] }));
     setEditId(t.id);
-    setNote({ id: t.id, text: (start.code != null
+    setNote({ id: t.id, short: start.code != null ? tr("Started from {n} tops of {code}; pitch and ratios are a guess.", { n: start.n, code: start.code }) : tr("Started flat; pitch and ratios are a guess."), text: (start.code != null
       ? tr("Started from the best-fit plane of {n} logged tops of {code}: dip {dip}° → {az}°.", { code: start.code, n: start.n, dip: start.dip.toFixed(1), az: start.dipAzimuth.toFixed(1) })
         + (start.planarity != null && start.planarity > 0.25 ? " " + tr("Those tops are far from planar, so this plane is a rough average.") : "")
       : tr("Started flat (dip 0°): no logged unit has tops in enough holes to fit a plane."))
@@ -135,7 +138,7 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
       const r = samplePoints?.(key);
       // grouped first: one plane through bodies km apart joins them (all of Macpass gave spreads of 19,945 m); the main area alone, or none
       const area = r?.pts?.length ? samplesTrendByArea(r.pts) : null, st = area?.trend || null;
-      if (!st && area?.groups?.length > 1) { setNote({ id: t.id, text: tr("Not set: the {n} {el} samples at or above {cut} {unit} lie in {k} areas over 500 m apart ({sizes} samples); one plane would join separate bodies. Set Model area to one area's checked holes, then set the plane again.", { n: r.pts.length.toLocaleString(), el: key, cut: r.cutoff, unit: r.unit || "", k: area.groups.length, sizes: area.groups.slice(0, 6).join(", ") + (area.groups.length > 6 ? ", …" : "") }) }); return; }
+      if (!st && area?.groups?.length > 1) { setNote({ id: t.id, text: tr("Not set: the {n} {el} samples at or above {cut} {unit} lie in {k} areas over 500 m apart ({sizes} samples); one plane would join separate bodies. Set Holes to one area's checked holes, then set the plane again.", { n: r.pts.length.toLocaleString(), el: key, cut: r.cutoff, unit: r.unit || "", k: area.groups.length, sizes: area.groups.slice(0, 6).join(", ") + (area.groups.length > 6 ? ", …" : "") }) }); return; }
       if (!st) { setNote({ id: t.id, text: tr("Not set: too few {el} samples at or above the cut-off, or they lie along one line, to fix a plane.", { el: key }) }); return; }
       // TASKS.csv #3769 — tested against the drilling (all the area's samples, grade ignored): the drilling's own shape is not set
       const dv = drillingPoints ? planeVsDrilling(st, drillingPoints() || [], st.n, { usedPts: r.pts }) : null;
@@ -143,13 +146,13 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
       const floorText = r.floor ? tr("{pct} % of the {el} samples sit at {cut} {unit}, the column's lowest value (a detection floor): the cut-off takes all of them.", { pct: Math.round(100 * r.floor), el: key, cut: r.cutoff, unit: r.unit || "" }) + " " : "";
       if (dv?.drilling) { setNote({ id: t.id, text: floorText + tr("Not set: this plane ({dip}° → {az}°) is the shape of the drilling: all {all} samples, grade ignored, lie on {adip}° → {adir}° ({ang}° away, where random draws land up to {draw}° from it), and {k} of the {h} holes run within 30° of it, so they cannot test its dip. Type the plane from structural measurements or the geology.", { n: st.n.toLocaleString(), el: key, cut: r.cutoff, unit: r.unit || "", dip: st.dip.toFixed(0), az: st.dipAzimuth.toFixed(0), ...dvArgs }) }); return; }
       const namedAuto = /^(Stereonet mean|Mean of .+|Plane of .+) \(\d+° → \d+°\)$/.test(t.name || "") || /^Trend \d+$/.test(t.name || "");
-      update(t.id, { dip: Math.round(st.dip * 10) / 10, dipAzimuth: Math.round(st.dipAzimuth * 10) / 10, pitch: st.pitch, ratios: st.ratios, ...(namedAuto ? { name: `Plane of ${key} >= ${r.cutoff} (${st.dip.toFixed(0)}° → ${st.dipAzimuth.toFixed(0)}°)` } : {}) });
-      setNote({ id: t.id, text: tr("Dip {dip}° → {az}°, pitch {pitch}°, ratios {max} : {int} : {min} from the {n} {el} samples at or above {cut} {unit} (their 90th percentile): their spreads are {a} × {b} × {c} m. A trend from the grades, not from structure: check it in 3D (View) before modelling with it.", { dip: st.dip.toFixed(1), az: st.dipAzimuth.toFixed(1), pitch: st.pitch, max: st.ratios.max, int: st.ratios.int, min: st.ratios.min, n: st.n.toLocaleString(), el: key, cut: r.cutoff, unit: r.unit || "", a: Math.round(2 * st.spreads[0]), b: Math.round(2 * st.spreads[1]), c: Math.round(2 * st.spreads[2]) })
+      take(t, src, { dip: Math.round(st.dip * 10) / 10, dipAzimuth: Math.round(st.dipAzimuth * 10) / 10, pitch: st.pitch, ratios: st.ratios, ...(namedAuto ? { name: `Plane of ${key} >= ${r.cutoff} (${st.dip.toFixed(0)}° → ${st.dipAzimuth.toFixed(0)}°)` } : {}) });
+      setNote({ id: t.id, src, short: tr("From {n} {el} samples at or above {cut} {unit}: the grades, not the structure.", { n: st.n.toLocaleString(), el: key, cut: r.cutoff, unit: r.unit || "" }), text: tr("Dip {dip}° → {az}°, pitch {pitch}°, ratios {max} : {int} : {min} from the {n} {el} samples at or above {cut} {unit} (their 90th percentile): their spreads are {a} × {b} × {c} m. A trend from the grades, not from structure: check it in 3D (View) before modelling with it.", { dip: st.dip.toFixed(1), az: st.dipAzimuth.toFixed(1), pitch: st.pitch, max: st.ratios.max, int: st.ratios.int, min: st.ratios.min, n: st.n.toLocaleString(), el: key, cut: r.cutoff, unit: r.unit || "", a: Math.round(2 * st.spreads[0]), b: Math.round(2 * st.spreads[1]), c: Math.round(2 * st.spreads[2]) })
         + (area.leftOut ? " " + tr("{n} samples in other areas more than 500 m away were left out.", { n: area.leftOut.toLocaleString() }) : "")
         + (dv ? " " + tr("Tested against the drilling: {ang}° from the plane of all {all} samples of the area, grade ignored ({adip}° → {adir}°); {k} of the {h} holes run within 30° of it.", dvArgs) : "") + (floorText ? " " + floorText.trim() : "") }); // #3769
       return;
     }
-    let plane = null, what = "", why = ""; // why: TASKS.csv #3779 (2) — what a refusal to fit a plane has to say
+    let plane = null, what = "", why = "", short = "", calm = false; // why: TASKS.csv #3779 (2) — what a refusal to fit a plane has to say
     if (kind === "code") {
       const all = (structurePicks || []).filter((p) => String(p.value ?? "?") === key);
       const picks = all.filter((p) => Number.isFinite(p.dip) && Number.isFinite(p.azimuth));
@@ -169,12 +172,14 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
       const quality = st ? ` (S1 ${st.s1.toFixed(2)}, ${st.noPreferred ? tr("k {k}, no preferred orientation", { k: st.k.toFixed(1) }) : `α95 ${st.alpha95.toFixed(1)}°`}, ${picks.length < 4 ? tr("too few picks to judge the shape") : SHAPE[fab.shape] || fab.shape})` : "";
       const warn = st?.noPreferred && picks.length >= 4 ? " " + tr("The picks are no more aligned than random planes — this plane is not a real orientation; check them on the Stereonet before relying on it.")
         : fab && picks.length >= 4 && fab.shape === "weak" ? " " + tr("The picks barely share an orientation (weak fabric) — check them on the Stereonet before relying on this plane.") : "";
+      short = st?.noPreferred && picks.length >= 4 ? tr("Mean of {n} readings, no more aligned than random planes: not a real orientation.", { n: picks.length })
+        : fab && picks.length >= 4 && fab.shape === "weak" ? tr("Mean of {n} readings that barely share an orientation.", { n: picks.length }) : tr("Mean of {n} readings. Not corrected for drilling direction.", { n: picks.length });
       what = tr(picks.length === 1 ? "the mean of {n} {key} measurement" : "the mean of {n} {key} measurements", { n: picks.length, key }) + quality
         + (unoriented ? "; " + tr(unoriented === 1 ? "{n} {key} row has no dip / dip direction and was left out" : "{n} {key} rows have no dip / dip direction and were left out", { n: unoriented, key }) : "")
         + "." + warn + " " + tr("Not corrected for drillhole sampling bias (Terzaghi) — the Stereonet can");
     } else if (kind === "flat") { // #2428
       plane = { dip: 0, dipAzimuth: t.dipAzimuth };
-      what = tr("a horizontal plane");
+      what = tr("a horizontal plane"); short = tr("Flat. Pitch and ratios unchanged."); calm = true;
     } else if (kind === "tops") { // #2428 — the best-fit plane of one unit's tops (the code may hold a colon)
       const code = src.slice(src.indexOf(":") + 1);
       const pts = unitTopPoints?.(code) || [];
@@ -186,8 +191,9 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
       what = tr("the best-fit plane of {n} logged tops of {code}", { code, n: pts.length })
         + (rough != null ? ` (${tr("RMS off the plane {pct}% of its extent", { pct: (rough * 100).toFixed(0) })}${rough > 0.25 ? " — " + tr("far from planar: this surface is not well described by one plane") : ""})` : "");
       // TASKS.csv #3769 — tops logged in holes that lie in their plane: said, as a caution (the tops are geology, not grades)
+      short = rough > 0.25 ? tr("Plane of {n} logged tops, far from planar.", { n: pts.length }) : tr("Plane of {n} logged tops.", { n: pts.length }); calm = !(rough > 0.25);
       const dvt = plane && drillingPoints ? planeVsDrilling({ ...plane, ratios: samplesTrend(pts)?.ratios }, drillingPoints() || [], pts.length, { usedPts: pts }) : null;
-      if (dvt?.drilling) what += " — " + tr("close to the shape of the drilling: all {all} samples of the area lie on {adip}° → {adir}° ({ang}° away) and {k} of the {h} holes run within 30° of it, so they do not test its dip; check it against structural measurements", { all: dvt.all.n.toLocaleString(), adip: dvt.all.dip.toFixed(0), adir: dvt.all.dipAzimuth.toFixed(0), ang: Math.round(dvt.angleDeg), k: dvt.within, h: dvt.holes });
+      if (dvt?.drilling) { short = tr("Plane of {n} logged tops, close to the shape of the drilling.", { n: pts.length }); calm = false; } if (dvt?.drilling) what += " — " + tr("close to the shape of the drilling: all {all} samples of the area lie on {adip}° → {adir}° ({ang}° away) and {k} of the {h} holes run within 30° of it, so they do not test its dip; check it against structural measurements", { all: dvt.all.n.toLocaleString(), adip: dvt.all.dip.toFixed(0), adir: dvt.all.dipAzimuth.toFixed(0), ang: Math.round(dvt.angleDeg), k: dvt.within, h: dvt.holes });
     } else if (kind === "surface") {
       const s = (surfaces || []).find((x) => x.id === key);
       const pts = inMetresXY(surfacePoints?.(key) || []); // #5367
@@ -200,6 +206,7 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
       if (fit && fit.collinearity < 0.02) { setNote({ id: t.id, text: tr("Not set: the points of {v} lie along a single line, so no plane is fixed by them.", { v: s?.name || tr("this surface") }) }); return; }
       const closed = /shell|envelope|halo|solid/i.test(`${s?.type || ""} ${s?.name || ""}`);
       const rough = fit && Number.isFinite(fit.planarity) ? fit.planarity : null;
+      short = closed ? tr("Flattening plane of {name}, a closed shell.", { name: s?.name || tr("the surface") }) : rough > 0.25 ? tr("Plane of {name}, far from planar.", { name: s?.name || tr("the surface") }) : tr("Plane of {name}.", { name: s?.name || tr("the surface") }); calm = !closed && !(rough > 0.25);
       what = tr("the best-fit plane of {name}", { name: s?.name || tr("the surface") })
         + (rough != null ? ` (${tr("RMS off the plane {pct}% of its extent", { pct: (rough * 100).toFixed(0) })}${rough > 0.25 ? " — " + tr("far from planar: this surface is not well described by one plane") : ""})` : "")
         + (closed ? " — " + tr("a closed shell: this is its flattening plane, not a contact") : "");
@@ -208,70 +215,66 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
     // TASKS.csv #1237 — a name that states the plane follows it; a name the geologist typed stays
     const autoName = /^(Stereonet mean|Mean of .+|Plane of .+) \(\d+° → \d+°\)$/.test(t.name || "") || /^Trend \d+$/.test(t.name || "") || /^Trend: (strike \d+°|\d+° → \d+°)$/.test(t.name || "") /* #4224 (1): the trend helper's names */; // #3779 (7) — the name a new trend starts with is not one the geologist typed
     const plan = ` (${plane.dip.toFixed(0)}° → ${plane.dipAzimuth.toFixed(0)}°)`;
-    update(t.id, { dip: Math.round(plane.dip * 10) / 10, dipAzimuth: Math.round(plane.dipAzimuth * 10) / 10, ...(autoName ? { name: (kind === "code" ? `Mean of ${key}` : kind === "flat" ? "Plane of horizontal" : kind === "tops" ? `Plane of tops of ${src.slice(src.indexOf(":") + 1)}` : `Plane of ${(surfaces || []).find((x) => x.id === key)?.name || "surface"}`) + plan } : {}) });
-    setNote({ id: t.id, text: tr("Dip {dip}° → {dipAzimuth}° from {what}. Pitch and ratios unchanged.", { dip: plane.dip.toFixed(1), dipAzimuth: plane.dipAzimuth.toFixed(1), what }) });
+    take(t, src, { dip: Math.round(plane.dip * 10) / 10, dipAzimuth: Math.round(plane.dipAzimuth * 10) / 10, ...(autoName ? { name: (kind === "code" ? `Mean of ${key}` : kind === "flat" ? "Plane of horizontal" : kind === "tops" ? `Plane of tops of ${src.slice(src.indexOf(":") + 1)}` : `Plane of ${(surfaces || []).find((x) => x.id === key)?.name || "surface"}`) + plan } : {}) });
+    setNote({ id: t.id, src, short, calm, text: tr("Dip {dip}° → {dipAzimuth}° from {what}. Pitch and ratios unchanged.", { dip: plane.dip.toFixed(1), dipAzimuth: plane.dipAzimuth.toFixed(1), what }) });
   };
 
-  const field = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
+  const field = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" };
   const num = (t, key, extra = {}) => (
     <DraftNumber value={t[key]} onCommit={(v) => update(t.id, { [key]: v })} label={`${t.name} ${key}`} style={{ ...inputStyle, width: "100%" }} {...extra} />
   );
 
+  // TASKS.csv #5779 (group 12, Matt's yes 2026-12-26) — a card per trend: closed, its name and its line in words; open, "Plane from" and the boxes say the same
   return (
-    <div>
-      {/* TASKS.csv #4087 — the Trend helper above already says what a trend is: this panel's own intro sits behind its More */}
-      <MoreFold style={{ ...small, marginBottom: 8 }}>{tr("A trend is the direction the geology is most continuous in. Each model below can follow one.")}{" "}{tr("It is a plane (dip, dip azimuth), the line of greatest continuity in it (pitch, from the strike direction, dip azimuth − 90°, towards down dip: 90° = down dip) and how much more continuous it is along that line than across it (ratios).")}</MoreFold>{/* #3939 */}
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {trends.map((t) => {
-        const editing = editId === t.id;
+        const editing = editId === t.id, viewing = viewingId === t.id, from = chosen[t.id]?.at === planeOf(t) ? chosen[t.id].src : "";
         return (
-          <div key={t.id} style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", marginBottom: 6, background: "var(--color-bg-subtle)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.name}</div>
-                <div style={small}>{describeTrend(t)}</div>
-              </div>
-              {onView && <button type="button" onClick={() => onView(viewingId === t.id ? null : t)} className="gs-btn gs-btn--block" style={{ width: "auto", padding: "2px 7px", marginBottom: 0 }} title={tr("Show this trend's plane and ellipsoid in the 3D view")}>{viewingId === t.id ? tr("Hide") : tr("View")}</button>}
-              <Pencil size={14} style={{ cursor: "pointer", color: editing ? "var(--color-accent)" : "var(--color-text-secondary)" }} {...iconAction(() => setEditId(editing ? null : t.id), tr("Edit {name}", { name: t.name }))} />
-              <Trash2 size={14} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} {...iconAction(async () => { if (await askConfirm(tr("Delete trend \"{name}\"? Models using it will no longer follow a trend.", { name: t.name }))) remove(t.id); }, tr("Delete {name}", { name: t.name }))} />
+          <div key={t.id} data-trend-card={editing ? "open" : ""} style={{ display: "flex", flexDirection: "column", gap: 8, border: `1px solid var(${editing ? "--color-accent" : "--color-border"})`, borderRadius: 9, padding: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+              {editing ? <input value={t.name} title={t.name} onChange={(e) => update(t.id, { name: e.target.value })} aria-label={tr("Trend name")} style={{ ...inputStyle, flex: 1 }} />
+                : <div title={t.name} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", fontWeight: 600, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.name}</div>}
+              {onView && <button type="button" onClick={() => onView(viewing ? null : t)} className="gs-btn gs-btn--sm" title={tr("Show this trend's plane and ellipsoid in the 3D view")}>{viewing ? <EyeOff size={14} /> : <Eye size={14} />}{viewing ? tr("Hide") : tr("View")}</button>}
+              <Pencil size={14} style={{ cursor: "pointer", flexShrink: 0, color: editing ? "var(--color-accent)" : "var(--color-text-secondary)" }} {...iconAction(() => setEditId(editing ? null : t.id), tr("Edit {name}", { name: t.name }))} />
+              <Trash2 size={14} style={{ cursor: "pointer", flexShrink: 0, color: "var(--color-text-secondary)" }} {...iconAction(async () => { if (await askConfirm(tr("Delete trend \"{name}\"? Models using it will no longer follow a trend.", { name: t.name }))) remove(t.id); }, tr("Delete {name}", { name: t.name }))} />
             </div>
-            {(() => { const th = trendThinness(t.ratios, ctx.spacingM, ctx.sampleM); return th ? <div role="note" style={{ ...small, color: "var(--color-warn-text)", marginTop: 4 }}>{tr("At {max} : {int} : {min}, a search reaching the next drill site ({s} m away) is only {t} m thick across the plane, less than a typical sample ({l} m): each block sees few samples, often one or none.", { max: t.ratios.max, int: t.ratios.int, min: t.ratios.min, s: metres(th.spacingM), t: metres(th.thickM), l: metres(th.sampleM) })}</div> : null; })()}{/* #2779 */}
-            {editing && (
-              <div style={{ marginTop: 6 }}>
-                <input value={t.name} onChange={(e) => update(t.id, { name: e.target.value })} aria-label={tr("Trend name")} style={{ ...inputStyle, width: "100%", boxSizing: "border-box", marginBottom: 6 }} />
-                <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+            {!editing && <div style={small}>{describeTrend(t)}</div>}
+            {editing && (<>
+                <label style={field}>{tr("Plane from")}
+                <select value={from} onChange={(e) => setFrom(t, e.target.value)} aria-label={tr("Plane from")} style={inputStyle}>
+                  <option value="">{tr("Choose one…")}</option>
+                  <option value="flat">{tr("Horizontal (dip 0°)")}</option>{/* #2428 */}
+                  {unitTopPoints && (units || []).length > 0 && <optgroup label={tr("Tops of a logged unit (best-fit plane)")}>{units.map((u) => <option key={u} value={`tops:${u}`}>{u}</option>)}</optgroup>}
+                  {codes.length > 0 && <optgroup label={tr("Structure measurements (mean)")}>{codes.map(([c, n]) => <option key={c} value={`code:${c}`}>{c} ({n})</option>)}</optgroup>}
+                  {samplePoints && (sampleElements || []).length > 0 && <optgroup label={tr("Samples at or above their 90th percentile (best-fit plane and ratios)")}>{sampleElements.map((el) => <option key={el} value={`samples:${el}`}>{el}</option>)}</optgroup>}{/* #3593 */}
+                  {(surfaces || []).length > 0 && <optgroup label={tr("Generated surface (best-fit plane)")}>{surfaces.map((s) => <option key={s.id} value={`surface:${s.id}`}>{surfaceOptionLabels(surfaces).get(s.id) ?? s.name}</option>)}</optgroup>}
+                </select></label>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
                   {/* TASKS.csv #1168 — the input is an element, not a value: tr() stringified it to "[object Object]" (#786 codemod) */}
                   <label style={field}>{tr("Dip°")}{num(t, "dip", { min: 0, max: 90 })}</label>
                   <label style={field}>{tr("Dip azimuth°")}{num(t, "dipAzimuth", { min: 0, max: 360 })}</label>
                   <label style={field}>{tr("Pitch°")}{num(t, "pitch", { min: 0, max: 180 })}</label>
                 </div>
                 <RatiosEditor key={t.id} trend={t} onApply={(r) => update(t.id, { ratios: r })} field={field} inputStyle={inputStyle} small={small} />
-                <select value="" onChange={(e) => setFrom(t, e.target.value)} aria-label={tr("Set the plane from")} style={{ ...inputStyle, width: "100%" }}>
-                  <option value="">{tr("Set the plane from…")}</option>
-                  <option value="flat">{tr("Horizontal (dip 0°)")}</option>{/* #2428 */}
-                  {unitTopPoints && (units || []).length > 0 && <optgroup label={tr("Tops of a logged unit (best-fit plane)")}>{units.map((u) => <option key={u} value={`tops:${u}`}>{u}</option>)}</optgroup>}
-                  {codes.length > 0 && <optgroup label={tr("Structure measurements (mean)")}>{codes.map(([c, n]) => <option key={c} value={`code:${c}`}>{c} ({n})</option>)}</optgroup>}
-                  {samplePoints && (sampleElements || []).length > 0 && <optgroup label={tr("Samples at or above their 90th percentile (best-fit plane and ratios)")}>{sampleElements.map((el) => <option key={el} value={`samples:${el}`}>{el}</option>)}</optgroup>}{/* #3593 */}
-                  {(surfaces || []).length > 0 && <optgroup label={tr("Generated surface (best-fit plane)")}>{surfaces.map((s) => <option key={s.id} value={`surface:${s.id}`}>{surfaceOptionLabels(surfaces).get(s.id) ?? s.name}</option>)}</optgroup>}
-                </select>
-                {note?.id === t.id && <div style={{ ...small, marginTop: 4 }}>{note.text}</div>}
-              </div>
-            )}
+            </>)}
+            {editing && note?.id === t.id && (!note.src || from === note.src) /* not once the plane was typed over */ && (note.short ? <details style={{ ...small, color: note.calm ? small.color : "var(--color-warn-text)" }}><summary style={{ cursor: "pointer" }}>{note.short}</summary>{note.text}</details> : <div role="status" style={{ ...small, color: "var(--color-warn-text)" }}>{note.text}</div>)}
+            {(() => { const th = trendThinness(t.ratios, ctx.spacingM, ctx.sampleM); return th ? <div role="note" style={{ ...small, color: "var(--color-warn-text)" }}>{tr("At {max} : {int} : {min}, a search reaching the next drill site ({s} m away) is only {t} m thick across the plane, less than a typical sample ({l} m): each block sees few samples, often one or none.", { max: t.ratios.max, int: t.ratios.int, min: t.ratios.min, s: metres(th.spacingM), t: metres(th.thickM), l: metres(th.sampleM) })}</div> : null; })()}{/* #2779 */}
           </div>
         );
       })}
-      <button type="button" onClick={add} className="gs-btn gs-btn--block" style={{ marginBottom: 10 }}><Plus size={14} />{" "}{tr("New trend")}</button>
+      <button type="button" onClick={add} className="gs-btn gs-btn--block" style={{ marginBottom: 0 }}><Plus size={14} />{" "}{tr("New trend")}</button>
       {/* TASKS.csv #4087 — the trend each model follows, one by one: the Trend helper's "What should follow the trend?" sets the usual choice, so the table is folded */}
       {trends.length > 0 && (
-        <MoreFold summary={tr("Used by")} style={{ marginBottom: 4 }} data-trend-users="">
-          {TREND_USERS.map(([tool, label]) => (
-            <label key={tool} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+        <MoreFold summary={tr("Used by")} style={{ marginBottom: 0 }} data-trend-users="">
+          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>{TREND_USERS.map(([tool, label]) => (
+            <label key={tool} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
               <span style={{ flex: 1, minWidth: 0 }}>{tr(label)}</span>{/* tr: TASKS.csv #893 */}
-              <select value={use[tool] || ""} onChange={(e) => setUse(tool, e.target.value)} aria-label={tr("Trend for {label}", { label: tr(label) })} style={{ ...inputStyle, width: 130 }}>
+              <select value={use[tool] || ""} onChange={(e) => setUse(tool, e.target.value)} aria-label={tr("Trend for {label}", { label: tr(label) })} style={{ ...inputStyle, width: 120 }}>
                 <option value="">{tr("No trend")}</option>
                 {trends.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </label>
-          ))}
+          ))}</div>
         </MoreFold>
       )}
     </div>

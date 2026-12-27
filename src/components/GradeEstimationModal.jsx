@@ -243,7 +243,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [flatReach, setFlatReach] = useState(() => { const v = Number(keep("flatReach", "")); return Number.isFinite(v) && v > 0 ? v : ""; });
   // TASKS.csv #724 — the grid: "data" (the drilling's box + padding, as before), "model:<id>" (an existing block model's
   // cell size and origin, so the estimate's centroids coincide with it), or "origin" (the cell size above on a typed origin)
-  // TASKS.csv #2425 (review #2325) — Model settings › Model area = the checked holes: the grid fits them too, as the Grade shell's does (#2059);
+  // TASKS.csv #2425 (review #2325) — Model settings › Holes = the checked holes: the grid fits them too, as the Grade shell's does (#2059);
   // samples follow it since #2544. A remembered model match or origin still wins; a remembered 'data' box does not override the Model area.
   const areaChecked = modelArea === "checked" && checkedHoleIds?.size > 0 && collars.some((c) => !checkedHoleIds.has(c.hole_id));
   const [gridMode, setGridMode] = useState(() => keep("gridMode", areaChecked ? "checked" : "data", (g) => !(areaChecked && g === "data") && (!g.startsWith("model:") || (voxelModels || []).some((m) => m.id === g.slice(6)))));
@@ -1155,8 +1155,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
       <div style={{ ...line, marginTop: 6 }}>{howItWorks[0]}{" "}{trend
         ? (trend.local ? <>{tr("The search is flat: {r} m across and {v} m up and down (typed in this dialog), there is", { r: trend.ratios.max, v: trend.ratios.min })}</> /* #2418 */
           : trend === planeTrend ? <>{tr("The search follows the plane of the samples at or above {cutoff} {unit} (an ellipsoid; untick \"Along the samples' plane\" for a sphere), there is", { cutoff: planeFit.cutoff.value, unit: shownUnit })}</> /* #3679 */
-          : <>{tr("The search follows the structural trend \"{name}\" (an ellipsoid; change it in 3D Modelling → Model settings → Structural trends), there is", { name: trend.name })}</>)
-        : <>{tr("The search is")}{" "}<strong>{tr("isotropic")}</strong>{" "}{tr("(a plain sphere — choose a trend for block estimation in 3D Modelling → Model settings → Structural trends to make it an ellipsoid), there is")}</>}{" "}{method === "ok" /* #1098 — kriging HAS a variogram */
+          : <>{tr("The search follows the structural trend \"{name}\" (an ellipsoid; change it in 3D Modelling → Model settings → Trends), there is", { name: trend.name })}</>)
+        : <>{tr("The search is")}{" "}<strong>{tr("isotropic")}</strong>{" "}{tr("(a plain sphere — choose a trend for block estimation in 3D Modelling → Model settings → Trends to make it an ellipsoid), there is")}</>}{" "}{method === "ok" /* #1098 — kriging HAS a variogram */
         ? tr("no declustering and no resource classification. Domains apply only if you select a domain layer and tick \"Search inside the domain\"; capping only if you enter a cap. Each is your assumption, not a property of the data.")
         : tr("no declustering, no variogram (the method chosen uses none; ordinary kriging does), and no resource classification. Domains apply only if you select a domain layer and tick \"Search inside the domain\"; capping only if you enter a cap. Each is your assumption, not a property of the data.") /* #3286 (8) — said for the method chosen */}</div>
       <div data-mcp="estimate-not-resource" style={{ ...line, marginTop: 6 }}><b>{tr("Not a resource estimate.")}</b>{" "}{notResourceText()}</div>

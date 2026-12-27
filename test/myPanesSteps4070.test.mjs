@@ -19,14 +19,14 @@ test("Modelling codes: 1 Codes, 2 Re-code, 3 Number, 4 Body -> Build; the Correl
     "setNumberCodes(", "autoNumber(", "mode: e.target.value", "dip: n == null", "dipDir: n == null", "gap: n == null", "computeSheets()", "setSheetPreview(", "assign: {}, ties: []"]), []);
 });
 
-test("Model settings: 1 Area, 2 Detail, 3 Trend (its label the run messages name); the rest in Fine-tune; the Guide's door opens its step", () => {
+test("Model settings in one column (#5779): which holes, how fine, the trends; the rest in Fine-tune; the Guide's door opens its step", () => {
   const s = read("modules/viewer/panes/SettingsPane.jsx");
-  assert.match(s, /<StepPane id="settings" label=\{tr\("Model settings"\)\}/);
+  assert.match(s, /<StepPane id="settings" label=\{tr\("Model settings"\)\} column/);
   for (const k of ['key: "area"', 'key: "detail"', 'key: "trend"']) assert.ok(s.includes(k), k);
-  assert.match(s, /question: tr\("Structural trends"\)/);
-  assert.deepEqual(missing(s, ["setModelArea(", "setModelDomainId(", "<ModelAreaRange", "clusterNote(", "setUnitField(", "setActiveInterceptSetId(", "setClipToDomainBoundary(", "setClipToTopo(",
-    "setLimitToContacts(", "setContactReachM(", "setOrientTypesSel(", "setModelResolution(", "setSurfaceDetail(", "setRangeMultiplier(", "setThinPicks(", "setThinWindowM(", "setOrientationReachM(",
-    "setSmoothClusters(", "enabled: e.target.checked", "azimuth: v", "dip: v", "major: v", "semiMajor: v", "minor: v", "minSamples:", "<TrendHelper", "<TrendsPanel"]), []);
+  assert.match(s, /hasTrends \? tr\("Trends"\) : tr\("Trend"\)/); // the name the run messages give
+  assert.deepEqual(missing(s, ["setModelArea(", "setModelDomainId(", "<ModelAreaRange", "clusterNote(", "setUnitField(", "setActiveInterceptSetId(", "onChange={setClipToDomainBoundary}", "onChange={setClipToTopo}",
+    "onChange={setLimitToContacts}", "setContactReachM(", "setOrientTypesSel(", "setModelResolution(", "onChange={setSurfaceDetail}", "setRangeMultiplier(", "setThinPicks(", "setThinWindowM(", "setOrientationReachM(",
+    "setSmoothClusters", "enabled: v", 'ell("azimuth"', 'ell("dip"', 'ell("major"', 'ell("semiMajor"', 'ell("minor"', 'ell("minSamples"', "<TrendHelper", "<TrendsPanel"]), []);
   const mp = read("modules/viewer/ModellingPanes.jsx");
   assert.match(mp, /requestStep\("settings", s\.resolution && !s\.area && !s\.holes \? "detail" : "area"\)/);
 });

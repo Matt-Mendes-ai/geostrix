@@ -9,7 +9,7 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 // files whose number boxes are all converted (none left as <input type="number">), with how many NumberInputs each has
 const DONE = {
-  "modules/viewer/panes/GradeShellPane.jsx": 12, "modules/viewer/panes/SettingsPane.jsx": 9, "modules/viewer/panes/VeinPane.jsx": 4, // #4070: ModellingPanes' 31, by pane
+  "modules/viewer/panes/GradeShellPane.jsx": 12, "modules/viewer/panes/SettingsPane.jsx": 4 /* #5779: the ellipsoid's six by one line */, "modules/viewer/panes/VeinPane.jsx": 4, // #4070: ModellingPanes' 31, by pane
   "modules/viewer/panes/AlterationPane.jsx": 4 /* #4210: Altered at or above */, "modules/viewer/panes/ImplicitPane.jsx": 3,
   "components/GradeEstimationModal.jsx": 18,
   "components/VariogramModal.jsx": 11,
@@ -44,8 +44,8 @@ test("ModellingPanes: empty keeps 'auto' / 'fit' / 'none' / 'cubic'; the clamps 
   // empty = auto (0), as before; the floor of 10 m is said, not clamped
   assert.match(p, /<NumberInput min=\{10\} max=\{20000\} step=\{50\} allowEmpty value=\{contactReachM \|\| null\} placeholder=\{tr\("auto"\)\} onChange=\{\(v\) => setContactReachM\(v \?\? 0\)\}/);
   // a silent clamp is now the box's min / max
-  assert.match(p, /<NumberInput min=\{5\} max=\{500\} step=\{5\} value=\{thinWindowM\} disabled=\{!thinPicks\} onChange=\{\(v\) => setThinWindowM\(v\)\}/);
-  assert.match(p, /min=\{1\} value=\{searchEllipsoid\.major\} onChange=\{\(v\) => setSearchEllipsoid\(\(p\) => \(\{ \.\.\.p, major: v \}\)\)\}/);
+  assert.match(p, /<NumberInput min=\{5\} max=\{500\} step=\{5\} allowEmpty placeholder=\{tr\("off"\)\} value=\{thinPicks \? thinWindowM : null\} onChange=\{\(v\) => \{ setThinPicks\(v != null\); if \(v != null\) setThinWindowM\(v\); \}\}/);
+  assert.match(p, /<NumberInput \{\.\.\.more\} value=\{searchEllipsoid\[k\]\} onChange=\{\(v\) => setSearchEllipsoid\(\(p\) => \(\{ \.\.\.p, \[k\]: k === "minSamples" \? Math\.round\(v\) : v \}\)\)\}/);
   assert.match(p, /<StepBox [^\n]*min="0\.5" value=\{numericCellSize\} onChange=\{\(v\) => \{ setNumericCellSize\(v\); setNumericBudgetHint\(null\); \}\}/);
   assert.match(p, /onChange=\{\(v\) => setNumericMinCoverage\(v \/ 100\)\}/);
   // text state stays text, empty stays empty

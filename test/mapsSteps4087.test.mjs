@@ -82,7 +82,7 @@ test("#4087 the Survey planner: Area, Grid / Streams, Numbering, Plan; Show on t
 
 test("#4087 Trends: its intro (the Trend helper already says it) and the per-model 'Used by' table behind folds, every model still listed", () => {
   const src = read("src/components/TrendsPanel.jsx");
-  assert.ok(/<MoreFold style=\{\{ \.\.\.small, marginBottom: 8 \}\}>\{tr\("A trend is the direction the geology is most continuous in/.test(src), "the intro in the fold");
+  assert.ok(/<MoreFold style=\{muted\}>\{tr\("A trend is the direction the geology is most continuous in/.test(read("src/modules/viewer/panes/SettingsPane.jsx")), "the intro in a fold, under the helper (#5779)");
   assert.ok(src.includes('<MoreFold summary={tr("Used by")}'), "the table behind 'Used by'");
   for (const k of ["implicit", "structural", "alteration", "gradeShell", "estimation", "geoml", "explicit"]) assert.ok(src.includes(`["${k}",`), k);
   assert.ok(read("src/modules/viewer/TrendHelper.jsx").includes("withHelperTrend(s, t, follow)"), "the helper sets which models follow");
