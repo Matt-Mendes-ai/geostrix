@@ -11,6 +11,7 @@ import { densifyLine, projectContactRibbon, thinLine } from "../src/lib/mapLayer
 import { drilledBoxes } from "../src/lib/viewer/shellBoxes.js";
 import { makeSectionPayload } from "../src/modules/viewer/sectionPayload.js";
 import { pushAll } from "../src/lib/arrayStats.js";
+import { pointFlagIntervals } from "../src/lib/pointFlagHalo.js";
 import { noticeLevel, noticeText } from "../src/lib/notices.js";
 
 const src = (p) => fs.readFileSync(new URL("../src/" + p, import.meta.url), "utf8");
@@ -87,6 +88,12 @@ test("a section with more rows than one call takes, and a grade shell's samples 
   const boxes = drilledBoxes(P, { bounds: { xmin: 0, xmax: 1e5, ymin: 0, ymax: 0, zmin: 0, zmax: 0 }, padM: 10, linkM: 100, maxShare: Infinity });
   assert.deepEqual(boxes.map((b) => b.idx.length).sort((a, b) => b - a), [N, 1]);
   assert.equal(pushAll([1], new Float32Array(200000)).length, 200001);
+});
+
+test("the halo reads a hole logged every centimetre", () => {
+  const rows = Array.from({ length: 150000 }, (_, i) => ({ hole_id: "H", depth: i / 100, gamma: i % 2 }));
+  const iv = pointFlagIntervals(rows, "gamma", 1);
+  assert.equal(iv.length, 150000); assert.equal(iv.filter((r) => r.value === "gamma").length, 75000);
 });
 
 test("no mesh and no per-row list goes into push as arguments again", () => {
