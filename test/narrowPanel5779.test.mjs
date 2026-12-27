@@ -21,4 +21,9 @@ test("the role gives way before the code's name", () => {
   assert.match(rule(".mc-line > select"), /flex: 0 1 auto; min-width: 0/);
 });
 
+test("the list's menu and Map contacts' rows stay inside the panel", () => {
+  assert.match(css, /@container \(max-width: 190px\) \{ \.co-contacts > div \{ flex-wrap: wrap; \} \}/);
+  assert.match(read("modules/viewer/panes/CorrelationPane.jsx"), /<div className="co-contacts"><SurfaceGeologyProjection/);
+});
+
 test("the small arrows of an open code have no side padding", () => assert.match(rule(".mc-acts .gs-btn--icon"), /padding: 0/));

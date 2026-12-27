@@ -1159,6 +1159,9 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 [dir="rtl"] .tl-more:not([open]) > summary > svg { transform: rotate(180deg); }
 .tl-more[open] > summary > svg { transform: rotate(90deg); }
 .tl-card:has(> .tl-more:only-child:not([open])) { padding-block: 4px; }
+/* Correlation > Map contacts in its card: at the narrowest a row goes on under itself */
+.co-contacts { container-type: inline-size; }
+@container (max-width: 190px) { .co-contacts > div { flex-wrap: wrap; } }
 .mc-list { border: 1px solid var(--color-border); border-radius: 6px; overflow: hidden; }
 .mc-row + .mc-row { border-top: 1px solid var(--color-border-light); }
 .mc-row[data-picked] { background: var(--color-selected-bg); }
