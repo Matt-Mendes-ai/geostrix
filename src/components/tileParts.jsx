@@ -41,7 +41,7 @@ export function PictureChoice({ label, options, value, onChange }) {
 export function Squares({ items }) {
   const box = useRef(null), [narrow, setNarrow] = useState(false), all = items.filter(Boolean);
   useLayoutEffect(() => {
-    const el = box.current, fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 6; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
+    const el = box.current, fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 4; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   });
   return (

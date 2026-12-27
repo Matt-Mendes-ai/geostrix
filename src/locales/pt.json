@@ -6966,7 +6966,7 @@
   "Pick the round scale at which all the drillholes (or the surface samples / boundaries) fit this frame, centre the view on them, and refresh": "Escolher a escala redonda em que todos os furos (ou as amostras de superfície / limites) cabem neste quadro, centrar a vista neles e atualizar",
   "Bring to front": "Trazer para a frente",
   "Send to back": "Enviar para trás",
-  "To back": "Para trás",
+  "To back": "Atrás",
   "Duplicate (Ctrl+D). Arrow keys move the selection 1 mm, with Shift 10 mm.": "Duplicar (Ctrl+D). As setas movem a seleção 1 mm, com Shift 10 mm.",
   "A locked element cannot be moved or resized (it can still be edited and deleted)": "Um elemento bloqueado não pode ser movido nem redimensionado (ainda pode ser editado e excluído)",
   "{n} selected": "{n} selecionados",
