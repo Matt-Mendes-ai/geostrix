@@ -712,6 +712,8 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   const setTrain = (k) => { const i = k.indexOf(":"), source = i < 0 ? k : k.slice(0, i), rest = k.slice(i + 1); setTraining((t) => ({ ...t, source, ...(source === "layer" ? { layerId: pointLayers.find((l) => String(l.id) === rest)?.id ?? "" } : source === "none" ? {} : { symbol: rest }) })); };
   const trainEl = (training.source === "collars" ? labElements : training.source === "samples" ? surfaceElements : []).find((e) => e.symbol === training.symbol), trainUnit = trainEl ? gradeUnitLabel(trainEl.symbol, trainEl.unit) : "";
   const bars = result?.wofe ? weightBars(result.wofe.rows) : [];
+  // TASKS.csv #5920 — the arrow keys read the list (each step used to add an evidence); Enter or a click adds the one it stands on
+  const pickSource = (k) => { if (!k) return; if (k.startsWith("gtpick:")) setGtPick({ symbol: k.slice(7), how: "gt", cut: "" }); else if (k.startsWith("gtlpick:")) { const s0 = sources.find((x) => x.key === k); setGtPick({ layer: { ref: s0.ref, name: s0.name }, how: "gt", cut: "" }); } /* #2781 */ else { addLayer(k); setAddOpen(false); } };
   const adding = addOpen || (!layers.length && sources.length > 0);
   return (
     <>
@@ -750,7 +752,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
         {!adding && <button type="button" data-btn-own="" className="tl-add" aria-expanded={false} onClick={() => setAddOpen(true)}><Plus size={14} />{tr("Add evidence")}</button>}
         {adding && <div className="tl-add-list" onKeyDown={(e) => { if (e.key === "Escape" && layers.length) { e.stopPropagation(); setAddOpen(false); setGtPick(null); } }}>
         {sources.length > 15 && <input type="search" value={evQuery} autoFocus={addOpen} onChange={(e) => setEvQuery(e.target.value)} placeholder={tr("Search the {n} evidence sources…", { n: sources.length })} aria-label={tr("Search the evidence sources")} style={{ ...sel, width: "100%" }} />}{/* #2654 */}
-        <select value="" size={Math.min(9, sources.length + 1)} onChange={(e) => { const k = e.target.value; if (k.startsWith("gtpick:")) setGtPick({ symbol: k.slice(7), how: "gt", cut: "" }); else if (k.startsWith("gtlpick:")) { const s0 = sources.find((x) => x.key === k); setGtPick({ layer: { ref: s0.ref, name: s0.name }, how: "gt", cut: "" }); } /* #2781 */ else { addLayer(k); setAddOpen(false); } }} style={{ ...sel, width: "100%" }} aria-label={tr("Add evidence")} disabled={!grid || !sources.length}>
+        <select size={Math.min(9, sources.length + 1)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); pickSource(e.currentTarget.value); } }} onClick={(e) => { if (e.target.tagName === "OPTION") pickSource(e.target.value); }} style={{ ...sel, width: "100%" }} aria-label={tr("Add evidence")} disabled={!grid || !sources.length}>
           {groupSources(filterSources(sources, evQuery)).map(([g, list]) => <optgroup key={g} label={`${tr(g)} (${list.length})` /* #4297 (10) — how long each part is */}>{list.map((s) => <option key={s.key} value={s.key} title={s.label}>{s.label}</option>)}</optgroup>)}{/* #2654 — grouped, searched */}
         </select>
         {gtPick && (() => { // TASKS.csv #2653 — the cut-off first (none is chosen for you), then the card

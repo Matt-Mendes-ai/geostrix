@@ -1,4 +1,5 @@
-// TASKS.csv #5899 — the Evidence overlay pane mounted: a row that opened by itself stays open while it is filled in. SYNTHETIC data only.
+// TASKS.csv #5899, #5920 — the Evidence overlay pane mounted: a row that opened by itself stays open while it is filled in, and the list of sources is
+// read with the arrow keys before anything is added. SYNTHETIC data only.
 import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -30,4 +31,11 @@ test("#5899 a row that opened by itself stays open after 'Elevation from', until
 test("#5899 the next evidence that needs a look still opens by itself", async () => {
   const w = await pane(); await w.add("vox:max:a"); await w.set("Elevation from", "100", "input"); await w.add("vox:max:b"); assert.deepEqual(w.cards(), [false, true]);
   await w.click("Remove this evidence"); assert.deepEqual(w.cards(), [false], "nothing left that needs a look: the finished one does not come open again");
+});
+test("#5920 the arrow keys move through the sources; Enter or a click adds one", async () => {
+  const w = await pane(); assert.ok(w.kinds().length >= 6);
+  await w.arrow("vox:max:a"); await w.arrow("vox:min:a"); assert.deepEqual(w.cards(), [], "reading the list adds nothing");
+  await w.enter(""); assert.deepEqual(w.cards(), []);
+  await w.enter("vox:min:a"); assert.equal(w.cards().length, 1);
+  await w.click("Add evidence"); await w.press("vox:max:b"); assert.equal(w.cards().length, 2);
 });
