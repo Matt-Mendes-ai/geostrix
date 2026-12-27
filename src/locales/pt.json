@@ -7147,7 +7147,6 @@
   "Vector inversion: fixed 10 + 20 iterations, default smoothness and amplitude bounds of 0 to 10; the iteration, smoothness and bounds settings don't apply.": "Inversão vetorial: 10 + 20 iterações fixas, suavidade padrão e limites de amplitude de 0 a 10; as configurações de iterações, suavidade e limites não se aplicam.",
   "Compact runs at least 60 iterations whatever is entered above: the sparse re-weighting needs its own after the smooth stage.": "O modo compacto roda pelo menos 60 iterações, seja qual for o valor acima: a reponderação esparsa precisa das suas após a etapa suave.",
   "{type} element": "Elemento: {type}",
-  "Cells below the deepest one whose support (0-1) reaches this are left out of the block models: below it the values are extrapolated, not data.": "As células abaixo da mais profunda cujo suporte (0-1) atinge este valor ficam fora dos modelos de blocos: abaixo dela os valores são extrapolados, não dados.",
   "Reflectance 0-1": "Refletância 0-1",
   "DN ÷ 10,000 (Sentinel-2 before processing baseline 04.00, most scaled products)": "DN ÷ 10.000 (Sentinel-2 antes da linha de base de processamento 04.00, a maioria dos produtos escalonados)",
   "Sentinel-2, processing baseline 04.00 or later (2022 on): (DN − 1000) ÷ 10,000": "Sentinel-2, linha de base de processamento 04.00 ou posterior (a partir de 2022): (DN − 1000) ÷ 10.000",
@@ -17882,5 +17881,6 @@
   "This needs {need} GB of memory; the limit is {limit} GB with {free} GB free now.": "Isto precisa de {need} GB de memória; o limite é {limit} GB com {free} GB livres agora.",
   "This needs {need} GB of memory; the limit is {limit} GB on a computer with {total} GB.": "Isto precisa de {need} GB de memória; o limite é {limit} GB em um computador com {total} GB.",
   "Close other programs.": "Feche outros programas.",
-  "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "Matriz {v} de {v2} permitidos; memória máxima ≈ {v3}, ≈ {v4} s para montá-la, depois alguns segundos por iteração."
+  "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "Matriz {v} de {v2} permitidos; memória máxima ≈ {v3}, ≈ {v4} s para montá-la, depois alguns segundos por iteração.",
+  "0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.": "0,5 = visto tão bem quanto o terreno na profundidade que as leituras mais profundas alcançam. Em cada coluna, as células abaixo da mais profunda que atinge este valor ficam de fora: seus valores são extrapolados, não dados."
 }

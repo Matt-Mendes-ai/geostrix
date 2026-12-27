@@ -330,10 +330,39 @@ def test_support_per_volume():
         mf, mc = float(np.median(sup[fine])), float(np.median(sup[coarse]))
         print(f"  25-75 m deep: median support {mf:.4f} in 25 m cells, {mc:.4f} in 50 m+ cells")
         assert mc <= mf, (mf, mc)
-    # the default 0.02 cutoff now stops near the array's reach (n = 1-5, a = 25 m: ~70 m of pseudo-depth), not at 125 m
-    kept = depth[sup >= 0.02]
-    print(f"  deepest cell at support >= 0.02: {kept.max():.0f} m")
+    # the default cut-off stops near the array's reach (n = 1-5, a = 25 m: ~70 m of pseudo-depth), not at 125 m
+    kept = depth[sup >= 0.5]
+    print(f"  deepest cell at support >= 0.5: {kept.max():.0f} m")
     assert kept.max() <= 110, kept.max()
+
+
+def test_half_signal_depths():
+    """TASKS.csv #5864 - against the published median depths of investigation (Edwards 1977, per a or per L)."""
+    p = lambda *x: [np.array([[v, 0.0, 0.0]]) for v in x]
+    for name, abmn, want in (("Wenner", (0, 3, 1, 2), 0.519), ("dipole-dipole n = 1", (0, 1, 2, 3), 0.416), ("dipole-dipole n = 6", (0, 1, 7, 8), 1.730),
+                             ("pole-pole", (0, 0, 1, 1), 0.867), ("pole-dipole n = 1", (0, 0, 1, 2), 0.519)):
+        got = float(D.half_signal_depths(*p(*abmn))[0])
+        print(f"  {name}: {got:.3f} (published {want})")
+        assert abs(got - want) < 0.002, name
+
+
+def test_support_same_at_every_cell_size():
+    """TASKS.csv #5864 - the same readings are seen to about the same depth with cells of 50, 25 and 12.5 m (against the best-seen cell the depth fell with
+    the cell), near the depth the deepest of them sense; and under a conductive cover not deeper than beside it."""
+    rows, chain = _readings(False)
+    want, got = float(np.percentile(D.half_signal_depths(*D._electrodes({"readings": rows})), 90)), {}
+    for core in (50.0, 25.0, 12.5):
+        c = {k: np.asarray(v) for k, v in D.run_job({**_req(rows, chain), "mesh": {"core": core, "depth": 150.0}, "maxIter": 1}, lambda e: None)["cells"].items()}
+        deep = []
+        for x in np.arange(162.5, 351, 25.0):  # under the middle line, between its electrodes
+            i = np.where((np.abs(c["x"] - x) <= c["dx"] / 2) & (np.abs(c["y"] - 100.1) <= c["dy"] / 2))[0]
+            i = i[np.argsort(-c["z"][i])]
+            z, s = GROUND - c["z"][i], c["support"][i]
+            k = int(np.where(s >= 0.5)[0].max())
+            deep.append(np.interp(-0.5, -s[k:k + 2], z[k:k + 2]))  # between the two cell centres round the cut-off
+        got[core] = float(np.median(deep))
+    print(f"  the deepest tenth senses {want:.0f} m; seen to", {k: round(v) for k, v in got.items()})
+    assert max(got.values()) <= 1.2 * min(got.values()) and all(abs(v - want) <= 0.2 * want for v in got.values()), (want, got)
 
 
 def test_unused_ip_placeholders_need_no_uncertainty():

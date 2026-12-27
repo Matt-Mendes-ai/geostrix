@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
 import { Play, Box } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
-import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
+import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, SEEN, supportRecord, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
@@ -64,7 +64,7 @@ export default function Dcip3dPanel({ numInput }) {
   const first = { pct: common("pct"), floor: common("floor"), ipPct: common("ipPct"), ipFloor: common("ipFloor") };
   const gfModes = [...new Set(chosen.map((p) => p.e.opts?.geomFactor || "flat"))];
   const errLines = (kind) => chosen.filter((p) => p.l.err && p.l.errKind === kind).map((p) => p.e.name);
-  const [o, setO] = useState({ core: "", depth: "", step: 1, pct: "", floor: "", ipPct: "", ipFloor: "", maxIter: 12, cutoff: 0.02, voxObserved: true, voxExtrapolated: true }); // cutoff: #926 — the 2D default; vox*: #1978
+  const [o, setO] = useState({ core: "", depth: "", step: 1, pct: "", floor: "", ipPct: "", ipFloor: "", maxIter: 12, cutoff: SEEN, voxObserved: true, voxExtrapolated: true }); // cutoff: #926 — the 2D default; vox*: #1978
   const set = (k, v) => { setO((p) => ({ ...p, [k]: v })); setPlan(null); };
   const val = (k, fallback) => (o[k] !== "" && o[k] != null ? o[k] : fallback);
   // TASKS.csv #4059 — lines whose IP column is a phase (mrad) and lines with a chargeability (mV/V) are not inverted together
@@ -134,7 +134,7 @@ export default function Dcip3dPanel({ numInput }) {
       onDone: (result) => {
         const cut = Number(o.cutoff) || 0;
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, fitChoice: result.fitChoice, ...(result.ip ? { ip: { phiD: result.ip.phi_d, iterations: result.ip.iterations, ...ipFitStored(result) } } : {}) } /* #970 — the #682 rule */,
-          solver: result.solver, versions: result.versions, ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
+          solver: result.solver, versions: result.versions, ...supportRecord(result), ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
         // TASKS.csv #1978 — Observed and / or Extrapolated, as the 2D lines' "3D voxels"
         const made = voxel3dModels(result, { cut, request: req, kinds: voxKinds(o), params: runParams,
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion (${names.length} lines)`], ["chargeability", "ip", phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)", `${phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)"} — 3D inversion (${names.length} lines)`]] });
@@ -179,11 +179,11 @@ export default function Dcip3dPanel({ numInput }) {
         {running && job?.meta?.dcip3d && <button className="gs-btn" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
       </div>
       {/* TASKS.csv #4089 — the settings with a filled-in answer, behind Fine-tune… below the run buttons */}
-      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}`, "|"], ...(withIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), 0.02], ["3D voxels", `${o.voxObserved !== false}|${!!o.voxExtrapolated}`, "true|true"]])} style={{ marginTop: 6, marginBottom: 0 }}>
+      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}`, "|"], ...(withIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN], ["3D voxels", `${o.voxObserved !== false}|${!!o.voxExtrapolated}`, "true|true"]])} style={{ marginTop: 6, marginBottom: 0 }}>
         <div style={row}><span style={lbl}>{tr("Uncertainty")}</span><NumberInput allowEmpty min={0} value={o.pct} placeholder={first.pct ? String(first.pct) : "%"} onChange={(v) => set("pct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty (%)")} /><span style={small}>%</span><NumberInput allowEmpty min={0} value={o.floor} placeholder={first.floor ? String(first.floor) : tr("floor")} onChange={(v) => set("floor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty floor (ohm·m)")} /></div>
         {withIp && <div style={row}><span style={lbl}>{tr("IP uncertainty")}</span><NumberInput allowEmpty min={0} value={o.ipPct} placeholder={first.ipPct ? String(first.ipPct) : "%"} onChange={(v) => set("ipPct", (v == null ? "" : String(v)))} style={inp} aria-label={phaseIp ? tr("IP phase uncertainty (%)") : tr("Chargeability uncertainty (%)")} /><span style={small}>%</span><NumberInput allowEmpty min={0} value={o.ipFloor} placeholder={first.ipFloor ? String(first.ipFloor) : phaseIp ? "mrad" : "mV/V"} onChange={(v) => set("ipFloor", (v == null ? "" : String(v)))} style={inp} aria-label={phaseIp ? tr("Phase floor (mrad)") : tr("Chargeability uncertainty floor (mV/V)")} /></div>}
         {(errLines("rhoPct").length > 0 || (withIp && errLines("ipMvV").length > 0)) && <div style={{ ...small, marginTop: 4 }}>{tr("Each reading's floor is also at least its own error, from the error column of: {lines}.", { lines: [errLines("rhoPct").length ? tr("{names} (resistivity, %)", { names: errLines("rhoPct").join(", ") }) : "", withIp && errLines("ipMvV").length ? (phaseIp ? tr("{names} (IP phase, mrad)", { names: errLines("ipMvV").join(", ") }) : tr("{names} (chargeability, mV/V)", { names: errLines("ipMvV").join(", ") })) : ""].filter(Boolean).join("; ") })}</div>}
-        <div style={row} title={tr("Cells below the deepest one whose support (0-1) reaches this are left out of the block models: below it the values are extrapolated, not data.")}><span style={lbl}>{tr("Support cut-off")}</span><NumberInput allowEmpty min={0} max={1} step={0.001} value={o.cutoff} onChange={(v) => setO((p) => ({ ...p, cutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
+        <div style={row} title={tr("0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.")}><span style={lbl}>{tr("Support cut-off")}</span><NumberInput allowEmpty min={0} max={1} step={0.05} value={o.cutoff} onChange={(v) => setO((p) => ({ ...p, cutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
         <VoxelChoice o={o} setO={setO} lbl={lbl} row={row} />{/* #1978 */}
       </AdvancedFold>
       {plan && (

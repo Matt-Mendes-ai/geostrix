@@ -7147,7 +7147,6 @@
   "Vector inversion: fixed 10 + 20 iterations, default smoothness and amplitude bounds of 0 to 10; the iteration, smoothness and bounds settings don't apply.": "العكس المتجهي: 10 + 20 تكرارًا ثابتًا، ونعومة افتراضية، وحدود للسعة من 0 إلى 10؛ ولا تنطبق إعدادات التكرارات والنعومة والحدود.",
   "Compact runs at least 60 iterations whatever is entered above: the sparse re-weighting needs its own after the smooth stage.": "يُجري الوضع المضغوط 60 تكرارًا على الأقل مهما كانت القيمة أعلاه: تحتاج إعادة الترجيح المتناثرة إلى تكراراتها بعد المرحلة الملساء.",
   "{type} element": "عنصر: {type}",
-  "Cells below the deepest one whose support (0-1) reaches this are left out of the block models: below it the values are extrapolated, not data.": "تُستبعد من نماذج الكتل الخلايا الواقعة أسفل أعمق خلية يبلغ دعمها (0-1) هذه القيمة: فالقيم أسفلها مستكملة لا بيانات.",
   "Reflectance 0-1": "الانعكاسية 0-1",
   "DN ÷ 10,000 (Sentinel-2 before processing baseline 04.00, most scaled products)": "DN ÷ 10000 (Sentinel-2 قبل خط أساس المعالجة 04.00، ومعظم المنتجات المقيَّسة)",
   "Sentinel-2, processing baseline 04.00 or later (2022 on): (DN − 1000) ÷ 10,000": "Sentinel-2، خط أساس المعالجة 04.00 أو أحدث (منذ 2022): (DN − 1000) ÷ 10000",
@@ -17882,5 +17881,6 @@
   "This needs {need} GB of memory; the limit is {limit} GB with {free} GB free now.": "يحتاج هذا إلى {need} غيغابايت من الذاكرة؛ والحد {limit} غيغابايت مع {free} غيغابايت حرة الآن.",
   "This needs {need} GB of memory; the limit is {limit} GB on a computer with {total} GB.": "يحتاج هذا إلى {need} غيغابايت من الذاكرة؛ والحد {limit} غيغابايت على حاسوب بذاكرة {total} غيغابايت.",
   "Close other programs.": "أغلق البرامج الأخرى.",
-  "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "المصفوفة {v} من {v2} مسموح بها؛ ذروة الذاكرة ≈ {v3}، ≈ {v4} ث لبنائها، ثم ثوانٍ قليلة لكل تكرار."
+  "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "المصفوفة {v} من {v2} مسموح بها؛ ذروة الذاكرة ≈ {v3}، ≈ {v4} ث لبنائها، ثم ثوانٍ قليلة لكل تكرار.",
+  "0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.": "0.5 = مرصود بجودة الأرض عند العمق الذي تستشعره أعمق القراءات. في كل عمود تُستبعد الخلايا الواقعة أسفل أعمق خلية تبلغ هذه القيمة: فقيمها مستكملة لا بيانات."
 }

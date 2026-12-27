@@ -350,6 +350,43 @@ def plan(req, cap_bytes, ram_budget_bytes=None, limits=None):
             "solver": solver, "maxIter": max_iter, "ramBudgetBytes": int(budget)}
 
 
+def half_signal_depths(a, b, m, n):
+    """Each reading's depth of investigation in uniform ground (Roy & Apparao 1971; Edwards 1977): half of its signal comes from above it. From the
+    electrodes alone (rows of x, y, z; a pole's far electrode = its partner, as _electrodes gives it), so it knows nothing of the mesh. NaN where the
+    array has no signal in uniform ground."""
+    a, b, m, n = (np.asarray(v, dtype=float) for v in (a, b, m, n))
+    far_b, far_n, d, w = np.all(b == a, axis=1), np.all(n == m, axis=1), [], []
+    for p, q, sign, far in ((a, m, 1.0, np.zeros(len(a), dtype=bool)), (a, n, -1.0, far_n), (b, m, -1.0, far_b), (b, n, 1.0, far_b | far_n)):
+        r = np.sqrt(np.sum((p - q) ** 2, axis=1))
+        ok = (r > 0) & ~far
+        d.append(np.where(ok, r, 1.0))
+        w.append(np.where(ok, sign, 0.0))
+    d, w = np.array(d), np.array(w)
+    total = np.sum(w / d, axis=0)
+    ok = np.abs(total) > 1e-9 * np.sum(np.abs(w) / d, axis=0)
+    lo, hi = np.zeros(d.shape[1]), np.full(d.shape[1], 10.0 * float(d.max()))
+    for _ in range(50):
+        z = (lo + hi) / 2
+        above = np.sum(w * (1 / d - 1 / np.sqrt(d * d + 4 * z * z)), axis=0) / np.where(ok, total, 1.0)
+        lo, hi = np.where(above < 0.5, z, lo), np.where(above < 0.5, hi, z)
+    return np.where(ok, lo, np.nan)
+
+
+def reference_sensitivity(mesh, active, density, elec, depth):
+    """The sensitivity per unit volume at `depth` under the electrodes: read between the cell centres of each electrode's column (on a log scale), the
+    median over the electrodes."""
+    cc, hh, top = mesh.cell_centers[active], mesh.h_gridded[active], {}
+    for x, y, z in elec:
+        top[x, y] = max(z, top.get((x, y), -np.inf))
+    seen = []
+    for (x, y), z in top.items():
+        i = np.where((np.abs(cc[:, 0] - x - 0.01) <= hh[:, 0] / 2) & (np.abs(cc[:, 1] - y - 0.01) <= hh[:, 1] / 2) & (density > 0))[0]
+        if len(i):
+            i = i[np.argsort(-cc[i, 2])]
+            seen.append(np.interp(depth, z - cc[i, 2], np.log(density[i])))
+    return float(np.exp(np.median(seen))) if seen else 0.0
+
+
 def data_std(req, rho, charge, order):
     """TASKS.csv #929 — the standard deviations of the resistivity (ohm.m) and chargeability (V/V, or None) readings, both
     already in the survey's order: percent x |datum| + floor, where each reading's floor is the larger of the typed floor
@@ -554,7 +591,12 @@ def run_job(req, progress, cap_bytes=None):
     # better seen than the fine ones above them (median raw support 0.0027 at 300-400 m vs 0.0016 at 200-300 m on the test
     # survey) and the 0.02 cutoff kept 50 m cells to 125 m on an array that reaches ~70 m of pseudo-depth.
     sens = sens / mesh.cell_volumes[active]
-    sens = sens / sens.max() if sens.max() > 0 else sens
+    # TASKS.csv #5864 — against the best-seen cell this depended on the mesh: that cell touches an electrode, and its value climbs as it shrinks, so the
+    # same readings were "seen" to 288 m with 100 m cells and to 119 m with 17.5 m ones. The measure is now the ground at the depth the deepest tenth of
+    # the readings sense (half_signal_depths): support = r / (1 + r), r = this cell's sensitivity / the sensitivity there. 0.5 = seen as well as that.
+    ref_depth = float(np.nanpercentile(half_signal_depths(*_electrodes(req)), 90))
+    ref = reference_sensitivity(mesh, active, sens, elec, ref_depth)
+    sens = sens / (sens + ref) if ref > 0 else np.zeros(n_act)
 
     out_ip = None
     if charge is not None:
@@ -599,6 +641,7 @@ def run_job(req, progress, cap_bytes=None):
         "ip": ({k: v for k, v in out_ip.items() if k != "model"} if out_ip else None),
         "mesh": {"cells": int(mesh.n_cells), "nActive": n_act, "core": float(req["mesh"]["core"]), "depth": depth, "kept": int(keep.sum()), "sources": n_src, **({} if smooth is None else {"smoothingM": smooth})},
         "geometricFactor": gf_mode, "solver": solver_name(), "seconds": time.time() - t0,
+        "supportReference": {"depthM": round(ref_depth, 1)},
     }
     import simpeg
     import discretize
