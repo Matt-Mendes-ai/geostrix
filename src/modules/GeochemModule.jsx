@@ -24,7 +24,7 @@ import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #1091 — the gra
 import { didYouMean } from "../lib/holeIds.js"; // TASKS.csv #541
 import { reprojectXY, crsName } from "../lib/reproject.js"; // TASKS.csv #600 — surface samples into the project CRS
 import { askAdoptCrs, placeIn } from "../lib/adoptCrs.js"; // TASKS.csv #607
-import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #4160 — never into the placeholder CRS
+import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #4160 — never into the placeholder CRS
 import { lonLatColumns } from "../lib/projectCrs.js"; // TASKS.csv #1149
 import { Ribbon, RibbonGroup, RibbonButton } from "../components/Ribbon.jsx"; // TASKS.csv #458
 import { BestInterceptsIcon } from "../components/ribbonIcons.jsx"; // TASKS.csv #3958
@@ -1248,7 +1248,7 @@ export default function GeochemModule() {
       if (picked === undefined) return; // #5436 taken down
       if (picked) toEpsg = Number(picked);
     }
-    const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: toEpsg, declaredEpsg: fromEpsg, fileName: modal.fileName, at: rowAt || placeIn(fromEpsg, allRows.map((r) => ({ x: num(r[mapping.x]), y: num(r[mapping.y]) }))) /* #5334 */, crsUnset: project?.crsSet === false && !project?.localGrid && toEpsg == null }); // #607; crsUnset: #4160
+    const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty && !onLocalGrid(project), currentEpsg: toEpsg, declaredEpsg: fromEpsg, fileName: modal.fileName, at: rowAt || placeIn(fromEpsg, allRows.map((r) => ({ x: num(r[mapping.x]), y: num(r[mapping.y]) }))) /* #5334 */, crsUnset: project?.crsSet === false && !project?.localGrid && toEpsg == null }); // #607; crsUnset: #4160
     if (adopted === undefined) return; // #5436 taken down
     if (adopted) { setEpsg(adopted); toEpsg = adopted; setNotices((p) => [...p, notice("Project CRS set to {v} (EPSG:{adopted}) from {fileName}.", { v: crsName(adopted), adopted, fileName: modal.fileName })]); }
     // TASKS.csv #2320 — a local-grid project: samples in a CRS come into the grid through its tie; with no tie their numbers are kept

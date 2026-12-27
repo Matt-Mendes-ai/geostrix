@@ -17,7 +17,7 @@ import { startOptedOut, setStartOptOut, shouldCloseStart } from "../lib/startFlo
 import { groundSplit, terrainSummary, crsWords, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
 import { crsName } from "../lib/reproject.js";
 import { projectEpsgChooser } from "../lib/adoptCrs.js";
-import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
+import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
 import { fetchAreaBox } from "../lib/dataExtent.js";
 import { tieOf } from "../lib/localGridTie.js";
 import { panel } from "../lib/modalStyles.js";
@@ -130,7 +130,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
     try {
       const { parseDEMFiles } = await import("../lib/raster.js");
       const tie = tieOf(project);
-      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, askUnit: askElevationUnit /* #5400 */, askMerge: askMergeHeights /* #5515 */, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
+      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, askUnit: askElevationUnit /* #5400 */, askMerge: askMergeHeights /* #5515 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
       if (!parsed) return; // #5400 — the feet / metres question was dismissed
       if (terrain && !await askConfirm(tr("Replace the current terrain (\"{name}\") with \"{name2}\"? Only one terrain surface is supported at a time.", { name: terrain.name, name2: parsed.name }))) { setBusy(false); return; }
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in; after the awaited question (#3957) (the finally clears the busy state)
