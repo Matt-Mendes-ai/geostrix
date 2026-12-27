@@ -3,7 +3,7 @@ import { Download } from "./icons.js";
 import { colorForLithology, colorForAlteration, colorForVein, colorForWeathering, colorForFormation } from "../lib/layers.js";
 import { customCodeColour } from "../lib/customColour.js"; // TASKS.csv #1745 — a custom layer's codes in its own colours
 import { useStore } from "../lib/store.jsx"; // #1745 — the other interval logs
-import { buildFencePanel, panelPointAtDepth, correlationBands, stackCollarLabels, lineFromSection, holesInCorridor, initialFenceSelection, FENCE_MANY, dropOffLineSelection, FENCE_LABEL_SLOTS, FENCE_VE, suggestFenceVe } from "../lib/fence.js"; // stackCollarLabels: #1375; section / corridor / initial: #1552
+import { buildFencePanel, panelPointAtDepth, correlationBands, stackCollarLabels, lineFromSection, holesInCorridor, initialFenceSelection, FENCE_MANY, dropOffLineSelection, FENCE_LABEL_SLOTS, hiddenNameCount, FENCE_VE, suggestFenceVe } from "../lib/fence.js"; // stackCollarLabels: #1375; section / corridor / initial: #1552
 import { saveFile } from "../lib/desktop.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5779
@@ -214,6 +214,8 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
     const yFor = (z) => PAD_T + PLOT_H / 2 - ((z - (z0 + z1) / 2) * ve) / sPerPx;
     return { xFor, yFor, sPerPx, s0, s1, z0, z1 };
   }, [panel, ve, PLOT_W, PLOT_H]);
+  const slots = useMemo(() => (view && panel ? stackCollarLabels(panel.holes.map((h) => ({ id: h.hole_id, x: view.xFor(h.pts[0].s), y: view.yFor(h.pts[0].z) })), { dx: nameRoom(panel.holes) }) : {}), [view, panel]); // #3900
+  const namesHidden = hiddenNameCount(slots); // TASKS.csv #5861 — said over the panel, from the slots the names are drawn by
 
   const bands = useMemo(() => {
     if (!showBands || !panel) return [];
@@ -273,16 +275,19 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
   );
   if (!allIds.length) {
     return <StepDialog title={heading} onClose={onClose} help={help} width="min(560px, 96vw)" at={0} onAt={() => {}}
-      steps={[{ key: "none", label: heading, render: () => <div style={{ ...sheet, flex: 1, fontSize: "var(--font-size-base)", color: "#55606e", lineHeight: 1.6 }}>{tr("No desurveyed holes yet. Import collars and survey data (and a lithology layer) and this panel will fill in.")}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
+      steps={[{ key: "none", label: heading, render: () => <div style={{ ...sheet, flex: 1, fontSize: "var(--font-size-base)", color: "#55606e", lineHeight: 1.6 }}>{tr("No desurveyed holes yet. Import collars and surveys (and a lithology layer) to fill this panel.")}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
   }
   // TASKS.csv #5779 (group 3, as Matt approved) — one screen in place of the steps of #4073: the choices in a row, the holes at the left (the ticked ones first), the panel beside
   // them in all the room there is, its key under it, what is rarely changed in Fine-tune. What makes the panel misleading (holes off the plane, nothing logged) stands above it.
   const suggestedVe = panel ? suggestFenceVe(panel.sRange, panel.zRange) : ve;
-  const opened = initial.sectionId && azMode === "section" && sectionId === initial.sectionId
+  const onSection = initial.sectionId && azMode === "section" && sectionId === initial.sectionId, onLine = initial.trimmed > 0 && azMode === "fit" && sameIds(selected, initial.ids);
+  const opened = onSection
     ? tr("This project has {n} holes, so the panel opened along the latest saved section, on the holes in its corridor.", { n: allIds.length })
-    : initial.trimmed > 0 && azMode === "fit" && sameIds(selected, initial.ids)
+    : onLine
       ? `${initial.site ? tr("Opened on {k} holes of the largest drill site's fan ({site} holes from one collar position, within 100 m of a line): one fan, one panel. {n} others are below, unticked.", { k: initial.ids.length, site: initial.site, n: initial.trimmed }) /* #2220 */ : tr("Opened on {k} holes that lie within 100 m of a line fitted through them; {n} others are in the list below, unticked.", { k: initial.ids.length, n: initial.trimmed })} ${usableSections.length ? tr("Or draw the panel along a saved section.") : tr("Or draw a cross-section in StrixViewer first and use it here.")}`
       : areaIds?.size > 0 && sameIds(selected, initial.ids) ? tr("Opened on the Model area's {n} checked holes (Model settings); the others are in the list below.", { n: areaIds.size }) /* #3016 */ : null;
+  // said short beside the chips, where it takes no height from the panel; the whole sentence on hover (#5779)
+  const openedShort = !opened ? "" : onSection ? tr("Opened on the latest section") : !onLine ? tr("Opened on the Model area") : initial.site ? tr("Opened on the largest fan") : tr("Opened on the holes near one line");
   const changed = changedOf([["Column width", colWidth, 9], ...(fencePatternCodes ? [["Lithology patterns (FGDC)", patternsOn, true]] : []), ["Correlation bands", showBands, false]]);
   const tick = { display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "#55606e" };
   const figure = (
@@ -349,7 +354,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                 );
               })}
               {/* ---- each hole: its projected trace, then its lithology intervals as a column ---- */}
-              {view && panel && (() => { const slots = stackCollarLabels(panel.holes.map((h) => ({ id: h.hole_id, x: view.xFor(h.pts[0].s), y: view.yFor(h.pts[0].z) })), { dx: nameRoom(panel.holes) }); /* #3900 */ return panel.holes.map((h) => {
+              {view && panel && panel.holes.map((h) => {
                 const lift = 23 * (slots[h.hole_id] || 0); /* #3900: a 10 px id and sub-label are 21 px tall (was 19) */ // #1375 — fan holes from one collar: their labels stacked, not printed over each other
                 const labelled = (slots[h.hole_id] || 0) < FENCE_LABEL_SLOTS; // #2327 — past three in a stack: the name on hover only
                 const rows = lithoByHole[h.hole_id] || [];
@@ -383,7 +388,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                     </text>}
                   </g>
                 );
-              }); })()}
+              })}
               {track && track.n > 0 && <text x={PAD_L} y={H - 22} fontSize={10} fill="#7d3c98">{track.log ? tr(track.below === 0 ? "Track: {name}, log scale from {lo} to {hi}" : track.below === 1 ? "Track: {name}, log scale from {lo} to {hi}; {n} value at or under {lo} is drawn at zero width" : "Track: {name}, log scale from {lo} to {hi}; {n} values at or under {lo} are drawn at zero width", { name: trackSrc.label, lo: Number(track.lo.toPrecision(3)).toLocaleString(undefined, { maximumFractionDigits: 10 }), hi: Number(track.hi.toPrecision(3)).toLocaleString(), n: track.below.toLocaleString() }) /* #2813 */
                 : track.above === 0 ? tr("Track: {name}, the full width is {hi} (the 98th percentile of the panel's values)", { name: trackSrc.label, hi: Number(track.hi.toPrecision(3)).toLocaleString() })
                 : tr(track.above === 1 ? "Track: {name}, the full width is {hi} (the 98th percentile of the panel's values); {n} higher value is drawn at full width" : "Track: {name}, the full width is {hi} (the 98th percentile of the panel's values); {n} higher values are drawn at full width", { name: trackSrc.label, hi: Number(track.hi.toPrecision(3)).toLocaleString(), n: track.above.toLocaleString() })}</text>}{/* #2786 */}
@@ -466,8 +471,9 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
           <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", fontSize: "var(--font-size-sm)", color: "#1a2028" }}>
             {panel && <span className="ge-stat">{tr("Bearing")} <b><bdi dir="ltr">{panel.line.azimuth.toFixed(1)}°</bdi></b></span>}
             {panel && <span className="ge-stat">{tr("Over {n} m off", { n: offsetLimit })} <b>{offHoles.length}</b></span>}
+            {namesHidden > 0 && <span className="ge-stat" data-names-hidden="" title={tr("Point at a hole to see its name.")}>{tr(namesHidden === 1 ? "{n} name hidden" : "{n} names hidden", { n: namesHidden })}</span>}{/* #5861 */}
             {showBands && <span className="ge-stat">{tr("Correlation bands: an interpretation")}</span>}
-            {opened && <span style={small}>{opened}</span>}
+            {opened && <span data-fence-opened="" title={opened} style={{ ...small, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{openedShort}</span>}
             {panel && suggestedVe > ve && <><span style={small}>{tr("This section is {r} times longer than the holes are deep: {v}× makes the columns readable.", { r: Math.round((panel.sRange.max - panel.sRange.min) / Math.max(1e-6, panel.zRange.max - panel.zRange.min)), v: suggestedVe })}</span><button onClick={() => setVe(suggestFenceVe(panel.sRange, panel.zRange))} className="gs-btn gs-btn--sm">{tr("Use {v}×", { v: suggestedVe })}</button></>}{/* #2426 */}
           </div>
           <div ref={plotRef} dir="ltr" style={{ flex: "1 1 0", minHeight: 200, minWidth: 0, position: "relative", overflow: "hidden" }}>{figure}</div>

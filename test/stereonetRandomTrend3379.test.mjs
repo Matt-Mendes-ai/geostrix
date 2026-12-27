@@ -23,8 +23,9 @@ test("the button is disabled with its reason when there is no preferred orientat
 });
 
 test("one verdict per mean: no 'Weak clustering' line under 'No preferred orientation'", () => {
-  const i = src.indexOf('tr("Shape not assessed: the picks are of several types.")');
+  // since #5779 no shape line at all when the types are pooled or no orientation is preferred: the warning above the figures says it
+  const i = src.indexOf("const shape = !stats || pooledTypes || (stats.noPreferred && !isGirdle) ? null");
+  assert.ok(i > 0);
   const after = src.slice(i, i + 400);
-  assert.match(after, /: stats\?\.noPreferred && !isGirdle \? tr\("No shape to speak of: the picks are spread as random planes would be\."\)/);
   assert.ok(after.indexOf("noPreferred") < after.indexOf("Weak / no preferred") || after.indexOf("Weak / no preferred") < 0);
 });

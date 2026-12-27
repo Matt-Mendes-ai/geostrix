@@ -10,15 +10,14 @@ import { NEW_LAYER, uniqueLayerName, isDrawnGeologyLayer, geologyPolygonLayer, a
 import { activateOnKey } from "../lib/a11y.js";
 import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
-import MoreFold from "./MoreFold.jsx"; // TASKS.csv #3939 — detail behind a closed More
-import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
+import AdvancedFold from "./AdvancedFold.jsx";
+import { Field } from "./toolParts.jsx"; // TASKS.csv #5779
 import { planElevation, planElevationText } from "../lib/drapeElevation.js"; // TASKS.csv #2269
 import { mapLayerOnCollars } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #3368
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import { sampleCodeColours } from "../lib/sampleCodeColours.js"; // TASKS.csv #4244
 import { categoryColor, LAYER_META } from "../lib/layers.js"; // TASKS.csv #2572 — the logs' colour for a logged code
 import { roleWithCodes } from "../lib/collarSubcrop.js"; // TASKS.csv #3381 — a logged code's role (Modelling codes first)
-import UnitPolygonNote from "./UnitPolygonNote.jsx"; // TASKS.csv #5288
 import { closesRing } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #2682 — one rule for the click and the 3D view's hover highlight
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
@@ -101,63 +100,70 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
 
   const remove = (i) => { if (!layer) return; updateMapLayer(layer.id, () => ({ ...removeUnitPolygon(layer, i), id: layer.id })); };
 
-  const polyKey = layer && layer.features.length > 0 ? `${layer.id}:${layer.features.length}` : null; // TASKS.csv #4070 part 3 — a polygon added opens the list
+  // TASKS.csv #5779 (Matt, 2026-12-26: "Build as drawn") — one screen, as the Interpretation lines pane: the layer and the unit, Draw a polygon (then Finish) as
+  // the one gold button, the note and the level in Fine-tune, the layer's polygons always in view
+  const wide = { ...smallSel, width: "100%", boxSizing: "border-box", minHeight: 32 };
+  const w = { note: tr("Note"), flat: tr("Flat at one RL instead") }; // each name once
+  const flatOffered = !!(plan && layer && (onCollars || layer.drapeMode === "flat"));
+  const changed = [noteText.trim() && w.note, flatOffered && layer.drapeMode === "flat" && w.flat].filter(Boolean);
+  const drawn = layer?.features || [];
   return (
     <>
       <TaskPaneHeader title={tr("Unit polygons")} helpId="unit-polygons" icon={Shapes} tone="data" onClose={onClose} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-        {/* TASKS.csv #4070 part 3 (Matt's layout C): the layer and the unit as the one question, Draw a polygon (then Finish) as the one gold primary, the polygons as the last step, the notes in Fine-tune */}
-        <StepPane id="unitpoly" label={tr("Unit polygons")}
-          steps={[
-            { key: "unit", label: tr("Unit"), question: tr("Which unit?"), body: (<>
-        <label style={row}>{tr("Layer")}
-          <select value={layerId} onChange={(e) => setLayerPick(e.target.value)} style={{ ...smallSel, maxWidth: 170 }} aria-label={tr("Drawn geology layer")}>
+      <div className="gs-steps" data-step-pane="unitpoly" data-column="" style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 14 }}>
+        <Field label={tr("Layer")}>
+          <select value={layerId} onChange={(e) => setLayerPick(e.target.value)} style={wide} aria-label={tr("Drawn geology layer")}>
             {mine.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.features.length})</option>)}
             <option value={NEW_LAYER}>{tr("New layer…")}</option>
             {imported.length > 0 && <optgroup label={tr("A copy of an imported layer (the original is not changed)")}>{imported.map((l) => <option key={l.id} value={`copy:${l.id}`}>{tr("Copy of \"{name}\" ({field})", { name: l.name, field: l.styleField })}</option>)}</optgroup>}{/* #2682 */}
-          </select></label>
+          </select></Field>
         {copySrc && <div style={note}>{tr("Your first polygon goes on a copy of \"{name}\" with all its features; the imported layer is unchanged. The unit goes in its {field} field.", { name: copySrc.name, field: copySrc.styleField })}</div>}
-        {layerId === NEW_LAYER && <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr("Geology (drawn)")} aria-label={tr("New layer name")} style={{ ...smallSel, width: "100%", boxSizing: "border-box" }} />}
-        <input value={unit} onChange={(e) => setUnit(e.target.value)} list="ge-unit-polygon-units" placeholder={tr("Unit (for example Basalt, Rhyolite)")} aria-label={tr("Unit")} style={{ ...smallSel, width: "100%", boxSizing: "border-box" }} />
+        {layerId === NEW_LAYER && !drawing.on && <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr("Geology (drawn)")} aria-label={tr("New layer name")} style={wide} />}
+        <Field label={tr("Unit")}><input value={unit} onChange={(e) => setUnit(e.target.value)} list="ge-unit-polygon-units" placeholder={tr("Unit (for example Basalt, Rhyolite)")} style={wide} /></Field>
         <datalist id="ge-unit-polygon-units">{knownUnits.map((u) => <option key={u} value={u} />)}</datalist>
-        <input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder={tr("Note (optional)")} aria-label={tr("Polygon note")} style={{ ...smallSel, width: "100%", boxSizing: "border-box" }} />
         {drawing.on && (
-          <div style={{ border: "1px solid var(--color-accent)", borderRadius: 6, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>{n ? tr("{n} corner(s). Click to add a corner; double-click or Finish to close the polygon.", { n }) : tr("Click the first corner of the unit.")}</div>
-            {n >= 3 && !unit.trim() && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{nameUnitText}</div>}
-            <div style={{ display: "flex", gap: 6 }}>
-              <button type="button" onClick={onUndo} disabled={!n} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, opacity: n ? 1 : 0.5 }}>{tr("Undo point")}</button>
-              <button type="button" onClick={onCancel} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0 }}>{tr("Cancel")}</button>
+          <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)" }}>
+            {n ? <div style={{ display: "flex" }} title={tr("{n} corner(s). Click to add a corner; double-click or Finish to close the polygon.", { n })}><span className="ge-stat">{tr("Corners")} <b>{n}</b></span></div> : tr("Click the first corner of the unit.")}
+            {n >= 3 && !unit.trim() && <div style={{ color: "var(--color-warn-text)" }}>{nameUnitText}</div>}
+          </div>
+        )}
+        {drawing.on && <div style={pair}>
+          <button type="button" onClick={onUndo} disabled={!n} className="gs-btn" style={{ justifyContent: "center" }}>{tr("Undo point")}</button>
+          <button type="button" onClick={onCancel} className="gs-btn" style={{ justifyContent: "center" }}>{tr("Cancel")}</button>
+        </div>}
+        {drawing.on
+          ? <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={gold} onClick={() => finish() /* #2682 (found live): handing finish itself to onClick passed the click event as closedOnFirst, which dropped the last corner */} disabled={n < 3 || !unit.trim() /* TASKS.csv #4129 — Finish waits for the unit's name, said above */}>{tr("Finish")}</button>
+          : <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={gold} onClick={onStart}>{tr("Draw a polygon")}</button> /* gs-primary-alt: Finish while one is being drawn */}
+        {plan && !onCollars && <div role="note" style={{ ...note, color: "var(--color-warn-text)" }}>{planElevationText(plan)}</div>}{/* #2269 */}
+        <AdvancedFold data-fine-tune="unitpoly" style={{ marginBottom: 0 }} changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… (note, level)")}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <Field label={w.note}><input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder={tr("optional")} aria-label={tr("Polygon note")} style={wide} /></Field>
+            {/* TASKS.csv #3368 — with no terrain the polygons lie on the surface through the collars, as the interpretation lines do (#2768) */}
+            {plan && onCollars && <div role="note" style={note}>{tr("No terrain: the polygons are draped on the ground between the collars (a surface through the collar elevations), as the interpretation lines are.")}</div>}
+            {flatOffered && <label style={{ ...row, justifyContent: "flex-start" }}><input type="checkbox" checked={layer.drapeMode === "flat"} onChange={(e) => updateMapLayer(layer.id, (l) => ({ ...l, drapeMode: e.target.checked ? "flat" : "terrain" }))} />{w.flat}</label>}
+            <div style={note}>{tr("Click the corners of a map unit's outline in the 3D view (Top view works best); a click on the first corner, a double-click or Finish closes it.")}</div>
+            <div style={note}>{tr("The polygons form a geology map layer: draped on the terrain, exported as Shapefile or GeoPackage, in the Layout legend, and used by Model it.")}</div>
+          </div>
+        </AdvancedFold>
+        {msg && <div role="status" style={note}>{msg}</div>}
+        {drawn.length > 0 && (
+          <div>
+            <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Polygons")} <b style={{ color: "var(--color-text)" }}>{drawn.length}</b></div>
+            <div style={{ border: "1px solid var(--color-border)", borderRadius: 8, overflow: "hidden" }}>
+              {drawn.map((f, i) => (
+                <div key={i} style={{ ...row, padding: "6px 9px", borderTop: i ? "1px solid var(--color-divider)" : undefined }}>
+                  <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: layer.categories.find((c) => c.value === f.attributes[uf])?.color || "#888", flexShrink: 0 }} />
+                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={f.attributes.note || String(f.attributes[uf] ?? "")}><bdi>{String(f.attributes[uf] ?? "")}</bdi></span>
+                  <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }}><bdi dir="ltr">{Number.isFinite(f.attributes.area_m2) ? `${(f.attributes.area_m2 / 10000).toFixed(2)} ha` : "—" /* #2682: an imported feature has no area_m2 */}</bdi></span>
+                  <Trash2 size={13} role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove polygon {v}", { v: i + 1 })} onClick={() => remove(i)} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} />
+                </div>
+              ))}
             </div>
           </div>
         )}
-            </>) },
-          ]}
-          action={drawing.on ? { label: tr("Finish"), onClick: () => finish() /* #2682 (found live): handing finish itself to onClick passed the click event as closedOnFirst, which dropped the last corner */, disabled: n < 3 || !unit.trim() /* TASKS.csv #4129 — Finish waits for the unit's name, said in the box above */ } : { label: tr("Draw a polygon"), onClick: onStart }}
-          result={{ key: polyKey, label: tr("Polygons"), offTitle: tr("After the first polygon"), body: layer && layer.features.length > 0 && (
-          <div>
-            <div className="ge-section-label" style={{ marginTop: 6 }}>{tr("Polygons in \"{layer}\"", { layer: layer.name })}</div>
-            {layer.features.map((f, i) => (
-              <div key={i} style={{ ...row, padding: "4px 6px", borderBottom: "1px solid var(--color-divider)" }}>
-                <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: layer.categories.find((c) => c.value === f.attributes[uf])?.color || "#888", flexShrink: 0 }} />
-                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={f.attributes.note || String(f.attributes[uf] ?? "")}>{String(f.attributes[uf] ?? "")}</span>
-                <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>{Number.isFinite(f.attributes.area_m2) ? `${(f.attributes.area_m2 / 10000).toFixed(2)} ha` : "—" /* #2682: an imported feature has no area_m2 */}</span>
-                <Trash2 size={13} role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove polygon {v}", { v: i + 1 })} onClick={() => remove(i)} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} />
-              </div>
-            ))}
-            <UnitPolygonNote style={{ ...note, marginTop: 4 }} />{/* #3381 — the Map layers cards have no export */}
-          </div>
-          ) }}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="unitpoly">
-        <div style={note}>{tr("Click the corners of a map unit's outline in the 3D view (Top view works best); a click on the first corner, a double-click or Finish closes it.")}</div>
-        <div style={note}>{tr("The polygons form a geology map layer: draped on the terrain, exported as Shapefile or GeoPackage, in the Layout legend, and used by Model it.")}</div>{/* #3939 */}
-        {/* TASKS.csv #3368 — with no terrain the polygons lie on the surface through the collars, as the interpretation lines do (#2768) */}
-        {plan && onCollars && <div role="note" style={note}>{tr("No terrain: the polygons are draped on the ground between the collars (a surface through the collar elevations), as the interpretation lines are.")}</div>}
-        {plan && layer && (onCollars || layer.drapeMode === "flat") && <label style={{ ...row, justifyContent: "flex-start" }}><input type="checkbox" checked={layer.drapeMode === "flat"} onChange={(e) => updateMapLayer(layer.id, (l) => ({ ...l, drapeMode: e.target.checked ? "flat" : "terrain" }))} />{tr("Flat at one RL instead")}</label>}
-        {plan && !onCollars && <div role="note" style={{ ...note, color: "var(--color-warn-text)" }}>{planElevationText(plan)}</div>}{/* #2269 */}
-          </MoreFold>} />
-        {msg && <div role="status" style={note}>{msg}</div>}
       </div>
     </>
   );
 }
+const pair = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 9 };
+const gold = { justifyContent: "center", marginBottom: 0 };

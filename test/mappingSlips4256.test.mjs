@@ -21,8 +21,8 @@ test("(1) (3) (6) (7) (11) (13) the wiring of the small slips", () => {
   assert.match(v, /<span style=\{\{ flex: 1, minWidth: 0, textAlign: "right", color: "var\(--color-text-muted\)" \}\}>\{tr\("kept a readable size at any zoom"\)/);
   assert.match(src("components/Ribbon.jsx"), /querySelectorAll\("\.ge-ribbon-btn:not\(\.ge-ribbon-more-btn\)"\)/);
   const s = src("components/SurfaceMappingPanel.jsx");
-  assert.match(s, /l\.interpretation \? \(l\.categories\.length === 1 \? "type" : "types"\)/);
-  assert.match(s, /structKey = surfaceStructures\.reduce\(\(n, s\) => n \+ \(s\.rows\?\.length \|\| 0\), 0\) \|\| null;/);
+  assert.match(s, /if \(l\.interpretation\) return tr\(one \? "\{n\} type" : "\{n\} types", \{ n \}\);/); // three line types, not three units
+  assert.match(s, /\{pendingNow \? \(<>/); // the column check, then the sets again: a reading added to a set shows them (#5779; it was a step's result key)
   assert.match(s, /\{!pendingStruct\.cols\.dip && <div role="status"[^>]*>\{tr\("No dip column found\."\)\}<\/div>\}/);
   assert.match(s, /tr\(pendingStruct\.rows\.length === 1 \? "\{name\}: \{rows\} row — check the columns" : "\{name\}: \{rows\} rows — check the columns"/);
   assert.match(src("modules/GeochemModule.jsx"), /\.map\(\(\[m, k\]\) => `\$\{m\} \(\$\{k\}\)`\)\.join\(", "\)/);
@@ -32,5 +32,6 @@ test("(2) (9) (12) the select shrinks to the sidebar, the net points at the tool
   assert.match(src("components/SurfaceAnomalyControls.jsx"), /fontFamily: "inherit", minWidth: 0, maxWidth: "100%" \}/);
   assert.match(src("components/StereonetModal.jsx"), /tr\("Outcrop: Geological Mapping › Outcrop structures\."\)/);
   const p = src("components/InterpretPane.jsx");
-  assert.match(p, /placeholder=\{tr\(attitude\[3\]\)\} aria-label=\{tr\(attitude\[3\]\)\} title=\{tr\("\{v\} \(optional\)", \{ v: tr\(attitude\[3\]\) \}\)\}/);
+  assert.match(p, /<Field label=\{`\$\{label\} \(°\)`\}>/); // #5779: the name is over the box
+  assert.match(p, /aria-label=\{label\} title=\{tr\("\{v\} \(optional\)", \{ v: label \}\)\}/);
 });

@@ -59,6 +59,6 @@ test("the legend row and the panel take the set's thickness; the panel saves it 
   const g1 = outcropLegendGroup({ surfaceStructures: [{ name: "a", rows: [{ type: "Bedding", cls: "bedding", dip: 30 }] }] });
   assert.ok(w(g.items[0][2].svg) > w(g1.items[0][2].svg), "bolder in the legend");
   const p = readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
-  assert.match(p, /\{tr\("Line thickness"\)\}<\/span>\s*<input type="range" min=\{0\.25\} max=\{6\} step=\{0\.25\} value=\{lineScaleOf\(s\)\} onChange=\{\(e\) => updateSurfaceStructureSet\(s\.id, \{ lineScale: Number\(e\.target\.value\) \}\)\}/);
+  assert.match(p, /<input type="range" min=\{0\.25\} max=\{6\} step=\{0\.25\} value=\{lineScaleOf\(s\)\} onChange=\{\(e\) => updateSurfaceStructureSet\(s\.id, \{ lineScale: Number\(e\.target\.value\) \}\)\} aria-label=\{tr\("Line thickness"\)\}/);
   assert.match(p, /symbolSvg\(sym, \{ px: 22, color: STRUCTURE_CLASS_COLORS\[t\.cls\] \|\| "#333", lineScale: lineScaleOf\(s\)/);
 });

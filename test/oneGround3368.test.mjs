@@ -62,7 +62,8 @@ test("the notices name the one rule they used, and the panes offer flat", () => 
   assert.match(u, /const onCollars = mapLayerOnCollars\(layer \|\| \{ drapeMode: "terrain" \}, terrain, mapGroundRows\(collars, surfaceSamples, terrain\)\);/);
   assert.match(u, /\{plan && !onCollars && <div role="note"/);
   const sm = fs.readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
-  assert.match(sm, /\{mapLayerOnCollars\(l, terrain, mapGroundRows\(collars, surfaceSamples, terrain\)\) && <div/);
+  assert.match(sm, /onCollars = mapLayerOnCollars\(l, terrain, ground\);/);
+  assert.match(sm, /\{onCollars && <div/);
   const h = fs.readFileSync(new URL("../src/modules/viewer/useSurfacePlacement.js", import.meta.url), "utf8");
   assert.match(h, /useMemo\(\(\) => setOutcropNoTerrainGround\(collarAt\), \[collarAt\]\);/);
 });

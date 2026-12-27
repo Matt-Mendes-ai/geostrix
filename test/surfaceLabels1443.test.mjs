@@ -60,5 +60,5 @@ test("wiring: two label groups decluttered each frame, the outcrop effect and th
   const m = readFileSync(new URL("../src/components/LayerStyleModal.jsx", import.meta.url), "utf8");
   assert.match(m, /target\.labelChoices && \(/);
   const p = readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
-  assert.match(p, /updateSurfaceStructureSet\(s\.id, \{ labels: e\.target\.checked \? "dip" : "none" \}\)/);
+  assert.match(p, /updateSurfaceStructureSet\(s\.id, \{ labels: on \? "dip" : "none" \}\)/);
 });

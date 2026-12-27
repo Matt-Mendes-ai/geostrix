@@ -223,9 +223,8 @@ test("a number that is the same in every name is no depth", () => {
 
 test("the box offers the depth from names only when they differ, and says one hole", () => {
   const src = fs.readFileSync(new URL("../src/components/SpectraDialog.jsx", import.meta.url), "utf8");
-  assert.match(src, /\{!list && namesGiveDepths\(table\.names\) && /);
-  assert.match(src, /tr\("\{n\} readings, 1 hole"/);
-  assert.match(src, /tr\("1 reading, 1 hole"\)/);
+  assert.match(src, /\{!perRow && !list && namesGiveDepths\(table\.names\) && /);
+  assert.match(src, /tr\("Holes"\)\} <b>\{holes\}<\/b>/); // #5779: the numbers are chips, so 1 hole reads "Holes 1"
 });
 
 // Main's probe of the other direction (2026-12-24): tables that must be read

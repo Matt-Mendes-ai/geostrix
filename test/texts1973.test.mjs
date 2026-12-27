@@ -17,6 +17,6 @@ test("#1973 no stale text", () => {
   // the import buttons name every format they read (the info pop-ups no longer list them: #3899)
   assert.match(sm, /Formats: GeoPackage, shapefile \(\.zip \/ \.shp\), MapInfo \.tab \/ \.mif, \.gpx, \.geojson, \.kml/);
   assert.match(sm, /Formats: \.csv, \.xlsx, MapInfo \.tab \/ \.mif/);
-  assert.match(sm, /from a CSV or MapInfo point table/);
+  assert.match(read("help/pages/surface.js"), /from a CSV, an \.xlsx or a MapInfo point table/); // #5779: the pop-up's text is the "?" page
   for (const p of ["maps", "surface", "targeting"]) assert.doesNotMatch(read(`help/pages/${p}.js`), /Style button|range above \(in/);
 });

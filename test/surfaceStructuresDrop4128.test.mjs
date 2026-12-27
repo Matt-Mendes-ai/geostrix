@@ -41,8 +41,8 @@ test("#4128 both new strings are in every language", () => {
 
 test("#4129 Finish waits for the unit's name (and says why); Identify and drawing never run together", () => {
   const pane = read("../src/components/UnitPolygonPane.jsx");
-  assert.match(pane, /disabled: n < 3 \|\| !unit\.trim\(\)/);
-  assert.match(pane, /\{n >= 3 && !unit\.trim\(\) && <div role="status"[^>]*>\{nameUnitText\}<\/div>\}/);
+  assert.match(pane, /disabled=\{n < 3 \|\| !unit\.trim\(\)/);
+  assert.match(pane, /\{n >= 3 && !unit\.trim\(\) && <div[^>]*>\{nameUnitText\}<\/div>\}/);
   assert.equal(pane.split('tr("Name the unit before finishing the polygon.")').length - 1, 1, "one string, so no new words (the word ceiling, #3899)");
   const vm = read("../src/modules/ViewerModule.jsx");
   assert.match(vm, /identify\.setOn\(true\); if \(interpret\.on\) stopInterpret\(\);/, "turning Identify on ends a line being drawn");

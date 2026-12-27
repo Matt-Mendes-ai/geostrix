@@ -10,11 +10,11 @@ import { stereonetFurniture } from "../src/lib/figureFurniture.js";
 const s = readFileSync(new URL("../src/components/StereonetModal.jsx", import.meta.url), "utf8");
 
 test("rose controls and drawing", () => {
-  const i = s.indexOf('aria-label={tr("Measurement source")}'), j = s.indexOf('{view === "stereonet" && (\n              <label style={rowLabel}>{tr("Projection")}');
-  assert.ok(i > 0 && j > i, "Source before, outside the stereonet-only Projection");
+  const i = s.indexOf('aria-label={tr("Measurement source")}'), j = s.indexOf("{w.proj}", i);
+  assert.ok(i > 0 && j > i, "Source in the top row, the Projection after it in Fine-tune");
   assert.ok(s.includes("roseDiagramBins(cut ? cut.rows : filtered,") && s.includes("roseCut(filtered, roseMinDip, terzaghi)")); // the cut-off as one set: #5009
   assert.ok(s.includes("x={pt(15, R * f).x + 3} y={pt(15, R * f).y - 2}"), "ring labels on the 15° radial");
-  assert.ok(s.includes('{view !== "rose" && (keyList.length > 1 || both) && ('));
+  assert.ok(s.includes('{view !== "rose" && (keyList.length > 1 || both || (showMean && stats)) && ('));
 });
 
 test("the export caption says the dip filter", () => {

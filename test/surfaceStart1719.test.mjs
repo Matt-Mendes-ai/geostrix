@@ -25,5 +25,5 @@ test("wired: the form goes through the import review; typed sets gather per nort
   const p = readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
   assert.match(p, /setPendingStruct\(\{ name: "Typed measurements", typed: true/);
   assert.match(p, /const typedSet = p\.typed \? surfaceStructures\.find\(\(s\) => s\.typed && s\.azimuthRef === north\.ref/);
-  assert.match(p, /\{!terrain && <div[^\n]*No terrain yet/);
+  assert.match(p, /\{!terrain && !pendingNow && <div[^\n]*No terrain yet/);
 });
