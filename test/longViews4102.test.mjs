@@ -27,11 +27,11 @@ const LOCALES = ["es", "pt", "fr", "ar"];
 const dict = (l) => JSON.parse(read(`src/locales/${l}.json`));
 
 test("#4102 Modelling codes: one row for every code, in view or in the fold; the same controls", () => {
-  assert.equal(mcSrc.split("const codeRow = (c, i) => (").length, 2, "one row definition");
-  const from = mcSrc.indexOf("const codeRow = (c, i) => ("), row = mcSrc.slice(from, mcSrc.indexOf("const indexed", from));
+  assert.equal(mcSrc.split("const codeRow = (c, i) => {").length, 2, "one row definition");
+  const from = mcSrc.indexOf("const codeRow = (c, i) => {"), row = mcSrc.slice(from, mcSrc.indexOf("const indexed", from));
   for (const k of ['aria-label={tr("Colour of {name}"', "onClick={() => showCode(c.name)}", "setCode(c.name, { role: e.target.value })", "moveCode(c.name, -1)", "moveCode(c.name, 1)", "leaveOut([c.name], !c.leftOut)", "deleteCodesNamed([c.name])", "clickCodeRow(e, c.name)"]) assert.ok(row.includes(k), k);
   assert.ok(mcSrc.includes("{lookNow.map(([c, i]) => codeRow(c, i))}") && mcSrc.includes("{others.map(([c, i]) => codeRow(c, i))}"), "the rows in view and the rows in the fold are the same row");
-  assert.ok(mcSrc.includes('<MoreFold summary={tr("Stratigraphic, assumed ({n})", { n: others.length })}'), "the fold");
+  assert.ok(mcSrc.includes('summary={foldHead(tr("Stratigraphic, assumed ({n})", { n: others.length }))}'), "the fold");
   assert.match(mcSrc, /const needsLook = \(c\) => c\.role !== "stratigraphic" \|\| !!c\.leftOut \|\| overrideCount\.has\(c\.name\) \|\| pickedCodes\.has\(c\.name\);/);
   assert.match(mcSrc, /const lookNow = codes\.length <= 6 \? indexed : indexed\.filter\(\(\[c\]\) => needsLook\(c\)\);/);
   assert.match(mcSrc, /const others = codes\.length <= 6 \? \[\] : indexed\.filter\(\(\[c\]\) => !needsLook\(c\)\);/);
@@ -46,9 +46,9 @@ test("#4102 Modelling codes rendered: past six codes the layers are in the fold,
   const names = ["DAC", "AND", "BAS", "TUFF", "SST", "RHY", "GRAN", "OB", "DYKE"];
   const litho = names.map((v, k) => ({ hole_id: "H1", from: k * 10, to: k * 10 + 10, value: v }));
   const roleOf = (n) => ({ OB: "overburden", DYKE: "cross-cutting" }[n] || "stratigraphic");
-  const props = (rows) => ({ litho: rows, modellingCodes: { codes: [], assign: {}, ties: [] }, setModellingCodes: () => {}, groupOf: null, defaultRole: roleOf, pickMode: false, setPickMode: () => {}, selected: null, setSelected: () => {}, connectFrom: null, setConnectFrom: () => {}, askPrompt: () => {}, pBtn: {}, unitBody: null, setUnitBody: () => {}, inputStyle: {}, view: null });
+  const props = (rows) => ({ litho: rows, modellingCodes: { codes: [], assign: {}, ties: [] }, setModellingCodes: () => {}, groupOf: null, defaultRole: roleOf, pickMode: false, setPickMode: () => {}, selected: null, setSelected: () => {}, connectFrom: null, setConnectFrom: () => {}, askPrompt: () => {}, unitBody: null, setUnitBody: () => {}, view: null });
   const html = renderToStaticMarkup(h(Pane, props(litho)));
-  const open = html.indexOf("<details"), fold = html.slice(open, html.indexOf("</details>", open));
+  const open = html.lastIndexOf("<details", html.indexOf("data-more-codes")), fold = html.slice(open, html.indexOf("</details>", open));
   assert.ok(open > 0 && html.includes("Stratigraphic, assumed (7)"), "seven layers wait in the fold, named for what they are: assumed");
   for (const n of ["OB", "DYKE"]) { const at = html.indexOf(`aria-label="Role of ${n}"`); assert.ok(at > 0 && at < open, `${n} is in view`); assert.ok(!fold.includes(`aria-label="Role of ${n}"`), `${n} is not in the fold`); }
   for (const n of ["DAC", "AND", "BAS", "TUFF", "SST", "RHY", "GRAN"]) assert.ok(fold.includes(`aria-label="Role of ${n}"`), `${n} is in the fold`);
@@ -58,16 +58,12 @@ test("#4102 Modelling codes rendered: past six codes the layers are in the fold,
   assert.ok(none.includes("Stratigraphic, assumed (7)") && !none.includes("All the codes"), "seven layers and nothing to look at: the fold alone");
 });
 
-test("#4102 Correlation > Intervals: the tick boxes past six codes and the sheet correlation are folds, with the same controls", () => {
-  assert.match(mcSrc, /\{loggedCodes\.length > 6\s*\? <MoreFold summary=\{numberCodes\.length \? tr\("Codes to number: \{codes\}"/);
-  assert.ok(mcSrc.includes('tr("Codes to number ({n})", { n: loggedCodes.length })') && mcSrc.includes(": codePicker}"));
-  assert.ok(mcSrc.includes('<MoreFold summary={tr("Correlate sheets between holes (optional)")} data-more-sheets=""'));
-  const at = mcSrc.indexOf('data-more-sheets=""'), sheets = mcSrc.slice(at, mcSrc.indexOf("</MoreFold>)}", at));
+test("#4102 Number: past twelve codes the ones with the most runs are in view, a chosen one always, the rest behind 'n more'; the sheets are a fold (#5779)", () => {
+  assert.match(mcSrc, /const chipsShown = allCodes \|\| loggedCodes\.length <= 13 \? loggedCodes :/);
+  assert.ok(mcSrc.includes("top.has(c) || numberCodes.includes(c)") && mcSrc.includes('tr("{n} more", { n: loggedCodes.length - chipsShown.length })'));
+  const at = mcSrc.indexOf('data-more-sheets=""'), sheets = mcSrc.slice(at, mcSrc.indexOf("</MoreFold>}", at));
   for (const k of ["setSheetAtt(", 'tr("Correlate {v} into sheets"', "computeSheets()", 'tr("Preview the sheets in 3D")', "setSheetMsg("]) assert.ok(sheets.includes(k), k);
-  const picker = mcSrc.slice(mcSrc.indexOf("const codePicker = ("), mcSrc.indexOf("const numberSection"));
-  assert.ok(picker.includes('type="checkbox"') && picker.includes("setNumberCodes("));
-  assert.ok(mcSrc.indexOf('tr("Auto-number {v}"') > mcSrc.indexOf("</MoreFold>", mcSrc.indexOf("data-more-number")), "the Auto-number button is below the picker's fold");
-  for (const l of LOCALES) { const d = dict(l); for (const k of ["Stratigraphic, assumed ({n})", "Codes to number: {codes}", "Codes to number ({n})"]) assert.ok(d[k], `${l}: ${k}`); assert.ok(!("All other codes ({n})" in d) && !("All the codes are stratigraphic layers." in d)); }
+  for (const l of LOCALES) { const d = dict(l); for (const k of ["Stratigraphic, assumed ({n})", "Codes to number", "{n} more", "Match sheets between holes"]) assert.ok(d[k], `${l}: ${k}`); assert.ok(!("All other codes ({n})" in d) && !("All the codes are stratigraphic layers." in d)); }
 });
 
 test("#4102 the survey card: the details are one Fine-tune fold; the name, hide, rename, export, remove, the count and 'Draw interpretation lines…' stay out", () => {

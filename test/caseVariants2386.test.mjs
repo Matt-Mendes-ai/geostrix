@@ -37,7 +37,7 @@ test("#2427 — domain rows fold to the most logged spelling, and say what was f
 
 test("the panes and dialogs use them", () => {
   const p = modellingPanesSource();
-  assert.match(p, /const sug = caseVariantGroups\(layers\.litho \|\| \[\], lithoGroups\);/);
+  assert.match(p, /spelt = caseVariantGroups\(litho, lithoGroups\)/); assert.match(p, /<SameRock litho=\{layers\.litho \|\| \[\]\} lithoGroups=\{lithoGroups\}/);
   assert.match(p, /const add = \(s\) => addLithoGroup\(\{ name: s\.name, codes: s\.codes \}\);/);
   const g = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(g, /const domainRowsSel = domainFold \? domainFold\.rows : null;/);

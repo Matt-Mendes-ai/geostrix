@@ -27,7 +27,7 @@ test("Faults: the builder is the steps (Evidence, Faults, Shape -> Build, then t
 test("Section correlation: the three tools are the steps (Fence, Intervals, Map contacts); each still there", () => {
   const b = block("correlation");
   assert.match(b, /paneHeader\("Section correlation", GitCompare, "model", true/);
-  assert.match(b, /<StepPane id="correlation" label=\{tr\("Section correlation"\)\}/);
+  assert.match(b, /<StepPane id="correlation" tiles label=\{tr\("Section correlation"\)\}/);
   for (const k of ['key: "fence"', 'key: "intervals"', 'key: "contacts"']) assert.ok(b.includes(k), k);
   assert.deepEqual(missing(b, ["setFenceOpen(true)", "mcodesPane(\"correlate\")", "<SurfaceGeologyProjection", "onProject={projectMapContact}", "setMapConstraint={setMapConstraint}", "emptyPaneHint(", "collars.length"]), []);
   const sg = read("../src/components/SurfaceGeologyProjection.jsx");

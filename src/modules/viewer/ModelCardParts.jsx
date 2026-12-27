@@ -3,7 +3,7 @@
 import { withoutVolume } from "../../lib/solidCrossing.js";
 import React from "react";
 import { lazyModal, lazyPart } from "../../lib/lazyModal.jsx";
-import { pBtn, smallSel } from "../../lib/sidebarStyles.js";
+import { smallSel } from "../../lib/sidebarStyles.js";
 import { surfaceBaseLook } from "../../lib/surfaceStyle.js";
 import { t as tr } from "../../lib/i18n.js";
 import { Check, GitCompare, X } from "../../components/icons.js";
@@ -17,7 +17,7 @@ import { isMetricProjectedEpsg } from "../../lib/crsDefs.js";
 import { tx } from "../../lib/i18nRich.js";
 import { PRECIOUS_METALS } from "../../lib/geochemColumns.js";
 import { trendRatioText } from "../../lib/trend.js";
-import { paramRows } from "../../lib/paramRows.js";
+import { paramRows, storedWord } from "../../lib/paramRows.js";
 import NumberInput from "../../components/NumberInput.jsx";
 import { candidatePredecessors } from "../../lib/surfaceLineage.js";
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
@@ -322,19 +322,16 @@ export function SurfaceParams({ s, p, bare = false }) {
           block printed generically, which is strictly more than it had before. */}
       {s.params.cellsEstimated != null && s.params.element ? (
         <>{tr("{el} cut-off {cutoff} {unit} · {method} · search {search} m{unlimited} · {cell} m cells · pad {pad} m · {samples} · cap {cap} · min {minHoles} hole(s) · QC {qc} · closure {closure} · {points} sample points · {cells} cells estimated{single}", {
-          el: s.params.element, cutoff: s.params.cutoff, unit: s.params.unit, method: String(s.params.method).toUpperCase(), search: Math.round(s.params.searchRadiusM),
+          el: s.params.element, cutoff: s.params.cutoff, unit: s.params.unit ?? "", method: storedWord(s.params.method), search: Math.round(s.params.searchRadiusM),
           unlimited: s.params.searchRadiusWasUnlimited ? tr(" (unlimited)") : "", cell: s.params.cellSizeM, pad: s.params.paddingM,
           samples: s.params.composited ? tr("{n} m composites", { n: s.params.compositeLengthM }) : tr("raw intervals"), cap: s.params.capValue == null ? tr("none") : s.params.capValue,
-          minHoles: s.params.minHoles, qc: s.params.includeQAQC ? tr("included") : tr("excluded"), closure: s.params.closure, points: s.params.samplePoints,
+          minHoles: s.params.minHoles, qc: s.params.includeQAQC ? tr("included") : tr("excluded"), closure: storedWord(s.params.closure), points: s.params.samplePoints,
           cells: s.params.cellsEstimated.toLocaleString(), single: s.params.singleHoleCells ? tr(" ({n} from a single hole)", { n: s.params.singleHoleCells.toLocaleString() }) : "" })}{s.params.anisotropy && trendRatioText(s.params.anisotropy) ? tr(" · trend \"{name}\" {ratios}{ell}", { name: s.params.anisotropy.trend || "", ratios: trendRatioText(s.params.anisotropy), ell: s.params.searchEllipsoidM ? tr(", ellipsoid {e} m", { e: s.params.searchEllipsoidM.join(" × ") }) : "" }) : ""}{/* #2423 */}{s.params.domain ? tr(" · inside \"{solid}\"", { solid: s.params.domain }) : ""}{s.params.modelArea ? tr(" · model area: {area}", { area: s.params.modelArea }) : ""}{/* #2783 — the restricting solid and the Model area the params record */}</>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "1px 8px" }}>{/* #3993: minmax(0, ...) so a long unbroken value can't widen the panel */}
           {paramRows(expandedSurfaceVolume?.crossing || volumeWithheld(s) ? withoutVolume(s.params) : s.params).map(({ key: k, label, text }) => ( /* #1378 */
             <React.Fragment key={k}>
-              <div style={{ color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>{tr(label)}</div>
-              {/* Objects (the #52 (c) intercept-set stamp, the #52 (d) truncation log) are
-                  printed rather than skipped: a parameter block that quietly omits half of
-                  what produced the surface is worse than a slightly ugly one. */}
+              <div style={{ color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>{label}</div>{/* #5893 — names and words from lib/paramNames.js; the export has every key */}
               <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>{text}</div>
             </React.Fragment>
           ))}
@@ -352,7 +349,7 @@ export function SurfaceSculpt({ s, p, bare = false }) {
     <>
       {s.type === "explicit_surface"
         ? <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 6 }}>{tr("Explicit surfaces are not sculpted (a rebuild would undo it): edit picks in the Explicit surface pane.")}</div>
-        : <SculptPanel surface={s} sculpt={sculpt} pBtn={pBtn} smallSel={smallSel} bare={bare} />}
+        : <SculptPanel surface={s} sculpt={sculpt} bare={bare} />}
     </>
   );
 }

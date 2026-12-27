@@ -26,12 +26,13 @@ export function UnitBox({ label, title, ...box }) {
 }
 
 // a list with the chosen one's unit at the end of the box: options [[value, text]]; short: what the closed box shows (the list keeps the whole text); name: what a screen reader calls it
-export function PickBox({ label, name = label, title, value, onChange, options, short, unit = "" }) {
-  const full = options.find(([v]) => v === value)?.[1] ?? "";
+// children: the options themselves, for a list with groups or greyed ones (short says what is chosen); onChange also gets the event
+export function PickBox({ label, name = label, title, value, onChange, options = [], short, unit = "", children }) {
+  const full = short ?? options.find(([v]) => v === value)?.[1] ?? "";
   return (
     <label className="tl-field" title={title || full}><span>{label}</span>
-      <div className="tl-box tl-pick"><span aria-hidden="true">{short ?? full}</span>{unit && <i aria-hidden="true">{unit}</i>}<DownMark />
-        <select aria-label={name} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></div>
+      <div className="tl-box tl-pick"><span aria-hidden="true">{full}</span>{unit && <i aria-hidden="true">{unit}</i>}<DownMark />
+        <select aria-label={name} value={value} onChange={(e) => onChange(e.target.value, e)}>{children || options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></div>
     </label>
   );
 }

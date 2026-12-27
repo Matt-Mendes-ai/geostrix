@@ -16,7 +16,7 @@ test("readable labels; the extent in project coordinates when the run kept its o
   assert.equal(rows.extent.label, "Model extent (project coordinates)");
   assert.equal(rows.extent.text, "E 424,072–426,016 · N 6,641,176–6,642,830 · Z −60–1,689".replace("−60", "-60"));
   assert.ok(!rows.extentOrigin && !rows.generatedAt && !rows.domain); // the origin, the time and empty values are not rows
-  assert.equal(rows.tool.label, "Tool"); // anything else: its key spelled out, as before
+  assert.equal(rows.tool.label, "Tool"); // #5893: a key without a name is not a row
 });
 
 test("an older surface (no origin) or a trend-warped run says which frame its extent is in", () => {

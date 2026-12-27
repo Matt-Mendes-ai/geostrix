@@ -30,7 +30,7 @@ test("that layer's intervals become the units; the top of fresh rock is FR's top
 
 test("the halo offers Weathering and the run reads it", () => {
   const p = modellingPanesSource();
-  assert.match(p, /<option value="weath">\{tr\("Weathering \(a code set as an envelope\)"\)\}/);
+  assert.match(p, /\["weath", tr\("Weathering \(a code set as an envelope\)"\)\]/);
   const m = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(m, /if \(!isCode && source\?\.layer === "weath"\) sourceKey = "weath";/);
 });

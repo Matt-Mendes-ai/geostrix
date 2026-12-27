@@ -5,10 +5,13 @@
 //     value of every layer covering it (the larger where one layer overlaps itself); a piece no layer covers is not made
 //   - a piece's code is its dominant mineral, its extra the total of the minerals; a piece whose minerals are all zero is left out
 //   - Merge keeps an existing Mineralization layer's minerals (long or wide form) as more sources of the same join
+//   - one mineral under two names ('py' logged, a layer 'Pyrite') is one field, under the name the Mineralization layer has it by, else the first layer's (#5892,
+//     mineralKey): where only one of them has a per cent there it is kept, where both have one the larger counts, as for a layer that overlaps itself. Two codes of
+//     one mineral in one log ('py' 2 and 'PYR' 3 in one interval) are two entries of that log and add up, as in Total sulphides
 import { rowsOf } from "./rowTable.js";
 import { intervalRows } from "./customBars.js";
 import { mineralCode } from "./perMineralColumns.js";
-import { wideMineralFields, fieldOf } from "./totalSulphides.js";
+import { wideMineralFields, fieldOf, mineralKey, sulphideName } from "./totalSulphides.js";
 
 export const GROUP_MIN_LAYERS = 2;
 const PERCENT_UNIT = /^(%|pct|percent|per ?cent|vol\.? ?%)/i;
@@ -60,41 +63,59 @@ function existingSources(rows) {
 }
 
 // layers: the picked custom layers (in the order of the list); existing: the Mineralization layer's rows to keep (merge) or null (replace / none)
-// -> { rows, fields: [{ key, code, layerId }], stats: { layers, fields, intervals, holes, split, left, kept, skipped } } | { problems }
+// -> { rows, fields: [{ key, code, layerId, names }], stats: { layers, fields, intervals, holes, split, left, kept, skipped, both } } | { problems }
+//    names: the names one mineral came under, when they differ; both: the intervals where two gave it different per cents
 export function groupMinerals(layers, existing = null) {
   const problems = groupProblems(layers);
   if (problems.length) return { problems };
-  const sources = [], fresh = new Set(), mine = layers.map((l) => { const key = fieldNameOf(l.name || l.id, fresh); fresh.add(key); return { l, key }; });
-  const taken = new Set(fresh);
-  let skipped = 0;
-  const old = existing && (rowsOf(existing) || []).length ? existingSources(existing) : null;
-  // a mineral the Mineralization layer already has is replaced by the new layer's (never counted twice in the total)
-  if (old) { skipped = old.skipped; for (const s of old.sources) { if (fresh.has(s.exact ? s.name : fieldNameOf(s.name))) continue; const key = s.exact ? s.name : fieldNameOf(s.name, taken); taken.add(key); sources.push({ key, code: mineralCode(key), layerId: null, iv: s.iv }); } }
-  const kept = sources.length;
-  for (const { l, key } of mine) sources.push({ key, code: mineralCode(key), layerId: l.id, iv: intervalRows(l) });
+  const fields = [], byMineral = new Map(), taken = new Set(), sources = [];
+  const old = existing && (rowsOf(existing) || []).length ? existingSources(existing) : null, skipped = old?.skipped || 0;
+  // from: the log a source is part of (the Mineralization layer, or a layer of its own)
+  const add = (name, from, iv, { exact = false, code = null, layerId = null } = {}) => {
+    const plain = exact ? name : fieldNameOf(name), id = mineralKey(plain);
+    let fi = byMineral.get(id);
+    if (fi === undefined) { const key = exact ? name : fieldNameOf(name, taken); taken.add(key); byMineral.set(id, (fi = fields.length)); fields.push({ key, code: code ?? mineralCode(key), layerId: null, names: [] }); }
+    const f = fields[fi], called = mineralCode(plain);
+    if (layerId != null && f.layerId == null) f.layerId = layerId;
+    if (!f.names.some((n) => n.toUpperCase() === called)) f.names.push(code ?? (sulphideName(plain) === plain.toLowerCase() ? plain : called));
+    sources.push({ fi, from, iv });
+  };
+  // a layer grouped before may hold one mineral in two fields: one reading twice, not two entries
+  const again = (rowsOf(existing) || []).some((r) => r?.[PROVENANCE] === GROUP_SRC);
+  for (const s of old?.sources || []) add(s.name, again ? `old ${s.name}` : "old", s.iv, s.exact ? { exact: true } : { code: s.name });
+  const had = fields.length;
+  layers.forEach((l, i) => add(l.name || l.id, i, intervalRows(l), { layerId: l.id }));
+  const kept = fields.slice(0, had).filter((f) => f.layerId == null).length;
   // per hole: every interval of every source
   const holes = new Map();
   sources.forEach((s, si) => { for (const iv of s.iv) { const id = String(iv.hole_id); let h = holes.get(id); if (!h) holes.set(id, (h = { id: iv.hole_id, segs: [] })); h.segs.push({ ...iv, si }); } });
   // the old rows' text fields (a description) go to the pieces they cover
   const carry = old ? carryRows(existing, taken) : [];
-  const rows = []; let split = 0, left = 0;
+  const rows = []; let split = 0, left = 0, both = 0;
   for (const h of holes.values()) {
     const cuts = [...new Set(h.segs.flatMap((s) => [s.from, s.to]))].sort((a, b) => a - b);
     for (let p = 0; p + 1 < cuts.length; p++) {
       const a = cuts[p], b = cuts[p + 1], best = new Map(); let cut = false;
       for (const s of h.segs) if (s.from < b && s.to > a) { best.set(s.si, Math.max(best.has(s.si) ? best.get(s.si) : -Infinity, s.v)); if (s.from !== a || s.to !== b) cut = true; }
       if (!best.size) continue;
-      let total = 0, top = null, topV = 0;
-      for (const [si, v] of [...best].sort((x, y) => x[0] - y[0])) if (v > 0) { total += v; if (v > topV) { topV = v; top = si; } }
+      const logs = new Map(); // field -> what each log gives it here
+      for (const [si, v] of best) { const { fi, from } = sources[si]; if (!logs.has(fi)) logs.set(fi, new Map()); const log = logs.get(fi), was = log.get(from); log.set(from, was === undefined ? v : round(Math.max(was, 0) + Math.max(v, 0))); }
+      let total = 0, top = null, topV = 0, differ = false; const amount = new Map();
+      for (const fi of [...logs.keys()].sort((x, y) => x - y)) {
+        const vs = [...logs.get(fi).values()], v = vs.reduce((m, x) => Math.max(m, x)); amount.set(fi, v);
+        if (vs.some((x) => x !== v)) differ = true;
+        if (v > 0) { total += v; if (v > topV) { topV = v; top = fi; } }
+      }
       if (top == null) { left++; continue; }
-      const row = { hole_id: h.id, from: a, to: b, value: sources[top].code, extra: round(total) };
-      for (const [si, v] of best) row[sources[si].key] = v;
+      if (differ) both++;
+      const row = { hole_id: h.id, from: a, to: b, value: fields[top].code, extra: round(total) };
+      for (const [fi, v] of amount) row[fields[fi].key] = v;
       for (const c of carry) if (String(c.hole_id) === String(h.id) && c.from < b && c.to > a) { Object.assign(row, c.text); break; }
       row[PROVENANCE] = GROUP_SRC;
       rows.push(row); if (cut) split++;
     }
   }
-  return { rows, fields: sources.map((s) => ({ key: s.key, code: s.code, layerId: s.layerId })), stats: { layers: layers.length, fields: sources.length, intervals: rows.length, holes: holes.size, split, left, kept, skipped } };
+  return { rows, fields: fields.map(({ names, ...f }) => (names.length > 1 ? { ...f, names } : f)), stats: { layers: layers.length, fields: fields.length, intervals: rows.length, holes: holes.size, split, left, kept, skipped, ...(both ? { both } : {}) } };
 }
 
 // [{ hole_id, from, to, text: {key: value} }] of an existing layer's text fields (not the minerals, the code or the total)

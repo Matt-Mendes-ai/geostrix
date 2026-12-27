@@ -20,11 +20,11 @@ const D = {
       'data-marked={hit ? "1" : undefined}', "scrollRef.current.scrollTop = Math.max(0, at * ROW_H - 3 * ROW_H)", "onClick: exportCsv, disabled: !order.length", 'attrs: { title: tr("Save the rows shown as a CSV") }',
       'tr("No assays or drillhole logs are loaded yet.")', 'tr("No row matches these filters.")', 'role="status"', 'cancelLabel={tr("Close")}', "overlayProps={backdropProps(onClose)}"],
     seen: { table: ["Read only: correct the source file and import it again."] } },
-  GroupMineralsModal: { steps: ["layers", "group"], help: true,
-    reach: ["onChange={() => toggle(c.id)}", "data-group-layers", "data-group-preview ", "data-group-preview-merge", "setRemove(e.target.checked)", 'tr("No numeric interval layers.")', 'tr("No mineral above zero.")',
+  GroupMineralsModal: { steps: ["group"], help: true, // #5779: one window
+    reach: ["onChange={() => toggle(c.id)}", "data-group-layers", 'data-group-preview=""', 'data-group-preview-merge=""', "onChange={setRemove}", 'tr("No numeric interval layers.")', 'tr("No mineral above zero.")',
       '{ label: tr("Merge"), onClick: () => apply(merged), disabled: !ok || !merged?.rows?.length }', '{ label: tr("Group"), onClick: () => apply(fresh), disabled: !ok }',
-      'onClick={() => apply(fresh)} className="gs-btn gs-btn--sm">{tr("Replace")}', "ctx.undoCheckpoint?.()", "ctx.removeCustomLayer(l.id)", "infoNotice(groupedText(res.stats))", "overlayProps={backdropProps(onClose)}"],
-    seen: { layers: ['problems.map((p) => <div key={p.kind} role="alert"'], group: ["Remove the layers afterwards (otherwise hidden)", "Replace swaps the Mineralization layer for these."] } },
+      '{ label: tr("Replace"), onClick: () => apply(fresh), disabled: !ok }', "ctx.undoCheckpoint?.()", "ctx.removeCustomLayer(l.id)", "infoNotice(groupedText(res.stats))", "overlayProps={backdropProps(onClose)}"],
+    seen: { group: ['problems.map((p) => <div key={p.kind} role="alert"', "The layers, afterwards", "Replace the Mineralization layer"] } },
   BlockModelMappingModal: { steps: ["columns"], help: true, // #5779: one screen
     reach: ["ROLES.map(([k, label, required])", "setMapping((m) => ({ ...m, [k]: e.target.value }))", 'tr("— pick a column —")', 'tr("infer from spacing")', 'required ? " *" : ""',
       "setAttrs((s) => { const n = new Set(s); n.has(h) ? n.delete(h) : n.add(h); return n; })", 'tr("No numeric attribute columns found.")', "!placed ? tr(", "rows.slice(0, 5)",

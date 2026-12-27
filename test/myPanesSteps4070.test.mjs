@@ -7,16 +7,14 @@ import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const missing = (src, list) => list.filter((k) => !src.includes(k));
 
-test("Modelling codes: 1 Codes, 2 Re-code, 3 Number, 4 Body -> Build; the Correlation pane keeps its own layout", () => {
+test("Modelling codes in one column (#5779): the list, then Pick, Box, Number and Body; everything it had before is in it", () => {
   const s = read("components/ModellingCodesPane.jsx");
-  assert.match(s, /<StepPane id="mcodes" label=\{tr\("Modelling codes"\)\}/);
-  for (const k of ['key: "codes"', 'key: "recode"', 'key: "number"', 'key: "body"']) assert.ok(s.includes(k), k);
-  assert.match(s, /action=\{hasBody \? \{ label: bodyCode \? tr\("Build a closed body from \{code\}", \{ code: bodyCode \}\) : tr\("Build a closed body"\), onClick: \(\) => onBuildBody\(bodyCode\)/);
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="mcodes">/);
-  assert.deepEqual(missing(s, ["setPickMode(!pickMode)", "setBoxOn(!boxOn)", "setFillBetween(", "chooseBoxCode(", "uncodeBoxRows()", "codeBoxRows(boxConflict.code, true)", "assignSelected(", "setConnectFrom(",
-    "setBodyCode(", "iso: Number(e.target.value)", "search: n ?? 0", "cell: n ?? 0", "largest: e.target.checked", "unloggedOutside: e.target.checked", "assaySymbol: e.target.value", "assayCutoff:",
+  assert.match(s, /<StepPane id="mcodes" label=\{tr\("Modelling codes"\)\} column/);
+  for (const k of ['id: "pick"', 'id: "box"', 'id: "number"', 'id: "body"', 'data-fine-tune="mcodes"', "onClick: () => onBuildBody(bodyCode)"]) assert.ok(s.includes(k), k);
+  assert.deepEqual(missing(s, ["setPickMode(start", "setBoxOn(start", "onChange={setFillBetween}", "chooseBoxCode(", "uncodeBoxRows()", "codeBoxRows(boxConflict.code, true)", "assignSelected(", "setConnectFrom(",
+    "onChange={setBodyCode}", "iso: Number(v)", "search: n ?? 0", "cell: n ?? 0", "largest: on", "unloggedOutside: on", "assaySymbol: v", "assayCutoff:", "reachLimit: on",
     "applyHolesOrder", "deleteCodesNamed(", "leaveOut(", "setPickedCodes(", "setCode(c.name, { color:", "setCode(c.name, { role:", "showCode(c.name)", "moveCode(c.name, -1)", "moveCode(c.name, 1)",
-    "setNumberCodes(", "autoNumber(", "mode: e.target.value", "dip: n == null", "dipDir: n == null", "gap: n == null", "computeSheets()", "setSheetPreview(", "assign: {}, ties: []"]), []);
+    "setNumberCodes(", "autoNumber(", "mode: v", 'type("dip")', 'type("dipDir")', 'type("gap")', "computeSheets()", "setSheetPreview(", "assign: {}, ties: []"]), []);
 });
 
 test("Model settings in one column (#5779): which holes, how fine, the trends; the rest in Fine-tune; the Guide's door opens its step", () => {

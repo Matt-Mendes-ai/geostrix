@@ -7,7 +7,7 @@ import { pageById } from "../src/help/content.js";
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 const PAGES = { // Help page -> the file that draws its fold
   "model-settings": "modules/viewer/panes/SettingsPane.jsx", "implicit-surface": "modules/viewer/panes/ImplicitPane.jsx", "stratigraphic-stack": "modules/viewer/panes/StackPane.jsx",
-  "vein-dyke": "modules/viewer/panes/VeinPane.jsx", "alteration-modelling": "modules/viewer/panes/AlterationPane.jsx", "grade-estimation": "components/GradeEstimationModal.jsx",
+  "vein-dyke": "modules/viewer/panes/VeinPane.jsx", "grade-estimation": "components/GradeEstimationModal.jsx",
   variogram: "components/VariogramModal.jsx", "grade-statistics": "components/GradeStatistics.jsx", "downhole-compositing": "components/CompositingModal.jsx",
   "grade-shell": "modules/viewer/panes/GradeShellPane.jsx", geoml: "components/PredictivePanel.jsx", "undrilled-zones": "components/UndrilledZonesPane.jsx", "evidence-overlay": "components/EvidenceOverlayPane.jsx",
 };

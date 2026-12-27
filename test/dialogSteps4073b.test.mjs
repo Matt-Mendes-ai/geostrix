@@ -109,7 +109,7 @@ test("#4073 Compare versions: Versions (A and B pre-filled with the lineage's la
   assert.equal(count(s, /role="listitem"/g), 2);
   assert.equal(count(s, /gs-btn--primary/g), 1);
   assert.ok(s.includes(">Compare geometry<") && /<option value="v1" selected="">v1/.test(s) && /<option value="v2" selected="">v2/.test(s), "A = v1, B = v2");
-  assert.ok(s.includes("cutoff") && s.includes("0.5") && s.includes("0.3"), "the setting that changed, before any geometry");
+  assert.ok(s.includes("Cut-off") /* #5893 */ && s.includes("0.5") && s.includes("0.3"), "the setting that changed, before any geometry");
   const none = renderToStaticMarkup(h(M, { surfaces: [surfaces[0]], onClose: () => {} }));
   assert.ok(none.includes("No surface has more than one version yet") && !none.includes('role="list"'));
 });
@@ -117,7 +117,7 @@ test("#4073 Compare versions: Versions (A and B pre-filled with the lineage's la
 test("#4073 Compare versions: every control of the old dialog is still reachable", () => {
   const src = read("src/components/SurfaceCompareModal.jsx");
   assert.deepEqual(missingFrom(src, ["setLineageRootId(", "setAId(", "setBId(", "onOverlay?.(surfA.id, surfB.id)", "onClearOverlay?.()", "onAccept?.(surfA.id)", "onAccept?.(surfB.id)", "surfaceCompareRows(", "editDisclosure(", "diffParams(",
-    "paramDiff.outcomes", "result.sampledOnly", "result.identical", "result.bothClosed", "Exploration target volume only"]), []);
+    "inWords.results", "result.sampledOnly", "result.identical", "result.bothClosed", "Exploration target volume only"]), []);
 });
 
 test("#4073 Public geochemistry: one screen (#5779); Download or Continue to the import is the one primary; the privacy line stays in view", async () => {
