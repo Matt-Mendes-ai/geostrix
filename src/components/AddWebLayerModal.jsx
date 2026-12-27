@@ -174,7 +174,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
           <div style={{ flex: "2 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
             {!layer && <div style={note}>{tr("Choose a layer…")}</div>}
             {layer && <div><div style={{ fontWeight: 600, fontSize: "var(--font-size-base)" }}>{layer.title || layer.name}</div>
-              {layer.abstract && <div style={{ ...note, maxHeight: "6em", overflow: "auto" }}>{layer.abstract}</div>}</div>}
+              {layer.abstract && <div style={{ ...note, maxHeight: "6em", overflow: "auto" }}><bdi>{layer.abstract}</bdi></div>}</div>}
             {layer && service === "wms" && <>
               <AreaChooser options={options} area={area} disabled={busy} onDraw={() => setAreaPickerOpen(true)} stacked />{/* #3954 */}
               <Field label={tr("Detail")} title={tr("The longest side of the imported image. Larger ones take several requests, take longer and make a bigger project file.")}>{/* TASKS.csv #840 */}
