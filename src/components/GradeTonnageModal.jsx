@@ -223,13 +223,14 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   // the curve: tonnes (or volume without a density) and mean grade against the cutoff
   // TASKS.csv #5779 — drawn at the width it has, so its letters keep their size; the names are in the key over it, where no line goes (#5764)
   const plotRef = useRef(null), [W, setW] = useState(560), [mark, setMark] = useState(null); // mark: the cut-off of the row pointed at
+  const drawn = rows.length > 1 && rows.some((r) => r.volumeM3 > 0); // #5917 — the plot is measured each time it appears
   useLayoutEffect(() => {
     const box = plotRef.current;
     if (!box || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => setW(Math.max(320, Math.floor(box.clientWidth))));
     ro.observe(box);
     return () => ro.disconnect();
-  }, [rows.length > 1]);
+  }, [drawn]);
   const H = 218, L = 46, R = 44, T = 12, B = 36;
   const xs = rows.map((r) => r.cutoff), qty = rows.map((r) => (tonnesOn ? r.tonnes : r.volumeM3) ?? null), gr = rows.map((r) => r.meanGrade); // #4629 — unknown is null: a gap
   const qm = Math.max(...qty.filter(Number.isFinite), 1), [qs, qu] = scaleOf(qm, tonnesOn), qt = axisOf(qm / qs), gt = axisOf(Math.max(...gr.filter(Number.isFinite), 1e-9));
@@ -419,7 +420,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
           </div>
         )}
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-        {rows.length > 1 && rows.some((r) => r.volumeM3 > 0) && (
+        {drawn && (
           <div ref={plotRef} style={{ flex: "1.3 1 400px", minWidth: 0 }}>
             <div data-curve-key="" style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}><span style={{ color: "#2f6fe0" }}>— {tonnesOn ? tr("Tonnes ({unit})", { unit: qu }) : tr("Volume ({unit})", { unit: qu })}</span><span style={{ color: "#c0392b" }}>┄ {unitL ? tr("Mean grade ({unit})", { unit: unitL }) : tr("Mean grade")}</span></div>
             <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={tr("Grade-tonnage curve")} style={{ display: "block" }} dir="ltr">
