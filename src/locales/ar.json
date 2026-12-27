@@ -18451,5 +18451,6 @@
   "{v} (longest / middle / shortest axis)": "{v} (المحور الأطول / الأوسط / الأقصر)",
   "{n} more differ.": "{n} أخرى تختلف.",
   "Starting range (m)": "المدى الابتدائي (م)",
-  "Collar surface": "سطح فوهات الثقوب"
+  "Collar surface": "سطح فوهات الثقوب",
+  "It kept its EPSG:{src} numbers.": "احتفظ بأرقامه في EPSG:{src}."
 }

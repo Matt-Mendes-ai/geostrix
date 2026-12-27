@@ -40,6 +40,7 @@ import { borderKeyColour, colourFraction, hexRgb } from "./rasterKey.js"; // TAS
 import { tieReaches, noReachNote, throughGridNote, tieImageToLocal, tieGridToLocal, mineReaches, mineImageToProject, mineGridToProject, mineBoxOf } from "./rasterTie.js"; // TASKS.csv #2587 / #2322; mine*: #2684
 import { isMineSource, mineSourceSentence } from "./mineGrid.js"; // TASKS.csv #2684
 import { tieDemGridToLocal, tieWorldBox } from "./terrainTie.js"; // TASKS.csv #2648
+import { untiedPlace, untiedTerrainNote } from "./gridImport.js"; // TASKS.csv #5902
 import { verticalSystem, heightCodeOf } from "./verticalCrs.js"; // TASKS.csv #5514, #5515
 
 // TASKS.csv #707 — a GeoTIFF's CRS as an EPSG code. 32767 means "user-defined" (what ArcGIS and Oasis montaj write for a
@@ -658,8 +659,8 @@ async function peekDemTile(file, sideEpsg = null, world = null) {
   return { epsgTag: epsgTag || sideEpsg, bbox: demExtent(image, world).bbox }; // #4758 — no georeferencing: the read says so, not the library
 }
 
-function noTileOverlaps() {
-  return new Error(tr("None of these DEM tiles overlaps the drillhole area — untick 'Crop to the drillholes' to import them whole, or check the source CRS."));
+function noTileOverlaps(why = "") {
+  return Object.assign(new Error(tr("None of these DEM tiles overlaps the drillhole area — untick 'Crop to the drillholes' to import them whole, or check the source CRS.") + why), why ? { said: true } : null);
 }
 
 // files: one or more browser Files (GeoTIFFs) — pass several adjacent tiles (e.g. two neighboring
@@ -671,6 +672,8 @@ function noTileOverlaps() {
 // tie (TASKS.csv #2648): a local-grid project tied to a real CRS (lib/localGridTie.js tieOf), targetEpsg null: a DEM with a CRS tag is
 // reprojected to the tie's CRS and resampled into the local grid (lib/terrainTie.js); cropTo is in the local grid then. An untagged DEM
 // keeps its numbers (taken to be the grid's own).
+// untiedGrid (TASKS.csv #5902): the project is on a local grid with no tie: a DEM with a CRS keeps its numbers, and tiedNote (or the refusal, when it is
+// cropped to the drillholes) says so.
 // mineSource (TASKS.csv #2684): lib/mineGrid.js mineSourceOf(project), used when the Source CRS is "mine" ('Local mine grid (no CRS)'): on a
 // CRS project the DEM is read on the mine grid (the crop box taken onto the grid) and its nodes resampled into the project CRS through the
 // grid's tie, nearest node (lib/rasterTie.js mineGridToProject); on a project with no CRS its numbers are the project's own.
@@ -678,7 +681,7 @@ function noTileOverlaps() {
 // and the file states no vertical unit; null (the question dismissed) imports nothing and returns null. Without askUnit: metres.
 // Depths come out as heights below zero (fromDepth, #5514). askMerge(names) -> true to merge tiles that name different height references
 // (#5515); anything else imports nothing and returns null. verticalEpsg: the reference all the tiles share, for metre heights.
-export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null, { cropTo = null, chooseProjectEpsg = null, gridMax = DEM_MAX_GRID, tie = null, mineSource = null, askUnit = null, askMerge = null } = {}) { // gridMax: TASKS.csv #796
+export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null, { cropTo = null, chooseProjectEpsg = null, gridMax = DEM_MAX_GRID, tie = null, untiedGrid = false, mineSource = null, askUnit = null, askMerge = null } = {}) { // gridMax: TASKS.csv #796
   let list = Array.from(files || []).filter(Boolean);
   if (!list.length) throw new Error(tr("No file selected."));
   // TASKS.csv #4151 — with a .grd / .gxf / .ers grid its side files come too (a Geosoft .xml or a .prj names its CRS, an ER Mapper header
@@ -702,6 +705,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
   const tieCrop = tieTo && cropTo ? tieWorldBox(tie, cropTo) : null;
   // TASKS.csv #422 — cropTo: [xmin, ymin, xmax, ymax] in the PROJECT CRS. Converted into each tile's CRS
   // (corners + edge midpoints, then their bbox, padded 2%) before reading.
+  let stated = false; // a CRS in a file, or typed
   for (const file of list) {
     let crop = null;
     if (cropTo && mineTie) { // #2684 — the crop box (project CRS) taken onto the mine grid, padded 2 %
@@ -711,6 +715,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
     else if (cropTo && !mineSrc) {
       const head = await peekDemTile(file, sideEpsg.get(file), worldOf.get(file));
       const tileEpsg = sourceEpsgOverride ? Number(sourceEpsgOverride) : head.epsgTag;
+      if (tileEpsg) stated = true;
       const viaTie = !!(tieCrop && tileEpsg && tieReaches(tie, tileEpsg)); // #2648 — the local crop box, in the tie's CRS
       const cropFrom = viaTie ? tieTo : targetEpsg;
       const [x0, y0, x1, y1] = viaTie ? tieCrop : cropTo;
@@ -725,7 +730,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
     const t = await readDemTile(file, crop, Math.max(DEM_READ_MAX, Math.ceil(gridMax * 1.6)), sideEpsg.get(file), worldOf.get(file)); // #796: read finer for a finer grid
     if (t) tiles.push(t);
   }
-  if (!tiles.length) throw noTileOverlaps();
+  if (!tiles.length) throw noTileOverlaps(untiedGrid && stated ? ` ${untiedPlace()}` : "");
 
   if (tiles.length > 1) {
     const first = tiles[0].epsgTag;
@@ -797,6 +802,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
   let tiedNote = null;
   if (viaTie) targetEpsg = tieTo;
   else if (tieTo && epsgTag) tiedNote = noReachNote(epsgTag, tieTo);
+  else if (untiedGrid && epsgTag) tiedNote = untiedTerrainNote(epsgTag); // #5902
 
   let outBbox = [xmin, ymin, xmax, ymax];
   let outGridW = gridW, outGridH = gridH;

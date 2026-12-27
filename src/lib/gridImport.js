@@ -21,6 +21,8 @@ export const untiedNote = (kept) => {
 export const leftOutNote = (n) => (n ? tr(" Left out {n} reading(s) that could not be placed.", { n: n.toLocaleString() }) : "");
 // a file in degrees has no use without the tie (a sounding's place, a path in metres)
 export const untiedPlace = () => tr("Tie the mine grid to a CRS first (Maps > Project CRS).");
+// a terrain file with a CRS on a grid with no tie (TASKS.csv #5902)
+export const untiedTerrainNote = (src) => `${tr("It kept its EPSG:{src} numbers.", { src })} ${untiedPlace()}`;
 
 // null when the project is not on a local grid or the file states no CRS (the caller's own way then), else
 // { place(x, y) -> { x, y } | null (it cannot be placed), or null = keep the file's numbers; note(n rows) -> the sentence for the message }

@@ -18451,5 +18451,6 @@
   "{v} (longest / middle / shortest axis)": "{v} (eje mayor / medio / menor)",
   "{n} more differ.": "{n} más difieren.",
   "Starting range (m)": "Alcance inicial (m)",
-  "Collar surface": "Superficie de collares"
+  "Collar surface": "Superficie de collares",
+  "It kept its EPSG:{src} numbers.": "Conservó sus números en EPSG:{src}."
 }

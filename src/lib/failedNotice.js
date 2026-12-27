@@ -9,5 +9,6 @@ import { describeError } from "./describeError.js"; // its own file, used only b
 
 export const failedNotice = (what, err, { file, rows, ids, affected } = {}) => {
   const message = String(err?.message ?? err ?? "").trim() || null;
+  if (err?.said && message) return describeError({ what: message }); // TASKS.csv #5902 — a reason written for the user, with what to do: said itself, not behind More
   return describeError({ what, affected, next: tr("Check the input and try again."), details: file || rows?.length || ids?.length || message ? { file, rows, ids, message } : null });
 };
