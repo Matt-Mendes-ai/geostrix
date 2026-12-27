@@ -302,7 +302,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                   <text x={PAD_L - 5} y={view.yFor(z) + 3.5} textAnchor="end" fontSize={10} fill="#55606e">{z}</text>
                 </g>
               ))}
-              <text x={10} y={PAD_T - 6} fontSize={10} fill="#55606e">RL (m)</text>
+              <text x={10} y={PAD_T - 6} fontSize={10} fill="#55606e">{tr("RL (m)")}</text>
               <text x={PAD_L + PLOT_W / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="#55606e">
                 {tr("Distance along section ({u}) — bearing {v}°", { u: mapUnit() || "—" /* #5366 */, v: panel ? panel.line.azimuth.toFixed(1) : "—" })}
               </text>
@@ -381,11 +381,11 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                         </g>
                       );
                     })}
-                    <circle cx={view.xFor(h.pts[0].s)} cy={view.yFor(h.pts[0].z)} r={2.6} fill="#1a2028"><title>{`${h.hole_id} — ${offM(h).toFixed(0)} m off section`}</title></circle>
+                    <circle cx={view.xFor(h.pts[0].s)} cy={view.yFor(h.pts[0].z)} r={2.6} fill="#1a2028"><title>{h.hole_id + " — " + tr("{v} m off section", { v: offM(h).toFixed(0) })}</title></circle>
                     {labelled && <text x={view.xFor(h.pts[0].s)} y={view.yFor(h.pts[0].z) - 15 - lift} textAnchor="middle" fontSize={10} fill="#1a2028">{h.hole_id}</text>} {/* #3900: 10 px, the id a little higher over its 10 px sub-label */}
                     {/* Offset printed ON the diagram, per hole — the projection's error bar, not a footnote. */}
                     {labelled && <text x={view.xFor(h.pts[0].s)} y={view.yFor(h.pts[0].z) - 4 - lift} textAnchor="middle" fontSize={10} fill={over ? "#a8741a" : "#65717e"}>
-                      {h.maxAbsOffset < 0.05 ? tr("on section") : `${offM(h).toFixed(0)} m off`}
+                      {h.maxAbsOffset < 0.05 ? tr("on section") : tr("{v} m off", { v: offM(h).toFixed(0) })}
                     </text>}
                   </g>
                 );
@@ -426,7 +426,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
           <input type="checkbox" checked={trackLog} onChange={(e) => setTrackLog(e.target.checked)} />{tr("Log scale")}
         </label>}{/* #2813 */}
         <label style={rowLabel} title={tr("1x is true scale — a 60° hole is drawn at 60° and you can measure a dip off the page. Any other value is labelled on the diagram itself.")}>{tr("Vertical scale")}<select value={ve} onChange={(e) => setVe(Number(e.target.value))} style={sel}>
-            {FENCE_VE.map((v) => <option key={v} value={v}>{v === 1 ? tr("1× (true scale)") : `${v}× exaggerated`}</option>)}{/* #2426 — up to 50× for a shallow flat deposit */}
+            {FENCE_VE.map((v) => <option key={v} value={v}>{v === 1 ? tr("1× (true scale)") : tr("{v}× exaggerated", { v })}</option>)}{/* #2426 — up to 50× for a shallow flat deposit */}
           </select>
         </label>
         <label style={rowLabel} title={tr("Holes whose maximum perpendicular distance from the section plane exceeds this are flagged amber on the diagram and in the list below.")}>{tr("Flag holes over")}<select value={offsetLimit} onChange={(e) => setOffsetLimit(Number(e.target.value))} style={sel}>

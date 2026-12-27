@@ -3,6 +3,7 @@
 //   {hole} {from} {to} {box} {label} {skip}   and any letters, digits and separators between them, for example  {hole}_{from}_{to}   or   PRJ12_{hole}_Box{box}_{from}-{to}m_{label}
 // guessTemplate reads a folder listing and OFFERS the likely pattern with three example parses and what it could not read; it never applies anything by itself.
 // Pure (no DOM, no Electron): the import dialog, the tests and the Help examples all use this file. Only .jpg .jpeg .png are read in v1 (records.js counts the others).
+import { t as tr } from "../i18n.js"; // TASKS.csv #5891
 export const PICTURE_EXT = /\.(jpe?g|png)$/i;
 const FIELDS = ["hole", "from", "to", "box", "label", "skip"];
 const NUM = "(\\d+(?:[.,]\\d+)?)";
@@ -37,17 +38,17 @@ export function holeMatch(raw, ids) {
 const cache = new Map();
 export function templateCheck(template, { holeFromFolder = false, fixedHole = "" } = {}) {
   const t = String(template ?? "");
-  if (!t.trim()) return { ok: false, error: "Write a pattern, for example {hole}_{from}_{to}." };
+  if (!t.trim()) return { ok: false, error: tr("Write a pattern, for example {hole}_{from}_{to}.") };
   const fields = [], re = /\{([^{}]*)\}/g; let m, rest = t;
-  while ((m = re.exec(t))) { if (!FIELDS.includes(m[1])) return { ok: false, error: `Unknown field {${m[1]}}. The fields are ${FIELDS.map((f) => `{${f}}`).join(" ")}.` }; fields.push(m[1]); }
+  while ((m = re.exec(t))) { if (!FIELDS.includes(m[1])) return { ok: false, error: tr("Unknown field {field}. The fields are {list}.", { field: `{${m[1]}}`, list: FIELDS.map((f) => `{${f}}`).join(" ") }) }; fields.push(m[1]); }
   rest = t.replace(/\{[^{}]*\}/g, "");
-  if (/[{}]/.test(rest)) return { ok: false, error: "Unbalanced { } in the pattern." };
-  if (/[\\^$*+?()[\]|]/.test(rest)) return { ok: false, error: "A pattern is letters, digits, separators and {fields}: regular expressions are not read." };
+  if (/[{}]/.test(rest)) return { ok: false, error: tr("Unbalanced { } in the pattern.") };
+  if (/[\\^$*+?()[\]|]/.test(rest)) return { ok: false, error: tr("Use only letters, digits, separators and {fields}.") };
   const has = (f) => fields.includes(f);
-  for (const f of ["hole", "from", "to", "box"]) if (fields.filter((x) => x === f).length > 1) return { ok: false, error: `{${f}} can be used once in a pattern ({skip} and {label} may repeat).` };
-  if (has("from") !== has("to")) return { ok: false, error: "A depth interval needs both {from} and {to}." };
-  if (!has("from") && !has("box")) return { ok: false, error: "Say where the depths ({from} and {to}) or the box number ({box}) are." };
-  if (!has("hole") && !holeFromFolder && !fixedHole && !has("box")) return { ok: false, error: "Say where the hole name is: {hole}, or take it from the folder." };
+  for (const f of ["hole", "from", "to", "box"]) if (fields.filter((x) => x === f).length > 1) return { ok: false, error: tr("{field} can be used once.", { field: `{${f}}` }) };
+  if (has("from") !== has("to")) return { ok: false, error: tr("Add both {from} and {to}.") };
+  if (!has("from") && !has("box")) return { ok: false, error: tr("Add {from} and {to}, or {box}.") };
+  if (!has("hole") && !holeFromFolder && !fixedHole && !has("box")) return { ok: false, error: tr("Add {hole}, or use the folder's name.") };
   return { ok: true, fields };
 }
 
@@ -164,7 +165,7 @@ function holeSpan(tk, byNorm) {
 
 export function guessTemplate(names, holeIds = []) {
   const pics = (names || []).filter((n) => PICTURE_EXT.test(n));
-  const of = pics.length, none = { template: "", sure: false, fits: 0, of, left: pics.slice(0, 50), examples: [], holeFromFolder: false, needsTable: false, why: of ? "These names do not say which hole or depth a photo is." : "No .jpg or .png pictures here." };
+  const of = pics.length, none = { template: "", sure: false, fits: 0, of, left: pics.slice(0, 50), examples: [], holeFromFolder: false, needsTable: false, why: of ? tr("No hole or depths in the names") : tr("No .jpg or .png pictures here.") };
   if (!of) return none;
   const byNorm = new Map((holeIds || []).map((id) => [normHole(id), id])), haveHoles = byNorm.size > 0;
   // the hole is the folder a photo is in, when the folder names match the collars and the file names do not
@@ -188,7 +189,7 @@ export function guessTemplate(names, holeIds = []) {
       if (t[0].c === "A" && t[1]?.c === "S" && t[1].s.length === 1 && t[2]?.c === "N") hole = [0, 2];
       else if (t[0].c === "A" && t[1]?.c === "N") hole = [0, 1];
       else if (t[0].c === "N") hole = [0, 0];
-      why = "No collars are loaded yet, so the hole names could not be checked.";
+      why = tr("No collars loaded: hole names not checked.");
     }
   }
   const inHole = (i) => hole && i >= hole[0] && i <= hole[1];
@@ -204,7 +205,7 @@ export function guessTemplate(names, holeIds = []) {
   const boxIdx = from >= 0 ? (cand.find((i) => !constant(i)) ?? -1) : cand.length === 1 && nums.length === 1 ? cand[0] : -1;
   const needsTable = from < 0 && boxIdx >= 0;
   if (from < 0 && boxIdx < 0) return { ...none, why: why || none.why, holeFromFolder };
-  if (!hole && !holeFromFolder && from >= 0) return { ...none, why: "No hole name found in these names. Name the hole once for all photos, or use a table." };
+  if (!hole && !holeFromFolder && from >= 0) return { ...none, why: tr("No hole name: type it, or use a table.") };
   // the parts of the first name of the shape, each with the role it is guessed to have (the dialog shows them for the person to confirm or change)
   const parts = []; let labelUsed = false;
   for (let i = 0; i < n; i++) {
@@ -223,7 +224,7 @@ export function guessTemplate(names, holeIds = []) {
   const tpl = templateFromParts(parts);
   const fo = { holeFromFolder, knownHoles: haveHoles ? new Set(byNorm.keys()) : null };
   const ok = templateCheck(tpl, fo).ok ? tpl : "";
-  if (!ok) return { ...none, why: "The names did not give a usable pattern.", holeFromFolder };
+  if (!ok) return { ...none, why: tr("No usable pattern in the names."), holeFromFolder };
   const left = [], fit = [];
   for (const rel of pics) (applyTemplate(ok, rel, fo) ? fit : left).push(rel);
   const pick = fit.length <= 3 ? fit : [fit[0], fit[Math.floor(fit.length / 2)], fit[fit.length - 1]];

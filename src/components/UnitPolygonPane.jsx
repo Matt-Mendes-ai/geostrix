@@ -7,12 +7,11 @@ import { useTypedDraft } from "../modules/viewer/interpretLeave.js"; // TASKS.cs
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Shapes, Trash2 } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
-import { NEW_LAYER, uniqueLayerName, isDrawnGeologyLayer, geologyPolygonLayer, addUnitPolygon, removeUnitPolygon, offerableForDrawing, drawnCopyOf, unitFieldOf } from "../lib/interpretation.js"; // offerable…: #2682
-import { activateOnKey } from "../lib/a11y.js";
-import { smallSel } from "../lib/sidebarStyles.js";
+import { NEW_LAYER, uniqueLayerName, isDrawnGeologyLayer, geologyPolygonLayer, addUnitPolygon, removeUnitPolygon, restoreUnitPolygon, offerableForDrawing, drawnCopyOf, unitFieldOf } from "../lib/interpretation.js"; // offerable…: #2682
 import { t as tr } from "../lib/i18n.js";
 import AdvancedFold from "./AdvancedFold.jsx";
-import { Field } from "./toolParts.jsx"; // TASKS.csv #5779
+import { Boxed, DrawnRows, Restore, Switch, UndoCancel } from "./drawPaneParts.jsx"; // TASKS.csv #5779
+import { splitUnit } from "./tileParts.jsx"; // TASKS.csv #5853
 import { planElevation, planElevationText } from "../lib/drapeElevation.js"; // TASKS.csv #2269
 import { mapLayerOnCollars } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #3368
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
@@ -22,7 +21,6 @@ import { roleWithCodes } from "../lib/collarSubcrop.js"; // TASKS.csv #3381 — 
 import { closesRing } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #2682 — one rule for the click and the 3D view's hover highlight
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
-const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)" };
 
 // drawing: the 3D view's state { on, points: [{ x, y, z }], finishSeq }; onStart / onUndo / onCancel / onDone drive it.
 export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, onDone, onClose, onTyped = null }) {
@@ -101,28 +99,31 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
     finish(true);
   }, [n]);
 
-  const remove = (i) => { if (!layer) return; updateMapLayer(layer.id, () => ({ ...removeUnitPolygon(layer, i), id: layer.id })); };
+  const [removed, setRemoved] = useState(null); // { layerId, index, feature }: a removed polygon comes back, as a removed line does (#2522)
+  const remove = (i) => { if (!layer) return; setMsg(null); setRemoved({ layerId: layer.id, index: i, feature: layer.features[i] }); updateMapLayer(layer.id, () => ({ ...removeUnitPolygon(layer, i), id: layer.id })); };
+  const back = removed && mapLayers.find((l) => l.id === removed.layerId);
 
   // TASKS.csv #5779 (Matt, 2026-12-26: "Build as drawn") — one screen, as the Interpretation lines pane: the layer and the unit, Draw a polygon (then Finish) as
-  // the one gold button, the note and the level in Fine-tune, the layer's polygons always in view
-  const wide = { ...smallSel, width: "100%", boxSizing: "border-box", minHeight: 32 };
+  // the one gold button, the note and the level in Fine-tune, the layer's polygons always in view. In style A (#5853), as that pane
   const w = { note: tr("Note"), flat: tr("Flat at one RL instead") }; // each name once
   const flatOffered = !!(plan && layer && (onCollars || layer.drapeMode === "flat"));
   const changed = [noteText.trim() && w.note, flatOffered && layer.drapeMode === "flat" && w.flat].filter(Boolean);
   const drawn = layer?.features || [];
+  const [fine, holds] = splitUnit(tr("Fine-tune… (note, level)"));
   return (
     <>
       <TaskPaneHeader title={tr("Unit polygons")} helpId="unit-polygons" icon={Shapes} tone="data" onClose={onClose} />
-      <div className="gs-steps" data-step-pane="unitpoly" data-column="" style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 14 }}>
-        <Field label={tr("Layer")}>
-          <select value={layerId} onChange={(e) => setLayerPick(e.target.value)} style={wide} aria-label={tr("Drawn geology layer")}>
+      <div className="gs-steps" data-step-pane="unitpoly" data-column="" data-tiles="" style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 14 }}>
+        <div className="tl-card">
+        <Boxed label={tr("Layer")}>
+          <select value={layerId} onChange={(e) => setLayerPick(e.target.value)} aria-label={tr("Drawn geology layer")}>
             {mine.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.features.length})</option>)}
             <option value={NEW_LAYER}>{tr("New layer…")}</option>
             {imported.length > 0 && <optgroup label={tr("A copy of an imported layer (the original is not changed)")}>{imported.map((l) => <option key={l.id} value={`copy:${l.id}`}>{tr("Copy of \"{name}\" ({field})", { name: l.name, field: l.styleField })}</option>)}</optgroup>}{/* #2682 */}
-          </select></Field>
+          </select></Boxed>
         {copySrc && <div style={note}>{tr("Your first polygon goes on a copy of \"{name}\" with all its features; the imported layer is unchanged. The unit goes in its {field} field.", { name: copySrc.name, field: copySrc.styleField })}</div>}
-        {layerId === NEW_LAYER && !drawing.on && <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr("Geology (drawn)")} aria-label={tr("New layer name")} style={wide} />}
-        <Field label={tr("Unit")}><input value={unit} onChange={(e) => setUnit(e.target.value)} list="ge-unit-polygon-units" placeholder={tr("Unit (for example Basalt, Rhyolite)")} style={wide} /></Field>
+        {layerId === NEW_LAYER && !drawing.on && <div className="tl-box"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr("Geology (drawn)")} aria-label={tr("New layer name")} /></div>}
+        <Boxed label={tr("Unit")}><input value={unit} onChange={(e) => setUnit(e.target.value)} list="ge-unit-polygon-units" placeholder={tr("such as Basalt")} /></Boxed>
         <datalist id="ge-unit-polygon-units">{knownUnits.map((u) => <option key={u} value={u} />)}</datalist>
         {drawing.on && (
           <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)" }}>
@@ -130,43 +131,32 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
             {n >= 3 && !unit.trim() && <div style={{ color: "var(--color-warn-text)" }}>{nameUnitText}</div>}
           </div>
         )}
-        {drawing.on && <div style={pair}>
-          <button type="button" onClick={onUndo} disabled={!n} className="gs-btn" style={{ justifyContent: "center" }}>{tr("Undo point")}</button>
-          <button type="button" onClick={onCancel} className="gs-btn" style={{ justifyContent: "center" }}>{tr("Cancel")}</button>
-        </div>}
+        </div>
+        {drawing.on && <UndoCancel n={n} onUndo={onUndo} onCancel={onCancel} />}
         {drawing.on
           ? <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={gold} onClick={() => finish() /* #2682 (found live): handing finish itself to onClick passed the click event as closedOnFirst, which dropped the last corner */} disabled={n < 3 || !unit.trim() /* TASKS.csv #4129 — Finish waits for the unit's name, said above */}>{tr("Finish")}</button>
           : <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={gold} onClick={onStart}>{tr("Draw a polygon")}</button> /* gs-primary-alt: Finish while one is being drawn */}
-        {plan && !onCollars && <div role="note" style={{ ...note, color: "var(--color-warn-text)" }}>{planElevationText(plan)}</div>}{/* #2269 */}
-        <AdvancedFold data-fine-tune="unitpoly" style={{ marginBottom: 0 }} changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… (note, level)")}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <Field label={w.note}><input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder={tr("optional")} aria-label={tr("Polygon note")} style={wide} /></Field>
+        {plan && !onCollars && <div role="note" className="tl-caution">{planElevationText(plan)}</div>}{/* #2269 */}
+        <AdvancedFold data-fine-tune="unitpoly" style={{ marginBottom: 0 }} changes={changed} summary={fine} note={changed.length ? "" : holds}>
+          <div className="tl-column">
+            <Boxed label={w.note}><input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder={tr("optional")} aria-label={tr("Polygon note")} /></Boxed>
             {/* TASKS.csv #3368 — with no terrain the polygons lie on the surface through the collars, as the interpretation lines do (#2768) */}
             {plan && onCollars && <div role="note" style={note}>{tr("No terrain: the polygons are draped on the ground between the collars (a surface through the collar elevations), as the interpretation lines are.")}</div>}
-            {flatOffered && <label style={{ ...row, justifyContent: "flex-start" }}><input type="checkbox" checked={layer.drapeMode === "flat"} onChange={(e) => updateMapLayer(layer.id, (l) => ({ ...l, drapeMode: e.target.checked ? "flat" : "terrain" }))} />{w.flat}</label>}
+            {flatOffered && <Switch label={w.flat} checked={layer.drapeMode === "flat"} onChange={(on) => updateMapLayer(layer.id, (l) => ({ ...l, drapeMode: on ? "flat" : "terrain" }))} />}
             <div style={note}>{tr("Click the corners of a map unit's outline in the 3D view (Top view works best); a click on the first corner, a double-click or Finish closes it.")}</div>
             <div style={note}>{tr("The polygons form a geology map layer: draped on the terrain, exported as Shapefile or GeoPackage, in the Layout legend, and used by Model it.")}</div>
           </div>
         </AdvancedFold>
-        {msg && <div role="status" style={note}>{msg}</div>}
-        {drawn.length > 0 && (
-          <div>
-            <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Polygons")} <b style={{ color: "var(--color-text)" }}>{drawn.length}</b></div>
-            <div style={{ border: "1px solid var(--color-border)", borderRadius: 8, overflow: "hidden" }}>
-              {drawn.map((f, i) => (
-                <div key={i} style={{ ...row, padding: "6px 9px", borderTop: i ? "1px solid var(--color-divider)" : undefined }}>
-                  <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: layer.categories.find((c) => c.value === f.attributes[uf])?.color || "#888", flexShrink: 0 }} />
-                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={f.attributes.note || String(f.attributes[uf] ?? "")}><bdi>{String(f.attributes[uf] ?? "")}</bdi></span>
-                  <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }}><bdi dir="ltr">{Number.isFinite(f.attributes.area_m2) ? `${(f.attributes.area_m2 / 10000).toFixed(2)} ha` : "—" /* #2682: an imported feature has no area_m2 */}</bdi></span>
-                  <Trash2 size={13} role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove polygon {v}", { v: i + 1 })} onClick={() => remove(i)} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {msg && <div role="status" className="tl-card" style={note}>{msg}</div>}
+        {drawn.length > 0 && <DrawnRows title={tr("Polygons")} rows={drawn.map((f, i) => ({
+          mark: <span className="sp-swatch" style={{ background: layer.categories.find((c) => c.value === f.attributes[uf])?.color || "#888" }} />,
+          name: String(f.attributes[uf] ?? ""), tip: f.attributes.note || String(f.attributes[uf] ?? ""),
+          figure: <bdi dir="ltr">{Number.isFinite(f.attributes.area_m2) ? `${(f.attributes.area_m2 / 10000).toFixed(2)} ha` : "—" /* #2682: an imported feature has no area_m2 */}</bdi>,
+          acts: [[Trash2, tr("Remove polygon {v}", { v: i + 1 }), () => remove(i), "var(--color-danger-icon)"]],
+        }))} />}
+        {back && <Restore name={removed.feature.attributes[unitFieldOf(back)]} onClick={() => { updateMapLayer(back.id, () => ({ ...restoreUnitPolygon(back, removed.index, removed.feature), id: back.id })); setRemoved(null); }} />}
       </div>
     </>
   );
 }
-const pair = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 9 };
 const gold = { justifyContent: "center", marginBottom: 0 };

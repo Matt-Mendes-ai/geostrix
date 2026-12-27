@@ -227,7 +227,7 @@ export default function SurfaceCompareModal({
           <tbody>
             <tr><td style={td}>{tr("Vertices")}</td><td style={td}>{result.a.vertexCount.toLocaleString()}</td><td style={td}>{result.b.vertexCount.toLocaleString()}</td></tr>
             <tr><td style={td}>{tr("Triangles")}</td><td style={td}>{result.a.triangleCount.toLocaleString()}</td><td style={td}>{result.b.triangleCount.toLocaleString()}</td></tr>
-            <tr><td style={td}>{tr("Watertight")}</td><td style={td}>{result.a.watertight ? "yes" : tr("no ({openEdgeCount} open edges)", { openEdgeCount: result.a.openEdgeCount })}</td><td style={td}>{result.b.watertight ? "yes" : tr("no ({openEdgeCount} open edges)", { openEdgeCount: result.b.openEdgeCount })}</td></tr>
+            <tr><td style={td}>{tr("Watertight")}</td><td style={td}>{result.a.watertight ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: result.a.openEdgeCount })}</td><td style={td}>{result.b.watertight ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: result.b.openEdgeCount })}</td></tr>
             <tr><td style={td}>{tr("Separate bodies")}</td><td style={td}>{result.a.componentCount ?? "—"}</td><td style={td}>{result.b.componentCount ?? "—"}</td></tr>
             {result.bothClosed && !withheld && <tr><td style={td}>{tr("Enclosed volume")}</td><td style={td}>{fig(fmt0(result.a.volumeM3))} m³</td><td style={td}>{fig(fmt0(result.b.volumeM3))} m³</td></tr>}
           </tbody>

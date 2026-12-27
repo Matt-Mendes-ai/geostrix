@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3586 — g/t for Au / Ag / Pt / Pd stored in ppm
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Activity } from "./icons.js";
-import { numericSourceChoices, sourceAssays } from "../lib/numericSources.js";
+import { numericSourceChoices, sourceAssays, sourceLabel } from "../lib/numericSources.js";
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // foldDomainRows: TASKS.csv #2790
 import { LAYER_META } from "../lib/layers.js";
 import { groupLogByCode, rankLogGroups, shortenCode, shortCodes /* #3442 */, codeTable, ratioComparable, assayIndex, logVsAssayIndexed, logVsModel, NOT_LOGGED, strideSample, SCATTER_MAX, allAboveZero, countAtOrBelowZero, sig3, orderLogSources, logScaleFor, withEvaluatedLogs /* #3813 */, logMenu, logMenuKeyOf /* #4133 */ } from "../lib/downholeLogs.js"; // logVsModel: #1595; strideSample: #2331; logScaleSuits...: #2558; groupLogByCode / rankLogGroups: #2948
@@ -297,7 +297,7 @@ export default function DownholeLogsPane({ layers, customLayers = [], assays = [
     const text = codeTableText(cells());
     try { await navigator.clipboard.writeText(text); b.textContent = tr("Copied"); setTimeout(() => { b.textContent = tr("Copy table"); }, 2000); } catch { /* no clipboard */ }
   };
-  const unit = unitOf(source?.unit), axisName = source ? `${source.label}${unit && !source.label.includes(`(${unit})`) ? ` (${unit})` : ""}` : "";
+  const unit = unitOf(source?.unit), axisName = source ? `${sourceLabel(source)}${unit && !source.label.includes(`(${unit})`) ? ` (${unit})` : ""}` : "";
   const r2 = (v) => (Number.isFinite(v) ? num(v.toFixed(2)) : "—");
   const pearson = (v) => (logScale ? ["Pearson (log)", r2(v.rLog), null, null, tr("{k} pairs above zero", { k: fmtNum(v.nLog ?? 0) })] : ["Pearson", r2(v.rLin)]);
   const greyed = table.filter((r) => r.n < minCount).length;
@@ -313,7 +313,7 @@ export default function DownholeLogsPane({ layers, customLayers = [], assays = [
             <div style={{ display: "grid", gridTemplateColumns: tab === "model" && !onHolesVs.length ? "1fr" : "minmax(0, 1.25fr) minmax(0, 1fr)", gap: 8, alignItems: "end" }}>
               <Field label={tr("Log")}>
                 <select value={menuKey || ""} onChange={(e) => { const m = menu.find((x) => x.key === e.target.value); setSourceKey(m?.columns ? m.columns[0].key : e.target.value); }} style={pick} dir={/[\u0600-\u06ff]/.test(source?.label) ? undefined : "ltr"} /* a Latin name is cut at its end, in Arabic too */ aria-label={tr("Downhole log")} title={source?.label}>
-                  {menu.map((m) => <option key={m.key} value={m.key}>{m.source ? `${m.source.label} (${fmtNum(m.source.n)})` : `${m.name} › …`}</option>)}
+                  {menu.map((m) => <option key={m.key} value={m.key}>{m.source ? `${sourceLabel(m.source)} (${fmtNum(m.source.n)})` : `${m.name} › …`}</option>)}
                 </select></Field>
               {byCode && <Field label={tr("By code of")}>
                 <select value={domain?.key || ""} onChange={(e) => setDomainKey(e.target.value)} style={pick} aria-label={tr("Group readings by")} disabled={!domains.length}>
@@ -332,7 +332,7 @@ export default function DownholeLogsPane({ layers, customLayers = [], assays = [
             {menuEntry?.columns && ( /* TASKS.csv #4133 — a many-column layer's columns (an EM layer's channels) in their own menu */
               <Field label={tr("Channel")}>
                 <select value={source?.key || ""} onChange={(e) => setSourceKey(e.target.value)} style={pick} /* named by its label (#4133) */>
-                  {menuEntry.columns.map((s) => <option key={s.key} value={s.key}>{s.field === "value" ? s.label : s.field} ({fmtNum(s.n)})</option>)}
+                  {menuEntry.columns.map((s) => <option key={s.key} value={s.key}>{s.field === "value" ? sourceLabel(s) : s.field} ({fmtNum(s.n)})</option>)}
                 </select></Field>
             )}
             {holeChoices.length > 1 && ( /* TASKS.csv #3132 */

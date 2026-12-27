@@ -456,7 +456,7 @@ export function createDXFMeshParser(opts = {}) {
       if (!sawEntities) throw new Error(tr("No ENTITIES section: not a DXF file, or a binary DXF (unsupported)."));
       const parts = [...buckets.values()].filter((b) => b.triangles > 0).map((b) => b.result());
       if (!parts.length) {
-        throw new Error(tr("No 3D faces found (no 3DFACE entities or polyface mesh in this DXF). Import a plan-view DXF (lines / polylines) as a boundary from the Geophysics tab instead."));
+        throw new Error(tr("No 3D faces found in this DXF. Import a plan-view DXF as a boundary from the Geophysics tab instead."));
       }
       const triangleCount = parts.reduce((s, p) => s + p.indices.length / 3, 0);
       const vertexCount = parts.reduce((s, p) => s + p.positions.length / 3, 0);

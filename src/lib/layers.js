@@ -571,14 +571,14 @@ function lerpColorHex(hexA, hexB, t) {
 export const PALETTES = {
   // TASKS.csv #382 — kept by name for saved models that use it, but no longer the default (see magColorRGB).
   default:     { label: "Blue → Red (legacy; no lightness change, avoid)", colors: ["#4669be", "#dc463c"] },
-  geosoft:     { label: "Spectrum — magnetics / gravity (classic Oasis montaj default; not colorblind-safe)", colors: ["#1c1c8c", "#0050c8", "#00b4dc", "#28c878", "#c8e600", "#ffaa00", "#ff3200", "#c80028"] },
+  geosoft:     { label: "Spectrum — magnetics / gravity (classic Oasis montaj default; not colour-blind safe)", colors: ["#1c1c8c", "#0050c8", "#00b4dc", "#28c878", "#c8e600", "#ffaa00", "#ff3200", "#c80028"] },
   // User request: "we need a colour palette that includes magenta" — Oasis montaj's default
   // chargeability/IP spectrum wraps the full hue wheel and ends in magenta/pink at the high end,
   // which none of the ramps above do (geosoft above tops out at dark red). Additive: the existing
   // geosoft ramp's anchors plus one magenta anchor appended, so nothing already using "geosoft" changes.
-  spectrum:    { label: "Full spectrum — chargeability / IP (Geosoft-style, wraps into magenta; not colorblind-safe)", colors: ["#1c1c8c", "#0050c8", "#00b4dc", "#28c878", "#c8e600", "#ffaa00", "#ff3200", "#c80028", "#c8007a"] },
-  rainbow:     { label: "Rainbow — magnetics / gravity / EM (not colorblind-safe)",  colors: ["#3b3bbe", "#1e90d2", "#28b4a0", "#5ac832", "#e6dc1e", "#f08c1e", "#e63c28"] },
-  resistivity: { label: "Resistivity / IP (low→high resistivity; not colorblind-safe)", colors: ["#c83c28", "#f08c1e", "#e6dc1e", "#5ac832", "#28b4a0", "#1e90d2", "#3b3bbe"] },
+  spectrum:    { label: "Full spectrum — chargeability / IP (Geosoft-style, wraps into magenta; not colour-blind safe)", colors: ["#1c1c8c", "#0050c8", "#00b4dc", "#28c878", "#c8e600", "#ffaa00", "#ff3200", "#c80028", "#c8007a"] },
+  rainbow:     { label: "Rainbow — magnetics / gravity / EM (not colour-blind safe)",  colors: ["#3b3bbe", "#1e90d2", "#28b4a0", "#5ac832", "#e6dc1e", "#f08c1e", "#e63c28"] },
+  resistivity: { label: "Resistivity / IP (low→high resistivity; not colour-blind safe)", colors: ["#c83c28", "#f08c1e", "#e6dc1e", "#5ac832", "#28b4a0", "#1e90d2", "#3b3bbe"] },
   viridis:     { label: "Viridis — general purpose / any survey", colors: ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"] },
   diverging:   { label: "Diverging Blue–White–Red — residual / anomaly grids", colors: ["#3b4cc0", "#a1c4fd", "#f7f7f7", "#f4a582", "#b40426"] },
   grayscale:   { label: "Greyscale — radiometrics / amplitude data", colors: ["#1a1a1a", "#8c8c8c", "#f2f2f2"] },
@@ -588,8 +588,9 @@ export const PALETTES = {
 // through every anchor, same idea as colorForVoxelValue's continuous stop interpolation below, just
 // against a fixed named ramp instead of a model's own editable stops).
 // TASKS.csv #1859 (review #1646, Kodiak) — a palette's short name for a select: cut at ' — ' or ' (' ('Resistivity / IP (low→high
-// resistivity; not colorblind-safe)' had no ' — ', so its full text widened the raster card's Ramp select to 319 px in a 249 px card)
-export const paletteShortName = (key) => String(PALETTES[key]?.label ?? key).split(" — ")[0].split(" (")[0];
+// resistivity; not colour-blind safe)' had no ' — ', so its full text widened the raster card's Ramp select to 319 px in a 249 px card)
+export const paletteLabel = (key) => tr(PALETTES[key]?.label ?? String(key ?? "")); // #5891 — a translation keeps the ' — ' and the ' ('
+export const paletteShortName = (key) => paletteLabel(key).split(" — ")[0].split(" (")[0];
 export function paletteColorsHex(paletteKey, n) {
   const anchors = PALETTES[paletteKey]?.colors || PALETTES.default.colors;
   const count = Math.max(1, n);

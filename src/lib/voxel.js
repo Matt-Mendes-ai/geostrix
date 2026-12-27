@@ -45,7 +45,7 @@ export const MAX_CELLS = 100000; // guards the 3D view from an accidental multi-
 export function parseUBCMesh(text) {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length && !l.startsWith("!"));
   if (lines.length < 5) {
-    throw new Error(tr("Not a recognizable UBC mesh file: expected at least 5 non-comment lines (dimensions, origin, then X/Y/Z cell widths). Only the plain tensor-mesh format is supported, not OcTree or unstructured UBC variants."));
+    throw new Error(tr("Not a UBC tensor mesh: expected at least 5 non-comment lines (dimensions, origin, then X/Y/Z cell widths). OcTree and unstructured meshes are not read."));
   }
   const [nx, ny, nz] = lines[0].split(/\s+/).map(Number);
   if (![nx, ny, nz].every((v) => Number.isInteger(v) && v > 0)) {

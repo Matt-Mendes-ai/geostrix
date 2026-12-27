@@ -75,7 +75,7 @@ test("#3972 wiring: the 3D view's click, plane and props; the pane's Draw on, pi
   assert.match(pane, /<option value="level">\{tr\("A level \(RL\)"\)\}<\/option>/);
   assert.match(pane, /<option value="slice">\{tr\("The 3D slice plane"\)\}<\/option>/);
   assert.match(pane, /kind: "pierce", hole_id: t\.hole_id/);
-  assert.match(pane, /lineLevel\(f\) != null \? ` · \$\{tr\("RL \{rl\} m"/);
+  assert.match(pane, /lineLevel\(f\) != null \? <div>\{tr\("RL \{rl\} m"/);
   const snap = fs.readFileSync(new URL("../src/lib/viewer/interpretSnap.js", import.meta.url), "utf8");
   assert.match(snap, /"pierce"\]\)/);
   assert.match(fs.readFileSync(new URL("../src/lib/projectKmz.js", import.meta.url), "utf8"), /w\.line3d\(p\.map\(\(\[x, y, z\]\) => \(\{ x, y, z \}\)\)\)/);

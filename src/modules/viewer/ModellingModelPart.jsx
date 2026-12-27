@@ -71,7 +71,7 @@ export default function ModellingModelPart(props) {
           const expanded = expandedSurfaceId === s.id;
           const stale = staleSurfaces.get(s.id); // TASKS.csv #878
           return (
-            <div key={s.id} data-surface-row={s.id} onContextMenu={(e) => acts.menu(e, s, { label: expanded ? "Close type & relationships" : "Type & relationships…", onClick: () => setExpandedSurfaceId(expanded ? null : s.id) })}
+            <div key={s.id} data-surface-row={s.id} onContextMenu={(e) => acts.menu(e, s, { label: expanded ? tr("Close type & relationships") : `${tr("Type & relationships")}…`, onClick: () => setExpandedSurfaceId(expanded ? null : s.id) })}
               style={{ background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px" }}>
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => toggleImplicitSurface(s.id)} aria-label={said().eye(surfaceLabels.get(s.id) ?? s.name)} aria-pressed={!!s.visible} style={{ cursor: "pointer", color: s.visible ? "var(--color-accent)" : "var(--color-text-disabled)" }}>{/* #2058 */}{s.visible ? <Eye size={14} /> : <EyeOff size={14} />}</div>

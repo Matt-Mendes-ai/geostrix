@@ -574,7 +574,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             <label style={{ ...fieldLabel, flexDirection: "row", alignItems: "center", gap: 6 }}
               title={tr("Show which logged unit each intercept sits in — and, when it straddles a contact, the split between units.")}>{tr("Host domain")}<select value={domainLayer} onChange={(e) => setDomainLayer(e.target.value)} style={{ ...inp, width: "auto" }}>
                 <option value="">{tr("(none)")}</option>
-                {domainLayerOptions.map((k) => <option key={k} value={k}>{LAYER_META[k]?.label || k}</option>)}
+                {domainLayerOptions.map((k) => <option key={k} value={k}>{tr(LAYER_META[k]?.label || k)}</option>)}
                 {extraDomains.map((d) => <option key={d.key} value={d.key}>{attributeDomainLabel(d, tr)}</option>)}{/* #3759 (8) */}
               </select>
             </label>

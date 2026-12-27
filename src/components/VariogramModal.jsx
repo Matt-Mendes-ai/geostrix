@@ -534,7 +534,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
       {plot.pts.map((b, i) => (
         <circle key={i} cx={plot.X(b.h)} cy={plot.Y(b.gamma)} r={3 + 4 * Math.sqrt(b.nPairs / plot.maxPairs)}
           fill={(b.reliable ?? b.nPairs >= 30) ? "#4a9be0" : "#d98f8f"} opacity="0.85">{/* reliable: #3285 */}
-          <title>{`h = ${b.h.toFixed(1)} m\nγ = ${b.gamma.toPrecision(4)}\n${b.nPairs.toLocaleString()} pairs${b.holePairs != null && b.holePairs > 0 ? tr(" from {h} hole pair(s)", { h: b.holePairs.toLocaleString() }) : ""}${b.nPairs < 30 ? tr(" (under 30 — not a reliable measurement)") : result.holeMode === "between" && b.holePairs != null && b.holePairs < MIN_HOLE_PAIRS ? tr(" (from under {m} pairs of holes — not a reliable measurement between holes)", { m: MIN_HOLE_PAIRS }) : ""}`}</title>
+          <title>{`h = ${b.h.toFixed(1)} m\nγ = ${b.gamma.toPrecision(4)}\n${tr("{n} pairs", { n: b.nPairs.toLocaleString() })}${b.holePairs != null && b.holePairs > 0 ? tr(" from {h} hole pair(s)", { h: b.holePairs.toLocaleString() }) : ""}${b.nPairs < 30 ? tr(" (under 30 — not a reliable measurement)") : result.holeMode === "between" && b.holePairs != null && b.holePairs < MIN_HOLE_PAIRS ? tr(" (from under {m} pairs of holes — not a reliable measurement between holes)", { m: MIN_HOLE_PAIRS }) : ""}`}</title>
         </circle>
       ))}
     </svg>

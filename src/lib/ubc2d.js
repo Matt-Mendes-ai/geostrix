@@ -7,6 +7,7 @@
 // line; the number of z segments; "z0 z1 n" and "z n" (z positive DOWN from the top of the mesh). Model: "NX NZ" then
 // NX x NZ values row by row, each row one z (the top first). Air cells hold a conductivity of ~1e-10 (chargeability -1e30).
 // Topography: "n  elevationOfMeshTop" then "distance elevation" pairs.
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 const nums = (line) => line.trim().split(/\s+/).map(Number);
 
 export function isDcip2dMeshText(text) {
@@ -22,18 +23,18 @@ export function looksLikeDcip2dModel(text) {
 
 function readSegments(lines, i0) {
   const nSeg = Number(lines[i0]);
-  if (!Number.isInteger(nSeg) || nSeg < 1) throw new Error(`Bad segment count "${lines[i0]}".`);
+  if (!Number.isInteger(nSeg) || nSeg < 1) throw new Error(tr("Bad segment count \"{v}\".", { v: lines[i0] }));
   const nodes = [];
   for (let k = 0; k < nSeg; k++) {
     const v = nums(lines[i0 + 1 + k] || "");
-    if (k === 0) { if (v.length !== 3) throw new Error(`Bad first segment "${lines[i0 + 1]}": expected "start end n".`); nodes.push(v[0]); pushCells(nodes, v[1], v[2]); }
-    else { if (v.length !== 2) throw new Error(`Bad segment "${lines[i0 + 1 + k]}": expected "end n".`); pushCells(nodes, v[0], v[1]); }
+    if (k === 0) { if (v.length !== 3) throw new Error(tr("Bad segment \"{v}\": expected \"{e}\".", { v: lines[i0 + 1], e: "start end n" })); nodes.push(v[0]); pushCells(nodes, v[1], v[2]); }
+    else { if (v.length !== 2) throw new Error(tr("Bad segment \"{v}\": expected \"{e}\".", { v: lines[i0 + 1 + k], e: "end n" })); pushCells(nodes, v[0], v[1]); }
   }
   return { nodes, next: i0 + 1 + nSeg };
 }
 function pushCells(nodes, end, n) {
   const start = nodes[nodes.length - 1];
-  if (!(Number.isInteger(n) && n > 0) || !(end > start)) throw new Error(`Bad segment to ${end} with ${n} cells.`);
+  if (!(Number.isInteger(n) && n > 0) || !(end > start)) throw new Error(tr("Bad segment to {end} with {n} cells.", { end, n }));
   for (let i = 1; i <= n; i++) nodes.push(start + ((end - start) * i) / n);
 }
 
@@ -49,11 +50,11 @@ export function parseDcip2dMesh(text) {
 export function parseDcip2dModel(text, mesh) {
   const lines = String(text).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
   const [nx, nz] = nums(lines[0]);
-  if (nx !== mesh.nx || nz !== mesh.nz) throw new Error(`The model is ${nx} x ${nz} cells but the mesh is ${mesh.nx} x ${mesh.nz}.`);
+  if (nx !== mesh.nx || nz !== mesh.nz) throw new Error(tr("The model is {a} cells but the mesh is {b}.", { a: `${nx} × ${nz}`, b: `${mesh.nx} × ${mesh.nz}` }));
   const out = new Float64Array(nx * nz);
   let k = 0;
   for (let i = 1; i < lines.length && k < out.length; i++) for (const v of nums(lines[i])) { if (k < out.length) out[k++] = v; }
-  if (k !== out.length) throw new Error(`The model holds ${k} values; ${out.length} expected.`);
+  if (k !== out.length) throw new Error(tr("The model holds {k} values; {n} expected.", { k, n: out.length }));
   return out;
 }
 
@@ -76,7 +77,7 @@ export const AIR_CONDUCTIVITY = 1e-8; // S/m: UBC / SimPEG air cells (1e-10 in t
 // cells (dz over 3x the smallest), which run kilometres out and down in a contractor's mesh (Line 6N: 8.3 km deep) and would
 // swamp the 3D view with cells the data never saw.
 export function dcip2dSection({ mesh, con = null, chg = null, topElevation = 0, core = true }) {
-  if (!con && !chg) throw new Error("A conductivity (.con) or chargeability (.chg) model is needed.");
+  if (!con && !chg) throw new Error(tr("Needs a .con or .chg model."));
   const s = [], z = [], ds = [], dz = [], resistivity = [], chargeability = [], support = [];
   let air = 0, padding = 0;
   const [cx0, cx1] = core ? meshCore(mesh) : [-Infinity, Infinity];

@@ -27,7 +27,7 @@ export default function CodeDictionaryTable({ layerKey, rows, categories, legend
   const withMeaning = categories.filter(([v]) => entryOf(dict, v)).length;
   return (
     <div style={{ flex: 1, overflowY: "auto", padding: "10px 14px" }}>
-      <div style={note}>{tr("What each code means in this project, saved with it: the description logged beside the code in the file, or what you type here. Nothing comes from other projects, as one code can mean different rocks in different reports.")}</div>
+      <div style={note}>{tr("What each code means in this project, saved with it: the description logged beside the code in the file, or what you type here. Nothing comes from other projects.")}</div>
       <div style={{ display: "flex", gap: 6, margin: "8px 0", alignItems: "center", flexWrap: "wrap" }}>
         <button className="gs-btn gs-btn--sm" onClick={fill} title={tr("Codes with no meaning yet take the description logged beside them, when one is logged more often than any other. Meanings already set are kept.")}>{tr("Fill from the logged descriptions")}</button>
         <button className="gs-btn gs-btn--sm" onClick={toLegend} disabled={!withMeaning} title={tr("Each code's legend label (every legend, section key and strip log) becomes its meaning; the colours stay.")}>{tr("Use as legend labels")}</button>

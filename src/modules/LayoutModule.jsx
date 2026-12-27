@@ -1486,7 +1486,7 @@ export default function LayoutModule() {
 
     // TASKS.csv #948 — a viewport captured from the current view (no theme) carries that view's own settings
     const theme = themeOfViewport(vp);
-    if (!theme) { say(tr("Rebind this viewport to a theme in its panel, or resave the theme, then sync again: its saved theme is gone (renamed or deleted).")); return; }
+    if (!theme) { say(tr("Its saved theme is gone: rebind this viewport to a theme in its panel, then sync again.")); return; }
     const frameHoles = holesInFrame(vp, collars, frameTraces()); // #1633 — a top-down true-scale frame: what it shows; else the whole view
     const { groups, items } = legendFromView(theme, { frameHoles, frame: frameTest(vp), perGroup: perGroup ?? legend.codesPerLayer ?? (isLegendBox(legend) ? "all" : 12) /* #3395 — a sized box shows what fits */, orders: projectCodeOrders(layoutPages, activeLayoutPageId, elements, legendId) /* #3130 */, shown: vp.shownRasters /* #4304 */ }); // frame: #2134; perGroup: #3021
     if (!items.length && auto && legend.autoLoad) { setElementsQuietly((els) => els.filter((el) => el.id !== legendId)); return; } // #4227 (12b) — nothing in the view has a legend: no empty box
@@ -2914,7 +2914,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
           <div style={{ width: "100%", height: "100%", overflow: "hidden", background: "#fff" }}>
             {el.slice.parts.map(([a, b], i) => (
               <div key={i} style={{ height: (b - a) * k, overflow: "hidden", position: "relative" }}>
-                <img src={el.src} alt={i ? "" : el.label || "strip log"} style={{ position: "absolute", left: 0, top: -a * k, width: W, height: el.naturalH * k, maxWidth: "none", display: "block" }} draggable={false} />
+                <img src={el.src} alt={i ? "" : el.label || tr("Strip log")} style={{ position: "absolute", left: 0, top: -a * k, width: W, height: el.naturalH * k, maxWidth: "none", display: "block" }} draggable={false} />
               </div>
             ))}
           </div>
@@ -2924,7 +2924,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     }
     return (
       <div style={{ ...wrap, width: el.w || 200, height: el.h || 120 }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
-        <img src={el.src} alt={el.label || "snapshot"} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block", background: "#fff" }} draggable={false} />
+        <img src={el.src} alt={el.label || tr("Snapshot")} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block", background: "#fff" }} draggable={false} />
         {el.utmGrid && utmGridReady(el) && <div style={{ position: "absolute", inset: 0 }}><UtmGridOverlay el={el} crs={ctx?.crs || ""} /></div>}{/* TASKS.csv #3194 — a Maps snapshot's grid, as a viewport's */}
         {handles}
       </div>

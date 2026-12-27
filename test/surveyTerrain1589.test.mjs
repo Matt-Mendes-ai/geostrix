@@ -30,7 +30,7 @@ test("the ground between lines is filled, beyond the survey it is no-data, and t
 
 test("too few stations, or stations on one line, are refused with a reason", () => {
   assert.throws(() => terrainFromSurveyElevations([{ x: 0, y: 0, z: 1 }, { x: 1, y: 0, z: 1 }]), /At least 3 stations/);
-  assert.throws(() => terrainFromSurveyElevations([{ x: 0, y: 0, z: 1 }, { x: 1, y: 0, z: 1 }, { x: 2, y: 0, z: 1 }]), /lie on a line/);
+  assert.throws(() => terrainFromSurveyElevations([{ x: 0, y: 0, z: 1 }, { x: 1, y: 0, z: 1 }, { x: 2, y: 0, z: 1 }]), /lie on one line/);
 });
 
 test("the inversion pane says the coverage before Estimate and offers the ground from the stations; Terrain from points reads a GEM .xyz", () => {

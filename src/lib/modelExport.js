@@ -9,6 +9,7 @@
 // y south->north, z top->bottom; model values z fastest from the TOP down, then x, then y; one value per
 // line. Cells outside the model (air above the terrain, cells hidden by nothing) are written as -99999.
 // Gravity .obs is positive over dense rock (UBC's sign; SimPEG flips it on read), as GeoStrix stores it.
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { mapUnit } from "./metreUnits.js";
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5742
 import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
@@ -51,9 +52,9 @@ export function tensorFromCells(cells) {
     const index = new Map(list.map((e, i) => [key(e.c), i]));
     return { centers: list.map((e) => e.c), widths: list.map((e) => e.w), index, min: list[0].c - list[0].w / 2, max: list[list.length - 1].c + list[list.length - 1].w / 2 };
   };
-  if (!cells?.length) return { error: "The model has no cells." };
+  if (!cells?.length) return { error: tr("The model has no cells.") };
   const x = axis("x", "dx"), y = axis("y", "dy"), z = axis("z", "dz");
-  if (!x || !y || !z) return { error: "The cells are not on one regular (tensor) grid — UBC and GeoTIFF slices need one. Export it as CSV instead." };
+  if (!x || !y || !z) return { error: tr("Not on one regular grid: export it as CSV.") };
   return { x, y, z, nx: x.centers.length, ny: y.centers.length, nz: z.centers.length };
 }
 
@@ -108,7 +109,7 @@ function* depthSliceSteps(cells, t, epsg, field = "value") {
   // 525 m ones), and the slices were refused. Equal widths except a narrower LAST one are accepted: the pixel is the
   // regular width, so the last pixel overhangs the model edge by the difference (east / north), stated in `overhang`.
   const uniform = (ws) => ws.slice(0, -1).every((w) => Math.abs(w - ws[0]) < 1e-6 * ws[0]) && ws[ws.length - 1] <= ws[0] * (1 + 1e-6);
-  if (!uniform(t.x.widths) || !uniform(t.y.widths)) return { error: "Depth slices need equal cell widths in x and in y." };
+  if (!uniform(t.x.widths) || !uniform(t.y.widths)) return { error: tr("Depth slices need equal cell widths.") };
   const g = yield* gridValues(cells, t, field);
   const px = t.x.widths[0], py = t.y.widths[0];
   const overhang = [+(px * t.nx - (t.x.max - t.x.min)).toFixed(3), +(py * t.ny - (t.y.max - t.y.min)).toFixed(3)];

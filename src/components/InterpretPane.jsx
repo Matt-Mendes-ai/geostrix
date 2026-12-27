@@ -14,18 +14,15 @@ import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { collarGround } from "../lib/pitShell.js"; // TASKS.csv #2768
 import { interpretationOnCollars } from "../lib/viewer/sceneBuilders.js";
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
-import { activateOnKey } from "../lib/a11y.js";
-import { smallSel } from "../lib/sidebarStyles.js";
 import AdvancedFold from "./AdvancedFold.jsx";
-import { Field } from "./toolParts.jsx"; // TASKS.csv #5779
+import { Boxed, DrawnRows, Restore, Switch, UndoCancel } from "./drawPaneParts.jsx"; // TASKS.csv #5779
+import { StepBox, UnitBox, splitUnit } from "./tileParts.jsx"; // TASKS.csv #5853
 import { t as tr } from "../lib/i18n.js";
 import { planElevation, planElevationText } from "../lib/drapeElevation.js"; // TASKS.csv #2269
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { lineLevel } from "../lib/interpretation.js"; // TASKS.csv #3972
 import { piercePoints } from "../lib/levelPlan.js"; // TASKS.csv #3972 — the holes crossing the level
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
-const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)" };
 
 // drawing: the 3D view's state { on, points: [{ x, y, z }], finishSeq }; onStart / onUndo / onCancel / onDone drive it.
 // presetSurvey: the survey a Geophysics-tab button named (TASKS.csv #1152), or null.
@@ -119,7 +116,7 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
 
   // TASKS.csv #2522 (review #2486) — the trash removed a line at one click with nothing to bring it back: the last removed line can be restored
   const [removed, setRemoved] = useState(null); // { layerId, index, feature }
-  const remove = (i) => { if (!layer) return; setEditIdx(null); /* #2767 — the indices shift */ setRemoved({ layerId: layer.id, index: i, feature: layer.features[i] }); updateMapLayer(layer.id, () => ({ ...removeInterpretationLine(layer, i), id: layer.id })); };
+  const remove = (i) => { if (!layer) return; setMsg(null); setEditIdx(null); /* #2767 — the indices shift */ setRemoved({ layerId: layer.id, index: i, feature: layer.features[i] }); updateMapLayer(layer.id, () => ({ ...removeInterpretationLine(layer, i), id: layer.id })); };
   const restore = () => { if (!removed) return; const L = mine.find((l) => l.id === removed.layerId); if (L) updateMapLayer(L.id, () => ({ ...restoreInterpretationLine(L, removed.index, removed.feature), id: L.id })); setRemoved(null); };
   // #2522 — with no terrain the lines lie flat at one RL; the text sent the user to a card this tab does not have: the Elev. box is here too
   const [elev, setElev] = useState("");
@@ -127,46 +124,43 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
   const setLayerElev = (v) => { setElev(v); if (layer && v !== "" && Number.isFinite(Number(v))) updateMapLayer(layer.id, (l) => ({ ...l, elevation: Number(v) })); };
 
   // TASKS.csv #5779 (Matt, 2026-12-26: "Build as drawn") — one screen: what the next line is, Draw a line (then Finish) as the one gold button, what is seldom
-  // set in Fine-tune (what differs from the usual is said on its closed line), the layer's lines always in view
-  const wide = { ...smallSel, width: "100%", boxSizing: "border-box", minHeight: 32 };
+  // set in Fine-tune (what differs from the usual is said on its closed line), the layer's lines always in view. In style A (#5853): white cards on grey, boxes with their units, a white row a line
   const w = { name: tr("Name"), note: tr("Note"), snap: tr("Snap to holes and logged contacts"), on: tr("Draw on"), flat: tr("Flat at one RL instead"), rl: tr("Elev. (m RL)") }; // each name once
   const flatOffered = !!(plan && !terrain && layer && (collars || []).length >= 3);
   const changed = [name.trim() && w.name, noteText.trim() && w.note, onSnap && drawing.snap === false && w.snap, onLevel && drawOn !== "terrain" && w.on, flatOffered && layer.drapeMode === "flat" && w.flat].filter(Boolean);
-  const angleBox = (label, value, max, set) => (
-    <Field label={`${label} (°)`}>
-      {/* TASKS.csv #4255 — the comma-aware box: '45,5' reads as 45.5 (they were plain text boxes, and Finish answered a range sentence that named neither) */}
-      <NumberInput allowEmpty min={0} max={max} value={value !== "" && Number.isFinite(Number(value)) ? Number(value) : null} onChange={(v) => set(v == null ? "" : String(v))} aria-label={label} title={tr("{v} (optional)", { v: label })} wrapStyle={{ minWidth: 0 }} style={{ ...wide, minWidth: 0 }} />
-    </Field>
-  );
+  // TASKS.csv #4255 — the comma-aware box: '45,5' reads as 45.5 (they were plain text boxes, and Finish answered a range sentence that named neither)
+  const angleBox = (label, value, max, set) => <UnitBox label={`${label} (°)`} aria-label={label} title={tr("{v} (optional)", { v: label })} min={0} max={max} value={value !== "" && Number.isFinite(Number(value)) ? Number(value) : null} onChange={(v) => set(v == null ? "" : String(v))} />;
+  const [fine, holds] = splitUnit(tr("Fine-tune… (name, note, snapping, level)")); // the closed line: what it holds, or what was changed
   const editing = editIdx != null ? layer?.features?.[editIdx] : null;
   const drawn = layer?.features || [];
   return (
     <>
       <TaskPaneHeader title={tr("Interpretation lines")} helpId="interpretation-lines" icon={PenTool} tone="analyse" onClose={onClose} />
-      <div className="gs-steps" data-step-pane="interpret" data-column="" style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 14 }}>
-        {surveys.length > 0 && <Field label={tr("Survey")}>{/* TASKS.csv #2274 — no Survey row when the project has none */}
-          <select value={survey} onChange={(e) => { setSurvey(e.target.value); setLayerPick(""); }} style={wide} aria-label={tr("Survey the lines are drawn on")}>
+      <div className="gs-steps" data-step-pane="interpret" data-column="" data-tiles="" style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 14 }}>
+        <div className="tl-card">
+        {surveys.length > 0 && <Boxed label={tr("Survey")}>{/* TASKS.csv #2274 — no Survey row when the project has none */}
+          <select value={survey} onChange={(e) => { setSurvey(e.target.value); setLayerPick(""); }} aria-label={tr("Survey the lines are drawn on")}>
             <option value="">{tr("(none named)")}</option>
             {surveys.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select></Field>}
-        <div style={pair}>
-          <Field label={tr("Layer")}>
-            <select value={layerId} onChange={(e) => setLayerPick(e.target.value)} style={wide} aria-label={tr("Interpretation layer")}>
+          </select></Boxed>}
+        <div className="tl-pair">
+          <Boxed label={tr("Layer")}>
+            <select value={layerId} onChange={(e) => setLayerPick(e.target.value)} aria-label={tr("Interpretation layer")}>
               {mine.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.features.length})</option>)}
               <option value={NEW_LAYER}>{tr("New layer…")}</option>
-            </select></Field>
-          <Field label={tr("Line type")}>
-            <select value={type} onChange={(e) => setType(e.target.value)} style={wide}>
+            </select></Boxed>
+          <Boxed label={tr("Line type")}>
+            <select value={type} onChange={(e) => setType(e.target.value)}>
               {INTERPRETATION_TYPES.map((t) => <option key={t.value} value={t.value}>{tr(t.label)}</option>)}
-            </select></Field>
+            </select></Boxed>
         </div>
-        {layerId === NEW_LAYER && !drawing.on && <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={survey ? tr("Interpretation — {survey}", { survey }) : tr("Interpretation")} aria-label={tr("New layer name")} style={wide} />}
-        <div role="group" aria-label={tr("Confidence")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Confidence")}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 3 }}>
-            {CONFIDENCE.map((c) => <button key={c} data-btn-own="" type="button" className="gs-chip" aria-pressed={confidence === c} onClick={() => setConfidence(c)}>{tr(c)}</button>)}
+        {layerId === NEW_LAYER && !drawing.on && <div className="tl-box"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={survey ? tr("Interpretation — {survey}", { survey }) : tr("Interpretation")} aria-label={tr("New layer name")} /></div>}
+        <div className="tl-field" role="group" aria-label={tr("Confidence")}><span>{tr("Confidence")}</span>
+          <div className="tl-chips">
+            {CONFIDENCE.map((c) => <button key={c} data-btn-own="" type="button" aria-pressed={confidence === c} onClick={() => setConfidence(c)}>{tr(c)}</button>)}
           </div>
         </div>
-        {attitude && <div style={pair}>{angleBox(tr(attitude[2]), angle, 90, setAngle)}{angleBox(tr(attitude[3]), direction, 360, setDirection)}</div>}
+        {attitude && <div className="tl-pair">{angleBox(tr(attitude[2]), angle, 90, setAngle)}{angleBox(tr(attitude[3]), direction, 360, setDirection)}</div>}
         {drawing.on && (
           <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)" }}>
             {n ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }} title={tr("{n} point(s), {m} m. Click to add; double-click or Finish to end.", { n, m: Math.round(lineLengthM(pts)).toLocaleString() })}>
@@ -175,63 +169,49 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
             {lastSnap && <div style={{ color: "var(--color-text-muted)" }}>{lastSnap.kind === "collar" ? tr("Snapped to the collar of {hole}.", { hole: lastSnap.hole_id }) : lastSnap.kind === "trace" ? tr("Snapped to {hole} at {md} m.", { hole: lastSnap.hole_id, md: lastSnap.md }) : !lastSnap.hole_id ? tr("Snapped to {label}.", { label: lastSnap.label }) /* TASKS.csv #4314 — a map vertex or a station: no hole, no depth (read "undefined at undefined m") */ : tr("Snapped to {hole} at {md} m ({label}).", { hole: lastSnap.hole_id, md: lastSnap.md, label: lastSnap.label })}</div>}{/* #2630 */}
           </div>
         )}
-        {drawing.on && <div style={pair}>
-          <button className="gs-btn" type="button" style={{ justifyContent: "center" }} onClick={onUndo} disabled={!n}>{tr("Undo point")}</button>
-          <button className="gs-btn" type="button" style={{ justifyContent: "center" }} onClick={onCancel}>{tr("Cancel")}</button>
-        </div>}
+        </div>
+        {drawing.on && <UndoCancel n={n} onUndo={onUndo} onCancel={onCancel} />}
         {drawing.on
           ? <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={gold} onClick={finish} disabled={n < 2}>{tr("Finish")}</button>
           : <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={gold} onClick={onStart} disabled={drawOn === "slice" && level == null}>{tr("Draw a line")}</button> /* gs-primary-alt: Finish while a line is being drawn */}
-        {plan && !onCollars && <div role="note" style={{ ...note, color: "var(--color-warn-text)" }}>{planElevationText(plan)}</div>}{/* #2269 */}
-        <AdvancedFold data-fine-tune="interpret" style={{ marginBottom: 0 }} changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… (name, note, snapping, level)")}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <Field label={w.name}><input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("optional")} aria-label={tr("Line name")} style={wide} /></Field>
-            <Field label={w.note}><input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder={tr("optional")} aria-label={tr("Line note")} style={wide} /></Field>
-            {onSnap && <label style={tick} title={tr("A click near a collar, a logged boundary of a shown layer or a hole's trace snaps to it, and the line records the hole. In Top view only collars are taken: every contact of a vertical hole is under its collar.")} /* plan: #2972 */>{/* #2630 */}
-              <input type="checkbox" checked={drawing.snap !== false} onChange={(e) => onSnap(e.target.checked)} />{w.snap}</label>}
-            {onLevel && <Field label={w.on}>{/* TASKS.csv #3972 */}
-              <select value={drawOn} onChange={(e) => setDrawOn(e.target.value)} disabled={drawing.on} style={wide}>
+        {plan && !onCollars && <div role="note" className="tl-caution">{planElevationText(plan)}</div>}{/* #2269 */}
+        <AdvancedFold data-fine-tune="interpret" style={{ marginBottom: 0 }} changes={changed} summary={fine} note={changed.length ? "" : holds}>
+          <div className="tl-column">
+            <Boxed label={w.name}><input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("optional")} aria-label={tr("Line name")} /></Boxed>
+            <Boxed label={w.note}><input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder={tr("optional")} aria-label={tr("Line note")} /></Boxed>
+            {onSnap && <Switch label={w.snap} checked={drawing.snap !== false} onChange={onSnap} title={tr("A click near a collar, a logged boundary of a shown layer or a hole's trace snaps to it, and the line records the hole. In Top view only collars are taken: every contact of a vertical hole is under its collar.")} /* plan: #2972 */ />}{/* #2630 */}
+            {onLevel && <Boxed label={w.on}>{/* TASKS.csv #3972 */}
+              <select value={drawOn} onChange={(e) => setDrawOn(e.target.value)} disabled={drawing.on}>
                 <option value="terrain">{tr("The terrain")}</option>
                 <option value="level">{tr("A level (RL)")}</option>
                 <option value="slice">{tr("The 3D slice plane")}</option>
-              </select></Field>}
-            {onLevel && drawOn === "level" && <Field label={w.rl}><NumberInput value={levelRl} onChange={(v) => setLevelRl(Number.isFinite(v) ? v : levelRl)} disabled={drawing.on} aria-label={w.rl} style={{ width: 90 }} /></Field>}
+              </select></Boxed>}
+            {onLevel && drawOn === "level" && <StepBox label={w.rl} min={-Infinity} value={levelRl} onChange={(v) => setLevelRl(Number.isFinite(v) ? v : levelRl)} disabled={drawing.on} />}
             {onLevel && drawOn === "slice" && <div role="note" style={note}>{level == null ? tr("Turn on the 3D slice, Horizontal, to draw at its level.") : tr("RL {rl} m", { rl: level.toLocaleString() })}</div>}
             {plan && onCollars && <div role="note" style={note}>{tr("No terrain: the lines are draped on the ground between the collars (a surface through the collar elevations).")}</div>}{/* #2768 */}
-            {flatOffered && <label style={tick}><input type="checkbox" checked={layer.drapeMode === "flat"} onChange={(e) => updateMapLayer(layer.id, (l) => ({ ...l, drapeMode: e.target.checked ? "flat" : "terrain" }))} />{w.flat}</label>}
+            {flatOffered && <Switch label={w.flat} checked={layer.drapeMode === "flat"} onChange={(on) => updateMapLayer(layer.id, (l) => ({ ...l, drapeMode: on ? "flat" : "terrain" }))} />}
             <div style={note}>{tr("Draw faults, contacts and lineaments over the map or a survey in the 3D view (Top view works best). Each set is a map layer: draped on the terrain, exported as Shapefile, GeoPackage, KML or DXF, and shown in the Layout legend.")}</div>
-            {plan && !onCollars && <label style={tick} title={tr("The RL the lines of this layer are drawn at while there is no terrain to drape them on")}>{w.rl}<NumberInput allowEmpty value={elev !== "" ? elev : Number.isFinite(elevNow) ? Math.round(elevNow * 100) / 100 : null} onChange={(v) => setLayerElev(v == null ? "" : String(v))} aria-label={tr("Elevation of the interpretation lines (m RL)")} style={{ ...smallSel, width: 90 }} /></label>}{/* #2522 */}
+            {plan && !onCollars && <UnitBox label={w.rl} title={tr("The RL the lines of this layer are drawn at while there is no terrain to drape them on")} value={elev !== "" ? elev : Number.isFinite(elevNow) ? Math.round(elevNow * 100) / 100 : null} onChange={(v) => setLayerElev(v == null ? "" : String(v))} aria-label={tr("Elevation of the interpretation lines (m RL)")} />}{/* #2522 */}
           </div>
         </AdvancedFold>
         {editing && (
-          <div style={{ border: "1px solid var(--color-accent)", borderRadius: 8, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>{/* #2767 */}
+          <div className="tl-card" style={{ boxShadow: "0 0 0 1.5px var(--color-accent)" }}>{/* #2767 */}
             <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>{tr("Editing \"{name}\": in the 3D view, drag a vertex (orange) to move it, a midpoint (small yellow) to add one, Alt+click a vertex to remove it.", { name: editing.attributes.name })}</div>
             <button className="gs-btn gs-btn--block" style={gold} type="button" onClick={() => setEditIdx(null)}>{tr("Done")}</button>
           </div>
         )}
-        {msg && <div role="status" style={note}>{msg}</div>}
-        {drawn.length > 0 && (
-          <div>
-            <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Lines")} <b style={{ color: "var(--color-text)" }}>{drawn.length}</b></div>
-            <div style={list}>
-              {drawn.map((f, i) => (
-                <div key={i} style={{ ...row, padding: "6px 9px", borderTop: i ? "1px solid var(--color-divider)" : undefined }}>
-                  <span style={{ display: "inline-block", width: 10, height: 3, background: layer.categories.find((c) => c.value === f.attributes.type)?.color || "#888", flexShrink: 0 }} />
-                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${f.attributes.name} · ${typeLabel(f.attributes.type)} · ${f.attributes.confidence}${f.attributes.survey ? ` · ${f.attributes.survey}` : ""}${f.attributes.note ? `\n${f.attributes.note}` : ""}${f.attributes.ties ? `\n${tr("Tied to: {v}", { v: f.attributes.ties })}` : "" /* #2630 */}`}><bdi>{f.attributes.name}</bdi></span>
-                  <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }}><bdi dir="ltr">{f.attributes.length_m.toLocaleString()} m</bdi>{lineLevel(f) != null ? ` · ${tr("RL {rl} m", { rl: lineLevel(f).toLocaleString() })}` : ""}{/* #3972 */}</span>
-                  {view && !drawing.on && <Pencil size={13} role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Edit the vertices of \"{name}\"", { name: f.attributes.name })} onClick={() => setEditIdx((v) => (v === i ? null : i))} style={{ cursor: "pointer", color: editIdx === i ? "var(--color-accent)" : "var(--color-text-secondary)", flexShrink: 0 }} />}{/* #2767 */}
-                  <Trash2 size={13} role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove line \"{name}\"", { name: f.attributes.name })} onClick={() => remove(i)} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {removed && <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} type="button" onClick={restore}>{tr("Restore \"{name}\"", { name: removed.feature?.attributes?.name || "" })}</button>}{/* #2522 — outside the list: it stays when the last line went */}
+        {msg && <div role="status" className="tl-card" style={note}>{msg}</div>}
+        {drawn.length > 0 && <DrawnRows title={tr("Lines")} rows={drawn.map((f, i) => ({
+          mark: <span style={{ width: 14, height: 3, borderRadius: 2, background: layer.categories.find((c) => c.value === f.attributes.type)?.color || "#888", flexShrink: 0 }} />,
+          name: f.attributes.name, on: editIdx === i,
+          tip: `${f.attributes.name} · ${typeLabel(f.attributes.type)} · ${f.attributes.confidence}${f.attributes.survey ? ` · ${f.attributes.survey}` : ""}${f.attributes.note ? `\n${f.attributes.note}` : ""}${f.attributes.ties ? `\n${tr("Tied to: {v}", { v: f.attributes.ties })}` : "" /* #2630 */}`,
+          figure: <><bdi dir="ltr">{f.attributes.length_m.toLocaleString()} m</bdi>{lineLevel(f) != null ? <div>{tr("RL {rl} m", { rl: lineLevel(f).toLocaleString() })}</div> : null}{/* #3972; under the length: beside it the name was cut to two letters (#5853) */}</>,
+          acts: [view && !drawing.on && [Pencil, tr("Edit the vertices of \"{name}\"", { name: f.attributes.name }), () => setEditIdx((v) => (v === i ? null : i)), editIdx === i ? "var(--color-accent)" : undefined], // #2767
+            [Trash2, tr("Remove line \"{name}\"", { name: f.attributes.name }), () => remove(i), "var(--color-danger-icon)"]],
+        }))} />}
+        {removed && <Restore name={removed.feature?.attributes?.name} onClick={restore} />}{/* #2522 */}
       </div>
     </>
   );
 }
-const pair = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 9 };
 const gold = { justifyContent: "center", marginBottom: 0 };
-const tick = { display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)" };
-const list = { border: "1px solid var(--color-border)", borderRadius: 8, overflow: "hidden" };

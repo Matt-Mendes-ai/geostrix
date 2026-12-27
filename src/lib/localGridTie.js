@@ -3,6 +3,7 @@
 // fitSimilarity) or typed as an origin, a rotation and a scale. Files that carry their own CRS (the WA project's MGA94_51 holes, a .prj)
 // are brought INTO the local grid through it. Pure: no UI.
 //   world = [a -b; b a] * local + [tx, ty]   (a = s cos t, b = s sin t, t counter-clockwise from local x to world x)
+import { t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { fitSimilarity, parseControlPoints, applySimilarity, MIN_TIE_SCALE, tieInvertible } from "./localGrid.js";
 export { tieInvertible, singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — there, so the store reads them without the reprojection code
 import { reprojectXY, pointTransform, turnGridBearing } from "./reproject.js"; // the bearing helpers: TASKS.csv #4691
@@ -15,7 +16,7 @@ export function tieFromControlPoints(text, epsg) {
 }
 // origin: the same point on both grids (lx, ly local; wx, wy in the CRS); rotationDeg counter-clockwise from local x to world x; scale (1 = metres)
 export function tieFromOrigin({ lx, ly, wx, wy, rotationDeg = 0, scale = 1, epsg }) {
-  if (![lx, ly, wx, wy, rotationDeg, scale].every(Number.isFinite) || !(scale > MIN_TIE_SCALE)) throw new Error("origin, rotation and scale must be numbers (scale above 0)"); // MIN_TIE_SCALE: #4633
+  if (![lx, ly, wx, wy, rotationDeg, scale].every(Number.isFinite) || !(scale > MIN_TIE_SCALE)) throw new Error(tr("origin, rotation and scale must be numbers (scale above 0)")); // MIN_TIE_SCALE: #4633
   const t = (rotationDeg * Math.PI) / 180, a = scale * Math.cos(t), b = scale * Math.sin(t);
   return { epsg: Number(epsg), mode: "origin", origin: { lx, ly, wx, wy }, a, b, tx: wx - (a * lx - b * ly), ty: wy - (b * lx + a * ly), scale, rotationDeg, rmsM: null, n: 1, residuals: [] };
 }

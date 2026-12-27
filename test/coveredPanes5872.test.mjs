@@ -96,7 +96,7 @@ test("a typed note or name is asked about, and no longer once it is used or clea
   await v.type("Line note", ""); await v.click("Outcrop structures"); assert.deepEqual([asked.length, v.api.kind], [1, false]);
 });
 test("a unit typed for the next polygon is asked about; one a polygon already has is not", async () => {
-  const v = await mount(); await v.click("Unit polygons"); await v.type("Unit (for example Basalt, Rhyolite)", "Basalt");
+  const v = await mount(); await v.click("Unit polygons"); await v.type("such as Basalt", "Basalt");
   await v.click("Geology map"); assert.deepEqual([asked.length, v.api.kind], [1, "polygon"]);
   await v.draw(P); await v.press("Finish"); assert.equal(v.api.maps.length, 1);
   await v.click("Geology map"); assert.deepEqual([asked.length, v.api.kind], [1, false]);

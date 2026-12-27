@@ -325,7 +325,7 @@ export function SurfaceRibbon({ show, paneProps: ownProps, drawing, onShowPane, 
         <RibbonButton icon={PenTool} label="Interpret" tone="analyse" active={interpretOpen === true} title="Draw faults, contacts and lineaments by clicking in the 3D view; each set of lines is a map layer" onClick={onInterpret} />
       </RibbonGroup>
       <RibbonGroup label="Field data">
-        <RibbonButton icon={IdentifyIcon} label="Identify" tone="analyse" active={identifyOn} title="Click anything in the 3D view to see which layer it belongs to and its details. Esc stops." onClick={onToggleIdentify} />
+        <RibbonButton icon={IdentifyIcon} label="Identify" tone="analyse" active={identifyOn} title="Click anything for its layer and details. Esc stops." onClick={onToggleIdentify} />
         <RibbonButton icon={Palette} label="Rock chips" tone="view" disabled={!sampleCount} disabledReason="No surface samples yet: drop a rock-chip or soil file on the 3D view, or import it on the Geochem tab" /* #3381 — a dropped sample file is taken (#2268) */ title="Style the surface samples: colour, size, shape, labels; colour by element is in the sidebar" onClick={onStyleSamples} />
       </RibbonGroup>
       <RibbonGroup advanced label="Next step">

@@ -14,7 +14,7 @@ import { HIDDEN_TABS } from "../lib/features.js"; // TASKS.csv #3897
 // shortcuts that don't exist yet. Shares a "Help" modal with a small About tab, since "About GeoStrix"
 // used to send a menu action nothing on this side handled — a dead menu item, fixed here as a small
 // drive-by since this is the same Help menu/same file already being touched for #32.
-const SHORTCUT_GROUPS = [
+const SHORTCUT_GROUPS = [ // tr() where they are drawn (#5891)
   {
     title: "File",
     items: [
@@ -98,7 +98,7 @@ function PythonHelp({ pyStatus }) {
   return (
     <div style={{ padding: 20, fontSize: "var(--font-size-base)", color: "var(--color-text-caption)", lineHeight: 1.6, overflowY: "auto" }}>
       <p style={p}>{tr("A built-in Python engine runs the heaviest calculations, only on this computer. It starts when first needed (up to a minute on a slow machine).")}</p>
-      <p style={p}><b style={{ color: "var(--color-text)" }}>{tr("Status:")}</b> {PY_STATUS_TEXT[pyStatus] || PY_STATUS_TEXT.unavailable}</p>
+      <p style={p}><b style={{ color: "var(--color-text)" }}>{tr("Status:")}</b> {tr(PY_STATUS_TEXT[pyStatus] || PY_STATUS_TEXT.unavailable)}</p>
       <div style={{ fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)", margin: "14px 0 6px" }}>{tr("Features that use it")}</div>
       <ul style={{ margin: "0 0 10px", paddingLeft: 18 }}>
         <li>{tr("Implicit geological modelling (GemPy) — 3D Modelling tab")}</li>
@@ -137,11 +137,11 @@ export default function ShortcutsModal({ initialTab = "shortcuts", onClose, pySt
             <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.5 }}>{tr("The keyboard shortcuts that exist today. Undo / Redo step through content changes (imports, deletes, moves, edits); in a text field, Ctrl/Cmd+Z undoes typing.")}</div>
             {SHORTCUT_GROUPS.map((g) => (
               <div key={g.title}>
-                <div style={{ fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)", marginBottom: 6 }}>{g.title}</div>
+                <div style={{ fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr(g.title)}</div>
                 {g.items.map(([keys, desc]) => (
                   <div key={keys} style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 0" }}>
-                    <span style={kbd}>{keys}</span>
-                    <span style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{desc}</span>
+                    <span style={kbd}>{tr(keys)}</span>
+                    <span style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(desc)}</span>
                   </div>
                 ))}
               </div>
@@ -166,7 +166,7 @@ export default function ShortcutsModal({ initialTab = "shortcuts", onClose, pySt
                     straight from package.json (a plain Vite JSON import, works identically in the desktop
                     build and the browser-fallback dev path — no IPC needed for a value this static). */}
                 <div style={{ color: "var(--color-text-muted)" }}>{tr("Version {APP_VERSION}", { APP_VERSION })}</div>
-                <div style={{ color: "var(--color-text-muted)" }}>{APP_TAGLINE}</div>
+                <div style={{ color: "var(--color-text-muted)" }}>{tr(APP_TAGLINE)}</div>
                 {/* TASKS.csv #647 — the author, linked to his LinkedIn (opens in the real browser, like the links below) */}
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2, color: "var(--color-text-muted)" }}>{tr("by")}<a href={AUTHOR_URL} target="_blank" rel="noreferrer" title={tr("Matt Mendes on LinkedIn")} style={{ ...link, display: "inline-flex", alignItems: "center", gap: 5 }}>{tr("Matt Mendes")}{" "}<LinkedInMark />
                   </a>

@@ -43,7 +43,7 @@ export default function HoleFilterBar({ collars, filter, setFilter, visibleHoles
       {holeSets && Object.keys(holeSets).length > 0 && ( /* TASKS.csv #3554 — holes with / without data: the typed 'has:assays' / 'no:assays' as picks */
         <select value="" aria-label={tr("Filter holes by what they have")} onChange={(e) => { if (e.target.value) setFilter(e.target.value); }} style={selStyle}>
           <option value="">{tr("By what holes have…")}</option>
-          {Object.keys(holeSets).flatMap((k) => { const what = k === "assays" ? k : LAYER_META[k.replace(/ /g, "_")]?.label || k; /* #3690 — the layer's own name (Specific gravity), not its key (sg) */ return [<option key={`has:${k}`} value={`has:${k.replace(/\s+/g, "_")}`}>{tr("Holes with {what}", { what })}</option>, <option key={`no:${k}`} value={`no:${k.replace(/\s+/g, "_")}`}>{tr("Holes with no {what}", { what })}</option>]; })}
+          {Object.keys(holeSets).flatMap((k) => { const what = tr(k === "assays" ? k : LAYER_META[k.replace(/ /g, "_")]?.label || k); /* #3690 — the layer's own name (Specific gravity), not its key (sg) */ return [<option key={`has:${k}`} value={`has:${k.replace(/\s+/g, "_")}`}>{tr("Holes with {what}", { what })}</option>, <option key={`no:${k}`} value={`no:${k.replace(/\s+/g, "_")}`}>{tr("Holes with no {what}", { what })}</option>]; })}
         </select>
       )}
       {choices.length > 0 && setColourBy && ( /* TASKS.csv #1504 — colour the collars and traces by a collar field; the legend lists the values */
