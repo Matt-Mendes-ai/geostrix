@@ -60,7 +60,7 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `Keep the quotes where a name has them.` | أبقِ علامتي الاقتباس حيث يحملهما الاسم. | SQL workspace, over the tables |
 | `The data as it was when this window opened.` | البيانات كما كانت عند فتح هذه النافذة. | SQL workspace, over the tables |
 | `Change…` | تغيير… | Connect to database, beside the connection |
-| `Stays open for the rest of this session.` | يبقى مفتوحًا حتى نهاية هذه الجلسة. | Connect to database, the connection's tooltip |
+| `Stays open for the rest of this session.` | يبقى مفتوحًا حتى نهاية هذه الجلسة. | Connect to database, beside the connection |
 | `Click a table to import all of it. Over {n} rows, it asks first.` | انقر جدولًا لاستيراده كاملًا. فوق {n} صف يسأل أولًا. | Connect to database, over the tables |
 | `The first 20 are shown.` | تظهر أول 20. | Connect to database, under a query's rows |
 | `Fine-tune… (sweep step, block model)` | الضبط الدقيق… (خطوة المسح، نموذج الكتل) | Surface query, the fold |
