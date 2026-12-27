@@ -25,6 +25,9 @@ export function UnitBox({ label, title, ...box }) {
   return <label className="tl-field" title={title}><span>{name}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty aria-label={label} {...box} />{unit && <i>{unit}</i>}</div></label>;
 }
 
+// a list in a box, with a grey word at its end that says more of what is chosen ("2 m composites", a volume)
+export const NotedBox = ({ note, children }) => <div className={`tl-box${note ? " tl-box--note" : ""}`} style={note ? { "--note": String(note).length } : undefined}>{children}{note && <i dir="auto">{note}</i>}</div>;
+
 // one of a few, each with its picture: options [[value, name, tooltip, picture, disabled]]
 export function PictureChoice({ label, options, value, onChange }) {
   return (

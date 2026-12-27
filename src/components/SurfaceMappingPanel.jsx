@@ -917,7 +917,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           </div>
         )}
         <AdvancedFold data-fine-tune="geomap" style={{ marginBottom: 0 }} summary={tr("File CRS")} note={fileCrs}>{/* #5285 / #5779 — closed, the line says the CRS in use */}
-      <SourceCrsField
+      <SourceCrsField line /* #5779: the whole sentence, on as many lines as it takes */
         value={mapSourceEpsg} onChange={(c) => setMapSourceEpsg(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project) /* #2684 */}
         defaultText={project?.crsSet === false ? tr("From the file (.prj / GeoPackage), else the project CRS (not chosen yet)") /* #2262 */ : tr("From the file (.prj / GeoPackage), else the project CRS ({v})", { v: crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) })}
         title={tr("Leave it on the file's own CRS. Change it when a shapefile has no .prj or a wrong one.")}

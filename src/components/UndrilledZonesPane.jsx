@@ -29,7 +29,7 @@ import { runUndrilledZonesAsync } from "../lib/undrilledZonesClient.js"; // TASK
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import AdvancedFold from "./AdvancedFold.jsx";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
-import { StepBox, UnitBox, PanelFigures, Squares } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A, one column
+import { StepBox, UnitBox, PanelFigures, Squares, NotedBox } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A, one column
 import PlaceRows, { PlanButton, DetailsIcon, FindIcon } from "./TargetRows.jsx";
 import { zoneRows } from "../lib/targetingRows.js";
 import { undrilledNumbers, volumeWithheld /* #5540 */, inheritWithheld /* TASKS.csv #5720 */ } from "../lib/paneSteps.js";
@@ -190,15 +190,15 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
           </>}
           steps={[
             { key: "unit", label: tr("Unit"), body: (<>
-              <label className="tl-field"><span>{tr("Unit")}</span><div className="tl-box"><select value={unitId} onChange={(e) => { setUnitId(e.target.value); setResult(null); }} aria-label={tr("Modelled unit")} title={unit && !volumeWithheld(unit) ? tr("{name} — {v}", { name: unit.name, v: mm3(choices.closed.find((x) => x.id === unitId)?.volumeM3) }) : undefined}>
+              <label className="tl-field"><span>{tr("Unit")}</span><NotedBox note={unit && !crossing.has(unit.id) && !volumeWithheld(unit) ? mm3(choices.closed.find((x) => x.id === unitId)?.volumeM3) : null}><select value={unitId} onChange={(e) => { setUnitId(e.target.value); setResult(null); }} aria-label={tr("Modelled unit")} title={unit && !volumeWithheld(unit) ? tr("{name} — {v}", { name: unit.name, v: mm3(choices.closed.find((x) => x.id === unitId)?.volumeM3) }) : undefined}>
                 <option value="">{tr("Modelled unit…")}</option>
-                {choices.closed.map((s) => <option key={s.id} value={s.id}>{crossing.has(s.id) ? `${s.name} — ${crossText()}` : volumeWithheld(s) ? s.name : tr("{name} — {v}", { name: s.name, v: mm3(s.volumeM3) })}</option>)}
+                {choices.closed.map((s) => <option key={s.id} value={s.id}>{crossing.has(s.id) ? `${s.name} — ${crossText()}` : s.id === unitId /* its volume stands beside it */ ? s.name : volumeWithheld(s) ? s.name : tr("{name} — {v}", { name: s.name, v: mm3(s.volumeM3) })}</option>)}
                 {choices.open.length > 0 && (
                   <optgroup label={tr("Open meshes (no inside to search)")}>
                     {choices.open.map((s) => <option key={s.id} value={s.id} disabled>{tr("{name} (open: {n} edges)", { name: s.name, n: s.openEdges.toLocaleString() })}</option>)}
                   </optgroup>
                 )}
-              </select></div></label>
+              </select></NotedBox></label>
               {choices.open.length > 0 && !unit && <div style={note} title={tr(OPEN_ROUTE, { n: choices.open.length })}>{tr("An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).")}</div>}{/* #3348 (13) — not while a closed shell is chosen; #1564: the routes to a closed one are the tooltip (and the Help page) */}
               {supportText && <div style={{ ...note, ...amber }}>{supportText}</div>}{/* #1725 */}
               {unit && !support && unit.type === "geophysical_shell" && <div style={note}>{tr("\"{name}\" was cut from a block model with no drillhole support per cell (imported or geophysical), so nothing here says how well drilled it is.", { name: unit.name })}</div>}{/* #2096 */}

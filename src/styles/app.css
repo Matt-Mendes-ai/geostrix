@@ -598,6 +598,13 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-card .sp-row:not(:hover) { box-shadow: none; }
 .ge-pane-header:has(~ [data-tool-page]) { display: none !important; } /* #5779: a page opened from a tool has its own name and close */
 .tl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.2em), 1fr)); gap: 8px; }
+/* TASKS.csv #5779: with a list in it, a pair stands side by side only while the chosen words fit; else each takes the whole width ("The surfa…", "Au: 2 m…") */
+.tl-pair:has(select) { display: flex; flex-wrap: wrap; align-items: end; }
+.tl-pair:has(select) > * { flex: 1 1 max(6.2em, calc(50% - 4px)); min-width: auto; max-width: 100%; }
+.tl-box select { field-sizing: content; max-width: calc(100% + 8px); margin-inline: -4px; } /* its words start where a number's do */
+.tl-box--note { position: relative; } /* a list with a grey word at its end, before the arrow; --note: how many letters */
+.tl-box--note > select { padding-inline-end: calc(var(--note) * 0.6 * var(--font-size-sm)); }
+.tl-box--note > i { position: absolute; inset-inline-end: 28px; pointer-events: none; }
 .tl-caution { padding: 7px 10px; border: 1px solid var(--color-warn-border); border-radius: 10px; background: var(--color-warn-bg); font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-warn-text); }
 .tl-back { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; margin: -6px 0 -2px; padding: 2px 4px 2px 0; border: none; background: none; font: inherit; font-size: var(--font-size-base); font-weight: 600; color: var(--color-tile-icon); cursor: pointer; }
 .tl-back > svg { transform: rotate(180deg); }
@@ -681,7 +688,7 @@ button.sp-group { cursor: pointer; }
 .sp-two > span, .sp-two > small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: match-parent; }
 .sp-two > small { font-size: var(--font-size-xs); font-weight: 400; color: var(--color-text-muted); }
 .sp-row--open .sp-two > small { white-space: normal; }
-[data-evidence-card] .sp-two > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } /* TASKS.csv #5779: in a narrow sidebar two rows both read "Samples…" */
+[data-evidence-card] .sp-two > span, [data-map-card] .sp-two > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } /* TASKS.csv #5779: in a narrow sidebar two rows both read "Samples…" */
 .sp-two bdi { display: inline-block; }
 .sp-card .tl-field { flex-wrap: nowrap; }
 .sp-stack { display: flex; flex-direction: column; gap: 9px; padding-top: 2px; }

@@ -26,7 +26,7 @@ import { drilledCollars } from "../lib/collarStatus.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Target } from "./icons.js";
 import StepPane from "./StepPane.jsx";
-import { StepBox, UnitBox, Squares } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A
+import { StepBox, UnitBox, Squares, NotedBox } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A
 import { DetailsIcon, WandIcon } from "./TargetRows.jsx";
 import { RightMark } from "./foldMarks.jsx";
 import { Caution, HoleChances } from "./PlannedHoleGradeRows.jsx";
@@ -148,10 +148,10 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
   const madeOf = source && [tr("{m} m composites of {element}; the variogram is fitted when you press Predict.", { m: fmt(step), element: source.element }),
     source.capValue ? tr("Capped at {v} {unit}, as in Grade estimation.", { v: source.capValue, unit: shown }) : "",
     source.searchTrend ? tr("In the trend \"{name}\".", { name: source.searchTrend.name }) : ""].filter(Boolean).join(" ");
-  const modelField = <label className="tl-field" title={madeOf || undefined}><span>{tr("Grade model")}</span><div className="tl-box"><select value={source?.id || ""} onChange={(e) => { setPick(e.target.value); setCutoff(null); }} disabled={busy}>
-    {estimates.map((e) => <option key={e.id} value={e.id}>{tr("{element}: the settings of \"{name}\"", { element: e.element, name: e.name })}</option>)}
-    {options.filter((o) => o.id.startsWith("fit:")).map((o) => <option key={o.id} value={o.id}>{tr("{element}: 2 m composites, fitted now", { element: o.element })}</option>)}
-  </select></div></label>;
+  const modelField = (half) => <label className="tl-field" title={madeOf || undefined}><span>{tr("Grade model")}</span><NotedBox note={!half && source?.id.startsWith("fit:") ? tr("2 m composites") : null}><select value={source?.id || ""} onChange={(e) => { setPick(e.target.value); setCutoff(null); }} disabled={busy}>
+    {estimates.length > 0 && <optgroup label={tr("Grade estimation")}>{estimates.map((e) => <option key={e.id} value={e.id}>{`${e.element}: ${e.name}`}</option>)}</optgroup>}
+    <optgroup label={tr("2 m composites")}>{options.filter((o) => o.id.startsWith("fit:")).map((o) => <option key={o.id} value={o.id}>{o.element}</option>)}</optgroup>
+  </select></NotedBox></label>;
   const offerRows = offers.map((o) => (
     <div key={o.holeId} data-as-drilled-offer="" style={{ ...small, display: "flex", gap: 6, alignItems: "center", color: "var(--color-text)" }}>
       <span style={{ flex: 1 }}>{tr("{plan} looks like {hole}, {d} m away.", { plan: o.holeName, hole: o.collarId, d: Math.round(o.distance) })}</span>
@@ -177,7 +177,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
         <div hidden={page !== "holes"}>
           <StepPane id="probable" label={tr("Probable grade")} column top={error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{error}</div>}
             fold={last ? <><b><bdi>{last.element} ≥ {fmt(last.rules.cutoff)} {last.unit ? gradeUnitLabel(last.element, last.unit) : ""}</bdi></b> <span><bdi>{fmt(last.rules.minLength)} m</bdi> · {tr("Dilution")} <bdi>{fmt(last.rules.maxInternalDilution)} m</bdi></span></> : <b>{source?.element}</b>}
-            steps={[{ key: "model", label: tr("Grade model"), body: <>{modelField}{ruleFields}</> }]}
+            steps={[{ key: "model", label: tr("Grade model"), body: <>{modelField()}{ruleFields}</> }]}
             fineTune={busy && (
               <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
                 <span style={{ flex: 1 }} role="status">{tr("Predicting… {p} %", { p: Math.round(progress * 100) })}</span>
@@ -207,7 +207,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
             </>) }} />
           {!newest && offers.length > 0 && <div className="tl-card" style={{ marginTop: 10 }}>{offerRows}</div>}
         </div>
-        {source && <DrillProgramSection hidden={page !== "program"} modelField={modelField} ruleFields={ruleFields} source={source} unit={unit} step={step} prepare={prepare} rulesOf={rulesOf} onCutoff={(c) => { if (cutoff == null) setCutoff(c); }}
+        {source && <DrillProgramSection hidden={page !== "program"} modelField={modelField(true)} ruleFields={ruleFields} source={source} unit={unit} step={step} prepare={prepare} rulesOf={rulesOf} onCutoff={(c) => { if (cutoff == null) setCutoff(c); }}
           collars={collars} survey={survey} plannedHoles={plannedHoles} surfaces={surfaces} busyElsewhere={busy} sources={options} unitFor={(o) => o.unit || elementUnits[o.element] || ""} stepFor={(o) => o.compositeLengthM || 2} method={desurveyMethod} />}{/* TASKS.csv #3962 (P2) */}
       </div>
     </div>

@@ -670,7 +670,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
               <option value="mean">{tr("the mean in each map cell")}</option>
             </select>)}{/* #3421 */}
           {a.cloud && (() => { const ci = a.cloud, rl = { a: Math.round(ci.zMin).toLocaleString(), b: Math.round(ci.zMax).toLocaleString() }; return <div style={levelSet(level) ? note : warnNote}>{levelSet(level) ? tr("A 3D survey (readings at RL {a} to {b} m): read inside the Level, {n} of its {total} readings.", { ...rl, n: surveyPoints(geophysPts, l.ref, level).length.toLocaleString(), total: ci.n.toLocaleString() }) : tr("A 3D survey (readings at RL {a} to {b} m): each cell mixes the nearest readings at every depth. Set a Level to read one depth band.", rl)}</div>; })()}{/* #3333 */}
-          {l.kind === "distance" && (() => { const ml = mapLayers.find((x) => String(x.id) === String(l.ref)); const vals = l.field ? [...new Set((ml?.features || []).map((f) => String(f.attributes?.[l.field] ?? "")))].slice(0, 60) : []; return <div style={l.field ? pair : undefined}>
+          {l.kind === "distance" && (() => { const ml = mapLayers.find((x) => String(x.id) === String(l.ref)); const vals = l.field ? [...new Set((ml?.features || []).map((f) => String(f.attributes?.[l.field] ?? "")))].slice(0, 60) : []; return <div className={l.field ? "tl-pair" : undefined}>
             {pick(tr("Only features where"), <select value={l.field} onChange={(e) => updateLayer(l.id, { field: e.target.value, value: "" }, false)} aria-label={tr("Only features where")}><option value="">{tr("every feature")}</option>{(ml?.fields || []).map((f) => <option key={f} value={f}>{f}</option>)}</select>)}
             {l.field && pick(tr("equals"), <select value={l.value} onChange={(e) => updateLayer(l.id, { value: e.target.value }, true)} aria-label={tr("equals")}><option value="">{tr("— value —")}</option>{vals.map((v) => <option key={v} value={v}>{v || "(blank)"}</option>)}</select>)}</div>; })()}
           {(l.kind === "element" || l.kind === "index") && media.length > 1 && pick(tr("Samples"), <select value={l.field === "medium" ? l.value : "\u0000all"} onChange={(e) => { const m = e.target.value === "\u0000all" ? null : e.target.value; updateLayer(l.id, m == null ? { field: "", value: "", reach: reachOf(l) } : { field: "medium", value: m, reach: reachOf(l, m) }, true); }} aria-label={tr("Samples of one medium")}>{media.map((m) => <option key={m} value={m}>{m || tr("(no medium)")}</option>)}<option value={"\u0000all"}>{tr("all media together")}</option></select>)}
@@ -685,7 +685,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
           <PictureChoice label={tr("Favourable")} value={down ? "decreasing" : "increasing"} onChange={(shape) => { const hole = l.kind === "grade" || l.kind === "pxrf"; updateLayer(l.id, { shape, ...(hole ? { lowest: shape === "decreasing" } : {}) }, hole); /* #2578 — a drillhole card maps each bin's lowest when favourable when low */ }}
             options={[["increasing", tr("High"), tr("favourable when high"), <Ramp key="h" />], ["decreasing", tr("Low"), tr("favourable when low"), <Ramp key="l" down />]]} />
           <div style={pair}>{endBox(l, "low", down)}{endBox(l, "high", !down)}</div>
-          {(reach || holes) && <div style={reach && holes ? pair : undefined}>
+          {(reach || holes) && <div className={reach && holes ? "tl-pair" : undefined}>
             {reach && <StepBox label={acrossLabel(tr("Reach (m)"))} title={(l.kind === "grade" || l.kind === "pxrf" || l.kind === "numeric") && siteSpacing > 0 ? (holeSpacing > 0 && holeSpacing < 0.9 * siteSpacing ? acrossFilled(tr("Starts at twice the smaller typical spacing: {s} m between the drill sites, {h} m between the holes where they are (the nearest other hole, in 3D)."), { s: Math.round(siteSpacing), h: Math.round(holeSpacing) }) /* #3820 */ : acrossLabel(tr("Starts at twice the typical drill-site spacing ({s} m).", { s: Math.round(siteSpacing) }))) : undefined /* #2644 */} min={10} value={l.reach} onChange={(v) => updateLayer(l.id, { reach: Math.max(10, v ?? reachOf(l, l.field === "medium" ? l.value : null)) }, true)} />}
             {holes && pick(tr("Holes"), holes)}</div>}
           {a.rd?.holes === 0 && <div style={warnNote}>{tr("No hole of this set has a value of {el}.", { el: l.ref })}</div>}
@@ -713,7 +713,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
         <StepPane id="evidence" label={tr("Evidence overlay")} column fold={<><b>{tr("{n} evidence", { n: layers.length })}</b> <span><bdi>{areaName}</bdi>{grid && <> · <bdi>{across(Math.round(grid.dx))}</bdi></>}</span></>}
           steps={[
             { key: "area", label: tr("Area"), body: (<>
-        <div style={pair} title={gridText || undefined}>
+        <div className="tl-pair" title={gridText || undefined}>
           {pick(tr("Area"), <select value={gridArea} onChange={(e) => { setGridArea(e.target.value); setResult(null); }} aria-label={tr("Grid area")}>
             <option value="all">{cap(terrain ? tr("the terrain / every source") : tr("every source"))}</option>
             {extents.samples && <option value="samples">{cap(tr("the surface samples"))}</option>}
@@ -764,7 +764,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
         {grid && !sources.length && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("No evidence yet: add a raster, map layer, surface samples, geophysics survey, block model, assays or structures.")}</div>}
             </>) },
             { key: "occurrences", label: tr("Occurrences"), named: true /* Find goes to it (#5217) */, body: (<>
-          <div style={training.source === "collars" || training.source === "samples" ? pair : undefined}>
+          <div className={training.source === "collars" || training.source === "samples" ? "tl-pair" : undefined}>
           {pick(tr("Known occurrences"), <select value={trainKey} onChange={(e) => setTrain(e.target.value)} aria-label={tr("Known occurrences")}>{/* symbol: #1836 — a surface element for samples, a lab element for holes */}
             <option value="none">{cap(tr("none"))}</option>
             {collars.length > 0 && labElements.length > 0 && <optgroup label={tr("drillholes with a grade")}>{trainEls("collars", labElements).map((e) => <option key={e.symbol} value={`collars:${e.symbol}`}>{tr("Holes, {el}", { el: e.symbol })}</option>)}</optgroup>}{/* #1723: lab grades */}
@@ -851,7 +851,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
           <label style={row} title={tr("Blank = every depth. Metres vertically below each hole's collar, for collars at different elevations: the same depth band of every hole.")}>{/* TASKS.csv #3438 */}{tr("Depth below collar (m)")}<NumberInput allowEmpty step="10" min="0" value={levelText[2]} placeholder={tr("from")} onChange={(v) => setLevelAt(2, v)} style={{ ...sel, width: 64 }} aria-label={tr("Depth from (m below the collar)")} />–<NumberInput allowEmpty step="10" min="0" value={levelText[3]} placeholder={tr("to")} onChange={(v) => setLevelAt(3, v)} style={{ ...sel, width: 64 }} aria-label={tr("Depth to (m below the collar)")} /></label>
           {(levelPending || levelBusy) && <div role="status" style={{ ...note, marginTop: 2 }}>{levelBusy ? tr("Reading the hole-based cards at the new Level…") : tr("The Level is applied when you press Enter or leave the field.")}</div>}{/* #2575 */}{/* #2326 */}
         {layers.length > 0 && (<>
-          <div style={operator === "gamma" ? pair : undefined}>
+          <div className={operator === "gamma" ? "tl-pair" : undefined}>
             {pick(tr("Combine"), <select value={operator} onChange={(e) => setOperator(e.target.value)}>{FUZZY_OPERATORS.map((o) => <option key={o} value={o}>{tr(OPERATOR_NAMES[o])}</option>)}</select>)}
             {operator === "gamma" && <StepBox label={tr("gamma")} min={0} max={1} value={gamma} onChange={(v) => setGamma(Math.max(0, Math.min(1, v ?? 0)))} />}
           </div>
