@@ -71,5 +71,6 @@ test("#5285 Import dialog: the QC columns (Assay import) are under Fine-tune and
 
 test("#5285 Surface Geology dialog: the Geology map's Source CRS is an Advanced slot that says when it was set", () => {
   const s = readSrc("src/components/SurfaceMappingPanel.jsx");
-  assert.ok(s.includes('<AdvancedFold changes={changedOf([[tr("Source CRS"), String(mapSourceEpsg || ""), ""]])} data-fine-tune="geomap">') && !s.includes('<MoreFold summary={tr("Fine-tune…")}'));
+  // since #5779 the closed line says the CRS itself: "File CRS: from the file", or the one that was set
+  assert.ok(s.includes('<MoreFold data-fine-tune="geomap" style={{ marginBottom: 0 }} summary={tr("File CRS: {v}", { v: fileCrs })}>') && s.includes('!mapSourceEpsg ? tr("from the file")'));
 });

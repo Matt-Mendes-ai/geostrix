@@ -99,38 +99,35 @@ test("Stope outlines: the model and cut-off, then the levels and widths, Outline
     "<StopesInProject", "<FlatPanels", "<MiningWidthIntercepts", "econTyped", "<TopCutNote"], "Stope outlines");
 });
 
-// The Geological Mapping tab's four panes (Rock chips, SurfaceAnomalyControls, is one Colour-by control and stays as it is).
-test("Geology map and Outcrop structures: File, Layers (the cards as the last step) / File, Columns, Sets; the import buttons are the actions, the file's CRS in Fine-tune, a chosen file opens its column check", () => {
+// The Geological Mapping tab's four panes, one screen each since #5779 (Rock chips, SurfaceAnomalyControls, is one Colour-by control and stays as it is).
+test("Geology map and Outcrop structures: the layers and the sets as cards, one gold button that adds, the file's CRS on a closed line, a chosen file's column check in the sets' place", () => {
   const s = read("src/components/SurfaceMappingPanel.jsx");
-  assert.match(s, /<StepPane id="geomap" label=\{tr\("Geology map"\)\} start=\{mapLayers\.length \? "result" : 0\}/);
-  assert.match(s, /<StepPane id="structs" label=\{tr\("Outcrop structures"\)\} start=\{surfaceStructures\.length \? "result" : 0\}/);
-  for (const k of ['key: "file"', 'key: "columns"', 'label: tr("Layers")', 'label: tr("Sets")']) assert.ok(s.includes(k), k);
-  assert.match(s, /label: busy \? tr\("Importing…"\) : tr\("Import map layer…"\), onClick: \(\) => mapInput\.current\.click\(\), disabled: busy/);
-  assert.match(s, /action=\{\{ label: tr\("Import"\), onClick: commitStructs, disabled: !pendingStruct, step: 1 \}\}/);
-  assert.match(s, /<AdvancedFold changes=\{changedOf\(\[\[tr\("Source CRS"\), String\(mapSourceEpsg \|\| ""\), ""\]\]\)\} data-fine-tune="geomap">/);
-  assert.match(s, /requestStep\("structs", "columns"\)/);
-  assert.match(s, /requestStep\("structs", "file"\)/, "Cancel goes back to the file step");
+  assert.ok(!s.includes("<StepPane") && s.includes('data-step-pane="geomap"') && s.includes('data-step-pane="structs"'));
+  assert.ok(s.includes("{mapLayers.map(mapCard)}") && s.includes("{surfaceStructures.map(structCard)}"));
+  assert.match(s, /disabled=\{busy\}[^\n]*busy \? tr\("Importing…"\) : tr\("Add map layer…"\)/);
+  assert.match(s, /collars\.length \? setAdding\([^\n]*: chooseMap\(\)/, "nothing to choose from without holes: straight to the file");
+  assert.match(s, /onClick=\{commitStructs\}>\{tr\("Import"\)\}/);
+  assert.match(s, /<MoreFold data-fine-tune="geomap"/);
+  assert.match(s, /\{pendingNow \? \(<>[^]*?\) : \(<>\s*\{surfaceStructures\.map/, "the check, or the sets: never two gold buttons");
   reachable(s, ["importMaps(", "readStructCsv(", "applyQmlToLayer(", "makeSubcrop(", "outlineSubcrop", "setSubDepth(", "<SourceCrsField", "<AzimuthRefPicker", "<CoveringLayers", "exportStructSet(", "changeStyleField(", "setOpenLegend(", "setTyping(", "setPendingStruct(",
     "updateSurfaceStructureSet(", "removeSurfaceStructureSet(", "removeMapLayer(", "setTypeSymbol("], "Surface mapping");
 });
 
-test("Unit polygons: the layer, the unit and a note as the question, Draw a polygon (then Finish) as the action, the polygons as the last step; the notes and the terrain options in Fine-tune", () => {
+test("Unit polygons: the layer and the unit, Draw a polygon (then Finish) as the gold button, the polygons always in view; the note and the terrain options in Fine-tune", () => {
   const s = read("src/components/UnitPolygonPane.jsx");
-  assert.match(s, /<StepPane id="unitpoly" label=\{tr\("Unit polygons"\)\}/);
-  assert.ok(s.includes('key: "unit"'));
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="unitpoly">/);
-  assert.match(s, /label: tr\("Finish"\), onClick: \(\) => finish\(\)/);
-  assert.match(s, /label: tr\("Draw a polygon"\), onClick: onStart/);
+  assert.ok(!s.includes("<StepPane") && s.includes('data-step-pane="unitpoly"'));
+  assert.match(s, /<AdvancedFold data-fine-tune="unitpoly"/);
+  assert.match(s, /onClick=\{\(\) => finish\(\)[^\n]*\{tr\("Finish"\)\}/);
+  assert.match(s, /onClick=\{onStart\}>\{tr\("Draw a polygon"\)\}/);
   reachable(s, ["setLayerPick(", "setNewName(", "setUnit(", "setNoteText(", "onUndo", "onCancel", "removeUnitPolygon", "remove(i)", "drawnCopyOf", "<datalist", "planElevationText"], "Unit polygons");
 });
 
-test("Interpretation lines: the survey, layer, type and confidence as the question, Draw a line (then Finish) as the action, the lines as the last step; names, snapping and the drawing plane in Fine-tune", () => {
+test("Interpretation lines: the survey, layer, type and confidence, Draw a line (then Finish) as the gold button, the lines always in view; names, snapping and the drawing plane in Fine-tune", () => {
   const s = read("src/components/InterpretPane.jsx");
-  assert.match(s, /<StepPane id="interpret" label=\{tr\("Interpretation lines"\)\}/);
-  assert.ok(s.includes('key: "line"'));
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="interpret">/);
-  assert.match(s, /label: tr\("Finish"\), onClick: finish, disabled: n < 2/);
-  assert.match(s, /label: tr\("Draw a line"\), onClick: onStart, disabled: drawOn === "slice" && level == null/);
+  assert.ok(!s.includes("<StepPane") && s.includes('data-step-pane="interpret"'));
+  assert.match(s, /<AdvancedFold data-fine-tune="interpret"/);
+  assert.match(s, /onClick=\{finish\} disabled=\{n < 2\}>\{tr\("Finish"\)\}/);
+  assert.match(s, /onClick=\{onStart\} disabled=\{drawOn === "slice" && level == null\}>\{tr\("Draw a line"\)\}/);
   reachable(s, ["setSurvey(", "setLayerPick(", "setNewName(", "setType(", "setConfidence(", "setAngle(", "setDirection(", "setName(", "setNoteText(", "onSnap(", "setDrawOn(", "setLevelRl(", "onUndo", "onCancel", "setEditIdx(", "restore", "remove(i)", "setLayerElev("], "Interpretation lines");
 });
 

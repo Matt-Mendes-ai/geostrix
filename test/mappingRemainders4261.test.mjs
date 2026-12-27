@@ -66,9 +66,9 @@ test("#4261 (#4245, #4256) wiring: a sample table with no hole is offered as sur
   assert.match(rd("../src/modules/GeochemModule.jsx"), /useModuleAction\(\["import-surface-file"\], \(_a, p\) => \{ if \(p\?\.file\) handleSurfaceFile\(p\.file\); \}\)/);
   const s = rd("../src/components/SurfaceMappingPanel.jsx");
   assert.match(s, /\{!mapLayers\.length && <div[^>]*>\{tr\("No map file\? Try Maps > Geology\./);
-  assert.match(s, /collars\.length > 0 && !\(layers\.litho \|\| \[\]\)\.length && <div[^>]*>\{tr\("Subcrop needs a lithology log/);
+  assert.match(s, /\{!canSubcrop && <div[^>]*>\{tr\("Subcrop needs a lithology log/); // #5779: among the choices of Add map layer…
   const st = rd("../src/components/StereonetModal.jsx");
   assert.match(st, /const keyList = useMemo\(\(\) => \{ const on = new Set\(typed\.map\(typeKeyOf\)\)/);
-  assert.match(st, /\(keyList\.length > 1 \|\| both\)/);
+  assert.match(st, /\(keyList\.length > 1 \|\| both \|\| \(showMean && stats\)\)/);
   assert.match(rd("../src/components/ViewportFigureOverlay.jsx"), /textOverflow: "ellipsis", minWidth: 0/);
 });
