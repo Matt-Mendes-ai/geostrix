@@ -39,6 +39,7 @@ import { useMemo, useRef, useState } from "react";
 import { ShellCutPreview, makeDraft } from "../useShellCutPreview.js";
 import { parseDecimal } from "../../../lib/parseDecimal.js"; // TASKS.csv #5290 — the cut-off's live preview
 import { fig } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
+import { defaultCellFor } from "../../../lib/viewer/shellReach.js"; // TASKS.csv #5852
 
 const warnBox = { ...amberBox, lineHeight: 1.45 }, row = { display: "flex", gap: 6, flexWrap: "wrap" };
 
@@ -81,6 +82,7 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
           const setShape = (k) => { const s = shapeSettings(k); setShellMode(s.shellMode); if (s.planeSearch != null) setShellPlaneSearch(s.planeSearch); };
           const lastShell = [...implicitSurfaces].reverse().find((s) => s.params?.tool === "numeric grade shell");
           const lastMesh = lastShell ? implicitMeshesRef.current?.[lastShell.id] : null;
+          const cellUntouched = numericCellSize === NUMERIC_CELL_DEFAULT, cellRuns = cellUntouched ? defaultCellFor(numericCellSize, shellSampleSpacing?.medianM) : numericCellSize; // #5852: what the untouched box runs at; the folded line has the last run's own
           const res = lastShell ? shellResult(lastShell, (() => { try { return lastMesh?.geometry ? computeMeshVolume(lastMesh.geometry) : null; } catch { return null; } })()) : null;
           const pct = (x) => num(`${Math.round(100 * x)} %`);
           const atSurface = !!terrain || (collars || []).length >= 3, byP90 = shellCutoffAuto && shellCutoffAuto.symbol === sym && numericCutoff === shellCutoffAuto.value;
@@ -101,7 +103,7 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
           };
           return (
             <StepPane id="shell" label={tr("Grade shell")} column
-              fold={<><b>{num(`${numSrc ? numSrc.label : sym} ≥ ${numericCutoff} ${cutUnit}`)}</b> <span>{gt || (!flatOn && shape === "trend") ? tr("Trend") : flatOn ? tr("Flat search") : shapes.find(([k]) => k === shape)?.[1]} · {num(`${numericCellSize} m`)}</span></>}
+              fold={<><b>{num(`${numSrc ? numSrc.label : sym} ≥ ${numericCutoff} ${cutUnit}`)}</b> <span>{gt || (!flatOn && shape === "trend") ? tr("Trend") : flatOn ? tr("Flat search") : shapes.find(([k]) => k === shape)?.[1]} · {num(`${cellUntouched && lastShell?.params.cellSizeM || numericCellSize} m`)}</span></>}
               steps={[
                 { key: "element", label: tr("Element"), body: (<>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end" }}>{/* the cut-off a little wider: "suggested" stays on its line */}
@@ -149,6 +151,7 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
                     <StepBox label={tr("Search (m)")} title={`${shellSearchSet && numericSearchRadius === shellSearchSet.r ? `${shellSearchSet.at === "samples" ? tr("Search radius {r} m: 2.5 times the {m} m between holes' samples.", shellSearchSet) : tr("Search radius {r} m: 2.5 times the {m} m hole spacing.", shellSearchSet)} ` : ""}${tr("Cells with no sample within this distance get no shell. 0: no limit, and slow")}`}
                       min="0" value={numericSearchRadius} onChange={(v) => { shellSearchTyped.current = true; /* #3607 (3) */ setNumericSearchRadius(v); }} />
                   </Pair>
+                  {cellRuns < numericCellSize && !numericBudgetHint?.ranAt && <div style={muted} data-cell-runs="">{tr("Cells {c} m: the holes are {s} m apart.", { c: cellRuns, s: Math.round(shellSampleSpacing.medianM) })}</div>}{/* TASKS.csv #5852 */}
                   {numericBudgetHint?.ranAt && numericCellSize === NUMERIC_CELL_DEFAULT && <div style={muted}>{tr("The last run used {c} m cells: {cs} m cells did not fit its {b}-block budget. A larger budget below gives smaller cells; the box keeps {cs} m.", { c: numericBudgetHint.ranAt, cs: NUMERIC_CELL_DEFAULT, b: (numericBudgetHint.ranBudget || 0).toLocaleString() })}</div>}{/* TASKS.csv #3651 */}
                   {numericBudgetHint && !numericBudgetHint.advice && numericBudgetHint.needed > 0 && ( /* #3651 — not a 'ran at' note */
                     <div role="status" style={warnBox}>{tr("{needed} blocks at {cell} m cells: over the {budget} budget.", { cell: numericBudgetHint.cell, needed: numericBudgetHint.needed.toLocaleString(), budget: numericBudgetHint.budget.toLocaleString() })}<div style={{ ...row, marginTop: 5 }}>

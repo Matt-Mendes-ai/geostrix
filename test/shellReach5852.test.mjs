@@ -93,3 +93,10 @@ test("wiring: the run, its window path and the preview take the limit; it is sai
   assert.match(src("lib/viewer/shellCut.worker.js"), /limitField\(field, d\.iso, field\.points/);
   assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /minHoles: numericMinHoles, closeShell: numericCloseShell, planeSearch: shellPlaneSearch,/);
 });
+
+test("the pane says the cell an untouched box runs at, and its folded line the cell the last run had", () => {
+  const p = src("modules/viewer/panes/GradeShellPane.jsx");
+  assert.match(p, /cellRuns = cellUntouched \? defaultCellFor\(numericCellSize, shellSampleSpacing\?\.medianM\) : numericCellSize;/);
+  assert.match(p, /\{cellRuns < numericCellSize && !numericBudgetHint\?\.ranAt && <div [^>]*data-cell-runs="">\{tr\("Cells \{c\} m: the holes are \{s\} m apart\."/);
+  assert.match(p, /cellUntouched && lastShell\?\.params\.cellSizeM \|\| numericCellSize\} m`\)\}<\/span><\/>\}/);
+});
