@@ -107,6 +107,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
   const [st, save] = useKeptPane(scopeOf(getProjectToken()), "tem.pane", null); // between visits, per project (#5477)
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState(false); // TASKS.csv #5897 — gate times are being typed: at the "1" of 10.2 there is one per gate, and the card folded under the typing
   const fileRef = useRef(null);
   const data = st?.data;
   const stepResp = !!data?.stepResponse; // TASKS.csv #4079 — a Crone .STP is the step response; #4141: tau offered (scale-free), the 1D inversion not (no normalization)
@@ -169,7 +170,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       const g = 0, t = d.gateTimes(d.groups[g]);
       const L = linesOf(d);
       const posNote = onto ? onto.note.trim() /* #5304 */ : d.epsg ? (target && Number(d.epsg) !== Number(target) ? tr("Positions reprojected from EPSG:{a} to the project's {crs}.", { a: d.epsg, crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "") : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: d.xCol, y: d.yCol });
-      save({ data: d, g, timesText: t ? t.join(" ") : "", line: L[0]?.key, sel: null, posNote });
+      save({ data: d, g, timesText: t ? t.join(" ") : "", line: L[0]?.key, sel: null, posNote }); setTyped(false);
       const more = [ // #5779 — the stations, lines, channels and gate times stand on the File card
         t ? "" : tr("No gate times in the file: type them below (ms, one per gate)."),
         ...(d.notes || []), // #4063
@@ -231,7 +232,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
           : <PickBox label={tr("Channels")} name={tr("TEM channel group")} value={String(st.g)} onChange={pickGroup}
               options={[...data.groups.map((g, i) => [String(i), gatesOf(g) + (g.aux ? ` — ${tr("uncertainty")}` : g.role === "time" ? ` — ${tr("gate times")}` : g.role === "model" ? ` — ${tr("model")}` : "")]), ...(joinable ? [["join", tr("Both moments joined ({m} gates)", { m: joinable.ta.length + joinable.tb.length })]] : [])]} />}{/* #3441 */}
         {isJoin ? <div className="cp-note">{tr("Gate times of both moments read from the file ({a} to {b} ms), sorted together.", { a: fmt(times[0]), b: fmt(times[times.length - 1]) })}</div> : <>
-          <label className="tl-field"><span>{tr("Gate times (ms), one per gate")}</span><div className="tl-box" dir="ltr"><input type="text" value={st.timesText} onChange={(e) => save({ ...st, timesText: e.target.value })} placeholder={tr("{m} times, e.g. 0.01 0.02 0.04 …", { m: group.cols.length })} aria-label={tr("Gate times in milliseconds")} /></div></label>
+          <label className="tl-field"><span>{tr("Gate times (ms), one per gate")}</span><div className="tl-box" dir="ltr"><input type="text" value={st.timesText} onChange={(e) => { setTyped(true); save({ ...st, timesText: e.target.value }); }} placeholder={tr("{m} times, e.g. 0.01 0.02 0.04 …", { m: group.cols.length })} aria-label={tr("Gate times in milliseconds")} /></div></label>
           {!times && <div className="cp-warn">{tr("{have} of {m} gate times: the decay constant needs one per gate.", { have: numbersIn(st.timesText).length, m: group.cols.length })}</div>}
         </>}
         {/* TASKS.csv #3441 — readings in the noise left out of the decay-constant fit */}
@@ -282,7 +283,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       <CardPane key={data ? data.name : ""} id="tem" label={tr("TEM line data")} one
         message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
         steps={[
-          { key: "data", label: tr("File"), name: data?.name, head: !!data, open: !data || !times || needsTie, sum: data && [tr("{n} stations", { n: data.n.toLocaleString() }), group.prefix, span].filter(Boolean).join(" · "), body: fileCard },
+          { key: "data", label: tr("File"), name: data?.name, head: !!data, open: !data || !times || needsTie || typed, sum: data && [tr("{n} stations", { n: data.n.toLocaleString() }), group.prefix, span].filter(Boolean).join(" · "), body: fileCard },
           data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`].filter(Boolean).join(" · ") : null,
             before: canInvert && <Segmented label={null} name={tr("TEM line data")} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
             body: (<>
