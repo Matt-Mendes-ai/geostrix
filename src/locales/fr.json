@@ -18538,5 +18538,7 @@
   "no reading rows with C1 and P1 positions": "aucune ligne de lecture avec les positions de C1 et P1",
   "Recovery": "Récupération",
   "range {a}–{b}": "plage {a}–{b}",
-  "despiked {v} m": "dépiqué {v} m"
+  "despiked {v} m": "dépiqué {v} m",
+  "Keep the quotes where a name has them.": "Gardez les guillemets là où un nom en a.",
+  "The data as it was when this window opened.": "Les données telles qu'à l'ouverture de cette fenêtre."
 }

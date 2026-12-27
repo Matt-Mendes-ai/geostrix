@@ -1,0 +1,19 @@
+// TASKS.csv #5779 (group 16) — the StrixViewer and 3D Modelling windows as drawn and approved on 2026-12-27
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = (f) => fs.readFileSync(new URL(`../src/components/${f}.jsx`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+test("#5779 SQL workspace: Run query is the gold button right under the box; the footer has Export CSV and Close, and no second gold one", () => {
+  const s = read("SQLWorkspaceModal"), box = s.indexOf("<textarea"), run = s.indexOf('onClick={run} disabled={!ready || running} className="gs-btn gs-btn--primary"');
+  assert.ok(box > 0 && run > box && run < s.indexOf("{queryError &&") && run < s.indexOf("data-sql-result"), "box, Run query, what it says, the rows");
+  assert.equal(s.split("gs-btn--primary").length - 1, 1);
+  assert.match(s, /primary: null, .*footer: result\?\.rows\.length > 0 && <button type="button" onClick=\{exportCSV\} className="gs-btn">/);
+  assert.ok(read("StepDialog").includes("{step.primary !== null && <button {...p.attrs}"), "the shared window draws no gold button then");
+});
+
+test("#5779 SQL workspace: what limits the answer stays in view: the first 500 rows, the oxide columns left out, the snapshot", () => {
+  const s = read("SQLWorkspaceModal"), body = s.slice(s.indexOf("const render = "));
+  for (const k of ["Showing the first 500 of {rows} rows — export to CSV for the full result.", "{list} are computed oxide columns, left out of SELECT *: name them to include them.", "The data as it was when this window opened."]) assert.ok(body.includes(k), k);
+});
