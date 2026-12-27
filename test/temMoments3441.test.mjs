@@ -61,7 +61,7 @@ test("#3441 the STD group of a data group, and readings in the noise left out", 
 
 test("#3441 the pane offers the joined moments and the noise controls", () => {
   const p = readFileSync(new URL("../src/components/TemPane.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(p, /\{joinable && <option value="join">/);
+  assert.match(p, /\(joinable \? \[\["join", tr\("Both moments joined/);
   assert.match(p, /const isJoin = st\?\.g === "join" && !!joinable;/);
   assert.match(p, /tauAll\(mat, times, noiseOpts \? \{ prepare \} : undefined\)/);
   assert.match(p, /noiseGroupFor\(data\.groups, joinable\.ga\)/);

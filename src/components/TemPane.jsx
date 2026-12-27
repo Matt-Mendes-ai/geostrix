@@ -3,7 +3,7 @@
 // station with its late-time decay constant (tau), and tau at every station gridded as a map. No forward model or inversion yet (step 2).
 import React, { useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
-import { Radio, Upload } from "./icons.js";
+import { Radio, Square, Upload } from "./icons.js";
 import { readTemText, channelMatrix, linesOf, decayTau, tauAll, numbersIn, typedGateTimes, switchGateGroup, joinMatrices, noiseGroupFor, maskNoisy, stdKindGuess } from "../lib/temLines.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { surveyGridDefaults } from "../lib/surveyGridDefaults.js";
@@ -23,7 +23,10 @@ import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.cs
 import PaneMsg from "./PaneMsg.jsx";
 import { zongeRefusal } from "../lib/zonge.js"; // TASKS.csv #4076 — Zonge files meant for another pane, said
 import { unreadableFormatAdvice } from "../lib/unreadableFormats.js"; // TASKS.csv #4081 — a loop-only .tx, said
-import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the lines as steps
+import CardPane, { Chip, titleAndSub } from "./CardPane.jsx"; // TASKS.csv #5779 — the lines as cards (steps: #4070)
+import { PickBox, Squares, UnitBox } from "./tileParts.jsx";
+import { MoreMenu, Segmented } from "./toolParts.jsx";
+import { requestStep } from "../lib/stepRequest.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
@@ -32,7 +35,6 @@ const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)"
 // how its values are normalized (Crone's own examples show it as a share of the primary field, %TP; the reader calls it nT), and the inversion
 // needs the field per unit moment: it is not inverted, and the message says why. The decay constant does not depend on the scale: offered.
 const STEP_REASON = () => tr("Not inverted: no normalization in the file. Invert the .PEM.");
-const rowS = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
 // early gates purple, late gates yellow (viridis anchors)
 const VIR = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"];
 const gateColour = (k, m) => VIR[Math.round((m > 1 ? k / (m - 1) : 0) * (VIR.length - 1))];
@@ -41,7 +43,7 @@ const fmt = (v) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 10
 // the channels stacked along one line: log10 of each gate's positive readings against the distance along the line
 function Profiles({ line, mat, sel, onPick }) {
   // TASKS.csv #3900 T2 — the 10 px floor: drawn in the side panel at about 0.85 of 300 units, so the labels are 12 units (10.2 px), the left margin wider
-  const W = 300, H = 190, pl = 40, pb = 18, pt = 4, m = mat.m;
+  const W = 300, H = 152, pl = 40, pb = 18, pt = 8, m = mat.m;
   const { lo, hi } = useMemo(() => {
     let a = Infinity, b = -Infinity;
     for (const i of line.idx) for (let k = 0; k < m; k++) { const v = mat.v[i * m + k]; if (v > 0) { const l = Math.log10(v); if (l < a) a = l; if (l > b) b = l; } }
@@ -64,7 +66,8 @@ function Profiles({ line, mat, sel, onPick }) {
   const j = sel != null ? line.idx.indexOf(sel) : -1;
   const ticks = []; for (let l = lo; l <= hi; l++) ticks.push(l);
   return (
-    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", cursor: "crosshair", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} onClick={pick} role="img" aria-label={tr("The TEM channels stacked along the line; click a station for its decay")}>
+    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} style={{ display: "block", width: "100%", cursor: "crosshair", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} onClick={pick} role="img" aria-label={tr("The TEM channels stacked along the line; click a station for its decay")}>
+      <title>{tr("Early gates purple, late yellow. Click a station.")}</title>
       {ticks.map((l) => <g key={l}><line x1={pl} x2={W - 4} y1={sy(l)} y2={sy(l)} stroke="var(--color-border)" strokeWidth={0.5} /><text x={pl - 3} y={sy(l) + 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{`1e${l}`}</text></g>)}
       {paths}
       {j >= 0 && <line x1={sx(line.d[j])} x2={sx(line.d[j])} y1={pt} y2={H - pb} stroke="var(--color-text)" strokeDasharray="3 2" strokeWidth={0.8} />}
@@ -75,18 +78,23 @@ function Profiles({ line, mat, sel, onPick }) {
 
 // one station's decay, log-log, with the fitted exponential over the gates it used
 function Decay({ times, vals, fit }) {
-  const W = 300, H = 150, pl = 40, pb = 18, pt = 4; // #3900: as Profiles
+  const W = 300, H = 126, pl = 40, pb = 18, pt = 8; // #3900: as Profiles
   const ok = times.map((t, k) => (t > 0 && vals[k] > 0 ? k : -1)).filter((k) => k >= 0);
   if (ok.length < 2) return <div style={note}>{tr("This station has fewer than two positive readings with a gate time.")}</div>;
   const lt = ok.map((k) => Math.log10(times[k])), lv = ok.map((k) => Math.log10(vals[k]));
   const x0 = Math.floor(arrMin(lt)), x1 = Math.ceil(arrMax(lt)), y0 = Math.floor(arrMin(lv)), y1 = Math.ceil(arrMax(lv)) || y0 + 1;
   const sx = (l) => pl + ((l - x0) / Math.max(1e-9, x1 - x0)) * (W - pl - 4), sy = (l) => pt + ((y1 - l) / Math.max(1e-9, y1 - y0)) * (H - pt - pb);
+  // TASKS.csv #5885 — the unit on the first label only, and a label that would touch the one before it, or the last, left out
+  const decades = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i), wide = (t) => t.length * 5.6;
+  const timeLabels = decades.map((l, i) => ({ l, text: `${Number((10 ** l).toPrecision(3))}${i ? "" : " ms"}`, anchor: i === 0 ? "start" : i === decades.length - 1 ? "end" : "middle" }))
+    .map((q) => ({ ...q, from: sx(q.l) - (q.anchor === "end" ? wide(q.text) : q.anchor === "middle" ? wide(q.text) / 2 : 0) })).map((q) => ({ ...q, to: q.from + wide(q.text) }))
+    .reduce((kept, q, i, all) => { const last = all[all.length - 1]; return i === 0 || q === last || (q.from > kept[kept.length - 1].to + 2 && q.to < last.from - 2) ? [...kept, q] : kept; }, []);
   let fitPath = "";
   if (fit) for (let s = 0; s <= 24; s++) { const t = times[fit.from] + (s / 24) * (times[fit.to] - times[fit.from]), v = Math.exp(fit.a - t / fit.tau); if (v > 0) fitPath += `${s ? "L" : "M"}${sx(Math.log10(t)).toFixed(1)},${sy(Math.log10(v)).toFixed(1)}`; }
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} role="img" aria-label={tr("The decay at the station: each gate's reading against its time, with the fitted late-time exponential")}>
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ display: "block", width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} role="img" aria-label={tr("The decay at the station: each gate's reading against its time, with the fitted late-time exponential")}>
       {Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i).map((l) => <text key={`y${l}`} x={pl - 3} y={sy(l) + 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{`1e${l}`}</text>)}
-      {Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i).map((l, i, all) => <text key={`x${l}`} x={sx(l)} y={H - 5} fontSize={12} textAnchor={i === 0 ? "start" : i === all.length - 1 ? "end" : "middle"} fill="var(--color-text-muted)">{`${10 ** l} ms`}</text>)}{/* #3900: the end labels inside the plot */}
+      {timeLabels.map(({ l, text, anchor }) => <text key={`x${l}`} x={sx(l)} y={H - 5} fontSize={12} textAnchor={anchor} fill="var(--color-text-muted)">{text}</text>)}{/* #3900: the end labels inside the plot */}
       {ok.map((k) => <circle key={k} cx={sx(Math.log10(times[k]))} cy={sy(Math.log10(vals[k]))} r={2.4} fill={gateColour(k, times.length)} />)}
       {fitPath && <path d={fitPath} fill="none" stroke="#b2182b" strokeWidth={1.4} />}
     </svg>
@@ -157,13 +165,15 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       metresToMap(d, mapUnitMetres(project)); // #5352 — a Crone file's metres, in a project in feet
       const g = 0, t = d.gateTimes(d.groups[g]);
       const L = linesOf(d);
-      save({ data: d, g, timesText: t ? t.join(" ") : "", line: L[0]?.key, sel: null, posNote: d.epsg ? (target && Number(d.epsg) !== Number(target) ? tr("Positions reprojected from EPSG:{a} to the project's {crs}.", { a: d.epsg, crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "") : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: d.xCol, y: d.yCol }) });
-      setMsg({ info: true, text: [
-        tr("{name} ({src}): {n} stations on {l} line(s); channels {ch} ({m} gates).", { name: file.name, src: d.source, n: d.n.toLocaleString(), l: L.length, ch: d.groups[g].prefix, m: d.groups[g].cols.length }),
-        t ? tr("Gate times read from the file: {a} to {b} ms.", { a: fmt(t[0]), b: fmt(t[t.length - 1]) }) : tr("No gate times in the file: type them below (ms, one per gate)."),
+      const posNote = d.epsg ? (target && Number(d.epsg) !== Number(target) ? tr("Positions reprojected from EPSG:{a} to the project's {crs}.", { a: d.epsg, crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "") : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: d.xCol, y: d.yCol });
+      save({ data: d, g, timesText: t ? t.join(" ") : "", line: L[0]?.key, sel: null, posNote });
+      const more = [ // #5779 — the stations, lines, channels and gate times stand on the File card
+        t ? "" : tr("No gate times in the file: type them below (ms, one per gate)."),
         ...(d.notes || []), // #4063
         d.components?.length > 1 ? tr("Components {c}: {first} first; the others are kept.", { c: d.components.join(", "), first: d.components[0] }) : "", // #4058
-      ].filter(Boolean).join(" ") });
+        d.epsg ? "" : posNote,
+      ].filter(Boolean);
+      setMsg(more.length ? { info: true, text: more.join(" ") } : null);
     } catch (err) { setMsg(describeError(runFailure(tr("Couldn't read {f}.", { f: file.name }), err))); }
     setBusy(false);
   };
@@ -198,72 +208,89 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
     setMsg({ info: true, text: tr("Added gate {k} ({col}) as the point survey \"{name}\" ({n} stations): Point survey can grid it.", { k: k + 1, col: group.cols[k], name, n: pts.length.toLocaleString() }) });
   };
 
+  const canInvert = !!data && !needsTie && (isJoin || group.role === "data" || (!group.role && !group.aux));
+  const tab = canInvert && st?.tab === "invert" ? "invert" : "decays";
+  const span = times?.length ? `${fmt(times[0])}–${fmt(times[times.length - 1])} ms` : "";
+  const plain = data?.groups.every((g) => !g.aux && (!g.role || g.role === "data") && g.prefix.length < 9) && data.groups.length > 1 && data.groups.length < 4 && !joinable; // short names, all of them decays: buttons
+  const pickGroup = (v) => save(v === "join" ? { ...st, g: "join" } : switchGateGroup(st, data, Number(v)));
+  const gatesOf = (g) => tr("{name} ({m} gates)", { name: g.prefix, m: g.cols.length });
+  const openButton = <button className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} type="button" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={14} />{" "}{tr("Open TEM line data…")}</button>;
+  const drawLoop = () => addBoundary({ name: tr("Loop: {name}", { name: data.name }), polylines: [data.loop.map((p) => ({ x: p.x, y: p.y }))], closedFlags: [true], elevation: Math.round(data.loop.reduce((s, p) => s + p.z, 0) / data.loop.length) }); // TASKS.csv #4079 — a surface PEM file's transmitter loop as a boundary line in 3D
+
+  const fileCard = (<>
+      <input ref={fileRef} type="file" accept=".xyz,.csv,.txt,.dat,.tem,.pem,.stp,.amr" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; open(f); }} aria-label={tr("TEM line data file")} />
+      {!data && openButton}
+        {data && (<>
+        <div className="cp-chips"><Chip>{tr("{n} stations", { n: data.n.toLocaleString() })}</Chip><Chip>{lines.length === 1 ? tr("1 line") : tr("{n} lines", { n: lines.length })}</Chip>{data.source && <Chip>{data.source}</Chip>}</div>
+        <TemGridTie data={data} onTied={() => save({ ...st, data: { ...data } })} />{/* #4058 */}
+        {plain
+          ? <Segmented label={tr("Channels")} fill options={data.groups.map((g, i) => [i, g.prefix, gatesOf(g)])} value={st.g} onChange={pickGroup} />
+          : <PickBox label={tr("Channels")} name={tr("TEM channel group")} value={String(st.g)} onChange={pickGroup}
+              options={[...data.groups.map((g, i) => [String(i), gatesOf(g) + (g.aux ? ` — ${tr("uncertainty")}` : g.role === "time" ? ` — ${tr("gate times")}` : g.role === "model" ? ` — ${tr("model")}` : "")]), ...(joinable ? [["join", tr("Both moments joined ({m} gates)", { m: joinable.ta.length + joinable.tb.length })]] : [])]} />}{/* #3441 */}
+        {isJoin ? <div className="cp-note">{tr("Gate times of both moments read from the file ({a} to {b} ms), sorted together.", { a: fmt(times[0]), b: fmt(times[times.length - 1]) })}</div> : <>
+          <label className="tl-field"><span>{tr("Gate times (ms), one per gate")}</span><div className="tl-box" dir="ltr"><input type="text" value={st.timesText} onChange={(e) => save({ ...st, timesText: e.target.value })} placeholder={tr("{m} times, e.g. 0.01 0.02 0.04 …", { m: group.cols.length })} aria-label={tr("Gate times in milliseconds")} /></div></label>
+          {!times && <div className="cp-warn">{tr("{have} of {m} gate times: the decay constant needs one per gate.", { have: numbersIn(st.timesText).length, m: group.cols.length })}</div>}
+        </>}
+        {/* TASKS.csv #3441 — readings in the noise left out of the decay-constant fit */}
+        <UnitBox label={tr("Noise floor")} aria-label={tr("Readings under this size are left out of the decay fit (the data's units)")} title={tr("Readings under this size are left out of the decay fit (the data's units)")} min={0} value={st.floor ?? ""} placeholder={tr("none")} onChange={(v) => save({ ...st, floor: (v == null ? "" : String(v)) })} />
+        {noiseMat && (<>
+          <label className="cp-tick"><input type="checkbox" checked={!!st.useStd} onChange={(e) => save({ ...st, useStd: e.target.checked })} /><span>{tr("Leave out readings with an uncertainty over")}</span></label>
+          <div className="tl-two" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2.2fr)" }}>
+            <div className="tl-box" dir="ltr"><NumberInput allowEmpty min={1} max={1000} step={1} value={st.maxUnc ?? 33} onChange={(v) => save({ ...st, maxUnc: (v == null ? "" : String(v)) })} aria-label={tr("Largest uncertainty kept, in per cent")} /><i>%</i></div>
+            <select value={st.stdKind || stdGuess} onChange={(e) => save({ ...st, stdKind: e.target.value })} style={{ ...smallSel, width: "100%" }} aria-label={tr("What the uncertainty columns hold")}>
+              <option value="relative">{tr("STD is a fraction of the reading")}</option><option value="absolute">{tr("STD is in the data's units")}</option>
+            </select>
+          </div>
+        </>)}
+        {st.posNote && <div className="cp-note">{st.posNote}</div>}
+        {data.loop && addBoundary && !data.localGrid
+          ? <Squares items={[{ id: "open", Icon: Upload, label: tr("Open…"), title: tr("Open TEM line data…"), disabled: busy, onClick: () => fileRef.current?.click() }, { id: "loop", Icon: Square, label: tr("Loop"), title: tr("Draw the loop"), onClick: drawLoop }]} />
+          : openButton}
+        </>)}
+  </>);
+
+  const tauLine = fit ? `${fmt(fit.tau)} ms` : "–";
+  const decaysCard = data && (<>
+        {lines.length > 1 && <div className="cp-inline"><PickBox label={tr("Line")} name={tr("TEM line")} value={String(line?.key ?? "")} onChange={(v) => save({ ...st, line: lines.find((l) => String(l.key) === v)?.key, sel: null })} options={lines.map((l) => [String(l.key), `${l.key} (${l.idx.length})`])} /></div>}
+        {line && mat && <Profiles line={line} mat={mat} sel={sel} onPick={(i) => save({ ...st, sel: i })} />}
+        {sel != null && vals && (<>
+          <div style={{ fontSize: "var(--font-size-sm)" }}><b>{tr("Station {n}", { n: sel + 1 })}</b> · <bdi dir="ltr">{fmt(data.x[sel])} E, {fmt(data.y[sel])} N</bdi></div>
+          {times ? <Decay times={times} vals={vals} fit={fit} /> : <div className="cp-note">{tr("Type the gate times to draw the decay.")}</div>}
+          {times && <div className="cp-tau">{fit
+            ? <><div className="tl-line"><span>{tr("Decay constant (tau)")}</span><b>{tauLine}</b></div><div className="cp-note">{tr("gates {a}–{b} · {t0}–{t1} ms · r² {r2}", { a: fit.from + 1, b: fit.to + 1, t0: fmt(times[fit.from]), t1: fmt(times[fit.to]), r2: fit.r2.toFixed(3) })}</div></>
+            : <div className="cp-warn">{tr("No decay constant: fewer than three positive late readings that fall.")}</div>}{masked?.dropped ? <div className="cp-note">{tr("{n} reading(s) in the noise were left out.", { n: masked.dropped })}</div> : null}</div>}
+        </>)}
+  </>);
+  const oneGate = data && (
+    <MoreMenu title={tr("More")} fit end>
+      <label className="tl-field" style={{ maxWidth: 210 }}><span>{tr("Add one gate as a point survey…")}</span>
+          <select value={st.gate ?? ""} onChange={(e) => save({ ...st, gate: e.target.value === "" ? null : Number(e.target.value) })} style={smallSel} aria-label={tr("Gate to add as a point survey")}>
+            <option value="">{tr("Choose…")}</option>
+            {group.cols.map((c, k) => <option key={c} value={k}>{times ? tr("Gate {k} ({t} ms)", { k: k + 1, t: fmt(times[k]) }) : tr("Gate {k}", { k: k + 1 })}</option>)}
+          </select></label>
+          <button className="gs-btn gs-btn--sm" type="button" disabled={st.gate == null || needsTie} onClick={() => addGate(st.gate)}>{tr("Add")}</button>
+    </MoreMenu>);
+
   return (
     <div>
-      <TaskPaneHeader title={tr("TEM line data (multi-channel)")} helpId="tem-lines" icon={Radio} tone="data" onClose={onClose} />
-      {/* TASKS.csv #4070 (side 2, Matt's layout C) — the lines as steps: 1 Data (channels, gate times, noise), 2 Decays (line, profiles, a station's
-          decay; Map the decay constant the gold primary), 3 Invert (the 1D inversion, its run gold). The import note in the message slot. */}
-      <StepPane id="tem" label={tr("TEM line data")}
+      <TaskPaneHeader {...titleAndSub(tr("TEM line data (multi-channel)"))} helpId="tem-lines" icon={Radio} tone="data" onClose={onClose} />
+      {/* TASKS.csv #5779 (group 8, Matt's yes of 2026-12-27) — cards: the file (its channels, gate times and noise; folded once the decays can be drawn), then two
+          tabs: Decays (a line's profiles, a station's decay; Map the decay constant the gold primary) and the 1D inversion (its own run gold). */}
+      <CardPane key={data ? data.name : ""} id="tem" label={tr("TEM line data")} one
         message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
         steps={[
-          { key: "data", label: tr("Data"), question: tr("Which channels and gate times?"), body: (<>
-      <button className="gs-btn gs-btn--block" style={{ justifyContent: "center" }} type="button" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={14} />{" "}{tr("Open TEM line data…")}</button>
-      <input ref={fileRef} type="file" accept=".xyz,.csv,.txt,.dat,.tem,.pem,.stp,.amr" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; open(f); }} aria-label={tr("TEM line data file")} />
-        {data && (<>
-        {st.posNote && <div style={{ ...note, marginBottom: 6 }}>{st.posNote}</div>}
-        <TemGridTie data={data} onTied={() => save({ ...st, data: { ...data } })} />{/* #4058 */}
-        {data.loop && addBoundary && !data.localGrid && <button className="gs-btn gs-btn--sm" type="button" onClick={() => addBoundary({ name: tr("Loop: {name}", { name: data.name }), polylines: [data.loop.map((p) => ({ x: p.x, y: p.y }))], closedFlags: [true], elevation: Math.round(data.loop.reduce((s, p) => s + p.z, 0) / data.loop.length) })} style={{ marginBottom: 6 }}>{tr("Draw the loop")}</button>}{/* TASKS.csv #4079 — a surface PEM file's transmitter loop as a boundary line in 3D */}
-        <div style={rowS}><span>{tr("Channels")}</span>
-          <select value={st.g} onChange={(e) => { if (e.target.value === "join") { save({ ...st, g: "join" }); return; } save(switchGateGroup(st, data, Number(e.target.value))); }} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("TEM channel group")}>
-            {data.groups.map((g, i) => <option key={g.prefix} value={i}>{tr("{name} ({m} gates)", { name: g.prefix, m: g.cols.length })}{g.aux ? ` — ${tr("uncertainty")}` : g.role === "time" ? ` — ${tr("gate times")}` : g.role === "model" ? ` — ${tr("model")}` : ""}</option>)}
-            {joinable && <option value="join">{tr("Both moments joined ({m} gates)", { m: joinable.ta.length + joinable.tb.length })}</option>}{/* #3441 */}
-          </select>
-        </div>
-        {isJoin ? <div style={note}>{tr("Gate times of both moments read from the file ({a} to {b} ms), sorted together.", { a: fmt(times[0]), b: fmt(times[times.length - 1]) })}</div> : <div style={{ ...rowS, alignItems: "flex-start", flexDirection: "column" }}>
-          <span>{tr("Gate times (ms), one per gate")}</span>
-          <input type="text" value={st.timesText} onChange={(e) => save({ ...st, timesText: e.target.value })} placeholder={tr("{m} times, e.g. 0.01 0.02 0.04 …", { m: group.cols.length })} style={{ ...smallSel, width: "100%" }} aria-label={tr("Gate times in milliseconds")} />
-          {!times && <span style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{have} of {m} gate times: the decay constant needs one per gate.", { have: numbersIn(st.timesText).length, m: group.cols.length })}</span>}
-        </div>}
-        {/* TASKS.csv #3441 — readings in the noise left out of the decay-constant fit */}
-        <div style={{ ...rowS, flexWrap: "wrap" }}>
-          <span>{tr("Noise floor")}</span>
-          <NumberInput allowEmpty min={0} value={st.floor ?? ""} placeholder={tr("none")} onChange={(v) => save({ ...st, floor: (v == null ? "" : String(v)) })} style={{ ...smallSel, width: 90 }} aria-label={tr("Readings under this size are left out of the decay fit (the data's units)")} title={tr("Readings under this size are left out of the decay fit (the data's units)")} />
-        </div>
-        {noiseMat && <div style={{ ...rowS, flexWrap: "wrap", justifyContent: "flex-start" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={!!st.useStd} onChange={(e) => save({ ...st, useStd: e.target.checked })} />{tr("Leave out readings with an uncertainty over")}</label>
-          <NumberInput allowEmpty min={1} max={1000} step={1} value={st.maxUnc ?? 33} onChange={(v) => save({ ...st, maxUnc: (v == null ? "" : String(v)) })} style={{ ...smallSel, width: 52 }} aria-label={tr("Largest uncertainty kept, in per cent")} />
-          <span>%</span>
-          <select value={st.stdKind || stdGuess} onChange={(e) => save({ ...st, stdKind: e.target.value })} style={smallSel} aria-label={tr("What the uncertainty columns hold")}>
-            <option value="relative">{tr("STD is a fraction of the reading")}</option><option value="absolute">{tr("STD is in the data's units")}</option>
-          </select>
-        </div>}
-        </>)}
-          </>) },
-          ...(data ? [{ key: "decays", label: tr("Decays"), question: tr("Which line and station?"), body: (<>
-        {lines.length > 1 && <div style={rowS}><span>{tr("Line")}</span>
-          <select value={line?.key} onChange={(e) => save({ ...st, line: e.target.value, sel: null })} style={smallSel} aria-label={tr("TEM line")}>{lines.map((l) => <option key={l.key} value={l.key}>{l.key} ({l.idx.length})</option>)}</select>
-        </div>}
-        {line && mat && <Profiles line={line} mat={mat} sel={sel} onPick={(i) => save({ ...st, sel: i })} />}
-        <div style={{ ...note, margin: "3px 0 8px" }}>{tr("Early gates purple, late yellow. Click a station.")}</div>
-        {sel != null && vals && (<>
-          <div style={{ fontSize: "var(--font-size-sm)", marginBottom: 4 }}>{tr("Station {i}: {x} E, {y} N", { i: sel + 1, x: fmt(data.x[sel]), y: fmt(data.y[sel]) })}</div>
-          {times ? <Decay times={times} vals={vals} fit={fit} /> : <div style={note}>{tr("Type the gate times to draw the decay.")}</div>}
-          {times && <div style={{ ...note, marginTop: 3 }}>{fit ? tr("Decay constant tau = {tau} ms, from gates {a} to {b} ({t0} to {t1} ms, r² {r2}).", { tau: fmt(fit.tau), a: fit.from + 1, b: fit.to + 1, t0: fmt(times[fit.from]), t1: fmt(times[fit.to]), r2: fit.r2.toFixed(3) }) : tr("No decay constant: fewer than three positive late readings that fall.")}{masked?.dropped ? " " + tr("{n} reading(s) in the noise were left out.", { n: masked.dropped }) : ""}</div>}
-        </>)}
-        <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginTop: 8 }} type="button" disabled={!times || needsTie} onClick={mapTau} title={needsTie ? tr("Tie the grid first.") : times ? undefined : tr("Type the gate times first")}>{tr("Map the decay constant (tau)")}</button>{/* #4141: a step response's too */}
-        <div style={rowS}>
-          <select value={st.gate ?? ""} onChange={(e) => save({ ...st, gate: e.target.value === "" ? null : Number(e.target.value) })} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Gate to add as a point survey")}>
-            <option value="">{tr("Add one gate as a point survey…")}</option>
-            {group.cols.map((c, k) => <option key={c} value={k}>{times ? tr("Gate {k} ({t} ms)", { k: k + 1, t: fmt(times[k]) }) : tr("Gate {k}", { k: k + 1 })}</option>)}
-          </select>
-          <button className="gs-btn gs-btn--sm" type="button" disabled={st.gate == null || needsTie} onClick={() => addGate(st.gate)}>{tr("Add")}</button>
-        </div>
-          </>) }] : []),
-          ...(data && !needsTie && (isJoin || group.role === "data" || (!group.role && !group.aux)) ? [{ key: "invert", label: tr("Inversion"), question: tr("Invert the decays in 1D?"), body: stepResp ? <div role="note" style={note}>{STEP_REASON()}</div> : (<>
+          { key: "data", label: tr("File"), name: data?.name, head: !!data, open: !data || !times || needsTie, sum: data && [tr("{n} stations", { n: data.n.toLocaleString() }), group.prefix, span].filter(Boolean).join(" · "), body: fileCard },
+          data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`].filter(Boolean).join(" · ") : null,
+            before: canInvert && <Segmented label={null} name={tr("TEM line data")} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
+            body: (<>
+              <div className="cp-body" hidden={tab !== "decays"}>{decaysCard}</div>
+              {canInvert && <div className="cp-body" hidden={tab !== "invert"}>{stepResp ? <div role="note" style={note}>{STEP_REASON()}</div> : (<>
           <TemInvertPanel /* TASKS.csv #3501 — keyed by the file and its channel set: switching from one moment to both joined remounts the
               panel (its state holds a waveform per moment; reused for two moments it read the second's as undefined and closed the tab) */ key={`${data.name}|${isJoin ? `${joinable.ga.prefix}+${joinable.gb.prefix}` : group.prefix}`} data={data} groups={isJoin ? [joinable.ga, joinable.gb] : [group]} timesOf={(g) => (isJoin ? (g === joinable.ga ? joinable.ta : joinable.tb) : times)} line={line} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} />
-          </>) }] : []),
-        ]} />
+          </>)}</div>}
+            </>) },
+        ].filter(Boolean)}
+        action={data && tab === "decays" ? { label: tr("Map the decay constant"), onClick: mapTau, disabled: !times || needsTie, title: needsTie ? tr("Tie the grid first.") : times ? undefined : tr("Type the gate times first"), beside: oneGate } : null} />
     </div>
   );
 }

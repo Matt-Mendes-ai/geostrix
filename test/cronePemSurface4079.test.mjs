@@ -98,10 +98,10 @@ test("a step-response STP is never given dB/dt arithmetic: no decay constant, no
   // TASKS.csv #4141 — tau does not depend on the step response's scale: fitted and mapped for an STP too; the 1D inversion still refused,
   // now saying why (the file gives no normalization)
   assert.match(pane, /const fit = useMemo\(\(\) => \(times && vals \? decayTau\(/, "a decay constant for a step response too");
-  assert.match(pane, /\{times && <div style=\{\{ \.\.\.note, marginTop: 3 \}\}>\{fit \?/, "its sentence is shown");
+  assert.match(pane, /\{times && <div className="cp-tau">\{fit\s*\?/, "its sentence is shown");
   assert.doesNotMatch(pane, /\{stepResp \? <div role="note" style=\{\{ \.\.\.note, marginTop: 8 \}\}>\{STEP_REASON\(\)\}<\/div> : <button[^\n]*onClick=\{mapTau\}/, "the tau map button is offered");
-  assert.match(pane, /<button className="gs-btn gs-btn--primary gs-btn--block"[^\n]*onClick=\{mapTau\}/);
-  assert.match(pane, /body: stepResp \? <div role="note" style=\{note\}>\{STEP_REASON\(\)\}<\/div> : \(<>\n\s*<TemInvertPanel/, "the inversion step says why instead of offering the inversion");
+  assert.match(pane, /action=\{data && tab === "decays" \? \{ label: tr\("Map the decay constant"\), onClick: mapTau, disabled: !times \|\| needsTie/);
+  assert.match(pane, /\{stepResp \? <div role="note" style=\{note\}>\{STEP_REASON\(\)\}<\/div> : \(<>\n\s*<TemInvertPanel/, "the inversion tab says why instead of offering the inversion");
   assert.match(pane, /tr\("Not inverted: no normalization in the file\. Invert the \.PEM\."\)/);
   assert.match(pane, /<Decay times=\{times\} vals=\{vals\} fit=\{fit\} \/>/, "the decay plot stays");
   assert.match(pane, /<Profiles line=\{line\} mat=\{mat\}/, "the profile plot stays");
@@ -127,7 +127,8 @@ test("the loop is used: its equivalent radius sets the 1D inversion's ground loo
   assert.match(inv, /geom: fsg\.ground \? "loop" : "vmd", r: 13, a: loopA \|\| 20,/);
   assert.match(inv, /const p = fsg\.ground \? "ground" :/);
   const pane = readFileSync(new URL("../src/components/TemPane.jsx", import.meta.url), "utf8");
-  assert.match(pane, /\{data\.loop && addBoundary && !data\.localGrid && <button[^\n]*addBoundary\(\{ name: tr\("Loop: \{name\}"/);
+  assert.match(pane, /\{data\.loop && addBoundary && !data\.localGrid\s*\? <Squares [^\n]*onClick: drawLoop \}/);
+  assert.match(pane, /const drawLoop = \(\) => addBoundary\(\{ name: tr\("Loop: \{name\}"/);
   assert.match(pane, /polylines: \[data\.loop\.map\(\(p\) => \(\{ x: p\.x, y: p\.y \}\)\)\], closedFlags: \[true\]/);
   assert.match(readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), /<TemPane [^\n]*addBoundary=\{addBoundary\}/);
 });
