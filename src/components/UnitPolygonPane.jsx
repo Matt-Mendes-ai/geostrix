@@ -7,10 +7,10 @@ import { useTypedDraft } from "../modules/viewer/interpretLeave.js"; // TASKS.cs
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Shapes, Trash2 } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
-import { NEW_LAYER, uniqueLayerName, isDrawnGeologyLayer, geologyPolygonLayer, addUnitPolygon, removeUnitPolygon, offerableForDrawing, drawnCopyOf, unitFieldOf } from "../lib/interpretation.js"; // offerable…: #2682
+import { NEW_LAYER, uniqueLayerName, isDrawnGeologyLayer, geologyPolygonLayer, addUnitPolygon, removeUnitPolygon, restoreUnitPolygon, offerableForDrawing, drawnCopyOf, unitFieldOf } from "../lib/interpretation.js"; // offerable…: #2682
 import { t as tr } from "../lib/i18n.js";
 import AdvancedFold from "./AdvancedFold.jsx";
-import { Boxed, DrawnRows, Switch, UndoCancel } from "./drawPaneParts.jsx"; // TASKS.csv #5779
+import { Boxed, DrawnRows, Restore, Switch, UndoCancel } from "./drawPaneParts.jsx"; // TASKS.csv #5779
 import { splitUnit } from "./tileParts.jsx"; // TASKS.csv #5853
 import { planElevation, planElevationText } from "../lib/drapeElevation.js"; // TASKS.csv #2269
 import { mapLayerOnCollars } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #3368
@@ -99,7 +99,9 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
     finish(true);
   }, [n]);
 
-  const remove = (i) => { if (!layer) return; updateMapLayer(layer.id, () => ({ ...removeUnitPolygon(layer, i), id: layer.id })); };
+  const [removed, setRemoved] = useState(null); // { layerId, index, feature }: a removed polygon comes back, as a removed line does (#2522)
+  const remove = (i) => { if (!layer) return; setMsg(null); setRemoved({ layerId: layer.id, index: i, feature: layer.features[i] }); updateMapLayer(layer.id, () => ({ ...removeUnitPolygon(layer, i), id: layer.id })); };
+  const back = removed && mapLayers.find((l) => l.id === removed.layerId);
 
   // TASKS.csv #5779 (Matt, 2026-12-26: "Build as drawn") — one screen, as the Interpretation lines pane: the layer and the unit, Draw a polygon (then Finish) as
   // the one gold button, the note and the level in Fine-tune, the layer's polygons always in view. In style A (#5853), as that pane
@@ -121,7 +123,7 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
           </select></Boxed>
         {copySrc && <div style={note}>{tr("Your first polygon goes on a copy of \"{name}\" with all its features; the imported layer is unchanged. The unit goes in its {field} field.", { name: copySrc.name, field: copySrc.styleField })}</div>}
         {layerId === NEW_LAYER && !drawing.on && <div className="tl-box"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr("Geology (drawn)")} aria-label={tr("New layer name")} /></div>}
-        <Boxed label={tr("Unit")}><input value={unit} onChange={(e) => setUnit(e.target.value)} list="ge-unit-polygon-units" placeholder={tr("Unit (for example Basalt, Rhyolite)")} /></Boxed>
+        <Boxed label={tr("Unit")}><input value={unit} onChange={(e) => setUnit(e.target.value)} list="ge-unit-polygon-units" placeholder={tr("For example Basalt")} /></Boxed>
         <datalist id="ge-unit-polygon-units">{knownUnits.map((u) => <option key={u} value={u} />)}</datalist>
         {drawing.on && (
           <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)" }}>
@@ -152,6 +154,7 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
           figure: <bdi dir="ltr">{Number.isFinite(f.attributes.area_m2) ? `${(f.attributes.area_m2 / 10000).toFixed(2)} ha` : "—" /* #2682: an imported feature has no area_m2 */}</bdi>,
           acts: [[Trash2, tr("Remove polygon {v}", { v: i + 1 }), () => remove(i), "var(--color-danger-icon)"]],
         }))} />}
+        {back && <Restore name={removed.feature.attributes[unitFieldOf(back)]} onClick={() => { updateMapLayer(back.id, () => ({ ...restoreUnitPolygon(back, removed.index, removed.feature), id: back.id })); setRemoved(null); }} />}
       </div>
     </>
   );

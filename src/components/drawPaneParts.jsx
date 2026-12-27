@@ -14,6 +14,9 @@ export const UndoCancel = ({ n, onUndo, onCancel }) => (
   </div>
 );
 
+// TASKS.csv #2522 — a removed row comes back; outside the list, so it stays when the last one went
+export const Restore = ({ name, onClick }) => <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} type="button" onClick={onClick}>{tr("Restore \"{name}\"", { name: name || "" })}</button>;
+
 // what is drawn, one white row each: a mark in its colour, the name, a figure, then its buttons [Icon, name, onClick, colour]
 export const DrawnRows = ({ title, rows }) => (
   <div>
@@ -22,7 +25,7 @@ export const DrawnRows = ({ title, rows }) => (
       {rows.map(({ mark, name, tip, figure, on, acts }, i) => (
         <div key={i} className="sp-row" style={on ? { boxShadow: "0 0 0 1.5px var(--color-accent)" } : undefined}>
           <span className="sp-row-name" style={{ cursor: "default" }} title={tip}>{mark}<span><bdi>{name}</bdi></span></span>
-          <span style={{ flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{figure}</span>
+          <span style={{ flexShrink: 0, fontSize: "var(--font-size-sm)", lineHeight: 1.25, textAlign: "end", color: "var(--color-text-muted)" }}>{figure}</span>
           <span style={{ display: "flex", flexShrink: 0 }}>{acts.filter(Boolean).map(([Icon, label, onClick, color]) => <button key={label} type="button" data-btn-own="" className="sp-row-icon" style={{ width: 24, color }} aria-label={label} onClick={onClick}><Icon size={14} /></button>)}</span>
         </div>
       ))}

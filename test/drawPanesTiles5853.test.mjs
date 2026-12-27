@@ -52,4 +52,6 @@ test("Unit polygons: white cards; every polygon is a row with its colour, area a
   const rows = of(w, "sp-row"); assert.deepEqual(rows.map((r) => w.words(r)), ["Andesite6.00 ha", "Basalt6.00 ha"]);
   assert.equal(new Set(of(w, "sp-swatch").map((s) => s.props.style.background)).size, 2);
   await w.click("Remove polygon 1"); assert.deepEqual(of(w, "sp-row").map((r) => w.words(r)), ["Basalt6.00 ha"]);
+  await w.click("Remove polygon 1"); assert.equal(of(w, "sp-row").length, 0); await w.click(/^Restore "Basalt"/); assert.deepEqual(of(w, "sp-row").map((r) => w.words(r)), ["Basalt6.00 ha"]); // the only polygon comes back
+  assert.equal(w.store().mapLayers[0].features[0].attributes.area_m2, 60000); assert.equal(w.host((x) => x.type === "button" && /^Restore/.test(w.words(x))).length, 0);
 });

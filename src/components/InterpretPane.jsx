@@ -15,7 +15,7 @@ import { collarGround } from "../lib/pitShell.js"; // TASKS.csv #2768
 import { interpretationOnCollars } from "../lib/viewer/sceneBuilders.js";
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import AdvancedFold from "./AdvancedFold.jsx";
-import { Boxed, DrawnRows, Switch, UndoCancel } from "./drawPaneParts.jsx"; // TASKS.csv #5779
+import { Boxed, DrawnRows, Restore, Switch, UndoCancel } from "./drawPaneParts.jsx"; // TASKS.csv #5779
 import { StepBox, UnitBox, splitUnit } from "./tileParts.jsx"; // TASKS.csv #5853
 import { t as tr } from "../lib/i18n.js";
 import { planElevation, planElevationText } from "../lib/drapeElevation.js"; // TASKS.csv #2269
@@ -116,7 +116,7 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
 
   // TASKS.csv #2522 (review #2486) — the trash removed a line at one click with nothing to bring it back: the last removed line can be restored
   const [removed, setRemoved] = useState(null); // { layerId, index, feature }
-  const remove = (i) => { if (!layer) return; setEditIdx(null); /* #2767 — the indices shift */ setRemoved({ layerId: layer.id, index: i, feature: layer.features[i] }); updateMapLayer(layer.id, () => ({ ...removeInterpretationLine(layer, i), id: layer.id })); };
+  const remove = (i) => { if (!layer) return; setMsg(null); setEditIdx(null); /* #2767 — the indices shift */ setRemoved({ layerId: layer.id, index: i, feature: layer.features[i] }); updateMapLayer(layer.id, () => ({ ...removeInterpretationLine(layer, i), id: layer.id })); };
   const restore = () => { if (!removed) return; const L = mine.find((l) => l.id === removed.layerId); if (L) updateMapLayer(L.id, () => ({ ...restoreInterpretationLine(L, removed.index, removed.feature), id: L.id })); setRemoved(null); };
   // #2522 — with no terrain the lines lie flat at one RL; the text sent the user to a card this tab does not have: the Elev. box is here too
   const [elev, setElev] = useState("");
@@ -205,11 +205,11 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
           mark: <span style={{ width: 14, height: 3, borderRadius: 2, background: layer.categories.find((c) => c.value === f.attributes.type)?.color || "#888", flexShrink: 0 }} />,
           name: f.attributes.name, on: editIdx === i,
           tip: `${f.attributes.name} · ${typeLabel(f.attributes.type)} · ${f.attributes.confidence}${f.attributes.survey ? ` · ${f.attributes.survey}` : ""}${f.attributes.note ? `\n${f.attributes.note}` : ""}${f.attributes.ties ? `\n${tr("Tied to: {v}", { v: f.attributes.ties })}` : "" /* #2630 */}`,
-          figure: <><bdi dir="ltr">{f.attributes.length_m.toLocaleString()} m</bdi>{lineLevel(f) != null ? ` · ${tr("RL {rl} m", { rl: lineLevel(f).toLocaleString() })}` : ""}{/* #3972 */}</>,
+          figure: <><bdi dir="ltr">{f.attributes.length_m.toLocaleString()} m</bdi>{lineLevel(f) != null ? <div>{tr("RL {rl} m", { rl: lineLevel(f).toLocaleString() })}</div> : null}{/* #3972; under the length: beside it the name was cut to two letters (#5853) */}</>,
           acts: [view && !drawing.on && [Pencil, tr("Edit the vertices of \"{name}\"", { name: f.attributes.name }), () => setEditIdx((v) => (v === i ? null : i)), editIdx === i ? "var(--color-accent)" : undefined], // #2767
             [Trash2, tr("Remove line \"{name}\"", { name: f.attributes.name }), () => remove(i), "var(--color-danger-icon)"]],
         }))} />}
-        {removed && <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} type="button" onClick={restore}>{tr("Restore \"{name}\"", { name: removed.feature?.attributes?.name || "" })}</button>}{/* #2522 — outside the list: it stays when the last line went */}
+        {removed && <Restore name={removed.feature?.attributes?.name} onClick={restore} />}{/* #2522 */}
       </div>
     </>
   );

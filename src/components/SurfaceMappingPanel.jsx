@@ -68,7 +68,7 @@ import { INCROP_TOOL } from "../lib/incropLines.js";
 import { noticeLevel, noticeText } from "../lib/notices.js";
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5285
 import { readFailure, joinMore } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
-import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { isFootCrs, acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
@@ -866,7 +866,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           ); })}
         </div>
         <div className="tl-pair">{/* a group: it says to a screen reader what its box's short name is of */}
-          <div role="group" aria-label={tr("Symbol size")}><StepBox label={`${tr("Size")} (m)`} title={tr("The length of the symbol's strike line on the ground (the 5.0 mm of the USGS standard); its other parts scale with it")} min={5} max={discSizeMax(s.rows, s.size) /* #2412 — grows with the set's extent */} value={s.size ?? 25} onChange={(size) => updateSurfaceStructureSet(s.id, { size })} /></div>{/* #3066: discs are for drillhole structures */}
+          <div role="group" aria-label={tr("Symbol size")}><StepBox label={acrossLabel(`${tr("Size")} (m)`)} title={tr("The length of the symbol's strike line on the ground (the 5.0 mm of the USGS standard); its other parts scale with it")} min={5} max={discSizeMax(s.rows, s.size) /* #2412 — grows with the set's extent */} value={s.size ?? 25} onChange={(size) => updateSurfaceStructureSet(s.id, { size })} /></div>{/* #3066: discs are for drillhole structures */}
           {/* TASKS.csv #3091 — Matt: "the option to adjust the thickness of lines of symbols"; saved with the set like the size */}
           <div role="group" aria-label={tr("Line thickness")}><StepBox label={`${tr("Line")} (×)`} title={tr("The width of the symbols' lines, as a multiple of the USGS standard weight (3D view, Google Earth icons, legends and Layout)")} min={0.25} max={6} value={lineScaleOf(s)} onChange={(lineScale) => updateSurfaceStructureSet(s.id, { lineScale })} /></div>
         </div>
