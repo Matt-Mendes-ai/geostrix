@@ -18017,7 +18017,6 @@
   "body level, blocks, folds, checks": "مستوى الجسم، الكتل، الطيات، الفحوص",
   "range, holes": "النطاق، الثقوب",
   "Hidden holes": "الثقوب المخفية",
-  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": لا يوجد ثقب آخر داخل نطاق البحث، لذا يبقى ضمن {r} م من مركباته عند حد القطع (الطول المعتاد على امتداد الثقب: {t} م).",
   "No hole spacing: kept within {r} m of its grade, the length of the runs in the holes.": "لا تباعد بين الثقوب: يبقى ضمن {r} م من محتواه، وهو طول المقاطع في الثقوب.",
   "{list}. The blocks around them failed Min holes ({minHoles}) or the search. Try Min holes 1, or a wider search.": "{list}. لم تستوفِ الكتل حولها أدنى عدد ثقوب ({minHoles}) أو البحث. جرّب أدنى عدد ثقوب 1، أو بحثًا أوسع.",
   "{k} of {n} blocks lie below the deepest sample of every hole within {r} m. The structural trend \"{name}\" sets that reach: flatten it in Model settings.": "{k} من {n} كتلة تحت أعمق عينة لكل ثقب ضمن {r} م. يحدد الاتجاه البنيوي «{name}» ذلك المدى: اجعله أكثر تسطحًا في إعدادات النموذج.",
@@ -18064,5 +18063,6 @@
   "{unit} (base at {z} m)": "⁨{unit}⁩ (القاعدة عند {z} م)",
   "{name} not extended: {p} % of the box.": "لم يُمدَّد {name}: {p} % من الصندوق.",
   "Kept within {r} m of its grade.": "يبقى ضمن {r} م من محتواه.",
-  "No hole spacing: kept within {r} m of its grade (1.5 cells).": "لا تباعد بين الثقوب: يبقى ضمن {r} م من محتواه (1.5 خلية)."
+  "\"{label}\": no hole spacing inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": لا يوجد تباعد بين الثقوب داخل نطاق البحث، لذا يبقى ضمن {r} م من مركباته عند حد القطع (الطول المعتاد على امتداد الثقب: {t} م).",
+  "No hole spacing: kept within {r} m of its grade.": "لا تباعد بين الثقوب: يبقى ضمن {r} م من محتواه."
 }

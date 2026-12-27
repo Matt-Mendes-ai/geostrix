@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { shellReachM, sphereReach, defaultCellFor, reachMeasure, runReachM, usualRunM } from "../src/lib/viewer/shellReach.js";
+import { shellReachM, sphereReach, defaultCellFor, planeReach, planeReachM, reachMeasure, usualRunM } from "../src/lib/viewer/shellReach.js";
 import { reachCutField } from "../src/lib/viewer/shellPlane.js";
 import { dropEmptyBodies, bodyHoles } from "../src/lib/viewer/shellBodies.js";
 import { cleanField } from "../src/lib/viewer/shellEnvelope.js";
@@ -62,13 +62,53 @@ test("a body with no composite at the cut-off is removed, the others untouched; 
 const lone = Array.from({ length: 24 }, (_, k) => ({ hole_id: "L", x: 1000, y: 2000, z: 500 - 5 * k - 2.5, from: 5 * k, to: 5 * k + 5, value: k >= 6 && k < 11 ? 5 : 0.05 }));
 const second = (dx) => lone.map((p) => ({ ...p, hole_id: "M", x: p.x + dx }));
 
-test("no other hole inside the search: the limit is the usual run at the cut-off; one inside it: the hole spacing", () => {
-  assert.deepEqual(reachMeasure(lone, CUT, { spacingM: 0, searchM: S }), { runM: 25 });
-  assert.deepEqual(reachMeasure([...lone, ...second(230)], CUT, { spacingM: 230, searchM: S }), { runM: 25 }); // farther than the search
-  assert.deepEqual(reachMeasure([...lone, ...second(230)], CUT, { spacingM: 230, searchM: 0 }), { spacingM: 230 }); // no search limit
-  assert.deepEqual(reachMeasure([...lone, ...second(60)], CUT, { spacingM: 210, searchM: S }), { spacingM: 210 }); // a wide median, yet a hole inside the search
-  assert.deepEqual(reachMeasure(lone, 1000, {}), { runM: 0 }); // nothing at the cut-off
+const apart = (d, search = S, more = {}) => reachMeasure([...lone, ...second(d)], CUT, { spacingM: d <= 250 ? d : 0, searchM: search, ...more });
+test("the limit is the hole spacing up to half the search, then falls evenly to the usual run at the whole of it", () => {
+  assert.deepEqual(apart(60), { spacingM: 60, share: 0, limM: 60 });
+  assert.equal(apart(100).limM, 100);
+  assert.deepEqual(apart(150), { spacingM: 150, runM: 25, endM: 25, share: 0.5, limM: 62.5 }); // half-way from 100 to 25 m
+  assert.deepEqual(apart(230), { runM: 25, endM: 25, share: 1, limM: 25 }); // farther than the search
+  assert.deepEqual(reachMeasure(lone, CUT, { spacingM: 0, searchM: S }), apart(230)); // one hole: the same
+  assert.equal(apart(230, 0).limM, 230); // no search limit
+  assert.deepEqual([apart(50, 100).limM, apart(75, 100).limM, apart(100, 100).limM], [50, 37.5, 25]); // another radius, the same rule
+  assert.equal(reachMeasure(lone, 1000, {}).limM, 0); // nothing at the cut-off
   assert.deepEqual([shellReachM(25, 10), shellReachM(25, 50)], [25, 75]); // never under 1.5 cells
+});
+
+test("no step: 1 m more between the holes never moves the limit by more than about a metre, and past half the search it never grows", () => {
+  const thick = Array.from({ length: 60 }, (_, k) => ({ ...lone[0], z: 500 - 5 * k - 2.5, from: 5 * k, to: 5 * k + 5, value: k >= 6 && k < 46 ? 5 : 0.05 })); // 200 m at the cut-off: longer than half the search
+  for (const search of [100, 200, 300, 500]) for (const hole of [lone, thick]) {
+    let last = null;
+    for (let d = 20; d <= search + 60; d++) {
+      const l = reachMeasure([...hole, ...hole.map((p) => ({ ...p, hole_id: "M", x: p.x + d }))], CUT, { spacingM: d <= 250 ? d : 0, searchM: search }).limM;
+      if (last != null) assert.ok(Math.abs(l - last) <= 1.6 && (d <= search / 2 || l <= last + 1e-9), `search ${search}, ${d} m: ${last} -> ${l}`);
+      last = l;
+    }
+    assert.equal(last, Math.min(hole === lone ? 25 : 200, search / 2));
+  }
+});
+
+test("a trend or a flat search: half the search is the ellipsoid's own half in the holes' direction", () => {
+  // a search of 200 m along north and up, 200 / 3 m across (east): the grid's frame stretches east by 3
+  const warp = (d) => ({ points: [...lone, ...second(d)].map((p) => ({ ...p, x: p.x * 3 })), searchM: S, shortest: 1 / 3 });
+  assert.equal(apart(30, S, { warped: warp(30) }).limM, 30); // 30 m across is 45 % of the search there
+  const across = apart(50, S, { warped: warp(50) });
+  assert.ok(across.share === 0.5 && across.limM > 25 && across.limM < 200 / 6, JSON.stringify(across)); // 75 % of it: half-way down
+  assert.equal(apart(70, S, { warped: warp(70) }).limM, 25); // past it
+  const along = (d) => ({ points: [...lone, ...second(d)].map((p) => ({ ...p, y: p.x - 1000, x: 3000 })), searchM: S, shortest: 1 / 3 }); // the holes along the long axis
+  assert.equal(apart(150, S, { warped: along(150) }).limM, apart(150).limM);
+});
+
+// two made-up holes, 25 m at the cut-off in each: the app's own estimate and post-processing. Before: 26 Mm³ at 150 m apart, 60.7 at 200, 0.2 at 210
+test("two holes farther and farther apart: the volume falls evenly from half the search on, with no jump at the search radius", () => {
+  const vol = (d) => {
+    const pts = [...lone, ...second(d)].filter((p) => p.value >= CUT), by = apart(d), cs = 12.5;
+    const g = estimateDenseGrid(pts, { bounds: { xmin: 850, xmax: 1150 + d, ymin: 1850, ymax: 2150, zmin: 300, zmax: 620 }, cellSize: { dx: cs, dy: cs, dz: cs }, method: "idw2", searchRadius: S, minSamples: 1, maxSamples: 16, minHoles: 1, maxBlocks: 1e6 });
+    return shellPost(g, { iso: CUT, closeOutside: true, keepCells: true, inShellPoints: pts, reach: sphereReach(pts, shellReachM(by.limM, cs)), bodies: { runPoints: pts, atPoints: pts, cutoff: CUT, farDist: 0, dropEmpty: true } }).inside.idx.length * cs ** 3 / 1e6;
+  };
+  const v = [100, 120, 140, 160, 180, 200, 210].map(vol);
+  for (let i = 1; i < v.length; i++) assert.ok(v[i] <= v[i - 1] + 0.02 && v[i - 1] - v[i] < 0.4 * v[0], v.map((x) => x.toFixed(2)).join(" "));
+  assert.ok(v[0] > 20 * v[5] && Math.abs(v[5] - v[6]) < 0.02, v.join(" "));
 });
 
 test("the usual run: each run weighted by its length, so neither one thick run nor many thin ones set it alone", () => {
@@ -80,9 +120,12 @@ test("the usual run: each run weighted by its length, so neither one thick run n
   assert.equal(r(400), 250); // no farther than the widest spacing measured
 });
 
-test("no hole spacing: a fitted plane carries the shell no farther than the runs, nor past its own thinnest reach", () => {
-  const plane = { reachM: [120, 70, 20] };
-  assert.deepEqual([runReachM(15, plane, 10), runReachM(60, plane, 10), runReachM(60, plane, 25), runReachM(60, null, 10)], [15, 20, 37.5, 60]);
+test("a fitted plane: its own reach up to half the search, then evenly down to a ball no wider than the run nor its own thinnest reach", () => {
+  const plane = { reachM: [120, 70, 20], basis: {} }, at1 = (endM, cell, share = 1) => planeReachM(plane, { runM: endM, endM, share }, cell);
+  assert.equal(at1(15, 10, 0), plane.reachM);
+  assert.deepEqual([at1(15, 10), at1(60, 10), at1(60, 25)], [[15, 15, 15], [20, 20, 20], [37.5, 37.5, 37.5]]);
+  assert.deepEqual(at1(15, 10, 0.5), [67.5, 42.5, 17.5]);
+  assert.deepEqual(planeReach([], plane, [60, 30, 20]), { points: [], basis: {}, limM: 60, scales: { major: 1, semiMajor: 2, minor: 3 } });
 });
 
 test("one hole: the shell filled the search, now it stays within the run, in the run and in the live preview", () => {
@@ -90,7 +133,7 @@ test("one hole: the shell filled the search, now it stays within the run, in the
   const g = estimateDenseGrid(lone, { bounds: b, cellSize: { dx: 10, dy: 10, dz: 10 }, method: "idw2", searchRadius: S, minSamples: 1, maxSamples: 16, minHoles: 1, maxBlocks: 1e6 });
   const far = (idx, q) => { let m = 0; for (const i of idx) { const n = node(q, i); m = Math.max(m, Math.min(...own.map((p) => Math.hypot(p.x - n.x, p.y - n.y, p.z - n.z)))); } return m; };
   const go = (reach) => shellPost(g, { iso: CUT, closeOutside: true, keepCells: true, inShellPoints: own, reach, bodies: { runPoints: lone, atPoints: own, cutoff: CUT, farDist: 0, dropEmpty: true } });
-  const before = go(null), after = go(sphereReach(own, shellReachM(reachMeasure(lone, CUT, { searchM: S }).runM, 10)));
+  const before = go(null), after = go(sphereReach(own, shellReachM(reachMeasure(lone, CUT, { searchM: S }).limM, 10)));
   assert.ok(far(before.inside.idx, g) > 150, `before: ${far(before.inside.idx, g)} m`); // the fault
   assert.ok(far(after.inside.idx, g) <= 25 + 1e-6 && after.inside.idx.length > 0, `after: ${far(after.inside.idx, g)} m`);
   assert.ok(before.inside.idx.length > 50 * after.inside.idx.length);
@@ -165,10 +208,11 @@ test("wiring: the run, its window path and the preview take the limit; it is sai
   assert.match(runs, /reachCutField\(g\.values, g, numericCutoff, lim\)\.values/); // the window's path
   assert.match(runs, /reachLimit: \{ fromCompositesAtCutoffM/);
   assert.match(runs, /is kept within \{r\} m of its composites at the cut-off\./);
-  assert.match(runs, /reachMeasure\(points, numericCutoff, \{ spacingM: gsSampleSpacing, searchM: numericSearchRadius \}\)/);
-  assert.match(runs, /no other hole inside the search, so it is kept within/);
-  assert.match(runs, /if \(pl && !gsBy\.spacingM\) return reachLib\.sphereReach\(pts, reachLib\.runReachM\(gsReach, pl, /);
-  assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /data-run-reach="">\{r > t \? tr\("No hole spacing: kept within/); // in the pane, by the volume
+  assert.match(runs, /reachMeasure\(points, numericCutoff, \{ spacingM: gsSampleSpacing, searchM: numericSearchRadius, warped: anisotropy\.enabled \? \{ points: gridPoints, searchM: searchInGrid, /);
+  assert.match(runs, /no hole spacing inside the search, so it is kept within/);
+  assert.match(runs, /pl\.reachM = reachLib\.planeReachM\(pl, gsBy, /); // its notice and its record give the reach used
+  assert.match(runs, /if \(pl && gsBy\.share\) return reachLib\.planeReach\(pts, pl, pl\.reachM\);/);
+  assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /data-run-reach="">\{r !== t [^?]*\? tr\("No hole spacing: kept within/); // in the pane, by the volume
   assert.match(runs, /const reachOf = \(bi\) => \{ const pts = atOfBox\(bi\)/); // Smooth too: no shape is left out
   assert.match(runs, /\(envBox\[bi\] \|\| gsReach < effectiveRadius\)\)\.length/); // its own search is not the pane's
   assert.match(src("modules/viewer/useShellCutPreview.js"), /plane: !!planeSearch, mode: shellMode \}/);

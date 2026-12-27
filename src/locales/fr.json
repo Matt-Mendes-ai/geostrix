@@ -18017,7 +18017,6 @@
   "body level, blocks, folds, checks": "niveau du corps, blocs, plis, contrôles",
   "range, holes": "plage, sondages",
   "Hidden holes": "Sondages masqués",
-  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\" : aucun autre sondage dans le rayon de recherche ; il reste donc à moins de {r} m de ses composites à la teneur de coupure (passe habituelle le long du sondage : {t} m).",
   "No hole spacing: kept within {r} m of its grade, the length of the runs in the holes.": "Pas d'espacement des sondages : à moins de {r} m de sa teneur, la longueur des passes dans les sondages.",
   "{list}. The blocks around them failed Min holes ({minHoles}) or the search. Try Min holes 1, or a wider search.": "{list}. Les blocs autour n'ont pas respecté Sondages min. ({minHoles}) ou la recherche. Essayez Sondages min. à 1, ou une recherche plus large.",
   "{k} of {n} blocks lie below the deepest sample of every hole within {r} m. The structural trend \"{name}\" sets that reach: flatten it in Model settings.": "{k} blocs sur {n} sont sous l'échantillon le plus profond de tout sondage à moins de {r} m. La tendance structurale « {name} » fixe cette portée : aplatissez-la dans Paramètres du modèle.",
@@ -18064,5 +18063,6 @@
   "{unit} (base at {z} m)": "{unit} (base à {z} m)",
   "{name} not extended: {p} % of the box.": "{name} non étendu : {p} % de la boîte.",
   "Kept within {r} m of its grade.": "Reste à moins de {r} m de sa teneur.",
-  "No hole spacing: kept within {r} m of its grade (1.5 cells).": "Pas d'espacement des sondages : à moins de {r} m de sa teneur (1,5 cellule)."
+  "\"{label}\": no hole spacing inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\" : aucun espacement de sondages dans le rayon de recherche ; il reste donc à moins de {r} m de ses composites à la teneur de coupure (passe habituelle le long du sondage : {t} m).",
+  "No hole spacing: kept within {r} m of its grade.": "Pas d'espacement des sondages : à moins de {r} m de sa teneur."
 }

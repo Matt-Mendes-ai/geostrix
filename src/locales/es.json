@@ -18017,7 +18017,6 @@
   "body level, blocks, folds, checks": "nivel del cuerpo, bloques, pliegues, pruebas",
   "range, holes": "rango, sondajes",
   "Hidden holes": "Sondajes ocultos",
-  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": no hay otro sondaje dentro de la búsqueda, así que se mantiene a menos de {r} m de sus compuestos en la ley de corte (tramo habitual a lo largo del sondaje: {t} m).",
   "No hole spacing: kept within {r} m of its grade, the length of the runs in the holes.": "Sin espaciamiento de sondajes: a menos de {r} m de su ley, el largo de los tramos en los sondajes.",
   "{list}. The blocks around them failed Min holes ({minHoles}) or the search. Try Min holes 1, or a wider search.": "{list}. Los bloques a su alrededor no cumplieron Mín. de sondajes ({minHoles}) o la búsqueda. Pruebe Mín. de sondajes 1, o una búsqueda más amplia.",
   "{k} of {n} blocks lie below the deepest sample of every hole within {r} m. The structural trend \"{name}\" sets that reach: flatten it in Model settings.": "{k} de {n} bloques están por debajo de la muestra más profunda de todo sondaje a menos de {r} m. La tendencia estructural «{name}» fija ese alcance: hágala más plana en Ajustes modelo.",
@@ -18064,5 +18063,6 @@
   "{unit} (base at {z} m)": "{unit} (base a {z} m)",
   "{name} not extended: {p} % of the box.": "{name} sin extender: {p} % de la caja.",
   "Kept within {r} m of its grade.": "Se mantiene a menos de {r} m de su ley.",
-  "No hole spacing: kept within {r} m of its grade (1.5 cells).": "Sin espaciamiento de sondajes: a menos de {r} m de su ley (1,5 celdas)."
+  "\"{label}\": no hole spacing inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": no hay espaciamiento de sondajes dentro de la búsqueda, así que se mantiene a menos de {r} m de sus compuestos en la ley de corte (tramo habitual a lo largo del sondaje: {t} m).",
+  "No hole spacing: kept within {r} m of its grade.": "Sin espaciamiento de sondajes: a menos de {r} m de su ley."
 }

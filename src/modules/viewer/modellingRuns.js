@@ -3293,12 +3293,13 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // which a neighbouring hole takes over), never under 1.5 cells (its own node stays) nor beyond the search; the worker path only (no warp)
         const oneHoleReach = workerPost && gsSpacing > 0 ? Math.round(Math.min(searchInGrid, Math.max(gsSpacing / 2, 1.5 * ((g) => Math.max(g.dx, g.dy, g.dz))(cellOf(cs))))) : 0;
         // TASKS.csv #5852 — an area with no plane (the drilling's own shape, too few composites, a structural trend, a flat search, a log) is kept within one hole
-        // spacing of its composites at the cut-off, or their usual run with no other hole inside the search, never under 1.5 cells (lib/viewer/shellReach.js); an envelope (Smooth) too, since Matt's yes of 2026-12-26
-        const gsBy = reachLib.reachMeasure(points, numericCutoff, { spacingM: gsSampleSpacing, searchM: numericSearchRadius });
-        const gsReach = reachLib.shellReachM(gsBy.spacingM || gsBy.runM, anisotropy.enabled && !anisotropy.flat ? cs / Math.min(gsScl.major, gsScl.semiMajor, gsScl.minor) : Math.max(cs, cz ?? cs));
-        const gsLimitedAreas = gsReach > 0 ? planes.filter((pl, bi) => (!pl || !gsBy.spacingM) && (envBox[bi] || gsReach < effectiveRadius)).length : 0, gsLimited = gsLimitedAreas > 0; // said and recorded when the search is the wider
+        // spacing of its composites at the cut-off, falling to their usual run as the spacing nears the search radius, never under 1.5 cells (lib/viewer/shellReach.js); an envelope (Smooth) too, since Matt's yes of 2026-12-26
+        const gsBy = reachLib.reachMeasure(points, numericCutoff, { spacingM: gsSampleSpacing, searchM: numericSearchRadius, warped: anisotropy.enabled ? { points: gridPoints, searchM: searchInGrid, shortest: anisotropy.flat ? 1 : gsScl.major / Math.max(gsScl.major, gsScl.semiMajor, gsScl.minor) } : null });
+        for (const pl of planes) if (pl) pl.reachM = reachLib.planeReachM(pl, gsBy, Math.max(cs, cz ?? cs)); // what its notice and its record say too
+        const gsReach = reachLib.shellReachM(gsBy.limM, anisotropy.enabled && !anisotropy.flat ? cs / Math.min(gsScl.major, gsScl.semiMajor, gsScl.minor) : Math.max(cs, cz ?? cs));
+        const gsLimitedAreas = gsReach > 0 ? planes.filter((pl, bi) => (!pl || gsBy.share === 1) && (envBox[bi] || gsReach < effectiveRadius)).length : 0, gsLimited = gsLimitedAreas > 0; // said and recorded when the search is the wider
         const reachOf = (bi) => { const pts = atOfBox(bi).map((q) => ({ x: q.x, y: q.y, z: q.z })), pl = planes[bi];
-          if (pl && !gsBy.spacingM) return reachLib.sphereReach(pts, reachLib.runReachM(gsReach, pl, Math.max(cs, cz ?? cs)));
+          if (pl && gsBy.share) return reachLib.planeReach(pts, pl, pl.reachM);
           return pl ? { points: pts, basis: pl.basis, scales: pl.scales, limM: pl.majorM * pl.reachShare } : reachLib.sphereReach(pts, gsReach, anisotropy.enabled ? { basis: gsBasis, scales: gsScl } : null); };
         for (let bi = 0, before = 0; bi < gridBoxes.length; before += boxN[bi], bi++) {
         const post = workerPost ? { keepCells: true /* #3932 batch 3: the shell's cells, for add_grade_shell_blocks */, iso: envBox[bi] ? envIso : numericCutoff, closeOutside: envBox[bi] ? true /* #3673: an envelope is closed */ : !!numericCloseShell, ground: gsGround ? await shellPostLib.groundColumns(gsGroundAt, gridBoxes[bi].bounds, cellOf(cs)) : null,
@@ -3523,7 +3524,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           // TASKS.csv #3655 — the plane each drilled area was searched along (null: the sphere), and the reach the shell was kept within
           ...(planes.some(Boolean) ? { searchPlanes: planes.map((pl) => (pl ? { dip: +pl.trend.dip.toFixed(1), dipAzimuth: +pl.trend.dipAzimuth.toFixed(1), pitch: pl.trend.pitch, ratios: pl.trend.ratios, ellipsoidM: pl.axesM, reachM: pl.reachM, composites: pl.n, holes: pl.holes } : null)), searchPlaneNote: "an ellipsoid along the plane of each area's composites at the cut-off, with the volume of the searchRadiusM sphere; the shell kept within reachM of those composites" } : {}),
           // TASKS.csv #5852 — the limit of the areas with no plane, and the bodies removed for holding no composite at the cut-off
-          ...(gsLimited ? { reachLimit: { fromCompositesAtCutoffM: +gsReach.toFixed(1), ...(gsBy.spacingM ? { holeSpacingM: +gsBy.spacingM.toFixed(1) } : { runAtCutoffM: +gsBy.runM.toFixed(1) }), areas: gsLimitedAreas } } : {}),
+          ...(gsLimited ? { reachLimit: { fromCompositesAtCutoffM: +gsReach.toFixed(1), ...(gsBy.spacingM ? { holeSpacingM: +gsBy.spacingM.toFixed(1), ...(gsBy.share ? { towardsM: +gsBy.endM.toFixed(1) } : {}) } : { runAtCutoffM: +gsBy.runM.toFixed(1) }), areas: gsLimitedAreas } } : {}),
           ...(gsRemoved.bodies ? { bodiesRemoved: { bodies: gsRemoved.bodies, volumeM3: roundVolume(gsRemoved.volumeM3), why: "no composite at the cut-off in them" } } : {}),
           domain: gradeDomain ? gradeDomain.name : null,
           modelArea: inArea ? `holes checked in the Holes list (${area.checked} of ${area.all})` : "whole property", // #2059
@@ -3578,7 +3579,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           } }
         // TASKS.csv #5852 — the reach limit and the bodies removed, said
         if (gsLimited) setNotices((p) => [...p, { ...(gsBy.spacingM ? notice("\"{label}\" is kept within {r} m of its composites at the cut-off.", { label, r: Math.round(gsReach) })
-          : notice("\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).", { label, r: +gsReach.toFixed(1), t: +gsBy.runM.toFixed(1) })), level: "info" }]);
+          : notice("\"{label}\": no hole spacing inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).", { label, r: +gsReach.toFixed(1), t: +gsBy.runM.toFixed(1) })), level: "info" }]);
         if (gsRemoved.bodies) setNotices((p) => [...p, { ...notice("\"{label}\": bodies removed for holding no composite at the cut-off: {k} ({v} m³).", { label, k: gsRemoved.bodies.toLocaleString(), v: fig(roundVolume(gsRemoved.volumeM3).toLocaleString()) }), level: "info" }]);
         // TASKS.csv #3782 — the areas whose plane was the shape of the drilling (the largest said, the others counted), and the largest kept plane's test
         { const rej = gridBoxes.map((b, bi) => (planes0[bi]?.drilling?.drilling ? planes0[bi] : envSearch0?.[bi]?.drilling?.drilling ? envSearch0[bi] : null)).filter(Boolean).sort((x, y) => y.n - x.n);

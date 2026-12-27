@@ -7,6 +7,8 @@
 //  - the live preview follows the same rules (shellCutPreview.js).
 // Matt's yes to a fifth, the same day: with no other hole inside the search (one hole, or holes farther apart) no spacing says how far the grade
 // goes, and the shell ran on to the search radius (13 Mm³ round one 25 m intercept). It stays within the holes' usual run at the cut-off instead.
+// And to a sixth ("Build both"): the limit jumped where the holes stopped finding each other (two made-up holes with 25 m at the cut-off, search 200 m:
+// 34 Mm³ at 199 m apart, 0.2 at 201 m). From half the search radius to the whole of it, it falls evenly to that run.
 // Pure; no three.js.
 import { sampleSpacing } from "../sampleSpacing.js";
 import { holeRuns } from "./shellBodies.js";
@@ -29,20 +31,38 @@ export function usualRunM(points, cutoff) {
   return s > 0 ? Math.min(RUN_REACH_MAX_M, s2 / s) : 0;
 }
 
-// what the limit is measured by: the hole spacing, or the usual run at the cut-off down a hole when no other hole is inside the search
-// (searchM; 0: no search limit). points: the placed composites, real metres, with hole_id, from, to; spacingM: sampleSpacing's median (none: 0)
-// -> { spacingM } | { runM }
-export function reachMeasure(points, cutoff, { spacingM = 0, searchM = 0 } = {}) {
-  if (spacingM > 0 && (!(searchM > 0) || spacingM <= searchM || sampleSpacing(points, { maxM: searchM }))) return { spacingM };
-  return { runM: usualRunM(points, cutoff) };
+// what the limit is measured by (limM, metres), and why. points: the placed composites, real metres, with hole_id, from, to; spacingM: sampleSpacing's
+// median (none: 0); searchM: the pane's radius (0: no search limit). share: how far the spacing is from half the search (0) to the whole of it (1).
+//  - share 0: the hole spacing;
+//  - to 1: from half the search down evenly to the usual run at the cut-off (endM), or level where the run is the longer: the limit never rises with distance;
+//  - 1 (or no other hole found): that run, and no spacing given.
+// A spacing never carries a shell past RUN_REACH_MAX_M, so a search over twice that counts as that. warped: { points, searchM, shortest } with a trend or a
+// flat search: the composites and the radius in the frame the search is round in, so "half the search" is the ellipsoid's own half in the holes' direction;
+// shortest: its shortest semi-axis as a share of the radius (1: not told apart). -> { spacingM? , runM?, endM?, share, limM }
+export function reachMeasure(points, cutoff, { spacingM = 0, searchM = 0, warped = null } = {}) {
+  const half = searchM > 0 ? Math.min(searchM / 2, RUN_REACH_MAX_M) : RUN_REACH_MAX_M;
+  const s = spacingM > 0 ? spacingM : 2 * half > RUN_REACH_MAX_M ? sampleSpacing(points, { maxM: 2 * half })?.medianM || 0 : 0; // measured to RUN_REACH_MAX_M only: a wider search looks on
+  const k = warped && searchM > 0 ? warped.searchM / searchM : 0, sw = k ? sampleSpacing(warped.points, { maxM: 2 * half * k })?.medianM || 0 : s;
+  const q = s > 0 && sw > 0 ? sw / (2 * half * (k || 1)) : Infinity; // the spacing as a share of the search
+  if (q <= 0.5) return { spacingM: s, share: 0, limM: s };
+  const runM = usualRunM(points, cutoff), from = Number.isFinite(q) ? s / (2 * q) : half;
+  const endM = Math.min(runM, from, half * (warped?.shortest || 1)), share = Math.min(1, 2 * q - 1);
+  return { ...(share < 1 ? { spacingM: s } : {}), runM, endM, share, limM: runM > 0 ? from + (endM - from) * share : 0 };
 }
 const NO_GRID = { origin: { x: 0, y: 0, z: 0 }, cellSize: { dx: 1, dy: 1, dz: 1 }, nx: 0, ny: 0, nz: 0 }; // the runs at the cut-off need no field
 
 // the limit in metres (0: no length known, no limit); cellM: the longest side of a real cell
 export const shellReachM = (lengthM, cellM) => (lengthM > 0 ? Math.max(lengthM, REACH_MIN_CELLS * cellM) : 0);
 
-// with no spacing, an area with a plane keeps no more than that length either: a sphere inside both (the plane's thinnest reach, never under 1.5 cells)
-export const runReachM = (reachM, plane, cellM) => (plane?.reachM ? Math.min(reachM, Math.max(plane.reachM[2], REACH_MIN_CELLS * cellM)) : reachM);
+// an area with a plane has its own reach (shellPlane.js: three semi-axes), and it shrinks by the same share to a sphere no wider than that run nor than the
+// plane's thinnest reach (never under 1.5 cells). by: reachMeasure's -> its three semi-axes, metres
+export function planeReachM(plane, by, cellM) {
+  if (!by.share || !(by.runM > 0)) return plane.reachM;
+  const r = Math.min(shellReachM(by.endM, cellM), Math.max(plane.reachM[2], REACH_MIN_CELLS * cellM));
+  return plane.reachM.map((a) => +(a + (r - a) * by.share).toFixed(1));
+}
+// that reach round `points`, for reachCutField
+export const planeReach = (points, plane, [a, b, c]) => ({ points, basis: plane.basis, limM: a, scales: { major: 1, semiMajor: a / b, minor: a / c } });
 
 // what reachCutField (shellPlane.js) takes for that limit round `points` (the grid's frame). warp: { basis, scales } of a structural trend's grid,
 // so the limit is the same number of real metres in every direction there too. -> { points, basis, scales, limM } | null

@@ -6,7 +6,7 @@
 import { marchingCubes } from "../marchingCubes.js";
 import { reachCutField, shellPlaneSearch } from "./shellPlane.js";
 import { trimOneHoleBodies, dropEmptyBodies } from "./shellBodies.js";
-import { defaultCellFor, reachMeasure, runReachM, shellReachM, sphereReach } from "./shellReach.js";
+import { defaultCellFor, planeReach, planeReachM, reachMeasure, shellReachM, sphereReach } from "./shellReach.js";
 import { drilledBoxes } from "./shellBoxes.js";
 import { chooseShell } from "./shellEnvelope.js";
 import { NUMERIC_CELL_DEFAULT } from "../estimationConsts.js";
@@ -39,14 +39,14 @@ export function limitField(field, iso, points, { spacingM = 0, searchM = 0, padM
   const at = points.filter((p) => p.value >= iso), cell = field.cellSize.dx;
   if (!at.length) return field.values;
   const inf = { xmin: -Infinity, xmax: Infinity, ymin: -Infinity, ymax: Infinity, zmin: -Infinity, zmax: Infinity };
-  const by = reachMeasure(points, iso, { spacingM, searchM }), lim = shellReachM(by.spacingM || by.runM, cell), round = [], cuts = [];
+  const by = reachMeasure(points, iso, { spacingM, searchM }), lim = shellReachM(by.limM, cell), round = [], cuts = [];
   let allSmooth = true;
   for (const a of plane && searchM > 0 ? drilledBoxes(points, { bounds: inf, padM, linkM: 2 * Math.max(searchM, padM), maxShare: Infinity }) : [{ idx: null }]) {
     const all = a.idx ? a.idx.map((k) => points[k]) : points, own = a.idx ? all.filter((p) => p.value >= iso) : at;
     const smooth = mode === "envelope" || (mode === "auto" && chooseShell(all, iso, mode, { spacingM }).mode === "envelope");
     allSmooth &&= smooth;
     const pl = a.idx && !smooth ? shellPlaneSearch(own, searchM, { allPts: all }) : null;
-    if (pl?.trend && !by.spacingM) cuts.push(sphereReach(own, runReachM(lim, pl, cell)));
+    if (pl?.trend && by.share) cuts.push(planeReach(own, pl, planeReachM(pl, by, cell)));
     else if (pl?.trend) cuts.push({ points: own, basis: pl.basis, scales: pl.scales, limM: Math.max(pl.majorM * pl.reachShare, 1.5 * cell) }); else for (const p of own) round.push(p); // 1.5 of the preview's coarser cells: a thin reach would fall between its nodes
   }
   if (round.length) cuts.push(sphereReach(round, lim));
