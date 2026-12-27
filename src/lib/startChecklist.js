@@ -51,11 +51,11 @@ export function crsWords(epsg, name) {
   if (Number(epsg) === 4326 || /^WGS 84$/i.test(nm)) return tr("Your map uses latitude and longitude ({name}, EPSG:{code}).", { name: nm, code: epsg });
   return tr("Your map uses {name} (EPSG:{code}).", { name: nm, code: epsg });
 }
-// the "make the ground" strip (step 2): shown once "make one for me" was chosen, the collars say where the project is, and there is no terrain
+// the "fetch terrain" strip (step 2): shown once "Fetch terrain" was chosen, the collars say where the project is, and there is no terrain
 export function groundStrip({ choice, collars = 0, terrain = false, epsg = null }) {
   if (choice !== "make" || terrain) return null;
-  if (!collars) return { state: "waiting", text: tr("GeoStrix will make the ground once your drill holes say where the project is.") };
-  if (!epsg) return { state: "nocrs", text: tr("GeoStrix can't make the ground: the project has no coordinate system. Add a terrain later.") };
+  if (!collars) return { state: "waiting", text: tr("GeoStrix will fetch the terrain once your drill holes say where the project is.") };
+  if (!epsg) return { state: "nocrs", text: tr("GeoStrix can't fetch the terrain: the project has no coordinate system. Add a terrain later.") };
   return { state: "ready" };
 }
 

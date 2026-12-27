@@ -1,7 +1,7 @@
 // TASKS.csv #3888 (platform redesign P5, design.md section 4, screens 1 and 2) — "New project": two steps, loaded only when they show. TASKS.csv #5706:
 // every choice is a square button; samples and a saved project are on the start screen behind it.
 //  1. The ground: drop a terrain (a GeoTIFF DEM, read by the terrain importer's own parser, lib/raster.js parseDEMFiles, as Maps > Terrain reads
-//     it), or "Make terrain" (the Copernicus GLO-30 download, offered in step 2 once the collars say where the project is,
+//     it), or "Fetch terrain" (the Copernicus GLO-30 download, offered in step 2 once the collars say where the project is,
 //     on a click), or "Skip terrain". A table dropped here is handed on to step 2.
 //  2. Data: ONE drop area for every file; each drop goes to the same entry a drop on the 3D view uses ("import-dropped-files", the
 //     view's import pipeline), so the column matching and the coordinate-system questions open over this dialog (they sit above it). A checklist
@@ -25,7 +25,9 @@ import { t as tr } from "../lib/i18n.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3887 — the First steps guide
-import { Rotate3d, ListChecks, Scissors, Upload, Wand2, SkipForward, Tally3, Ban, Spline, Layers, FlaskConical, DraftingCompass, Ellipsis, Check, TriangleAlert } from "lucide-react"; // TASKS.csv #3939 — the card's three lines; #5706: the buttons
+import { Rotate3d, ListChecks, Scissors, Upload, SkipForward, Tally3, Ban, Spline, Layers, FlaskConical, DraftingCompass, Ellipsis, Check, TriangleAlert } from "lucide-react"; // TASKS.csv #3939 — the card's three lines; #5706: the buttons
+import { TerrainIcon } from "./ribbonIcons.jsx"; // TASKS.csv #5887 (Matt: "use the same symbol as the terrain tool")
+import { RIBBON_TONES } from "./Ribbon.jsx";
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
@@ -38,7 +40,7 @@ const link = { background: "none", border: "none", padding: 0, color: "var(--col
 function Tile({ icon: Icon, label, detail, tone, pressed, ...props }) {
   return (
     <button type="button" className="gs-btn gs-tile" aria-pressed={pressed} {...props}>
-      <Icon size={20} strokeWidth={1.7} aria-hidden="true" style={tone ? { color: tone } : undefined} />
+      <Icon size={20} strokeWidth={1.7} aria-hidden="true" color={tone || undefined} />
       <span>{label}</span>
       {detail && <span style={small}>{detail}</span>}
     </button>
@@ -72,7 +74,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
   const [busy, setBusy] = useState(false);
   const [carried, setCarried] = useState([]); // tables dropped on the ground step: imported when step 2 opens
   const [optOut, setOptOut] = useState(() => startOptedOut());
-  const [stripDone, setStripDone] = useState(null); // the "make the ground" strip's answer, said in one line
+  const [stripDone, setStripDone] = useState(null); // the "fetch terrain" strip's answer, said in one line
   // TASKS.csv #4160 — null while the project's CRS is not chosen (project.epsg is then the placeholder, EPSG:3156): the place picker took the
   // typed code as a source and reprojected the terrain into the placeholder (the project stayed 'CRS not set'), offered 'The project's: NAD83(CSRS)
   // / UTM zone 9N', and 'make one for me' fetched the ground for the collars as if they were in BC UTM 9N
@@ -141,7 +143,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
       setNote({ text: [sum?.text, where, terrainHeightNote(parsed), rest.length ? tr("The other files go in the next step.") : ""].filter(Boolean).join(" ") });
     } catch (e) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
-      setNote({ text: tr("{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make terrain.", { name: tifs[0].name, error: String(e?.message || e) }), warn: true });
+      setNote({ text: tr("{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or fetch terrain.", { name: tifs[0].name, error: String(e?.message || e) }), warn: true });
     } finally { setBusy(false); job.end(); } // job: #3963
   };
 
@@ -257,7 +259,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
             </div>
           )}
           <div style={pair}>
-            <Tile icon={Wand2} label={tr("Make terrain")} pressed={ground === "make"} data-start-make="" onClick={() => { setGround("make"); setNote({ text: tr("OK. Made in the next step, once the place is known.") }); }} />
+            <Tile icon={TerrainIcon} tone={RIBBON_TONES.data} label={tr("Fetch terrain")} pressed={ground === "make"} data-start-make="" onClick={() => { setGround("make"); setNote({ text: tr("OK. Fetched in the next step, once the place is known.") }); }} />
             <Tile icon={SkipForward} label={tr("Skip terrain")} data-start-skip="" onClick={() => { setGround("skip"); next(); }} />
           </div>
           <div style={{ ...pair, borderTop: "1px solid var(--color-border-subtle)", paddingTop: 12 }}>
@@ -300,7 +302,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
           )}
           {strip?.state === "ready" && !stripDone && !zoneAsk && (
             <div data-start-ground="" style={{ marginTop: 12, padding: 10, border: "1px solid var(--color-border)", borderRadius: 6 }}>
-              <div>{tr("Make the ground for this area? GeoStrix downloads it from the Copernicus 30 m elevation model (copernicus-dem-30m.s3.amazonaws.com). Only the corner coordinates of the area are sent.")}</div>
+              <div>{tr("Fetch terrain for this area? GeoStrix downloads it from the Copernicus 30 m elevation model (copernicus-dem-30m.s3.amazonaws.com). Only the corner coordinates of the area are sent.")}</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                 <button type="button" className="gs-btn gs-btn--primary" /* gs-primary-alt: another step of the wizard */ disabled={busy} onClick={() => makeGround()}>{busy ? tr("Downloading…") : tr("Download")}</button>
                 <button type="button" className="gs-btn" disabled={busy} onClick={() => setStripDone({ text: tr("Using the collar heights. Add a terrain later with Add data.") })}>{tr("Use the collar heights instead (rough)")}</button>
@@ -314,6 +316,6 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
     ) },
   ];
   return <StepDialog title={heading} onClose={onClose} steps={flow} at={step - 1} onAt={(i) => (i === 1 ? next() : setStep(1))} width="min(560px, calc(100vw - 32px))" zIndex={Z} cancelLabel={tr("Close")}
-    help={<DialogHelpCard page="your-own-files" lines={[tr("No terrain? GeoStrix can make one.")]} />}
+    help={<DialogHelpCard page="your-own-files" lines={[tr("No terrain? GeoStrix can fetch it.")]} />}
     overlayProps={{ "data-start-dialog": step, onDragOver: (e) => { e.preventDefault(); e.stopPropagation(); }, onDrop: (e) => { e.preventDefault(); e.stopPropagation(); } }} />;
 }
