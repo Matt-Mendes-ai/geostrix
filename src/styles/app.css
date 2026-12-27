@@ -1071,3 +1071,13 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .ge-maps-plan--short { --gs-strip-room: 182px; }
 .ge-maps-plan--short .gs-mapstrip { display: grid; grid-template-columns: 80px 80px; width: 164px; align-content: start; }
 .ge-maps-plan--short .gs-mapstrip-north { grid-column: 1 / -1; justify-self: center; }
+
+/* TASKS.csv #5867 — right to left, a name cut to one line ("…") takes its direction from itself: "Fold axes (CGM 71)" lost its START, as Arabic text loses its end. It still
+   stands on the right, so a list is not ragged. Every inline style with an ellipsis is meant, and the classes here (lib/ltrNumbers.js has the same list). A text that holds
+   Arabic after its first Latin word ("Pearson على …") keeps the page's direction (data-stays-rtl, lib/ltrNumbers.js). A closed drop-down list reads the direction of its option. */
+:is([style*="ellipsis"], .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .gs-mapcard-row > span:nth-child(2)):dir(rtl):not([data-stays-rtl]) { unicode-bidi: plaintext; }
+:is([style*="ellipsis"]:not(button), .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .gs-mapcard-row > span:nth-child(2)):dir(rtl) { text-align: right; }
+[style*="ellipsis"][style*="text-align: start"]:dir(rtl) { text-align: right !important; }
+option:dir(rtl):not([data-stays-rtl]) { unicode-bidi: plaintext; }
+select:dir(rtl) { text-align: right; }
+:dir(rtl) > [data-middle-name]:dir(ltr) { justify-content: flex-end; } /* a short English name in a list of MiddleName.jsx: on the right as well */

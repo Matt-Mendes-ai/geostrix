@@ -11,6 +11,7 @@ import { useKept, planScope } from "../lib/planKept.js"; // TASKS.csv #3604
 import { useHoleVisibility, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
 import { useStore, useSetCursor } from "../lib/store.jsx"; // useSetCursor: TASKS.csv #3467 — the status bar's E / N follow the plan's cursor
 import { t as tr } from "../lib/i18n.js";
+import NameInSentence, { NAME_HERE } from "./NameInSentence.jsx"; // TASKS.csv #5867
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3831
 import { colorForMedium } from "../lib/layers.js"; // TASKS.csv #3830
 // TASKS.csv #4280 — the plain samples by medium, in the colours the plan draws them (lib/mapSnapshot.js key)
@@ -744,7 +745,7 @@ export default function MapsPlanView() {
       {hasLayers && ( /* TASKS.csv #3463 — the plan's rasters and terrain switched on and off from the plan itself; #3830 — the surface samples too; #5706 — and the point surveys */
         <details {...boxProps("layers", "var(--font-size-xs)")}>
           <summary>{tr("Layers on the plan")}</summary>
-          {terrain && <label style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}><input type="checkbox" checked={terrain.visible !== false} onChange={(e) => updateTerrain({ visible: e.target.checked })} aria-label={tr("Show the terrain on the plan")} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={terrain.name}>{tr("Terrain: {name}", { name: terrain.name || tr("hillshade") })}</span></label>}
+          {terrain && <label style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}><input type="checkbox" checked={terrain.visible !== false} onChange={(e) => updateTerrain({ visible: e.target.checked })} aria-label={tr("Show the terrain on the plan")} /><NameInSentence text={tr("Terrain: {name}", { name: NAME_HERE })} name={terrain.name || tr("hillshade")} title={terrain.name} /></label>}
           {surfaceSamples.length > 0 && <><label style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}><input type="checkbox" checked={samplesOn} onChange={(e) => setSamplesOn(e.target.checked)} aria-label={tr("Show the surface samples on the plan")} />{tr("Surface samples ({n})", { n: surfaceSamples.length.toLocaleString() })}</label>{samplesOn && sampleChoices.length > 0 && ( /* TASKS.csv #3883 (#3830) */
             <div data-sample-style="" style={{ marginLeft: 20, display: "flex", flexDirection: "column", gap: 3, marginTop: 2 }}>
               <label>{tr("Colour samples by")} <select value={sampleCol ? sampleBy : ""} onChange={(e) => setSampleBy(e.target.value)} style={{ fontSize: "var(--font-size-xs)", maxWidth: 140 }}>
@@ -771,7 +772,7 @@ export default function MapsPlanView() {
             <span key={s.key} style={{ display: "flex", alignItems: "center", gap: 5 }}>
               <input type="checkbox" checked={!surveysHidden.has(s.key)} aria-label={tr("Show {name} on the plan", { name: s.name })} onChange={(e) => setSurveysHidden((h) => { const n = new Set(h); if (e.target.checked) n.delete(s.key); else n.add(s.key); return n; })} />
               <span style={{ width: 8, height: 8, background: SURVEY_COLOURS[i % SURVEY_COLOURS.length], flex: "0 0 auto" }} />
-              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={s.name}>{surveySteps[s.key] > 1 ? tr("{name} ({n}, 1 in {k} shown)", { name: s.name, n: s.n.toLocaleString(), k: surveySteps[s.key].toLocaleString() }) : tr("{name} ({n})", { name: s.name, n: s.n.toLocaleString() })}</span>{/* #4276 */}
+              <NameInSentence style={{ flex: 1 }} title={s.name} name={s.name} text={surveySteps[s.key] > 1 ? tr("{name} ({n}, 1 in {k} shown)", { name: NAME_HERE, n: s.n.toLocaleString(), k: surveySteps[s.key].toLocaleString() }) : tr("{name} ({n})", { name: NAME_HERE, n: s.n.toLocaleString() })} />{/* #4276 */}
               <button data-btn-own="" type="button" style={{ fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 }}
                 title={tr("Add the survey's outline (the convex hull of its points) to Boundaries")}
                 onClick={() => { const b = surveyOutlineBoundary(layers.geophys_pts, s.key); if (!b) { setOutlineNote(tr("{name}: too few points for an outline.", { name: s.name })); return; } addBoundary(b); setOutlineNote(tr("Added \"{name}\" to Boundaries: the convex hull of {n} points, {ha} ha.", { name: b.name, n: s.n.toLocaleString(), ha: (ringArea(b.polylines[0]) / 1e4).toLocaleString(undefined, { maximumFractionDigits: 1 }) })); }}>{tr("Outline as boundary")}</button>
