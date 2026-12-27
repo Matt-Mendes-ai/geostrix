@@ -20,7 +20,6 @@ import { Globe2, Layers, FileSpreadsheet, Loader2, CheckCircle2 } from "../compo
 import { useStore } from "../lib/store.jsx";
 import { Ribbon, RibbonGroup, RibbonButton, TaskPaneHeader } from "../components/Ribbon.jsx";
 import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2
-import MoreFold from "../components/MoreFold.jsx";
 import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4155
 import CrsPicker from "../components/CrsPicker.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
@@ -303,11 +302,12 @@ export default function CartographyModule({ embedded = false, forcePane = null }
 
         {pane === "crs" && (
           <>
-            <TaskPaneHeader icon={Globe2} title="Project CRS" />
+            <TaskPaneHeader icon={Globe2} title="Project CRS" sub={project.crsSet === false && project.localGrid && (tieOf(project) ? <small data-level="ok">{tr("Local grid, tied")}</small>
+              : <small title={tr("Not tied to a CRS. A tie (optional) brings in files with their own CRS and allows CRS exports.")}>{tr("Local grid, not tied to a CRS")}</small>)} />{/* TASKS.csv #5779 (group 11), style A */}
             {/* TASKS.csv #4070 part 2 (side 2) — one question, the picker first; the mine grid beside a chosen CRS folds below (it came first, the change
                 itself was below the fold); with no CRS yet, keeping a local grid is a way in, so it stays on top */}
             {project.crsSet === false && <React.Suspense fallback={null}><LocalGridPanel /></React.Suspense>}{/* #2180 / #2288 — keep a local mine grid, tie it to a CRS */}
-            <StepPane id="crs" label={tr("Project CRS")} steps={[{ key: "crs", label: tr("Project CRS"), question: tr("Which coordinate system?"), body: (<>
+            <StepPane id="crs" label={tr("Project CRS")} tiles steps={[{ key: "crs", label: tr("Project CRS"), question: tr("Which coordinate system?"), body: (<>
             <div style={note}>{tr("Imports are reprojected into it:")}{" "}<b>{project.crsSet === false ? tr("not chosen yet") : nameOf(project.epsg)}</b>.{project.crsSet === false ? tr(" Pick your coordinates' CRS; maps are converted.") : ""}</div>
             <div style={{ marginTop: 12 }}><CrsPicker label={tr("Change to")} value={newCrs || (project.crsSet === false ? null : project.epsg) /* #2289: the placeholder is not a current choice */} onChange={setNewCrs} candidatesFirst /* #4100 */ /></div>
             {changing && isGeographic(newCrs) && (
@@ -373,8 +373,8 @@ export default function CartographyModule({ embedded = false, forcePane = null }
               )
             )}
             </>) }]} />
-            <DataCreditField style={{ ...note, marginTop: 12 }} inputStyle={{ ...selectStyle, marginTop: 4 }} />{/* TASKS.csv #4155 — the project's data credit, typed once */}
-            {project.crsSet !== false && project.epsg && <MoreFold summary={tr("Mine grid beside this CRS…")} data-more-minegrid=""><React.Suspense fallback={null}><MineGridPanel /></React.Suspense></MoreFold>}{/* #2586 — a mine grid beside the CRS */}
+            <div className="tl-card" style={{ marginTop: 10 }}><DataCreditField style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }} inputStyle={{ ...selectStyle, marginTop: 4, minHeight: 34, borderRadius: 8, borderColor: "var(--color-border-light)", fontWeight: 600 }} /></div>{/* TASKS.csv #4155 — the project's data credit, typed once */}
+            {project.crsSet !== false && project.epsg && <React.Suspense fallback={null}><MineGridPanel /></React.Suspense>}{/* #2586 — a mine grid beside the CRS */}
           </>
         )}
 

@@ -344,7 +344,7 @@ input, select { font-family: inherit; }
 .ge-ribbon-btn:disabled, .ge-ribbon-btn.is-disabled { opacity: 0.4; cursor: default; } /* .is-disabled: #566, focusable */
 .ge-ribbon-btn:disabled:hover, .ge-ribbon-btn.is-disabled:hover { background: transparent; border-color: transparent; }
 /* TASKS.csv #1297 — one focus ring for every control (ribbon buttons, tabs, sidebar selects and inputs had three), one disabled look where no style sets its own */
-button:focus-visible, .gs-pick-row:has(input:focus-visible), select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, .gs-symbol-pick:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+button:focus-visible, .gs-pick-row:has(input:focus-visible), select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, .gs-symbol-pick:focus-within, .tl-pick:has(> select:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0.55; cursor: default; }
 /* TASKS.csv #4069 — the button roles. .gs-btn alone is the SECONDARY (white, outlined); add one role class for another. A size / layout class beside it: --sm (dense panels),
    --block (a full-width sidebar row, what pBtn was), --icon (a square outlined icon button). The focus ring is the blue one above, on every role. */
@@ -540,9 +540,15 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .ge-pane-header:has(~ [data-tiles]) > svg { box-sizing: content-box; width: 18px; height: 18px; padding: 7px; flex-shrink: 0; border-radius: 8px; background: var(--color-tile-bg); stroke: var(--color-tile-icon); }
 .ge-pane-header:has(~ [data-tiles]) > .ge-pane-title { font-size: var(--font-size-lg); line-height: 1.15; }
 .ge-pane-title > small { display: block; margin-top: 2px; font-size: var(--font-size-sm); font-weight: 400; color: var(--color-warn-text); }
+.ge-pane-title > small[data-level="ok"] { color: var(--color-success-fg); }
 .tl-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 .tl-box { display: flex; align-items: center; gap: 4px; min-height: 34px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--color-border-light); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
+.tl-field em { font-style: normal; color: var(--color-success-fg); }
 .tl-box:focus-within { border-color: var(--color-accent); }
+.tl-pick { position: relative; padding-inline-end: 6px; }
+.tl-pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-base); font-weight: 600; }
+.tl-pick > svg { flex-shrink: 0; color: var(--color-text-muted); }
+.tl-pick > select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: var(--font-size-base); } /* the list itself, over the box that says what is chosen */
 .tl-box > span, .tl-num > span { flex: 1; min-width: 0; }
 .tl-box input { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 0; border: none; background: none; font: inherit; font-size: var(--font-size-base); font-weight: 600; color: var(--color-text); }
 .tl-box i { flex-shrink: 0; font-style: normal; font-size: var(--font-size-sm); color: var(--color-text-muted); }
@@ -555,7 +561,8 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-box--step > button:disabled { color: var(--color-text-disabled); cursor: default; }
 .tl-pics { display: grid; gap: 4px; }
 .tl-pics > button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 6px 0 5px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-bg); font: inherit; font-size: var(--font-size-sm); color: var(--color-text); cursor: pointer; }
-.tl-pics > button:hover { background: var(--color-bg-subtlest); }
+.tl-pics > button:disabled { opacity: 0.45; cursor: default; }
+.tl-pics > button:hover:enabled { background: var(--color-bg-subtlest); }
 .tl-pics > button[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-chosen-bg); box-shadow: inset 0 0 0 1px var(--color-accent); font-weight: 600; }
 .tl-pics svg { max-width: 100%; }
 .tl-pics-in { container-type: inline-size; }
@@ -565,6 +572,20 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .tl-two span { display: block; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 .tl-two b { font-size: var(--font-size-xl); line-height: 1.2; overflow-wrap: anywhere; }
+.tl-foldhead { position: relative; margin-top: 14px; } /* a tool's head that folds it: its "?" stands over the fold's line, not inside it */
+.tl-foldhead summary { list-style: none; cursor: pointer; }
+.tl-foldhead summary::-webkit-details-marker { display: none; }
+.tl-foldhead summary > .ge-pane-title { padding-inline-end: 26px; }
+.ge-pane-header:has(~ [data-tiles]) > svg:last-child { width: 14px; height: 14px; padding: 0 6px; background: none; stroke: currentColor; color: var(--color-text-secondary); }
+.tl-foldhead > details[open] > summary > svg:last-child { transform: rotate(180deg); }
+.tl-foldhead > .ge-pane-help { position: absolute; top: 6px; inset-inline-end: 28px; }
+.tl-two:has(> .tl-field) { align-items: end; }
+.tl-three { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 8px; }
+.tl-three span { display: block; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.tl-three b { font-size: var(--font-size-base); }
+.tl-tie { display: flex; align-items: center; gap: 7px; margin: -4px 0; font-size: var(--font-size-base); }
+.tl-tie > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tl-tie small { font-size: var(--font-size-xs); color: var(--color-text-muted); }
 .tl-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .tl-line > span { color: var(--color-text-secondary); }
 .tl-line > b { flex-shrink: 0; max-width: 65%; text-align: end; }
@@ -572,8 +593,12 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--color-tile-icon); }
 .tl-figures [data-level="high"] b { color: var(--color-danger-fg); }
 .tl-figures [data-level="high"] i { background: var(--color-danger-solid); }
+.tl-figures [data-level="muted"] b { font-weight: 400; color: var(--color-text-muted); }
 .tl-figures [data-level="some"] b { color: var(--color-warn-text-strong); }
 .tl-figures [data-level="some"] i { background: var(--btn-primary-bg-active); }
+.tl-inset { margin: 3px -7px 0; padding: 12px 9px 10px; background: var(--color-bg-subtle); } /* a tool open inside the map's own card: from edge to edge */
+.tl-inset .ge-pane-header > .ge-pane-title, .tl-foldhead .ge-pane-header > .ge-pane-title { font-size: var(--font-size-base); } /* a head in a narrower card, or under the panel's own: one line */
+.tl-inset:last-child { margin-bottom: -3px; border-radius: 0 0 5px 5px; }
 .tl-fold { flex-direction: row; align-items: center; gap: 7px; list-style: none; cursor: pointer; font-size: var(--font-size-base); }
 .tl-fold::-webkit-details-marker, [data-tiles] [data-fine-tune] > summary::-webkit-details-marker { display: none; }
 .tl-fold > span { flex: 1; min-width: 0; }
@@ -800,6 +825,7 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .gs-mapstrip-btn[aria-pressed="true"] { background: var(--color-selected-bg); border-color: var(--color-selected-border); box-shadow: inset 0 -2px 0 var(--color-accent-dark); }
 .gs-mapstrip-btn--primary, .gs-mapstrip-btn--primary:hover { background: var(--btn-primary-bg); border-color: var(--btn-primary-border); color: var(--btn-primary-text); }
 .gs-mapcard { max-width: 270px; max-height: calc(100% - 64px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; line-height: 1.35; }
+.gs-mapcard:has(> .tl-inset) { z-index: 1; max-height: calc(100% - 22px); scrollbar-width: thin; } /* a tool open in it (#5779): down to the map's edge, over the scale bar when it needs the height */
 .gs-mapcard > * { flex: none; }
 .gs-mapcard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
 .gs-mapcard-row { display: flex; align-items: center; gap: 6px; min-width: 0; }

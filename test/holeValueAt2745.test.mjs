@@ -53,10 +53,10 @@ test("a hole with no survey is desurveyed straight down (under its collar); one 
 
 test("the panel offers the placement and the depth, and says which", () => {
   const src = readFileSync(new URL("../src/components/HoleValueGridPanel.jsx", import.meta.url), "utf8");
-  assert.match(src, /<option value="collar">\{tr\("The collar"\)\}<\/option><option value="intercept">\{tr\("The intercept"\)\}<\/option>/);
+  assert.match(src, /options=\{\[\["collar", tr\("The collar"\)\], \["intercept", tr\("The intercept"\)\]\]\}/); // #5779
   // #2991: the depth choice also serves a coded log's top / base (isDepth: firstOver, top or base)
   assert.match(src, /const isDepth = st === "firstOver" \|\| st === "top" \|\| st === "base";/);
-  assert.match(src, /\{isDepth && <label style=\{lbl\}>\{tr\("Depth"\)\}/);
+  assert.match(src, /\{isDepth && <div[\s\S]{0,420}<PickBox label=\{tr\("Depth"\)\}/);
   // #2991: a coded log brings its own spans (perHoleCoded), and an RL statistic asks holeSamplesAt for the elevation
   assert.match(src, /holeSamplesAt\(collars, values, spans, \{ key: KEY, survey, desurveyMethod, verticalDepth: vertical, at, rl \}\)/);
   assert.match(src, /at the \$\{placeAt === "intercept" \? "intercepts, on the desurveyed holes" : "collars"\}/);
