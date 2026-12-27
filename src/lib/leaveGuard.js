@@ -35,7 +35,7 @@ export function useProjectDraft(work, discard) {
   useEffect(() => addDraft(draft), []);
 }
 // -> true: keep editing (Escape, or the question taken down)
-const keptFor = async (names) => (await askChoice(tr("{what}: not finished, and not saved.", { what: [...new Set(names)].join(" · ") }), [{ label: tr("Keep editing"), value: "keep", primary: true }, { label: tr("Don't save"), value: "discard" }])) !== "discard";
+export const keptFor = async (names) => (await askChoice(tr("{what}: not finished, and not saved.", { what: [...new Set(names)].join(" · ") }), [{ label: tr("Keep editing"), value: "keep", primary: true }, { label: tr("Don't save"), value: "discard" }])) !== "discard";
 const stay = () => {};
 // TASKS.csv #5465 — a change of language re-mounts the app (main.jsx), and unfinished work on screen went with it without a word: the same one question
 // first, naming too what is still running or waiting for its project (a model run's surfaces go into the view, and that view is gone after the

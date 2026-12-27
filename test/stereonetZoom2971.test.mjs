@@ -30,6 +30,6 @@ test("the modal: the toggle, the scaled net, clipped data, the caption, and wher
   assert.match(p, /const toSvg = \(p\) => \(\{ x: CX \+ p\.x \* R \* K, y: CY - p\.y \* R \* K \}\)/);
   assert.match(p, /<g clipPath=\{zoom \? "url\(#stereonet-zoom-clip\)" : undefined\}>/);
   assert.match(p, /tr\("Zoomed: the edge of the net is a dip of \{d\}°", \{ d: zoom\.edgeDip \}\)/);
-  assert.match(p, /\{tr\("Zoom to the data"\)\}/);
+  assert.match(p, /\[tr\("Zoom"\), zoomData, setZoomData, tr\("Rescale the net/);
   assert.match(p, /p\.outcrop && Number\.isFinite\(p\.x\)/);
 });

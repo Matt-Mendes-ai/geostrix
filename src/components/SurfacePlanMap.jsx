@@ -5,26 +5,24 @@
 // is where a soil anomaly is read against the IP. Map text is English, as every export is.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
-import { X } from "./icons.js";
+import StepDialog from "./StepDialog.jsx"; // TASKS.csv #5779
+import DialogHelpCard from "./DialogHelpCard.jsx";
+import { Field } from "./toolParts.jsx";
 import { useStore } from "../lib/store.jsx";
 import { anomalyClasses } from "../lib/anomalyMap.js";
 import { colorForVoxelValue, isGreyed, UNMEASURED_GREY } from "../lib/layers.js";
 import { voxelCellSupported } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import { planExtent, fitTransform, modelLevels, defaultPlanLevel, modelSliceAt, niceScaleBar, modelFootprint, padBox, inBox, planClassOf, BDL_COLOUR } from "../lib/surfacePlan.js";
 import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #4229
-import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #2902 — a model slice can hold 10^5 cells: no spread
-import { useFocusTrap } from "../lib/useFocusTrap.js";
 import { saveFile } from "../lib/desktop.js";
-import { overlay, backdropProps, sel, panel, header } from "../lib/modalStyles.js";
+import { backdropProps, sel } from "../lib/modalStyles.js";
 import { t as tr } from "../lib/i18n.js";
 
 const W = 1000, H = 750;
 const fmtV = (v) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en-US") : +v.toPrecision(3));
 
 export default function SurfacePlanMap({ onClose }) {
-  useEscapeKey(onClose);
-  useFocusTrap();
   const { surfaceSamples = [], surfaceElements = [], geochemThresholds = [], mapLayers = [], voxelModels = [], addLayoutImage, goToModule } = useStore();
   const units = useMemo(() => Object.fromEntries(surfaceElements.map((e) => [e.symbol, e.unit])), [surfaceElements]);
   const saved = new Set(geochemThresholds.filter((t) => t.source !== "drill").map((t) => t.symbol)); // #2196
@@ -43,7 +41,14 @@ export default function SurfacePlanMap({ onClose }) {
   const footprint = useMemo(() => (model ? modelFootprint(model) : null), [model]);
   const [frame, setFrame] = useState("model"); // "model": the block model's footprint (when one is chosen); "samples": all of them
   const [msg, setMsg] = useState(null);
-  const canvasRef = useRef(null);
+  const canvasRef = useRef(null), boxRef = useRef(null);
+  const [box, setBox] = useState(null); // the room the map has on screen
+  useEffect(() => {
+    const el = boxRef.current; if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { const w = Math.floor(el.clientWidth), h = Math.floor(el.clientHeight); setBox((o) => (o?.w === w && o?.h === h ? o : { w, h })); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const a = useMemo(() => (symbol ? anomalyClasses(surfaceSamples, { mode: "element", symbol, scheme: "threshold" }, { units, mapLayers, thresholds: geochemThresholds }) : null), [surfaceSamples, symbol, units, mapLayers, geochemThresholds]);
   const ofMedium = useMemo(() => surfaceSamples.map((s, i) => ({ s, i })).filter(({ s }) => Number.isFinite(s.x) && Number.isFinite(s.y) && (!medium || s.medium === medium)), [surfaceSamples, medium]);
@@ -63,13 +68,12 @@ export default function SurfacePlanMap({ onClose }) {
     return c;
   }, [shown, pc]);
 
-  useEffect(() => {
-    const cv = canvasRef.current; if (!cv) return;
-    const ctx = cv.getContext("2d");
+  // TASKS.csv #5779 — drawn twice: the picture that is saved or sent to Layout (its title and key inside, as ever) and the map on screen, at the size there is, its key beside it.
+  // Returns the metres in a pixel.
+  const drawPlan = (ctx, W, H, picture) => {
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-    const ext = extent;
-    if (!ext) return; // the line above the map says so, in the interface's language (#5785)
-    const T = fitTransform(ext, W, H);
+    if (!extent) return null; // the line in the map's place says so, in the interface's language (#5785)
+    const T = fitTransform(extent, W, H);
     // the block-model slice under the samples
     if (slice.length) {
       ctx.globalAlpha = opacity;
@@ -91,9 +95,10 @@ export default function SurfacePlanMap({ onClose }) {
       ctx.fillStyle = k < 0 ? a?.noDataColor || "#e6e6e6" : bdl ? BDL_COLOUR : a.classes[k].color; ctx.fill();
       ctx.lineWidth = 0.6; ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.stroke();
     }
-    // title
-    ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fillRect(0, 0, W, 30);
-    ctx.fillStyle = "#222"; ctx.font = "bold 15px sans-serif"; ctx.fillText(title, 12, 20);
+    if (picture) { // title
+      ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fillRect(0, 0, W, 30);
+      ctx.fillStyle = "#222"; ctx.font = "bold 15px sans-serif"; ctx.fillText(title, 12, 20);
+    }
     // north arrow
     ctx.fillStyle = "#222"; ctx.beginPath(); ctx.moveTo(W - 34, 48); ctx.lineTo(W - 44, 76); ctx.lineTo(W - 34, 70); ctx.lineTo(W - 24, 76); ctx.closePath(); ctx.fill();
     ctx.font = "bold 13px sans-serif"; ctx.fillText("N", W - 39, 44);
@@ -103,6 +108,7 @@ export default function SurfacePlanMap({ onClose }) {
     ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fillRect(sx - 8, sy - 22, sb.px + 16, 34);
     ctx.fillStyle = "#222"; ctx.fillRect(sx, sy, sb.px, 5); ctx.fillStyle = "#fff"; ctx.fillRect(sx + sb.px / 2, sy + 1, sb.px / 2 - 1, 3);
     ctx.fillStyle = "#222"; ctx.font = "12px sans-serif"; ctx.fillText("0", sx - 3, sy - 6); ctx.fillText(sb.label, sx + sb.px - ctx.measureText(sb.label).width / 2, sy - 6);
+    if (!picture) return T.mPerPx;
     // legend
     const rows = [];
     if (a) a.classes.forEach((c, k) => rows.push([`${pc.labels[k]} (${(counts.get(k) || 0).toLocaleString("en-US")})`, c.color]));
@@ -111,12 +117,20 @@ export default function SurfacePlanMap({ onClose }) {
     if (seen.length) { const vs = seen.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); rows.push([`${model.name} ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
     if (grey) rows.push([`${model.name} not measured`, UNMEASURED_GREY]); // English, as this picture's other rows
     ctx.font = "12px sans-serif";
-    if (!rows.length) { cv.dataset.mPerPx = String(T.mPerPx); return; }
+    if (!rows.length) return T.mPerPx;
     const lw = Math.min(W - 40, 44 + Math.max(...rows.map(([t]) => ctx.measureText(t).width))), lh = 18 * rows.length + 14;
     ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.fillRect(10, H - lh - 10, lw, lh); ctx.strokeStyle = "#999"; ctx.strokeRect(10, H - lh - 10, lw, lh);
     rows.forEach(([t, col], k) => { const y = H - lh + 4 + 18 * k; ctx.fillStyle = col; ctx.fillRect(20, y, 12, 12); ctx.strokeStyle = "#555"; ctx.strokeRect(20, y, 12, 12); ctx.fillStyle = "#222"; ctx.fillText(t, 40, y + 10); });
-    cv.dataset.mPerPx = String(T.mPerPx);
-  }, [shown, extent, a, slice, opacity, model, title, counts, pc]);
+    return T.mPerPx;
+  };
+  useEffect(() => {
+    const cv = canvasRef.current; if (!cv || !box?.w || !box?.h) return;
+    const k = window.devicePixelRatio || 1;
+    cv.width = Math.round(box.w * k); cv.height = Math.round(box.h * k);
+    const ctx = cv.getContext("2d"); ctx.scale(k, k);
+    drawPlan(ctx, box.w, box.h, false);
+  }, [box, shown, extent, a, slice, opacity, model, pc]);
+  const picture = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; return { cv, mPerPx: drawPlan(cv.getContext("2d"), W, H, true) }; };
 
   const legendItems = () => {
     const g = `${symbol} in ${medium || "surface samples"}`, out = [];
@@ -127,45 +141,50 @@ export default function SurfacePlanMap({ onClose }) {
     return out;
   };
   const sendToLayout = () => {
-    const cv = canvasRef.current; if (!cv) return;
-    addLayoutImage({ label: title, src: cv.toDataURL("image/png"), naturalW: W, naturalH: H, worldWidthAtCaptureM: W * Number(cv.dataset.mPerPx || 0) || null, planMap: true, legendItems: legendItems() });
+    const { cv, mPerPx } = picture();
+    addLayoutImage({ label: title, src: cv.toDataURL("image/png"), naturalW: W, naturalH: H, worldWidthAtCaptureM: W * (mPerPx || 0) || null, planMap: true, legendItems: legendItems() });
     goToModule("layout");
     onClose();
   };
   const savePng = () => {
-    const cv = canvasRef.current; if (!cv) return;
-    cv.toBlob(async (b) => { if (!b) return; const res = await saveFile({ suggestedName: `plan_${symbol}_${medium || "samples"}.png`, filters: [{ name: "PNG", extensions: ["png"] }], content: new Uint8Array(await b.arrayBuffer()) }); if (res && !res.ok && res.error) setMsg(res.error); }, "image/png");
+    picture().cv.toBlob(async (b) => { if (!b) return; const res = await saveFile({ suggestedName: `plan_${symbol}_${medium || "samples"}.png`, filters: [{ name: "PNG", extensions: ["png"] }], content: new Uint8Array(await b.arrayBuffer()) }); if (res && !res.ok && res.error) setMsg(res.error); }, "image/png");
   };
 
-  return (
-    <div style={overlay} {...backdropProps(onClose)}>
-      <div role="dialog" aria-modal="true" aria-label={tr("Plan map of surface samples")} style={{ ...panel({ width: "min(1100px, 96vw)", height: "94vh" /* TASKS.csv #4229: a definite height, so the canvas can be scaled to it */ }), display: "flex", flexDirection: "column" }}>
-        <div style={header}>
-          <div style={{ fontWeight: 600 }}>{tr("Plan map of surface samples")}</div>
-          <button data-btn-own="" type="button" onClick={onClose} aria-label={tr("Close")} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)" }}><X size={16} /></button>
+  // the key beside the map: the strongest class first, in the interface's language
+  const keyRows = a ? a.classes.map((c, k) => [tr(pc.labels[k]), c.color, counts.get(k) || 0]).reverse() : [];
+  if (counts.get(pc.bdlK)) keyRows.push([tr("Below detection"), BDL_COLOUR, counts.get(pc.bdlK)]);
+  if (counts.get(-1)) keyRows.push([tr("no value"), a?.noDataColor || "#e6e6e6", counts.get(-1)]);
+  const range = useMemo(() => { const vs = slice.map((c) => c.value); return vs.length ? [arrMin(vs), arrMax(vs)] : null; }, [slice]);
+  const ramp = range && Array.from({ length: 9 }, (_, i) => colorForVoxelValue(model, range[0] + (i / 8) * (range[1] - range[0]))).join(", ");
+  const outside = ofMedium.length - shown.length;
+  const screen = () => (
+    <div data-plan-map="" style={{ flex: "1 1 100%", minWidth: 0, height: "100%", display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end" }}>
+        <Field label={tr("Element")}><select style={sel} value={symbol} onChange={(e) => setSymbol(e.target.value)}>{elements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol} ({gradeUnitLabel(e.symbol, e.unit)}){saved.has(e.symbol) ? ` — ${tr("threshold saved")}` : ""}</option>)}</select></Field>
+        <Field label={tr("Medium")}><select style={{ ...sel, minWidth: 120 }} value={medium} onChange={(e) => setMedium(e.target.value)}><option value="">{tr("All")}</option>{media.map((m) => <option key={m} value={m}>{m}</option>)}</select></Field>
+        <Field label={tr("Under it")}><select style={{ ...sel, maxWidth: 230 }} value={modelId} onChange={(e) => setModelId(e.target.value)}><option value="">{tr("No block model")}</option>{voxelModels.map((m) => <option key={m.id} value={m.id}>{m.name}{m.property ? ` (${m.property})` : ""}</option>)}</select></Field>
+        {model && levels.length > 0 && <Field label={tr("Elevation")}><select dir="ltr" style={sel} value={level ?? ""} onChange={(e) => setLevel(Number(e.target.value))}>{levels.map((z) => <option key={z} value={z}>{fmtV(z)} m</option>)}</select></Field>}
+        {model && footprint && <Field label={tr("Frame")}><select style={sel} value={frame} onChange={(e) => setFrame(e.target.value)}><option value="model">{tr("The block model")}</option><option value="samples">{tr("All the samples")}</option></select></Field>}
+        {model && <Field label={tr("Opacity")}><input type="range" min={0.1} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} style={{ width: 104, height: 30, margin: 0 }} /></Field>}
+      </div>
+      {a?.notes?.length > 0 && <div style={{ ...small, color: "var(--color-warn-text)" }}>{a.notes.map((n) => tr(n.text, n.params)).join(" ")}</div>}
+      {model && level != null && !slice.length && <div style={small}>{tr("No cell of the model has a value at this elevation.")}</div>}
+      <div style={{ flex: "1 1 0", minHeight: 200, display: "flex", gap: 14 }}>
+        <div ref={boxRef} dir="ltr" style={{ flex: "1 1 0", minWidth: 0, position: "relative", border: "1px solid var(--color-border)", borderRadius: 6, overflow: "hidden", background: "#fff" }}>
+          {extent ? <canvas ref={canvasRef} role="img" aria-label={title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} /> : <div dir="auto" style={{ ...small, padding: 12 }}>{tr("No surface samples with coordinates.")}</div>}
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", padding: "10px 16px", fontSize: "var(--font-size-base)" }}>
-          <label>{tr("Element")} <select style={sel} value={symbol} onChange={(e) => setSymbol(e.target.value)}>{elements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol}{saved.has(e.symbol) ? ` — ${tr("threshold saved")}` : ""}</option>)}</select></label>
-          <label>{tr("Medium")} <select style={sel} value={medium} onChange={(e) => setMedium(e.target.value)}><option value="">{tr("All")}</option>{media.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
-          <label>{tr("Under it")} <select style={sel} value={modelId} onChange={(e) => setModelId(e.target.value)}><option value="">{tr("No block model")}</option>{voxelModels.map((m) => <option key={m.id} value={m.id}>{m.name}{m.property ? ` (${m.property})` : ""}</option>)}</select></label>
-          {model && levels.length > 0 && <label>{tr("Elevation")} <select dir="ltr" style={sel} value={level ?? ""} onChange={(e) => setLevel(Number(e.target.value))}>{levels.map((z) => <option key={z} value={z}>{fmtV(z)} m</option>)}</select></label>}
-          {model && footprint && <label>{tr("Frame")} <select style={sel} value={frame} onChange={(e) => setFrame(e.target.value)}><option value="model">{tr("The block model")}</option><option value="samples">{tr("All the samples")}</option></select></label>}
-          {model && <label>{tr("Opacity")} <input type="range" min={0.1} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} style={{ verticalAlign: "middle" }} /></label>}
-        </div>
-        {a?.notes?.length > 0 && <div style={{ padding: "0 16px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{a.notes.map((n) => tr(n.text, n.params)).join(" ")}</div>}
-        {!extent && <div style={{ padding: "0 16px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No surface samples with coordinates.")}</div>}
-        {model && level != null && !slice.length && <div style={{ padding: "0 16px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No cell of the model has a value at this elevation.")}</div>}
-        <div style={{ padding: "0 16px", overflow: "auto", flex: 1, minHeight: 0, display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
-          {/* TASKS.csv #4229 — fits the dialog (scaled, not scrolled): at Large text the key's last row was cut off */}
-          <canvas ref={canvasRef} width={W} height={H} style={{ maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto", border: "1px solid var(--color-border)", background: "#fff" }} />
-        </div>
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center", padding: "10px 16px" }}>
-          {msg && <span style={{ color: "var(--color-danger-fg)", fontSize: "var(--font-size-sm)", marginRight: "auto" }}>{msg}</span>}
-          <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginRight: "auto" }}>{shown.length === ofMedium.length ? tr("{n} sample(s) drawn", { n: shown.length.toLocaleString() }) : tr("{n} of {m} sample(s) in the frame", { n: shown.length.toLocaleString(), m: ofMedium.length.toLocaleString() }) + (frame === "model" ? " " + tr("{k} more are outside it: set Frame to All the samples.", { k: (ofMedium.length - shown.length).toLocaleString() }) : "") /* #3753 */}</span>
-          <button type="button" className="gs-btn" onClick={savePng} disabled={!extent}>{tr("Save PNG")}</button>
-          <button type="button" className="gs-btn gs-btn--primary" onClick={sendToLayout} disabled={!shown.length}>{tr("Send to Layout")}</button>
+        <div data-plan-key="" style={{ flex: "0 0 222px", minWidth: 0, overflowY: "auto", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>
+          <div style={{ margin: "4px 0 10px" }}><span className="ge-stat">{tr("Samples")} <b>{shown.length.toLocaleString()}</b></span></div>
+          {outside > 0 && <div style={{ ...small, marginBottom: 8 }}>{tr("{n} of {m} sample(s) in the frame", { n: shown.length.toLocaleString(), m: ofMedium.length.toLocaleString() }) + (frame === "model" ? " " + tr("{k} more are outside it: set Frame to All the samples.", { k: outside.toLocaleString() }) : "") /* #3753 */}</div>}
+          {keyRows.length > 0 && <div style={small}>{symbol} ({gradeUnitLabel(symbol, unit)})</div>}
+          {keyRows.map(([l, c, n], i) => <div key={i} style={{ display: "flex", alignItems: "center", gap: 7, padding: "2px 0" }}><i style={{ flex: "none", width: 11, height: 11, borderRadius: 6, border: "1px solid rgba(0,0,0,0.45)", background: c }} /><span style={{ flex: 1, minWidth: 0 }}>{l}</span><b>{n.toLocaleString()}</b></div>)}
+          {range && <><div style={{ ...small, marginTop: 14, marginBottom: 4 }}>{model.name}{model.property ? ` (${model.property})` : ""}</div><div dir="ltr" style={{ height: 10, borderRadius: 3, background: `linear-gradient(90deg, ${ramp})` }} /><div dir="ltr" style={{ display: "flex", justifyContent: "space-between" }}><span>{fmtV(range[0])}</span><span>{fmtV(range[1])}</span></div></>}
         </div>
       </div>
     </div>
   );
+  const steps = [{ key: "map", label: tr("Map"), render: screen, secondary: { label: tr("Save PNG"), onClick: savePng, disabled: !extent }, primary: { label: tr("Send to Layout"), onClick: sendToLayout, disabled: !shown.length } }];
+  return <StepDialog title={tr("Plan map of surface samples")} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} error={msg} width="min(1200px, 95vw)" panelStyle={{ height: "90vh" }} overlayProps={backdropProps(onClose)} help={<DialogHelpCard lines={[tr("The saved picture and the one in Layout have the title and the key inside.")]} />} />;
 }
+
+const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };

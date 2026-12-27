@@ -63,7 +63,7 @@ test("the top row fits in five steps, in this order; a new text size re-fits it 
   assert.match(app, /const TOOLBAR_FIT_STEPS = \["ge-toolbar-snug", "ge-toolbar-compact", "ge-toolbar-smalltabs", "ge-toolbar-noicons", "ge-toolbar-initials"\];/);
   assert.match(app, /for \(const step of TOOLBAR_FIT_STEPS\) \{ if \(el\.scrollWidth <= el\.clientWidth \+ 1\) break; el\.classList\.add\(step\); \}/);
   for (const c of ["smalltabs .ge-tool-btn[data-tier] { font-size: var(--font-size-sm)", "noicons .ge-tool-btn[data-tier] > svg { display: none; }", "initials .ge-tier-cap-rest { display: none; }"]) assert.ok(css.includes(`.ge-toolbar-${c}`), c);
-  assert.match(app, /\$\{el\.clientWidth\}\|\$\{el\.textContent\}\|\$\{textSizeNow\}/);
+  assert.match(app, /\$\{el\.clientWidth\}\|\$\{noMarks\(el\.textContent\)\}\|\$\{textSizeNow\}/);
   assert.match(rd("components/Ribbon.jsx"), /const key = ribbonFitKey\(el, mode, textSizeNow\);/); // the key itself: lib/overflowFit.js (#5539)
   assert.match(app, /^applyTextSize\(\);/m);
   assert.match(app, /<select className="ge-lang" value=\{textSizeNow\} onChange=\{\(e\) => setTextSizeNow\(e\.target\.value\)\} aria-label=\{tr\("Text size"\)\}>/);

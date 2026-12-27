@@ -9,14 +9,14 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 // files whose number boxes are all converted (none left as <input type="number">), with how many NumberInputs each has
 const DONE = {
-  "modules/viewer/panes/GradeShellPane.jsx": 12, "modules/viewer/panes/SettingsPane.jsx": 9, "modules/viewer/panes/VeinPane.jsx": 4, // #4070: ModellingPanes' 31, by pane
+  "modules/viewer/panes/GradeShellPane.jsx": 12, "modules/viewer/panes/SettingsPane.jsx": 4 /* #5779: the ellipsoid's six by one line */, "modules/viewer/panes/VeinPane.jsx": 4, // #4070: ModellingPanes' 31, by pane
   "modules/viewer/panes/AlterationPane.jsx": 4 /* #4210: Altered at or above */, "modules/viewer/panes/ImplicitPane.jsx": 3,
   "components/GradeEstimationModal.jsx": 18,
   "components/VariogramModal.jsx": 11,
   "components/ExplicitSurfacePanel.jsx": 6,
   "components/ModellingCodesPane.jsx": 6,
   "components/StructFitPanel.jsx": 6,
-  "components/LongSectionGT.jsx": 5,
+  "components/LongSectionGT.jsx": 2 /* #5779: the azimuth, and one helper that draws the other six */,
   "components/CatchmentsPanel.jsx": 4,
   "components/SampleGridPanel.jsx": 4,
   "components/UndrilledZonesPane.jsx": 4,
@@ -24,7 +24,7 @@ const DONE = {
   "modules/viewer/DomainUpdateSection.jsx": 3,
   "components/SculptPanel.jsx": 2,
   "components/SpatialAnalysis.jsx": 2,
-  "components/SpectralIndexModal.jsx": 5 /* #4666: the iron-mineral limits */,
+  "components/SpectralIndexModal.jsx": 4 /* #4666: the iron-mineral limits; #5779: the two mask limits share one line */,
   "modules/viewer/TrendHelper.jsx": 2,
   "components/HyperspectralTab.jsx": 1,
   "components/TableColumnsModal.jsx": 1,
@@ -33,9 +33,9 @@ const DONE = {
 test("every G3 box in these files is a NumberInput", () => {
   for (const [f, n] of Object.entries(DONE)) {
     const s = read(f);
-    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926/, f);
+    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926|import \{[^}]*UnitBox[^}]*\} from "(\.\.\/\.\.\/\.\.\/components|\.)\/tileParts\.jsx"/, f); // StepBox and UnitBox are NumberInput with a unit (#5853)
     assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
-    assert.equal((s.match(/<NumberInput\s/g) || []).length, n, f);
+    assert.equal((s.match(/<(?:NumberInput|StepBox|UnitBox)\s/g) || []).length, n, f);
   }
 });
 
@@ -44,13 +44,13 @@ test("ModellingPanes: empty keeps 'auto' / 'fit' / 'none' / 'cubic'; the clamps 
   // empty = auto (0), as before; the floor of 10 m is said, not clamped
   assert.match(p, /<NumberInput min=\{10\} max=\{20000\} step=\{50\} allowEmpty value=\{contactReachM \|\| null\} placeholder=\{tr\("auto"\)\} onChange=\{\(v\) => setContactReachM\(v \?\? 0\)\}/);
   // a silent clamp is now the box's min / max
-  assert.match(p, /<NumberInput min=\{5\} max=\{500\} step=\{5\} value=\{thinWindowM\} disabled=\{!thinPicks\} onChange=\{\(v\) => setThinWindowM\(v\)\}/);
-  assert.match(p, /min=\{1\} value=\{searchEllipsoid\.major\} onChange=\{\(v\) => setSearchEllipsoid\(\(p\) => \(\{ \.\.\.p, major: v \}\)\)\}/);
-  assert.match(p, /<NumberInput min="0\.5" value=\{numericCellSize\} onChange=\{\(v\) => \{ setNumericCellSize\(v\); setNumericBudgetHint\(null\); \}\}/);
+  assert.match(p, /<NumberInput min=\{5\} max=\{500\} step=\{5\} allowEmpty placeholder=\{tr\("off"\)\} value=\{thinPicks \? thinWindowM : null\} onChange=\{\(v\) => \{ setThinPicks\(v != null\); if \(v != null\) setThinWindowM\(v\); \}\}/);
+  assert.match(p, /<NumberInput \{\.\.\.more\} value=\{searchEllipsoid\[k\]\} onChange=\{\(v\) => setSearchEllipsoid\(\(p\) => \(\{ \.\.\.p, \[k\]: k === "minSamples" \? Math\.round\(v\) : v \}\)\)\}/);
+  assert.match(p, /<StepBox [^\n]*min="0\.5" value=\{numericCellSize\} onChange=\{\(v\) => \{ setNumericCellSize\(v\); setNumericBudgetHint\(null\); \}\}/);
   assert.match(p, /onChange=\{\(v\) => setNumericMinCoverage\(v \/ 100\)\}/);
   // text state stays text, empty stays empty
   assert.match(p, /allowEmpty value=\{sensN === "" \|\| sensN == null \? null : sensN\} onChange=\{\(v\) => setSensN\(v == null \? "" : String\(v\)\)\}/);
-  assert.match(p, /allowEmpty value=\{veinDip === "" \|\| veinDip == null \? null : veinDip\} placeholder=\{tr\("fit"\)\} onChange=\{\(v\) => setVeinDip\(v == null \? "" : String\(v\)\)\}/);
+  assert.match(p, /<UnitBox [^\n]*value=\{veinDip === "" \|\| veinDip == null \? null : veinDip\} placeholder=\{tr\("fit"\)\} onChange=\{\(v\) => setVeinDip\(v == null \? "" : String\(v\)\)\}/);
   assert.match(p, /setNumericVariogram\(\(x\) => \(\{ \.\.\.x, \[k\]: v == null \? "" : String\(v\) \}\)\)/);
   // the cut-off and the cap: empty is NaN ('none'), as before
   assert.match(p, /allowEmpty min=\{numSrc \? null : 0[^}]*\} value=\{Number\.isFinite\(numericCutoff\) \? numericCutoff : null\} onChange=\{\(v\) => setNumericCutoff\(v == null \? NaN : v\)\}/);
@@ -62,9 +62,10 @@ test("ModellingPanes: empty keeps 'auto' / 'fit' / 'none' / 'cubic'; the clamps 
 test("Grade estimation and the variogram: the clamps are min / max; empty keeps none / fit / cubic / sphere; text state stays text", () => {
   const g = read("components/GradeEstimationModal.jsx");
   assert.match(g, /<NumberInput min="1" value=\{minSamples\} onChange=\{\(n\) => setMinSamples\(n\)\}/);
-  assert.match(g, /allowEmpty value=\{Number\.isFinite\(capValue\) \? capValue : null\} onChange=\{\(n\) => \{ const v = n == null \? NaN : n; capClearedFor\.current/);
-  assert.match(g, /allowEmpty value=\{hgMin === "" \|\| hgMin == null \? null : hgMin\} onChange=\{\(n\) => setHgMin\(n == null \? "" : String\(n\)\)\}/);
-  assert.match(g, /allowEmpty value=\{matched \|\| cellHeight === "" \|\| cellHeight == null \? null : cellHeight\}/);
+  assert.match(g, /allowEmpty value=\{capped \? capValue : null\} onChange=\{setCap\}/);
+  assert.match(g, /const setCap = \(v\) => \{ const n = v == null \? NaN : v; capClearedFor\.current/); assert.match(g, /const compNum = \(v\) => \(v === "" \|\| v == null \? null : v\);/);
+  assert.match(g, /value=\{compNum\(hgMin\)\} onChange=\{\(n\) => setHgMin\(n == null \? "" : String\(n\)\)\}/);
+  assert.match(g, /allowEmpty value=\{matched \? null : compNum\(cellHeight\)\}/);
   assert.match(g, /setMemberCaps\(\(m\) => \(\{ \.\.\.m, \[el\]: x \}\)\); setResult\(null\);/);
   const v = read("components/VariogramModal.jsx");
   assert.match(v, /<NumberInput min="3" max="60" step="1" value=\{nLags\} onChange=\{\(n\) => setNLags\(Math\.round\(n\)\)\}/);
@@ -80,13 +81,13 @@ test("the surface, codes, fitting, long section, catchments, gridding, undrilled
   assert.match(m, /allowEmpty value=\{unitBody\.search \|\| null\} placeholder=\{tr\("auto"\)\} onChange=\{\(n\) => setUnitBody\(\(b\) => \(\{ \.\.\.b, search: n \?\? 0 \}\)\)\}/);
   assert.match(m, /setSheetAtt\(\(a\) => \(\{ \.\.\.a, dip: n == null \? "" : String\(n\) \}\)\)/);
   assert.match(read("components/StructFitPanel.jsx"), /set\(\{ bounds: \{ \.\.\.st\.bounds, \[u\.id\]: \{ \.\.\.st\.bounds\?\.\[u\.id\], lo: n == null \? "" : String\(n\) \} \} \}\)/);
-  assert.match(read("components/LongSectionGT.jsx"), /onChange=\{\(n\) => \{ setAzText\(n == null \? "" : String\(n\)\); setFig\(null\); \}\}/);
+  assert.match(read("components/LongSectionGT.jsx"), /onChange=\{\(n\) => setAzText\(n == null \? "" : String\(n\)\)\}/); // #5779: a changed choice greys the figure
   const c = read("components/CatchmentsPanel.jsx");
   assert.match(c, /<NumberInput min="50" max="99\.9" step="1" value=\{opts\.percentile\} onChange=\{\(n\) => set\(\{ percentile: n \}\)\}/);
   assert.match(c, /allowEmpty value=\{opts\.backgroundValue \?\? null\} onChange=\{\(n\) => set\(\{ backgroundValue: n \|\| null \}\)\}/);
   assert.match(read("components/SampleGridPanel.jsx"), /<NumberInput min="0" max="1" step="0\.05" value=\{tension\} onChange=\{\(n\) => setTension\(n\)\}/);
   assert.match(read("components/UndrilledZonesPane.jsx"), /<NumberInput min="1" step="5" value=\{coverM\} onChange=\{\(n\) => setCoverM\(n\)\}/);
-  assert.match(read("components/SurfaceSolidsPanel.jsx"), /style=\{\{ \.\.\.numInput, width: 80, flex: "none" \}\} wrapStyle=\{\{ flex: "none" \}\}/);
+  assert.match(read("components/SurfaceSolidsPanel.jsx"), /<UnitBox label=\{tr\("Base \(m\)"\)\}[^\n]* value=\{baseIn === "" \|\| baseIn == null \? null : baseIn\}/ /* #5779 */);
 });
 
 test("the last small panes; Trends keeps its draft boxes (Escape cancels) and reads them with parseDecimal", () => {

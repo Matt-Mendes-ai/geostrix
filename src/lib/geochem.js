@@ -311,11 +311,19 @@ export function limitOfCounts(lt, neg) {
   const top = (m) => { let best = null, n = -1; m.forEach((c, x) => { if (c > n || (c === n && x < best)) { best = x; n = c; } }); return best; };
   return lt.size ? top(lt) : neg.size ? top(neg) : null;
 }
+// TASKS.csv #5851 (Matt, 2026-12-26) — -1 means "below 1" (another batch's limit: Edinburgh Park's bismuth, <2 beside -1), unless 1 is at least ten
+// times the column's own detection limit (gold at 0.01): then it is not assayed. A column with no other limit to go by reads it as below 1. In the
+// column's own unit. One rule for the drill assays, the surface samples, the composite on import and the sample loaders
+export const minusOneIsCode = (dl) => dl > 0 && dl * 10 <= 1 + 1e-9; // 1e-9: 0.1 is exactly ten times
+// cols: [{ symbol, n: its -1 cells, dl }]; answers: symbol -> "bdl" | "missing" (the user's) -> [{ symbol, n, below }] for the import windows. A column
+// whose limit is 1 has nothing to ask
+export const minusOneList = (cols, answers) => cols.filter((c) => c.n > 0 && c.dl !== 1).map(({ symbol, n, dl }) => ({ symbol, n, below: answers?.[symbol] ? answers[symbol] === "bdl" : !minusOneIsCode(dl) }));
 // colMax (optional, #1648): the column's largest positive value; a code at that limit -> its size, qualifier '>' (kind "neg_over")
 // dl (optional, #2158): the column's detection limit (columnDetectionLimit). A below-detection notation is read at half of it ("txt_bdl"), or
-// left blank with no limit to use ("txt_bdl_nodl"); -1 and -9 in a column whose limit is something else are no-data codes, not "<1" / "<9".
+// left blank with no limit to use ("txt_bdl_nodl"); -9 in a column whose limit is something else is a no-data code, not "<9"; -1 by minusOneIsCode.
 // posMax (optional, #2336): the column's largest positive value whatever the over-limit choice, for isNoDataCode
-export function readAssayCell(raw, negativeMode = "bdl", colMax = 0, dl = null, posMax = colMax) {
+// minusOne (optional, #5851): the user's answer for this column's -1 cells, "bdl" or "missing", in place of the rule
+export function readAssayCell(raw, negativeMode = "bdl", colMax = 0, dl = null, posMax = colMax, minusOne = null) {
   if (typeof raw === "string") {
     const s = raw.trim();
     if (s && BDL_TEXT.test(s)) return dl > 0 ? { value: dl / 2, qualifier: "<", kind: "txt_bdl" } : { value: null, qualifier: null, kind: "txt_bdl_nodl" };
@@ -325,7 +333,7 @@ export function readAssayCell(raw, negativeMode = "bdl", colMax = 0, dl = null, 
   const qualifier = assayQualifier(raw);
   if (value == null || value >= 0) return { value, qualifier, kind: isUnread(raw, value) ? "bad_text" : null };
   if (negativeMode !== "missing" && isOverLimitCode(value, colMax)) return { value: -value, qualifier: ">", kind: "neg_over" };
-  if (dl > 0 && (value === -1 || value === -9) && Math.abs(value) !== dl) return { value: null, qualifier: null, kind: "neg_missing" }; // #2158
+  if (value === -9 ? dl > 0 && dl !== 9 : value === -1 && (minusOne ? minusOne === "missing" : minusOneIsCode(dl))) return { value: null, qualifier: null, kind: "neg_missing" }; // #2158, #5851
   if (isNoDataCode(value, posMax) || negativeMode === "missing") return { value: null, qualifier: null, kind: "neg_missing" }; // #2336
   return { value: Math.abs(value) / 2, qualifier: "<", kind: "neg_bdl" };
 }

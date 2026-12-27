@@ -54,5 +54,5 @@ test("the pane: the card, cover ticks writing the role, colour by depth of cover
   assert.match(p, /changeStyleField\(layer, "cover_m"\)/);
   assert.match(p, /const layer = outlineLayer\(c\.pts, name,/);
   assert.match(p, /atDepthM: depth \}\)/);
-  assert.match(p, /<button onClick=\{\(\) => makeSubcrop\(\)\}/);
+  assert.match(p, /onClick=\{\(\) => \{ setAdding\(null\); makeSubcrop\(\); \}\}/);
 });

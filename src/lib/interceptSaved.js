@@ -19,9 +19,16 @@ export function withIntercepts(project, { trueWidth, sym, unit, cutoff }) {
   return JSON.stringify(next) === JSON.stringify(kept) ? project : { ...project, intercepts: next };
 }
 
-// the section Report's rule before Best intercepts was opened: the saved cut-offs only. Not the structure: the Report writes true widths without
-// saying the dip they were taken from, so those start once Best intercepts, which shows it, was opened.
+// the saved structure as Best intercepts reads it: none unless it was on with both numbers typed, the dip from 0 to 90
+function savedPlane(project) {
+  const { on, dipDir = "", dip = "" } = savedTrueWidth(project), d = Number(dip), towards = ((Number(dipDir) % 360) + 360) % 360;
+  return on === true && String(dipDir).trim() && String(dip).trim() && Number.isFinite(towards) && d >= 0 && d <= 90 ? { dipDir: towards, dip: d } : null;
+}
+
+// the section Report's rule before Best intercepts was opened: the saved cut-offs, and since #5848 the saved structure (the Report writes the
+// plane its true widths come from)
 export function savedRule(project, assayElements = []) {
-  const cutoffs = savedCutoffs(project, Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])));
-  return Object.keys(cutoffs).length ? { cutoffs } : undefined;
+  const cutoffs = savedCutoffs(project, Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit]))), trueWidth = savedPlane(project);
+  const rule = { ...(Object.keys(cutoffs).length ? { cutoffs } : {}), ...(trueWidth ? { trueWidth } : {}) };
+  return Object.keys(rule).length ? rule : undefined;
 }

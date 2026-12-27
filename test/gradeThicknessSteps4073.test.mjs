@@ -1,31 +1,41 @@
-// TASKS.csv #4073 — Grade × thickness as steps on the shared StepDialog (Intercepts, Estimate [plan view only], Result): every setting is in its step, Estimate GT and thickness is the
-// one primary of its step, Show on the Maps plan the one of the Result, "Not a resource estimate." one line with its reasons behind Why, the view notes in Help.
+// TASKS.csv #5779 (before it #4073: three steps) — Grade × thickness in ONE window: no setting was lost when the steps went, Estimate is the gold button and then
+// Show on Maps, a changed setting greys the result (a greyed grid or figure is not exported), "Not a resource estimate." stands beside Close with its reasons in the "?" card.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readSrc, stepSplit, misplaced, localeMissing } from "./helpers/stepSplit.mjs";
+import { readSrc, localeMissing } from "./helpers/stepSplit.mjs";
 
-const m = readSrc("src/components/GradeThicknessModal.jsx");
-const split = stepSplit(m, ["intercepts", "estimate", "result"]);
-const WHERE = {
-  intercepts: ["setGtView(", "setAsOxide(", "setCutoff(", "setMinLength(", "setDilution(", "setUnitCode("],
-  estimate: ["setCell(", "setDensity(", 'tr("GT cut-off ({u})"', "setMethod(", "Estimate GT and thickness"],
-  result: ["onClick={exportCsv}", "onClick={exportGridCsv}", "onClick={exportGridTiff}", "gtContourLayer", "showOnPlan", "<LongSectionGT", "Not a resource estimate"],
-};
+const m = readSrc("src/components/GradeThicknessModal.jsx"), l = readSrc("src/components/LongSectionGT.jsx");
+const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, `${a} … ${b}`); return s.slice(i, j); };
 
-test("#4073 every setting of the grade × thickness dialog is in its step", () => assert.deepEqual(misplaced(split, WHERE), []));
+test("#5779 every setting of the plan and of the long section is still in the window", () => {
+  const choices = between(m, "const choices = (", "const changed ="), tune = between(m, "const fineTune = (", "const counts ="), menu = between(m, "const planMenu =", "const planPrimary =");
+  for (const k of ["setGtView", "setSymbol(", "setAsOxide(", "setCutoff", "setUnitCode(", "setGtCut", "setDensity"]) assert.ok(choices.includes(k), k);
+  for (const k of ["setMinLength", "setDilution", "setDip", "setDipDir", "suggestions.map", "setCell", "setRadius", "setMethod(", "setPanelText"]) assert.ok(tune.includes(k), k);
+  for (const k of ["onClick={exportCsv}", "onClick={exportGridCsv}", "onClick={exportGridTiff}", "gtContourLayer("]) assert.ok(menu.includes(k), k);
+  for (const k of ["setMode(", "setAzText(", "setKind("]) assert.ok(between(l, "const choices = (", "const groups = (").includes(k), k);
+  for (const k of ["setCell", "setRadius", "setMethod(", "setShowSd(", "setSteps(", "setMaskKind(", "setMaskText", "setLabels("]) assert.ok(between(l, "const groups = (", "const changes =").includes(k), k);
+  for (const k of ["onClick={savePng}", "onClick={savePdf}", "onClick={saveCsv}"]) assert.ok(l.includes(k), k);
+});
 
-test("#4073 on the shared shell: the plan view has three steps, the long section two; one primary per step", () => {
-  assert.ok(m.includes("<StepDialog title={title}") && m.includes("const steps = isLong ? [intercepts, result] : [intercepts, estimate, result];"));
-  for (const k of ['tr("Intercepts")', 'tr("Estimate")', 'tr("Result")', 'tr("Next: estimate")', 'tr("Next: result")']) assert.ok(m.includes(k), k);
-  assert.ok(m.includes("onClick: () => { setRunMethod(method); setRun((n) => n + 1); setStepAt(2); }, disabled: !canEstimate"), "Estimate, then the result");
-  assert.ok(m.includes('{ label: tr("Show on the Maps plan"), onClick: showOnPlan, disabled: needDir || !totals?.holes?.length }'));
+test("#5779 one window on the shared shell, one gold button", () => {
+  assert.ok(m.includes("<StepDialog title={title}") && m.includes("steps={steps} at={0}") && !m.includes("setStepAt") && !m.includes("Next: "));
+  assert.ok(m.includes("onClick: () => { setRunMethod(method); setMadeWith(settings); setRun((n) => n + 1); }, disabled: !canEstimate || busy"));
+  assert.match(m, /const planPrimary = grid && !stale && !busy \? \{ label: tr\("Show on Maps"\)[^\n]*onClick: showOnPlan, disabled: !totals\?\.holes\?\.length \} : estimateIt;/);
+  assert.match(l, /primary: drawn \? \{ label: tr\("Add to Layout"\), onClick: toLayout \} : drawIt, secondary: drawn \? drawIt : null/);
   assert.ok(!m.includes("gs-btn--primary") && !m.includes("useFocusTrap") && !m.includes("useEscapeKey"));
 });
 
-test("#4073 Not a resource estimate. one line, the reasons behind Why; the view notes in Help", () => {
-  assert.match(m, /<b>\{tr\("Not a resource estimate\."\)\}<\/b>\{" "\}<MoreFold summary=\{tr\("Why"\)\}/);
-  const help = m.slice(m.indexOf("const helpCard"), m.indexOf("const intercepts"));
-  assert.ok(help.includes("<details open>") && help.includes("For a steep vein or lode") && help.includes('openHelp("grade-thickness")') && m.includes("help={helpCard}"));
+test("#5779 a result made with other settings is greyed, and neither exported nor placed", () => {
+  assert.ok(m.includes("const settings = useMemo(() => [pts, cellM, radiusM, method], [pts, cellM, radiusM, method])"), "the holes' totals carry the cut-off, lengths, unit and body");
+  for (const k of ["disabled={stale} onClick={exportGridCsv}", "disabled={stale} onClick={exportGridTiff}", "disabled={!contour.length || stale}"]) assert.ok(m.includes(k), k);
+  assert.ok(m.includes("{stale && <StaleLine />}") && l.includes("{stale && <StaleLine />}"));
+  assert.ok(l.includes("const drawn = !!fig && !stale && fig.grid.estimated > 0;") && l.includes("disabled={!drawn} onClick={savePng}") && l.includes("disabled={!drawn} onClick={savePdf}"));
 });
 
-test("#4073 its new messages are in every language", () => assert.deepEqual(localeMissing(["Next: estimate", "Next: result", "Intercepts", "Estimate", "Result", "Why", "Help"]), []));
+test("#5779 Not a resource estimate. in the footer, its reasons and the view notes in the ? card", () => {
+  assert.ok(m.includes("aside: <NotAnEstimate />") && readSrc("src/components/windowParts.jsx").includes('tr("Not a resource estimate.")') && readSrc("src/components/StepDialog.jsx").includes("step.aside"));
+  const help = between(m, "const helpCard = (", "const text =");
+  for (const k of ["<details open>", "For a steep vein or lode", "an assayed hole with no intercept counts as 0", 'openHelp("grade-thickness")', "long.how"]) assert.ok(help.includes(k), k);
+});
+
+test("#5779 its new messages are in every language", () => assert.deepEqual(localeMissing(["Fine-tune… (intercepts, dip, grid, panels)", "Fine-tune… (intercepts, grid, intervals, figure)", "With an intercept", "Assayed, none (read as 0)", "Flat body assumed", "Outside the holes", "Estimate again", "Show on Maps", "Draw again", "Best fit (strike {s}°, dip {d}°)", "Table: downhole. Totals: vertical, at GT {c} {u} or more.", "Settings changed since this run. Run again.", "Shade by kriging deviation"]), []));

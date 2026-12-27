@@ -15,6 +15,6 @@ test("a cube is closed, the cube missing a face is not", () => {
 test("the picker takes watertight solids whatever their closure label, and names the artificial ones", () => {
   assert.match(g, /surfaceClosure\(s\) !== "open"/); // #5336 — the shared check: the flag, else the mesh (test/solidClosure5336)
   assert.match(g, /s\.closure === "artificial" \? ` · \$\{tr\("closed artificially"\)\}` : ""/);
-  assert.match(g, /closed artificially at the search radius: its volume is an assumption/); // the export stamp
-  assert.match(g, /Closed at the search radius: its volume is an assumption\./); // the on-screen note
+  assert.match(g, /closed artificially at its search or reach limit: its volume is an assumption/); // the export stamp
+  assert.match(g, /Closed at its search or reach limit: volume assumed\./); // the on-screen note
 });

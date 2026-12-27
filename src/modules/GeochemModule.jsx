@@ -49,10 +49,10 @@ import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, ass
 import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { equivalentFromInputs, suggestedBase } from "../lib/equivalentElement.js"; // TASKS.csv #3923 — the metal equivalent from typed prices
 import EquivalentBuilder from "../components/EquivalentBuilder.jsx";
-import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
+import { repeatColumns, columnDetectionLimit, minusOneIsCode, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
 import { suspectReader } from "../lib/suspectGrades.js"; // TASKS.csv #5531 / #5568
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
-import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
+import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords, parentColumn, firstOfDuplicatePairs, surfacePairRow } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
 import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes, longElementCells } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
@@ -104,7 +104,8 @@ import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
-import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 4 — the calculated-element form as steps
+import SideCard, { CardHead } from "../components/GeochemSideCard.jsx"; // TASKS.csv #5779
+import AdvancedFold from "../components/AdvancedFold.jsx";
 import { symbolPresent } from "../lib/calcUndo.js"; // TASKS.csv #3110
 
 const ALL_DIAGRAMS = { ...DIAGRAMS, ...SPIDER_DIAGRAMS };
@@ -138,6 +139,7 @@ import { isMineSource, mineSourceOf, mineSourceToProject, mineSourceSentence } f
 import { flagColumns, flagQualifier, censoredSamples } from "../lib/assayFlags.js"; // TASKS.csv #2018
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2016
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
+import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957; askChoice: #4200
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 const VECTOR_FILE = /\.(shp|zip|gpkg|kml|kmz)$/i; // #2016 — sample points from GIS files
@@ -152,7 +154,7 @@ const SURFACE_ID_ALIASES = ["sample_id", "sampleid", "samp_num", "sample_num", "
 // TASKS.csv #2035 — the side panel's counts with the QC samples and the calculated elements apart (each part its own sentence for the
 // dictionaries, so no English is glued to numbers)
 function headerCounts({ n, qc, e, calc }) {
-  const a = qc ? tr("{n} intervals + {q} QC samples", { n: n.toLocaleString(), q: qc.toLocaleString() }) : tr("{n} intervals", { n: n.toLocaleString() });
+  const a = qc ? tr("{n} intervals · QC {q}", { n: n.toLocaleString(), q: qc.toLocaleString() }) : tr("{n} intervals", { n: n.toLocaleString() });
   const b = calc ? tr("{e} elements + {c} calculated", { e, c: calc }) : e === 1 ? tr("1 element") : tr("{e} elements", { e });
   return `${a} · ${b}`;
 }
@@ -163,6 +165,8 @@ const tableProblem = (file, kind, e) => describeError({ what: kind === "read" ? 
 const failure = (what, e) => describeError({ what, next: tr("Try again."), details: { message: e?.message || String(e) } });
 // the import's line for sample-type labels the QC rules don't know: their rows are counted as samples
 const unknownTypesNote = (values) => { const u = unknownSampleTypes(values); return u.length ? tr("Sample types not known, counted as samples: {list}.", { list: u.map(([label, n]) => `${label} ${n.toLocaleString()}`).join(", ") }) : null; };
+
+const notAssayedNote = (n) => (n ? tr("{n} negative value(s) treated as not assayed.", { n }) : null); // both assay imports (TASKS.csv #5851)
 
 export default function GeochemModule() {
   const store = useStore();
@@ -238,7 +242,7 @@ export default function GeochemModule() {
   // Compositing do (#219), with a tick to plot them.
   const [plotQc, setPlotQc] = useKeptState(keptScope, "geochem.plotQc", false);
   // TASKS.csv #2035 (review #2013, Woodjam) — the header counted 214 zero-length QC inserts as intervals and a calculated CuEq as an element:
-  // '1,750 intervals + 214 QC samples · 49 elements + 1 calculated'
+  // '1,750 intervals · QC 214 · 49 elements + 1 calculated' (#5779)
   // TASKS.csv #3923 — a calculated element (an index, a TREO, an AuEq) keeps its formula and says when the assays changed since: one click recalculates it
   const staleCalcs = useMemo(() => staleCalculated(assays, assayElements), [assays, assayElements]);
   const recalcStale = () => {
@@ -268,6 +272,8 @@ export default function GeochemModule() {
   const [isoconOpen, setIsoconOpen] = useState(false);
   // TASKS.csv #401 — calculated element (vectoring index) panel
   const [calc, setCalc] = useState(null); // null | { name, expr, msg }
+  const [filesOpen, setFilesOpen] = useState(false); // #5779 — the Assays card's "⋯": the imported files and elements
+  const mediaCounts = useMemo(() => { const c = new Map(); for (const s of surfaceSamples) if (s.medium) c.set(s.medium, (c.get(s.medium) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]); }, [surfaceSamples]);
   const [corrOpen, setCorrOpen] = useState(false);
   const [mcdOpen, setMcdOpen] = useState(false); // TASKS.csv #1999
   const [bestIntOpen, setBestIntOpen] = useState(false);
@@ -779,8 +785,9 @@ export default function GeochemModule() {
     const dlOf = (header) => { let d = dlCache.get(header); if (d === undefined) { const [col, key] = columnOf(header); d = columnDetectionLimit(col.map((r) => r[key])); dlCache.set(header, d); } return d; };
     // TASKS.csv #5531 — the answer about codes like 9999, by the same rule the dialog asked with; kept as they are when nothing was asked
     const suspect = suspectReader(columnOf, modal.suspectMode), answered = suspect.answered;
+    const minusOneOf = (sym) => modal.minusOne?.[sym] || null; // TASKS.csv #5851 — the dialog's answer for an element's -1 cells
     const read = (raw, sym, header) => {
-      const c = sym === LOI ? readLoiCell(raw, posMaxOf(header)) /* #2734 — a negative LOI is a value */ : readAssayCell(raw, negativeMode, colMaxOf(header), dlOf(header), posMaxOf(header)); // posMax: #2336
+      const c = sym === LOI ? readLoiCell(raw, posMaxOf(header)) /* #2734 — a negative LOI is a value */ : readAssayCell(raw, negativeMode, colMaxOf(header), dlOf(header), posMaxOf(header), minusOneOf(sym)); // posMax: #2336
       if (c.kind === "txt_bdl") textCodes.bdl++; else if (c.kind === "txt_bdl_nodl") { textCodes.nodl++; textCodes.nodlCols.add(sym); } else if (c.kind === "na_text") textCodes.na++; // #2158
       if (c.kind === "neg_bdl") negBdl++;
       else if (c.kind === "neg_missing") negMissing++;
@@ -889,7 +896,7 @@ export default function GeochemModule() {
           // TASKS.csv #2328 — joined method columns: a sample with no value here takes the first other method column that has one, in its own unit
           if (v == null && e.join && e.methodCols?.length && e.header === e.mainHeader) {
             for (const mc of e.methodCols) {
-              const c2 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header)), mc.header);
+              const c2 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header), minusOneOf(e.symbol)), mc.header);
               if (c2.kind === "bad_text") notRead[e.symbol] ??= r[mc.header]; // #4678
               if (c2.value == null) continue;
               v = convertUnit(c2.value, mc.unit, existingUnit[e.symbol] || e.unit); q = c2.qualifier || null; valueSources[e.symbol] = mc.header;
@@ -903,7 +910,7 @@ export default function GeochemModule() {
           if (e.methodCols?.length && e.header === e.mainHeader) {
             for (const mc of e.methodCols) {
               if (valueSources[e.symbol] === mc.header || repeatHeaders.has(mc.header)) continue;
-              const c3 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header)), mc.header);
+              const c3 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header), minusOneOf(e.symbol)), mc.header);
               if (c3.value == null || c3.qualifier) continue;
               (methodValues[e.symbol] || (methodValues[e.symbol] = {}))[mc.header] = convertUnit(c3.value, mc.unit, existingUnit[e.symbol] || e.unit);
               const m = methodKept.get(e.symbol) || new Map(); m.set(mc.header, (m.get(mc.header) || 0) + 1); methodKept.set(e.symbol, m);
@@ -961,7 +968,7 @@ export default function GeochemModule() {
       const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
       const pickCols = { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method };
       longColumns = longElementCells(picked, pickCols, symOf); // #5373
-      const best = pickLongCells(picked, pickCols, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode, (r) => posMaxOf(String(r[mapping.analyte] ?? "")));
+      const best = pickLongCells(picked, pickCols, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode, (r) => posMaxOf(String(r[mapping.analyte] ?? "")), (r) => { const a = minusOneOf(symOf(r)); return a ? a === "missing" : minusOneIsCode(dlOf(String(r[mapping.analyte] ?? ""))); }); // #5851
       longPicks = best.report;
       longPicks.unknownAnalyte = picked.reduce((n, r) => n + (isElementColumn(String(r[mapping.analyte] ?? "")) ? 0 : 1), 0); // #5372: a row left out is always said
       picked.forEach((r) => {
@@ -1024,7 +1031,7 @@ export default function GeochemModule() {
       converted.length ? tr("Converted {list} to match the unit already used in this project.", { list: converted.map((e) => `${e.symbol} ${importStoreUnit(e)} → ${existingUnit[e.symbol]}`).join(", ") }) : null, // #2490: the unit actually read
       ...(longPicks ? pickNotes(longPicks) : []), // #5370
       negBdl ? tr("{n} negative value(s) read as below detection (e.g. -0.005 → \"<0.005\", stored at half).", { n: negBdl }) : null,
-      negMissing ? tr("{n} negative value(s) treated as not assayed.", { n: negMissing }) : null,
+      notAssayedNote(negMissing),
       zeroBdl ? tr("{n} zero value(s) read as below detection (stored as \"<\" at half the smallest reading in their column).", { n: zeroBdl }) : null, // #1677
       zeroNoLimit ? tr("{n} zero value(s) left out: their column has no reading above zero to set a detection limit.", { n: zeroNoLimit }) : null,
       negOver ? tr("{n} negative value(s) read as over the upper limit (e.g. -10 → \">10\", stored at the limit).", { n: negOver }) : null, // #1648
@@ -1249,12 +1256,12 @@ export default function GeochemModule() {
     const doReproject = !localNoTie && fromEpsg && toEpsg && fromEpsg !== toEpsg;
     let reprojectFailed = 0;
     const allHeaders = modal.headers || Object.keys(allRows[0] || {});
-    // TASKS.csv #842 — a parent / original-sample column pairs a field duplicate with its original
-    const parentCol = allHeaders.find((h) => /^(parent|orig(inal)?)[\s_-]*(sample)?[\s_-]*(id|no|number|#)?$|^dup(licate)?[\s_-]*of$/i.test(String(h).trim())) || null;
+    const parentCol = parentColumn(allHeaders); // TASKS.csv #842
     const attrCols = surfaceAttrColumns(allHeaders, allRows, { ...mapping, parent: parentCol }, elements).filter((h) => !modal.attrExclude?.includes(h)); // TASKS.csv #841; attrExclude: #846
     const sampleDates = surfaceDateReaders(allRows, attrCols); // TASKS.csv #3200 — date columns as ISO dates plus a '<col> year' field, as collars
     const qcRecords = []; // TASKS.csv #842 — rows the sample-type column marks as standard / blank / duplicate
     const flagCols = flagColumns(allHeaders, chosen), flaggedLo = new Map(); // TASKS.csv #2018 — '<el>_flag' = LDL: below detection
+    const staySamples = firstOfDuplicatePairs(allRows, surfacePairRow(mapping, parentCol, modal.typeAs, num)), pairFirst = new Map(staySamples.values()); // TASKS.csv #5850
     const mappedRows = allRows.map((r) => {
       const values = {};
       const bdl = []; // TASKS.csv #841 — elements reported below detection (stored at half the limit), for the censored share
@@ -1262,7 +1269,7 @@ export default function GeochemModule() {
       const nd = []; // TASKS.csv #931 — elements a public layer reported as 0 (below detection or not analysed: it does not say), no value
       const notRead = {}; // #4678
       chosen.forEach((e) => {
-        const cell = e.symbol === LOI ? readLoiCell(r[e.header]) /* #2957 — a surface sample's LOI by the drill route (#2734 / #2887): negatives kept, -10 no data */ : readAssayCell(r[e.header], "bdl", 0, svDlOf(e.header)); // svDlOf: #2158
+        const cell = e.symbol === LOI ? readLoiCell(r[e.header]) /* #2957 — a surface sample's LOI by the drill route (#2734 / #2887): negatives kept, -10 no data */ : readAssayCell(r[e.header], "bdl", 0, svDlOf(e.header), 0, modal.minusOne?.[e.symbol] || null); // svDlOf: #2158; minusOne: #5851
         if (cell.kind === "neg_bdl") negBdl++; else if (cell.kind === "neg_missing") negMissing++; // the file's own codes, before the answer
         const c = e.symbol === LOI ? cell : suspect.answered(cell, e.header); // #5568
         if (c.qualifier === ">") over.push(e.symbol);
@@ -1282,7 +1289,7 @@ export default function GeochemModule() {
       });
       const mediumCell = mapping.medium ? String(r[mapping.medium] ?? "").trim() : "", rawMedium = mediumCell.toLowerCase(); // #3756 (3) — mediumCell: the file's own spelling, for the notice
       const qcCol = mapping.qcType || mapping.medium; // #1794 — the QC-type column when there is one, else the medium column as before
-      if (qcCol) { // TASKS.csv #842 — QC inserts are not samples: kept for QA/QC, with or without coordinates
+      if (qcCol && !staySamples.has(r) /* #5850 */) { // TASKS.csv #842 — QC inserts are not samples: kept for QA/QC, with or without coordinates
         const rec = qcRecordFromFileRow({ sample_id: mapping.sample_id ? String(r[mapping.sample_id] ?? "").trim() : "", type: String(r[qcCol] ?? "").trim(), as: modal.typeAs?.[String(r[qcCol] ?? "").trim()], medium: mapping.qcType && mapping.medium ? (mediaSet.has(rawMedium) ? rawMedium : mediumAlias(rawMedium)) : null, values, bdl, over, parent_id: parentCol ? String(r[parentCol] ?? "").trim() || null : null, ...surfaceAttrs(r, attrCols) });
         if (rec) { rec.batch = rec.attrs?.[Object.keys(rec.attrs || {}).find((k) => /cert|batch|job|work\s*order/i.test(k))] ?? null; if (modal.fileName) rec.file = modal.fileName; /* #4714 */ qcRecords.push(rec); return null; }
       }
@@ -1326,8 +1333,8 @@ export default function GeochemModule() {
     const noXY = mappedRows.filter((r) => r && !(Number.isFinite(r.x) && Number.isFinite(r.y))).length - reprojectFailed;
     const noZ = rows.filter((r) => r.z == null).length;
     // TASKS.csv #842; #1794, #4714 — a re-import replaces the QC records it already brought instead of doubling them
-    const qcMerge = qcRecords.length ? mergeQcRecords(surfaceQc?.records || [], qcRecords) : null;
-    if (qcMerge) setSurfaceQc((prev) => ({ ...(prev || emptySurfaceQc()), records: mergeQcRecords(prev?.records || [], qcRecords).records }));
+    const qcMerge = qcRecords.length ? mergeQcRecords(surfaceQc?.records || [], qcRecords, pairFirst) : null;
+    if (qcMerge) setSurfaceQc((prev) => ({ ...(prev || emptySurfaceQc()), records: mergeQcRecords(prev?.records || [], qcRecords, pairFirst).records }));
     // TASKS.csv #954 — merged by (sample_id, medium) onto the samples already loaded, not appended. Computed from the
     // current samples (not inside the setter) so the notice can say how many were updated.
     const merged = mergeSurfaceSamples(surfaceSamples, rows);
@@ -1365,10 +1372,11 @@ export default function GeochemModule() {
       merged.updated ? tr("{updated} of them matched samples already in the project by sample id and medium and updated them ({added} added).", { updated: merged.updated, added: merged.added }) : null, // #954
       converted.length ? `Converted ${converted.map((e) => `${e.symbol} ${e.unit} → ${existingUnit[e.symbol]}`).join(", ")} to match the unit already used in this project.` : null,
       negBdl ? `${negBdl} negative value(s) read as below detection.` : null,
-      negMissing ? `${negMissing} value(s) ≤ -99 treated as not assayed (no-data codes).` : null,
+      notAssayedNote(negMissing), // #5851: -1 and -9 among them
       flaggedLo.size ? tr("Below detection from the flag columns: {list} (the values kept as the file has them).", { list: [...flaggedLo].map(([sym, n]) => `${sym} ${n.toLocaleString()}`).join(", ") }) : null, // #2018
       overLimitFilled.size ? `Over-limit samples filled from the ore-grade column: ${[...overLimitFilled].map(([sym, n]) => `${sym} ${n}`).join(", ")}.` : null,
       qcRecords.length ? `${qcRecords.length} QC insert(s) (${["standard", "blank", "duplicate"].map((k) => `${qcRecords.filter((q) => q.kind === k).length} ${k}`).join(", ")}) kept apart for Surface QA/QC, not as samples.` : null,
+      pairFirst.size ? tr("{n} pair(s) of duplicates name each other: the first listed stayed a sample.", { n: pairFirst.size.toLocaleString() }) : null, // #5850
       noXY > 0 ? tr("{n} row(s) with no easting / northing were left out (not QC inserts: their type was not standard, blank or duplicate).", { n: noXY }) : null, // #1664
       noZ ? `${noZ} sample(s) have no elevation${zeroMissing ? ` (a 0 in the "${mapping.z}" column is read as no elevation)` : ""} — ${store.terrain ? "the 3D view places them on the terrain" : "with no terrain the 3D view draws them flat (at the highest collar on a project drilled from underground, else the median collar) until a terrain is loaded"}.` : null, // no terrain: #2264
       mineSrc ? mineSourceSentence(mineSourceOf(project), toEpsg).trim() : null, // #2684
@@ -1439,9 +1447,9 @@ export default function GeochemModule() {
     // TASKS.csv #503 — the box plot needs its protolith set-up first (dialog), then classifies per sample
     if (methodKey === "alteration_boxplot" && !altSetup) { setAltBoxOpen(true); return; }
     const targetKey = method.target === "litho" ? "litho_gc" : "alt_gc";
-    // TASKS.csv #1380 — replacing a geochem layer asks first (Winchester silently replaced Jensen's)
-    if ((layers[targetKey] || []).length && !await askConfirm(tr("Replace the {n} intervals already in the {v} layer?", { n: layers[targetKey].length, v: method.target === "litho" ? tr("Lithology (geochem)") : tr("Alteration (geochem)") }))) return;
+    const old = (layers[targetKey] || []).length, layerName = method.target === "litho" ? tr("Lithology (geochem)") : tr("Alteration (geochem)");
     let lithoByHole = null, noProtolith = 0;
+    const short = { n: 0, of: new Set() }; // #5873 — samples without a value the classifier needs, and of which elements
     const bdlLeft = {}; // #2501 — element -> samples left out of a ratio classifier (a below-detection operand)
     const sedSkipped = {}; // #1380 — logged code -> samples left out of a volcanic classifier
     if ((altSetup && altSetup.source === "logged") || method.volcanicOnly) {
@@ -1475,18 +1483,15 @@ export default function GeochemModule() {
       if (method.volcanicOnly && method.requires.every((el) => a.values?.[el] != null)) { const code = loggedCodeAt(a, lithoByHole); /* #2352: counted only where the classifier could run */ if (volcanic ? !volcanic.has(code ?? NOT_LOGGED_CODE) : isSedimentaryCode(code)) { const k = code || tr("no code logged") /* #2510 */; sedSkipped[k] = (sedSkipped[k] || 0) + 1; return null; } } // #2352: the ticked codes
       if (method.ratio) { const c = censoredOperand(a, method.requires); if (c) { bdlLeft[c] = (bdlLeft[c] || 0) + 1; return null; } } // #2501
       let value = method.classify(a.values, assayUnits, a, opts);
-      if (!value) return null;
+      if (!value) { const no = method.requires.filter((s) => a.values?.[s] == null); if (no.length) { short.n++; no.forEach((s) => short.of.add(s)); } return null; }
       if (value === "SER" && altSetup) { value = nameAiUpTrend(value, trendRoles ? loggedCodeAt(a, altByHole) : null, trendRoles); trendBasis[value === "SER" ? "chem" : "log"]++; } // #2145
       counts[value] = (counts[value] || 0) + 1;
       return { hole_id: a.hole_id, from: a.from, to: a.to, value };
     }).filter(Boolean);
     const runs = mergeClassRuns(rows); // #1513 — touching samples of one class: one interval
-    if (pxrfLeft) setNotices((p) => [...p, notice("{n} pXRF reading(s) were left out of the classification: it uses lab assays only.", { n: pxrfLeft })]); // #1673
-    if (qcLeft) setNotices((p) => [...p, notice("{n} QC insert(s) (standards, blanks, duplicates) were left out of the classification: they are not rock samples.", { n: qcLeft })]); // #2027
-    replaceLayer(targetKey, runs);
-    // #1393 — with no class counted, ' {v}.' left a lone '.' ("layer. . 1339 sample(s) not classified")
     const countList = Object.entries(counts).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${GEOCHEM_LABELS[k] || k} ${n}`).join(", ");
-    const detail = altSetup ? tr(countList ? " {v}.{v2}{v3} Screening level: protolith assumed." : "{v2}{v3} Screening level: protolith assumed.", { v: countList, v2: noProtolith ? tr(" {noProtolith} sample(s) not classified: no protolith (unmapped lithology code or no logged interval).", { noProtolith }) : "", v3: JSON.stringify(altSetup.boxes) === JSON.stringify(PROVISIONAL_ALTERATION_BOXES) ? tr(" Box limits are the PROVISIONAL defaults (not yet checked against Large et al. 2001).") : tr(" Box limits: your edited values.") }) : "";
+    const protText = noProtolith ? tr(" {noProtolith} sample(s) not classified: no protolith (unmapped lithology code or no logged interval).", { noProtolith }) : "";
+    const detail = altSetup ? tr(" {v}.{v2}{v3} Screening level: protolith assumed.", { v: countList, v2: protText, v3: JSON.stringify(altSetup.boxes) === JSON.stringify(PROVISIONAL_ALTERATION_BOXES) ? tr(" Box limits are the PROVISIONAL defaults (not yet checked against Large et al. 2001).") : tr(" Box limits: your edited values.") }) : "";
     const fitText = fitted ? tr(" Least-altered box fitted to the {n} samples logged {codes}: AI {a0}–{a1}, CCPI {c0}–{c1} (5th to 95th percentile).", { n: fitted.n, codes: (altSetup.fitCodes || []).join(", "), a0: fitted.ai[0], a1: fitted.ai[1], c0: fitted.ccpi[0], c1: fitted.ccpi[1] }) : ""; // #2028
     const trendText = trendBasis.log + trendBasis.chem ? (trendBasis.log ? tr(" AI-up trend: {log} sample(s) named potassic or phyllic from the logged alteration, {chem} by geochemistry only (joint name; the Molar K/Al vs Na/Al diagram separates them).", trendBasis) : tr(" AI-up trend: all {chem} sample(s) by geochemistry only (joint name; no logged code is marked potassic or phyllic; the Molar K/Al vs Na/Al diagram separates them).", trendBasis)) : ""; // #2145
     const sedN = Object.values(sedSkipped).reduce((s, n) => s + n, 0);
@@ -1494,7 +1499,17 @@ export default function GeochemModule() {
     const bdlText = bdlN ? tr(" {n} sample(s) were not classified: a below-detection operand is not a measurement ({list}).", { n: bdlN, list: Object.entries(bdlLeft).sort((x, y) => y[1] - x[1]).map(([k, n]) => tr("{el} below detection in {n}", { el: k, n })).join(", ") }) : "";
     const sedText = sedN && volcanic ? tr(" {n} sample(s) were not classified: their logged codes were not ticked as volcanic ({codes}); this classifier is for volcanic rocks.", { n: sedN, codes: Object.entries(sedSkipped).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k}${codeMeaning(k)} ${n}`).join(", ") }) /* #2352 */ : sedN ? tr(" {n} sample(s) in logged sedimentary or carbonate codes ({codes}) were not classified: this classifier is for volcanic rocks.", { n: sedN, codes: Object.entries(sedSkipped).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k}${codeMeaning(k)} ${n}`).join(", ") }) : "";
     const jensenText = methodKey === "litho_jensen" ? tr(" The classes are a simplified threshold split of the cation ternary, not the published Jensen fields.") : "";
-    setNotices((p) => [...p, notice(runs.length ? (collars.length ? "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} Switch to StrixViewer to see it." : "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} No collars are loaded, so they cannot be drawn until collars with these hole ids are imported.") /* #1800 */ : "No interval was generated from {n} samples, so the {v} layer is empty.{detail}", { rows: runs.length, n: rows.length, v: method.target === "litho" ? tr("Lithology (geochem)") : tr("Alteration (geochem)"), detail: (fitted ? (countList ? ` ${countList}.` : "") + fitText + tr(" Screening level.") : detail) + trendText + sedText + bdlText + jensenText })]); // fitted: #2028; trendText: #2145; bdlText: #2501
+    // TASKS.csv #1380 — replacing a geochem layer asks first (Winchester silently replaced Jensen's); #5873 — once there is something to put in its place: a run that classified nothing emptied it
+    if (runs.length && old && !await askConfirm(tr("Replace the {n} intervals already in the {v} layer?", { n: old, v: layerName }))) return;
+    if (pxrfLeft) setNotices((p) => [...p, notice("{n} pXRF reading(s) were left out of the classification: it uses lab assays only.", { n: pxrfLeft })]); // #1673
+    if (qcLeft) setNotices((p) => [...p, notice("{n} QC insert(s) (standards, blanks, duplicates) were left out of the classification: they are not rock samples.", { n: qcLeft })]); // #2027
+    if (!runs.length) {
+      const why = protText + (short.n ? tr(" {n} sample(s) miss one of {list}.", { n: short.n, list: [...short.of].join(", ") }) : "") + sedText + bdlText;
+      setNotices((p) => [...p, asFailure(notice(old ? "Nothing was classified: the {v} layer is kept.{detail}" : "Nothing was classified.{detail}", { v: layerName, detail: why }))]);
+      return;
+    }
+    replaceLayer(targetKey, runs);
+    setNotices((p) => [...p, notice(collars.length ? "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} Switch to StrixViewer to see it." : "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} No collars are loaded, so they cannot be drawn until collars with these hole ids are imported." /* #1800 */, { rows: runs.length, n: rows.length, v: layerName, detail: (fitted ? (countList ? ` ${countList}.` : "") + fitText + tr(" Screening level.") : detail) + trendText + sedText + bdlText + jensenText })]); // fitted: #2028; trendText: #2145; bdlText: #2501
     { const pd = partialDigestionFor(els, method.requires); if (pd.length) setNotices((p) => [...p, notice("Partial digestion: {list}. Classifiers and immobile-element diagrams need a total digestion: four-acid or aqua regia leaves zircon, and aqua regia silicates, undissolved.", { list: pd.map(([s, m]) => `${s} ${m}`).join(", ") })]); } // #1518
   };
 
@@ -1516,7 +1531,7 @@ export default function GeochemModule() {
       : [];
     const keyTitle = colorMode === "yfield" && yColouring ? `${yLayerChoice?.label || "Y layer"} › ${yColouring.field}` /* #3585 */ : colorMode === "hole" ? "Hole" : colorMode === "lithology" ? "Lithology" : colorMode === "element" ? `${colorEl} (${colorRange?.log ? "log" : "linear"} scale)` : "";
     const pdx = partialDigestionFor(dEls, diagram.requires); // #1518 — the warning travels with the exported figure
-    return geochemFurniture({ title: diagram.label, caption: (carbonateNote ? `${carbonateNote} ` : "") + (volcanicNote ? `${volcanicNote} ` : "") /* #2911 */ + (anhydrousOn ? `${tr("Major oxides recalculated to 100 % volatile-free.")} ` : "") /* #2942 */ + (pdx.length ? `${diagram.caption} ${tr("Partial digestion: {list}. Classifiers and immobile-element diagrams need a total digestion: four-acid or aqua regia leaves zircon, and aqua regia silicates, undissolved.", { list: pdx.map(([s, m]) => `${s} ${m}`).join(", ") })}` : diagram.caption), plotted: n, total: assays.length, spider: !!diagram.spider, hidden: lithFilter ? assays.length - plotted.length : null, keyTitle, keyItems, date: new Date().toISOString().slice(0, 10), censored: censoredCount }); // #1017 — in lib, tested; censored: #2018
+    return geochemFurniture({ title: diagram.label, caption: (carbonateNote ? `${carbonateNote} ` : "") + (volcanicNote ? `${volcanicNote} ` : "") /* #2911 */ + (anhydrousOn ? `${tr("Major oxides recalculated to 100 % volatile-free.")} ` : "") /* #2942 */ + (pdx.length ? `${diagram.caption} ${tr("Partial digestion: {list}. Classifiers and immobile-element diagrams need a total digestion: four-acid or aqua regia leaves zircon, and aqua regia silicates, undissolved.", { list: pdx.map(([s, m]) => `${s} ${m}`).join(", ") })}` : diagram.caption), plotted: n, total: assays.length, spider: !!diagram.spider, hidden: lithFilter ? assays.length - plotted.length : null, keyTitle, keyItems, date: localDate(), censored: censoredCount }); // #1017 — in lib, tested; censored: #2018
   };
   const exportPlotSVG = () => {
     const svg = svgRef.current;
@@ -1631,27 +1646,35 @@ export default function GeochemModule() {
         <input ref={pxrfRef} type="file" accept=".csv,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, true); e.target.value = ""; }} />
         <input ref={surfaceFileRef} type="file" multiple accept=".csv,.xlsx,.shp,.dbf,.prj,.cpg,.shx,.zip,.gpkg,.kml,.kmz" /* #2016 */ style={{ display: "none" }} onChange={(e) => { const f = SHP_GROUP(Array.from(e.target.files || []))[0]; if (f) handleSurfaceFile(f); e.target.value = ""; }} />
 
-        <div className="ge-section-label">{tr("Assays & pXRF")}</div>
-        <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", margin: "10px 0 4px" }}>
-          {assays.length ? (headCounts.qc || headCounts.calc ? headerCounts(headCounts) : tr(assayElements.length === 1 ? "{assays} intervals · 1 element" : "{assays} intervals · {assayElements} elements", { assays: assays.length, assayElements: assayElements.length })) : tr("No assays loaded")}{/* #2201 — a singular / plural pair; QC / calculated apart: #2035 */}
-        </div>
-        {assays.length > 0 && <div style={{ margin: "0 0 6px" }}><button data-btn-own="" type="button" onClick={() => openDataTable({ source: "assays" })} style={{ background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", font: "inherit", fontSize: "var(--font-size-sm)", textDecoration: "underline" }} title={tr("Every assay row as a table: the units in the headings, sort, filter, find")}>{tr("Assay table")}</button></div> /* TASKS.csv #3563 */}
-        {/* TASKS.csv #624 — remove what was imported: a whole file, one element, or everything (all undoable) */}
-        {staleCalcs.length > 0 && ( /* TASKS.csv #3923 */
-          <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "6px 0", lineHeight: 1.4 }}>
-            <span style={{ flex: 1 }}>{tr(staleCalcs.length === 1 ? "The assays changed since {list} was calculated." : "The assays changed since {list} were calculated.", { list: staleCalcs.map((e) => e.symbol).join(", ") })}</span>
-            <button type="button" onClick={recalcStale} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "4px 10px" }}>{tr("Recalculate")}</button>
-          </div>
-        )}
-        {assays.length > 0 && <AssayRemovePanel assays={assays} assayElements={assayElements} setAssays={setAssays} setAssayElements={setAssayElements} setNotices={setNotices} colorElement={colorElement} setColorElement={setColorElement} />}
-        <div className="ge-section-label" style={{ marginTop: 14 }}>{tr("Surface samples")}</div>
-        <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", margin: "10px 0 4px" }}>
-          {surfaceSamples.length ? tr("{surfaceSamples} samples · {surfaceElements} elements", { surfaceSamples: surfaceSamples.length, surfaceElements: surfaceElements.length }) : tr("No surface samples loaded")}
-        </div>
-        <div style={{ fontSize: "var(--font-size-xs)", color: "#65717e", marginTop: 2, lineHeight: 1.4 }}>{tr("Or drag a CSV or Excel file anywhere here.")}</div>
-        {assayElements.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "#65717e", marginTop: 8, lineHeight: 1.5 }}>{tr("Classifications are a first pass.")}</div>}
-
-        <SampleGridPanel setNotices={setNotices} />{/* TASKS.csv #1622 — a soil grid */}
+        {/* TASKS.csv #5779 (group 6, approved as drawn) — a card for the assays and one for the surface samples; with nothing loaded the panel is as it was */}
+        {!assays.length && !surfaceSamples.length ? (<>
+          <div className="ge-section-label">{tr("Assays & pXRF")}</div>
+          <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", margin: "10px 0 4px" }}>{tr("No assays loaded")}</div>
+          <div className="ge-section-label" style={{ marginTop: 14 }}>{tr("Surface samples")}</div>
+          <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", margin: "10px 0 4px" }}>{tr("No surface samples loaded")}</div>
+          <div style={{ fontSize: "var(--font-size-xs)", color: "#65717e", marginTop: 2, lineHeight: 1.4 }}>{tr("Or drag a CSV or Excel file anywhere here.")}</div>
+        </>) : (<>
+          <SideCard data-assays-card="">
+            <CardHead title={tr("Assays")}>{assays.length > 0 && <button data-btn-own="" type="button" data-assays-more="" aria-expanded={filesOpen} aria-label={tr("Imported files & elements (remove, basis)")} title={tr("Imported files & elements (remove, basis)")} onClick={() => setFilesOpen((o) => !o)} style={{ background: "none", border: "none", padding: "0 4px", cursor: "pointer", color: "var(--color-text-secondary)", font: "inherit" }}>⋯</button>}</CardHead>
+            <div>{assays.length ? (headCounts.qc || headCounts.calc ? headerCounts(headCounts) : tr(assayElements.length === 1 ? "{assays} intervals · 1 element" : "{assays} intervals · {assayElements} elements", { assays: assays.length.toLocaleString(), assayElements: assayElements.length })) : tr("No assays loaded")}{/* #2201 — a singular / plural pair; QC / calculated apart: #2035 */}</div>
+            {assays.length > 0 && <div><button type="button" className="gs-btn gs-btn--sm" onClick={() => openDataTable({ source: "assays" })} title={tr("Every assay row as a table: the units in the headings, sort, filter, find")}>{tr("Assay table")}</button></div> /* TASKS.csv #3563 */}
+            {/* TASKS.csv #624 — remove what was imported: a whole file, one element, or everything (all undoable) */}
+            {filesOpen && assays.length > 0 && <AssayRemovePanel assays={assays} assayElements={assayElements} setAssays={setAssays} setAssayElements={setAssayElements} setNotices={setNotices} colorElement={colorElement} setColorElement={setColorElement} />}
+            {staleCalcs.length > 0 && ( /* TASKS.csv #3923 */
+              <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--color-warn-text)" }}>
+                <span style={{ flex: 1 }}>{tr(staleCalcs.length === 1 ? "The assays changed since {list} was calculated." : "The assays changed since {list} were calculated.", { list: staleCalcs.map((e) => e.symbol).join(", ") })}</span>
+                <button type="button" onClick={recalcStale} className="gs-btn gs-btn--sm">{tr("Recalculate")}</button>
+              </div>
+            )}
+            {assayElements.length > 0 && <div>{tr("Classifications are a first pass.")}</div>}
+          </SideCard>
+          <SideCard data-surface-card="">
+            <CardHead title={tr("Surface samples")} />
+            <div>{surfaceSamples.length ? tr("{surfaceSamples} samples · {surfaceElements} elements", { surfaceSamples: surfaceSamples.length.toLocaleString(), surfaceElements: surfaceElements.length }) : tr("No surface samples loaded")}
+              {mediaCounts.length > 0 && <div data-media-counts="">{mediaCounts.map(([m, n]) => `${m} ${n.toLocaleString()}`).join(" · ")}</div>}</div>
+            <SampleGridPanel setNotices={setNotices} />{/* TASKS.csv #1622 — a soil grid */}
+          </SideCard>
+        </>)}
 
         {/* TASKS.csv #401 — calculated element form, opened from the ribbon */}
         {calc && (assayElements.length > 0 || surfaceElements.length > 0) && (() => {
@@ -1690,42 +1713,41 @@ export default function GeochemModule() {
                   ? <div style={{ color: "var(--color-warn-text)" }}>{tr("The formula was edited, so it is no longer the {label} preset: the elements are read in their stored units ({v}), with no conversion.", { label: tr(calc.preset.label), v: calcEls.filter((e) => new RegExp(`(^|[^A-Za-z0-9_])${e.symbol}(?![A-Za-z0-9_])`).test(calc.expr)).map((e) => `${e.symbol} ${gradeUnitLabel(e.symbol, e.unit)}`).join(", ") /* the formula's own elements */ })}</div>
                   : <div style={{ color: calc.msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-icon-strong)" }}>{calc.msg.text}</div>)}
           </>);
-          const formulaStep = (<>
-                {assayElements.length > 0 && surfaceElements.length > 0 && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Data source")}<select value={onSurface ? "surface" : "assays"} onChange={(e) => setCalc((c) => ({ ...c, source: e.target.value, msg: null }))} style={{ fontSize: "var(--font-size-sm)" }} aria-label={tr("Data source")}><option value="assays">{diagramId === "xy" ? tr("Drillholes") : tr("Drillhole assays")}</option><option value="surface">{tr("Surface samples")}</option></select></label>}
-                <select value="" onChange={(e) => { if (e.target.value === "__equivalent") { setCalc((c) => ({ source: c?.source, name: "", expr: "", unit: "index", preset: null, eq: { base: suggestedBase(calcEls, onSurface ? leadFor(surfaceSamples, surfaceElements) : leadFor(assays, assayElements)), rows: {} }, msg: null })); return; } /* #3923 */ const p = presets.find((x) => x.name === e.target.value); if (p) setCalc((c) => ({ source: c?.source, name: freeCalcName(p.name, calcEls) /* #3923 — not the name of an imported column */, expr: p.expr, unit: p.unit || "index" /* an oxide preset: its unit, #2357 */, preset: p, msg: { ok: true, preset: true, text: `${tr(p.label)}. ${tr(p.unitNote)}.${p.units ? " " + tr("Read in {list}, converted from the stored units where they differ.", { list: Object.entries(p.units).map(([s, u]) => `${s} ${u}`).join(", ") }) : ""}` } })); }} /* preset / units: #2500 */ style={{ fontSize: "var(--font-size-sm)", width: "100%", minWidth: 0 }} aria-label={tr("Preset")}>
+          const field = { height: 30, boxSizing: "border-box", width: "100%", minWidth: 0, fontSize: "var(--font-size-sm)", padding: "3px 6px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", color: "var(--color-text)" };
+          const both = assayElements.length > 0 && surfaceElements.length > 0, mixed = !presetUnitsFor(calc.preset, calc.expr) && mixedUnitReads(calc.expr, calcEls);
+          const form = (<>
+              <div style={{ display: "grid", gridTemplateColumns: both ? "1fr 1fr" : "1fr", gap: 8 }}>
+                {both && <Field label={tr("Data source")}><select value={onSurface ? "surface" : "assays"} onChange={(e) => setCalc((c) => ({ ...c, source: e.target.value, msg: null }))} style={field} aria-label={tr("Data source")}><option value="assays">{diagramId === "xy" ? tr("Drillholes") : tr("Drillhole assays")}</option><option value="surface">{tr("Surface samples")}</option></select></Field>}
+                <Field label={tr("Preset")}><select value="" onChange={(e) => { if (e.target.value === "__equivalent") { setCalc((c) => ({ source: c?.source, name: "", expr: "", unit: "index", preset: null, eq: { base: suggestedBase(calcEls, onSurface ? leadFor(surfaceSamples, surfaceElements) : leadFor(assays, assayElements)), rows: {} }, msg: null })); return; } /* #3923 */ const p = presets.find((x) => x.name === e.target.value); if (p) setCalc((c) => ({ source: c?.source, name: freeCalcName(p.name, calcEls) /* #3923 — not the name of an imported column */, expr: p.expr, unit: p.unit || "index" /* an oxide preset: its unit, #2357 */, preset: p, msg: { ok: true, preset: true, text: `${tr(p.label)}. ${tr(p.unitNote)}.${p.units ? " " + tr("Read in {list}, converted from the stored units where they differ.", { list: Object.entries(p.units).map(([s, u]) => `${s} ${u}`).join(", ") }) : ""}` } })); }} /* preset / units: #2500 */ style={{ ...field, width: "100%" }} aria-label={tr("Preset")}>
                   <option value="">{tr("Preset…")}</option>
                   <option value="__equivalent">{tr("Metal equivalent…")}</option>
                   {presets.map((p) => <option key={p.name} value={p.name} disabled={!p.needs.every((s) => calcEls.some((e) => e.symbol === s))}>{tr(p.label)}{p.needs.every((s) => calcEls.some((e) => e.symbol === s)) ? "" : tr(" — needs {list}", { list: p.needs.join(", ") })}</option>)}
-                </select>
+                </select></Field>
+              </div>
                 {calc.eq && <EquivalentBuilder elements={calcEls} eq={calc.eq} result={equivalentFromInputs(calc.eq, calcEls)} onChange={(next) => { const d = equivalentFromInputs(next, calcEls); setCalc((c) => ({ ...c, eq: next, eqMeta: d.ready ? d.meta : null, ...(d.ready ? { expr: d.expr, unit: d.unit, name: c.nameTouched ? c.name : freeCalcName(d.name, calcEls), preset: null, msg: null } : { expr: "" }) })); }} />}{/* TASKS.csv #3923 */}
-                <textarea value={calc.expr} onChange={(e) => setCalc((c) => ({ ...c, expr: e.target.value, eqMeta: null }))} rows={3} placeholder={tr("Formula, e.g. 100*Zn/(Zn+Pb)")} aria-label={tr("Calculated element formula")} style={{ fontSize: "var(--font-size-sm)", fontFamily: "monospace", width: "100%", minWidth: 0, boxSizing: "border-box" }} />
-                {!presetUnitsFor(calc.preset, calc.expr) && mixedUnitReads(calc.expr, calc.source === "surface" ? surfaceElements : assayElements) && ( /* TASKS.csv #3219 — a ratio of elements stored in different units */
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}><input type="checkbox" checked={!!calc.readPpm} onChange={(e) => setCalc((c) => ({ ...c, readPpm: e.target.checked }))} />{tr("Read these elements in ppm: the formula divides elements stored in different units ({list})", { list: Object.keys(mixedUnitReads(calc.expr, calc.source === "surface" ? surfaceElements : assayElements)).map((sym) => `${sym} ${((calc.source === "surface" ? surfaceElements : assayElements).find((e) => e.symbol === sym) || {}).unit || ""}`).join(", ") })}</label>
-                )}
+                <Field label={tr("Formula")}><textarea value={calc.expr} onChange={(e) => setCalc((c) => ({ ...c, expr: e.target.value, eqMeta: null }))} rows={3} placeholder={tr("Formula, e.g. 100*Zn/(Zn+Pb)")} aria-label={tr("Calculated element formula")} style={{ ...field, height: "auto", fontFamily: "monospace", width: "100%" }} /></Field>
             {msgNode}
-          </>);
-          const nameStep = (<>
-                <input value={calc.name} onChange={(e) => setCalc((c) => ({ ...c, name: e.target.value, nameTouched: true }))} placeholder={tr("Name, e.g. AI")} aria-label={tr("Calculated element name")} style={{ fontSize: "var(--font-size-sm)", width: "100%", minWidth: 0, boxSizing: "border-box" }} />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                <Field label={tr("Name")}><input value={calc.name} onChange={(e) => setCalc((c) => ({ ...c, name: e.target.value, nameTouched: true }))} placeholder={tr("Name, e.g. AI")} aria-label={tr("Calculated element name")} style={{ ...field, width: "100%" }} /></Field>
                 {/* TASKS.csv #1749 (review #1645, Copley) — a metal-equivalent (CuEq, AuEq) is a grade, not an index: with a grade unit it is a grade (the pit shell stays behind Mine Design, #4286) */}
-                <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Unit")}<select value={calc.unit || "index"} onChange={(e) => setCalc((c) => ({ ...c, unit: e.target.value }))} style={{ fontSize: "var(--font-size-sm)" }} aria-label={tr("Unit of the calculated element")} title={tr("An index has no unit. A metal-equivalent (CuEq, AuEq) takes % or g/t.")}>{[...new Set(["index", "%", "g/t", "ppm", "ppb", ...((calc.source === "surface" ? surfaceElements : assayElements).map((e) => e.unit).filter((u) => u && unitBasis(u).oxide)) /* #3160 — the oxide units the project stores */, ...(calc.unit ? [calc.unit] : [])])].map((u) => <option key={u} value={u}>{u === "index" ? tr("index (no unit)") : u}</option>)}</select></label>
-            {msgNode}
-          </>);
-          const fine = (<>
-            <MoreFold summary={tr("Fine-tune…")} data-fine-tune="calc">
+                <Field label={tr("Unit")}><select value={calc.unit || "index"} onChange={(e) => setCalc((c) => ({ ...c, unit: e.target.value }))} style={field} aria-label={tr("Unit of the calculated element")} title={tr("An index has no unit. A metal-equivalent (CuEq, AuEq) takes % or g/t.")}>{[...new Set(["index", "%", "g/t", "ppm", "ppb", ...((calc.source === "surface" ? surfaceElements : assayElements).map((e) => e.unit).filter((u) => u && unitBasis(u).oxide)) /* #3160 — the oxide units the project stores */, ...(calc.unit ? [calc.unit] : [])])].map((u) => <option key={u} value={u}>{u === "index" ? tr("index (no unit)") : u}</option>)}</select></Field>
+              </div>
+            <AdvancedFold data-fine-tune="calc" open={!!mixed} summary={tr("Fine-tune… (units, oxide names)")}>{/* opens by itself for the units question */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {mixed && ( /* TASKS.csv #3219 — a ratio of elements stored in different units */
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--color-warn-text)" }}><input type="checkbox" checked={!!calc.readPpm} onChange={(e) => setCalc((c) => ({ ...c, readPpm: e.target.checked }))} />{tr("Read these elements in ppm: the formula divides elements stored in different units ({list})", { list: Object.keys(mixed).map((sym) => `${sym} ${(calcEls.find((e) => e.symbol === sym) || {}).unit || ""}`).join(", ") })}</label>
+                )}
                 {aliasNames.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Oxide names work too: {list}.",{ list: aliasNames.slice(0, 12).join(", ") + (aliasNames.length > 12 ? " …" : "") })}</div>}{/* #2914 */}
                 <div style={{ color: "var(--color-text-muted)" }}>{tr("Read in stored units ({v}{v2}). A row missing an element gets no value.",{ v: calcEls.slice(0, 6).map((e) => `${e.symbol} ${gradeUnitLabel(e.symbol, e.unit)}`).join(", "), v2: calcEls.length > 6 ? ", …" : "" })}</div>
-            </MoreFold>
-            <button type="button" className="gs-btn gs-btn--quiet" onClick={() => setCalc(null)}>{tr("Cancel")}</button>
+              </div>
+            </AdvancedFold>
           </>);
           return (
-          <>
-            <div className="ge-section-label" style={{ marginTop: 18 }}>{tr("Calculated element")}</div>
-              <div style={{ padding: 8, border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-sm)", display: "flex", flexDirection: "column", gap: 6 }}>
-                <StepPane id="geochem-calc" helpPage="calc-element" label={tr("Calculated element")} fineTune={fine} fresh /* TASKS.csv #4202 (6): opens on the Formula step each time */
-                  steps={[{ key: "formula", label: tr("Formula"), question: tr("What is it?"), body: formulaStep }, { key: "name", label: tr("Name"), question: tr("What is it called?"), body: nameStep }]}
-                  action={{ label: tr("Add"), onClick: add, attrs: { "data-calc-add": "" } }} />
-              </div>
-          </>
+            <SideCard data-calc-form="">
+              <CardHead title={tr("Calculated element")} page="calc-element" onClose={() => setCalc(null)} />
+              {form}
+              <button type="button" className="gs-btn gs-btn--primary" data-calc-add="" onClick={add}>{tr("Add")}</button>
+            </SideCard>
           );
         })()}
 
@@ -2134,8 +2156,7 @@ const selectStyle = { background: "#ffffff", border: "1px solid #d9dce1", border
 // TASKS.csv #624 — "currently there is no way to deleted imported assays". The imported files (each interval
 // remembers which file it came from), the elements, and Remove all — every removal goes through the undo history.
 function AssayRemovePanel({ assays, assayElements, setAssays, setAssayElements, setNotices, colorElement, setColorElement }) {
-  const [open, setOpen] = useState(false);
-  const files = useMemo(() => (open ? assayFileSummary(assays) : []), [open, assays]);
+  const files = useMemo(() => assayFileSummary(assays), [assays]);
   const xBtn = { background: "none", border: "none", cursor: "pointer", color: "var(--color-danger-icon)", padding: "0 2px", lineHeight: 1 };
   const row = { display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", padding: "2px 0" };
   const dropUnusedElements = (rows) => {
@@ -2164,9 +2185,7 @@ function AssayRemovePanel({ assays, assayElements, setAssays, setAssayElements, 
     setNotices((p) => [...p, notice("Removed all assays. Ctrl+Z to undo.")]);
   };
   return (
-    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} style={{ fontSize: "var(--font-size-sm)", marginBottom: 6 }}>
-      <summary style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Imported files & elements (remove, basis)")}</summary>
-      {open && (
+    <div data-assay-files="" style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 6 }}>
         <div style={{ paddingTop: 4 }}>
           <div style={{ color: "var(--color-text-muted)", margin: "2px 0" }}>{tr("Files")}</div>
           {files.map((f) => (
@@ -2188,7 +2207,6 @@ function AssayRemovePanel({ assays, assayElements, setAssays, setAssayElements, 
           </div>
           <button type="button" onClick={removeAll} className="gs-btn gs-btn--danger gs-btn--sm" style={{ marginTop: 8, width: "100%" }}>{tr("Remove all assays")}</button>
         </div>
-      )}
-    </details>
+    </div>
   );
 }

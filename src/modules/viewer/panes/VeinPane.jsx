@@ -11,11 +11,12 @@ import TraceFitColumn from "./TraceFitColumn.jsx";
 import { buildVeinFromLine } from "../veinLine.js";
 import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune fold says what differs from the usual
 import StepPane, { StepNumbers } from "../../../components/StepPane.jsx";
-import { Field, Figures } from "../../../components/toolParts.jsx"; // TASKS.csv #5779
+import { Field } from "../../../components/toolParts.jsx"; // TASKS.csv #5779
+import { PanelFigures, UnitBox } from "../../../components/tileParts.jsx"; // TASKS.csv #5853
+import ResultSquares from "./ResultSquares.jsx";
 import { Pair, amber, box, num } from "./paneParts.jsx";
 import { veinResult } from "../../../lib/paneSteps.js";
 import { VeinGroups, VeinMiss, veinPartRows } from "./VeinParts.jsx"; // TASKS.csv #5585, #5586
-import NumberInput from "../../../components/NumberInput.jsx"; // TASKS.csv #3926
 import { t as tr } from "../../../lib/i18n.js";
 
 export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinSearchRadius, setVeinTarget, toolPane, veinBusy, veinCellSize, veinDip, veinDipDir, veinSearchRadius, veinTarget, vein_units, props = {} }) {
@@ -36,6 +37,7 @@ export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, s
         {(() => { /* TASKS.csv #5779 (Matt: "Build as drawn") — one column: the vein (or a line), its dip, Fine-tune, Build vein, the figures of the landing */
           const vr = veinResult(implicitSurfaces), m = (x) => (x == null ? "—" : num(`${Number(x).toFixed(2)} m`));
           const changed = changedOf([[tr("Search"), veinSearchRadius, 0], [tr("Cell size"), veinCellSize, 0]]), auto = (v) => (v > 0 ? v : null); // 0 is automatic: an untouched box says so
+          const solid = vr && [...implicitSurfaces].reverse().find((s) => s.params?.target === vr.target && (vr.line || s.params.part === "solid")); // #5853: what the squares act on
           const shape = vr && { label: tr("Shape"), value: vr.shape === "planar" ? tr("Planar") : tr("Curved") };
           const dipTile = vr && [tr("Dip"), num(`${Math.round(vr.dip)}° → ${Math.round(vr.dipDir)}°`), null, null, vr.source];
           return (
@@ -63,26 +65,26 @@ export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, s
           </div>
         )}
         {!chosen && <Pair>
-          <Field label={tr("Dip (°)")} title={tr("Optional: blank fits the vein's attitude from the intercept midpoints. Required when all intercepts lie on one section line, which cannot fix a plane.")}><NumberInput min={0} max={90} allowEmpty value={veinDip === "" || veinDip == null ? null : veinDip} placeholder={tr("fit")} onChange={(v) => setVeinDip(v == null ? "" : String(v))} style={box} /></Field>
-          <Field label={tr("Dip direction (°)")} title={tr("Optional. Dip DIRECTION (not strike), 0-360. Only used when a dip is also entered.")}><NumberInput min={0} max={360} allowEmpty value={veinDipDir === "" || veinDipDir == null ? null : veinDipDir} placeholder={tr("fit")} onChange={(v) => setVeinDipDir(v == null ? "" : String(v))} style={box} /></Field>
+          <UnitBox label={tr("Dip (°)")} title={tr("Optional: blank fits the vein's attitude from the intercept midpoints. Required when all intercepts lie on one section line, which cannot fix a plane.")} min={0} max={90} value={veinDip === "" || veinDip == null ? null : veinDip} placeholder={tr("fit")} onChange={(v) => setVeinDip(v == null ? "" : String(v))} />
+          <UnitBox label={tr("Dip direction (°)")} title={tr("Optional. Dip DIRECTION (not strike), 0-360. Only used when a dip is also entered.")} min={0} max={360} value={veinDipDir === "" || veinDipDir == null ? null : veinDipDir} placeholder={tr("fit")} onChange={(v) => setVeinDipDir(v == null ? "" : String(v))} />
         </Pair>}
                 </>) },
               ]}
               needsMetres action={chosen ? { label: tr("Build the vein surface"), onClick: buildLine, disabled: !traced?.ok, icon: <Layers3 size={14} /> /* TASKS.csv #4103 — a line has no logged intervals: its own action */ }
                 : { label: veinBusy ? tr("Building…") : tr("Build vein"), onClick: () => runVeinModel(veinTarget), disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
                 title: tr("Hangingwall, footwall and closed solid") }}
-              result={{ key: vr?.key ?? null, title: vr && `Vein: ${vr.target}`, body: vr && (vr.line ? <><Figures tight tiles={[ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */
+              result={{ key: vr?.key ?? null, title: vr && `Vein: ${vr.target}`, body: vr && (vr.line ? <><PanelFigures tiles={[ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */
                 [tr("Points used"), num(Number(vr.line.points).toLocaleString())], dipTile, [tr("Misfit"), m(vr.rmsM), null, null, tr("Contact misfit (RMS)")],
-              ]} /><StepNumbers rows={[shape]} /></> : <><VeinMiss missM={vr.missM} /><Figures tight tiles={[
+              ]} /><StepNumbers rows={[shape]} /></> : <><VeinMiss missM={vr.missM} /><PanelFigures tiles={[
                 [tr("True thickness"), m(vr.meanM), <>{m(vr.minM)} – {m(vr.maxM)}</>, null, tr("Mean and range")],
                 dipTile,
                 [tr("Intercepts"), num(Number(vr.intercepts).toLocaleString())],
                 [tr("Misfit"), m(vr.rmsM), null, vr.missM != null ? "some" : null, tr("Contact misfit (RMS)")],
-              ]} /><StepNumbers rows={[shape, ...veinPartRows(vr.parts, vr.barren, vr.above, vr.faults)]} /><VeinGroups parts={vr.parts} patchy={vr.patchy} far={vr.far} two={vr.two} /></>) }}
-              fineTune={!chosen && <AdvancedFold changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… ({list})", { list: tr("search, cell size") })} style={{ marginBottom: 0 }} data-fine-tune="vein">
+              ]} /><StepNumbers rows={[shape, ...veinPartRows(vr.parts, vr.barren, vr.above, vr.faults)]} /><VeinGroups parts={vr.parts} patchy={vr.patchy} far={vr.far} two={vr.two} /></>), after: <ResultSquares surface={solid} panel={props.panel} /> }}
+              fineTune={!chosen && <AdvancedFold changes={changed} summary={tr("Fine-tune…")} note="" style={{ marginBottom: 0 }} data-fine-tune="vein">
         <Pair>
-          <Field label={tr("Search (m)")} title={tr("In-plane search radius for the midplane and thickness, and how far the vein may extend past the outermost intercept. Empty = auto (about 1.5x the median intercept spacing).")}><NumberInput min={0} allowEmpty value={auto(veinSearchRadius)} placeholder={tr("auto")} onChange={(v) => setVeinSearchRadius(v ?? 0)} style={box} /></Field>
-          <Field label={tr("Cell size (m)")} title={tr("Grid spacing across the vein plane. Empty = auto (about 1/12 of the search radius).")}><NumberInput min={0} allowEmpty value={auto(veinCellSize)} placeholder={tr("auto")} onChange={(v) => setVeinCellSize(v ?? 0)} style={box} /></Field>
+          <UnitBox label={tr("Search (m)")} title={tr("In-plane search radius for the midplane and thickness, and how far the vein may extend past the outermost intercept. Empty = auto (about 1.5x the median intercept spacing).")} min={0} value={auto(veinSearchRadius)} placeholder={tr("auto")} onChange={(v) => setVeinSearchRadius(v ?? 0)} />
+          <UnitBox label={tr("Cell size (m)")} title={tr("Grid spacing across the vein plane. Empty = auto (about 1/12 of the search radius).")} min={0} value={auto(veinCellSize)} placeholder={tr("auto")} onChange={(v) => setVeinCellSize(v ?? 0)} />
         </Pair>
               </AdvancedFold>} />
           );

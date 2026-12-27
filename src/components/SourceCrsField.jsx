@@ -14,7 +14,7 @@ import { MINE_SOURCE, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #26
 
 const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit", flexShrink: 0 };
 
-export default function SourceCrsField({ value, onChange, defaultText, label = "Source CRS", title, line = false, mineGrid = null }) {
+export default function SourceCrsField({ value, onChange, defaultText, label = "Source CRS", title, line = false, near = false, mineGrid = null }) {
   const [open, setOpen] = useState(false);
   const mine = !!mineGrid && isMineSource(value); // #2684
   const set = value !== "" && value != null && !mine;
@@ -22,9 +22,9 @@ export default function SourceCrsField({ value, onChange, defaultText, label = "
   const mineText = mine ? mineChoiceText(mineGrid) : null;
   return (
     <div style={{ marginBottom: 10 }} title={title}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: "var(--font-size-sm)" }}>
-        <span style={{ color: "var(--color-text-faint)", flexShrink: 0 }}>{line ? "CRS:" : tr(label)}</span>
-        <span style={{ flex: line ? "0 1 auto" : 1, minWidth: 0, color: set || mine ? "var(--color-text)" : "var(--color-text-secondary)", ...(set || mine || line ? null : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }} title={set || mine ? undefined : defaultText /* #1301 — one line; the whole sentence on hover */}>
+      <div style={{ display: "flex", flexWrap: set && !line ? "wrap" : "nowrap" /* in a narrow card the name takes a line of its own */, alignItems: "baseline", gap: "2px 6px", fontSize: "var(--font-size-sm)" }}>
+        <span style={{ color: "var(--color-text-faint)", flexShrink: 0, marginInlineEnd: near ? -3 : undefined /* #5779: one sentence, so a word space */ }}>{line ? "CRS:" : tr(label)}</span>
+        <span style={{ flex: line || near /* #5779: Change stands after the text */ ? "0 1 auto" : set ? "1 1 130px" : 1, minWidth: 0, color: set || mine ? "var(--color-text)" : "var(--color-text-secondary)", ...(set || mine || line ? null : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }} title={set || mine ? undefined : defaultText /* #1301 — one line; the whole sentence on hover */}>
           {mine ? mineText : set ? <>{name || tr("Unrecognized CRS")} <span style={{ color: "var(--color-text-muted)" }}>{tr("· EPSG:{value}", { value })}</span></> : defaultText}
         </span>
         {(set || mine) && <button data-btn-own="" type="button" style={linkBtn} onClick={() => { onChange(""); setOpen(false); }} title={tr("Back to the default")}>{tr("Reset")}</button>}

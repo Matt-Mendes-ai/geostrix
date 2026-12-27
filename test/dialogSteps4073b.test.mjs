@@ -120,13 +120,13 @@ test("#4073 Compare versions: every control of the old dialog is still reachable
     "paramDiff.outcomes", "result.sampledOnly", "result.identical", "result.bothClosed", "Exploration target volume only"]), []);
 });
 
-test("#4073 Public geochemistry: Area (from the project's data), then Survey; Download or Continue to the import is the one primary; the privacy line stays in view", async () => {
+test("#4073 Public geochemistry: one screen (#5779); Download or Continue to the import is the one primary; the privacy line stays in view", async () => {
   const src = read("src/components/PublicGeochemModal.jsx");
   onShell(src, "Public geochemistry");
-  for (const k of ['key: "area"', 'key: "survey"', "setStep(1); // #4073", "onClick: importCdogs", "onClick: importNgsa", "onClick: download"]) assert.ok(src.includes(k), k);
+  for (const k of ['key: "survey"', "onClick: importCdogs", "onClick: importNgsa", "onClick: download"]) assert.ok(src.includes(k), k);
   const { StoreProvider, M } = await import(withStore("src/components/PublicGeochemModal.jsx", "pg.mjs"));
   const s = renderToStaticMarkup(h(StoreProvider, null, h(M, { onLoaded: () => {}, onClose: () => {} })));
-  assert.equal(count(s, /role="listitem"/g), 2);
+  assert.equal(count(s, /role="listitem"/g), 0);
   assert.equal(count(s, /gs-btn--primary/g), 1);
   assert.ok(s.includes("Only the area is sent, never your project&#x27;s data.") && s.includes(">Draw area…<"), "no located data: the area is drawn; what is sent is said");
 });
@@ -137,23 +137,23 @@ test("#4073 Public geochemistry: every control of the old dialog is still reacha
     "fetchServiceSamples(", "parseBcRgs(", "parseNgdbPackage(", "parseNure(", "ngsaChoices(", "cdogsCandidates("]), []);
 });
 
-test("#4073 Spectral index: fetch is Imagery, Scene, Index; a file is File, Index; Hyperspectral is one screen with its tab's run as the one primary", async () => {
+test("#4073 #5779 Spectral index: one screen for each source, the scenes beside the index; Hyperspectral with its tab's run as the one primary", async () => {
   const src = read("src/components/SpectralIndexModal.jsx");
   onShell(src, "Spectral index");
-  for (const k of ['key: "imagery"', 'key: "scene"', 'key: "index"', 'key: "file"', 'key: "hyper"', "onClick: search", "onClick: run", "if (list.length) { setSceneId(list[0].id); setStep(1); }", "bare onPrimary={setHyperPrimary}"]) assert.ok(src.includes(k), k);
+  for (const k of ["[{ key: mode, ", 'key: "hyper"', "onClick={search}", "onClick: run", "if (list.length) setSceneId(list[0].id);", "at={0} onAt={() => {}} inlineHint", "bare onPrimary={setHyperPrimary}"]) assert.ok(src.includes(k), k);
   const hy = read("src/components/HyperspectralTab.jsx");
   assert.ok(hy.includes("{!bare && <div") && hy.includes("onPrimary?.({ label: primaryLabel, onClick: () => runRef.current(), disabled: !canRun })"), "bare: no footer of its own; its run handed up");
   const { StoreProvider, M } = await import(withStore("src/components/SpectralIndexModal.jsx", "si.mjs"));
   const s = renderToStaticMarkup(h(StoreProvider, null, h(M, { epsg: 32609, areaOptions: [{ id: "p", label: "The project area", bboxLonLat: [-130.2, 56.4, -130.0, 56.5] }], onImport: () => {}, onClose: () => {} })));
-  assert.equal(count(s, /role="listitem"/g), 3);
+  assert.equal(count(s, /role="listitem"/g), 0);
   assert.equal(count(s, /gs-btn--primary/g), 1);
-  assert.ok(s.includes("Find scenes") && /aria-pressed="true"[^>]*>Fetch imagery</.test(s), "fetch first, the project's area chosen");
+  assert.ok(s.includes("Find scenes") && s.includes("Fetch and make the index") && s.includes("Find the scenes first.") && /aria-pressed="true"[^>]*>Fetch imagery</.test(s), "fetch first, the project's area chosen");
 });
 
 test("#4073 Spectral index: every control of the old dialog is still reachable", () => {
   const src = read("src/components/SpectralIndexModal.jsx");
-  assert.deepEqual(missingFrom(src, ["pickSource(e.target.value)", "setAreaId(", "setDrawing(true)", "setDates((d) => ({ ...d, from:", "setDates((d) => ({ ...d, to:", "setMaxCloud(", "setSceneId(", "setSmoothTir(", "onClick={showColour}",
-    "pickFile(f)", "setDnEnc(", "pickSensor(e.target.value)", "setPresetId(v)", "setCustom(", "setMaskVeg(", "setVegMax(", "setSnowOn(", "setSnowMin(", "setMapping((m)", "<HyperspectralTab", "<BasemapView mode=\"draw\""]), []);
+  assert.deepEqual(missingFrom(src, ["pickSource(e.target.value)", "setAreaId(", "setDrawing(true)", "setDates((d) => ({ ...d, from:", "setDates((d) => ({ ...d, to:", "setMaxCloud(", "setSceneId(", "setSmoothTir(", "onClick: showColour",
+    "pickFile(f)", "setDnEnc(", "pickSensor(e.target.value)", "setPresetId(v)", "setCustom(", "maskLine(maskVeg, setMaskVeg,", "vegMax, setVegMax,", "maskLine(snowOn, setSnowOn,", "snowMin, setSnowMin,", "setMapping((m)", "<HyperspectralTab", "<BasemapView mode=\"draw\""]), []);
 });
 
 test("#4073, #5779 Fence diagram: the holes (pre-selected) beside the panel on one screen; Export SVG the one primary; its own colours on a white sheet", async () => {
@@ -175,16 +175,16 @@ test("#4073 Fence diagram: every control of the old dialog is still reachable", 
     "setVe(Number(", "setVe(suggestFenceVe(", "setColWidth(", "setPatternsOn(", "setShowBands(", "exportSvgMarkup(svgRef.current"]), []);
 });
 
-test("#4073 Stereonet: Picks, then Plot (opened on it); Export SVG the one primary, held back with the reason when nothing is plotted; its own colours", async () => {
+test("#4073 / #5779 Stereonet: one screen; Export SVG the one primary, held back with the reason when nothing is plotted", async () => {
   const src = read("src/components/StereonetModal.jsx");
-  onShell(src, "Stereonet");
-  for (const k of ['key: "picks"', 'key: "plot"', "onClick: exportSvg, disabled: nothing", 'const sheet = { background: "#ffffff"', "Add as structural trend"]) assert.ok(src.includes(k), k);
+  assert.ok(src.includes('from "./StepDialog.jsx"') && /help=\{help\}/.test(src) && !src.includes("gs-btn--primary"), "on the shared StepDialog, the explanations behind its ?");
+  for (const k of ['key: "plot"', "onClick: exportSvg, disabled: nothing", 'tr("Add as trend")']) assert.ok(src.includes(k), k);
   const { default: M } = await import(bundle("src/components/StereonetModal.jsx", "stereo.mjs"));
   const picks = Array.from({ length: 8 }, (_, k) => ({ hole_id: "DH-23-001", depth: 10 * k, dip: 60 + k, azimuth: 120 + k, value: "Vein" }));
   const s = renderToStaticMarkup(h(M, { picks, onClose: () => {}, onUseAsTrend: () => {} }));
-  assert.equal(count(s, /role="listitem"/g), 2);
+  assert.equal(count(s, /role="listitem"/g), 0, "no steps");
   assert.equal(count(s, /gs-btn--primary/g), 1);
-  assert.ok(/aria-current="step"[^>]*>.{0,400}Plot/s.test(s) && s.includes("<svg") && s.includes("Mean orientation (n=8)"), "opens on the net, with the statistics");
+  assert.ok(s.includes("<svg") && s.includes("Mean plane") && /<select[^>]*aria-label="Measurement source"/.test(s) && s.includes("Fine-tune"), "the choices, the net and the figures together");
   const none = renderToStaticMarkup(h(M, { picks: [], onClose: () => {} }));
   assert.match(none, /<button[^>]*gs-btn--primary[^>]*disabled=""/, "nothing at all: Export held back");
 });
@@ -192,7 +192,7 @@ test("#4073 Stereonet: Picks, then Plot (opened on it); Export SVG the one prima
 test("#4073 Stereonet: every control of the old dialog is still reachable", () => {
   const src = read("src/components/StereonetModal.jsx");
   assert.deepEqual(missingFrom(src, ["setView(", "setSource(", "setProjection(", "setRoseMode(", "setRoseBin(", "setRoseMinDip(", "setQualityMax(", "setTypeFilter(", "setAreaFilter(", "setViewOnly(", "setBoundaryId(", "setDomainId(",
-    "setShowPoles(", "setShowCircles(", "setShowMean(", "setZoomData(", "setShowContours(", "setTerzaghiOn(", "onUseAsTrend({", "exportSvgMarkup(svgEl"]), []);
+    "showPoles, setShowPoles", "showCircles, setShowCircles", "showMean, setShowMean", "zoomData, setZoomData", "showContours, setShowContours", "setTerzaghiOn(", "onUseAsTrend({", "exportSvgMarkup(svgEl"]), []);
 });
 
 test("#4073 StepDialog's optional props: zIndex, cancelLabel, overlayProps on the overlay, a primary's attrs on the gold button (and they cannot replace its class or action)", async () => {

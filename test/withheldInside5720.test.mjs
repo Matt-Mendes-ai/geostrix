@@ -43,7 +43,7 @@ const WHY = {
   far: [{ params: { volumeWithheld: true, volumeWithheldWhy: "far", farFromLogs: { beyondM: 60 } } }, "SKN body: no volume. Over 60 m from logs.", "the solid's own volume is withheld: most of what the search drew is over 60 m from any logged interval"],
   samples: [{ params: { volumeWithheld: true, samplesInside: { inside: 3, of: 40 } } }, "SKN body: no volume. Misses its samples.", "the solid's own volume is withheld: it holds only 3 of the 40 sample points it was built from"],
   one: [{ params: { volumeWithheld: true, volumeWithheldWhy: "one" } }, "SKN body: no volume. One hole gives no spacing: no reach limit, no volume.", "the solid's own volume is withheld: one logged hole gives no hole spacing, so no reach limit was applied"],
-  wall: [{ closure: "artificial", params: { wallShare: 0.31 } }, "SKN body: no volume. 31% of it lies on the search radius, not on a grade boundary.", "the solid's own volume is withheld: over a fifth of it is closed at the search radius, not where the grades end"],
+  wall: [{ closure: "artificial", params: { wallShare: 0.31 } }, "SKN body: no volume. 31% of it lies on its search or reach limit, not on a grade boundary.", "the solid's own volume is withheld: over a fifth of it is closed at its search or reach limit, not where the grades end"],
   cut: [{ params: { volumeWithheld: true, volumeWithheldWhy: "far", volumeWithheldFrom: "Halo A", volumeWithheldBeyondM: 60 } }, "SKN body: no volume. Over 60 m from logs.", "the solid's own volume is withheld, as for \"Halo A\", which it was made from: most of what the search drew is over 60 m from any logged interval"],
 };
 

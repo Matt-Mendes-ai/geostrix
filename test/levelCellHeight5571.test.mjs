@@ -25,7 +25,7 @@ process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); 
 const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/GradeEstimationModal.jsx")}; export { StoreProvider, useStore } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")};`, resolveDir: src, loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }, jsx: "transform", external: ["react", "react-dom", "react-test-renderer"], loader: { ".js": "jsx" }, logLevel: "silent",
-  plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { const s = steps.find((x) => x.key === "blocks"); return React.createElement("div", null, s.render()); }` })); } }] })).outputFiles[0].text);
+  plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { const s = steps[0]; return React.createElement("div", null, s.render()); }` })); } }] })).outputFiles[0].text);
 await stop(); // its helper process holds the test runner's pipes open
 const B = await import(pathToFileURL(out).href);
 
@@ -99,7 +99,7 @@ async function open(body, { shell = shellOf(body.t), trend = null, saved = null 
   return { r, line, close: () => { TestRenderer.act(() => r.unmount()); return [...B.lastEstimateSettings.values()].at(-1); } };
 }
 
-test("the dialog: a level 8 m body starts on 10 x 10 x 3.5 m cells and the Blocks step says why; reopened, it is still the dialog's own", async () => {
+test("the dialog: a level 8 m body starts on 10 x 10 x 3.5 m cells and Fine-tune says why; reopened, it is still the dialog's own", async () => {
   B.lastEstimateSettings.clear();
   const d = await open({ t: 8, tilt: -60 });
   assert.deepEqual(d.line(), ["Cell height 3.5 m: level body, about 6.9 m thick."]);

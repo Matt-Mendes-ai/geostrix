@@ -41,7 +41,7 @@ test("the halo and the search keep what they had: the halo's 1 km, the search no
 test("Estimation says how far the search reaches past a few drill sites: one sentence, under 5 sites, in every language", () => {
   const m = read("../src/components/GradeEstimationModal.jsx");
   assert.match(m, /import \{ SPARSE_SITES \} from "\.\.\/lib\/siteYardstick\.js";/);
-  assert.match(m, /\{spacing && spacing\.sites < SPARSE_SITES && searchRadius > 0 && <div [^>]*>\{tr\("\{sites\} drill sites: the search reaches \{r\} m past the holes\.", \{ sites: spacing\.sites, r: Math\.round\(searchRadius\) \}\)\}<\/div>\}/);
+  assert.match(m, /const sitesLong = spacing && \[[\s\S]{0,900}?spacing\.sites < SPARSE_SITES && searchRadius > 0 && tr\("\{sites\} drill sites: the search reaches \{r\} m past the holes\.", \{ sites: spacing\.sites, r: Math\.round\(searchRadius\) \}\)/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(read(`../src/locales/${l}.json`));
     const v = d["{sites} drill sites: the search reaches {r} m past the holes."];

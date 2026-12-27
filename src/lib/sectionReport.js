@@ -109,19 +109,44 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
 // names already set; with none, its first. names [{ id, spots: [{ x, y, ang }] }], best first; a place's letters stand over (x, y), turned by ang
 export function apartNames(names, fs) {
   const set = [];
-  const lettering = (id, { x, y, ang }) => {
-    const a = (ang * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), half = (id.length * fs(7.4)) / 2;
-    return [[-half, -fs(16)], [half, -fs(16)], [half, -fs(5)], [-half, -fs(5)]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
-  };
-  // no side of either four-cornered shape separates the two
-  const meet = (a, b) => [a, b].every((p) => p.every(([x, y], i) => {
-    const [u, v] = p[(i + 1) % 4], span = (q) => q.map(([px, py]) => px * (y - v) + py * (u - x)), m = span(a), k = span(b);
-    return arrMax(m) > arrMin(k) && arrMax(k) > arrMin(m);
-  }));
   return names.map(({ id, spots }) => {
-    const at = spots.find((p) => { const q = lettering(id, p); return !set.some((o) => meet(q, o)); }) || spots[0];
-    set.push(lettering(id, at));
+    const at = spots.find((p) => { const q = lettering(id, p, fs); return !set.some((o) => meet(q, o)); }) || spots[0];
+    set.push(lettering(id, at, fs));
     return { id, ...at };
+  });
+}
+function lettering(id, { x, y, ang }, fs) {
+  const a = (ang * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), half = (id.length * fs(7.4)) / 2;
+  return [[-half, -fs(16)], [half, -fs(16)], [half, -fs(5)], [-half, -fs(5)]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+}
+// no side of either four-cornered shape separates the two
+const meet = (a, b) => [a, b].every((p) => p.every(([x, y], i) => {
+  const [u, v] = p[(i + 1) % 4], span = (q) => q.map(([px, py]) => px * (y - v) + py * (u - x)), m = span(a), k = span(b);
+  return arrMax(m) > arrMin(k) && arrMax(k) > arrMin(m);
+}));
+const underName = (id, { x, y, ang }, fs, { pts, half = 1 }) => {
+  const a = (ang * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), w = (id.length * fs(7.4)) / 2 + half;
+  return pts.some(([px, py]) => { const v = (py - y) * c - (px - x) * s; return Math.abs((px - x) * c + (py - y) * s) < w && v > -fs(16) - half && v < half - fs(5); });
+};
+/**
+ * TASKS.csv #5858 — once all else has its place: a name along a hole that a result bar covers, or that had no place, goes where it is clear.
+ * names [{ id, x, y, ang, collar, written, spots }]; bars, leaders [{ pts, half }] and holes [{ id, pts }] in px, points close together; rects [{ x, y, w, h }]
+ * what no name may touch; frame the plot; crowded: no name over another hole at all (else only where nothing better is left). A covered name with no
+ * clear place stays where it is. -> the names, written or not. No other name moves
+ */
+export function settleNames(names, fs, { bars, leaders, holes, rects, frame, crowded }) {
+  const fixed = (n) => n.written && (n.collar || !bars.some((b) => underName(n.id, n, fs, b)));
+  const set = names.filter(fixed).map((n) => lettering(n.id, n, fs)), solid = rects.map(({ x, y, w, h }) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
+  return names.map((n) => {
+    if (fixed(n)) return n;
+    const clear = n.spots.filter((p) => {
+      const q = lettering(n.id, p, fs);
+      return q.every(([x, y]) => x > frame.x && x < frame.x + frame.w && y > frame.y && y < frame.y + frame.h) && !set.some((o) => meet(q, o)) && !solid.some((o) => meet(q, o)) && ![...bars, ...leaders].some((b) => underName(n.id, p, fs, b));
+    });
+    const at = clear.find((p) => !holes.some((h) => h.id !== n.id && underName(n.id, p, fs, h))) || (!crowded && clear[0]);
+    if (at) { set.push(lettering(n.id, at, fs)); return { id: n.id, ...(n.key ? { key: n.key } : {}), ...at, written: true }; }
+    if (n.written) set.push(lettering(n.id, n, fs));
+    return n;
   });
 }
 
@@ -676,6 +701,30 @@ export function nameSpot(rings, tw, th, taken = []) {
   return best && best.cost < 2000 && !taken.some((p) => inside(p, { x: best.x - best.tw / 2, y: best.y - best.th / 2, w: best.tw, h: best.th })) ? best : null;
 }
 
+/**
+ * TASKS.csv #5858 — each hole's name at its end: under its depth, else beside it (further off it would be read as another hole's), never on another name, a depth,
+ * a mark or a result (bars), on a hole only when `across`, and never nearer the end or the collar of another hole (marks [{ id, x, y }]) than its own end.
+ * ends [{ id, x, y, at }]: the depth's own place (its baseline), and the end itself; rects taken, holes [[x, y]] close together, px.
+ * -> placed names, a box each; one with no place has `skip`, to be counted
+ */
+export function endNames(ends, fs, { frame, rects = [], bars = [], holes = [], marks = [], across = false }) {
+  const put = [], h = fs(14);
+  const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  const away = (r, [x, y]) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h));
+  return ends.map(({ id, x, y, at = [x, y], depthW = 0 }) => {
+    const w = String(id).length * fs(8) + 6, aside = (depthW + w) / 2 + 2, beside = w / 2 + fs(9);
+    const others = marks.filter((m) => m.id !== id && Math.hypot(m.x - at[0], m.y - at[1]) > 4).map((m) => [m.x, m.y]);
+    const free = [...(depthW ? [] : [[0, 0]]), ...[0, 1 / 6, 1 / 3, 1 / 2].flatMap((k) => (k ? [[-k * w, 15], [k * w, 15]] : [[0, 15]])), [-aside, 0], [aside, 0]].map(([dx, dy]) => [x + dx, y + fs(dy) - fs(11)])
+      .concat([-beside, beside].map((dx) => [at[0] + dx, at[1] - h / 2])) // or beside the circle
+      .map(([cx, top]) => ({ x: cx - w / 2, y: top, w, h }))
+      .filter((r) => !others.some((o) => away(r, o) < away(r, at)) && r.x >= frame.x && r.x + r.w <= frame.x + frame.w && r.y + r.h <= frame.y + frame.h && ![...rects, ...put].some((o) => meets(r, o)) && !bars.some((p) => inside(p, r)));
+    const box = free.find((r) => !holes.some((p) => inside(p, r))) || (across && free[0]);
+    if (!box) return { id, key: `${id}|end`, x, y, ang: 0, collar: true, skip: true };
+    put.push(box);
+    return { id, key: `${id}|end`, x: box.x + w / 2, y: box.y + fs(17), ang: 0, collar: true, box };
+  });
+}
+
 // labels in the order given, each kept only where it covers none kept before it (a crowded pad cannot name every hole)
 export function clearLabels(labels) {
   const kept = [];
@@ -749,17 +798,22 @@ export function sheetEndDepths(ends, { frame, font, holes = [], taken = [] }) {
   return { labels, left };
 }
 
+// whether a rectangle covers one of these points, read in cells of 4 px
+function coverOf(frame, points) {
+  const CELL4 = 4, W = Math.ceil(frame.w / CELL4) + 1, H = Math.ceil(frame.h / CELL4) + 1, sum = new Int32Array((W + 1) * (H + 1)), at = new Uint8Array(W * H);
+  for (const [px, py] of points) { const i = Math.floor((px - frame.x) / CELL4), j = Math.floor((py - frame.y) / CELL4); if (i >= 0 && i < W && j >= 0 && j < H) at[j * W + i] = 1; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) sum[(j + 1) * (W + 1) + i + 1] = at[j * W + i] + sum[j * (W + 1) + i + 1] + sum[(j + 1) * (W + 1) + i] - sum[j * (W + 1) + i];
+  return (x, y, w, h) => {
+    const i0 = Math.max(0, Math.floor((x - frame.x) / CELL4)), i1 = Math.min(W, Math.floor((x + w - frame.x) / CELL4) + 1), j0 = Math.max(0, Math.floor((y - frame.y) / CELL4)), j1 = Math.min(H, Math.floor((y + h - frame.y) / CELL4) + 1);
+    return sum[j1 * (W + 1) + i1] - sum[j0 * (W + 1) + i1] - sum[j1 * (W + 1) + i0] + sum[j0 * (W + 1) + i0] > 0;
+  };
+}
+
 // #5705 — the boxes of a sheet's drawing: each, best first, at the free place with the shortest straight leader. A box covers nothing; its leader
 // may cross a hole, never writing (solid), another box or leader. One with no such place is left out. block: points a box may not cover
 export function sheetBoxes(items, { frame, solid = [], block = [] }) {
   return items.length ? kept(`sheet${JSON.stringify([items, frame, solid, block])}`, () => {
-    const CELL4 = 4, W = Math.ceil(frame.w / CELL4) + 1, H = Math.ceil(frame.h / CELL4) + 1, sum = new Int32Array((W + 1) * (H + 1)), at = new Uint8Array(W * H);
-    for (const [px, py] of block) { const i = Math.floor((px - frame.x) / CELL4), j = Math.floor((py - frame.y) / CELL4); if (i >= 0 && i < W && j >= 0 && j < H) at[j * W + i] = 1; }
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) sum[(j + 1) * (W + 1) + i + 1] = at[j * W + i] + sum[j * (W + 1) + i + 1] + sum[(j + 1) * (W + 1) + i] - sum[j * (W + 1) + i];
-    const covers = (x, y, w, h) => {
-      const i0 = Math.max(0, Math.floor((x - frame.x) / CELL4)), i1 = Math.min(W, Math.floor((x + w - frame.x) / CELL4) + 1), j0 = Math.max(0, Math.floor((y - frame.y) / CELL4)), j1 = Math.min(H, Math.floor((y + h - frame.y) / CELL4) + 1);
-      return sum[j1 * (W + 1) + i1] - sum[j0 * (W + 1) + i1] - sum[j1 * (W + 1) + i0] + sum[j0 * (W + 1) + i0] > 0;
-    };
+    const covers = coverOf(frame, block);
     const out = new Map(), boxes = [], leads = [];
     const reach = Math.max(90, Math.min(frame.w, frame.h) / 4); // a longer leader reads as a line of the drawing
     for (const it of items) {
@@ -782,4 +836,52 @@ export function sheetBoxes(items, { frame, solid = [], block = [] }) {
     }
     return out;
   }) : new Map();
+}
+
+// TASKS.csv #5845 — the placers above know nothing of the boxes moved by hand. A box one of those covers is put at the free place nearest its own;
+// no other moves. items and spots as they give them; hands [{ x, y, w, h, lead }] the hand-placed boxes as drawn; areas: the frames tried in turn;
+// solid: writing; block: points no box covers; lines: the holes, [id, points]. A box never covers these; its leader over a hole, a leader, a box or
+// writing is paid for in px. A box left with no place is taken out of the map. Not kept: it runs as a box is dragged.
+export function asideBoxes(items, spots, { hands, areas, solid = [], block = [], lines = [] }) {
+  const rectOf = (it, at) => { const f = (at.two && it.two) || it; return { x: at.x, y: at.y, w: f.w, h: f.h }; };
+  const covered = items.filter((it) => spots.has(it.key) && hands.some((h) => overlaps(h, rectOf(it, spots.get(it.key)), 0)));
+  if (!covered.length) return spots;
+  const out = new Map(spots), boxes = [...hands], leads = hands.map((h) => h.lead), paths = chords(lines);
+  for (const it of items) {
+    const at = spots.get(it.key);
+    if (!at || covered.includes(it)) continue;
+    boxes.push(rectOf(it, at));
+    const line = [...(at.via ? [at.lead, ...at.via] : [leadTo(rectOf(it, at), it.x, it.y)]), [it.x, it.y]];
+    line.slice(1).forEach((p, i) => leads.push([...line[i], ...p]));
+  }
+  for (const it of covered) {
+    const own = rectOf(it, spots.get(it.key)), mx = own.x + own.w / 2, my = own.y + own.h / 2;
+    let spot = null;
+    for (const area of areas) {
+      const covers = coverOf(area, block), reach = Math.max(90, Math.min(area.w, area.h) / 4), tries = [];
+      for (const [f, form] of [it, it.two].entries()) if (form) {
+        for (let y = area.y + 2; y + form.h <= area.y + area.h - 2; y += 6) for (let x = area.x + 2; x + form.w <= area.x + area.w - 2; x += 6) {
+          const [lx, ly] = leadTo({ x, y, w: form.w, h: form.h }, it.x, it.y), far = Math.hypot(lx - it.x, ly - it.y);
+          if (far >= 14) tries.push({ x, y, w: form.w, h: form.h, two: f === 1, lead: [lx, ly, it.x, it.y], cost: Math.hypot(x + form.w / 2 - mx, y + form.h / 2 - my) + far / 2 + f * 40 + (far > reach ? 300 : 0) });
+        }
+      }
+      tries.sort((a, b) => a.cost - b.cost);
+      let least = Infinity;
+      for (const t of tries) {
+        if (t.cost >= least) break; // no later place can beat the one held
+        if (covers(t.x - 3, t.y - 3, t.w + 6, t.h + 6) || solid.some((r) => overlaps(t, r, 0)) || boxes.some((r) => overlaps(t, r))) continue;
+        let cost = t.cost + 80 * holesCrossed(paths, it.id, t.lead);
+        for (const r of solid) if (through(t.lead, r)) cost += 600;
+        for (const r of boxes) if (through(t.lead, r)) cost += 1000;
+        for (const l of leads) cost += (through(l, t) ? 1000 : 0) + (cross(l, t.lead) ? 600 : 0);
+        if (cost < least) { least = cost; spot = t; }
+      }
+      if (spot) break;
+    }
+    if (!spot) { out.delete(it.key); continue; }
+    out.set(it.key, { x: spot.x, y: spot.y, ...(spot.two ? { two: true } : {}), lead: [spot.lead[0], spot.lead[1]] });
+    boxes.push(spot);
+    leads.push(spot.lead);
+  }
+  return out;
 }

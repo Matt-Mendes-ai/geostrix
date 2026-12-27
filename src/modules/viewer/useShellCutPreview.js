@@ -11,7 +11,6 @@ import { rawSampleIntervals } from "../../lib/geochem.js";
 import { desurveyHole } from "../../lib/desurvey.js";
 import { packPointsSliced } from "../../lib/pointColumns.js";
 import { excludeQAQC } from "../../lib/qaqc.js";
-import { previewFieldOpts } from "../../lib/viewer/shellCutPreview.js";
 export { makeDraft } from "../../lib/viewer/shellCutPreview.js";
 import { colors } from "../../lib/theme.js";
 import { StepPreview } from "../../components/StepDialog.jsx";
@@ -31,19 +30,19 @@ function makeShellCutClient() {
   const call = (msg, transfer = []) => new Promise((resolve, reject) => { const id = ++nextId; pending.set(id, { resolve, reject }); start().postMessage({ ...msg, id }, transfer); });
   const stop = () => { worker?.terminate(); worker = null; fieldKey = null; fieldPromise = null; fieldBusy = false; const all = [...pending.values()]; pending.clear(); all.forEach((p) => p.reject(cancelled())); };
   return {
-    field(key, packed, opts) {
+    field(key, packed, settings) {
       if (fieldKey === key && fieldPromise) return fieldPromise;
       fieldKey = key; fieldBusy = true;
-      const mine = (fieldPromise = call({ type: "field", key, packed, opts }).then((r) => { if (fieldPromise === mine) fieldBusy = false; return r; }, (err) => { if (fieldPromise === mine) { fieldKey = null; fieldPromise = null; fieldBusy = false; } throw err; }));
+      const mine = (fieldPromise = call({ type: "field", key, packed, settings }).then((r) => { if (fieldPromise === mine) fieldBusy = false; return r; }, (err) => { if (fieldPromise === mine) { fieldKey = null; fieldPromise = null; fieldBusy = false; } throw err; }));
       return mine;
     },
-    cut(key, iso, origin) { return call({ type: "cut", key, iso, origin }); },
+    cut(key, iso, origin, limits, closed) { return call({ type: "cut", key, iso, origin, limits, closed }); }, // limits, closed: #5852
     drop(wanted) { if (fieldBusy && fieldKey !== wanted) stop(); },
     stop,
   };
 }
 
-export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays, includeQAQC = false, collars, survey, desurveyMethod, useComposites, compositeLength, minCoverage, capValue, searchRadius, cellSize, padding, method, cutoff, groupRef, originRef }) {
+export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays, includeQAQC = false, collars, survey, desurveyMethod, useComposites, compositeLength, minCoverage, capValue, searchRadius, cellSize, padding, method, minHoles, closeShell, planeSearch, shellMode = "tight", cutoff, groupRef, originRef }) {
   const client = useRef(null);
   if (!client.current) client.current = makeShellCutClient();
   useEffect(() => () => client.current.stop(), []);
@@ -52,10 +51,10 @@ export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays
   if (data.current.of?.[0] !== assays || data.current.of?.[1] !== collars || data.current.of?.[2] !== survey) data.current = { of: [assays, collars, survey], seq: data.current.seq + 1 };
   const cap = Number.isFinite(capValue) && capValue > 0 ? capValue : null;
   const pointsKey = JSON.stringify([symbol, unit, !!includeQAQC, useComposites, compositeLength, minCoverage, cap, data.current.seq, desurveyMethod]);
-  const fieldKey = JSON.stringify([pointsKey, searchRadius, cellSize, padding, method]);
+  const fieldKey = JSON.stringify([pointsKey, searchRadius, cellSize, padding, method, minHoles]);
   const wanted = useRef(null);
   wanted.current = enabled ? fieldKey : null;
-  const key = enabled && symbol && Number.isFinite(cutoff) ? JSON.stringify([fieldKey, cutoff]) : null;
+  const key = enabled && symbol && Number.isFinite(cutoff) ? JSON.stringify([fieldKey, cutoff, !!planeSearch, shellMode, !!closeShell]) : null;
   const job = usePreviewJob(key, { pointsKey, fieldKey, cutoff }, async (a, signal) => {
     signal.addEventListener("abort", () => client.current.drop(wanted.current), { once: true });
     let pts = placed.current.key === a.pointsKey ? placed.current.points : null;
@@ -63,15 +62,14 @@ export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays
       const rows = includeQAQC ? assays : excludeQAQC(assays); // QC inserts left out, as the run does (#266); its unsampled-metre fill is not applied
       const intervals = useComposites ? await compositeDownholeSliced(rows, symbol, unit, elementUnits, { length: compositeLength, minCoverage, capValue: cap }, { signal, rowsPerSlice: PREVIEW_SLICE })
         : rawSampleIntervals(rows, symbol, unit, elementUnits, { capValue: cap }).intervals;
-      pts = (await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod, { signal, rowsPerSlice: PREVIEW_SLICE })).points.map((p) => ({ x: p.x, y: p.y, z: p.z, value: p.value, length: p.length }));
+      pts = (await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod, { signal, rowsPerSlice: PREVIEW_SLICE })).points.map((p) => ({ x: p.x, y: p.y, z: p.z, value: p.value, length: p.length, hole_id: p.hole_id, from: p.from, to: p.to })); // from, to: the runs at the cut-off (#5852)
       placed.current = { key: a.pointsKey, points: pts };
     }
-    const opts = previewFieldOpts(pts, { cellSize, searchRadius, padding, method });
-    if (!opts) return null;
-    await client.current.field(a.fieldKey, await packPointsSliced(pts, { signal }), opts);
+    if (!pts.length) return null;
+    await client.current.field(a.fieldKey, await packPointsSliced(pts, { signal }), { cellSize, searchRadius, padding, method, minHoles });
     if (signal.aborted) throw cancelled();
     const o = originRef?.current || { x: 0, y: 0, z: 0 };
-    return client.current.cut(a.fieldKey, a.cutoff, { x: o.x, y: o.y, z: o.z });
+    return client.current.cut(a.fieldKey, a.cutoff, { x: o.x, y: o.y, z: o.z }, { searchM: searchRadius, padM: padding, plane: !!planeSearch, mode: shellMode }, !!closeShell); // #5852 — the run's own limits
   }, { enabled });
   // the ghost: the newest cut, while the step is open
   useEffect(() => {

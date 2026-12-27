@@ -24,5 +24,6 @@ test("the figure's caption and the control follow the grid's mask, and an empty 
   const c = fs.readFileSync("src/components/LongSectionGT.jsx", "utf8");
   assert.match(c, /if \(grid\.maskM > 0 && maskKind !== "distance"\) setMaskKind\("distance"\);/);
   assert.match(c, /contours stop \$\{grid\.maskM > 0 \?/);
-  assert.match(c, /\{fig\.grid\.estimated > 0 && \(/);
+  assert.match(c, /const drawn = !!fig && !stale && fig\.grid\.estimated > 0;/); // #5779: the exports and Add to Layout ask for it
+  assert.match(c, /const menu = fig && fig\.grid\.estimated > 0 && \(/);
 });

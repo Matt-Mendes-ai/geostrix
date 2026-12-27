@@ -20,7 +20,7 @@ const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/VariogramModal.jsx")}; export { StoreProvider, useStore } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")}; export { heightsPrint } from ${js("lib/heightsPrint.js")};`, resolveDir: src, loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }, jsx: "transform", external: ["react", "react-dom", "react-test-renderer"], loader: { ".js": "jsx" }, logLevel: "silent",
   // only the step shell (a portal) is replaced: every step is shown, and the last one's button runs it
-  plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { return React.createElement("div", null, steps.map((s) => React.createElement("div", { key: s.key, "data-step": s.key }, s.render())), React.createElement("button", { "data-run": "", disabled: !!steps.at(-1).primary?.disabled, onClick: steps.at(-1).primary?.onClick })); }` })); } }] })).outputFiles[0].text);
+  plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { return React.createElement("div", null, steps.map((s) => React.createElement("div", { key: s.key, "data-step": s.key }, s.render())), React.createElement("button", { "data-run": "", disabled: !!steps.at(-1).primary?.disabled, onClick: steps.at(-1).primary?.onClick }), steps.at(-1).secondary && React.createElement("button", { "data-second": "", onClick: steps.at(-1).secondary.onClick }, steps.at(-1).secondary.label)); }` })); } }] })).outputFiles[0].text);
 await stop();
 const B = await import(pathToFileURL(out).href);
 
@@ -38,11 +38,11 @@ async function open(ground) {
   const wait = (ms) => TestRenderer.act(async () => { await new Promise((q) => setTimeout(q, ms)); });
   let r; await TestRenderer.act(async () => { r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(Gate))); }); mounted.add(r); await wait(200);
   const txt = (n) => (typeof n === "string" ? n : (n?.children || []).map(txt).join("")), all = (f) => r.root.findAll(f), act = async (f) => { await TestRenderer.act(async () => f()); await wait(50); };
-  await act(() => all((n) => n.type === "input" && n.props.type === "checkbox" && /all azimuths/.test(txt(n.parent)))[0].props.onChange({ target: { checked: true } }));
+  await act(() => all((n) => n.type === "button" && txt(n) === "In a plane")[0].props.onClick());
   await act(() => all((n) => n.type === "select" && n.findAllByType("option").some((o) => o.props.value === "between"))[0].props.onChange({ target: { value: "between" } })); // vertical holes have no level pairs down the hole
   const plane = () => all((n) => n.type === "select" && n.props["aria-label"] === "Plane of the pairs")[0];
   return { st: () => st, options: () => plane().findAllByType("option").map((o) => [o.props.value, txt(o)]), text: () => txt(r.root), pick: (v) => act(() => plane().props.onChange({ target: { value: v } })),
-    run: async () => { await act(() => all((n) => n.props["data-run"] != null)[0].props.onClick()); for (let i = 0; i < 100; i++) { const b = all((n) => n.type === "button" && /Use this model in Estimation/.test(txt(n)))[0]; if (b) return b; await wait(50); } const t = txt(r.root), k = t.indexOf("Compute variogram"); throw new Error("no result: " + t.slice(t.lastIndexOf("Computes") - 900)); }, act };
+    run: async () => { await act(() => all((n) => n.props["data-run"] != null)[0].props.onClick()); for (let i = 0; i < 100; i++) { const b = all((n) => n.type === "button" && /Use in Estimation/.test(txt(n)))[0]; if (b) return b; await wait(50); } const t = txt(r.root), k = t.indexOf("Compute variogram"); throw new Error("no result: " + t.slice(t.lastIndexOf("Computes") - 900)); }, act };
 }
 
 test("the Variogram tool pairs below a loaded terrain, and the model it sends says so", async () => {

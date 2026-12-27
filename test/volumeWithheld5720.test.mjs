@@ -43,7 +43,7 @@ const CASES = {
   "a halo far from the logs": [{ type: "alteration_envelope", closure: "artificial", params: { tool: HALO, target: "SER", closure: "artificial", farFromLogs: { share: 0.7, beyondM: 50 }, volumeWithheld: true, volumeWithheldWhy: "far" } }, /Volume withheld: most of what the search drew is over 50 m from any logged interval/],
   "a body that misses its samples": [{ type: "unit_body", closure: "natural", params: { tool: BODY, target: "SKN", closure: "natural", samplesInside: { inside: 3, of: 10 }, volumeWithheld: true } }, /Volume withheld: it holds only 3 of the 10 sample points it was built from/],
   "one logged hole": [{ type: "unit_body", closure: "artificial", params: { tool: BODY, target: "SKN", closure: "artificial", volumeWithheld: true, volumeWithheldWhy: "one" } }, /Volume withheld: one logged hole gives no hole spacing, so no reach limit was applied/],
-  "a grade shell closed at the search radius": [{ type: "mineralization_envelope", closure: "artificial", params: { tool: "numeric grade shell", element: "Au", unit: "ppm", cutoff: 0.5, closure: "artificial", wallShare: 0.4, volumeBetweenHolesM3: 31081, volumePastHolesM3: 31082 } }, /Volume withheld: over a fifth of it is closed at the search radius/],
+  "a grade shell closed at the search radius": [{ type: "mineralization_envelope", closure: "artificial", params: { tool: "numeric grade shell", element: "Au", unit: "ppm", cutoff: 0.5, closure: "artificial", wallShare: 0.4, volumeBetweenHolesM3: 31081, volumePastHolesM3: 31082 } }, /Volume withheld: over a fifth of it is closed at its search or reach limit/],
   "a solid cut from a withheld halo": [{ type: "clipped_solid", closure: "artificial", params: { tool: "solid clipped by a surface", source: "Halo A", removedM3: 31081, volumeWithheld: true, volumeWithheldWhy: "far", volumeWithheldFrom: "Halo A" } }, /Volume withheld, as for "Halo A", which it was made from: most of what the search drew is far from the logged intervals/],
 };
 const edits = [{ at: "2026-12-24", offsetM: 2, axis: "normal", radiusM: 9, verticesMoved: 3, anchorEasting: 1, anchorNorthing: 2, anchorElevation: 3, volumeBeforeM3: 31082.4, volumeAfterM3: 31081.8 },
@@ -110,4 +110,11 @@ test("the dialogs and the run read the same rule", () => {
   assert.match(src("components/UndrilledZonesPane.jsx"), /no = inheritWithheld\(ranOn\(r\)\)/);
   assert.match(src("components/SculptPanel.jsx"), /noVolume = volumeWithheld\(surface\)/);
   assert.match(src("modules/viewer/ModelCardParts.jsx"), /paramRows\(expandedSurfaceVolume\?\.crossing \|\| volumeWithheld\(s\) \? withoutVolume\(s\.params\) : s\.params\)/);
+});
+
+test("#5853: a shell's volume from a million m³ on is in Mm³, so it stays on one line in the panel", async () => {
+  const { shellVolumeText } = await import("../src/lib/paneSteps.js");
+  assert.deepEqual([1600000, 9643210, 404000000].map(shellVolumeText), ["1.6 Mm³", "9.64 Mm³", "404 Mm³"]);
+  assert.equal(shellVolumeText(801), "801 m³");
+  assert.equal(shellVolumeText(288400), `${(288000).toLocaleString()} m³`);
 });

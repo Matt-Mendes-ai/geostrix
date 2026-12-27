@@ -42,6 +42,7 @@ import { blockDensities, densityFileText, weighedModel } from "../lib/blockDensi
 import { blockDensityText } from "./BlockModelDensity.js";
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { shownDay } from "../lib/localDate.js"; // TASKS.csv #5871
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
 const asEvent = (fn) => (v) => fn({ target: { value: v == null ? "" : String(v) } });
 
@@ -368,7 +369,7 @@ function StopesInProject({ stopes, saved = [], onAdd = null, strings, onShow, on
               <button type="button" onClick={() => drop(r.ids, strs, tr("Remove the {n} stope solid(s) of {run}?", { n: r.count, run: label }) + andStrings(strs.length))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "1px 6px" }}>{tr("Remove")}</button>
             </div>
             <div style={{ ...note, marginTop: 2 }}>
-              {tr("{n} stope(s) on {l} level(s), {t} t", { n: r.count, l: r.levels.length, t: big(r.tonnes) })}{r.hasMetal && r.tonnes > 0 && r.element ? ` · ${gradeWithElement(r.metalU / r.tonnes, r.unit, r.element)} · ${(() => { const mt = pitMetalOf(r.unit, r.element); return mt ? metalAmountText(r.metalU * mt.factor, mt.unit, r.element, big) : ""; })()}` : ""}{r.density ? ` · ${tr("at {d} t/m³ (typed)", { d: r.density })}` : r.densityFrom ? ` · ${blockDensityText(r.densityFrom)}` : ""}{/* #3795 / #3799 — grade, metal and density of a saved run */}{r.when ? ` · ${r.when.slice(0, 10)}` : ""}{r.key.startsWith("earlier|") ? ` · ${tr("from an earlier session")}` : ""}
+              {tr("{n} stope(s) on {l} level(s), {t} t", { n: r.count, l: r.levels.length, t: big(r.tonnes) })}{r.hasMetal && r.tonnes > 0 && r.element ? ` · ${gradeWithElement(r.metalU / r.tonnes, r.unit, r.element)} · ${(() => { const mt = pitMetalOf(r.unit, r.element); return mt ? metalAmountText(r.metalU * mt.factor, mt.unit, r.element, big) : ""; })()}` : ""}{r.density ? ` · ${tr("at {d} t/m³ (typed)", { d: r.density })}` : r.densityFrom ? ` · ${blockDensityText(r.densityFrom)}` : ""}{/* #3795 / #3799 — grade, metal and density of a saved run */}{r.when ? ` · ${shownDay(r.when)}` : ""}{r.key.startsWith("earlier|") ? ` · ${tr("from an earlier session")}` : ""}
             </div>
             {r.levels.length > 1 && (
               <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 3 }}>

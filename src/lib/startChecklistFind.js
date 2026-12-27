@@ -9,6 +9,7 @@ import { TASKS, taskRows, runSteps, setObjective, SETTLE_MS, ADD, ASSAYS, noAssa
 import { HIDDEN_TABS } from "./features.js";
 import { LEARN_PATHS, startLearn } from "./learn/paths.js"; // TASKS.csv #5215
 import { requestModuleAction } from "./menuRequests.js"; // TASKS.csv #5298
+import { noMarks } from "./pageText.js"; // TASKS.csv #5857
 import { TRIAL_ACTION, sidePanelTrialOn } from "./sidePanelTabs.js"; // TASKS.csv #5689
 
 export const TAB_NAME = { viewer: "StrixViewer", maps: "Maps", layout: "Layout", surface: "Geological Mapping", modelling: "3D Modelling", geochem: "Geochem", geophysics: "Geophysics", targeting: "Targeting", minedesign: "Mine Design" };
@@ -179,7 +180,7 @@ function match(query, list, ctx) {
 const gesture = (action) => { try { window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: action })); } catch { /* no window */ } };
 function ribbonButton(name) {
   const label = tr(name);
-  return [...document.querySelectorAll(".ge-ribbon .ge-ribbon-btn")].find((b) => (b.getAttribute("aria-label") || b.textContent.trim()) === label || b.textContent.trim() === label);
+  return [...document.querySelectorAll(".ge-ribbon .ge-ribbon-btn")].find((b) => (b.getAttribute("aria-label") || noMarks(b.textContent).trim()) === label || noMarks(b.textContent).trim() === label);
 }
 // #5217 B2 — the control inside the pane the tool just opened: the first element, outside the ribbon, whose own text is the label (a step tab reads '2. Faults').
 // A tab is pressed, a fold opened; a button or a choice (role=radio, a setting) is only focused. -> Promise<element | null> (gives up after 8 s: the tool stays open)
@@ -197,7 +198,7 @@ function holdFocus(el) {
   };
   setTimeout(again, 150);
 }
-const plain = (s) => String(s ?? "").replace(/^\d+\.\s*/, "").replace(/\s+/g, " ").trim();
+const plain = (s) => noMarks(s).replace(/^\d+\.\s*/, "").replace(/\s+/g, " ").trim();
 export function focusInner(label, root = typeof document !== "undefined" ? document : null) {
   const want = plain(tr(label));
   return new Promise((resolve) => {
@@ -209,7 +210,7 @@ export function focusInner(label, root = typeof document !== "undefined" ? docum
         for (let d = el.parentElement?.closest?.("details:not([open])"); d; d = d.parentElement?.closest?.("details:not([open])")) d.open = true; // TASKS.csv #5779: a pane's choices, folded after a run
         el.scrollIntoView?.({ block: "nearest" });
         const role = el.getAttribute("role");
-        if (role === "group") { const c = el.querySelector('[aria-pressed="true"], input, select') || el.querySelector("button"); c?.focus?.(); holdFocus(c || el); return resolve(el); } // a named group of choices: the one in use
+        if (role === "group") { const c = [...(el.querySelectorAll?.('[aria-pressed="true"], input, select') || [])].find((x) => !x.closest?.("details:not([open])")) /* #5779: not one inside a closed fold */ || el.querySelector("summary, button"); c?.focus?.(); holdFocus(c || el); return resolve(el); } // a named group of choices: the one in use
         if (!el.disabled && (role === "tab" || (el.tagName === "SUMMARY" && !el.parentElement?.open))) el.click();
         if (el.tagName === "BUTTON" || role === "tab" || role === "radio" || el.tagName === "SUMMARY") el.focus?.(); else { el.tabIndex = -1; el.focus?.(); }
         holdFocus(el);

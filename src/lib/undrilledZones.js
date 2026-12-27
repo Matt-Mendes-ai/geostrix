@@ -72,7 +72,10 @@ export const defaultCoverM = (siteSpacingM) => (siteSpacingM > 0 ? Math.max(5, M
 // grids it), said beside the Block size field before Run
 export function undrilledBlockCount(positions, cell, cellZ = null, origin = null) {
   if (!(cell > 0) || !positions?.length) return 0;
-  const e = gridExtent(meshBox(positions), cell, cellZ > 0 ? cellZ : cell, origin);
+  return gridCount(meshBox(positions), cell, cellZ, origin);
+}
+function gridCount(box, cell, cellZ, origin) {
+  const e = gridExtent(box, cell, cellZ > 0 ? cellZ : cell, origin);
   let n = 1;
   for (let a = 0; a < 3; a++) n *= Math.round((e[2 * a + 1] - e[2 * a]) / (a === 2 && cellZ > 0 ? cellZ : cell)); // cellZ: #2966
   return n;
@@ -123,18 +126,19 @@ export function shellCellsVolume(unit) {
   return m3 > 0 ? { cells: p.cellsKept ?? p.cellsInRange, volumeM3: m3, model: p.model || null } : null;
 }
 
-export function defaultCellSize(positions, coverM, target = 300_000, maxCells = 2_000_000) {
-  const e = meshBox(positions);
+// TASKS.csv #5859 — counted as the run grids it, with its edge of one block on each side (and from `origin`, #5727): 5.18 m gave 103 x 331 x 61 = 2,079,673
+// blocks, over the limit, so the tool failed on its own size; and a thin unit's edge alone could pass the limit at the box's own size
+export function defaultCellSize(positions, coverM, target = 300_000, maxCells = 2_000_000, origin = null) {
+  const e = meshBox(positions), over = (s) => gridCount(e, s, null, origin) > maxCells;
+  const grown = (s, tries) => { for (let k = 0; k < tries && over(s); k++) s = +(s * 1.02).toPrecision(3); return s; };
   let c = suggestCellSize(e, target);
   const half = coverM > 0 ? coverM / 2 : c;
   if (c > half) {
-    const count = (s) => Math.ceil((e[1] - e[0]) / s) * Math.ceil((e[3] - e[2]) / s) * Math.ceil((e[5] - e[4]) / s);
     let s = Math.max(half, Math.cbrt(((e[1] - e[0]) * (e[3] - e[2]) * (e[5] - e[4])) / maxCells));
-    s = +s.toPrecision(3);
-    for (let k = 0; k < 60 && count(s) > maxCells; k++) s = +(s * 1.02).toPrecision(3);
-    if (s < c && count(s) <= maxCells) c = s;
+    s = grown(+s.toPrecision(3), 60);
+    if (s < c && !over(s)) c = s;
   }
-  return c;
+  return grown(c, 400);
 }
 
 // solid: { positions (world E, N, Z), indices } — closed. traces: [[{x, y, z}, ...], ...] world polylines (desurveyed
@@ -153,7 +157,7 @@ export function defaultCellSize(positions, coverM, target = 300_000, maxCells = 
 // was offered as a drill target); the volume used is returned as minZoneM3.
 export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origin = null, insideOnly = false, minZoneM3 = 0, minZoneBlocks = 0, maxCells = 2_000_000, groundAt = null, fills = null }) {
   if (!(coverM > 0)) throw new Error(tr("Enter a coverage distance above zero."));
-  const cell = cellM > 0 ? cellM : defaultCellSize(solid.positions, coverM, 300_000, maxCells);
+  const cell = cellM > 0 ? cellM : defaultCellSize(solid.positions, coverM, 300_000, maxCells, origin);
   const cz = cellZM > 0 ? cellZM : cell; // #2966 — a block height of its own (flat blocks), else cubes
   const extent = gridExtent(meshBox(solid.positions), cell, cz, origin);
   const coded = surfacesToBlock({ solids: [{ name: "unit", positions: solid.positions, indices: solid.indices }], extent, cell, cellZ: cz, maxCells, extend: false });

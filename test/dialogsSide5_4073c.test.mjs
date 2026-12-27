@@ -25,19 +25,20 @@ const D = {
       "updateBreak(i, { max: v ?? 0 })", "removeBreak(i)", "onClick={reset}", "onClick: onClose", "overlayProps={backdropProps(onClose)}"],
     seen: { classes: ["likely half a detection limit, not a measured grade", "{n} below detection"] } },
   BoundaryInterceptsModal: { steps: ["intercepts"], help: true,
-    reach: ["handlers.current.onToggle(i.id)", "handlers.current.onToggleSoft(i.id)", "handlers.current.onToggleInSet?.(editingId, i.id)", 'setLayerFilter(e.target.value); setUnitFilter("all");', "setUnitFilter(e.target.value)",
-      "setHoleFilter(e.target.value)", "setEditingSetId(e.target.value)", "onRenameSet?.(editingSet.id, n.trim())", "onDeleteSet?.(editingSet.id)", "setNewSetName(e.target.value)", 'e.key === "Enter" && newSetName.trim() && onAddSet',
-      "onSetMembership?.(editingSet.id, shown.map((i) => i.id), true)", "onSetMembership?.(editingSet.id, shown.map((i) => i.id), false)", "setLimit((l) => l + INTERCEPT_PAGE)", "onClick: exportCsv, disabled: !intercepts.length",
+    reach: ["onToggle={onToggle}", "onToggleSoft={onToggleSoft}", "onToggleInSet?.(editingSet.id, id)", "onChange={() => onChange(i.id)}", // #5779: tick boxes
+      'setLayerFilter(e.target.value); setUnitFilter("all");', "setUnitFilter(e.target.value)",
+      "setHoleFilter(e.target.value)", "setEditingSetId(e.target.value)", "onRenameSet?.(editingSet.id, n.trim())", "onDeleteSet?.(editingSet.id)", "onAddSet(n.trim())",
+      "onSetMembership?.(editingSet.id, shown.map((i) => i.id), true)", "onSetMembership?.(editingSet.id, shown.map((i) => i.id), false)", "useVirtualRows(rows.length, ROW_H)", "onClick: exportCsv, disabled: !intercepts.length",
       "{promptEl}", "overlayProps={backdropProps(onCancel)}", 'cancelLabel={tr("Close")}'],
-    seen: { intercepts: ["{intercepts} total{v}{v2}.", "Untick a pick to leave it out; click its circle to make it soft.", "The intercepts themselves are untouched."] } },
+    seen: { intercepts: ['stat(tr("Picks")', 'stat(tr("Left out")', 'stat(tr("Soft")', "The intercepts themselves are untouched."] } },
   ProjectReportModal: { steps: ["report"], help: false,
     reach: ["onClick: exportCSV, disabled: empty", '<StatCard label={tr("Drillholes")}', '<StatCard label={tr("Total metres")}', '<StatCard label={tr("Surface samples")}', '<StatCard label={tr("Layers with data")}',
       "<MiniTable rows={report.assayStats} />", "<MiniTable rows={report.surfaceStats} />", "overlayProps={backdropProps(onClose)}", 'cancelLabel={tr("Close")}'],
     seen: { report: ["Length-weighted mean; QAQC inserts excluded{v}; all domains combined, not composited or capped.", "Import drillholes or surface samples to generate a report."] } },
-  BlockCalculatorModal: { steps: ["models", "formula", "result"], help: true,
+  BlockCalculatorModal: { steps: ["calculator"], help: true, // #5779: one window
     reach: ["setInputs((cur) => cur.map((y) => (y.key === x.key ? { ...y, var: v } : y)))", "setInputs((cur) => cur.filter((y) => y.key !== x.key))", "add([m])", "add(set)", "setFormula(e.target.value)", "onClick: run, disabled: !ready",
-      "acRef.current?.abort()", "setName(e.target.value)", "setUnit(e.target.value)", "setLikeFirst(e.target.checked)", "onClick: addModel, disabled: !canAdd", 'openHelp("block-calculator")', "error={error}", "disabled: !namesOk"],
-    seen: { result: ["blocks left out: no value in a model.", "blocks left out: no number there", "It is a snapshot: it does not change when its inputs do.", "State the unit of the new value first"] } },
+      "acRef.current?.abort()", "setName(e.target.value)", "setUnit(e.target.value)", "setLikeFirst(e.target.checked)", "onClick: addModel, disabled: !canAdd", 'openHelp("block-calculator")', "error={error}", 'tr("no value in a model")', 'tr("no number there (e.g. division by zero)")', "if (e.target.value === REST) add(set)", "const ready = namesOk &&"],
+    seen: { calculator: ["Settings changed since this run. Run again.", "It is a snapshot: it does not change when its inputs do.", "State the unit of the new value first"] } },
 };
 
 for (const [f, d] of Object.entries(D)) {
@@ -68,5 +69,7 @@ test("the long texts moved into the Help cards, not into tooltips", () => {
   assert.match(card(a), /\{\(major \|\| logLims \|\| basisText\) && !local\.breaks\.some\(\(b\) => b\.seeded === false\)/);
   for (const t of ["the control points the implicit-modelling tools read", "a GemPy nugget tolerance", "Sets are saved with the project and exclude nothing"]) assert.ok(card(b).includes(t), t);
   assert.doesNotMatch(b, /<MoreFold/);
-  for (const t of ["is left out, not set to zero", "How to write a formula", "GeoStrix proposes no price, recovery or penalty", "<li>Cu + Au * k</li>"]) assert.ok(card(c).includes(t), t);
+  assert.ok(card(c).includes("is left out, not set to zero"));
+  const how = c.slice(c.indexOf("const howTo = ("), c.indexOf("</details>", c.indexOf("const howTo = ("))); // #5779: behind its own line under the formula
+  for (const t of ["How to write a formula", "GeoStrix proposes no price, recovery or penalty", "<li>Cu + Au * k</li>"]) assert.ok(how.includes(t), t);
 });

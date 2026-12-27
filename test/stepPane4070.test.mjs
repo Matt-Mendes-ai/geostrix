@@ -75,8 +75,8 @@ test("Grade shell: the steps, and every setting and tool it had before is still 
   assert.match(b, /<StepPane id="shell" label=\{tr\("Grade shell"\)\} column/); // #5779
   for (const k of ['key: "element"', 'key: "shape"']) assert.ok(b.includes(k), k);
   assert.match(b, /onClick: runNumericModel/);
-  assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="shell">/);
-  assert.match(b, /<strong>\{tr\("Not a resource estimate\."\)\}<\/strong>/, "the standing framing stays seen first (#269), in one line");
+  assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="shell"/);
+  assert.match(b, /<small role="note" title=[^\n]*tr\("Not a resource estimate\."\)/, "the standing framing stays seen first (#269), under the pane's name (#5853)");
   const reach = ["setNumericSymbol(", "setNumericCutoff(", "setNumericCellSize(", "setNumericSearchRadius(", "setNumericPadding(", "setShellMode(", "setShellEnvIso(", "setShellPlaneSearch(",
     "setNumericCellHeight(", "setNumericFlatReach(", "setNumericMethod(", "setNumericVariogram(", "setNumericUseComposites(", "setNumericCompositeLength(", "setNumericMinCoverage(",
     "setNumericCapValue(", "setNumericMinHoles(", "onChange={setNumericIncludeQAQC}", "onChange={setNumericCloseShell}", "onChange={setClipToTopo}", "setNumericMaxBlocks(",
@@ -95,5 +95,5 @@ test("Strat. stack: the steps, and every setting and tool it had before is still
     "{leftOutNote}", "clusterNote(true)", "data-stack-faults"];
   const missing = reach.filter((k) => !b.includes(k));
   assert.deepEqual(missing, []);
-  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} summary=\{includeSectionContacts \? tr\("Fine-tune… \(\{list\}\)", \{ list: tr\("drawn contacts"\) \}\) : tr\("Fine-tune…"\)\} data-fine-tune="stack">/); // #5287
+  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} summary=\{tr\("Fine-tune…"\)\} note="" data-fine-tune="stack">/); // #5287
 });

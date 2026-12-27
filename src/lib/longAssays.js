@@ -1,5 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { isLoiHeader, oxideOfHeader, isAllNinesCode, readAssayCell, isBlankAssayCell, parseAssayValue, BDL_TEXT, NOT_ASSAYED_TEXT } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
+import { isElementColumn, columnDetectionLimit, isLoiHeader, oxideOfHeader, isAllNinesCode, readAssayCell, isBlankAssayCell, parseAssayValue, BDL_TEXT, NOT_ASSAYED_TEXT } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
 import { headerUnit, splitAssay } from "./assayCells.js"; // TASKS.csv #4753
 import { qcColumns } from "./assayQcColumns.js"; // TASKS.csv #5353 — the Sample ID column, named as the import dialog names it
 // TASKS.csv #623 — LONG-format assay exports: one row per sample per element (analyte + value + units, often a
@@ -230,10 +230,21 @@ export function longElementCells(rows, cols, symOf) {
   return out;
 }
 
+// TASKS.csv #5851 — the -1 cells of each element of such a file and its own limit, for the dialog: over the rows and columns the import reads.
+// m: the dialog's mapping; symbols: the ticked ones. -> [{ symbol, n, dl }]
+export function longMinusOnes(rows, headers, m, method, symbols) {
+  const want = new Set(symbols), flag = m.flag ?? detectLongAssay(headers || [])?.flag;
+  const symOf = (r) => { const s = m.method && r[m.method] !== method ? null : isElementColumn(String(r[m.analyte] ?? "")); return want.has(s) ? s : null; };
+  return [...longElementCells(rows, { value: m.value, flag }, symOf)].map(([symbol, list]) => {
+    const cells = list.map((c) => c[m.value]), n = cells.filter((c) => parseAssayValue(c) === -1).length;
+    return { symbol, n, dl: n ? columnDetectionLimit(cells) : null };
+  });
+}
+
 // TASKS.csv #5370 — the hand-mapped route, whose rows are not pivoted: which row gives each sample its result for an element, and the cell to read
 // for it. It kept the last row, left an earlier row's '<' on a later value, and never read the flag column. cols: { value, flag, method } column
-// names; keyOf: row -> its sample and element, null when the row is not imported; negativeMode: the dialog's. -> { cells: Map(row -> cell), report }
-export function pickLongCells(rows, cols, keyOf, negativeMode = "bdl", posMaxOf = () => 0) {
+// names; keyOf: row -> its sample and element, null when the row is not imported; negativeMode: the dialog's; minusOneIsCodeOf(row): #5851. -> { cells: Map(row -> cell), report }
+export function pickLongCells(rows, cols, keyOf, negativeMode = "bdl", posMaxOf = () => 0, minusOneIsCodeOf = () => false) {
   const groups = new Map();
   for (const r of rows) {
     const k = keyOf(r);
@@ -246,7 +257,7 @@ export function pickLongCells(rows, cols, keyOf, negativeMode = "bdl", posMaxOf 
     const results = [], codes = [];
     for (const r of group) {
       const raw = r[cols.value];
-      if (readAssayCell(raw, negativeMode, 0, null, posMaxOf(r)).value == null) { codes.push(r); continue; }
+      if (readAssayCell(raw, negativeMode, 0, null, posMaxOf(r), minusOneIsCodeOf(r) ? "missing" : null).value == null) { codes.push(r); continue; }
       const text = String(raw).trim(), flag = cols.flag ? r[cols.flag] : "";
       results.push({ r, cell: flaggedCell(r, cols), qual: signOf(flag, text), rerun: isRerun(cols.method ? r[cols.method] : "") });
     }

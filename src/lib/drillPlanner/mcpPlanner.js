@@ -15,6 +15,7 @@ import { drilledCollars } from "../collarStatus.js";
 import { t as tr } from "../i18n.js"; // the toast in GeoStrix (the answer to the app stays English)
 import { metresBlock } from "../metresBlock.js"; // TASKS.csv #5362
 import { mapUnitMetres } from "../metreUnits.js"; // TASKS.csv #5362
+import { shownDay } from "../localDate.js"; // TASKS.csv #5871
 
 export const PLANNER_CAUTIONS = [
   "Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC; per-hole grade x metres only, no tonnes.",
@@ -35,7 +36,7 @@ export function predictionOut(p) {
   return {
     element: p.element, unit: p.unit, cutoff: p.rules?.cutoff, min_length_m: p.rules?.minLength, internal_dilution_m: p.rules?.maxInternalDilution,
     chance_of_an_intercept: r3(p.pHit, 3), grade_x_metres: band3(p.gt), expected_grade_x_metres: sig(p.gtMean),
-    typical_hit: p.hitLength ? { length_m: sig(p.hitLength[1]), grade: sig(p.hitGrade?.[1]) } : null, runs: p.realizations ?? null, made: p.date ? String(p.date).slice(0, 10) : null,
+    typical_hit: p.hitLength ? { length_m: sig(p.hitLength[1]), grade: sig(p.hitGrade?.[1]) } : null, runs: p.realizations ?? null, made: p.date ? shownDay(p.date) : null,
   };
 }
 const holeOut = (h) => ({ id: h.id, name: h.name, status: h.status || "proposed", easting: r3(h.x, 2), northing: r3(h.y, 2), elevation: r3(h.z, 2), azimuth: r3(h.azimuth, 1), dip: r3(h.dip, 1), length_m: r3(h.length, 1), hole_type: h.type || "", as_drilled_hole: h.asDrilledHoleId || null });
@@ -50,7 +51,7 @@ export function list_drill_programs(snap) {
   const now = stampOf(snap);
   const programs = (snap.project?.drillPrograms || []).map((p) => {
     const mine = (snap.plannedHoles || []).filter((h) => h.programId === p.id), v = p.versions[p.versions.length - 1];
-    return { program_id: p.id, made: String(p.date).slice(0, 10), element: p.element, unit: p.unit, rule: p.rule, versions: p.versions.length,
+    return { program_id: p.id, made: shownDay(p.date), element: p.element, unit: p.unit, rule: p.rule, versions: p.versions.length,
       suggested_holes: v.holes.length, added: mine.length > 0, planned_holes: mine.length, drilled: mine.filter((h) => h.asDrilledHoleId).length, new_data_since: v.stamp !== now, suggested_by: p.by || null };
   });
   return { programs, cautions: PLANNER_CAUTIONS };
@@ -67,7 +68,7 @@ export function get_drill_program(snap, a) {
       prediction: predictionOut(planned?.prediction || h.prediction), planned_hole: planned ? holeOut(planned) : null, drilled_result: ((a) => a ? { grade_x_metres: a.gt, against_the_range: a.where, metres_past_the_forecast: a.extension || 0, metres_short_of_the_forecast: a.short || 0 } : null)(planned && activeActual(planned)) };
   });
   const cal = calibration(mine.map((h) => activeActual(h, { element: p.element }))); // the program's grade model only, one result per drilled hole (#5179, #5180)
-  return { ...(metresBlock() ? { crs_warning: metresBlock() } : {}), program_id: p.id, made: String(p.date).slice(0, 10), element: p.element, unit: p.unit, rule: p.rule, kappa: p.kappa, version: v.n, versions: p.versions.length, added: mine.length > 0,
+  return { ...(metresBlock() ? { crs_warning: metresBlock() } : {}), program_id: p.id, made: shownDay(p.date), element: p.element, unit: p.unit, rule: p.rule, kappa: p.kappa, version: v.n, versions: p.versions.length, added: mine.length > 0,
     changes: v.changes || null, holes, calibration: cal.n ? { drilled_holes_compared: cal.n, inside_their_range: cal.inside, below: cal.below, above: cal.above, overconfident: cal.overconfident } : null,
     new_data_since: v.stamp !== stampOf(snap), cautions: PLANNER_CAUTIONS };
 }

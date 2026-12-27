@@ -8,13 +8,14 @@ import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; 
 import NumberInput from "../../../components/NumberInput.jsx"; // TASKS.csv #3926
 import StepPane from "../../../components/StepPane.jsx";
 import { Field } from "../../../components/toolParts.jsx"; // TASKS.csv #5779
-import { Chips, Head, Pair, RunFigures, Tick, box, runTitle } from "./paneParts.jsx";
+import { Chips, Head, Pair, RunFigures, Tick, box, onlySurface, runTitle } from "./paneParts.jsx";
+import ResultSquares from "./ResultSquares.jsx"; // TASKS.csv #5853
 import { t as tr } from "../../../lib/i18n.js";
 import { isCrossCuttingRole } from "../../../lib/layers.js";
 import { implicitResult } from "../../../lib/paneSteps.js";
 import { metresBlock } from "../../../lib/metresBlock.js"; // TASKS.csv #5340
 
-export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitCount, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensSigmaDeg, setSensSigmaPos, toolPane }) {
+export default function ImplicitPane({ panel /* #5853 */, clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitCount, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensSigmaDeg, setSensSigmaPos, toolPane }) {
   return (<>
 {toolPane === "implicit" && (<>
         {paneHeader("Implicit surface", Mountain, "model", true /* #4070 */)}
@@ -60,8 +61,8 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
               ]}
               needsMetres action={{ label: implicitBusy ? tr("Building surfaces…") : tr("Build surfaces") /* #4070: a model-making primary says Build + what */, onClick: clusterGuard(() => runImplicitModel(implicitTarget)) /* #4122 */, disabled: !implicitTarget || implicitBusy, icon: <Layers3 size={14} aria-hidden="true" />,
                 title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : !implicitTarget ? tr("Choose a unit first.") : null) }}
-              result={{ key: ir?.runId ?? null, title: ir && runTitle(ir), body: ir && <RunFigures r={ir} /> }}
-              fineTune={<AdvancedFold changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… ({list})", { list: tr("drawn contacts, spread") })} style={{ marginBottom: 0 }} data-fine-tune="implicit">
+              result={{ key: ir?.runId ?? null, title: ir && runTitle(ir), body: ir && <RunFigures r={ir} />, after: <ResultSquares surface={onlySurface(implicitSurfaces, ir)} panel={panel} /> }}
+              fineTune={<AdvancedFold changes={changed} summary={tr("Fine-tune…")} note="" style={{ marginBottom: 0 }} data-fine-tune="implicit">
         <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
         <Tick checked={includeSectionContacts} onChange={setIncludeSectionContacts} title={tr("Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points")}>{tr("Contacts drawn on sections")} <b>{drawn.toLocaleString()}</b></Tick>
         {/* TASKS.csv #52 (a) — sensitivity spread: N+1 GemPy runs, so it has its own button. Copy says "spread", never "confidence" — see lib/surfaceSpread.js's header. */}

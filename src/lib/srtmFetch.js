@@ -27,6 +27,7 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 import { DEFAULT_TERRAIN_SOURCE } from "./terrainSource.js"; // TASKS.csv #3882
 import { collarsToCompare } from "./collarGround.js"; // TASKS.csv #5457
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 const MAX_TILES = 36; // 6x6 budget — keeps a single fetch to a few dozen requests/~1-2MB, not runaway
 const MIN_ZOOM = 4;
@@ -392,7 +393,7 @@ export async function fetchSRTMTerrain({ lonMin, latMin, lonMax, latMax, targetE
     name: `Terrain (AWS Terrain Tiles, ≈ ${Math.round(nodeM)} m grid)`,
     bbox: out.bbox, gridW: out.gridW, gridH: out.gridH, elevations: out.elevations,
     reprojectedTo: out.reprojectedTo, reprojectNote: out.reprojectNote, tileCount: got, zoom,
-    source: { service: "AWS Terrain Tiles (Terrarium): SRTM blended with national DEMs (CDEM in Canada)", zoom, sourcePixelM, nodeM, fetched: new Date().toISOString().slice(0, 10) },
+    source: { service: "AWS Terrain Tiles (Terrarium): SRTM blended with national DEMs (CDEM in Canada)", zoom, sourcePixelM, nodeM, fetched: localDate() },
     noDataMask: out.noDataMask, noDataNote: out.noDataNote, // #421
     failedTiles: failed.length,
     spikesRemoved: spikes, // #799

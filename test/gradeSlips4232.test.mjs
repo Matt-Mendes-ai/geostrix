@@ -40,7 +40,7 @@ test("(8) Text size Larger: the current step keeps its label, a choice wraps, th
   const sp = src("components/StepPane.jsx");
   assert.match(sp, /flex: on \? "1 0 auto" : 1, minWidth: on \? 0 : 24/);
   assert.match(sp, /<span style=\{\{ fontWeight: on \? 600 : 400, minWidth: 0, overflowWrap: "anywhere"/);
-  assert.match(src("components/GradeEstimationModal.jsx"), /setMethod\(e\.target\.value\)\} style=\{\{ \.\.\.inp, width: "auto", minWidth: 150, maxWidth: "100%"/);
+  assert.match(src("components/GradeEstimationModal.jsx"), /box\(210, <Field label=\{tr\("Method"\)\}>[\s\S]{0,300}?setMethod\(e\.target\.value\)\} style=\{choiceBox\}/);
 });
 
 test("(10) a run restricted to a solid says how many blocks the solid holds", () => {

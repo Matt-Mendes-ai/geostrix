@@ -59,7 +59,7 @@ test("a variable with no variogram keeps inverse distance; negative kriged value
 
 test("the dialog offers the method and says what each variogram is", () => {
   const m = readFileSync(new URL("../src/components/GradeThicknessModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /<option value="ok">\{tr\("Ordinary kriging \(a 2D variogram of each\)"\)\}<\/option>/);
+  assert.match(m, /<option value="ok" title=\{tr\("Ordinary kriging \(a 2D variogram of each\)"\)\}>\{tr\("Ordinary kriging"\)\}<\/option>/);
   assert.match(m, /import\("\.\.\/lib\/planKriging\.js"\)/, "loaded on demand");
   assert.match(m, /const grid = runMethod === "ok" \? ok\?\.grid \?\? null : idwGrid;/);
   assert.ok(m.includes('tr("A weak or nugget-dominated fit: kriging adds little over inverse distance here.")'));

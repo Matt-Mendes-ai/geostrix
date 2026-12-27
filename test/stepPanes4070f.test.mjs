@@ -20,8 +20,10 @@ test("folds: Details holds a result's notes (Undrilled zones), the step is Cover
   assert.match(u, /key: "cover", label: tr\("Coverage"\)/);
   assert.match(d, /tr\("Conceptual: not a mine plan, a Reserve or a Resource\."\)/);
   assert.match(v, /<div hidden=\{!!interpretOpen\}>/);
-  assert.match(m, /\{part == null && <HelpLink id="geology-map"/);
-  assert.match(m, /\{part == null && <HelpLink id="outcrop-structures"/);
+  assert.match(m, /\{part == null && <div[^\n]*<HelpLink id="geology-map"/);
+  assert.match(m, /\{part == null && <div[^\n]*<HelpLink id="outcrop-structures"/);
+  assert.match(v, /toolPane === "sgMaps" && !interpretOpen && paneHeader/); // #5779: nor their empty header under the drawing pane
+  assert.match(v, /toolPane === "sgStructs" && !interpretOpen && paneHeader/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const t = JSON.parse(read(`src/locales/${lang}.json`));
     for (const k of ["Build surfaces", "Build structures", "Building surfaces…", "Building structures…", "Add hole", "New group", "Conceptual: not a mine plan, a Reserve or a Resource."]) assert.ok(t[k], `${lang}: ${k}`);

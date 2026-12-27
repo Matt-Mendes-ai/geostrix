@@ -5,8 +5,9 @@
 // detection, so oxides stay oxides and LOI stays LOI), surface samples, downhole logs (one numeric layer per channel, as a log import
 // makes them) and a grid. Each part is independent: one failing does not stop the others.
 import Papa from "papaparse";
-import { pickElementColumns, importStoreUnit, readAssayCell, readLoiCell, mergeAssayRows, mergeSurfaceSamples, LOI } from "./geochem.js";
+import { pickElementColumns, importStoreUnit, readAssayCell, readLoiCell, columnDetectionLimit, mergeAssayRows, mergeSurfaceSamples, LOI } from "./geochem.js";
 import { alignAssayUnits } from "./sampleWoodjam.js";
+import { qcRecordFromFileRow, mergeQcRecords, emptySurfaceQc, firstOfDuplicatePairs } from "./surfaceQaqc.js"; // TASKS.csv #5849; firstOfDuplicatePairs: #5850
 import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
 import { SAMPLE_CREDITS } from "./sampleCreditLines.js"; // TASKS.csv #5706 — one source
@@ -49,12 +50,12 @@ export const WA_SAMPLES = {
   },
 };
 
-const cellOf = (e, raw) => (e.symbol === LOI ? readLoiCell(raw) : readAssayCell(raw));
+const cellOf = (e, raw) => (e.symbol === LOI ? readLoiCell(raw) : readAssayCell(raw, "bdl", 0, e.dl ?? null));
 // the element columns of a table, as the assay import dialog would offer them with every default taken. The tables' own fixed columns are
 // left out first: a surface table's "y" (northing) reads as yttrium by its name, and took the place of the real Y_ppm column.
 const FIXED = new Set(["hole_id", "from", "to", "sample_id", "x", "y", "z", "medium"]);
 function elementsOf(fields, data) {
-  return pickElementColumns(fields.filter((f) => !FIXED.has(f)), data).map((e) => ({ symbol: e.symbol, header: e.header, unit: importStoreUnit(e), checked: true }));
+  return pickElementColumns(fields.filter((f) => !FIXED.has(f)), data).map((e) => ({ symbol: e.symbol, header: e.header, unit: importStoreUnit(e), checked: true, dl: e.symbol === LOI ? null : columnDetectionLimit(data.map((r) => r[e.header])) })); // dl: the column's own limit, for its -1 cells (TASKS.csv #5851)
 }
 function valuesOf(r, elements, zl = null) {
   const values = {}, qualifiers = {};
@@ -67,7 +68,7 @@ function valuesOf(r, elements, zl = null) {
   }
   return { values, qualifiers };
 }
-const withValues = (elements, rows) => elements.filter((e) => rows.some((r) => r.values?.[e.symbol] != null));
+const withValues = (elements, rows) => elements.filter((e) => rows.some((r) => r.values?.[e.symbol] != null)).map(({ dl, ...e }) => e);
 
 // assays.csv (hole_id, from, to, sample_id, <El>_ppm | <El>_pct | <Oxide>_pct | LOI_pct ...) -> Geochem rows + element list
 // TASKS.csv #3649 — the rows of a parsed table are built by assayRowsOf, which waAssays does in one go and waAssaysSliced in slices.
@@ -126,21 +127,30 @@ export async function waAssaysSliced(text, srcFile = "assays.csv", yieldTask = n
   return { rows, elements: withValues(elements, rows) };
 }
 
-// a surface table (sample_id, x, y, z, medium, <El>_...) -> surface samples + element list
-export function waSurface(text, medium) {
+// a surface table (sample_id, x, y, z, medium, <El>_...) -> surface samples + element list, and the rows its qc_type column marks as a
+// standard, blank or duplicate as QC records, with or without coordinates, as the surface import keeps them (TASKS.csv #5849)
+export function waSurface(text, medium, file = "") {
   const t = Papa.parse(text, { header: true, skipEmptyLines: true, dynamicTyping: false });
   const elements = elementsOf(t.meta.fields, t.data);
-  const samples = [];
+  const samples = [], qc = [], placed = (r) => ["x", "y"].every((k) => String(r[k] ?? "").trim() !== "" && Number.isFinite(Number(r[k])));
+  const first = firstOfDuplicatePairs(t.data, (r) => ({ sample_id: r.sample_id, parent_id: r.duplicate_of, type: r.qc_type, medium: r.medium, placed: placed(r) })); // TASKS.csv #5850
   for (const r of t.data) {
     const x = Number(r.x), y = Number(r.y), zs = String(r.z ?? "").trim(), z = zs === "" ? null : Number(zs);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || String(r.x ?? "").trim() === "" || String(r.y ?? "").trim() === "") continue; // a blank coordinate is not 0 (#4094: Edinburgh Park's 43 standards have none and landed at 0, 0, millions of metres away)
+    const type = String(r.qc_type ?? "").trim();
+    if (type && !first.has(r)) {
+      const { values, qualifiers } = valuesOf(r, elements), at = (k) => String(r[k] ?? "").trim();
+      const attrs = Object.fromEntries(["standard_id", "batch", "mesh"].map((k) => [k, at(k)]).filter(([, v]) => v));
+      const rec = qcRecordFromFileRow({ sample_id: at("sample_id"), type, medium: String(r.medium || medium), values, bdl: Object.keys(qualifiers).filter((s) => qualifiers[s] === "<"), over: Object.keys(qualifiers).filter((s) => qualifiers[s] === ">"), parent_id: at("duplicate_of") || null, attrs });
+      if (rec) { qc.push({ ...rec, batch: attrs.batch ?? null, ...(file ? { file } : {}) }); continue; }
+    }
+    if (!placed(r)) continue; // a blank coordinate is not 0 (#4094: Edinburgh Park's 43 standards have none and landed at 0, 0, millions of metres away)
     const { values, qualifiers } = valuesOf(r, elements);
     const bdl = Object.keys(qualifiers).filter((s) => qualifiers[s] === "<");
     // TASKS.csv #4332 — a lab batch or sieve mesh column stays on the sample, so Level surveys can tell two batches apart (Edinburgh Park's stream sediments came in two)
     const attrs = {}; for (const k of ["batch", "mesh"]) { const v = String(r[k] ?? "").trim(); if (v) attrs[k] = v; }
     samples.push({ sample_id: String(r.sample_id || "").trim(), x, y, z: Number.isFinite(z) ? z : null, medium: String(r.medium || medium), values, ...(bdl.length ? { bdl } : {}), ...(Object.keys(attrs).length ? { attrs } : {}) });
   }
-  return { samples, elements: withValues(elements, samples) };
+  return { samples, elements: withValues(elements, samples), qc, first: new Map(first.values()) };
 }
 
 // logs.csv (hole_id, depth, <channel> ...) -> the point rows { hole_id, depth, value } of one channel; blank cells left out
@@ -181,13 +191,14 @@ export async function loadWaSampleExtras(which, readFile, store, { existingEleme
   }
   if (S.surface) {
     try {
-      const all = [], els = new Map(), counts = [];
+      const all = [], els = new Map(), counts = [], qc = [], first = new Map();
       for (const [file, medium] of S.surface) {
-        const r = waSurface(await (await readFile(file)).text(), medium);
-        all.push(...r.samples);
+        const r = waSurface(await (await readFile(file)).text(), medium, file);
+        all.push(...r.samples); qc.push(...r.qc); r.first.forEach((dup, id) => first.set(id, dup));
         r.elements.forEach((e) => { if (!els.has(e.symbol)) els.set(e.symbol, e); });
         counts.push(`${r.samples.length} ${medium}`);
       }
+      if (qc.length) { counts.push(`${qc.length} QC`); store.setSurfaceQc((prev) => ({ ...(prev || emptySurfaceQc()), records: mergeQcRecords(prev?.records || [], qc, first).records })); } // #5849
       const unitOf = new Map((existingSurfaceElements || []).map((e) => [e.symbol, e.unit]));
       store.setSurfaceSamples((prev) => mergeSurfaceSamples(prev || [], all).samples);
       store.setSurfaceElements((prev) => mergeElements(prev, [...els.values()], unitOf));

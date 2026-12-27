@@ -12,7 +12,7 @@ test("(1) back to Assays, the remembered element; (5) the set's other elements a
   assert.match(m, /setSourceKey\(k\); if \(s\) setSymbolRaw\(s\.symbol\); else setSymbol\(preferredElement\(\(assayElementsProp \|\| \[\]\)\.map\(\(x\) => x\.symbol\), "estimate", lead\) \|\| assayElementsProp\[0\]\?\.symbol \|\| "Au"\);/); // found live: setSymbol remembered the log's name
   assert.ok(!m.includes('setSymbol(s ? s.symbol : (assayElementsProp[0]?.symbol || "Au"))'));
   assert.match(m, /cells: m\.cells, \.\.\.drawn\(m\.cells, sourceKey === \"assay\" \? m\.element : null, m\.params\) \/\* #3596 \*\/, params: m\.params, visible: false \}\);/);
-  assert.match(m, /\{added && result\.params\?\.set && <span[^>]*>\{tr\("\{el\} is shown; the set's other elements are added hidden/);
+  assert.match(m, /\{added && result\.params\?\.set && <div role="status"[^>]*>\{tr\("\{el\} is shown; the set's other elements are added hidden/);
   assert.match(m, /tr\("no declustering, no variogram \(the method chosen uses none; ordinary kriging does\), and no resource classification\./);
 });
 
@@ -30,7 +30,7 @@ test("(2) the shell's spacing is Estimation's; (4) gold's metal named for it; (7
   const g = src("components/GradeTonnageModal.jsx");
   assert.equal((g.match(/\{element \? memberMetalLabel\(c, element\) : tr\(c\.label, c\.args\)\}/g) || []).length, 2);
   const v = src("components/VariogramModal.jsx");
-  assert.match(v, /\{tr\("Min coverage \(%\)"\)\}<NumberInput min="0" max="100" step="1" value=\{Math\.round\(minCoverage \* 100\)\}/);
+  assert.match(v, /label=\{tr\("Coverage \(%\)"\)\}[^\n]*<NumberInput min="0" max="100" step="1" value=\{Math\.round\(minCoverage \* 100\)\}/);
   assert.ok(!v.includes('tr("Min coverage (0-1)")'));
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));

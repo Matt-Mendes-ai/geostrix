@@ -1,5 +1,5 @@
 // TASKS.csv #4093 (AI app access batch 5, piece C; Matt, 2026-11-25) — an AI app's grid_hole_values runs THE pane that grids it, as a person would: for 'holes' Maps' "Grid a per-hole value" (HoleValueGridPanel),
-// for 'surface' Geochem's "Grid an element to a raster" (SampleGridPanel). The pane opens, the value, the statistic, the placement and the gridding settings the call names are put in it, its own
+// for 'surface' Geochem's "Grid to raster" (SampleGridPanel). The pane opens, the value, the statistic, the placement and the gridding settings the call names are put in it, its own
 // "Grid to raster" button is pressed, and what the pane makes or says is read back. Nothing is decided here that the pane does not: a run the pane would not start (a threshold missing, fewer than three
 // holes with a value, a cell too small) is refused with the pane's own words. It adds one raster; the answer's `revert` (mcpActions.js) takes out exactly that one.
 //   g(): the pane's state and setters, read afresh (the panel passes a getter over a ref); the outcome is a raster that was not there before, or the pane's own message.
@@ -93,7 +93,7 @@ export async function holeGridAction(g, p, { sleep = realSleep, doc = typeof doc
 
 // ---- surface samples (SampleGridPanel) ----
 // p: { value, medium?, method?, cell_m?, blank_m?, log? }
-export async function sampleGridAction(g, p, { sleep = realSleep, doc = typeof document !== "undefined" ? document : null, runMs = 9 * 60000, openStep = requestStep } = {}) {
+export async function sampleGridAction(g, p, { sleep = realSleep, doc = typeof document !== "undefined" ? document : null, runMs = 9 * 60000 } = {}) {
   let s = g();
   for (let w = 0; !s && w < 10000; w += 100) { await sleep(100); s = g(); }
   if (!s) return fail("The surface sample grid pane did not open in GeoStrix. Try again.");
@@ -110,9 +110,7 @@ export async function sampleGridAction(g, p, { sleep = realSleep, doc = typeof d
     medium = m;
   }
   if (!s.open) s.setOpen(true);
-  await sleep(400);
-  openStep("geochem-grid", "how");
-  await sleep(300);
+  await sleep(400); // one form since #5779: its button is there once it is open
   s = g();
   s.setSymbol(el.symbol); s.setMedium(medium); s.setLogChoice?.(p?.log != null ? !!p.log : null);
   if (gs.method) s.setMethod(gs.method);

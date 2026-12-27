@@ -167,6 +167,26 @@ export function topsForCode(runs, code, mc, defaultRole, { underOverburden = fal
   return { tops, skipped };
 }
 
+// TASKS.csv #5854 — the BASES of one code, found on their own (they came from the list of logged tops, so a hole that starts in the unit gave
+// none). topsForCode's rules turned over: what lies right under must be a logged unit of the pile, not an intrusion, a cross-cutting unit, core
+// loss or overburden, nor a younger unit. Each hole gives its shallowest base; a hole with none is counted once, by why its deepest run has none.
+// -> { bases: [{ hole_id, md, above: code, below }], leftOut: { holeEnd, gap, belowRole, younger } } (holes)
+export function basesForCode(runs, code, mc, defaultRole) {
+  const me = codeInfo(mc, code, defaultRole), under = new Map(), next = new Map();
+  let prev = null;
+  for (const r of runs) { if (r.above) under.set(r.above, r); if (prev && prev.hole_id === r.hole_id) next.set(prev, r); prev = r; } // runs come hole by hole, down each hole
+  const bases = new Map(), why = new Map();
+  for (const run of runs) {
+    if (run.code !== code || bases.has(run.hole_id)) continue;
+    const b = under.get(run), info = b && codeInfo(mc, b.code, defaultRole);
+    const no = !b ? (next.has(run) ? "gap" : "holeEnd") : NOT_A_TOP_ABOVE.has(info.role) ? "belowRole" : me.order != null && info.order != null && info.order < me.order ? "younger" : null;
+    if (no) why.set(run.hole_id, no); else bases.set(run.hole_id, { hole_id: run.hole_id, md: run.to, above: code, below: b.code });
+  }
+  const leftOut = { holeEnd: 0, gap: 0, belowRole: 0, younger: 0 };
+  why.forEach((k, h) => { if (!bases.has(h)) leftOut[k]++; });
+  return { bases: [...bases.values()], leftOut };
+}
+
 // TASKS.csv #5239 — a folded pile: where a hole crosses an overturned limb or a fold repeat, a younger unit is logged under an older
 // one. That contact is the interface between the two, the same surface as their normal contact, so it is a pick of the OLDER unit's
 // top, not of the younger one's. pileRank(names, youngest first) gives each unit its place; a code outside the pile has none.

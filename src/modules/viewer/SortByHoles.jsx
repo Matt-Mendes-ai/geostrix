@@ -34,7 +34,7 @@ export default function SortByHoles({ stackUnits, plan, label, setStackUnits, op
       {open && (
         <div role="group" aria-label={tr("Sort by the holes")} style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", background: "var(--color-bg-subtle)", fontSize: "var(--font-size-xs)", lineHeight: 1.45 }}>
           {plan.same
-            ? <div>{tr("The holes give no reason to move a unit: the order already follows them where they speak.")}</div>
+            ? <div>{tr("The order already follows the holes: no unit to move.")}</div>
             : <div>{tr("Moves: {moves}.", { moves: movesText(plan, label, { up: (u, n) => tr("{unit} up {n}", { unit: u, n }), down: (u, n) => tr("{unit} down {n}", { unit: u, n }), more: (n) => tr("and {n} more", { n }) }).join(", ") })}</div>}
           {plan.kept.length > 0 && <div style={note}>{plan.kept.length === 1
             ? tr("{n} unit stays where it is: the holes do not place it.", { n: plan.kept.length })

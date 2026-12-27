@@ -1,7 +1,9 @@
 // TASKS.csv #3089 — Grade x thickness on a long section (the 'Long section' view of Grade x thickness): the plane, the thickness, the
 // cell and search, a contour interval per panel; then the three stacked panels as one figure, shown here and exported as PNG / PDF, added
 // to the Layout, and the pierce points as CSV. The holes' totals come from the modal (Best intercepts' rules at the user's cut-off).
-import { useMemo, useState } from "react";
+// TASKS.csv #5779 — a hook: Grade × thickness is one window, so its parts (the choices, Fine-tune's groups, the counts, the figure, the buttons) stand in the
+// window's own places.
+import React, { useMemo, useState } from "react";
 import { t as tr } from "../lib/i18n.js";
 import { useStore } from "../lib/store.jsx";
 import { saveFile } from "../lib/desktop.js";
@@ -11,15 +13,16 @@ import { layoutLongSection, drawLongSection } from "../lib/longSectionFigure.js"
 import { imagePdf, dataUrlBytes } from "../lib/imagePdf.js";
 import { gridMethodText } from "../lib/planGridExport.js"; // TASKS.csv #4759
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
-import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4090 — the how behind a closed More
+import { Field } from "./toolParts.jsx"; // TASKS.csv #5779
+import { StaleLine, Stat, TuneGroup, wide } from "./windowParts.jsx";
 
 const KIND_WORD = { true: "true", horizontal: "horizontal", downhole: "downhole" }; // in the figure (English, as every export)
 
-export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabel, cut, field, inp, note }) {
+export function useLongSection({ holes, zeros, symbol, shownGrade, gtLabel, cut, inp, note, tick }) {
   const { addLayoutImage, goToModule } = useStore();
   const pierces = useMemo(() => [...(holes || []), ...(zeros || []).map((z) => ({ ...z, thicknessM: 0, meanGrade: 0, dir: null }))].filter((p) => Number.isFinite(p.x) && Number.isFinite(p.z)), [holes, zeros]);
   const fitFrame = useMemo(() => sectionFrame(pierces, { mode: "fit" }), [pierces]);
-  const [mode, setMode] = useState(() => (fitFrame.error ? "azimuth" : "fit"));
+  const [chosenMode, setMode] = useState("fit"), mode = fitFrame.error ? "azimuth" : chosenMode; // read as the intercepts change: the window opens before there are any
   const [azText, setAzText] = useState("");
   const [kind, setKind] = useState("true");
   const frame = useMemo(() => (mode === "fit" ? fitFrame : sectionFrame(pierces, { mode: "azimuth", azimuthDeg: azText === "" ? NaN : Number(azText) })), [mode, fitFrame, pierces, azText]);
@@ -33,6 +36,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
   const [steps, setSteps] = useState(["", "", ""]);
   const [fig, setFig] = useState(null), [msg, setMsg] = useState(null);
 
+  const kindName = { true: tr("True"), horizontal: tr("Horizontal"), downhole: tr("Downhole") };
   const kindLabel = { true: tr("true (normal to the plane)"), horizontal: tr("horizontal (level, across strike)"), downhole: tr("downhole (as logged)") };
   // TASKS.csv #3122 — the plan's ordinary kriging and standard deviation on the section too; the method in force is the one chosen when Draw was pressed
   const [method, setMethod] = useState("idw"), [showSd, setShowSd] = useState(true);
@@ -40,6 +44,9 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
   const [maskKind, setMaskKind] = useState("outline"), [maskText, setMaskText] = useState(""), [labels, setLabels] = useState(false);
   const maskM = maskKind === "distance" ? (Number(maskText) > 0 ? Number(maskText) : radiusM || 0) : 0;
   const fallbackNote = points.noDir > 0 && used !== "downhole" ? `; ${points.noDir} hole(s) without a direction: downhole thickness` : ""; // #5049
+  // #5779 — what a drawing is made with: once a choice differs it stays, greyed, and is not exported or placed
+  const madeWith = (kindOfMask, m) => [points, symbol, shownGrade, cellM, radiusM, steps, method, method === "ok" && showSd, kindOfMask, m, labels];
+  const stale = !!fig && madeWith(maskKind, maskM).some((v, k) => v !== fig.made[k]);
   const draw = async () => {
     let grid;
     if (method === "ok") {
@@ -66,7 +73,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
     drawLongSection(c.getContext("2d"), L, grid, panels, { points, azimuth: frame.strikeAz, labels,
       method: `${symbol}: intercepts at ${cut} ${shownGrade}; ${points.length} pierce points, ${gridMethodText(grid)} (${+grid.cell.toFixed(1)} m cells, ${grid.radius} m search).`,
       note: `Long section along ${Math.round(frame.strikeAz)}°${mode === "fit" ? ` (strike of the intercepts' best-fit plane, dip ${Math.round(frame.dip)}°)` : ""}; contours stop ${grid.maskM > 0 ? `${Math.round(grid.maskM)} m from a pierce point` : "at the pierce points' outline (dashed)"}${fallbackNote}. Not a resource estimate.` });
-    setFig({ png: c.toDataURL("image/png"), jpeg: c.toDataURL("image/jpeg", 0.92), w: c.width, h: c.height, grid, levels, ok });
+    setFig({ png: c.toDataURL("image/png"), jpeg: c.toDataURL("image/jpeg", 0.92), w: c.width, h: c.height, grid, levels, ok, made: grid.maskM > 0 && maskKind !== "distance" ? madeWith("distance", Number(maskText) > 0 ? Number(maskText) : radiusM || 0) : madeWith(maskKind, maskM) });
     setMsg(grid.vgGT ? [fitMsg("GT", grid.vgGT), fitMsg(tr("Thickness"), grid.vgTh)].join(" ") : null);
   };
   const base = `gt_long_section_${symbol}`;
@@ -79,64 +86,78 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
     saveFile({ suggestedName: `${base}_pierce_points.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: [header, toCsv(pierceRows(points, { gradeLabel: shownGrade, gtLabel, kind: used }), { escapeFormulae: FORMULA_LEAD })].join("\n"), encoding: "text" });
   };
 
-  return (
+  const drawn = !!fig && !stale && fig.grid.estimated > 0;
+  const planeTip = fitFrame.error ? tr("Along the intercepts' best-fit plane (they do not define one)") : tr("Along the intercepts' best-fit plane (strike {s}°, dip {d}°)", { s: Math.round(fitFrame.strikeAz), d: Math.round(fitFrame.dip) });
+  const num = (v, set, label, more) => <NumberInput min="0" allowEmpty value={v === "" || v == null ? null : v} onChange={(n) => set(n == null ? "" : String(n))} style={inp} aria-label={label} {...more} />;
+  const choices = (
     <>
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-        <label style={field}>{tr("Section plane")}<select value={mode} onChange={(e) => { setMode(e.target.value); setFig(null); }} style={{ ...inp, width: "auto" }} aria-label={tr("Section plane")}>
-          <option value="fit" disabled={!!fitFrame.error}>{fitFrame.error ? tr("Along the intercepts' best-fit plane (they do not define one)") : tr("Along the intercepts' best-fit plane (strike {s}°, dip {d}°)", { s: Math.round(fitFrame.strikeAz), d: Math.round(fitFrame.dip) })}</option>
-          <option value="azimuth">{tr("A vertical plane at a typed azimuth")}</option>
-        </select></label>
-        {mode === "azimuth" && <label style={field} title={tr("The direction along strike, read left to right on the section (degrees from grid north).")}>{tr("Azimuth along strike (°)")}<NumberInput allowEmpty value={azText === "" || azText == null ? null : azText} placeholder={fitFrame.error ? tr("azimuth") : String(Math.round(fitFrame.strikeAz))} onChange={(n) => { setAzText(n == null ? "" : String(n)); setFig(null); }} style={inp} aria-label={tr("Azimuth along strike (°)")} /></label>}
-        <label style={field}>{tr("Thickness")}<select value={used} onChange={(e) => { setKind(e.target.value); setFig(null); }} style={{ ...inp, width: "auto" }} aria-label={tr("Long section thickness")}>
-          {Object.entries(kindLabel).map(([k, l]) => <option key={k} value={k} disabled={k === "horizontal" && level}>{l}</option>)}
-        </select></label>
-        <label style={field}>{tr("Cell (m)")}<NumberInput min="0" allowEmpty value={cell === "" || cell == null ? null : cell} placeholder={cellM ? String(cellM) : ""} onChange={(n) => setCell(n == null ? "" : String(n))} style={inp} aria-label={tr("Long section cell (m)")} /></label>
-        <label style={field} title={tr("No pierce point within this distance of a node leaves it out. Blank = 2.5 times their typical spacing on the section.")}>{tr("Search radius (m)")}<NumberInput min="0" allowEmpty value={radius === "" || radius == null ? null : radius} placeholder={radiusM ? String(radiusM) : ""} onChange={(n) => setRadius(n == null ? "" : String(n))} style={inp} aria-label={tr("Long section search radius (m)")} /></label>
-      </div>
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-        {[tr("Thickness interval (m)"), tr("Grade interval ({u})", { u: shownGrade }), tr("GT interval ({u})", { u: gtLabel })].map((l, k) => (
-          <label key={k} style={field} title={tr("Blank: a round interval (1, 2 or 5 x 10^n) giving about six bands.")}>{l}<NumberInput min="0" allowEmpty value={steps[k] === "" || steps[k] == null ? null : steps[k]} placeholder={tr("round")} onChange={(n) => setSteps((p) => p.map((v, q) => (q === k ? (n == null ? "" : String(n)) : v)))} style={inp} aria-label={l} /></label>
-        ))}
-        <label style={field}>{tr("Method")}<select value={method} onChange={(e) => { setMethod(e.target.value); setFig(null); }} style={{ ...inp, width: "auto" }} aria-label={tr("Section estimation method")} title={tr("Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.")}>{/* #3122 */}
-          <option value="idw">{tr("Inverse distance (squared)")}</option>
-          <option value="ok">{tr("Ordinary kriging (a 2D variogram of each)")}</option>
-        </select></label>
-        {method === "ok" && <label style={{ ...field, flexDirection: "row", alignItems: "center", gap: 5 }} title={tr("The square root of each node's kriging variance: it depends on hole positions and the variogram, not their values, and shows where the kriged plan is least sure.")}><input type="checkbox" checked={showSd} onChange={(e) => { setShowSd(e.target.checked); setFig(null); }} />{tr("Add a panel of the GT kriging standard deviation")}</label>}
-        <label style={field}>{tr("Panels stop at")}<select value={maskKind} onChange={(e) => { setMaskKind(e.target.value); setFig(null); }} style={{ ...inp, width: "auto" }} aria-label={tr("Where the panels stop")} title={tr("The convex outline of the pierce points spans the gap between two separate patches of drilling; a distance from the nearest pierce point does not.")}>{/* #3123 */}
-          <option value="outline">{tr("the outline of the pierce points")}</option>
-          <option value="distance">{tr("a distance from the nearest pierce point")}</option>
-        </select></label>
-        {maskKind === "distance" && <label style={field}>{tr("Distance (m)")}<NumberInput min="0" allowEmpty value={maskText === "" || maskText == null ? null : maskText} placeholder={radiusM ? String(radiusM) : ""} onChange={(n) => { setMaskText(n == null ? "" : String(n)); setFig(null); }} style={inp} aria-label={tr("Mask distance (m)")} /></label>}
-        <label style={{ ...field, flexDirection: "row", alignItems: "center", gap: 5 }}><input type="checkbox" checked={labels} onChange={(e) => { setLabels(e.target.checked); setFig(null); }} />{tr("Label with hole ids")}</label>{/* #3123 */}
-        <button type="button" disabled={frame.error || points.length < 2 || !cellM || !radiusM} onClick={draw} className="gs-btn gs-btn--primary">{tr("Draw the long section")}</button>
-      </div>
-      {frame.error === "azimuth" && <div style={note}>{tr("Type the azimuth along strike: none is chosen for you.")}</div>}
-      {!frame.error && (
-        <div style={note}>{/* TASKS.csv #4090 — the count and the cautions in view; how the points are placed and the blank defaults behind More */}
-          {tr("{n} pierce point(s), {z} of them holes with no intercept (read as 0).", { n: points.length, z: (zeros || []).length })}
-          {mode === "azimuth" && used !== "downhole" ? " " + tr("Against a typed vertical plane, thickness is measured across that plane, not the true thickness of a dipping lode; the best-fit plane gives that.") : ""}
-          {points.noDir > 0 && used !== "downhole" ? " " + tr("{n} hole(s) have no direction across their intercept (no survey): their downhole thickness is used.", { n: points.noDir }) : ""}
-          <MoreFold>{tr("{n} pierce point(s) on the section ({z} hole(s) assayed with no intercept, read as 0), each at its intercepts' length-weighted mid-point, projected on the vertical plane along {s}°.", { n: points.length, z: (zeros || []).length, s: Math.round(frame.strikeAz) })}
-            {" "}{tr("Thickness: {k}; GT counts the sampled metres only.", { k: kindLabel[used] })}
-            {spacing ? " " + tr("Pierce points typically {s} m apart on the section: blank cell = a quarter of that, blank search = 2.5 times it.", { s: Math.round(spacing) }) : ""}</MoreFold>
-        </div>
-      )}
-      {msg && <div role="status" style={note}>{msg}</div>}
-      {fig && (
-        <>
-          <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{fig.grid.maskM > 0 ? tr("{n} of {t} nodes estimated, within {m} m of a pierce point. Intervals: thickness {a} m, grade {b} {gu}, GT {c} {tu}.", { n: fig.grid.estimated.toLocaleString(), t: (fig.grid.nx * fig.grid.ny).toLocaleString(), m: Math.round(fig.grid.maskM), a: fig.levels[0][0] ?? "—", b: fig.levels[1][0] ?? "—", gu: shownGrade, c: fig.levels[2][0] ?? "—", tu: gtLabel }) : tr("{n} of {t} nodes estimated, inside the pierce points' outline. Intervals: thickness {a} m, grade {b} {gu}, GT {c} {tu}.", { n: fig.grid.estimated.toLocaleString(), t: (fig.grid.nx * fig.grid.ny).toLocaleString(), a: fig.levels[0][0] ?? "—", b: fig.levels[1][0] ?? "—", gu: shownGrade, c: fig.levels[2][0] ?? "—", tu: gtLabel })}{/* #3123 — the distance mask says its distance */}</div>
-          <img src={fig.png} alt={tr("Grade × thickness long section: thickness, grade and GT")} style={{ width: "100%", border: "1px solid var(--color-border)", borderRadius: 6, background: "#fff" }} />
-          {fig.grid.estimated > 0 && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" onClick={savePng} className="gs-btn gs-btn--sm">{tr("Export PNG")}</button>
-              <button type="button" onClick={savePdf} className="gs-btn gs-btn--sm">{tr("Export PDF")}</button>
-              <button type="button" onClick={toLayout} className="gs-btn gs-btn--sm">{tr("Add to Layout")}</button>
-              <button type="button" onClick={saveCsv} className="gs-btn gs-btn--sm">{tr("Export the pierce points (CSV)")}</button>
-            </div>
-          )}
-          <div style={note}><b>{tr("Not a resource estimate.")}</b>{/* #4090: the caveat in view, the method behind More */}<MoreFold>{fig.ok ? tr("Ordinary kriging of the pierce points' thickness and GT on the section, grade as GT over thickness; no declustering or classification. Between pierce points the numbers are the method's; the panels stop where the drilling does, and an assayed hole with no intercept counts as 0.") : tr("Inverse-distance interpolation of the pierce points' thickness and GT on the section, grade as GT over thickness; no declustering, variogram or classification. Between pierce points the numbers are the method's; the panels stop where the drilling does, and an assayed hole with no intercept counts as 0.")}</MoreFold>{/* #3122 */}</div>
-        </>
-      )}
+      <Field label={tr("Section plane")} title={mode === "fit" ? planeTip : tr("A vertical plane at a typed azimuth")}><select value={mode} onChange={(e) => setMode(e.target.value)} style={{ ...inp, width: 215 }} aria-label={tr("Section plane")}>
+        <option value="fit" disabled={!!fitFrame.error}>{fitFrame.error ? tr("Best fit") : tr("Best fit (strike {s}°, dip {d}°)", { s: Math.round(fitFrame.strikeAz), d: Math.round(fitFrame.dip) })}</option>
+        <option value="azimuth">{tr("Vertical")}</option>
+      </select></Field>
+      {mode === "azimuth" && <Field label={tr("Azimuth (°)")} title={tr("The direction along strike, read left to right on the section (degrees from grid north).")}><NumberInput allowEmpty value={azText === "" || azText == null ? null : azText} placeholder={fitFrame.error ? tr("azimuth") : String(Math.round(fitFrame.strikeAz))} onChange={(n) => setAzText(n == null ? "" : String(n))} style={{ ...inp, width: 90 }} aria-label={tr("Azimuth along strike (°)")} /></Field>}
+      <Field label={tr("Thickness")} title={kindLabel[used]}><select value={used} onChange={(e) => setKind(e.target.value)} style={{ ...inp, width: 120 }} aria-label={tr("Long section thickness")}>
+        {Object.entries(kindLabel).map(([k, l]) => <option key={k} value={k} title={l} disabled={k === "horizontal" && level}>{kindName[k]}</option>)}
+      </select></Field>
     </>
   );
+  const groups = (
+    <>
+      <TuneGroup title={tr("Grid")}>
+        <Field label={tr("Cell (m)")} title={spacing ? tr("Pierce points typically {s} m apart on the section: blank cell = a quarter of that, blank search = 2.5 times it.", { s: Math.round(spacing) }) : undefined}>{num(cell, setCell, tr("Long section cell (m)"), { placeholder: cellM ? String(cellM) : "" })}</Field>
+        <Field label={tr("Search (m)")} title={tr("No pierce point within this distance of a node leaves it out. Blank = 2.5 times their typical spacing on the section.")}>{num(radius, setRadius, tr("Long section search radius (m)"), { placeholder: radiusM ? String(radiusM) : "" })}</Field>
+        <div style={wide}><Field label={tr("Method")} title={tr("Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.")}>{/* #3122 */}
+          <select value={method} onChange={(e) => setMethod(e.target.value)} style={inp} aria-label={tr("Section estimation method")}>
+            <option value="idw">{tr("Inverse distance (squared)")}</option>
+            <option value="ok" title={tr("Ordinary kriging (a 2D variogram of each)")}>{tr("Ordinary kriging")}</option>
+          </select></Field></div>
+        {method === "ok" && <label style={{ ...tick, ...wide }} title={tr("The square root of each node's kriging variance: it depends on hole positions and the variogram, not their values, and shows where the kriged plan is least sure.")}><input type="checkbox" checked={showSd} onChange={(e) => setShowSd(e.target.checked)} />{tr("Add a panel of the GT kriging standard deviation")}</label>}
+      </TuneGroup>
+      <TuneGroup title={tr("Intervals")}>
+        {[[tr("Thickness (m)"), tr("Thickness interval (m)")], [tr("Grade ({u})", { u: shownGrade }), tr("Grade interval ({u})", { u: shownGrade })], [tr("GT ({u})", { u: gtLabel }), tr("GT interval ({u})", { u: gtLabel })]].map(([short, l], k) => (
+          <Field key={k} label={short} title={tr("Blank: a round interval (1, 2 or 5 x 10^n) giving about six bands.")}>{num(steps[k], (n) => setSteps((p) => p.map((v, q) => (q === k ? n : v))), l, { placeholder: tr("round") })}</Field>
+        ))}
+      </TuneGroup>
+      <TuneGroup title={tr("Figure")}>
+        <div style={wide}><Field label={tr("Panels stop at")} title={tr("The convex outline of the pierce points spans the gap between two separate patches of drilling; a distance from the nearest pierce point does not.")}>{/* #3123 */}
+          <select value={maskKind} onChange={(e) => setMaskKind(e.target.value)} style={inp} aria-label={tr("Where the panels stop")}>
+            <option value="outline">{tr("the outline of the pierce points")}</option>
+            <option value="distance">{tr("a distance from the nearest pierce point")}</option>
+          </select></Field></div>
+        {maskKind === "distance" && <Field label={tr("Distance (m)")}>{num(maskText, setMaskText, tr("Mask distance (m)"), { placeholder: radiusM ? String(radiusM) : "" })}</Field>}
+        <label style={tick}><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />{tr("Hole ids")}</label>{/* #3123 */}
+      </TuneGroup>
+    </>
+  );
+  const changes = [["Cell (m)", cell, ""], ["Search (m)", radius, ""], ["Method", method, "idw"], ["Add a panel of the GT kriging standard deviation", method !== "ok" || showSd, true], ["Intervals", steps.join(""), ""], ["Panels stop at", maskKind, "outline"], ["Hole ids", labels, false]];
+  const counts = !frame.error && (
+    <>
+      <Stat name={tr("Pierce points")} value={points.length} title={tr("{n} pierce point(s) on the section ({z} hole(s) assayed with no intercept, read as 0), each at its intercepts' length-weighted mid-point, projected on the vertical plane along {s}°.", { n: points.length, z: (zeros || []).length, s: Math.round(frame.strikeAz) })} />
+      <Stat name={tr("With none (read as 0)")} value={(zeros || []).length} />
+      {drawn && <Stat name={tr("Nodes estimated")} value={`${fig.grid.estimated.toLocaleString()} / ${(fig.grid.nx * fig.grid.ny).toLocaleString()}`} title={fig.grid.maskM > 0 ? tr("{n} of {t} nodes estimated, within {m} m of a pierce point. Intervals: thickness {a} m, grade {b} {gu}, GT {c} {tu}.", { n: fig.grid.estimated.toLocaleString(), t: (fig.grid.nx * fig.grid.ny).toLocaleString(), m: Math.round(fig.grid.maskM), a: fig.levels[0][0] ?? "—", b: fig.levels[1][0] ?? "—", gu: shownGrade, c: fig.levels[2][0] ?? "—", tu: gtLabel }) : tr("{n} of {t} nodes estimated, inside the pierce points' outline. Intervals: thickness {a} m, grade {b} {gu}, GT {c} {tu}.", { n: fig.grid.estimated.toLocaleString(), t: (fig.grid.nx * fig.grid.ny).toLocaleString(), a: fig.levels[0][0] ?? "—", b: fig.levels[1][0] ?? "—", gu: shownGrade, c: fig.levels[2][0] ?? "—", tu: gtLabel })}/>}
+    </>
+  );
+  const result = (
+    <>
+      {!frame.error && mode === "azimuth" && used !== "downhole" && <div style={note}>{tr("Against a typed vertical plane, thickness is measured across that plane, not the true thickness of a dipping lode; the best-fit plane gives that.")}</div>}
+      {points.noDir > 0 && used !== "downhole" && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{n} hole(s) have no direction across their intercept (no survey): their downhole thickness is used.", { n: points.noDir })}</div>}
+      {msg && <div role="status" style={note}>{msg}</div>}
+      {stale && <StaleLine />}
+      {fig && <img src={fig.png} alt={tr("Grade × thickness long section: thickness, grade and GT")} style={{ width: "100%", border: "1px solid var(--color-border)", borderRadius: 6, background: "#fff", opacity: stale ? 0.45 : 1 }} />}
+    </>
+  );
+  const menu = fig && fig.grid.estimated > 0 && (
+    <>
+      <button type="button" disabled={!drawn} onClick={savePng} className="gs-btn gs-btn--sm">{tr("Export PNG")}</button>
+      <button type="button" disabled={!drawn} onClick={savePdf} className="gs-btn gs-btn--sm">{tr("Export PDF")}</button>
+      <button type="button" onClick={saveCsv} className="gs-btn gs-btn--sm">{tr("Export the pierce points (CSV)")}</button>
+    </>
+  );
+  const drawIt = { label: fig ? tr("Draw again") : tr("Draw the long section"), onClick: draw, disabled: !!frame.error || points.length < 2 || !cellM || !radiusM };
+  const how = [
+    tr("Thickness: {k}; GT counts the sampled metres only.", { k: kindLabel[used] }),
+    (fig && !stale ? fig.ok : method === "ok") ? /* what the figure was made with */ tr("Ordinary kriging on the section; grade is GT over thickness. No declustering or classification. An assayed hole with no intercept counts as 0.") : tr("Inverse distance on the section; grade is GT over thickness. No declustering, variogram or classification. An assayed hole with no intercept counts as 0."), // #3122
+  ];
+  return { choices, groups, changes, counts, result, menu, how, hint: frame.error === "azimuth" ? tr("Type the azimuth along strike: none is chosen for you.") : "",
+    primary: drawn ? { label: tr("Add to Layout"), onClick: toLayout } : drawIt, secondary: drawn ? drawIt : null };
 }

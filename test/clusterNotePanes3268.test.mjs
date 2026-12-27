@@ -13,7 +13,7 @@ test("#3268 the cluster note heads Model settings, Implicit surface and Strat. s
   // TASKS.csv #4070 — the implicit surface as a step pane too: the note heads its StepPane, one line
   assert.match(src, /<StepPane id="implicit" label=\{tr\("Implicit surface"\)\} column\n\s+top=\{<>\{clusterNote\(true\)/);
   // TASKS.csv #4070 — the stack as steps: the note heads the StepPane, above its step bar
-  assert.match(src, /<StepPane id="stack" label=\{tr\("Stratigraphic stack"\)\}\s+names\n\s+top=\{<>\{clusterNote\(true\)/);
+  assert.match(src, /<StepPane id="stack" label=\{tr\("Stratigraphic stack"\)\}\s+names tiles[^\n]*\n\s+top=\{<>\{clusterNote\(true\)/);
   const settings = src.slice(src.indexOf('toolPane === "settings"'), src.indexOf('toolPane === "settings"') + 8000);
   assert.ok(settings.includes("{clusterNote("), "still in Model settings"); // one line there since #4070 (clusterNote(true))
   assert.match(src, /Model one cluster at a time:/);

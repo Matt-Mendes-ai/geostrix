@@ -9,6 +9,7 @@ import { adjustCorners, adjustedImage, terrainProfilePx, topoPicks, fitVertical,
 import { warpPlan, warpedCorners, sourceRow } from "../lib/sectionWarp.js"; // TASKS.csv #3929
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
 
 // TASKS.csv #3880 (a GeoStrix user, via Matt, 2026-11-17) — "Match to terrain": a georeferenced section image stands at the heights its control points were typed with, and its own drawn topography
 // line could float above the draped terrain with nothing to correct it. Here the user clicks along that DRAWN line; each click is compared with the terrain under it (the terrain's profile along the
@@ -70,12 +71,12 @@ export default function SectionImageVerticalModal({ image, terrain, onApply, onC
     if (!warp || !bitmap) return;
     onApply({ corners: warpedCorners(image, warp), dataUrl: warpedDataUrl(bitmap, warp), width: warp.W, height: warp.newH,
       corners0: image.corners0 || image.corners, dataUrl0: image.dataUrl0 || image.dataUrl, width0: image.width0 ?? image.width, height0: image.height0 ?? image.height,
-      verticalAdjust: { warp: { points: warp.n, meanM: round2(warp.mean), maxBendM: round2(warp.maxBendM), depthM: round2(warp.depthM) }, at: new Date().toISOString().slice(0, 10) } });
+      verticalAdjust: { warp: { points: warp.n, meanM: round2(warp.mean), maxBendM: round2(warp.maxBendM), depthM: round2(warp.depthM) }, at: localDate() } });
     onClose();
   };
   const apply = () => {
     if (!adj) return;
-    onApply({ corners: adjustCorners(image.corners, adj), corners0: image.corners0 || image.corners, verticalAdjust: { offset: round2(adj.offset), scalePct: round2(adj.scale * 100), at: new Date().toISOString().slice(0, 10) } });
+    onApply({ corners: adjustCorners(image.corners, adj), corners0: image.corners0 || image.corners, verticalAdjust: { offset: round2(adj.offset), scalePct: round2(adj.scale * 100), at: localDate() } });
     onClose();
   };
   // back to the picture as georeferenced: its corners and, after a fit at each point (#3929), its own bitmap and size

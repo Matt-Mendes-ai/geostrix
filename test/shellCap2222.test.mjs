@@ -27,7 +27,7 @@ test("the same decision and wording as the Estimation dialog; wired under the sh
   const n = readFileSync(new URL("../src/modules/viewer/ShellCapNote.jsx", import.meta.url), "utf8");
   const e = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   const key = "Capped at P99 = {cap} by default: this element's coefficient of variation is {cv}%. Clear the cap to run uncapped; the result says which.";
-  assert.ok(n.includes(key) && e.includes(key));
+  assert.ok(modellingPanesSource().includes(key) && e.includes(key)); // on the Fine-tune line since #5853
   assert.match(e, /if \(!\(elementCV > 150\)\)/);
   assert.match(n, /lengthWeightedPercentile\(src, symbol, unit, units, 99\)/);
   // #3650 — the decision moved to lib/viewer/shellCapRule.js (the note asks it)

@@ -60,13 +60,13 @@ test("#4257 a shell mostly closed at the search radius gets no volume; a little 
   assert.equal(shellResult(small, { volumeM3: 1e6, watertight: true }).volumeM3, 1e6);
   const api = (geo) => ({ meshOf: () => ({ geometry: geo }), numeric: { now: ["Cu", 240, 25, "", 200, 2] } });
   const held = GRADE.result([big], {}, api(closedBox()));
-  assert.ok(held.includes("Closed at the search radius: no volume."), JSON.stringify(held));
+  assert.ok(held.includes("Closed at its limit: no volume."), JSON.stringify(held));
   assert.ok(!held.some((l) => /m³ above the cut-off|Partly closed/.test(l)), JSON.stringify(held));
   const kept = GRADE.result([small], {}, api(closedBox()));
-  assert.ok(kept.some((l) => /m³ above the cut-off/.test(l)) && kept.some((l) => /Partly closed at the search radius/.test(l)), JSON.stringify(kept));
+  assert.ok(kept.some((l) => /m³ above the cut-off/.test(l)) && kept.some((l) => /Partly closed at its search or reach limit/.test(l)), JSON.stringify(kept));
   const pane = readFileSync(new URL("../src/modules/viewer/panes/GradeShellPane.jsx", import.meta.url), "utf8");
   assert.match(pane, /\[tr\("Volume"\), res\.withheld \? tr\("Withheld"\)/);
-  assert.match(pane, /null, null, res\.withheld \? tr\("Closed at the search radius: no volume\."\)/);
+  assert.match(pane, /null, null, res\.withheld \? tr\("Closed at its limit: no volume\."\)/);
   assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /closure === "artificial" && !anyEnv \? \{ wallShare: \+\(mc\.closingVertices \/ Math\.max\(1, mc\.vertices\.length\)\)\.toFixed\(3\), \.\.\.\(mc\.area > 0 \? \{ wallAreaShare: \+\(mc\.wallArea \/ mc\.area\)\.toFixed\(3\) \} : \{\}\) \}/);
 });
 

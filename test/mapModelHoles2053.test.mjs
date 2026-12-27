@@ -13,9 +13,9 @@ test("the no-map note names the logged holes the tool will use", () => {
   assert.match(m, /: tr\("None of the \{m\} drillhole\(s\) has a lithology log, so this tool builds from the map and the outcrop measurements only\.", \{ m: holeCount \}\)/);
 });
 
-test("Model area says how many of the holes have a trace", () => {
+test("Holes (the model area) says how many of the holes have a trace", () => {
   const p = modellingPanesSource();
   assert.match(p, /const tracedHoles = useMemo\(\(\) => new Set\(\(tracesRef\?\.current \|\| \[\]\)\.filter\(\(t\) => t\?\.pts\?\.length >= 2\)\.map\(\(t\) => t\.hole_id\)\)\.size, \[tracesSeq\]\);/);
-  assert.match(p, /tracedHoles < checkedHoleCount\(collars, visibleHoles\)\.all/);
-  assert.match(p, /"Holes checked in the Holes list \(\{n\} of \{m\}; \{t\} of the holes have a trace\)"/);
+  assert.match(p, /const holes = checkedHoleCount\(collars, visibleHoles\)/); assert.match(p, /tracedHoles < holes\.all && <div/);
+  assert.match(p, /tr\("\{t\} of \{m\} holes have a trace\.", \{ t: tracedHoles, m: holes\.all \}\)/);
 });

@@ -30,7 +30,7 @@ test("with noCodeAsDomain they are estimated from the composites with no code, n
 
 test("the dialog offers it and the result says how many", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /aria-label=\{tr\("Estimate the samples with no code as a domain of their own"\)\}/);
-  assert.match(m, /\{result\.noCodeBlocks > 0 && <div role="note"/);
+  assert.match(m, /<Tick checked=\{!!domainKey && restrictToDomain && noCodeAsDomain\}[^\n]*onChange=\{setNoCodeAsDomain\} title=\{`\$\{tr\("Estimate the samples with no code as a domain of their own"\)\}/);
+  assert.match(m, /if \(result\.noCodeBlocks > 0\) list\.push\(/);
   assert.match(m, /noCodeAsDomain: restrictToDomain && !!domainKey && noCodeAsDomain/);
 });

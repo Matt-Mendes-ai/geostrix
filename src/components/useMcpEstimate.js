@@ -8,10 +8,11 @@
 import { useRef } from "react";
 import { useModuleAction } from "../lib/menuRequests.js";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { noMarks } from "../lib/pageText.js"; // TASKS.csv #5857
 
 const fail = (error) => ({ ok: false, error });
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+const clean = (s) => noMarks(s).replace(/\s+/g, " ").trim();
 const SKIP = "button, input, select, details, svg, canvas, table, textarea";
 // the result panel's lines as shown: each child's text, line by line as drawn (innerText; textContent ran 'Data support' and '19,266 interpolated' together),
 // without the controls (the name box, Add, Grade-tonnage) and without the estimate check's own block (its swath plots and figures: the dialog shows them)
@@ -72,8 +73,8 @@ export async function estimateAction(g, p, { sleep = realSleep, settleMs = 30000
   if (s.weakFitAsk) return fail("The variogram fitted to these composites is weak, and the dialog asks how to go on (inverse distance, or krige anyway): answer it in GeoStrix.");
   if (s.error) return fail(clean(s.error).slice(0, 400));
   if (!s.result) return fail("Nothing was estimated.");
-  const lines = resultLines(doc?.querySelector('[data-mcp="estimate-result"]'));
-  const notResource = clean(doc?.querySelector('[data-mcp="estimate-not-resource"]')?.textContent);
+  const lines = s.lines ? s.lines().map((t) => clean(t).slice(0, 300)).filter(Boolean).slice(0, 18) : resultLines(doc?.querySelector('[data-mcp="estimate-result"]')); // #5779: the window gives its sentences (it shows most of them folded)
+  const notResource = clean(s.notResource ? `Not a resource estimate. ${s.notResource()}` : doc?.querySelector('[data-mcp="estimate-not-resource"]')?.textContent);
   if (!(s.result.blocksEstimated > 0)) return fail(["No block was estimated.", ...lines.slice(0, 6)].join(" ").slice(0, 900));
   const name = s.resultName(), before = new Set(s.voxelIds());
   s.addToProject();

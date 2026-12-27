@@ -37,7 +37,7 @@ export default [
     warnings: [
       { says: "Enter a density to get tonnes: no default is assumed.", do: "Type a density, or press Use the SG of this model's holes." },
       { says: "Blocks at this cut-off with no density: left out of the row…", do: "Type a default Density, or fill the missing codes." },
-      { says: "Closed at the search radius: its volume is an assumption.", do: "Treat the figures inside it as conceptual, not a measured volume." },
+      { says: "Closed at its search or reach limit: volume assumed.", do: "Treat the figures inside it as conceptual, not a measured volume." },
       { says: "SKN body: no volume. Misses its samples.", means: "GeoStrix withholds the solid's own volume, for the reason given. The blocks inside it are counted because you asked for them, and the exported table says the same.", do: "Rebuild the solid before you use these figures." }, // TASKS.csv #5720
       { says: "n density value(s) outside min–max t/m³ left out of the mean…", do: "Check those rows in Data QC, then fix or accept them." },
       { says: "Enter the bench height: the floors sit at the datum plus whole benches.", do: "Type the bench height in metres." },
@@ -63,19 +63,19 @@ export default [
     line: "A new block model from a formula over block models.",
     picture: { diagram: "blockCalc", alt: "A Zn block model plus k times a Pb block model makes ZnEq; the two blocks missing in Pb are left out of ZnEq." },
     cautions: ["Not a resource figure; every factor is yours."],
-    keys: ["Block models in the formula", "Formula"],
-    strip: ["Fine-tune…: Block calculator…", "Formula: Zn + 0.8 * Pb", "Calculate, then name and unit"],
-    summary: "Makes a new block model from a formula over models on the same blocks, such as a zinc equivalent, in three steps: Models, Formula and Result. A block missing an input is left out, not zeroed.",
+    keys: ["Block models, with the name each has in the formula", "Formula"],
+    strip: ["Fine-tune…: Block calculator…", "Formula: Zn + 0.8 * Pb", "Calculate, then the unit"],
+    summary: "Makes a block model from a formula over models on the same blocks, such as a zinc equivalent. A block missing an input is left out, not zeroed.",
     more: "The result is added as an ordinary block model, a snapshot that does not change when its inputs do. A partial block stays partial; where the inputs' filled shares differ, the smallest is used. It is not a resource or reserve figure: its output is for colouring, filtering and comparing.",
     notFor: [
       "It estimates nothing: it combines models already on identical blocks.",
     ],
     fields: [
-      { name: "Block models in the formula", gist: "pick one, then the rest of its set", what: "The models the formula reads; the first one sets the blocks.", more: "Each model has a name in the formula: letters, digits and _, starting with a letter." },
+      { name: "Block models, with the name each has in the formula", gist: "one, then its set", what: "The models the formula reads; the first one sets the blocks.", more: "Each model has a name in the formula: letters, digits and _, starting with a letter." },
       { name: "Formula", gist: "names, numbers and + - * /", what: "Names, numbers, + - * / ^ ( ), for example Zn + 0.8 * Pb with your own factor.", more: "Comparisons are < <= > >= = !=; and / or / not; if(condition, if true, if false); functions min, max, abs, sqrt, log, log10, exp, round, floor, ceil. Put your factors in the new model's name, so the figure is traceable." },
-      { name: "Name of the new block model / Unit of the new value", gist: "both required", what: "Result step, after Calculate: both are required; the unit is not guessed." },
+      { name: "Name / Unit", gist: "unit required", what: "Under the figures, after Calculate: the name is the formula until you type another; the unit is not guessed." },
       { name: "Calculate / Add block model", what: "Calculate shows the blocks calculated, the mean and range, and the blocks left out; Add block model keeps it.", choose: "Check them against what you expect before adding." },
-      { name: "Colour it as … (the same ramp and range)", what: "Gives the new model the first input's ramp and range, to compare by eye." },
+      { name: "Colour as …", what: "Gives the new model the first input's ramp and range, to compare by eye." },
       { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "See Export: what goes where." },
     ],
     warnings: [
@@ -90,7 +90,7 @@ export default [
         "File > Open Sample Project > Macpass zinc-lead-silver, Yukon.",
         "Estimate Zn with Pb under Also estimate other elements…, then Add the set (see Grade estimation).",
         "In the Estimation pane, open Fine-tune…, then Block calculator….",
-        "Pick the Zn model, press Add the rest of its set, then Next: formula.",
+        "Pick the Zn model, then Add the rest of its set from the same list.",
         "Type Zn + 0.8 * Pb, with your own factor for 0.8, and press Calculate.",
         "Name it ZnEq, type the unit %, and press Add block model.",
       ],

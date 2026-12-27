@@ -7,6 +7,7 @@ import { holeNamesAsText } from "./holeNameText.js";
 import { t as tr } from "./i18n.js";
 import { checkProjectFile } from "./projectFileCheck.js";
 import { withoutBadCounts } from "./storedCounts.js";
+import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
 // The two desktop calls only the reading needs (desktop.js has the others), each with its browser fallback.
 // TASKS.csv #475 / #4645 — opts.keep: a copy goes aside and the autosave stays where it is.
@@ -14,7 +15,7 @@ import { withoutBadCounts } from "./storedCounts.js";
 async function autosaveQuarantine(opts) {
   if (window.desktop?.autosaveQuarantine) return window.desktop.autosaveQuarantine(opts);
   try {
-    const text = localStorage.getItem(AUTOSAVE_KEY), key = `${AUTOSAVE_KEY}-unreadable-${new Date().toISOString()}`;
+    const text = localStorage.getItem(AUTOSAVE_KEY), key = `${AUTOSAVE_KEY}-unreadable-${localStamp()}`;
     if (text == null) return { ok: false };
     localStorage.setItem(key, text);
     if (!opts?.keep) localStorage.removeItem(AUTOSAVE_KEY);

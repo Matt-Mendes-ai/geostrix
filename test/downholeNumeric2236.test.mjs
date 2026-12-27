@@ -17,7 +17,8 @@ test("the numeric logs offered: built-in numeric interval / point layers and num
 test("intervals as bars, points as a line, the track's own range, and room in the figure", () => {
   assert.match(src, /r\.from != null && r\.to != null \? \{ from: Number\(r\.from\), to: Number\(r\.to\), v: Number\(r\.value\) \} : \{ at: Number\(r\.depth\), v: Number\(r\.value\) \}/);
   assert.match(src, /\{numRows\.points\s*\? <polyline/);
-  assert.match(src, /NUM_W = numSrc \? 76 : 0;/);
+  assert.match(src, /NUM_W = !numSrc \? 0 : side \?\? 76;/);
   assert.match(src, /\(numSrc \? GAP \+ NUM_W : 0\)/);
-  assert.match(src, /aria-label=\{tr\("Numeric track"\)\}/);
+  assert.match(src, /track: tr\("Numeric track"\)/);
+  assert.match(src, /field\(w\.track, /);
 });

@@ -6,7 +6,8 @@ import { dipPrinted, azPrinted } from "./dipText.js"; // TASKS.csv #3878; azPrin
 // furnitureLayout lays a caption block and colour keys out in a band under the figure; exportSvgMarkup (svgExport.js)
 // draws it into the CLONE it serializes, so the on-screen figure does not change. Pure: no DOM.
 //
-// furniture: { title?, caption: [line, ...], keys: [{ title?, items: [{ label, color, shape?: "dot" | "box" | "line" }] }] }
+// furniture: { title?, names?: { label, list }, caption: [line, ...], keys: [{ title?, items: [{ label, color, shape?: "dot" | "box" | "line" }] }] }
+// names (TASKS.csv #5861): a list under the title in the title's colour, wrapped to at most NAME_LINES lines, the rest as "+n more".
 // width: the figure's width (SVG units). -> { height, items: [{ type: "text", x, y, text, size, weight, fill }
 //   | { type: "swatch", x, y, w, h, fill, shape }] } with y measured from the top of the band
 const CHAR_W = 0.56; // average glyph width / font size for the figure font (Exo 2 / Segoe UI), close enough to wrap on
@@ -27,11 +28,19 @@ export function wrapText(text, maxChars) {
   return out;
 }
 
+const NAME_LINES = 4, NAME_W = 0.64; // hole names are capitals and digits, wider than CHAR_W
+function nameLines({ label, list }, maxChars) {
+  const lines = (n) => wrapText(`${label} ${list.slice(0, n).join(", ")}${n < list.length ? `, +${list.length - n} more` : ""}`, maxChars);
+  let lo = 1, hi = list.length; // the most names that fit
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (lines(mid).length <= NAME_LINES) lo = mid; else hi = mid - 1; }
+  return lines(lo);
+}
+
 export function furnitureLayout(furniture, width, { fontSize = 11, pad = 10, text = "#1a2028", muted = "#55606e" } = {}) {
   const f = furniture || {}, items = [];
   const caption = (f.caption || []).filter((l) => l != null && String(l).trim());
   const keys = (f.keys || []).filter((k) => k?.items?.length);
-  if (!f.title && !caption.length && !keys.length) return { height: 0, items };
+  if (!f.title && !f.names?.list?.length && !caption.length && !keys.length) return { height: 0, items };
   const usable = Math.max(40, width - 2 * pad), lineH = fontSize * 1.35;
   let y = pad;
   if (f.title) {
@@ -39,6 +48,7 @@ export function furnitureLayout(furniture, width, { fontSize = 11, pad = 10, tex
     y += 2;
   }
   const maxChars = Math.floor(usable / (CHAR_W * fontSize));
+  if (f.names?.list?.length) for (const l of nameLines(f.names, Math.floor(usable / (NAME_W * fontSize)))) { y += lineH; items.push({ type: "text", x: pad, y, text: l, size: fontSize, weight: 400, fill: text }); }
   for (const c of caption) for (const l of wrapText(c, maxChars)) { y += lineH; items.push({ type: "text", x: pad, y, text: l, size: fontSize, weight: 400, fill: muted }); }
   const sw = fontSize * 0.9, ks = fontSize * 0.95;
   for (const k of keys) {
@@ -115,10 +125,11 @@ export function pngScaleFor(w, h, want = 2, maxSide = 32000) {
 // (stereonet and strip log above). Export text stays English. date: "YYYY-MM-DD".
 
 // Fence diagram: the holes, the section bearing and how it was chosen, the exaggeration, the off-section flag, the
-// correlation-band caveat, the lithology key. colorOf(code) -> colour.
-export function fenceFurniture({ holeIds, azimuth, fitted, ve, offsetLimit, bands, codes = [], colorOf, patternOf = null, keyTitle = "Lithology", date }) { // patternOf: #1995, code -> a pattern fill; keyTitle: #1745, the log shown
+// correlation-band caveat, the lithology key. colorOf(code) -> colour. hidden: #5861, the holes whose names are not drawn, left to right.
+export function fenceFurniture({ holeIds, hidden = [], azimuth, fitted, ve, offsetLimit, bands, codes = [], colorOf, patternOf = null, keyTitle = "Lithology", date }) { // patternOf: #1995, code -> a pattern fill; keyTitle: #1745, the log shown
   return {
     title: `Fence diagram: ${holeIds.join(", ")}`,
+    ...(hidden.length ? { names: { label: "Names not drawn, left to right:", list: hidden } } : {}),
     caption: [`Section bearing ${azimuth.toFixed(1)}° (${fitted ? "best fit through the collars" : "fixed"}) · vertical exaggeration ${ve}x · holes more than ${offsetLimit} m off the section flagged amber${bands ? " · shaded bands join the shallowest shared code between adjacent holes: an interpretation, not a measurement" : ""}`, `GeoStrix · ${date}`],
     keys: codes.length ? [{ title: keyTitle || "Lithology", items: codes.map((c) => ({ label: c, color: colorOf(c), ...(patternOf?.(c) ? { pattern: patternOf(c) } : {}) })) }] : [],
   };

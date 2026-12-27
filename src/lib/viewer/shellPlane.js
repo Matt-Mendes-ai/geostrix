@@ -52,33 +52,35 @@ export function reachCutField(values, grid, iso, reach) {
   const lim = reach?.limM, P = reach?.points || [];
   if (!(lim > 0) || !P.length) return { values, cut: 0 };
   const { major: A, semiMajor: Bv, minor: C } = reach.basis, sB = reach.scales.semiMajor, sC = reach.scales.minor;
+  // #5852 — the buckets hold the reach's longest side: a trend's warped grid (viewer/shellReach.js) has it across the major axis (scales under 1)
+  const box = lim / Math.min(1, sB, sC), lim2 = lim * lim, near = [0, -1, 1];
   const key = (i, j, k) => `${i},${j},${k}`, buckets = new Map();
-  for (const p of P) { const k = key(Math.floor(p.x / lim), Math.floor(p.y / lim), Math.floor(p.z / lim)); (buckets.get(k) || buckets.set(k, []).get(k)).push(p); }
+  for (const p of P) { const k = key(Math.floor(p.x / box), Math.floor(p.y / box), Math.floor(p.z / box)); (buckets.get(k) || buckets.set(k, []).get(k)).push(p); }
   let vmax = -Infinity;
   for (let i = 0; i < values.length; i++) if (values[i] > vmax) vmax = values[i];
   const cellMax = Math.max(dx, dy, dz), s = Math.max(vmax - iso, Math.abs(iso) * 0.01, 1e-9) / cellMax;
   let out = null, cut = 0;
   for (let k = 0; k < nz; k++) {
-    const z = origin.z + k * dz, bz = Math.floor(z / lim);
+    const z = origin.z + k * dz, bz = Math.floor(z / box);
     for (let j = 0; j < ny; j++) {
-      const y = origin.y + j * dy, by = Math.floor(y / lim);
+      const y = origin.y + j * dy, by = Math.floor(y / box);
       for (let i = 0; i < nx; i++) {
         const at = i + nx * (j + ny * k), v = values[at];
         if (!(v >= iso)) continue;
-        const x = origin.x + i * dx, bx = Math.floor(x / lim);
+        const x = origin.x + i * dx, bx = Math.floor(x / box);
         let d = Infinity;
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+        search: for (const a of near) for (const b of near) for (const c of near) {
           const l = buckets.get(key(bx + a, by + b, bz + c));
           if (!l) continue;
           for (const p of l) {
             const ex = x - p.x, ey = y - p.y, ez = z - p.z;
             const u = ex * A.x + ey * A.y + ez * A.z, w = (ex * Bv.x + ey * Bv.y + ez * Bv.z) * sB, q = (ex * C.x + ey * C.y + ez * C.z) * sC;
             const dd = u * u + w * w + q * q;
-            if (dd < d) d = dd;
+            if (dd < d) { d = dd; if (d <= lim2) break search; } // within reach: the node stays as it is
           }
         }
+        if (d <= lim2) continue;
         d = Number.isFinite(d) ? Math.sqrt(d) : lim + cellMax;
-        if (d <= lim) continue;
         const cap = iso + s * (lim - Math.min(d, lim + cellMax));
         if (!out) out = Float64Array.from(values);
         out[at] = cap; cut++;

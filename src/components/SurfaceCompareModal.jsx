@@ -14,6 +14,7 @@ import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
 import { withheldLine } from "../lib/withoutFigures.js";
 import { withoutVolume } from "../lib/solidCrossing.js";
+import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
 
 const settingsOf = (s) => (volumeWithheld(s) ? withoutVolume(s.params) : s.params); // #5720: no volume in the table of settings either
 
@@ -111,7 +112,7 @@ export default function SurfaceCompareModal({
   // the quotes inside a parameter value (mapModel.order ["Andesite","Tuff"] split into 6 fields)
   const exportCsv = () => {
     if (!surfA || !surfB) return;
-    const rows = surfaceCompareRows({ nameA: surfA.name, nameB: surfB.name, exported: new Date().toISOString(), editsMessage: edits?.message, result, paramDiff, withheld: [withheldLine(surfA), withheldLine(surfB)] }); // #1083 — rows in lib, tested
+    const rows = surfaceCompareRows({ nameA: surfA.name, nameB: surfB.name, exported: localStamp(), editsMessage: edits?.message, result, paramDiff, withheld: [withheldLine(surfA), withheldLine(surfB)] }); // #1083 — rows in lib, tested
     saveFile({
       suggestedName: `version_compare_${(surfB.name || "surface").replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.csv`,
       filters: [{ name: "CSV", extensions: ["csv"] }],

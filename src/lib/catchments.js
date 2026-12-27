@@ -13,10 +13,10 @@ export const STREAM_MEDIA = ["stream sediment", "moss mat", "heavy mineral conce
 export const streamMediaOf = (samples) => { const have = new Set((samples || []).map((s) => s.medium)); return STREAM_MEDIA.filter((m) => have.has(m)); };
 export const DEFAULT_CATCHMENT_OPTS = { medium: "stream sediment", symbol: null, snapM: 60, minAreaKm2: 0.5, background: "median", backgroundValue: null, anomalyFrom: "saved", percentile: 90, lithoLayer: null, lithoField: null };
 
-// samples: the project's surface samples; route: hydrology routeTerrain result; terrain; opts; ctx { units, thresholds, mapLayers }
-export function analyseCatchments(samples, route, terrain, opts, { units = {}, thresholds = [], mapLayers = [] } = {}) {
+// samples: the project's surface samples; route: hydrology routeTerrain result; terrain; opts; ctx { units, thresholds, mapLayers, metres: of one map unit (a worker is told, #5779) }
+export function analyseCatchments(samples, route, terrain, opts, { units = {}, thresholds = [], mapLayers = [], metres = mapUnitMetres() } = {}) {
   const o = { ...DEFAULT_CATCHMENT_OPTS, ...opts };
-  const g = gridGeometry(terrain), u = mapUnitMetres(), cellKm2 = (g.dx * u * (g.dy * u)) / 1e6; // u: #5352 — square feet read 10.8 times the area
+  const g = gridGeometry(terrain), u = metres, cellKm2 = (g.dx * u * (g.dy * u)) / 1e6; // u: #5352 — square feet read 10.8 times the area
   const minCells = Math.max(2, Math.round(o.minAreaKm2 / cellKm2));
   const unit = units[o.symbol] || "ppm";
   const notes = [];

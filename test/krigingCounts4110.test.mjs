@@ -42,7 +42,7 @@ test("#4112 the Grade shell's grid (estimateDenseGrid) returns the same kriging 
 
 test("#4110 / #4112 the words: the dialog says the floor; the shell says the same counts in its result's Details fold", () => {
   const m = src("components/GradeEstimationModal.jsx");
-  assert.match(m, /\{result\.okCounts\.clampedLow \? ` \$\{tr\("\{n\} kriged grade\(s\) below their samples were set to the lowest\.", \{ n: result\.okCounts\.clampedLow\.toLocaleString\(\) \}\)\}` : "" \/\* #4110 \*\/\}/);
+  assert.match(m, /ok\.clampedLow \? tr\("\{n\} kriged grade\(s\) below their samples were set to the lowest\.", \{ n: ok\.clampedLow\.toLocaleString\(\) \}\) : "" \/\* #4110 \*\//);
   assert.ok(!/below zero were set to 0/.test(m) && !/clampedNegative/.test(m), "the zero floor's sentence is gone");
   const p = src("modules/viewer/panes/GradeShellPane.jsx");
   assert.match(p, /\{res\.okCounts && <MoreFold summary=\{tr\("Details"\)\} data-ok-counts=""[^>]*>\{tr\("\{kriged\} block\(s\) kriged\{v\}\{v2\}\{v3\}\."/);
