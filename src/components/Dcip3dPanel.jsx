@@ -15,14 +15,20 @@ import { lineElectrodes } from "../lib/dcip3dReach.js"; // TASKS.csv #5863
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
 import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
-import CardPane from "./CardPane.jsx"; // TASKS.csv #5779
+import CardPane, { Chip } from "./CardPane.jsx"; // TASKS.csv #5779
 import { PickBox, StepBox } from "./tileParts.jsx";
 import { minutes, text, said, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
-const REASONS = { "not placed": "not placed", "slope distances need stations or a terrain": "slope distances need stations or a terrain", "no ground elevation (stations, terrain or a flat ground)": "no ground elevation (stations, terrain or a flat ground)" };
+// TASKS.csv #5869 — why lineIn3d leaves a line out: [the word beside its name, what to do]; the sentence is both. The pane named no reason when fewer than two lines were ready
+const why = (reason) => ({
+  "not placed": [tr("Not placed"), tr("Give it a GPS / station file or two different points, under Place.")],
+  "slope distances need stations or a terrain": [tr("Slope distances"), tr("Add station elevations, or terrain under the whole line.")],
+  "no ground elevation (stations, terrain or a flat ground)": [tr("No ground elevation"), tr("Add terrain, station elevations or a flat ground.")],
+}[reason] || [reason]);
+const Names = ({ names }) => <span title={names.length > 6 ? names.join(", ") : undefined}><bdi>{names.slice(0, 6).join(", ")}</bdi>{names.length > 6 && ` ${tr("+ {n} more", { n: names.length - 6 })}`}</span>;
 
 export function addedText(made, cut, phase = false) { // phase: TASKS.csv #4059 — the IP model is of a frequency-domain phase
   return made.map(({ field, model }) => {
@@ -42,7 +48,7 @@ export default function Dcip3dPanel() {
   const placed = useMemo(() => dcipLines.map((e) => ({ e, l: lineIn3d(e, terrain) })), [dcipLines, terrain]);
   const usable = placed.filter((p) => p.l.ok);
   const unusable = Object.entries(placed.filter((p) => !p.l.ok).reduce((by, p) => ({ ...by, [p.l.reason]: [...(by[p.l.reason] || []), p.e.name] }), {})); // the lines not offered, by reason
-  const [off, setOff] = useState({}); // line id -> left out
+  const [off, setOff] = useState({}), [told, setTold] = useState(null); // line id -> left out; told: the reason whose sentence is open (#5869)
   const chosen = usable.filter((p) => !off[p.e.id]);
   const sug = suggest3d(chosen.map((p) => p.l)); // cheap: a few numbers per line
   // TASKS.csv #929 — an option the chosen lines share (their 2D settings), else nothing: the first line's value used to stand
@@ -68,7 +74,10 @@ export default function Dcip3dPanel() {
   const running = job?.status?.state === "running";
   const cell = plan?.suggested === sug.core ? plan.core : sug.core; // #5432: the default, or what the estimate fell back to
 
-  if (usable.length < 2) return <div className="tl-card cp-note">{tr("Needs two saved lines placed in the project (GPS / station file, or two points each).")}</div>;
+  if (usable.length < 2) return <div className="tl-card" data-not-ready=""> {/* #5869 */}
+    <div className="cp-note">{dcipLines.length < 2 ? tr("Needs two saved lines placed in the project (GPS / station file, or two points each).") : tr("{n} of {m} lines ready; two needed.", { n: usable.length, m: dcipLines.length })}</div>
+    {unusable.map(([reason, names]) => <div key={reason} className="cp-note" role="status"><b><Names names={names} /></b><br />{why(reason).join(". ")}</div>)}
+  </div>;
 
   const request = (core = val("core", cell)) => build3dRequest(chosen.map((p) => p.l), terrain, {
     core: num(core), depth: num(val("depth", sug.depth)), step: Number(o.step) || 1, maxIter: Number(o.maxIter) || 12,
@@ -141,7 +150,8 @@ export default function Dcip3dPanel() {
           <em>{tr("{n} readings", { n: n.toLocaleString() })}</em>
         </label>); })}
     </div>
-    {unusable.map(([reason, names]) => <div key={reason} className="cp-note">{`${names.join(", ")}: ${tr(REASONS[reason] || reason)}`}</div>)}
+    {unusable.map(([reason, names]) => { const words = why(reason), short = words[0], full = words.join(". "), open = told === reason; return (
+      <div key={reason} className="cp-note"><div className="cp-chips"><Chip warn title={full} open={open} onClick={() => setTold(open ? null : reason)}>{short}</Chip><Names names={names} /></div>{open && full}</div>); })}
     <div className="tl-two">
       <StepBox allowEmpty label={tr("Cell size (m)")} name={tr("3D cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
       <StepBox allowEmpty label={tr("Depth (m)")} name={tr("3D model depth (m)")} title={tr("How deep the fine cells reach under the lines.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
