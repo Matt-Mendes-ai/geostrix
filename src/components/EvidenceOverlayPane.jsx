@@ -82,6 +82,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   const [result, setResult] = useState(null);
   const [msg, setMsg] = useState(null);
   const [openEv, setOpenEv] = useState(undefined), [addOpen, setAddOpen] = useState(false), [shown, setShown] = useState("fuzzy"), [details, setDetails] = useState(false); // #5779 — openEv: the evidence whose row is open (null: none; undefined: the one that needs a look)
+  const selfOpen = useRef({ id: null, n: 0 }); // #5899 — the row that opened by itself, and how many there were
   const [cover, setCover] = useState(null); // #1563 — { rasters, models } over the score just sent to the map
   const cleanAssays = useMemo(() => excludeQAQC(assays), [assays]); // TASKS.csv #933: standards and blanks are not grades; #1673: nor pXRF
   // TASKS.csv #1723 (review #1645, Copley) — pXRF readings are screening numbers, not assays: two 0 m readings of 5,700 ppm Cu made two
@@ -636,7 +637,10 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     const model = l.kind === "voxel" ? voxelModels.find((x) => (x.id ?? x.name) === l.ref) : null, zr = model ? voxelZRange(model) : null, ground = groundCounted(model) /* #5863 */, noBand = l.kind === "voxel" && l.zMin == null && l.zMax == null, whole = noBand && !(level?.zMin != null || level?.zMax != null);
     return { cover, low, rd, cloud, custom, code, zr, ground, groundIn: model?.unmeasured === "colour", noBand, whole, warning: low || !!code || whole || model?.unmeasured === "colour" || (!!cloud && !levelSet(level)) || rd?.holes === 0 };
   };
-  const seen = new Map(layers.map((l) => [l.id, about(l)])), auto = layers.find((l) => evidenceNeedsLook(l, seen.get(l.id).warning))?.id ?? null, openId = openEv === undefined ? auto : openEv;
+  const seen = new Map(layers.map((l) => [l.id, about(l)])), auto = layers.find((l) => evidenceNeedsLook(l, seen.get(l.id).warning))?.id ?? null;
+  // TASKS.csv #5899 — the row that opened by itself stays open while it is filled in ('Elevation from' closed it before 'to'), until it is folded, removed, or an evidence added after it needs a look
+  const mine = selfOpen.current.id, stay = openEv === undefined && seen.has(mine) && !(auto != null && layers.length > selfOpen.current.n), openId = openEv !== undefined ? openEv : stay ? mine : auto;
+  selfOpen.current = { id: openEv === undefined ? openId : null, n: layers.length };
   const unitOf = (l) => (l.kind === "grade" || l.kind === "pxrf" ? gradeUnitLabel(l.ref, assayUnits[l.ref] || "ppm") : l.kind === "distance" || l.kind === "solid" || l.kind === "pick" || l.kind === "zone" || l.kind === "drilled" ? mapUnit() : "");
   const shortName = (l) => (l.kind === "grade" ? tr("{el} grade", { el: l.ref }) : l.kind === "pxrf" ? `${l.ref} pXRF` : l.kind === "pick" ? tr("Distance to {name}", { name: l.ref }) : l.kind === "distance" ? tr("Distance to {name}", { name: mapLayers.find((x) => String(x.id) === String(l.ref))?.name || l.ref }) : l.kind === "raster" ? rasters.find((x) => x.id === l.ref)?.name || l.label : l.label); // the whole name is the row's tooltip
   const setEnd = (l, k) => (v) => updateLayer(l.id, { [`${k}Text`]: v == null ? "" : String(v), [k]: v == null ? NaN : v, endsEdited: true /* #1565 */ });
