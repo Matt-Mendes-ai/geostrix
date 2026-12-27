@@ -18029,5 +18029,20 @@
   "Leave-one-out": "Validação deixando um de fora",
   "weak between the picks": "fraca entre os pontos",
   "typical miss": "erro típico",
-  "Each input predicted from the others": "Cada dado previsto a partir dos demais"
+  "Each input predicted from the others": "Cada dado previsto a partir dos demais",
+  "youngest at the top": "a mais jovem no topo",
+  "By map ages": "Pelas idades do mapa",
+  "By map ages ({n} of {m})": "Pelas idades do mapa ({n} de {m})",
+  "By bedding": "Pelo acamamento",
+  "Use bedding": "Usar acamamento",
+  "Use map ages": "Usar idades do mapa",
+  "Why?": "Por quê?",
+  "Dips from": "Mergulhos de",
+  "Match to the map": "Correspondência com o mapa",
+  "Mapped ground": "Terreno mapeado",
+  "elsewhere mostly {unit}": "no resto, principalmente {unit}",
+  "Show where it differs": "Mostrar onde difere",
+  "Unconformity below this unit": "Discordância abaixo desta unidade",
+  "contacts, detail, intrusions": "contatos, detalhe, intrusões",
+  "Full detail": "Detalhe completo"
 }

@@ -18029,5 +18029,20 @@
   "Leave-one-out": "التحقق باستبعاد نقطة",
   "weak between the picks": "ضعيف بين النقاط",
   "typical miss": "الخطأ المعتاد",
-  "Each input predicted from the others": "كل مدخل يُتنبأ به من البقية"
+  "Each input predicted from the others": "كل مدخل يُتنبأ به من البقية",
+  "youngest at the top": "الأحدث في الأعلى",
+  "By map ages": "حسب أعمار الخريطة",
+  "By map ages ({n} of {m})": "حسب أعمار الخريطة ({n} من {m})",
+  "By bedding": "حسب التطبق",
+  "Use bedding": "استخدام التطبق",
+  "Use map ages": "استخدام أعمار الخريطة",
+  "Why?": "لماذا؟",
+  "Dips from": "الميول من",
+  "Match to the map": "التطابق مع الخريطة",
+  "Mapped ground": "الأرض المرسومة",
+  "elsewhere mostly {unit}": "في الباقي غالبًا {unit}",
+  "Show where it differs": "إظهار مواضع الاختلاف",
+  "Unconformity below this unit": "عدم توافق أسفل هذه الوحدة",
+  "contacts, detail, intrusions": "التماسات، التفصيل، الاندساسات",
+  "Full detail": "تفصيل كامل"
 }

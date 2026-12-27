@@ -44,15 +44,15 @@ test("geoML models: 1 Model (rock unit / grade, quality), 2 What, 3 Shape -> Mod
     "<GeomlRunAdvice", "<GeomlMissedIntercepts", 'tr("Not a resource estimate.")']), []);
 });
 
-test("Model from map: 1 Map, 2 Order, 3 Data -> Build (still data-mcp=map-run for the AI app), 4 Result (the fit card)", () => {
+test("Model from map in one column (#5779): map, order, data -> Build (still data-mcp=map-run for the AI app), then the fit card", () => {
   const s = read("components/MapModelPanel.jsx");
-  assert.match(s, /<StepPane id="mapmodel" label=\{tr\("Model from map"\)\}/);
+  assert.match(s, /<StepPane id="mapmodel" label=\{tr\("Model from map"\)\} column fold=/);
   for (const k of ['key: "map"', 'key: "order"', 'key: "data"']) assert.ok(s.includes(k), k);
   assert.match(s, /attrs: \{ "data-mcp": "map-run" \}/);
-  assert.match(s, /result=\{\{ key: fit && !busy \? fit : null, body: fit && !busy \? <MapFitCard/);
-  assert.match(s, /<div ref=\{roleListRef\} \/>/, "the cut offer's 'change the roles' still scrolls to the order");
+  assert.match(s, /result=\{\{ key: fit && !busy \? fit : null, title: tr\("Match to the map"\), body: fit && !busy \? <MapFitCard/);
+  assert.match(s, /<div ref=\{roleListRef\} /, "the cut offer's 'change the roles' still scrolls to the order");
   assert.deepEqual(missing(s, ["setLayerId(", "setField(", "setDescField(", "setClasses(", "setFaultLayerId(", "setFault(f.i, { on:", "setFault(f.i, { dip:", "setFault(f.i, { dipDir:", "<FaultPickOffer",
-    "undoFaults", "<CutOffer", "setCut(null)", "setOrderFrom(", "move(i, -1)", "move(i, 1)", "setRole(u,", "setBreaks(", "setShowWhy(", "setRelation(", "setUseHoles(", "setCodeEdit(", "setFullDetail(",
+    "undoFaults", "<CutOffer", "setCut(null)", "setOrderFrom(", "move(i, d)", "step(-1, first", "step(1, last", "setRole(u,", "setBreaks(", "setShowWhy(", "setRelation(", "setUseHoles(", "setCodeEdit(", "onChange={setFullDetail}",
     "setBodyOff(", "setBodyDepth(", "setBodyShape(", "setSheetDip(", "setSheetDipDir(", "fitToLogs", "setBodyDip(", "setBodyFlare(", "onBuildBodies?.("]), []);
 });
 
