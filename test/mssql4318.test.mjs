@@ -286,7 +286,7 @@ test("#4318 the Data step shows why a query failed and keeps Run query on", asyn
   const s = readFileSync(new URL("../src/components/DatabaseConnectModal.jsx", import.meta.url), "utf8");
   assert.match(s, /else setQueryError\(res\.error\)/);
   assert.doesNotMatch(s, /setStatus\(\{ ok: false, error: res\.error \}\)/);
-  assert.match(s, /disabled=\{running \|\| !\(status\?\.ok \|\| liveEntry\)\}/);
+  assert.match(s, /onClick=\{run\} disabled=\{running\}/); // #5779: the query is only on screen once connected
   assert.match(s, /\{queryError && <div role="alert"/);
 });
 

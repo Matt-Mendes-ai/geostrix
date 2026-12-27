@@ -13,6 +13,24 @@ test("#5779 SQL workspace: Run query is the gold button right under the box; the
   assert.ok(read("StepDialog").includes("{step.primary !== null && <button {...p.attrs}"), "the shared window draws no gold button then");
 });
 
+test("#5779 Connect to database: one gold button connects and opens the tables; a database already open is shown at once; its own name and user are on the line", () => {
+  const s = read("DatabaseConnectModal");
+  assert.match(s, /Object\.entries\(liveDbConnections\)\.sort\(\(a, b\) => b\[1\]\.connectedAt - a\[1\]\.connectedAt\)\[0\]/, "the one opened last");
+  assert.ok(s.includes("const [login, setLogin] = useState(!conn);") && s.includes("useEffect(() => { if (conn) listTables(conn.id); }, []);"));
+  assert.match(s, /if \(!res\.ok\) setError\(res\.error\);\n    else \{/);
+  assert.ok(s.includes("setTablesError(t.ok ? null : t.error)"), "a list that cannot be read says why");
+  assert.match(s, /if \(res\.id !== conn\?\.id\) \{ setTables\(null\); setTablesError\(null\); setResult\(null\);/, "nothing of the last database stays");
+  assert.ok(s.includes('stat(tr("Database"), conn.info?.db || config.database)') && s.includes("conn.reused ?"), "what the server says, not what is typed");
+  assert.match(s, /primary: result \? \{ label: tr\("Import these \{v\} rows…"/);
+});
+
+test("#5779 Connect to database: the password goes nowhere new: it is typed in one password box and never kept with the profile", () => {
+  const s = read("DatabaseConnectModal");
+  assert.equal(s.split('type="password"').length - 1, 1);
+  assert.ok(s.includes("const { password, ...safe } = config;") && s.includes('...liveDbConnections[conn.name].config, name: conn.name })), password: "" }'), "a window opened on a live connection starts with none");
+  assert.doesNotMatch(s, /console\.|stat\([^)]*password/i);
+});
+
 test("#5779 SQL workspace: what limits the answer stays in view: the first 500 rows, the oxide columns left out, the snapshot", () => {
   const s = read("SQLWorkspaceModal"), body = s.slice(s.indexOf("const render = "));
   for (const k of ["Showing the first 500 of {rows} rows — export to CSV for the full result.", "{list} are computed oxide columns, left out of SELECT *: name them to include them.", "The data as it was when this window opened."]) assert.ok(body.includes(k), k);
