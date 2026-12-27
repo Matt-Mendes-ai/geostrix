@@ -121,5 +121,5 @@ test("#4287 (7) (8) (11) a Max at or above the model's highest block does not na
   assert.match(v, /const hiBinds = Number\.isFinite\(hi\) && !\(Number\.isFinite\(model\.max\) && hi >= model\.max\);/);
   assert.match(v, /const rangeText = Number\.isFinite\(lo\) && hiBinds \?/);
   assert.match(read("src/components/UndrilledZonesPane.jsx"), /An open mesh has no inside to search\. Make a closed shell in Voxel ranges \(All tools\)\./);
-  assert.match(read("src/components/EvidenceOverlayPane.jsx"), /assays \(length-weighted, QC left out\) and the 90th of the \{m\} values this card maps/);
+  assert.match(read("src/components/EvidenceOverlayPane.jsx"), /assays, length-weighted, no QC; 90th of the \{m\} mapped values/);
 });

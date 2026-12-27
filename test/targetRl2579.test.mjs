@@ -24,5 +24,5 @@ test("no point under the cell: the inverse-distance-squared mean RL of the point
   assert.ok(Math.abs(t.z - z) < 1e-9, String(t.z));
   const p = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
   assert.match(p, /return \{ pts: holeGradePoints\(gradeAssaysOf\(l\.kind === "pxrf" \? pxrfAssays : cleanAssays, l\), l\.ref,/); // the card's own holes
-  assert.match(p, /z\?\.from === "mean" \? \(levelSet\(level\) \? tr\("Opens Planned holes at this easting and northing, RL \{z\} m: with no grade \/ numeric card point/); // #3422 — 'and the Level' only when a Level is set
+  assert.match(p, /z\?\.from === "mean" \? \(levelSet\(level\) \? tr\("RL \{z\} m: no grade \/ numeric point under this cell/); // #3422 — 'and the Level' only when a Level is set
 });

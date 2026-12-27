@@ -18,5 +18,5 @@ test("on a 77 m x 200 m grid the spacing is 77 m and the cover 40 m; the pane st
   assert.equal(medianSiteSpacing(collars), 77);
   const s = readFileSync(new URL("../src/components/UndrilledZonesPane.jsx", import.meta.url), "utf8");
   assert.match(s, /useState\(\(\) => was\?\.coverM \?\? defaultCoverM\(spacing\)\)/ /* #1732: a restored result\'s own cover first */);
-  assert.match(s, /Drill sites are typically \{s\} m apart/);
+  assert.match(s, /Sites are \{s\} m apart\./);
 });

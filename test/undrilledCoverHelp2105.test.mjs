@@ -8,5 +8,5 @@ test("the help and the pane agree: half the typical drill-site spacing, said und
   assert.ok(!h.includes("The starting value is a placeholder, not a rule."));
   assert.ok(h.includes("It starts at half the typical spacing of the drill sites"));
   const p = fs.readFileSync("src/components/UndrilledZonesPane.jsx", "utf8");
-  assert.ok(p.includes("Drill sites are typically {s} m apart; covered within starts at half that."));
+  assert.ok(p.includes("Starts at half the typical site spacing"));
 });

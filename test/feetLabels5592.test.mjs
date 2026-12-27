@@ -102,10 +102,10 @@ test("Layout and the evidence overlay: every map distance goes through the proje
   assert.ok(/<NumBox unit=\{mapUnit\(\)\} min=\{1\} aria-label=\{tr\("Spacing"\)\} value=\{gridMeters\}/.test(layout), "the unit beside the grid box");
   const overlay = read("components/EvidenceOverlayPane.jsx");
   for (const s of ["Grid: {nx} × {ny} cells of {dx} × {dy} m{src}.", "The {c} m cell exceeds the grid's cell limit here: coarsened to {d} m. A smaller area keeps it.",
-    "Starts at twice the smaller typical spacing: {s} m between the drill sites, {h} m between the holes where they are (the nearest other hole, in 3D).",
-    "The score exists only within {reach} m of the holes the cards read: it ranks drilled ground, not untested targets. Add a surface evidence to score beyond them.",
+    "Starts at twice the smaller typical spacing: sites {s} m, holes {h} m (nearest other hole, in 3D)",
+    "Only within {m} m of the holes: it ranks drilled ground.",
     "Highest posterior (at least {d} m apart):", "Highest fuzzy scores (at least {d} m apart):"])
     assert.ok(overlay.includes(`acrossFilled(tr("${s}")`), s);
-  assert.ok(overlay.includes('acrossFilled(tr("Each 25 m bin maps its lowest value'), "the 25 bin is in map units");
+  assert.ok(overlay.includes('acrossFilled(tr("{a}th / {b}th percentile of {n} {sym} assays, length-weighted, no QC. Each 25 m bin keeps its lowest value."'), "the 25 bin is in map units");
   assert.ok(overlay.includes("${across(Math.round(grid.dx))}"), "the score map's name");
 });

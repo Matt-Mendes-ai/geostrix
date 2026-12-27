@@ -29,6 +29,6 @@ test("the pane filters a grade card's assays by its holes and shows the line", (
   const p = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
   assert.equal(p.includes("\u0000"), false, "no NUL byte in the source");
   assert.match(p, /holeGradePoints\(gradeAssaysOf\(cleanAssays, opts\), src\.ref,/);
-  assert.match(p, /tr\("Reads \{n\} hole\(s\), samples from \{a\} to \{b\} m down hole/);
+  assert.match(p, /tr\("\{n\} hole\(s\), \{a\} to \{b\} m down hole/);
   assert.match(p, /aria-label=\{tr\("Holes this card reads"\)\}/);
 });
