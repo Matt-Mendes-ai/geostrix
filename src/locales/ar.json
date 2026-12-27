@@ -18066,5 +18066,6 @@
   "Coarse: {c} contacts need {n} points; the add-on keeps {cap}.": "خشن: يتطلب {c} تماسًا {n} نقطة؛ وتحتفظ الإضافة بـ {cap}.",
   "body level, blocks, folds, checks": "مستوى الجسم، الكتل، الطيات، الفحوص",
   "range, holes": "النطاق، الثقوب",
-  "Hidden holes": "الثقوب المخفية"
+  "Hidden holes": "الثقوب المخفية",
+  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": لا يوجد ثقب آخر داخل نطاق البحث، لذا يبقى ضمن {r} م من مركباته عند حد القطع (الطول المعتاد على امتداد الثقب: {t} م)."
 }

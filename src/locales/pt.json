@@ -18066,5 +18066,6 @@
   "Coarse: {c} contacts need {n} points; the add-on keeps {cap}.": "Grosseiro: {c} contatos exigem {n} pontos; o complemento mantém {cap}.",
   "body level, blocks, folds, checks": "nível do corpo, blocos, dobras, testes",
   "range, holes": "faixa, furos",
-  "Hidden holes": "Furos ocultos"
+  "Hidden holes": "Furos ocultos",
+  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": não há outro furo dentro da busca, por isso fica a no máximo {r} m dos seus compostos no teor de corte (trecho habitual ao longo do furo: {t} m)."
 }

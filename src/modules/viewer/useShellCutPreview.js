@@ -62,7 +62,7 @@ export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays
       const rows = includeQAQC ? assays : excludeQAQC(assays); // QC inserts left out, as the run does (#266); its unsampled-metre fill is not applied
       const intervals = useComposites ? await compositeDownholeSliced(rows, symbol, unit, elementUnits, { length: compositeLength, minCoverage, capValue: cap }, { signal, rowsPerSlice: PREVIEW_SLICE })
         : rawSampleIntervals(rows, symbol, unit, elementUnits, { capValue: cap }).intervals;
-      pts = (await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod, { signal, rowsPerSlice: PREVIEW_SLICE })).points.map((p) => ({ x: p.x, y: p.y, z: p.z, value: p.value, length: p.length, hole_id: p.hole_id }));
+      pts = (await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod, { signal, rowsPerSlice: PREVIEW_SLICE })).points.map((p) => ({ x: p.x, y: p.y, z: p.z, value: p.value, length: p.length, hole_id: p.hole_id, from: p.from, to: p.to })); // from, to: the runs at the cut-off (#5852)
       placed.current = { key: a.pointsKey, points: pts };
     }
     if (!pts.length) return null;

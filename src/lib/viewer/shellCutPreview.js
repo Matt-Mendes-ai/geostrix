@@ -1,12 +1,12 @@
 // TASKS.csv #5290 — the Grade shell pane's cut-off preview: a plain IDW field of the composites, computed once per element and search on a coarse
 // lattice (at most PREVIEW_FIELD_NODES nodes), then cut at each cut-off typed (one marching-cubes pass, about 20 ms on the WA lode gold sample).
 // Approximate by design: the run's grade boxes, envelope choice and ground cut are left out. TASKS.csv #5852 — its limits are the run's: the reach
-// round the composites at the cut-off (one hole spacing, or along their plane), one-hole bodies kept close, bodies with none removed, the Min holes
+// round the composites at the cut-off (one hole spacing, their usual run with no other hole near, or along their plane), one-hole bodies kept close, bodies with none removed, the Min holes
 // and the default cell; it used to run on to the search radius. Pure (the worker, shellCut.worker.js, runs it).
 import { marchingCubes } from "../marchingCubes.js";
 import { reachCutField, shellPlaneSearch } from "./shellPlane.js";
 import { trimOneHoleBodies, dropEmptyBodies } from "./shellBodies.js";
-import { defaultCellFor, shellReachM, sphereReach } from "./shellReach.js";
+import { defaultCellFor, reachMeasure, shellReachM, sphereReach } from "./shellReach.js";
 import { drilledBoxes } from "./shellBoxes.js";
 import { NUMERIC_CELL_DEFAULT } from "../estimationConsts.js";
 
@@ -37,7 +37,7 @@ export function limitField(field, iso, points, { spacingM = 0, searchM = 0, padM
   const at = points.filter((p) => p.value >= iso), cell = field.cellSize.dx;
   if (!at.length) return field.values;
   const inf = { xmin: -Infinity, xmax: Infinity, ymin: -Infinity, ymax: Infinity, zmin: -Infinity, zmax: Infinity };
-  const lim = shellReachM(spacingM, cell), round = [], cuts = [];
+  const by = reachMeasure(points, iso, { spacingM, searchM }), lim = shellReachM(by.spacingM || by.runM, cell), round = [], cuts = [];
   for (const a of plane && searchM > 0 ? drilledBoxes(points, { bounds: inf, padM, linkM: 2 * Math.max(searchM, padM), maxShare: Infinity }) : [{ idx: null }]) {
     const all = a.idx ? a.idx.map((k) => points[k]) : points, own = a.idx ? all.filter((p) => p.value >= iso) : at;
     const pl = a.idx ? shellPlaneSearch(own, searchM, { allPts: all }) : null;

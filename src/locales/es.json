@@ -18066,5 +18066,6 @@
   "Coarse: {c} contacts need {n} points; the add-on keeps {cap}.": "Grueso: {c} contactos requieren {n} puntos; el complemento conserva {cap}.",
   "body level, blocks, folds, checks": "nivel del cuerpo, bloques, pliegues, pruebas",
   "range, holes": "rango, sondajes",
-  "Hidden holes": "Sondajes ocultos"
+  "Hidden holes": "Sondajes ocultos",
+  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\": no hay otro sondaje dentro de la búsqueda, así que se mantiene a menos de {r} m de sus compuestos en la ley de corte (tramo habitual a lo largo del sondaje: {t} m)."
 }

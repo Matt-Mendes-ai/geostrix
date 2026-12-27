@@ -18066,5 +18066,6 @@
   "Coarse: {c} contacts need {n} points; the add-on keeps {cap}.": "Grossier : {c} contacts demandent {n} points ; le module en garde {cap}.",
   "body level, blocks, folds, checks": "niveau du corps, blocs, plis, contrôles",
   "range, holes": "plage, sondages",
-  "Hidden holes": "Sondages masqués"
+  "Hidden holes": "Sondages masqués",
+  "\"{label}\": no other hole inside the search, so it is kept within {r} m of its composites at the cut-off (usual run down the hole: {t} m).": "\"{label}\" : aucun autre sondage dans le rayon de recherche ; il reste donc à moins de {r} m de ses composites à la teneur de coupure (passe habituelle le long du sondage : {t} m)."
 }

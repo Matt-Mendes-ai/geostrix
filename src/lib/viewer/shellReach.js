@@ -5,7 +5,11 @@
 //  - a body with no such composite in it is removed (shellBodies.js dropEmptyBodies);
 //  - the default cell is no coarser than the hole spacing;
 //  - the live preview follows the same rules (shellCutPreview.js).
+// Matt's yes to a fifth, the same day: with no other hole inside the search (one hole, or holes farther apart) no spacing says how far the grade
+// goes, and the shell ran on to the search radius (13 Mm³ round one 25 m intercept). It stays within the holes' usual run at the cut-off instead.
 // Pure; no three.js.
+import { sampleSpacing } from "../sampleSpacing.js";
+import { holeRuns, medianOf } from "./shellBodies.js";
 export const REACH_MIN_CELLS = 1.5; // a composite's own node and its neighbours stay
 const EAST_NORTH_UP = { major: { x: 0, y: 1, z: 0 }, semiMajor: { x: 1, y: 0, z: 0 }, minor: { x: 0, y: 0, z: 1 } };
 
@@ -15,8 +19,17 @@ export const cellStep = (v) => (v >= 20 ? Math.floor(v / 5) * 5 : v >= 5 ? Math.
 // the untouched default cell against the hole spacing (m; none known: the default)
 export const defaultCellFor = (cellM, spacingM) => (spacingM > 0 && spacingM < cellM ? cellStep(spacingM) : cellM);
 
-// the limit in metres (0: no spacing known, no limit); cellM: the longest side of a real cell
-export const shellReachM = (spacingM, cellM) => (spacingM > 0 ? Math.max(spacingM, REACH_MIN_CELLS * cellM) : 0);
+// what the limit is measured by: the hole spacing, or the median run of composites at the cut-off down a hole when no other hole is inside the search
+// (searchM; 0: no search limit). points: the placed composites, real metres, with hole_id, from, to; spacingM: sampleSpacing's median (none: 0)
+// -> { spacingM } | { runM }
+export function reachMeasure(points, cutoff, { spacingM = 0, searchM = 0 } = {}) {
+  if (spacingM > 0 && (!(searchM > 0) || spacingM <= searchM || sampleSpacing(points, { maxM: searchM }))) return { spacingM };
+  return { runM: medianOf([holeRuns(points, NO_GRID, null, 0, cutoff).atRuns]) || 0 };
+}
+const NO_GRID = { origin: { x: 0, y: 0, z: 0 }, cellSize: { dx: 1, dy: 1, dz: 1 }, nx: 0, ny: 0, nz: 0 }; // the runs at the cut-off need no field
+
+// the limit in metres (0: no length known, no limit); cellM: the longest side of a real cell
+export const shellReachM = (lengthM, cellM) => (lengthM > 0 ? Math.max(lengthM, REACH_MIN_CELLS * cellM) : 0);
 
 // what reachCutField (shellPlane.js) takes for that limit round `points` (the grid's frame). warp: { basis, scales } of a structural trend's grid,
 // so the limit is the same number of real metres in every direction there too. -> { points, basis, scales, limM } | null
