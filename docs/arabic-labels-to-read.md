@@ -17,4 +17,7 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `Choices changed. Run again.` | تغيّرت الاختيارات. أعد التشغيل. | Anomaly score and Domains, over an out-of-date result |
 | `Enriched` | مُثرى | Geochemical domains, a table column |
 | `Map at least one code.` | اربط رمزًا واحدًا على الأقل. | AI / CCPI, why Classify waits |
+| ` {n} sample(s) miss one of {list}.` | {n} عينة ينقصها أحد العناصر {list}. | Geochem, why nothing was classified |
+| `Nothing was classified: the {v} layer is kept.{detail}` | لم يُصنَّف شيء: أُبقيت طبقة {v}.{detail} | Geochem, a classifier that classified nothing |
+| `Nothing was classified.{detail}` | لم يُصنَّف شيء.{detail} | Geochem, a classifier that classified nothing |
 | `Tick at least one code.` | حدّد رمزًا واحدًا على الأقل. | AI / CCPI, why Classify waits |

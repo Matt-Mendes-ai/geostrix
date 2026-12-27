@@ -7,5 +7,5 @@ test("#5779 the Arabic labels no reader has seen are listed, and are the ones in
   const ar = JSON.parse(fs.readFileSync(new URL("../src/locales/ar.json", import.meta.url), "utf8"));
   const rows = [...fs.readFileSync(new URL("../docs/arabic-labels-to-read.md", import.meta.url), "utf8").matchAll(/^\| `([^`]+)` \| ([^|]+) \|/gm)];
   assert.ok(rows.length, "take this test out with the last row");
-  for (const [, en, text] of rows) assert.equal(ar[en], text.trim(), en);
+  for (const [, en, text] of rows) assert.equal(ar[en]?.trim(), text.trim(), en);
 });

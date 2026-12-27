@@ -7,9 +7,9 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\
 const g = read("../src/modules/GeochemModule.jsx");
 
 test("1: no lone '.' when nothing was counted; no 'see it' for an empty layer", () => {
-  assert.match(g, /tr\(countList \? " \{v\}\.\{v2\}\{v3\} Screening level: protolith assumed\." : "\{v2\}\{v3\} Screening level: protolith assumed\."/);
+  assert.match(g, /if \(!runs\.length\) \{[\s\S]*?return;\n    \}\n    replaceLayer\(targetKey, runs\);/); // nothing counted: a notice of its own, without the list (#5873)
   // #1800 — the 'see it' wording only when there are collars to draw on
-  assert.match(g, /notice\(runs\.length \? \(collars\.length \? "Generated \{rows\} intervals[^"]*Switch to StrixViewer to see it\." : "Generated \{rows\} intervals[^"]*No collars are loaded[^"]*"\) \/\* #1800 \*\/ : "No interval was generated from \{n\} samples, so the \{v\} layer is empty\.\{detail\}"/);
+  assert.match(g, /notice\(collars\.length \? "Generated \{rows\} intervals[^"]*Switch to StrixViewer to see it\." : "Generated \{rows\} intervals[^"]*No collars are loaded[^"]*" \/\* #1800 \*\/, \{/); // nothing classified: no layer, a notice of its own (#5873)
 });
 
 test("2: Including rounds like the grade column; the count column says what it counts", () => {
