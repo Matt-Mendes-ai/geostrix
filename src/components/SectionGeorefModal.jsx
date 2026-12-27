@@ -318,7 +318,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
     </div>
   </>) }];
   const wide = !moveImage && steps[0].key === "place";
-  return <StepDialog title={title} onClose={leave} steps={steps} at={0} onAt={() => {}} inlineHint={!moveImage} help={helpBody} error={error} {...(moveImage ? {} : { width: wide ? "min(1180px, 95vw)" : "min(760px, 95vw)", panelStyle: { height: wide ? "min(620px, 90vh)" : "min(480px, 90vh)" } })} />;
+  return <StepDialog title={title} onClose={leave} key={steps[0].key /* the keyboard starts at the top of each */} steps={steps} at={0} onAt={() => {}} inlineHint={!moveImage} help={helpBody} error={error} {...(moveImage ? {} : { width: wide ? "min(1180px, 95vw)" : "min(760px, 95vw)", panelStyle: { height: wide ? "min(620px, 90vh)" : "min(480px, 90vh)" } })} />;
 }
 
 const { label, note, warn: warnBox, error: errBox, input } = stepDialogStyles;
