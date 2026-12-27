@@ -153,10 +153,10 @@ export default function Dcip3dPanel() {
     {unusable.map(([reason, names]) => { const words = why(reason), short = words[0], full = words.join(". "), open = told === reason; return (
       <div key={reason} className="cp-note"><div className="cp-chips"><Chip warn title={full} open={open} onClick={() => setTold(open ? null : reason)}>{short}</Chip><Names names={names} /></div>{open && full}</div>); })}
     <div className="tl-two">
-      <StepBox allowEmpty label={tr("Cell size (m)")} name={tr("3D cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
-      <StepBox allowEmpty label={tr("Depth (m)")} name={tr("3D model depth (m)")} title={tr("How deep the fine cells reach under the lines.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
+      <StepBox allowEmpty label={tr("Cell size (m)")} name={tr("3D cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall); smaller costs much more.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
+      <StepBox allowEmpty label={tr("Depth (m)")} name={tr("3D model depth (m)")} title={tr("Depth of the fine cells under the lines.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
     </div>
-    <PickBox label={tr("Current positions")} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")} value={String(o.step)} onChange={(v) => set("step", Number(v))} options={[["1", tr("All")], ["2", tr("Every 2nd (faster)")]]} />
+    <PickBox label={tr("Current positions")} title={tr("Every 2nd: half the readings, about half the time, coarser model.")} value={String(o.step)} onChange={(v) => set("step", Number(v))} options={[["1", tr("All")], ["2", tr("Every 2nd (faster)")]]} />
     {askErr && <>{errors}{ipErrors}</>}
     {mixedIp && <div className="cp-warn">{tr("IP left out: the lines mix phase (mrad) and chargeability (mV/V).")}</div>}{/* #4059 */}
     {ipLeftOut && <div className="cp-warn">{tr("Chargeability is left out: {names} lack it for some readings. Leave them out to invert IP in 3D.", { names: noIp.join(", ") })}</div>}

@@ -235,7 +235,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
           {!times && <div className="cp-warn">{tr("{have} of {m} gate times: the decay constant needs one per gate.", { have: numbersIn(st.timesText).length, m: group.cols.length })}</div>}
         </>}
         {/* TASKS.csv #3441 — readings in the noise left out of the decay-constant fit */}
-        <UnitBox label={tr("Noise floor")} aria-label={tr("Readings under this size are left out of the decay fit (the data's units)")} title={tr("Readings under this size are left out of the decay fit (the data's units)")} min={0} value={st.floor ?? ""} placeholder={tr("none")} onChange={(v) => save({ ...st, floor: (v == null ? "" : String(v)) })} />
+        <UnitBox label={tr("Noise floor")} aria-label={tr("Smaller readings are left out of the decay fit (data units)")} title={tr("Smaller readings are left out of the decay fit (data units)")} min={0} value={st.floor ?? ""} placeholder={tr("none")} onChange={(v) => save({ ...st, floor: (v == null ? "" : String(v)) })} />
         {noiseMat && (<>
           <label className="cp-tick"><input type="checkbox" checked={!!st.useStd} onChange={(e) => save({ ...st, useStd: e.target.checked })} /><span>{tr("Leave out readings with an uncertainty over")}</span></label>
           <div className="tl-two" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2.2fr)" }}>

@@ -165,10 +165,10 @@ export default function Dcip3dArrayPanel() {
   </>);
   const cellsCard = parsed && (<>
     <div className="tl-two">
-      <StepBox allowEmpty label={tr("Cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
-      <StepBox allowEmpty label={tr("Depth (m)")} title={tr("How deep the fine cells reach under the electrodes.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
+      <StepBox allowEmpty label={tr("Cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall); smaller costs much more.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
+      <StepBox allowEmpty label={tr("Depth (m)")} title={tr("Depth of the fine cells under the electrodes.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
     </div>
-    <PickBox label={tr("Current positions")} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")} value={String(o.step)} onChange={(v) => set("step", Number(v))}
+    <PickBox label={tr("Current positions")} title={tr("Every 2nd: half the readings, about half the time, coarser model.")} value={String(o.step)} onChange={(v) => set("step", Number(v))}
       options={[["1", tr("All ({n})", { n: sel.currentPairs })], ["2", tr("Every 2nd (faster)")], ["3", tr("Every 3rd")], ["4", tr("Every 4th (quick look)")]]} />
     {hasIp && <label className="cp-tick"><input type="checkbox" checked={o.useIp} onChange={(e) => set("useIp", e.target.checked)} /><span>{tr("Invert the chargeability too")}</span></label>}
     <Trust name={tr("Resistivity ±")} unit="ohm·m" pct={[o.pct, tr("Resistivity uncertainty (%)")]} floor={[o.floor, tr("Resistivity uncertainty floor (ohm·m)")]} onPct={(v) => set("pct", v)} onFloor={(v) => set("floor", v)} />
@@ -205,7 +205,7 @@ export default function Dcip3dArrayPanel() {
       <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", o.fileErr, true], ["Chargeability units", o.ipUnits, "ms"], ["Support cut-off", Number(o.cutoff), SEEN]])} note={hasIp && o.useIp ? tr("units, support") : tr("Support cut-off")}>
         {parsed.rhoErr && <label className="cp-tick"><input type="checkbox" checked={o.fileErr} onChange={(e) => set("fileErr", e.target.checked)} /><span>{tr("Each reading's uncertainty is at least its own error from the file (median {p} % of the value)", { p: relErr != null ? relErr.toFixed(1) : "?" })}</span></label>}
         {hasIp && o.useIp && (<>
-          <label className="tl-field" title={tr("ms keeps Mx as the file gives it, to compare with a contractor model made from the same Mx; mV/V divides by the window length.")}><span>{tr("Chargeability in")}</span>
+          <label className="tl-field" title={tr("ms: Mx as in the file, to compare with a contractor model made from it; mV/V: divided by the window length.")}><span>{tr("Chargeability in")}</span>
             <select value={o.ipUnits} onChange={(e) => set("ipUnits", e.target.value)} style={{ width: "100%", minWidth: 0 }} aria-label={tr("Chargeability units")}>
               <option value="ms">{tr("ms, as the file (comparable with the contractor's model)")}</option>
               <option value="mVV" disabled={!parsed.mxWindowMs}>{parsed.mxWindowMs ? tr("mV/V (Mx × 1000 / {w} ms)", { w: parsed.mxWindowMs[1] - parsed.mxWindowMs[0] }) : tr("mV/V (needs the window in the file)")}</option>

@@ -157,7 +157,7 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
       {out && (
         <div style={{ marginTop: 8 }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-xs)" }} aria-label={tr("Which contacts the survey can see")}>
-            <thead><tr style={{ textAlign: "left", color: "var(--color-text-muted)" }}><th>{tr("Point")}</th><th title={tr("How much the readings change per metre the contact moves, in the survey's uncertainty (RMS over the stations)")}>{tr("σ per m")}</th><th title={tr("The shift that moves the readings by one uncertainty")}>{tr("m for 1 σ")}</th><th>{tr("Verdict")}</th></tr></thead>
+            <thead><tr style={{ textAlign: "left", color: "var(--color-text-muted)" }}><th>{tr("Point")}</th><th title={tr("Change per metre the contact moves, in uncertainties (RMS over the stations)")}>{tr("σ per m")}</th><th title={tr("The shift that moves the readings by one uncertainty")}>{tr("m for 1 σ")}</th><th>{tr("Verdict")}</th></tr></thead>
             <tbody>{out.rows.map((r) => (
               <tr key={`${r.surface}:${r.index}`} title={`${r.surface}: ${Math.round(r.x)}, ${Math.round(r.y)}, ${Math.round(r.z)}`}>
                 <td>{r.surface} #{r.index + 1}</td><td>{fmt(r.rmsPerM)}</td><td>{r.shiftForOneSigma == null ? "–" : fmt(r.shiftForOneSigma)}</td>

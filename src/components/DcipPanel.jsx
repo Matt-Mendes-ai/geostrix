@@ -539,17 +539,17 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const phase = parsed?.ipKind === "phase", ready = parsed?.readings.length > 0;
   const placedText = geom ? tr("Line placed: azimuth {azimuth}° (grid){v}.{v2}", { azimuth: geom.azimuth.toFixed(1), v: span ? tr("; electrodes {v}–{v2} m run from {v3} to {v4}", { v: span[0], v2: span[1], v3: geom.at(span[0]).map((v) => v.toFixed(0)).join(", "), v4: geom.at(span[1]).map((v) => v.toFixed(0)).join(", ") }) : "", v2: line.stations ? "" : tr(" Check these against your GPS file or map.") }) : "";
   const importForm = (<>
-      <button className="gs-btn gs-btn--block" onClick={() => fileRef.current?.click()} title={tr("A CSV, or a contractor TDIP line file (.dat / .ipg: T1X T2X R1X R2X ... RHO ... MX, '*' = electrode at infinity)")}><Upload size={14} />{" "}{tr("Import line (CSV / .dat)…")}</button>
+      <button className="gs-btn gs-btn--block" onClick={() => fileRef.current?.click()} title={tr("CSV, or contractor TDIP line file (.dat / .ipg: T1X T2X R1X R2X ... RHO ... MX, '*' = electrode at infinity)")}><Upload size={14} />{" "}{tr("Import line (CSV / .dat)…")}</button>
       <input ref={fileRef} type="file" multiple accept=".csv,.txt,.dat,.ipg,.arw,.gpx,.wpt,.xyz,.dc,.ip,.ipd,.gdd,.avg,.stn" style={{ display: "none" }} onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
       {/* TASKS.csv #1348 — a contractor's UBC-GIF DCIP2D inversion (dcinv2d.msh + dcinv2d.con / ipinv2d.chg), placed along its line */}
-      <button className="gs-btn gs-btn--block" onClick={() => ubcRef.current?.click()} title={tr("The mesh (dcinv2d.msh) with its .con and / or .chg model, the topography file and the line's station file to place it")}><Upload size={14} />{" "}{tr("Import a UBC DCIP2D inversion (mesh + model)…")}</button>
+      <button className="gs-btn gs-btn--block" onClick={() => ubcRef.current?.click()} title={tr("The mesh (dcinv2d.msh), its .con and / or .chg model, the topography file, and the station file to place the line")}><Upload size={14} />{" "}{tr("Import a UBC DCIP2D inversion (mesh + model)…")}</button>
       <div className="cp-note">{tr("One 2D line only. A UBC 3D mesh goes to Block models; a cloud of apparent values (X Y Z value) to Point survey.")}</div>{/* TASKS.csv #3812 */}
       <input ref={ubcRef} type="file" multiple accept=".msh,.con,.chg,.txt,.dat,.csv,.mod" style={{ display: "none" }} onChange={(e) => { onUbcFiles(e.target.files); e.target.value = ""; }} />
       {ubc && (
         <div style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={small}>{ubc.summary}</div>
           <label className="tl-field"><span>{tr("Name")}</span><div className="tl-box"><input value={ubc.name} onChange={(e) => setUbc((u) => ({ ...u, name: e.target.value }))} aria-label={tr("Section name")} /></div></label>
-          <UnitBox label={tr("Mesh top elevation (m)")} title={tr("The elevation of the mesh top (z = 0 of the mesh): the topography file's first line gives it; without one, type it")} value={ubc.topElevation} onChange={(v) => setUbc((u) => ({ ...u, topElevation: text(v) }))} />
+          <UnitBox label={tr("Mesh top elevation (m)")} title={tr("The mesh's z = 0: the topography file's first line gives it; without one, type it")} value={ubc.topElevation} onChange={(v) => setUbc((u) => ({ ...u, topElevation: text(v) }))} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
             {[["x0", tr("X at 0 m")], ["y0", tr("Y at 0 m")], ["x1", tr("X at {s} m", { s: ubc.sEnd })], ["y1", tr("Y at {s} m", { s: ubc.sEnd })]].map(([k, l]) => <label key={k} className="tl-field"><span>{l}</span><div className="tl-box" dir="ltr"><input value={ubc.pts[k]} onChange={(e) => setUbc((u) => ({ ...u, pts: { ...u.pts, [k]: e.target.value } }))} aria-label={l} /></div></label>)}
           </div>
@@ -580,7 +580,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           {parsed?.err && (
             // TASKS.csv #683 — what a receiver writes in its error column differs (IRIS-style SD: the deviation of the
             // chargeability or of the voltage between stacks), so GeoStrix does not guess: it is used only once chosen
-            <div style={row} title={tr("A per-reading floor: each uncertainty is your percent plus the larger of this floor and the file's error. Check the receiver's manual for this column.")}>
+            <div style={row} title={tr("Adds to your percent the larger of this floor and the file's error. Check the receiver's manual for this column.")}>
               <span style={lbl}>{tr("{err} column is", { err: mapping.err })}</span>
               <select value={opts.errKind || ""} onChange={(e) => setOpts((o) => ({ ...o, errKind: e.target.value || undefined }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("What the error column measures")}>
                 <option value="">{tr("(choose — not used until you do)")}</option>
@@ -591,7 +591,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           )}
   </>);
   const placeForm = (<>
-          <button className="gs-btn gs-btn--block" onClick={() => stationRef.current?.click()} title={tr("GPS waypoints named '<line> <station>' (e.g. '8575E 750N'), or a table of station, X, Y and optional elevation: places the line and its ground profile")}><Upload size={14} />{" "}{tr("Load the line stations (GPS / station file)…")}</button>
+          <button className="gs-btn gs-btn--block" onClick={() => stationRef.current?.click()} title={tr("GPS waypoints named '<line> <station>' ('8575E 750N'), or a table (station, X, Y, optional elevation): places line and ground profile")}><Upload size={14} />{" "}{tr("Load the line stations (GPS / station file)…")}</button>
           <input ref={stationRef} type="file" accept=".txt,.csv,.dat,.gpx,.wpt,.xyz,.stn" style={{ display: "none" }} onChange={(e) => { onStationFile(e.target.files[0]); e.target.value = ""; }} />
           {stationFile && (
             <div style={row}>
@@ -610,7 +610,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           )}
           <div className="cp-note">{tr("Or two points: distance along the line, then x / y{v}.", { v: project?.epsg && project?.crsSet !== false /* #2242 */ ? ` (EPSG:${project.epsg})` : "" })}</div>
           {[["1", "s1", "x1", "y1", span && Number(shownPts.s1) === span[0] ? tr("first electrode") : ""], ["2", "s2", "x2", "y2", span && Number(shownPts.s2) === span[1] ? tr("last electrode") : ""]].map(([n, sk, xk, yk, tag]) => (
-            <div key={n} className="tl-field" title={tr("Point {n}: its position along the line in the data file's distances, and its coordinates in the project CRS.", { n })}>
+            <div key={n} className="tl-field" title={tr("Point {n}: distance along the line as in the file, and project coordinates.", { n })}>
               <span>{tr("Point {n}", { n })}{tag ? ` (${tag})` : null}</span>
               <div className="cp-three" dir="ltr">
                 <Box unit="m"><NumberInput allowEmpty value={shownPts[sk]} onChange={(v) => setPt(sk, text(v))} aria-label={tr("Point {n} position along the line (m)", { n })} /></Box>
@@ -620,13 +620,13 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
             </div>
           ))}
           {geom && <div className="cp-note">{placedText}</div>}
-          <UnitBox label={tr("Flat ground (m)")} /* #4070 part 2: needed when there is no terrain or station elevations, so here, not in Fine-tune */ title={tr("Used when there are no station elevations and no terrain under the line.")} value={line.ground} onChange={(v) => setLine((l) => ({ ...l, ground: (v == null ? "" : String(v)) }))} />
+          <UnitBox label={tr("Flat ground (m)")} /* #4070 part 2: needed when there is no terrain or station elevations, so here, not in Fine-tune */ title={tr("Used without station elevations or terrain under the line.")} value={line.ground} onChange={(v) => setLine((l) => ({ ...l, ground: (v == null ? "" : String(v)) }))} />
           <div className="cp-note">{stationsZ ? tr("not used — station elevations") : terrain ? tr("only if the line leaves the terrain") : tr("no terrain loaded")}</div>
   </>);
   const removeSaved = async () => { if (!await confirmDestructive(tr("Remove the saved line \"{name}\"{inv} from the project?", { name: cur?.name || "", inv: cur?.section ? tr(" and its inversion result") : "" }), { recover: cur?.section ? tr("re-import the line file and run the inversion again.") : tr("re-import the line file.") })) return; removeDcipLine(cur.id); setPick(""); }; /* confirm: #322 */
   const keepForm = (<>
           {ready && <button className="gs-btn gs-btn--block" onClick={() => { const name = boundName(); keepLine(); setMsg({ ok: true, text: tr("{lineName} kept in the project (saved with it; also kept automatically when you invert).", { lineName: name }) }); }}
-            title={tr("Store the readings, line position and settings in the project file, so the line can be reloaded and re-inverted without the CSV.")}>{tr("Keep line in project")}</button>}
+            title={tr("Stores readings, line position and settings in the project, to invert again without the CSV.")}>{tr("Keep line in project")}</button>}
           {cur && <button className="gs-btn gs-btn--block" onClick={removeSaved} aria-label={tr("Remove saved line")}><Trash2 size={14} />{" "}{tr("Remove this line from the project")}</button>}
   </>);
   const forms = { import: importForm, columns: columnsForm, place: placeForm, keep: keepForm };
@@ -652,12 +652,12 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const deep = ready ? deepestPseudoDepth(parsed.readings) : 0; // #683 follow-up — a deeper model on request: down to the deepest pseudo-depth of the data
   const ipName = phase ? tr("IP phase ±") : tr("Chargeability ±");
   const fitCard = (<>
-          <div className="tl-two" title={tr("Horizontal cell size: start at half the smallest electrode spacing. Model depth starts at 0.3 × the widest array, at most a quarter of the line.")}>
+          <div className="tl-two" title={tr("Start with half the smallest electrode spacing; depth 0.3 × the widest array, at most a quarter of the line.")}>
             <StepBox allowEmpty label={tr("Cell (m)")} value={opts.cell} onChange={(v) => setOpts((o) => ({ ...o, cell: (v == null ? "" : String(v)) }))} />
             <StepBox allowEmpty label={tr("Depth (m)")} value={opts.depth} onChange={(v) => setOpts((o) => ({ ...o, depth: (v == null ? "" : String(v)) }))} />
           </div>
           {/* TASKS.csv #775 — what SimPEG's own tutorials use, as hints only (nothing is filled in) */}
-          <div className="cp-err" title={`${tr("How far you trust each reading. No default: too small and the model invents detail, too large and it smooths real bodies away.")} ${tr("SimPEG's DC tutorials: 2–10% plus a small floor{v}; repeat or reciprocal readings guide it better.", { v: parsed?.ip && !phase ? tr("; chargeability floor about 5 mV/V") : "" })}`}>
+          <div className="cp-err" title={`${tr("No default: too small invents detail, too large smooths real bodies away.")} ${tr("SimPEG's DC tutorials: 2–10% plus a small floor{v}; repeat or reciprocal readings guide better.", { v: parsed?.ip && !phase ? tr("; chargeability floor about 5 mV/V") : "" })}`}>
             <span>{tr("Resistivity ±")}</span>
             <Box unit="%"><NumberInput allowEmpty value={opts.pct} onChange={(v) => setOpts((o) => ({ ...o, pct: (v == null ? "" : String(v)) }))} aria-label={tr("Resistivity uncertainty percent")} /></Box>
             <Box unit="ohm·m"><NumberInput allowEmpty value={opts.floor} onChange={(v) => setOpts((o) => ({ ...o, floor: (v == null ? "" : String(v)) }))} aria-label={tr("Resistivity uncertainty floor")} placeholder={tr("floor")} /></Box>
@@ -667,7 +667,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
               <Box unit={phase ? "mrad" : "mV/V"}><NumberInput allowEmpty value={opts.ipFloor} onChange={(v) => setOpts((o) => ({ ...o, ipFloor: (v == null ? "" : String(v)) }))} aria-label={phase ? tr("Phase floor") : tr("Chargeability uncertainty floor")} placeholder={tr("floor")} /></Box>
             </>}
           </div>
-          {deep > (num(opts.depth) || 0) + 1 && <div className="cp-note" title={`${tr("The data plot down to {deep} m (pseudo-depth: half the largest current-to-potential separation).", { deep })} ${tr("Below the depth of investigation the cells are extrapolated, not seen by the data; a deeper mesh runs longer.")}`}>{tr("Data to {n} m.", { n: deep })}{" "}<button data-btn-own="" className="sp-link" type="button" onClick={() => setOpts((o) => ({ ...o, depth: String(deep), voxExtrapolated: true }))}>{tr("Model to {deep} m", { deep })}</button></div>}
+          {deep > (num(opts.depth) || 0) + 1 && <div className="cp-note" title={`${tr("The data plot to {deep} m (pseudo-depth: half the largest current-to-potential separation).", { deep })} ${tr("Below the depth of investigation: extrapolated, not seen by the data. A deeper mesh runs longer.")}`}>{tr("Data to {n} m.", { n: deep })}{" "}<button data-btn-own="" className="sp-link" type="button" onClick={() => setOpts((o) => ({ ...o, depth: String(deep), voxExtrapolated: true }))}>{tr("Model to {deep} m", { deep })}</button></div>}
   </>);
   const pm = (p, f, unit) => [p && `±${p} %`, f && `${p ? "+ " : "±"}${f} ${unit}`].filter(Boolean).join(" ");
   const fitSum = <bdi dir="ltr">{[opts.cell && `${opts.cell} m`, opts.depth && `${opts.depth} m`, pm(opts.pct, opts.floor, "ohm·m"), parsed?.ip && pm(opts.ipPct, opts.ipFloor, phase ? "mrad" : "mV/V")].filter(Boolean).join(" · ")}</bdi>;
@@ -675,31 +675,31 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const oldCut = oldSupport(last?.result), cutKey = oldCut ? "supportCutoff" : "seenCutoff"; // #5876 — the box is the shown section's
   const fineChanged = changedOf([["Positions are", line.positions || "horizontal", "horizontal"], ["Chaining scale", String(line.scale || ""), ""], ["Apparent resistivity computed for", opts.geomFactor || "flat", "flat"], ["Hide cells below support", sectionCut(last?.result, opts), oldCut ? 0.02 : SEEN], ["Depth of investigation", !!opts.doi, false], ["3D voxels", `${opts.voxObserved !== false}|${!!opts.voxExtrapolated}`, "true|false"]]); // #5214
   const fineTune = file ? (<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip" changes={fineChanged} note={tr("positions, support, DOI check")}>
-          <div style={row} title={tr("How the file's electrode distances were measured. Chained along a slope they exceed the horizontal (cos 30° = 0.87); converted with the stations or terrain.")}><span style={lbl}>{tr("Positions are")}</span>
+          <div style={row} title={tr("Distances chained along a slope exceed the horizontal (cos 30° = 0.87); they are converted with the stations or terrain.")}><span style={lbl}>{tr("Positions are")}</span>
             <select value={line.positions || "horizontal"} onChange={(e) => setLine((l) => ({ ...l, positions: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Electrode position convention")}>
               <option value="horizontal">{tr("horizontal distances")}</option>
               <option value="slope">{tr("chained along the ground (slope)")}</option>
             </select>
           </div>
-          <div style={row} title={tr("Ground metres per metre of the file's distances (from a station fit; blank = 1). Moves the 3D section only; the inversion uses the file's distances.")}><span style={lbl}>{tr("Chaining scale")}</span><NumberInput allowEmpty step={0.001} value={line.scale} placeholder="1" disabled={line.positions === "slope"} onChange={(v) => setLine((l) => ({ ...l, scale: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Chaining scale")} />{line.positions === "slope" && <span style={small}>{tr("not used — slope positions are converted")}</span>}</div>
+          <div style={row} title={tr("Ground metres per file metre, from a station fit; blank = 1. Moves the 3D section only, not the inversion.")}><span style={lbl}>{tr("Chaining scale")}</span><NumberInput allowEmpty step={0.001} value={line.scale} placeholder="1" disabled={line.positions === "slope"} onChange={(v) => setLine((l) => ({ ...l, scale: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Chaining scale")} />{line.positions === "slope" && <span style={small}>{tr("not used — slope positions are converted")}</span>}</div>
           {/* TASKS.csv #580 — which geometric factor the file's apparent resistivities were computed with */}
-          <div style={row} title={tr("Files usually give apparent resistivity for flat ground, and GeoStrix converts its draped model the same way. Choose the second only for a topography-corrected file.")}>
+          <div style={row} title={tr("Usually for flat ground; GeoStrix converts its draped model the same way. The second is only for a topography-corrected file.")}>
             <span style={lbl}>{tr("Apparent resistivity computed for")}</span>
             <select value={opts.geomFactor || "flat"} onChange={(e) => setOpts((o) => ({ ...o, geomFactor: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Geometric factor the apparent resistivities were computed with")}>
               <option value="flat">{tr("flat ground, nominal spacings (usual)")}</option>
               <option value="draped">{tr("the electrodes on the topography")}</option>
             </select>
           </div>
-          <div style={row} title={`${oldCut ? tr("This section has the older support (share of the best-seen cell); invert the line again for the new one.") : tr("0.5 = seen as well as the ground at the depth the deepest readings sense.")} ${tr("In each column, cells below the deepest one that reaches this are hatched and hidden in 3D.")}`}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty step={oldCut ? 0.005 : 0.05} min={0} max={1} value={opts[cutKey]} onChange={(v) => setOpts((o) => ({ ...o, [cutKey]: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
+          <div style={row} title={`${oldCut ? tr("An older support measure (share of the best-seen cell); invert again for the new one.") : tr("0.5 = support at the depth the deepest readings sense.")} ${tr("In each column, cells below the deepest that reaches this: hatched, hidden in 3D.")}`}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty step={oldCut ? 0.005 : 0.05} min={0} max={1} value={opts[cutKey]} onChange={(v) => setOpts((o) => ({ ...o, [cutKey]: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
           {/* TASKS.csv #772 — the standard depth-of-investigation check */}
-          <label style={{ ...row, cursor: "pointer" }} title={tr("Two more runs, reference 10× lower and higher (Oldenburg & Li, 1999); a dashed line marks where the data stop controlling the model. Triples the time.")}>
+          <label style={{ ...row, cursor: "pointer" }} title={tr("Two more runs, reference 10× lower and higher (Oldenburg & Li, 1999). Dashed: where the data stop controlling the model. Triples the time.")}>
             <input type="checkbox" checked={!!opts.doi} onChange={(e) => setOpts((o) => ({ ...o, doi: e.target.checked }))} />{tr("Depth-of-investigation check (DOI index — about 3× the time)")}</label>
           {/* #683 follow-up — which 3D voxels a run adds */}
           <div className="ge-dcip-voxels" style={{ ...row, alignItems: "flex-start" }}>
             <span style={lbl}>{tr("3D voxels")}</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
               <label title={tr("Only cells the data see (support cut-off above).")}><input type="checkbox" checked={opts.voxObserved !== false} onChange={(e) => setOpts((o) => ({ ...o, voxObserved: e.target.checked }))} />{" "}{tr("Observed (the cells the data see)")}</label>
-              <label title={tr("Every cell down to the model depth. Below the depth of investigation the values are the inversion's smoothing, not data: a prediction to test.")}><input type="checkbox" checked={!!opts.voxExtrapolated} onChange={(e) => setOpts((o) => ({ ...o, voxExtrapolated: e.target.checked }))} />{" "}{tr("Extrapolated (the whole model, to its depth)")}</label>
+              <label title={tr("Every cell to the model depth. Below the depth of investigation: the inversion's smoothing, not data, a prediction to test.")}><input type="checkbox" checked={!!opts.voxExtrapolated} onChange={(e) => setOpts((o) => ({ ...o, voxExtrapolated: e.target.checked }))} />{" "}{tr("Extrapolated (the whole model, to its depth)")}</label>
             </div>
           </div>
   </AdvancedFold>) : null;
@@ -881,7 +881,7 @@ function SectionResult({ last, field, cutoff, epsg, large = false, offerFit = nu
             there.forEach((m) => updateVoxelModel(m.id, { visible: true }));
             setNote(add.length ? tr("Added {v} to Block models.", { v: add.map((m) => `"${m.name}"`).join(" and ") }) : tr("Already in Block models."));
           }}
-            title={k === "observed" ? tr("The cells within the depth of investigation only") : tr("Every cell of the model; below the depth of investigation the values are the inversion's extrapolation, not data")}>{label}</button>
+            title={k === "observed" ? tr("Only cells within the depth of investigation") : tr("Every cell; below the depth of investigation, the inversion's extrapolation, not data")}>{label}</button>
         ))}
         <i />
         <button className="gs-btn" onClick={() => exportCsv(last, epsg, cutoff)} title={tr("Section cells: distance, x / y (project CRS), elevation, size, values, support")}><Download size={14} />{" "}{tr("CSV")}</button>

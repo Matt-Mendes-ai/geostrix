@@ -48,4 +48,4 @@ export const Trust = ({ name, unit, pct, floor, onPct, onFloor }) => (
     <Unit unit="%"><NumberInput allowEmpty min={0} value={pct[0]} placeholder={pct[2]} onChange={(v) => onPct(text(v))} aria-label={pct[1]} /></Unit>
     <Unit unit={unit}><NumberInput allowEmpty min={0} value={floor[0]} placeholder={floor[2] || tr("floor")} onChange={(v) => onFloor(text(v))} aria-label={floor[1]} /></Unit>
   </div>);
-export const SupportBox = ({ value, onChange }) => <UnitBox label={tr("Support cut-off")} title={tr("0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.")} min={0} max={1} step={0.05} value={value} onChange={(v) => onChange(text(v))} />;
+export const SupportBox = ({ value, onChange }) => <UnitBox label={tr("Support cut-off")} title={tr("0.5 = support at the depth the deepest readings sense. Each column ends at its deepest cell reaching this; below is extrapolated, not data.")} min={0} max={1} step={0.05} value={value} onChange={(v) => onChange(text(v))} />;

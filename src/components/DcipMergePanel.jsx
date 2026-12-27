@@ -82,8 +82,8 @@ export default function DcipMergePanel() {
       ? <PickBox label={tr("Property")} name={tr("Property to merge")} value={kind} onChange={setKind} options={kinds.map((k) => [k, tr("{kind} ({n} lines)", { kind: tr(KINDS[k].label), n: byMethod[k].length })])} />
       : <div>{tr("{kind}: {n} inverted lines.", { kind: tr(KINDS[kind].label), n: byMethod[kind].length })}</div>}
     <div className="tl-two">
-      <StepBox allowEmpty label={tr("Search radius (m)")} name={tr("Merge search radius")} title={tr("How far from a line a block still takes its values. The suggestion reaches the next line, so blocks between two lines use both.")} min={1} value={radius} placeholder={suggested ? String(suggested) : ""} onChange={(v) => setRadius(v == null ? "" : String(v))} />
-      <StepBox allowEmpty label={tr("Block size (m)")} name={tr("Merge block size")} title={tr("Block size in plan; the vertical size is the lines' own cell height.")} min={1} value={cell} placeholder={String(lineCell)} onChange={(v) => setCell(v == null ? "" : String(v))} />
+      <StepBox allowEmpty label={tr("Search radius (m)")} name={tr("Merge search radius")} title={tr("How far a block takes values from a line. Suggested: to the next line, so blocks between use both.")} min={1} value={radius} placeholder={suggested ? String(suggested) : ""} onChange={(v) => setRadius(v == null ? "" : String(v))} />
+      <StepBox allowEmpty label={tr("Block size (m)")} name={tr("Merge block size")} title={tr("In plan; the height is the lines' own.")} min={1} value={cell} placeholder={String(lineCell)} onChange={(v) => setCell(v == null ? "" : String(v))} />
     </div>
   </>);
   return (

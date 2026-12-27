@@ -623,7 +623,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     <div className="tl-two">
       {!planned.on && surveyRowsAll.length > 0 && <PickBox label={tr("Area")} value={area.mode} onChange={(v) => setArea((p) => ({ ...p, mode: v }))} /* TASKS.csv #4250 — the area to invert */
         options={[["all", tr("Whole survey")], ...((collars || []).length || area.mode === "holes" ? [["holes", tr("Holes + margin")]] : []), ["typed", tr("Typed corners")]]} />}
-      <UnitBox label={`${tr("Thin to one per")} (m)`} min={0} title={tr("One station per cell of this size: each costs a matrix row. Empty: every station.")} value={thin} onChange={(v) => setThin(text(v))} />
+      <UnitBox label={`${tr("Thin to one per")} (m)`} min={0} title={tr("One station per cell of this size, each a matrix row. Empty: every station.")} value={thin} onChange={(v) => setThin(text(v))} />
     </div>
     {!planned.on && area.mode === "holes" && <UnitBox label={`${tr("Margin")} (m)`} min={0} value={area.pad} onChange={(v) => setArea((p) => ({ ...p, pad: text(v) }))} />}
     {!planned.on && area.mode === "typed" && <div className="tl-two">{[["xmin", tr("East from")], ["xmax", tr("East to")], ["ymin", tr("North from")], ["ymax", tr("North to")]].map(([k, t]) => <UnitBox key={k} label={t} value={area[k]} onChange={(v) => setArea((p) => ({ ...p, [k]: text(v) }))} />)}</div>}
@@ -637,7 +637,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     {downhole?.isDownhole && <div className="cp-warn">{tr("Not survey stations: {pct}% sit over 10 m below the {ground} (typically {med} m): points at depth, a downhole log, an inversion model or a pseudo-section as points.", { pct: Math.round(100 * downhole.share), ground: terrain ? tr("terrain") : tr("nearest collar"), med: Math.round(downhole.medianDropM) })}</div>}{/* #1709 */}
     <div className={showHeight ? "tl-two cp-wide" : undefined}>
       <PickBox label={tr("Station heights")} name={tr("What the station z values are")} value={zMode} short={heightShort} options={heights} onChange={(v) => { setZMode(v); if (v !== "drape") dropGround(); }}
-        title={zMode === "ground" ? tr("A ground survey: the z column is the ground at each station (GPS or surveyed), and the sensor sits a set height above it.") : undefined} />{/* #1969 */}
+        title={zMode === "ground" ? tr("Ground survey: z is the ground at each station; the sensor sits a set height above it.") : undefined} />{/* #1969 */}
       {showHeight && <UnitBox label={`${tr("Above ground")} (m)`} aria-label={`${tr("Height above ground")} (m)`} title={tr("Height above ground")} min={0} value={sensorHeight} onChange={(v) => { setSensorHeight(text(v)); if (zMode === "sensor") dropGround(); }} />}
     </div>
     <div className="tl-two">
@@ -645,7 +645,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
         onChange={(v) => { if (v === "stations") groundFromStations(); else { setRunGround(null); setGroundNote(null); } }}
         options={[...(projectTerrain ? [["project", projectTerrain.name || tr("loaded")]] : [["", tr("None yet")]]), ...(lowTerrain || ownGroundShown ? [["stations", fromStations]] : [])]} />
       {/* TASKS.csv #369 — GPS heights are usually ellipsoidal; SRTM/most DEMs are geoid (EGM96) based. */}
-      {(zMode === "sensor" || zMode === "ground") && <PickBox label={tr("z datum")} name={tr("Vertical datum of the station z values")} value={zDatum} onChange={setZDatum} short={zDatum === "same" ? tr("As the terrain") : undefined} title={tr("SRTM and most DEMs give heights above the geoid (EGM96); raw GPS heights are above the ellipsoid, 15-20 m different in northwest BC.")}
+      {(zMode === "sensor" || zMode === "ground") && <PickBox label={tr("z datum")} name={tr("Vertical datum of the station z values")} value={zDatum} onChange={setZDatum} short={zDatum === "same" ? tr("As the terrain") : undefined} title={tr("SRTM, most DEMs: above the geoid (EGM96). Raw GPS: above the ellipsoid, 15-20 m different in northwest BC.")}
         options={[["same", tr("Same as the terrain")], ["ellipsoidal", tr("GPS ellipsoidal")], ["unknown", tr("Not known")]]} />}
     </div>
     {(zMode === "sensor" || zMode === "ground") && zDatum !== "same" && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.")}</div>}
@@ -663,7 +663,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       <label className="tl-field"><span>{tr("Survey date")}</span><div className="tl-box" dir="ltr"><input type="date" aria-label={tr("Survey date")} value={field.date} onChange={(e) => { const date = e.target.value; setIgrfMsg(null); setField((p) => ({ ...p, date, ...(String(p.source || "").startsWith("IGRF") && !String(p.source).startsWith(`IGRF-14 for ${date} `) ? { source: "" } : {}) })); /* #2563 — an IGRF source for another date is dropped */ }} /></div></label>
       {[["strength", tr("Strength (nT)")], ["inclination", tr("Inclination (°)")], ["declination", tr("Declination (° true)")]].map(([k, l]) => <UnitBox key={k} label={l} value={field[k]} onChange={(v) => setField((p) => ({ ...p, [k]: text(v), source: "entered by user" }))} />)}
     </div>
-    <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={computeIgrf} disabled={!field.date || !rows.length || crsUnset} title={tr("Fill the three values from the IGRF-14 model for the survey date at the survey centre. Your survey report's values take precedence.")}>
+    <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={computeIgrf} disabled={!field.date || !rows.length || crsUnset} title={tr("IGRF-14 at the survey date and centre. Your survey report's values take precedence.")}>
       <Compass size={14} />{" "}{tr("Compute from IGRF-14 for the survey date")}</button>
     {crsUnset && <div className="cp-warn">{tr("IGRF needs the survey's real location: set the project CRS in the status bar first.")}</div>}{/* #2238 */}
     {field.source && <div className="cp-note">{tr("Source: {source}", { source: field.source })}</div>}
@@ -674,8 +674,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // ---- Fit, with the size of the run ----
   const meshBoxes = (
     <div className="tl-two">
-      <StepBox allowEmpty min={1} label={`${tr("Core cell")} (m)`} title={tr("Cell size in the core of the model. Around half the station spacing is usual; smaller cells cost memory (data x cells).")} value={mesh.coreCell} onChange={(v) => setMesh((p) => ({ ...p, coreCell: text(v) }))} />
-      <StepBox allowEmpty min={1} label={`${tr("Model depth")} (m)`} title={tr("How deep below the stations the model extends. Potential-field data lose resolution quickly with depth.")} value={mesh.depth} onChange={(v) => setMesh((p) => ({ ...p, depth: text(v) }))} />
+      <StepBox allowEmpty min={1} label={`${tr("Core cell")} (m)`} title={tr("About half the station spacing; smaller cells cost memory (data x cells).")} value={mesh.coreCell} onChange={(v) => setMesh((p) => ({ ...p, coreCell: text(v) }))} />
+      <StepBox allowEmpty min={1} label={`${tr("Model depth")} (m)`} title={tr("Below the stations. Potential-field data lose resolution quickly with depth.")} value={mesh.depth} onChange={(v) => setMesh((p) => ({ ...p, depth: text(v) }))} />
     </div>
   );
   const cellHint = coreHint && !mesh.coreCell && (<div className="cp-note">
@@ -683,7 +683,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     <button data-btn-own="" className="sp-link" type="button" onClick={() => { setMesh((p) => ({ ...p, coreCell: String(coreHint.cell) })); if (coreHint.lineSpacing && !(num(thin) > 0)) setThin(String(coreHint.cell)); }}>{coreHint.lineSpacing ? tr("≈ quarter line spacing") : tr("≈ half spacing")}</button>
   </div>);
   const fitCard = (<>
-    <div className="tl-two" title={tr("How far you trust each reading: too small chases noise, too large smooths real bodies away.")}>
+    <div className="tl-two" title={tr("Too small chases noise; too large smooths real bodies away.")}>
       <UnitBox label={`${tr("Uncertainty floor")} (${M?.unit || ""})`} min={0} value={unc.floor} onChange={(v) => setUnc((p) => ({ ...p, floor: text(v) }))} />
       <UnitBox label={`${tr("+ percent")} (%)`} aria-label={`${tr("+ percent of value")} (%)`} title={tr("+ percent of value")} min={0} value={unc.percent} onChange={(v) => setUnc((p) => ({ ...p, percent: text(v) }))} />
     </div>
@@ -737,18 +737,18 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     <div className="cp-note">{plannedGrid.stats ? tr("{n} stations on {lines} line(s) ({dir}), {per} per line{v}.", { n: plannedGrid.stats.n.toLocaleString(), lines: plannedGrid.stats.lines, dir: plannedGrid.stats.dir === "NS" ? tr("north–south") : tr("east–west"), per: plannedGrid.stats.perLine, v: plannedGrid.stats.capped ? tr(" — capped at {cap}; widen the spacings", { cap: (20000).toLocaleString() }) : "" }) : tr("Two collars, or a typed extent, are needed to lay out a grid.")}</div>
   </>);
   const bodyForm = (<>
-    <div className="cp-note" title={tr("Uses the survey, the Earth's field and the mesh settings; no uncertainty or inversion.")}>{method === "grav" ? tr("A plate with a density contrast.") : tr("A plate with a susceptibility contrast.")}</div>
+    <div className="cp-note" title={tr("Uses the survey, field and mesh; no uncertainty or inversion.")}>{method === "grav" ? tr("A plate with a density contrast.") : tr("A plate with a susceptibility contrast.")}</div>
     <div className="cp-three cp-three--even">
       {plateField("cx", tr("Easting"), tr("Centre easting"))}{plateField("cy", tr("Northing"), tr("Centre northing"))}{plateField("cz", `${tr("Elevation")} (m)`, tr("Centre elevation"))}
       {plateField("dipDirection", tr("Dip direction (°)"))}{plateField("dip", tr("Dip (°)"))}{plateField("thickness", tr("Thickness (m)"))}
       {plateField("strikeLength", tr("Strike length (m)"))}{plateField("dipExtent", tr("Down-dip (m)"), tr("Down-dip extent (m)"))}{plateField("contrast", `${tr("Contrast")} (${method === "grav" ? "g/cc" : "SI"})`, M ? tr(M.contrastLabel) : tr("Contrast"))}
     </div>
     {(surfaceStructures || []).length > 0 && <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={nearestOrientation}>{tr("Use nearest outcrop measurements for dip")}</button>}
-    <label className="cp-tick" title={tr("Runs the same plate at dips 10°-90° and shows the misfit for each. A flat curve means these data cannot tell the dip.")}><input type="checkbox" checked={plate.sweep} onChange={(e) => setPlate((p) => ({ ...p, sweep: e.target.checked }))} /><span>{tr("Dip sweep (10°–90°)")}</span></label>
+    <label className="cp-tick" title={tr("The same plate at dips 10°-90°. A flat misfit curve: these data cannot tell the dip.")}><input type="checkbox" checked={plate.sweep} onChange={(e) => setPlate((p) => ({ ...p, sweep: e.target.checked }))} /><span>{tr("Dip sweep (10°–90°)")}</span></label>
     {meshAsked && <>{meshBoxes}{cellHint}</>}
   </>);
   const geoForm = (<>{/* TASKS.csv #760 — test a geology model against the survey */}
-    <div className="cp-note" title={tr("Uses the survey, the Earth's field and the mesh settings; no uncertainty or inversion.")}>{tr("Gives each block-model unit a {v} and computes its {v2} response at these stations, to compare with the data.", { v: method === "grav" ? tr("density") : tr("susceptibility"), v2: M ? M.unit : "" })}</div>
+    <div className="cp-note" title={tr("Uses the survey, field and mesh; no uncertainty or inversion.")}>{tr("Gives each block-model unit a {v} and computes its {v2} response at these stations, to compare with the data.", { v: method === "grav" ? tr("density") : tr("susceptibility"), v2: M ? M.unit : "" })}</div>
     {!M ? <div className="cp-note">{tr("Choose magnetics or gravity first.")}</div> : !geoModels.length ? (
       <div className="cp-note">{tr("No block model has unit cells yet. In 3D Modelling, run a geology model and use Add as block model.")}</div>
     ) : (<>
@@ -765,7 +765,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
           : tr("Susceptibilities in SI; the background is the rock around the model. Typical: sediments under 0.001, felsic 0.001–0.01, mafic 0.01–0.1. Remanence is not modelled.")}</div>
         {geoMedians?.needUnits && <div className="cp-note">{tr("A susceptibility log is loaded: choose its units under the drillhole constraints in the inversion settings to see each unit's median here.")}</div>}
         {geoMedians?.by && Object.keys(geoMedians.by).length > 0 && (
-          <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={() => setGeo((g) => ({ ...g, props: { ...g.props, ...Object.fromEntries(Object.entries(geoMedians.by).map(([k, v]) => [k, String(+v.median.toPrecision(3))])) } }))} title={tr("Fills each unit that has log samples with their median; a median of a few samples is weak. Units without samples stay as entered.")}>{tr("Use the log medians")}</button>
+          <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={() => setGeo((g) => ({ ...g, props: { ...g.props, ...Object.fromEntries(Object.entries(geoMedians.by).map(([k, v]) => [k, String(+v.median.toPrecision(3))])) } }))} title={tr("Each unit gets its log samples' median, weak from a few; without samples, it stays as entered.")}>{tr("Use the log medians")}</button>
         )}
         {meshAsked && <>{meshBoxes}{cellHint}</>}
       </>)}
@@ -785,7 +785,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const fineTune = (<>{runNotes}{stepsShown && <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" note={tr("mesh, base level, logs")} changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
               {forward && !meshAsked && <div className="cp-body">{meshBoxes}{cellHint}</div>}
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
-                <div style={row} title={tr("Uniform: every cell at core size. Octree: fine cells near the surface only, 4-6× less memory; exports as a cell list and OcTree files.")}>
+                <div style={row} title={tr("Uniform: all at core size. Octree: fine near the surface only, 4-6× less memory; exports a cell list and OcTree files.")}>
                   <span style={lbl}>{tr("Mesh")}</span>
                   <select value={mesh.type} onChange={(e) => setMesh((p) => ({ ...p, type: e.target.value }))} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Inversion mesh")}>
                     <option value="tensor">{tr("Uniform (tensor)")}</option>
@@ -794,7 +794,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 </div>
                 {/* TASKS.csv #324 follow-up — the octree's shape; the plan shows the resulting cells and memory */}
                 {mesh.type === "octree" && (
-                  <div style={row} title={tr("Layers of core cells under the survey, then 2× cells, then no coarser than the chosen size. More fine layers: more surface detail and memory.")}>
+                  <div style={row} title={tr("Core-cell layers under the survey, then 2× cells, then at most the chosen size. More fine layers: more surface detail and memory.")}>
                     <span style={lbl}>{tr("Octree layers")}</span>
                     <NumberInput allowEmpty min={1} max={16} value={mesh.octree.fine} onChange={(v) => setMesh((p) => ({ ...p, octree: { ...p.octree, fine: (v == null ? "" : String(v)) } }))} style={{ ...inp, width: 40 }} aria-label={tr("Layers of the core cell")} /> ×1,
                     <NumberInput allowEmpty min={0} max={16} value={mesh.octree.fine2} onChange={(v) => setMesh((p) => ({ ...p, octree: { ...p.octree, fine2: (v == null ? "" : String(v)) } }))} style={{ ...inp, width: 40 }} aria-label={tr("Then layers of 2x the core cell")} />{" "}{tr("×2, then ≤")}<select value={mesh.octree.maxFactor} onChange={(e) => setMesh((p) => ({ ...p, octree: { ...p.octree, maxFactor: e.target.value } }))} style={{ ...inp, width: "auto" }} aria-label={tr("Coarsest cell inside the model")}>
@@ -802,7 +802,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     </select>
                   </div>
                 )}
-                <div style={row} title={tr("Removes the arbitrary base level of levelled TMI and Bouguer gravity, which the inversion would fit with false edge material. Stored with the model.")}>
+                <div style={row} title={tr("Removes the arbitrary base level of levelled TMI and Bouguer gravity, else fitted with false edge material. Stored with the model.")}>
                   <span style={lbl}>{tr("Remove base level")}</span>
                   <select value={baseLevel} onChange={(e) => setBaseLevel(e.target.value)} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Base level removed before inverting")}>
                     <option value="mean">{tr("Mean of the data")}</option>
@@ -813,7 +813,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 </div>
                 {/* TASKS.csv #770 — induced only, or a vector inversion when remanence is possible */}
                 {method === "mag" && (
-                  <div style={row} title={tr("Induced: solves for susceptibility (fast). Remanence possible: solves for magnetization amplitude and direction, for pyrrhotite- or magnetite-bearing rock; about 3× the memory, 5-30× the time.")}>
+                  <div style={row} title={tr("Induced: susceptibility, fast. Remanence possible: magnetization amplitude and direction, for pyrrhotite- or magnetite-bearing rock; about 3× the memory, 5-30× the time.")}>
                     <span style={lbl}>{tr("Magnetization")}</span>
                     <select value={magModel} onChange={(e) => setMagModel(e.target.value)} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Magnetization")}>
                       <option value="scalar">{tr("Induced (susceptibility)")}</option>
@@ -830,7 +830,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   </select>
                 </div>}
                 {/* TASKS.csv #323 — drillhole logs as constraints */}
-                <label style={{ ...row, cursor: "pointer" }} title={tr("Holds each model cell a drillhole passes through close to what the hole logged. Cells no hole touches are inverted as before.")}>
+                <label style={{ ...row, cursor: "pointer" }} title={tr("Holds each cell a drillhole crosses close to its log. The other cells are inverted as before.")}>
                   <input type="checkbox" checked={dh.on} onChange={(e) => setDh((p) => ({ ...p, on: e.target.checked }))} />{tr("Constrain with drillhole {v} logs ({dhRows} rows)", { v: method === "grav" ? tr("specific gravity") : tr("susceptibility"), dhRows: dhRows.length.toLocaleString() })}</label>
                 {dh.on && dhSources.length > 0 && ( /* TASKS.csv #2950 — which log: the built-in layer or a custom log layer */
                   <div style={row}><span style={lbl}>{tr("Log")}</span>
@@ -862,9 +862,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     </div>
                   )}
                   {method === "grav" && (
-                    <div style={row} title={tr("The logged SG minus this is the density contrast the inversion models.")}><span style={lbl}>{tr("Background density")}</span><NumberInput allowEmpty step={0.01} value={dh.background} onChange={(v) => setDh((p) => ({ ...p, background: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Background density")} />{" "}{tr("g/cc")}</div>
+                    <div style={row} title={tr("Logged SG minus this = the density contrast modelled.")}><span style={lbl}>{tr("Background density")}</span><NumberInput allowEmpty step={0.01} value={dh.background} onChange={(v) => setDh((p) => ({ ...p, background: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Background density")} />{" "}{tr("g/cc")}</div>
                   )}
-                  <div style={row} title={tr("How far a cell a hole crosses may depart from the log: 0 = exactly; larger allows for a log sampling only part of the cell.")}><span style={lbl}>{tr("Allowed departure ±")}</span><NumberInput allowEmpty min={0} step={method === "grav" ? 0.01 : 0.001} value={dh.tolerance} onChange={(v) => setDh((p) => ({ ...p, tolerance: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Allowed departure from the logs")} /> {method === "grav" ? "g/cc" : "SI"}</div>
+                  <div style={row} title={tr("Allowed departure from the log in a drilled cell: 0 = none; larger when the log samples only part of the cell.")}><span style={lbl}>{tr("Allowed departure ±")}</span><NumberInput allowEmpty min={0} step={method === "grav" ? 0.01 : 0.001} value={dh.tolerance} onChange={(v) => setDh((p) => ({ ...p, tolerance: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Allowed departure from the logs")} /> {method === "grav" ? "g/cc" : "SI"}</div>
                 </>}
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAdv((p) => ({ ...p, open: !p.open }))} aria-expanded={adv.open} style={{ ...row, cursor: "pointer" }}>
                   {adv.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{" "}{tr("Advanced")}</div>
@@ -874,7 +874,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     ? <div style={{ ...small, marginBottom: 4 }}>{tr("Vector inversion: fixed 10 + 20 iterations, default smoothness and amplitude bounds of 0 to 10; the iteration, smoothness and bounds settings don't apply.")}</div>
                     : <>
                     <div style={row}><span style={lbl}>{tr("Max iterations")}</span><NumberInput allowEmpty min={1} max={40} value={adv.maxIter} onChange={(v) => setAdv((p) => ({ ...p, maxIter: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Max iterations")} /></div>
-                    <div style={row} title={tr("Relative smoothness length along x (east), y (north), z (up). Larger along one axis = smoother (more elongated) that way.")}><span style={lbl}>{tr("Smoothness x/y/z")}</span>
+                    <div style={row} title={tr("Relative smoothness length along x (east), y (north), z (up). Larger = smoother, more elongated, that way.")}><span style={lbl}>{tr("Smoothness x/y/z")}</span>
                       {["lx", "ly", "lz"].map((k) => <NumberInput allowEmpty key={k} min={0.1} step={0.5} value={adv[k]} onChange={(v) => setAdv((p) => ({ ...p, [k]: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 44 }} aria-label={tr("Smoothness {v}", { v: k.slice(1) })} />)}
                     </div>
                     <div style={row}><span style={lbl}>{tr("Bounds (optional)")}</span><NumberInput allowEmpty placeholder={tr("lower")} value={bounds.lower} onChange={(v) => setBounds((p) => ({ ...p, lower: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Lower bound")} /><NumberInput allowEmpty placeholder={tr("upper")} value={bounds.upper} onChange={(v) => setBounds((p) => ({ ...p, upper: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Upper bound")} /></div>
