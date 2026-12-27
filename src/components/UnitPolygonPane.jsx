@@ -3,7 +3,7 @@
 // an imported one. The pane picks the layer and the unit, lists the polygons; the 3D view (ViewerModule) collects the clicks
 // with the same drawing state the Interpretation lines pane uses. Polygons are written with lib/interpretation.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useTypedDraft } from "../modules/viewer/drawingPane.js"; // TASKS.csv #5872
+import { useTypedDraft } from "../modules/viewer/interpretLeave.js"; // TASKS.csv #5872
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Shapes, Trash2 } from "./icons.js";
 import { useStore } from "../lib/store.jsx";

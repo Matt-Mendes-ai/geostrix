@@ -2,7 +2,7 @@
 // The pane chooses the layer, the survey and the line's attributes and lists the lines; the 3D view (ViewerModule)
 // collects the clicks and passes them here. Lines are written with lib/interpretation.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useTypedDraft } from "../modules/viewer/drawingPane.js"; // TASKS.csv #5872
+import { useTypedDraft } from "../modules/viewer/interpretLeave.js"; // TASKS.csv #5872
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { PenTool, Trash2, Pencil } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
