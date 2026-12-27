@@ -1,5 +1,5 @@
 // The TEM line data pane over the real store, with made-up stations. TASKS.csv #5897: its File card while the gate times are typed; #5898: what was done with
-// the stations on a mine grid.
+// the stations on a mine grid; #5915: a press on the lit tab.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { temPane, wait, words } from "./helpers/temPane.mjs";
@@ -30,4 +30,13 @@ test("#5898 on a mine grid what was done with the stations is in the message at 
   const p = await temPane({ project: { epsg: 26909, crsSet: true } });
   await p.choose("utm.xyz", mapUtm());
   assert.doesNotMatch(p.said(), /reprojected/, "in a project with a CRS it stays on the card");
+});
+
+test("#5915 a press on the tab already lit opens its card again", async () => {
+  const p = await temPane();
+  await p.choose("timed.xyz", mapUtm());
+  p.head("data").props.onClick(); await wait();
+  assert.deepEqual([p.open("data"), p.open("decays")], [true, false]);
+  p.button("Decays").props.onClick(); await wait();
+  assert.deepEqual([p.open("data"), p.open("decays")], [false, true]);
 });

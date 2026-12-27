@@ -285,7 +285,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         steps={[
           { key: "data", label: tr("File"), name: data?.name, head: !!data, open: !data || !times || needsTie || typed, sum: data && [tr("{n} stations", { n: data.n.toLocaleString() }), group.prefix, span].filter(Boolean).join(" · "), body: fileCard },
           data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`].filter(Boolean).join(" · ") : null,
-            before: canInvert && <Segmented label={null} name={tr("TEM line data")} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
+            before: canInvert && <Segmented again /* #5915 */ label={null} name={tr("TEM line data")} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
             body: (<>
               <div className="cp-body" hidden={tab !== "decays"}>{decaysCard}</div>
               {canInvert && <div className="cp-body" hidden={tab !== "invert"}>{stepResp ? <div role="note" style={note}>{STEP_REASON()}</div> : (<>
