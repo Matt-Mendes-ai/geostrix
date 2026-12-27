@@ -160,8 +160,8 @@ export default function HoleValueGridPanel() {
   const typed = (set) => (v) => set(v == null ? "" : String(v)); // emptied: the suggested number again
   const howCard = () => (<>
     <div className="tl-two">
-      <StepBox label={acrossLabel(tr("Cell (m)"))} note={cell === "" && suggestion && tr("suggested")} allowEmpty min="1" value={cell === "" ? suggestion?.cellM ?? null : Number(cell)} onChange={typed(setCell)} />
-      <StepBox label={acrossLabel(tr("Blank beyond (m)"))} title={blank === "" && suggestion ? tr("suggested") : undefined} allowEmpty min="0" value={blank === "" ? suggestion?.blankM ?? null : Number(blank)} onChange={typed(setBlank)} />
+      <StepBox label={acrossLabel(tr("Cell (m)"))} note={cell === "" && suggestion && tr("suggested")} allowEmpty suggested={cell === ""} min="1" value={cell === "" ? suggestion?.cellM ?? null : Number(cell)} onChange={typed(setCell)} />
+      <StepBox label={acrossLabel(tr("Blank beyond (m)"))} title={blank === "" && suggestion ? tr("suggested") : undefined} allowEmpty suggested={blank === ""} min="0" value={blank === "" ? suggestion?.blankM ?? null : Number(blank)} onChange={typed(setBlank)} />
     </div>
     {st !== "firstOver" && !coded && <label title={tr("Interpolate log10 of the values")} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", cursor: "pointer" }}><input type="checkbox" checked={log} onChange={(e) => setLogChoice(e.target.checked)} />{tr("log10")}</label>}
   </>);

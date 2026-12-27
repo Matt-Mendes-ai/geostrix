@@ -280,7 +280,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
             {ruleFields}
             <div className="tl-pair">
               <UnitBox label={tr("Azimuth step (°)")} value={azStep} min={5} max={180} onChange={(v) => setAzStep(v ?? PROGRAM_DEFAULTS.azStep)} disabled={off} />
-              <StepBox label={tr("Max. length (m)")} value={maxLength ?? autoMaxLength} min={10} onChange={setMaxLength} disabled={off} />
+              <StepBox label={tr("Max. length (m)")} value={maxLength ?? autoMaxLength} suggested={maxLength == null} min={10} onChange={setMaxLength} disabled={off} />
             </div>
             <label className="tl-field"><span>{tr("Dips (°)")}</span><div className="tl-box"><input dir="ltr" value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} aria-invalid={dipsBad || undefined} placeholder={PROGRAM_DEFAULTS.dips.join(", ")} /></div>{dipsBad && <span role="alert" style={{ color: "var(--color-danger-fg)" }}>{badDipsText()} <button type="button" className="gs-btn gs-btn--sm" onClick={() => setDipsText(PROGRAM_DEFAULTS.dips.join(", "))} disabled={off} style={{ width: "auto" }}>{tr("Reset")}</button></span>}{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("Write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
             <div className="tl-pair">

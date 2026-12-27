@@ -8,7 +8,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\
 
 test("#4223 the share box is a NumberInput; 0,5 reads 0.5", () => {
   const a = read("../src/modules/viewer/AddAllUnits.jsx");
-  assert.ok(a.includes('<NumberInput min={0} max={100} step={0.5} value={minPct} aria-label={tr("Share of the logged metres (%)")} onChange={(v) => { setMode("share"); setMinPct(v ?? 0); }}'));
+  assert.ok(a.includes('<NumberInput suggested={m !== "share"} min={0} max={100} step={0.5} value={minPct} aria-label={tr("Share of the logged metres (%)")} onChange={(v) => { setMode("share"); setMinPct(v ?? 0); }}'));
   assert.doesNotMatch(a, /type="number"/);
   assert.equal(parseDecimal("0,5").value, 0.5);
 });

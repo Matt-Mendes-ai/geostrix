@@ -260,7 +260,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
     return (
       <>
         {row(<Field title={tr("RPD means little near the detection limit: pairs below this mean are greyed, not counted.")} label={<span>{tr("Ignore pairs below ({unit})", { unit: unitL })}<span style={tag}> {dl ? (dupMin === "" ? tr("10 × detection") : "") : tr("e.g. 10 × detection")}</span></span>}>
-          <NumberInput allowEmpty min={0} value={dupMin !== "" ? dupMin : dl ? Number((10 * dl).toPrecision(4)) : null} placeholder={dl ? String(Number((10 * dl).toPrecision(4))) : "0"} onChange={(v) => setDupMin(v == null ? "" : String(v))} style={{ ...sel, width: 130 }} aria-label={tr("Minimum pair mean")} />
+          <NumberInput allowEmpty min={0} suggested={dupMin === ""} value={dupMin !== "" ? dupMin : dl ? Number((10 * dl).toPrecision(4)) : null} placeholder={dl ? String(Number((10 * dl).toPrecision(4))) : "0"} onChange={(v) => setDupMin(v == null ? "" : String(v))} style={{ ...sel, width: 130 }} aria-label={tr("Minimum pair mean")} />
         </Field>)}
         {limitNotes}
         {dups.repeatedRows > 0 && ( /* TASKS.csv #3549 — QC links step 2: the repeated intervals of assays with no sample ids, suggested as duplicate pairs and marked only as the user confirms them */

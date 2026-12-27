@@ -4599,7 +4599,7 @@
   "Project surface geology": "Projetar geologia de superfície",
   "{name} (by {styleField})": "{name} (por {styleField})",
   "No contacts found between different units": "Nenhum contato encontrado entre unidades diferentes",
-  "How close two units' boundaries must be to count as touching. Hand-digitized maps rarely share vertices exactly.": "O quão perto os limites de duas unidades precisam estar para contar como em contato. Mapas digitalizados à mão raramente compartilham vértices exatamente.",
+  "How close two units' boundaries must be to count as touching.": "O quão perto os limites de duas unidades precisam estar para contar como em contato.",
   "Snap tolerance": "Tolerância de ajuste",
   "Dip from outcrop measurements of type:": "Mergulho a partir de medições de afloramento do tipo:",
   "Search radius": "Raio de busca",
@@ -8979,7 +8979,7 @@
   "Search ellipsoid: excluded {v} of {points} \"{unitName}\" point(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "Elipsoide de busca: excluídos {v} de {points} ponto(s) de \"{unitName}\" com menos de {minSamples} vizinho(s) dentro do elipsoide.",
   "Search ellipsoid: excluded {v} of {preSearchCount} structure orientation(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "Elipsoide de busca: excluídas {v} de {preSearchCount} orientação(ões) estrutural(is) com menos de {minSamples} vizinho(s) dentro do elipsoide.",
   "Search ellipsoid: excluded {v} of {preEllipsoid} \"{structType}\" pick(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.": "Elipsoide de busca: excluídas {v} de {preEllipsoid} medição(ões) \"{structType}\" com menos de {minSamples} vizinho(s) dentro do elipsoide.",
-  "Adds this contact's draped trace as interface points and the chosen nearby measurements as orientations to the next Implicit surface run (one unit)": "Adiciona o traço drapeado deste contato como pontos de interface e as medições próximas escolhidas como orientações à próxima rodada de Superfície implícita (uma unidade)",
+  "Adds this contact and the chosen nearby measurements to the next Implicit surface run (one unit)": "Adiciona este contato e as medições próximas escolhidas à próxima rodada de Superfície implícita (uma unidade)",
   "It needs a pit shell: run Pit shell first. Its price, costs, density and slope are the series' inputs.": "Precisa de uma cava matemática: execute primeiro Cava matemática. O seu preço, custos, densidade e talude são as entradas da série.",
   "Pit shell whose inputs the series takes": "Cava matemática cujas entradas a série usa",
   "It needs a pit shell: run Pit shell first.": "Precisa de uma cava matemática: execute primeiro Cava matemática.",
@@ -18337,5 +18337,7 @@
   "3D lines": "Linhas 3D",
   "3D array": "Arranjo 3D",
   "units, support": "unidades, suporte",
-  "Uses the survey, the Earth's field and the mesh settings; no uncertainty or inversion.": "Usa o levantamento, o campo terrestre e as configurações de malha; sem incerteza nem inversão."
+  "Uses the survey, the Earth's field and the mesh settings; no uncertainty or inversion.": "Usa o levantamento, o campo terrestre e as configurações de malha; sem incerteza nem inversão.",
+  "Map too large: check its coordinates.": "Mapa grande demais: verifique as coordenadas.",
+  "Tolerance too large for this map.": "Tolerância grande demais para este mapa."
 }

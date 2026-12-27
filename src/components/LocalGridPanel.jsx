@@ -62,7 +62,7 @@ export default function LocalGridPanel() {
   return (
     <div data-tiles="" data-local-grid="" style={stack}>
       <div className="tl-card">
-        <NameBox label={tr("Local grid's name")} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setLocalGrid(name)} placeholder={tr("e.g. Wallaby mine grid")} />
+        <NameBox label={tr("Local grid's name")} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() !== (lg?.name || "")) setLocalGrid(name); }} placeholder={tr("e.g. Wallaby mine grid")} />
         {/* TASKS.csv #2691 / #2661 — the grid's RL datum and, with no tie, its north */}
         <div className="tl-two">
           <UnitBox label={tr("RL datum (m)")} title={tr("Grid RL = elevation + this offset (a +1000 mine datum: RL 1,250 is 250 m above sea level). Blank: RLs are elevations.")}

@@ -105,13 +105,13 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
         <Field label={tr("Method")}><select value={method} onChange={(e) => setMethod(e.target.value)} style={inp} aria-label={tr("Gridding method")}
           title={tr("IDW: bullseyes on lone highs. Minimum curvature: smooth, may overshoot (tension 1 does not). Natural neighbour: no overshoot. Spline (Python engine): smooth fit to block medians, may overshoot.")}>
           <option value="idw">{tr("IDW")}</option><option value="mincurv">{tr("Minimum curvature")}</option><option value="natneigh">{tr("Natural neighbour")}</option><option value="spline">{tr("Spline (Python engine)")}</option></select></Field>,
-        <Field label={<span>{acrossLabel(tr("Cell (m)"))}{cell === "" && suggestion && own}</span>}><NumberInput min="1" allowEmpty value={cell === "" ? suggestion?.cellM ?? null : cell} onChange={(n) => setCell(n == null ? "" : String(n))} style={inp} aria-label={acrossLabel(tr("Cell (m)"))} /></Field>)}
+        <Field label={<span>{acrossLabel(tr("Cell (m)"))}{cell === "" && suggestion && own}</span>}><NumberInput suggested={cell === ""} min="1" allowEmpty value={cell === "" ? suggestion?.cellM ?? null : cell} onChange={(n) => setCell(n == null ? "" : String(n))} style={inp} aria-label={acrossLabel(tr("Cell (m)"))} /></Field>)}
       <AdvancedFold data-fine-tune="grid" changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… (log10, power, blanking)")}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {pair(
             method === "mincurv" ? <Field label={tr("Tension")}><NumberInput min="0" max="1" step="0.05" value={tension} onChange={(n) => setTension(n)} style={inp} /></Field>
               : method === "idw" ? <Field label={tr("Power")}><NumberInput min="1" max="4" step="0.5" value={power} onChange={(n) => setPower(n)} style={inp} /></Field> : <span />,
-            <Field label={<span>{acrossLabel(tr("Blank beyond (m)"))}{blank === "" && suggestion && own}</span>}><NumberInput min="0" allowEmpty value={blank === "" ? suggestion?.blankM ?? null : blank} onChange={(n) => setBlank(n == null ? "" : String(n))} style={inp} aria-label={acrossLabel(tr("Blank beyond (m)"))} /></Field>)}
+            <Field label={<span>{acrossLabel(tr("Blank beyond (m)"))}{blank === "" && suggestion && own}</span>}><NumberInput suggested={blank === ""} min="0" allowEmpty value={blank === "" ? suggestion?.blankM ?? null : blank} onChange={(n) => setBlank(n == null ? "" : String(n))} style={inp} aria-label={acrossLabel(tr("Blank beyond (m)"))} /></Field>)}
           <label title={tr("Trace elements are lognormal.")} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={log} onChange={(e) => setLogChoice(e.target.checked)} />{tr("Interpolate log10 of the values")}</label>
         </div>
       </AdvancedFold>

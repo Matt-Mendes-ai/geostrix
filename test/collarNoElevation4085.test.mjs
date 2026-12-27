@@ -57,7 +57,7 @@ test("#4085 the elevation: the terrain first, then the one typed in the dialog, 
 test("#4085 the dialog asks for a fixed elevation when there is no terrain, and the import says how each collar was placed", () => {
   const c = readFileSync(new URL("../src/components/CollarElevationChoice.jsx", import.meta.url), "utf8");
   assert.match(c, /const fixedOn = !terrain && !!modal\.zFixedOn;/);
-  assert.match(c, /<NumberInput allowEmpty value=\{modal\.zFixed \?\? null\} onChange=\{\(n\) => onChange\(\{ \.\.\.modal, zFixedOn: true, zFixed: n \}\)\}/);
+  assert.match(c, /<NumberInput suggested=\{!fixedOn\} allowEmpty value=\{modal\.zFixed \?\? null\} onChange=\{\(n\) => onChange\(\{ \.\.\.modal, zFixedOn: true, zFixed: n \}\)\}/);
   const modal = readFileSync(new URL("../src/components/ImportMappingModal.jsx", import.meta.url), "utf8");
   const at = modal.indexOf("<CollarElevationChoice modal={modal} onChange={onChange} />");
   assert.ok(at > modal.indexOf("data-import-asks") && at < modal.indexOf("<AdvancedFold"), "asked in the amber box beside Import, not under the fold"); // #5779

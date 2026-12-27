@@ -50,8 +50,8 @@ export default function SurveyCard({ raster: r, surveys, terrain, updateRaster, 
         <bdi dir="ltr" style={{ minWidth: 40, textAlign: "end" }}>{Math.round(opacity * 100)} %</bdi>
       </label>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-        <button data-btn-own="" type="button" className="gs-chip" aria-pressed={flat} onClick={() => updateRaster(r.id, { drapeMode: "flat" })}>{tr("Flat")}</button>
-        <button data-btn-own="" type="button" className="gs-chip" aria-pressed={onTerrain} disabled={!terrain} title={terrain ? undefined : tr("Load a terrain first")} onClick={() => updateRaster(r.id, { drapeMode: "terrain" })}>{tr("On terrain")}</button>
+        <button data-btn-own="" type="button" className="gs-chip" aria-pressed={flat} onClick={() => { if (r.drapeMode !== "flat") updateRaster(r.id, { drapeMode: "flat" }); }}>{tr("Flat")}</button>
+        <button data-btn-own="" type="button" className="gs-chip" aria-pressed={onTerrain} disabled={!terrain} title={terrain ? undefined : tr("Load a terrain first")} onClick={() => { if (r.drapeMode !== "terrain") updateRaster(r.id, { drapeMode: "terrain" }); }}>{tr("On terrain")}</button>
         {canFilter(r, surveys) && <button data-btn-own="" type="button" className="gs-chip" onClick={() => { goToModule("maps"); requestModuleAction("maps-filter-raster", { id: r.id }); }}>{tr("Filter…")}</button>}
       </div>
       <RasterScene raster={r} compact />

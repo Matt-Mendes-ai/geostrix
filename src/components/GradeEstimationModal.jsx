@@ -1208,12 +1208,12 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
       {box(130, <Field title={[tr("Caps each raw assay at this grade before compositing. Blank = no cap. Commonly the 97.5th–99th percentile of the element."),
         capAuto && capped && elementCV != null && tr("Capped at P99 = {cap} by default: this element's coefficient of variation is {cv}%. Clear the cap to run uncapped; the result says which.", { cap: capValue, cv: elementCV.toFixed(0) })].filter(Boolean).join("\n") /* TASKS.csv #259, #1573 */}
         label={<span>{tr("Cap ({unit})", { unit: shownUnit })}{suggested(capAuto && capped)}</span>}>
-        <NumberInput min="0" placeholder={tr("none")} allowEmpty value={capped ? capValue : null} onChange={setCap} style={choiceBox} aria-label={tr("High-grade cap ({v})", { v: shownUnit })} /></Field>)}
+        <NumberInput min="0" placeholder={tr("none")} allowEmpty suggested={capAuto} value={capped ? capValue : null} onChange={setCap} style={choiceBox} aria-label={tr("High-grade cap ({v})", { v: shownUnit })} /></Field>)}
       {box(130, <Field title={searchWhy} label={<span>{tr("Search (m)")}{suggested(ownRadius || flatByDefault)}</span>}>
-        <NumberInput min="0" value={searchRadius} onChange={(n) => { searchTouched.current = true; setSearchRadius(n); }} style={choiceBox} aria-label={tr("Search radius (m, 0 = no limit)")} /></Field>)}
+        <NumberInput min="0" suggested value={searchRadius} onChange={(n) => { searchTouched.current = true; setSearchRadius(n); }} style={choiceBox} aria-label={tr("Search radius (m, 0 = no limit)")} /></Field>)}
       {box(130, <Field title={autoCell != null && autoCell === cellSize && !matched ? tr("Cell size {c} m: 10 m is over the {b}-block budget.", { c: autoCell, b: blockBudget.toLocaleString() }) /* #1416 */ : matched ? tr("The grid takes {name}'s blocks and extent.", { name: matched.m.name }) : tr("The side of a block: cubic, unless Fine-tune gives a cell height")}
         label={<span>{tr("Cell (m)")}{suggested(!matched && !cellTyped.current)}</span>}>
-        <NumberInput min="0.5" value={matched ? null : cellSize} placeholder={matched ? `${cell3.dx} × ${cell3.dy} × ${cell3.dz}` : undefined} disabled={!!matched} onChange={(n) => { cellTouched.current = true; cellTyped.current = true; setAutoCell(null); setCellSize(n); }} style={choiceBox} aria-label={cellHeight > 0 && !matched ? tr("Cell E × N (m)") : tr("Cell size (m, cubic)")} /></Field>)}
+        <NumberInput min="0.5" suggested value={matched ? null : cellSize} placeholder={matched ? `${cell3.dx} × ${cell3.dy} × ${cell3.dz}` : undefined} disabled={!!matched} onChange={(n) => { cellTouched.current = true; cellTyped.current = true; setAutoCell(null); setCellSize(n); }} style={choiceBox} aria-label={cellHeight > 0 && !matched ? tr("Cell E × N (m)") : tr("Cell size (m, cubic)")} /></Field>)}
     </div>
   );
   const cell = { padding: "3px 12px 3px 0", textAlign: "start", fontSize: "var(--font-size-sm)" };
@@ -1341,7 +1341,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         </TuneGroup>
         <TuneGroup title={tr("Blocks")}>
           {/* TASKS.csv #2418 — a flat, thin body needs a thin cell: the height on its own (blank = cubic) */}
-          <Field label={tr("Cell height (m)")} title={tr("The block height on its own, for a flat, thin body: a seam, a palaeochannel, a laterite. Blank = the same as the cell size (cubic).")}><NumberInput min="0.25" allowEmpty value={matched ? null : compNum(cellHeight)} placeholder={matched ? String(cell3.dz) : tr("cubic")} disabled={!!matched} onChange={(n) => { heightTyped.current = true; setAutoHeight(null); setCellHeight(n == null ? "" : n); }} style={choiceBox} aria-label={tr("Cell height (m)")} /></Field>
+          <Field label={tr("Cell height (m)")} title={tr("The block height on its own, for a flat, thin body: a seam, a palaeochannel, a laterite. Blank = the same as the cell size (cubic).")}><NumberInput min="0.25" allowEmpty suggested value={matched ? null : compNum(cellHeight)} placeholder={matched ? String(cell3.dz) : tr("cubic")} disabled={!!matched} onChange={(n) => { heightTyped.current = true; setAutoHeight(null); setCellHeight(n == null ? "" : n); }} style={choiceBox} aria-label={tr("Cell height (m)")} /></Field>
           <Field label={tr("Padding (m)")} title={tr("Extends the block grid beyond the collar bounding box in every direction, so blocks near the edge of the drilling aren't starved of nearby samples.")}><NumberInput min="0" value={padding} onChange={(n) => setPadding(n)} style={choiceBox} aria-label={tr("Padding around collars (m)")} /></Field>
           {autoHeight != null && autoHeight === cellHeight && levelBody && !matched && <div data-level-height="" style={{ ...wide, ...muted }}>{tr("Cell height {h} m: level body, about {t} m thick.", { h: cellHeight, t: levelBody.thickM })}</div>}{/* #5571 */}
           <div style={wide}><Field label={tr("Grid")} title={tr("Fit: the box of the assayed holes plus padding. Match: another model's cell size and origin. Origin: a typed E / N / RL corner.")}>
@@ -1577,7 +1577,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   })();
   mcpLines.current = result ? [...cautions.map((c) => c.short), ...did] : []; // read by build_grade_estimate (useMcpEstimate)
   const holeOut = holeOutOpen && !one && !!result?.cvRun;
-  const checkChoice = members.length > 0 && <Segmented label={tr("Check")} options={[p0, ...members.map((m) => m.element)].map((el) => [el, el])} value={one?.element || p0} onChange={(el) => { setCheckOf(el); setHoleOutOpen(false); }} />;
+  const checkChoice = members.length > 0 && <Segmented label={tr("Check")} options={[p0, ...members.map((m) => m.element)].map((el) => [el, el])} value={one?.element || p0} onChange={(el) => { setCheckOf(el); setHoleOutOpen(false); }} again />;
   const resultPanel = result && (
     <div data-mcp="estimate-result" /* #3932 batch 3 */ style={{ display: "flex", flexDirection: "column", gap: 10, opacity: stale ? 0.45 : 1 }}>
       {seen && <div style={{ display: "flex", gap: "12px 18px", flexWrap: "wrap", alignItems: "flex-start" }}>

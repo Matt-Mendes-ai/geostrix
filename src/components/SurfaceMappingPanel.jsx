@@ -765,7 +765,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             {l.styleBreaks?.length > 0 && ( /* TASKS.csv #1600 - graduated classes, breaks typed lowest first */
               <div style={row}>
                 <span style={lbl}>{tr("Classes")}</span>
-                <input key={l.styleBreaks.join(",")} defaultValue={l.styleBreaks.join(", ")} onBlur={(e) => setBreaks(l, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                <input key={l.styleBreaks.join(",")} defaultValue={l.styleBreaks.join(", ")} onBlur={(e) => { if (e.target.value !== e.target.defaultValue) setBreaks(l, e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") setBreaks(l, e.currentTarget.value); /* #5883: Enter classes them again */ }}
                   title={tr("Class breaks, lowest first (e.g. 0.1, 0.5, 1, 5): each class runs from one break up to the next")} aria-label={tr("Class breaks")} style={select} />
                 <button onClick={() => eachValue(l)} title={tr("One colour per distinct value instead of classes")} className="gs-btn gs-btn--sm">{tr("Each value")}</button>
               </div>

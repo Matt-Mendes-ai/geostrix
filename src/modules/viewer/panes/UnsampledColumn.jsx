@@ -23,7 +23,7 @@ export default function UnsampledColumn({ u }) {
       </Field>
       {mode === "barren" && <Field label={<>{tr("Value ({unit})", { unit: gradeUnitLabel(symbol, unit) })}{byDefault && lowest != null && <> <span style={{ color: "var(--color-success-fg)", whiteSpace: "nowrap" }}>{tr("½ lowest")}</span></>}</>}
         title={!byDefault ? undefined : lowest != null ? tr("By default half the lowest grade, {low} {unit}", { low: lowest, unit: gradeUnitLabel(symbol, unit) }) : tr("By default 0: no positive {symbol} grade", { symbol })}>
-        <NumberInput allowEmpty min="0" aria-label={tr("Value of the unsampled metres ({unit})", { unit })} placeholder={unit} value={value} onChange={(v) => set({ value: v == null ? "" : String(v) })} style={box} /></Field>}
+        <NumberInput allowEmpty suggested={byDefault} min="0" aria-label={tr("Value of the unsampled metres ({unit})", { unit })} placeholder={unit} value={value} onChange={(v) => set({ value: v == null ? "" : String(v) })} style={box} /></Field>}
     </Pair>
     {mode === "log" && <Pair>
       <Field label={tr("Log")} title={tr("One that reads the same metal")}>
