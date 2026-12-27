@@ -1588,16 +1588,16 @@ export default function LayoutModule() {
     return { Icon, name: tr(name) };
   };
   const viewNameOf = (id) => { const v = elements.find((e) => e.id === id); return !v ? null : v.type === "viewport" ? viewportName(v, elements.filter((e) => e.type === "viewport").indexOf(v), themes) : v.type === "drillplan" ? tr("Drill plan") : v.label || tr("Cross-section"); };
-  // #5779 — a legend made from a drill plan: which plan (legend.planId, or the plan whose rows it holds), and that plan's rows now
+  // #5779 — a legend made from a drill plan: which plan (legend.planId; null: none, as chosen, #5919; else the plan whose rows it holds), and that plan's rows now
   const planRowsKept = useMemo(() => new WeakMap(), [tableCollars, assays, assayElements, plannedHoles, survey, project, mapLayers, boundaries, sectionSource]);
   const plansHere = sel?.type === "legend" ? elements.filter((e) => e.type === "drillplan") : [];
   const planRowsOf = (plan) => { if (!planRowsKept.has(plan)) planRowsKept.set(plan, planLegendRows(plan, { d: planDrawingOf(plan, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource), assays, assayElements, displayUnits: project?.displayUnits, mapLayers, boundaries })); return planRowsKept.get(plan); };
-  const planOfLegend = plansHere.length && !elements.some((e) => e.id === sel.boundViewportId) ? plansHere.find((p) => p.id === sel.planId) || plansHere.find((p) => sameKey(sel.items, planRowsOf(p))) || null : null;
+  const planOfLegend = plansHere.length && sel.planId !== null && !elements.some((e) => e.id === sel.boundViewportId) ? plansHere.find((p) => p.id === sel.planId) || plansHere.find((p) => sameKey(sel.items, planRowsOf(p))) || null : null;
   // the short line under the name: a legend's source (the list that changes it), what a text prints, how many holes a plan shows, what a view, a bar or an arrow is tied to
   const headLine = () => {
     if (sel.type === "legend") return (
       <select className="tl-source" value={planOfLegend ? `plan:${planOfLegend.id}` : sel.boundViewportId || ""} aria-label={tr("Bound viewport / cross-section")} title={tr("Bound viewport / cross-section")}
-        onChange={(e) => { const v = e.target.value; updateSelected(v.startsWith("plan:") ? { boundViewportId: null, planId: v.slice(5) } : { boundViewportId: v || null, planId: undefined }); }}>
+        onChange={(e) => { const v = e.target.value; updateSelected(v.startsWith("plan:") ? { boundViewportId: null, planId: v.slice(5) } : { boundViewportId: v || null, planId: v ? undefined : null }); }}>
         <option value="">{tr("— none —")}</option>
         {plansHere.map((p) => <option key={p.id} value={`plan:${p.id}`}>{tr("From the drill plan")}{plansHere.length > 1 ? ` (1 : ${printedScale(p.scale).toLocaleString()})` : ""}</option>)}
         {elements.filter((el) => el.type === "viewport").map((el, i) => <option key={el.id} value={el.id}>{tr("From {name}", { name: viewportName(el, i, themes) })}</option>)}

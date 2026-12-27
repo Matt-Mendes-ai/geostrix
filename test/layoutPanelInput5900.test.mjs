@@ -1,5 +1,5 @@
-// TASKS.csv #5900, #5918 (review of 2026-12-27) — Layout's side panel: a number typed for one element belongs to that element, also when the next one is pressed before Enter; the
-// arrow keys on the panel's tabs leave the element where it is. The whole module is drawn, on the real store.
+// TASKS.csv #5900, #5918, #5919 (review of 2026-12-27) — Layout's side panel: a number typed for one element belongs to that element, also when the next one is pressed before Enter; the
+// arrow keys on the panel's tabs leave the element where it is; a legend set to "— none —" stays so, also when its rows are a drill plan's. The whole module is drawn, on the real store.
 import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -82,4 +82,16 @@ test("#5918 an arrow key that the panel's tabs have taken does not move the elem
   await key({ defaultPrevented: true }); assert.equal(L.el("title").x, 40);
   await key({ defaultPrevented: false }); assert.equal(mm(L.el("title").x - 40), 1);
  
+});
+
+test("#5919 a legend whose rows are the drill plan's follows it until it is set to none; none stays, and the plan can be chosen again", async () => {
+  const L = await open([plan, { ...sheet()[1], items: [] }]);
+  const list = () => L.r.root.findAll((n) => n.type === "select" && n.props.className === "tl-source")[0], pick = (v) => act(async () => { list().props.onChange({ target: { value: v } }); });
+  await L.press("leg"); await pick("plan:plan"); assert.equal(list().props.value, "plan:plan");
+  const load = L.r.root.findAllByType("button").find((b) => /Reload|rows/i.test(JSON.stringify(b.children.map((c) => (typeof c === "string" ? c : ""))) + (b.props.title || "") + (b.props["aria-label"] || "")));
+  assert.ok(load, "the button that takes the plan's rows"); await act(async () => { load.props.onClick({}); }); await L.wait();
+  assert.ok(L.el("leg").items.length, "the plan's rows");
+  await pick("plan:plan"); await pick(""); assert.equal(list().props.value, "", "none holds"); assert.equal(L.el("leg").planId, null);
+  await L.press("plan"); await L.press("leg"); assert.equal(list().props.value, "", "and after another element was looked at");
+  await pick("plan:plan"); assert.equal(list().props.value, "plan:plan");
 });
