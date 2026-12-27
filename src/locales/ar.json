@@ -14668,7 +14668,6 @@
   "Section images: Move to another line, Match to terrain.": "صور المقاطع: النقل إلى خط آخر، المطابقة مع التضاريس.",
   "Steps": "الخطوات",
   "“{name}” keeps its place along the line.": "يحتفظ «{name}» بموضعه على امتداد الخط.",
-  "The figure": "الشكل",
   "Drop a PDF, PNG or JPG": "أسقط ملف PDF أو PNG أو JPG",
   "Page {page} of {numPages}": "الصفحة {page} من {numPages}",
   "Pick the page.": "اختر الصفحة.",
@@ -14681,8 +14680,6 @@
   "Elevations fall going up: check them.": "تنخفض المناسيب صعودًا: راجعها.",
   "“{names}” already stands on this line.": "«{names}» موجود بالفعل على هذا الخط.",
   "Move": "نقل",
-  "Next: points": "التالي: النقاط",
-  "Next: place": "التالي: وضع",
   "Pick two corners that differ both across and up the image.": "اختر زاويتين تختلفان أفقيًا وعموديًا.",
   "The two ends are the same: give two different points.": "الطرفان متطابقان: أعطِ نقطتين مختلفتين.",
   "A control point has no horizontal value.": "نقطة تحكم بلا قيمة أفقية.",
@@ -18530,5 +18527,6 @@
   "Fine-tune… (sweep step, block model)": "الضبط الدقيق… (خطوة المسح، نموذج الكتل)",
   "Fine-tune… (sweep step)": "الضبط الدقيق… (خطوة المسح)",
   "Fine-tune… (block model)": "الضبط الدقيق… (نموذج الكتل)",
-  "Open edges": "حواف مفتوحة"
+  "Open edges": "حواف مفتوحة",
+  "Elevation {a} to {b} m": "الارتفاع من {a} إلى {b} م"
 }

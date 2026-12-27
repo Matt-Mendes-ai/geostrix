@@ -75,13 +75,13 @@ test("#4073 #4071's georeferencer is the first user: its three steps, no shell o
   const m = read("src/components/SectionGeorefModal.jsx");
   assert.ok(m.includes('import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"') && m.includes("<StepDialog title={title}"));
   assert.ok(!m.includes("useFocusTrap") && !m.includes("overlay") && !m.includes("gs-btn--primary"), "the shell's parts live in StepDialog");
-  for (const k of ['key: "figure"', 'key: "points"', 'key: "place"', 'key: "move"']) assert.ok(m.includes(k), k);
+  for (const k of ['key: "figure"', 'key: "place"', 'key: "move"']) assert.ok(m.includes(k), k);
   // rendered as the shell renders it: the first step, with nothing loaded yet
   const { default: Modal } = await import(bundle("src/components/SectionGeorefModal.jsx", "modal.mjs"));
   const s = renderToStaticMarkup(h(Modal, { sections: [], collars: [], images: [], onImport: () => {}, onClose: () => {} }));
-  assert.equal(count(s, /role="listitem"/g), 3);
-  assert.ok(s.includes("Drop a PDF, PNG or JPG") && s.includes(">Next: points<") && s.includes(">Cancel<"));
-  assert.equal(count(s, /gs-btn--primary/g), 1);
+  assert.equal(count(s, /role="listitem"/g), 0);
+  assert.ok(s.includes("Drop a PDF, PNG or JPG") && s.includes(">Browse…<") && s.includes(">Cancel<"));
+  assert.equal(count(s, /gs-btn--primary/g), 0); // #5779: choosing the figure opens the next screen
   const mv = renderToStaticMarkup(h(Modal, { sections: [{ id: "s", name: "L1", ax: 0, ay: 0, bx: 100, by: 0 }], collars: [], images: [], moveImage: { id: "i", name: "Fig", corners: [[0, 0, 1], [1, 0, 1], [1, 0, 0], [0, 0, 0]] }, onClose: () => {}, onMove: () => {} }));
   assert.ok(!mv.includes('role="list"') && mv.includes(">Move<"), "Move to another line: one screen");
 });

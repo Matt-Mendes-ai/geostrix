@@ -14668,7 +14668,6 @@
   "Section images: Move to another line, Match to terrain.": "Imagens de seção: Mover para outra linha, Ajustar ao terreno.",
   "Steps": "Etapas",
   "“{name}” keeps its place along the line.": "“{name}” mantém sua posição ao longo da linha.",
-  "The figure": "A figura",
   "Drop a PDF, PNG or JPG": "Solte um PDF, PNG ou JPG",
   "Page {page} of {numPages}": "Página {page} de {numPages}",
   "Pick the page.": "Escolha a página.",
@@ -14681,8 +14680,6 @@
   "Elevations fall going up: check them.": "As elevações diminuem para cima: confira-as.",
   "“{names}” already stands on this line.": "“{names}” já está nesta linha.",
   "Move": "Mover",
-  "Next: points": "Próximo: pontos",
-  "Next: place": "Próximo: colocar",
   "Pick two corners that differ both across and up the image.": "Escolha dois cantos que difiram na horizontal e na vertical.",
   "The two ends are the same: give two different points.": "As duas extremidades são iguais: informe dois pontos diferentes.",
   "A control point has no horizontal value.": "Um ponto de controle não tem valor horizontal.",
@@ -18530,5 +18527,6 @@
   "Fine-tune… (sweep step, block model)": "Ajuste fino… (passo da varredura, modelo de blocos)",
   "Fine-tune… (sweep step)": "Ajuste fino… (passo da varredura)",
   "Fine-tune… (block model)": "Ajuste fino… (modelo de blocos)",
-  "Open edges": "Arestas abertas"
+  "Open edges": "Arestas abertas",
+  "Elevation {a} to {b} m": "Elevação de {a} a {b} m"
 }

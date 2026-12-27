@@ -41,6 +41,16 @@ test("#5779 Surface query: one screen; another surface, step or block model take
   assert.ok(!s.includes("(intersects)") && s.includes('r.minDistance === 0 ? "0"'));
 });
 
+test("#5779 Georeference a section: the figure, then points and placement on one screen, and another page of the same PDF", () => {
+  const s = read("SectionGeorefModal");
+  assert.ok(s.includes('stat(tr("Height"), `${Math.abs(summary.zTop - summary.zBottom).toFixed(0)} m`)'), "Height is the height, not the two elevations");
+  assert.ok(s.includes('tr("Elevation {a} to {b} m", {') && s.includes('stat(tr("Fit error"), `${rmse.toFixed(1)} m`, outlier >= 0)'));
+  assert.ok(s.includes("(pdf?.numPages > 1 ? setPaging(true) : fileInput.current.click())"), "a PDF's other pages stay in reach");
+  assert.equal(s.split("setPaging(false)").length - 1, 3, "a page taken, an image taken, Back");
+  assert.match(s, /\{s\.id === nearest\?\.id \? `\$\{s\.name\} · \$\{tr\("Recommended"\)\}` : s\.name\}/, "the line nearest the holes is marked, never chosen");
+  assert.match(s, /<Segmented again label=\{tr\("Values"\)\}/, "a detected choice can be taken for good");
+});
+
 test("#5779 Solid tools: one screen; a result with open edges shows no volume, as its record has none (#5889), and its open edges in amber", () => {
   const s = read("SolidToolsModal");
   assert.match(s, /stat\(tr\("Volume"\), done\.withheld \|\| !done\.closed [^\n]*\? tr\("Withheld"\) : m3\(done\.volumeM3\)\)/);

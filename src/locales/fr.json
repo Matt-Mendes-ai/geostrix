@@ -14668,7 +14668,6 @@
   "Section images: Move to another line, Match to terrain.": "Images de coupe : Déplacer vers une autre ligne, Caler sur le terrain.",
   "Steps": "Étapes",
   "“{name}” keeps its place along the line.": "« {name} » garde sa position le long de la ligne.",
-  "The figure": "La figure",
   "Drop a PDF, PNG or JPG": "Déposez un PDF, PNG ou JPG",
   "Page {page} of {numPages}": "Page {page} sur {numPages}",
   "Pick the page.": "Choisissez la page.",
@@ -14681,8 +14680,6 @@
   "Elevations fall going up: check them.": "Les altitudes diminuent vers le haut : vérifiez-les.",
   "“{names}” already stands on this line.": "« {names} » est déjà sur cette ligne.",
   "Move": "Déplacer",
-  "Next: points": "Suivant : points",
-  "Next: place": "Suivant : placer",
   "Pick two corners that differ both across and up the image.": "Choisissez deux coins qui diffèrent en horizontal et en vertical.",
   "The two ends are the same: give two different points.": "Les deux extrémités sont identiques : donnez deux points différents.",
   "A control point has no horizontal value.": "Un point de contrôle n'a pas de valeur horizontale.",
@@ -18530,5 +18527,6 @@
   "Fine-tune… (sweep step, block model)": "Réglage fin… (pas de balayage, modèle de blocs)",
   "Fine-tune… (sweep step)": "Réglage fin… (pas de balayage)",
   "Fine-tune… (block model)": "Réglage fin… (modèle de blocs)",
-  "Open edges": "Arêtes ouvertes"
+  "Open edges": "Arêtes ouvertes",
+  "Elevation {a} to {b} m": "Altitude de {a} à {b} m"
 }
