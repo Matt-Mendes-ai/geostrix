@@ -18173,6 +18173,7 @@
   "Free memory fell from {a} to {b} GB since the estimate.": "انخفضت الذاكرة الحرة من {a} إلى {b} غيغابايت منذ التقدير.",
   "Use a larger core cell or thin the stations.": "استخدم خلية لب أكبر أو قلّل المحطات.",
   "Every 2nd current position would fit.": "موضع تيار واحد من كل 2 يتسع له الحد.",
+  "Every 4th current position would fit.": "موضع تيار واحد من كل 4 يتسع له الحد.",
   "Cells of {m} m would fit.": "خلايا بحجم {m} م يتسع لها الحد.",
   "Use fewer lines or a shallower depth.": "استخدم خطوطًا أقل أو عمقًا أقل.",
   "This cell is finer than half the electrode spacing ({m} m).": "هذه الخلية أصغر من نصف المسافة بين الأقطاب ({m} م).",

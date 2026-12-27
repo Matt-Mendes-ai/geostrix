@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import React from "react";
 import { buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
+import { memoryRefusal } from "../src/lib/memoryRefusal.js";
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
 const engine = { runs: [], start: { ok: true, id: "j1" }, plan: null };
@@ -58,4 +59,32 @@ test("#5896 an engine older than the app: the model is cut where that engine's o
   assert.deepEqual([now.cut, now.measure, older.cut, older.measure], [0.5, true, 0.02, false]);
   assert.ok(now.seen > 0.6 && now.seen < 1, `${now.seen}`);
   assert.ok(Math.abs(older.seen - now.seen) < 0.1, `${older.seen} against ${now.seen}`);
+});
+
+const GB = 2 ** 30, LIMIT = { what: "run", need: 4.6e9, allowed: 3.2e9, by: "free", total: 16 * GB, free: 5.4e9, fits: { step: 2 } };
+const refused = { ...PLAN, ok: false, reasons: ["x"], limit: LIMIT };
+
+test("#5905 a refusal names the next choice of the box, never the one already set", async () => {
+  const estimate = async (step, plan) => {
+    const p = await lines3d(); engine.plan = plan;
+    if (step > 1) { p.v.root.findAll((n) => n.type === "select" && n.findAll((o) => o.props?.value === "2" && /2nd/.test(text(o))).length)[0].props.onChange({ target: { value: String(step) } }); await wait(); }
+    await p.press(); await until(() => /This needs 4\.6 GB/.test(p.said()), "the refusal");
+    return p.said();
+  };
+  assert.match(await estimate(1, refused), /Every 2nd current position would fit\./);
+  const on = await estimate(2, refused);
+  assert.doesNotMatch(on, /current position would fit/); assert.match(on, /Use fewer lines or a shallower depth\./);
+  assert.doesNotMatch(await estimate(2, { ...refused, limit: { ...LIMIT, fits: { step: 2, core: 9 } } }), /current position would fit|shallower/);
+  // an array's box goes on: after every 2nd, every 4th is half the readings again; after every 3rd or 4th there is none
+  assert.match(memoryRefusal(LIMIT, { fewer: 4 }), /Every 4th current position would fit\./);
+  assert.match(fs.readFileSync(new URL("../src/components/Dcip3dArrayPanel.jsx", import.meta.url), "utf8"), /fewer = \{ 1: 2, 2: 4 \}\[o\.step\] \|\| 0;/);
+});
+
+test("#5905 refused at the start, with every 2nd on: the same", async () => {
+  const p = await lines3d();
+  p.v.root.findAll((n) => n.type === "select" && n.findAll((o) => o.props?.value === "2" && /2nd/.test(text(o))).length)[0].props.onChange({ target: { value: "2" } }); await wait();
+  await p.press(); await until(() => /Invert in 3D/.test(p.pane().action.label), "the estimate");
+  engine.start = { ok: false, error: "x", data: { detail: "x", limit: LIMIT } };
+  await p.press(); await until(() => /This needs 4\.6 GB/.test(p.said()), "the refusal");
+  assert.doesNotMatch(p.said(), /current position would fit/);
 });

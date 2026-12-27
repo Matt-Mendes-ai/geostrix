@@ -18173,6 +18173,7 @@
   "Free memory fell from {a} to {b} GB since the estimate.": "La memoria libre bajó de {a} a {b} GB desde la estimación.",
   "Use a larger core cell or thin the stations.": "Use una celda central mayor o reduzca las estaciones.",
   "Every 2nd current position would fit.": "Una de cada 2 posiciones de corriente cabría.",
+  "Every 4th current position would fit.": "Una de cada 4 posiciones de corriente cabría.",
   "Cells of {m} m would fit.": "Celdas de {m} m cabrían.",
   "Use fewer lines or a shallower depth.": "Use menos líneas o una profundidad menor.",
   "This cell is finer than half the electrode spacing ({m} m).": "Esta celda es más fina que la mitad del espaciamiento entre electrodos ({m} m).",

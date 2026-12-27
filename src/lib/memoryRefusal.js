@@ -3,7 +3,9 @@
 // "Close other programs" is said only where the free memory decides. The engine writes the same in English for a caller without this file.
 import { t as tr } from "./i18n.js";
 
-export function memoryRefusal(limit, { freeBefore = null, stationsRun = false } = {}) {
+// fewer: the next choice of the box that takes half the readings, the size fits.step was tried at: 2 (every 2nd), 4 where every 2nd is on already, 0 where the box
+// has none (TASKS.csv #5905)
+export function memoryRefusal(limit, { freeBefore = null, stationsRun = false, fewer = 2 } = {}) {
   const digits = Math.abs(limit.need - limit.allowed) < 1e8 ? 2 : 1, gb = (v) => (v / 1e9).toFixed(digits);
   const v = { need: gb(limit.need), limit: gb(limit.allowed), free: (limit.free / 1e9).toFixed(1), total: Math.round(limit.total / 2 ** 30) };
   const free = limit.by === "free", fits = limit.fits || {}, out = [];
@@ -13,9 +15,10 @@ export function memoryRefusal(limit, { freeBefore = null, stationsRun = false } 
   if (free) out.push(tr("Close other programs."));
   if (stationsRun) out.push(tr("Use a larger core cell or thin the stations."));
   else {
-    if (fits.step) out.push(tr("Every 2nd current position would fit."));
+    const half = fits.step && fewer;
+    if (half) out.push(half === 4 ? tr("Every 4th current position would fit.") : tr("Every 2nd current position would fit."));
     if (fits.core) out.push(tr("Cells of {m} m would fit.", { m: fits.core }));
-    if (!fits.step && !fits.core) out.push(tr("Use fewer lines or a shallower depth."));
+    if (!half && !fits.core) out.push(tr("Use fewer lines or a shallower depth."));
   }
   if (limit.halfSpacing) out.push(tr("This cell is finer than half the electrode spacing ({m} m).", { m: limit.halfSpacing }));
   return out.join(" ");

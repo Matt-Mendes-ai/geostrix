@@ -87,8 +87,9 @@ export default function Dcip3dArrayPanel() {
     await ensureSidecarUp();
     const r = await planDefaultCell(o.core === "" ? sug : { core: num(o.core), coarse: num(o.core) }, (c) => sidecarPlanDcip3d(request(c))); // #5432
     if (!r.ok) { setMsg({ ok: false, text: r.error }); setPlan(null); return; }
-    setPlan({ ...r.data, suggested: sug.core }); setMsg(null);
+    setPlan({ ...r.data, suggested: sug.core, fewer }); setMsg(null);
   };
+  const fewer = { 1: 2, 2: 4 }[o.step] || 0; // #5905 — half the readings again, where the box below has it
   const run = async () => {
     const p = problems();
     if (p.length) { setMsg({ ok: false, text: p.join(" ") }); return; }
@@ -125,7 +126,7 @@ export default function Dcip3dArrayPanel() {
           t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
     });
-    if (!res.ok) setMsg({ ok: false, text: startError(res, plan) });
+    if (!res.ok) setMsg({ ok: false, text: startError(res, plan, { fewer }) });
     else setMsg({ ok: true, text: tr("Inverting {n} readings in 3D…", { n: req.rho.length.toLocaleString() }) });
   };
 
