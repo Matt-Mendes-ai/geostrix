@@ -187,7 +187,8 @@ import { blockUnitStats } from "../lib/blockUnitStats.js"; // TASKS.csv #877; un
 import { resolveLayerStyle, cleanLayerStyle } from "../lib/layerStyle.js"; // TASKS.csv #635
 import { assayClassRange } from "../lib/assayClasses.js"; // TASKS.csv #2519
 import { LAYER_META, colorForLithology, rqdColor, magColor, distinctValues, minMax, colorForVoxelValue, makeVoxelColorResolverRGB, roleForLithology, groupMcodeRole, isCrossCuttingRole, colorForMedium, veinSourceUnits } from "../lib/layers.js";
-import { sceneVertsToWorldFlat, TYPED_MIN_VERTICES } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
+import { cornerNormals, drawnCorners, placeCorners, rebaseBodies, savedCorners } from "../lib/bodyCorners.js"; // #5928
+import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
 import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
@@ -938,23 +939,17 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // collars, so importing or removing collars later moved every drillhole while these meshes stayed put:
   // they drifted relative to the holes, and their OBJ/DXF exports (which add back the CURRENT origin)
   // drifted by the same amount. meshOriginRef records the origin they were built against; whenever the
-  // rebuild effect sets a new origin, syncImplicitOrigin shifts their vertices by the difference, once.
+  // rebuild effect sets a new origin, syncImplicitOrigin moves them with it, once (a removed one kept for Undo too).
+  // TASKS.csv #5928 — far moves put an unedited body back from its saved corners (lib/bodyCorners.js); bodiesPlaced: the open card's volume is worked out again.
+  const [bodiesPlaced, setBodiesPlaced] = useState(0);
   const meshOriginRef = useRef({ x: 0, y: 0, z: 0 }); // same starting value as originRef: anything built before the first rebuild used it
   const syncImplicitOrigin = () => {
     const o = originRef.current;
     const prev = meshOriginRef.current;
     meshOriginRef.current = { x: o.x, y: o.y, z: o.z };
     if (prev.x === o.x && prev.y === o.y && prev.z === o.z) return;
-    // scene = (E - ox, Z - oz, oy - N)  =>  moving from prev to o adds (prev.x - o.x, prev.z - o.z, o.y - prev.y)
-    const dx = prev.x - o.x, dy = prev.z - o.z, dz = o.y - prev.y;
-    Object.values(implicitMeshesRef.current || {}).forEach((m) => {
-      const pos = m?.geometry?.attributes?.position;
-      if (!pos) return;
-      const a = pos.array;
-      for (let i = 0; i < a.length; i += 3) { a[i] += dx; a[i + 1] += dy; a[i + 2] += dz; }
-      pos.needsUpdate = true;
-      m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
-    });
+    const kept = Object.fromEntries([...surfaceGrave.current].map(([id, g]) => [id, g.mesh]));
+    if (rebaseBodies({ ...kept, ...implicitMeshesRef.current }, surfaceGeomCacheRef.current, prev, o)) setBodiesPlaced((n) => n + 1);
   };
   const { surfaceFlatZ, placedSurfaceSamples, placementCounts, surfaceSamplesUnplaced, surfaceDrawnIdx } = useSurfacePlacement({ collars, survey, surfaceSamples, terrain }); // #606 / #1818 / #1806 / #2406 / #1819, moved out: #2485
   const unplacedForCaptureRef = useRef(0); unplacedForCaptureRef.current = surfaceSamplesUnplaced; // TASKS.csv #1864 — read by the Layout capture
@@ -1252,7 +1247,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       if (live) setExpandedSurfaceVolume({ ...withShell(surf, vol), ...(vol.watertight && !shellAsMade(surf, voxelModelsForShell.current) ? { modelGone: true } : {}), ...check, ...(check.crossing ? { watertight: false } : {}) });
     });
     return () => { live = false; };
-  }, [expandedSurfaceId, implicitSurfaces]);
+  }, [expandedSurfaceId, implicitSurfaces, bodiesPlaced]);
   // TASKS.csv #89 — domains: named partitions of the modelling space, each an AND of fault-side
   // constraints ({id, name, constraints: [{faultId, side}]}). Not persisted yet, same as
   // implicitSurfaces themselves. TASKS.csv #52 — both now persist: surface ids are stable across a
@@ -3255,8 +3250,7 @@ ${describeTrend(t)}` };
       const { veinSolidFromSurfaces } = await import("../lib/veinSolid.js");
       let w;
       try { w = veinSolidFromSurfaces(mh, mf); } catch (e) { if (String(e.message) === "NO_OVERLAP") throw new Error(tr("\"{a}\" and \"{b}\" do not face each other anywhere, so there is no vein between them.", { a: hw.name, b: fw.name })); throw e; }
-      const o = originRef.current, scene = new Float32Array(w.positions.length);
-      for (let i = 0; i < w.positions.length; i += 3) { scene[i] = w.positions[i] - o.x; scene[i + 1] = w.positions[i + 2] - o.z; scene[i + 2] = o.y - w.positions[i + 1]; }
+      const scene = drawnCorners(w.positions, originRef.current);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
       geo.setIndex(new THREE.BufferAttribute(w.indices, 1));
@@ -3338,8 +3332,7 @@ ${describeTrend(t)}` };
     return hits.length ? hits[0].point.y + o.z : NaN;
   }, []);
   const addUndrilledSolid = ({ name, positions: w, indices, volumeM3, params, tip, type = "unit_volume", closure = "closed", color = "#e8590c", tag = "undrilled" }) => {
-    const o = originRef.current, scene = new Float32Array(w.length);
-    for (let i = 0; i < w.length; i += 3) { scene[i] = w[i] - o.x; scene[i + 1] = w[i + 2] - o.z; scene[i + 2] = o.y - w[i + 1]; }
+    const scene = drawnCorners(w, originRef.current);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
     geo.setIndex(new THREE.BufferAttribute(indices, 1));
@@ -3497,9 +3490,7 @@ ${describeTrend(t)}` };
   // per-vertex 0–1 values (geoML's uncertainty) colour it light (confident) → dark (uncertain) for this session; the
   // saved surface keeps its plain colour.
   const addWorldMeshSurface = useCallback(({ name, positions, indices, values = null, color = "#c46f2a", opacity = 0.7, params = {}, type = "geoml" /* #4013: "fault", a Faults-pane plane */, closure = null /* TASKS.csv #4017 — a geoML body is a closed unit_body */ }) => {
-    const o = originRef.current;
-    const scene = new Float32Array(positions.length);
-    for (let i = 0; i < positions.length; i += 3) { scene[i] = positions[i] - o.x; scene[i + 1] = positions[i + 2] - o.z; scene[i + 2] = o.y - positions[i + 1]; }
+    const scene = drawnCorners(positions, originRef.current);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
     geo.setIndex(new THREE.BufferAttribute(indices instanceof Uint32Array ? indices : new Uint32Array(indices), 1));
@@ -3897,7 +3888,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       worldMeshCache.current.set(g, w);
     }
     return w;
-  }).filter(Boolean), [implicitSurfaces, toolPane]);
+  }).filter(Boolean), [implicitSurfaces, toolPane, bodiesPlaced]);
   useEffect(() => { if (toolPane !== "plan") worldMeshCache.current = new WeakMap(); }, [toolPane]); // #5277
   const exportPiercePoints = useCallback(async () => {
     if (metresBlock()) { setNotices((p) => [...p, { text: metresBlock(), level: "error" }]); return; } // TASKS.csv #5362
@@ -4209,18 +4200,12 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       if (verts.length < 9 || idx.length < 3) return; // nothing renderable — skip rather than add an invisible ghost row
       // World (easting, northing, elevation) -> scene. Exact inverse of meshExport.js's
       // sceneVertsToWorld, identical to the #148 solid importer's own conversion.
-      const scene = new Float32Array(verts.length);
-      for (let i = 0; i < verts.length; i += 3) {
-        scene[i] = verts[i] - o.x;
-        scene[i + 1] = verts[i + 2] - o.z;
-        scene[i + 2] = o.y - verts[i + 1];
-      }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(scene, 3));
+      geo.setAttribute("position", new THREE.BufferAttribute(placeCorners(new Float32Array(verts.length), verts, o), 3));
       geo.setIndex(idx instanceof Uint32Array ? new THREE.BufferAttribute(idx, 1) : Array.from(idx)); // #5277 — a typed index is the store's own, shared (no 8-byte-an-element copy)
       // Normals are recomputed rather than saved — exact for a triangle soup, and it keeps the mesh's
       // share of the project file to positions + indices only (store.jsx's size note).
-      geo.computeVertexNormals();
+      geo.setAttribute("normal", new THREE.BufferAttribute(cornerNormals(verts, idx), 3)); // #5928 — from the saved corners: the origin may still be unknown
       // TASKS.csv #52 (a) — a sensitivity-spread surface carries its per-vertex spread; recolour from it.
       const hasSpread = Array.isArray(s.spread) && s.spread.length === verts.length / 3;
       if (hasSpread) {
@@ -4245,7 +4230,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       mesh.userData = { tip: `${s.name}\n${(verts.length / 3) | 0} vertices (restored from the project file)`, ...(s.params?.builtKey ? { builtKey: s.params.builtKey } : {}), ...(shade ? { shadeFactors: true } : {}) }; // builtKey: TASKS.csv #886
       group.add(mesh);
       implicitMeshesRef.current[s.id] = mesh;
-      surfaceGeomCacheRef.current[s.id] = { uuid: geo.uuid, vertices: verts, indices: idx };
+      surfaceGeomCacheRef.current[s.id] = { uuid: geo.uuid, version: 0, vertices: verts, indices: idx };
       inputsElsewhere(s); // TASKS.csv #5401 — told here, while the record still has its mesh
       const { vertices: _v, indices: _i, ...meta } = s;
       restored.push({ ...meta, visible: s.visible !== false });
@@ -4282,7 +4267,6 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // the loss (traced with logs on Silvertip). Until the restored list itself arrives here, nothing is written.
     if (surfaceHydrationRef.current.pending) return;
     const o = originRef.current;
-    const r2 = (v) => Math.round(v * 100) / 100; // 1 cm — see store.jsx's size note
     const payload = implicitSurfaces.map((s) => {
       const mesh = implicitMeshesRef.current[s.id];
       const geo = mesh?.geometry;
@@ -4290,9 +4274,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       if (geo && (!cached || cached.uuid !== geo.uuid)) {
         // #491 — the flat typed-array walk: same numbers as sceneVertsToWorld + the 1 cm rounding, without a
         // [x, y, z] array per vertex (a 1M-face import spent ~260 ms here on the UI thread).
-        const { vertices: flat, indices } = sceneVertsToWorldFlat(geo, o, r2, geo.attributes.position.count >= TYPED_MIN_VERTICES /* #5277 — big ones typed, outside the V8 heap */);
-        cached = { uuid: geo.uuid, vertices: flat, indices };
-        surfaceGeomCacheRef.current[s.id] = cached;
+        surfaceGeomCacheRef.current[s.id] = cached = savedCorners(geo, o);
       }
       return {
         ...s,
@@ -4302,9 +4284,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       };
     });
     // Drop cache entries for surfaces that have been removed, so a long session doesn't hold onto the
-    // world-coordinate copy of every mesh the user ever deleted.
+    // world-coordinate copy of every mesh the user ever deleted. One kept for Undo keeps its own (#5928): the origin may move before it is back.
     const live = new Set(implicitSurfaces.map((s) => s.id));
-    Object.keys(surfaceGeomCacheRef.current).forEach((id) => { if (!live.has(id)) delete surfaceGeomCacheRef.current[id]; });
+    Object.keys(surfaceGeomCacheRef.current).forEach((id) => { if (!live.has(id) && !surfaceGrave.current.has(id)) delete surfaceGeomCacheRef.current[id]; });
     setGeneratedSurfaces((prev) => (!payload.length && !(prev || []).length ? prev : payload)); // #478 — no [] over [] at startup
     // DEPS ARE [implicitSurfaces] ONLY, AND THAT IS load-bearing — verified live, not reasoned about.
     // Adding viewerUiStateSeq here (which looks harmless, since the guard above reads it) breaks the

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { fig } from "./metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5340
 import { volumeWithheld } from "./paneSteps.js"; // TASKS.csv #5720
+import { shiftCorners } from "./bodyCorners.js";
 import { applyBrush, brushNormal, buildBrush, captureUndo, computeVertexNormals, countFlippedTriangles, expandForNormals, restoreUndo, signedVolume, trianglesUnderBrush, updatePatchNormals, volumeDelta } from "./sculpt.js";
 
 const DEFAULT_RADIUS = 25; // metres — a sensible starting brush for a drillhole-scale contact
@@ -89,6 +90,16 @@ export function sceneToWorld(c, p) {
   return { x: p.x + o.x, y: o.y - p.z, z: p.y + o.z };
 }
 
+// TASKS.csv #5928 — an edit's kept scene coordinates (`of`: the arrays of `k` that hold them), moved to the origin of now: put back as they were kept, they tore
+// the body once holes added or removed had moved the origin
+function atOrigin(c, k, of) {
+  const o = c.originRef?.current;
+  if (!o || !k.origin || (o.x === k.origin.x && o.y === k.origin.y && o.z === k.origin.z)) return;
+  for (const a of of) shiftCorners(a, k.origin, o);
+  if (k.center) { const p = [k.center.x, k.center.y, k.center.z]; shiftCorners(p, k.origin, o); [k.center.x, k.center.y, k.center.z] = p; }
+  k.origin = { ...o };
+}
+
 // ---- placing / previewing ---------------------------------------------------------------------
 // Restore whatever the pending (uncommitted) preview moved, straight back from the untouched base
 // copy. Called before every re-apply so a preview is always evaluated from the ORIGINAL geometry
@@ -99,6 +110,7 @@ export function revertPreview(c) {
   if (!a) return;
   const mesh = meshesRef.current[a.surfaceId];
   if (!mesh?.geometry) return;
+  atOrigin(c, a, [a.base]);
   const pos = mesh.geometry.attributes.position.array;
   for (let k = 0; k < a.brush.count; k++) {
     const i = a.brush.indices[k] * 3;
@@ -111,6 +123,7 @@ export function applyPreview(c, a, off, ax) {
   const { meshesRef } = c;
   const mesh = meshesRef.current[a.surfaceId];
   if (!mesh?.geometry) return null;
+  atOrigin(c, a, [a.base]);
   const pos = mesh.geometry.attributes.position.array;
   const dir = ax === "vertical" ? { x: 0, y: 1, z: 0 } : a.normal;
   applyBrush(a.base, a.brush, dir, off, pos);
@@ -146,7 +159,7 @@ export function placeAnchor(c, surfaceId, center, r) {
   const normal = brushNormal(normals, brush) || { x: 0, y: 1, z: 0 };
   const baseVolume = Math.abs(signedVolume(base, idx));
   const buildMs = performance.now() - t0;
-  const a = { surfaceId, center, base, brush, tris, patch, normal, baseVolume, buildMs };
+  const a = { surfaceId, center, origin: { ...c.originRef?.current }, base, brush, tris, patch, normal, baseVolume, buildMs };
   anchorRef.current = a;
   const w = sceneToWorld(c, center);
   setAnchorInfo({
@@ -240,12 +253,13 @@ export function apply(c) {
   const mesh = meshesRef.current[a.surfaceId];
   const geo = mesh?.geometry;
   if (!geo) return;
+  atOrigin(c, a, [a.base]);
   const t0 = performance.now();
   const pos = geo.attributes.position.array;
   const idx = geo.index.array;
   // Undo record captures the ORIGINAL coordinates of exactly the vertices this brush moved (a few KB,
   // vs. a megabyte for a whole-mesh snapshot — see sculpt.js captureUndo).
-  const record = captureUndo(a.base, a.brush);
+  const record = { ...captureUndo(a.base, a.brush), origin: a.origin };
   const volAfter = Math.abs(signedVolume(pos, idx));
   const flip = countFlippedTriangles(a.base, pos, idx, a.tris);
   const w = sceneToWorld(c, a.center);
@@ -332,6 +346,7 @@ export function undo(c, surfaceId) {
   historyRef.current[surfaceId] = stack.slice(0, -1);
   setHistoryDepth(historyRef.current[surfaceId].length);
   const pos = geo.attributes.position.array;
+  atOrigin(c, record, [record.before]);
   restoreUndo(pos, record);
   geo.computeVertexNormals(); // full recompute: an undo is rare and correctness beats 3 ms here
   geo.attributes.position.needsUpdate = true;
