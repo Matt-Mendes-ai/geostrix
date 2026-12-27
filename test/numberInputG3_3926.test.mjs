@@ -33,7 +33,7 @@ const DONE = {
 test("every G3 box in these files is a NumberInput", () => {
   for (const [f, n] of Object.entries(DONE)) {
     const s = read(f);
-    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926|import \{[^}]*UnitBox[^}]*\} from "\.\.\/\.\.\/\.\.\/components\/tileParts\.jsx"/, f); // StepBox and UnitBox are NumberInput with a unit (#5853)
+    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926|import \{[^}]*UnitBox[^}]*\} from "(\.\.\/\.\.\/\.\.\/components|\.)\/tileParts\.jsx"/, f); // StepBox and UnitBox are NumberInput with a unit (#5853)
     assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
     assert.equal((s.match(/<(?:NumberInput|StepBox|UnitBox)\s/g) || []).length, n, f);
   }
@@ -87,7 +87,7 @@ test("the surface, codes, fitting, long section, catchments, gridding, undrilled
   assert.match(c, /allowEmpty value=\{opts\.backgroundValue \?\? null\} onChange=\{\(n\) => set\(\{ backgroundValue: n \|\| null \}\)\}/);
   assert.match(read("components/SampleGridPanel.jsx"), /<NumberInput min="0" max="1" step="0\.05" value=\{tension\} onChange=\{\(n\) => setTension\(n\)\}/);
   assert.match(read("components/UndrilledZonesPane.jsx"), /<NumberInput min="1" step="5" value=\{coverM\} onChange=\{\(n\) => setCoverM\(n\)\}/);
-  assert.match(read("components/SurfaceSolidsPanel.jsx"), /style=\{\{ \.\.\.numInput, width: 80, flex: "none" \}\} wrapStyle=\{\{ flex: "none" \}\}/);
+  assert.match(read("components/SurfaceSolidsPanel.jsx"), /<UnitBox label=\{tr\("Base \(m\)"\)\}[^\n]* value=\{baseIn === "" \|\| baseIn == null \? null : baseIn\}/ /* #5779 */);
 });
 
 test("the last small panes; Trends keeps its draft boxes (Escape cancels) and reads them with parseDecimal", () => {

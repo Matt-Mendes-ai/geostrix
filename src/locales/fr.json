@@ -18044,5 +18044,15 @@
   "Show where it differs": "Montrer où il diffère",
   "Unconformity below this unit": "Discordance sous cette unité",
   "contacts, detail, intrusions": "contacts, détail, intrusions",
-  "Full detail": "Détail complet"
+  "Full detail": "Détail complet",
+  "More on this run": "Plus sur ce calcul",
+  "Surfaces and blocks": "Surfaces et blocs",
+  "Top to bottom: {list}": "De haut en bas : {list}",
+  "Size (m)": "Taille (m)",
+  "Mostly extrapolated: {list}.": "Surtout extrapolé : {list}.",
+  "{p} % of {name}": "{p} % de {name}",
+  "{unit} is cut at the sides of the box.": "{unit} est coupée aux côtés de la boîte.",
+  "{unit} runs down to the box base at {z} m and is cut at its sides.": "{unit} descend jusqu'à la base de la boîte à {z} m et est coupée à ses côtés.",
+  "{unit} runs down to the box base at {z} m.": "{unit} descend jusqu'à la base de la boîte à {z} m.",
+  "{name} stays as drawn: it covers {p} % of the box.": "{name} reste comme dessinée : elle couvre {p} % de la boîte."
 }

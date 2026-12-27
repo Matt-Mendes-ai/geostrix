@@ -20,6 +20,6 @@ test("the build no longer closes the panel, and returns its result lines (each a
 
 test("the panel shows the lines under Build", () => {
   assert.match(p, /const \[result, setResult\] = useState\(null\);/);
-  assert.match(p, /setResult\(onBuilt\(\{ block: r\.block, units,/);
-  assert.match(p, /\{result\?\.length > 0 && <div role="status"/);
+  assert.match(p, /const texts = onBuilt\(\{ block: r\.block, units,[\s\S]*?setResult\(\{ block: r\.block, texts, \.\.\.solidFigures\(/);
+  assert.match(p, /\{shown && <div role="status"[\s\S]*?shown\.texts\.map\(/);
 });

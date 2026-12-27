@@ -18044,5 +18044,15 @@
   "Show where it differs": "إظهار مواضع الاختلاف",
   "Unconformity below this unit": "عدم توافق أسفل هذه الوحدة",
   "contacts, detail, intrusions": "التماسات، التفصيل، الاندساسات",
-  "Full detail": "تفصيل كامل"
+  "Full detail": "تفصيل كامل",
+  "More on this run": "المزيد عن هذا التشغيل",
+  "Surfaces and blocks": "الأسطح والكتل",
+  "Top to bottom: {list}": "من الأعلى إلى الأسفل: {list}",
+  "Size (m)": "الحجم (م)",
+  "Mostly extrapolated: {list}.": "مستقرأ في معظمه: {list}.",
+  "{p} % of {name}": "{p} % من {name}",
+  "{unit} is cut at the sides of the box.": "{unit} مقطوعة عند جوانب الصندوق.",
+  "{unit} runs down to the box base at {z} m and is cut at its sides.": "{unit} تمتد إلى قاعدة الصندوق عند {z} م وهي مقطوعة عند جوانبه.",
+  "{unit} runs down to the box base at {z} m.": "{unit} تمتد إلى قاعدة الصندوق عند {z} م.",
+  "{name} stays as drawn: it covers {p} % of the box.": "{name} يبقى كما رُسم: يغطي {p} % من الصندوق."
 }

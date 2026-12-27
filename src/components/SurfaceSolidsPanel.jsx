@@ -3,7 +3,7 @@
 // 3D Modelling pane's "last model", so its existing actions apply unchanged: closed unit volumes (#517), a block model
 // (#356), the modelled-unit layer on the holes and the section backdrop (#759).
 import React, { useMemo, useState } from "react";
-import { Box, X as XIcon } from "./icons.js";
+import { Box } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
 import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross, blockSettingsPending, runBoxFloor, surfaceStart, unitThickness, suggestCellHeight, LIGHT_BLOCKS } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762; blockSettingsPending: #5231
 import { isMeshClosed } from "../lib/meshQuery.js";
@@ -12,11 +12,16 @@ import { SOLID_SURFACE_TYPES } from "../lib/viewer/modelHelpers.js"; // TASKS.cs
 import { stackOrder } from "../lib/stackOrder.js"; // TASKS.csv #873
 import { blockSourceKey } from "../lib/explicitLog.js"; // TASKS.csv #878
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // TASKS.csv #1550
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import MoreFold from "./MoreFold.jsx";
+import { PanelFigures, UnitBox } from "./tileParts.jsx"; // TASKS.csv #5779
+import { amber, box as field, Chips, muted, num, Tick } from "../modules/viewer/panes/paneParts.jsx";
+import { solidFigures } from "../lib/solidFigures.js";
 import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #4123
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "./MetresOnly.jsx";
 
+const roleBox = { ...field, minHeight: 28, padding: "3px 6px", fontSize: "var(--font-size-sm)" };
+const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1); // "Top" is a view's name in the dictionaries
 const zStats = (pos) => {
   const zs = [];
   for (let i = 2; i < pos.length; i += 3) zs.push(pos[i]);
@@ -25,8 +30,8 @@ const zStats = (pos) => {
 };
 
 // surfaces: the Generated surfaces list; worldMesh(id) -> { positions (E, N, Z), indices, color } | null;
-// origin: the scene origin (the block is built in that offset frame, as GemPy's is); onBuilt(lastModel, summary)
-export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldMesh, origin, terrain, sampleGround, collars = null, survey = null /* #4123 */, onBuilt, onError, onClose, pBtn, smallSel, numInput, inline = false }) {
+// last: the 3D Modelling pane's last model (null before one); origin: the scene origin (the block is built in that offset frame, as GemPy's is); onBuilt(lastModel, summary)
+export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldMesh, origin, terrain, sampleGround, collars = null, survey = null /* #4123 */, onBuilt, onError, last = null }) {
   const runLabels = useMemo(() => surfaceOptionLabels(surfaces), [surfaces]); // #1550 — repeated runs carry their time, as in every dropdown
   // geometry and a default role for each surface, once per panel opening
   const items = useMemo(() => (surfaces || []).map((s) => {
@@ -60,7 +65,8 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
     return older ? { ...it, older, defaultRole: "none" } : it;
   }), [surfaces, worldMesh, explicitDefs]);
   const [roles, setRoles] = useState({});
-  const [result, setResult] = useState(null); // TASKS.csv #3151 — the last build's result lines
+  const [result, setResult] = useState(null); // TASKS.csv #3151 — the last build's result: { block, texts, tiles, cautions }
+  const [settings, setSettings] = useState(!last); // #5779 — open until the first build
   const roleOf = (it) => roles[it.id] ?? (it.steep ? "none" : it.defaultRole);
   const { used, tops, solids } = useMemo(() => {
     const role = (it) => roles[it.id] ?? (it.steep ? "none" : it.defaultRole);
@@ -148,69 +154,61 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
       const sourceIds = used.map((it) => it.id);
       // TASKS.csv #3151 (#2928 (4)) — the panel stays open with the result in it (volumes, crossing columns): it closed, and the result was only
       // in the message list
-      setResult(onBuilt({ block: r.block, units, origin: { ...o }, when: new Date().toLocaleTimeString(), builtAtIso: new Date().toISOString(), title, matchedPct: null, fromSurfaces: true,
+      const texts = onBuilt({ block: r.block, units, origin: { ...o }, when: new Date().toLocaleTimeString(), builtAtIso: new Date().toISOString(), title, matchedPct: null, fromSurfaces: true,
         ...(coverUnit ? { belowBase: coverUnit } : tops.some((t) => roleOf(t) === "base") ? { someBases: true } : {}) /* #5498 — what the cells in no unit are (aboveTops.js) */,
         source: { recipe, ids: sourceIds, key: blockSourceKey(recipe, sourceIds, surfaces) } },
-        { ...(r.block.labels[0] || (coverUnit && worldGround) ? { topUnit: { unit: r.block.labels[0] || coverUnit, ground: terrain ? "terrain" : "collars" } } : {}) /* #4123, #5498 */, counts: r.counts, notExtended: r.notExtended, coverage: r.coverage, cellVolume: r.cellVolume, resolution: r.block.resolution, inverted: r.inverted, extended: extend, thinner /* #5527 */ }) || null); // inverted: #860; extended: #1138
+        { ...(r.block.labels[0] || (coverUnit && worldGround) ? { topUnit: { unit: r.block.labels[0] || coverUnit, ground: terrain ? "terrain" : "collars" } } : {}) /* #4123, #5498 */, counts: r.counts, notExtended: r.notExtended, coverage: r.coverage, cellVolume: r.cellVolume, resolution: r.block.resolution, inverted: r.inverted, extended: extend, thinner /* #5527 */ }) || []; // inverted: #860; extended: #1138
+      setResult({ block: r.block, texts, ...solidFigures({ r, extended: extend, originZ: o.z, inputs: (surfaces || []).filter((s) => sourceIds.includes(s.id)), thinner }) });
+      setSettings(false);
     } catch (e) { onError(e); }
   };
 
-  const row = { display: "flex", alignItems: "center", gap: 6, marginBottom: 5, fontSize: "var(--font-size-sm)" };
-  // TASKS.csv #3988 — the block count and its note: one line beside the Build button when the panel sits in the Result block
-  const countText = nCells > 2_000_000 ? tr("{n} blocks: over the 2,000,000 limit — use a larger block size.", { n: nCells.toLocaleString() }) : nCells > LIGHT_BLOCKS ? tr("{n} blocks: slow and memory-hungry to add as a block model or unit volumes. A larger block size keeps it light.", { n: nCells.toLocaleString() }) /* #891 */ : tr("{n} blocks in the box.", { n: nCells.toLocaleString() });
-  // #5231 — typed settings the last model was not built with: said in the count line until Build runs
-  const lineText = pending ? tr("Not applied yet: press Build.") : countText;
-  const countLine = <div role={pending ? "status" : undefined} title={inline ? lineText : undefined} style={{ fontSize: "var(--font-size-xs)", color: nCells > 300_000 || pending ? "var(--color-warn-text)" : "var(--color-text-muted)", marginBottom: inline ? 0 : 6, ...(inline ? { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : null) }}>{lineText}</div>;
-  const buildBtn = <button onClick={build} disabled={!used.length || !cell || nCells > 2_000_000 || !!metresBlock()} className={pending ? "gs-btn gs-btn--block gs-btn--primary" : "gs-btn gs-btn--block"} style={{ marginBottom: 0, width: inline ? "auto" : undefined, opacity: used.length && nCells <= 2_000_000 ? 1 : 0.5 }}><Box size={14} />{" "}{tr("Build the blocks")}</button>;
+  // TASKS.csv #3988 — the block count and its note beside the Build button; #5231 — typed settings the last model was not built with: said until Build runs
+  const over = nCells > 2_000_000, blockM = cell ? (cellZ && cellZ !== cell ? `${cell} × ${cell} × ${cellZ} m` : `${cell} m`) : null;
+  const countNote = pending ? tr("Not applied yet: press Build.") : over ? tr("{n} blocks: over the 2,000,000 limit — use a larger block size.", { n: nCells.toLocaleString() }) : nCells > LIGHT_BLOCKS ? tr("{n} blocks: slow and memory-hungry to add as a block model or unit volumes. A larger block size keeps it light.", { n: nCells.toLocaleString() }) /* #891 */ : null;
+  const shown = result && (!last || result.block === last.block) ? result : null; // another model has been run since: its figures are not these
+  const name = (it) => `${runLabels.get(it.id) ?? it.name}${it.older ? tr(" (an older run)") : ""}`;
   return (
-    <div style={inline ? null : { margin: "4px 0 10px", padding: "8px 10px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)" }}>
-      {inline && <div style={{ display: "flex", alignItems: "center", gap: 8 }}>{buildBtn}{auto && countLine}</div>}
-      {!inline && (<>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontWeight: 600 }}>
-        <Box size={14} aria-hidden="true" /><span style={{ flex: 1 }}>{tr("Solid blocks from surfaces")}</span>
-        <XIcon size={14} role="button" tabIndex={0} aria-label={tr("Close")} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onClose(); }} />
-      </div>
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginBottom: 8 }}>{tr("Fills a block grid with units. An open surface is a unit's TOP, running down to the next top below; a closed surface's inside is its own unit, over the stack.")}{" "}{tr("A surface set as a unit's base has the unit above it, up to its top; below a base, the next unit starts at its own top.")}</div>
-      </>)}
-      {(() => { const mid = (<>
-      {!items.length && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No surfaces with geometry yet: model or import one first.")}</div>}
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {shown && <div role="status" style={{ display: "flex", flexDirection: "column", gap: 6 }}>{/* #3151; #5779: a figure per unit, the strongest cautions, the whole text on a click */}
+        {shown.tiles.length ? <PanelFigures tiles={shown.tiles.map(([u, v, band]) => [u, num(v), num(band), null, shown.tip])} /> : <div style={muted}>{tr("no unit cells")}</div>}
+        {shown.cautions.map((t) => <div key={t} style={amber}>{t}</div>)}
+        {shown.texts.length > 0 && <MoreFold summary={tr("More on this run")} style={{ marginBottom: 0 }}><div style={{ ...muted, color: "var(--color-text-secondary)" }}>{shown.texts.map((t, i) => <div key={i} style={{ marginTop: i ? 4 : 0 }}>{t}</div>)}</div></MoreFold>}
+      </div>}
+      {auto && thinCell && <div role="note" style={amber}>{thinnest.t < cell ? tr("The thinnest closed solid, \"{name}\", is about {t} m thick, thinner than one {c} m block.", { name: thinnest.name, t: +thinnest.t.toPrecision(2), c: cell }) : tr("The thinnest closed solid, \"{name}\", is about {t} m thick: at {c} m blocks it is {k} block(s) across.", { name: thinnest.name, t: +thinnest.t.toPrecision(2), c: cell, k: Math.floor(thinnest.t / cell) })}{" "}{thinCells <= 2_000_000 ? <>{tr("{c2} m gives three across it (about {n} blocks).", { c2: thinCell, n: thinCells.toLocaleString() })}{" "}<button type="button" onClick={() => setCellIn(String(thinCell))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "2px 7px" }}>{tr("Use {v} m", { v: thinCell })}</button></> : tr("{c2} m would give three across it, but this box would then hold about {n} blocks, over the 2,000,000 limit.", { c2: thinCell, n: thinCells.toLocaleString() })}</div> /* #2762 — offered only within the 2,000,000-block limit */}
+      <button type="button" onClick={build} disabled={!used.length || !cell || over || !!metresBlock()} className={pending || !last ? "gs-btn gs-btn--block gs-btn--primary" : "gs-btn gs-btn--block"} style={{ justifyContent: "center", marginBottom: 0 }}><Box size={14} />{" "}{tr("Build the blocks")}</button>
+      {metresBlock() && <MetresNote />}
+      {auto && <Chips items={[[tr("Blocks"), nCells.toLocaleString(), null, nCells > LIGHT_BLOCKS], blockM && [tr("Size"), shown && !pending ? shown.size : blockM]]} />}
+      {auto && countNote && <div role="status" style={amber}>{countNote}</div>}
+      <details data-block-settings="" open={settings} onToggle={(e) => { if (e.target === e.currentTarget) setSettings(e.currentTarget.open); }}>{/* #3988 */}<summary style={{ cursor: "pointer", fontSize: "var(--font-size-sm)", color: "var(--color-link)" }}>{tr("Surfaces and blocks")}</summary>
+        <div style={{ display: "flex", flexDirection: "column", gap: 7, marginTop: 6 }}>
+      {!items.length && <div style={muted}>{tr("No surfaces with geometry yet: model or import one first.")}</div>}
       {items.map((it) => (
-        <div key={it.id} style={row}>
-          <select value={roleOf(it)} onChange={(e) => setRoles((p) => ({ ...p, [it.id]: e.target.value }))} style={{ ...smallSel, width: 112, flexShrink: 0 }} aria-label={tr("Role of \"{name}\"", { name: it.name })}>
-            <option value="top" disabled={it.steep}>{tr("Top of a unit")}</option>
-            <option value="base" disabled={it.closed || it.steep}>{tr("Base of a unit")}</option>
-            <option value="solid" disabled={!it.closed}>{tr("Solid (inside)")}</option>
+        <div key={it.id}>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "var(--font-size-sm)" }}>
+          <select value={roleOf(it)} onChange={(e) => setRoles((p) => ({ ...p, [it.id]: e.target.value }))} style={{ ...roleBox, width: 92, flexShrink: 0 }} aria-label={tr("Role of \"{name}\"", { name: it.name })}>
+            <option value="top" disabled={it.steep}>{capital(tr("top"))}</option>
+            <option value="base" disabled={it.closed || it.steep}>{tr("Base")}</option>
+            <option value="solid" disabled={!it.closed}>{tr("Solid")}</option>
             <option value="none">{tr("Not used")}</option>
           </select>
-          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={it.unit !== it.name ? tr("{name} — a contact of {unit}", { name: it.name, unit: it.unit }) : it.name}>{runLabels.get(it.id) ?? it.name}{it.older ? tr(" (an older run)") : ""}{it.unit !== it.name && <span style={{ color: "var(--color-text-muted)" }}> · {it.unit}</span>}</span>
+          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={it.unit !== it.name ? tr("{name} — a contact of {unit}", { name: it.name, unit: it.unit }) : it.name}>{name(it)}{!it.name.includes(it.unit) && <span style={{ color: "var(--color-text-muted)" }}> · {it.unit}</span>}</span>
           <span style={{ color: "var(--color-text-faint)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>{it.steep || it.leaning ? <span title={it.steep ? tr("A wall, not a top (dips {d}°): vertical columns barely cross it, so it cannot bound units. For a vein or dyke use Vein solid from two surfaces.", { d: it.dip.toFixed(0) }) : tr("Dips {d}°: blocks coded from a top this steep are approximate near its edges. For a vein or dyke use Vein solid from two surfaces.", { d: it.dip.toFixed(0) })}>{tr("dips {d}°", { d: it.dip.toFixed(0) })}</span> : it.broken ? <span title={tr("Closed, but it crosses itself ({n} triangle pairs) or its faces point both ways: no clear inside. Fix or rebuild it before using it as a solid.", { n: it.broken.selfIntersectingPairs })}>{tr("crosses itself")}</span> : it.closed ? tr("closed") : tr("open")}</span>
+          </div>
+          {roleOf(it) === "solid" && it.defects?.length > 0 && <div role="note" style={{ ...amber, marginTop: 3 }}>{tr("{name}: {list}. Its volume and the inside test can be off there.", { name: it.name, list: it.defects.join("; ") })}</div>}{/* #2633 */}
         </div>
       ))}
-      {solids.filter((it) => it.defects?.length).map((it) => <div key={`df_${it.id}`} role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{tr("{name}: {list}. Its volume and the inside test can be off there.", { name: it.name, list: it.defects.join("; ") })}</div>)}{/* #2633 */}
-      {tops.length > 1 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("Stack, top to bottom: {list}", { list: tops.map((t) => (roleOf(t) === "base" ? tr("base of {unit}", { unit: t.unit }) : t.unit === t.name ? t.name : tr("top of {unit}", { unit: t.unit }))).join(" › ") })}</div>}
+      {tops.length > 1 && <div style={muted}>{tr("Top to bottom: {list}", { list: tops.map((t) => (roleOf(t) === "base" ? tr("base of {unit}", { unit: t.unit }) : t.unit === t.name ? t.name : tr("top of {unit}", { unit: t.unit }))).join(" › ") })}</div>}
       {auto && (<>
-        <div style={row}>
-          <span style={{ width: 90, flexShrink: 0, color: "var(--color-text-secondary)" }}>{tr("Block size (m)")}</span>
-          <NumberInput min="0" allowEmpty value={cellIn === "" || cellIn == null ? null : cellIn} placeholder={String(auto.cell)} onChange={(n) => setCellIn(n == null ? "" : String(n))} style={{ ...numInput, width: 80, flex: "none" }} wrapStyle={{ flex: "none" }} aria-label={tr("Block size (m)")} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(62px, 1fr))", gap: 7, alignItems: "end" }}>
+          <UnitBox label={tr("Size (m)")} aria-label={tr("Block size (m)")} min="0" value={cellIn === "" || cellIn == null ? null : cellIn} placeholder={String(auto.cell)} onChange={(n) => setCellIn(n == null ? "" : String(n))} />
+          <UnitBox label={tr("Height (m)")} title={tr("Blank: flat enough for the thinnest unit, else cubes.")} aria-label={tr("Block height (m)")} min="0" value={cellZIn === "" || cellZIn == null ? null : cellZIn} placeholder={autoZ ? String(autoZ) : tr("auto")} onChange={(n) => setCellZIn(n == null ? "" : String(n))} />{/* #2922 */}
+          <UnitBox label={tr("Base (m)")} title={tr("Where the lowest unit stops: it has no surface below it.")} aria-label={tr("Base elevation (m)")} value={baseIn === "" || baseIn == null ? null : baseIn} placeholder={String(Math.round(auto.extent[4]))} onChange={(n) => setBaseIn(n == null ? "" : String(n))} />
         </div>
-        <div style={row} title={tr("Blank: flat enough for the thinnest unit, else cubes.")}>{/* #2922 */}
-          <span style={{ width: 90, flexShrink: 0, color: "var(--color-text-secondary)" }}>{tr("Block height (m)")}</span>
-          <NumberInput min="0" allowEmpty value={cellZIn === "" || cellZIn == null ? null : cellZIn} placeholder={autoZ ? String(autoZ) : tr("= block size")} onChange={(n) => setCellZIn(n == null ? "" : String(n))} style={{ ...numInput, width: 80, flex: "none" }} wrapStyle={{ flex: "none" }} aria-label={tr("Block height (m)")} />
-        </div>
-        {thinCell && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{thinnest.t < cell ? tr("The thinnest closed solid, \"{name}\", is about {t} m thick, thinner than one {c} m block.", { name: thinnest.name, t: +thinnest.t.toPrecision(2), c: cell }) : tr("The thinnest closed solid, \"{name}\", is about {t} m thick: at {c} m blocks it is {k} block(s) across.", { name: thinnest.name, t: +thinnest.t.toPrecision(2), c: cell, k: Math.floor(thinnest.t / cell) })}{" "}{thinCells <= 2_000_000 ? <>{tr("{c2} m gives three across it (about {n} blocks).", { c2: thinCell, n: thinCells.toLocaleString() })}{" "}<button type="button" onClick={() => setCellIn(String(thinCell))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "2px 7px" }}>{tr("Use {v} m", { v: thinCell })}</button></> : tr("{c2} m would give three across it, but this box would then hold about {n} blocks, over the 2,000,000 limit.", { c2: thinCell, n: thinCells.toLocaleString() })}</div>}{/* #2762 — offered only within the 2,000,000-block limit */}
-        <div style={row} title={tr("Where the lowest unit stops: it has no surface below it.")}>
-          <span style={{ width: 90, flexShrink: 0, color: "var(--color-text-secondary)" }}>{tr("Base (m)")}</span>
-          <NumberInput allowEmpty value={baseIn === "" || baseIn == null ? null : baseIn} placeholder={String(Math.round(auto.extent[4]))} onChange={(n) => setBaseIn(n == null ? "" : String(n))} style={{ ...numInput, width: 80, flex: "none" }} wrapStyle={{ flex: "none" }} aria-label={tr("Base elevation (m)")} />
-        </div>
-        <label style={{ ...row, cursor: "pointer", color: "var(--color-text-secondary)" }} title={tr("Carries each contact along its dip to the box edge, so units end where contacts meet. Untick to stop each at its own edge, in a vertical wall.")}><input type="checkbox" checked={extend} onChange={(e) => setExtend(e.target.checked)} />{tr("Extend contacts until they meet")}</label>
-        {terrain && <label style={{ ...row, cursor: "pointer", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={cutGround} onChange={(e) => setCutGround(e.target.checked)} />{tr("Cut at the terrain (nothing above the ground)")}</label>}
+        <Tick checked={extend} onChange={setExtend} title={tr("Carries each contact along its dip to the box edge, so units end where contacts meet. Untick to stop each at its own edge, in a vertical wall.")}>{tr("Extend contacts until they meet")}</Tick>
+        {terrain && <Tick checked={cutGround} onChange={setCutGround}>{tr("Cut at the terrain (nothing above the ground)")}</Tick>}
       </>)}
-      </>); return inline
-        ? <details style={{ marginTop: 6 }}>{/* #3988 */}<summary style={{ cursor: "pointer", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Surfaces and block settings")}</summary><div style={{ marginTop: 6 }}>{mid}</div></details>
-        : mid; })()}
-      {!inline && <>{auto && countLine}{buildBtn}</>}
-      {metresBlock() && <MetresNote />}
-      {result?.length > 0 && <div role="status" style={{ marginTop: 8, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", lineHeight: 1.45, color: "var(--color-text)" }}>{result.map((t, i) => <div key={i} style={{ marginTop: i ? 4 : 0 }}>{t}</div>)}</div>}{/* #3151 */}
+        </div></details>
     </div>
   );
 }

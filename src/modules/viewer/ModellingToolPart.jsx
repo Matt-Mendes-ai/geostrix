@@ -3,7 +3,7 @@ import { retryLazy } from "../../lib/lazyRetry.js";
 import React, { Suspense } from "react";
 import { lazyModal, lazyPart } from "../../lib/lazyModal.jsx";
 import { miniField } from "./ViewerParts.jsx";
-import { pBtn, smallSel } from "../../lib/sidebarStyles.js";
+import { pBtn } from "../../lib/sidebarStyles.js";
 import { isStaleStamp } from "../../lib/layerStamp.js";
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
 
@@ -64,7 +64,7 @@ export default function ModellingToolPart(props) {
         {(surfaceSolidsOpen || (lastLithBlock && (!toolPane || LITH_RESULT_PANES.has(toolPane)))) && (/* #4121; TASKS.csv #3988 — the Result block: the last model, Build the blocks and the Add buttons together, pinned */
           <ModelResultBlock last={lastLithBlock} stale={!!lastLithBlock && isStaleStamp(lastLithBlock.lithoStamp, lithoNow)} onClose={() => setSurfaceSolidsOpen(false)} pBtn={pBtn}
             onUnitVolumes={addUnitVolumes} onBlockModel={addLithBlockModel} onModelledLayer={addModelledLayer}
-            buildPanel={implicitSurfaces.length ? <Suspense fallback={null}><SurfaceSolidsPanel inline surfaces={implicitSurfaces} explicitDefs={explicitSurfaces || []} /* #830 */ worldMesh={surfaceWorldMesh} origin={originRef.current} terrain={terrain} sampleGround={(x, y) => terrainGroundAt(terrain, x, y)} collars={collars} survey={survey} /* #4123 */ onBuilt={surfaceSolidsBuilt} onError={(e) => setNotices((p) => [...p, e])} pBtn={pBtn} smallSel={smallSel} numInput={smallSel} /></Suspense> : null} />
+            buildPanel={implicitSurfaces.length ? <Suspense fallback={null}><SurfaceSolidsPanel surfaces={implicitSurfaces} explicitDefs={explicitSurfaces || []} /* #830 */ worldMesh={surfaceWorldMesh} origin={originRef.current} terrain={terrain} sampleGround={(x, y) => terrainGroundAt(terrain, x, y)} collars={collars} survey={survey} /* #4123 */ onBuilt={surfaceSolidsBuilt} onError={(e) => setNotices((p) => [...p, e])} last={lastLithBlock} /></Suspense> : null} />
         )}
   </>;
 }

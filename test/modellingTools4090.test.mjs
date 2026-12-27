@@ -13,7 +13,7 @@ const REACH = {
   "components/SculptPanel.jsx": ["sculpt.begin(surface.id)", "sculpt.setRadius(", "sculpt.setAxis(e.target.value)", "sculpt.setOffset(", "onClick={sculpt.apply}", "onClick={sculpt.cancelAnchor}", "sculpt.undo(surface.id)", "onClick={sculpt.end}"],
   "components/UnsampledChoice.jsx": ["set({ mode: e.target.value })", "set({ value:", "set({ alsoUnassayed: e.target.checked })", "set({ logKey: e.target.value, factor: \"\" })", "set({ factor:"],
   "modules/viewer/SurfaceTonnage.jsx": ["onDensity(v == null ? \"\" : v, null)", "onDensity(inside.mean, { kind: \"inside\"", "onDensity(whole.mean, { kind: \"layer\""],
-  "components/SurfaceSolidsPanel.jsx": ["setRoles((p) => ({ ...p, [it.id]: e.target.value }))", "setCellIn(", "setCellZIn(", "setBaseIn(", "setExtend(e.target.checked)", "setCutGround(e.target.checked)", "onClick={build}", "setCellIn(String(thinCell))"],
+  "components/SurfaceSolidsPanel.jsx": ["setRoles((p) => ({ ...p, [it.id]: e.target.value }))", "setCellIn(", "setCellZIn(", "setBaseIn(", "onChange={setExtend}", "onChange={setCutGround}", "onClick={build}", "setCellIn(String(thinCell))"],
 };
 
 test("#4090 every control of the six tools is still there", () => {
@@ -46,7 +46,7 @@ test("#4090 the cautions stay in view; the how is behind a closed More", () => {
 
 test("#4090 the short live forms keep their form: no steps", () => {
   for (const f of ["components/StructFitPanel.jsx", "components/SculptPanel.jsx", "components/UnsampledChoice.jsx", "modules/viewer/SurfaceTonnage.jsx", "components/LongSectionGT.jsx", "components/SurfaceSolidsPanel.jsx"]) assert.doesNotMatch(read(f), /StepDialog|StepPane/, f);
-  assert.match(read("components/SurfaceSolidsPanel.jsx"), /\? <details style=\{\{ marginTop: 6 \}\}>/, "inline in the Result block: the surfaces and block settings behind a closed fold (#3988)");
+  assert.match(read("components/SurfaceSolidsPanel.jsx"), /<details data-block-settings=""/, "inline in the Result block: the surfaces and block settings behind a closed fold (#3988)");
 });
 
 test("#4090 the new words are in every language", () => {

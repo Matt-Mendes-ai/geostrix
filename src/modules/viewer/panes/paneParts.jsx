@@ -9,8 +9,8 @@ export const amberBox = { ...amber, background: "var(--color-warn-bg)", border: 
 export const Pair = ({ wrap = false, children }) => <div style={{ display: "grid", gridTemplateColumns: wrap ? "repeat(auto-fit, minmax(110px, 1fr))" : "repeat(2, minmax(0, 1fr))", gap: 8, alignItems: "end" }}>{children}</div>;
 export const Head = ({ children, end }) => <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-xs)", fontWeight: 600, color: "var(--color-text-secondary)" }}>{children}{end}</div>;
 export const Tick = ({ title, checked, onChange, disabled, children }) => <label title={title} style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }}><input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 2 }} /><span>{children}</span></label>;
-// key numbers in a line: [name, value, tooltip]
-export const Chips = ({ items }) => <div style={{ display: "flex", flexWrap: "wrap", gap: 5, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{items.filter(Boolean).map(([name, value, title]) => <span key={name} className="ge-stat" title={title} style={{ padding: "2px 8px" }}>{name} <b><bdi dir="ltr">{value}</bdi></b></span>)}</div>;
+// key numbers in a line: [name, value, tooltip, warn (amber: over a limit)]
+export const Chips = ({ items }) => <div style={{ display: "flex", flexWrap: "wrap", gap: 5, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{items.filter(Boolean).map(([name, value, title, warn]) => <span key={name} className="ge-stat" title={title} style={{ padding: "2px 8px", ...(warn ? { color: "var(--color-warn-text)", borderColor: "var(--color-warn-border)" } : null) }}>{name} <b><bdi dir="ltr">{value}</bdi></b></span>)}</div>;
 // a choice in a pane's "⋯": it closes the menu, then acts
 export const menuItem = (act) => (e) => { const menu = e?.currentTarget?.closest("details"); if (menu) menu.open = false; act(e); };
 export const num = (v) => <bdi dir="ltr">{v}</bdi>;
