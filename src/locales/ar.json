@@ -18050,7 +18050,7 @@
   "Top to bottom: {list}": "من الأعلى إلى الأسفل: {list}",
   "Size (m)": "الحجم (م)",
   "Mostly extrapolated: {list}.": "مستقرأ في معظمه: {list}.",
-  "{p} % of {name}": "{p} % من {name}",
+  "{p} % of {name}": "{p} % من \u2068{name}\u2069",
   "{unit} is cut at the sides of the box.": "{unit} مقطوعة عند جوانب الصندوق.",
   "{unit} runs down to the box base at {z} m and is cut at its sides.": "{unit} تمتد إلى قاعدة الصندوق عند {z} م وهي مقطوعة عند جوانبه.",
   "{unit} runs down to the box base at {z} m.": "{unit} تمتد إلى قاعدة الصندوق عند {z} م.",

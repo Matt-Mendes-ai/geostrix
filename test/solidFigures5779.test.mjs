@@ -1,6 +1,7 @@
 // TASKS.csv #5779 — Solid blocks from surfaces: a build as one volume per unit with its ±, and what weakens it (lib/solidFigures.js)
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { surfacesToBlock } from "../src/lib/surfaceSolids.js";
 import { solidFigures } from "../src/lib/solidFigures.js";
 
@@ -25,4 +26,9 @@ test("the worst first: columns that cross, then surfaces mostly extrapolated, th
   assert.match(c[2], /^Thinner than one block: B\./);
   assert.equal(c.at(-1), "A stays as drawn: it covers 4 % of the box.");
   assert.ok(!solidFigures({ r, extended: false }).cautions.some((t) => t.includes("stays as drawn")), "not asked to extend: nothing to say");
+});
+
+test("Arabic: a unit's name is set apart from the next share, or \"TCLY, 52\" runs left to right and reads as 67 % of 52", () => {
+  const ar = JSON.parse(fs.readFileSync(new URL("../src/locales/ar.json", import.meta.url), "utf8"));
+  assert.match(ar["{p} % of {name}"], /\u2068\{name\}\u2069/);
 });
