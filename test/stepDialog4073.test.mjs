@@ -98,3 +98,13 @@ test("#4145 reachAll: every step but the shown one is a button in the bar; witho
   for (const f of ["SurfaceImportModal", "AssayImportModal"]) assert.match(read(`src/components/${f}.jsx`), /at=\{0\} onAt=\{\(\) => \{\}\} inlineHint/, `${f}: one screen, so nothing is behind a later step (#5779)`);
   assert.match(read("src/components/StepDialog.jsx"), /<StepBar steps=\{steps\} at=\{i\} onAt=\{onAt\} label=\{title\} reachAll=\{reachAll\} \/>/);
 });
+
+test("#5870 an error handed over as a PaneMsg is read: five dialogs showed an empty bar", async () => {
+  const { default: PaneMsg } = await import(bundle("src/components/PaneMsg.jsx", "pane-msg.mjs"));
+  const notice = { text: "Couldn't route the terrain. Check the input and try again.", level: "error", more: "out of memory" };
+  const s = render({ error: h(PaneMsg, { msg: notice }) });
+  assert.ok(s.includes("Couldn&#x27;t route the terrain.") && s.includes("out of memory"), "the words and More");
+  assert.equal(s, render({ error: notice }), "drawn as the same notice handed over plain");
+  assert.ok(render({ error: h(PaneMsg, { msg: "A plain line" }) }).includes("A plain line"));
+  assert.equal(count(render({ error: h(PaneMsg, { msg: null }) }), /role="alert"/g), 0, "no message, no bar");
+});

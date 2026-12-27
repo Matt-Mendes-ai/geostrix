@@ -74,7 +74,8 @@ export function StepBar({ steps, at, onAt, label, reachAll = false }) {
 // way out when it is not a cancel ("Decide later" on an unset CRS); overlayProps: spread on the overlay (the first-run wizard swallows a file dropped
 // beside its drop area, so the 3D view under it does not import it); a step's primary.attrs: spread on the gold button (data-start-next / data-start-done,
 // which the tests and the Guide find it by, as StepPane's action does, #4070). All optional (TASKS.csv #4073, side 2).
-export default function StepDialog({ asks = false, title, onClose, steps, at, onAt, help = null, error = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false, inlineHint = false }) {
+export default function StepDialog({ asks = false, title, onClose, steps, at, onAt, help = null, error: given = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false, inlineHint = false }) {
+  const error = React.isValidElement(given) ? given.props.msg ?? null : given; // TASKS.csv #5870 — a dialog may hand over its <PaneMsg msg>: its words are read here, else the bar is empty
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [touch] = useTouchedDraft(asks ? title : null); // #5436 — asks: a project switch asks once anything in it was changed
   useEscapeKey(() => (helpOpen ? setHelpOpen(false) : onClose()));
