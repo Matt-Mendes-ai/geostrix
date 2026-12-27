@@ -290,10 +290,10 @@ export default [
     area: "Geophysics",
     title: "Borehole EM (downhole)",
     // #4570 — terms said once (TEM, PEM, A / U / V, gate, .CHN); #4546 — "no plate modelling" once, in the caution; #4571 — the surface profile is a chip; #4600 — the app's own message
-    line: "Reads downhole time-domain EM (TEM, PEM): channels down each hole, decay at a depth.",
+    line: "Downhole EM (TEM, PEM): channels down each hole, decay at a depth.",
     picture: { diagram: "geoBoreholeEm", alt: "A hole passing a conductor, and the cross component down the hole: it changes sign beside the conductor." }, // TASKS.csv #4418
     cautions: ["It draws readings; it does not model conductor plates."],
-    keys: ["Open borehole EM files…", "Project hole", "Channel", "Add as layers"],
+    keys: ["Open borehole EM files…", "Project hole", "Channel for the layers", "Add as layers"],
     strip: ["Open Altia South", "Borehole EM", "Pick a hole", "Click a depth"], // TASKS.csv #4403 — bundled downhole EM
     summary: "Reads downhole time-domain EM (Maxwell and SMARTem tables, Crone PEM, the pulsed EM of a downhole probe): the readings at each depth by component, matched to your holes. It shows the channels down the hole and the decay at a depth.",
     more: "A slow decay and a change of sign across the hole point to a conductor beside it. A downhole survey reads the decay of the ground's response to a loop, at stations down a hole, in up to three components (A along the hole, U and V across it, as the probe was oriented). Each file is one hole (a SMARTem export may hold several). Each channel is a gate, a time window after the transmitter turns off; the gate times come from the file, and a Crone table names a .CHN file for them: open the two together. Gate readings repeated at one depth are averaged. A surface PEM profile (stations along a line) is not a hole: use TEM line data; a file hole that matches no project hole is left out of the layers until you choose one.",
@@ -302,8 +302,7 @@ export default [
       { name: "Open borehole EM files…", gist: "Maxwell, SMARTem, Crone PEM", what: "One or several files; a .CHN file goes with the Crone table that names it.", more: "How to choose: Pick the survey files of a hole together with their .CHN files. A Maxwell or SMARTem table has CH1 to CHn columns, a depth (STN) and a component. A Crone PEM file has the readings in blocks after a $ line. A file with no depth column gets the distance from the collar to the receiver's position." },
       { name: "Hole", what: "The hole of the file whose channels are drawn.", more: "A file with several holes lists each. Layers already made from a file appear here too, so the decays stay after you save." },
       { name: "Project hole", gist: "its hole", what: "The project hole the file's hole is matched to, by name.", more: "How to choose: The name is matched ignoring case, spaces, hyphens, zeros and a loop or repeat suffix (_1, _L1605). If none fits, choose the hole it was surveyed in, or none to leave it out." },
-      { name: "Component", what: "A, U and V (or X, Y and Z) as the file names them.", more: "A is along the hole, U and V across it, as the probe was oriented. The names are the file's." },
-      { name: "Channel", gist: "the layers' channel", what: "The gate shown in the layers along the hole; the others stay in the layer.", more: "How to choose: A middle to late gate (the default is about 60 % down the decay) shows a conductor above the early noise. The layer's other channels are kept as columns." },
+      { name: "Channel for the layers", gist: "the thick line", what: "The gate shown in the layers along the hole; the others stay in the layer.", more: "How to choose: A middle to late gate (the default is about 60 % down the decay) shows a conductor above the early noise. The layer's other channels are kept as columns." },
       { name: "Add as layers", gist: "one layer per component", what: "Adds a numeric layer for each component, over every matched hole of the file.", more: "Doing it again replaces those layers and keeps their style. Readings are signed: a negative gate is real data, not an error." },
     ],
     warnings: [
@@ -315,9 +314,9 @@ export default [
       steps: [
         "File > Open Sample Project > Altia South.",
         "Geophysics > EM > Borehole EM…",
-        "Pick a hole under Hole: its channels are drawn down the hole.",
+        "Pick a hole under Hole: its channels are drawn down the hole, by component.",
         "Click a depth on the profiles for its decay.",
-        "Step along the hole with ▲ ▼.",
+        "Step along the hole with ‹ › beside the depth. 3D view brings the scene back.",
       ],
     },
     related: ["em-surveys", "tem-lines", "downhole-logs"],

@@ -121,6 +121,6 @@ test("GeoTIFF / GXF follows the house rules: Build + what, an index or filter is
 
 test("Borehole EM: not crowded (97 words, 1.5 screens with the DHEM fixture), so no steps; Add as layers is its one gold primary", () => {
   const s = read("components/BoreholeEmPane.jsx");
-  assert.equal((s.match(/gs-btn--primary/g) || []).length, 1);
-  assert.match(s, /onClick=\{\(\) => addLayers\(src\)\} className="gs-btn gs-btn--primary gs-btn--block"/);
+  assert.equal((s.match(/gs-btn--primary/g) || []).length, 0); // #5779: CardPane draws the one action, gold, at the panel's foot
+  assert.match(s, /action=\{src && !src\.fromProject \? \{ label: tr\("Add as layers"\), onClick: \(\) => addLayers\(src\) \} : null\}/);
 });
