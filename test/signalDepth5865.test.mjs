@@ -50,8 +50,8 @@ test("the sample's points: at that depth, one with no depth left out; the legend
   const { geophysLegendGroups, legendGroupsToItems } = await import("../src/lib/legendGroups.js");
   const { geophysTipText } = await import("../src/lib/viewer/geophysPts.js");
   const readings = [[0, 50, 100, 150], [0, 50, 200, 250], [50, 0, 0, 100]]; // the last: B and M at one electrode, a slip in the file
-  const entry = { name: "L1", readings, rho: [100, 120, 90], ip: [5, 8, 6], line: { x0: "1000", y0: "2000", x1: "1100", y1: "2000", scale: "", stations: { list: [{ z: 300 }, { z: 300 }] } } };
-  const [ip] = ipPseudoSurveys([entry], "Test", NaN);
+  const entry = { name: "L1", readings, rho: [100, 120, 90], ip: [5, 8, 6], line: { x0: "1000", y0: "2000", x1: "1100", y1: "2000", scale: "", stations: { list: [{ s: 0, z: 300 }, { s: 250, z: 300 }] } } };
+  const [ip] = ipPseudoSurveys([entry], "Test", () => NaN);
   assert.equal(ip.points.length, 2);
   assert.deepEqual(ip.points.map((p) => +(300 - p.z).toFixed(1)), readings.slice(0, 2).map((r) => +halfSignalDepth(r).toFixed(1)));
   assert.deepEqual(ip.points.map((p) => p.x), [1075, 1125]); // along the line: as before
@@ -62,4 +62,16 @@ test("the sample's points: at that depth, one with no depth left out; the legend
   assert.ok(legendGroupsToItems([legend(ip.meta)]).some(([l, , o]) => o?.note && l === "At the depth each reading senses"));
   assert.equal(legendGroupsToItems([legend(older)]).length, 1);
   assert.match(geophysTipText(ip.points[0], { [ip.name]: ip.meta }), /half of its signal/); assert.doesNotMatch(geophysTipText(ip.points[0], { [ip.name]: older }), /half of its signal/);
+});
+
+test("below the ground at each point: between the stations as the inversion's blocks have it, else from the holes around it (one mean level put them up to 16 m off)", async () => {
+  const { ipPseudoSurveys, groundFromHoles } = await import("../src/lib/sampleGsqGeophysics.js"); const { lineIn3d } = await import("../src/lib/dcip3d.js");
+  const readings = [[0, 50, 100, 150], [100, 150, 200, 250], [200, 250, 300, 350]], at = readings.map((r) => r.reduce((a, b) => a + b) / 4);
+  const line = { x0: "1000", y0: "2000", x1: "1100", y1: "2000", scale: "", ground: "", stations: { list: [0, 100, 200, 350].map((s, i) => ({ s, x: 1000 + s, y: 2000, z: [300, 310, 340, 325][i] })) } };
+  const entry = { name: "L1", readings, rho: [100, 120, 90], ip: [5, 8, 6], line, opts: {} }, ground = ([ip]) => ip.points.map((p, i) => +(p.z + halfSignalDepth(readings[i])).toFixed(1));
+  assert.deepEqual(ground(ipPseudoSurveys([entry], "T", () => NaN)), [307.5, 332.5, 332.5]);
+  const l3 = lineIn3d(entry, null, 28355); assert.ok(l3.ok); // the electrodes of the 3D run stand on the same ground
+  const el = new Map(l3.readings.flatMap((r) => [0, 3, 6, 9].map((k) => [r[k] - 1000, r[k + 2]]))); assert.equal(el.get(100), 310); assert.equal(el.get(50), 305); assert.equal(at[0], 75);
+  const flat = { ...entry, line: { ...line, stations: null } }, holes = [{ x: 1075, y: 2000, z: 143 }, { x: 9000, y: 9000, z: 88 }];
+  assert.deepEqual(ground(ipPseudoSurveys([flat], "T", groundFromHoles(holes)))[0], 143); assert.deepEqual(ipPseudoSurveys([flat], "T", groundFromHoles([])), []);
 });

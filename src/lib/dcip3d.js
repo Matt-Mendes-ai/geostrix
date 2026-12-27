@@ -12,7 +12,7 @@ import { block3d, blockCells, investigationDepth } from "./dcip3dBlock.js";
 import { surveyReach } from "./dcip3dReach.js";
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
-function interp(pts, x) { // pts [[x, y]] sorted by x; held at the ends
+export function interp(pts, x) { // pts [[x, y]] sorted by x; held at the ends
   if (x <= pts[0][0]) return pts[0][1];
   const n = pts.length;
   if (x >= pts[n - 1][0]) return pts[n - 1][1];
