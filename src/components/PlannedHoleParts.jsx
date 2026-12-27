@@ -2,6 +2,7 @@
 // Targeting tab first shows them, not at startup)
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
+import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #5860
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ChevronDown, ChevronUp, Eye, EyeOff, Trash2 } from "./icons.js";
 import { activateOnKey, iconAction } from "../lib/a11y.js";
@@ -585,7 +586,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
 function PredictionLine({ hole }) {
   const p = hole.prediction, state = predictionState(hole);
   if (!p) return null;
-  const unit = p.unit || "";
+  const unit = p.unit ? gradeUnitLabel(p.element, p.unit) : ""; // #5860
   const st = { marginTop: 3, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 };
   const after = state === "moved" ? <div style={{ ...st, color: "var(--color-warn-text)" }}>{tr("Moved since: predict again.")}</div>
     : state === "kept" ? <div style={st}>{tr("Drilled: kept as made ({date}).", { date: shownDay(p.date) })}</div> : null;
