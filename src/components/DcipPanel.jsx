@@ -17,7 +17,7 @@ import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js
 import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
-import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
+import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, oldSupport, sectionCut, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { askChoice } from "../lib/confirmDialog.js";
 import { sameReadings } from "../lib/dcipBind.js"; // TASKS.csv #4973
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
@@ -34,6 +34,7 @@ import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #1328; adoptIm
 import { arrMin, arrMax } from "../lib/arrayStats.js";
 import { HATCH } from "../lib/supportHatch.js"; // TASKS.csv #535
 import { supportEnvelope } from "../lib/supportEnvelope.js"; // TASKS.csv #641
+import { SEEN, supportRecord } from "../lib/dcip3d.js"; // TASKS.csv #5876
 import DcipMoreTools from "./DcipMoreTools.jsx"; // TASKS.csv #640, #643, #1967
 import { percentile } from "../lib/sectionMerge.js";
 import { pseudoFrame, pseudoColourScale } from "../lib/pseudosectionPlot.js"; // TASKS.csv #2074
@@ -81,7 +82,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const [mapping, setMapping] = useKeptState(keptScope, "dcip.mapping", {});
   // #602 — scale: chaining scale ("" = 1); stations: { file, line, list: [{s, x, y, z}] } from a station / GPS file
   const [line, setLine] = useKeptState(keptScope, "dcip.line", { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null });
-  const [opts, setOpts] = useKeptState(keptScope, "dcip.opts", { cell: "", depth: "", pct: "", floor: "", ipPct: "", ipFloor: "", maxIter: 20, supportCutoff: 0.02, voxObserved: true, voxExtrapolated: false, doi: false }); // vox*: #683 follow-up; doi: #772
+  const [opts, setOpts] = useKeptState(keptScope, "dcip.opts", { cell: "", depth: "", pct: "", floor: "", ipPct: "", ipFloor: "", maxIter: 20, supportCutoff: 0.02, seenCutoff: SEEN, voxObserved: true, voxExtrapolated: false, doi: false }); // supportCutoff: a section saved before #5876, seenCutoff: the ones since; vox*: #683 follow-up; doi: #772
   const [msg, setMsg, sayDone] = useKeptOutcome(keptScope, "dcip.done"); // #5476
   const [mesh3d, setMesh3d] = useState(null); // TASKS.csv #3883 (#3812) — the files of a 3D UBC mesh chosen here, for 'Import as a block model'
   const [job, setJob] = useState(null);
@@ -506,7 +507,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.history?.length }, versions: result.versions, generatedAt: new Date().toISOString(), runSeconds: Math.round(result.seconds) };
         // #683 follow-up — the observed and / or the extrapolated voxel, as chosen under "3D voxels"
         const kinds = [opts.voxObserved !== false && "observed", opts.voxExtrapolated && "extrapolated"].filter(Boolean);
-        lineVoxelModels(result, lineGeom, { name, thick: num(opts.cell), cut: Number(opts.supportCutoff) || 0, params: runParams, kinds, dataRho: cut.rho }).forEach((m, i, all) => addVoxelModelToTab(token, m.property === all[0].property ? m : { ...m, visible: false })); // dataRho: #2072; one property shown: #5601
+        lineVoxelModels(result, lineGeom, { name, thick: num(opts.cell), cut: sectionCut(result, opts), params: runParams, kinds, dataRho: cut.rho }).forEach((m, i, all) => addVoxelModelToTab(token, m.property === all[0].property ? m : { ...m, visible: false })); // dataRho: #2072; one property shown: #5601
         // TASKS.csv #2077 (review #2013, Woodjam) — the status line kept 'Inverting 335 readings …' after the result was on screen
         if (!attached) sayDone({ ok: false, text: tr("\"{name}\" was removed or re-imported while inverting: its section was not saved.", { name }) }); // #4816
         else sayDone({ ok: true, text: Number.isFinite(result?.seconds) ? `${tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: cut.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote })}${leftOut}` : `${tr("Inverted {readings} readings ({groundNote}).", { readings: cut.readings.length, groundNote })}${leftOut}` });
@@ -526,7 +527,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   // (Import, Columns, Place, Keep) are square buttons that open their form in the card. A result folds the cards; its section, data and fit are in the main area.
   // Before a line is read the pane is the ways in: a line file, a UBC DCIP2D inversion, a line of the project, the 3D tools below.
   const dcResult = last && !last.imported ? fitVerdict(last.result) : null, ipResult = last?.result?.ip && !last.imported ? ipFitOf(last.result) : null;
-  const reachM = last?.result?.cells ? dataReachM(observedResult(last.result).cells, Number(opts.supportCutoff) || 0) : null; // the result's "Data reach (median)"
+  const reachM = last?.result?.cells ? dataReachM(observedResult(last.result).cells, sectionCut(last.result, opts)) : null; // the result's "Data reach (median)"
   const fitLevel = (v) => (v.level === "ok" ? undefined : v.level === "under" || v.level === "dc-unfitted" ? "high" : "some");
   const cur = (file?.lineAs && dcipLines.find((l) => l.name === file.lineAs)) || dcipLines.find((l) => l.id === pick) || null; // the line of the project shown in the list
   const stationsZ = !!line.stations?.list.some((p) => Number.isFinite(p.z)), groundTyped = Number.isFinite(num(line.ground));
@@ -666,7 +667,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const pm = (p, f, unit) => [p && `±${p} %`, f && `${p ? "+ " : "±"}${f} ${unit}`].filter(Boolean).join(" ");
   const fitSum = <bdi dir="ltr">{[opts.cell && `${opts.cell} m`, opts.depth && `${opts.depth} m`, pm(opts.pct, opts.floor, "ohm·m"), parsed?.ip && pm(opts.ipPct, opts.ipFloor, phase ? "mrad" : "mV/V")].filter(Boolean).join(" · ")}</bdi>;
   const lineSum = [ready ? lineName : cur?.name, ready && tr("{n} readings", { n: (parsed.readings.length - leftOut.length).toLocaleString() }), leftOut.length > 0 && tr("{n} left out", { n: leftOut.length })].filter(Boolean).join(" · ");
-  const fineChanged = changedOf([["Positions are", line.positions || "horizontal", "horizontal"], ["Chaining scale", String(line.scale || ""), ""], ["Apparent resistivity computed for", opts.geomFactor || "flat", "flat"], ["Hide cells below support", Number(opts.supportCutoff), 0.02], ["Depth of investigation", !!opts.doi, false], ["3D voxels", `${opts.voxObserved !== false}|${!!opts.voxExtrapolated}`, "true|false"]]); // #5214
+  const oldCut = oldSupport(last?.result), cutKey = oldCut ? "supportCutoff" : "seenCutoff"; // #5876 — the box is the shown section's
+  const fineChanged = changedOf([["Positions are", line.positions || "horizontal", "horizontal"], ["Chaining scale", String(line.scale || ""), ""], ["Apparent resistivity computed for", opts.geomFactor || "flat", "flat"], ["Hide cells below support", sectionCut(last?.result, opts), oldCut ? 0.02 : SEEN], ["Depth of investigation", !!opts.doi, false], ["3D voxels", `${opts.voxObserved !== false}|${!!opts.voxExtrapolated}`, "true|false"]]); // #5214
   const fineTune = file ? (<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip" changes={fineChanged} note={tr("positions, support, DOI check")}>
           <div style={row} title={tr("How the file's electrode distances were measured. Chained along a slope they exceed the horizontal (cos 30° = 0.87); converted with the stations or terrain.")}><span style={lbl}>{tr("Positions are")}</span>
             <select value={line.positions || "horizontal"} onChange={(e) => setLine((l) => ({ ...l, positions: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Electrode position convention")}>
@@ -683,7 +685,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
               <option value="draped">{tr("the electrodes on the topography")}</option>
             </select>
           </div>
-          <div style={row} title={tr("Depth of investigation: in each column, cells below the deepest one whose normalized sensitivity reaches this are greyed in the section and hidden in 3D.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty step={0.005} min={0} max={1} value={opts.supportCutoff} onChange={(v) => setOpts((o) => ({ ...o, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
+          <div style={row} title={`${oldCut ? tr("This section has the older support (share of the best-seen cell); invert the line again for the new one.") : tr("0.5 = seen as well as the ground at the depth the deepest readings sense.")} ${tr("In each column, cells below the deepest one that reaches this are hatched and hidden in 3D.")}`}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty step={oldCut ? 0.005 : 0.05} min={0} max={1} value={opts[cutKey]} onChange={(v) => setOpts((o) => ({ ...o, [cutKey]: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
           {/* TASKS.csv #772 — the standard depth-of-investigation check */}
           <label style={{ ...row, cursor: "pointer" }} title={tr("Two more runs, reference 10× lower and higher (Oldenburg & Li, 1999); a dashed line marks where the data stop controlling the model. Triples the time.")}>
             <input type="checkbox" checked={!!opts.doi} onChange={(e) => setOpts((o) => ({ ...o, doi: e.target.checked }))} />{tr("Depth-of-investigation check (DOI index — about 3× the time)")}</label>
@@ -727,7 +729,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         </> : null} /></div>
       {/* the other DC / IP tools: open before a line is read (they are ways in too), folded once one is */}
       <div className="gs-steps cp" style={{ marginTop: file && moreOpen ? 0 : 6 }}><DcipMoreTools lines={dcipLines.length} open={moreOpen} setOpen={(on) => setMore((m) => ({ ...m, open: on }))} tool={more.tool} setTool={(tool) => setMore((m) => ({ ...m, tool }))} /></div>
-      {(ready || last) && <InResultArea slot={resultSlot} wide><LineViews parsed={ready ? parsed : null} name={lineName} file={file} last={last} large={!!resultSlot} cutoff={Number(opts.supportCutoff) || 0} epsg={stampEpsg(project)} onRunWithout={ready && !running && last?.obs && sameReadings(last.obs, parsed) ? run : null} /></InResultArea>}
+      {(ready || last) && <InResultArea slot={resultSlot} wide><LineViews parsed={ready ? parsed : null} name={lineName} file={file} last={last} large={!!resultSlot} cutoff={sectionCut(last?.result, opts)} epsg={stampEpsg(project)} onRunWithout={ready && !running && last?.obs && sameReadings(last.obs, parsed) ? run : null} /></InResultArea>}
     </div>
   );
 }
@@ -975,7 +977,7 @@ function lineVoxelModels(result, geom, { name, thick, cut, params, kinds, dataRh
         supportCutoff: kind === "observed" ? cut : 0,
         ...(kind === "extrapolated" ? { opacity: 0.6 } : {}), // see-through: less reliable, and the observed voxel stays readable inside it
         name: kind === "observed" ? `${property} — ${lineLabel}` : `${property} — ${lineLabel}, extrapolated to the model depth`,
-        params: { ...params, voxel: kind === "observed" ? `cells within the depth of investigation (support cutoff ${cut}), between the end electrodes` : "every cell of the model: below the depth of investigation the values are the inversion's extrapolation, not data", ...(kind === "observed" && own ? { colourRange: "from the cells whose own support passes the cut-off" } : {}), ...(method === "dc" && rangeCheck && (rangeCheck.below || rangeCheck.above) ? { outsideDataRange: `${rangeCheck.below + rangeCheck.above} of ${rangeCheck.n} cells within the depth of investigation are below 1/${rangeCheck.factor} or above ${rangeCheck.factor}x the apparent-resistivity range ${+rangeCheck.dataMin.toPrecision(3)}-${+rangeCheck.dataMax.toPrecision(3)} ohm·m (model ${+rangeCheck.lo.toPrecision(3)}-${+rangeCheck.hi.toPrecision(3)}): smoothing or noise artefacts, not resolved bodies` } : {}), /* #2072 */ ...(params.fit ? { fit: { ...params.fit, ...ipFit } } : {}) },
+        params: { ...params, voxel: kind === "observed" ? `cells within the depth of investigation (support cutoff ${cut}), between the end electrodes` : "every cell of the model: below the depth of investigation the values are the inversion's extrapolation, not data", ...(kind === "observed" ? supportRecord(result, "area") : {}), ...(kind === "observed" && own ? { colourRange: "from the cells whose own support passes the cut-off" } : {}), ...(method === "dc" && rangeCheck && (rangeCheck.below || rangeCheck.above) ? { outsideDataRange: `${rangeCheck.below + rangeCheck.above} of ${rangeCheck.n} cells within the depth of investigation are below 1/${rangeCheck.factor} or above ${rangeCheck.factor}x the apparent-resistivity range ${+rangeCheck.dataMin.toPrecision(3)}-${+rangeCheck.dataMax.toPrecision(3)} ohm·m (model ${+rangeCheck.lo.toPrecision(3)}-${+rangeCheck.hi.toPrecision(3)}): smoothing or noise artefacts, not resolved bodies` } : {}), /* #2072 */ ...(params.fit ? { fit: { ...params.fit, ...ipFit } } : {}) },
       });
     }
   }
@@ -994,7 +996,7 @@ function exportCsv(last, epsg, cutoff) {
     `Fit: resistivity misfit ${(r.phi_d / r.target).toFixed(2)}x the target${r.ip ? `, ${r.ipKind === "phase" ? "IP phase" : "chargeability"} ${(r.ip.phi_d / (r.ip.target ?? r.target)).toFixed(2)}x` : ""}`,
     ...(r.electrodes.length ? ["Cells between the first and last electrode used; the mesh beyond them is left off"] : []), // #5696
     ...(last.obs?.leftOut?.length ? [`Left out by the user: ${last.obs.leftOut.length} of ${last.obs.readings.length} readings (${readingNumbers(last.obs.leftOut)})`] : []), // #5598
-    "support = normalized sensitivity (how much the data see the cell); low-support cells are poorly constrained",
+    `support = ${supportRecord(r, "area").supportMeasure || "sensitivity over that of the best-seen cell"}; low-support cells are poorly constrained`,
     `envelope_support = the largest support at or below the cell in its column; shown = envelope_support >= the cutoff (${cutoff}): cells below the deepest well-seen cell of their column are hidden`,
     ...(r.cells.doi ? [`doi_index = Oldenburg & Li (1999) depth-of-investigation index from resistivity inversions with reference models ${(r.doiMethod?.referenceFactors || [0.1, 10]).join(" and ")}x the median: ≈ 0 = data-controlled, ≈ 1 = reference-controlled (threshold ${r.doiMethod?.threshold ?? 0.2}); single-cell values depend on how closely the two runs fit (${(r.doiMethod?.misfitOfEachRun || []).map((v) => `${v}x`).join(" / ")}) - read the depth per column, not one cell`] : []), // #772
   ] });

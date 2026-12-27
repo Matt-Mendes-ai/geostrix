@@ -179,7 +179,7 @@ const SMOOTHING = "Between the survey lines the values are the inversion's smoot
 // size. It was 0.02 of the best-seen cell, which moved with the cell: the same readings reached 170 m with 100 m cells and 54 m with 17.5 m.
 export const SEEN = 0.5;
 // what a model's record says of its support: a model made before this has no supportMeasure
-export const supportRecord = (result) => (result.supportReference ? { supportMeasure: `r / (1 + r), r = the cell's sensitivity per volume over that at ${result.supportReference.depthM} m under the electrodes, the depth the deepest tenth of the readings sense (half their signal from above it)` } : {});
+export const supportRecord = (result, per = "volume") => (result.supportReference ? { supportMeasure: `r / (1 + r), r = the cell's sensitivity per ${per} over that at ${result.supportReference.depthM} m under the electrodes, the depth the deepest tenth of the readings sense (half their signal from above it)` } : {});
 const reachText = (r) => (r.side == null ? [] : [r.apart && `lines ${r.apart.map(Math.round).join(" to ")} m apart`, `data reach about ${Math.round(r.side)} m to each side and ${Math.round(r.down)} m down`]).concat(`${Math.round(100 * r.share)} % of the area is not measured`).filter(Boolean).join("; ");
 export function voxel3dModels(result, { cut, request, lines = null, fields, params, maxCells }) {
   const out = [], block = block3d(result, request, fields.map((f) => f[0]), { maxCells });

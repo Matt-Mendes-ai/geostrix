@@ -20,7 +20,7 @@ test("DC / IP line (cards since #5779): the line and its place, the fit -> Inver
   assert.deepEqual(missing(m, ["<DcipMergePanel", "<Dcip3dPanel", "<Dcip3dArrayPanel"]), []);
   assert.deepEqual(missing(s, ["onFiles(e.target.files)", "onUbcFiles(e.target.files)", "loadSaved(v)", "removeDcipLine(cur.id)", "setMapping((m)", "errKind: e.target.value", "keepLine()",
     "onStationFile(e.target.files[0])", "applyStations(stationFile", "setPt(sk", "setPt(xk", "setPt(yk", "positions: e.target.value", "scale: (v == null", "ground: (v == null", "cell: (v == null",
-    "depth: (v == null", "pct: (v == null", "floor: (v == null", "ipPct: (v == null", "ipFloor: (v == null", "geomFactor: e.target.value", "supportCutoff: (v == null", "doi: e.target.checked",
+    "depth: (v == null", "pct: (v == null", "floor: (v == null", "ipPct: (v == null", "ipFloor: (v == null", "geomFactor: e.target.value", "[cutKey]: (v == null", "doi: e.target.checked",
     "voxObserved: e.target.checked", "voxExtrapolated: e.target.checked", "cancelInversionJob()", "addUbcSection", "<DcipMoreTools", "<SectionResult", "<Pseudosection",
     "not seen by the data"]), []);
 });
@@ -32,7 +32,7 @@ test("DC / IP Result: the data's reach is the median depth the support still see
   assert.equal(dataReachM(cells, 0.02), 25); // 20 m and 30 m
   assert.equal(dataReachM({ ...cells, support: undefined }, 0.02), 30); // an imported section has no support: every cell passes
   assert.equal(dataReachM({ ...cells, support: cells.support.map(() => 0) }, 0.02), null); // nothing seen
-  assert.match(read("components/DcipPanel.jsx"), /const reachM = last\?\.result\?\.cells \? dataReachM\(observedResult\(last\.result\)\.cells, Number\(opts\.supportCutoff\) \|\| 0\) : null;/);
+  assert.match(read("components/DcipPanel.jsx"), /const reachM = last\?\.result\?\.cells \? dataReachM\(observedResult\(last\.result\)\.cells, sectionCut\(last\.result, opts\)\) : null;/);
 });
 
 test("Mag / gravity inversion (cards, #5779): Survey, Earth's field (magnetics), Fit -> Invert; mesh, base level and the rest in Fine-tune; the forward models in a second tab", () => {
