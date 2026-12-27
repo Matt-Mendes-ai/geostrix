@@ -5,30 +5,29 @@
 // estimate comes first, and the result lands as block models that can be compared with the contractor's model.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
-import { Play, Box, Upload } from "./icons.js";
+import { Upload } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest, suggestArrayMesh, medianRelErrorPct, compareBlockModels } from "../lib/dcipArray.js";
 import { voxel3dModels, SEEN, supportRecord, planDefaultCell } from "../lib/dcip3d.js";
 import { addedText, aboveTargetHint, fellBackNote } from "./Dcip3dPanel.jsx";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
-import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
+import { subscribeInversionJob, startInversionJob } from "../lib/inversionJobs.js";
 import { terrainElevationAt } from "../lib/inversion.js";
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
-import { planReasons, startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
-import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the intro and the filled-in settings behind folds
+import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
+import CardPane, { Chip, FoldCard } from "./CardPane.jsx"; // TASKS.csv #5779
+import { PickBox, StepBox } from "./tileParts.jsx";
+import { minutes, text, said, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
+import MoreFold from "./MoreFold.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
-import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
-import { MetresNote } from "./MetresOnly.jsx";
 import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
-const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
 const fmt = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : +v.toPrecision(3));
 
-export default function Dcip3dArrayPanel({ numInput }) {
+export default function Dcip3dArrayPanel() {
   const { terrain, voxelModels = [], addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */ } = useStore();
   const setTaskProgress = useSetTaskProgress();
   const fileRef = useRef(null);
@@ -130,11 +129,6 @@ export default function Dcip3dArrayPanel({ numInput }) {
     else setMsg({ ok: true, text: tr("Inverting {n} readings in 3D…", { n: req.rho.length.toLocaleString() }) });
   };
 
-  const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-  const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 5 };
-  const lbl = { width: 104, flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
-  const inp = { ...numInput, width: 70, flex: "0 1 70px", minWidth: 0 };
-  const ram = plan ? plan.peakRamBytes / 1e9 : 0;
   const others = (field) => voxelModels.filter((m) => m.cells?.length && !made?.names.includes(m.name) && (field === "resistivity" ? /resist|conduct|ohm|\(res\)|\(con\)|\.res|\.con|dcinv/i.test(`${m.property || ""} ${m.name}`) : /charg|\(chg\)|\.chg|ipinv|\bmx\b/i.test(`${m.property || ""} ${m.name}`)));
   const compare = (field) => {
     const b = voxelModels.find((m) => String(m.id) === String(against[field]));
@@ -143,96 +137,82 @@ export default function Dcip3dArrayPanel({ numInput }) {
     const bCells = conductivity ? b.cells.map((c) => ({ ...c, value: c.value > 0 ? 1 / c.value : NaN })) : b.cells;
     return compareBlockModels(made[field].cells.filter((c) => !c.unmeasured), bCells, { log: field === "resistivity" }); // #5863: the measured blocks
   };
-  return (
-    <div style={{ marginTop: 14 }}>
-      <div className="ge-section-label">{tr("3D survey from electrode coordinates")}</div>
-      <MoreFold style={{ ...small, marginBottom: 0 }}>{tr("Inverts a 3D array whose readings give every electrode's coordinates (C1, C2, P1, P2). Each reading keeps the contractor's geometric factor.")}</MoreFold>{/* #4089 */}
-      <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => fileRef.current?.click()} disabled={running}><Upload size={14} />{" "}{tr("Read a 3D array file…")}</button>
-      <input ref={fileRef} type="file" accept=".txt,.csv,.dat,.xyz" style={{ display: "none" }} onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} aria-label={tr("3D array file")} />
-      {readMsg && <div role="status" style={{ ...small, marginTop: 6, color: readMsg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{readMsg.text}</div>}
-      {parsed && (
-        <>
-          <div style={{ ...small, marginTop: 6, color: "var(--color-text-secondary)" }}>
-            {tr("{name}: {n} readings, {e} electrodes ({coords}).", { name: file.name, n: parsed.n.toLocaleString(), e: parsed.electrodes, coords: parsed.coords === "utm" ? (parsed.crsText || tr("easting / northing")) : tr("local X / Y: check they match the project") })}{" "}
-            {tr("Geometric factor from the file for {k} readings.", { k: parsed.gFromFile.toLocaleString() })}{" "}
-            {parsed.remotes.length > 0 && tr("Remote current electrode(s): {list}.", { list: parsed.remotes.map((r) => tr("{m} m outside the receivers ({n} readings)", { m: r.outsideM.toLocaleString(), n: r.readings.toLocaleString() })).join("; ") })}{" "}
-            {hasIp && parsed.mxWindowMs && tr("Chargeability Mx over {a}–{b} ms.", { a: parsed.mxWindowMs[0], b: parsed.mxWindowMs[1] })}
-          </div>
-          <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.honour} onChange={(e) => set("honour", e.target.checked)} />{tr("Leave out the readings the contractor flagged as deleted")}</label>
-          <div style={{ ...small, marginTop: 2 }}>
-            {tr("{n} readings go in.", { n: sel.idx.length.toLocaleString() })}{" "}
-            {parsed.damaged > 0 && tr("Damaged rows skipped: {n}.", { n: parsed.damaged.toLocaleString() })}{" "}
-            {sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() })}{" "}
-            {sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() })}{" "}
-            {sel.leftNoFactor > 0 && tr("No geometric factor: {n}.", { n: sel.leftNoFactor.toLocaleString() })}{" "}
-            {o.useIp && hasIp && ipLeft > 0 && tr("Resistivity only (no usable chargeability): {n}.", { n: ipLeft.toLocaleString() })}
-          </div>
-          <div style={row} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")}><span style={lbl}>{tr("Current positions")}</span>
-            <select value={o.step} onChange={(e) => set("step", Number(e.target.value))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Current positions")}>
-              <option value={1}>{tr("All ({n})", { n: sel.currentPairs })}</option><option value={2}>{tr("Every 2nd (faster)")}</option><option value={3}>{tr("Every 3rd")}</option><option value={4}>{tr("Every 4th (quick look)")}</option>
-            </select>
-          </div>
-          <div style={row} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")}><span style={lbl}>{tr("Cell size (m)")}</span><NumberInput allowEmpty min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Cell size (m)")} /><span style={small}>{tr("receiver dipole {d} m", { d: parsed.dipoleM })}</span></div>
-          <div style={row} title={tr("How deep the fine cells reach under the electrodes.")}><span style={lbl}>{tr("Depth (m)")}</span><NumberInput allowEmpty min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Depth (m)")} /></div>
-          {hasIp && <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.useIp} onChange={(e) => set("useIp", e.target.checked)} />{tr("Invert the chargeability too")}</label>}
-          {metresBlock() && <MetresNote />}
-          <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-            <button className="gs-btn" style={{ flex: 1 }} onClick={estimate} disabled={running}><Box size={14} />{" "}{tr("Estimate")}</button>
-            <button className="gs-btn" style={{ flex: 1 }} onClick={run} disabled={running || !plan?.ok || !!metresBlock()} title={plan ? "" : tr("Estimate first")}><Play size={14} />{" "}{tr("Invert in 3D")}</button>
-            {running && job?.meta?.dcip3d && <button className="gs-btn" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
-          </div>
-          {/* TASKS.csv #4089 — the settings with a filled-in answer, behind Fine-tune… below the run buttons */}
-          <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}|${o.fileErr}`, "||true"], ["Chargeability units", o.ipUnits, "ms"], ...(hasIp && o.useIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN]])} style={{ marginTop: 6, marginBottom: 0 }}>
-            <div style={row}><span style={lbl}>{tr("Uncertainty")}</span><NumberInput allowEmpty min={0} value={o.pct} placeholder="%" onChange={(v) => set("pct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty (%)")} /><NumberInput allowEmpty min={0} value={o.floor} placeholder={tr("floor Ω·m")} onChange={(v) => set("floor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty floor (ohm·m)")} /></div>
-            {parsed.rhoErr && <label style={{ ...row, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.fileErr} onChange={(e) => set("fileErr", e.target.checked)} />{tr("Each reading's uncertainty is at least its own error from the file (median {p} % of the value)", { p: relErr != null ? relErr.toFixed(1) : "?" })}</label>}
-            {hasIp && o.useIp && (<>
-                      <div style={row} title={tr("ms keeps Mx as the file gives it, to compare with a contractor model made from the same Mx; mV/V divides by the window length.")}><span style={lbl}>{tr("Chargeability in")}</span>
-                        <select value={o.ipUnits} onChange={(e) => set("ipUnits", e.target.value)} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Chargeability units")}>
-                          <option value="ms">{tr("ms, as the file (comparable with the contractor's model)")}</option>
-                          <option value="mVV" disabled={!parsed.mxWindowMs}>{parsed.mxWindowMs ? tr("mV/V (Mx × 1000 / {w} ms)", { w: parsed.mxWindowMs[1] - parsed.mxWindowMs[0] }) : tr("mV/V (needs the window in the file)")}</option>
-                        </select>
-                      </div>
-                      <div style={row}><span style={lbl}>{tr("IP uncertainty")}</span><NumberInput allowEmpty min={0} value={o.ipPct} placeholder="%" onChange={(v) => set("ipPct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Chargeability uncertainty (%)")} /><NumberInput allowEmpty min={0} value={o.ipFloor} placeholder={tr("floor {u}", { u: ipUnitLabel })} onChange={(v) => set("ipFloor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Chargeability uncertainty floor")} /></div>
-            </>)}
-            <div style={row} title={tr("0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.")}><span style={lbl}>{tr("Support cut-off")}</span><NumberInput allowEmpty min={0} max={1} step={0.05} value={o.cutoff} onChange={(v) => set("cutoff", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Support cut-off")} /></div>
-          </AdvancedFold>
-          {plan && (
-            <div style={{ ...small, marginTop: 6, color: plan.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>
-              {tr("{readings} readings, {electrodes} electrodes; mesh {cells} cells ({active} below ground). Memory about {ram} GB; time about {t} on a typical laptop.", {
-                readings: plan.readings.toLocaleString(), electrodes: plan.electrodes, cells: plan.cells.toLocaleString(), active: plan.active.toLocaleString(), ram: ram.toFixed(1), t: minutes(plan.seconds),
-              })}{plan.ok ? "" : ` ${planReasons(plan)}`}{fellBackNote(plan)}
-            </div>
-          )}
-          {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
-          {picture && <BlockPicture {...picture} />}{/* #5601 */}
-          {made && Object.keys(made).length > 0 && (
-            <div style={{ marginTop: 10, borderTop: "1px solid var(--color-border)", paddingTop: 8 }}>
-              <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, color: "var(--color-text)" }}>{tr("Compare with a loaded model")}</div>
-              <MoreFold style={{ ...small, marginBottom: 0 }}>{tr("Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. Targeting › Voxel ranges hides either one.")}</MoreFold>{/* #4089 */}
-              {Object.keys(made).map((field) => {
-                const opts = others(field), c = compare(field);
-                return (
-                  <div key={field} style={{ marginTop: 6 }}>
-                    <div style={row}><span style={lbl}>{field === "resistivity" ? tr("Resistivity vs") : tr("Chargeability vs")}</span>
-                      <select value={against[field]} onChange={(e) => setAgainst((a) => ({ ...a, [field]: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={field === "resistivity" ? tr("Compare the resistivity with") : tr("Compare the chargeability with")}>
-                        <option value="">{opts.length ? tr("Choose a block model…") : tr("No other model of this kind is loaded")}</option>
-                        {opts.map((m) => <option key={m.id} value={m.id}>{m.name}{m.property ? ` (${m.property})` : ""}</option>)}
-                      </select>
-                    </div>
-                    {against[field] && (c ? (
-                      <div style={{ ...small, marginTop: 3, color: "var(--color-text-secondary)" }}>
-                        {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.", {
-                          n: c.n.toLocaleString(), r: c.rank.toFixed(2), log: field === "resistivity" ? tr(" (on the logs)") : "", a: fmt(c.medianA), b: fmt(c.medianB), d: Math.round(c.offsetM.plan), v: Math.round(Math.abs(c.offsetM.vertical)) })}
-                        {field === "chargeability" && o.ipUnits === "mVV" ? " " + tr("This model is in mV/V: a contractor model made from Mx in ms differs by the window factor.") : ""}
-                      </div>
-                    ) : <div style={{ ...small, marginTop: 3 }}>{tr("Too few cells of the two models overlap to compare.")}</div>)}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
+  const pick = (<>
+    <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => fileRef.current?.click()} disabled={running}><Upload size={14} />{" "}{tr("Read a 3D array file…")}</button>
+    <input ref={fileRef} type="file" accept=".txt,.csv,.dat,.xyz" style={{ display: "none" }} onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} aria-label={tr("3D array file")} />
+  </>);
+  const leftText = parsed && [
+    parsed.damaged > 0 && tr("Damaged rows skipped: {n}.", { n: parsed.damaged.toLocaleString() }),
+    sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() }),
+    sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() }),
+    sel.leftNoFactor > 0 && tr("No geometric factor: {n}.", { n: sel.leftNoFactor.toLocaleString() }),
+    o.useIp && hasIp && ipLeft > 0 && tr("Resistivity only (no usable chargeability): {n}.", { n: ipLeft.toLocaleString() }),
+  ].filter(Boolean).join(" ");
+  const leftN = parsed ? parsed.damaged + sel.leftDeleted + sel.leftNonPositive + sel.leftNoFactor : 0;
+  const fileCard = !parsed ? (<>
+    <div className="cp-note">{tr("Inverts a 3D array whose readings give every electrode's coordinates (C1, C2, P1, P2). Each reading keeps the contractor's geometric factor.")}</div>
+    {pick}
+  </>) : (<>
+    <div className="cp-chips"><Chip>{tr("{n} readings", { n: parsed.n.toLocaleString() })}</Chip><Chip>{tr("{n} electrodes", { n: parsed.electrodes })}</Chip><Chip warn={parsed.coords !== "utm"}>{parsed.coords === "utm" ? (parsed.crsText || tr("easting / northing")) : tr("local X / Y: check they match the project")}</Chip><Chip>{tr("receiver dipole {d} m", { d: parsed.dipoleM })}</Chip></div>
+    <label className="cp-tick"><input type="checkbox" checked={o.honour} onChange={(e) => set("honour", e.target.checked)} /><span>{tr("Leave out the readings the contractor flagged as deleted")}</span></label>
+    <div className="cp-note"><b>{tr("{n} readings go in.", { n: sel.idx.length.toLocaleString() })}</b>{leftText && ` ${leftText}`}</div>
+    <MoreFold style={{ marginBottom: 0 }}>
+      {tr("Geometric factor from the file for {k} readings.", { k: parsed.gFromFile.toLocaleString() })}{" "}
+      {parsed.remotes.length > 0 && tr("Remote current electrode(s): {list}.", { list: parsed.remotes.map((r) => tr("{m} m outside the receivers ({n} readings)", { m: r.outsideM.toLocaleString(), n: r.readings.toLocaleString() })).join("; ") })}{" "}
+      {hasIp && parsed.mxWindowMs && tr("Chargeability Mx over {a}–{b} ms.", { a: parsed.mxWindowMs[0], b: parsed.mxWindowMs[1] })}
+    </MoreFold>
+    {pick}
+  </>);
+  const cellsCard = parsed && (<>
+    <div className="tl-two">
+      <StepBox allowEmpty label={tr("Cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
+      <StepBox allowEmpty label={tr("Depth (m)")} title={tr("How deep the fine cells reach under the electrodes.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
     </div>
+    <PickBox label={tr("Current positions")} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")} value={String(o.step)} onChange={(v) => set("step", Number(v))}
+      options={[["1", tr("All ({n})", { n: sel.currentPairs })], ["2", tr("Every 2nd (faster)")], ["3", tr("Every 3rd")], ["4", tr("Every 4th (quick look)")]]} />
+    {hasIp && <label className="cp-tick"><input type="checkbox" checked={o.useIp} onChange={(e) => set("useIp", e.target.checked)} /><span>{tr("Invert the chargeability too")}</span></label>}
+    <Trust name={tr("Resistivity ±")} unit="ohm·m" pct={[o.pct, tr("Resistivity uncertainty (%)")]} floor={[o.floor, tr("Resistivity uncertainty floor (ohm·m)")]} onPct={(v) => set("pct", v)} onFloor={(v) => set("floor", v)} />
+    {hasIp && o.useIp && <Trust name={tr("Chargeability ±")} unit={ipUnitLabel} pct={[o.ipPct, tr("Chargeability uncertainty (%)")]} floor={[o.ipFloor, tr("Chargeability uncertainty floor")]} onPct={(v) => set("ipPct", v)} onFloor={(v) => set("ipFloor", v)} />}
+  </>);
+  const compareCard = made && Object.keys(made).length > 0 && (<FoldCard label={tr("Compare with a loaded model")}>
+    <MoreFold style={{ marginBottom: 0 }}>{tr("Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. Targeting › Voxel ranges hides either one.")}</MoreFold>{/* #4089 */}
+    {["resistivity", "chargeability"].filter((k) => made[k]).map((field) => {
+      const opts = others(field), c = compare(field), dc = field === "resistivity";
+      return (<React.Fragment key={field}>
+        <PickBox label={dc ? tr("Resistivity vs") : tr("Chargeability vs")} name={dc ? tr("Compare the resistivity with") : tr("Compare the chargeability with")} value={against[field]} onChange={(v) => setAgainst((a) => ({ ...a, [field]: v }))}
+          options={[["", opts.length ? tr("Choose a block model…") : tr("No other model of this kind is loaded")], ...opts.map((m) => [m.id, `${m.name}${m.property ? ` (${m.property})` : ""}`])]} />
+        {against[field] && (c ? (
+          <div className="cp-note">
+            {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.", {
+              n: c.n.toLocaleString(), r: c.rank.toFixed(2), log: dc ? tr(" (on the logs)") : "", a: fmt(c.medianA), b: fmt(c.medianB), d: Math.round(c.offsetM.plan), v: Math.round(Math.abs(c.offsetM.vertical)) })}
+            {!dc && o.ipUnits === "mVV" ? " " + tr("This model is in mV/V: a contractor model made from Mx in ms differs by the window factor.") : ""}
+          </div>
+        ) : <div className="cp-note">{tr("Too few cells of the two models overlap to compare.")}</div>)}
+      </React.Fragment>);
+    })}
+  </FoldCard>);
+  return (
+    <CardPane key={file?.name || ""} id="dcip3d-array" label={tr("3D survey from electrode coordinates")} message={(picture && msg?.ok && !running ? null : said(msg)) || said(readMsg)}
+      steps={[
+        { key: "file", label: tr("File"), name: file?.name, head: !!parsed, open: parsed?.coords !== "utm", sum: parsed && [tr("{n} readings", { n: sel.idx.length.toLocaleString() }), leftN > 0 && tr("{n} left out", { n: leftN.toLocaleString() })].filter(Boolean).join(" · "), body: fileCard },
+        parsed && { key: "cells", label: tr("Cells"), head: false, open: !plan /* folded once the estimate stands under it: the gold button stays in view */, sum: [`${o.core || cell} m`, `${o.depth || sug.depth} m`, trust(o.pct, o.floor, "ohm·m"), hasIp && o.useIp && trust(o.ipPct, o.ipFloor, ipUnitLabel)].filter(Boolean).join(" · "), body: cellsCard },
+        parsed && sizeStep({ plan, ready: !!picture, note: plan && fellBackNote(plan), estimate, running }),
+      ].filter(Boolean)}
+      needsMetres action={parsed ? runAction({ plan, estimate, run, running }) : null}
+      result={picture ? { key: picture, body: <>{!running && outcome(msg)}<BlockPicture {...picture} />{/* #5601 */}</> } : null}
+      after={<>{stopButton(running, job)}{compareCard}</>}
+      fineTune={parsed && /* TASKS.csv #4089 — the settings with a filled-in answer */
+      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", o.fileErr, true], ["Chargeability units", o.ipUnits, "ms"], ["Support cut-off", Number(o.cutoff), SEEN]])} note={hasIp && o.useIp ? tr("units, support") : tr("Support cut-off")}>
+        {parsed.rhoErr && <label className="cp-tick"><input type="checkbox" checked={o.fileErr} onChange={(e) => set("fileErr", e.target.checked)} /><span>{tr("Each reading's uncertainty is at least its own error from the file (median {p} % of the value)", { p: relErr != null ? relErr.toFixed(1) : "?" })}</span></label>}
+        {hasIp && o.useIp && (<>
+          <label className="tl-field" title={tr("ms keeps Mx as the file gives it, to compare with a contractor model made from the same Mx; mV/V divides by the window length.")}><span>{tr("Chargeability in")}</span>
+            <select value={o.ipUnits} onChange={(e) => set("ipUnits", e.target.value)} style={{ width: "100%", minWidth: 0 }} aria-label={tr("Chargeability units")}>
+              <option value="ms">{tr("ms, as the file (comparable with the contractor's model)")}</option>
+              <option value="mVV" disabled={!parsed.mxWindowMs}>{parsed.mxWindowMs ? tr("mV/V (Mx × 1000 / {w} ms)", { w: parsed.mxWindowMs[1] - parsed.mxWindowMs[0] }) : tr("mV/V (needs the window in the file)")}</option>
+            </select>
+          </label>
+        </>)}
+        <SupportBox value={o.cutoff} onChange={(v) => set("cutoff", v)} />
+      </AdvancedFold>} />
   );
 }

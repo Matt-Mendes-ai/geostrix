@@ -2,19 +2,19 @@
 // square buttons, number boxes with − and +, two large figures with bars under them. Gold is for the main action and what is chosen. The looks are app.css's tl-*. Imported only by lazy panels.
 import React, { useLayoutEffect, useRef, useState } from "react";
 import NumberInput from "./NumberInput.jsx";
-import { MinusMark, PlusMark } from "./foldMarks.jsx";
+import { DownMark, MinusMark, PlusMark } from "./foldMarks.jsx";
 import { stepped, niceStep } from "../lib/niceStep.js";
 
 // "Cell (m)" → ["Cell", "m"]: a box shows its unit inside; the whole label stays the box's name for a screen reader
 export const splitUnit = (label) => { const m = /^(.*?)\s*[((]([^()()]*)[))]\s*$/.exec(label); return m ? [m[1], m[2]] : [label, ""]; };
 
-// − value unit +; the arrow keys step it too
-export function StepBox({ label, title, value, onChange, min = 0, max = null, disabled = false }) {
-  const [name, unit] = splitUnit(label), go = (dir) => onChange(stepped(value, dir, min, max)), at = Number(value) || 0;
+// − value unit +; the arrow keys step it too. note: a word beside the name ("suggested"); allowEmpty: emptied, onChange(null)
+export function StepBox({ label, name: called = label, title, note = null, placeholder, value, onChange, min = 0, max = null, disabled = false, allowEmpty = false }) {
+  const [name, unit] = splitUnit(label), from = value === "" || value == null ? placeholder : value, go = (dir) => onChange(stepped(from, dir, min, max)), at = Number(from) || 0;
   const b = (dir, Icon) => <button type="button" data-btn-own="" tabIndex={-1} disabled={disabled || (dir < 0 && at <= (Number(min) || 0)) || (dir > 0 && max != null && at >= max)} aria-label={`${label} ${dir < 0 ? "−" : "+"}`} onClick={() => go(dir)}><Icon /></button>;
   return (
-    <div className="tl-field" title={title}><span>{name}</span>
-      <div className="tl-box tl-box--step" dir="ltr">{b(-1, MinusMark)}<div className="tl-num"><NumberInput min={min} max={max} step={niceStep(at)} value={value} onChange={onChange} disabled={disabled} aria-label={label} />{unit && <i>{unit}</i>}</div>{b(1, PlusMark)}</div>
+    <div className="tl-field" title={title}><span>{name}{note && <em> {note}</em>}</span>
+      <div className="tl-box tl-box--step" dir="ltr">{b(-1, MinusMark)}<div className="tl-num"><NumberInput min={min} max={max} step={niceStep(at)} value={value} onChange={onChange} disabled={disabled} allowEmpty={allowEmpty} placeholder={placeholder} aria-label={called} />{unit && <i>{unit}</i>}</div>{b(1, PlusMark)}</div>
     </div>
   );
 }
@@ -25,28 +25,43 @@ export function UnitBox({ label, title, ...box }) {
   return <label className="tl-field" title={title}><span>{name}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty aria-label={label} {...box} />{unit && <i>{unit}</i>}</div></label>;
 }
 
-// one of a few, each with its picture: options [[value, name, tooltip, picture]]
+// a list with the chosen one's unit at the end of the box: options [[value, text]]; short: what the closed box shows (the list keeps the whole text); name: what a screen reader calls it
+export function PickBox({ label, name = label, title, value, onChange, options, short, unit = "" }) {
+  const full = options.find(([v]) => v === value)?.[1] ?? "";
+  return (
+    <label className="tl-field" title={title || full}><span>{label}</span>
+      <div className="tl-box tl-pick"><span aria-hidden="true">{short ?? full}</span>{unit && <i aria-hidden="true">{unit}</i>}<DownMark />
+        <select aria-label={name} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></div>
+    </label>
+  );
+}
+
+// a list in a box, with a grey word at its end that says more of what is chosen ("2 m composites", a volume)
+export const NotedBox = ({ note, children }) => <div className={`tl-box${note ? " tl-box--note" : ""}`} style={note ? { "--note": String(note).length } : undefined}>{children}{note && <i dir="auto">{note}</i>}</div>;
+
+// one of a few, each with its picture: options [[value, name, tooltip, picture, disabled]]
 export function PictureChoice({ label, options, value, onChange }) {
   return (
     <div className="tl-field tl-pics-in" role="group" aria-label={label}><span>{label}</span>
       <div className="tl-pics" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map(([v, name, tip, picture]) => <button key={v} type="button" data-btn-own="" aria-pressed={v === value} title={tip} onClick={() => onChange(v)}>{picture}<span>{name}</span></button>)}
+        {options.map(([v, name, tip, picture, off]) => <button key={v} type="button" data-btn-own="" aria-pressed={v === value} disabled={off} title={tip} onClick={() => onChange(v)}>{picture}<span>{name}</span></button>)}
       </div>
     </div>
   );
 }
 
 // Square buttons in one row, a symbol over one word; when a word would not fit (220 px, Larger text, another language) they go on two rows, each as wide as its word: a word is never cut.
-// items: { id, Icon, label, title, onClick, on (what it opens is open), pressed (a mode, on or off), disabled }
+// items: { id, Icon, label, title, onClick, on (what it opens is open), pressed (a mode, on or off), disabled; options [[value, name]] with onPick: a list in place of onClick (#5779) }
 export function Squares({ items }) {
   const box = useRef(null), [narrow, setNarrow] = useState(false), all = items.filter(Boolean);
   useLayoutEffect(() => {
-    const el = box.current, fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 6; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
+    const el = box.current; if (!el) return;
+    const fit = () => { const w = el.clientWidth, word = [...el.querySelectorAll("span")].reduce((a, s) => Math.max(a, s.offsetWidth), 0) + 2; if (w) setNarrow(word > (w - 4 * (all.length - 1)) / all.length); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   });
   return (
     <div ref={box} className={narrow ? "sp-squares sp-squares--wrap" : "sp-squares"}>
-      {all.map(({ id, Icon, label, title = label, onClick, on, pressed, disabled }) => <button key={id} type="button" data-btn-own="" data-square={id} title={title} aria-label={title} aria-expanded={on} aria-pressed={pressed} disabled={disabled} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
+      {all.map(({ id, Icon, label, title = label, onClick, on, pressed, disabled, options, onPick }) => options ? <label key={id} data-square={id} title={title} data-off={disabled || undefined}><Icon size={20} strokeWidth={1.8} /><span>{label}</span><select value="" disabled={disabled} aria-label={title} onChange={(e) => e.target.value && onPick(e.target.value)}><option value="">{title}</option>{options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label> : <button key={id} type="button" data-btn-own="" data-square={id} title={title} aria-label={title} aria-expanded={on} aria-pressed={pressed} disabled={disabled} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
     </div>
   );
 }

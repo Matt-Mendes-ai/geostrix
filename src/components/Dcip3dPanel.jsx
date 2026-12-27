@@ -5,26 +5,23 @@
 // stay the quick route; this is the thorough one.
 import React, { useEffect, useMemo, useState } from "react";
 import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
-import { Play, Box } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, SEEN, supportRecord, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
-import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
+import { subscribeInversionJob, startInversionJob } from "../lib/inversionJobs.js";
 import { ipFitOf, ipFitStored } from "../lib/inversion.js";
 import { lineElectrodes } from "../lib/dcip3dReach.js"; // TASKS.csv #5863
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
-import { planReasons, startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
-import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the intro and the filled-in settings behind folds
+import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
+import CardPane from "./CardPane.jsx"; // TASKS.csv #5779
+import { PickBox, StepBox } from "./tileParts.jsx";
+import { minutes, text, said, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
-import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
-import { MetresNote } from "./MetresOnly.jsx";
 import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
-const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
 const REASONS = { "not placed": "not placed", "slope distances need stations or a terrain": "slope distances need stations or a terrain", "no ground elevation (stations, terrain or a flat ground)": "no ground elevation (stations, terrain or a flat ground)" };
 
 export function addedText(made, cut, phase = false) { // phase: TASKS.csv #4059 — the IP model is of a frequency-domain phase
@@ -39,11 +36,12 @@ export function aboveTargetHint(result, core, half, refused) { // TASKS.csv #539
 }
 export const fellBackNote = (plan) => (plan.fellBack ? ` ${tr("{m} m cells: {h} m is too heavy.", { m: plan.core, h: plan.fellBack })}` : ""); // #5432
 
-export default function Dcip3dPanel({ numInput }) {
+export default function Dcip3dPanel() {
   const { terrain, dcipLines, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */ } = useStore();
   const setTaskProgress = useSetTaskProgress();
   const placed = useMemo(() => dcipLines.map((e) => ({ e, l: lineIn3d(e, terrain) })), [dcipLines, terrain]);
   const usable = placed.filter((p) => p.l.ok);
+  const unusable = Object.entries(placed.filter((p) => !p.l.ok).reduce((by, p) => ({ ...by, [p.l.reason]: [...(by[p.l.reason] || []), p.e.name] }), {})); // the lines not offered, by reason
   const [off, setOff] = useState({}); // line id -> left out
   const chosen = usable.filter((p) => !off[p.e.id]);
   const sug = suggest3d(chosen.map((p) => p.l)); // cheap: a few numbers per line
@@ -70,14 +68,7 @@ export default function Dcip3dPanel({ numInput }) {
   const running = job?.status?.state === "running";
   const cell = plan?.suggested === sug.core ? plan.core : sug.core; // #5432: the default, or what the estimate fell back to
 
-  if (usable.length < 2) {
-    return dcipLines.length >= 2 ? (
-      <div style={{ marginTop: 14 }}>
-        <div className="ge-section-label">{tr("True 3D inversion")}</div>
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 }}>{tr("Needs two saved lines placed in the project (GPS / station file, or two points each).")}</div>
-      </div>
-    ) : null;
-  }
+  if (usable.length < 2) return <div className="tl-card cp-note">{tr("Needs two saved lines placed in the project (GPS / station file, or two points each).")}</div>;
 
   const request = (core = val("core", cell)) => build3dRequest(chosen.map((p) => p.l), terrain, {
     core: num(core), depth: num(val("depth", sug.depth)), step: Number(o.step) || 1, maxIter: Number(o.maxIter) || 12,
@@ -135,52 +126,46 @@ export default function Dcip3dPanel({ numInput }) {
     else setMsg({ ok: true, text: tr("Inverting {n} readings from {k} lines in 3D…", { n: req.rho.length.toLocaleString(), k: names.length }) + (req.topoSkipped ? " " + tr("{n} terrain samples left out (off the terrain or no data): the station elevations define the ground.", { n: req.topoSkipped.toLocaleString() }) : "") });
   };
 
-  const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-  const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 5 };
-  const lbl = { width: 104, flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
-  const inp = { ...numInput, width: 70, flex: "0 1 70px", minWidth: 0 };
-  const ram = plan ? plan.peakRamBytes / 1e9 : 0;
-  return (
-    <div style={{ marginTop: 14 }}>
-      <div className="ge-section-label">{tr("True 3D inversion")}</div>
-      <MoreFold style={{ ...small, marginBottom: 0 }}>{tr("Inverts every reading of the chosen lines, cross lines included, in one 3D model. Far heavier than 2D: check the estimate.")}</MoreFold>{/* #4089 */}
-      <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 2 }}>
-        {placed.map(({ e, l }) => (
-          <label key={e.id} style={{ fontSize: "var(--font-size-xs)", color: l.ok ? "var(--color-text-secondary)" : "var(--color-text-faint)" }} title={l.ok ? "" : tr(REASONS[l.reason] || l.reason)}>
-            <input type="checkbox" disabled={!l.ok} checked={l.ok && !off[e.id]} onChange={(ev) => { setOff((p) => ({ ...p, [e.id]: !ev.target.checked })); setPlan(null); }} />{" "}
-            {tr("{name} — {n} readings", { name: e.name, n: e.readings.length - (l.dropped || 0) })}{l.dropped ? ` (${tr("{n} left out in 2D", { n: l.dropped })})` : ""}{/* #5625 */}{l.ok ? "" : ` (${tr(REASONS[l.reason] || l.reason)})`}
-          </label>
-        ))}
-      </div>
-      <div style={row} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")}><span style={lbl}>{tr("Cell size (m)")}</span><NumberInput allowEmpty min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", (v == null ? "" : String(v)))} style={inp} aria-label={tr("3D cell size (m)")} /></div>
-      <div style={row} title={tr("How deep the fine cells reach under the lines.")}><span style={lbl}>{tr("Depth (m)")}</span><NumberInput allowEmpty min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", (v == null ? "" : String(v)))} style={inp} aria-label={tr("3D model depth (m)")} /></div>
-      <div style={row} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")}><span style={lbl}>{tr("Current positions")}</span>
-        <select value={o.step} onChange={(e) => set("step", Number(e.target.value))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Current positions")}><option value={1}>{tr("All")}</option><option value={2}>{tr("Every 2nd (faster)")}</option></select>
-      </div>
-      {mixedIp && <div style={{ ...small, marginTop: 4, color: "var(--color-warn-text)" }}>{tr("IP left out: the lines mix phase (mrad) and chargeability (mV/V).")}</div>}{/* #4059 */}
-      {ipLeftOut && <div style={{ ...small, marginTop: 4, color: "var(--color-warn-text)" }}>{tr("Chargeability is left out: {names} lack it for some readings. Leave them out to invert IP in 3D.", { names: noIp.join(", ") })}</div>}
-      {metresBlock() && <MetresNote />}
-      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-        <button className="gs-btn" style={{ flex: 1 }} onClick={estimate} disabled={running}><Box size={14} />{" "}{tr("Estimate")}</button>
-        <button className="gs-btn" style={{ flex: 1 }} onClick={run} disabled={running || !plan?.ok || !!metresBlock()} title={plan ? "" : tr("Estimate first")}><Play size={14} />{" "}{tr("Invert in 3D")}</button>
-        {running && job?.meta?.dcip3d && <button className="gs-btn" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
-      </div>
-      {/* TASKS.csv #4089 — the settings with a filled-in answer, behind Fine-tune… below the run buttons */}
-      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}`, "|"], ...(withIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN]])} style={{ marginTop: 6, marginBottom: 0 }}>
-        <div style={row}><span style={lbl}>{tr("Uncertainty")}</span><NumberInput allowEmpty min={0} value={o.pct} placeholder={first.pct ? String(first.pct) : "%"} onChange={(v) => set("pct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty (%)")} /><span style={small}>%</span><NumberInput allowEmpty min={0} value={o.floor} placeholder={first.floor ? String(first.floor) : tr("floor")} onChange={(v) => set("floor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty floor (ohm·m)")} /></div>
-        {withIp && <div style={row}><span style={lbl}>{tr("IP uncertainty")}</span><NumberInput allowEmpty min={0} value={o.ipPct} placeholder={first.ipPct ? String(first.ipPct) : "%"} onChange={(v) => set("ipPct", (v == null ? "" : String(v)))} style={inp} aria-label={phaseIp ? tr("IP phase uncertainty (%)") : tr("Chargeability uncertainty (%)")} /><span style={small}>%</span><NumberInput allowEmpty min={0} value={o.ipFloor} placeholder={first.ipFloor ? String(first.ipFloor) : phaseIp ? "mrad" : "mV/V"} onChange={(v) => set("ipFloor", (v == null ? "" : String(v)))} style={inp} aria-label={phaseIp ? tr("Phase floor (mrad)") : tr("Chargeability uncertainty floor (mV/V)")} /></div>}
-        {(errLines("rhoPct").length > 0 || (withIp && errLines("ipMvV").length > 0)) && <div style={{ ...small, marginTop: 4 }}>{tr("Each reading's floor is also at least its own error, from the error column of: {lines}.", { lines: [errLines("rhoPct").length ? tr("{names} (resistivity, %)", { names: errLines("rhoPct").join(", ") }) : "", withIp && errLines("ipMvV").length ? (phaseIp ? tr("{names} (IP phase, mrad)", { names: errLines("ipMvV").join(", ") }) : tr("{names} (chargeability, mV/V)", { names: errLines("ipMvV").join(", ") })) : ""].filter(Boolean).join("; ") })}</div>}
-        <div style={row} title={tr("0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.")}><span style={lbl}>{tr("Support cut-off")}</span><NumberInput allowEmpty min={0} max={1} step={0.05} value={o.cutoff} onChange={(v) => setO((p) => ({ ...p, cutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Support cut-off")} /></div>
-      </AdvancedFold>
-      {plan && (
-        <div style={{ ...small, marginTop: 6, color: plan.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>
-          {tr("{readings} readings, {electrodes} electrodes; mesh {cells} cells ({active} below ground). Memory about {ram} GB; time about {t} on a typical laptop.", {
-            readings: plan.readings.toLocaleString(), electrodes: plan.electrodes, cells: plan.cells.toLocaleString(), active: plan.active.toLocaleString(), ram: ram.toFixed(1), t: minutes(plan.seconds),
-          })}{plan.ok ? "" : ` ${planReasons(plan)}`}{fellBackNote(plan)}
-        </div>
-      )}
-      {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
-      {picture && <BlockPicture {...picture} />}{/* #5601 */}
+  const errOwn = [errLines("rhoPct").length ? tr("{names} (resistivity, %)", { names: errLines("rhoPct").join(", ") }) : "", withIp && errLines("ipMvV").length ? (phaseIp ? tr("{names} (IP phase, mrad)", { names: errLines("ipMvV").join(", ") }) : tr("{names} (chargeability, mV/V)", { names: errLines("ipMvV").join(", ") })) : ""].filter(Boolean).join("; ");
+  // how far each reading is trusted: the lines' own, when they share one (then behind Fine-tune, filled in); else asked in the card
+  const askErr = !(num(first.pct) > 0 || num(first.floor) > 0) || (withIp && !(num(first.ipPct) > 0 || num(first.ipFloor) > 0));
+  const errors = <Trust name={askErr ? tr("Resistivity ±") : tr("Uncertainty")} unit="ohm·m" pct={[o.pct, tr("Resistivity uncertainty (%)"), first.pct ? String(first.pct) : ""]} floor={[o.floor, tr("Resistivity uncertainty floor (ohm·m)"), first.floor ? String(first.floor) : ""]} onPct={(v) => set("pct", v)} onFloor={(v) => set("floor", v)} />;
+  const ipErrors = withIp && <Trust name={askErr ? (phaseIp ? tr("IP phase ±") : tr("Chargeability ±")) : tr("IP uncertainty")} unit={phaseIp ? "mrad" : "mV/V"} pct={[o.ipPct, phaseIp ? tr("IP phase uncertainty (%)") : tr("Chargeability uncertainty (%)"), first.ipPct ? String(first.ipPct) : ""]} floor={[o.ipFloor, phaseIp ? tr("Phase floor (mrad)") : tr("Chargeability uncertainty floor (mV/V)"), first.ipFloor ? String(first.ipFloor) : ""]} onPct={(v) => set("ipPct", v)} onFloor={(v) => set("ipFloor", v)} />;
+  const tall = askErr || unusable.length > 0 || usable.length > 4; // folded once the estimate stands under it: the gold button stays in view
+  const linesCard = (<>
+    <div className="cp-list">
+      {usable.map(({ e, l }) => { const n = e.readings.length - (l.dropped || 0); return (
+        <label key={e.id} className="cp-tick" title={tr("{name} — {n} readings", { name: e.name, n })}>
+          <input type="checkbox" checked={!off[e.id]} onChange={(ev) => { setOff((p) => ({ ...p, [e.id]: !ev.target.checked })); setPlan(null); }} />
+          <span><bdi>{e.name}</bdi>{l.dropped ? <small>{tr("{n} left out in 2D", { n: l.dropped })}</small> : null}{/* #5625 */}</span>
+          <em>{tr("{n} readings", { n: n.toLocaleString() })}</em>
+        </label>); })}
     </div>
+    {unusable.map(([reason, names]) => <div key={reason} className="cp-note">{`${names.join(", ")}: ${tr(REASONS[reason] || reason)}`}</div>)}
+    <div className="tl-two">
+      <StepBox allowEmpty label={tr("Cell size (m)")} name={tr("3D cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
+      <StepBox allowEmpty label={tr("Depth (m)")} name={tr("3D model depth (m)")} title={tr("How deep the fine cells reach under the lines.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
+    </div>
+    <PickBox label={tr("Current positions")} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")} value={String(o.step)} onChange={(v) => set("step", Number(v))} options={[["1", tr("All")], ["2", tr("Every 2nd (faster)")]]} />
+    {askErr && <>{errors}{ipErrors}</>}
+    {mixedIp && <div className="cp-warn">{tr("IP left out: the lines mix phase (mrad) and chargeability (mV/V).")}</div>}{/* #4059 */}
+    {ipLeftOut && <div className="cp-warn">{tr("Chargeability is left out: {names} lack it for some readings. Leave them out to invert IP in 3D.", { names: noIp.join(", ") })}</div>}
+  </>);
+  return (
+    <CardPane id="dcip3d" label={tr("True 3D inversion")} message={picture && msg?.ok && !running ? null : said(msg)}
+      steps={[
+        { key: "lines", label: tr("Lines"), head: false, open: !plan || !tall, sum: [tr(chosen.length === 1 ? "1 line" : "{n} lines", { n: chosen.length }), `${val("core", cell)} m`, `${val("depth", sug.depth)} m`, trust(o.pct || first.pct, o.floor || first.floor, "ohm·m"), withIp && trust(o.ipPct || first.ipPct, o.ipFloor || first.ipFloor, phaseIp ? "mrad" : "mV/V")].filter(Boolean).join(" · "), body: linesCard },
+        sizeStep({ plan, ready: !!picture, note: plan && fellBackNote(plan), estimate, running }),
+      ].filter(Boolean)}
+      needsMetres action={runAction({ plan, estimate, run, running })}
+      result={picture ? { key: picture, body: <>{!running && outcome(msg)}<BlockPicture {...picture} />{/* #5601 */}</> } : null}
+      after={stopButton(running, job)}
+      fineTune={/* TASKS.csv #4089 — the settings with a filled-in answer */
+      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d" changes={changedOf([...(askErr ? [] : [["Uncertainty", `${o.pct}|${o.floor}`, "|"]]), ...(withIp && !askErr ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN]])} note={askErr ? tr("Support cut-off") : tr("uncertainty, support")}>
+        {!askErr && errors}
+        {!askErr && ipErrors}
+        {errOwn && <div className="cp-note">{tr("Each reading's floor is also at least its own error, from the error column of: {lines}.", { lines: errOwn })}</div>}
+        <SupportBox value={o.cutoff} onChange={(v) => setO((p) => ({ ...p, cutoff: v }))} />
+      </AdvancedFold>} />
   );
 }

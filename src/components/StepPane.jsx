@@ -206,7 +206,7 @@ const MESSAGE_LOOK = {
   warn: { role: "status", style: { background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", color: "var(--color-warn-text)" } },
   info: { role: "status", style: { background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", color: "var(--color-text-secondary)" } },
 };
-function StepMessage({ message }) {
+export function StepMessage({ message }) {
   if (React.isValidElement(message) || Array.isArray(message)) return <div data-step-message="" style={{ marginBottom: 8 }}>{message}</div>;
   const m = typeof message === "string" ? { text: message, level: "info" } : message;
   const look = MESSAGE_LOOK[m.level] || MESSAGE_LOOK.info;
