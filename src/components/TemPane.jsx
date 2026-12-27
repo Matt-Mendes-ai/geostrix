@@ -175,7 +175,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         t ? "" : tr("No gate times in the file: type them below (ms, one per gate)."),
         ...(d.notes || []), // #4063
         d.components?.length > 1 ? tr("Components {c}: {first} first; the others are kept.", { c: d.components.join(", "), first: d.components[0] }) : "", // #4058
-        d.epsg ? "" : posNote,
+        onto || !d.epsg ? posNote : "", // #5898 — on a mine grid too: the File card is folded
       ].filter(Boolean);
       setMsg(more.length ? { info: true, text: more.join(" ") } : null);
     } catch (err) { setMsg(describeError(runFailure(tr("Couldn't read {f}.", { f: file.name }), err))); }
