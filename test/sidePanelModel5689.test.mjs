@@ -72,3 +72,8 @@ test("#5689 'Versions' stands in the opened card, or under the name of a closed 
   assert.match(model, /scrollIntoView\(\{ block: "nearest" \}\)/); assert.match(model, /new ResizeObserver\(into\)/, "the card grows after it opens: its volume and buttons come later");
 });
 test("#5689 the buttons over the holes never break their words", () => assert.match(read("styles/app.css"), /\.sp-holes-tab \.gs-btn--sm \{ padding-inline: 3px; white-space: nowrap; \}/));
+
+test("#5689 the six export buttons of an open surface go on two lines in a narrow panel, not past its edge", () => {
+  const s = read("modules/viewer/ModelCardParts.jsx"), at = s.indexOf('onClick={() => exportImplicitSurface(s.id, "obj")}');
+  assert.match(s.slice(at - 120, at), /flexWrap: "wrap"/);
+});

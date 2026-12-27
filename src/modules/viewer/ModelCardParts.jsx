@@ -460,7 +460,7 @@ export function ExportMesh({ s, p, bare = false }) {
   return (
     <>
       {!bare && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 10, marginBottom: 4, borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>{said().exportMesh}</div>}
-      <div style={{ display: "flex", gap: 4 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
         <button onClick={() => exportImplicitSurface(s.id, "obj")} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0, padding: "5px 6px", fontSize: "var(--font-size-sm)" }} title={tr("Wavefront OBJ — universal, human-readable")}>{tr("OBJ")}</button>
         <button onClick={() => exportImplicitSurface(s.id, "dxf")} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0, padding: "5px 6px", fontSize: "var(--font-size-sm)" }} title={tr("AutoCAD DXF (3DFACE) — Vulcan/Surpac/Datamine and most mining software read this")}>{tr("DXF")}</button>
         <button onClick={() => exportImplicitSurface(s.id, "glb")} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0, padding: "5px 6px", fontSize: "var(--font-size-sm)" }} title={tr("glTF Binary — modern standard, keeps normals, good for Blender/web viewers")}>{tr("glTF")}</button>
