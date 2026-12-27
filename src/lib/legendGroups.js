@@ -331,7 +331,7 @@ export function legendGroupsToItems(groups) {
   const multi = groups.length > 1;
   const items = [];
   groups.forEach((g) => {
-    if (g.ramp) { items.push([g.label, null, { ramp: { colors: g.ramp.colors, minLabel: g.ramp.minLabel, maxLabel: g.ramp.maxLabel, log: !!g.ramp.log, ...(g.unit ? { unit: g.unit } : {}) /* TASKS.csv #3529 */, ...(g.ramp.ticks?.length ? { ticks: g.ramp.ticks } : {}) /* #4280 — the values between the ends */ } }]); return; }
+    if (g.ramp) { items.push([g.label, null, { ramp: { colors: g.ramp.colors, minLabel: g.ramp.minLabel, maxLabel: g.ramp.maxLabel, log: !!g.ramp.log, ...(g.unit ? { unit: g.unit } : {}) /* TASKS.csv #3529 */, ...(g.ramp.ticks?.length ? { ticks: g.ramp.ticks } : {}) /* #4280 — the values between the ends */ } }]); if (g.note) items.push([g.note, null, { note: true }]); /* #5865 */ return; }
     if (g.image) { items.push([g.label, null, { image: g.image.src }]); return; } // #2747 — a picture raster's colour bar
     if (multi || g.alwaysHead) items.push([g.label, null, { heading: true }]); // TASKS.csv #843 — the anomaly map's rule is always printed
     g.items.forEach(([label, color, opt]) => items.push(opt ? [label, color, opt] : [label, color]));
@@ -491,6 +491,8 @@ export function geophysLegendGroups({ rows = [], visible = true, surveys = {}, s
       continue;
     }
     out.push(scaleLegendGroup(`geophys_pts_${key}`, (colorer.perSurvey || colorer.models.size === 1) /* TASKS.csv #3815 (4) — one survey loaded: its own name, not 'Geophysics points' */ ? `${key}${units ? ` (${units})` : ""}` : `${label}${units ? ` (${units})` : ""}`, model, model.min, model.max));
+    // TASKS.csv #5865 — said of the points placed so, never of ones saved before it; a line of its own, as the 3D legend cuts a long name
+    if (surveys?.[key]?.depthOf === "signal") out[out.length - 1].note = tr("At the depth each reading senses");
   }
   return out;
 }

@@ -13,6 +13,7 @@ import { woodjamIpLine } from "./sampleWoodjam.js";
 import { parseStationFile } from "./dcipStations.js";
 import { electrodeLines } from "./dcipElectrodes.js";
 import { parseDcipWhitespaceText, guessDcipColumns, parseDcipRows, suggestModelDepth, lineFromTwoPoints, lineGeometry, pseudoPositions } from "./dcip.js";
+import { halfSignalDepth } from "./signalDepth.js";
 import { readDownholeEm, matchEmHoles, emLayerRows, defaultChannel, sortComps } from "./downholeEm.js";
 import { guessGeophysColumns, rowsToGeophysPoints } from "./geophysColumns.js";
 import { parseXYZ, guessXyzChannels } from "./geosoft.js";
@@ -101,7 +102,9 @@ export function ipTableLines(which, spec, text) {
 
 // ---- the saved IP lines are read in Geophysics > IP / Resistivity (a section is drawn once a line is inverted), so nothing of them showed in the 3D View or under Point survey.
 // The apparent values are also kept as the two point surveys the app itself offers for a pseudo-section (methods ip_app and res_app: "points at depth, apparent values"): each
-// reading at the middle of its electrodes along the placed line, half the dipole centres' distance below the ground (the line's station elevations, else the holes' mean collar level).
+// reading at the middle of its electrodes along the placed line, at the depth it senses (TASKS.csv #5865: half its signal from above it; it was half the dipole centres' distance, about
+// twice as deep) below the ground (the line's station elevations, else the holes' mean collar level). depthOf: what the legend, the tooltip and the card say of the depth; points saved
+// before this have none, and stay where they are.
 export function ipPseudoSurveys(entries, label, groundZ) {
   const kinds = [["ip_app", "IP apparent chargeability", (e, i) => e.ip?.[i]], ["res_app", "apparent resistivity", (e, i) => e.rho[i]]];
   const out = [];
@@ -113,13 +116,13 @@ export function ipPseudoSurveys(entries, label, groundZ) {
       if (!g) continue;
       const zs = (e.line.stations?.list || []).map((q) => q.z).filter(Number.isFinite), ground = zs.length ? zs.reduce((a, b) => a + b, 0) / zs.length : groundZ;
       pseudoPositions(e.readings).forEach((q, i) => {
-        const v = pick(e, i);
-        if (v == null || !Number.isFinite(v) || !Number.isFinite(ground)) return;
+        const v = pick(e, i), depth = halfSignalDepth(e.readings[i]);
+        if (v == null || !Number.isFinite(v) || !Number.isFinite(ground) || depth == null) return; // no depth: no geometric factor either
         const [x, y] = g.at(q.s);
-        pts.push({ x, y, z: +(ground - q.depth).toFixed(2), value: v, line: e.name, _src: name });
+        pts.push({ x, y, z: +(ground - depth).toFixed(2), value: v, line: e.name, _src: name });
       });
     }
-    if (pts.length) out.push({ name, points: pts, meta: surveyMetaFor(method, pts.map((p) => p.value)) });
+    if (pts.length) out.push({ name, points: pts, meta: { ...surveyMetaFor(method, pts.map((p) => p.value)), depthOf: "signal" } });
   }
   return out;
 }
@@ -222,7 +225,7 @@ export async function loadGsqGeophysics(which, readFile, store, ctx = {}) {
   }
   if (ipEntries.length) {
     try {
-      // the ground for the pseudo-depth points: the holes' mean collar level (the sample's own collar table, as the borehole EM matching reads it)
+      // the ground for the readings' points: the holes' mean collar level (the sample's own collar table, as the borehole EM matching reads it)
       const cz = Papa.parse(await (await readFile("collars.csv")).text(), { header: true, skipEmptyLines: true }).data.map((r) => Number(r.z)).filter(Number.isFinite);
       let n = 0;
       for (const sv of ipPseudoSurveys(ipEntries, ctx.label || which, cz.length ? cz.reduce((a, b) => a + b, 0) / cz.length : NaN)) {

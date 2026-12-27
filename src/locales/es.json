@@ -12721,8 +12721,6 @@
   "Adds a copy of this model at 1 / x (S/m conductivity to ohm·m resistivity, and back); the model itself is unchanged.": "Agrega una copia de este modelo en 1 / x (conductividad en S/m a resistividad en ohm·m, y al revés); el modelo mismo no cambia.",
   "As resistivity (1 / x)": "Como resistividad (1 / x)",
   "As conductivity (1 / x)": "Como conductividad (1 / x)",
-  "IP: apparent chargeability (pseudo-depth points)": "IP: cargabilidad aparente (puntos en pseudoprofundidad)",
-  "DC: apparent resistivity (pseudo-depth points)": "DC: resistividad aparente (puntos en pseudoprofundidad)",
   "{k} of the {n} collars are {lo} to {hi} m below this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter.": "{k} de los {n} collares están de {lo} a {hi} m bajo este terreno (mediana {m} m): el terreno y las elevaciones de los collares difieren por un desfase constante, no por dispersión.",
   "{k} of the {n} collars are {lo} to {hi} m above this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter.": "{k} de los {n} collares están de {lo} a {hi} m sobre este terreno (mediana {m} m): el terreno y las elevaciones de los collares difieren por un desfase constante, no por dispersión.",
   "{k} of the {n} collars inside it are {lo} to {hi} m below this ground (median {m} m): the holes start inside the model.": "{k} de los {n} collares dentro de él están de {lo} a {hi} m bajo este terreno (mediana {m} m): los sondajes empiezan dentro del modelo.",
@@ -17882,5 +17880,10 @@
   "This needs {need} GB of memory; the limit is {limit} GB on a computer with {total} GB.": "Esto necesita {need} GB de memoria; el límite es {limit} GB en un computador con {total} GB.",
   "Close other programs.": "Cierre otros programas.",
   "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "Matriz {v} de {v2} permitidos; memoria máxima ≈ {v3}, ≈ {v4} s para construirla, luego unos segundos por iteración.",
-  "0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.": "0,5 = visto tan bien como el terreno a la profundidad que alcanzan las lecturas más profundas. En cada columna, las celdas por debajo de la más profunda que llega a este valor se excluyen: sus valores son extrapolados, no datos."
+  "0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.": "0,5 = visto tan bien como el terreno a la profundidad que alcanzan las lecturas más profundas. En cada columna, las celdas por debajo de la más profunda que llega a este valor se excluyen: sus valores son extrapolados, no datos.",
+  "At the depth each reading senses": "A la profundidad que capta cada lectura",
+  "At the depth it senses: half of its signal comes from above, in uniform ground.": "A la profundidad que capta: la mitad de su señal viene de más arriba, en terreno uniforme.",
+  "Apparent values at the depth each reading senses (half of its signal comes from above, in uniform ground), not rock properties there: compare them with an inversion, not with the core.": "Valores aparentes a la profundidad que capta cada lectura (la mitad de su señal viene de más arriba, en terreno uniforme), no propiedades de la roca allí: compárelos con una inversión, no con el testigo.",
+  "IP: apparent chargeability (points at depth)": "IP: cargabilidad aparente (puntos en profundidad)",
+  "DC: apparent resistivity (points at depth)": "DC: resistividad aparente (puntos en profundidad)"
 }

@@ -12721,8 +12721,6 @@
   "Adds a copy of this model at 1 / x (S/m conductivity to ohm·m resistivity, and back); the model itself is unchanged.": "يضيف نسخة من هذا النموذج عند 1 / x (من الموصلية بوحدة S/m إلى المقاومية بوحدة ohm·m، والعكس)؛ النموذج نفسه لا يتغير.",
   "As resistivity (1 / x)": "بوصفه مقاومية (1 / x)",
   "As conductivity (1 / x)": "بوصفه موصلية (1 / x)",
-  "IP: apparent chargeability (pseudo-depth points)": "IP: الشحنية الظاهرية (نقاط بعمق كاذب)",
-  "DC: apparent resistivity (pseudo-depth points)": "DC: المقاومية الظاهرية (نقاط بعمق كاذب)",
   "{k} of the {n} collars are {lo} to {hi} m below this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter.": "{k} من {n} فوهة تقع من {lo} إلى {hi} م تحت هذه التضاريس (الوسيط {m} م): تختلف التضاريس وارتفاعات الفوهات بإزاحة ثابتة، لا بتشتّت.",
   "{k} of the {n} collars are {lo} to {hi} m above this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter.": "{k} من {n} فوهة تقع من {lo} إلى {hi} م فوق هذه التضاريس (الوسيط {m} م): تختلف التضاريس وارتفاعات الفوهات بإزاحة ثابتة، لا بتشتّت.",
   "{k} of the {n} collars inside it are {lo} to {hi} m below this ground (median {m} m): the holes start inside the model.": "{k} من {n} فوهة داخلها تقع من {lo} إلى {hi} م تحت هذه الأرض (الوسيط {m} م): تبدأ الثقوب داخل النموذج.",
@@ -17882,5 +17880,10 @@
   "This needs {need} GB of memory; the limit is {limit} GB on a computer with {total} GB.": "يحتاج هذا إلى {need} غيغابايت من الذاكرة؛ والحد {limit} غيغابايت على حاسوب بذاكرة {total} غيغابايت.",
   "Close other programs.": "أغلق البرامج الأخرى.",
   "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build it, then a few seconds per iteration.": "المصفوفة {v} من {v2} مسموح بها؛ ذروة الذاكرة ≈ {v3}، ≈ {v4} ث لبنائها، ثم ثوانٍ قليلة لكل تكرار.",
-  "0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.": "0.5 = مرصود بجودة الأرض عند العمق الذي تستشعره أعمق القراءات. في كل عمود تُستبعد الخلايا الواقعة أسفل أعمق خلية تبلغ هذه القيمة: فقيمها مستكملة لا بيانات."
+  "0.5 = seen as well as the ground at the depth the deepest readings sense. In each column, cells below the deepest one that reaches this are left out: their values are extrapolated, not data.": "0.5 = مرصود بجودة الأرض عند العمق الذي تستشعره أعمق القراءات. في كل عمود تُستبعد الخلايا الواقعة أسفل أعمق خلية تبلغ هذه القيمة: فقيمها مستكملة لا بيانات.",
+  "At the depth each reading senses": "عند العمق الذي تستشعره كل قراءة",
+  "At the depth it senses: half of its signal comes from above, in uniform ground.": "عند العمق الذي تستشعره: نصف إشارتها يأتي من فوقه، في أرض متجانسة.",
+  "Apparent values at the depth each reading senses (half of its signal comes from above, in uniform ground), not rock properties there: compare them with an inversion, not with the core.": "قيم ظاهرية عند العمق الذي تستشعره كل قراءة (نصف إشارتها يأتي من فوقه، في أرض متجانسة)، لا خواص الصخر هناك: قارنها بعكس، لا باللباب.",
+  "IP: apparent chargeability (points at depth)": "IP: الشحنية الظاهرية (نقاط في العمق)",
+  "DC: apparent resistivity (points at depth)": "DC: المقاومية الظاهرية (نقاط في العمق)"
 }
