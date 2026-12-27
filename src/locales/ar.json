@@ -17868,5 +17868,20 @@
   "outside the assay intervals": "خارج فترات التحاليل",
   "In the set": "في المجموعة",
   "New…": "جديد…",
-  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "أزل علامة استخدام لإبقاء نقطة تماس خارج السطح دون تغيير البيانات المستوردة. ضع علامة مرن فيلتزم بها الحساب تقريبًا فقط (سماحية nugget في GemPy) لا بدقة."
+  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "أزل علامة استخدام لإبقاء نقطة تماس خارج السطح دون تغيير البيانات المستوردة. ضع علامة مرن فيلتزم بها الحساب تقريبًا فقط (سماحية nugget في GemPy) لا بدقة.",
+  "No desurveyed holes yet. Import collars and surveys (and a lithology layer) to fill this panel.": "لا ثقوب مصححة المسار بعد. استورد الفوهات وبيانات المسح (وطبقة ليثولوجيا) وستمتلئ هذه اللوحة.",
+  "Structure model cancelled before solving. For a vein set, its mean plane can be a structural trend (Stereonet > Add as trend), or give each structure its own name / ID.": "أُلغي النموذج البنيوي قبل الحل. لمجموعة عروق يمكن أن يكون مستواها المتوسط اتجاهًا بنيويًا (الإسقاط المجسامي > إضافة كاتجاه)، أو أعطِ كل بنية اسمها / معرّفها.",
+  "Rose: petal AREA is proportional to frequency (radius scales as √count), so a petal twice as long holds four times the picks.": "الوردة: مساحة البتلة تتناسب مع التكرار (نصف القطر يتبع √العدد)، فالبتلة الأطول بمرتين تضم أربعة أضعاف القياسات.",
+  "Downhole ({n})": "على طول الثقب ({n})",
+  "Outcrop ({n})": "المكشف ({n})",
+  "Fine-tune… (projection, domain, area, Terzaghi)": "الضبط الدقيق… (الإسقاط، النطاق، المنطقة، Terzaghi)",
+  "{n} of {m} picks": "{n} من {m} من القياسات",
+  "not plotted: {why}": "غير مرسومة: {why}",
+  "{n} types pooled: pick one for a mean that describes one set.": "{n} أنواع مجمّعة: اختر نوعًا واحدًا ليصف المتوسط مجموعة واحدة.",
+  "pole": "القطب",
+  "Fold axis (β)": "محور الطية (β)",
+  "Peak density": "ذروة الكثافة",
+  "Longest petal": "أطول بتلة",
+  "Mean pole": "القطب المتوسط",
+  "Add as trend": "إضافة كاتجاه"
 }

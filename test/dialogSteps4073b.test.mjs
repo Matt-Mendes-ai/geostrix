@@ -175,16 +175,16 @@ test("#4073 Fence diagram: every control of the old dialog is still reachable", 
     "setVe(Number(", "setVe(suggestFenceVe(", "setColWidth(", "setPatternsOn(", "setShowBands(", "exportSvgMarkup(svgRef.current"]), []);
 });
 
-test("#4073 Stereonet: Picks, then Plot (opened on it); Export SVG the one primary, held back with the reason when nothing is plotted; its own colours", async () => {
+test("#4073 / #5779 Stereonet: one screen; Export SVG the one primary, held back with the reason when nothing is plotted", async () => {
   const src = read("src/components/StereonetModal.jsx");
-  onShell(src, "Stereonet");
-  for (const k of ['key: "picks"', 'key: "plot"', "onClick: exportSvg, disabled: nothing", 'const sheet = { background: "#ffffff"', "Add as structural trend"]) assert.ok(src.includes(k), k);
+  assert.ok(src.includes('from "./StepDialog.jsx"') && /help=\{help\}/.test(src) && !src.includes("gs-btn--primary"), "on the shared StepDialog, the explanations behind its ?");
+  for (const k of ['key: "plot"', "onClick: exportSvg, disabled: nothing", 'tr("Add as trend")']) assert.ok(src.includes(k), k);
   const { default: M } = await import(bundle("src/components/StereonetModal.jsx", "stereo.mjs"));
   const picks = Array.from({ length: 8 }, (_, k) => ({ hole_id: "DH-23-001", depth: 10 * k, dip: 60 + k, azimuth: 120 + k, value: "Vein" }));
   const s = renderToStaticMarkup(h(M, { picks, onClose: () => {}, onUseAsTrend: () => {} }));
-  assert.equal(count(s, /role="listitem"/g), 2);
+  assert.equal(count(s, /role="listitem"/g), 0, "no steps");
   assert.equal(count(s, /gs-btn--primary/g), 1);
-  assert.ok(/aria-current="step"[^>]*>.{0,400}Plot/s.test(s) && s.includes("<svg") && s.includes("Mean orientation (n=8)"), "opens on the net, with the statistics");
+  assert.ok(s.includes("<svg") && s.includes("Mean plane") && /<select[^>]*aria-label="Measurement source"/.test(s) && s.includes("Fine-tune"), "the choices, the net and the figures together");
   const none = renderToStaticMarkup(h(M, { picks: [], onClose: () => {} }));
   assert.match(none, /<button[^>]*gs-btn--primary[^>]*disabled=""/, "nothing at all: Export held back");
 });
@@ -192,7 +192,7 @@ test("#4073 Stereonet: Picks, then Plot (opened on it); Export SVG the one prima
 test("#4073 Stereonet: every control of the old dialog is still reachable", () => {
   const src = read("src/components/StereonetModal.jsx");
   assert.deepEqual(missingFrom(src, ["setView(", "setSource(", "setProjection(", "setRoseMode(", "setRoseBin(", "setRoseMinDip(", "setQualityMax(", "setTypeFilter(", "setAreaFilter(", "setViewOnly(", "setBoundaryId(", "setDomainId(",
-    "setShowPoles(", "setShowCircles(", "setShowMean(", "setZoomData(", "setShowContours(", "setTerzaghiOn(", "onUseAsTrend({", "exportSvgMarkup(svgEl"]), []);
+    "showPoles, setShowPoles", "showCircles, setShowCircles", "showMean, setShowMean", "zoomData, setZoomData", "showContours, setShowContours", "setTerzaghiOn(", "onUseAsTrend({", "exportSvgMarkup(svgEl"]), []);
 });
 
 test("#4073 StepDialog's optional props: zIndex, cancelLabel, overlayProps on the overlay, a primary's attrs on the gold button (and they cannot replace its class or action)", async () => {

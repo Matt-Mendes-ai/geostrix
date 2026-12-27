@@ -340,7 +340,7 @@ input, select { font-family: inherit; }
 .ge-ribbon-btn:disabled, .ge-ribbon-btn.is-disabled { opacity: 0.4; cursor: default; } /* .is-disabled: #566, focusable */
 .ge-ribbon-btn:disabled:hover, .ge-ribbon-btn.is-disabled:hover { background: transparent; border-color: transparent; }
 /* TASKS.csv #1297 — one focus ring for every control (ribbon buttons, tabs, sidebar selects and inputs had three), one disabled look where no style sets its own */
-button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, .gs-symbol-pick:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0.55; cursor: default; }
 /* TASKS.csv #4069 — the button roles. .gs-btn alone is the SECONDARY (white, outlined); add one role class for another. A size / layout class beside it: --sm (dense panels),
    --block (a full-width sidebar row, what pBtn was), --icon (a square outlined icon button). The focus ring is the blue one above, on every role. */
@@ -367,6 +367,11 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 .gs-chip { padding: 4px 12px; font: inherit; font-size: var(--font-size-sm); color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 999px; cursor: pointer; }
 .gs-chip[aria-pressed="true"] { background: var(--color-selected-bg); border-color: var(--color-selected-border); }
 details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFold */
+/* #5779: a figure drawn at a fixed size (its file too), shown as large as its place */
+.gs-figure-fill > svg { width: 100%; height: 100%; display: block; box-sizing: border-box; }
+/* #5779: a symbol that is its own button: the list lies over the picture and takes the click and the keys */
+.gs-symbol-pick { position: relative; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 3px 7px; background: #fff; color: #65717e; border: 1px solid var(--color-border); border-radius: 6px; }
+.gs-symbol-pick > select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .gs-chip:disabled { color: var(--color-text-disabled); cursor: default; }
 .gs-btn--block { display: flex; width: 100%; justify-content: flex-start; gap: 7px; padding: 8px 10px; margin-bottom: 6px; text-align: start; }
 .gs-btn:disabled, .gs-btn[aria-disabled="true"] { background: var(--btn-disabled-bg); color: var(--btn-disabled-text); border-color: var(--btn-disabled-border); opacity: 1; cursor: default; }

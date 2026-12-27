@@ -17868,5 +17868,20 @@
   "outside the assay intervals": "hors des intervalles d'analyse",
   "In the set": "Dans l'ensemble",
   "New…": "Nouveau…",
-  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "Décochez Utiliser pour laisser un contact hors d'une surface sans changer les données importées. Cochez Souple et le calcul ne le respecte qu'approximativement (une tolérance nugget de GemPy) au lieu d'exactement."
+  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "Décochez Utiliser pour laisser un contact hors d'une surface sans changer les données importées. Cochez Souple et le calcul ne le respecte qu'approximativement (une tolérance nugget de GemPy) au lieu d'exactement.",
+  "No desurveyed holes yet. Import collars and surveys (and a lithology layer) to fill this panel.": "Aucun sondage avec trajectoire calculée pour l'instant. Importez les collets et les levés (et une couche de lithologie) et ce panneau se remplira.",
+  "Structure model cancelled before solving. For a vein set, its mean plane can be a structural trend (Stereonet > Add as trend), or give each structure its own name / ID.": "Modèle structural annulé avant la résolution. Pour un ensemble de veines, son plan moyen peut servir de tendance structurale (Stéréogramme > Ajouter comme tendance), ou donnez à chaque structure son propre nom / ID.",
+  "Rose: petal AREA is proportional to frequency (radius scales as √count), so a petal twice as long holds four times the picks.": "Rosace : l'AIRE du pétale est proportionnelle à la fréquence (le rayon suit √nombre) ; un pétale deux fois plus long contient quatre fois plus de mesures.",
+  "Downhole ({n})": "En sondage ({n})",
+  "Outcrop ({n})": "Affleurement ({n})",
+  "Fine-tune… (projection, domain, area, Terzaghi)": "Réglage fin… (projection, domaine, zone, Terzaghi)",
+  "{n} of {m} picks": "{n} mesures sur {m}",
+  "not plotted: {why}": "non tracées : {why}",
+  "{n} types pooled: pick one for a mean that describes one set.": "{n} types réunis : choisissez-en un pour que la moyenne décrive un seul jeu.",
+  "pole": "pôle",
+  "Fold axis (β)": "Axe de pli (β)",
+  "Peak density": "Densité maximale",
+  "Longest petal": "Pétale le plus long",
+  "Mean pole": "Pôle moyen",
+  "Add as trend": "Ajouter comme tendance"
 }

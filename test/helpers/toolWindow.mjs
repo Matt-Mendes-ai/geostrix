@@ -27,7 +27,7 @@ export async function loadWindow(file) {
       b.onResolve({ filter: /\.wasm\?url$/ }, (x) => ({ path: x.path, namespace: "wasm" })); b.onLoad({ filter: /./, namespace: "wasm" }, () => ({ loader: "js", contents: "export default \"\";" }));
       b.onLoad({ filter: /[\\/]lib[\\/]store\.jsx$/ }, () => ({ loader: "jsx", contents: STORE }));
       b.onLoad({ filter: /[\\/]lib[\\/](useFocusTrap|useEscapeKey|leaveGuard)\.js$/ }, () => ({ loader: "js", contents: NONE }));
-      b.onLoad({ filter: /[\\/]lib[\\/]desktop\.js$/ }, () => ({ loader: "js", contents: "export const saveFile = async (o) => { (globalThis.__saves ??= []).push(o); return { ok: true, path: o.name }; }; export const desktop = null; export const isDesktop = () => false;" }));
+      b.onLoad({ filter: /[\\/]lib[\\/]desktop\.js$/ }, () => ({ loader: "js", contents: "export const saveFile = async (o) => { (globalThis.__saves ??= []).push(o); return { ok: true, path: o.name }; }; export const desktop = null; export const canReadGpkgInPlace = () => false, tabSiblingShapefile = async () => null, gpkgIndex = async () => null, gpkgRead = async () => null, EXPORT_RESULT_EVENT = 'geostrix-export-result'; export const isDesktop = () => false;" }));
     } }] });
   writeFileSync(out, r.outputFiles[0].text);
   await stop();

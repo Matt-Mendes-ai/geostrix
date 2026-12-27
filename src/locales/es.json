@@ -17868,5 +17868,20 @@
   "outside the assay intervals": "fuera de los intervalos de ensaye",
   "In the set": "En el conjunto",
   "New…": "Nuevo…",
-  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "Desmarque Usar para dejar un contacto fuera de una superficie sin cambiar los datos importados. Marque Blando y el cálculo lo respeta solo de forma aproximada (una tolerancia nugget de GemPy), no exacta."
+  "Untick Use to keep a pick out of a surface without changing the imported data. Tick Soft and the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.": "Desmarque Usar para dejar un contacto fuera de una superficie sin cambiar los datos importados. Marque Blando y el cálculo lo respeta solo de forma aproximada (una tolerancia nugget de GemPy), no exacta.",
+  "No desurveyed holes yet. Import collars and surveys (and a lithology layer) to fill this panel.": "Aún no hay sondajes desurveyados. Importe collares y datos de survey (y una capa de litología) y este panel se completará.",
+  "Structure model cancelled before solving. For a vein set, its mean plane can be a structural trend (Stereonet > Add as trend), or give each structure its own name / ID.": "Modelo estructural cancelado antes de resolver. Para un conjunto de vetas, su plano medio puede ser una tendencia estructural (Estereograma > Agregar como tendencia), o dé a cada estructura su propio nombre / ID.",
+  "Rose: petal AREA is proportional to frequency (radius scales as √count), so a petal twice as long holds four times the picks.": "Rosa: el ÁREA del pétalo es proporcional a la frecuencia (el radio escala como √conteo), así que un pétalo el doble de largo tiene cuatro veces los picks.",
+  "Downhole ({n})": "En el sondaje ({n})",
+  "Outcrop ({n})": "Afloramiento ({n})",
+  "Fine-tune… (projection, domain, area, Terzaghi)": "Ajuste fino… (proyección, dominio, área, Terzaghi)",
+  "{n} of {m} picks": "{n} de {m} picks",
+  "not plotted: {why}": "sin graficar: {why}",
+  "{n} types pooled: pick one for a mean that describes one set.": "{n} tipos juntos: elija uno para que la media describa un solo conjunto.",
+  "pole": "polo",
+  "Fold axis (β)": "Eje de pliegue (β)",
+  "Peak density": "Densidad máxima",
+  "Longest petal": "Pétalo más largo",
+  "Mean pole": "Polo medio",
+  "Add as trend": "Agregar como tendencia"
 }

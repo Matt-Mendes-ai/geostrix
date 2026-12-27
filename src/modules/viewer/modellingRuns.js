@@ -2312,7 +2312,7 @@ export function createModellingRuns(ctx, mcRef) {
       return why.length ? `"${id ? `${structType} — ${id}` : structType}" (${group.length} picks, ${why.join(", ")})` : null;
     }).filter(Boolean);
     if (setLike.length && !await askConfirm(tr("{list}: these picks behave like a vein set or fabric, not one surface. Model them anyway?", { list: setLike.join("; ") }))) {
-      setNotices((p) => [...p, notice("Structure model cancelled before solving. For a vein set, its mean plane can be a structural trend (Stereonet > Add as structural trend), or give each structure its own name / ID.")]);
+      setNotices((p) => [...p, notice("Structure model cancelled before solving. For a vein set, its mean plane can be a structural trend (Stereonet > Add as trend), or give each structure its own name / ID.")]);
       return;
     }
     // TASKS.csv #83 — a "structure" layer covers contacts, faults, shear zones, foliation, veins all
