@@ -36,5 +36,5 @@ test("#2204 — SQL words and odd names are listed quoted, plain names as they a
   assert.equal(sqlColumnLabel("Gamma eU3O8 (ppm)"), '"Gamma eU3O8 (ppm)"');
   assert.equal(quoteIdent('a"b'), '"a""b"');
   const m = readFileSync(new URL("../src/components/SQLWorkspaceModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /t\.columns\.map\(sqlColumnLabel\)\.join\(", "\)/);
+  assert.match(m, /const names = t\.columns\.map\(sqlColumnLabel\);/); assert.match(m, /\{names\.join\(", "\)\}/);
 });

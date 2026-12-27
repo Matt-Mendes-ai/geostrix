@@ -4,7 +4,7 @@
 //  3 Geophysics survey card: the method, units, z meaning, equivalent sources, gravity reduction and heights are one Fine-tune fold; the name, hide, rename, export,
 //    remove, the count line and 'Draw interpretation lines…' stay in view. The Blake River load notice says what loaded; where next and the licence are behind its More.
 //  4 The terrain's draw-the-area map: 'no tiles are loaded' and 'nothing is fetched' are one sentence.
-//  5 SQL workspace: the table names stay, their columns wait in 'Columns'.
+//  5 SQL workspace: the table names stay, each opens to its columns.
 import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -102,13 +102,11 @@ test("#4102 the draw-the-area map: 'no tiles are loaded' and 'nothing is fetched
   for (const l of LOCALES) { const d = dict(l); for (const k of ["No map tiles are loaded, and nothing is fetched for the project until you press {confirm}.", "Draw the area over the project's collars and layer outlines, or choose it from the list.", "No map tiles are loaded until you ask."]) assert.ok(d[k], `${l}: ${k}`); assert.ok(!(gone in d), `${l}: the old banner key is gone`); }
 });
 
-test("#4102 SQL workspace: the table names stay in view, the columns are behind 'Columns', and the quoting note goes with them", () => {
+test("#4102 SQL workspace: the table names stay in view, each opens to its columns (#5779), and the quoting note goes with them", () => {
   const s = read("src/components/SQLWorkspaceModal.jsx");
-  const at = s.indexOf('data-more-columns=""'), end = s.indexOf("</MoreFold>", at), fold = s.slice(at, end);
-  assert.ok(at > 0 && fold.includes('t.columns.map(sqlColumnLabel).join(", ")') && fold.includes("Columns shown in double quotes"));
-  const names = '{state.tables.map((t) => t.name).join(", ")}';
-  assert.ok(s.includes(names) && s.indexOf(names) < at, "the names stay above the fold");
-  assert.ok(s.includes('import MoreFold from "./MoreFold.jsx"'));
+  const at = s.indexOf("data-sql-table={t.name}"), fold = s.slice(at, s.indexOf("</details>", at));
+  assert.ok(at > 0 && fold.indexOf("{t.name}</bdi></summary>") < fold.indexOf('{names.join(", ")}') && fold.includes("Keep the quotes where a name has them."));
+  assert.ok(s.slice(s.indexOf("const help"), at).includes("Columns shown in double quotes"), "the example is in the help card");
 });
 
 test("#4102 a notice's own More reaches the sidebar's Recent messages (it was dropped there): NoticeLine shows it behind a closed More", async () => {

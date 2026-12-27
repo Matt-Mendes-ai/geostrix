@@ -5,13 +5,13 @@ import { buildStore, mount, wait, until } from "./twoTabStore.mjs";
 // what /health and /plan answer
 const reply = { ok: true, reasons: [], nCells: 1000, meshShape: [10, 10, 10], nData: 81, nActiveEst: 500, sensitivityBytes: 1e6, peakRamEstimateBytes: 2e6, ramCapBytes: 4e9, buildSecondsEstimate: 1, capabilities: { potentialFields: { available: true, simpeg: "0" } } };
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => reply, text: async () => JSON.stringify(reply) }); // the engine is there, and its estimate says yes
-export const started = [];
-globalThis.__start = (request) => started.push(request);
+export const started = [], ends = []; // ends: a run's onDone, to finish it by hand
+globalThis.__start = (request, o) => { started.push(request); ends.push(o?.onDone); };
 const fake = { name: "fake-engine", setup(b) {
   b.onResolve({ filter: /inversionJobs\.js$/ }, () => ({ path: "inversion", namespace: "fake" }));
   b.onLoad({ filter: /^inversion$/, namespace: "fake" }, () => ({ loader: "js", contents: `
     export const subscribeInversionJob = (fn) => { fn(null); return () => {}; };
-    export const startInversionJob = async (request) => { globalThis.__start(request); return { ok: true, id: "j1" }; };
+    export const startInversionJob = async (request, meta, o) => { globalThis.__start(request, o); return { ok: true, id: "j1" }; };
     export const cancelInversionJob = async () => {}; export const currentInversionJob = () => null;` }));
 } };
 const B = await buildStore([`export { default as Inversion } from "./src/components/InversionPanel.jsx";`, `export { keptIn, scopeOf } from "./src/lib/keptState.js";`].join("\n"), { plugins: [fake] });

@@ -157,5 +157,5 @@ test("a Zonge TEM .amr: LOOP-first header, '*' positions placed on the line (sta
   assert.match(zongeRefusal(amr(), "T900N.amr", "dcip"), /Zonge TEM line data: open it in TEM line data/);
   const t = read("../src/components/TemPane.jsx");
   assert.match(t, /accept="[^"]*\.amr"/);
-  assert.match(t, /const no = zongeRefusal\(text, file\.name, "tem"\); if \(no\) \{ setMsg\(\{ info: false, text: no \}\); setBusy\(false\); return; \}/);
+  assert.match(t, /const no = zongeRefusal\(text, file\.name, "tem"\); if \(no\) \{ setMsg\(\{ info: false, text: no \}\); return; \}/);
 });

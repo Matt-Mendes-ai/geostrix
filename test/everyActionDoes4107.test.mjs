@@ -43,7 +43,6 @@ test("wiring scanner: finds the #4103 bug (an optionally-called prop a use site 
 const ALLOWED = {
   "src/components/SectionWindow.jsx <SectionSVG> onLeftOut, onWindow, onAutoVE, onMoveLabel": "Compare's B section (#5302) is read-only, under the A section: the toolbar's labels count, zoom window and VE are A's",
   "src/components/SectionFigure.jsx <SectionReport> onAutoVE": "a sheet's drawing takes its vertical exaggeration with its scale (#5705): there is no automatic one to hand back",
-  "src/components/SectionGeorefModal.jsx <SectionLinePlan> onDrawn, onPick": "a read-only locator map: it neither draws a line nor picks a section (drawing is false)",
   "src/components/SectionTabs.jsx <SectionWindow> onUnsaved": "the stand-alone window has no tabId, and onUnsaved is only called for a tab",
 };
 test("wiring: no component in src/ is used without a callback prop it calls optionally (bar the listed read-only uses)", () => {

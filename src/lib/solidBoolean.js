@@ -7,7 +7,7 @@
 //   union A ∪ B:          A's faces outside B + B's faces outside A
 //   difference A − B:     A's faces outside B + B's faces inside A, reversed
 // TASKS.csv #5330 — the result is now built from lib/exactCut.js, which cuts both meshes along their exact intersection with shared vertices,
-// so it is a closed mesh whose volume is the tool's volume. What it cannot do (a surface that ends inside the solid, a degenerate touch)
+// so it is a closed mesh whose volume is the tool's volume. What it cannot do (a surface that ends inside the solid)
 // falls back to the clipper below, whose result counts as open:
 // THE CLIPPER'S LIMITS: (1) the clipper cuts a triangle on its EDGES' crossings, so a corner or an edge of the other mesh that falls
 // inside one triangle, away from its edges, is not cut into it (a box's corner inside a big flat triangle). Both meshes are
@@ -17,7 +17,7 @@
 // sharing vertices: a closure check sees them as open edges, and that is reported (`closed`, `boundaryEdges`), never hidden. Pure.
 import { truncateAgainstSolid, splitAcrossSurface, componentCount } from "./crosscut.js";
 import { buildMeshQuery, closestPointOnMesh, isMeshClosed, isPointInsideMesh } from "./meshQuery.js";
-import { crossCut } from "./exactCut.js";
+import { crossCut, TOUCH } from "./exactCut.js";
 import { meshVolume } from "./unitVolumes.js";
 
 // UNIFORM midpoint 4-splits of the whole mesh, round by round, until no triangle near `box` has an edge over maxEdge or the next
@@ -47,8 +47,27 @@ const overlapBox = (a, b, pad) => { const A = meshBounds(a.positions), B = meshB
 // the second mesh moved by a millimetre on each axis: two solids built on the same levels or the same outline share faces
 // exactly (two extrusions from 659 to 799 m), and a vertex ON the other mesh has no side, so a coplanar cap was dropped whole
 // (a third of the volume of the test prisms' intersection); a millimetre is far below any survey and breaks every coincidence
-const NUDGE = 0.001;
-const nudged = (m) => { const positions = Float64Array.from(m.positions); for (let i = 0; i < positions.length; i++) positions[i] += NUDGE; return { positions, indices: m.indices }; };
+// TASKS.csv #5889 — not the same on the three axes: a face at 45 degrees, as a shell built on a grid has by the thousand, slid along itself
+const MOVE = [0.00103, 0.00079, 0.00112];
+const nudged = (m, by = MOVE) => { const positions = Float64Array.from(m.positions); for (let i = 0; i < positions.length; i++) positions[i] += by[i % 3]; return { positions, indices: m.indices }; };
+// where the two still meet exactly, another move, worked out from the shapes: a result cut again by the same solid meets its own old cut
+function* moves(a, b) {
+  yield MOVE;
+  let h = 2166136261; for (const m of [a, b]) for (let i = 0; i < m.positions.length; i++) h = Math.imul(h ^ Math.round((m.positions[i] % 4096) * 4096), 16777619) >>> 0;
+  const next = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return 0.0006 + 0.0006 * (h / 2 ** 32); };
+  for (let k = 0; k < 7; k++) yield [next(), next(), next()];
+}
+// one cut after another until one is clean -> its result | null. A touch costs little and another move cures it; a surface that ends inside
+// the solid fails every time, so after three such failures no more are tried
+const tryMoves = (a, b, once) => {
+  let failed = 0;
+  for (const by of moves(a, b)) {
+    const r = once(by);
+    if (r && r !== TOUCH) return r;
+    if (!r && ++failed === 3) return null;
+  }
+  return null;
+};
 // both meshes refined over their overlap to a twentieth of its size (never finer than refineFloor m)
 const refinePair = (a, b0, { divisions = 20, refineFloor = 0.25 } = {}) => {
   const b = nudged(b0);
@@ -91,7 +110,6 @@ export function meanNormal(positions, indices) {
 }
 const centroid = (positions) => { const c = [0, 0, 0], n = positions.length / 3; for (let i = 0; i < positions.length; i += 3) { c[0] += positions[i] / n; c[1] += positions[i + 1] / n; c[2] += positions[i + 2] / n; } return c; };
 
-// TASKS.csv #5330 — the regions of one cut mesh that pass `test` (asked once, at the middle of the region's largest triangle)
 const centroidOfLargest = (P, tris, region) => {
   let best = null, at = -1;
   for (const k of region) {
@@ -101,10 +119,42 @@ const centroidOfLargest = (P, tris, region) => {
   }
   return { x: (P[3 * best[0]] + P[3 * best[1]] + P[3 * best[2]]) / 3, y: (P[3 * best[0] + 1] + P[3 * best[1] + 1] + P[3 * best[2] + 1]) / 3, z: (P[3 * best[0] + 2] + P[3 * best[1] + 2] + P[3 * best[2] + 2]) / 3 };
 };
-const pickRegions = (P, side, test, flip = false) => side.regions.filter((r) => test(centroidOfLargest(P, side.tris, r))).flatMap((r) => r.map((k) => (flip ? [side.tris[k][0], side.tris[k][2], side.tris[k][1]] : side.tris[k])));
+const areaOf = (P, tris, r) => r.reduce((s, k) => { const [i, j, l] = tris[k], u = [0, 1, 2].map((c) => P[3 * j + c] - P[3 * i + c]), v = [0, 1, 2].map((c) => P[3 * l + c] - P[3 * i + c]); return s + Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); }, 0);
+// TASKS.csv #5330 / #5889 — which regions of one cut mesh pass `test`. It is asked at the middle of the largest triangle of the five largest
+// regions of each body, and they vote by area; the others follow from the seams between them. A region a millimetre wide cannot be asked
+const passing = (P, side, test) => {
+  const bodies = new Map(), size = side.regions.map((r) => areaOf(P, side.tris, r));
+  side.regions.forEach((r, k) => { const b = side.sides[k][0]; (bodies.get(b) || bodies.set(b, []).get(b)).push(k); });
+  const pass = new Uint8Array(side.regions.length);
+  for (const list of bodies.values()) {
+    let vote = 0; // for the regions on side 0 of the seam
+    for (const k of list.slice().sort((p, q) => size[q] - size[p]).slice(0, 5)) vote += (test(centroidOfLargest(P, side.tris, side.regions[k])) ? 1 : -1) * (side.sides[k][1] ? -1 : 1) * size[k];
+    for (const k of list) pass[k] = (vote > 0) !== !!side.sides[k][1] ? 1 : 0;
+  }
+  return pass;
+};
+const pickRegions = (P, side, test, flip = false) => {
+  const pass = passing(P, side, test);
+  return side.regions.filter((_, k) => pass[k]).flatMap((r) => r.map((k) => (flip ? [side.tris[k][0], side.tris[k][2], side.tris[k][1]] : side.tris[k])));
+};
+// TASKS.csv #5889 — without the bodies under 2 mm thick (twice the volume over the area): the move makes those where two faces were one
+const SKIN = 0.002;
+const dropSkins = (P, tris) => {
+  const up = new Map(), find = (v) => { let r = v; while (up.get(r) !== r) r = up.get(r); while (up.get(v) !== r) { const n = up.get(v); up.set(v, r); v = n; } return r; };
+  for (const t of tris) for (const v of t) if (!up.has(v)) up.set(v, v);
+  for (const [i, j, k] of tris) { up.set(find(j), find(i)); up.set(find(k), find(i)); }
+  const at = new Map();
+  for (const t of tris) {
+    const b = find(t[0]), s = at.get(b) || at.set(b, { v: 0, a: 0, o: t[0] }).get(b), [p, q, r] = t.map((v) => [0, 1, 2].map((c) => P[3 * v + c] - P[3 * s.o + c]));
+    const u = q.map((x, c) => x - p[c]), w = r.map((x, c) => x - p[c]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    s.v += (p[0] * n[0] + p[1] * n[1] + p[2] * n[2]) / 6; s.a += Math.hypot(...n) / 2;
+  }
+  return tris.filter((t) => { const s = at.get(find(t[0])); return 2 * Math.abs(s.v) > SKIN * s.a; });
+};
 // the chosen triangles as one mesh on the points they use (the seam's points shared), or null when it is not closed
-const assemble = (P, tris, extra) => {
-  if (!tris.length) return null;
+const assemble = (P, tris0, extra) => {
+  const tris = dropSkins(P, tris0);
+  if (!tris.length) return finish([]);
   const map = new Map(), positions = [], indices = new Uint32Array(tris.length * 3);
   tris.forEach((t, k) => t.forEach((v, c) => { let id = map.get(v); if (id === undefined) { id = positions.length / 3; positions.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); map.set(v, id); } indices[3 * k + c] = id; }));
   const out = finish([{ positions: Float64Array.from(positions), indices }], extra);
@@ -115,8 +165,13 @@ const insideOf = (m) => { const q = buildMeshQuery(m.positions, m.indices); retu
 
 function exactClip(solid0, surface0, keep) {
   if (!isMeshClosed(solid0.positions, solid0.indices).closed) return null;
-  const solid = outward(solid0), surface = nudged(surface0), c = crossCut(solid, surface);
-  if (!c || c.a.regions.length < 2) return null;
+  const solid = outward(solid0);
+  return tryMoves(solid, surface0, (by) => clipOnce(solid, nudged(surface0, by), keep));
+}
+function clipOnce(solid, surface, keep) {
+  const c = crossCut(solid, surface);
+  if (!c || c === TOUCH) return c;
+  if (c.a.regions.length < 2) return null;
   const q = buildMeshQuery(surface.positions, surface.indices), P = c.positions;
   // the side of the surface a point is on: + where its nearest triangle faces
   const sideOf = (p) => {
@@ -131,10 +186,13 @@ function exactClip(solid0, surface0, keep) {
 
 function exactBoolean(a0, b0, op) {
   if (!isMeshClosed(a0.positions, a0.indices).closed || !isMeshClosed(b0.positions, b0.indices).closed) return null;
-  const a = outward(a0), b = outward(nudged(b0));
-  if (!overlapBox(a, b, 0)) return null; // boxes apart: the clipper's quick answer, which also says so
+  const a = outward(a0), b = outward(b0);
+  if (!overlapBox(a, nudged(b), 0)) return null; // boxes apart: the clipper's quick answer, which also says so
+  return tryMoves(a, b, (by) => combineOnce(a, nudged(b, by), op));
+}
+function combineOnce(a, b, op) {
   const c = crossCut(a, b); // surfaces that do not cross (one inside the other) need no cut: one test per body
-  if (!c) return null;
+  if (!c || c === TOUCH) return c;
   const P = c.positions, inA = insideOf(a), inB = insideOf(b), out = (f) => (p) => !f(p);
   const tris = op === "intersection" ? pickRegions(P, c.a, inB).concat(pickRegions(P, c.b, inA))
     : op === "union" ? pickRegions(P, c.a, out(inB)).concat(pickRegions(P, c.b, out(inA)))

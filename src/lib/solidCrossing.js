@@ -13,6 +13,10 @@ export async function solidCrossing(geometry) {
 // the params without their volume and tonnage figures, for a solid whose surfaces cross
 export const withoutVolume = (params) => params && Object.fromEntries(Object.entries(params).filter(([k]) => !/volume|tonn|m3$/i.test(k)));
 
+// TASKS.csv #5889 — the record a solid tool saves: an open result has no inside, so it keeps no volume, neither its own nor among its parameters
+// (an export prints those, and the card lists them). spec: { closure, volumeM3, params, … }
+export const savedSolid = (spec) => (spec.closure === "open" ? { ...spec, volumeM3: null, params: withoutVolume(spec.params) } : spec);
+
 // TASKS.csv #5518 — the same answer from plain arrays (a pick list, a build's notice), kept per index array
 const seen = new WeakMap();
 export function solidCrosses(positions, indices) {

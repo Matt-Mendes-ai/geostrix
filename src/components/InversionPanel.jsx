@@ -490,9 +490,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               observed: f32ToB64(result.observedUsed || p.observed), predicted: f32ToB64(result.predicted), std: f32ToB64(result.standardDeviation) };
           })(),
         });
-        // #466 — say where it went when that is not the open project
-        if (where === "tab") setMsg({ ok: true, text: tr("The inversion is in the project tab it was started from (unsaved).") });
-        else if (where === "gone") setMsg({ ok: false, text: tr("Run it again: its project was closed before the inversion finished.") });
+        // #466 — say where it went when that is not the open project; either: on both tabs (#5914 — another project with no survey opens on Forward model)
+        if (where === "tab") setMsg({ ok: true, either: true, text: tr("The inversion is in the project tab it was started from (unsaved).") });
+        else if (where === "gone") setMsg({ ok: false, either: true, text: tr("Run it again: its project was closed before the inversion finished.") });
         setLastResult({ result, prepared: p, verdict });
       },
     });
@@ -577,7 +577,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               )}
               {job && !running && job.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{job.error}</div>}
               {job && !running && job.status?.state === "cancelled" && <div style={small}>{tr("Cancelled.")}</div>}
-              {msg && forwardRun === forward && <div role={msg.ok ? "status" : "alert"} style={{ ...small, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+              {msg && (msg.either || forwardRun === forward) && <div role={msg.ok ? "status" : "alert"} style={{ ...small, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
   </>);
   const stepsShown = !!engine?.available && (rows.length > 0 || surveyRowsAll.length > 0);
   const counts = useMemo(() => inversionSurveyCounts(allRows, geophysSurveys), [allRows, geophysSurveys]); // #2403 — counted per survey: only a magnetic or gravity survey can be inverted, and surveys are never mixed
@@ -728,7 +728,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     // TASKS.csv #4136 — a <label>: its visible text names the input (they had no accessible name, and were typed into by position)
     <label key={k} className="tl-field" data-plate-field={k} title={name}><span>{splitUnit(label)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: text(v) }))} />{splitUnit(label)[1] && <i>{splitUnit(label)[1]}</i>}</div></label>);
   const gridForm = (<>{/* TASKS.csv #1710 — the planned grid the forward models can run on instead of a survey */}
-    <label className="cp-tick"><input type="checkbox" checked={!!planned.on} onChange={(e) => { const on = e.target.checked; setPlanned((p) => ({ ...p, on })); setPlan(null); }} /><span>{tr("Use a planned station grid instead of a survey")}</span></label>
+    <label className="cp-tick"><input type="checkbox" checked={!!planned.on} onChange={(e) => { const on = e.target.checked; setPlanned((p) => ({ ...p, on })); setPlan(null); setSub("grid"); /* #5913 — its stations open the other three, and Body took over while the extent was typed */ }} /><span>{tr("Use a planned station grid instead of a survey")}</span></label>
     <div className="cp-note">{tr("The body or geology model is forward-modelled at these stations, {h} m above the ground{v}. Blank extent: the collars' box, padded.", { h: planned.height, v: terrain ? tr(" (the terrain)") : tr(" (the collars' mean elevation; load a terrain for real ground)") })}</div>
     <div className="tl-two">
       {[["xmin", tr("E from")], ["xmax", tr("E to")], ["ymin", tr("N from")], ["ymax", tr("N to")]].map(([k, l]) => <UnitBox key={k} label={l} value={planned[k]} placeholder={plannedExtent ? String(plannedExtent[k]) : ""} onChange={(v) => setPlanned((p) => ({ ...p, [k]: text(v) }))} />)}

@@ -39,25 +39,25 @@ const box = (x0, y0, z0, x1, y1, z1) => ({ positions: new Float32Array([x0, y0, 
 test("#4073 Solid tools: Tool, Setup, Result; the tool the data allows is chosen; one gold primary", async () => {
   const src = read("src/components/SolidToolsModal.jsx");
   onShell(src, "Solid tools");
-  for (const k of ['key: "tool"', 'key: "setup"', 'key: "result"']) assert.ok(src.includes(k), k);
+  assert.ok(src.includes('key: "solid"')); // #5779: one screen
   const { default: M } = await import(bundle("src/components/SolidToolsModal.jsx", "solid.mjs"));
   const meshes = { a: box(0, 0, -100, 100, 100, 0), b: box(50, 50, -150, 150, 150, -50) };
   const props = (surfaces) => ({ solid: { id: "a", name: "Body A" }, surfaces, meshOf: (id) => meshes[id] || null, onAdd: () => {}, onClose: () => {} });
   const s = renderToStaticMarkup(h(M, props([{ id: "a", name: "Body A", closure: "closed" }, { id: "b", name: "Body B", closure: "closed" }])));
-  assert.equal(count(s, /role="listitem"/g), 3);
+  assert.equal(count(s, /role="listitem"/g), 0);
   assert.equal(count(s, /gs-btn--primary/g), 1);
-  assert.match(s, /aria-pressed="true"[^>]*>.{0,200}Clip by a surface/s, "a surface to clip by exists: Clip is chosen");
+  assert.match(s, /aria-pressed="true"[^>]*>Clip</, "a surface to clip by exists: Clip is chosen");
   assert.ok(s.includes('aria-label="Help"') && !s.includes("The surface inside the solid becomes the cap"), "the long explanation waits in the Help card");
   // the only other surface is the solid itself: nothing to clip by, so Combine is not offered either (no other closed solid)
   const alone = renderToStaticMarkup(h(M, props([{ id: "a", name: "Body A", closure: "closed" }])));
-  assert.equal(count(alone, /disabled=""[^>]*>.{0,120}(Clip by a surface|Combine with another solid)/gs), 2, "neither tool can run without a second surface");
+  assert.equal(count(alone, /<button[^>]*disabled=""[^>]*aria-pressed[^>]*>(Clip|Combine)</g), 2, "neither tool can run without a second surface");
 });
 
 test("#4073 Solid tools: every setting and action of the old dialog is still reachable, and the result is numbers", () => {
   const src = read("src/components/SolidToolsModal.jsx");
-  assert.deepEqual(missingFrom(src, ["setCutterId(", "setKeep(", "setOtherId(", "setOp(", "onClick: merge ? runMerge : trim ? runTrim : clip ? runClip : runBoolean", 'value="terrain"', 'value="positive"', 'value="negative"',
-    'value="intersection"', 'value="union"', 'value="difference"', "clipSolidBySurface(me, cutterMesh, { keep })", "solidBoolean(me, om, op)", "onAdd({", "cutterMesh.sampled"]), []);
-  assert.ok(src.includes("<StepNumbers rows={[") && src.includes('label: tr("Volume")') && src.includes('label: tr("Closed")') && src.includes('label: tr("Bodies")'), "the Result step: volume, closure, pieces");
+  assert.deepEqual(missingFrom(src, ["edit(setCutterId)", "edit(setKeep)", "edit(setOtherId)", "edit(setOp)", "onClick: merge ? runMerge : trim ? runTrim : clip ? runClip : runBoolean", 'value="terrain"', '["positive", "negative"]',
+    '["intersection", tr(', '["union", tr(', '["difference", tr(', "clipSolidBySurface(me, cutterMesh, { keep })", "solidBoolean(me, om, op)", "onAdd({", "cutterMesh.sampled"]), []);
+  for (const k of ['stat(tr("Volume")', 'stat(tr("Closed")', 'stat(tr("Open edges")', 'stat(tr("Bodies")']) assert.ok(src.includes(k), k);
   for (const k of ["nothing to cut.", "share no volume.", "Both solids must be closed", "Approximate cut at {n} edge(s)", "not cut there."] /* shortened under #3899 */) assert.ok(src.includes(k), k);
 });
 
@@ -82,20 +82,20 @@ test("#4073 Project CRS: every answer of the old dialog is still reachable", () 
 test("#4073 Surface query: Question, then Result; the closure as numbers; nothing swept until the Result step; Export CSV is the Result's primary", async () => {
   const src = read("src/components/SurfaceQueryModal.jsx");
   onShell(src, "Surface query");
-  for (const k of ['key: "question"', 'key: "result"', "const showing = at === 1;", "if (!mesh || tab !== \"holes\" || !showing) return [];", "onClick: exportCsv"]) assert.ok(src.includes(k), k);
+  for (const k of ['key: "query"', "showing = swept === choices;", "if (!mesh || !showing) return [];", "onClick: () => setSwept(choices)", "onClick: exportCsv"]) assert.ok(src.includes(k), k); // #5779: one screen, swept on the button
   const { StoreProvider, M } = await import(withStore("src/components/SurfaceQueryModal.jsx", "query.mjs"));
   const b = box(0, 0, -100, 100, 100, 0);
   const s = renderToStaticMarkup(h(StoreProvider, null, h(M, { surfaces: [{ id: "a", name: "Shell A", ...b }], traces: [], onClose: () => {} })));
-  assert.equal(count(s, /role="listitem"/g), 2);
+  assert.equal(count(s, /role="listitem"/g), 0, "no steps");
   assert.equal(count(s, /gs-btn--primary/g), 1);
-  assert.ok(s.includes(">Sweep the holes<") && /Closed<\/span><span[^>]*>yes</.test(s) && /Edges<\/span><span[^>]*>18</.test(s), "a closed box: yes, 18 edges");
+  assert.ok(s.includes(">Sweep the holes<") && /title="Edges 18"[^>]*>Closed(?: |<!-- -->)*<b><bdi>yes</.test(s), "a closed box: yes, 18 edges in the tooltip");
   const none = renderToStaticMarkup(h(StoreProvider, null, h(M, { surfaces: [], onClose: () => {} })));
   assert.ok(none.includes("No generated surfaces yet") && !none.includes('role="list"'), "no surface: one screen saying so");
 });
 
 test("#4073 Surface query: every setting of the old dialog is still reachable", () => {
   const src = read("src/components/SurfaceQueryModal.jsx");
-  assert.deepEqual(missingFrom(src, ["setSurfaceId(", "setTab(k)", "setStep(Number(", "setPtX", "setPtY", "setPtZ", "setBmId(", "setBmCut(", "surfaceQueryRows(rows", "holeDistanceToMesh(mesh.q", "intervalsInsideMesh(mesh.q",
+  assert.deepEqual(missingFrom(src, ["setSurfaceId(", "onChange={setTab}", "setStep(Number(", "setPtX", "setPtY", "setPtZ", "setBmId(", "setBmCut(", "surfaceQueryRows(rows", "holeDistanceToMesh(mesh.q", "intervalsInsideMesh(mesh.q",
     "signedDistanceToMesh(mesh.q", "bmLookup.find(p.x, p.y, p.z)", "holesInBlockModel(bmHoles, bmCutoff)", "sampledMetres(", "(tangential)", "worldNearest"]), []);
 });
 
@@ -217,7 +217,7 @@ test("#4070 consistency: a first step whose primary is the dialog's own close ha
   for (const f of ["FenceDiagramModal", "SurfaceCompareModal", "SurfaceQueryModal"]) assert.match(read(`src/components/${f}.jsx`), /primary: \{ label: tr\("Close"\), onClick: onClose/, f);
 });
 
-test("#4073 Solid tools: a clipped solid is named 'Body above Fault A', not 'above it Fault A'; the select keeps 'keep above it'", () => {
+test("#4073 Solid tools: a clipped solid is named 'Body above Fault A', not 'above it Fault A'; the choice reads 'above it'", () => {
   const src = read("src/components/SolidToolsModal.jsx");
   const sideOf = src.match(/const sideOf = \(side\) => (.*);\n/)?.[1] || "";
   assert.ok(sideOf.includes('tr("above")') && sideOf.includes('tr("below")') && !sideOf.includes(" it\")"), "the side before a name has no 'it'");
@@ -225,5 +225,5 @@ test("#4073 Solid tools: a clipped solid is named 'Body above Fault A', not 'abo
     const at = src.indexOf(key);
     assert.ok(at > 0 && src.slice(at, at + 200).includes("side: sideOf(keep)"), `${key}: uses sideOf`);
   }
-  assert.ok(src.includes('tr("keep {side}", { side: sideLabel("positive") })'), "the select still reads 'keep above it'");
+  assert.ok(src.includes("[side, sideLabel(side)]"), "the choice still reads 'above it'");
 });
