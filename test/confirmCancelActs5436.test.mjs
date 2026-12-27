@@ -84,7 +84,7 @@ const LISTED = [
   ["src/lib/headerUnits.js", "askMergeHeights", ["src/lib/raster.js", /!\(await askMerge\(names\)\)\) return null/]], // #5515
   ["src/lib/headerUnits.js", "askElevationUnit", ["src/modules/GeophysicsModule.jsx", /if \(!parsed\) return; \/\/ #5400/]],
   ["src/lib/projectKmzExport.js", "confirm = (m) => askConfirm(m)", ["src/lib/projectKmzExport.js", /!\(await confirm\(/]],
-  ["src/lib/SaveRecoveredText.js", "Permanently delete the recovered work", ["src/App.jsx", /confirmDiscard/]],
+  ["src/lib/SaveRecoveredText.js", "askConfirm(discardQuestion(recovery, ago))", ["src/App.jsx", /confirmDiscard/]],
   ["src/lib/tabular.js", "confirm = typeof window", ["src/lib/tabular.js", /if \(!ok\) throw/]],
   ["src/lib/tabular.js", "return confirm(tr(", ["src/lib/tabular.js", /if \(!ok\) throw/]],
   ["src/lib/terrainReplace.js", "confirmFn = (q) => askConfirm(q)", ["src/lib/terrainReplace.js", /!!\(await confirmFn\(q\)\)/]],

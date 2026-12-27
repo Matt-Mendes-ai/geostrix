@@ -38,7 +38,7 @@ export default function FindTool({ seq, tab }) {
     if (!c) return;
     if (c.kind === "next") { setObjective(c.step.row); runAct(c.step.act, store); setOpen(false); return; } // the Tasks row's own route, as the Next row runs it
     const r = await runCommand(c, store);
-    if (r.ok || (!r.reason && c.kind !== "tool") || statusOf(c, store)) setOpen(false);
+    if (r.ok || (!r.reason && c.kind !== "tool") || statusOf(c, store)?.fix) setOpen(false);
     else if (r.reason) setSay(r.reason);
   };
   const key = (e) => {

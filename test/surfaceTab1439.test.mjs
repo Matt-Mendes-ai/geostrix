@@ -37,9 +37,9 @@ test("the Surface Geology ribbon carries Unit polygons, Interpret, Identify and 
   const v = viewerWithSidebar();
   assert.match(v, /\{mode === "surface" && <SurfaceRibbon show=\{visible && !bare\}/); // bare: #1979
   assert.ok(!v.includes('label="Geological Mapping tools"'), "the surface ribbon left ViewerModule");
-  assert.match(v, /const openInterpret = \(kind\) => leaveDrawing\(interpretOpen, interpret, \(\) => \{ if \(interpretOpen\) stopInterpret\(\); setInterpretOpen\(interpretOpen === kind \? false : kind\); \}\);/); // the question: #5874
+  assert.match(v, /const openInterpret = \(kind\) => leaveDrawing\(interpretOpen, interpret, \(\) => \{ if \(interpretOpen\) freshInterpret\(\); setInterpretOpen\(interpretOpen === kind && \(interpretShown \|\| !interpret\.on\) \? false : kind\); \}\);/); // the question: #5874
   assert.match(v, /React\.createElement\(interpretOpen === "polygon" \? UnitPolygonPane : InterpretPane/);
-  assert.equal((v.match(/\{interpretPane\}/g) || []).length, 2, "the pane on the 3D View and the Surface Geology sidebars");
+  assert.equal((v.match(/\{interpretPane\}/g) || []).length, 1, "one place for the 3D View and the Surface Geology sidebars (#5875)");
   assert.match(v, /onToggleIdentify=\{toggleIdentify\}/);
   const pane = readFileSync(new URL("../src/components/UnitPolygonPane.jsx", import.meta.url), "utf8");
   assert.match(pane, /TaskPaneHeader title=\{tr\("Unit polygons"\)\} helpId="unit-polygons"/);

@@ -1,5 +1,5 @@
 // What is said about a save that did not happen and about a damaged recovery copy. Loaded on use, so it is not startup JavaScript (#476).
-import { t as tr } from "./i18n.js";
+import { t as tr, currentLanguage } from "./i18n.js";
 import { askAlert, askConfirm } from "./confirmDialog.js";
 import { layersInBackup, missingLayerIds, strayLayers } from "./openFindings.js";
 import { readProjectBackup } from "./desktop.js";
@@ -37,8 +37,15 @@ export async function openNotes(res) {
 }
 
 // TASKS.csv #340 — Discard deletes the only copy of the recovered work, so it is asked first. ago: the banner's "5 minutes ago". -> true to delete
-export function confirmDiscard(recovery, ago) {
-  const when = recovery?.autosavedAt ? ` autosaved ${ago(recovery.autosavedAt)}` : "";
-  const others = recovery?.otherTabs?.length ? ` and ${recovery.otherTabs.length} other unsaved tab(s)` : "";
-  return askConfirm(tr("Permanently delete the recovered work for \"{v}\"{others}{when}? This can't be undone.", { v: recovery?.projectName, others, when }));
+// TASKS.csv #5879 (Matt, 2026-12-27: "Fix the question") — each question is one whole sentence, with the plural of its language: Arabic has a form for two tabs and one for 3 to
+// 10. The time follows as a sentence of its own, which reads right with "5 minutes ago" and with a date
+export function discardQuestion(recovery, ago) {
+  const v = recovery?.projectName, n = recovery?.otherTabs?.length || 0, form = n && new Intl.PluralRules(currentLanguage()).select(n);
+  const ask = !n ? tr("Permanently delete the recovered work for \"{v}\"?", { v })
+    : n === 1 ? tr("Permanently delete the recovered work for \"{v}\" and 1 other unsaved tab?", { v })
+    : form === "two" ? tr("Permanently delete the recovered work for \"{v}\" and 2 other unsaved tabs?", { v })
+    : form === "few" ? tr("Permanently delete the recovered work for \"{v}\" and {few} other unsaved tabs?", { v, few: n })
+    : tr("Permanently delete the recovered work for \"{v}\" and {n} other unsaved tabs?", { v, n });
+  return [ask, recovery?.autosavedAt && tr("Autosaved {when}.", { when: ago(recovery.autosavedAt) }), tr("This can't be undone.")].filter(Boolean).join(" ");
 }
+export const confirmDiscard = (recovery, ago) => askConfirm(discardQuestion(recovery, ago));

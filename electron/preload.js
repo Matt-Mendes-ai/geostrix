@@ -89,7 +89,7 @@ contextBridge.exposeInMainWorld("desktop", {
   projectFileTimes: (files) => ipcRenderer.invoke("project-file-times", files), // TASKS.csv #5404
   autosaveQuarantine: (opts) => ipcRenderer.invoke("autosave-quarantine", opts), // TASKS.csv #475
   autosaveClear: () => ipcRenderer.invoke("autosave-clear"),
-  setDirtyState: (dirty, names) => ipcRenderer.send("set-dirty-state", dirty, names),
+  setDirtyState: (dirty, names, unfinished) => ipcRenderer.send("set-dirty-state", dirty, names, unfinished),
   savedForClose: (ok) => ipcRenderer.send("saved-for-close", !!ok), // TASKS.csv #5429
   getSectionData: () => ipcRenderer.invoke("get-section-data"), // TASKS.csv #617
   closeSectionTab: (id) => ipcRenderer.invoke("section-tab-closed", id), // TASKS.csv #1303

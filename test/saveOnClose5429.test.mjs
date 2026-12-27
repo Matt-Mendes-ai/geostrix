@@ -104,7 +104,7 @@ test("the app's close: Save is the main button, not offered from the OS box, and
   assert.match(main, /const onDone = \(e, ok\) => \{ if \(e\.sender === wc\) done\(ok === true\); \};/);
   assert.match(read("electron/preload.js"), /ipcRenderer\.send\("saved-for-close", !!ok\)/);
   const app = read("src/App.jsx");
-  assert.match(app, /ok = \(await saveAllForClose\(\)\) && !unsavedHeld\(\); \} finally \{ savedForClose\(ok\); \}/);
+  assert.match(app, /ok = \(await saveAllForClose\(\)\) && !unsavedHeld\(\) && !\(unfinishedDrawings\(\) && await keptFor\(\[unfinishedDrawings\(\)\]\)\) [^\n]*; \} finally \{ savedForClose\(ok\); \}/);
   assert.match(app, /else if \(action === "save-for-close"\) doSaveForClose\(\)/);
   assert.match(app, /if \(go\) menuRef\.current\(action\); else if \(action === "save-for-close"\) savedForClose\(false\);/, "a table that can't be applied answers no");
 });

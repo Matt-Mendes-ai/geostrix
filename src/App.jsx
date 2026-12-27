@@ -6,7 +6,7 @@ import { prewarmAdaptiveMesh } from "./lib/viewer/sceneBuilders.js"; // TASKS.cs
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { openFile, sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
 import { readyForFile } from "./lib/commitTyping.js"; // TASKS.csv #5399
-import { useUnsavedHeld, unsavedHeld, leaveProjectWindows, mayRemount } from "./lib/leaveGuard.js"; // TASKS.csv #5397 / #5429 / #5435 / #5465
+import { useUnsavedHeld, unsavedHeld, leaveProjectWindows, mayRemount, useUnfinishedDrawings, unfinishedDrawings, unfinishedText, keptFor } from "./lib/leaveGuard.js"; // TASKS.csv #5397 / #5429 / #5435 / #5465 / #5875
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
 import { markSampleDownloaded } from "./lib/sampleCards.js"; // TASKS.csv #3100
 import { onDataTableOpen } from "./lib/dataTableRequests.js"; // TASKS.csv #3563
@@ -395,7 +395,7 @@ export default function App() {
   // TASKS.csv #5429 — Save on the close question: the main process closes only when told all of it is on disk
   const doSaveForClose = useCallback(async () => {
     let ok = false;
-    try { ok = (await saveAllForClose()) && !unsavedHeld(); } finally { savedForClose(ok); }
+    try { ok = (await saveAllForClose()) && !unsavedHeld() && !(unfinishedDrawings() && await keptFor([unfinishedDrawings()])) /* #5875: a save does not keep it */; } finally { savedForClose(ok); }
   }, [saveAllForClose]);
   // TASKS.csv #1262 — a file whose fields had the wrong shape opened with those fields empty: say which, before the user
   // saves it back over the original
@@ -621,16 +621,17 @@ export default function App() {
   const anyDirty = activeTabDirty || workspaceTabs.some((t) => t.id !== activeTabId && t.dirty) || held;
   const otherDirty = workspaceTabs.filter((t) => t.id !== activeTabId && t.dirty).map((t) => t.name); // #5429 — named in the close question
   const dirtyNames = otherDirty.length ? [...(activeTabDirty ? [project.name] : []), ...otherDirty] : [];
+  const unfinished = useUnfinishedDrawings(); // TASKS.csv #5875 — a half-drawn outline is in no save and marks nothing unsaved: named by itself
   useEffect(() => {
     if (!isDesktop) return;
-    setDirtyState(anyDirty, dirtyNames);
-  }, [anyDirty, dirtyNames.join("\n")]);
+    setDirtyState(anyDirty, dirtyNames, unfinished && unfinishedText(unfinished));
+  }, [anyDirty, dirtyNames.join("\n"), unfinished]);
   useEffect(() => {
     if (isDesktop) return;
-    const onBeforeUnload = (e) => { if (anyDirty) { e.preventDefault(); e.returnValue = ""; } };
+    const onBeforeUnload = (e) => { if (anyDirty || unfinished) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [anyDirty]);
+  }, [anyDirty, unfinished]);
 
   const doRestore = useCallback(async () => {
     if (!(await leaveProjectWindows())) return; // #5435
