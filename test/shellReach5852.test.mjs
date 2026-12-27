@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { shellReachM, sphereReach, defaultCellFor, reachMeasure, runReachM, usualRunM } from "../src/lib/viewer/shellReach.js";
 import { reachCutField } from "../src/lib/viewer/shellPlane.js";
 import { dropEmptyBodies, bodyHoles } from "../src/lib/viewer/shellBodies.js";
+import { cleanField } from "../src/lib/viewer/shellEnvelope.js";
 import { shellPost } from "../src/lib/viewer/shellPost.js";
 import { previewFieldOpts, limitField, cutMesh } from "../src/lib/viewer/shellCutPreview.js";
 import { estimateDenseGrid } from "../src/lib/estimation.js";
@@ -123,6 +124,38 @@ test("the live preview follows the same rules: no further than the limit, Min ho
   assert.equal(limitField(f, 1000, points, { spacingM: spacing }), f.values); // nothing reaches the cut-off: nothing to do
 });
 
+// Smooth: two holes 120 m apart agree on a zone, and a third, 60 m past the second, has one good interval of its own; the envelope joins all three
+const smoothCase = () => {
+  const n = 40, g = { origin: { x: 0, y: 0, z: 0 }, cellSize: { dx: 10, dy: 10, dz: 10 }, nx: n, ny: 9, nz: 9 }, values = new Float64Array(n * 81);
+  for (let k = 1; k < 8; k++) for (let j = 1; j < 8; j++) for (let i = 1; i < 39; i++) values[i + n * (j + 9 * k)] = 1;
+  const own = [["A", 50], ["B", 170], ["C", 330]].flatMap(([hole_id, x]) => (hole_id === "C" ? [40] : [30, 40, 50]).map((z) => ({ hole_id, x, y: 40, z })));
+  return { g: { ...g, values }, own };
+};
+test("Smooth stays within the same distance of its composites, and loses none of them: small parts are judged before the limit", () => {
+  const { g, own } = smoothCase(), env = { clean: { keepPoints: own } };
+  const run = (reach, clean = env.clean) => shellPost(g, { iso: 0.5, closeOutside: true, keepCells: true, inShellPoints: own.map((p) => ({ ...p, value: 1 })), reach, envelope: { clean }, bodies: { runPoints: [], atPoints: own, cutoff: 0.5, farDist: 30, dropEmpty: true } });
+  const far = (idx) => { let m = 0; for (const i of idx) { const q = node(g, i); m = Math.max(m, Math.min(...own.map((p) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)))); } return m; };
+  const before = run(null), after = run(sphereReach(own, 30));
+  assert.ok(far(before.inside.idx) > 80, "the fault: the envelope runs on between and past the holes");
+  assert.ok(far(after.inside.idx) <= 30 + 1e-6 && after.reachCut > 0);
+  assert.deepEqual([after.inShell.inside, after.inShell.above], [7, 7]);
+  assert.equal(after.bodies.parts.bodies, 3); // one round each hole: C's is one hole's, and stays
+  // judged after the limit, a share of 30 % would have dropped C's part: the composite would be lost
+  const cut = reachCutField(g.values, g, 0.5, sphereReach(own, 30)).values, late = cleanField(cut, g, 0.5, { keepPoints: own, minShare: 0.3 }).values;
+  const early = run(sphereReach(own, 30), { keepPoints: own, minShare: 0.3 });
+  assert.ok(!(late[33 + 40 * (4 + 9 * 4)] >= 0.5));
+  assert.equal(early.inShell.inside, 7);
+  assert.deepEqual([...run(null).inside.idx], [...shellPost(g, { iso: 0.5, closeOutside: true, keepCells: true, envelope: env }).inside.idx]); // no limit given: as before
+});
+
+test("the preview's shape: Smooth takes no plane and trims no one-hole body; Automatic asks each area", () => {
+  const { g, own } = smoothCase(), pts = own.map((p, k) => ({ ...p, value: 1, from: k * 15, to: k * 15 + 10, length: 10 }));
+  const broken = pts.flatMap((p) => [p, { ...p, value: 0, from: p.to, to: p.to + 5 }]); // 5 m of waste after every good composite
+  const held = (mode, of = pts) => limitField(g, 0.5, of, { spacingM: 60, searchM: 200, padM: 25, plane: true, mode }).filter((v) => v >= 0.5).length;
+  assert.ok(held("envelope") > held("tight"), "the one-hole trim is Tight's");
+  assert.equal(held("auto", broken), held("envelope", broken)); // the run's own choice for a broken zone
+});
+
 test("wiring: the run, its window path and the preview take the limit; it is said and recorded", () => {
   const runs = src("modules/viewer/modellingRuns.js");
   assert.match(runs, /cellBySpacing = numericCellSize === NUMERIC_CELL_DEFAULT && reachLib\.defaultCellFor\(cs, gsSampleSpacing\) < cs/);
@@ -136,10 +169,13 @@ test("wiring: the run, its window path and the preview take the limit; it is sai
   assert.match(runs, /no other hole inside the search, so it is kept within/);
   assert.match(runs, /if \(pl && !gsBy\.spacingM\) return reachLib\.sphereReach\(pts, reachLib\.runReachM\(gsReach, pl, /);
   assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /data-run-reach="">\{r > t \? tr\("No hole spacing: kept within/); // in the pane, by the volume
-  assert.match(runs, /if \(envBox\[bi\]\) return null;/); // Smooth is as it was
+  assert.match(runs, /const reachOf = \(bi\) => \{ const pts = atOfBox\(bi\)/); // Smooth too: no shape is left out
+  assert.match(runs, /\(envBox\[bi\] \|\| gsReach < effectiveRadius\)\)\.length/); // its own search is not the pane's
+  assert.match(src("modules/viewer/useShellCutPreview.js"), /plane: !!planeSearch, mode: shellMode \}/);
+  assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /data-reach="">\{tr\("Kept within \{r\} m of its grade\."/); // the distance used, by the volume
   assert.match(src("modules/viewer/useShellCutPreview.js"), /from: p\.from, to: p\.to \}/); // the preview's runs
   assert.match(src("lib/viewer/shellCut.worker.js"), /limitField\(field, d\.iso, field\.points/);
-  assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /minHoles: numericMinHoles, closeShell: numericCloseShell, planeSearch: shellPlaneSearch,/);
+  assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /minHoles: numericMinHoles, closeShell: numericCloseShell, planeSearch: shellPlaneSearch, shellMode,/);
 });
 
 test("the pane says the cell an untouched box runs at, and its folded line the cell the last run had", () => {

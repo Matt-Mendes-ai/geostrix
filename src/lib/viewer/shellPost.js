@@ -45,14 +45,18 @@ export function shellPost(grid, post) {
     const b = blendWithPrior(priorField(upSd, up.widthM), grid.values, up.newPoints, grid, up.influenceM);
     base = b.values; upTouched = b.touched;
   }
-  const reached = post.reach ? reachCutField(base, grid, iso, post.reach) : { values: base, cut: 0 }; // #3655 — before the ground
-  const cut = post.ground ? capFieldAtColumns(reached.values, nx, ny, nz, origin, cellSize, iso, post.ground) : { values: reached.values, capped: 0 };
   const env = post.envelope || null;
+  const reached = post.reach && !env ? reachCutField(base, grid, iso, post.reach) : { values: base, cut: 0 }; // #3655 — before the ground
+  const cut = post.ground ? capFieldAtColumns(reached.values, nx, ny, nz, origin, cellSize, iso, post.ground) : { values: reached.values, capped: 0 };
   // #3673 — the envelope's clean-up (parts dropped, voids filled) after the ground cut, before the surface
   const cleaned = env?.clean ? cleanField(cut.values, grid, iso, env.clean) : null;
+  // TASKS.csv #5852 (Matt's yes, 2026-12-26) — an envelope is held within the same reach as a Tight shell, AFTER its clean-up: which parts are small is judged on
+  // the whole envelope. The limit cuts a body into the parts round each hole, and judged after it 83 of 2,076 composites inside went on Wallaby, 109 of 3,791 on Macpass
+  const held = env && post.reach ? reachCutField(cleaned ? cleaned.values : cut.values, grid, iso, post.reach) : null, heldOwn = held ? dropEmptyBodies(held.values, grid, iso, post.reach.points) : null;
+  const heldWhole = held ? cleanField(heldOwn.values, grid, iso, { minShare: 0 }).values : null; // a pocket the limit closed off is filled, no part dropped
   // TASKS.csv #3876 (#3785) — a Tight shell's bodies that one hole holds kept within post.bodies.oneHoleReachM of the composites at the cut-off
   // TASKS.csv #5852 — a body with no composite at the cut-off is removed (post.bodies.dropEmpty), and so is a piece the trim cut loose
-  const empty = !env && post.bodies?.dropEmpty ? dropEmptyBodies(cut.values, grid, iso, post.bodies.atPoints) : null, whole = empty ? empty.values : cleaned ? cleaned.values : cut.values;
+  const empty = !env && post.bodies?.dropEmpty ? dropEmptyBodies(cut.values, grid, iso, post.bodies.atPoints) : null, whole = empty ? empty.values : heldWhole || (cleaned ? cleaned.values : cut.values);
   const trim = !env && post.bodies?.oneHoleReachM > 0 ? trimOneHoleBodies(whole, grid, iso, post.bodies.atPoints, post.bodies.oneHoleReachM) : null;
   const loose = empty && trim?.nodes ? dropEmptyBodies(trim.values, grid, iso, post.bodies.atPoints) : null;
   const field = loose ? loose.values : trim ? trim.values : whole;
@@ -76,7 +80,7 @@ export function shellPost(grid, post) {
   const far = post.farPoints && post.farDist > 0 ? farFromSamples(field, nx, ny, nz, origin, cellSize, iso, post.farPoints, post.farDist, {}) : null;
   // TASKS.csv #3785 — the runs along the holes, the bodies held by one hole, and the share far from the composites AT the cut-off
   const B = post.bodies;
-  const bodies = B ? { trim: trim ? { nodes: trim.nodes, bodies: trim.bodies } : null, ...(empty ? { removed: { bodies: empty.bodies, nodes: empty.nodes + (loose?.nodes || 0) } } : {}), runs: holeRuns(B.runPoints, grid, field, iso, B.cutoff), parts: bodyHoles(field, grid, iso, B.atPoints), farAt: B.farDist > 0 && B.atPoints?.length ? farFromSamples(field, nx, ny, nz, origin, cellSize, iso, B.atPoints, B.farDist, {}) : null } : null;
+  const bodies = B ? { trim: trim ? { nodes: trim.nodes, bodies: trim.bodies } : null, ...(empty || heldOwn ? { removed: { bodies: (empty || heldOwn).bodies, nodes: (empty || heldOwn).nodes + (loose?.nodes || 0) } } : {}), runs: holeRuns(B.runPoints, grid, field, iso, B.cutoff), parts: bodyHoles(field, grid, iso, B.atPoints), farAt: B.farDist > 0 && B.atPoints?.length ? farFromSamples(field, nx, ny, nz, origin, cellSize, iso, B.atPoints, B.farDist, {}) : null } : null;
   const { sum, n } = sumInsideShell(base, field, iso);
   // #3673 phase 2 — what changed, against the old domain
   let update = null;
@@ -98,7 +102,7 @@ export function shellPost(grid, post) {
     grades = { n: vs.length, sum: gs, w: gw, median: vs.length ? vs[Math.floor(vs.length / 2)] : null, atCut, values: Float64Array.from(vs) }; // values: for one median over every box
   }
   let hi = -Infinity; for (const v of grid.values) if (Number.isFinite(v) && v > hi) hi = v;
-  return { positions: smoothed, faces, closingVertices: mc.closingVertices || 0, skippedCubes: mc.skippedCubes || 0, area: mc.area || 0, wallArea: mc.wallArea || 0 /* #4257 */, vertexSupport, capped: cut.capped, reachCut: reached.cut, ...(env ? { envelope: { clean: cleaned?.report || null, coarsen, trianglesFine, grades } } : {}), ...(update ? { update } : {}), inShell, far: far ? { inside: far.inside, far: far.far } : null, ...(bodies ? { bodies: { ...bodies, farAt: bodies.farAt ? { inside: bodies.farAt.inside, far: bodies.farAt.far } : null } } : {}) /* #3785 */, sum, n, hi, ...(inside ? { inside } : {}) };
+  return { positions: smoothed, faces, closingVertices: mc.closingVertices || 0, skippedCubes: mc.skippedCubes || 0, area: mc.area || 0, wallArea: mc.wallArea || 0 /* #4257 */, vertexSupport, capped: cut.capped, reachCut: (held || reached).cut, ...(env ? { envelope: { clean: cleaned?.report || null, coarsen, trianglesFine, grades } } : {}), ...(update ? { update } : {}), inShell, far: far ? { inside: far.inside, far: far.far } : null, ...(bodies ? { bodies: { ...bodies, farAt: bodies.farAt ? { inside: bodies.farAt.inside, far: bodies.farAt.far } : null } } : {}) /* #3785 */, sum, n, hi, ...(inside ? { inside } : {}) };
 }
 
 // the ground per column of the lattice a dense grid over `bounds` at `cellSize` will have (estimation.js: gridShape, origin at the lower bound plus

@@ -8,6 +8,7 @@ import { reachCutField, shellPlaneSearch } from "./shellPlane.js";
 import { trimOneHoleBodies, dropEmptyBodies } from "./shellBodies.js";
 import { defaultCellFor, reachMeasure, runReachM, shellReachM, sphereReach } from "./shellReach.js";
 import { drilledBoxes } from "./shellBoxes.js";
+import { chooseShell } from "./shellEnvelope.js";
 import { NUMERIC_CELL_DEFAULT } from "../estimationConsts.js";
 
 export const PREVIEW_FIELD_NODES = 50000; // about 0.36 s of IDW on the WA lode gold sample at a 20 m cell (Review data\Live previews 5290)
@@ -31,16 +32,20 @@ export function previewFieldOpts(points, { cellSize = 10, searchRadius = 0, padd
 }
 
 // The field within the run's limits at a cut-off (#5852). points: the placed composites with their holes; searchM, padM: the pane's; spacingM: the
-// samples' spacing (0: none known); plane: the pane's plane search. The areas are the run's drilled clusters; a node stays where any area's reach
+// samples' spacing (0: none known); plane: the pane's plane search; mode: its shape setting ("envelope": Smooth, a sphere with no plane, its one-hole bodies not trimmed;
+// "auto": each area the shape the run would choose). The areas are the run's drilled clusters; a node stays where any area's reach
 // holds it. -> the values to cut
-export function limitField(field, iso, points, { spacingM = 0, searchM = 0, padM = 0, plane = false } = {}) {
+export function limitField(field, iso, points, { spacingM = 0, searchM = 0, padM = 0, plane = false, mode = "tight" } = {}) {
   const at = points.filter((p) => p.value >= iso), cell = field.cellSize.dx;
   if (!at.length) return field.values;
   const inf = { xmin: -Infinity, xmax: Infinity, ymin: -Infinity, ymax: Infinity, zmin: -Infinity, zmax: Infinity };
   const by = reachMeasure(points, iso, { spacingM, searchM }), lim = shellReachM(by.spacingM || by.runM, cell), round = [], cuts = [];
+  let allSmooth = true;
   for (const a of plane && searchM > 0 ? drilledBoxes(points, { bounds: inf, padM, linkM: 2 * Math.max(searchM, padM), maxShare: Infinity }) : [{ idx: null }]) {
     const all = a.idx ? a.idx.map((k) => points[k]) : points, own = a.idx ? all.filter((p) => p.value >= iso) : at;
-    const pl = a.idx ? shellPlaneSearch(own, searchM, { allPts: all }) : null;
+    const smooth = mode === "envelope" || (mode === "auto" && chooseShell(all, iso, mode, { spacingM }).mode === "envelope");
+    allSmooth &&= smooth;
+    const pl = a.idx && !smooth ? shellPlaneSearch(own, searchM, { allPts: all }) : null;
     if (pl?.trend && !by.spacingM) cuts.push(sphereReach(own, runReachM(lim, pl, cell)));
     else if (pl?.trend) cuts.push({ points: own, basis: pl.basis, scales: pl.scales, limM: Math.max(pl.majorM * pl.reachShare, 1.5 * cell) }); else for (const p of own) round.push(p); // 1.5 of the preview's coarser cells: a thin reach would fall between its nodes
   }
@@ -52,7 +57,7 @@ export function limitField(field, iso, points, { spacingM = 0, searchM = 0, padM
     for (let q = 1; q < each.length; q++) v = Float64Array.from(v, (x, i) => (each[q][i] > x ? each[q][i] : x));
   }
   v = dropEmptyBodies(v, field, iso, at).values;
-  return spacingM > 0 ? dropEmptyBodies(trimOneHoleBodies(v, field, iso, at, Math.max(spacingM / 2, 1.5 * cell)).values, field, iso, at).values : v;
+  return spacingM > 0 && !allSmooth ? dropEmptyBodies(trimOneHoleBodies(v, field, iso, at, Math.max(spacingM / 2, 1.5 * cell)).values, field, iso, at).values : v;
 }
 
 // The field cut at a cut-off, in scene coordinates (x east of the origin, y up, z = -(north): the 3D view's frame, as modellingRuns.js draws a

@@ -3293,11 +3293,11 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // which a neighbouring hole takes over), never under 1.5 cells (its own node stays) nor beyond the search; the worker path only (no warp)
         const oneHoleReach = workerPost && gsSpacing > 0 ? Math.round(Math.min(searchInGrid, Math.max(gsSpacing / 2, 1.5 * ((g) => Math.max(g.dx, g.dy, g.dz))(cellOf(cs))))) : 0;
         // TASKS.csv #5852 — an area with no plane (the drilling's own shape, too few composites, a structural trend, a flat search, a log) is kept within one hole
-        // spacing of its composites at the cut-off, or their usual run with no other hole inside the search, never under 1.5 cells (lib/viewer/shellReach.js); an envelope has its own ranges
+        // spacing of its composites at the cut-off, or their usual run with no other hole inside the search, never under 1.5 cells (lib/viewer/shellReach.js); an envelope (Smooth) too, since Matt's yes of 2026-12-26
         const gsBy = reachLib.reachMeasure(points, numericCutoff, { spacingM: gsSampleSpacing, searchM: numericSearchRadius });
         const gsReach = reachLib.shellReachM(gsBy.spacingM || gsBy.runM, anisotropy.enabled && !anisotropy.flat ? cs / Math.min(gsScl.major, gsScl.semiMajor, gsScl.minor) : Math.max(cs, cz ?? cs));
-        const gsLimited = gsReach > 0 && gsReach < effectiveRadius && planes.some((pl, bi) => (!pl || !gsBy.spacingM) && !envBox[bi]); // said and recorded when the search is the wider
-        const reachOf = (bi) => { if (envBox[bi]) return null; const pts = atOfBox(bi).map((q) => ({ x: q.x, y: q.y, z: q.z })), pl = planes[bi];
+        const gsLimitedAreas = gsReach > 0 ? planes.filter((pl, bi) => (!pl || !gsBy.spacingM) && (envBox[bi] || gsReach < effectiveRadius)).length : 0, gsLimited = gsLimitedAreas > 0; // said and recorded when the search is the wider
+        const reachOf = (bi) => { const pts = atOfBox(bi).map((q) => ({ x: q.x, y: q.y, z: q.z })), pl = planes[bi];
           if (pl && !gsBy.spacingM) return reachLib.sphereReach(pts, reachLib.runReachM(gsReach, pl, Math.max(cs, cz ?? cs)));
           return pl ? { points: pts, basis: pl.basis, scales: pl.scales, limM: pl.majorM * pl.reachShare } : reachLib.sphereReach(pts, gsReach, anisotropy.enabled ? { basis: gsBasis, scales: gsScl } : null); };
         for (let bi = 0, before = 0; bi < gridBoxes.length; before += boxN[bi], bi++) {
@@ -3523,7 +3523,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           // TASKS.csv #3655 — the plane each drilled area was searched along (null: the sphere), and the reach the shell was kept within
           ...(planes.some(Boolean) ? { searchPlanes: planes.map((pl) => (pl ? { dip: +pl.trend.dip.toFixed(1), dipAzimuth: +pl.trend.dipAzimuth.toFixed(1), pitch: pl.trend.pitch, ratios: pl.trend.ratios, ellipsoidM: pl.axesM, reachM: pl.reachM, composites: pl.n, holes: pl.holes } : null)), searchPlaneNote: "an ellipsoid along the plane of each area's composites at the cut-off, with the volume of the searchRadiusM sphere; the shell kept within reachM of those composites" } : {}),
           // TASKS.csv #5852 — the limit of the areas with no plane, and the bodies removed for holding no composite at the cut-off
-          ...(gsLimited ? { reachLimit: { fromCompositesAtCutoffM: +gsReach.toFixed(1), ...(gsBy.spacingM ? { holeSpacingM: +gsBy.spacingM.toFixed(1) } : { runAtCutoffM: +gsBy.runM.toFixed(1) }), areas: planes.filter((pl, bi) => (!pl || !gsBy.spacingM) && !envBox[bi]).length } } : {}),
+          ...(gsLimited ? { reachLimit: { fromCompositesAtCutoffM: +gsReach.toFixed(1), ...(gsBy.spacingM ? { holeSpacingM: +gsBy.spacingM.toFixed(1) } : { runAtCutoffM: +gsBy.runM.toFixed(1) }), areas: gsLimitedAreas } } : {}),
           ...(gsRemoved.bodies ? { bodiesRemoved: { bodies: gsRemoved.bodies, volumeM3: roundVolume(gsRemoved.volumeM3), why: "no composite at the cut-off in them" } } : {}),
           domain: gradeDomain ? gradeDomain.name : null,
           modelArea: inArea ? `holes checked in the Holes list (${area.checked} of ${area.all})` : "whole property", // #2059

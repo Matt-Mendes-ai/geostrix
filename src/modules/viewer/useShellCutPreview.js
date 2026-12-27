@@ -42,7 +42,7 @@ function makeShellCutClient() {
   };
 }
 
-export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays, includeQAQC = false, collars, survey, desurveyMethod, useComposites, compositeLength, minCoverage, capValue, searchRadius, cellSize, padding, method, minHoles, closeShell, planeSearch, cutoff, groupRef, originRef }) {
+export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays, includeQAQC = false, collars, survey, desurveyMethod, useComposites, compositeLength, minCoverage, capValue, searchRadius, cellSize, padding, method, minHoles, closeShell, planeSearch, shellMode = "tight", cutoff, groupRef, originRef }) {
   const client = useRef(null);
   if (!client.current) client.current = makeShellCutClient();
   useEffect(() => () => client.current.stop(), []);
@@ -54,7 +54,7 @@ export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays
   const fieldKey = JSON.stringify([pointsKey, searchRadius, cellSize, padding, method, minHoles]);
   const wanted = useRef(null);
   wanted.current = enabled ? fieldKey : null;
-  const key = enabled && symbol && Number.isFinite(cutoff) ? JSON.stringify([fieldKey, cutoff, !!planeSearch, !!closeShell]) : null;
+  const key = enabled && symbol && Number.isFinite(cutoff) ? JSON.stringify([fieldKey, cutoff, !!planeSearch, shellMode, !!closeShell]) : null;
   const job = usePreviewJob(key, { pointsKey, fieldKey, cutoff }, async (a, signal) => {
     signal.addEventListener("abort", () => client.current.drop(wanted.current), { once: true });
     let pts = placed.current.key === a.pointsKey ? placed.current.points : null;
@@ -69,7 +69,7 @@ export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays
     await client.current.field(a.fieldKey, await packPointsSliced(pts, { signal }), { cellSize, searchRadius, padding, method, minHoles });
     if (signal.aborted) throw cancelled();
     const o = originRef?.current || { x: 0, y: 0, z: 0 };
-    return client.current.cut(a.fieldKey, a.cutoff, { x: o.x, y: o.y, z: o.z }, { searchM: searchRadius, padM: padding, plane: !!planeSearch }, !!closeShell); // #5852 — the run's own limits
+    return client.current.cut(a.fieldKey, a.cutoff, { x: o.x, y: o.y, z: o.z }, { searchM: searchRadius, padM: padding, plane: !!planeSearch, mode: shellMode }, !!closeShell); // #5852 — the run's own limits
   }, { enabled });
   // the ghost: the newest cut, while the step is open
   useEffect(() => {
