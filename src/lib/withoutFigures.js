@@ -9,7 +9,7 @@ export function withheldLine(surface) {
   if (!why) return null;
   return `Volume withheld${from ? `, as for "${from}", which it was made from` : ""}: ${why === "far" ? `most of what the search drew is ${beyond > 0 ? `over ${Math.round(beyond)} m from any logged interval` : "far from the logged intervals"}`
     : why === "one" ? "one logged hole gives no hole spacing, so no reach limit was applied"
-    : why === "wall" ? "over a fifth of it is closed at the search radius, not where the grades end"
+    : why === "wall" ? "over a fifth of it is closed at its search or reach limit, not where the grades end"
     : c?.of ? `it holds only ${c.inside} of the ${c.of} sample points it was built from` : "it misses most of the sample points it was built from"}`;
 }
 

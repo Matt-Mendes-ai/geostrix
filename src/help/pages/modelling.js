@@ -836,7 +836,7 @@ export default [
     picture: { help: "support", alt: "A modelled body is firm between the drill holes, extrapolated beyond them, and held by one hole where only one cuts it." }, // N1: TASKS.csv #3978
     shot: [{ src: "3d-modelling/grade-shell-tight.webp", alt: "An Au shell at P90 on WA lode gold, built Tight." }, { src: "3d-modelling/grade-shell-smooth.webp", alt: "The same holes and cut-off built Smooth, seen from the same place." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     figure: { help: "cutoff", alt: "A grade histogram cut at the cut-off; the blocks at or above it form the shell." }, // N5: #3978
-    cautions: ["Not a resource estimate (NI 43-101, JORC).", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cut-off leaves nothing to enclose."],
+    cautions: ["Not a resource estimate (NI 43-101, JORC).", "A shell around one hole is the interpolator's shape.", "Closed at its search radius or reach limit: the volume depends on it.", "A cap at or below the cut-off leaves nothing to enclose."],
     instead: [{ text: "Grades in blocks", to: "Grade estimation", page: "grade-estimation" }],
     keys: ["Element", "Cut-off (in the element's unit)", "Shape"],
     strip: ["Element: Au", "Cut-off: P90", "Shape: Smooth", "Build Au shell"],
@@ -859,7 +859,7 @@ export default [
       { name: "Cell height (m)", what: "Under Fine-tune…: a flat cell, with Vertical reach (m) as a flat search, for a thin, flat body." },
       { name: "Interpolation / Composite (m) / Min coverage (%)", what: "Under Fine-tune…: the interpolation method (kriging adds the variogram's settings) and the compositing, the same as Grade estimation. An empty Composite box uses the raw samples." },
       { name: "Include QC samples", what: "Under Fine-tune…: off by default; standards, blanks and duplicates are left out." },
-      { name: "Close at the search radius (volume assumed)", what: "Under Fine-tune…: off, the shell stays open where the data runs out; on, it is sealed at the search radius.", choose: "Leave it off; if you need a solid, say that its volume is an assumption." },
+      { name: "Close at the search radius (volume assumed)", what: "Under Fine-tune…: off, the shell stays open where the data runs out; on, it is sealed at its search or reach limit.", choose: "Leave it off; if you need a solid, say that its volume is an assumption." },
       { name: "End at the terrain / End at the collar surface", what: "Under Fine-tune…: cuts the shell at the ground as a closed solid." },
       { name: "Block budget", what: "Under Fine-tune…: how many grid cells the shell may use; each size is listed with its time and memory, and one this computer cannot take is greyed.", choose: "The smallest budget that fits your cell size; on a modest computer raise the cell size first." },
       { name: "Unsampled metres inside a sampled hole", what: "How unassayed core in a sampled hole is read; by default barren, at half the lowest grade.", choose: "See Unsampled metres inside a sampled hole." },
@@ -873,7 +873,7 @@ export default [
       { says: "At the cell size you set, this extent needs more blocks than the block budget allows …", do: "Use the offered cell size, a larger budget, or a domain." },
       { says: "'Zn > 2 % shell', Automatic: an envelope where a third or more of a drilled area's composites are at or above 2 % …", do: "To force one kind, choose Tight or Smooth and run again." },
       { says: "'Zn > 2 % shell' was searched along the plane of its 640 composites at or above 2 % …", do: "Choose Tight to compare with the sphere." },
-      { says: "The shell (named in the message) was closed ARTIFICIALLY at the search-radius boundary … (or at its reach limit)", means: "Part of the shell is the search radius, not a grade boundary.", do: "Treat it as where grades might extend, not a measured volume." },
+      { says: "The shell (named in the message) was closed ARTIFICIALLY at the search-radius boundary … (or at its reach limit)", means: "Part of the shell is that limit, not a grade boundary.", do: "Treat it as where grades might extend, not a measured volume." },
     ],
     howto: { folded: true,
       sample: "WA lode gold",

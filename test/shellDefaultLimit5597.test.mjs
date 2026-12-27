@@ -69,7 +69,7 @@ test("a sound shell, with or without a little artificial wall, is offered, not c
 });
 
 test("over 20 % of artificial wall, or under half of its composites: the reason said under the list of volumes, and choosing it limits the estimate", async () => {
-  for (const [params, why] of [[{ wallShare: 0.1, wallAreaShare: 0.31 }, /Not limited to the grade shell "Zn shell"\. 31% of it lies on the search radius, not on a grade boundary\./], [{ compositesInShell: { above: 100, inside: 30 } }, /Not limited to the grade shell "Zn shell"\. /]]) {
+  for (const [params, why] of [[{ wallShare: 0.1, wallAreaShare: 0.31 }, /Not limited to the grade shell "Zn shell"\. 31% of it lies on its search or reach limit, not on a grade boundary\./], [{ compositesInShell: { above: 100, inside: 30 } }, /Not limited to the grade shell "Zn shell"\. /]]) {
     const d = await open(shell(params)); assert.equal(d.limitedTo(), ""); assert.match(d.open(), /Grade shell does not limit it/); assert.match(d.text(), why);
     await d.tick(); assert.equal(d.limitedTo(), "s1"); assert.doesNotMatch(d.text(), why);
     const m = await d.model(); assert.equal(m.params.restrictedToVolumeName, "Zn shell"); assert.ok(m.cells.length > 0 && m.cells.every(inBox)); d.close();
