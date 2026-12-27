@@ -6282,6 +6282,7 @@
   " {k} narrow outcrop(s) close before {d} m with these walls and end where they close ({a}–{b} m down).": " {k} مكشف ضيق يُغلق قبل {d} م بهذه الجدران وينتهي حيث يُغلق (على عمق {a}–{b} م).",
   " Walls that widen with depth can make neighbouring outcrops of a unit grow into each other: where they overlap, the unit's volume counts the overlap twice.": " قد تجعل الجدران المتسعة مع العمق مكاشف الوحدة المتجاورة تتداخل: حيث تتداخل، يُحسب التداخل مرتين في حجم الوحدة.",
   "This outline could not be triangulated (it may cross itself).": "تعذّر تثليث هذا المحيط (ربما يتقاطع مع نفسه).",
+  "along the hole": "على امتداد ثقب الحفر",
   "at the collar": "عند الفوهة",
   "at the end of the hole": "عند نهاية الثقب",
   "at both ends": "عند الطرفين",

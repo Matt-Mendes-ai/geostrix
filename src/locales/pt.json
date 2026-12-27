@@ -6282,6 +6282,7 @@
   " {k} narrow outcrop(s) close before {d} m with these walls and end where they close ({a}–{b} m down).": " {k} afloramento(s) estreito(s) se fecham antes de {d} m com estas paredes e terminam onde se fecham ({a}–{b} m de profundidade).",
   " Walls that widen with depth can make neighbouring outcrops of a unit grow into each other: where they overlap, the unit's volume counts the overlap twice.": " Paredes que se alargam em profundidade podem fazer afloramentos vizinhos de uma unidade crescerem uns dentro dos outros: onde se sobrepõem, o volume da unidade conta a sobreposição duas vezes.",
   "This outline could not be triangulated (it may cross itself).": "Não foi possível triangular este contorno (pode cruzar a si mesmo).",
+  "along the hole": "ao longo do furo",
   "at the collar": "no colar",
   "at the end of the hole": "no fim do furo",
   "at both ends": "nas duas pontas",

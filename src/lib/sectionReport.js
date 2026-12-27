@@ -109,19 +109,44 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
 // names already set; with none, its first. names [{ id, spots: [{ x, y, ang }] }], best first; a place's letters stand over (x, y), turned by ang
 export function apartNames(names, fs) {
   const set = [];
-  const lettering = (id, { x, y, ang }) => {
-    const a = (ang * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), half = (id.length * fs(7.4)) / 2;
-    return [[-half, -fs(16)], [half, -fs(16)], [half, -fs(5)], [-half, -fs(5)]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
-  };
-  // no side of either four-cornered shape separates the two
-  const meet = (a, b) => [a, b].every((p) => p.every(([x, y], i) => {
-    const [u, v] = p[(i + 1) % 4], span = (q) => q.map(([px, py]) => px * (y - v) + py * (u - x)), m = span(a), k = span(b);
-    return arrMax(m) > arrMin(k) && arrMax(k) > arrMin(m);
-  }));
   return names.map(({ id, spots }) => {
-    const at = spots.find((p) => { const q = lettering(id, p); return !set.some((o) => meet(q, o)); }) || spots[0];
-    set.push(lettering(id, at));
+    const at = spots.find((p) => { const q = lettering(id, p, fs); return !set.some((o) => meet(q, o)); }) || spots[0];
+    set.push(lettering(id, at, fs));
     return { id, ...at };
+  });
+}
+function lettering(id, { x, y, ang }, fs) {
+  const a = (ang * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), half = (id.length * fs(7.4)) / 2;
+  return [[-half, -fs(16)], [half, -fs(16)], [half, -fs(5)], [-half, -fs(5)]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+}
+// no side of either four-cornered shape separates the two
+const meet = (a, b) => [a, b].every((p) => p.every(([x, y], i) => {
+  const [u, v] = p[(i + 1) % 4], span = (q) => q.map(([px, py]) => px * (y - v) + py * (u - x)), m = span(a), k = span(b);
+  return arrMax(m) > arrMin(k) && arrMax(k) > arrMin(m);
+}));
+const underName = (id, { x, y, ang }, fs, { pts, half = 1 }) => {
+  const a = (ang * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), w = (id.length * fs(7.4)) / 2 + half;
+  return pts.some(([px, py]) => { const v = (py - y) * c - (px - x) * s; return Math.abs((px - x) * c + (py - y) * s) < w && v > -fs(16) - half && v < half - fs(5); });
+};
+/**
+ * TASKS.csv #5858 — once all else has its place: a name along a hole that a result bar covers, or that had no place, goes where it is clear.
+ * names [{ id, x, y, ang, collar, written, spots }]; bars, leaders [{ pts, half }] and holes [{ id, pts }] in px, points close together; rects [{ x, y, w, h }]
+ * what no name may touch; frame the plot; crowded: no name over another hole at all (else only where nothing better is left). A covered name with no
+ * clear place stays where it is. -> the names, written or not. No other name moves
+ */
+export function settleNames(names, fs, { bars, leaders, holes, rects, frame, crowded }) {
+  const fixed = (n) => n.written && (n.collar || !bars.some((b) => underName(n.id, n, fs, b)));
+  const set = names.filter(fixed).map((n) => lettering(n.id, n, fs)), solid = rects.map(({ x, y, w, h }) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
+  return names.map((n) => {
+    if (fixed(n)) return n;
+    const clear = n.spots.filter((p) => {
+      const q = lettering(n.id, p, fs);
+      return q.every(([x, y]) => x > frame.x && x < frame.x + frame.w && y > frame.y && y < frame.y + frame.h) && !set.some((o) => meet(q, o)) && !solid.some((o) => meet(q, o)) && ![...bars, ...leaders].some((b) => underName(n.id, p, fs, b));
+    });
+    const at = clear.find((p) => !holes.some((h) => h.id !== n.id && underName(n.id, p, fs, h))) || (!crowded && clear[0]);
+    if (at) { set.push(lettering(n.id, at, fs)); return { id: n.id, ...(n.key ? { key: n.key } : {}), ...at, written: true }; }
+    if (n.written) set.push(lettering(n.id, n, fs));
+    return n;
   });
 }
 
@@ -674,6 +699,26 @@ export function nameSpot(rings, tw, th, taken = []) {
     if (best && best.cost < 1000) break;
   }
   return best && best.cost < 2000 && !taken.some((p) => inside(p, { x: best.x - best.tw / 2, y: best.y - best.th / 2, w: best.tw, h: best.th })) ? best : null;
+}
+
+/**
+ * TASKS.csv #5858 — each hole's name at its end: under its depth, else beside it (further off it would be read as another hole's), never on another name, a depth,
+ * a mark or a result (bars), and on a hole only when `across`. ends [{ id, x, y }]: the depth's own place (its baseline); rects taken, holes [[x, y]] close together, px.
+ * -> placed names, a box each; one with no place has `skip`, to be counted
+ */
+export function endNames(ends, fs, { frame, rects = [], bars = [], holes = [], across = false }) {
+  const put = [], h = fs(14);
+  const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  return ends.map(({ id, x, y, depthW = 0 }) => {
+    const w = String(id).length * fs(8) + 6, aside = (depthW + w) / 2 + 2;
+    const free = [...(depthW ? [] : [[0, 0]]), [0, 15], [-w / 2, 15], [w / 2, 15], [-aside, 0], [aside, 0]]
+      .map(([dx, dy]) => ({ x: x + dx - w / 2, y: y + fs(dy) - fs(11), w, h }))
+      .filter((r) => r.x >= frame.x && r.x + r.w <= frame.x + frame.w && r.y + r.h <= frame.y + frame.h && ![...rects, ...put].some((o) => meets(r, o)) && !bars.some((p) => inside(p, r)));
+    const box = free.find((r) => !holes.some((p) => inside(p, r))) || (across && free[0]);
+    if (!box) return { id, key: `${id}|end`, x, y, ang: 0, collar: true, skip: true };
+    put.push(box);
+    return { id, key: `${id}|end`, x: box.x + w / 2, y: box.y + fs(17), ang: 0, collar: true, box };
+  });
 }
 
 // labels in the order given, each kept only where it covers none kept before it (a crowded pad cannot name every hole)

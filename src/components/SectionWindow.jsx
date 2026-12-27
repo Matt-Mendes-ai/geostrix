@@ -344,7 +344,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       naturalW: figW, naturalH: dims.h, // figW: #3977, widened by the overview beside it
       plotW: hScale > 0 && fig.span > 0 ? hScale * fig.span : null, // #5710: the plot's width in the figure; Layout sizes the text from it
       barDrawn: report || undefined, // #5668 — the Report figure has its own scale bar: Layout adds none
-      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table", noDistance: labels.distance === false /* #5844 */ }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
+      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table", noDistance: labels.distance === false /* #5844 */, names: labels.names /* #5858 */ }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
       sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null, resnapRound: round, // #1485 — so Layout can ask for the text at its print size
       // TASKS.csv — Layout scale-bar assignment for cross-sections: the real-world horizontal span
       // this snapshot represents at its native (naturalW) pixel width, so Layout can derive a scale
@@ -870,8 +870,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             </div>
           </details>
           <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Hole labels")}
-            <select value={labels.mode} onChange={(e) => changeLabels({ mode: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Hole labels")}>
-              <option value="collar">{tr("at the collar")}</option><option value="end">{tr("at the end of the hole")}</option><option value="both">{tr("at both ends")}</option><option value="off">{tr("off")}</option>
+            <select value={report ? labels.names || "along" : labels.mode} onChange={(e) => changeLabels({ [report ? "names" /* #5858: the Report's own */ : "mode"]: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Hole labels")}>
+              {report && <option value="along">{tr("along the hole")}</option>}<option value="collar">{tr("at the collar")}</option><option value="end">{tr("at the end of the hole")}</option><option value="both">{tr("at both ends")}</option><option value="off">{tr("off")}</option>
             </select></label>
           <label style={{ display: "flex", alignItems: "center", gap: 4 }} title={tr("Leader lines from a label to its hole: automatic draws one when a label had to move away from its hole (crowded collars, or dragged)")}>{tr("Leaders")}
             <select value={labels.leaders} onChange={(e) => changeLabels({ leaders: e.target.value })} disabled={labels.mode === "off"} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Leader lines")}>
