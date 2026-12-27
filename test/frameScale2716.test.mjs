@@ -12,7 +12,7 @@ test("each frame names its own scale (the caption's source)", () => {
 
 test("wired: the checkbox and the caption in the frame", () => {
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /onChange=\{\(e\) => updateSelected\(\{ scaleCaption: e\.target\.checked \}\)\} \/>\{tr\("Print its scale in the frame"\)\}/);
+  assert.match(m, /<Switch label=\{tr\("Print its scale in the frame"\)\}[^\n]*onChange=\{\(e\) => updateSelected\(\{ scaleCaption: e\.target\.checked \}\)\}/);
   assert.match(m, /\{el\.scaleCaption && viewportScaleText\(el\) && \(/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));

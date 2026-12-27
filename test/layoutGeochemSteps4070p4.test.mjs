@@ -1,4 +1,4 @@
-// TASKS.csv #4070 part 4 — the Layout and Geochem side panels as steps (viewport, drill plan, legend, depth and section scale, calculated element,
+// TASKS.csv #4070 part 4 — the Layout and Geochem side panels (steps; one screen since #5779) (viewport, drill plan, legend, depth and section scale, calculated element,
 // soil grid). The reachable set of each: every tool and setting the panel offered before the steps is still in it (a step, the Result step, a fold).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,25 +10,26 @@ const geochem = read("../src/modules/GeochemModule.jsx");
 const grid = read("../src/components/SampleGridPanel.jsx");
 const missing = (text, list) => list.filter((k) => !text.includes(k));
 
-test("Layout viewport: View and Scale steps with Refresh as the one primary, a Result in numbers, the rest in Fine-tune", () => {
-  assert.match(layout, /<StepPane key=\{sel\.id\} id="layout-viewport" helpPage="layout" label=\{tr\("Viewport"\)\}/);
+test("Layout viewport: View and Scale on one screen with Refresh as the one primary, a Result in numbers, the rest in Fine-tune", () => {
+  assert.match(layout, /<StepPane key=\{sel\.id\} id="layout-viewport" column label=\{tr\("Viewport"\)\}/);
   for (const k of ['key: "view"', 'key: "scale"']) assert.ok(layout.includes(k), k);
-  assert.match(layout, /<AdvancedFold data-fine-tune="viewport" changes=/); // #5286: the Advanced fold
+  assert.match(layout, /<AdvancedFold data-fine-tune="viewport" [^\n]*changes=/); // #5286: the Advanced fold
   assert.deepEqual(missing(layout, ["onCentre", "onEnter", "onFit", "onFitAll", "onLiveView", "onSyncNorth", "onSyncScaleBar",
     'aria-label={tr("Fixed plot scale denominator")}', 'aria-label={tr("Plot scale")}', 'aria-label={acrossLabel(tr("Grid spacing (m)"))}']), []);
 });
 
-test("Layout drill plan: Frame, Holes and Colour steps, with the hole counts as numbers", () => {
-  assert.match(layout, /<StepPane key=\{sel\.id\} id="layout-drillplan" helpPage="layout" label=\{tr\("Drill plan"\)\}/);
+test("Layout drill plan: scale, holes and colour on one screen, with the hole counts as numbers", () => {
+  assert.match(layout, /<StepPane key=\{sel\.id\} id="layout-drillplan" column label=\{tr\("Drill plan"\)\}/);
   for (const k of ['key: "frame"', 'key: "holes"', 'key: "colour"']) assert.ok(layout.includes(k), k);
-  assert.match(layout, /<AdvancedFold data-fine-tune="drillplan" changes=/); // #5286
+  assert.match(layout, /<AdvancedFold data-fine-tune="drillplan" [^\n]*changes=/); // #5286
   assert.deepEqual(missing(layout, [tr1("Fit the holes"), tr1("Turn the frame"), tr1("Turn the frame and the page"), tr1("Fill the page"), tr1("Holes containing"),
-    tr1("Holes in the frame"), tr1("With a leader"), tr1("No room for a label"), tr1("Coloured by?")]), []);
+    tr1("{n} of {total} holes"), tr1("Labelled"), tr1("With a leader"), tr1("No room for a label"), "<DrillPlanColourControls "]), []);
 });
 
-test("Layout legend: Source, Size and Rows steps; the key's lines and title are still editable", () => {
-  assert.match(layout, /<StepPane key=\{sel\.id\} id="layout-legend" helpPage="layout" label=\{tr\("Legend"\)\}/);
-  for (const k of ['key: "source"', 'key: "size"', 'key: "rows"']) assert.ok(layout.includes(k), k);
+test("Layout legend: its source in the head, its size in the place row, the rows in one card; the key's lines and title are still editable", () => {
+  assert.match(layout, /<select className="tl-source" value=\{planOfLegend \? /);
+  assert.match(layout, /legend \? free\("W", tr\("Legend width \(mm\)"\), "w", 20\)/);
+  assert.match(layout, /data-step-pane="layout-legend"/);
   assert.deepEqual(missing(layout, ['aria-label={tr("Key title")}', 'aria-label={tr("Key note")}', tr1("Add row"), tr1("Edit the key's lines")]), []);
 });
 
@@ -71,10 +72,10 @@ test("a pane with no header of its own has a ? at the end of its step bar, and t
   const layoutPage = pageById("layout"), calcPage = pageById("calc-element"), gridPage = pageById("grid-element"); // #4332: Calc. element and Grid an element have their own pages
   assert.ok(layoutPage && calcPage && gridPage, "the pages exist");
   const names = (p) => (p.fields || []).map((f) => f.name);
-  for (const k of ["Viewport: View, Scale, Refresh", "Legend: Source, Size, Rows", "Drill plan: Frame, Holes, Colour", "Table: Rows, Columns, Text"]) assert.ok(names(layoutPage).includes(k), k);
+  for (const k of ["Viewport: View, Scale, Refresh", "Legend: source, columns, rows", "Drill plan: Scale, Holes, Colour", "Table: Rows, Columns, Text"]) assert.ok(names(layoutPage).includes(k), k);
   for (const k of ["Formula", "Name"]) assert.ok(names(calcPage).some((n) => n.startsWith(k)), k);
   for (const k of ["Element", "Method"]) assert.ok(names(gridPage).some((n) => n.startsWith(k)), k);
-  assert.equal((layout.match(/helpPage="layout"/g) || []).length, 5, "the Layout inline panes");
+  assert.match(read("../src/components/layoutPanelParts.jsx"), /PanelHead\(\{[^\n]*helpPage = "layout" \}\)/); // #5779 — one ? in the head of whatever is selected
   const card = read("../src/components/GeochemSideCard.jsx"); // #5779: the two forms are cards, with the same page behind their "?"
   assert.match(card, /<DialogHelpCard lines=\{lines \|\| \[\]\} page=\{page\} \/>/);
   assert.match(geochem, /page="calc-element"/);
@@ -84,7 +85,7 @@ test("a pane with no header of its own has a ? at the end of its step bar, and t
 test("the new strings are in every language", () => {
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(read(`../src/locales/${lang}.json`));
-    for (const k of ["What is it?", "What is it called?", "Which holes?", "Which rows?", "Where from?", "What does it show?", "Coloured by?", "Fine-tune…"]) assert.ok(d[k], `${lang}: ${k}`);
+    for (const k of ["What is it?", "What is it called?", "Fine-tune…", "Look", "Where room", "Reload", "Follows", "From the drill plan"]) assert.ok(d[k], `${lang}: ${k}`);
   }
 });
 

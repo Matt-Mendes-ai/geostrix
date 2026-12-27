@@ -33,7 +33,7 @@ export const INNER_COMMANDS = [
   ["Faults", "modelling", "Other fault tools…"],
   ["Evidence overlay", "targeting", "Occurrences"], ["Evidence overlay", "targeting", "Holes that stopped in ore"], ["Undrilled zones", "targeting", "Coverage"],
   ["Planned holes", "targeting", "Probable grade"], ["Planned holes", "targeting", "Drill program"],
-  ["Project CRS", "maps", "Mine grid beside this CRS…"], ["Georeference", "maps", "Load image (PNG / JPG / TIFF)…"],
+  ["Project CRS", "maps", "Mine grid beside this CRS"], ["Georeference", "maps", "Load image (PNG / JPG / TIFF)…"],
   ["Spectral index", "maps", "Hyperspectral (EMIT)"], ["Spectral index", "maps", "Find scenes"], ["Satellite", "maps", "Draw area"],
 ];
 export const innerName = (c, T = tr) => (c.parts ? `${T(c.parts[0])} › ${T(c.parts[1])}` : T(c.name)); // the row's name in the language on screen

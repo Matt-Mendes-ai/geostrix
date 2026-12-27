@@ -42,5 +42,5 @@ test("wired: the key wraps to min(45 % of the frame, 70 mm), steps down once, an
   assert.match(d, /if \(keyBox\.under > 0 && fontPx > printPx\(5\)\)/);
   assert.match(d, /fontWeight=\{i >= keyBox\.bold \? 400 : 600\}/);
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /\{dd\.keyBox\?\.under > 0 && \(/);
+  assert.match(m, /\{dd\.keyBox\?\.under > 0 && <Note warn>\{tr\("The key covers \{n\} hole\(s\)/);
 });

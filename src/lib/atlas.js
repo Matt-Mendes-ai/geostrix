@@ -8,7 +8,7 @@
 // #1644 a top-down true-scale map is then marked with its hole (markHoleOnViewports) and, by default,
 // re-captured centred on it at the template's scale, one page at a time, by store.jsx requestViewportBatch
 // (atlasRecaptureItems below lists the captures). Section pages and oblique maps keep the template's capture.
-import { buildStripLogDataUrl } from "./striplogSvg.js";
+import { buildStripLogDataUrl, buildStripLogSvgMarkup } from "./striplogSvg.js";
 import { utmGridReady, metresPerPagePx } from "./layoutGeometry.js"; // TASKS.csv #1644
 import { DIAGRAM_W, DIAGRAM_H } from "./northDiagram.js"; // TASKS.csv #2478
 import { elementBox, freeSpot } from "./layoutPlace.js"; // TASKS.csv #3233; freeSpot: #4300
@@ -220,32 +220,54 @@ export function holeIdHeading(elements, page = { w: 1123, h: 794 }) {
   const touches = (elements || []).some((e) => { const b = elementBox(e); return Math.min(c.x + c.w, b.x + b.w) - Math.max(c.x, b.x) > 0 && Math.min(c.y + c.h, b.y + b.h) - Math.max(c.y, b.y) > 0 && b.w > 0 && b.h > 0; });
   return touches ? null : { id: "hole_id", type: "text", text: "{hole_id}", x: c.x, y: c.y, w, fontSize, bold: true };
 }
-async function buildOneHolePage(holeId, templateElements, { collars, layers, includeStripLog, legendOverride, page, assayTracks = null, lithoPatterns = false, holeHeading = false }) { // assayTracks: #1480; lithoPatterns: #1995
+// TASKS.csv #5779 (group 18) — where everything stands on one hole's page, from the size of its strip log ({ aspect, height }, or null: none). The generated page and
+// the atlas window's picture of it are both laid out here, so the picture cannot show another page than the one that is made.
+// -> { elements (without the log), box (the log's, or null), textPt, narrowed, overlapping, noHeading }
+export function layOutHolePage(holeId, templateElements, { collars, layers, includeStripLog, page, holeHeading = false, built = null }) {
   const values = holeAtlasValues(holeId, collars, layers);
   // TASKS.csv #2136 (review #2013) — the template's own strip log (another hole's, 'Strip log — TF24-126') was copied onto every page beside
   // the page's own: with strip logs on, the template's are left out
   const fromTemplate = includeStripLog ? templateElements.filter((el) => !isStripLogImage(el)) : templateElements;
   let elements = markHoleOnViewports(fromTemplate.map((el) => substituteElement(el, values)), collars.find((c) => c.hole_id === holeId)); // #1644
-  let stripLogFailed = false, noStripLog = false, textPt = null, narrowed = 0, overlapping = 0, noHeading = false; // noStripLog: #3710
+  let textPt = null, narrowed = 0, overlapping = 0, noHeading = false, logBox = null;
   if (holeHeading) { // #4300 — the hole id as the page's heading (text heights as drawn, so a tall template text counts)
     const sized = withTextHeights(elements), head = holeIdHeading(sized.list, page || undefined);
     if (head) elements = [...elements, { ...head, text: substituteTokens(head.text, values) }]; else noHeading = true;
   }
+  if (built) {
+    const sized = withTextHeights(elements); // #3875 - the texts as tall as they draw once their tokens are filled
+    const { free, ...box } = placeStripLog(sized.list, built.aspect, page || undefined);
+    textPt = stripLogTextPt(built.height, box.h); logBox = box;
+    if (!free) { const r = makeRoomForStripLog(sized.list, box, { pageW: (page || {}).w || 1123 }); elements = withoutTextHeights(r.elements, sized.synthetic); narrowed = r.narrowed; overlapping = r.overlapping; } // #1772; free: #3233 — nothing to move
+  }
+  return { elements, box: logBox, textPt, narrowed, overlapping, noHeading };
+}
+async function buildOneHolePage(holeId, templateElements, { collars, layers, includeStripLog, legendOverride, page, assayTracks = null, lithoPatterns = false, holeHeading = false }) { // assayTracks: #1480; lithoPatterns: #1995
+  let stripLogFailed = false, noStripLog = false, built = null; // noStripLog: #3710
   if (includeStripLog) {
     // TASKS.csv #1080 — one hole's strip log failing (a rasterize error) no longer aborts the whole atlas: its page is
     // added without the image and counted in the result notice
-    let built = null;
     try { built = await buildStripLogDataUrl({ holeId, collars, layers, legendOverride, lithoPatterns, logTracks: true /* #3710 */, ...(assayTracks || {}) }); } catch { stripLogFailed = true; } // legendOverride: #1092; assayTracks { assays, assaySymbols, elementUnits }: #1480
-    if (built) {
-      const sized = withTextHeights(elements); // #3875 - the texts as tall as they draw once their tokens are filled
-      const { free, ...box } = placeStripLog(sized.list, built.aspect, page || undefined);
-      textPt = stripLogTextPt(built.height, box.h);
-      if (!free) { const r = makeRoomForStripLog(sized.list, box, { pageW: (page || {}).w || 1123 }); elements = withoutTextHeights(r.elements, sized.synthetic); narrowed = r.narrowed; overlapping = r.overlapping; } // #1772; free: #3233 — nothing to move
-      elements = [...elements, { id: `striplog_${holeId}_${Date.now()}`, type: "image", label: `Strip log — ${holeId}`, src: built.dataUrl, aspect: built.aspect, ...box, depthHeightAtCaptureM: built.depthHeightAtCaptureM ?? null /* #1480 */ }];
-    }
+  }
+  const laid = layOutHolePage(holeId, templateElements, { collars, layers, includeStripLog, page, holeHeading, built }), { box, textPt, narrowed, overlapping, noHeading } = laid;
+  let elements = laid.elements;
+  if (built) {
+    elements = [...elements, { id: `striplog_${holeId}_${Date.now()}`, type: "image", label: `Strip log — ${holeId}`, src: built.dataUrl, aspect: built.aspect, ...box, depthHeightAtCaptureM: built.depthHeightAtCaptureM ?? null /* #1480 */ }];
   }
   noStripLog = includeStripLog && !stripLogFailed && !elements.some(isStripLogImage); // TASKS.csv #3710 — the hole has no log, no density and no assay track chosen: the page has no strip log, and the result says so
-  return { name: substituteTokens("{{hole_id}}", values), elements, stripLogFailed, noStripLog, textPt, narrowed, overlapping, noHeading };
+  return { name: String(holeId), elements, stripLogFailed, noStripLog, textPt, narrowed, overlapping, noHeading };
+}
+
+// TASKS.csv #5779 (group 18) — the atlas window's picture of one page, before any is made: the elements where the generated page has them, the strip log's box (its size is worked out
+// as for the page; its image is not drawn), and what did not go as asked: no room for the hole id, no log to show, elements still under the log. Synchronous. -> { name, elements, log, … }
+export function atlasPagePicture({ mode, item, templateElements, collars, layers, includeStripLog, legendOverride = null, page = null, assayTracks = null, holeHeading = false }) {
+  if (mode !== "hole") return { ...buildOneSectionPage(item, templateElements), log: null, noHeading: false, noStripLog: false, narrowed: 0, overlapping: 0, textPt: null };
+  let built = null, stripLogFailed = false;
+  if (includeStripLog) {
+    try { const m = buildStripLogSvgMarkup({ holeId: item, collars, layers, legendOverride, logTracks: true, ...(assayTracks || {}) }); built = m && { aspect: m.width / m.height, height: m.height }; } catch { stripLogFailed = true; }
+  }
+  const { box, ...laid } = layOutHolePage(item, templateElements, { collars, layers, includeStripLog, page, holeHeading, built });
+  return { name: String(item), ...laid, log: box, stripLogFailed, noStripLog: includeStripLog && !stripLogFailed && !built };
 }
 
 function buildOneSectionPage(section, templateElements) {

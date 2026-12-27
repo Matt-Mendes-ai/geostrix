@@ -1,7 +1,8 @@
 // TASKS.csv #3926 — a number box that reads what a person types: '0,05' and '0.05' both give 0.05, an entry it cannot read is shown with a plain
 // line (not dropped, as <input type="number"> did with a comma), and '1.234,5' is refused rather than guessed. Parses on blur and on Enter.
 // value: the number (or null / ''); onChange(number) (null when emptied and allowEmpty); min / max / step as the native box (step: the arrow keys).
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
+import { Untouched } from "../lib/untouched.js"; // #5779
 import { parseDecimal, decimalText } from "../lib/parseDecimal.js";
 import { t as tr } from "../lib/i18n.js";
 
@@ -9,10 +10,11 @@ import { t as tr } from "../lib/i18n.js";
 // onInvalid(bool) (TASKS.csv #4260 (3)): true while the box holds an entry it refused, false once it reads one (the old value stays the value meanwhile)
 export default function NumberInput({ value, onChange, min = null, max = null, step = null, allowEmpty = false, placeholder, style, wrapStyle = null, "aria-label": ariaLabel, title, id, disabled = false, onInvalid = null }) {
   const [text, setText] = useState(decimalText(value)), [error, setError] = useState(null), editing = useRef(false);
-  const bad = useRef(false);
+  const bad = useRef(false), untouched = useContext(Untouched);
   useEffect(() => { const b = !!error; if (b !== bad.current) { bad.current = b; if (onInvalid) onInvalid(b); } }, [error]); // onInvalid: the owner's, read when the error changes
   useEffect(() => { if (!editing.current) { setText(decimalText(value)); setError(null); } }, [value]);
   const commit = (raw) => {
+    if (untouched && !editing.current && raw === decimalText(value)) return; // #5779 — nobody typed
     editing.current = false;
     const r = parseDecimal(raw);
     if (!r.ok) { setError(r.error === "ambiguous" ? tr("Write the number with one decimal mark and no thousands separator, e.g. 1234.5") : tr("This is not a number: use digits and one decimal mark, e.g. 0.05 or 0,05")); return; }

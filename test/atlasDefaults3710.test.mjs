@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildStripLogSvgMarkup } from "../src/lib/striplogSvg.js";
+import { openAtlas } from "../src/lib/atlasChoice.js";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const collars = [{ hole_id: "JS17-003", x: 0, y: 0, z: 0, length: 120 }, { hole_id: "EZ18-001", x: 10, y: 10, z: 0, length: 80 }];
@@ -33,7 +34,8 @@ test("wired: the atlas asks for the logged tracks, counts pages with no strip lo
   assert.match(a, /logTracks: true \/\* #3710 \*\//);
   assert.match(a, /noStripLog = includeStripLog && !stripLogFailed && !elements\.some\(isStripLogImage\)/);
   assert.match(m, /viewerUiState\?\.assayDisplayElements/);
-  assert.match(m, /return \[shown\[0\] \|\| have\[0\] \|\| "", "", "", "", ""\];/);
+  assert.deepEqual(openAtlas({ holeIds: ["a"], symbols: ["Au", "Cu"], shown: ["Zn", "Cu"] }).tracks.assay, ["Cu"]); // the 3D View's element when the project has it
+  assert.deepEqual(openAtlas({ holeIds: ["a"], symbols: ["Au", "Cu"], shown: [] }).tracks.assay, ["Au"]);
   assert.match(m, /const noLog = pages\.filter\(\(pg\) => pg\.noStripLog\)\.length;/);
   assert.match(m, /gradeUnitLabel\(e\.symbol, e\.unit\)/); // 'Ag (g/t)', as the strip-log window's own list
   for (const k of [

@@ -59,7 +59,7 @@ test("#3945's rows ('CODE — rock name', five words at most) are listed; a long
 test("wired: the column buttons (sidebar and sheet), the break toggle on each row, Clear, the break drawn, and Load from view keeping them", () => {
   const l = read("modules/LayoutModule.jsx");
   assert.match(l, /data-legend-cols-side=""/);
-  assert.match(l, /onClick=\{\(\) => setLegendColsFor\(sel, v === "auto" \? undefined : Number\(v\)\)\}/);
+  assert.match(l, /onChange=\{\(v\) => setLegendColsFor\(sel, v === "auto" \? undefined : Number\(v\)\)\}/);
   assert.doesNotMatch(l, /<select value=\{String\(sel\.legendCols/, "the select is gone");
   assert.match(l, /\{handles && onLegendCols && \(/);
   assert.match(l, /data-legend-cols-sheet=""/);

@@ -113,6 +113,8 @@ export default defineConfig({
           // so left there they were in the startup bundle. Their own chunk: only the chunks that import reproject.js load it.
           if (/node_modules[\/](proj4|wkt-parser|mgrs)[\/]/.test(id)) return "vendor-proj4";
           if (id.includes("papaparse")) return "vendor-papaparse";
+          // TASKS.csv #5779 — the icons that came with Layout's side panel load with it, not at startup (7 kB). An icon that components/icons.js also has loads at startup anyway: never on this list.
+          if (/lucide-react[\\/].*[\\/]icons[\\/](align-(center|end|start)-(horizontal|vertical)|align-(horizontal|vertical)-space-between|arrow-left-right|box-select|bring-to-front|copy|expand|file-output|lock-open|send-to-back)\.js$/.test(id)) return "layout-icons";
           if (id.includes("lucide-react")) return "vendor-lucide";
           if (id.includes("react-dom") || id.includes("/react/") || id.includes("scheduler")) return "vendor-react";
           // TASKS.csv #439 — packages that only lazily-loaded code uses must NOT be forced into the eager
