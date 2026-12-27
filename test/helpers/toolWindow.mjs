@@ -15,7 +15,7 @@ const STORE = `const g = (globalThis.__toolStore ??= { s: {}, l: new Set() });
   const put = (k, v) => { g.s = { ...g.s, [k]: typeof v === "function" ? v(g.s[k]) : v }; g.l.forEach((f) => f()); };
   export function useStore() { const [, f] = React.useReducer((x) => x + 1, 0); React.useEffect(() => { g.l.add(f); return () => g.l.delete(f); }, []);
     return new Proxy(g.s, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^set[A-Z]/.test(k) ? (v) => put(k[3].toLowerCase() + k.slice(4), v) : k === "getProjectToken" ? () => ({ key: 1 }) : undefined) }); }`;
-const NONE = "export const useFocusTrap = () => {}; export const useEscapeKey = () => {}; export const useTouchedDraft = () => [() => {}, () => {}]; export const useProjectDraft = () => {}; export const useLeaveGuard = (close) => close;";
+const NONE = "export const useFocusTrap = () => {}; export const useEscapeKey = () => {}; export const useTouchedDraft = () => [() => {}, () => {}]; export const keptFor = async () => false; export const useProjectDraft = () => {}; export const useLeaveGuard = (close) => close;";
 
 // file: under src/components; saved: calls to saveFile land in saves as { name, text }
 export async function loadWindow(file) {

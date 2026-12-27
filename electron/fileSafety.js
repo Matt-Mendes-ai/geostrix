@@ -147,13 +147,18 @@ const PROJECT_FILE = /\.geostrix(\.json)?$/i;
 // caller knows the file is as it was read or last written (`whole`), a project that does not parse never replaces a .bak: it is set aside as
 // "<name>.unreadable-<time>" and the .bak stays. A file that cannot be read stops the write, as a failed backup does.
 // A file too large to read as text is not called cut (GeoStrix writes no project that large, #4812): it is copied to the .bak as before
+// TASKS.csv #5871 — the time in such a file's name, on this computer's clock: a file set aside at 17:06 on the 26th in British Columbia was named the 27th
+function fileStamp(d = new Date()) {
+  const p = (v, n = 2) => String(v).padStart(n, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}-${p(d.getMilliseconds(), 3)}`;
+}
 async function setAsideIfCut(filePath, fsp) {
   const data = await fsp.readFile(filePath).catch((err) => { if (err.code === "ERR_FS_FILE_TOO_LARGE") return null; throw err; });
   if (data === null) return false;
   try { JSON.parse(data.toString("utf8").replace(/^\uFEFF/, "")); return false; }
   catch (err) { if (!(err instanceof SyntaxError)) return false; /* only a parse error means cut short or damaged */ }
   if (!await fsp.stat(`${filePath}.bak`).then(() => true, (err) => { if (err.code === "ENOENT") return false; throw err; })) return false; // nothing to protect: it becomes the .bak
-  const aside = `${filePath}.unreadable-${new Date().toISOString().replace(/[:.]/g, "-")}-${++tmpCount}`;
+  const aside = `${filePath}.unreadable-${fileStamp()}-${++tmpCount}`;
   await fsp.copyFile(filePath, aside).catch(async (err) => { await fsp.unlink(aside).catch(() => {}); throw err; }); // no half copy left
   return true;
 }
@@ -172,10 +177,10 @@ async function backupBeforeOverwrite(filePath, { project = false, whole = false 
 
 async function quarantineUnreadable(filePath, content) {
   try { JSON.parse(content); return null; } catch { /* unreadable */ }
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const stamp = fileStamp();
   const dest = path.join(path.dirname(filePath), `${path.basename(filePath).replace(/\.json$/i, "")}.unreadable-${stamp}.json`);
   await fs.promises.rename(filePath, dest);
   return dest;
 }
 
-module.exports = { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing, recoveryCopies };
+module.exports = { fileStamp, holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing, recoveryCopies };

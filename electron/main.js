@@ -35,7 +35,7 @@ const FEATURES = require("./features.json"); // TASKS.csv #3897 — built featur
 const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
-const { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing, recoveryCopies } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { fileStamp, holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing, recoveryCopies } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
 const { createRecoveryIndex } = require("./recoveryIndex.js"); // TASKS.csv #5730
 const { autoUpdater } = require("electron-updater");
 
@@ -1057,7 +1057,7 @@ ipcMain.handle("autosave-quarantine", async (_e, { keep, from } = {}) => { // ke
     const p = from ? (await recoveryCopies(AUTOSAVE_PATH(), OLD_AUTOSAVE_PATH())).find((f) => path.basename(f) === from)
       : fs.existsSync(AUTOSAVE_PATH()) ? AUTOSAVE_PATH() : (fs.existsSync(OLD_AUTOSAVE_PATH()) ? OLD_AUTOSAVE_PATH() : null);
     if (!p) return { ok: false };
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const stamp = fileStamp(); // #5871
     const dest = path.join(path.dirname(p), `${path.basename(p).replace(/\.json(\..*\.tmp)?$/i, "")}.unreadable-${stamp}.json`);
     await autosaveTurn(() => (keep ? fs.promises.copyFile(p, dest) : fs.promises.rename(p, dest)));
     return { ok: true, unreadable: dest };

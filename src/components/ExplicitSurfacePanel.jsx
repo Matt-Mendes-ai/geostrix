@@ -42,6 +42,7 @@ import { usePaneIntent } from "../lib/guide/usePaneIntent.js"; import { explicit
 import { fig, figuresOff } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
+import { shownMinute } from "../lib/localDate.js"; // TASKS.csv #5871
 
 const MAX_POINTS = 800; // ~0.4 s to solve on a laptop (1,200 took 1.2 s); section lines are thinned to fit
 // TASKS.csv #902 — the Unit select's "New unit..." value: a private-use character, not the NUL it used to be (a NUL byte made
@@ -277,12 +278,12 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
     if (!live || !mesh) return;
     const at = new Date().toISOString(), id = `impl_${Date.now()}_kept`;
     const copy = new THREE.Mesh(mesh.geometry.clone(), mesh.material.clone());
-    copy.userData = { tip: `${def.name} — version kept ${at.slice(0, 16).replace("T", " ")}` };
+    copy.userData = { tip: `${def.name} — version kept ${shownMinute(at)}` };
     sc.group.current?.add(copy);
     sc.meshes.current[id] = copy;
     const p = { ...(live.params || {}) }; delete p.builtKey; // a frozen copy never rebuilds
     sc.setSurfaces((list) => [...list.map((s) => (s.id === live.id ? { ...s, supersedes: id } : s)),
-      { ...live, id, name: tr("{name} (kept {at})", { name: def.name, at: at.slice(0, 16).replace("T", " ") }), type: "explicit_surface_kept", relationships: [], params: { ...p, keptAt: at, keptFrom: def.name, picksWhenKept: (def.picks || []).length }, supersedes: live.supersedes, accepted: false }]);
+      { ...live, id, name: tr("{name} (kept {at})", { name: def.name, at: shownMinute(at) }), type: "explicit_surface_kept", relationships: [], params: { ...p, keptAt: at, keptFrom: def.name, picksWhenKept: (def.picks || []).length }, supersedes: live.supersedes, accepted: false }]);
     setKeptNote(tr("Kept this build as a version in the surface list; this surface now supersedes it."));
   };
   const pickLabel = (p) => `${p.hole_id ? tr("{hole} at {md} m ({how})", { hole: p.hole_id, md: Number(p.md).toFixed(1), how: p.absent ? tr("{above} | {below}, {unit} not logged", { above: p.above, below: p.below, unit: seedUnit }) /* #2921 */ : p.above ? `${p.above} | ${p.below}` : p.src === "event" ? tr("depth pick {code}", { code: p.event }) /* #2317 */ : p.src === "boundary" ? tr("logged contact") : tr("on the trace") }) : p.onModel ? tr("3D point on {model} ({prop} {v})", { model: p.onModel.model, prop: p.onModel.property || tr("value"), v: p.onModel.value }) : tr("3D point")} · ${Math.round(p.z)} m`; // onModel: #1840
@@ -1422,7 +1423,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           <details style={{ fontSize: "var(--font-size-xs)", marginBottom: 6, color: "var(--color-text-secondary)" }}>
             <summary style={{ cursor: "pointer" }}>{tr("History ({n} changes)", { n: def.log.length })}</summary>
             <div style={{ maxHeight: 140, overflowY: "auto", marginTop: 4, lineHeight: 1.4 }}>
-              {[...def.log].reverse().slice(0, 50).map((e, i) => <div key={i}><span style={{ color: "var(--color-text-muted)" }}>{e.at.slice(0, 16).replace("T", " ")}</span> {e.what}</div>)}
+              {[...def.log].reverse().slice(0, 50).map((e, i) => <div key={i}><span style={{ color: "var(--color-text-muted)" }}>{shownMinute(e.at)}</span> {e.what}</div>)}
             </div>
             <button onClick={keepVersion} disabled={!def.surfaceId || !sc.meshes.current[def.surfaceId]} title={tr("Copy this build to the surface list as a frozen version (it does not rebuild); this surface is marked as superseding it.")} className="gs-btn gs-btn--block" style={{ width: "auto", display: "inline-flex", marginTop: 4, marginBottom: 0, padding: "2px 6px" }}>{tr("Keep this build as a version")}</button>
             {keptNote && <div role="status" style={{ marginTop: 3 }}>{keptNote}</div>}

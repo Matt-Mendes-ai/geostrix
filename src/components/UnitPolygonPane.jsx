@@ -3,6 +3,7 @@
 // an imported one. The pane picks the layer and the unit, lists the polygons; the 3D view (ViewerModule) collects the clicks
 // with the same drawing state the Interpretation lines pane uses. Polygons are written with lib/interpretation.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useTypedDraft } from "../modules/viewer/interpretLeave.js"; // TASKS.csv #5872
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Shapes, Trash2 } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
@@ -24,7 +25,7 @@ const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)"
 const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)" };
 
 // drawing: the 3D view's state { on, points: [{ x, y, z }], finishSeq }; onStart / onUndo / onCancel / onDone drive it.
-export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, onDone, onClose }) {
+export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, onDone, onClose, onTyped = null }) {
   const { mapLayers, addMapLayer, updateMapLayer, terrain, collars, survey, voxelModels, surfaceSamples, layers, viewerUiState, modellingCodes } = useStore(); // layers, viewerUiState: #2572; modellingCodes: #3381
   // TASKS.csv #2572 — a unit named like a logged lithology code takes the logs' colour for it (as Subcrop from collars does)
   const loggedCodes = useMemo(() => new Set((layers?.litho || []).map((r) => String(r.value ?? "").trim()).filter(Boolean)), [layers?.litho]);
@@ -45,6 +46,8 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
   const [unit, setUnit] = useState("");
   const [noteText, setNoteText] = useState("");
   const [msg, setMsg] = useState(null);
+  const [drawnUnit, setDrawnUnit] = useState(""); // TASKS.csv #5872 — the unit stays in its box for the next polygon: it is not unsaved text
+  useTypedDraft(noteText.trim() || (layerId === NEW_LAYER && newName.trim()) || (unit.trim() && unit.trim() !== drawnUnit), onTyped);
   const pts = drawing.points, n = pts.length;
   // the units already on any map layer with a unit-like field, so a drawn map reuses the legend's names. TASKS.csv #2974 (7) — only polygon
   // layers' style values (a GPX track's waypoint names and 'SYNTHETIC traverse' were offered as strands) and graduated classes left out; the
@@ -84,7 +87,7 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
     const next = addUnitPolygon(target, corners, { unit: unit.trim(), note: noteText.trim() }, { ...(plan ? { elevation: plan.z } : {}), colorOf }); // colorOf: #2572
     updateMapLayer(id, () => ({ ...next, id }));
     const f = next.features[next.features.length - 1];
-    setNoteText(""); setMsg((copySrc ? tr("Made \"{layer}\", a copy of \"{src}\" (that layer is unchanged).", { layer: next.name, src: copySrc.name }) + " " : "") + tr("Added polygon {unit} ({ha} ha) to \"{layer}\".", { unit: f.attributes[unitFieldOf(next)], ha: (f.attributes.area_m2 / 10000).toFixed(2), layer: next.name }) /* #2095 — no article to get wrong */ + (plan && !mapLayerOnCollars(next, terrain, collars) ? " " + tr("It lies flat at {z} m RL (no terrain).", { z: Math.round(next.elevation).toLocaleString() }) : "")); // #3838 — a layer draped on the collars does not lie flat
+    setNoteText(""); setDrawnUnit(unit.trim()); setMsg((copySrc ? tr("Made \"{layer}\", a copy of \"{src}\" (that layer is unchanged).", { layer: next.name, src: copySrc.name }) + " " : "") + tr("Added polygon {unit} ({ha} ha) to \"{layer}\".", { unit: f.attributes[unitFieldOf(next)], ha: (f.attributes.area_m2 / 10000).toFixed(2), layer: next.name }) /* #2095 — no article to get wrong */ + (plan && !mapLayerOnCollars(next, terrain, collars) ? " " + tr("It lies flat at {z} m RL (no terrain).", { z: Math.round(next.elevation).toLocaleString() }) : "")); // #3838 — a layer draped on the collars does not lie flat
     onDone();
   };
   // a double-click in the 3D view ends the polygon (ViewerModule bumps finishSeq)

@@ -14,6 +14,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { tadpoleFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #1017
 import { betaReferenceCounts } from "../lib/coreOrientation.js"; // TASKS.csv #2792
+import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
 const deg1 = (v) => (Number.isFinite(Number(v)) ? +Number(v).toFixed(1) : v); // TASKS.csv #1238 — alpha/beta picks carry full double precision
 
 // TASKS.csv #277 — DOWNHOLE STRUCTURAL (TADPOLE) PLOT.
@@ -290,7 +291,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
     if (svgEl) {
       // TASKS.csv #1048 / #1068 — the hole, how to read the tails (north up) and the keys, drawn into the file
       const lithoCodes = [...new Set(holeLitho.map((r) => r.value).filter(Boolean))];
-      const furniture = tadpoleFurniture({ hole: activeHole, alpha: effectiveMode === "alpha", picks: holePicks.length, types, typeColor: colorForStructure, lithoCodes, lithColor: colorForLithology, date: new Date().toISOString().slice(0, 10) }); // #1017 — in lib, tested
+      const furniture = tadpoleFurniture({ hole: activeHole, alpha: effectiveMode === "alpha", picks: holePicks.length, types, typeColor: colorForStructure, lithoCodes, lithColor: colorForLithology, date: localDate() }); // #1017 — in lib, tested
       const content = exportSvgMarkup(svgEl, { furniture }).markup;
       saveFile({ suggestedName: `tadpole_${activeHole || "hole"}.svg`, filters: [{ name: "SVG", extensions: ["svg"] }], content, encoding: "text" });
     }

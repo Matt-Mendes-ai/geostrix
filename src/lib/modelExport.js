@@ -20,6 +20,7 @@ import { ubcOctreeFromCells } from "./ubcOctree.js"; // TASKS.csv #324 follow-up
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #529
 import { NOT_A_RESOURCE_SOURCE, coarsenedText, blockNumber } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
+import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
 export const UBC_NODATA = -99999;
 const key = (v) => Math.round(v * 1000); // mm keys: cell centres from float32 storage are not bit-identical
@@ -138,7 +139,7 @@ function* depthSliceSteps(cells, t, epsg, field = "value") {
 export function provenanceText(model, t, files, epsg, notes) {
   const p = rangeNamed(figuresOff() ? withoutFigures(model.params || {}) : model.params || {}); // TASKS.csv #5334, #5346
   return [
-    `GeoStrix model export — ${new Date().toISOString()}`,
+    `GeoStrix model export — ${localStamp()}`,
     `Model: ${model.name}`,
     `Source: ${model.source || "import"}${model.property ? ` | property: ${model.property}` : ""}`,
     ...(p.unit ? [`Values: ${p.element || "value"} in ${p.unit}${p.capValue != null ? `; capped at ${p.capValue} ${p.capUnit || p.unit}` : ""}`] : []), // #529
@@ -156,7 +157,7 @@ export function provenanceText(model, t, files, epsg, notes) {
     ...(notes || []),
     "",
     "How the model was made (as recorded when it was created):",
-    Object.keys(p).length ? JSON.stringify(p, null, 2) : "Nothing recorded: the model was imported from a file (see Source above).", // #1095 — was "{}"
+    Object.keys(p).length ? JSON.stringify(p, (_k, v) => (typeof v === "string" ? localStamp(v) : v), 2) : "Nothing recorded: the model was imported from a file (see Source above).", // #1095 — was "{}"
     "",
     model.source === "simpeg" && model.style === "vector" ? "A vector (MVI) inversion is ONE model that fits the data to the stated uncertainty, not the only one: the value is the magnetization amplitude (SI-equivalent); the direction per cell (inclination positive down, declination from grid north) is in _inc.mod / _dec.mod, or the inc_deg / dec_grid_deg columns of _cells.csv for an octree mesh; depth is weakly resolved and amplitudes are approximate. Not a geological boundary, not a volume, not a resource." : "", // #770
     model.source === "simpeg" && model.style === "compact" ? "A compact (sparse-norm) inversion is ONE model that fits the data to the stated uncertainty, not the only one: it assumes a few compact bodies with sharp edges, so it draws them tighter than the smooth model, and peak values can overshoot. Not a geological boundary, not a volume, not a resource." : "", // #769

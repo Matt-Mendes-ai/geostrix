@@ -16,6 +16,7 @@ import { isCancelledError } from "./desktop.js"; // TASKS.csv #3963
 import { gridDims, finishTerrain } from "./terrainGrid.js";
 import { pointTransform } from "./reproject.js";
 import { t as tr } from "./i18n.js";
+import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 export const NRCAN_HOST = "https://canelevation-dem.s3.ca-central-1.amazonaws.com";
 export const MRDEM_URL = `${NRCAN_HOST}/mrdem-30/mrdem-30-dtm.tif`;
@@ -156,7 +157,7 @@ export async function fetchNrcanTerrain({ lonMin, latMin, lonMax, latMax, target
     name: source === "hrdem" && lidar ? `Terrain (NRCan HRDEM lidar + MRDEM-30, ≈ ${Math.round(g.nodeM)} m grid)` : `Terrain (NRCan MRDEM-30, ≈ ${Math.round(g.nodeM)} m grid)`,
     bbox: fin.bbox, gridW: fin.gridW, gridH: fin.gridH, elevations: fin.elevations,
     reprojectedTo: fin.reprojectedTo, reprojectNote: fin.reprojectNote, tileCount: 1,
-    source: { service, zoom: null, sourcePixelM: lidar ? lidarPixelM : mr.pixelM, nodeM: g.nodeM, bareEarth: true, lidarPct, fetched: new Date().toISOString().slice(0, 10) },
+    source: { service, zoom: null, sourcePixelM: lidar ? lidarPixelM : mr.pixelM, nodeM: g.nodeM, bareEarth: true, lidarPct, fetched: localDate() },
     noDataMask: fin.noDataMask, noDataNote: fin.noDataNote,
     failedTiles: 0,
   };

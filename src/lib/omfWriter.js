@@ -15,6 +15,7 @@ import { SUPPORT_CODES } from "./estimation.js";
 import { NOT_A_RESOURCE } from "./provenance.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5692
+import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 const MAGIC = [0x84, 0x83, 0x82, 0x81];
 const iso = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
@@ -143,7 +144,7 @@ export function* volumeElementSteps(model) { // in steps: TASKS.csv #5450
   const codes = (model.cells.some((c) => typeof c.support === "string") ? ` support = ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} ${k}`).join(", ")}.` : "") + (domainLegendText(model.cells) ? ` ${domainLegendText(model.cells)}` : ""); // domainLegendText: #3179
   return {
     element: {
-      type: "volume", name: model.name, description: `Exported from GeoStrix ${new Date().toISOString().slice(0, 10)}${model.source ? ` (source: ${model.source})` : ""}${valueUnit(model) ? `; values in ${valueUnit(model)}` : ""}.${codes}${estimate ? ` ${NOT_A_RESOURCE}` : ""}`,
+      type: "volume", name: model.name, description: `Exported from GeoStrix ${localDate()}${model.source ? ` (source: ${model.source})` : ""}${valueUnit(model) ? `; values in ${valueUnit(model)}` : ""}.${codes}${estimate ? ` ${NOT_A_RESOURCE}` : ""}`,
       origin: [t.x.min, t.y.min, t.z.min], tensor: { u: t.x.widths, v: t.y.widths, w: t.z.widths },
       data: [{ name: valueName, values: value }, ...(hasSupport ? [{ name: "support", values: support }] : []), ...(hasIndex ? [{ name: "support_index", values: sIndex }] : []), ...extra],
       color: [197, 176, 213],

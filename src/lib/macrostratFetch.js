@@ -9,6 +9,7 @@ import { parseLithologies } from "./macrostratColours.js";
 import { readVectorTile } from "./mvt.js"; // TASKS.csv #2011
 import { buildLayer } from "./mapLayerBuild.js"; // TASKS.csv #2012
 import { t as tr } from "./i18n.js";
+import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 
 // TASKS.csv #3952 — the image is drawn from the unit polygons of the vector tiles (lib/macrostrat.js drawUnitsRGBA), sized to the area, then
@@ -28,7 +29,7 @@ export async function fetchMacrostratRaster({ bboxLonLat, projectEpsg, onProgres
   const out = document.createElement("canvas");
   out.width = rp.width; out.height = rp.height;
   out.getContext("2d").putImageData(new ImageData(rp.data, rp.width, rp.height), 0, 0);
-  const legend = { ...macrostratLegend(macrostratLayersInArea(tiles, bboxLonLat)), inArea: true, zoom: plan.z, tiles: count, failedTiles: failed.length, fetched: new Date().toISOString().slice(0, 10) };
+  const legend = { ...macrostratLegend(macrostratLayersInArea(tiles, bboxLonLat)), inArea: true, zoom: plan.z, tiles: count, failedTiles: failed.length, fetched: localDate() };
   return { bbox: rp.bbox, dataUrl: out.toDataURL("image/png"), width, height, zoom: plan.z, tiles: count, failedTiles: failed.length, pixelM: wmsPixelMetres(bboxLonLat, Math.max(width, height)), legend, scaleNote };
 }
 
@@ -103,7 +104,7 @@ async function scaleNoteAt([lonMin, latMin, lonMax, latMax], signal) {
 }
 export async function fetchMacrostratLegend({ bboxLonLat, onProgress, signal }) {
   const { plan, count, tiles, failed, scaleNote } = await fetchMacrostratTiles(bboxLonLat, onProgress, signal); // scaleNote: #3974
-  return { ...macrostratLegend(macrostratLayersInArea(tiles, bboxLonLat)), inArea: true /* #2315 */, zoom: plan.z, tiles: count, failedTiles: failed.length, fetched: new Date().toISOString().slice(0, 10), scaleNote };
+  return { ...macrostratLegend(macrostratLayersInArea(tiles, bboxLonLat)), inArea: true /* #2315 */, zoom: plan.z, tiles: count, failedTiles: failed.length, fetched: localDate(), scaleNote };
 }
 
 // TASKS.csv #3911 — the unit polygons alone, in longitude / latitude, from the same vector tiles (the trend helper's regional direction,
@@ -129,7 +130,7 @@ export async function fetchMacrostratMapLayer({ bboxLonLat, projectEpsg, onProgr
   // #2315 — entries with one name, lithology and age (from different source maps) share a unit name: one category each, not a repeat
   const seenUnit = new Set();
   const categories = units.filter((u) => counts[u.unit] && !seenUnit.has(u.unit) && seenUnit.add(u.unit)).map((u) => ({ value: u.unit, label: u.unit, color: u.color || "#777777", outline: null, visible: true, count: counts[u.unit] }));
-  const fetched = new Date().toISOString().slice(0, 10);
+  const fetched = localDate();
   return { layer: { ...built, name, styleField: "unit", categories, lineWidthM: 2, credit: MACROSTRAT_CREDIT, macrostrat: { zoom: plan.z, tiles: count, failedTiles: failed.length, fetched, areaLonLat: bboxLonLat, sources, ...(scaleNote ? { scaleNote } : {}) } },
     polygons: built.features.length, units: categories.length, zoom: plan.z, tiles: count, failedTiles: failed.length, scaleNote };
 }

@@ -2,6 +2,7 @@
 // The pane chooses the layer, the survey and the line's attributes and lists the lines; the 3D view (ViewerModule)
 // collects the clicks and passes them here. Lines are written with lib/interpretation.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useTypedDraft } from "../modules/viewer/interpretLeave.js"; // TASKS.csv #5872
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { PenTool, Trash2, Pencil } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
@@ -28,7 +29,7 @@ const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "sp
 
 // drawing: the 3D view's state { on, points: [{ x, y, z }], finishSeq }; onStart / onUndo / onCancel / onDone drive it.
 // presetSurvey: the survey a Geophysics-tab button named (TASKS.csv #1152), or null.
-export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDone, presetSurvey, onClose, onSnap = null, view = null, snapCtx = null, onLevel = null, sliceRL = null }) { // view / snapCtx: #2767; onLevel / sliceRL: #3972
+export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDone, presetSurvey, onClose, onSnap = null, view = null, snapCtx = null, onLevel = null, sliceRL = null, onTyped = null }) { // view / snapCtx: #2767; onLevel / sliceRL: #3972
   const { mapLayers, addMapLayer, updateMapLayer, layers, rasters, terrain, collars, survey: holeSurvey, voxelModels, surfaceSamples, surfaceStructures } = useStore(); // surfaceStructures: #3044 // holeSurvey: the drillhole survey, not the geophysics one picked below
   // TASKS.csv #2269 — no terrain and no grid shown for the clicks to land on: they fall on the scene's origin plane, so the lines go at a
   // stated plan elevation instead (on a shown grid the clicks keep its elevation, as before)
@@ -54,6 +55,7 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
   const [angle, setAngle] = useState(""), [direction, setDirection] = useState(""); // #1239
   const attitude = attitudeOf(type);
   const [msg, setMsg] = useState(null);
+  useTypedDraft(name.trim() || noteText.trim() || (attitude && [angle, direction].some((v) => v != null && v !== "")) || (layerId === NEW_LAYER && newName.trim()), onTyped); // TASKS.csv #5872
   const pts = drawing.points, n = pts.length;
   // TASKS.csv #3972 — Draw on: the terrain (as before), a level (an RL typed here) or the 3D slice's plane (its level, followed as it moves). On a
   // level the clicks land on that horizontal plane (shown faintly), each vertex at that RL, and the line is drawn there, not draped.

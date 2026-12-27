@@ -30,6 +30,7 @@ import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wor
 import { pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
 import { figuresOff, metresPerUnit } from "./metreUnits.js"; import { unitLine } from "./gocadUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; import { veinMissM } from "./paneSteps.js" /* #5586 */; // TASKS.csv #5334
+import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
 // Reads a mesh's position/index buffers and returns plain arrays of world-space vertices + 0-based
 // triangle indices. `origin` is ViewerModule's originRef.current ({x,y,z} world coords of the scene
@@ -86,7 +87,7 @@ export function provenanceLines(name, provenance, extra = {}) {
   const out = [
     NOT_A_RESOURCE, // TASKS.csv #1053 — was its own sentence, without the NI 43-101 / JORC clause
     `Surface: ${name}${extra.appVersion ? ` | GeoStrix ${extra.appVersion}` : ""}`, // #1053 — the caller passes the version
-    `Exported: ${new Date().toISOString()}`,
+    `Exported: ${localStamp()}`,
   ];
   // TASKS.csv #145 — HAND-EDIT DISCLOSURE, and it goes SECOND, immediately under the "not a Mineral
   // Resource" line, before any parameter is stated. A sculpted surface is no longer the output of the
@@ -103,8 +104,8 @@ export function provenanceLines(name, provenance, extra = {}) {
       out.push(`Enclosed volume as generated: ${me.volumeAsGeneratedM3.toFixed(1)} m3 -> after manual editing: ${me.volumeNowM3.toFixed(1)} m3 (${d >= 0 ? "+" : ""}${d.toFixed(1)} m3). Any tonnage above is from the EDITED volume.`);
     }
     (me.edits || []).forEach((e, i) => {
-      if (e.kind === "piece") { out.push(`  edit ${i + 1}: ${e.at} — ${e.action}: piece ${e.piece} of ${e.piecesBefore}, ${e.facesBefore} -> ${e.facesAfter} triangles${e.volumeBeforeM3 != null && e.volumeAfterM3 != null ? `, enclosed volume ${e.volumeBeforeM3.toFixed(1)} -> ${e.volumeAfterM3.toFixed(1)} m3` : ""}`); return; }
-      out.push(`  edit ${i + 1}: ${e.at} — ${e.offsetM >= 0 ? "+" : ""}${e.offsetM} m ${e.axis === "vertical" ? "vertical" : "along the surface normal"}, ${e.radiusM} m brush radius, ${e.verticesMoved} vertices moved, centred on ${e.anchorEasting} E / ${e.anchorNorthing} N / ${e.anchorElevation} m${e.flippedTriangles ? ` — WARNING: left ${e.flippedTriangles} inverted triangle(s)` : ""}`);
+      if (e.kind === "piece") { out.push(`  edit ${i + 1}: ${localStamp(e.at)} — ${e.action}: piece ${e.piece} of ${e.piecesBefore}, ${e.facesBefore} -> ${e.facesAfter} triangles${e.volumeBeforeM3 != null && e.volumeAfterM3 != null ? `, enclosed volume ${e.volumeBeforeM3.toFixed(1)} -> ${e.volumeAfterM3.toFixed(1)} m3` : ""}`); return; }
+      out.push(`  edit ${i + 1}: ${localStamp(e.at)} — ${e.offsetM >= 0 ? "+" : ""}${e.offsetM} m ${e.axis === "vertical" ? "vertical" : "along the surface normal"}, ${e.radiusM} m brush radius, ${e.verticesMoved} vertices moved, centred on ${e.anchorEasting} E / ${e.anchorNorthing} N / ${e.anchorElevation} m${e.flippedTriangles ? ` — WARNING: left ${e.flippedTriangles} inverted triangle(s)` : ""}`);
     });
     if (pieceEdits < (me.edits || []).length) out.push(`Manual edits move vertices only; triangle connectivity is unchanged, so the mesh is exactly as watertight (or not) as it was when generated.`);
     if (pieceEdits) out.push(`A piece edit removes whole separate pieces of the mesh (or splits them into meshes of their own); the pieces kept are unchanged.`);
@@ -181,7 +182,7 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.reachLimitM) out.push(`Reach limit: nothing farther than ${q.reachLimitM} m from a logged sample inside it (three quarters of the hole spacing)`); // #5590
     if (q.reachCutBetween > 0) out.push(`The reach limit cut away ${Math.round(100 * q.reachCutBetween)} % of the body between holes that all hit it: compare a run without the limit`); // #5721
     if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? ` (part of the boundary is ${q.reachCut ? "the reach limit" : "the search-radius wall"}, NOT a logged boundary)` : ""}`);
-    if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
+    if (q.generatedAt) out.push(`Generated: ${localStamp(q.generatedAt)}`);
     constructionLines(q).forEach((l) => out.push(l)); // TASKS.csv #862
     // #862 — and every field no line above knows, so a tool added later never leaves with only "Tool: ..."
     const rest = Object.keys(q).filter((k) => (!PRINTED.has(k) || (k === "inputs" && !q.inputs?.points && !Array.isArray(q.inputs)) /* a pit's prices and costs */) && !constructionKeys(q).has(k) && !(has(q.element) && ["element", "cutoff", q.unit == null ? "gradeUnit" : "unit"].includes(k)) && has(q[k]) && typeof q[k] !== "function");
@@ -207,7 +208,7 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.variogram) out.push(`Variogram: ${fieldText(q.variogram)}`);
     if (q.truncatedBy?.length) out.push(`Cut after it was made by: ${q.truncatedBy.map((c) => c?.cutter).filter(Boolean).join(", ") || "another surface"}`);
     if (has(q.meanGradeInShell)) out.push(`${env && !tightToo ? "Mean grade of the composites inside the shell" : "Mean interpolated grade inside the shell"}: ${q.meanGradeInShell.toFixed(3)}${pc(q.unit, (u) => ` ${u}`) || ""} (not a resource grade)`);
-    if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
+    if (q.generatedAt) out.push(`Generated: ${localStamp(q.generatedAt)}`);
     for (let i = out.length - 1; i >= 0; i--) if (!out[i]) out.splice(i, 1); // a line with no piece left
   }
   // #674 — "No anisotropy" only when there was none (it followed the trend line above whenever a trend was used)
@@ -248,7 +249,7 @@ function stated(v) {
   if (Array.isArray(v)) return v.map((x) => (has(x) ? stated(x) : "n/a"));
   if (v && typeof v === "object" && (v.typed > 0 || (v.mean > 0 && "none" in v))) return densityFileText(v); // TASKS.csv #5762 — which density a pit, stope or solid took
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => has(x)).map(([k, x]) => [k, stated(x)]));
-  return v;
+  return typeof v === "string" ? localStamp(v) : v; // #5871 — a stored time, on this computer's clock
 }
 // one value as text, short enough for a header line
 function fieldText(v) {
@@ -316,7 +317,7 @@ function constructionLines(q) {
     if (q.ends) out.push(`Ends: ${q.ends}`);
     if (q.volumeM3 != null) out.push(`Volume when built: ${n(q.volumeM3)} m3`);
   } else if (kind === "unitVolume") {
-    out.push(`Unit: ${q.unit || "not recorded"} | implicit model: ${q.model || "not recorded"}${q.builtAt ? ` (run ${q.builtAt})` : ""}`);
+    out.push(`Unit: ${q.unit || "not recorded"} | implicit model: ${q.model || "not recorded"}${q.builtAt ? ` (run ${localStamp(q.builtAt)})` : ""}`);
     // TASKS.csv #5231 — a layer-cake unit is the slab between its tops, not a count of blocks
     if (q.slab) out.push(`Volume = the slab between ${q.slabFrom === "surfaces" ? "the model's own surfaces" /* #5524 */ : "the layer-cake's gridded tops"} (roof on the unit's top, floor on the next top down, cut at the ground and the model box): ${n(q.shellVolumeM3)} m3`);
     else out.push(`Volume = a COUNT of model blocks: ${n(q.cells)} cells x ${q.cellVolumeM3} m3 = ${n(q.cellsVolumeM3)} m3 | the shell around those blocks encloses ${n(q.shellVolumeM3)} m3`);
@@ -325,7 +326,7 @@ function constructionLines(q) {
     if (q.cutByBox?.length) out.push(`Reaches the model box ${q.cutByBox.join(", ")}: there it is cut by the box, not by geology, and its volume depends on where the box was drawn.`);
     if (q.note) out.push(q.note);
   }
-  if (kind && kind !== "unitVolume" && q.builtAt) out.push(`Built: ${q.builtAt}`);
+  if (kind && kind !== "unitVolume" && q.builtAt) out.push(`Built: ${localStamp(q.builtAt)}`);
   return out;
 }
 

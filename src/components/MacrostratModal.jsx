@@ -18,6 +18,7 @@ import { t as tr } from "../lib/i18n.js";
 import { areaSizeText } from "../lib/areaSize.js"; // TASKS.csv #2314 / #1765
 import { useStartProjectJob, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #3976 — // TASKS.csv #3953 — the stable starter only (no re-render on store writes)
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a layer lands only in the project it was fetched for
+import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
 
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
 
@@ -55,7 +56,7 @@ export default function MacrostratModal({ onClose, addRaster, addMapLayer = null
       if (!legend) try { legend = await fetchMacrostratLegend({ bboxLonLat, signal: job.signal /* #3963 */, onProgress: (d, n) => { const t = tr("Fetching the legend… {d} of {n}", { d, n }); setBusy(t); bar.step("legend", d, n, t); } }); } catch (e) { legendErr = e.message; }
       if (!(await landed(job))) { setBusy(null); bar.end(); return; } // TASKS.csv #3953 — into the project it started in
       addRaster({ name: "Macrostrat geology (CC BY 4.0)", bbox: r.bbox, dataUrl: r.dataUrl, opacity: 0.7, ...(legend ? { legend } : {}),
-        provenance: { tool: "Macrostrat map units (vector tiles), drawn as an image", source: MACROSTRAT_MVT_URL("{z}", "{x}", "{y}"), /* #3952 */ zoom: r.zoom, areaLonLat: bboxLonLat, credit: MACROSTRAT_CREDIT, fetched: new Date().toISOString().slice(0, 10), ...(r.scaleNote ? { scaleNote: r.scaleNote } : {}) /* #3974 */ } });
+        provenance: { tool: "Macrostrat map units (vector tiles), drawn as an image", source: MACROSTRAT_MVT_URL("{z}", "{x}", "{y}"), /* #3952 */ zoom: r.zoom, areaLonLat: bboxLonLat, credit: MACROSTRAT_CREDIT, fetched: localDate(), ...(r.scaleNote ? { scaleNote: r.scaleNote } : {}) /* #3974 */ } });
       setMsg({ ok: !r.failedTiles && !legendErr, text: tr("Added \"Macrostrat geology (CC BY 4.0)\" as a raster drape: {w} × {h} px, ≈ {m} m pixels, {n} tiles at zoom {z}. Its eye in GeoTIFF / GXF turns it off.", { w: r.width, h: r.height, m: Math.round(r.pixelM), n: r.tiles, z: r.zoom }) + (r.failedTiles ? " " + tr("{n} of {total} requests failed and are left transparent.", { n: r.failedTiles, total: r.tiles }) : "")
         + " " + (legend ? tr("Its legend lists {n} map units: open it under the layer, in Maps or in StrixViewer's layer list.", { n: legend.units.length }) : tr("Its legend could not be fetched ({message}): use \"Fetch the legend\" under the layer.", { message: legendErr })) + (r.scaleNote ? " " + r.scaleNote : "") /* #3974 */ });
     } catch (e) { if (!job.gone) setMsg(isCancelledError(e) ? { ok: true, text: tr("Macrostrat fetch cancelled.") } /* #3976 */ : { ok: false, notice: failedNotice(tr("Macrostrat failed."), e) }); } // job.gone: #3963 — the project closed and the banner said so

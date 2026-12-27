@@ -3,7 +3,7 @@ import { Download } from "./icons.js";
 import { colorForLithology, colorForAlteration, colorForVein, colorForWeathering, colorForFormation } from "../lib/layers.js";
 import { customCodeColour } from "../lib/customColour.js"; // TASKS.csv #1745 — a custom layer's codes in its own colours
 import { useStore } from "../lib/store.jsx"; // #1745 — the other interval logs
-import { buildFencePanel, panelPointAtDepth, correlationBands, stackCollarLabels, lineFromSection, holesInCorridor, initialFenceSelection, FENCE_MANY, dropOffLineSelection, FENCE_LABEL_SLOTS, hiddenNameCount, FENCE_VE, suggestFenceVe } from "../lib/fence.js"; // stackCollarLabels: #1375; section / corridor / initial: #1552
+import { buildFencePanel, panelPointAtDepth, correlationBands, stackCollarLabels, lineFromSection, holesInCorridor, initialFenceSelection, FENCE_MANY, dropOffLineSelection, FENCE_LABEL_SLOTS, hiddenNameCount, hiddenNames, FENCE_VE, suggestFenceVe } from "../lib/fence.js"; // stackCollarLabels: #1375; section / corridor / initial: #1552
 import { saveFile } from "../lib/desktop.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5779
@@ -17,6 +17,7 @@ import { numericTrackSources, numericTrackRows, trackFraction, trackMarks, track
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 import { figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393
 import { mapUnit, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
 const offM = (h) => h.maxAbsOffset * mapUnitMetres(); // how far a hole is off the section, in metres
 
 // TASKS.csv #139 — FENCE / PANEL DIAGRAM (hole-to-hole lithology correlation along a drill line).
@@ -233,7 +234,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
       suggestedName: "fence_diagram.svg",
       filters: [{ name: "SVG", extensions: ["svg"] }],
       // TASKS.csv #1048 — the title, the holes, the section line and the lithology key, drawn into the file
-      content: exportSvgMarkup(svgRef.current, { furniture: panel ? fenceFurniture({ holeIds: panel.holes.map((h) => h.hole_id), azimuth: panel.line.azimuth, fitted: azMode === "fit", ve, offsetLimit, bands: showBands, codes, colorOf, patternOf, keyTitle: showSrc?.label, /* #1745 */ date: new Date().toISOString().slice(0, 10) }) : null }).markup, encoding: "text", // #1017 — in lib, tested
+      content: exportSvgMarkup(svgRef.current, { furniture: panel ? fenceFurniture({ holeIds: panel.holes.map((h) => h.hole_id), hidden: hiddenNames(slots, panel.holes) /* #5861 */, azimuth: panel.line.azimuth, fitted: azMode === "fit", ve, offsetLimit, bands: showBands, codes, colorOf, patternOf, keyTitle: showSrc?.label, /* #1745 */ date: localDate() }) : null }).markup, encoding: "text", // #1017 — in lib, tested
     });
   };
 
