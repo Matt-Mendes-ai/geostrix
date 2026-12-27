@@ -22,7 +22,7 @@ const DONE = {
   "components/UndrilledZonesPane.jsx": 4,
   "components/SurfaceSolidsPanel.jsx": 3,
   "modules/viewer/DomainUpdateSection.jsx": 3,
-  "components/SculptPanel.jsx": 2,
+  "components/SculptPanel.jsx": 2 /* #5779: StepBox */,
   "components/SpatialAnalysis.jsx": 2,
   "components/SpectralIndexModal.jsx": 4 /* #4666: the iron-mineral limits; #5779: the two mask limits share one line */,
   "modules/viewer/TrendHelper.jsx": 2,
@@ -33,7 +33,7 @@ const DONE = {
 test("every G3 box in these files is a NumberInput", () => {
   for (const [f, n] of Object.entries(DONE)) {
     const s = read(f);
-    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926|import \{[^}]*UnitBox[^}]*\} from "(\.\.\/\.\.\/\.\.\/components|\.)\/tileParts\.jsx"/, f); // StepBox and UnitBox are NumberInput with a unit (#5853)
+    assert.match(s, /import NumberInput from "(\.\.\/\.\.\/\.\.\/components|\.\.\/\.\.\/components|\.)\/NumberInput\.jsx"; \/\/ TASKS\.csv #3926|import \{[^}]*(?:UnitBox|StepBox)[^}]*\} from "(\.\.\/\.\.\/\.\.\/components|\.)\/tileParts\.jsx"/, f); // StepBox and UnitBox are NumberInput with a unit (#5853)
     assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
     assert.equal((s.match(/<(?:NumberInput|StepBox|UnitBox)\s/g) || []).length, n, f);
   }

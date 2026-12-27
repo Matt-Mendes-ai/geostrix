@@ -3,7 +3,7 @@
 import { withoutVolume } from "../../lib/solidCrossing.js";
 import React from "react";
 import { lazyModal, lazyPart } from "../../lib/lazyModal.jsx";
-import { pBtn, smallSel } from "../../lib/sidebarStyles.js";
+import { smallSel } from "../../lib/sidebarStyles.js";
 import { surfaceBaseLook } from "../../lib/surfaceStyle.js";
 import { t as tr } from "../../lib/i18n.js";
 import { Check, GitCompare, X } from "../../components/icons.js";
@@ -349,7 +349,7 @@ export function SurfaceSculpt({ s, p, bare = false }) {
     <>
       {s.type === "explicit_surface"
         ? <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 6 }}>{tr("Explicit surfaces are not sculpted (a rebuild would undo it): edit picks in the Explicit surface pane.")}</div>
-        : <SculptPanel surface={s} sculpt={sculpt} pBtn={pBtn} smallSel={smallSel} bare={bare} />}
+        : <SculptPanel surface={s} sculpt={sculpt} bare={bare} />}
     </>
   );
 }

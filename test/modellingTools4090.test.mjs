@@ -10,7 +10,7 @@ const REACH = {
     "toggle(p.index)", "everyNth(surf.points, surf.name, 20)", "set({ picked: [] })", "set({ maxM:", "onClick={run}", "abort.current?.abort()", "onClick={show3d}", "onClick={runFit}", "onClick={runFittedVersion}", "onClick={saveFitCsv}"],
   "components/LongSectionGT.jsx": ["setMode(e.target.value)", "setAzText(", "setKind(e.target.value)", "setCell,", "setRadius,", "setSteps(", "setMethod(e.target.value)", "setShowSd(e.target.checked)", "setMaskKind(e.target.value)",
     "setMaskText,", "setLabels(e.target.checked)", "onClick: draw,", "onClick={savePng}", "onClick={savePdf}", "onClick: toLayout", "onClick={saveCsv}"],
-  "components/SculptPanel.jsx": ["sculpt.begin(surface.id)", "sculpt.setRadius(", "sculpt.setAxis(e.target.value)", "sculpt.setOffset(", "onClick={sculpt.apply}", "onClick={sculpt.cancelAnchor}", "sculpt.undo(surface.id)", "onClick={sculpt.end}"],
+  "components/SculptPanel.jsx": ["sculpt.begin(surface.id)", "text(sculpt.setRadius)", "onChange={sculpt.setAxis}", "text(sculpt.setOffset)", "sculpt.setOffset(e.target.value)", "onClick={sculpt.apply}", "onClick: sculpt.cancelAnchor", "sculpt.undo(surface.id)", "onClick: sculpt.end"],
   "components/UnsampledChoice.jsx": ["set({ mode: e.target.value })", "set({ value:", "set({ alsoUnassayed: e.target.checked })", "set({ logKey: e.target.value, factor: \"\" })", "set({ factor:"],
   "modules/viewer/SurfaceTonnage.jsx": ["onDensity(v == null ? \"\" : v, null)", "onDensity(inside.mean, { kind: \"inside\"", "onDensity(whole.mean, { kind: \"layer\""],
   "components/SurfaceSolidsPanel.jsx": ["setRoles((p) => ({ ...p, [it.id]: e.target.value }))", "setCellIn(", "setCellZIn(", "setBaseIn(", "onChange={setExtend}", "onChange={setCutGround}", "onClick={build}", "setCellIn(String(thinCell))"],
@@ -39,8 +39,8 @@ test("#4090 the cautions stay in view; the how is behind a closed More", () => {
   assert.ok(!folded(st, "Exploration target volume only") && !folded(st, "Public disclosure of a tonnage requires an estimate prepared by a Qualified Person."), "the resource caution in view");
   assert.ok(folded(st, "In-situ, dry, undiluted tonnes"));
   const sc = read("components/SculptPanel.jsx");
-  assert.ok(sc.includes("This surface has been hand-edited.") && !folded(sc, "This surface has been hand-edited."), "the provenance in view");
-  assert.ok(!folded(sc, "triangles are now inside out") && folded(sc, "Falloff is smooth to zero at the rim"));
+  assert.ok(sc.includes('tr("Edited by hand")') && !folded(sc, "Edited by hand") && folded(sc, "so its parameters no longer describe it alone"), "the provenance in view, the whole of it under Details (#5779)");
+  assert.ok(!folded(sc, "triangles are now inside out") && /under = info && [^\n]*Falloff is smooth to zero at the rim/.test(sc)); // #5779: in the volume change's tooltip
   assert.match(read("components/UnsampledChoice.jsx"), /Read as barren by default, at half the lowest \{symbol\} grade/, "the stated default stays");
 });
 
@@ -51,7 +51,7 @@ test("#4090 the short live forms keep their form: no steps", () => {
 
 test("#4090 the new words are in every language", () => {
   const keys = ["Potential fields cannot fix a depth: this never says where a contact is.", "Also re-solve the unit values within bounds", "Moves the seen points (at most {n}) to match the readings. The result is one geometry that fits, not the answer.",
-    "{n} pierce point(s), {z} of them holes with no intercept (read as 0).", "Label with hole ids", "{vertices} vertices under the brush.", "Undo lasts this session only: once saved, an edit is permanent.",
+    "{n} pierce point(s), {z} of them holes with no intercept (read as 0).", "Label with hole ids", "Undo lasts this session only.", "Edited by hand",
     "Also the {n} hole(s) never assayed for {symbol}", "Enter a density, or use the SG above. There is no default.", "Enter a density for the tonnage. There is no default."];
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
