@@ -17800,5 +17800,7 @@
   "Enriched": "مُثرى",
   "Couldn't rank the sites.": "تعذر ترتيب المواقع.",
   "Fine-tune… (snapping, streams, geology)": "ضبط دقيق… (الالتقاط، المجاري، الجيولوجيا)",
-  "Anomalous": "شاذة"
+  "Anomalous": "شاذة",
+  "Map at least one code.": "اربط رمزًا واحدًا على الأقل.",
+  "Tick at least one code.": "حدّد رمزًا واحدًا على الأقل."
 }

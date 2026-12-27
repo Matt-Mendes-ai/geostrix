@@ -12,7 +12,9 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `Couldn't rank the sites.` | تعذر ترتيب المواقع. | Stream catchments, when the ranking fails |
 | `Scored` | المقيَّمة | Anomaly score, a figure above the result |
 | `Above the line` | فوق الحد | Anomaly score, a figure above the result |
-| `With no anomalies, about 2.5 % lie above the line.` | من دون شذوذات يقع نحو 2.5 % فوق الحد. | Anomaly score, tooltip of that figure |
+| `With no anomalies, about 2.5 % lie above the line.` | من دون شذوذات يقع نحو 2.5 % فوق الحد. | Anomaly score, the line under the figures |
 | `Most unusual samples come here.` | تظهر هنا أكثر العينات شذوذًا. | Anomaly score, before the first run |
 | `Choices changed. Run again.` | تغيّرت الاختيارات. أعد التشغيل. | Anomaly score and Domains, over an out-of-date result |
 | `Enriched` | مُثرى | Geochemical domains, a table column |
+| `Map at least one code.` | اربط رمزًا واحدًا على الأقل. | AI / CCPI, why Classify waits |
+| `Tick at least one code.` | حدّد رمزًا واحدًا على الأقل. | AI / CCPI, why Classify waits |

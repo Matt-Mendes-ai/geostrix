@@ -17800,5 +17800,7 @@
   "Enriched": "Enrichi",
   "Couldn't rank the sites.": "Impossible de classer les sites.",
   "Fine-tune… (snapping, streams, geology)": "Réglage fin… (accrochage, cours d'eau, géologie)",
-  "Anomalous": "Anomaux"
+  "Anomalous": "Anomaux",
+  "Map at least one code.": "Associez au moins un code.",
+  "Tick at least one code.": "Cochez au moins un code."
 }

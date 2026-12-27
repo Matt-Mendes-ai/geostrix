@@ -66,7 +66,6 @@ export default function AlterationBoxModal({ saved, lithoCodes, altCodes = [], m
         )}
         {source === "logged" && ( /* the code-by-code protolith map; many codes scroll by themselves, the boxes stay in view */
           <div data-litho-codes="" style={{ ...codes, maxHeight: "max(200px, calc(92vh - 300px))", overflowY: "auto" }}>
-            {lithoCodes.length === 0 && <div style={{ ...small, gridColumn: "1 / -1" }}>{tr("No lithology logged on the assayed holes — choose one protolith above.")}</div>}
             {lithoCodes.map((c) => (
               <label key={c} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                 <span style={{ flex: meaningOf?.("litho", c) ? "1.2 1 0" : "0 0 46px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={named("litho", c) ? `${c} — ${named("litho", c)}` : c}><bdi>{c}</bdi>{named("litho", c) ? ` — ${named("litho", c)}` : ""}</span>{/* #3482 — the project's own name for the code */}
@@ -121,7 +120,10 @@ export default function AlterationBoxModal({ saved, lithoCodes, altCodes = [], m
       </div>
     </div>
   );
-  const steps = [{ key: "setup", label: tr("Protolith"), primary: { label: tr("Classify"), onClick: () => onRun({ boxes, map, source, fitCodes, trendRoles }), disabled: !valid || (fittedMode && !fitCodes.length) }, hint: valid ? "" : tr("Each box needs min below max."), render: screen }];
+  // with nothing to classify a run wrote an empty layer over the one there: Classify waits, and says for what
+  const why = !valid ? tr("Each box needs min below max.") : source === "logged" && !lithoCodes.length ? tr("No lithology logged on the assayed holes — choose one protolith above.")
+    : source === "logged" && !lithoCodes.some((c) => map[c]) ? tr("Map at least one code.") : fittedMode && !fitCodes.length ? tr("Tick at least one code.") : "";
+  const steps = [{ key: "setup", label: tr("Protolith"), primary: { label: tr("Classify"), onClick: () => onRun({ boxes, map, source, fitCodes, trendRoles }), disabled: !!why }, hint: why, render: screen }];
   const heading = tr("Alteration from AI / CCPI (box plot)"); // the dialog's name, seen (not a tooltip)
   return <StepDialog asks title={heading} onClose={onCancel} steps={steps} at={0} onAt={() => {}} inlineHint help={help} width="min(980px, 95vw)" />;
 }
