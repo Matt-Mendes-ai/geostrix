@@ -16,7 +16,7 @@ import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4
 import { StepNumbers } from "./StepPane.jsx";
 import { fig, mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { volumeWithheld, inheritWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
-import { withoutVolume } from "../lib/solidCrossing.js";
+import { withoutVolume, savedSolid /* TASKS.csv #5889 */ } from "../lib/solidCrossing.js";
 import { typicalSpacing } from "../lib/trimByDistance.js"; // TASKS.csv #5359
 import { runSolidToolAsync } from "../lib/solidToolsClient.js"; // TASKS.csv #5358, #5359 — in a worker
 import NumberInput from "./NumberInput.jsx";
@@ -79,8 +79,8 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const taken = new Set(surfaces.map((s) => s.name));
   const unique = (base) => { let name = base; for (let k = 2; taken.has(name); k++) name = `${base} (${k})`; return name; };
   // TASKS.csv #5720 — a solid made from one whose volume is withheld gets none either: not on its record, not in Result. from: the solids it is made of
-  const add = (from, spec) => {
-    const no = inheritWithheld(...from);
+  const add = (from, made) => {
+    const no = inheritWithheld(...from), spec = savedSolid(made);
     onAdd(no.volumeWithheld ? { ...spec, volumeM3: null, params: { ...withoutVolume(spec.params), ...no } } : spec);
     return no.volumeWithheld ? { withheld: true } : {};
   };
@@ -104,6 +104,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       finally { setBusy(null); }
     }, 30);
   };
+  const nothingLeft = () => tr("Nothing left.");
   const other = others.find((s) => s.id === otherId) || null;
   const runBoolean = () => {
     if (!me || !other) return;
@@ -113,7 +114,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       try {
         const r = solidBoolean(me, om, op);
         if (!r.ok) { setError(r.reason === "cutter-not-closed" ? tr("Both solids must be closed ({n} open edges). Try Solid blocks from surfaces.", { n: r.closure?.boundaryEdges ?? "?" }) : tr("The operation failed: {v}", { v: r.reason })); return; }
-        if (r.empty) { setMsg(tr("\"{a}\" and \"{b}\" share no volume.", { a: solid.name, b: other.name })); return; }
+        if (r.empty) { setMsg(op === "difference" ? nothingLeft() /* #5889 */ : tr("\"{a}\" and \"{b}\" share no volume.", { a: solid.name, b: other.name })); return; }
         const opText = { intersection: tr("∩"), union: tr("∪"), difference: tr("−") }[op];
         const name = unique(`${solid.name} ${opText} ${other.name}`);
         const no = add([solid, other], { name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "boolean_solid", closure: resultClosure(r.closed, solid, others.find((s) => s.id === otherId)), color: "#00897b", tag: "boolean",
@@ -155,9 +156,9 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         if (!u.empty) {
           const cutName = unique(tr("{s} below {c}", { s: unit.name, c: name }));
           add([unit], { name: cutName, positions: u.positions, indices: u.indices, volumeM3: u.volumeM3, type: "clipped_solid", closure: resultClosure(u.closed, unit), color: "#7c4dff", tag: "clipped", tip: cutName,
-            params: { tool: "cut by ground merge", source: unit.name, sourceId: unit.id, cutter: name, removedM3: Math.round(u.removedM3), volumeM3: Math.round(u.volumeM3), closed: u.closed } });
+            params: { tool: "cut by ground merge", source: unit.name, sourceId: unit.id, cutter: name, ...(u.removedM3 == null ? {} : { removedM3: Math.round(u.removedM3) }), volumeM3: Math.round(u.volumeM3), closed: u.closed } });
         }
-        return { label: unit.name, value: volumeWithheld(unit) ? tr("Withheld") : `−${fig(big(u.removedM3))} m³` };
+        return { label: unit.name, value: volumeWithheld(unit) || u.removedM3 == null /* #5889: worked out from an open cut */ ? tr("Withheld") : `−${fig(big(u.removedM3))} m³` };
       });
       // one short line: the gap at the rim, the share off the terrain, the ground kept near the pit only
       const line = [r.gapM >= 1 && tr("Gap {v}", { v: `${Math.round(r.gapM).toLocaleString()} ${mapUnit()}`.trim() + ` (${Math.round((100 * r.gapM) / r.rimM)}%)` }),
@@ -170,7 +171,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
     if (!me || !near || !(distance > 0)) return;
     run("trim", { lines: near.lines(), distance, keep: within ? "within" : "beyond" }, (r) => {
       if (!r.ok) throw new Error(r.reason);
-      if (r.empty) { setMsg(tr("Nothing left.")); return; }
+      if (r.empty) { setMsg(nothingLeft()); return; }
       if (r.unchanged) { setMsg(nothingCut()); return; }
       const d = `${distance} ${mapUnit()}`.trim(), c = near.id === "holes" ? tr("holes") : near.name;
       const name = unique(`${solid.name} ${within ? words.within : words.beyond} ${d} · ${c}`);
