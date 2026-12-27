@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
-import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, SEEN, supportRecord, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
+import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, SEEN, supportCut, supportRecord, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob } from "../lib/inversionJobs.js";
@@ -120,7 +120,7 @@ export default function Dcip3dPanel() {
     const res = await startInversionJob(req, { label: tr("3D DC/IP inversion ({n} lines)", { n: names.length }), dcip3d: true }, {
       kind: "dcip3d", setTaskProgress, startJob: startProjectJob, // #3953 — into its own project only
       onDone: (result) => {
-        const cut = Number(o.cutoff) || 0;
+        const cut = supportCut(result, o.cutoff); // #5896
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, fitChoice: result.fitChoice, ...(result.ip ? { ip: { phiD: result.ip.phi_d, iterations: result.ip.iterations, ...ipFitStored(result) } } : {}) } /* #970 — the #682 rule */,
           solver: result.solver, versions: result.versions, ...supportRecord(result), ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
         const made = voxel3dModels(result, { cut, request: req, lines: lineElectrodes(chosen.map((x) => x.l)), params: runParams,

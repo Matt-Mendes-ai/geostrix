@@ -178,6 +178,9 @@ const SMOOTHING = "Between the survey lines the values are the inversion's smoot
 // TASKS.csv #5864 — the default cut-off: 0.5 is the ground seen as well as at the depth the deepest tenth of the readings sense (dcip3d.py), at any cell
 // size. It was 0.02 of the best-seen cell, which moved with the cell: the same readings reached 170 m with 100 m cells and 54 m with 17.5 m.
 export const SEEN = 0.5;
+// TASKS.csv #5896 — the cut-off to use on a result: an engine older than the app says nothing of its reference and still measures against the best-seen cell,
+// where almost nothing reaches 0.5. It gets the 0.02 that went with that measure, as a 2D section does (dcip.js sectionCut), or the box where that is lower
+export const supportCut = (result, cutoff) => { const cut = Number(cutoff) || 0; return result.supportReference ? cut : Math.min(cut, 0.02); };
 // what a model's record says of its support: a model made before this has no supportMeasure
 export const supportRecord = (result, per = "volume") => (result.supportReference ? { supportMeasure: `r / (1 + r), r = the cell's sensitivity per ${per} over that at ${result.supportReference.depthM} m under the electrodes, the depth the deepest tenth of the readings sense (half their signal from above it)` } : {});
 const reachText = (r) => (r.side == null ? [] : [r.apart && `lines ${r.apart.map(Math.round).join(" to ")} m apart`, `data reach about ${Math.round(r.side)} m to each side and ${Math.round(r.down)} m down`]).concat(`${Math.round(100 * r.share)} % of the area is not measured`).filter(Boolean).join("; ");
