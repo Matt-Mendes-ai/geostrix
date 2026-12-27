@@ -102,7 +102,7 @@ import { roundLongNumbersInSnapshot } from "../lib/svgNumbers.js"; // TASKS.csv 
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3603
 import { FillButtons, FontRow, FrameFields, FrameFold, LookFold, Line, Note, NumBox, Over, PanelFoot, PanelHead, PanelPart, PanelTabs, PlaceCard, Row, SeveralCard, Swatch, Switch, TextCard, TypeRow, fontOf, frameNote } from "../components/layoutPanelParts.jsx"; // TASKS.csv #5779 (group 18) — the side panel's parts
 import { Segmented } from "../components/toolParts.jsx"; import { splitUnit } from "../components/tileParts.jsx";
-import { nextTab } from "../lib/layoutPanel.js";
+import { leaveBox, nextTab } from "../lib/layoutPanel.js";
 import { isMany } from "../lib/pluralForm.js";
 import { ArrowLeftRight, BoxSelect, ChevronDown, ChevronUp, Expand, LayoutTemplate, List, Type } from "lucide-react";
 // (The page size used to be a fixed `const A4 = { w: 1123, h: 794 }` here; it is now per page — see
@@ -1688,7 +1688,7 @@ export default function LayoutModule() {
           <Note>{elements.length ? tr("Click an element to edit it, Ctrl+click for several.") : tr("The sheet is empty: pick a sheet on the page.")}</Note>
         ) : (<>
             <PanelHead {...headOf(sel)} sub={headLine()} locked={!!sel.locked} onLock={() => updateSelected({ locked: !sel.locked })} onClose={() => setSelected(null)} />
-            <PlaceControls sel={sel} updateSelected={(patch) => { updateSelected(patch); if (sel.type === "viewport" && ("w" in patch || "h" in patch)) askRecapture(sel.id, 700); }} onLegendBox={() => { /* turning the box on with a bound 3D view: its codes are loaded in full, the box decides what shows */ if (sel.codesPerLayer == null && elements.some((e) => e.id === sel.boundViewportId && e.type === "viewport")) syncLegendFromView(sel.id, { perGroup: "all" }); }} fit={sel.type === "legend" ? legendLayout(sel, A4.w, A4.h) : null} />{/* TASKS.csv #906 — position and size in mm; #3965; a legend's box: #3395 */}
+            <PlaceControls key={`place_${sel.id}` /* #5900: an entry that is no number stays behind */} sel={sel} updateSelected={(patch) => { updateSelected(patch); if (sel.type === "viewport" && ("w" in patch || "h" in patch)) askRecapture(sel.id, 700); }} onLegendBox={() => { /* turning the box on with a bound 3D view: its codes are loaded in full, the box decides what shows */ if (sel.codesPerLayer == null && elements.some((e) => e.id === sel.boundViewportId && e.type === "viewport")) syncLegendFromView(sel.id, { perGroup: "all" }); }} fit={sel.type === "legend" ? legendLayout(sel, A4.w, A4.h) : null} />{/* TASKS.csv #906 — position and size in mm; #3965; a legend's box: #3395 */}
             {selPast.length > 0 && <Note warn>{tr(selPast.includes("out") ? "This element lies wholly outside the sheet (past its {sides}): it is left out of the export. Move it back onto the sheet, or delete it." : "Part of this element reaches past the sheet's {sides}: that part is left out of the export, the rest prints. Move it, or make it smaller.", { sides: selPast.filter((sd) => sd !== "out").map((sd) => ({ left: tr("left edge"), top: tr("top edge"), right: tr("right edge"), bottom: tr("bottom edge") })[sd]).join(" / ") })}{/* #3703 — what is left out, plainly */}</Note>}{/* #3612 (7) */}
             {syncNotice && (sel.type === "legend" || sel.type === "viewport" || isDepthImage(sel) || (sel.type === "image" && sel.worldWidthAtCaptureM != null)) && <Note role="status">{syncNotice}</Note>}{/* what the last Reload, link or split said (#3372) */}
             {"text" in sel && <TextCard key={sel.id} sel={sel} onText={(text) => updateSelected({ text })} fills={sel.type !== "callout"} />}
@@ -2283,7 +2283,7 @@ export default function LayoutModule() {
             // reaches any child element, means a freehand stroke always starts exactly where the user
             // pressed down, regardless of what's underneath — and reliably turns the tool back off on
             // mouseup every time.
-            onMouseDownCapture={(e) => { if (freehandTool) { e.stopPropagation(); startFreehand(e); } }}
+            onMouseDownCapture={(e) => { leaveBox(panelRef.current); /* #5900 */ if (freehandTool) { e.stopPropagation(); startFreehand(e); } }}
             onMouseDown={(e) => { if (freehandTool) return; setSelected(null); setMultiSelected(new Set()); setPanelTab((t) => nextTab(t, "empty")); }}
             onDragOver={(e) => { e.preventDefault(); setDragOverPage(true); }}
             onDragLeave={() => setDragOverPage(false)}
