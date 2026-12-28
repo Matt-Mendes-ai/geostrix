@@ -16,11 +16,13 @@ export const ASSAY_READING_RULES = "Assay reading: '<x' (below detection) = x/2;
 // TASKS.csv #2195 (review #2174, WA gold) — every Geochem CSV stamped 'Project CRS: EPSG:3156' (the placeholder) while the status bar said
 // 'CRS: not set'. The CRS to stamp for a project: its code once chosen, else "unset" (stamped as not set, never as a code).
 export const stampEpsg = (project) => (project?.crsSet === false ? "unset" : project?.epsg ?? null);
+// TASKS.csv #5304 — a CRS by its code, or a local grid by its own text (lib/projectTarget.js blockFrame)
+export const crsText = (epsg) => (Number(epsg) ? `EPSG:${epsg}` : String(epsg ?? "?"));
 export function stampLines({ tool, version, epsg, params = [] }) {
   return [
     NOT_A_RESOURCE,
     `Tool: ${tool}${version ? ` | GeoStrix ${version}` : ""} | generated ${localStamp()}`,
-    ...(epsg === "unset" ? ["Project CRS: not set (the coordinates are the project's own numbers, with no real-world reference)"] : epsg ? [`Project CRS: EPSG:${epsg}`] : []), // unset: #2195
+    ...(epsg === "unset" ? ["Project CRS: not set (the coordinates are the project's own numbers, with no real-world reference)"] : epsg ? [`Project CRS: ${crsText(epsg)}`] : []), // unset: #2195
     ...params.filter(Boolean),
   ];
 }

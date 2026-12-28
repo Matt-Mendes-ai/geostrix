@@ -18787,5 +18787,6 @@
   "{name} has no place on {grid}.": "{name} n'a pas de place sur {grid}.",
   "The terrain would be empty on {grid}.": "Le terrain serait vide sur {grid}.",
   "The mine grid is not in metres.": "La grille minière n'est pas en mètres.",
-  "Estimate again: the blocks are turned.": "Estimez à nouveau : les blocs sont tournés."
+  "Estimate again: the blocks are turned.": "Estimez à nouveau : les blocs sont tournés.",
+  "This works in a CRS, not on a mine grid: use the project in {crs}.": "Ceci fonctionne dans un CRS, pas sur une grille minière : utilisez le projet en {crs}."
 }
