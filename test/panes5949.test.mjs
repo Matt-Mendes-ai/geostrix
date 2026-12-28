@@ -76,3 +76,7 @@ test("Isocon and Thresholds are one page each, and Geochem loads Isocon and the 
     assert.match(s, /steps=\{steps\} at=\{0\} onAt=\{\(\) => \{\}\} inlineHint cancelLabel=\{tr\("Close"\)\}/, f);
   }
 });
+
+test("geoML: its heading is the other panes' before the add-on is installed too (the header's rule looks for data-tiles beside it)", () => {
+  assert.match(src("components/PredictivePanel.jsx"), /<div data-tiles="">\n      \{!st \?/);
+});

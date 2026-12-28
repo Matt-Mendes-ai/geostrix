@@ -461,7 +461,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
   </select></Field>;
 
   return (
-    <div>
+    <div data-tiles="">
       {!st ? <div className="tl-card" style={muted}>{tr("Checking the add-on…")}</div> : !st.installed ? addonCard : (
         <>
           {st.update && addonCard}
