@@ -924,6 +924,15 @@ div[style]:has(> .cp-pick) { flex-wrap: wrap; }
 .cp-files { display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-sm); }
 .cp-files > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; color: var(--color-text-secondary); }
 .cp-files b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--color-text); }
+.cp > div:not(.tl-card) > .cp-body > .tl-card, .cp details > .cp-body > .cp-fold { gap: 7px; padding-block: 8px; }
+.cp details > .cp-body > .cp-fold:not([open]) { gap: 0; padding-block: 6px; }
+.em-more { font-size: var(--font-size-sm); }
+.em-more > summary { color: var(--color-link); cursor: pointer; list-style: none; }
+.em-more > summary::-webkit-details-marker { display: none; }
+.em-more > .cp-body { margin-top: 6px; }
+.cp-body > .cp-fold > .cp-head b { white-space: normal; }
+.em-whole { white-space: nowrap; }
+.em-pick { display: inline-flex; align-items: center; gap: 8px; }
 .em-cols { flex: 1 0 auto; display: flex; flex-wrap: wrap; gap: 9px; }
 .em-cols > .tl-card { min-width: 0; box-sizing: border-box; }
 .em-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }

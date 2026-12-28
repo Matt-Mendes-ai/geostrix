@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // files whose number boxes are all G4 (none left as <input type="number">)
-const DONE = ["components/InversionPanel.jsx", "components/TemInvertPanel.jsx", "modules/GeophysicsModule.jsx",
+const DONE = ["components/InversionPanel.jsx", "modules/GeophysicsModule.jsx",
   "components/DcipPanel.jsx", "components/Dcip3dParts.jsx",
   "components/FdemPane.jsx", "components/TemPane.jsx", "modules/RasterModule.jsx", "components/EqsGridBox.jsx", "components/GravityReductionBox.jsx", "components/LevellingPanel.jsx"];
 const imp = (f) => (f.startsWith("modules/") ? /import NumberInput from "\.\.\/components\/NumberInput\.jsx";/ : /import NumberInput from "\.\/NumberInput\.jsx";/);
@@ -22,6 +22,7 @@ test("#3926 G4 every number box in these files is a NumberInput", () => {
 });
 
 test("#3926 G4 the 3D DC / IP tools' boxes are the shared ones, each a NumberInput (#5779)", () => {
+  { const s = read("components/TemInvertPanel.jsx"); assert.match(s, /<UnitBox /); assert.doesNotMatch(s, /<input[^>]*type="number"/); }
   for (const f of ["Dcip3dPanel", "Dcip3dArrayPanel", "DcipMergePanel"]) { const s = read(`components/${f}.jsx`); assert.match(s, /<StepBox allowEmpty /, f); assert.doesNotMatch(s, /<input[^>]*(type="number"|inputMode)/, f); }
 });
 
@@ -33,8 +34,8 @@ test("#3926 G4 text kept in state stays text, an empty box stays empty (the [k, 
   assert.match(inv, /<UnitBox [^\n]*min=\{1\} value=\{planned\.line\}/);
   assert.match(inv, /<NumberInput allowEmpty min=\{0\} max=\{1\} step=\{0\.01\} value=\{adv\.supportCutoff\}/);
   const tem = read("components/TemInvertPanel.jsx");
-  assert.match(tem, /<NumberInput min=\{0\.01\} value=\{st\.wave\[k\]\.onMs\} onChange=\{\(v\) => setWave\(k, \{ onMs: v \}\)\}/, "parsed at once: the number, its min kept (an empty entry no longer stores 0)");
-  assert.match(tem, /<NumberInput min=\{0\} value=\{st\.wave\[k\]\.rampUs\} onChange=\{\(v\) => setWave\(k, \{ rampUs: v \}\)\}/);
+  assert.match(tem, /<UnitBox [^\n]*allowEmpty=\{false\} min=\{0\.01\} value=\{w\.onMs\} onChange=\{\(v\) => setWave\(k, \{ onMs: v \}\)\}/, "parsed at once: the number, its min kept (an empty entry no longer stores 0)");
+  assert.match(tem, /<UnitBox [^\n]*allowEmpty=\{false\} min=\{0\} value=\{w\.rampUs\} onChange=\{\(v\) => setWave\(k, \{ rampUs: v \}\)\}/);
 });
 
 test("#3926 G4 GeophysicsModule: silent clamps are min / max with the plain line; the azimuth still wraps; the contour interval still says its raise", () => {

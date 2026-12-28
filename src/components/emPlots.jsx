@@ -24,12 +24,12 @@ export function Power({ l, ...at }) {
 export const decades = (lo, hi, room, each = 22) => { const all = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i), step = Math.max(1, Math.ceil((each * all.length) / Math.max(1, room))); return all.map((l) => ({ l, said: (l - lo) % step === 0 })); };
 export const niceTicks = (a, b, most) => { const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].find((s) => (b - a) / s <= most) || 5000, out = []; for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(v); return out; };
 
-export const ColourScale = ({ colours, from, to, unit }) => <span className="em-scale" dir="ltr">{from}<i style={{ background: `linear-gradient(90deg, ${colours.join(",")})` }} />{to}{unit && ` ${unit}`}</span>;
+export const ColourScale = ({ colours, from, to, unit, title }) => <span className="em-scale" dir="ltr" title={title}>{from}<i style={{ background: `linear-gradient(90deg, ${colours.join(",")})` }} />{to}{unit && ` ${unit}`}</span>;
 
 // ‹ 310 m ›
 export const Stepper = ({ children, before, after }) => <span className="em-step">{[before, null, after].map((b, i) => (b ? <button key={i} type="button" className="gs-btn gs-btn--sm" disabled={b.off} onClick={b.go} aria-label={b.name} title={b.name}><RightMark /></button> : <b key={i}>{children}</b>))}</span>;
 
 // mark: "dot" | "ring" | "line" | "dash"
 export const Key = ({ mark, colour = INK, children }) => (
-  <span className="em-key"><svg width="16" height="10" aria-hidden="true">{mark === "dot" || mark === "ring" ? <circle cx="8" cy="5" r="4" fill={mark === "dot" ? colour : "none"} stroke={colour} strokeWidth="1.3" /> : <line x1="0" x2="16" y1="5" y2="5" stroke={colour} strokeWidth="2.2" strokeDasharray={mark === "dash" ? "5 3" : undefined} />}</svg>{children}</span>
+  <span className="em-key"><svg width="16" height="10" aria-hidden="true">{mark === "dot" || mark === "ring" ? <circle cx="8" cy="5" r="4" fill={mark === "dot" ? colour : "none"} stroke={colour} strokeWidth="1.3" /> : <line x1="0" x2="16" y1="5" y2="5" stroke={colour} strokeWidth="2.2" strokeDasharray={mark === "dash" ? "5 4" : undefined} />}</svg>{children}</span>
 );

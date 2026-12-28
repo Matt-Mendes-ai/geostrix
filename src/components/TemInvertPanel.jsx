@@ -5,6 +5,11 @@
 // station's data against its model's response, the models in 3D.
 import React, { useMemo, useRef, useState } from "react";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
+import CardPane, { FoldCard } from "./CardPane.jsx"; // TASKS.csv #5779 (group 14, Matt's yes of 2026-12-27) — cards in the panel, the section and the fit in the main area
+import { PickBox, UnitBox, PanelFigures } from "./tileParts.jsx";
+import InResultArea from "./InResultArea.jsx";
+import { PlotBox, Power, ColourScale, Stepper, Key, decades, niceTicks, fmt, INK, GRID, FRAME, TEXT } from "./emPlots.jsx";
+import { acrossLabel } from "../lib/metreUnits.js";
 import { channelMatrix, noiseGroupFor, stdKindGuess } from "../lib/temLines.js";
 import { WAVEFORM_PRESETS, waveformFrom, parseWaveformTable, parseFilters, timeZeroGuess, unitGuess, heightColumn, rxColumn, tiltColumns, buildTemRequest, widthsProblem, airHeight, modelsCsv, mergePartials, partialResult, layerThicknesses, parsePriorTable, fileSystemGuess, isBUnit } from "../lib/temInvert.js"; // fileSystemGuess, isBUnit: TASKS.csv #4132
 import { modelPoints } from "../lib/fdem.js";
@@ -19,13 +24,10 @@ import { terrainElevationAt } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure, lockedSave, saveError } from "../lib/describeError.js"; // TASKS.csv #5351
 import PaneMsg from "./PaneMsg.jsx";
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { useKeptPane, keptRef, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477, #5476
 import { noJob, landed } from "../lib/projectJobs.js"; // TASKS.csv #5477
 
-const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-const rowS = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
-const num = { ...smallSel, width: 64 };
+const area = { ...smallSel, width: "100%", fontFamily: "var(--font-mono, monospace)", fontSize: "var(--font-size-xs)", boxSizing: "border-box" };
 // conductive red, resistive blue (as FDEM 1D's section)
 const RAMP = ["#2166ac", "#67a9cf", "#d1e5f0", "#fddbc7", "#ef8a62", "#b2182b"];
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -34,32 +36,27 @@ function rampRgb(t) {
   const a = hex(RAMP[i]), b = hex(RAMP[i + 1]);
   return a.map((v, k) => Math.round(v + (b[k] - v) * f));
 }
-const fmt = (v) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString());
 const sci = (v) => (v == null || !Number.isFinite(v) ? "–" : v.toExponential(1));
 const EVERY = [1, 2, 5, 10, 20];
 // TASKS.csv #3486 — the neighbour tie, as FDEM 1D's (FdemPane TIES): the engine's second pass pulls each station toward its neighbours' models
 const TIES = [{ v: 0, label: "None: each sounding alone" }, { v: 0.3, label: "Weak" }, { v: 1, label: "Medium" }, { v: 3, label: "Strong" }];
 
 // conductivity against depth for the line's stations that have a model, the depth of investigation dashed
-// TASKS.csv #3900 T2 — the 10 px floor: both plots are drawn in the side panel at about 0.85 of 300 units, so their labels are 12 units (10.2 px).
-// The section's caption, longer than the plot is wide at that size, wraps onto a second line under it (the plot keeps its 150 units of height).
-const CAP = 12;
-function capLines(text, maxW) {
-  const lines = [];
-  for (const w of String(text).split(" ")) { const cur = lines[lines.length - 1]; if (cur != null && (cur + " " + w).length * CAP * 0.55 <= maxW) lines[lines.length - 1] = cur + " " + w; else lines.push(w); }
-  return lines.length > 2 ? [lines[0], lines.slice(1).join(" ")] : lines;
-}
-function Section({ stations, result, bottom, onPick, sel, fadeSd = 0 }) {
-  const W = 300, H = 184, pl = 36, pb = 30, pt = 4;
+// TASKS.csv #5779 — two reasons to draw a layer faint: more uncertain than the chosen threshold (0.25, the palest), or its top at or below the depth of investigation (0.45, as FDEM 1D's
+// section). A layer with both takes the palest, once.
+export const layerAlpha = ({ sd, fadeSd, top, doi }) => (fadeSd > 0 && Number.isFinite(sd) && sd > fadeSd ? 0.25 : Number.isFinite(doi) && top >= doi ? 0.45 : 1);
+function Section({ stations, result, bottom, onPick, sel, fadeSd = 0, width: W, height: H }) {
+  const pl = 42, pb = 22, pt = 6, pr = 8;
   const ref = useRef(null);
   const tops = useMemo(() => { const t = [0]; for (const d of result.thick) t.push(t[t.length - 1] + d); return t; }, [result.thick]);
   const withM = stations.filter((s) => result.condMs[s.j]);
-  const { lo, hi, below, above } = sectionColourRange(result, withM.map((s) => s.j)); // #5604
+  const { lo, hi } = sectionColourRange(result, withM.map((s) => s.j)); // #5604
   const d0 = withM.length ? withM[0].d : 0, d1 = withM.length ? Math.max(d0 + 1, withM[withM.length - 1].d) : 1;
-  const sx = (d) => pl + ((d - d0) / (d1 - d0)) * (W - pl - 2), sy = (z) => pt + (z / bottom) * (H - pt - pb);
+  const sx = (d) => pl + ((d - d0) / (d1 - d0)) * (W - pl - pr), sy = (z) => pt + (z / bottom) * (H - pt - pb);
   React.useEffect(() => {
     const c = ref.current; if (!c) return;
-    const ctx = c.getContext("2d"); ctx.clearRect(0, 0, W, H);
+    const ctx = c.getContext("2d"), px = Math.max(1, window.devicePixelRatio || 1);
+    c.width = Math.round(W * px); c.height = Math.round(H * px); ctx.setTransform(px, 0, 0, px, 0, 0); ctx.clearRect(0, 0, W, H);
     withM.forEach((s, k) => {
       const xa = k ? (sx(withM[k - 1].d) + sx(s.d)) / 2 : sx(s.d) - 2, xb = k < withM.length - 1 ? (sx(s.d) + sx(withM[k + 1].d)) / 2 : sx(s.d) + 2;
       result.condMs[s.j].forEach((v, i) => {
@@ -69,56 +66,61 @@ function Section({ stations, result, bottom, onPick, sel, fadeSd = 0 }) {
         const [r, g, b] = rampRgb((Math.log10(v) - lo) / Math.max(1e-9, hi - lo));
         // TASKS.csv #3647 — a layer whose posterior sd (decades, linearised) is over the chosen threshold is drawn faint
         const sd = result.sdLog?.[s.j]?.[i];
-        ctx.globalAlpha = fadeSd > 0 && Number.isFinite(sd) && sd > fadeSd ? 0.25 : 1;
+        ctx.globalAlpha = layerAlpha({ sd, fadeSd, top: z0, doi: result.doi[s.j] });
         ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.fillRect(xa, sy(z0), Math.max(1, xb - xa), Math.max(1, sy(Math.min(z1, bottom)) - sy(z0)));
       });
     });
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = "#222"; ctx.setLineDash([3, 2]); ctx.beginPath();
+    ctx.strokeStyle = "#222"; ctx.lineWidth = 1.4; ctx.setLineDash([5, 3]); ctx.beginPath();
     withM.forEach((s, k) => { const z = result.doi[s.j]; if (Number.isFinite(z)) { if (k) ctx.lineTo(sx(s.d), sy(Math.min(z, bottom))); else ctx.moveTo(sx(s.d), sy(Math.min(z, bottom))); } });
     ctx.stroke(); ctx.setLineDash([]);
   });
   const pick = (e) => {
-    const r = ref.current.getBoundingClientRect(), d = ((e.clientX - r.left) * (W / r.width) - pl) / (W - pl - 2) * (d1 - d0) + d0;
+    const r = ref.current.getBoundingClientRect(), d = (e.clientX - r.left - pl) / (W - pl - pr) * (d1 - d0) + d0;
     let best = null; for (const s of withM) if (!best || Math.abs(s.d - d) < Math.abs(best.d - d)) best = s;
     if (best) onPick(best.j);
   };
   const s = withM.find((x) => x.j === sel);
   return (
-    <div style={{ position: "relative" }}>
-      <canvas ref={ref} width={W} height={H} onClick={pick} style={{ width: "100%", cursor: "crosshair", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} role="img" aria-label={tr("The TEM models along the line: conductivity against depth, the depth of investigation dashed")} />
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
-        {[0, 0.25, 0.5, 0.75, 1].map((f) => <text key={f} x={pl - 3} y={sy(f * bottom) + 4} fontSize={CAP} textAnchor="end" fill="var(--color-text-muted)">{Math.round(f * bottom)}</text>)}
-        {s && <line x1={sx(s.d)} x2={sx(s.d)} y1={pt} y2={H - pb} stroke="var(--color-text)" strokeWidth={0.8} strokeDasharray="2 2" />}
-        {capLines(tr("{lo} to {hi} mS/m, log scale; depth in m", { lo: (below ? "≤ " : "") + fmt(10 ** lo), hi: (above ? "≥ " : "") + fmt(10 ** hi) }), W - 2 - pl).map((l, k, all) => <text key={k} x={W - 2} y={H - 4 - (all.length - 1 - k) * (CAP + 1)} fontSize={CAP} textAnchor="end" fill="var(--color-text-muted)">{l}</text>)}
+    <div>
+      <canvas ref={ref} onClick={pick} style={{ width: W, height: H, cursor: "crosshair" }} role="img" aria-label={tr("The TEM models along the line: conductivity against depth, the depth of investigation dashed")} />
+      <svg width={W} height={H} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        <text x={0} y={14} fontSize={TEXT} fill={INK}>m</text>
+        {niceTicks(0, bottom, Math.max(2, Math.floor((H - pt - pb) / 28))).map((z) => <text key={z} x={pl - 5} y={sy(z) + 4} fontSize={TEXT} textAnchor="end" fill={INK}>{z}</text>)}
+        {s && <line x1={sx(s.d)} x2={sx(s.d)} y1={pt} y2={H - pb} stroke="var(--color-text)" strokeDasharray="2 2" />}
+        <rect x={pl} y={pt} width={W - pl - pr} height={H - pt - pb} fill="none" stroke={FRAME} />
+        <text x={pl} y={H - 6} fontSize={TEXT} fill={INK}>{Math.round(d0).toLocaleString()}</text>
+        <text x={W - pr} y={H - 6} fontSize={TEXT} textAnchor="end" fill={INK}>{acrossLabel(tr("{d} m along the line", { d: Math.round(d1).toLocaleString() }))}</text>
       </svg>
     </div>
   );
 }
 
-// a station's readings (dots) and its model's response (line), every moment, log-log
-function Fit({ times, obs, pred }) {
-  const W = 300, H = 134, pl = 40, pb = 20, pt = 4; // #3900: 12-unit labels
-  const pts = times.map((t, k) => [t, obs[k], pred[k]]).filter(([t]) => t > 0);
-  const vals = pts.flatMap(([, o, p]) => [o, p]).filter((v) => v > 0);
+// a station's readings (dots), its model's response (line) and the noise level the run was given (dashed), every moment, log-log
+export function Fit({ times, obs, pred, noise, width: W, height: H }) {
+  const pl = 46, pb = 36, pt = 6, pr = 12;
+  const pts = times.map((t, k) => ({ t, o: obs[k], p: pred[k], n: noise?.[k] })).filter((q) => q.t > 0).sort((a, b) => a.t - b.t);
+  const vals = pts.flatMap((q) => [q.o, q.p, q.n]).filter((v) => v > 0).map(Math.log10);
   if (pts.length < 2 || !vals.length) return null;
-  const lt = pts.map(([t]) => Math.log10(t)), lv = vals.map(Math.log10);
-  const x0 = Math.floor(arrMin(lt)), x1 = Math.ceil(arrMax(lt)), y0 = Math.floor(arrMin(lv)), y1 = Math.max(y0 + 1, Math.ceil(arrMax(lv)));
-  const sx = (l) => pl + ((l - x0) / Math.max(1e-9, x1 - x0)) * (W - pl - 4), sy = (l) => pt + ((y1 - l) / Math.max(1e-9, y1 - y0)) * (H - pt - pb);
-  const order = pts.map((p, k) => [p, k]).sort((a, b) => a[0][0] - b[0][0]);
-  let path = "";
-  order.forEach(([[t, , p]], k) => { if (p > 0) path += `${path ? "L" : "M"}${sx(Math.log10(t)).toFixed(1)},${sy(Math.log10(p)).toFixed(1)}`; void k; });
+  const lt = pts.map((q) => Math.log10(q.t)), x0 = arrMin(lt) - 0.06, x1 = Math.max(arrMax(lt), x0 + 0.5) + 0.06, y0 = Math.floor(arrMin(vals)), y1 = Math.max(y0 + 1, Math.ceil(arrMax(vals)));
+  const sx = (t) => pl + ((Math.log10(t) - x0) / (x1 - x0)) * (W - pl - pr), sy = (v) => pt + ((y1 - Math.log10(v)) / (y1 - y0)) * (H - pt - pb);
+  const path = (of) => { let d = "", pen = false; for (const q of pts) { if (q[of] > 0) { d += `${pen ? "L" : "M"}${sx(q.t).toFixed(1)},${sy(q[of]).toFixed(1)}`; pen = true; } else pen = false; } return d; };
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} role="img" aria-label={tr("The station's readings (dots) and its model's response (line)")}>
-      {Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i).map((l) => <text key={`y${l}`} x={pl - 3} y={sy(l) + 4} fontSize={CAP} textAnchor="end" fill="var(--color-text-muted)">{`1e${l}`}</text>)}
-      {Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i).map((l, i, all) => <text key={`x${l}`} x={sx(l)} y={H - 4} fontSize={CAP} textAnchor={i === 0 ? "start" : i === all.length - 1 ? "end" : "middle"} fill="var(--color-text-muted)">{`${10 ** l} ms`}</text>)}{/* #3900: the end labels inside */}
-      {pts.map(([t, o], k) => (o > 0 ? <circle key={k} cx={sx(Math.log10(t))} cy={sy(Math.log10(o))} r={2.2} fill="#444" /> : null))}
-      {path && <path d={path} fill="none" stroke="#b2182b" strokeWidth={1.3} />}
+    <svg width={W} height={H} role="img" aria-label={tr("The station's readings (dots) and its model's response (line)")}>
+      {decades(y0, y1, H - pt - pb).map(({ l, said }) => <g key={`y${l}`}><line x1={pl} x2={W - pr} y1={sy(10 ** l)} y2={sy(10 ** l)} stroke={GRID} />{said && <Power l={l} x={pl - 5} y={sy(10 ** l) + 4} textAnchor="end" />}</g>)}
+      {decades(Math.ceil(x0), Math.floor(x1), W - pl - pr, 40).map(({ l, said }) => <g key={`x${l}`}><line x1={sx(10 ** l)} x2={sx(10 ** l)} y1={pt} y2={H - pb} stroke={GRID} />{said && <Power l={l} x={sx(10 ** l)} y={H - pb + 15} textAnchor="middle" />}</g>)}
+      <text x={(pl + W - pr) / 2} y={H - 4} fontSize={TEXT} textAnchor="middle" fill={INK}>ms</text>
+      <path data-line="model" d={path("p")} fill="none" stroke={MODEL} strokeWidth={2} />
+      {noise && <path data-line="noise" d={path("n")} fill="none" stroke={NOISE} strokeWidth={1.5} strokeDasharray="5 4" />}
+      {pts.map((q, k) => (q.o > 0 ? <circle key={k} cx={sx(q.t)} cy={sy(q.o)} r={3} fill={READING} /> : null))}
+      <rect x={pl} y={pt} width={W - pl - pr} height={H - pt - pb} fill="none" stroke={FRAME} />
     </svg>
   );
 }
+const MODEL = "#b2182b", NOISE = "#8b95a1", READING = "#333";
+const median = (a) => { const v = (a || []).filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
 
-export default function TemInvertPanel({ data, groups, timesOf, line, setLayers, updateGeophysSurvey }) {
+export default function TemInvertPanel({ data, groups, timesOf, line, setLayers, updateGeophysSurvey, resultSlot = null, shown = true }) {
   // groups: the channel set(s) to invert (one, or two joined); timesOf(group) -> the file's gate times (ms) or null
   const key = `${data.name}|${groups.map((g) => g.prefix).join("+")}`;
   const mats = useMemo(() => groups.map((g) => channelMatrix(data, g)), [data, groups]);
@@ -153,6 +155,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
   const scope = scopeOf(getProjectToken()); // #5476 — a run, its progress and how it ended stay with the project, not with this mounting
   const [busy, setBusy] = useKeptPane(scope, "tem.busy", null);
   const [told, setTold] = useKeptPane(scope, "tem.msg", null), msg = told?.key === key ? told.msg : null, setMsg = (m) => setTold(m && { key, msg: m });
+  const [priorOpen, setPriorOpen] = useState(!!(st.priorText || st.freeH || st.freeRz));
   const ctl = keptRef(scope, "tem.abort");
   const times = groups.map((g) => timesOf(g));
   const ready = times.every(Boolean);
@@ -177,7 +180,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     loopCentre: fsg.centre, // #4140 — each receiver at its own distance from a fixed loop's centre
     momentPerAmp: (st.geom === "loop" ? Math.PI * (Number(st.a) || 20) ** 2 : st.geom === "cloop" ? Number(st.area) || 314 : 0) * fsg.turns, // #4132 — a B-field reading per amp
  heightsCol: st.heightsCol || null, rxCol: st.rzCol || null, tilt: st.useTilt && (tiltc.pitch || tiltc.roll) ? tiltc : null,
-    noise: { use: st.useStd, kind: st.stdKind, mats: noiseMats, useFloor: st.useFloor !== false, floors }, // floors: #4142
+    noise: { use: st.useStd, kind: st.stdKind, mats: noiseMats, useFloor: st.useFloor !== false, floors, typed: Number(st.errRel) > 0 }, // floors: #4142; typed: #5779
     system: st.geom === "loop" ? { geom: "loop", a: Number(st.a) || 20, h: Math.max(0.01, Number(st.h) || 0) /* #4132 — on the ground: the engine needs the receiver above it */, filters: filters || [] }
       : { ...(st.geom === "cloop" ? { geom: "cloop", a: Math.sqrt((Number(st.area) || 314) / Math.PI) } : { geom: "vmd" }), r: Number(st.r) || 13, h: airHeight(st.h), rz: Number(st.rz) || 0, filters: filters || [] },
     layers: { n: Number(st.layers.n) || 20, first: Number(st.layers.first) || 3, bottom: Number(st.layers.bottom) || 300 }, errRel: (Number(st.errRel) || 5) / 100,
@@ -217,22 +220,17 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     if (!here) return;
     const secs = Math.round((Date.now() - t0) / 1000);
     if (res.ok) {
-      save({ ...st, result: { ...res.data, partial: false }, pick: b.pick, scale: b.scale, gates: b.request.moments.map((m) => m.gates), obs: b.request.data, fileH: b.request.heights || null, sel: null });
-      const chi = (res.data.chi || []).filter(Number.isFinite).sort((x, y) => x - y);
-      // TASKS.csv #1987 — the solved heights against the file's, in one line
-      const med = (a) => { const v = a.filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
-      const hMsg = Array.isArray(res.data.heightM) ? " " + tr("Height solved: median change {d} m from the file's (median uncertainty ±{s} m).", { d: fmt(med(res.data.heightM.map((h, j) => h - (b.request.heights?.[j] ?? b.request.system.h)))), s: fmt(med(res.data.heightSdM || [])) }) : "";
-      const placed = placeModels({ ...res.data, partial: false }, b.pick); // #4132 — the models land in 3D without another button
-      const under = res.data.belowGround || []; // #5501 — named by the station number the fit view shows
-      const underMsg = under.length ? " " + tr("{k} receiver(s) below ground left out: {names}.", { k: under.length.toLocaleString(), names: under.slice(0, 20).map((j) => b.pick[j] + 1).join(", ") + (under.length > 20 ? "…" : "") }) : "";
-      setMsg({ info: !placed.error, text: tr("Inverted {n} stations in {s} s; misfit (chi) median {c}, depth of investigation median {d} m.", { n: (b.pick.length - under.length).toLocaleString(), s: secs.toLocaleString(), c: chi.length ? chi[Math.floor(chi.length / 2)].toFixed(2) : "–", d: fmt(med(res.data.doi || [])) }) /* doi: #4140 */ + hMsg + (b.dropped ? " " + tr("{k} gate(s) before the front gate (or the end of the turn-off) were left out.", { k: b.dropped }) : "") + (b.widthsMismatch?.length ? " " + tr("The gate widths of {m} do not match its gates (one a gate): they were not used.", { m: b.widthsMismatch.join(", ") }) : "") + (res.data.leftOut ? " " + tr("{k} reading(s) at or below zero were left out.", { k: res.data.leftOut }) : "") + underMsg + " " + placed.text });
+      const placed = placeModels({ ...res.data, partial: false }, b.pick), under = res.data.belowGround || []; // #4132 — the models land in 3D without another button
+      save({ ...st, result: { ...res.data, partial: false }, pick: b.pick, scale: b.scale, gates: b.request.moments.map((m) => m.gates), obs: b.request.data, noise: b.noise, fileH: b.request.heights || null, sel: null,
+        done: { at: t0, n: b.pick.length - under.length, secs, dropped: b.dropped, widths: b.widthsMismatch || [], leftOut: res.data.leftOut || 0, placed,
+          under: under.map((j) => b.pick[j] + 1), // #5501 — named by the station number the fit view shows
+          height: Array.isArray(res.data.heightM) ? { d: median(res.data.heightM.map((h, j) => h - (b.request.heights?.[j] ?? b.request.system.h))), s: median(res.data.heightSdM) } : null } }); // #1987 — the solved heights against the file's
       return;
     }
     if (res.cancelled && gathered && gathered.condMs.size) {
       const partial = partialResult(gathered, b.pick.length, thick);
-      save({ ...st, result: partial, pick: b.pick, scale: b.scale, gates: b.request.moments.map((m) => m.gates), obs: b.request.data, fileH: b.request.heights || null, sel: null });
-      const placed = placeModels(partial, b.pick); // #4132
-      setMsg({ info: !placed.error, text: (gathered.condMs.size === 1 ? tr("Cancelled: the one station already finished (of {n}) is kept.", { n: b.pick.length.toLocaleString() }) : tr("Cancelled: the {k} of {n} stations already finished are kept.", { k: gathered.condMs.size.toLocaleString(), n: b.pick.length.toLocaleString() })) + " " + placed.text });
+      save({ ...st, result: partial, pick: b.pick, scale: b.scale, gates: b.request.moments.map((m) => m.gates), obs: b.request.data, noise: b.noise, fileH: b.request.heights || null, sel: null, done: { at: t0, n: gathered.condMs.size, placed: placeModels(partial, b.pick) /* #4132 */ } });
+      setMsg({ info: true, text: gathered.condMs.size === 1 ? tr("Cancelled: the one station already finished (of {n}) is kept.", { n: b.pick.length.toLocaleString() }) : tr("Cancelled: the {k} of {n} stations already finished are kept.", { k: gathered.condMs.size.toLocaleString(), n: b.pick.length.toLocaleString() }) });
       return;
     }
     setMsg(res.cancelled ? { text: tr("Cancelled.") } : describeError(runFailure(tr("The inversion failed."), res.error)));
@@ -245,7 +243,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     return st.pick.map((i, j) => ({ i, j, d: at.get(i) })).filter((s) => s.d != null).sort((a, b) => a.d - b.d);
   }, [R, st.pick, line]);
   const sel = st.sel != null ? st.sel : lineStations[0]?.j;
-  const bottomDraw = useMemo(() => { if (!R) return 300; const d = R.doi.filter(Number.isFinite).sort((a, b) => a - b); const med = d.length ? d[Math.floor(d.length / 2)] : 200; return Math.min(R.thick.reduce((a, b) => a + b, 0), Math.max(50, Math.ceil(1.5 * med / 50) * 50)); }, [R]);
+  const bottomDraw = useMemo(() => { if (!R) return 300; const med = median(R.doi) ?? 200; return Math.min(R.thick.reduce((a, b) => a + b, 0), Math.max(50, Math.ceil(1.5 * med / 50) * 50)); }, [R]);
   // the readings the job was given (pV / (A m^4), the kept gates of each moment) against the model's response
   // TASKS.csv #1987 — the selected station's solved height and its layers' uncertainty above the depth of investigation
   const stationExtra = useMemo(() => {
@@ -264,7 +262,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     }
     return parts.length ? parts.join(" ") : null;
   }, [R, sel, st.fileH]);
-  const fit = useMemo(() => (R && sel != null && R.pred?.[sel] && st.gates && st.obs?.[sel] ? { times: st.gates.flat().map((g) => g * 1000), obs: st.obs[sel], pred: R.pred[sel], station: st.pick[sel] } : null), [R, sel, st.gates, st.obs, st.pick]);
+  const fit = useMemo(() => (R && sel != null && R.pred?.[sel] && st.gates && st.obs?.[sel] ? { times: st.gates.flat().map((g) => g * 1000), obs: st.obs[sel], pred: R.pred[sel], noise: st.noise?.[sel] } : null), [R, sel, st.gates, st.obs, st.noise]);
   // TASKS.csv #3486 — the models (every inverted station, not only this line's) as a CSV table
   const exportCsv = async () => {
     if (!R) return;
@@ -288,162 +286,142 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
 
   const set = (patch) => save({ ...st, ...patch });
   const setWave = (k, patch) => set({ wave: st.wave.map((w, j) => (j === k ? { ...w, ...patch } : w)) });
-  return (
-    <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--color-border)" }}>
-      <div style={{ fontWeight: 600, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("1D inversion: conductivity against depth")}</div>
-      <div style={rowS}><span>{tr("System")}</span>
-        <select value={st.geom} onChange={(e) => set({ geom: e.target.value })} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("TEM system geometry")}>
-          <option value="vmd">{tr("Airborne: the loop as a dipole, receiver offset")}</option>
-          <option value="cloop">{tr("Airborne: a loop of the frame's area, receiver offset")}</option>
-          <option value="loop">{tr("Ground: central loop")}</option>
-        </select>
+  const text = (v) => (v == null ? "" : String(v)), loop = st.geom === "loop", sized = loop ? st.a : st.geom === "cloop" ? Math.sqrt((Number(st.area) || 314) / Math.PI) : st.r;
+  const heightCols = data.columns.filter((c) => /alt|height|agl/i.test(String(c)));
+  const everyText = (k) => (k === 1 ? tr("every station") : tr("every {k}th station (a first look)", { k }));
+  const wrong = sysErr && <span role="alert" className="cp-warn" style={{ display: "block" }}>{tr(sysErr)}</span>;
+  const sum = <>{[loop ? tr("Central loop") : tr("Airborne"), <bdi key="a" dir="ltr" className="em-whole">{Number(Number(sized).toFixed(1))} m</bdi>,
+    ...st.wave.map((w, k) => (w.preset === "table" || w.onMs == null ? tr(WAVEFORM_PRESETS[w.preset].label) : <bdi key={k} dir="ltr" className="em-whole">{fmt(w.onMs)} ms / {fmt(w.rampUs)} µs</bdi>)), st.every > 1 && everyText(st.every)].filter(Boolean).map((x, i) => <React.Fragment key={i}>{i > 0 && " · "}{x}</React.Fragment>)}{wrong}</>;
+  const card = R ? "cp-body" : "tl-card"; // after a run the three stand in one card, folded to its line
+  const system = (<>
+    <div className={card}>
+      <PickBox label={tr("System")} name={tr("TEM system geometry")} value={st.geom} onChange={(v) => set({ geom: v })} options={[["vmd", tr("Airborne: the loop as a dipole, receiver offset")], ["cloop", tr("Airborne: a loop of the frame's area, receiver offset")], ["loop", tr("Ground: central loop")]]} />
+      <div className="tl-two">
+        {st.geom === "cloop" && <UnitBox label={tr("Loop area (m²)")} min={1} value={st.area} onChange={(v) => set({ area: text(v) })} />}
+        {loop ? <UnitBox label={tr("Loop radius (m)")} min={0.1} value={st.a} onChange={(v) => set({ a: text(v) })} /> : <UnitBox label={tr("Receiver offset (m)")} min={0.1} value={st.r} onChange={(v) => set({ r: text(v) })} />}
+        {heightCols.length > 0 && <PickBox label={tr("Above ground")} name={tr("Column of the height above ground")} value={st.heightsCol} onChange={(v) => set({ heightsCol: v })} options={[["", tr("one height")], ...heightCols.map((c) => [c, c])]} />}
+        {!st.heightsCol && <UnitBox label={`${tr("Above ground")} (m)`} aria-label={tr("Height above ground (m)")} min={0} value={st.h} onChange={(v) => set({ h: text(v) })} />}
       </div>
-      {st.geom === "cloop" && <div style={rowS}><span>{tr("Loop area (m²)")}</span><NumberInput allowEmpty min={1} value={st.area} onChange={(v) => set({ area: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Loop area (m²)")} /></div>}
-      <div style={rowS}>
-        {st.geom !== "loop" ? <><span>{tr("Receiver offset (m)")}</span><NumberInput allowEmpty min={0.1} value={st.r} onChange={(v) => set({ r: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Receiver offset (m)")} /></>
-          : <><span>{tr("Loop radius (m)")}</span><NumberInput allowEmpty min={0.1} value={st.a} onChange={(v) => set({ a: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Loop radius (m)")} /></>}
-      </div>
-      <div style={rowS}><span>{tr("Height above ground")}</span>
-        <span style={{ display: "flex", gap: 4 }}>
-          <select value={st.heightsCol} onChange={(e) => set({ heightsCol: e.target.value })} style={{ ...smallSel, maxWidth: 120 }} aria-label={tr("Column of the height above ground")}>
-            <option value="">{tr("one height")}</option>
-            {data.columns.filter((c) => /alt|height|agl/i.test(String(c))).map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          {!st.heightsCol && <NumberInput allowEmpty min={0} value={st.h} onChange={(v) => set({ h: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Height above ground (m)")} />}
-        </span>
-      </div>
-      {groups.map((g, k) => (
-        <div key={g.prefix} style={{ ...rowS, flexWrap: "wrap" }}>
-          <span style={{ minWidth: 70 }}>{g.prefix}</span>
-          <select value={st.wave[k].preset} onChange={(e) => { const p = WAVEFORM_PRESETS[e.target.value]; setWave(k, { preset: e.target.value, onMs: p.onMs, rampUs: p.rampUs }); }} style={{ ...smallSel, maxWidth: 180 }} aria-label={tr("Waveform of {m}", { m: g.prefix })}>
-            {Object.entries(WAVEFORM_PRESETS).map(([v, p]) => <option key={v} value={v}>{tr(p.label)}</option>)}
-          </select>
-          {st.wave[k].preset !== "table" && st.wave[k].onMs != null && <span style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-xs)" }}>
-            {tr("on (ms)")}<NumberInput min={0.01} value={st.wave[k].onMs} onChange={(v) => setWave(k, { onMs: v })} style={{ ...num, width: 52 }} aria-label={tr("On-time of {m} (ms)", { m: g.prefix })} />
-            {tr("ramp-off (µs)")}<NumberInput min={0} value={st.wave[k].rampUs} onChange={(v) => setWave(k, { rampUs: v })} style={{ ...num, width: 52 }} aria-label={tr("Ramp-off of {m} (µs)", { m: g.prefix })} />
-          </span>}
-          {st.wave[k].preset === "table" && <div style={{ width: "100%" }}>
-            <textarea value={st.wave[k].table || ""} onChange={(e) => setWave(k, { table: e.target.value })} rows={4} spellCheck={false} style={{ ...smallSel, width: "100%", fontFamily: "var(--font-mono, monospace)", fontSize: "var(--font-size-xs)", boxSizing: "border-box" }}
-              aria-label={tr("Waveform table of {m}", { m: g.prefix })} placeholder={tr("time (s), current: one pair a line, from the start of the ramp-down")} />
-            <div style={note}>{tables[k]?.error ? tr(tables[k].error) : tables[k]?.waveform ? tr("{n} points; the turn-off ends {us} µs after the table's zero.", { n: tables[k].n, us: fmt(tables[k].rampUs) }) : ""}</div>
-          </div>}
-          <details style={{ width: "100%", fontSize: "var(--font-size-xs)" }}>
-            <summary style={{ cursor: "pointer" }}>{tr("From the survey report ({m})", { m: g.prefix })}</summary>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 4, alignItems: "center", marginTop: 4 }}>
-              <span>{tr("Base frequency (Hz)")}</span><NumberInput allowEmpty min={1} value={st.wave[k].baseFreq} placeholder={tr("one pulse")} onChange={(v) => setWave(k, { baseFreq: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Base frequency of {m} (Hz)", { m: g.prefix })} />
-              <span>{tr("Gate time shift (µs)")}</span><NumberInput allowEmpty value={st.wave[k].shiftUs} placeholder="0" onChange={(v) => setWave(k, { shiftUs: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Gate time shift of {m} (µs)", { m: g.prefix })} />
-              <span>{tr("Front gate (µs)")}</span><NumberInput allowEmpty value={st.wave[k].frontUs} placeholder={tr("end of turn-off")} onChange={(v) => setWave(k, { frontUs: (v == null ? "" : String(v)) })} style={{ ...num, width: 90 }} aria-label={tr("Front gate of {m} (µs)", { m: g.prefix })} />
-              <span>{tr("Gate widths (µs, one a gate)")}</span><input type="text" value={st.wave[k].widthsUs} placeholder={tr("none")} onChange={(e) => setWave(k, { widthsUs: e.target.value })} style={{ ...num, width: 90 }} aria-label={tr("Gate widths of {m} (µs)", { m: g.prefix })} />
+      {!R && wrong}
+    </div>
+    {groups.map((g, k) => { const w = st.wave[k]; return (
+      <div key={g.prefix} className={card}>
+        <PickBox label={`${tr("Pulse")} · ${g.prefix}`} name={tr("Waveform of {m}", { m: g.prefix })} value={w.preset} onChange={(v) => { const p = WAVEFORM_PRESETS[v]; setWave(k, { preset: v, onMs: p.onMs, rampUs: p.rampUs }); }} options={Object.entries(WAVEFORM_PRESETS).map(([v, p]) => [v, tr(p.label)])} />
+        {w.preset !== "table" && w.onMs != null && <div className="tl-two">
+          <UnitBox label={tr("On (ms)")} allowEmpty={false} min={0.01} value={w.onMs} onChange={(v) => setWave(k, { onMs: v })} aria-label={tr("On-time of {m} (ms)", { m: g.prefix })} />
+          <UnitBox label={tr("Ramp-off (µs)")} allowEmpty={false} min={0} value={w.rampUs} onChange={(v) => setWave(k, { rampUs: v })} aria-label={tr("Ramp-off of {m} (µs)", { m: g.prefix })} />
+        </div>}
+        {w.preset === "table" && <>
+          <textarea value={w.table || ""} onChange={(e) => setWave(k, { table: e.target.value })} rows={4} spellCheck={false} style={area} aria-label={tr("Waveform table of {m}", { m: g.prefix })} placeholder={tr("time (s), current: one pair a line, from the start of the ramp-down")} />
+          {(tables[k]?.error || tables[k]?.waveform) && <div className="cp-note">{tables[k].error ? tr(tables[k].error) : tr("{n} points; the turn-off ends {us} µs after the table's zero.", { n: tables[k].n, us: fmt(tables[k].rampUs) })}</div>}
+        </>}
+        <details className="em-more">
+          <summary>{tr("More from the survey report…")}</summary>
+          <div className="cp-body">
+            <div className="tl-two">
+              <UnitBox label={tr("Base frequency (Hz)")} min={1} value={w.baseFreq} placeholder={tr("one pulse")} onChange={(v) => setWave(k, { baseFreq: text(v) })} aria-label={tr("Base frequency of {m} (Hz)", { m: g.prefix })} />
+              <UnitBox label={tr("Gate time shift (µs)")} value={w.shiftUs} placeholder="0" onChange={(v) => setWave(k, { shiftUs: text(v) })} aria-label={tr("Gate time shift of {m} (µs)", { m: g.prefix })} />
             </div>
-            <div style={{ ...note, marginTop: 4 }}>{tr("The base frequency adds earlier half-periods' pulses (bipolar transmitter); the shift corrects the gate times. Gates before the front gate are left out.")}</div>
-          </details>
+            <UnitBox label={tr("Front gate (µs)")} value={w.frontUs} placeholder={tr("end of turn-off")} onChange={(v) => setWave(k, { frontUs: text(v) })} aria-label={tr("Front gate of {m} (µs)", { m: g.prefix })} />
+            <label className="tl-field"><span>{tr("Gate widths (µs, one a gate)")}</span><div className="tl-box" dir="ltr"><input type="text" value={w.widthsUs} placeholder={tr("none")} onChange={(e) => setWave(k, { widthsUs: e.target.value })} aria-label={tr("Gate widths of {m} (µs)", { m: g.prefix })} /></div></label>
+            <div className="cp-note">{tr("The base frequency adds earlier half-periods' pulses (bipolar transmitter); the shift corrects the gate times. Gates before the front gate are left out.")}</div>
+            <div className="cp-note">{tr("The presets are approximate: check the on-time and the ramp-off against the survey report (they move the early gates).")} {tr("For a fit to the noise, take the waveform table, base frequency, filters, loop and receiver position from the survey report.")}</div>
+          </div>
+        </details>
+      </div>); })}
+    <div className={card}><div className="cp-inline"><PickBox label={tr("Stations")} name={tr("Every Nth station")} value={String(st.every)} onChange={(v) => set({ every: Number(v) })} options={EVERY.map((k) => [String(k), everyText(k)])} /></div></div>
+  </>);
+  const moment = (loop ? Math.PI * (Number(st.a) || 20) ** 2 : st.geom === "cloop" ? Number(st.area) || 314 : NaN) * fsg.turns, hasStd = noiseMats.every(Boolean);
+  const tick = (checked, key, words) => <label className="cp-tick"><input type="checkbox" checked={checked} onChange={(e) => set({ [key]: e.target.checked })} /><span>{words}</span></label>;
+  // TASKS.csv #4089 — every other setting has its answer filled in from the file or the system: behind Fine-tune…
+  const fine = (
+      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="tem-invert" note={tr("filters, unit, layers")} changes={changedOf((() => { const f = fresh(); return [["Receiver above the transmitter (m)", `${st.rzCol}|${st.rz}`, `${f.rzCol}|${f.rz}`], ["Receiver low-pass filters (kHz)", st.filters, f.filters], ["Gate times start at", st.timeZero, f.timeZero], ["Data unit", st.unit ?? "", f.unit ?? ""], ["Weigh by the file's STD columns", !!st.useStd, !!f.useStd], ["Uncertainty (%)", st.errRel ?? "", f.errRel ?? ""], ["Layers", `${st.layers.n}|${st.layers.first}|${st.layers.bottom}`, `${f.layers.n}|${f.layers.first}|${f.layers.bottom}`], ["Tie to the neighbouring soundings", st.lateral ?? 0, f.lateral ?? 0]]; })())}>
+        <div className="cp-body">
+          {!loop && rxc && st.heightsCol && <PickBox label={tr("Receiver above the transmitter (m)")} name={tr("Where the receiver's height comes from")} value={st.rzCol} onChange={(v) => set({ rzCol: v })} options={[["", tr("one value")], [rxc, tr("{c} less the height", { c: rxc })]]} />}
+          {!loop && !(rxc && st.heightsCol && st.rzCol) && <UnitBox label={tr("Receiver above the transmitter (m)")} min={-20} max={20} value={st.rz} onChange={(v) => set({ rz: text(v) })} />}
+          {!loop && (tiltc.pitch || tiltc.roll) && tick(!!st.useTilt, "useTilt", tr("Use the frame's tilt ({c}): each reading scaled by the cosines of pitch and roll; without a receiver height column, the receiver's height from the pitch", { c: [tiltc.pitch, tiltc.roll].filter(Boolean).join(", ") }))}
+          <div className="tl-two">
+            <label className="tl-field"><span>{tr("Receiver low-pass filters (kHz)")}</span><div className="tl-box" dir="ltr"><input type="text" value={st.filters} placeholder={tr("none")} onChange={(e) => set({ filters: e.target.value })} aria-label={tr("Receiver low-pass filters (kHz)")} /></div></label>
+            {(!st.useStd || !hasStd) && <UnitBox label={tr("Uncertainty (%)")} min={0.1} max={100} value={st.errRel} onChange={(v) => set({ errRel: text(v) })} aria-label={tr("Uncertainty of every reading (%)")} />}
+          </div>
+          {parsedFilters?.length > 0 && tick(st.coil2 !== false, "coil2", tr("The first filter is the receiver coil's: second order (a coil is a resonant circuit)"))}
+          {hasStd && tick(!!st.useStd, "useStd", tr("Weigh by the file's STD columns"))}
+          {hasFloor && tick(st.useFloor !== false, "useFloor", tr("Add the file's NOISE to each reading's uncertainty: late gates below it count for little"))/* #4142 */}
+          <PickBox label={tr("Gate times start at")} name={tr("When the gate times start")} title={tr("Guess: {v}", { v: tr(tz.reason) })} value={st.timeZero} onChange={(v) => set({ timeZero: v })} options={[["rampEnd", tr("the end of the turn-off")], ["rampStart", tr("the start of the ramp-down")]]} />
+          <PickBox label={tr("Data unit")} name={tr("Unit of the readings")} title={isBUnit(st.unit) ? tr("B-field: inverted as B, each reading divided by the loop's moment per amp ({m} m²).", { m: fmt(moment) }) : tr("Guess: {v}", { v: tr(ug.reason, { v: sci(ug.early) }) })} value={st.unit} onChange={(v) => set({ unit: v })}
+              options={[["SI", tr("V/(A·m⁴) (SI)")], ["pV", tr("pV/(A·m⁴)")], ["pT/A", tr("pT/A (B-field)")], ["nT/A", tr("nT/A (B-field)")]] /* #4132 */} />
+          <div className="cp-three">
+            <UnitBox label={tr("Layers")} min={2} max={40} step={1} value={st.layers.n} onChange={(v) => set({ layers: { ...st.layers, n: text(v) } })} aria-label={tr("Number of layers")} />
+            <UnitBox label={tr("First (m)")} min={0.5} value={st.layers.first} onChange={(v) => set({ layers: { ...st.layers, first: text(v) } })} aria-label={tr("First layer's thickness (m)")} />
+            <UnitBox label={tr("To (m)")} min={10} value={st.layers.bottom} onChange={(v) => set({ layers: { ...st.layers, bottom: text(v) } })} aria-label={tr("Depth of the last layer's top (m)")} />
+          </div>
+          <PickBox label={tr("Tie to the neighbouring soundings")} value={String(st.lateral ?? 0)} onChange={(v) => set({ lateral: Number(v) })} options={TIES.map((t) => [String(t.v), tr(t.label)])} />
+          {Number(st.lateral) > 0 && <div className="cp-note">{tr("Ties each sounding to neighbours up to three stations (500 m) away, smoothing the section. About twice as long, and it can worsen the fit.")}</div>}
+        <FoldCard label={tr("Reference model and geometry (priors)")} sum={[priorParsed.rows.length && tr("{n} rows read.", { n: priorParsed.rows.length }), st.freeH && tr("Solve for the height"), !loop && st.freeRz && tr("Solve for the receiver's height above the loop")].filter(Boolean).join(" · ") || tr("none")} open={priorOpen} onOpen={setPriorOpen}>
+          <div className="cp-note">{tr("A reference model, a line per depth: from (m), resistivity (ohm m), uncertainty in decades (0.3 = factor 2). Layers are pulled toward it. Empty: none.")}</div>
+          <textarea value={st.priorText || ""} onChange={(e) => set({ priorText: e.target.value })} rows={3} spellCheck={false} style={area} aria-label={tr("Reference model: depth, resistivity, uncertainty")} placeholder={tr("depth (m), resistivity (ohm m), uncertainty (decades)")} />
+          {priorParsed.error ? <div role="alert" className="cp-warn">{tr(priorParsed.error)}</div> : priorParsed.rows.length > 0 && <div className="cp-note">{priorParsed.rows.length === 1 ? tr("One row read.") : tr("{n} rows read.", { n: priorParsed.rows.length })}</div>}
+          {tick(!!st.freeH, "freeH", tr("Solve for the height"))}
+          <UnitBox label={tr("± (m)")} min={0.01} max={50} value={st.hSd ?? 1} disabled={!st.freeH} onChange={(v) => set({ hSd: text(v) })} aria-label={tr("Uncertainty of the file's height (m)")} />
+          {!loop && tick(!!st.freeRz, "freeRz", tr("Solve for the receiver's height above the loop"))}
+          {!loop && <UnitBox label={tr("± (m)")} min={0.01} max={50} value={st.rzSd ?? 0.5} disabled={!st.freeRz} onChange={(v) => set({ rzSd: text(v) })} aria-label={tr("Uncertainty of the receiver's height above the loop (m)")} />}
+          <div className="cp-note">{tr("Starts from the file's height, held by your uncertainty; each one solved adds 40 % run time. Trades off with shallow conductivity: default ±1 m.")}</div>
+        </FoldCard>
         </div>
-      ))}
-      {sysErr && <div role="alert" style={{ ...note, color: "var(--color-warn-text)", marginBottom: 6 }}>{tr(sysErr)}</div>}
-      <div style={rowS}><span>{tr("Stations")}</span>
-        <select value={st.every} onChange={(e) => set({ every: Number(e.target.value) })} style={smallSel} aria-label={tr("Every Nth station")}>
-          {EVERY.map((k) => <option key={k} value={k}>{k === 1 ? tr("every station") : tr("every {k}th station (a first look)", { k })}</option>)}
-        </select>
-      </div>
-      {busy ? (
-        <div role="status" style={{ ...note, display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+      </AdvancedFold>);
+  const D = st.done || {}, figures = R && (<>
+    <PanelFigures tiles={[
+      [tr("Misfit, median"), fmt(median(R.chi)), tr("1 = fits the errors")], [tr("DOI, median"), `${fmt(median(R.doi))} m`],
+      [tr("Stations"), Number(D.n ?? 0).toLocaleString(), null, null, D.secs != null ? `${D.secs.toLocaleString()} s` : undefined],
+      D.leftOut > 0 && [tr("Readings left out, at or below zero"), D.leftOut.toLocaleString()],
+    ]} />
+    {D.height && <div className="cp-note">{tr("Height solved: median change {d} m from the file's (median uncertainty ±{s} m).", { d: fmt(D.height.d), s: fmt(D.height.s) })}</div>}
+    {D.dropped > 0 && <div className="cp-note">{tr("{k} gate(s) before the front gate (or the end of the turn-off) were left out.", { k: D.dropped })}</div>}
+    {D.widths?.length > 0 && <div className="cp-warn">{tr("The gate widths of {m} do not match its gates (one a gate): they were not used.", { m: D.widths.join(", ") })}</div>}
+    {D.under?.length > 0 && <div className="cp-warn">{tr("{k} receiver(s) below ground left out: {names}.", { k: D.under.length.toLocaleString(), names: D.under.slice(0, 20).join(", ") + (D.under.length > 20 ? "…" : "") })}</div>}
+    {D.placed && <div role={D.placed.error ? "alert" : "status"} className={D.placed.error ? "cp-warn" : "cp-note"}>{D.placed.text}</div>}
+  </>);
+  const range = R && lineStations.length > 0 ? sectionColourRange(R, lineStations.filter((s) => R.condMs[s.j]).map((s) => s.j)) : null, at = lineStations.findIndex((s) => s.j === sel), go = (k) => set({ sel: lineStations[k].j });
+  return (<>
+    <CardPane id="tem1d" label={tr("1D inversion")}
+      message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
+      steps={[{ key: "system", label: tr("System and pulse"), head: false, plain: !R, sum, body: system }]}
+      result={R ? { key: D.at ?? 1, body: figures } : null}
+      fineTune={fine}
+      action={busy ? null : { label: tr("Invert"), onClick: run, disabled: !ready, title: ready ? undefined : tr("Type the gate times first") }}
+      after={busy && (
+        <div role="status" className="cp-note" style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ flex: 1 }}>{busy.text}{Number.isFinite(busy.eta) ? " " + tr("About {m} min left.", { m: Math.max(1, Math.round(busy.eta / 60)) }) : ""}</span>
           <button className="gs-btn" type="button" onClick={() => ctl.current?.abort()}>{tr("Cancel")}</button>
-        </div>
-      ) : (
-        <button className="gs-btn gs-btn--primary gs-btn--block" /* #4070: the Inversion step's gold primary */ style={{ justifyContent: "center" }} type="button" disabled={!ready} onClick={run} title={ready ? undefined : tr("Type the gate times first")}>{tr("Invert the stations (Python engine)")}</button>
-      )}
-      {/* TASKS.csv #4089 — every other setting has its answer filled in from the file or the system: behind Fine-tune…, below the gold button */}
-      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="tem-invert" changes={changedOf((() => { const f = fresh(); return [["Receiver above the transmitter (m)", `${st.rzCol}|${st.rz}`, `${f.rzCol}|${f.rz}`], ["Receiver low-pass filters (kHz)", st.filters, f.filters], ["Gate times start at", st.timeZero, f.timeZero], ["Data unit", st.unit ?? "", f.unit ?? ""], ["Weigh by the file's STD columns", !!st.useStd, !!f.useStd], ["Uncertainty (%)", st.errRel ?? "", f.errRel ?? ""], ["Layers", `${st.layers.n}|${st.layers.first}|${st.layers.bottom}`, `${f.layers.n}|${f.layers.first}|${f.layers.bottom}`], ["Tie to the neighbouring soundings", st.lateral ?? 0, f.lateral ?? 0]]; })())} style={{ marginTop: 6, fontSize: "var(--font-size-sm)" }}>
-        {st.geom !== "loop" && <div style={rowS}><span>{tr("Receiver above the transmitter (m)")}</span>
-          <span style={{ display: "flex", gap: 4 }}>
-            {rxc && st.heightsCol && <select value={st.rzCol} onChange={(e) => set({ rzCol: e.target.value })} style={{ ...smallSel, maxWidth: 120 }} aria-label={tr("Where the receiver's height comes from")}>
-              <option value="">{tr("one value")}</option>
-              <option value={rxc}>{tr("{c} less the height", { c: rxc })}</option>
-            </select>}
-            {!(rxc && st.heightsCol && st.rzCol) && <NumberInput allowEmpty min={-20} max={20} value={st.rz} onChange={(v) => set({ rz: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Receiver above the transmitter (m)")} />}
-          </span>
-        </div>}
-        {st.geom !== "loop" && (tiltc.pitch || tiltc.roll) && <label style={{ ...rowS, justifyContent: "flex-start", gap: 4, fontSize: "var(--font-size-xs)" }}>
-          <input type="checkbox" checked={!!st.useTilt} onChange={(e) => set({ useTilt: e.target.checked })} />{tr("Use the frame's tilt ({c}): each reading scaled by the cosines of pitch and roll; without a receiver height column, the receiver's height from the pitch", { c: [tiltc.pitch, tiltc.roll].filter(Boolean).join(", ") })}
-        </label>}
-        <div style={rowS}><span>{tr("Receiver low-pass filters (kHz)")}</span>
-          <input type="text" value={st.filters} placeholder={tr("none")} onChange={(e) => set({ filters: e.target.value })} style={{ ...num, width: 90 }} aria-label={tr("Receiver low-pass filters (kHz)")} />
-        </div>
-        {parsedFilters?.length > 0 && <label style={{ ...rowS, justifyContent: "flex-start", gap: 4, fontSize: "var(--font-size-xs)" }}>
-          <input type="checkbox" checked={st.coil2 !== false} onChange={(e) => set({ coil2: e.target.checked })} />{tr("The first filter is the receiver coil's: second order (a coil is a resonant circuit)")}
-        </label>}
-        <div style={{ ...note, marginBottom: 6 }}>{tr("The presets are approximate: check the on-time and the ramp-off against the survey report (they move the early gates).")} {tr("For a fit to the noise, take the waveform table, base frequency, filters, loop and receiver position from the survey report.")}</div>
-        <div style={rowS}><span>{tr("Gate times start at")}</span>
-          <select value={st.timeZero} onChange={(e) => set({ timeZero: e.target.value })} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("When the gate times start")}>
-            <option value="rampEnd">{tr("the end of the turn-off")}</option>
-            <option value="rampStart">{tr("the start of the ramp-down")}</option>
-          </select>
-        </div>
-        <div style={{ ...note, marginBottom: 6 }}>{tr("Guess: {v}", { v: tr(tz.reason) })}</div>
-        <div style={rowS}><span>{tr("Data unit")}</span>
-          <select value={st.unit} onChange={(e) => set({ unit: e.target.value })} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Unit of the readings")}>
-            <option value="SI">{tr("V/(A·m⁴) (SI)")}</option><option value="pV">{tr("pV/(A·m⁴)")}</option>
-            <option value="pT/A">{tr("pT/A (B-field)")}</option><option value="nT/A">{tr("nT/A (B-field)")}</option>{/* #4132 */}
-          </select>
-        </div>
-        <div style={{ ...note, marginBottom: 6 }}>{isBUnit(st.unit) ? tr("B-field: inverted as B, each reading divided by the loop's moment per amp ({m} m²).", { m: fmt((st.geom === "loop" ? Math.PI * (Number(st.a) || 20) ** 2 : st.geom === "cloop" ? Number(st.area) || 314 : NaN) * fsg.turns) }) : tr("Guess: {v}", { v: tr(ug.reason, { v: sci(ug.early) }) })}</div>
-        <div style={rowS}>
-          {noiseMats.every(Boolean) ? <label style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={!!st.useStd} onChange={(e) => set({ useStd: e.target.checked })} />{tr("Weigh by the file's STD columns")}</label>
-            : <span>{tr("Uncertainty (%)")}</span>}
-          {(!st.useStd || !noiseMats.every(Boolean)) && <NumberInput allowEmpty min={0.1} max={100} value={st.errRel} onChange={(v) => set({ errRel: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Uncertainty of every reading (%)")} />}
-        </div>
-        {hasFloor && <label style={{ ...rowS, justifyContent: "flex-start", gap: 4, fontSize: "var(--font-size-xs)" }}>{/* #4142 */}
-          <input type="checkbox" checked={st.useFloor !== false} onChange={(e) => set({ useFloor: e.target.checked })} />{tr("Add the file's NOISE to each reading's uncertainty: late gates below it count for little")}
-        </label>}
-        <div style={rowS}><span>{tr("Layers")}</span>
-          <span style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-xs)" }}>
-            <NumberInput allowEmpty min={2} max={40} step={1} value={st.layers.n} onChange={(v) => set({ layers: { ...st.layers, n: (v == null ? "" : String(v)) } })} style={{ ...num, width: 44 }} aria-label={tr("Number of layers")} />
-            {tr("first (m)")}<NumberInput allowEmpty min={0.5} value={st.layers.first} onChange={(v) => set({ layers: { ...st.layers, first: (v == null ? "" : String(v)) } })} style={{ ...num, width: 44 }} aria-label={tr("First layer's thickness (m)")} />
-            {tr("to (m)")}<NumberInput allowEmpty min={10} value={st.layers.bottom} onChange={(v) => set({ layers: { ...st.layers, bottom: (v == null ? "" : String(v)) } })} style={{ ...num, width: 52 }} aria-label={tr("Depth of the last layer's top (m)")} />
-          </span>
-        </div>
-        <div style={rowS}><span>{tr("Tie to the neighbouring soundings")}</span>
-          <select value={st.lateral ?? 0} onChange={(e) => set({ lateral: Number(e.target.value) })} style={smallSel} aria-label={tr("Tie to the neighbouring soundings")}>
-            {TIES.map((t) => <option key={t.v} value={t.v}>{tr(t.label)}</option>)}
-          </select>
-        </div>
-        {Number(st.lateral) > 0 && <div style={{ ...note, marginBottom: 6 }}>{tr("Ties each sounding to neighbours up to three stations (500 m) away, smoothing the section. About twice as long, and it can worsen the fit.")}</div>}
-        <details open={!!(st.priorText || st.freeH || st.freeRz)} style={{ marginBottom: 6, fontSize: "var(--font-size-sm)" }}>
-          <summary style={{ cursor: "pointer" }}>{tr("Reference model and geometry (priors)")}</summary>
-          <div style={{ ...note, margin: "4px 0" }}>{tr("A reference model, a line per depth: from (m), resistivity (ohm m), uncertainty in decades (0.3 = factor 2). Layers are pulled toward it. Empty: none.")}</div>
-          <textarea value={st.priorText || ""} onChange={(e) => set({ priorText: e.target.value })} rows={3} spellCheck={false} style={{ ...smallSel, width: "100%", fontFamily: "var(--font-mono, monospace)", fontSize: "var(--font-size-xs)", boxSizing: "border-box" }}
-            aria-label={tr("Reference model: depth, resistivity, uncertainty")} placeholder={tr("depth (m), resistivity (ohm m), uncertainty (decades)")} />
-          <div role={priorParsed.error ? "alert" : undefined} style={{ ...note, color: priorParsed.error ? "var(--color-warn-text)" : note.color }}>{priorParsed.error ? tr(priorParsed.error) : priorParsed.rows.length ? (priorParsed.rows.length === 1 ? tr("One row read.") : tr("{n} rows read.", { n: priorParsed.rows.length })) : ""}</div>
-          <div style={{ ...rowS, marginTop: 4 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={!!st.freeH} onChange={(e) => set({ freeH: e.target.checked })} />{tr("Solve for the height")}</label>
-            <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-xs)", whiteSpace: "nowrap", flexShrink: 0 }}>{tr("± (m)")}<NumberInput allowEmpty min={0.01} max={50} value={st.hSd ?? 1} disabled={!st.freeH} onChange={(v) => set({ hSd: (v == null ? "" : String(v)) })} style={{ ...num, width: 52 }} aria-label={tr("Uncertainty of the file's height (m)")} /></span>
+        </div>)} />
+    {shown && R && <InResultArea slot={resultSlot} wide view={tr("Plots")} id="tem" of={R} head={<><b><bdi>{tr("Line {n}", { n: line?.key ?? "" })}</bdi></b>{lineStations.length > 0 && <span>{tr("{n} stations", { n: lineStations.length.toLocaleString() })}</span>}</>}>
+      <div className="cp-main" data-tiles="">
+        {!range ? <div className="tl-card">{tr("No model on this line: pick another line, or run with every station.")}</div> : (<>
+          <div className="tl-card" style={{ flex: "2 0 auto" }}>
+            <div className="em-head"><b>{tr("Conductivity")}</b>
+              {R.sdLog && <label className="em-pick"><span>{tr("Fade layers more uncertain than")}</span>
+                <select value={st.fadeSd ?? 0} onChange={(e) => set({ fadeSd: Number(e.target.value) })} style={smallSel}>
+                  <option value={0}>{tr("Off")}</option>
+                  {[0.1, 0.2, 0.3, 0.5].map((v) => <option key={v} value={v}>{tr("{v} decades", { v })}</option>)}
+                </select></label>}
+              <ColourScale colours={RAMP} title={tr("log scale")} from={(range.below ? "≤ " : "") + fmt(10 ** range.lo)} to={(range.above ? "≥ " : "") + fmt(10 ** range.hi)} unit="mS/m" /></div>
+            <PlotBox min={170}>{(w, h) => <Section stations={lineStations} result={R} bottom={bottomDraw} sel={sel} onPick={(j) => set({ sel: j })} fadeSd={R.sdLog ? Number(st.fadeSd) || 0 : 0} width={w} height={h} />}</PlotBox>
+            <div className="cp-note">{tr("Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.")}</div>
           </div>
-          {st.geom !== "loop" && <div style={rowS}>
-            <label style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={!!st.freeRz} onChange={(e) => set({ freeRz: e.target.checked })} />{tr("Solve for the receiver's height above the loop")}</label>
-            <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-xs)", whiteSpace: "nowrap", flexShrink: 0 }}>{tr("± (m)")}<NumberInput allowEmpty min={0.01} max={50} value={st.rzSd ?? 0.5} disabled={!st.freeRz} onChange={(v) => set({ rzSd: (v == null ? "" : String(v)) })} style={{ ...num, width: 52 }} aria-label={tr("Uncertainty of the receiver's height above the loop (m)")} /></span>
+          {fit && <div className="em-cols">
+            <div className="tl-card" style={{ flex: "3 1 340px" }}>
+              <div className="em-head"><Stepper before={{ name: tr("Previous"), off: at <= 0, go: () => go(at - 1) }} after={{ name: tr("Next"), off: at < 0 || at >= lineStations.length - 1, go: () => go(at + 1) }}>{tr("Station {n}", { n: st.pick[sel] + 1 })}</Stepper>
+                <span className="em-keys"><Key mark="dot" colour={READING}>{tr("reading")}</Key><Key colour={MODEL}>{tr("model")}</Key>{fit.noise?.some((v) => v > 0) && <Key mark="dash" colour={NOISE}>{tr("noise")}</Key>}</span></div>
+              <PlotBox min={150}>{(w, h) => <Fit times={fit.times} obs={fit.obs} pred={fit.pred} noise={fit.noise} width={w} height={h} />}</PlotBox>
+            </div>
+            <div className="tl-card" style={{ flex: "2 1 220px" }}>
+              <PanelFigures tiles={[[tr("Misfit (chi)"), fmt(R.chi[sel])], [tr("Depth of investigation"), `${fmt(R.doi[sel])} m`]]} />
+              {stationExtra && <div className="cp-note">{stationExtra}</div>}
+              <button className="gs-btn" type="button" style={{ alignSelf: "flex-end", marginTop: "auto" }} onClick={exportCsv} title={tr("Export the models (CSV)")}>CSV</button>
+            </div>
           </div>}
-          <div style={note}>{tr("Starts from the file's height, held by your uncertainty; each one solved adds 40 % run time. Trades off with shallow conductivity: default ±1 m.")}</div>
-        </details>
-      </AdvancedFold>
-      {msg && (msg.level ? <PaneMsg msg={msg} style={{ ...note, margin: "4px 0 8px" }} /> : <div role={msg.info ? "status" : "alert"} style={{ ...note, color: msg.info ? "var(--color-text-secondary)" : "var(--color-warn-text)", margin: "4px 0 8px" }}>{msg.text}</div>)}
-      {R && lineStations.length > 0 && (<>
-        <Section stations={lineStations} result={R} bottom={bottomDraw} sel={sel} onPick={(j) => set({ sel: j })} fadeSd={R.sdLog ? Number(st.fadeSd) || 0 : 0} />
-        {R.sdLog && <div style={rowS}><span>{tr("Fade layers more uncertain than")}</span>
-          <select value={st.fadeSd ?? 0} onChange={(e) => set({ fadeSd: Number(e.target.value) })} style={smallSel} aria-label={tr("Fade layers more uncertain than")}>
-            <option value={0}>{tr("Off")}</option>
-            {[0.1, 0.2, 0.3, 0.5].map((v) => <option key={v} value={v}>{tr("{v} decades", { v })}</option>)}
-          </select>
-        </div>}
-        <div style={{ ...note, margin: "3px 0 6px" }}>{tr("Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.")}</div>
-        {fit && <>
-          <div style={{ fontSize: "var(--font-size-sm)", marginBottom: 4 }}>{tr("Station {i}: misfit (chi) {c}, depth of investigation {d} m", { i: fit.station + 1, c: fmt(R.chi[sel]), d: fmt(R.doi[sel]) })}</div>
-          {stationExtra && <div style={{ ...note, marginBottom: 4 }}>{stationExtra}</div>}
-          <Fit times={fit.times} obs={fit.obs} pred={fit.pred} />
-        </>}
-        <button className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginTop: 8 }} type="button" onClick={exportCsv}>{tr("Export the models (CSV)")}</button>
-      </>)}
-      {R && !lineStations.length && <div style={note}>{tr("No model on this line: pick another line, or run with every station.")}</div>}
-    </div>
-  );
+        </>)}
+      </div>
+    </InResultArea>}
+  </>);
 }
