@@ -14,6 +14,7 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287
 import ErrorDetails from "./ErrorDetails.jsx";
 import { Figures } from "./toolParts.jsx";
+import ErrorsByHole from "./GradeEstimationByHole.jsx"; // TASKS.csv #5988
 import { version as APP_VERSION } from "../../package.json";
 
 export default function GradeEstimationCrossVal({ run, params, symbol, unit, method, epsg = null, shown = true, disabled = false, onCheck }) {
@@ -96,8 +97,10 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
             r.keptFit > 0 && [tr("Full fit kept"), s2(r.keptFit), tr("holes")],
             r.holesNoEstimate > 0 && [tr("Holes with no estimate"), s2(r.holesNoEstimate), null, "some"], // #5481
           ]} />
+          {canRefit && !state.refitted && <div style={{ marginTop: 8, color: "var(--color-text-secondary)" }}>{tr("Variogram fitted with the tested hole too: the error can read low.")}</div>}{/* #5988: as the CSV says (#5481) */}
         </div>
       </div>}
+      {r?.n > 0 && <ErrorsByHole result={r} unit={u} />}
     </div>
   );
 }

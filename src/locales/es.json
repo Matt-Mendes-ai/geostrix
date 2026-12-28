@@ -18731,5 +18731,10 @@
   "Drillhole log layer": "Capa de registro de sondaje",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Promediado por bloques de {rawTotal} a {coarseTotal} celdas ({fx}×{fy}×{fz} en una) para caber en el presupuesto de {effectiveMaxCells} celdas. Para más detalle, súbalo (Modelos de bloques > Ajuste fino) y vuelva a importar.",
   "Added {n} times with the same settings: {name}.": "Agregada {n} veces con los mismos ajustes: {name}.",
-  "Each one counts.": "Cada una cuenta."
+  "Each one counts.": "Cada una cuenta.",
+  "Variogram fitted with the tested hole too: the error can read low.": "Variograma ajustado también con el sondaje probado: el error puede salir bajo.",
+  "Errors by hole": "Errores por sondaje",
+  "Plain average": "Promedio simple",
+  "Error share": "Parte del error",
+  "Its part of the total squared error": "Su parte del error cuadrático total"
 }

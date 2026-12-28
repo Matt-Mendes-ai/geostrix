@@ -18731,5 +18731,10 @@
   "Drillhole log layer": "طبقة سجلات الثقوب",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " خُفضت بمتوسط الكتل من {rawTotal} إلى {coarseTotal} خلية ({fx}×{fy}×{fz} في واحدة) لتناسب ميزانية {effectiveMaxCells} خلية. لتفاصيل أدق، ارفعها (نماذج الكتل > الضبط الدقيق) وأعد الاستيراد.",
   "Added {n} times with the same settings: {name}.": "أُضيف {n} مرات بالإعدادات نفسها: {name}.",
-  "Each one counts.": "كل إضافة تُحتسب."
+  "Each one counts.": "كل إضافة تُحتسب.",
+  "Variogram fitted with the tested hole too: the error can read low.": "لوئم الفاريوغرام مع الثقب المُختبَر أيضًا: قد يبدو الخطأ أقل من حقيقته.",
+  "Errors by hole": "الأخطاء حسب الثقب",
+  "Plain average": "المتوسط البسيط",
+  "Error share": "حصة الخطأ",
+  "Its part of the total squared error": "حصته من مجموع مربعات الخطأ"
 }

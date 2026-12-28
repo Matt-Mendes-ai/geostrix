@@ -18731,5 +18731,10 @@
   "Drillhole log layer": "Camada de log de furo",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Reduzida por média em blocos de {rawTotal} para {coarseTotal} células ({fx}×{fy}×{fz} em uma) para caber no orçamento de {effectiveMaxCells} células. Para mais detalhe, aumente-o (Modelos de blocos > Ajuste fino) e importe de novo.",
   "Added {n} times with the same settings: {name}.": "Adicionada {n} vezes com as mesmas configurações: {name}.",
-  "Each one counts.": "Cada uma conta."
+  "Each one counts.": "Cada uma conta.",
+  "Variogram fitted with the tested hole too: the error can read low.": "Variograma ajustado também com o furo testado: o erro pode sair baixo.",
+  "Errors by hole": "Erros por furo",
+  "Plain average": "Média simples",
+  "Error share": "Parte do erro",
+  "Its part of the total squared error": "Sua parte do erro quadrático total"
 }
