@@ -174,10 +174,28 @@ export function medianRelErrorPct(parsed, idx) {
   return Number.isFinite(v) ? v : null;
 }
 
+// TASKS.csv #5983 — how many groups cells make, a group being cells that touch (a corner is enough): the centre of the highest 2 % of two bodies lies between them
+export function cellGroups(cells) {
+  const bin = cells.reduce((m, c) => Math.max(m, c.dx, c.dy, c.dz), 0) || 1, at = new Map(), key = (i, j, k) => `${i}|${j}|${k}`, of = (c) => [c.x, c.y, c.z].map((v) => Math.floor(v / bin));
+  cells.forEach((c, i) => { const k = key(...of(c)); (at.get(k) || at.set(k, []).get(k)).push(i); });
+  const touch = (a, b) => ["x", "y", "z"].every((k) => Math.abs(a[k] - b[k]) <= (a["d" + k] + b["d" + k]) / 2 * 1.001), seen = new Uint8Array(cells.length);
+  let groups = 0;
+  for (let i = 0; i < cells.length; i++) {
+    if (seen[i]) continue;
+    groups++; seen[i] = 1;
+    for (const todo = [i]; todo.length;) {
+      const c = cells[todo.pop()], [p, q, r] = of(c);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) for (const j of at.get(key(p + a, q + b, r + d)) || []) if (!seen[j] && touch(c, cells[j])) { seen[j] = 1; todo.push(j); }
+    }
+  }
+  return groups;
+}
+
 // TASKS.csv #1967 — compare a model with another loaded block model (the contractor's): at the first model's cell centres that fall
 // inside a cell of the second (air / no-data cells left out), the rank correlation of the values (of their logs when `log`), the
 // medians, and where each model's top 2 % sits. b's cells may be any rectilinear or octree set: found through a hash grid.
-// -> { n, rank | null, medianA, medianB, topA {x, y, z}, topB {x, y, z}, offsetM {plan, vertical} | null } | null (fewer than 30 shared cells)
+// -> { n, of: the first model's cells that could have a partner, rank | null, medianA, medianB, topA {x, y, z}, topB {x, y, z}, offsetM {plan, vertical} | null, groups { a, b }: how
+// many groups each top 2 % makes, low: { topA, topB, offsetM, groups } of the lowest 2 % when `log` (a resistivity: its conductors), else null } | null (fewer than 30 shared cells)
 // TASKS.csv #5907 — a block marked not measured (a 3D inversion made here, #5863) holds an extrapolation: it takes no part, in either model
 export function compareBlockModels(aCells, bCells, { log = false, minSupport = null } = {}) {
   const A = (aCells || []).filter((c) => Number.isFinite(c.value) && !c.unmeasured && (minSupport == null || !(c.support < minSupport)));
@@ -211,9 +229,9 @@ export function compareBlockModels(aCells, bCells, { log = false, minSupport = n
   let num = 0, da = 0, db = 0;
   for (let i = 0; i < ra.length; i++) { num += (ra[i] - ma) * (rb[i] - mb); da += (ra[i] - ma) ** 2; db += (rb[i] - mb) ** 2; }
   // #4981 — every cell tied with the threshold, not whichever came first
-  const top = (which) => { const sorted = [...pairs].sort((p, q) => q[which] - p[which]), least = sorted[Math.max(1, Math.floor(pairs.length * 0.02)) - 1][which], s = sorted.filter((p) => p[which] >= least); return { x: mean(s.map((p) => p[2].x)), y: mean(s.map((p) => p[2].y)), z: mean(s.map((p) => p[2].z)) }; };
-  const tA = top(0), tB = top(1);
+  const top = (which, s) => { const sorted = [...pairs].sort((p, q) => s * (q[which] - p[which])), least = sorted[Math.max(1, Math.floor(pairs.length * 0.02)) - 1][which], c = sorted.filter((p) => s * (p[which] - least) >= 0).map((p) => p[2]); return { at: { x: mean(c.map((p) => p.x)), y: mean(c.map((p) => p.y)), z: mean(c.map((p) => p.z)) }, groups: cellGroups(c) }; };
   const varies = da > 0 && db > 0; // #4981 — a constant series has no rank correlation and no peak
-  return { n: pairs.length, rank: varies ? num / Math.sqrt(da * db) : null, medianA: median(pairs.map((p) => p[2].value)), medianB: median(pairs.map((p) => p[3])), topA: tA, topB: tB, // medians #4982 — of the values, not of their logs
-    offsetM: varies ? { plan: Math.hypot(tA.x - tB.x, tA.y - tB.y), vertical: tA.z - tB.z } : null };
+  const ends = (s) => { const a = top(0, s), b = top(1, s); return { topA: a.at, topB: b.at, offsetM: varies ? { plan: Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y), vertical: a.at.z - b.at.z } : null, groups: { a: a.groups, b: b.groups } }; }; // #5983
+  return { n: pairs.length, of: A.length, rank: varies ? num / Math.sqrt(da * db) : null, medianA: median(pairs.map((p) => p[2].value)), medianB: median(pairs.map((p) => p[3])), // medians #4982 — of the values, not of their logs
+    ...ends(1), low: log ? ends(-1) : null };
 }

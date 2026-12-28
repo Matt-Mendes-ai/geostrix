@@ -20,7 +20,7 @@ import { arrMin, arrMax } from "./arrayStats.js";
 import { ubcOctreeFromCells } from "./ubcOctree.js"; // TASKS.csv #324 follow-up
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #529
 import { measuredModel } from "./viewer/geomath.js"; // TASKS.csv #5906
-import { NOT_A_RESOURCE_SOURCE, coarsenedText, blockNumber, hasUnmeasured, measuredFlag, MEASURED_TEXT } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
+import { NOT_A_RESOURCE_SOURCE, coarsenedText, blockNumber, hasUnmeasured, insideFlag, INSIDE_TEXT } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
 import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
@@ -205,8 +205,8 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
     files.push({ name: `${base}.msh`, data: enc(ubcMeshText(t)) });
     files.push({ name: `${base}.mod`, data: enc(await ubcText("value")) });
     if (cells.some((c) => Number.isFinite(c.support))) files.push({ name: `${base}_support.mod`, data: enc(await ubcText("support")) });
-    // TASKS.csv #5906 — which blocks are measured, beside the values
-    if (hasUnmeasured(cells)) { files.push({ name: `${base}_measured.mod`, data: enc(await pacedSteps(ubcModelSteps(cells.map((c) => ({ ...c, measured: measuredFlag(c) })), t, "measured"), pause)) }); notes.push(`Measured ground (_measured.mod, "measured" in the OMF): ${MEASURED_TEXT}.`); }
+    // TASKS.csv #5906 — which blocks are inside the sensitivity limit, beside the values
+    if (hasUnmeasured(cells)) { files.push({ name: `${base}_inside_limit.mod`, data: enc(await pacedSteps(ubcModelSteps(cells.map((c) => ({ ...c, inside: insideFlag(c) })), t, "inside"), pause)) }); notes.push(`Sensitivity limit (_inside_limit.mod, "inside_limit" in the OMF): ${INSIDE_TEXT}.`); }
     // TASKS.csv #1044 — a vector inversion's direction, as companion models on the same mesh (the way _support.mod is)
     if (cells.some((c) => Number.isFinite(c.inc))) {
       files.push({ name: `${base}_inc.mod`, data: enc(await ubcText("inc")) }, { name: `${base}_dec.mod`, data: enc(await ubcText("dec")) });
@@ -237,7 +237,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
   if (!slices) { /* #324: explained in the cells note */ } else if (slices.error) warnings.push(`No depth slices: ${slices.error}`);
   else {
     slices.files.forEach((s) => files.push({ name: `depth_slices/${base}_${s.name}`, data: s.data }));
-    notes.push(`Depth slices: one float32 GeoTIFF per model level (${slices.files.length}), named by the level's centre elevation (m; "m" prefix = below 0); pixel ${slices.pixel[0]} x ${slices.pixel[1]} ${mapUnit()}, same values as the .mod file${left ? ", but the blocks that are not measured are no-data" : ""}.${slices.noData === UBC_NODATA ? "" : ` The model holds ${UBC_NODATA}, so no value in the slices is ${slices.noData}.`}${slices.overhang[0] > 0 || slices.overhang[1] > 0 ? ` The model's last column / row is narrower than the others, so the slices' last pixels reach ${slices.overhang[0]} m past its east edge and ${slices.overhang[1]} m past its north edge.` : ""}`);
+    notes.push(`Depth slices: one float32 GeoTIFF per model level (${slices.files.length}), named by the level's centre elevation (m; "m" prefix = below 0); pixel ${slices.pixel[0]} x ${slices.pixel[1]} ${mapUnit()}, same values as the .mod file${left ? ", but the extrapolated blocks are no-data" : ""}.${slices.noData === UBC_NODATA ? "" : ` The model holds ${UBC_NODATA}, so no value in the slices is ${slices.noData}.`}${slices.overhang[0] > 0 || slices.overhang[1] > 0 ? ` The model's last column / row is narrower than the others, so the slices' last pixels reach ${slices.overhang[0]} m past its east edge and ${slices.overhang[1]} m past its north edge.` : ""}`);
   }
   const names = files.map((x) => x.name);
   files.push({ name: "provenance.txt", data: enc(provenanceText(model, t, [...names, "provenance.txt"], epsg, [...notes, ...warnings.map((w) => `Note: ${w}`)])) });

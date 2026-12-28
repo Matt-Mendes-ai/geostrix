@@ -51,6 +51,27 @@ export function meshInsideTester(positions, indices, cell = 20) {
   return (x, y, z) => above(cols(x, y), z) % 2 === 1;
 }
 
+// TASKS.csv #5969 — what two closed meshes hold, and what they share, along 200,000 vertical lines through both, exact along each line. The lines are spread
+// evenly but on no grid (the R2 sequence): a grid of them gains or loses a row along a straight side (0.6 % of a box). a, b: { positions, indices } (world) -> { aM3, bM3, bothM3 }
+export function commonVolume(a, b, lines = 200000) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const { positions: p } of [a, b]) for (let i = 0; i < p.length; i += 3) { if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1]; }
+  const w = x1 - x0, h = y1 - y0, out = { aM3: 0, bM3: 0, bothM3: 0 };
+  if (!(w > 0 && h > 0)) return out;
+  const bucket = Math.max(w, h) / 200, A = columnIndex(a.positions, a.indices, bucket), B = columnIndex(b.positions, b.indices, bucket);
+  const length = (c) => { let s = 0; for (let i = 0; i + 1 < c.length; i += 2) s += c[i + 1] - c[i]; return s; };
+  for (let i = 1; i <= lines; i++) {
+    const x = x0 + ((0.5 + i * 0.7548776662466927) % 1) * w, y = y0 + ((0.5 + i * 0.5698402909980532) % 1) * h, ca = A(x, y), cb = B(x, y);
+    out.aM3 += length(ca); out.bM3 += length(cb);
+    for (let p = 0, q = 0; p + 1 < ca.length && q + 1 < cb.length;) {
+      out.bothM3 += Math.max(0, Math.min(ca[p + 1], cb[q + 1]) - Math.max(ca[p], cb[q]));
+      if (ca[p + 1] < cb[q + 1]) p += 2; else q += 2;
+    }
+  }
+  for (const k of Object.keys(out)) out[k] *= (w * h) / lines;
+  return out;
+}
+
 // grid: { nx, ny, nz, origin, cellSize: { dx, dy, dz } } -> Uint8Array (1 inside) at the grid's nodes
 export function meshInsideMask(positions, indices, grid) {
   const { nx, ny, nz, origin, cellSize } = grid, m = new Uint8Array(nx * ny * nz);

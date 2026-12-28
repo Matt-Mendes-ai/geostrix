@@ -13,7 +13,7 @@ const to5 = (v) => (5 * Math.round(v / 5)).toLocaleString();
 export function reachText(model) {
   const r = model?.reach;
   if (!r || !(r.share >= LINE_FROM)) return "";
-  if (r.side == null) return tr("{p} % of the area is not measured.", { p: Math.round(100 * r.share) });
+  if (r.side == null) return tr("{p} % of the area is extrapolated.", { p: Math.round(100 * r.share) });
   const [a, b] = r.apart || [], near = tr("Data reach about {s} m to each side and {d} m down.", { s: to5(r.side), d: to5(r.down) });
   return r.apart ? `${tr("Lines {a} m apart.", { a: b > 1.25 * a ? `${to5(a)}–${to5(b)}` : to5((a + b) / 2) })} ${near}` : near;
 }
@@ -26,7 +26,7 @@ export default function UnmeasuredChoice({ model, onUpdate }) {
   return (
     <div style={{ marginTop: 7 }}>
       {/* again: #5911 — Hidden, lit because these colours hold a grey (greyOff), is chosen by pressing it: it then stays when the colours change */}
-      <Segmented fill again={!!model.greyOff} label={tr("Unmeasured ground")} value={model.unmeasured} onChange={(v) => onUpdate(model.id, { unmeasured: v, greyOff: undefined })}
+      <Segmented fill again={!!model.greyOff} label={tr("Extrapolated ground")} value={model.unmeasured} onChange={(v) => onUpdate(model.id, { unmeasured: v, greyOff: undefined })}
         options={[!clash && ["grey", tr("Grey")], ["hide", tr("Hidden")], ["colour", tr("In colour")]].filter(Boolean)} />
       {clash && <div style={{ ...small, color: "var(--color-text-muted)" }}>{model.greyOff ? tr("Hidden while the colours hold a grey.") : tr("No grey: these colours hold one.")}</div>}
       {model.unmeasured === "colour" && <div style={{ ...small, color: "var(--color-warn-text)" }}>{groundIncluded()}</div>}

@@ -6,11 +6,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
-import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, SEEN, supportCut, supportRecord, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
+import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, SEEN, supportCut, supportRecord, limitCounts, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob } from "../lib/inversionJobs.js";
-import { ipFitOf, ipFitStored } from "../lib/inversion.js";
+import { ipFitRecord } from "../lib/inversion.js";
 import { lineElectrodes } from "../lib/dcip3dReach.js"; // TASKS.csv #5863
 import { flagRecord } from "../lib/ipFlag.js"; // TASKS.csv #5960
 import { version as APP_VERSION } from "../../package.json";
@@ -19,7 +19,8 @@ import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import CardPane, { Chip } from "./CardPane.jsx"; // TASKS.csv #5779
 import { PickBox, StepBox } from "./tileParts.jsx";
 import { useStopped } from "./StoppedWhy.jsx";
-import { minutes, text, said, jobFailed, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
+import { text, said, jobFailed, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
+import { doneText, doneNotes } from "./Dcip3dSaid.js"; // TASKS.csv #5980, #5982
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
@@ -34,8 +35,8 @@ const Names = ({ names }) => <span title={names.length > 6 ? names.join(", ") : 
 
 export function addedText(made, cut, phase = false) { // phase: TASKS.csv #4059 — the IP model is of a frequency-domain phase
   return made.map(({ field, model }) => {
-    const seen = model.cells.reduce((n, c) => n + (c.unmeasured ? 0 : 1), 0), what = field === "resistivity" ? tr("resistivity") : phase ? tr("IP phase") : tr("chargeability");
-    return tr("{n} {what} blocks, {m} measured (support ≥ {cut})", { n: model.cells.length.toLocaleString(), what, m: seen.toLocaleString(), cut });
+    const { inside, below } = limitCounts(model.cells, cut), what = field === "resistivity" ? tr("resistivity") : phase ? tr("IP phase") : tr("chargeability");
+    return `${tr("{n} {what} blocks, {m} inside the sensitivity limit", { n: model.cells.length.toLocaleString(), what, m: inside.toLocaleString() })} ${below ? tr("({k} with support ≥ {cut})", { k: (inside - below).toLocaleString(), cut }) : tr("(support ≥ {cut})", { cut })}`; // #5979: the limit is smoothed, so some blocks above it do not reach the cut-off
   }).join(" + ");
 }
 export function aboveTargetHint(result, core, half, refused) { // TASKS.csv #5395
@@ -128,14 +129,13 @@ export default function Dcip3dPanel() {
       kind: "dcip3d", setTaskProgress, startJob: startProjectJob, // #3953 — into its own project only
       onDone: (result) => {
         const cut = supportCut(result, o.cutoff); // #5896
-        const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, fitChoice: result.fitChoice, ...(result.ip ? { ip: { phiD: result.ip.phi_d, iterations: result.ip.iterations, ...ipFitStored(result) } } : {}) } /* #970 — the #682 rule */,
+        const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, fitChoice: result.fitChoice, ...(result.ip ? { ip: ipFitRecord(result) /* #5978 */ } : {}) } /* #970 — the #682 rule */,
           solver: result.solver, versions: result.versions, ...supportRecord(result), ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
         const made = voxel3dModels(result, { cut, request: req, lines: lineElectrodes(chosen.map((x) => x.l)), params: runParams,
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion (${names.length} lines)`], ["chargeability", "ip", phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)", `${phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)"} — 3D inversion (${names.length} lines)`]] });
         made.forEach((m) => addVoxelModelToTab(token, m.model));
         setPicture(pictureOf(made)); // #5601
-        const fit = result.phi_d / result.target;
-        sayDone({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: (result.ip.phi_d / result.target).toFixed(2) })) : (phaseIp ? tr(", IP phase {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
+        sayDone({ ok: true, ...doneNotes(made, { phase: phaseIp, unit: phaseIp ? "mrad" : "mV/V" }) /* #5980 */, text: doneText(result, { phase: phaseIp, cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
       },
     });
     if (!res.ok) { setMsg(null); stopped.stop(startError(res, plan, { fewer })); }

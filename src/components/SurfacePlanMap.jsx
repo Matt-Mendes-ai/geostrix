@@ -115,7 +115,7 @@ export default function SurfacePlanMap({ onClose }) {
     if (counts.get(pc.bdlK)) rows.push([`below detection (${counts.get(pc.bdlK).toLocaleString("en-US")})`, BDL_COLOUR]);
     if (counts.get(-1)) rows.push([`no value (${counts.get(-1).toLocaleString("en-US")})`, a?.noDataColor || "#e6e6e6"]);
     if (seen.length) { const vs = seen.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); rows.push([`${model.name} ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
-    if (grey) rows.push([`${model.name} not measured`, UNMEASURED_GREY]); // English, as this picture's other rows
+    if (grey) rows.push([`${model.name} extrapolated`, UNMEASURED_GREY]); // English, as this picture's other rows
     ctx.font = "12px sans-serif";
     if (!rows.length) return T.mPerPx;
     const lw = Math.min(W - 40, 44 + Math.max(...rows.map(([t]) => ctx.measureText(t).width))), lh = 18 * rows.length + 14;
@@ -137,7 +137,7 @@ export default function SurfacePlanMap({ onClose }) {
     if (a) a.classes.forEach((c, k) => out.push([`${g}: ${pc.labels[k]}`, c.color]));
     if (counts.get(pc.bdlK)) out.push([`${g}: below detection`, BDL_COLOUR]);
     if (seen.length) { const vs = seen.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); out.push([`${model.name} at ${fmtV(level)} m: ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} at ${fmtV(level)} m: ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
-    if (grey) out.push([`${model.name} at ${fmtV(level)} m: not measured`, UNMEASURED_GREY]);
+    if (grey) out.push([`${model.name} at ${fmtV(level)} m: extrapolated`, UNMEASURED_GREY]);
     return out;
   };
   const sendToLayout = () => {

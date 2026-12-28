@@ -23,7 +23,7 @@ import { gridShape } from "../blockReach.js";
 import { reachCutField } from "./shellPlane.js"; // TASKS.csv #3655
 import { holeRuns, bodyHoles, trimOneHoleBodies, dropEmptyBodies } from "./shellBodies.js"; // TASKS.csv #3785; trimOneHoleBodies: #3876; dropEmptyBodies: #5852
 import { cleanField, coarsenFactor, coarsenField, taubinSmooth } from "./shellEnvelope.js"; // TASKS.csv #3673
-import { meshInsideMask, meshInsideTester, signedDistance, priorField, blendWithPrior, updateReport } from "./domainUpdate.js"; // TASKS.csv #3673 phase 2
+import { meshInsideMask, meshInsideTester, signedDistance, priorField, blendWithPrior, updateReport, commonVolume } from "./domainUpdate.js"; // TASKS.csv #3673 phase 2
 
 // TASKS.csv #3932 batch 3 — the shell's own cells: the nodes at or above the iso in the field it was drawn from (after the ground cut and the trims),
 // as their index in the grid and their value (the grade; an envelope's field is a probability). For add_grade_shell_blocks. -> { idx: Uint32Array, value: Float32Array }
@@ -86,7 +86,7 @@ export function shellPost(grid, post) {
   let update = null;
   if (up) {
     const newMask = new Uint8Array(field.length); for (let i = 0; i < field.length; i++) newMask[i] = field[i] >= iso ? 1 : 0;
-    update = { ...updateReport({ oldMask: upOld, newMask, grid: { nx, ny, nz, origin, cellSize, sd: upSd }, points: up.reportPoints, refPoints: up.refPoints, insideOld: meshInsideTester(up.positions, up.indices), cutoff: up.cutoff, nearM: up.nearM }), touched: upTouched };
+    update = { ...updateReport({ oldMask: upOld, newMask, grid: { nx, ny, nz, origin, cellSize, sd: upSd }, points: up.reportPoints, refPoints: up.refPoints, insideOld: meshInsideTester(up.positions, up.indices), cutoff: up.cutoff, nearM: up.nearM }), touched: upTouched, drawn: commonVolume(up, { positions: smoothed, indices: faces }) /* #5969 */ };
   }
   // #3673 — the composites inside the envelope by their real grades (the field is a probability, its mean is no grade)
   let grades = null;

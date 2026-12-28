@@ -274,7 +274,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
   const pointResultPart = () => (<>
     {!pointResult ? <div style={note}>{tr("Enter all three coordinates.")} {frame}.</div>
       : <div style={note}>{tr("Nearest point on surface: {x}, {y}, {z}", { x: pointResult.worldNearest.x.toFixed(1), y: pointResult.worldNearest.y.toFixed(1), z: pointResult.worldNearest.z.toFixed(1) })}</div>}
-    {bm && <div style={{ fontSize: "var(--font-size-base)" }}>{bmPoint === undefined ? null : !bmPoint ? tr("The point is outside every block of \"{name}\".", { name: bm.name }) : <>{tr("Block value at the point: {v} {unit}", { v: +Number(bmPoint.value).toPrecision(5), unit: bmUnit })}{bmCutoff != null ? " · " + (Number(bmPoint.value) >= bmCutoff ? tr("at or above the cut-off") : tr("below the cut-off")) : ""}{bmPoint.support ? " · " + tr("support: {s}", { s: bmPoint.support }) : ""}{bmPoint.unmeasured ? " · " + tr("Not measured") : ""}</>}</div>}
+    {bm && <div style={{ fontSize: "var(--font-size-base)" }}>{bmPoint === undefined ? null : !bmPoint ? tr("The point is outside every block of \"{name}\".", { name: bm.name }) : <>{tr("Block value at the point: {v} {unit}", { v: +Number(bmPoint.value).toPrecision(5), unit: bmUnit })}{bmCutoff != null ? " · " + (Number(bmPoint.value) >= bmCutoff ? tr("at or above the cut-off") : tr("below the cut-off")) : ""}{bmPoint.support ? " · " + tr("support: {s}", { s: bmPoint.support }) : ""}{bmPoint.unmeasured ? " · " + tr("extrapolated") : ""}</>}</div>}
   </>);
   const table = holesTab && showing && !!mesh;
   const render = () => (

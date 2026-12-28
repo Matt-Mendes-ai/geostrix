@@ -30,7 +30,7 @@ import { isTqipdbPlot, isZongeGdd, flipPoleRows, flipPoleReadings } from "../lib
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #322 — a saved line (and its inversion) is not in Undo
 import { stampLines, withStamp, stampEpsg } from "../lib/provenance.js";
 import { version as APP_VERSION } from "../../package.json";
-import { conductiveHotStops, spectrumStops, divergingStops, fitVerdict, ipFitOf, ipFitStored, outsideDataRange } from "../lib/inversion.js"; // ipFitOf: #970, shared with the 3D panel; outsideDataRange: #2072
+import { conductiveHotStops, spectrumStops, divergingStops, fitVerdict, ipFitOf, ipFitRecord, ipTarget, outsideDataRange } from "../lib/inversion.js"; // ipFitOf: #970, shared with the 3D panel; outsideDataRange: #2072
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { pythonHealth, ensureSidecarUp, saveFile, safeFileName } from "../lib/desktop.js"; // safeFileName: #1114
 import { colorForVoxelValue } from "../lib/layers.js";
@@ -1006,7 +1006,7 @@ function lineVoxelModels(result, geom, { name, thick, cut, params, kinds, dataRh
       // colours and the legend; the range filter keeps every cell, VoxelRangeRow)
       if (kind === "extrapolated" || method === "dc") { lo = percentile(vals, 0.02); hi = percentile(vals, 0.98); }
       const stops = method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, kind === "observed" ? percentile(vals, 0.98) : hi); // p98: a few spikes do not wash the line out
-      const ipFit = method === "ip" && result.ip ? { ip: { phiD: result.ip.phi_d, target: result.ip.target ?? result.target /* #2704 */, ...ipFitStored(result) } } : {};
+      const ipFit = method === "ip" && result.ip ? { ip: ipFitRecord(result) /* #5978 */ } : {};
       out.push({
         source: "simpeg", colorMode: "continuous", method, property, cells, min: lo, max: hi, stops,
         // TASKS.csv #1093 — the cells are axis-aligned boxes around rotated section cells: the line's direction and the
@@ -1031,7 +1031,7 @@ function exportCsv(last, epsg, cutoff) {
   const r = last.result;
   const stamp = stampLines({ tool: "2D DC resistivity / IP inversion (SimPEG) — section cells", version: APP_VERSION, epsg, params: [
     `Line: ${last.name}; azimuth ${last.geom.azimuth.toFixed(2)} deg (grid); distance 0 at the line start`,
-    `Fit: resistivity misfit ${(r.phi_d / r.target).toFixed(2)}x the target${r.ip ? `, ${r.ipKind === "phase" ? "IP phase" : "chargeability"} ${(r.ip.phi_d / (r.ip.target ?? r.target)).toFixed(2)}x` : ""}`,
+    `Fit: resistivity misfit ${(r.phi_d / r.target).toFixed(2)}x the target${r.ip ? `, ${r.ipKind === "phase" ? "IP phase" : "chargeability"} ${(r.ip.phi_d / ipTarget(r)).toFixed(2)}x` : ""}`,
     ...(r.electrodes.length ? ["Cells between the first and last electrode used; the mesh beyond them is left off"] : []), // #5696
     ...(last.obs?.leftOut?.length ? [`Left out by the user: ${last.obs.leftOut.length} of ${last.obs.readings.length} readings (${readingNumbers(last.obs.leftOut)})`] : []), // #5598
     ...(last.obs?.flag ? [`${last.obs.flag.each ? "Rows" : "Repeats"}: ${flagRecord(last.obs.flag)}`] : []), // #5960

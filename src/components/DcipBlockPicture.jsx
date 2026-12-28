@@ -42,7 +42,7 @@ export default function BlockPicture({ model, low = false }) {
     <div>
       <Slice model={model} h="x" v="y" key_="z" at={best.z} label={tr("Plan at elevation {z} m", { z: Math.round(best.z).toLocaleString() })} />
       <Slice model={model} h="x" v="z" key_="y" at={best.y} label={tr("West–east section, northing {y}", { y: Math.round(best.y).toLocaleString() })} />
-      {model.unmeasured && <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}><span style={{ width: 11, height: 11, borderRadius: 2, background: UNMEASURED_GREY }} />{tr("Not measured")}</div>}
+      {model.unmeasured && <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}><span style={{ width: 11, height: 11, borderRadius: 2, background: UNMEASURED_GREY }} />{tr("Extrapolated")}</div>}
       <ReachLine model={model} />
     </div>
   );

@@ -242,7 +242,7 @@ export function voxelLegendGroups(voxelModels, { ground = true } = {}) { // grou
     if (g.ramp && voxelStretch(m)) g.ramp = { ...g.ramp, ...(/^≤ /.test(g.ramp.minLabel) ? { minLabel: `${g.ramp.minLabel} (P2)` } : {}), ...(/^≥ /.test(g.ramp.maxLabel) ? { maxLabel: `${g.ramp.maxLabel} (P98)` } : {}) }; // #3765 — the clipped ends are the 2nd and 98th percentiles
     const seen = ground ? unmeasuredShown(m) : "";
     if (seen === "colour") { g.note = groundIncluded(); g.ground = true; } // TASKS.csv #5863 — In colour: nothing else on a figure tells it from measured ground
-    if (seen === "grey") { const row = [tr("Not measured"), UNMEASURED_GREY]; if (g.ramp) g.after = [row]; else g.items = [...g.items, row]; } // TASKS.csv #5863 — after: swatches under a ramp
+    if (seen === "grey") { const row = [tr("Extrapolated"), UNMEASURED_GREY]; if (g.ramp) g.after = [row]; else g.items = [...g.items, row]; } // TASKS.csv #5863 — after: swatches under a ramp
     groups.push(g);
   });
   return groups;

@@ -4,7 +4,7 @@
 // Only a file GeoStrix wrote is read so: another program's N_HOLES or DOMAIN may mean something else, and an unknown stays unknown.
 export const SUPPORT_CLASSES = ["unsupported", "extrapolated", "interpolated"]; // by code: estimation.js SUPPORT_CODES (a test holds the two together)
 const NUMBERS = [["N_SAMPLES", "nSamples"], ["N_HOLES", "nHoles"], ["SUPPORT_INDEX", "supportIndex"], ["HOLE_SHARE", "holeShare"], ["NEAREST_M", "nearestSampleM"], ["KV", "kv"], ["INC_DEG", "inc"], ["DEC_GRID_DEG", "dec"], ["DENSITY", "density"]];
-const NAMES = new Set([...NUMBERS.map(([n]) => n), "MEASURED" /* #5906: a flag, not a value to open on */, "SUPPORT", "SUPPORT_CODE", "ONE_SIDED", "COVERAGE", "VOLUME_M3", "DOMAIN", "DOMAIN_CODE"]);
+const NAMES = new Set([...NUMBERS.map(([n]) => n), "INSIDE_LIMIT", "MEASURED" /* #5906, INSIDE_LIMIT since #5979: a flag, not a value to open on */, "SUPPORT", "SUPPORT_CODE", "ONE_SIDED", "COVERAGE", "VOLUME_M3", "DOMAIN", "DOMAIN_CODE"]);
 export const isBlockField = (name) => NAMES.has(String(name).toUpperCase());
 // a column or an array only our estimates and merged models have
 const TELLING = ["SUPPORT_CODE", "SUPPORT_INDEX", "HOLE_SHARE", "NEAREST_M", "ONE_SIDED", "DEC_GRID_DEG"];

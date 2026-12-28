@@ -19,7 +19,7 @@ test("#2704 the 2D panel and the 3D lines send it; the IP fit is judged on its o
   const panel = read("components/DcipPanel.jsx");
   assert.match(panel, /readings: readingsH, rho: cut\.rho, \.\.\.\(ipRequest\(cut\.ip\) \|\| \{\}\), topo,/); // cut: #5403, noGeometricFactor5403.test.mjs
   assert.match(panel, /parsed\.ip\.some\(\(v\) => v != null && !\(Math\.abs\(v\) > 0\)\)/);
-  assert.match(panel, /r\.ip\.phi_d \/ \(r\.ip\.target \?\? r\.target\)/);
+  assert.match(panel, /r\.ip\.phi_d \/ ipTarget\(r\)/); // #5978: ip.target ?? target, in one place
   assert.match(read("lib/dcip3d.js"), /\.\.\.\(withIp \? ipRequest\(parts\.flatMap\(\(l\) => l\.ip\)\) \|\| \{\} : \{\}\), topo, \.\.\.\(terrain \? \{ topoSkipped \} : \{\}\),/);
-  assert.match(read("lib/dcipSectionImage.js"), /result\.ip\.phi_d \/ \(result\.ip\.target \?\? result\.target\)/);
+  assert.match(read("lib/dcipSectionImage.js"), /result\.ip\.phi_d \/ ipTarget\(result\)/);
 });

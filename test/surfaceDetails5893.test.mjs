@@ -27,7 +27,7 @@ test("no kind of surface shows a stored key, a record or true / false", () => {
   const s = text(KINDS.stack); assert.equal(s.contactsWithoutSurface, "2 of 40"); assert.equal(s.anisotropy, "T1 · 60° → 120° · 3 : 2 : 1"); assert.equal(s.truncatedBy, "F1"); assert.equal(s.contactFit, "1.2"); assert.ok(!("inputs" in s));
   const g = text(KINDS.grade); assert.equal(g.reachLimit, "75"); assert.equal(g.beyondDrilling, "40 %"); assert.equal(g.clippedToTopography, "DEM"); assert.equal(g.bodiesRemoved, "2"); assert.equal(g.includeQAQC, "yes");
   assert.equal(text(KINDS.geoml).interceptsInside, "3 of 4"); assert.equal(text(KINDS.vein).trueThicknessM, "1–4"); assert.equal(text(KINDS.explicit).trend, "2 : 1"); assert.equal(text(KINDS.pit).containedMetal, "1,200 t"); assert.equal(text(KINDS.pit).caution, CAUTION);
-  assert.equal(text(KINDS.stope).dip, "70° → 90°"); assert.equal(text(KINDS.update).volumeM3, "120"); assert.equal(text(KINDS.fault).faultEvidence, "F-01"); assert.equal(text(KINDS.design).lengthM, "1,234.568");
+  assert.equal(text(KINDS.stope).dip, "70° → 90°"); assert.equal(text(KINDS.update).volumeM3, "120 (whole cells)"); assert.equal(text(KINDS.fault).faultEvidence, "F-01"); assert.equal(text(KINDS.design).lengthM, "1,234.568");
 });
 test("in the page's language; a missing or odd value gives no row", () => {
   useDictionary("es", locale("es"));

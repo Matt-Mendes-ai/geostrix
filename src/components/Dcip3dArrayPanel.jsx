@@ -13,20 +13,24 @@ import { addedText, aboveTargetHint, fellBackNote } from "./Dcip3dPanel.jsx";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob } from "../lib/inversionJobs.js";
-import { terrainElevationAt } from "../lib/inversion.js";
+import { terrainElevationAt, ipFitRecord } from "../lib/inversion.js";
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
 import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import CardPane, { Chip, FoldCard } from "./CardPane.jsx"; // TASKS.csv #5779
 import { PickBox, StepBox } from "./tileParts.jsx";
 import { useStopped } from "./StoppedWhy.jsx";
-import { minutes, text, said, jobFailed, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
+import { text, said, jobFailed, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
+import { doneText, doneNotes } from "./Dcip3dSaid.js"; // TASKS.csv #5980, #5982
 import MoreFold from "./MoreFold.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 const fmt = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : +v.toPrecision(3));
+
+// a block model's unit as its property gives it, "Chargeability (ms)", or its record; "": it states none (#5983)
+const unitOf = (m) => /\(([^()]+)\)\s*$/.exec(m.property || "")?.[1] || m.params?.unit || "";
 
 export default function Dcip3dArrayPanel() {
   const { terrain, voxelModels = [], addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */ } = useStore();
@@ -114,7 +118,7 @@ export default function Dcip3dArrayPanel() {
       kind: "dcip3d", setTaskProgress, startJob: startProjectJob, // #3953 — into its own project only
       onDone: (result) => {
         const cut = supportCut(result, o.cutoff); // #5896
-        const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, ...(result.ip ? { ip: { phiD: result.ip.phi_d, target: result.ip.target, reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations } } : {}) },
+        const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, ...(result.ip ? { ip: ipFitRecord(result) /* #5978, #5982 */ } : {}) },
           solver: result.solver, versions: result.versions, ...supportRecord(result), ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
         const made = voxel3dModels(result, { cut, request: req, params: runParams,
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion of ${base}`], ["chargeability", "ip", `Chargeability (${ipUnitLabel})`, `Chargeability (${ipUnitLabel}) — 3D inversion of ${base}`]] });
@@ -122,9 +126,7 @@ export default function Dcip3dArrayPanel() {
         for (const m of made) { addVoxelModelToTab(token, m.model); models[m.field] = m.model; }
         setMade({ ...models, names: made.map((m) => m.model.name) });
         setPicture(pictureOf(made)); // #5601
-        const fit = result.phi_d / result.target;
-        sayDone({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", {
-          t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
+        sayDone({ ok: true, ...doneNotes(made, { unit: ipUnitLabel }) /* #5980 */, text: doneText(result, { cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
     });
     if (!res.ok) { setMsg(null); why.stop(startError(res, plan, { fewer })); }
@@ -137,7 +139,8 @@ export default function Dcip3dArrayPanel() {
     if (!made?.[field] || !b) return null;
     const conductivity = field === "resistivity" && /conduct|\(con\)|\.con\b|S\/m/i.test(`${b.property || ""} ${b.name}`); // a UBC .con model: 1 / conductivity
     const bCells = conductivity ? b.cells.map((c) => ({ ...c, value: c.value > 0 ? 1 / c.value : NaN })) : b.cells;
-    return compareBlockModels(made[field].cells, bCells, { log: field === "resistivity" }); // its measured blocks, #5863, #5907
+    const c = compareBlockModels(made[field].cells, bCells, { log: field === "resistivity" }); // its blocks inside the sensitivity limit, #5863, #5907
+    return c && { ...c, units: [unitOf(made[field]), conductivity ? "ohm·m" : unitOf(b)] }; // #5983
   };
   const pick = (<>
     <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => fileRef.current?.click()} disabled={running}><Upload size={14} />{" "}{tr("Read a 3D array file…")}</button>
@@ -185,9 +188,11 @@ export default function Dcip3dArrayPanel() {
           options={[["", opts.length ? tr("Choose a block model…") : tr("No other model of this kind is loaded")], ...opts.map((m) => [m.id, `${m.name}${m.property ? ` (${m.property})` : ""}`])]} />
         {against[field] && (c ? (
           <div className="cp-note">
-            {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.", {
-              n: c.n.toLocaleString(), r: c.rank.toFixed(2), log: dc ? tr(" (on the logs)") : "", a: fmt(c.medianA), b: fmt(c.medianB), d: Math.round(c.offsetM.plan), v: Math.round(Math.abs(c.offsetM.vertical)) })}
+            {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} of {all} blocks have a partner: rank correlation {r}{log}, medians {a} here and {b} there.", {
+              n: c.n.toLocaleString(), all: c.of.toLocaleString(), r: c.rank.toFixed(2), log: dc ? tr(" (on the logs)") : "", a: `${fmt(c.medianA)} ${c.units[0]}`.trim(), b: `${fmt(c.medianB)} ${c.units[1] || `(${tr("unit not stated")})`}` })}
             {!dc && o.ipUnits === "mVV" ? " " + tr("This model is in mV/V: a contractor model made from Mx in ms differs by the window factor.") : ""}
+            {c.rank != null && [[tr("Highest 2 %"), c], c.low && [tr("Lowest 2 %"), c.low]].filter(Boolean).map(([what, { offsetM, groups }]) => <div key={what}>{/* #5983 */}
+              {tr("{what}: {d} m apart in plan, {v} m in elevation.", { what, d: Math.round(offsetM.plan), v: Math.round(Math.abs(offsetM.vertical)) })}{groups.a > 1 || groups.b > 1 ? ` ${tr("Groups: {a} here, {b} there; a centre can lie between them.", groups)}` : ""}</div>)}
           </div>
         ) : <div className="cp-note">{tr("Too few cells of the two models overlap to compare.")}</div>)}
       </React.Fragment>);
