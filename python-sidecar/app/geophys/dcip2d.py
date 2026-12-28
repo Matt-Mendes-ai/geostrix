@@ -317,10 +317,14 @@ def run_job(req, progress):
         ip_sim = ip.Simulation2DNodal(mesh, survey=ip_survey, etaMap=eta_map, sigma=cmap * m_dc, storeJ=True)
         ip_reg = regularization.WeightedLeastSquares(mesh, active_cells=active, mapping=maps.IdentityMap(nP=n_act))
         ip_opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=0.0, upper=1.0, cg_maxiter=30)
-        m_ip, hist_ip, fit_ip = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, 1e-3), "ip", float(len(eta_obs)),
-                                        phi_fn=lambda m: float(np.sum(((eta_obs - ip_sim.dpred(m)) / ip_std) ** 2)),
-                                        opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=0.0, upper=1.0, cg_maxiter=30))
-        ip_pred = ip_sim.dpred(m_ip)
+        null = fit_target.zero_model(eta_obs, ip_std)  # #5986
+        if null and null["readingsZero"]:
+            m_ip, hist_ip, fit_ip, ip_pred = np.zeros(n_act), [], {"how": "zero"}, np.zeros(len(eta_obs))
+        else:
+            m_ip, hist_ip, fit_ip = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, 1e-3), "ip", float(len(eta_obs)),
+                                            phi_fn=lambda m: float(np.sum(((eta_obs - ip_sim.dpred(m)) / ip_std) ** 2)),
+                                            opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=0.0, upper=1.0, cg_maxiter=30))
+            ip_pred = ip_sim.dpred(m_ip)
         ip_phi = float(np.sum(((eta_obs - ip_pred) / ip_std) ** 2))
         # TASKS.csv #581 — the IP fit gets its own status, judged the same way as the DC one
         def _to_request(v):  # #2704 — request order, None where a reading had no chargeability
@@ -330,7 +334,7 @@ def run_job(req, progress):
             return full
         out_ip = {"model": m_ip, "predicted": _to_request(ip_pred * 1000), "phi_d": ip_phi, "target": float(len(eta_obs)), "readingsUsed": int(len(eta_obs)),
                   "reachedTarget": ip_phi <= 1.05 * len(eta_obs), "iterations": len(hist_ip),
-                  "history": hist_ip, "standardDeviation": _to_request(ip_std * 1000), "fitChoice": fit_ip}
+                  "history": hist_ip, "standardDeviation": _to_request(ip_std * 1000), "fitChoice": fit_ip, **({"zeroModel": null} if null else {})}
 
     keep_full = core & np.isin(np.arange(mesh.n_cells), np.flatnonzero(active))
     act_index = np.full(mesh.n_cells, -1)

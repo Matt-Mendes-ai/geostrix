@@ -79,7 +79,7 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
   // #5703 — the caption in lines no wider than the plot; the plot starts that much lower
   g.font = font(fpx(printPt.caption));
   const caption = wrapParts(g, [
-    "2.5D SimPEG inversion", ...(Number.isFinite(azimuth) ? [`azimuth ${azimuth.toFixed(0)}° (grid)`] : []), `misfit ${Number.isFinite(chi) ? chi.toFixed(2) : "?"}× the target`,
+    "2.5D SimPEG inversion", ...(Number.isFinite(azimuth) ? [`azimuth ${azimuth.toFixed(0)}° (grid)`] : []), `misfit ${Number.isFinite(chi) ? chi.toFixed(2) : "?"}× the target`, ...(!isRho && result.ip?.zeroModel ? [result.ip.zeroModel.readingsZero ? "every IP reading used is zero" : "the readings need no chargeable body"] : []), // #5986
     `vertical exaggeration ${ve.toFixed(1)}×`, `hatched = below the depth the data see (no cell at or beneath it reaches support ${cutoff})`,
     ...(doiOk ? [`dashed = DOI index ${doiT} (Oldenburg & Li, median over 5 columns)`] : []),
   ], plotW);

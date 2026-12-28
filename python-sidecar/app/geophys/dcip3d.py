@@ -633,13 +633,17 @@ def run_job(req, progress, cap_bytes=None):
         ip_reg = regularization.WeightedLeastSquares(mesh, active_cells=active, mapping=maps.IdentityMap(nP=n_act), **scales)
         ip_opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0)
         n_ip = int(ip_keep.sum())
-        m_ip, hist_ip, fit_ip = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, 1e-3), "ip", float(n_ip),
-                                        phi_fn=lambda mm: float(np.sum(((eta_obs[ip_keep] - ip_sim.dpred(mm)) / ip_std[ip_keep]) ** 2)),
-                                        opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0))
+        null = fit_target.zero_model(eta_obs[ip_keep], ip_std[ip_keep])  # #5986
+        if null and null["readingsZero"]:
+            m_ip, hist_ip, fit_ip = np.zeros(n_act), [], {"how": "zero"}
+        else:
+            m_ip, hist_ip, fit_ip = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, 1e-3), "ip", float(n_ip),
+                                            phi_fn=lambda mm: float(np.sum(((eta_obs[ip_keep] - ip_sim.dpred(mm)) / ip_std[ip_keep]) ** 2)),
+                                            opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0))
         ip_pred = G_ip @ m_ip  # every reading, used or not (an unused one's prediction is still shown)
         ip_phi = float(np.sum((((eta_obs - ip_pred) / ip_std)[ip_keep]) ** 2))
         out_ip = {"model": m_ip, "predicted": (ip_pred[back] * 1000).tolist(), "phi_d": ip_phi, "target": float(n_ip), "readingsUsed": n_ip, "reachedTarget": ip_phi <= 1.05 * n_ip, "iterations": len(hist_ip),
-                  "history": hist_ip, "standardDeviation": (ip_std[back] * 1000).tolist(), "fitChoice": fit_ip}
+                  "history": hist_ip, "standardDeviation": (ip_std[back] * 1000).tolist(), "fitChoice": fit_ip, **({"zeroModel": null} if null else {})}
 
     # cells: below ground, within 300 m of the electrodes' footprint and down to depth + 300 m below the lowest electrode
     cc = mesh.cell_centers[active]

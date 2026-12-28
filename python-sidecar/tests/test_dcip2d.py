@@ -378,6 +378,43 @@ def test_bad_readings_do_not_stripe_the_section():
     assert np.all(np.abs(r[bad]) > 3)  # each planted one is still named as far from the model
 
 
+def _ip_cases(run, n, body, uncertainty):
+    """TASKS.csv #5986 — what an IP inversion gives for data without a signal. run(chargeability, **more) -> a result, n readings; body: the chargeability of a real body."""
+    floor = uncertainty["floor"]
+    zero = run([0.0] * n)
+    ip = zero["ip"]
+    assert set(zero["cells"]["chargeability"]) == {0.0}, max(zero["cells"]["chargeability"])  # the solver's start, 1 mV/V, was what came back
+    assert ip["phi_d"] == 0 and set(ip["predicted"]) == {0.0} and ip["reachedTarget"] and ip["target"] == n and ip["iterations"] == 0
+    assert ip["zeroModel"] == {"phi_d": 0.0, "readingsZero": True}
+    # a quarter of the readings have none: placeholders, never read as zero and never fitted
+    use = [i % 4 != 0 for i in range(n)]
+    part = run([0.0 if u else 300.0 for u in use], ipUse=use)
+    assert set(part["cells"]["chargeability"]) == {0.0} and part["ip"]["target"] == sum(use) and part["ip"]["zeroModel"]["readingsZero"]
+    left = run([c if u else 0.0 for u, c in zip(use, body)], ipUse=use)  # zeros left out do not make the rest zero
+    assert max(left["cells"]["chargeability"]) > 5 and "zeroModel" not in left["ip"]
+    # a signal within its stated uncertainty: the solver's model as it was, and the misfit of a model of zero beside it
+    weak = [0.6 * floor * (-1) ** i for i in range(n)]
+    w = run(weak)
+    phi = sum((c / (uncertainty["percent"] / 100 * abs(c) + floor)) ** 2 for c in weak)
+    assert not w["ip"]["zeroModel"]["readingsZero"] and abs(w["ip"]["zeroModel"]["phi_d"] - phi) < 1e-6 * phi and max(w["cells"]["chargeability"]) > 0
+    real = run(body)
+    assert "zeroModel" not in real["ip"] and max(real["cells"]["chargeability"]) > 5
+    print(f"  no signal: zero {max(zero['cells']['chargeability'])}, weak {max(w['cells']['chargeability']):.2f} mV/V (a zero model at {phi / n:.2f}x), body {max(real['cells']['chargeability']):.1f}")
+
+
+def test_ip_without_a_signal():
+    rows, rho, ch, topo = _synthetic()
+    un = {"percent": 3, "floor": 0.5}
+    base = {"readings": rows.tolist(), "rho": rho.tolist(), "topo": topo.tolist(), "mesh": {"cell": 10.0, "depth": 150.0}, "uncertainty": {"percent": 3, "floor": 0.0}, "ipUncertainty": un, "maxIter": 6}
+    def run(c, **more):
+        out = D.run_job({**base, "chargeability": [float(v) for v in c], **more}, lambda e: None)
+        out["ip"]["predicted"] = [v for v in out["ip"]["predicted"] if v is not None]
+        return out
+    _ip_cases(run, len(rows), ch.tolist(), un)
+    none = D.run_job(base, lambda e: None)  # no IP at all: no model of zero
+    assert none["ip"] is None and "chargeability" not in none["cells"]
+
+
 if __name__ == "__main__":
     test_stalled_run_shows_the_last_model_that_gained()
     test_bad_readings_do_not_stripe_the_section()
@@ -391,5 +428,6 @@ if __name__ == "__main__":
     test_per_reading_floor_from_the_file()
     test_depth_of_investigation_index()
     test_ip_from_a_subset_of_readings()
+    test_ip_without_a_signal()
     print("ALL PASSED")
 

@@ -18738,11 +18738,13 @@
   "Lowest resistivity": "Résistivité minimale",
   "Highest resistivity": "Résistivité maximale",
   "Highest chargeability": "Chargeabilité maximale",
-  "Highest IP phase": "Phase IP maximale",
+  "Highest IP phase": "Phase PP maximale",
   "{k} of {n} resistivity blocks lie far outside the readings ({a}–{b} ohm·m).": "{k} des {n} blocs de résistivité sont très en dehors des lectures ({a}–{b} ohm·m).",
   "Below 1/{f} or above {f}× the readings; the model runs {lo}–{hi}. Check electrode positions, the return electrode and poorly fitted readings.": "Sous 1/{f} ou au-dessus de {f}× les lectures ; le modèle va de {lo} à {hi}. Vérifiez les positions des électrodes, l'électrode de retour et les lectures mal ajustées.",
   "Highest 2 %": "Les 2 % les plus élevés",
   "Lowest 2 %": "Les 2 % les plus bas",
   "{what}: {d} m apart in plan, {v} m in elevation.": "{what} : à {d} m en plan, {v} m en élévation.",
-  "Groups: {a} here, {b} there; a centre can lie between them.": "Groupes : {a} ici, {b} là ; un centre peut tomber entre eux."
+  "Groups: {a} here, {b} there; a centre can lie between them.": "Groupes : {a} ici, {b} là ; un centre peut tomber entre eux.",
+  "Every IP reading used is zero, so the IP model is zero everywhere.": "Toutes les lectures de PP utilisées sont nulles : le modèle de PP est nul partout.",
+  "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "Les lectures de PP n'exigent aucun corps chargeable : un modèle nul les ajuste aussi (écart {x}x la cible)."
 }

@@ -230,3 +230,51 @@ test("#5983 the array tool's comparison shows it, with units", async () => {
   assert.match(said, /Lowest 2 %: 0 m apart in plan, 0 m in elevation\. Groups: 2 here, 2 there; a centre can lie between them\./);
   assert.match(said, /medians [\d.,]+ ms here and [\d.,]+ \(unit not stated\) there\./);
 });
+
+// ---- #5986: IP readings without a signal; zeroModel is the engine's (python-sidecar/tests, test_ip_without_a_signal)
+const withIp = (ip, more = {}) => ({ ...SOME, ...more, ip: { ...SOME.ip, ...ip } });
+const ZERO = { phi_d: 0, iterations: 0, fitChoice: { how: "zero" }, zeroModel: { phi_d: 0, readingsZero: true } }, WEAK = { phi_d: 23.2, zeroModel: { phi_d: 81.2, readingsZero: false } };
+test("#5986 the verdict: every reading zero, and readings that need no chargeable body", () => {
+  for (const more of [{}, { phi_d: 900, reachedTarget: false }]) { // a model of zero stands whatever the resistivity's fit
+    const z = fits.ipFitOf(withIp(ZERO, more));
+    assert.deepEqual([z.level, z.chi, z.verdict], ["ok", 0, "Every IP reading used is zero, so the IP model is zero everywhere."]);
+  }
+  const w = fits.ipFitOf(withIp(WEAK));
+  assert.deepEqual([w.level, w.chi, w.verdict], ["not-needed", 0.1, "The IP readings need no chargeable body: a model of zero fits them too (misfit 0.35x the target)."]);
+  const both = fits.ipFitOf(withIp(WEAK, { phi_d: 900, reachedTarget: false }));
+  assert.ok(both.dcUnfitted && /need no chargeable body/.test(both.verdict) && /resistivity model that did not fit/.test(both.verdict), both.verdict);
+  assert.equal(fits.ipFitOf(withIp({ phi_d: 23.2 })).level, "over"); // an engine that does not say: as before
+});
+test("#5986 the finding stays with the result: the record, and a 2D section saved and opened again", () => {
+  assert.deepEqual([fits.ipFitRecord(withIp(WEAK)).zeroModel, fits.ipFitRecord(withIp(ZERO)).zeroModel], [{ phiD: 81.2, readingsZero: false }, { phiD: 0, readingsZero: true }]);
+  assert.ok(!("zeroModel" in fits.ipFitRecord(SOME)));
+  const cells = { s: [0, 5], z: [0, 0], ds: [5, 5], dz: [5, 5], resistivity: [100, 100], support: [1, 1], chargeability: [0, 0] };
+  const again = JSON.parse(JSON.stringify(slimDcipResult({ ...withIp(ZERO), cells })));
+  assert.equal(fits.ipFitOf(again).verdict, fits.ipFitOf(withIp(ZERO)).verdict);
+  assert.deepEqual(again.cells.chargeability, [0, 0]);
+});
+test("#5986 both 3D tools: a chargeability of zero everywhere has one colour, no strongest place, and stays zero in an export", async () => {
+  const { colorForVoxelValue } = await import("../src/lib/layers.js"), { blockModelCsvChunks } = await import("../src/lib/blockModelExport.js");
+  for (const o of [await runLines(made({ ip: () => 0, more: { ip: withIp(ZERO).ip } })), await runArray(made({ d: 50, ip: () => 0, more: { ip: withIp(ZERO).ip } }))]) {
+    assert.match(o.said, /Every IP reading used is zero, so the IP model is zero everywhere\./);
+    assert.ok(!/Highest chargeability/.test(o.said), o.said);
+    const m = o.models.find((x) => x.method === "ip-3d");
+    assert.deepEqual([m.min, m.max, m.rangeMax], [0, 1, 0]);
+    assert.equal(new Set(m.cells.filter((c) => !c.unmeasured).map((c) => colorForVoxelValue(m, c.value, c))).size, 1);
+    assert.equal(m.params.fit.ip.zeroModel.readingsZero, true);
+    const [head, ...rows] = [...blockModelCsvChunks(m)].join("").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split(",")), at = head.findIndex((h) => /charg/i.test(h));
+    assert.ok(at >= 0 && rows.length === m.cells.length && rows.every((r) => Number(r[at]) === 0), head.join());
+  }
+});
+test("#5986 readings that need no chargeable body: said in one line, the solver's model kept", async () => {
+  const o = await runLines(made({ ip: (x) => 1 + x / 1e4, more: { ip: withIp(WEAK).ip } }));
+  assert.match(o.said, /The IP readings need no chargeable body: a model of zero fits them too \(misfit 0\.35x the target\)\./);
+  const m = o.models.find((x) => x.method === "ip-3d");
+  assert.ok(m.cells.every((c) => c.value > 1) && m.max > 1 && m.params.fit.ip.level === "not-needed");
+});
+test("#5986 a missing chargeability is never sent as a zero reading", async () => {
+  const { ipRequest } = await import("../src/lib/dcip.js");
+  assert.deepEqual(ipRequest([0, 0, 0]), { chargeability: [0, 0, 0] }); // measured zeros
+  assert.deepEqual(ipRequest([0, null, 4]), { chargeability: [0, 0, 4], ipUse: [true, false, true] });
+  assert.equal(ipRequest([null, null]), null);
+});

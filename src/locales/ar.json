@@ -18744,5 +18744,7 @@
   "Highest 2 %": "أعلى 2 %",
   "Lowest 2 %": "أدنى 2 %",
   "{what}: {d} m apart in plan, {v} m in elevation.": "{what}: تباعد {d} m في المسقط الأفقي و{v} m في الارتفاع.",
-  "Groups: {a} here, {b} there; a centre can lie between them.": "المجموعات: {a} هنا و{b} هناك؛ وقد يقع المركز بينها."
+  "Groups: {a} here, {b} there; a centre can lie between them.": "المجموعات: {a} هنا و{b} هناك؛ وقد يقع المركز بينها.",
+  "Every IP reading used is zero, so the IP model is zero everywhere.": "جميع قراءات IP المستخدمة صفر، لذا فإن نموذج IP صفر في كل مكان.",
+  "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "لا تتطلب قراءات IP جسمًا قابلًا للشحن: نموذج صفري يطابقها أيضًا (عدم التطابق {x}x الهدف)."
 }
