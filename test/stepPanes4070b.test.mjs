@@ -10,18 +10,18 @@ const panes = modellingPanesSource();
 const block = (id) => { const a = panes.indexOf(`{toolPane === "${id}" && (<>`); const b = panes.indexOf("{toolPane === ", a + 10); return panes.slice(a, b > a ? b : undefined); };
 const missing = (text, list) => list.filter((k) => !text.includes(k));
 
-test("Faults: the builder is the steps (Evidence, Faults, Shape -> Build, then the Result), the tool rows the ribbon repeats are gone, every tool is still reachable", () => {
+test("Faults: the builder is one column (#5949: Evidence, Faults, Shape -> Build, then the built faults), the tool rows the ribbon repeats are gone, every tool is still reachable", () => {
   const b = block("faults");
   assert.match(b, /paneHeader\("Faults", SquareSplitVertical, "model", true/, "the compact pane message (#4070)");
-  const fb = read("../src/modules/viewer/FaultBuilder.jsx");
-  assert.match(fb, /<StepPane id="faults" label=\{tr\("Faults"\)\}/);
+  const fb = read("../src/modules/viewer/FaultBuilder.jsx") + read("../src/modules/viewer/FaultParts.jsx"); // the built faults' rows: #5949
+  assert.match(fb, /<StepPane id="faults" label=\{tr\("Faults"\)\} column/);
   for (const k of ['key: "evidence"', 'key: "faults"', 'key: "shape"']) assert.ok(fb.includes(k), k);
   assert.match(fb, /onClick: build/);
-  assert.match(fb, /fineTune=\{fineTune\}/);
-  assert.deepEqual(missing(fb, ["setOff(", "setAssign(", "setNames(", "setDips(", "setShape(", "setGapM(", "setExtent(", "setMarginM(", "setUntil(", "check(s)", "addToStack(s)", "setCheckN(", "data-fault-built", "data-fault-kind", "data-fault-item"]), []);
+  assert.match(fb, /fineTune=\{<>\n\s*\{fineTune\}/);
+  assert.deepEqual(missing(fb, ["setOff(", "setAssign(", "setNames(", "setDips(", "onChange={setShape}", "setGapM(", "onChange={setExtent}", "setMarginM(", "setUntil(", "check(s)", "addToStack(s)", "setCheckN(", "data-fault-built", "data-fault-kind", "data-fault-item"]), []);
   const fp = read("../src/modules/viewer/FaultsPanel.jsx");
   assert.doesNotMatch(fp, /requestModuleAction\("open-pane"/, "no row opens a pane the ribbon already opens");
-  assert.equal((fp.match(/className="gs-btn gs-btn--sm"/g) || []).length, 1, "one Open button, over the two tools the ribbon has not");
+  assert.match(fp, /<Squares items=\{faultTools\(\)\.map\(/, "a square button for each of the two tools the ribbon has not");
 });
 
 test("Section correlation: the three tools are the steps (Fence, Intervals, Map contacts); each still there", () => {
@@ -55,6 +55,6 @@ test("Explicit surface: one column (#5779): unit, picks with the lines, shape; e
 test("the three panes' new strings are in every language", () => {
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(read(`../src/locales/${lang}.json`));
-    for (const k of ["Which panel?", "Lines (section image, geological map)", "Built from {n} points", "Which evidence?", "Which faults?", "Other fault tools…", "In the ribbon: {tools}."]) assert.ok(d[k], `${lang}: ${k}`);
+    for (const k of ["Which panel?", "Lines (section image, geological map)", "Built from {n} points", "Model box", "Another fault", "Other fault tools…", "In the ribbon: {tools}."]) assert.ok(d[k], `${lang}: ${k}`);
   }
 });

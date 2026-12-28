@@ -15,7 +15,7 @@ const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-feet5367-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const entry = [["measurePlane, planeStructureRow", "lib/cloudPlane.js"], ["planeFromThreePoints, surfaceTrend, trendCandidates", "lib/trendCandidates.js"], ["fitTracePlane", "lib/pileOrder.js"],
   ["projectContactRibbon", "lib/mapLayers.js"], ["hillshadeRGBA, terrainDerivativeToRasterInput, hillshadeToRasterInput, autoZFactor", "lib/hillshade.js"], ["shadeGrid", "lib/sectionOverview.js"],
-  ["setUnitsProject", "lib/metreUnits.js"], ["installEpsgRegistry", "lib/crsDefs.js"], ["default as TraceFitBlock", "modules/viewer/TraceFitBlock.jsx"]].map(([n, m]) => `export { ${n} } from "./src/${m}";`).join("\n");
+  ["setUnitsProject", "lib/metreUnits.js"], ["installEpsgRegistry", "lib/crsDefs.js"], ["default as TraceFitBlock", "modules/viewer/panes/TraceFitColumn.jsx"]].map(([n, m]) => `export { ${n} } from "./src/${m}";`).join("\n");
 const out = path.join(dir, "angles.mjs");
 fs.writeFileSync(out, (await build({ stdin: { contents: entry, resolveDir: root, loader: "js" }, bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
   external: ["react", "react-dom", "three", "lucide-react", "@phosphor-icons/react", "papaparse", "proj4", "xlsx"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" })).outputFiles[0].text);
