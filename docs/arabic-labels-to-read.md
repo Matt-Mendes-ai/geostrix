@@ -68,3 +68,40 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `Fine-tune… (block model)` | الضبط الدقيق… (نموذج الكتل) | Surface query, the fold for a point |
 | `Open edges` | حواف مفتوحة | Surface query and Solid tools, a figure |
 | `Elevation {a} to {b} m` | الارتفاع من {a} إلى {b} م | Georeference a section, under the figures |
+| `Results that changed… ({n})` | النتائج التي تغيرت… ({n}) | Compare model versions, the fold |
+| `Measured from {a} of {an} vertices on A and {b} of {bn} on B: the maximum is a lower bound.` | قيس من {a} من أصل {an} رأسًا على A و{b} من أصل {bn} على B: القيمة العظمى حد أدنى. | Compare model versions, under How far the surface moved |
+| `Search planes` | مستويات البحث | Compare model versions and a surface's details |
+| `Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.` | {n} نطاق فقط بين {lo} و{hi} نانومتر: لا يمكن رسم خريطة لهذه السمة. | Hyperspectral, under the feature |
+
+## Spectral index, Hyperspectral (TASKS.csv #5927)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `Spectral angle` | الزاوية الطيفية | the Method list |
+| `Matched filter` | المرشح المطابق | the Method list |
+| `RX anomaly` | شذوذ RX | the Method list |
+| `Picture` | الصورة | the picture and under it |
+| `Natural colour` | ألوان طبيعية | the picture and under it |
+| `Short-wave infrared` | الأشعة تحت الحمراء القصيرة | the picture and under it |
+| `No map units here.` | لا وحدات خريطة هنا. | the picture and under it |
+| `Map outlines` | حدود الخريطة | the picture and under it |
+| `Pixels` | البكسلات | the picture and under it |
+| `One pixel` | بكسل واحد | the picture and under it |
+| `Mean of 3 × 3` | متوسط 3 × 3 | the picture and under it |
+| `Spectrum` | الطيف | the graph |
+| `Click a pixel to see its spectrum.` | انقر على بكسل لرؤية طيفه. | the graph, before a click |
+| `No data at this pixel.` | لا بيانات عند هذا البكسل. | the graph |
+| `Use as reference` | استخدام كمرجع | under the graph |
+| `USGS mineral` | معدن من USGS | under the graph |
+| `Paste` | لصق | under the graph |
+| `Mean of` | متوسط | under the graph |
+| `Click a pixel, then Use as reference.` | انقر على بكسل، ثم «استخدام كمرجع». | under the graph |
+| `Reference spectrum, or anomalies` | طيف مرجعي، أو شذوذات | What to map |
+| `An absorption feature` | سمة امتصاص | What to map |
+| `Change wavelengths…` | تغيير الأطوال الموجية… | the ⋯ menu |
+| `Grey: water vapour, no data` | الرمادي: بخار الماء، لا بيانات | the graph |
+| `Grey: no data` | الرمادي: لا بيانات | the graph |
+| `The angle to a reference spectrum` | الزاوية مع طيف مرجعي | the Method list |
+| `A reference against the scene's background` | مرجع مقابل خلفية المشهد | the Method list |
+| `Pixels unlike the scene's background` | بكسلات تختلف عن خلفية المشهد | the Method list |
+| `Wavelength and reflectance lines (µm or nm), fitted to the file's bands.` | أسطر الطول الموجي والانعكاسية (ميكرومتر أو نانومتر)، مواءمة مع نطاقات الملف. | under the graph |

@@ -89,6 +89,30 @@ export function matchedFilter(pixels, target, bg = background(pixels)) {
   return out;
 }
 
+// TASKS.csv #5929 — the bands with no data in them, though the file does not say so: EMIT keeps its water-vapour bands (about 1,320-1,440 and
+// 1,770-1,970 nm) at about -0.01, other files at 0, at -100 (scaled integers) or blank. Taken for reflectance, they gave every pixel a matched
+// filter of 0, the target too, and an angle of 24 degrees to its own mineral. No one number is looked for: a band is empty when at least
+// EMPTY_SHARE of the voting pixels are zero, negative or missing there. A pixel votes when it is positive in at least half as many bands as the
+// scene's best pixels (the 99th percentile), so ground outside the image, and open water, do not. In made-up scenes nine tenths in shadow, or
+// nearly all water, a good band was at most 50 % empty; a water-vapour band with one pixel in twenty filled in was 95 % (test/emptyBands5929).
+export const EMPTY_SHARE = 0.9;
+export function emptyBands(bands, { isNoData = () => false } = {}) {
+  const n = bands[0]?.length || 0, count = new Uint16Array(n), has = (v) => v > 0 && Number.isFinite(v) && !isNoData(v);
+  for (const a of bands) for (let i = 0; i < n; i++) if (has(a[i])) count[i]++;
+  const least = Uint16Array.from(count).sort()[Math.floor(0.99 * (n - 1))] / 2;
+  if (!(least > 0)) return [];
+  let votes = 0; for (let i = 0; i < n; i++) if (count[i] >= least) votes++;
+  return bands.flatMap((a, k) => { let empty = 0; for (let i = 0; i < n; i++) if (count[i] >= least && !has(a[i])) empty++; return empty >= EMPTY_SHARE * votes ? [k] : []; });
+}
+// the bands a reference can be compared on: value = the reference at the cube's bands (NaN where it has none), empty = the bands with no data.
+// -> { used: their indices, share: of the bands with data }
+export function comparedBands(value, empty = []) {
+  const no = new Set(empty), used = [];
+  for (let k = 0; k < value.length; k++) if (!no.has(k) && Number.isFinite(value[k])) used.push(k);
+  return { used, share: value.length > no.size ? used.length / (value.length - no.size) : 0 };
+}
+export const LEAST_BANDS = 8; // 80 % of the ten a cube must have
+
 // ---- TASKS.csv #2003 (UI step) — a reference spectrum from pasted text, and the three maps on a cube read as one array per band ----
 // parseSpectrum: lines of 'wavelength reflectance' (comma, tab, semicolon or space; a header line is skipped); wavelengths in micrometres
 // (largest under 10) become nanometres. -> { wl: number[] (ascending, nm), value: number[] }, or null when fewer than 3 pairs
@@ -130,8 +154,8 @@ export function resampleSpectrum(ref, wl) {
   return { value: out, covered: wl.length ? inside / wl.length : 0 };
 }
 // bands: one array per band (same length = the pixels), kind 'sam' (the angle in DEGREES, low = like the reference) | 'mf' (matched filter, 0 background to 1
-// target) | 'rx' (anomaly, high = unlike the background); ref: the reference at the bands (sam / mf). A pixel with a non-positive or masked value in any
-// band is masked (NaN). -> { map: Float32Array, valid }
+// target) | 'rx' (anomaly, high = unlike the background); ref: the reference at the bands (sam / mf). Bands with no data are left out (#5929); a pixel
+// masked in any other band is masked (NaN). -> { map: Float32Array, valid, scored, refScale, empty: the bands left out (indices into `bands`) }
 // TASKS.csv #4989 — the factor that puts a reference spectrum on the cube's scale: a cube stored as reflectance x 10,000 (or x 100) matched
 // against a 0-1 reference made the matched filter meaningless (the target scored -0.556, not 1), and a reference in percent against a 0-1
 // cube the same. When the medians of the cube's valid values and of the reference are more than 10^1.5 (~30) times apart, which a mineral
@@ -146,8 +170,10 @@ export function referenceScale(bands, ref, isNoData = () => false) {
   return Math.abs(e) >= 1.5 ? 10 ** Math.round(e) : 1;
 }
 
-export function matchMap(bands, kind, ref = null, { isNoData = () => false } = {}) {
-  const m = bands.length, n = bands[0]?.length || 0;
+export function matchMap(all, kind, refAll = null, { isNoData = () => false } = {}) {
+  const empty = emptyBands(all, { isNoData }), left = new Set(empty), kept = (_, k) => !left.has(k); // #5929
+  const bands = all.filter(kept), ref = refAll && Array.from(refAll).filter(kept);
+  const m = bands.length, n = all[0]?.length || 0;
   const pixels = new Array(n);
   let valid = 0;
   for (let p = 0; p < n; p++) {
@@ -164,5 +190,5 @@ export function matchMap(bands, kind, ref = null, { isNoData = () => false } = {
   else map = rx(pixels);
   const out = map instanceof Float32Array ? map : Float32Array.from(map);
   let scored = 0; for (let i = 0; i < out.length; i++) if (Number.isFinite(out[i])) scored++; // #4996 — valid = accepted inputs, scored = finite results
-  return { map: out, valid, scored, refScale };
+  return { map: out, valid, scored, refScale, empty };
 }

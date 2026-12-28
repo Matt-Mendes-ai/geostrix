@@ -1,4 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786
+import { emptyBands } from "./spectralMatch.js"; // TASKS.csv #5929
 // TASKS.csv #807 — absorption-feature maps from a hyperspectral GeoTIFF (EMIT, or any sensor with many narrow bands).
 // Matt chose option (c) of the #805 / #807 review: no HDF5 / NetCDF reader in GeoStrix; the user cuts the EMIT L2A
 // reflectance granule to the area as a multiband GeoTIFF with NASA's own tools, and GeoStrix maps the features.
@@ -248,16 +249,23 @@ export function featureMap(bands, wlIn, { isNoData = () => false, minDepth = 0.0
   return { depth, wavelength, valid, noFeature };
 }
 
-// TASKS.csv #4987 — a chosen cube's band count and wavelengths, read from the file: { bands, width, height, wl (nm per band, or null) }
-export async function readCubeInfo(f) {
-  const { fromArrayBuffer } = await import("geotiff");
-  const image = await (await fromArrayBuffer(await f.arrayBuffer())).getImage();
-  const bands = image.getSamplesPerPixel() || 1, meta = [];
-  if (bands >= 10) for (let b = 0; b < bands; b++) { let m = null; try { m = await image.getGDALMetadata(b); } catch { /* none */ } meta.push(m); }
-  let wl = null, wlError = null;
-  if (bands >= 10) try { wl = wavelengthsFromGdalMetadata(meta); } catch (e) { wlError = e.message; } // #5469 — a readable cube, a list to give by hand
-  return { bands, width: image.getWidth(), height: image.getHeight(), wl, wlError };
+// TASKS.csv #5929 — the bands with no data (lib/spectralMatch.js), told from 64 x 64 pixels at three to five places of the file: enough to say
+// what a reference covers before the map is made, which then goes by every pixel. A file that cannot be sampled has none
+const SPOTS = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.75], [0.75, 0.25], [0.25, 0.75]];
+export async function sampleEmptyBands(image, bands) {
+  try {
+    const W = image.getWidth(), H = image.getHeight(), noData = image.getGDALNoData(), parts = [];
+    let lit = 0;
+    for (let s = 0; s < SPOTS.length && (s < 3 || lit < 500); s++) {
+      const at = (f, size) => Math.min(Math.max(0, size - 64), Math.floor(f * size)), x = at(SPOTS[s][0], W), y = at(SPOTS[s][1], H);
+      const r = await image.readRasters({ window: [x, y, Math.min(W, x + 64), Math.min(H, y + 64)] });
+      parts.push(r);
+      for (let i = 0; i < r[0].length; i++) for (let b = 0; b < bands; b++) if (r[b][i] > 0) { lit++; break; }
+    }
+    return emptyBands(Array.from({ length: bands }, (_, b) => Float32Array.from(parts.flatMap((r) => Array.from(r[b])))), { isNoData: (v) => v === noData });
+  } catch { return []; }
 }
+
 // TASKS.csv #4987 — each read belongs to the pick that started it: choosing cube A, then B before A's read ended, left B selected with A's
 // wavelengths. pick(f) reads it and calls onDone(f, info) / onError(e, f) only if no other file was picked meanwhile; guard() -> () => boolean,
 // true while the file picked when it was called is still the one (a header file read for it)

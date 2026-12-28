@@ -33,7 +33,7 @@ test("#3624 the view reads the saved camera on open, keeps it across its own sta
   const v = read("../src/modules/ViewerModule.jsx");
   assert.match(v, /setSavedCamera\(s\?\.camera \|\| null\); if \(s\?\.camera\) applySavedCamera\(s\.camera, camState, cameraRef, hasAutoFitRef\);/);
   assert.match(v, /holeFilter, camera: savedCamera, \/\/ #3624[^\n]*\n      modelArea, \/\/ #2535\n      fenceArea, \/\/ #3971\n    \};\n    setViewerUiState\(ui\);/); // the one writer of viewerUiState (#1287) carries both
-  assert.match(v, /useSavedCamera\(camState, hydratedFor === viewerUiStateSeq, setSavedCamera\);/);
+  assert.match(v, /useSavedCamera\(camState, hydratedFor === viewerUiStateSeq, setSavedCamera, solidsOrigin\);/); // solidsOrigin: #5928
   assert.match(v, /autoFitInitial = useCallback\(\(traces, nHoles\) => \{ const hole = nHoles \? traces\.slice\(0, nHoles\) : traces,/); // #3555 (master): the holes shown, when some are hidden
 });
 

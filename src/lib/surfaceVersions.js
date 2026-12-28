@@ -75,7 +75,14 @@ const OUTCOME_PARAM_KEYS = new Set([
   "rmsOffReferencePlaneM", "contactResidualRmsM", "contactResidualMaxM", "midplaneLooRmsM",
   "midplaneLooMaxM", "trueThicknessMinM", "trueThicknessMaxM", "trueThicknessMeanM",
   "downholeThicknessMeanM", "minSeparationM", "intercepts", "sourcePoints", "orientations",
+  // TASKS.csv #5779 — what the tools have come to record since: the Grade shell's shares, runs along the holes and grids, and the other tools' counts, volumes and misfits
+  "wallShare", "wallAreaShare", "compositesInShell", "alongHoles", "beyondDrilling", "bodiesRemoved", "okCounts", "drilledAreas", "gradeAreas", "shellByArea", "meanGradeInTightAreas", "thinCells", "variogram", "searchPlaneNote", "cellSizeIs",
+  "alteredSamplePoints", "samplesInside", "samplesAtOrAbove", "interceptsInside", "interceptsReached", "interceptsLogged", "barrenHoles", "cellsInRange", "meanGrade", "reachCutBetween", "farFromLogs", "extrapolatedPct", "stoppedByTimeBudget",
+  "volumeM3", "unitVolumeM3", "volumeWithheld", "volumeWithheldFrom", "tonnes", "bodies", "bodiesInRange", "components", "closed", "contacts", "composites", "sampleIntervals", "intervals", "contactsWithoutSurface", "clusteredContactsSmoothed", "picksNearContacts",
+  "looRmsM", "looMaxM", "contactFit", "trueThicknessM", "sectionAreaM2", "footprintAreaM2", "cutM3", "fillM3", "removedM3", "looseVolumeM3", "looseTonnes", "oreTonnes", "wasteTonnes", "stripRatio", "containedMetal", "undiscountedMargin", "npv", "yearsToMine",
+  "oreExtrapolatedShare", "oreSingleHoleShare", "spreadMedianM", "spreadP90M", "spreadMaxM", "newHoles", "newComposites",
 ]);
+const isResult = (key) => OUTCOME_PARAM_KEYS.has(key.split(".")[0]);
 
 // One level of dotted flattening (anisotropy.azimuth, supportCounts.interpolated, ...). Arrays and
 // anything deeper are compared as JSON — exact, and there is no meaningful "partial" diff of a
@@ -111,7 +118,7 @@ const fmtParam = (v) => {
  * @returns {{sameTool:boolean, toolA:string|null, toolB:string|null,
  *            changed:Array<{key,from,to,fromText,toText}>,
  *            outcomes:Array<{key,from,to,fromText,toText}>,
- *            onlyA:string[], onlyB:string[], unchangedCount:number}}
+ *            onlyA:string[], onlyB:string[], onlyResults:string[], unchangedCount:number}}
  */
 export function diffParams(paramsA, paramsB) {
   const a = flattenParams(paramsA || {});
@@ -128,12 +135,12 @@ export function diffParams(paramsA, paramsB) {
     if (!inA && inB) { onlyB.push(k); return; }
     if (sameValue(a[k], b[k])) { unchangedCount++; return; }
     const row = { key: k, from: a[k], to: b[k], fromText: fmtParam(a[k]), toText: fmtParam(b[k]) };
-    if (OUTCOME_PARAM_KEYS.has(rootKey)) outcomes.push(row); else changed.push(row);
+    if (isResult(k)) outcomes.push(row); else changed.push(row);
   });
   return {
     sameTool: (paramsA?.tool ?? null) === (paramsB?.tool ?? null),
     toolA: paramsA?.tool ?? null, toolB: paramsB?.tool ?? null,
-    changed, outcomes, onlyA, onlyB, unchangedCount,
+    changed, outcomes, onlyA, onlyB, onlyResults: [...onlyA, ...onlyB].filter(isResult), unchangedCount, // onlyResults: #5779, those of onlyA and onlyB that are results
   };
 }
 

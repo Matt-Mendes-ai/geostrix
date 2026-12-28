@@ -34,13 +34,13 @@ export function Range({ from, to }) {
 }
 
 // "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card; `fit`: a side panel's: small, as wide as its choices, closed when the focus leaves it; `end`: for one at the end of its row.
-// #5831: opened, the list is moved inside the window and inside whatever clips it (a dialog's box, a side pane)
-function keepInside(e) {
+// #5831: opened, the list is moved inside the window and inside whatever clips it (a dialog's box, a side pane; #5927: not the pane a dialog lies over)
+export function keepInside(e) {
   const d = e.currentTarget, box = d.lastChild;
   if (!d.open || !box?.getBoundingClientRect) return;
   box.style.transform = "";
   let lo = 0, hi = globalThis.innerWidth;
-  for (let p = d.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflow !== "visible") { const r = p.getBoundingClientRect(); lo = Math.max(lo, r.left); hi = Math.min(hi, r.right); }
+  for (let p = d.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.overflow !== "visible") { const r = p.getBoundingClientRect(); lo = Math.max(lo, r.left); hi = Math.min(hi, r.right); } if (s.position === "fixed") break; }
   const r = box.getBoundingClientRect(), dx = r.right > hi - 8 ? Math.max(hi - 8 - r.right, lo + 8 - r.left) : Math.max(0, lo + 8 - r.left);
   if (dx) box.style.transform = `translateX(${Math.round(dx)}px)`;
 }
