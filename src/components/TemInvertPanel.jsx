@@ -24,7 +24,7 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #4132 — the project 
 import { terrainElevationAt } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure, lockedSave, saveError } from "../lib/describeError.js"; // TASKS.csv #5351
-import PaneMsg from "./PaneMsg.jsx";
+import { useStopped } from "./StoppedWhy.jsx";
 import { useKeptPane, keptRef, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477, #5476
 import { noJob, landed } from "../lib/projectJobs.js"; // TASKS.csv #5477
 
@@ -170,7 +170,17 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
   const filters = parsedFilters && parsedFilters.length && st.coil2 !== false ? [[parsedFilters[0], 2], ...parsedFilters.slice(1)] : parsedFilters;
   // TASKS.csv #1987 — the reference model (a typed or pasted table) and the geometry solved for
   const priorParsed = parsePriorTable(st.priorText);
-  const sysErr = tables.find((t) => t && t.error)?.error || (filters == null ? "Filters: up to three cut-offs in kHz (1 to 100,000), separated by commas." : null) || priorParsed.error;
+  const filterErr = filters == null ? "Filters: up to three cut-offs in kHz (1 to 100,000), separated by commas." : null, sysErr = tables.find((t) => t && t.error)?.error || filterErr || priorParsed.error;
+  // TASKS.csv #5973 — why Invert did not start, over it; the gate times are on the File card of the pane round this one
+  const reasons = () => {
+    const problems = [];
+    if (!ready) problems.push({ text: tr("Type the gate times first"), to: { pane: "tem", card: "+data", need: "times" } });
+    tables.forEach((t, k) => { if (t?.error) problems.push({ text: tr(t.error), to: { card: "system", need: `pulse-${k}`, n: 1 } }); });
+    if (filterErr) problems.push({ text: tr(filterErr), to: { need: "filters" } });
+    if (priorParsed.error) problems.push({ text: tr(priorParsed.error), to: { need: "prior" } });
+    return problems;
+  };
+  const why = useStopped("tem1d", { quiet: !!busy, failed: msg?.level && { ...msg, at: msg }, reasons });
   const build = () => buildTemRequest(data, {
     moments: groups.map((g, k) => ({ group: g, times: times[k], ...waveOf(k), baseFreq: st.wave[k].baseFreq, shiftUs: st.wave[k].shiftUs, frontUs: st.wave[k].frontUs,
       widthsUs: String(st.wave[k].widthsUs || "").trim() ? numList(st.wave[k].widthsUs) : null })),
@@ -194,12 +204,14 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     return ev.passes > 1 ? tr("Pass {p} of {q}: {k} of {n} stations finished.", { p: (ev.pass || 0) + 1, q: ev.passes, k: k.toLocaleString(), n }) : tr("{k} of {n} stations finished.", { k: k.toLocaleString(), n });
   };
   const run = async () => {
-    if (sysErr) { setMsg({ text: tr(sysErr) }); return; }
+    setMsg(null);
+    if (reasons().length) { why.stop(); return; }
     let b;
-    try { b = build(); } catch (e) { setMsg({ text: tr(e.message) }); return; } // #4132 — a B-field reading per amp without the loop's size
-    if (!b.request.data.length) { setMsg({ text: tr("No stations to invert.") }); return; }
+    try { b = build(); } catch (e) { why.stop({ text: tr(e.message), to: { card: "system", need: "geometry" } }); return; } // #4132 — a B-field reading per amp without the loop's size
+    if (!b.request.data.length) { why.stop(tr("No stations to invert.")); return; }
     const wp = widthsProblem(groups.map((g, k) => ({ group: g, times: times[k], widthsUs: numList(st.wave[k].widthsUs) }))); // #4956
-    if (wp) { setMsg({ text: tr("{m}: {n} gate widths needed.", { m: wp.moment, n: wp.need }) }); return; }
+    if (wp) { why.stop({ text: tr("{m}: {n} gate widths needed.", { m: wp.moment, n: wp.need }), to: { card: "system", need: `widths-${groups.findIndex((g) => g.prefix === wp.moment)}` } }); return; }
+    why.clear();
     const thick = layerThicknesses(b.request.layers.n, b.request.layers.first, b.request.layers.bottom);
     const abort = new AbortController();
     ctl.current = abort;
@@ -296,7 +308,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     ...st.wave.map((w, k) => (w.preset === "table" || w.onMs == null ? tr(WAVEFORM_PRESETS[w.preset].label) : <bdi key={k} dir="ltr" className="em-whole">{fmt(w.onMs)} ms / {fmt(w.rampUs)} µs</bdi>)), st.every > 1 && everyText(st.every)].filter(Boolean).map((x, i) => <React.Fragment key={i}>{i > 0 && " · "}{x}</React.Fragment>)}{wrong}</>;
   const card = R ? "cp-body" : "tl-card"; // after a run the three stand in one card, folded to its line
   const system = (<>
-    <div className={card}>
+    <div className={card} data-need="geometry">
       <PickBox label={tr("System")} name={tr("TEM system geometry")} value={st.geom} onChange={(v) => set({ geom: v })} options={[["vmd", tr("Airborne: the loop as a dipole, receiver offset")], ["cloop", tr("Airborne: a loop of the frame's area, receiver offset")], ["loop", tr("Ground: central loop")]]} />
       <div className="tl-two">
         {st.geom === "cloop" && <UnitBox label={tr("Loop area (m²)")} min={1} value={st.area} onChange={(v) => set({ area: text(v) })} />}
@@ -307,7 +319,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       {!R && wrong}
     </div>
     {groups.map((g, k) => { const w = st.wave[k]; return (
-      <div key={g.prefix} className={card}>
+      <div key={g.prefix} className={card} data-need={`pulse-${k}`}>
         <PickBox label={`${tr("Pulse")} · ${g.prefix}`} name={tr("Waveform of {m}", { m: g.prefix })} value={w.preset} onChange={(v) => { const p = WAVEFORM_PRESETS[v]; setWave(k, { preset: v, onMs: p.onMs, rampUs: p.rampUs }); }} options={Object.entries(WAVEFORM_PRESETS).map(([v, p]) => [v, tr(p.label)])} />
         {w.preset !== "table" && w.onMs != null && <div className="tl-two">
           <UnitBox label={tr("On (ms)")} allowEmpty={false} min={0.01} value={w.onMs} onChange={(v) => setWave(k, { onMs: v })} aria-label={tr("On-time of {m} (ms)", { m: g.prefix })} />
@@ -325,7 +337,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
               <UnitBox label={tr("Gate time shift (µs)")} value={w.shiftUs} placeholder="0" onChange={(v) => setWave(k, { shiftUs: text(v) })} aria-label={tr("Gate time shift of {m} (µs)", { m: g.prefix })} />
             </div>
             <UnitBox label={tr("Front gate (µs)")} value={w.frontUs} placeholder={tr("end of turn-off")} onChange={(v) => setWave(k, { frontUs: text(v) })} aria-label={tr("Front gate of {m} (µs)", { m: g.prefix })} />
-            <label className="tl-field"><span>{tr("Gate widths (µs, one a gate)")}</span><div className="tl-box" dir="ltr"><input type="text" value={w.widthsUs} placeholder={tr("none")} onChange={(e) => setWave(k, { widthsUs: e.target.value })} aria-label={tr("Gate widths of {m} (µs)", { m: g.prefix })} /></div></label>
+            <label className="tl-field" data-need={`widths-${k}`}><span>{tr("Gate widths (µs, one a gate)")}</span><div className="tl-box" dir="ltr"><input type="text" value={w.widthsUs} placeholder={tr("none")} onChange={(e) => setWave(k, { widthsUs: e.target.value })} aria-label={tr("Gate widths of {m} (µs)", { m: g.prefix })} /></div></label>
             <div className="cp-note">{tr("The base frequency adds earlier half-periods' pulses (bipolar transmitter); the shift corrects the gate times. Gates before the front gate are left out.")}</div>
             <div className="cp-note">{tr("The presets are approximate: check the on-time and the ramp-off against the survey report (they move the early gates).")} {tr("For a fit to the noise, take the waveform table, base frequency, filters, loop and receiver position from the survey report.")}</div>
           </div>
@@ -343,7 +355,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
           {!loop && !(rxc && st.heightsCol && st.rzCol) && <UnitBox label={tr("Receiver above the transmitter (m)")} min={-20} max={20} value={st.rz} onChange={(v) => set({ rz: text(v) })} />}
           {!loop && (tiltc.pitch || tiltc.roll) && tick(!!st.useTilt, "useTilt", tr("Use the frame's tilt ({c}): each reading scaled by the cosines of pitch and roll; without a receiver height column, the receiver's height from the pitch", { c: [tiltc.pitch, tiltc.roll].filter(Boolean).join(", ") }))}
           <div className="tl-two">
-            <label className="tl-field"><span>{tr("Receiver low-pass filters (kHz)")}</span><div className="tl-box" dir="ltr"><input type="text" value={st.filters} placeholder={tr("none")} onChange={(e) => set({ filters: e.target.value })} aria-label={tr("Receiver low-pass filters (kHz)")} /></div></label>
+            <label className="tl-field" data-need="filters"><span>{tr("Receiver low-pass filters (kHz)")}</span><div className="tl-box" dir="ltr"><input type="text" value={st.filters} placeholder={tr("none")} onChange={(e) => set({ filters: e.target.value })} aria-label={tr("Receiver low-pass filters (kHz)")} /></div></label>
             {(!st.useStd || !hasStd) && <UnitBox label={tr("Uncertainty (%)")} min={0.1} max={100} value={st.errRel} onChange={(v) => set({ errRel: text(v) })} aria-label={tr("Uncertainty of every reading (%)")} />}
           </div>
           {parsedFilters?.length > 0 && tick(st.coil2 !== false, "coil2", tr("The first filter is the receiver coil's: second order (a coil is a resonant circuit)"))}
@@ -361,7 +373,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
           {Number(st.lateral) > 0 && <div className="cp-note">{tr("Ties each sounding to neighbours up to three stations (500 m) away, smoothing the section. About twice as long, and it can worsen the fit.")}</div>}
         <FoldCard label={tr("Reference model and geometry (priors)")} sum={[priorParsed.rows.length && tr("{n} rows read.", { n: priorParsed.rows.length }), st.freeH && tr("Solve for the height"), !loop && st.freeRz && tr("Solve for the receiver's height above the loop")].filter(Boolean).join(" · ") || tr("none")} open={priorOpen} onOpen={setPriorOpen}>
           <div className="cp-note">{tr("A reference model, a line per depth: from (m), resistivity (ohm m), uncertainty in decades (0.3 = factor 2). Layers are pulled toward it. Empty: none.")}</div>
-          <textarea value={st.priorText || ""} onChange={(e) => set({ priorText: e.target.value })} rows={3} spellCheck={false} style={area} aria-label={tr("Reference model: depth, resistivity, uncertainty")} placeholder={tr("depth (m), resistivity (ohm m), uncertainty (decades)")} />
+          <div data-need="prior" style={{ display: "contents" }}><textarea value={st.priorText || ""} onChange={(e) => set({ priorText: e.target.value })} rows={3} spellCheck={false} style={area} aria-label={tr("Reference model: depth, resistivity, uncertainty")} placeholder={tr("depth (m), resistivity (ohm m), uncertainty (decades)")} /></div>
           {priorParsed.error ? <div role="alert" className="cp-warn">{tr(priorParsed.error)}</div> : priorParsed.rows.length > 0 && <div className="cp-note">{priorParsed.rows.length === 1 ? tr("One row read.") : tr("{n} rows read.", { n: priorParsed.rows.length })}</div>}
           {tick(!!st.freeH, "freeH", tr("Solve for the height"))}
           <UnitBox label={tr("± (m)")} min={0.01} max={50} value={st.hSd ?? 1} disabled={!st.freeH} onChange={(v) => set({ hSd: text(v) })} aria-label={tr("Uncertainty of the file's height (m)")} />
@@ -386,11 +398,11 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
   const range = R && lineStations.length > 0 ? sectionColourRange(R, lineStations.filter((s) => R.condMs[s.j]).map((s) => s.j)) : null, at = lineStations.findIndex((s) => s.j === sel), go = (k) => set({ sel: lineStations[k].j });
   return (<>
     <CardPane id="tem1d" label={tr("1D inversion")}
-      message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
+      message={msg && !msg.level ? { text: msg.text, level: msg.info ? "info" : "warn" } : null}
       steps={[{ key: "system", label: tr("System and pulse"), head: false, plain: !R, sum, body: system }]}
       result={R ? { key: D.at ?? 1, body: figures } : null}
-      fineTune={fine}
-      action={busy ? null : { label: tr("Invert"), onClick: run, disabled: !ready, title: ready ? undefined : tr("Type the gate times first"), icon: <Play size={14} /> }}
+      fineTune={<>{fine}{why.shown}</>}
+      action={busy ? null : { label: tr("Invert"), onClick: run, icon: <Play size={14} /> }}
       after={busy && (
         <div role="status" className="cp-note" style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ flex: 1 }}>{busy.text}{Number.isFinite(busy.eta) ? " " + tr("About {m} min left.", { m: Math.max(1, Math.round(busy.eta / 60)) }) : ""}</span>

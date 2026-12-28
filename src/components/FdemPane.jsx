@@ -16,6 +16,7 @@ import { sectionColourRange } from "../lib/emSection.js";
 import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
 import PaneMsg from "./PaneMsg.jsx";
+import { useStopped } from "./StoppedWhy.jsx";
 import CardPane, { Chip, titleAndSub } from "./CardPane.jsx"; // TASKS.csv #5779 — cards in place of #4070's steps
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
 import MoreFold from "./MoreFold.jsx";
@@ -245,12 +246,19 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
   const range = useMemo(() => (result ? sectionColourRange(result, result.condMs.map((_, j) => j)) : { lo: 0, hi: 1 }), [result]); // #5627
   const selJ = sel != null && ksLine.some((o) => o.j === sel) ? sel : ksLine[0]?.j;
   const used = (survey?.coils || []).map((c, i) => ({ c, i })).filter((u) => u.c.use);
+  // TASKS.csv #5973 — why Invert did not start, or failed, over it
+  const reasons = () => {
+    const problems = [];
+    if (!(Number(s.height) >= 0) || s.height === "") problems.push({ text: tr("Enter the height the instrument was carried at, above the ground (m): the readings depend on it."), to: { card: "data", need: "height" } });
+    if (!used.length) problems.push({ text: tr("Tick at least one coil pair."), to: { card: "data", need: "coils" } });
+    return problems;
+  };
+  const why = useStopped("fdem", { of: survey?.name, quiet: busy, failed: msg?.run && { ...msg, at: msg }, reasons });
   const sectionResult = useMemo(() => (result ? { ...result, condMs: reindex(result.condMs, idx, resultStations), doi: reindex(result.doi, idx, resultStations), ...(result.thickBy ? { thickBy: reindex(result.thickBy, idx, resultStations) } : {}) } : null), [result, idx, resultStations]);
 
   const run = async () => {
-    if (!(Number(s.height) >= 0) || s.height === "") { setMsg({ info: false, text: tr("Enter the height the instrument was carried at, above the ground (m): the readings depend on it.") }); return; }
-    if (!used.length) { setMsg({ info: false, text: tr("Tick at least one coil pair.") }); return; }
-    setMsg(null); // what the last try asked for
+    if (reasons().length) { setMsg(null); why.stop(); return; }
+    why.clear(); setMsg(null); // what the last try asked for
     const { pick: pk, request } = em1dRequest(survey, { height: s.height, errRel: Number(s.errRel) / 100, errAbs: Number(s.errAbs), layers: { n: Number(s.n), first: Number(s.first), bottom: Number(s.bottom) }, lateral: Number(s.lateral), every: Number(s.every) });
     const dropped = survey.kind === "eca" ? request.data.flat().filter((v) => v != null && v <= 0).length : 0;
     setBusy(true); setProgress({ message: tr("Starting the Python engine…") });
@@ -264,7 +272,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
     job.end();
     setBusy(false); setProgress(null);
     if (!here) return;
-    if (!res.ok) { setMsg(res.cancelled ? { info: true, text: tr("Cancelled.") } : describeError(runFailure(tr("The inversion failed."), res.error))); return; }
+    if (!res.ok) { setMsg(res.cancelled ? { info: true, text: tr("Cancelled.") } : { ...describeError(runFailure(tr("The inversion failed."), res.error)), run: true }); return; }
     const r = { ...res.data, from: "geostrix", dropped, seconds: Math.round((Date.now() - t0) / 1000) };
     setSt((o) => ({ ...o, result: r, pick: pk }));
     setMsg(null); // its figures are on the result card
@@ -291,7 +299,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
   const dataCard = <>
     {survey && <div className="cp-chips"><Chip>{howMany}</Chip><Chip>{survey.source}</Chip>{data && <Chip title={eca ? tr("apparent conductivity, mS/m") : tr("in-phase and quadrature, ppm")}>{unit}</Chip>}</div>}
     {data && <div aria-label={tr("FDEM inversion settings")} role="group" className="cp-body">
-      <div className="tl-field"><span>{tr("Coil pairs")}{freqs.length === 1 && <> · <bdi dir="ltr">{khz(freqs[0])}</bdi></>}</span>
+      <div className="tl-field" data-need="coils"><span>{tr("Coil pairs")}{freqs.length === 1 && <> · <bdi dir="ltr">{khz(freqs[0])}</bdi></>}</span>
         <div style={{ display: "grid", gridTemplateColumns: eca && freqs.length === 1 ? "1fr 1fr" : "1fr", gap: "5px 8px" }}>
           {survey.coils.map((c, i) => (
             <div key={i} style={{ display: "flex", flexWrap: "wrap", gap: "3px 10px" }}>
@@ -300,8 +308,8 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
             </div>))}
         </div>
       </div>
-      <div className="tl-pair">
-        <UnitBox label={tr("Sensor height (m)")} title={tr("Sensor height above the ground (m)")} min={0} step={0.05} value={s.height} placeholder={tr("required")} onChange={(v) => { set({ height: (v == null ? "" : String(v)) }); if (msg && !msg.level && !msg.info) setMsg(null); }} />
+      <div className="tl-pair" data-need="height">
+        <UnitBox label={tr("Sensor height (m)")} title={tr("Sensor height above the ground (m)")} min={0} step={0.05} value={s.height} placeholder={tr("required")} onChange={(v) => set({ height: (v == null ? "" : String(v)) })} />
         {st.raw && <label className="tl-field" title={perPath}><span>{splitUnit(perPath)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty min={0.1} step={0.5} value={s.spacing} aria-label={acrossLabel(tr("Sounding spacing (m)"))} onChange={(t) => { const v = (t == null ? "" : String(t)); setSt((o) => ({ ...o, ...resampled(o.raw, o.survey, v), settings: { ...o.settings, spacing: v }, result: null, pick: null })); }} /><i>{pathUnit}</i></div></label>}
       </div>
     </div>}
@@ -319,7 +327,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
     <>
       <TaskPaneHeader title={title} sub={sub} helpId="fdem-1d" icon={Layers} tone="model" onClose={onClose} />
       <CardPane id="fdem" label={tr("FDEM 1D")}
-        message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "error" }) : null}
+        message={msg && !msg.run ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "error" }) : null}
         steps={[
           { key: "data", label: tr("Soundings"), name: survey?.name, body: dataCard, sum: survey && <>{howMany}{data && <> · {tr("{n} coil pairs", { n: used.length })} · <bdi dir="ltr">{fmt(Number(s.height))} m</bdi></>}</> },
           ...(data ? [{ key: "fit", label: tr("Errors"), sum: <bdi dir="ltr">{`±${s.errRel || 0} % + ${s.errAbs || 0} ${unit}`}</bdi>, body: (<div className="tl-pair">
@@ -351,6 +359,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
             <div className="cp-note">{tr("{n} soundings to invert.", { n: Math.ceil(survey.data.length / Math.max(1, s.every || 1)).toLocaleString() })}</div>
           </div></AdvancedFold>}
           {busy && progress && <div style={{ display: "flex", gap: 6, alignItems: "center" }}><div className="cp-note" role="status" style={{ flex: 1 }}>{progress?.message || tr("Working…")}{progress?.etaS != null ? " " + tr("About {s} s left.", { s: progress.etaS }) : ""}</div><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
+          {why.shown}
         </>} />
       {result && ksLine.length > 0 && <InResultArea slot={resultSlot} wide view={tr("Plots")} id="fdem" of={result}
         head={<><b>{tr("Section")}</b>

@@ -91,7 +91,7 @@ test("TEM line data: a File card, then the tabs Decays (Map the decay constant g
   assert.match(s, /<CardPane [^\n]*id="tem" label=\{paneName\} one\n\s+message=\{msg \?/);
   for (const k of ['key: "data"', 'key: "decays"', '["invert", tr("1D inversion")]']) assert.ok(s.includes(k), k);
   assert.match(s, /action=\{data && tab === "decays" \? \{ label: tr\("Map the decay constant"\), onClick: mapTau/); // CardPane draws the action gold
-  assert.match(read("components/TemInvertPanel.jsx"), /action=\{busy \? null : \{ label: tr\("Invert"\), onClick: run, disabled: !ready/);
+  assert.match(read("components/TemInvertPanel.jsx"), /action=\{busy \? null : \{ label: tr\("Invert"\), onClick: run, icon/);
   assert.deepEqual(missing(s, ["open(f)", "timesText: e.target.value", "floor: (v == null", "useStd: e.target.checked", "maxUnc: (v == null", "stdKind: e.target.value", "line: lines.find(",
     "sel: i", "gate: e.target.value", "addGate(st.gate)", "<TemGridTie", "<TemInvertPanel", "<Profiles", "<Decay "]), []);
 });

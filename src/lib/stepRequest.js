@@ -1,5 +1,5 @@
 // TASKS.csv #4070 — a step pane's step asked for from outside it (the Guide's doors, #4033; an AI app pressing a pane's main button, #4053):
-// requestStep("mapmodel", "data") opens that step now, or when the pane next mounts. Plain JS so a non-React module (useMcpMapModel.js) can ask.
+// requestStep("mapmodel", "data") opens that step now, or when the pane next mounts ("+data": beside the cards already open, #5973). Plain JS so a non-React module (useMcpMapModel.js) can ask.
 const asked = new Map();
 export const STEP_EVENT = "geostrix-step-request";
 

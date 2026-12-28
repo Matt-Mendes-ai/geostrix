@@ -1067,6 +1067,8 @@ div[style]:has(> .cp-pick) { flex-wrap: wrap; }
 .cp-stop { display: grid; gap: 5px; } /* why the action did not start (#5962) */
 .cp-stop > :is(div, .sp-link) { position: relative; display: block; padding-inline-start: 1.3em; }
 .cp-stop > *::before { content: "•"; position: absolute; inset-inline-start: .2em; } /* the mark has its own room: a tick must not wrap the line and move the button */
+.cp-stop > :has(.msg-row) { padding: 0; }
+.cp-stop > :has(.msg-row)::before { content: none; } /* a failed run has its own mark (#5973) */
 .cp-stop > .sp-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .cp-stop > [data-done] { text-decoration: none; opacity: .65; }
 .cp-stop > [data-done]::before { content: "✓"; inset-inline-start: 0; }

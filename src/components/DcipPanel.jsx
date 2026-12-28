@@ -18,7 +18,7 @@ import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.j
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { chooseRows, flagRecord, withKeptChoice } from "../lib/ipFlag.js"; // TASKS.csv #5960 — the contractor's flag column
 import IpFlagRows, { flagText } from "./IpFlagRows.jsx";
-import StoppedWhy, { focusNeed } from "./StoppedWhy.jsx"; // TASKS.csv #5962
+import { useStopped } from "./StoppedWhy.jsx"; // TASKS.csv #5962
 import { requestStep } from "../lib/stepRequest.js";
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
 import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, oldSupport, sectionCut, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
@@ -441,11 +441,6 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     } catch (e) { setMsg({ ok: false, text: e.message }); }
   };
 
-  // TASKS.csv #5962 — why Invert did not start, beside it: { at } the readings above are checked again as the boxes are filled; { text } the engine's own refusal
-  const [stopped, setStopped] = useState(null), paneRef = useRef(null);
-  useEffect(() => setStopped(null), [file?.name]);
-  const lead = (to) => { requestStep("dcip", to.part ? "line" : "fit"); if (to.part) setPart(to.part); setTimeout(() => focusNeed(paneRef.current, to)); };
-
   // what a run needs: { problems: [{ text, to: { part (the Line card's open form), need, n } }], topo, groundNote, readingsH, lineGeom }
   const prepare = () => {
     const problems = [];
@@ -496,13 +491,15 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     }
     return { problems, topo, groundNote, readingsH, lineGeom };
   };
+  // TASKS.csv #5962 — why Invert did not start, beside it; #5973 — and why a run that started failed
+  const why = useStopped("dcip", { of: file?.name, quiet: running, failed: job?.error && job.meta?.dcip2d && { at: job.id, text: job.error }, before: (to) => { requestStep("dcip", to.part ? "line" : "fit"); if (to.part) setPart(to.part); }, reasons: () => prepare().problems });
   // at: the readings to leave out (#5598)
   const run = async (at = leftOut) => {
     const made = prepare(), { problems, topo, groundNote, lineGeom } = made; let { readingsH } = made;
-    if (problems.length) { setMsg(null); setStopped({ at: Date.now() }); return; }
-    setStopped(null);
+    if (problems.length) { setMsg(null); why.stop(); return; }
+    why.clear();
     const cut = leaveOutNoFactor(parsed, at), out = cut.dropped; // #5403; out: #5598
-    if (!cut.keep.length) { setStopped({ at: Date.now(), text: tr("Import a line with A, M and apparent-resistivity columns.") }); return; }
+    if (!cut.keep.length) { why.stop(tr("Import a line with A, M and apparent-resistivity columns.")); return; }
     setLeftOut(out);
     if (cut.keep.length < parsed.readings.length) readingsH = cut.keep.map((i) => readingsH[i]);
     const request = {
@@ -519,7 +516,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const lineId = dcipLines.find((l) => l.name === name)?.id || newDcipLineId(); // #4816
     keepLine({ id: lineId, leftOut: out.length ? out : undefined }); // the same name: boundName() gives it again
     const flag = file.flag, lineAtRun = { ...line, ...(line.positions === "slope" ? { scale: "" } : {}) }, ranOpts = { ...opts }; // #539 — the section is in horizontal metres
-    const meta = { label: `DC/IP inversion (${name})` };
+    const meta = { label: `DC/IP inversion (${name})`, dcip2d: true };
     const params = {
       tool: "2D DC resistivity / IP inversion (SimPEG)", line: name, readings: cut.readings.length, ...(file.flag ? { rowsByFlag: flagRecord(file.flag) } : {}) /* #5960 */, ...(cut.left ? { leftOutNoGeometricFactor: cut.left } : {}), ...(out.length ? { leftOutByUser: `${out.length} of ${parsed.readings.length}: ${readingNumbers(out)}` } : {}) /* #5598 */, array: parsed.array,
       lineStart: [num(line.x0), num(line.y0)], lineEnd: [num(line.x1), num(line.y1)], lineAzimuth: +lineGeom.azimuth.toFixed(2), ground: groundNote,
@@ -547,10 +544,11 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         else sayDone({ ok: true, text: Number.isFinite(result?.seconds) ? `${tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: cut.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote })}${leftOut}` : `${tr("Inverted {readings} readings ({groundNote}).", { readings: cut.readings.length, groundNote })}${leftOut}` });
       },
     });
-    if (!res.ok) { setMsg(null); setStopped({ at: Date.now(), text: res.error }); } // #5962
-    else setMsg({ ok: true, text: `${tr("Inverting {readings} readings ({groundNote})…", { readings: cut.readings.length, groundNote })}${leftOut}` });
+    if (!res.ok) { setMsg(null); why.stop(res.error); } // #5962
+    else setMsg({ ok: true, run: true, text: `${tr("Inverting {readings} readings ({groundNote})…", { readings: cut.readings.length, groundNote })}${leftOut}` });
   };
 
+  const said = msg && !(msg.run && job?.error), other = job?.error && !job.meta?.dcip2d && !(job.meta?.dcip3d && moreOpen); // #5973 — a run that failed is said over its own button
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
   const row = { display: "flex", alignItems: "center", gap: 6 };
   const lbl = { width: 104, minWidth: "min-content", flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
@@ -734,9 +732,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
             </div>
           </div>
   </AdvancedFold>) : null;
-  const why = !stopped || running ? [] : stopped.text ? [{ text: stopped.text }] : prepare().problems; // #5962 — a reason is ticked as soon as it is answered
   return (
-    <div className="ge-dcip" ref={paneRef} data-tiles="" style={{ fontSize: "var(--font-size-sm)" }}>
+    <div className="ge-dcip" data-tiles="" style={{ fontSize: "var(--font-size-sm)" }}>
       <div hidden={!!file && moreOpen}><CardPane id="dcip" label={tr("DC / IP line")}
         top={engine && !engine.available ? <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Needs GeoStrix's Python engine with SimPEG (status bar: Py).")}</div> : null}
         steps={[
@@ -753,16 +750,16 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
             reachM != null ? [tr("Data reach (median)"), `${reachM} m`] : null,
           ]} />
         </>) } : null}
-        fineTune={<>{fineTune}{stopped && !running && <StoppedWhy reasons={why} at={stopped.at} lead={lead} />}</>}
+        fineTune={<>{fineTune}{why.shown}</>}
         after={<>
           {running && <button className="gs-btn gs-btn--block" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
         </>}
-        message={msg || job?.error ? <>{/* #4070: what the last action said, over the cards (it sat below the fold) */}
-        {msg && <div role="status" style={{ ...small, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}{msg.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{msg.more}</div></MoreFold>}</div>}
+        message={said || other ? <>{/* #4070: what the last action said, over the cards (it sat below the fold) */}
+        {said && <div role="status" style={{ ...small, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}{msg.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{msg.more}</div></MoreFold>}</div>}
         {mesh3d && msg && !msg.ok && ( /* TASKS.csv #3883 (#3812) — the same files to Block models' Import UBC mesh + model (geophysics-ubc: that pane opens and reads them) */
           <button className="gs-btn gs-btn--block" style={{ marginTop: 4 }} type="button" data-ubc-to-blocks="" onClick={() => { const files = mesh3d; setMesh3d(null); setMsg(null); requestModuleAction("geophysics-ubc", { files }); }}>{tr("Import as a block model")}</button>
         )}
-        {job?.error && <div style={{ ...small, marginTop: 6, color: "var(--color-danger-fg)" }}>{job.error}</div>}
+        {other && <div style={{ ...small, marginTop: 6, color: "var(--color-danger-fg)" }}>{job.error}</div>}
         </> : null} /></div>
       {/* the other DC / IP tools: open before a line is read (they are ways in too), folded once one is */}
       <div className="gs-steps cp" style={{ marginTop: file && moreOpen ? 0 : 6 }}><DcipMoreTools lines={dcipLines.length} open={moreOpen} setOpen={(on) => setMore((m) => ({ ...m, open: on }))} tool={more.tool} setTool={(tool) => setMore((m) => ({ ...m, tool }))} /></div>

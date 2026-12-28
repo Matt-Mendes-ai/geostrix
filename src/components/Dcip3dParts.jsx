@@ -12,6 +12,8 @@ import { t as tr } from "../lib/i18n.js";
 export const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
 export const text = (v) => (v == null ? "" : String(v));
 export const outcome = (msg) => msg?.ok && msg.text && <div className="cp-note" role="status">{msg.text}</div>; // over a result, in its card
+// TASKS.csv #5973 — the job runner's word on a run of this tool ("lines", "array") that failed after it had started; msg.run: "Inverting…", over by then
+export const jobFailed = (job, tool) => job?.error && job.meta?.dcip3d === tool && { at: job.id, text: job.error };
 export const said = (msg) => (msg ? { text: msg.text, level: msg.ok ? "info" : "error" } : null);
 
 // "±5 % + 1 ohm·m": an uncertainty on a folded card's line
@@ -43,8 +45,8 @@ export const stopButton = (running, job) => running && job?.meta?.dcip3d && <but
 
 const Unit = ({ unit, children }) => <div className="tl-box" dir="ltr">{children}<i>{unit}</i></div>;
 // what one kind of reading is trusted to: a percentage and a floor. pct, floor: [value, what a screen reader calls it, the hint in an empty box]
-export const Trust = ({ name, unit, pct, floor, onPct, onFloor }) => (
-  <div className="cp-err"><span>{name}</span>
+export const Trust = ({ name, unit, pct, floor, onPct, onFloor, need }) => (
+  <div className="cp-err" data-need={need}><span>{name}</span>
     <Unit unit="%"><NumberInput allowEmpty min={0} value={pct[0]} placeholder={pct[2]} onChange={(v) => onPct(text(v))} aria-label={pct[1]} /></Unit>
     <Unit unit={unit}><NumberInput allowEmpty min={0} value={floor[0]} placeholder={floor[2] || tr("floor")} onChange={(v) => onFloor(text(v))} aria-label={floor[1]} /></Unit>
   </div>);
