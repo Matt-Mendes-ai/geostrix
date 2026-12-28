@@ -7,14 +7,15 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, CHILD_TEST_MS } from "./helpers/childGuard.mjs";
+import { mkTemp } from "./helpers/mkTemp.mjs";
 import { fileURLToPath } from "node:url";
 
-const repo = fileURLToPath(new URL("..", import.meta.url)), win = { skip: process.platform !== "win32" && "needs Windows PowerShell and curl.exe" };
+const repo = fileURLToPath(new URL("..", import.meta.url)), win = { timeout: CHILD_TEST_MS, skip: process.platform !== "win32" && "needs Windows PowerShell and curl.exe" };
 const script = fs.readFileSync(path.join(repo, "scripts/sign-release.ps1"), "utf8").replace(/\r\n/g, "\n");
 
 async function run({ size, serve, minutes = 1, before, stale }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-sign-5941-")), data = crypto.randomBytes(size), seen = { links: [], ranges: [], args: [] };
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-sign-5941-")), data = crypto.randomBytes(size), seen = { links: [], ranges: [], args: [] };
   let key = "key-1"; const setKey = (k) => { key = k; fs.writeFileSync(path.join(dir, "key.txt"), k); };
   fs.mkdirSync(path.join(dir, "bin")); fs.writeFileSync(path.join(dir, "bin", "gh.cmd"), `@echo off\r\ntype "${path.join(dir, "key.txt")}"\r\n`); setKey(key); if (stale) key = "key-2"; // the server wants another key than the one gh gives
   before?.(dir, data);

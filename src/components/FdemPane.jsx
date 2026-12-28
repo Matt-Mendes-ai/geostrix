@@ -82,7 +82,7 @@ function Section({ dist, ks, result, range, selected, onPick, h }) {
   };
   const at = selected != null && dist[selected] != null ? pl + sx(dist[selected]) : null;
   return (
-    <Plot boxRef={box} w={w} h={h} onClick={pick} cursor="crosshair" label={tr("Conductivity against depth along the line; the black line is the depth of investigation, the paler ground below it is what the data hardly constrain")}>
+    <Plot boxRef={box} w={w} h={h} onClick={pick} cursor="crosshair" label={tr("Conductivity against depth along the line; black: the depth of investigation, paler below it")}>
       {picture && <image href={picture} x={pl} y={pt} width={iw} height={ih} preserveAspectRatio="none" />}
       <path d={doi.join("")} fill="none" stroke="#111" strokeWidth="1.5" />
       <Frame x={pl} y={pt} w={iw} h={ih} />
