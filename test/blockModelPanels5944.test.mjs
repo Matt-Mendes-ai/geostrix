@@ -43,6 +43,25 @@ test("one card per model, the newest open; a name opens and closes its card, the
   assert.equal(p.v.s.voxelModels.find((m) => m.name === "Conductivity").visible, false); assert.equal(p.isOpen("Conductivity"), false);
 });
 
+test("#5971 a card that was closed stays closed, the only one and the newest, also on coming back; a new model opens", async () => {
+  const name = (p, m) => p.press(p.at(p.card(m), (q) => q.className === "sp-row-name")), show = async (p, on) => { p.v.put(() => (on ? React.createElement(B.Blocks, { onClose() {} }) : null)); await wait(150); };
+  const p = await pane("Blocks", [GOLD]); assert.equal(p.isOpen("Au grid"), true);
+  await name(p, "Au grid"); assert.equal(p.isOpen("Au grid"), false, "the only one");
+  await show(p, false); await show(p, true); assert.equal(p.isOpen("Au grid"), false, "on coming back");
+  p.v.s.addVoxelModel(UBC); await wait(); assert.deepEqual([p.isOpen("Au grid"), p.isOpen("Conductivity")], [false, true], "a new one opens");
+  await name(p, "Conductivity"); assert.deepEqual([p.isOpen("Au grid"), p.isOpen("Conductivity")], [false, false], "the newest");
+  await p.press(p.at(p.card("Conductivity"), (q) => q["aria-label"] === "Show or hide Conductivity")); assert.equal(p.isOpen("Conductivity"), false);
+  p.v.s.removeVoxelModel(p.v.s.voxelModels.find((m) => m.name === "Conductivity").id); await wait(); assert.equal(p.cards().length, 1); assert.equal(p.isOpen("Au grid"), false, "a removal opens nothing");
+  await show(p, false); p.v.s.addVoxelModel(SHARE); await wait(); await show(p, true); assert.deepEqual([p.isOpen("Au grid"), p.isOpen("P(DACT)")], [false, true], "one made while the panel was away");
+  await name(p, "Au grid"); await show(p, false); await show(p, true); assert.equal(p.isOpen("Au grid"), true, "an open one is kept");
+});
+
+test("#5971 each project tab keeps its own: closed in one, a visit to the other does not open it", async () => {
+  const p = await pane("Blocks", [GOLD, UBC]), first = p.v.tab(); await p.press(p.at(p.card("Conductivity"), (q) => q.className === "sp-row-name"));
+  await p.v.newTab(); await wait(); assert.equal(p.cards().length, 0); await p.v.show(first); await until(() => p.cards().length === 2, "the models"); await wait();
+  assert.deepEqual([p.isOpen("Au grid"), p.isOpen("Conductivity")], [false, false]);
+});
+
 test("nothing the old rows had is gone: zoom, legend, on holes, tonnage where a tonnage means something, the three exports, remove, terrain from an imported mesh", async () => {
   const p = await pane("Blocks", [GOLD, UBC], { onZoom() {} });
   assert.deepEqual(p.squares(p.card("Conductivity")), ["zoom", "legend", "holes", "csv", "vtk", "zip", "remove"]);
