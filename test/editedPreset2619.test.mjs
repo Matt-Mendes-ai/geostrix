@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CALC_PRESETS, presetUnitsFor, addCalculatedElement } from "../src/lib/calcElement.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const krb = CALC_PRESETS.find((p) => p.name === "KRb");
 const els = [{ symbol: "K", unit: "%" }, { symbol: "Rb", unit: "%" }, { symbol: "Cs", unit: "%" }];
@@ -18,7 +19,7 @@ test("a typed space is still the preset; Rb -> Cs is the user's own formula", ()
 });
 
 test("the dialog replaces the preset's line once the formula is no longer the preset", () => {
-  const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
+  const g = geochemModuleSource();
   assert.match(g, /calc\.msg\.preset && calc\.preset && !presetUnitsFor\(calc\.preset, calc\.expr\)/);
   assert.match(g, /The formula was edited, so it is no longer the \{label\} preset: the elements are read in their stored units \(\{v\}\), with no conversion\./);
 });

@@ -17521,7 +17521,6 @@
   "Grid to raster…": "Interpolar a ráster…",
   "Fine-tune… (log10, power, blanking)": "Ajuste fino… (log10, potencia, recorte)",
   "Cells in the grid": "Celdas en la malla",
-  "Fine-tune… (units, oxide names)": "Ajuste fino… (unidades, nombres de óxidos)",
   "{n} pair(s) of duplicates name each other: the first listed stayed a sample.": "{n} par(es) de duplicados se nombran entre sí: el primero de la lista quedó como muestra.",
   "-1 means below 1 (unticked: not assayed):": "-1 significa menos de 1 (sin marcar: no ensayado):",
   "Fine-tune… (masks)": "Ajuste fino… (máscaras)",
@@ -18725,5 +18724,6 @@
   "Others outside": "Otras fuera",
   "training points": "puntos de entrenamiento",
   "Unseen holes": "Sondajes no vistos",
-  "Most since 2012": "La mayoría desde 2012"
+  "Most since 2012": "La mayoría desde 2012",
+  "Units, oxide names": "Unidades, nombres de óxidos"
 }

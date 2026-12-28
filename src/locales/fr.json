@@ -17521,7 +17521,6 @@
   "Grid to raster…": "Mailler en raster…",
   "Fine-tune… (log10, power, blanking)": "Réglage fin… (log10, puissance, masquage)",
   "Cells in the grid": "Cellules du maillage",
-  "Fine-tune… (units, oxide names)": "Réglage fin… (unités, noms d'oxydes)",
   "{n} pair(s) of duplicates name each other: the first listed stayed a sample.": "{n} paire(s) de duplicatas se citent l'une l'autre : la première de la liste reste un échantillon.",
   "-1 means below 1 (unticked: not assayed):": "-1 signifie inférieur à 1 (décoché : non analysé) :",
   "Fine-tune… (masks)": "Réglage fin… (masques)",
@@ -18725,5 +18724,6 @@
   "Others outside": "Autres dehors",
   "training points": "points d'entraînement",
   "Unseen holes": "Sondages non vus",
-  "Most since 2012": "La plupart depuis 2012"
+  "Most since 2012": "La plupart depuis 2012",
+  "Units, oxide names": "Unités, noms d'oxydes"
 }

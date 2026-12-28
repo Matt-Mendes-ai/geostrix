@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { addCalculatedElement, staleCalculated, recalculateElement, calcInputsSignature } from "../src/lib/calcElement.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const base = [{ symbol: "Zn", unit: "ppm" }, { symbol: "Pb", unit: "ppm" }, { symbol: "AuEq", unit: "ppm", custom: true, asSupplied: true }];
 const rows = () => [
@@ -40,7 +41,7 @@ test("#3923 recalculate: the stored formula over the assays as they are; a row t
 });
 
 test("#3923 wiring: the Geochem panel shows the line and a Recalculate button", () => {
-  const g = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = geochemModuleSource();
   assert.match(g, /const staleCalcs = useMemo\(\(\) => staleCalculated\(assays, assayElements\), \[assays, assayElements\]\);/);
   assert.match(g, /recalculateElement\(rows, assayElements\.map/);
   assert.match(g, /tr\("Recalculate"\)/);
@@ -52,7 +53,7 @@ test("#3923 a calculated TREO / AuEq does not start with the name of the importe
   assert.equal(freeCalcName("TREO", [{ symbol: "La" }]), "TREO");
   assert.equal(freeCalcName("TREO", [{ symbol: "TREO" }]), "TREO_calc");
   assert.equal(freeCalcName("AuEq", [{ symbol: "AuEq" }, { symbol: "AuEq_calc" }]), "AuEq_calc2");
-  const g = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = geochemModuleSource();
   assert.match(g, /name: freeCalcName\(p\.name, calcEls\)/);
   assert.match(g, /name: c\.nameTouched \? c\.name : freeCalcName\(d\.name, calcEls\)/);
   assert.ok(g.includes("It is not recalculated if assays are re-imported."), "the panel's general sentence stays");

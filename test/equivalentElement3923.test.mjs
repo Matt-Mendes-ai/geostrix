@@ -60,7 +60,7 @@ test("#3923 the base metal can be another: CuEq in %, and a stored unit is conve
 
 test("#3923 the starting base metal, and the panel's wiring", () => {
   assert.equal(suggestedBase(elements), "Au"); assert.equal(suggestedBase([{ symbol: "Zn", unit: "%" }, { symbol: "Pb", unit: "%" }]), "Zn"); assert.equal(suggestedBase([]), "");
-  const g = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = fs.readFileSync(new URL("../src/components/GeochemCalcElement.jsx" /* its own file since #5949 */, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(g, /e\.target\.value === "__equivalent"/);
   assert.match(g, /<EquivalentBuilder elements=\{calcEls\} eq=\{calc\.eq\} result=\{equivalentFromInputs\(calc\.eq, calcEls\)\}/);
   assert.match(g, /calculated: \{ \.\.\.r\.element\.calculated, equivalent: calc\.eqMeta \}/);

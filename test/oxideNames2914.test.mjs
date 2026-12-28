@@ -8,6 +8,7 @@ import { oxideAliases, elementOptionLabel } from "../src/lib/geochem.js";
 import { addCalculatedElement, oxideTotalPreset, CALC_PRESETS, operandsOf } from "../src/lib/calcElement.js";
 import { majorOxides } from "../src/lib/oxideTotals.js";
 import { buildTables } from "../src/lib/sqlTables.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 // the review's project: oxides kept as oxides ('% SiO2'), Fe stored as the element, LOI in %
@@ -88,7 +89,7 @@ test("SQL: the oxide names are columns of assays (virtual, listed in the schema)
 test("wiring: the pickers name a kept oxide; Calc. element lists the oxide total and says oxide names work", () => {
   const rd = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
   for (const f of ["GradeStatistics", "QAQCPanel", "CorrelationMatrix", "IsoconTool"]) assert.match(rd(`../src/components/${f}.jsx`), /elementOptionLabel\(/, f);
-  const g = rd("../src/modules/GeochemModule.jsx");
+  const g = geochemModuleSource();
   assert.match(g, /const presets = \[\.\.\.CALC_PRESETS, \.\.\.\(oxTotal \? \[oxTotal\] : \[\]\)/);
   assert.match(g, /\{presets\.map\(\(p\) => <option key=\{p\.name\}/);
 });

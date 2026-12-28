@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mixedUnitReads, addCalculatedElement } from "../src/lib/calcElement.js";
 import { ratioFactor, xyStats, xyDiagram, axisOf } from "../src/lib/geochemXY.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const els = [{ symbol: "CuAA17", unit: "%" }, { symbol: "Cu", unit: "ppm" }, { symbol: "Au", unit: "g/t" }, { symbol: "Ag", unit: "ppm" }, { symbol: "Si", unit: "% SiO2" }];
 
@@ -43,7 +44,7 @@ test("X-Y: Y / X and the 1:1 line in ppm / ppm when the two element axes differ"
 });
 
 test("wiring: the dialog's tick, the notice and the statistics line", () => {
-  const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
+  const g = geochemModuleSource();
   assert.match(g, /calc\.readPpm \? mixedUnitReads\(calc\.expr, assayElements\) : null/);
   assert.match(g, /calc\.readPpm \? mixedUnitReads\(calc\.expr, surfaceElements\) : null/);
   assert.equal((g.match(/r\.mixedUnits \? tr\(/g) || []).length, 2);

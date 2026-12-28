@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { addCalculatedElement } from "../src/lib/calcElement.js";
 import { symbolPresent, removeCalculatedElement, rowsWithSymbol, calcUndoToken, applyCalcUndo } from "../src/lib/calcUndo.js";
 import { capUndoTables } from "../src/lib/undoTableCap.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const els = [{ symbol: "Cu", unit: "ppm" }, { symbol: "Au", unit: "ppm" }];
 const assays = [
@@ -26,7 +27,7 @@ test("#3110 condition 1: the inverse only for a NEW symbol", () => {
   assert.equal(symbolPresent(assays, "Cu"), true);
   assert.equal(symbolPresent([{ values: {}, bdl: ["Zn"] }], "Zn"), true, "a below-detection mark counts");
   assert.equal(symbolPresent([{ values: {}, qualifiers: { Zn: "<" } }], "Zn"), true, "a qualifier counts");
-  const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = geochemModuleSource();
   assert.match(g, /if \(setAssaysWithInverse && !symbolPresent\(assays, r\.element\.symbol\)\) setAssaysWithInverse\(r\.assays, r\.element\.symbol\); else setAssays\(r\.assays\);/);
 });
 

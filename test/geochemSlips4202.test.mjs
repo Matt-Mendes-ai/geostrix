@@ -18,7 +18,7 @@ test("(6) the Metal equivalent preset starts from the lead commodity the data gi
   assert.equal(suggestedBase(els, "Mo"), "Mo");
   assert.equal(suggestedBase(els, "Pb"), "Au", "a lead that is not an element of the list is ignored");
   assert.equal(suggestedBase([{ symbol: "Cu" }, { symbol: "Calc", calculated: { expr: "Cu" } }], "Calc"), "Cu", "never a calculated element");
-  const g = read("../src/modules/GeochemModule.jsx");
+  const g = read("../src/components/GeochemCalcElement.jsx"); // its own file since #5949
   assert.match(g, /eq: \{ base: suggestedBase\(calcEls, onSurface \? leadFor\(surfaceSamples, surfaceElements\) : leadFor\(assays, assayElements\)\), rows: \{\} \}/);
 });
 
@@ -26,7 +26,7 @@ test("(6) the Calculated element form is one card since #5779, so it always open
   const sp = read("../src/components/StepPane.jsx");
   assert.match(sp, /fresh = false, names = false, tiles: cards = false \}\) \{/); assert.match(sp, /\(fresh \? null : kept\.get\(id\)\) \?\? \(start === "result" \? last : start\)/);
   const g = read("../src/modules/GeochemModule.jsx");
-  assert.match(g, /<SideCard data-calc-form="">/); assert.doesNotMatch(g, /StepPane/);
+  assert.match(read("../src/components/GeochemCalcElement.jsx"), /<SideCard data-calc-form=""/); assert.doesNotMatch(g, /StepPane/);
 });
 
 test("(7) a ratio whose denominator is below detection on every row says so, not 'check that every element has results'", () => {
