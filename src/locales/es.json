@@ -14145,7 +14145,6 @@
   "Drag on the plan to draw the fence series' box, turned to its azimuth ({a}°).": "Arrastre sobre el plano para dibujar el rectángulo de la serie, girado a su azimut ({a}°).",
   "Fence series box, {l} × {w} m at {a}°: drag a corner to change it.": "Rectángulo de la serie, {l} × {w} m a {a}°: arrastre una esquina para cambiarlo.",
   "Beyond the drilling: no prediction.": "Más allá de la perforación: sin predicción.",
-  "At {c} {unit}: a {p} % chance of an intercept; a typical hit {len} m at {g} {unit}.": "A {c} {unit}: {p} % de probabilidad de un intercepto; un intercepto típico de {len} m a {g} {unit}.",
   "At {c} {unit}: a {p} % chance of an intercept.": "A {c} {unit}: {p} % de probabilidad de un intercepto.",
   "Grade × metres, low / middle / high: {a} / {b} / {c}": "Ley × metros, baja / media / alta: {a} / {b} / {c}",
   "The variogram of the {element} normal scores fits weakly (r² {r2}): the ranges will be less reliable. Predict anyway?": "El variograma de los puntajes normales de {element} se ajusta débilmente (r² {r2}): los rangos serán menos confiables. ¿Predecir de todos modos?",

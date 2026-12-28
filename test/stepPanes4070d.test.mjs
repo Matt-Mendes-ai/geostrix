@@ -50,7 +50,7 @@ test("Planned holes: the list and a new hole under one switch, one gold button, 
   assert.equal(p.match(/gs-btn--primary/g).length, 1);
   assert.match(p, /setAimOpen\(true\)/, "a target handed over from Undrilled zones opens the target's boxes");
   reachable(p, ["onStartPick", "solveTarget", "solveCollar", "above?.use()", "planFromNearest(", "importCsv(", "<PlannedHolePattern", "setAzRef(", "<CollarPicker", "<ProbableGradePanel", "<DecidingHolePane", "setTarget(", "setFromCollarId(",
-    'onExport("csv")', 'onExport("kml")', 'onExport("gpx")', "onExportPierces", "onRemove(hole.id)", "<PlannedHoleTargeting", "<PredictionLine", "<ProbableGradePlot", "<PlannedWidthField"], "Planned holes");
+    'onExport("csv")', 'onExport("kml")', 'onExport("gpx")', "onExportPierces", "onRemove(hole.id)", "<PlannedHoleTargeting", "<HoleChance", "<ProbableGradePlot", "<PlannedWidthField"], "Planned holes");
   assert.match(v, /paneHeader\("Planned drillholes", Target, "model", true/);
   reachable(v, ["<PlannedHoleChecks", "onExport={exportPlannedHoles}", "onExportPierces={exportPiercePoints}", "onUpdate={updatePlannedHole}", "onRemove={removePlannedHole}"], "Planned holes list");
   // the shared pane: a pane can open on its Result, name that step, and grey it with its own words

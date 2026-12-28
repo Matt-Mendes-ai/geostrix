@@ -66,7 +66,7 @@ test("#4270 the prediction line says how much of the hole it covers when more th
   assert.equal(coverageNote({ lengthM: 300, beyondM: 15 }), "Predicts 285 of 300 m; 15 m are beyond the drilling.");
   assert.equal(coverageNote({ lengthM: 100, beyondM: 5 }), "Predicts 95 of 100 m; 5 m are beyond the drilling.", "5 % of a short hole");
   assert.equal(coverageNote({ lengthM: 354, beyondM: 354, beyond: true }), null, "fully beyond: the line already says so");
-  assert.match(read("src/components/PlannedHoleParts.jsx"), /coverageNote\(p\) && <div data-prediction-coverage=""/);
+  assert.match(read("src/components/PlannedHoleGradeRows.jsx"), /coverageNote\(p\) && <small data-prediction-coverage=""/); // under the hole's row and in its card: #5946
   assert.match(read("src/components/PlannedHoleGradeRows.jsx"), /ok = pred && !pred\.beyond[\s\S]*\{ok && coverageNote\(pred\) && <small/); // #5779
 });
 

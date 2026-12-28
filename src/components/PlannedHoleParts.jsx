@@ -2,7 +2,6 @@
 // Targeting tab first shows them, not at startup)
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
-import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #5860
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Crosshair, Eye, EyeOff, FileSpreadsheet, FileText, GitCompareArrows, Globe, Grid3x3, MapPin, Pencil, Target, Trash2 } from "./icons.js";
 import { DownMark, PlusMark, RightMark } from "./foldMarks.jsx";
@@ -25,7 +24,6 @@ import { drilledDefaults } from "../lib/plannedDefaults.js"; // TASKS.csv #2450
 import { costByType, fixedCosts, FIXED_KEYS, collarHoleTypes } from "../lib/drillProgram.js"; // TASKS.csv #2581
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2581 — the rates are kept with the project
 import { collarGround, collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2100 — the ground between the collars when there is no terrain; underground: #2251 / #2253
-import { coverageNote } from "../lib/drillPlanner/coverageNote.js"; // TASKS.csv #4270
 import { collarFillAt, collarFillGround, collarFillSource, distanceText, judgedCollarZ, elevKind, typedElevOf } from "../lib/collarFill.js"; // TASKS.csv #3335; judgedCollarZ: #3818; elevKind: #4311
 import { nextHoleId } from "../lib/holeSeries.js"; // TASKS.csv #3347
 import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
@@ -39,7 +37,7 @@ import CollarPicker from "./CollarPicker.jsx"; // TASKS.csv #2104
 import PlannedHolePattern from "./PlannedHolePattern.jsx"; // TASKS.csv #2449 — a line / grid of holes
 import { requestStep, takeStep, STEP_EVENT } from "../lib/stepRequest.js"; // TASKS.csv #4271 — the pane opens on the step that shows what was handed over
 import { plannedHolesFromRows, holesToGrid, typed, typedAngles } from "../lib/plannedImport.js"; // TASKS.csv #2651
-import { localDate, shownDay } from "../lib/localDate.js"; // TASKS.csv #2702
+import { localDate } from "../lib/localDate.js"; // TASKS.csv #2702
 import { parseTableText } from "../lib/tabular.js"; // TASKS.csv #2651
 import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js";
 import { drilledCollars } from "../lib/collarStatus.js"; // TASKS.csv #2976 — the minimum spacing starts from the drilling; #3820: the holes' own spacing
@@ -47,7 +45,8 @@ import { traceSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import { plannedWidthOf, PLANNED_WIDTH_MIN, PLANNED_WIDTH_MAX } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import { predictionState, activeActual, fmt as fmtPred } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
+import { activeActual } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
+import { HoleChance, scaleOf } from "./PlannedHoleGradeRows.jsx"; // TASKS.csv #5946
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import { MetresNote } from "./MetresOnly.jsx";
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
@@ -490,7 +489,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const anyTargetModel = voxelModels.some(isTargetModel);
 
   const byHole = new Map(blocked ? [] : results.map((r) => [r.hole.id, { ...r, ...spacingFlags(r, minSpacing) }]));
-  const failing = [...byHole.values()].filter((r) => r.tooClose).length;
+  const failing = [...byHole.values()].filter((r) => r.tooClose).length, ends = scaleOf(plannedHoles);
   const program = byType.totalCost != null ? byType.totalCost + (fixed.fixed || 0) : null;
   return (<>
     <div className="tl-card" data-plan-figures="">
@@ -499,7 +498,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
     {blocked && <MetresNote />}
     <div className="tl-holes" role="list" aria-label={tr("Planned drillholes")}>
       {daughtersOrder(plannedHoles).map((hole) => <PlannedHoleRow key={hole.id} hole={hole} parent={hole.parentId ? plannedHoles.find((h) => h.id === hole.parentId) : null} onUpdate={onUpdate} onRemove={onRemove} collars={collars} survey={survey}
-        tooClose={!!byHole.get(hole.id)?.tooClose} checks={byHole.has(hole.id) ? <HoleChecks r={byHole.get(hole.id)} minSpacing={minSpacing} surfaces={surfaces} pierce={pierceInfo.get(hole.id)} /> : null} />)}
+        ends={ends} tooClose={!!byHole.get(hole.id)?.tooClose} checks={byHole.has(hole.id) ? <HoleChecks r={byHole.get(hole.id)} minSpacing={minSpacing} surfaces={surfaces} pierce={pierceInfo.get(hole.id)} /> : null} />)}
     </div>
     {drilled.proposed?.length > 0 && <Note>{tr("{n} collar(s) whose status is proposed are not counted as drilled holes: {list}.", { n: drilled.proposed.length, list: drilled.proposed.slice(0, 6).join(", ") + (drilled.proposed.length > 6 ? ` (+${drilled.proposed.length - 6})` : "") })}</Note>}{/* #2097 */}
     {voxelModels.length > 0 && !anyTargetModel && <Note>{tr("Narrow a voxel model's Min/Max range in Targeting > Voxel ranges to check planned holes against a target band.")}</Note>}
@@ -605,33 +604,6 @@ function HoleChecks({ r, minSpacing, surfaces, pierce }) {
   </>);
 }
 
-// TASKS.csv #3962 (P1) — the hole's frozen prediction in one or two lines under its design: the chance of an intercept at the cut-off, a
-// typical hit, and the low / middle / high of grade x metres; said when the hole has moved since, or is drilled (the prediction kept)
-function PredictionLine({ hole }) {
-  const p = hole.prediction, state = predictionState(hole);
-  if (!p) return null;
-  const unit = p.unit ? gradeUnitLabel(p.element, p.unit) : ""; // #5860
-  const st = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 };
-  const after = state === "moved" ? <div style={{ ...st, color: "var(--color-warn-text)" }}>{tr("Moved since: predict again.")}</div>
-    : state === "kept" ? <div style={st}>{tr("Drilled: kept as made ({date}).", { date: shownDay(p.date) })}</div> : null;
-  if (p.beyond) return <div data-prediction="" style={st}>{tr("Beyond the drilling: no prediction.")}{after}</div>;
-  // TASKS.csv #3962 (P3) — the drilled hole's real result against this prediction (Compare drilled holes)
-  const a = activeActual(hole), real = a && a.where !== "none" ? <div data-actual="" style={{ ...st, color: a.where === "inside" ? "var(--color-text-secondary)" : "var(--color-warn-text)" }}>
-    {tr(a.where === "inside" ? "Drilled: {gt} grade × metres, inside the range." : a.where === "below" ? "Drilled: {gt} grade × metres, below the range: the model was optimistic here." : "Drilled: {gt} grade × metres, above the range.", { gt: fmtPred(a.gt) })}</div> : null; // #5126: a result with no like-for-like depths says nothing
-  const pc = Math.round((p.pHit || 0) * 100);
-  return (
-    <div data-prediction="" style={st}>
-      {metresBlock() && <MetresNote />}{/* TASKS.csv #5362: kept as made, but its depths are along a path that is wrong in feet */}
-      {pc > 0 && p.hitLength ? tr("At {c} {unit}: a {p} % chance of an intercept; a typical hit {len} m at {g} {unit}.", { c: fmtPred(p.rules.cutoff), unit, p: pc, len: fmtPred(p.hitLength[1]), g: fmtPred(p.hitGrade[1]) })
-        : tr("At {c} {unit}: a {p} % chance of an intercept.", { c: fmtPred(p.rules.cutoff), unit, p: pc })}
-      {coverageNote(p) && <div data-prediction-coverage="" style={{ color: "var(--color-warn-text)" }}>{coverageNote(p)}</div>}
-      {pc > 0 && <div>{tr("Grade × metres, low / middle / high: {a} / {b} / {c}", { a: fmtPred(p.gt[0]), b: fmtPred(p.gt[1]), c: fmtPred(p.gt[2]) })}</div>}
-      {after}
-      {real}
-    </div>
-  );
-}
-
 // TASKS.csv #188 — Targeting module: one row per planned hole, all fields inline-editable (same
 // "click into place, no separate edit modal" pattern as AttributeTableModal's cells) since a planned
 // hole is a handful of numbers a geologist will realistically keep nudging while designing a
@@ -644,7 +616,7 @@ export function PlannedWidthField() {
 }
 
 // checks: what the Holes page found for it (HoleChecks); tooClose: one of them fails
-export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, survey, checks = null, tooClose = false }) { // #119 - collars/survey for the as-drilled comparison
+export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, survey, checks = null, tooClose = false, ends = null }) { // ends: the scales of the grade bars; #119 - collars/survey for the as-drilled comparison
   const [expanded, setExpanded] = useState(false), [part, setPart] = useState(null); // part: "edit" | "target" | "actual" | "branch", opened in the card in place of what it says
   const box = useRef(null);
   const raw = plannedHoleTrace(hole);
@@ -666,11 +638,11 @@ export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, surv
         <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={seen} aria-label={`${seen ? tr("Hide") : tr("Show")}: ${name}`} title={seen ? tr("Hide") : tr("Show")} onClick={() => onUpdate(hole.id, { visible: !seen })}>{seen ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         <span className="sp-row-more" aria-hidden="true" onClick={toggle}>{expanded ? <DownMark /> : <span className="sp-flip" style={{ display: "flex" }}><RightMark /></span>}</span>
       </div>
-      {!expanded && hole.prediction && <div className="tl-under"><PredictionLine hole={hole} /></div>}
+      {!expanded && hole.prediction && <div className="tl-under"><HoleChance hole={hole} ends={ends} /></div>}
       {expanded && <div className="sp-card"><div className="sp-stack">
         {part && <BackLine back={tr("Back")} onBack={() => { const from = box.current; setPart(null); setTimeout(() => from?.querySelector(`[data-square="${part}"]`)?.focus()); }}>{parts[part]}</BackLine>}
         {!part && (<>
-          <PredictionLine hole={hole} />
+          <HoleChance hole={hole} ends={ends} whole />
           {hole.prediction && !hole.prediction.beyond && <ProbableGradePlot prediction={hole.prediction} actual={activeActual(hole)?.values || null} />}
           {checks}
           {toe && !blocked && <Fact name={tr("Toe")} value={`${toe.x.toFixed(0)} E, ${toe.y.toFixed(0)} N, ${toe.z.toFixed(0)} m`} />}

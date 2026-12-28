@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { asked, buildStore, mount, until, wait } from "./helpers/twoTabStore.mjs";
 
-const B = await buildStore(`export { PlannedHoleAddForm, PlannedHoleChecks } from "./src/components/PlannedHoleParts.jsx"; export { nameAndUnit } from "./src/components/plannedHoleFields.jsx"; export { requestStep } from "./src/lib/stepRequest.js";`);
+const B = await buildStore(`export { PlannedHoleAddForm, PlannedHoleChecks } from "./src/components/PlannedHoleParts.jsx"; export { nameAndUnit } from "./src/components/plannedHoleFields.jsx"; export { requestStep } from "./src/lib/stepRequest.js"; export { holeGeometryKey } from "./src/lib/drillPlanner/predictionInputs.js"; export { packBlock } from "./src/lib/interpretations.js"; export { default as Watch } from "./src/components/PlannedHoleSurveyWatch.jsx";`);
 // 24 drilled holes on a 50 m grid at 500 m, all to the east at 60° down: the median start, and a minimum of a quarter of 50 m
 const collars = Array.from({ length: 24 }, (_, i) => ({ hole_id: `DH-${String(i + 1).padStart(3, "0")}`, x: 1000 + (i % 6) * 50, y: 2000 + Math.floor(i / 6) * 50, z: 500, azimuth: 90, dip: 60, length: 200 }));
 const text = (n) => (typeof n === "string" ? n : n.children.map(text).join(""));
@@ -29,11 +29,11 @@ async function pane({ holes = [], props = {}, checks = {} } = {}) {
 const near = { name: "PH-1", x: 1025, y: 2025, z: 500, azimuth: 90, dip: -60, length: 180 }, twin = { name: "PH-2", x: 1003, y: 2003, z: 500, azimuth: 90, dip: -60, length: 100.5 };
 
 test("no hole yet: the New hole page, the list greyed; Add hole takes the medians and the next id, and goes to the list", async () => {
-  const r = await pane();
+  const r = await pane(); await until(() => r.box("Az°"), "the form");
   assert.equal(r.at(), "new"); assert.equal(r.button("Holes").props.disabled, true); assert.equal(r.button("Add hole").props.disabled, true);
   assert.deepEqual([r.value("Az°"), r.value("Dip°"), r.value("Length m")].map(Number), [90, -60, 200]);
   await r.type("E", 1100); await r.type("N", 2300); await r.type("Elev", 512);
-  await r.press(r.button("Add hole"));
+  await r.press(r.button("Add hole")); await until(() => r.list().length && r.at() === "holes", "the list");
   const [h] = r.list();
   assert.deepEqual([h.name, h.x, h.y, h.z, h.azimuth, h.dip, h.length], ["DH-025", 1100, 2300, 512, 90, -60, 200]);
   assert.equal(r.at(), "holes"); assert.ok(r.row("DH-025"));
@@ -115,4 +115,51 @@ test("a target handed over, or a pick, opens the New hole page; what the ribbon 
 test("a box shows its name above and its unit inside", () => {
   const cases = { "Length m": ["Length", "m"], "Az°": ["Az", "°"], "Az° grid": ["Az grid", "°"], "Max bend °/30 m": ["Max bend", "°/30 m"], "Cost (C$/m)": ["Cost", "C$/m"], "Bearing° (grid)": ["Bearing (grid)", "°"], "الطول م": ["الطول", "م"], "الاتجاه° (الشبكة)": ["الاتجاه (الشبكة)", "°"], "(no type)": ["(no type)", ""], E: ["E", ""] };
   for (const [k, want] of Object.entries(cases)) assert.deepEqual(B.nameAndUnit(k), want, k);
+});
+
+// ---- the parts inside: the probable grade under a hole, the deciding hole, the folder watch ----
+const predicted = (h, o = {}) => ({ ...h, prediction: { v: 1, date: "2026-12-20T10:00:00.000Z", element: "Au", unit: "ppm", rules: { cutoff: 0.5, minLength: 2, maxInternalDilution: 2 }, step: 2, geometry: B.holeGeometryKey(h), stamp: "x", nData: 50, beyondM: 0, lengthM: h.length, beyond: false,
+  pHit: 0.62, gt: [3.1, 14, 41], hitLength: [2, 8, 20], hitGrade: [0.6, 1.4, 3], band: { md: [1, 3, 5], p10: [0.1, 0.2, 0.1], p50: [0.4, 0.8, 0.4], p90: [1, 2, 1] }, ...o } });
+
+test("a hole's probable grade: the chance, a typical hit, low / middle / high and the cut-off, on its closed row and in its card with the graph; moved since and drilled are said", async () => {
+  const moved = predicted(twin, { pHit: 0.21, geometry: "another place" }), beyond = predicted({ ...near, name: "PH-3", x: 1500 }, { beyond: true });
+  const drilled = { ...predicted({ ...near, name: "PH-4", x: 1125 }), asDrilledHoleId: "DH-003", actual: { pred: "2026-12-20T10:00:00.000Z|x|Au|2", element: "Au", hole: "DH-003", gt: 1.2, where: "below", values: [[3, 0.6]] } };
+  const r = await pane({ holes: [predicted(near), moved, beyond, drilled] });
+  assert.match(text(r.row("PH-1")), /Chance of an intercept62 %8 m at 1\.4 g\/t3\.1 \/ 14 \/ 41Au ≥ 0\.5 g\/t$/);
+  assert.match(text(r.row("PH-2")), /21 %.*Moved since: predict again\.$/);
+  assert.match(text(r.row("PH-3")), /Beyond the drilling: no prediction\.$/);
+  assert.match(text(r.row("PH-4")), /Drilled: kept as made \(2026-12-20\)\.Drilled: 1\.2 grade × metres, below the range: the model was optimistic here\.$/);
+  const plots = () => r.all("svg", (p) => p["data-probable-plot"] === "").length;
+  assert.equal(plots(), 0); await r.open("PH-1"); await until(() => plots() === 1, "the graph");
+  assert.match(text(r.row("PH-1")), /Au \(g\/t\); depth down the hole \(m\)/, "in the unit of the lines above it");
+});
+
+test("the deciding hole: five holes in order, what each interpretation says of them, and Send puts one in the list with its reason", async () => {
+  const block = (at) => B.packBlock({ block: { extent: [980, 1270, 1980, 2170, 200, 510], resolution: [10, 10, 10], labels: ["SED", "VOL"], ids: Uint8Array.from({ length: 1000 }, (_, q) => (q % 10 >= at(Math.floor(q / 100)) ? 1 : 2)) }, origin: { x: 0, y: 0, z: 0 } });
+  const r = await pane();
+  assert.equal(r.button("Find"), undefined, "nothing to compare, no fold");
+  r.v.s.setInterpretations({ list: [{ id: "a", name: "One", block: block(() => 6) }, { id: "b", name: "Two", block: block((i) => (i > 4 ? 8 : 3)) }] });
+  await until(() => r.button("Find"), "the fold");
+  assert.equal(r.all("select", (p) => p["aria-label"] === "Deciding hole").length, 1);
+  await r.press(r.button("Find")); const rows = () => r.all("li", (p) => p["data-deciding-row"] === ""); await until(() => rows().length === 5, "the holes");
+  assert.match(text(rows()[0]), /^1\. DH-\d+\d+ % decides\d+° \/ -\d+° \/ 200 mDecides by \d+ mOne: SED 0-\d+, VOL .*Two: SED 0-\d+/);
+  await r.press(rows()[0].findAll((n) => n.type === "button")[0]);
+  await until(() => r.list().length === 1, "the hole");
+  assert.match(r.list()[0].notes, /^Deciding hole \(One vs Two\): decides by \d+ m\./);
+});
+
+test("the folder watch: choose, what is watched and Stop, and a problem in red", async () => {
+  const had = globalThis.window.desktop, page = globalThis.document, disk = Object.getOwnPropertyDescriptor(globalThis, "localStorage"), kept = {}; let state;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k) => kept[k] ?? null, setItem: (k, x) => { kept[k] = String(x); }, removeItem: (k) => { delete kept[k]; } } });
+  globalThis.document = { ...page, documentElement: { dir: "ltr" } };
+  globalThis.window.desktop = { ...had, watchChoose: async () => ({ ok: true, name: "gyro", dir: "D:/gyro" }), watchStop: async () => ({}), onWatchFile: () => () => {}, onWatchState: (f) => { state = f; return () => {}; } };
+  try {
+    const v = await mount(B); v.put(() => React.createElement(B.Watch)); await wait();
+    const b = (name) => v.root.findAll((n) => n.type === "button" && text(n) === name)[0], fold = () => v.root.findAll((n) => n.type === "details")[0].props.open;
+    assert.equal(fold(), undefined); b("Watch folder…").props.onClick(); await until(() => b("Stop"), "Stop");
+    assert.equal(fold(), true); assert.match(text(v.root), /Watching gyro/);
+    state({ running: true, name: "gyro", problem: "locked", file: "a.csv" }); await wait();
+    assert.equal(text(v.root.findAll((n) => n.props.className === "tl-fails")[0]), "Locked: a.csv");
+    b("Stop").props.onClick(); await until(() => b("Resume gyro"), "Resume");
+  } finally { globalThis.window.desktop = had; if (page) globalThis.document = page; else delete globalThis.document; if (disk) Object.defineProperty(globalThis, "localStorage", disk); else delete globalThis.localStorage; }
 });
