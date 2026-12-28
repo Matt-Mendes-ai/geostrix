@@ -83,18 +83,82 @@ function Assert-ArtifactDigest($path, $a) {
   }
 }
 
+# TASKS.csv #5941 - one GitHub artifact, in parts at once, every part resuming. v0.2.47: the sign-in key was read once at the start; GitHub renewed it 18 minutes
+# in and refused the old one (401) from then on, which this script called "connection dropped?" and repeated for good at 222 of 330 MB. So each try reads the key again
+# and says what GitHub answered. Four streams took 2.5 minutes for what one needed about 9 for. The key goes to curl on standard input: not on the command line, in a file or on
+# the screen. The parts stay in $partsDir after a stop, for the next run. $true when $zipPath has every byte; the caller checks the digest.
+function Get-ArtifactLink([string]$url) {
+  $OutputEncoding = [Text.Encoding]::ASCII
+  $token = ((Probe { gh auth token }).out | Out-String).Trim()
+  if (-not $token) { return @{ link = $null; why = "the GitHub CLI gave no sign-in key (gh auth login)" } }
+  $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try { $head = ('header = "Authorization: Bearer {0}"' -f $token) | & curl.exe -s -o NUL -D - --connect-timeout 30 --max-time 60 -K - -H "Accept: application/vnd.github+json" $url 2>$null } finally { $ErrorActionPreference = $old; $token = $null }
+  # TASKS.csv #1133 - an empty or redirect-less reply (a dropped connection) is one failed try, not a crash
+  $m = $head | Select-String -Pattern '(?i)^location:\s*(\S+)' | Select-Object -First 1
+  if ($m) { return @{ link = $m.Matches[0].Groups[1].Value; why = "" } }
+  $st = $head | Select-String -Pattern '^HTTP/\S+\s+(\d{3}.*)$' | Select-Object -Last 1
+  if ($st) { return @{ link = $null; why = "GitHub answered $($st.Matches[0].Groups[1].Value.Trim())" } }
+  return @{ link = $null; why = "no answer from GitHub" }
+}
+
+function Save-ArtifactZip($a, [string]$zipPath, [string]$partsDir, [string]$repo, [int]$minutes, [int]$parts = 4, [string]$apiBase = "https://api.github.com", [int]$pauseSeconds = 5) {
+  [long]$size = $a.size_in_bytes
+  if ($size -le 0) { return $false }
+  New-Item -ItemType Directory -Force $partsDir | Out-Null
+  [long]$step = [Math]::Ceiling($size / $parts)
+  $list = @()
+  for ($i = 0; $i -lt $parts; $i++) {
+    [long]$from = $i * $step
+    if ($from -ge $size) { break }
+    [long]$to = [Math]::Min($size, $from + $step) - 1
+    $list += @{ from = $from; to = $to; want = ($to - $from + 1); file = (Join-Path $partsDir "$parts-$i.part"); chunk = (Join-Path $partsDir "$parts-$i.new") }
+  }
+  $have = { param($p) if (Test-Path $p.file) { (Get-Item $p.file).Length } else { [long]0 } }
+  $deadline = (Get-Date).AddMinutes($minutes)
+  for ($try = 1; ; $try++) {
+    foreach ($p in $list) { if ((& $have $p) -gt $p.want) { Remove-Item $p.file -Force } }
+    $open = @($list | Where-Object { (& $have $_) -lt $_.want })
+    if (-not $open.Count) { break }
+    if ((Get-Date) -ge $deadline) { return $false }
+    $l = Get-ArtifactLink "$apiBase/repos/$repo/actions/artifacts/$($a.id)/zip"
+    if (-not $l.link) { Write-Host "  no download link: $($l.why) - retrying" }
+    else {
+      $running = @(foreach ($p in $open) {
+        Remove-Item $p.chunk -Force -ErrorAction SilentlyContinue
+        $x = Start-Process -FilePath "curl.exe" -NoNewWindow -PassThru -ArgumentList ('-s -f --connect-timeout 30 --speed-limit 20000 --speed-time 45 -r {0}-{1} -o "{2}" "{3}"' -f ($p.from + (& $have $p)), $p.to, $p.chunk, $l.link)
+        $null = $x.Handle
+        $x
+      })
+      foreach ($x in $running) { $x.WaitForExit() }
+      foreach ($p in $open) {
+        if (-not (Test-Path $p.chunk)) { continue }
+        # a server that ignores the range sends the file from its start: longer than what is missing, so not added
+        if ((Get-Item $p.chunk).Length -le ($p.want - (& $have $p))) {
+          $in = [IO.File]::OpenRead($p.chunk); $out = [IO.File]::Open($p.file, [IO.FileMode]::Append)
+          try { $in.CopyTo($out) } finally { $out.Dispose(); $in.Dispose() }
+        }
+        Remove-Item $p.chunk -Force
+      }
+    }
+    [long]$now = 0
+    foreach ($p in $list) { $now += (& $have $p) }
+    Write-Host ("  {0}, try {1}: {2:N0} of {3:N0} bytes" -f $a.name, $try, $now, $size)
+    if ($now -lt $size) { Start-Sleep -Seconds $pauseSeconds }
+  }
+  $out = [IO.File]::Create($zipPath)
+  try { foreach ($p in $list) { $in = [IO.File]::OpenRead($p.file); try { $in.CopyTo($out) } finally { $in.Dispose() } } } finally { $out.Dispose() }
+  Remove-Item $partsDir -Recurse -Force
+  return ((Get-Item $zipPath).Length -eq $size)
+}
+
 function Get-UnpackedApp($runId, $dest, $repo, [int]$ghMinutes = 15, [int]$browserMinutes = 60) {
   $art = (Probe { gh api "repos/$repo/actions/runs/$runId/artifacts" }).out | Out-String | ConvertFrom-Json
   $a = $art.artifacts | Where-Object { $_.name -eq "unpacked-app" } | Select-Object -First 1
   if (-not $a) { Fail "Build $runId has no unpacked-app artifact." }
   if ($a.expired) { Fail "The unpacked-app artifact of build $runId has expired (kept 7 days): re-run the Release workflow." }
   # TASKS.csv #812 — "ur download almost always fails": gh run download is one stream with no resume, so a stall
-  # meant waiting out the time limit and then the browser. Now curl fetches the zip and, when it stalls (under
-  # 20 kB/s for 45 s) or drops, resumes from the bytes it already has, with a fresh storage link each try (GitHub's
-  # artifact links last about a minute). The GitHub CLI's token goes to curl through a temporary header file, deleted
-  # afterwards - never on the command line or the screen.
+  # meant waiting out the time limit and then the browser. Save-ArtifactZip (above) resumes instead (#5941).
   $zipPath = Join-Path (Split-Path $dest) "unpacked-app.zip"
-  $hdrFile = Join-Path (Split-Path $dest) "gh-auth-header.txt"
   # TASKS.csv #5620 - the zip outlives a run that stopped at signing (SimplySign signed out: v0.2.40 fetched the same 329 MB twice, 23 minutes each).
   # Named by the artifact's id, used only at its size AND its SHA-256, checked again below before unpacking; removed once everything is signed.
   $script:keptZip = Join-Path (Split-Path (Split-Path $dest)) "unpacked-app-$($a.id).zip"
@@ -103,42 +167,11 @@ function Get-UnpackedApp($runId, $dest, $repo, [int]$ghMinutes = 15, [int]$brows
       Move-Item $script:keptZip $zipPath -Force; Write-Host "  using the download kept from the last run"
     } else { Remove-Item $script:keptZip -Force }
   }
-  $token = ((Probe { gh auth token }).out | Out-String).Trim()
-  if ($token) {
-    # TASKS.csv #988 — the header file is readable by this user only (no inherited access), set before the token is in it
-    New-Item -ItemType File -Path $hdrFile -Force | Out-Null
-    & icacls.exe $hdrFile /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
-    Set-Content -Path $hdrFile -Value "Authorization: Bearer $token" -Encoding ascii -NoNewline
-    $token = $null
-    $deadline = (Get-Date).AddMinutes($ghMinutes * 3)
-    $api = "https://api.github.com/repos/$repo/actions/artifacts/$($a.id)/zip"
-    try {
-      for ($try = 1; (Get-Date) -lt $deadline; $try++) {
-        $have = 0
-        if (Test-Path $zipPath) { $have = (Get-Item $zipPath).Length }
-        if ($have -eq $a.size_in_bytes) { break }
-        if ($have -gt $a.size_in_bytes) { Remove-Item $zipPath -Force; $have = 0 }
-        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-        $head = & curl.exe -s -o NUL -D - --connect-timeout 30 -H "@$hdrFile" -H "Accept: application/vnd.github+json" $api 2>$null
-        # TASKS.csv #1133 — an empty or redirect-less reply (a dropped connection) is one failed try, not a crash: indexing
-        # .Matches.Groups of no match threw "Cannot index into a null array" and ended the resume loop at 121 of 325 MB
-        $m = $head | Select-String -Pattern '(?i)^location:\s*(\S+)' | Select-Object -First 1
-        $loc = if ($m) { $m.Matches[0].Groups[1].Value } else { $null }
-        if ($loc) { & curl.exe -s -f -C - --connect-timeout 30 --speed-limit 20000 --speed-time 45 -o $zipPath $loc 2>$null }
-        else { Write-Host "  no download link from GitHub this time (connection dropped?) - retrying" }
-        $ErrorActionPreference = $old
-        $now = 0
-        if (Test-Path $zipPath) { $now = (Get-Item $zipPath).Length }
-        Write-Host ("  try {0}: {1:N0} of {2:N0} bytes" -f $try, $now, $a.size_in_bytes)
-        if ($now -lt $a.size_in_bytes) { Start-Sleep -Seconds 5 }
-      }
-    } finally { Remove-Item $hdrFile -Force -ErrorAction SilentlyContinue }
-    if ((Test-Path $zipPath) -and (Get-Item $zipPath).Length -eq $a.size_in_bytes) {
-      Assert-ArtifactDigest $zipPath $a
-      Add-Type -AssemblyName System.IO.Compression.FileSystem
-      try { [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $dest) } catch { Write-Host "  the zip did not unpack: $($_.Exception.Message)" }
-      if (Test-Path (Join-Path $dest "GeoStrix.exe")) { Move-Item $zipPath $script:keptZip -Force; Write-Host "  downloaded (resumable)"; return }
-    }
+  if ((Test-Path $zipPath) -or (Save-ArtifactZip $a $zipPath "$($script:keptZip).parts" $repo ($ghMinutes * 3))) {
+    Assert-ArtifactDigest $zipPath $a
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    try { [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $dest) } catch { Write-Host "  the zip did not unpack: $($_.Exception.Message)" }
+    if (Test-Path (Join-Path $dest "GeoStrix.exe")) { Move-Item $zipPath $script:keptZip -Force; Write-Host "  downloaded (resumable)"; return }
   }
   if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
   if (Test-Path $zipPath) { Remove-Item $zipPath -Force -ErrorAction SilentlyContinue }
@@ -169,41 +202,18 @@ function Get-UnpackedApp($runId, $dest, $repo, [int]$ghMinutes = 15, [int]$brows
 # checksums the run wrote, copies them into $files and adds their lines to SHA256SUMS.txt (LF line ends, so `sha256sum -c` reads it on Linux). It returns @{ ok; names } or
 # @{ ok = $false; why }, and never stops the script.
 function Save-ArtifactResumable([string]$runId, [string]$name, [string]$dest, [string]$repo, [int]$minutes = 45) {
-  # TASKS.csv #4845 - an artifact by curl, resuming after a stall or drop with a fresh storage link each try (Get-UnpackedApp's method, #812).
+  # TASKS.csv #4845 - an artifact by curl, resuming after a stall or drop (Save-ArtifactZip, #5941).
   # v0.2.25 and v0.2.26 shipped without their Linux files: gh run download, one stream with no resume, did not finish the ~600 MB artifact in
   # 15 minutes. $true when the artifact is unpacked into $dest (its digest checked when GitHub reports one); $false otherwise, and the caller
-  # falls back to gh run download. The token goes to curl through a header file readable by this user only, deleted afterwards.
+  # falls back to gh run download.
   $art = Probe { gh api "repos/$repo/actions/runs/$runId/artifacts" }
   if (-not $art.ok) { return $false }
   $a = (($art.out | Out-String) | ConvertFrom-Json).artifacts | Where-Object { $_.name -eq $name } | Select-Object -First 1
   if (-not $a -or $a.expired) { return $false }
   $zipPath = Join-Path (Split-Path $dest) "$name.zip"
-  $hdrFile = Join-Path (Split-Path $dest) "gh-auth-header-artifact.txt"
-  $token = ((Probe { gh auth token }).out | Out-String).Trim()
-  if (-not $token) { return $false }
   $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
   try {
-    New-Item -ItemType File -Path $hdrFile -Force | Out-Null
-    & icacls.exe $hdrFile /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
-    Set-Content -Path $hdrFile -Value "Authorization: Bearer $token" -Encoding ascii -NoNewline
-    $token = $null
-    $deadline = (Get-Date).AddMinutes($minutes)
-    $api = "https://api.github.com/repos/$repo/actions/artifacts/$($a.id)/zip"
-    for ($try = 1; (Get-Date) -lt $deadline; $try++) {
-      $have = 0
-      if (Test-Path $zipPath) { $have = (Get-Item $zipPath).Length }
-      if ($have -eq $a.size_in_bytes) { break }
-      if ($have -gt $a.size_in_bytes) { Remove-Item $zipPath -Force }
-      $head = & curl.exe -s -o NUL -D - --connect-timeout 30 -H "@$hdrFile" -H "Accept: application/vnd.github+json" $api 2>$null
-      $m = $head | Select-String -Pattern '(?i)^location:\s*(\S+)' | Select-Object -First 1
-      if ($m) { & curl.exe -s -f -C - --connect-timeout 30 --speed-limit 20000 --speed-time 45 -o $zipPath $m.Matches[0].Groups[1].Value 2>$null }
-      else { Write-Host "  no download link from GitHub this time - retrying" }
-      $now = 0
-      if (Test-Path $zipPath) { $now = (Get-Item $zipPath).Length }
-      Write-Host ("  {0}, try {1}: {2:N0} of {3:N0} bytes" -f $name, $try, $now, $a.size_in_bytes)
-      if ($now -lt $a.size_in_bytes) { Start-Sleep -Seconds 5 }
-    }
-    if (-not (Test-Path $zipPath) -or (Get-Item $zipPath).Length -ne $a.size_in_bytes) { return $false }
+    if (-not (Save-ArtifactZip $a $zipPath "$zipPath.parts" $repo $minutes)) { return $false }
     if ("$($a.digest)" -match '^sha256:([0-9a-fA-F]{64})$') {
       $want = $Matches[1].ToLower()
       if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLower() -ne $want) { Write-Host "  $name.zip does not match the artifact's digest" -ForegroundColor Yellow; Remove-Item $zipPath -Force; return $false }
@@ -213,7 +223,7 @@ function Save-ArtifactResumable([string]$runId, [string]$name, [string]$dest, [s
     try { [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $dest) } catch { Write-Host "  $name.zip did not unpack: $($_.Exception.Message)"; return $false }
     Remove-Item $zipPath -Force
     return $true
-  } finally { $ErrorActionPreference = $old; Remove-Item $hdrFile -Force -ErrorAction SilentlyContinue }
+  } catch { Write-Host "  $name did not download: $($_.Exception.Message)"; return $false } finally { $ErrorActionPreference = $old }
 }
 
 function Get-LinuxBeta([string]$tag, [string]$files, [string]$repo, [string]$version, [int]$waitMinutes = 30) {
