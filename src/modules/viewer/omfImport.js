@@ -56,7 +56,7 @@ export async function importOmfFile(file, env) {
   }
   let msg = tr("Imported \"{name}\" — {parts}.", { name: file.name, parts: parts.join(", ") });
   if (res.notes?.length) msg += ` ${res.notes.join(" ")}`;
-  if (res.choices?.length) msg += ` ${tr("A volume also holds other values: 3D Modelling > OMF adds another as a block model.")}`;
+  if (res.choices?.length) msg += ` ${tr("A volume holds other values: 3D Modelling > OMF adds another as a block model.")}`;
   if (res.skipped?.length) msg += tr(" Skipped: {skipped}.", { skipped: res.skipped.join("; ") });
   say(infoNotice(msg));
   return { added: res.omfObjects.length + volumesCount };
