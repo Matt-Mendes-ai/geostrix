@@ -8747,7 +8747,6 @@
   "No reading is left to invert.": "Il ne reste aucune mesure à inverser.",
   "Enter the chargeability uncertainty (% and / or a floor, in {u}).": "Saisissez l'incertitude de chargeabilité (% et / ou un plancher, en {u}).",
   "3D DC/IP inversion ({name})": "Inversion 3D DC/PP ({name})",
-  ", chargeability {f}x": ", chargeabilité {f}x",
   "Above the target misfit: try a {m} m cell.": "Au-dessus de l'écart visé : essayez une cellule de {m} m.",
   "Above the target misfit.": "Au-dessus de l'écart visé.",
   "Inverting {n} readings in 3D…": "Inversion de {n} mesures en 3D…",

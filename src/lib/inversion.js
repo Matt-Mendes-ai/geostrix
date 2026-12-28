@@ -191,7 +191,7 @@ export function ipFitOf(result) {
 // TASKS.csv #1116 — the IP fit as stored in a model's params: English only (no interface-language copy)
 export function ipFitStored(result) { const f = ipFitOf(result); delete f.shown; return f; }
 // #5978 — what a record keeps of an IP fit: also the readings it was judged on and how many had no chargeability to use
-export const ipFitCount = (result) => { const target = ipTarget(result), left = Math.round(result.target - target); return { target, ...(left > 0 ? { readingsLeftOut: left } : {}) }; };
+const ipFitCount = (result) => { const target = ipTarget(result), left = Math.round(result.target - target); return { target, ...(left > 0 ? { readingsLeftOut: left } : {}) }; };
 export const ipFitRecord = (result) => ({ phiD: result.ip.phi_d, ...ipFitCount(result), iterations: result.ip.iterations, ...ipFitStored(result) });
 
 // TASKS.csv #775 — SimPEG's magnetic tutorials: "a constant floor of 2 % of the maximum |TMI|, percent uncertainties

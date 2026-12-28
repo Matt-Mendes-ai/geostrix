@@ -8747,7 +8747,6 @@
   "No reading is left to invert.": "لم تبقَ أي قراءة للعكس.",
   "Enter the chargeability uncertainty (% and / or a floor, in {u}).": "أدخل عدم اليقين في الشحنية (% و/أو حد أدنى، بوحدة {u}).",
   "3D DC/IP inversion ({name})": "عكس DC/IP ثلاثي الأبعاد ({name})",
-  ", chargeability {f}x": "، الشحنية {f}x",
   "Above the target misfit: try a {m} m cell.": "عدم التطابق فوق المستهدف: جرّب خلية بحجم {m} م.",
   "Above the target misfit.": "عدم التطابق فوق المستهدف.",
   "Inverting {n} readings in 3D…": "جارٍ عكس {n} قراءة في الأبعاد الثلاثة…",

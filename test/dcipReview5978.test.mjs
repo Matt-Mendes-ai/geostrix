@@ -190,3 +190,15 @@ test("#5981 nothing is said where the model stays near the readings", async () =
   const o = await runArray(made({ d: 50 }));
   assert.doesNotMatch(o.said, /far outside/); assert.ok(!("outsideDataRange" in paramsOf(o, "dc-3d")));
 });
+
+// ---- #5982: the #682 rule on the array tool too, in the words of the several-lines tool
+test("#5982 IP computed on a resistivity model that did not fit is called unfinished by both 3D tools, in the message and the record", async () => {
+  const unfit = { phi_d: 3 * 348, reachedTarget: false };
+  for (const o of [await runArray(made({ d: 50, more: unfit })), await runLines(made({ more: unfit }))]) {
+    assert.match(o.said, /misfit 3\.00x the target, chargeability 0\.72x but computed on a resistivity model that did not fit, so treat it as unfinished too; added/);
+    const { ip } = paramsOf(o, "ip-3d").fit;
+    assert.deepEqual([ip.level, ip.dcUnfitted, ip.reachedTarget, ip.chi, ip.target, ip.readingsLeftOut], ["dc-unfitted", true, false, 0.721, 232, 116]);
+  }
+  const fitted = await runArray(made({ d: 50 }));
+  assert.match(fitted.said, /chargeability 0\.72x; added/); assert.equal(paramsOf(fitted, "ip-3d").fit.ip.level, "ok");
+});

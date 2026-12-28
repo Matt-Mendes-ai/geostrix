@@ -8747,7 +8747,6 @@
   "No reading is left to invert.": "Não resta nenhuma leitura para inverter.",
   "Enter the chargeability uncertainty (% and / or a floor, in {u}).": "Introduza a incerteza da cargabilidade (% e / ou um piso, em {u}).",
   "3D DC/IP inversion ({name})": "Inversão 3D DC/IP ({name})",
-  ", chargeability {f}x": ", cargabilidade {f}x",
   "Above the target misfit: try a {m} m cell.": "Acima do desajuste alvo: experimente uma célula de {m} m.",
   "Above the target misfit.": "Acima do desajuste alvo.",
   "Inverting {n} readings in 3D…": "A inverter {n} leituras em 3D…",
