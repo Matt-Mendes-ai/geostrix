@@ -6,6 +6,7 @@ import React from "react";
 import { buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
 import * as fits from "../src/lib/inversion.js";
 import { slimDcipResult } from "../src/lib/dcip.js";
+import { fitOf } from "../src/lib/dcip3dReadings.js";
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
 const engine = { runs: [] };
@@ -98,15 +99,15 @@ test("#5978 the record keeps the IP target and how many readings were left out",
 });
 test("#5978 3D lines: the message and the model's record", async () => {
   const o = await runLines(made());
-  assert.match(o.said, /misfit 0\.80x the target, chargeability 0\.72x/);
+  assert.match(o.said, /0\.80×Reached0\.72×Reached/);
   const { ip } = paramsOf(o, "ip-3d").fit;
   assert.deepEqual([ip.target, ip.readingsLeftOut, ip.chi, ip.level], [232, 116, 0.721, "ok"]);
   const none = await runLines((q) => { const r = made()(q); delete r.cells.chargeability; return { ...r, ip: null }; }); // no reading has one
-  assert.match(none.said, /misfit 0\.80x the target; added/); assert.ok(!("ip" in paramsOf(none, "dc-3d").fit));
+  assert.match(none.said, /target0\.80×ReachedReadings/); assert.ok(!("ip" in paramsOf(none, "dc-3d").fit));
 });
 test("#5978 a 3D array says the same", async () => {
   const o = await runArray(made({ d: 50 }));
-  assert.match(o.said, /misfit 0\.80x the target, chargeability 0\.72x/);
+  assert.match(o.said, /0\.80×Reached0\.72×Reached/);
   const { ip } = paramsOf(o, "ip-3d").fit;
   assert.deepEqual([ip.target, ip.readingsLeftOut], [232, 116]);
 });
@@ -195,12 +196,13 @@ test("#5981 nothing is said where the model stays near the readings", async () =
 test("#5982 IP computed on a resistivity model that did not fit is called unfinished by both 3D tools, in the message and the record", async () => {
   const unfit = { phi_d: 3 * 348, reachedTarget: false };
   for (const o of [await runArray(made({ d: 50, more: unfit })), await runLines(made({ more: unfit }))]) {
-    assert.match(o.said, /misfit 3\.00x the target, chargeability 0\.72x but computed on a resistivity model that did not fit, so treat it as unfinished too; added/);
+    assert.match(o.said, /3\.00×Not reached0\.72×Reached.*rests on a resistivity model that did not fit/); // the two fits, and that one rests on the other: the result card (#5984, result3d5984.test.mjs)
+    assert.equal(fitOf(paramsOf(o, "ip-3d"), true).rests, true);
     const { ip } = paramsOf(o, "ip-3d").fit;
     assert.deepEqual([ip.level, ip.dcUnfitted, ip.reachedTarget, ip.chi, ip.target, ip.readingsLeftOut], ["dc-unfitted", true, false, 0.721, 232, 116]);
   }
   const fitted = await runArray(made({ d: 50 }));
-  assert.match(fitted.said, /chargeability 0\.72x; added/); assert.equal(paramsOf(fitted, "ip-3d").fit.ip.level, "ok");
+  assert.match(fitted.said, /0\.80×Reached0\.72×Reached/); assert.equal(paramsOf(fitted, "ip-3d").fit.ip.level, "ok");
 });
 
 // ---- #5983: blocks of 20 m, 30 x 30 x 4; high and low: [x, y] of bodies 100 m across, 60 m deep: 75 blocks, more than the 2 %

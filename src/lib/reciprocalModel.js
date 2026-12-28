@@ -11,7 +11,7 @@ export function reciprocalModel(model) {
   if (!cells.length) return { prop, dropped, model: null };
   // TASKS.csv #5909 — the colours run over the measured blocks, as the source model's do (dcip3d.js): the extrapolated ones reach much further
   const seen = cells.filter((c) => !c.unmeasured), { min, max } = cellValueRange(seen.length ? seen : cells), ramp = propertyRamp(prop);
-  const { id: _id, stops: _s, colorMode: _c, logScale: _l, palette: _p, threshold: _t, rangeMax: _r, stretch: _st, ...rest } = model; // the shown band and stretch are in the source's units, not 1 / x
+  const { id: _id, readings3d: _rd /* #5984: the readings are the source model's */, stops: _s, colorMode: _c, logScale: _l, palette: _p, threshold: _t, rangeMax: _r, stretch: _st, ...rest } = model; // the shown band and stretch are in the source's units, not 1 / x
   return { prop, dropped, ...cellValueRange(cells), model: { ...rest, cells, min, max, property: prop, propertyChosen: true, params: { ...(model.params || {}), reciprocalOf: model.name },
     ...(isLogProperty(prop, min, max) ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}) } };
 }

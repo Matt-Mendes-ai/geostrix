@@ -21,7 +21,7 @@ async function pane(lines) {
 }
 
 test("every reason lineIn3d gives has its own sentence, with the lines it is of", async () => {
-  const cases = [[NO_GROUND, "No ground elevation. Add terrain, station elevations or a flat ground."], [SLOPE, "Slope distances. Add station elevations, or terrain under the whole line."], [{ x0: "" }, "Not placed. Give it a GPS / station file or two different points, under Place."]];
+  const cases = [[NO_GROUND, "No ground elevation. Add terrain, station elevations or a flat ground."], [SLOPE, "Slope distances. Add station elevations, or terrain under the whole line."], [{ x0: "" }, "Not placed. Needs a GPS / station file or two different points, under Place."]];
   for (const [line, says] of cases) {
     const lines = [entry("L1", 5100, line), entry("L2", 5200, line)];
     assert.ok(lines.every((e) => !lineIn3d(e, null).ok));
@@ -33,7 +33,7 @@ test("every reason lineIn3d gives has its own sentence, with the lines it is of"
 test("two lines with different reasons: each with its own; a line that starts where it ends is not placed", async () => {
   const w = (await pane([entry("L1", 5100, NO_GROUND), entry("L2", 5300, SAME), entry("L3", 5400)])).words();
   assert.match(w, /1 of 3 lines ready; two needed\./);
-  assert.match(w, /L1\s*No ground elevation. Add terrain/); assert.match(w, /L2\s*Not placed. Give it/); assert.doesNotMatch(w, /L3/);
+  assert.match(w, /L1\s*No ground elevation. Add terrain/); assert.match(w, /L2\s*Not placed. Needs/); assert.doesNotMatch(w, /L3/);
 });
 
 test("two of three ready: the run is offered, the third is named with a short word, its sentence one click away", async () => {
@@ -57,6 +57,6 @@ test("fewer than two saved lines: it says so, and what the one it has lacks; man
 test("in the other languages none of it stays in English", async () => {
   for (const c of ["es", "pt", "fr", "ar"]) {
     const dict = JSON.parse(fs.readFileSync(new URL(`../src/locales/${c}.json`, import.meta.url), "utf8"));
-    for (const k of ["Add terrain, station elevations or a flat ground.", "Give it a GPS / station file or two different points, under Place.", "Add station elevations, or terrain under the whole line.", "{n} of {m} lines ready; two needed.", "No ground elevation", "Not placed", "Slope distances"]) assert.ok(dict[k] && dict[k] !== k, `${c}: ${k}`);
+    for (const k of ["Add terrain, station elevations or a flat ground.", "Needs a GPS / station file or two different points, under Place.", "Add station elevations, or terrain under the whole line.", "{n} of {m} lines ready; two needed.", "No ground elevation", "Not placed", "Slope distances"]) assert.ok(dict[k] && dict[k] !== k, `${c}: ${k}`);
   }
 });

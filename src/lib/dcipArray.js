@@ -53,7 +53,7 @@ export function parseElectrodeArrayText(text) {
   const mxWindowMs = w && NUM(w[2]) > NUM(w[1]) ? [NUM(w[1]), NUM(w[2])] : null;
   const crsText = meta.Units || meta["Datum/Projection"] || null;
 
-  const readings = [], rho = [], g = [], mx = [], rhoErr = [], mxErr = [], rhoDel = [], mxDel = [];
+  const readings = [], rho = [], g = [], mx = [], rhoErr = [], mxErr = [], rhoDel = [], mxDel = [], fileLine = []; // fileLine: the line of the file a reading is on, from 1 (#5984)
   let gFromFile = 0, damaged = 0;
   // #4969 — all three cells a number = an electrode; all three blank or "*" = none; anything else is damage
   const none = (s) => /^(|\*|na|nan|null|-?inf(inity)?)$/i.test(String(s ?? "").trim());
@@ -62,15 +62,15 @@ export function parseElectrodeArrayText(text) {
     const v = ix.map((i) => NUM(r[i]));
     return v.every(Number.isFinite) ? v : undefined;
   };
-  for (const l of lines.slice(hi + 1)) {
-    if (!l.trim()) continue;
+  for (const [at, l] of lines.entries()) {
+    if (at <= hi || !l.trim()) continue;
     const r = split(l);
     if (r.length < H.length - 2) { damaged++; continue; }
     const [A, B, M, Nn] = ELECTRODES.map((e) => electrode(r, pos[e]));
     if (!A || !M || B === undefined || Nn === undefined) { damaged++; continue; }
     const ra = NUM(r[iRa]);
     readings.push([...A, ...(B || [null, null, null]), ...M, ...(Nn || [null, null, null])]);
-    rho.push(ra);
+    rho.push(ra); fileLine.push(at + 1);
     const pp = iP >= 0 ? NUM(r[iP]) : NaN;
     if (Number.isFinite(pp) && Number.isFinite(ra) && ra !== 0 && pp !== 0) { g.push(pp / ra); gFromFile++; } else g.push(halfSpaceFactor(A, B, M, Nn));
     mx.push(iMx >= 0 ? NUM(r[iMx]) : NaN);
@@ -96,7 +96,7 @@ export function parseElectrodeArrayText(text) {
   }
   const has = (arr) => arr.some((v) => Number.isFinite(v));
   return {
-    ok: true, n: readings.length, damaged, readings, rho, g, gFromFile,
+    ok: true, n: readings.length, damaged, readings, rho, g, gFromFile, fileLine,
     mx: has(mx) ? mx : null, rhoErr: has(rhoErr) ? rhoErr : null, mxErr: has(mxErr) ? mxErr : null,
     rhoDeleted: iRaDel >= 0 ? rhoDel : null, mxDeleted: iMxDel >= 0 ? mxDel : null,
     coords: utm ? "utm" : "local", crsText, mxWindowMs, electrodes: all.size, receiverBox: box, dipoleM: Math.round(dipole),

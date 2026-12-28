@@ -4,7 +4,7 @@
 // in screen pixels) and the measuring tool's own marks. The grid, the axes and the lights are outside the root and never count.
 import * as THREE from "three";
 
-const SKIP_GROUPS = new Set(["hole_labels", "outcrop_labels", "sample_labels", "measure"]);
+const SKIP_GROUPS = new Set(["hole_labels", "outcrop_labels", "sample_labels", "measure", "electrodes" /* #5984: a remote kilometres off */]);
 
 // The object's own extent (not its children's), in world coordinates; false when it has none (exported for the wheel zoom's block boxes, #3669)
 export function ownBox(o, out) {

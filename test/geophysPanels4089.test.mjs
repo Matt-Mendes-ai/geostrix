@@ -42,10 +42,10 @@ test("#4089 DC / IP 3D array: the read summary and the run seen; uncertainties, 
   const src = read("src/components/Dcip3dArrayPanel.jsx");
   const fold = fineTune(src, "dcip3d-array");
   for (const k of ["parsed.rhoErr &&", 'tr("Chargeability in")', "<SupportBox"]) assert.ok(fold.includes(k), k);
-  assert.deepEqual(missingFrom(src, ['tr("Read a 3D array file…")', "Leave out the readings the contractor flagged as deleted", 'tr("Current positions")', 'tr("Cell size (m)")',
+  assert.deepEqual(missingFrom(src, ['tr("Read a 3D array file…")', "Leave out readings flagged as deleted", 'tr("Current positions")', 'tr("Cell size (m)")',
     'tr("Depth (m)")', "{hasIp && <label", 'tr("Invert the chargeability too")', "runAction({ plan, estimate, run, running })", 'tr("Compare with a loaded model")', 'tr("Resistivity ±")', 'tr("Chargeability ±")']), []);
   assert.ok(!fold.includes('tr("Invert the chargeability too")'), "whether to invert IP stays seen");
-  assert.ok(/!parsed \? \(<>\n\s*<div className="cp-note">\{tr\("Inverts a 3D array whose readings/.test(src) && /<MoreFold style=\{\{ marginBottom: 0 \}\}>\{tr\("Load the contractor's model/.test(src));
+  assert.ok(/!parsed \? \(<>\n\s*<div className="cp-note">\{tr\("Each reading needs its C1/.test(src) && /<MoreFold style=\{\{ marginBottom: 0 \}\}>\{tr\("Load the contractor's model/.test(src));
 });
 
 test("#4089 the equivalent-sources and gravity-reduction boxes: the standing notes behind More, a run's note as its first sentence, the cautions seen", () => {

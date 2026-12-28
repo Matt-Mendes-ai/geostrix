@@ -1951,6 +1951,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (points.length) importXYZFiles(points, pick); // #1329, #5666: one picker at a time, the others wait behind it
   });
   useModuleAction(["geophysics-drop"], (_a, p) => { if (p?.files?.length) dropFiles(p.files); }); // #2848
+  useModuleAction(["geophysics-pane"], (_a, p) => { if (!forcePane && p?.pane) setGeoPane(p.pane); }); // TASKS.csv #5984 — a 3D DC / IP model's "Data fit"
   useModuleAction(["geophysics-ubc"], (_a, p) => { if (p?.files?.length) { askBlockModels("files", p.files); setGeoPane("voxel"); } }); // TASKS.csv #3756 (2), #3883 — a UBC mesh and its model from the DC / IP panel: Block models reads them together
   const scene = !embedded && !!onMain3d && (collars.length > 0 || rows.length > 0 || rasters.length > 0 || !!terrain || boundaries.length > 0 || voxelModels.length > 0 || dcipLines.length > 0 || (surfaceSamples || []).length > 0), show3d = scene && results !== "plots", strip = show3d && results === "3d"; // #1979
   useEffect(() => { onMain3d?.(show3d); }, [onMain3d, show3d]);
