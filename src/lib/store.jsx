@@ -18,6 +18,7 @@ import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } fr
 import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
 import { showScope, moveChoices } from "./keptState.js"; // TASKS.csv #5488
 import { createWriterBinding } from "./boundWriters.js"; // TASKS.csv #5487
+import { uniqueName } from "./uniqueName.js"; // TASKS.csv #5974
 import { createFieldBox, createLateLoader, createRevisions, useBoxField } from "./lateWrites.js"; // TASKS.csv #5487
 import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft, relinkSection, setAppVersion } from "./projectFields.js"; // TASKS.csv #448
 import { version as APP_VERSION } from "../../package.json";
@@ -466,12 +467,15 @@ export function StoreProvider({ children }) {
   const creditRefreshIds = useRef(null);
   const creditLater = (ids) => afterLoad(loadCreditMod, "addLayoutPages", () => { if (!box.into) creditRefreshIds.current = ids; setLayoutPages((pgs) => pgs.map((pg) => (ids.includes(pg.id) ? creditedNow([pg])[0] : pg))); }).catch(() => { /* the export still warns of a page with no credit (#3636) */ });
   useEffect(() => { loadCreditMod().catch(() => {}); }, []);
+  // TASKS.csv #5974 — a second raster of one name gets " (2)", whichever tool adds it. Only here: a project's own names stay as it was saved. In the updater, so it is counted
+  // among the rasters of the project it lands in, after the ones added or removed just before it. freeRasterName: the name it will get, for a tool's message
+  const freeRasterName = useCallback((name) => uniqueName(name, creditStateRef.current.rasters.map((r) => r.name)), []);
   const addRaster = useCallback((raster) => {
     const id = `raster_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     // TASKS.csv #1761 (review #1645, Copley) — with a terrain loaded a new raster drapes on it unless the caller says otherwise (a
     // depth slice or a grid at its own elevation passes drapeMode: "flat"); it came in flat at the collar elevation, the ground through it
     // TASKS.csv #4176 — flat only because no terrain is loaded yet (the caller chose nothing): drapeAuto, so a terrain added later drapes it (addTerrain)
-    setRasters((p) => [...p, { opacity: raster?.scene || /^(Sentinel-2|NAIP)\b/.test(String(raster?.name || "")) ? 0.6 /* #5706: a satellite picture (fetchAreas.isSatelliteRaster) leaves the drilling under it visible */ : 0.85, visible: true, drapeMode: terrainRef.current ? "terrain" : "flat", ...(!terrainRef.current && raster?.drapeMode == null ? { drapeAuto: true } : {}), ...raster, id }]);
+    setRasters((p) => [...p, { opacity: raster?.scene || /^(Sentinel-2|NAIP)\b/.test(String(raster?.name || "")) ? 0.6 /* #5706: a satellite picture (fetchAreas.isSatelliteRaster) leaves the drilling under it visible */ : 0.85, visible: true, drapeMode: terrainRef.current ? "terrain" : "flat", ...(!terrainRef.current && raster?.drapeMode == null ? { drapeAuto: true } : {}), ...raster, id, ...(raster?.name ? { name: uniqueName(raster.name, p.map((r) => r.name)) } : {}) /* #5974 */ }]);
     return id;
   }, []);
   const updateRaster = useCallback((id, patch, { derived = false } = {}) => setRasters((p) => { const next = p.map((r) => { if (r.id !== id) return r; const n = { ...r, ...patch }; if ("drapeMode" in patch || "elevation" in patch) delete n.drapeAuto; return n; }); if (derived) derivedFrom.current.set(next, p); return next; }), []); // #4176 — a user's own drape / elevation is kept
@@ -2420,7 +2424,7 @@ export function StoreProvider({ children }) {
     pendingLayoutImages, addLayoutImage, consumeLayoutImage,
     requestedModule, moduleRequestSeq, goToModule,
     themes, addTheme, updateTheme, renameTheme, deleteTheme,
-    rasters, addRaster, updateRaster, removeRaster, moveRaster /* #2853 */,
+    rasters, addRaster, freeRasterName, updateRaster, removeRaster, moveRaster /* #2853 */,
     boundaries, addBoundary, updateBoundary, removeBoundary,
     mapLayers, addMapLayer, updateMapLayer, removeMapLayer, // TASKS.csv #316
     sectionImages, addSectionImage, updateSectionImage, removeSectionImage, // TASKS.csv #630
@@ -2481,7 +2485,7 @@ export function StoreProvider({ children }) {
     // not loaded yet: what must answer at once does; a write waits for it
     if (name === "startBatch") return own("batch", visit.key);
     if (name === "startProjectJob") return own("job", visit.key, fn, args);
-    if (name === "getProjectToken") return fn(...args);
+    if (name === "getProjectToken" || name === "freeRasterName") return fn(...args);
     late.load().then(write, () => {
       if (visit.said.has("unloaded")) return;
       visit.said.add("unloaded");

@@ -3188,7 +3188,6 @@
   "{name} has no cells.": "لا يحتوي {name} على خلايا.",
   "Added \"{name}\" to Boundaries: the footprint of {n} cells, {ha} ha.": "تمت إضافة \"{name}\" إلى الحدود: بصمة {n} خلية، {ha} هكتار.",
   "{name} lies between RL {lo} m and {hi} m: there is no slice at {rl} m.": "يقع {name} بين المنسوبين {lo} م و{hi} م: لا توجد شريحة عند {rl} م.",
-  "Added \"{name} at RL {rl} m\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "تمت إضافة \"{name} at RL {rl} m\" إلى الرسترات: {n} خلية، عقد {cell} م، من {lo} إلى {hi}{unit}. الألوان هي ألوان النموذج نفسه.",
   "The grid was made coarser to keep it light.": "جُعلت الشبكة أخشن لتبقى خفيفة.",
   "{name}: too few vertices for an outline.": "{name}: عدد الرؤوس قليل جدًا لرسم محيط.",
   "Added \"{name}\" to Boundaries: the convex hull of {n} vertices, {ha} ha.": "تمت إضافة \"{name}\" إلى الحدود: الغلاف المحدب لـ {n} رأسًا، {ha} هكتار.",
@@ -18731,5 +18730,6 @@
   "Drillhole log layer": "طبقة سجلات الثقوب",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " خُفضت بمتوسط الكتل من {rawTotal} إلى {coarseTotal} خلية ({fx}×{fy}×{fz} في واحدة) لتناسب ميزانية {effectiveMaxCells} خلية. لتفاصيل أدق، ارفعها (نماذج الكتل > الضبط الدقيق) وأعد الاستيراد.",
   "Added {n} times with the same settings: {name}.": "أُضيف {n} مرات بالإعدادات نفسها: {name}.",
-  "Each one counts.": "كل إضافة تُحتسب."
+  "Each one counts.": "كل إضافة تُحتسب.",
+  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "تمت إضافة \"{name}\" إلى الرسترات: {n} خلية، عقد {cell} م، من {lo} إلى {hi}{unit}. الألوان هي ألوان النموذج نفسه."
 }

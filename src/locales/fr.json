@@ -3188,7 +3188,6 @@
   "{name} has no cells.": "{name} n'a aucune cellule.",
   "Added \"{name}\" to Boundaries: the footprint of {n} cells, {ha} ha.": "« {name} » a été ajouté aux Limites : l'empreinte de {n} cellules, {ha} ha.",
   "{name} lies between RL {lo} m and {hi} m: there is no slice at {rl} m.": "{name} se situe entre les cotes {lo} m et {hi} m : il n'y a pas de tranche à {rl} m.",
-  "Added \"{name} at RL {rl} m\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "« {name} at RL {rl} m » a été ajouté aux rasters : {n} cellules, nœuds de {cell} m, de {lo} à {hi}{unit}. Les couleurs sont celles du modèle.",
   "The grid was made coarser to keep it light.": "La grille a été rendue plus grossière pour rester légère.",
   "{name}: too few vertices for an outline.": "{name} : trop peu de sommets pour un contour.",
   "Added \"{name}\" to Boundaries: the convex hull of {n} vertices, {ha} ha.": "« {name} » a été ajouté aux Limites : l'enveloppe convexe de {n} sommets, {ha} ha.",
@@ -18731,5 +18730,6 @@
   "Drillhole log layer": "Couche de log de sondage",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Moyenné par blocs de {rawTotal} à {coarseTotal} cellules ({fx}×{fy}×{fz} en une) pour tenir dans le budget de {effectiveMaxCells} cellules. Pour plus de détail, augmentez-le (Modèles de blocs > Réglage fin) et réimportez.",
   "Added {n} times with the same settings: {name}.": "Ajouté {n} fois avec les mêmes réglages : {name}.",
-  "Each one counts.": "Chaque ajout compte."
+  "Each one counts.": "Chaque ajout compte.",
+  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "« {name} » a été ajouté aux rasters : {n} cellules, nœuds de {cell} m, de {lo} à {hi}{unit}. Les couleurs sont celles du modèle."
 }

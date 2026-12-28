@@ -100,6 +100,7 @@ import { sheetPoints } from "../../lib/faultSheetPoints.js"; // TASKS.csv #5258
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 import { veinMissM } from "../../lib/paneSteps.js"; // TASKS.csv #5586
 import { volumeWithheld } from "../../lib/paneSteps.js"; // TASKS.csv #5540
+import { isNamed } from "../../lib/uniqueName.js"; // TASKS.csv #5974
 import { extractMapContacts } from "../../lib/mapLayers.js"; // TASKS.csv #5924
 
 // TASKS.csv #803 — the interpolated grid intersected with "below the terrain" (lib/groundCap.js), so a grade shell or
@@ -1079,7 +1080,7 @@ export function createModellingRuns(ctx, mcRef) {
           .map((l) => mapAgreement(mapGrid, mapUnits, l, [...unitSpecs.map((sp) => sp.meshName), ...(aboveUnit ? [aboveUnit] : [])])).filter((a) => a && a.mappedNodes); // #817: faults are not map units
         const cellM = Math.round((mapGrid.dx + mapGrid.dy) / 2);
         const mapName = `Predicted geology (${[...(aboveUnit ? [aboveUnit] : []), ...unitSpecs.map((sp) => sp.meshName)].join(" over ")})`; // #817: units only
-        (rasters || []).filter((r) => r.name === mapName && r.provenance?.tool === PREDICTED_TOOL).forEach((r) => removeRaster?.(r.id)); // a rerun replaces it (#3989: it read includes("#758"), which no tool string had: every rerun added a copy)
+        (rasters || []).filter((r) => isNamed(r.name, mapName) && r.provenance?.tool === PREDICTED_TOOL).forEach((r) => removeRaster?.(r.id)); // a rerun replaces it (#3989: it read includes("#758"), which no tool string had: every rerun added a copy)
         addRaster({
           name: mapName, bbox: mapGrid.bbox, dataUrl: cv.toDataURL("image/png"), drapeMode: "terrain", opacity: 0.8,
           provenance: { tool: PREDICTED_TOOL /* TASKS.csv #758 */, cellM, nodes: mapGrid.nodes.length, nodesWithAUnit: covered, nodesAboveYoungestTop: aboveN, nodesOutsideModel: outsideBox, units: specs.map((sp) => sp.meshName), terrain: mapTerrain.name || "terrain",
@@ -1091,7 +1092,7 @@ export function createModellingRuns(ctx, mcRef) {
           const fit = fitToMap(mapGrid, mapUnits, stackOpts.mapLayer, stackOpts.mapField, [...unitSpecs.map((sp) => sp.meshName), ...(aboveUnit ? [aboveUnit] : [])]);
           if (fit) {
             const dName = `Where the model differs from the map (${stackOpts.mapLayer.name || stackOpts.mapField})`;
-            (rasters || []).filter((r) => r.name === dName && r.provenance?.tool === DIFFER_TOOL).forEach((r) => removeRaster?.(r.id));
+            (rasters || []).filter((r) => isNamed(r.name, dName) && r.provenance?.tool === DIFFER_TOOL).forEach((r) => removeRaster?.(r.id));
             const dc = document.createElement("canvas");
             dc.width = mapGrid.nx; dc.height = mapGrid.ny;
             dc.getContext("2d").putImageData(new ImageData(fit.px, mapGrid.nx, mapGrid.ny), 0, 0);

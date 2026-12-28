@@ -3188,7 +3188,6 @@
   "{name} has no cells.": "{name} não tem células.",
   "Added \"{name}\" to Boundaries: the footprint of {n} cells, {ha} ha.": "\"{name}\" foi adicionado aos Limites: a pegada de {n} células, {ha} ha.",
   "{name} lies between RL {lo} m and {hi} m: there is no slice at {rl} m.": "{name} fica entre as cotas {lo} m e {hi} m: não há fatia em {rl} m.",
-  "Added \"{name} at RL {rl} m\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "\"{name} at RL {rl} m\" foi adicionado aos rasters: {n} células, nós de {cell} m, de {lo} a {hi}{unit}. As cores são as do próprio modelo.",
   "The grid was made coarser to keep it light.": "A grade foi tornada mais grossa para ficar leve.",
   "{name}: too few vertices for an outline.": "{name}: poucos vértices para um contorno.",
   "Added \"{name}\" to Boundaries: the convex hull of {n} vertices, {ha} ha.": "\"{name}\" foi adicionado aos Limites: o envoltório convexo de {n} vértices, {ha} ha.",
@@ -18731,5 +18730,6 @@
   "Drillhole log layer": "Camada de log de furo",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Reduzida por média em blocos de {rawTotal} para {coarseTotal} células ({fx}×{fy}×{fz} em uma) para caber no orçamento de {effectiveMaxCells} células. Para mais detalhe, aumente-o (Modelos de blocos > Ajuste fino) e importe de novo.",
   "Added {n} times with the same settings: {name}.": "Adicionada {n} vezes com as mesmas configurações: {name}.",
-  "Each one counts.": "Cada uma conta."
+  "Each one counts.": "Cada uma conta.",
+  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "\"{name}\" foi adicionado aos rasters: {n} células, nós de {cell} m, de {lo} a {hi}{unit}. As cores são as do próprio modelo."
 }

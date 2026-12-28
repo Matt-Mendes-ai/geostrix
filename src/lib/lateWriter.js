@@ -16,6 +16,7 @@ export const LATE = {
   markViewerUiBaseline: "drop", addLayoutImage: "drop", consumeLayoutImage: "drop", setSurfaceSampleLegend: "drop",
   setGridBoundViewportId: "drop", setGridMeters: "drop", setVoxelCellBudget: "drop", setSurfaceIds: "drop",
   getProjectToken: "now", // a question: which project is shown now
+  freeRasterName: "now", // a question too (#5974)
   startProjectJob: "job", startBatch: "batch", setLastImplicitRequest: "request", // taken for their own project
   setEpsg: "epsg", // the first CRS of a project with maps in their own coordinates converts them, after questions
 };
