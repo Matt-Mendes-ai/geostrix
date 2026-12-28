@@ -1267,6 +1267,7 @@ button.sp-group { cursor: pointer; }
 .bm-card > .sp-row { margin: -4px -7px; }
 .bm-card > .sp-row--open { margin-bottom: 0; }
 .bm-card .sp-two > small { white-space: normal; } /* TASKS.csv #5955: a closed card too says its count and "band" in full */
+.bm-card .sp-two .sp-badge { display: inline-block; margin-block: 1px; line-height: 1.2; } /* the line hides what is outside it: the mark's lower edge was cut */
 .bm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--font-size-sm); }
 .bm-line > span:first-child { flex: 0 1 auto; min-width: 5em; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .bm-line > .cp-pick, .bm-line > .tl-slider { flex: 1 1 9em; min-width: 0; }

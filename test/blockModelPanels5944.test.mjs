@@ -163,6 +163,7 @@ test("a closed card says its range is narrowed, the ground it stood on changed, 
   p.v.s.updateVoxelModel(p.v.s.voxelModels[0].id, { threshold: 0.6 }); await wait();
   assert.match(row("Au grid"), /band/); assert.doesNotMatch(row("Far"), /band|assays changed/);
   assert.match(words(p.at(p.card("Au grid"), (q, n) => n.type === "small")), /blocks band$/, "under the name, which keeps its width");
+  assert.match((await import("node:fs")).readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8"), /\.bm-card \.sp-two \.sp-badge \{ display: inline-block;/, "its whole box is in the line, which hides what is outside");
   assert.match(words(p.card("Au grid")), /Drawn in the same cells as "Conductivity \(Conductivity \(S\/m\)\)": show one at a time\. Hide this one/);
   assert.doesNotMatch(words(p.card("Far")), /same cells/);
   await p.press(p.at(p.card("Au grid"), (q, n) => q.className === "sp-link" && words(n) === "Hide this one")); assert.equal(p.v.s.voxelModels[0].visible, false);
