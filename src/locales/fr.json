@@ -18754,5 +18754,8 @@
   "{what}: {d} m apart in plan, {v} m in elevation.": "{what} : à {d} m en plan, {v} m en élévation.",
   "Groups: {a} here, {b} there; a centre can lie between them.": "Groupes : {a} ici, {b} là ; un centre peut tomber entre eux.",
   "Every IP reading used is zero, so the IP model is zero everywhere.": "Toutes les lectures de PP utilisées sont nulles : le modèle de PP est nul partout.",
-  "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "Les lectures de PP n'exigent aucun corps chargeable : un modèle nul les ajuste aussi (écart {x}x la cible)."
+  "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "Les lectures de PP n'exigent aucun corps chargeable : un modèle nul les ajuste aussi (écart {x}x la cible).",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "« {label} » : la plupart des sondages la recoupent plus d'une fois, avec une autre roche entre les deux : {n} feuillets plans.",
+  "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "« {label} » : un seul feuillet, mais {n} sondage(s) sur {of} le recoupent deux fois avec une autre roche entre les deux. Deux filons ? Donnez à chacun son code.",
+  "Holes cutting it twice": "Sondages qui le recoupent deux fois"
 }

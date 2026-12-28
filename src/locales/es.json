@@ -18754,5 +18754,8 @@
   "{what}: {d} m apart in plan, {v} m in elevation.": "{what}: a {d} m en planta, {v} m en elevación.",
   "Groups: {a} here, {b} there; a centre can lie between them.": "Grupos: {a} aquí, {b} allí; un centro puede quedar entre ellos.",
   "Every IP reading used is zero, so the IP model is zero everywhere.": "Todas las lecturas de IP usadas son cero, así que el modelo de IP es cero en todas partes.",
-  "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "Las lecturas de IP no requieren un cuerpo cargable: un modelo de cero también las ajusta (desajuste {x}x el objetivo)."
+  "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "Las lecturas de IP no requieren un cuerpo cargable: un modelo de cero también las ajusta (desajuste {x}x el objetivo).",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "\"{label}\": la mayoría de los sondajes la cortan más de una vez con otra roca en medio: {n} láminas planas.",
+  "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "\"{label}\": una sola lámina, pero {n} de {of} sondaje(s) la cortan dos veces con otra roca en medio. ¿Dos vetas? Dé a cada una su propio código.",
+  "Holes cutting it twice": "Sondajes que la cortan dos veces"
 }

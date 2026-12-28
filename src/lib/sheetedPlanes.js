@@ -63,7 +63,7 @@ function splitSheets(ids, pts, n, gapM) {
 
 // the normal fitted through several sheets at once: each sheet centred on its own mean, then one plane through all (null when the
 // points cannot fix a plane: too few, or along one line)
-function sharedNormal(groups, pts) {
+export function sharedNormal(groups, pts) {
   const centred = [];
   for (const g of groups) {
     const c = g.reduce((s, i) => [s[0] + pts[i][0] / g.length, s[1] + pts[i][1] / g.length, s[2] + pts[i][2] / g.length], [0, 0, 0]);
