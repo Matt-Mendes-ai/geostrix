@@ -22,7 +22,9 @@ test("the viewer marks in the UI-state restore and the custom-layer restore, and
   assert.match(s, /if \(!groups\.litho \|\| buildDefer\.skip\(\) \|\| buildDefer\.held\?\.\(\)\) return;/ /* held: #3544 */);
   // the effects that mark are declared before the build effect, so they run before it in a commit
   assert.ok(s.indexOf("buildDefer.mark();") < s.indexOf("buildDefer.skip()"));
-  assert.ok(s.lastIndexOf("buildDefer.mark();") < s.indexOf("buildDefer.skip()"));
+  // but one (#5928): a project with only solids gives the view its origin after the build, and marks so that what else is drawn runs again in the next round
+  const rest = s.replace("syncImplicitOrigin(); buildDefer.mark();", ""); assert.notEqual(rest, s);
+  assert.ok(rest.lastIndexOf("buildDefer.mark();") < rest.indexOf("buildDefer.skip()"));
 });
 
 test("the assay, geophysics and surface-sample builders also skip a deferred commit; the big build that follows rebuilds them", () => {
