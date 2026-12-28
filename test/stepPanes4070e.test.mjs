@@ -39,12 +39,12 @@ test("Data QC: the thresholds live in the Limits fold (#5779), the row's Table /
 });
 
 test("Recent messages: a long notice is two lines, its full text in the tooltip and on a click; a short one as before", () => {
-  const n = read("src/modules/viewer/NoticeLine.jsx"), v = read("src/modules/ViewerModule.jsx");
+  const n = read("src/modules/viewer/NoticeLine.jsx"); // the list is in it too (#5952)
   assert.match(n, /LONG_NOTICE = 140/);
   assert.match(n, /WebkitLineClamp: 2/);
   assert.match(n, /title: open \? undefined : String\(text\)/);
-  assert.match(v, /<NoticeLine key=\{i\} text=\{noticeText\(n\)\} error=\{noticeLevel\(n\) === "error"\}( more=\{n\?\.more\})?( action=\{n\?\.action\})? \/>/); // action: #5253
-  assert.ok(v.includes("copyText(notices.map(noticeText).join"), "Copy still takes the whole text");
+  assert.match(n, /<NoticeLine key=\{i\} text=\{noticeText\(n\)\} error=\{noticeLevel\(n\) === "error"\}( more=\{n\?\.more\})?( action=\{n\?\.action\})? \/>/); // action: #5253
+  assert.ok(n.includes("copyText(notices.map(noticeText).join"), "Copy still takes the whole text");
 });
 
 test("the layer menu: the six exports are one closed Export group, Inspect / edit table and the group items stay in the menu", () => {

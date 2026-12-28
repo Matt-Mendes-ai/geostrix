@@ -20,7 +20,7 @@ const FenceOptions = lazyPart(() => import("./viewer/FenceOptions.jsx")); // TAS
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js";
 import React, { useRef, useEffect, useState, Suspense } from "react";
 const StepPane = lazyPart(() => import("../components/StepPane.jsx")); // TASKS.csv #4070 part 5; #4075 — startup size: the step panes draw it only once opened (preloaded when idle, see below)
-import NoticeLine from "./viewer/NoticeLine.jsx";
+import { RecentMessages } from "./viewer/NoticeLine.jsx";
 import ContextGroup from "./viewer/ContextGroup.jsx";
 import MoreFold from "../components/MoreFold.jsx";
 import { useDataGeneration, generationTables, useCallbackGen as useCallback, useMemoGen as useMemo } from "./viewer/dataGeneration.js"; // TASKS.csv #3483 — the memos made again when a big table is replaced (a leak of every earlier generation)
@@ -5594,12 +5594,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // each new notice, and a second live region over the same message would make a screen reader
   // read every message twice. This is the persistent record of the same messages, so it just
   // gets a name so it can be found by landmark/region navigation.
-  const messagesPart = notices.length > 0 && (
-          <div role="region" aria-label={tr("Recent messages")} style={{ marginTop: 14, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: allNotices ? 360 : 140, overflowY: "auto" }}>
-            {notices.length > 6 && <div style={{ display: "flex", gap: 10, marginBottom: 4 }}><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllNotices((a) => !a)} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{allNotices ? tr("Show the last 6") : tr("Show all {n}", { n: notices.length })}</span><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => copyText(notices.map(noticeText).join("\n"))} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{tr("Copy")}</span></div>}{/* #1542 */}
-            {notices.slice(allNotices ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
-          </div>
-  );
+  const messagesPart = notices.length > 0 && <RecentMessages notices={notices} all={allNotices} onAll={() => setAllNotices((a) => !a)} />;
   return (
     <div style={{ display: visible ? "flex" : "none", flexDirection: "column", flex: 1, minHeight: 0, width: "100%", order: bare ? 1 : 0 }}>
       {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} setNotices={setNotices} />}
