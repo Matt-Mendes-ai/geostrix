@@ -257,3 +257,33 @@ test("#5586 a side of the fault with one line of holes takes the larger side's a
   assert.equal(solids[1].params.dip, solids[0].params.dip);
   assert.ok(solids.every((s) => s.params.contactResidualRmsM < 0.1), String(solids.map((s) => s.params.contactResidualRmsM)));
 });
+
+// TASKS.csv #5985 — through the run itself: 25 vertical holes on 50 m, each cutting two flat 10 m sheets under one code (Codex's geology review)
+const TWO = Array.from({ length: 25 }, (_, k) => ({ hole_id: `TV-${String(k).padStart(2, "0")}`, x: 1000 + (k % 5) * 50, y: 2000 + Math.floor(k / 5) * 50, z: TOP, azimuth: 0, dip: 90, length: 150 }));
+const twoRows = (apart, t = 10) => TWO.flatMap((c) => [-1, 1].map((k) => ({ hole_id: c.hole_id, from: 75 + (k * apart) / 2 - t / 2, to: 75 + (k * apart) / 2 + t / 2, value: "TV" })));
+const twoRun = async (rows, litho = [], code = "TV") => { const x = harness({ collars: TWO, survey: [], layers: { litho, alt: [], vein: rows }, tracesRef: { current: TWO.map((c) => traceOf(c, [])) } }), r = await drive(x, () => x.runs.runVeinModel(code)); return { x, r, solids: r.surfaces.filter((s) => s.type === "vein_solid"), mesh: (s) => r.meshes[r.surfaces.indexOf(s)] }; };
+const heights = (m) => { const p = m.geometry.attributes.position.array, y = []; for (let i = 1; i < p.length; i += 3) y.push(p[i]); return [Math.min(...y), Math.max(...y)]; };
+
+test("#5985 two sheets cut by the same holes are two solids where they were logged, none of either in the rock between, whatever the order of the rows", async () => {
+  for (const apart of [15, 20, 39, 41, 60]) for (const rows of [twoRows(apart), twoRows(apart).reverse()]) {
+    const { x, solids, mesh } = await twoRun(rows); assert.equal(solids.length, 2, `${apart} m apart`);
+    assert.deepEqual(solids.map((s) => heights(mesh(s)).map(Math.round)).sort((a, b) => a[0] - b[0]), [1, -1].map((k) => [TOP - 80 - (k * apart) / 2, TOP - 70 - (k * apart) / 2].map(Math.round)));
+    const between = solids.reduce((s, q) => s + q.params.volumeBetweenHolesM3, 0); assert.ok(Math.abs(between - 800000) < 800, String(between));
+    assert.ok(solids.every((s) => s.params.intercepts === 25 && s.params.contactResidualRmsM < 0.01 && !s.params.holesCutTwice));
+    assert.equal(says(x, /most holes cut it more than once with other rock between: 2 flat sheets/).length, 1); assert.equal(says(x, /one sheet, but/).length, 0);
+  }
+});
+
+test("#5985 a band thinner than half the vein stays one vein, and the run, the record and the export say which holes it goes through twice; a stretch not logged is not said", async () => {
+  const { x, solids } = await twoRun(twoRows(12)); assert.equal(solids.length, 1); const p = solids[0].params;
+  assert.equal(p.holesCutTwice.length, 25); const said = says(x, /"Vein: TV": one sheet, but 25 of 25 hole\(s\) cut it twice with other rock between\./); assert.equal(said.length, 1); assert.match(said[0].more, /TV-00, TV-01/);
+  assert.match(provenanceLines("TV", p, {}).join("\n"), /Holes that cut the vein twice with other rock between, where this is one sheet: 25 \(TV-00/); assert.ok(paramRows(p).some((q) => q.key === "holesCutTwice"));
+  assert.equal(veinResult([{ params: p }])?.twice.length, 25);
+  const gap = (value) => TWO.map((c) => ({ hole_id: c.hole_id, from: 70, to: 80, value })), rest = TWO.flatMap((c) => [[0, 60], [90, 150]].map(([from, to]) => ({ hole_id: c.hole_id, from, to, value: "AND" })));
+  for (const [litho, n] of [[[...rest, ...gap("AND")], 2], [[...rest, ...gap("Not logged")], 1], [rest, 1]]) { const r = await twoRun(twoRows(20), litho); assert.equal(r.solids.length, n); assert.equal(says(r.x, /one sheet, but/).length, 0); }
+});
+
+test("#5985 a dyke logged in the lithology goes the same way: two sheets with other rock between, one where the stretch between is not logged", async () => {
+  const log = (between) => TWO.flatMap((c) => [[0, 60, "AND"], [60, 70, "DIAB"], [70, 80, between], [80, 90, "DIAB"], [90, 150, "AND"]].filter((r) => r[2]).map(([from, to, value]) => ({ hole_id: c.hole_id, from, to, value })));
+  for (const [between, n] of [["AND", 2], ["Not logged", 1], [null, 1]]) assert.equal((await twoRun([], log(between), "litho:DIAB")).solids.length, n, String(between));
+});

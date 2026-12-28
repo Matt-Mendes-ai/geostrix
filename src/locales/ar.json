@@ -18731,5 +18731,8 @@
   "Drillhole log layer": "طبقة سجلات الثقوب",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " خُفضت بمتوسط الكتل من {rawTotal} إلى {coarseTotal} خلية ({fx}×{fy}×{fz} في واحدة) لتناسب ميزانية {effectiveMaxCells} خلية. لتفاصيل أدق، ارفعها (نماذج الكتل > الضبط الدقيق) وأعد الاستيراد.",
   "Added {n} times with the same settings: {name}.": "أُضيف {n} مرات بالإعدادات نفسها: {name}.",
-  "Each one counts.": "كل إضافة تُحتسب."
+  "Each one counts.": "كل إضافة تُحتسب.",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "\"{label}\": معظم الثقوب تقطعه أكثر من مرة وبينهما صخر آخر: {n} صفائح مستوية.",
+  "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "\"{label}\": صفيحة واحدة، لكن {n} من {of} ثقب (ثقوب) تقطعها مرتين وبينهما صخر آخر. عرقان؟ أعطِ كلاً منهما رمزه.",
+  "Holes cutting it twice": "ثقوب تقطعه مرتين"
 }

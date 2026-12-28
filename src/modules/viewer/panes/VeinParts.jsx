@@ -6,9 +6,10 @@ import { veinAbove, veinFarSearch, veinParts, veinMissM } from "../../../lib/pan
 import { StepNumbers } from "../../../components/StepPane.jsx";
 
 const m3 = (v) => Number(v.toPrecision(3)).toLocaleString();
-export const veinPartRows = (parts, barren, above, faults) => [
+export const veinPartRows = (parts, barren, above, faults, twice) => [
   parts && !parts.groups && { label: tr("Between / past the holes"), value: `${fig(`${m3(parts.between)} / ${m3(parts.past)}`)} m³` },
   barren?.length > 0 && { label: tr("Barren holes inside"), value: barren.length.toLocaleString(), level: "some", title: barren.join(", ") },
+  twice?.length > 0 && { label: tr("Holes cutting it twice"), value: twice.length.toLocaleString(), level: "some", title: twice.join(", ") }, // TASKS.csv #5985: one sheet through the rock between
   above && { label: tr("Above ground"), value: `${Math.round(above.percent)} %`, level: "some", title: tr("Up to about {m} m", { m: fig(Math.round(above.upToM)) }) }, // TASKS.csv #5591
   faults?.length > 0 && { label: faults.length > 1 ? tr("Ended on faults") : tr("Ended on fault"), value: faults.join(", ") }, // #5586
 ];
@@ -27,7 +28,7 @@ export function VeinMiss({ missM }) {
 // the guided card (#5585): each solid it built, with the pane's own two volumes, barren holes and misfit warning
 export function VeinCardResult({ made }) {
   const solids = (made || []).filter((s) => s.params?.part === "solid");
-  return solids.map((s) => { const rows = veinPartRows(veinParts(s.params), s.params.barrenHoles, veinAbove(s.params), s.params.endedOnFaults).filter(Boolean); return (
+  return solids.map((s) => { const rows = veinPartRows(veinParts(s.params), s.params.barrenHoles, veinAbove(s.params), s.params.endedOnFaults, s.params.holesCutTwice).filter(Boolean); return (
     <div key={s.id} data-vein-card="" style={{ marginTop: 6 }}>
       {solids.length > 1 && <div style={{ fontWeight: 600 }}>{s.name}</div>}
       <VeinMiss missM={veinMissM(s.params)} />
@@ -38,6 +39,6 @@ export function VeinCardResult({ made }) {
 }
 // the solid's card: volumeM3 the mesh's volume now (an edited or cut solid has no such split any more)
 export default function VeinParts({ params, volumeM3 }) {
-  const parts = veinParts(params, volumeM3), rows = veinPartRows(parts, params?.barrenHoles, veinAbove(params, volumeM3), params?.endedOnFaults).filter(Boolean);
+  const parts = veinParts(params, volumeM3), rows = veinPartRows(parts, params?.barrenHoles, veinAbove(params, volumeM3), params?.endedOnFaults, params?.holesCutTwice).filter(Boolean);
   return <>{rows.length > 0 && <StepNumbers rows={rows} />}<VeinGroups parts={parts} patchy={params?.patchyUnit} far={veinFarSearch(params, volumeM3)} two={params?.twoVeins} /></>;
 }
