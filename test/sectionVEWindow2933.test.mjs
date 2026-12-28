@@ -6,9 +6,9 @@ import fs from "node:fs";
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../src/lib/sectionVE.js";
 
 test("the review's section: 1,138 m by about 80 m in a 1084 x 655 window (a 190 px toolbar) opens at 4x (was 1x); round values, capped", () => {
-  const a = plotAspect(1084, 655, 231);
+  const a = plotAspect(1084, 655, 221);
   assert.ok(a > 0.28 && a < 0.30, String(a));
-  assert.equal(plotAspect(1084, 655), a, "231 px until the controls are measured (190 of toolbar + the 41 of the labels row, #5950)");
+  assert.equal(plotAspect(1084, 655), a, "221 px until the controls are measured; 340 px in all, as before #5950");
   assert.equal(defaultSectionVE(1138, 80, a), 4);
   assert.equal(defaultSectionVE(2600, 90, a), 8); // the WA uranium palaeochannel, in the same window
   assert.equal(defaultSectionVE(800, 600, a), 1); // deep: true scale

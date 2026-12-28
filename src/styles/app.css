@@ -520,9 +520,10 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .sw-head > [data-section-look] > button { padding: 4px 12px; font-size: var(--font-size-sm); }
 .sw-cards { display: flex; flex-wrap: wrap; gap: 6px 8px; }
 .sw-cards > .tl-card { flex-flow: row wrap; align-items: flex-end; gap: 4px 8px; padding: 5px 9px 7px; border-radius: 10px; }
-@media (max-width: 1100px) { /* a narrow window: one card, its rows filled one after another */
+@media (max-width: 1900px) { /* less than three cards side by side: one card, its rows filled one after another, so the drawing keeps its height */
   .sw-cards { gap: 4px 8px; align-items: flex-end; padding: 5px 9px 7px; border-radius: 10px; background: var(--color-bg); box-shadow: 0 1px 2px rgba(26, 32, 40, 0.1), 0 1px 6px rgba(26, 32, 40, 0.05); }
   .sw-cards > .tl-card { display: contents; }
+  .sw-cards > .tl-card + .tl-card::before { content: ""; align-self: stretch; width: 1px; margin-inline: 2px; background: var(--color-border); }
 }
 .sw-cards > .tl-card > .gs-btn, .sw-group > summary.gs-btn { min-height: 28px; box-sizing: border-box; }
 .sw-cards > .tl-card .tl-field { gap: 2px; max-width: 100%; }
