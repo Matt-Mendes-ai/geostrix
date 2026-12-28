@@ -14,7 +14,7 @@ export default function CollarPicker({ ids, value, onChange, first, label, ariaL
   const sorted = useMemo(() => sortHoleIds(ids || []), [ids]);
   const shown = useMemo(() => filterHoleIds(sorted, q, value), [sorted, q, value]);
   return (
-    <div className="tl-list" style={{ gap: 4 }}>
+    <div className="tl-holes" style={{ gap: 4 }}>
       <PickBox label={label} name={ariaLabel} title={title} value={value} onChange={onChange} options={[["", first], ...shown.map((id) => [id, id])]} />
       {sorted.length > 20 && <div className="tl-box"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Filter {n} holes…", { n: sorted.length })} aria-label={tr("Filter the hole list")} style={{ fontWeight: 400 }} /></div>}
       {q && shown.length <= (value ? 1 : 0) && <div className="tl-note">{tr("No hole id contains \"{q}\".", { q })}</div>}

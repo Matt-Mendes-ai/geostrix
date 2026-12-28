@@ -708,11 +708,11 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-with-btn > .tl-seg { flex: none; }
 .tl-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .tl-btns > .gs-btn { flex: 1; justify-content: center; margin: 0; }
-.tl-list { display: flex; flex-direction: column; gap: 6px; }
+.tl-holes { display: flex; flex-direction: column; gap: 6px; }
 .tl-note { font-size: var(--font-size-xs); line-height: 1.4; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .tl-note--warn { color: var(--color-warn-text); }
 .tl-fails { display: flex; flex-direction: column; gap: 4px; padding: 6px 9px; border-radius: 8px; background: var(--color-danger-bg-soft); font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-danger-fg); }
-.tl-list .sp-two small { white-space: normal; }
+.tl-holes .sp-two small { white-space: normal; }
 .sp-two > .tl-named { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 6px; white-space: normal; overflow-wrap: anywhere; }
 .sp-badge.tl-badge-bad { font-weight: 500; border-color: var(--color-danger-fg); background: var(--color-danger-bg-soft); color: var(--color-danger-fg); cursor: default; }
 .tl-under { margin: 3px 0 2px; padding-inline-start: 31px; }

@@ -386,7 +386,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
           {above?.far && <Note warn>{above.text}</Note>}
           {upward && <Note warn={!underground}>{underground ? tr("The target is above the collar, so the hole is an uphole: normal from underground development, not drillable from a surface collar.") /* #2251 */ : tr("The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.")}</Note>}
           {nearest.length > 0 && collars.length > 1 && underground && (
-            <div className="tl-list">{/* TASKS.csv #2250 */}
+            <div className="tl-holes">{/* TASKS.csv #2250 */}
               <Note>{tr("From the nearest existing collars (the hole each needs to reach the target):")}</Note>
               {nearest.map((n) => (
                 <div key={n.hole_id} className="tl-with-btn">
@@ -497,7 +497,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
       <PanelFigures tiles={[[tr("Total length"), <bdi dir="ltr">{totalM.toLocaleString()} m</bdi>], program != null && [tr("Estimated cost"), <bdi dir="ltr">{moneyText(cur, program.toLocaleString(undefined, { maximumFractionDigits: 0 }))}</bdi>], failing > 0 && [tr("Too close"), failing.toLocaleString(), null, "high"]]} />
     </div>
     {blocked && <MetresNote />}
-    <div className="tl-list" role="list" aria-label={tr("Planned drillholes")}>
+    <div className="tl-holes" role="list" aria-label={tr("Planned drillholes")}>
       {daughtersOrder(plannedHoles).map((hole) => <PlannedHoleRow key={hole.id} hole={hole} parent={hole.parentId ? plannedHoles.find((h) => h.id === hole.parentId) : null} onUpdate={onUpdate} onRemove={onRemove} collars={collars} survey={survey}
         tooClose={!!byHole.get(hole.id)?.tooClose} checks={byHole.has(hole.id) ? <HoleChecks r={byHole.get(hole.id)} minSpacing={minSpacing} surfaces={surfaces} pierce={pierceInfo.get(hole.id)} /> : null} />)}
     </div>
