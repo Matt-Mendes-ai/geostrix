@@ -16,7 +16,7 @@ test("#3905 the groups, in order, and the buttons in each", () => {
     ["Veins and dykes", ["Veins / dykes"]],
     ["Faults and structure", ["Faults", "Structures", "Stereonet", "Downhole plot", "Core orient."]], // Faults: #4006
     ["Grade", ["Grade shell", "Estimation", "Variogram"]],
-    ["Block models", ["Block models", "OMF", "Cell budget"]], // #5944: from Geophysics, which keeps a shortcut to the first
+    ["Block models", ["Block models", "OMF"]], // #5944: from Geophysics, which keeps a shortcut to the first; #5956: the cell budget is a setting in it
     ["Check", ["Fence diagram", "Surface query"]],
   ]);
   assert.doesNotMatch(m, /label="(GemPy modelling|Explicit modelling|geoML modelling|Alteration & veins|Structure)"/, "no engine names on the ribbon");

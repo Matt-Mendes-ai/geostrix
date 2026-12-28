@@ -31,7 +31,7 @@ export const INNER_COMMANDS = [
   ["Strat. stack", "modelling", "Erode"], ["Strat. stack", "modelling", "Conformable"],
   ["Grade shell", "modelling", "Cut-off"], ["Grade shell", "modelling", "Shape"], ["Grade shell", "modelling", "Trend"],
   ["Model settings", "modelling", "Area"], ["Model settings", "modelling", "Detail"], ["Model settings", "modelling", "Trend"], ["Model settings", "modelling", "I know my trend"],
-  ["Faults", "modelling", "Other fault tools…"],
+  ["Faults", "modelling", "Other fault tools…"], ["Block models", "modelling", "Cell budget"], // #5956
   ["Evidence overlay", "targeting", "Occurrences"], ["Evidence overlay", "targeting", "Holes that stopped in ore"], ["Undrilled zones", "targeting", "Coverage"],
   ["Planned holes", "targeting", "Probable grade"], ["Planned holes", "targeting", "Drill program"],
   ["Project CRS", "maps", "Mine grid beside this CRS"], ["Georeference", "maps", "Load image (PNG / JPG / TIFF)…"],
@@ -167,7 +167,7 @@ function match(query, list, ctx) {
     else if (en.startsWith(q) || nm.startsWith(q)) s = 900;
     else if (qt.every((t) => pre(t, nw))) s = 800;
     else if (qn.includes(" ") && (KEYWORDS[c.name] || "").includes(qn)) s = 700; // #5422 — a two-word phrase the tool lists as its own
-    else if (qt.every((t, i) => pre(t, nw) || pre(t, kw) || (!c.action?.endsWith("project") && c.action !== "save-project-as" && ex[i].some((term) => term.length && term.every((w) => nw.some((x) => hit(w, x)) || kw.some((x) => hit(w, x))))))) s = 600; // not the project commands: "projection" is not "project"
+    else if (qt.every((t, i) => pre(t, nw) || pre(t, kw) || (!c.action?.endsWith("project") && c.action !== "save-project-as" && ex[i].some((term) => term.length && term.every((w) => nw.some((x) => hit(w, x)) || kw.some((x) => hit(w, x))))))) s = c.kind === "inner" ? 580 : 600; // #5956 — a control inside a pane has its tool's other names too: after the tools ("kriging" is Estimation before Block models › Cell budget). And not the project commands: "projection" is not "project"
     else if (qt.every((t) => pre(t, tabw))) s = 400;
     else if (qt.every((t) => pre(t, nw) || nw.some((w) => near(t, w)))) s = 200;
     if (c.name === FIRST[qn]) s = 950;

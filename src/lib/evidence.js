@@ -253,6 +253,18 @@ export function scoreBlockers(layers, nValid, n, operator) {
   if (operator === "or" || operator === "sum" || !n || nValid / n >= LOW_COVERAGE) return [];
   return (layers || []).map((l) => ({ label: l.label, coverage: evidenceCoverage(l.values) })).sort((a, b) => a.coverage - b.coverage).slice(0, 3);
 }
+// TASKS.csv #5961 — the same source added again with the same settings is counted again: gamma 0.9 takes a membership of 0.50 to 0.672 with two copies and 0.720 with three.
+// A copy with another direction, ends, filter, reach, band or set of holes is another evidence. A setting its kind does not use is not compared.
+const READS_REACH = new Set(["element", "index", "survey", "grade", "pxrf", "numeric", "kde"]);
+const settingsOf = (l) => JSON.stringify([l.key ?? [l.kind, l.ref], l.shape, l.low, l.high, !!l.log, l.value || l.field === "medium" /* "" is the samples with no medium */ ? [l.field, l.value] : null, READS_REACH.has(l.kind) ? l.reach : null, l.zMin ?? null, l.zMax ?? null, !!l.lowest, l.hpick || null]);
+// -> [[the first, its copies…], …], in the order they were added
+export function repeatedEvidence(layers) {
+  const by = new Map();
+  for (const l of layers || []) { const k = settingsOf(l); by.set(k, [...(by.get(k) || []), l]); }
+  return [...by.values()].filter((g) => g.length > 1);
+}
+// fuzzy AND and OR take the lowest and the highest, so a copy changes nothing there; the weights add it whatever the operator
+export const repeatCounts = (operator, weighted) => weighted || !(operator === "and" || operator === "or");
 export function fuzzyCombine(members, operator = "gamma", gamma = 0.9) {
   const n = members[0]?.length || 0, out = new Float32Array(n), lenient = operator === "or" || operator === "sum";
   for (let i = 0; i < n; i++) {

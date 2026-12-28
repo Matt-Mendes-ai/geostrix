@@ -12,14 +12,13 @@ import React, { useMemo } from "react";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import { saveFile } from "../lib/desktop.js";
-import { LAYER_META } from "../lib/layers.js";
 import { valueIn } from "../lib/geochem.js";
 import { backdropProps } from "../lib/modalStyles.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #405
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
-import { projectReportRows, sampleCoverage, holeDepths } from "../lib/analysisExports.js"; // TASKS.csv #1083, #5647
+import { projectReportRows, drillLogLayers, sampleCoverage, holeDepths } from "../lib/analysisExports.js"; // TASKS.csv #1083, #5647
 import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
 
 // TASKS.csv #405 — `weighted` (drillhole assays): the mean is length-weighted (interval to - from), the
@@ -42,15 +41,13 @@ function elementStats(rows, elements, weighted = false) {
 }
 
 export default function ProjectReportModal({ store, onClose }) {
-  const { project, collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements } = store;
+  const { project, collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements, customLayers } = store;
 
   const report = useMemo(() => {
     const depths = holeDepths(collars, survey); // #405/#339, #5647
     const totalMetres = depths.reduce((sum, d) => sum + (d.used ?? 0), 0), otherDepth = depths.filter((d) => d.differs).length;
 
-    const layerCounts = Object.keys(LAYER_META)
-      .filter((k) => k !== "geophys_pts" && (layers[k]?.length || 0) > 0)
-      .map((k) => ({ key: k, label: LAYER_META[k].label, count: layers[k].length }));
+    const layerCounts = drillLogLayers(layers, customLayers); // #5964
 
     // TASKS.csv #405 — QAQC inserts (standards, blanks, duplicates) are not samples of the ground (#219).
     const realAssays = excludeQAQC(assays);
@@ -61,7 +58,7 @@ export default function ProjectReportModal({ store, onClose }) {
     surfaceSamples.forEach((s) => { mediumCounts[s.medium] = (mediumCounts[s.medium] || 0) + 1; });
 
     return { totalMetres, otherDepth, layerCounts, assayStats, surfaceStats, mediumCounts, qaqcExcluded };
-  }, [collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements]);
+  }, [collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements, customLayers]);
 
   const exportCSV = () => {
     const rows = projectReportRows({ project, collars, survey, surfaceSampleCount: surfaceSamples.length, report, generated: localStamp().slice(0, 19).replace("T", " ") }); // #1083 — in lib, tested
@@ -82,7 +79,7 @@ export default function ProjectReportModal({ store, onClose }) {
           <StatCard label={tr("Drillholes")} value={collars.length} />
           <StatCard label={tr("Total metres")} value={report.totalMetres.toFixed(0)} />
           <StatCard label={tr("Surface samples")} value={surfaceSamples.length} />
-          <StatCard label={tr("Layers with data")} value={report.layerCounts.length} />
+          <StatCard label={report.layerCounts.length === 1 ? tr("Drillhole log layer") : tr("Drillhole log layers")} value={report.layerCounts.length} />
         </div>
         {report.otherDepth > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: -8 }}>{report.otherDepth === 1 ? tr("1 hole: survey depth used, not collar length.") : tr("{n} holes: survey depth used, not collar length.", { n: report.otherDepth })}</div>}
 

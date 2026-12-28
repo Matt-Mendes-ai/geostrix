@@ -4212,7 +4212,6 @@
   "collars": "فوهات",
   "Drillholes": "الثقوب",
   "Total metres": "إجمالي الأمتار",
-  "Layers with data": "طبقات ببيانات",
   "Assay statistics": "إحصاءات التحاليل",
   "Length-weighted mean; QAQC inserts excluded{v}; all domains combined, not composited or capped.": "متوسط مرجح بالطول؛ إدخالات QAQC مستبعدة{v}؛ كل النطاقات مجتمعة، دون تركيب أو سقف.",
   "Surface sample statistics (unweighted mean)": "إحصاءات العينات السطحية (متوسط غير مرجح)",
@@ -18673,7 +18672,6 @@
   "Needs a terrain: the top of each body is the ground. Offline, 3D Modelling > Block models > Terrain from the model's top makes one.": "يتطلب تضاريس: قمة كل جسم هي الأرض. دون اتصال، النمذجة ثلاثية الأبعاد > النماذج الكتلية > تضاريس من قمة النموذج تنشئ واحدة.",
   "{name}: a UBC-GIF mesh. Load it with its model file in 3D Modelling > Block models.": "{name}: شبكة UBC-GIF. حمّلها مع ملف النموذج في النمذجة ثلاثية الأبعاد > النماذج الكتلية.",
   "\"{name}\" is a 3D UBC mesh ({nx} × {ny} × {nz} cells): import it under 3D Modelling › Block models › Import. This reads one 2D line.": "\"{name}\" شبكة UBC ثلاثية الأبعاد ({nx} × {ny} × {nz} خلية): استوردها من النمذجة ثلاثية الأبعاد › نماذج الكتل › استيراد. هذا يقرأ خطاً ثنائي الأبعاد واحداً.",
-  " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (3D Modelling > Cell budget) and re-import.": " خُفضت بمتوسط الكتل من {rawTotal} إلى {coarseTotal} خلية ({fx}×{fy}×{fz} في واحدة) لتناسب ميزانية {effectiveMaxCells} خلية. لتفاصيل أدق، ارفعها (النمذجة ثلاثية الأبعاد > حد الخلايا) وأعد الاستيراد.",
   "{name} with {models}: a UBC-GIF mesh and its model, opened in 3D Modelling > Block models.": "{name} مع {models}: شبكة UBC-GIF ونموذجها، فُتحا في النمذجة ثلاثية الأبعاد > نماذج الكتل.",
   "A volume holds other values: 3D Modelling > OMF adds another as a block model.": "يحتوي حجم أيضًا على قيم أخرى: النمذجة ثلاثية الأبعاد > OMF تضيف قيمة أخرى كنموذج كتل.",
   "Load this .msh with its model file in 3D Modelling > Block models: it is a UBC-GIF tensor mesh (an inversion model's cell widths), not a Leapfrog surface.": "حمّل ملف ‎.msh هذا مع ملف نموذجه في النمذجة ثلاثية الأبعاد > نماذج الكتل: إنه شبكة موترية UBC-GIF (عروض خلايا نموذج انعكاس)، وليس سطح Leapfrog.",
@@ -18728,5 +18726,10 @@
   "Narrow a block model's Min/Max range in 3D Modelling > Block models to check planned holes against a target band.": "ضيّق نطاق الأدنى/الأقصى لنموذج كتل في النمذجة ثلاثية الأبعاد > نماذج الكتل لفحص الثقوب المخططة مقابل نطاق هدف.",
   "Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. The eye on its card there hides either one.": "حمّل نموذج المقاول ضمن نماذج الكتل (شبكة UBC مع .con / .res و.chg) ثم اختره هنا. العين في بطاقته هناك تخفي أحدهما.",
   "Block model range": "نطاق نموذج الكتل",
-  "Collar Elev": "ارتفاع الفوهة"
+  "Collar Elev": "ارتفاع الفوهة",
+  "Drillhole log layers": "طبقات سجلات الثقوب",
+  "Drillhole log layer": "طبقة سجلات الثقوب",
+  " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " خُفضت بمتوسط الكتل من {rawTotal} إلى {coarseTotal} خلية ({fx}×{fy}×{fz} في واحدة) لتناسب ميزانية {effectiveMaxCells} خلية. لتفاصيل أدق، ارفعها (نماذج الكتل > الضبط الدقيق) وأعد الاستيراد.",
+  "Added {n} times with the same settings: {name}.": "أُضيف {n} مرات بالإعدادات نفسها: {name}.",
+  "Each one counts.": "كل إضافة تُحتسب."
 }

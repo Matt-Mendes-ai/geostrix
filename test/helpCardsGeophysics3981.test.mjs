@@ -28,7 +28,7 @@ test("#4419 the area in the ribbon's order: Surveys, then Drillholes (#5944: the
 });
 
 test("#4404 a walk-through whose button Basic tools hides starts with All tools; none says Advanced mode", () => {
-  for (const id of ["mag-grav-inversion", "omf", "cell-budget"]) { assert.match(pageById(id).howto.steps[0], /^Press All tools/, id); assert.match(pageById(id).strip?.[0] || pageById(id).line, /All tools/, id); } // on the card: the strip, or the line where there is no strip
+  for (const id of ["mag-grav-inversion", "omf"] /* #5956: the cell budget is in Block models, which Basic tools shows */) { assert.match(pageById(id).howto.steps[0], /^Press All tools/, id); assert.match(pageById(id).strip?.[0] || pageById(id).line, /All tools/, id); } // on the card: the strip, or the line where there is no strip
   for (const p of PAGES.filter((x) => x.area === "Geophysics")) assert.doesNotMatch(JSON.stringify(p), /Advanced mode/, p.id);
 });
 

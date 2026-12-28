@@ -3,6 +3,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 
 const dir = new URL("../../src/modules/", import.meta.url), lf = (rel) => readFileSync(new URL(rel, dir), "utf8").replace(/\r\n/g, "\n");
-const PANES = ["TerrainPane.jsx", "MapLayersPane.jsx", "blockModelActions.js", "BlockModelsPane.jsx", "BlockModelOne.jsx", "BlockModelCard.jsx", "VoxelLegendEditor.jsx", "OmfPane.jsx", "CellBudgetPane.jsx", "../lib/blockModelLinks.js"];
+const PANES = ["TerrainPane.jsx", "MapLayersPane.jsx", "blockModelActions.js", "BlockModelsPane.jsx", "BlockModelOne.jsx", "BlockModelCard.jsx", "VoxelLegendEditor.jsx", "OmfPane.jsx", "CellBudget.jsx", "../lib/blockModelLinks.js"];
 export const geophysicsFiles = () => readdirSync(new URL("geophysics/", dir)).filter((f) => /\.jsx?$/.test(f)).sort();
 export const geophysicsSource = () => [lf("GeophysicsModule.jsx"), ...geophysicsFiles().map((f) => lf(`geophysics/${f}`)), ...PANES.map((f) => lf(`../components/${f}`))].join("\n");

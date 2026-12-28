@@ -1,12 +1,13 @@
-// TASKS.csv #5944 — Block models, OMF and Cell budget in 3D Modelling (Geophysics opens the first too): the real panels over the real store. Made-up models and files.
+// TASKS.csv #5944 — Block models and OMF in 3D Modelling (Geophysics opens the first too; #5956: the cell budget is a setting in it): the real panels over the real store. Made-up models and files.
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import React from "react";
 import { asked, buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
 import { modelBins } from "../src/lib/modelBins.js";
 import { geophysicsSource } from "./helpers/geophysicsSource.mjs";
 
-const B = await buildStore(`export { default as Blocks } from "./src/components/BlockModelsPane.jsx"; export { default as One } from "./src/components/BlockModelOne.jsx"; export { default as Omf } from "./src/components/OmfPane.jsx"; export { default as Budget } from "./src/components/CellBudgetPane.jsx"; export { default as Badge } from "./src/components/AssayStaleBadge.jsx";
+const B = await buildStore(`export { default as Blocks } from "./src/components/BlockModelsPane.jsx"; export { default as One } from "./src/components/BlockModelOne.jsx"; export { default as Omf } from "./src/components/OmfPane.jsx"; export { default as Badge } from "./src/components/AssayStaleBadge.jsx";
 export { askBlockModels, takeAsked } from "./src/lib/blockModelLinks.js"; export { setLanguage } from "./src/lib/i18n.js";`);
 const events = new EventTarget();
 for (const k of ["addEventListener", "removeEventListener", "dispatchEvent"]) globalThis[k] = events[k].bind(events);
@@ -101,12 +102,25 @@ test("OMF: both files it reads, the crop only with holes; an object's colour, ey
   await p.press(p.host((q) => q["aria-label"] === 'Remove "Pit points"')[0]); assert.equal(p.v.s.omfObjects.length, 0);
 });
 
-test("Cell budget: the number, what it costs, and back to the default", async () => {
-  const p = await pane("Budget");
-  assert.match(p.text(), /0\.04 GB/); assert.equal(p.host((q, n) => n.type === "button" && words(n) === "Reset to default").length, 0);
+test("#5956 the cell budget is a setting in Block models: there with no model, counted when it is not the default, refused outside its limits, and back to the default", async () => {
+  const p = await pane("Blocks"), fold = () => p.host((q) => q["data-fine-tune"] === "block-models")[0], reset = () => p.host((q, n) => n.type === "button" && words(n) === "Reset to default");
+  assert.equal(p.cards().length, 0); assert.ok(fold(), "the fold shows with no model"); assert.equal(fold().props["data-advanced-changed"], 0);
+  assert.match(words(fold()), /Memory while open0\.04 GBDefault100,000/); assert.match(words(fold()), /Larger models are merged into bigger blocks on import; the message says how much\. Point surveys and rasters are not cut down\./);
+  assert.doesNotMatch(words(fold()), /CSV column names/); assert.equal(reset().length, 0);
   p.v.s.setVoxelCellBudget(2000000); await wait();
-  assert.match(p.text(), /0\.80 GB/);
-  await p.press(p.host((q, n) => n.type === "button" && words(n) === "Reset to default")[0]); assert.equal(p.v.s.voxelCellBudget, null);
+  assert.match(words(fold()), /0\.80 GB/); assert.match(words(fold()), /^Fine-tune… · 1 changed: Cell budget/);
+  await p.press(reset()[0]); assert.equal(p.v.s.voxelCellBudget, null); assert.equal(fold().props["data-advanced-changed"], 0);
+  p.v.s.setVoxelCellBudget(100000); await wait(); assert.equal(fold().props["data-advanced-changed"], 0, "the default typed by hand is not a change");
+  p.v.s.setVoxelCellBudget(null); p.v.s.addVoxelModel(GOLD); await wait(); assert.match(words(fold()), /Memory while open/); assert.match(words(fold()), /CSV column names/);
+});
+
+test("#5956 no button of its own: Find goes to the fold, the import's message names it in five languages", async () => {
+  const { allCommands, rank } = await import("../src/lib/startChecklistFind.js"), { RIBBON_COMMANDS } = await import("../src/lib/commandList.js");
+  assert.equal(RIBBON_COMMANDS.some(([n]) => n === "Cell budget"), false);
+  const c = allCommands().filter((x) => /Cell budget/.test(x.name)); assert.equal(c.length, 1); assert.deepEqual([c[0].kind, c[0].tab, c[0].tool, c[0].label], ["inner", "modelling", "Block models", "Cell budget"]);
+  const at = (q, n) => rank(q, allCommands()).findIndex((x) => x.name === n); assert.equal(at("cell budget", c[0].name), 0); assert.ok(at("kriging", "Estimation") < at("kriging", c[0].name), "a tool before a control found through its tool's other names");
+  const key = geophysicsSource().match(/tr\("( Block-averaged from [^"]*)"/)[1]; assert.match(key, /raise it \(Block models > Fine-tune\) and re-import/);
+  for (const l of ["es", "fr", "pt", "ar"]) { const j = JSON.parse(fs.readFileSync(`src/locales/${l}.json`, "utf8")); assert.ok(j[key]?.includes(`(${j["Block models"]} > ${j["Fine-tune…"].replace(/\s*…$/, "")})`), l); }
 });
 
 test("Geophysics keeps one button, and the panel is loaded by both tabs only when opened", () => {

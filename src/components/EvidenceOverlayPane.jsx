@@ -23,7 +23,7 @@ import { StepBox, UnitBox, PictureChoice, Squares, PanelFigures } from "./tilePa
 import PlaceRows, { DetailsIcon, PlanButton, SpreadIcon } from "./TargetRows.jsx";
 import { evidenceNeedsLook, tiedPlaces, weightBars } from "../lib/targetingRows.js";
 import { pointOnTrace } from "../lib/desurvey.js"; // TASKS.csv #2964 — each training sample's place, for the hole counts
-import { evidenceCoverage, LOW_COVERAGE, scoreBlockers } from "../lib/evidence.js"; // TASKS.csv #2252
+import { evidenceCoverage, LOW_COVERAGE, scoreBlockers, repeatedEvidence, repeatCounts } from "../lib/evidence.js"; // TASKS.csv #2252; repeatedEvidence: #5961
 import { drilledTrainingMask, evidenceGrid, evidenceExtent, rasterEvidence, distanceEvidence, pointEvidence, sampleValues, indexRecipe, indexReport, indexNote, membership, fuzzyCombine, FUZZY_OPERATORS, trainingCells, trainingCoverage, bestCutoff, MIN_SIDE, posterior, predictionArea, scoreImage, scoreTop /* #1731 */, rocAuc, kdeEvidence /* #2001 */, isOverlayOutput, coveringLayers } from "../lib/evidence.js"; // coveringLayers: #1563
 import { cachedEvidence, evidenceDeps, gridSignature } from "../lib/evidenceCache.js"; // TASKS.csv #1457, #1560
 import { traceSpacing, effectiveSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
@@ -645,6 +645,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   const shortName = (l) => (l.kind === "grade" ? tr("{el} grade", { el: l.ref }) : l.kind === "pxrf" ? `${l.ref} pXRF` : l.kind === "pick" ? tr("Distance to {name}", { name: l.ref }) : l.kind === "distance" ? tr("Distance to {name}", { name: mapLayers.find((x) => String(x.id) === String(l.ref))?.name || l.ref }) : l.kind === "raster" ? rasters.find((x) => x.id === l.ref)?.name || l.label : l.label); // the whole name is the row's tooltip
   const setEnd = (l, k) => (v) => updateLayer(l.id, { [`${k}Text`]: v == null ? "" : String(v), [k]: v == null ? NaN : v, endsEdited: true /* #1565 */ });
   const endBox = (l, k, one) => { const u = unitOf(l), name = one ? tr("1 at") : tr("0 at"); return <UnitBox label={u ? `${name} (${u})` : name} title={l.endsFrom && !l.endsEdited ? l.endsFrom.kind === "assays" && l.lowest ? acrossFilled(tr("{a}th / {b}th percentile of {n} {sym} assays, length-weighted, no QC. Each 25 m bin keeps its lowest value."), { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), sym: l.ref }) /* #2578 */ : l.endsFrom.kind === "assays" && l.endsFrom.highFrom === "mapped" ? tr("{a}th percentile of {n} {sym} assays, length-weighted, no QC; 90th of the {m} mapped values (each bin's highest), above the assays' {b}th", { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), m: (l.endsFrom.m || 0).toLocaleString(), sym: l.ref }) /* #2448 */ : l.endsFrom.kind === "assays" ? tr("{a}th / {b}th percentile of {n} {sym} assays, length-weighted, no QC", { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), sym: l.ref }) : tr("{a}th / {b}th percentile over the grid, not of your deposit", { a: l.endsFrom.q[0], b: l.endsFrom.q[1] }) : undefined /* #2099 — where its ends come from */} value={l[`${k}Text`]} onChange={setEnd(l, k)} aria-label={one ? tr("Membership 1 at") : tr("Membership 0 at")} />; };
+  const removeEvidence = (id) => { setLayers((L) => L.filter((x) => x.id !== id)); setOpenEv(undefined); setResult(null); };
   const evidenceCard = (l) => {
     const a = seen.get(l.id), open = openId === l.id, down = l.shape === "decreasing", share = a.cover == null ? null : (a.cover * 100).toFixed(a.cover < 0.01 ? 2 : a.low ? 1 : 0), toggle = () => setOpenEv(open ? null : l.id);
     const reach = l.kind === "element" || l.kind === "index" || l.kind === "survey" || l.kind === "grade" || l.kind === "pxrf" || l.kind === "numeric" || l.kind === "kde";
@@ -700,7 +701,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
           {a.code && <div role="note" style={warnNote}>{tr("Its values are {n} whole numbers ({list}), perhaps a class code, not a measure; a ramp treats their order as meaningful. Check that, and the direction above.", { n: a.code.values.length, list: a.code.values.join(", ") })}</div>}
           <div className="tl-line">
             <div className="tl-chips">{l.kind !== "distance" && l.kind !== "pick" && l.low > 0 && l.high > 0 && <button type="button" data-btn-own="" aria-pressed={!!l.log} onClick={() => updateLayer(l.id, { log: !l.log })} title={tr("For skewed values: without it the ramp is flat over most of them")}>{tr("Log ramp")}</button>}{/* #1555 */}</div>
-            <button type="button" data-btn-own="" className="sp-row-icon" onClick={() => { setLayers((L) => L.filter((x) => x.id !== l.id)); setOpenEv(undefined); setResult(null); }} aria-label={tr("Remove this evidence")} title={tr("Remove this evidence")}><Trash2 size={15} /></button>
+            <button type="button" data-btn-own="" className="sp-row-icon" onClick={() => removeEvidence(l.id)} aria-label={tr("Remove this evidence")} title={tr("Remove this evidence")}><Trash2 size={15} /></button>
           </div>
         </div>)}
       </div>
@@ -749,6 +750,9 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
             { key: "evidence", label: tr("Evidence"), named: true, body: (<>
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Evidence")}</div>
         {layers.map(evidenceCard)}
+        {/* TASKS.csv #5961 — said before the run, which goes ahead all the same: a repeat may be wanted. Remove takes the last copy */}
+        {repeatedEvidence(layers).map((g) => <div key={g[0].id} role="alert" data-evidence-repeat={g.length} className="tl-line"><span style={{ ...warnNote, flex: 1, minWidth: 0 }}>{tr("Added {n} times with the same settings: {name}.", { name: shortName(g[0]), n: g.length })}{repeatCounts(operator, training.source !== "none") && <> {tr("Each one counts.")}</>}</span>
+          <button type="button" className="gs-btn gs-btn--sm" onClick={() => removeEvidence(g.at(-1).id)}>{tr("Remove")}</button></div>)}
         {!adding && <button type="button" data-btn-own="" className="tl-add" aria-expanded={false} onClick={() => setAddOpen(true)}><Plus size={14} />{tr("Add evidence")}</button>}
         {adding && <div className="tl-add-list" onKeyDown={(e) => { if (e.key === "Escape" && layers.length) { e.stopPropagation(); setAddOpen(false); setGtPick(null); } }}>
         {sources.length > 15 && <input type="search" value={evQuery} autoFocus={addOpen} onChange={(e) => setEvQuery(e.target.value)} placeholder={tr("Search the {n} evidence sources…", { n: sources.length })} aria-label={tr("Search the evidence sources")} style={{ ...sel, width: "100%" }} />}{/* #2654 */}

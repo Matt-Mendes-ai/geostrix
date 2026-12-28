@@ -4212,7 +4212,6 @@
   "collars": "bocas",
   "Drillholes": "Furos",
   "Total metres": "Metros totais",
-  "Layers with data": "Camadas com dados",
   "Assay statistics": "Estatística de análises",
   "Length-weighted mean; QAQC inserts excluded{v}; all domains combined, not composited or capped.": "Média ponderada pelo comprimento; inserções de QAQC excluídas{v}; todos os domínios combinados, sem compositar nem cortar.",
   "Surface sample statistics (unweighted mean)": "Estatística de amostras de superfície (média sem ponderação)",
@@ -18673,7 +18672,6 @@
   "Needs a terrain: the top of each body is the ground. Offline, 3D Modelling > Block models > Terrain from the model's top makes one.": "Precisa de um terreno: o topo de cada corpo é o terreno. Offline, Modelagem 3D > Modelos de blocos > Terreno a partir do topo do modelo cria um.",
   "{name}: a UBC-GIF mesh. Load it with its model file in 3D Modelling > Block models.": "{name}: uma malha UBC-GIF. Carregue-a com o arquivo do modelo em Modelagem 3D > Modelos de blocos.",
   "\"{name}\" is a 3D UBC mesh ({nx} × {ny} × {nz} cells): import it under 3D Modelling › Block models › Import. This reads one 2D line.": "\"{name}\" é uma malha UBC 3D ({nx} × {ny} × {nz} células): importe-a em Modelagem 3D › Modelos de blocos › Importar. Isto lê uma única linha 2D.",
-  " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (3D Modelling > Cell budget) and re-import.": " Reduzida por média em blocos de {rawTotal} para {coarseTotal} células ({fx}×{fy}×{fz} em uma) para caber no orçamento de {effectiveMaxCells} células. Para mais detalhe, aumente-o (Modelagem 3D > Limite de células) e importe de novo.",
   "{name} with {models}: a UBC-GIF mesh and its model, opened in 3D Modelling > Block models.": "{name} com {models}: uma malha UBC-GIF e seu modelo, abertos em Modelagem 3D > Modelos de blocos.",
   "A volume holds other values: 3D Modelling > OMF adds another as a block model.": "Um volume também contém outros valores: Modelagem 3D > OMF adiciona outro como modelo de blocos.",
   "Load this .msh with its model file in 3D Modelling > Block models: it is a UBC-GIF tensor mesh (an inversion model's cell widths), not a Leapfrog surface.": "Carregue este .msh com seu arquivo de modelo em Modelagem 3D > Modelos de blocos: é uma malha tensorial UBC-GIF (larguras de célula de um modelo de inversão), não uma superfície do Leapfrog.",
@@ -18728,5 +18726,10 @@
   "Narrow a block model's Min/Max range in 3D Modelling > Block models to check planned holes against a target band.": "Restrinja a faixa Mín/Máx de um modelo de blocos em Modelagem 3D > Modelos de blocos para verificar os furos planejados contra uma faixa alvo.",
   "Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. The eye on its card there hides either one.": "Carregue o modelo do empreiteiro em Modelos de blocos (malha UBC com .con / .res e .chg) e escolha-o aqui. O olho no cartão dele oculta um ou outro.",
   "Block model range": "Faixa de um modelo de blocos",
-  "Collar Elev": "Boca Elev"
+  "Collar Elev": "Boca Elev",
+  "Drillhole log layers": "Camadas de log de furo",
+  "Drillhole log layer": "Camada de log de furo",
+  " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Reduzida por média em blocos de {rawTotal} para {coarseTotal} células ({fx}×{fy}×{fz} em uma) para caber no orçamento de {effectiveMaxCells} células. Para mais detalhe, aumente-o (Modelos de blocos > Ajuste fino) e importe de novo.",
+  "Added {n} times with the same settings: {name}.": "Adicionada {n} vezes com as mesmas configurações: {name}.",
+  "Each one counts.": "Cada uma conta."
 }
