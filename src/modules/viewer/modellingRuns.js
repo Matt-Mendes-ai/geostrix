@@ -2881,10 +2881,10 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         } else {
           pieces = askTwo(sheetsOf(whole, used), used, model);
         }
-        const runs = pieces.map((p, k) => ({ ...p, label: pieces.length > 1 ? `${label} · ${tr("sheet {n}", { n: k + 1 })}` : label }));
+        const runs = pieces.map((p, k) => ({ ...p, label: pieces.length > 1 ? `${label} · ${tr("sheet {n}", { n: k + 1 })}` : label, ...(pieces.length > 1 ? { sheetOf: [k + 1, pieces.length] } : {}) }));
         for (const r of runs) if (r.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label: r.label })]);
         if (runs.length > 1 && !runs.some((r) => r.folded)) jobNotices((q) => [...q, runs.some((r) => r.byRock) ? notice("\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.", { label, n: runs.length }) : notice("\"{label}\": {n} flat sheets.", { label, n: runs.length })]);
-        const landOne = async ({ model, label, used, coreWins, fitted0, two, twice }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
+        const landOne = async ({ model, label, used, coreWins, fitted0, two, twice, sheetOf }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
         const th = model.thickness, ck = model.checks, pl = model.plane, usualM = model.grid.usualSearch ?? wholeUsualM;
         const { coreAngleThickness } = await import("../../lib/veinCoreAngle.js"); // #1739
         const tca = coreAngleThickness(used, veinValue, [{ name: tr("Vein / dyke"), rows: layers.vein }, ...(customLayers || []).map((c) => ({ name: c.name, rows: c.rows }))]);
@@ -2897,7 +2897,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const patchy = patchyHoles(veinPlaneHoles(model, worldTraces, { ...holeRows, used })); // TASKS.csv #5621 — each sheet judged on its own (the study pooled a unit's sheets)
         const vg = groundPastEdge(modelGround(terrainForClipRef.current, collars, survey).ground), above = veinAboveGround(model, vg); // TASKS.csv #5591 — said, not cut
         const base = {
-          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}), ...(twice?.length ? { holesCutTwice: twice } : {}) /* #5985 */, ...(model.endedOnFaults?.length ? { endedOnFaults: model.endedOnFaults } : {}), ...(two ? { twoVeins: two.planes.map((p) => [Math.round(p.dip), Math.round(p.dipDir) % 360, p.holes]) } : {}), // #5587
+          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}), ...(twice?.length ? { holesCutTwice: twice } : {}), ...(sheetOf ? { sheetOf } : {}) /* #5985 */, ...(model.endedOnFaults?.length ? { endedOnFaults: model.endedOnFaults } : {}), ...(two ? { twoVeins: two.planes.map((p) => [Math.round(p.dip), Math.round(p.dipDir) % 360, p.holes]) } : {}), // #5587
           ...(above ? { aboveGroundPercent: Math.round(above.percent), aboveGroundUpToM: Math.round(above.upToM), aboveGroundOf: vg.kind === "collars" ? "collars" : vg.name } : {}),
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
