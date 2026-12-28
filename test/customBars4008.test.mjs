@@ -8,6 +8,7 @@ import { numericCustomChoices, barLayers, customBars, customBarColour, customSty
 import { sectionBarSets, drawnIntervalCount } from "../src/lib/sectionBars.js";
 import { cleanLayerStyle } from "../src/lib/layerStyle.js";
 import { CATEGORICAL_SAFE_COLORS } from "../src/lib/layers.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const iv = (hole_id, from, to, value) => ({ hole_id, from, to, value });
 const layers = [
@@ -85,7 +86,7 @@ test("the choice is the layer's style (bar), kept by cleanLayerStyle; the choose
   assert.match(read("../src/components/LayerStyleModal.jsx"), /\(target\.bars \|\| customLayer\) && <CustomBarRow/);
   assert.match(read("../src/lib/viewer/useTraceBars.js"), /cb\.customBars\(lay, \{ laneStart: first/);
   assert.match(read("../src/modules/viewer/sectionPayload.js"), /custom: \{ layers: barLanes\(customLayers, customVisible, layerStyles\), styles: layerStyles \}/);
-  const vm = read("../src/modules/ViewerModule.jsx");
+  const vm = viewerSource();
   assert.match(vm, /custom: \{ layers: customLayers, visible: customVisible, styles: layerStyles \}, onLegend: setCustomBarLegend, holdRef: traceBarsRef \}\); \/\/ TASKS\.csv #3943 \/ #4008/);
   assert.match(vm, /customLayers, customVisible,/);
   assert.match(vm, /customBars=\{key === "mnlgy"/);

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { guessMapping } from "../src/lib/layersImport.js"; // TASKS.csv #3590
 import { skippedRowsText } from "../src/lib/viewer/importHelpers.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 test("drilldetail.csv: From and To found, so Casing_Depth is not the Depth", () => {
   const m = guessMapping("custom", ["HoleID", "mFrom", "mTo", "Casing_Depth", "Detail"]);
@@ -26,6 +27,6 @@ test("the commit, the dialog's name field and the trash icon", () => {
   assert.match(p, /name: layerName/);
   const d = readFileSync(new URL("../src/components/ImportMappingModal.jsx", import.meta.url), "utf8");
   assert.match(d, /customName: e\.target\.value/);
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(v, /iconAction\(async \(\) => \{ if \(await confirmDestructive\(tr\("Remove the custom layer/);
+  const v = viewerSource();
+  assert.match(v, /const askCustom = async \(l\) => \{ if \(await confirmDestructive\(tr\("Remove the custom layer/);
 });

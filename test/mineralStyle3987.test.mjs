@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { mineralAsTubes, tubeSpan, hasDepths, MIN_TUBE_M } from "../src/lib/viewer/mineralDraw.js";
 import { cleanLayerStyle, resolveLayerStyle } from "../src/lib/layerStyle.js";
 import { widthScale, CODE_PREFIX } from "../src/lib/widthBy.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const R = (from, to, value, extra) => ({ hole_id: "DH-23-001", from, to, value, extra });
 const longForm = [R(0, 3, "Py", 2), R(3, 3.2, "Cpy", 5), R(5, 5, "Sph", 1), R(6, 12, "Py", 8), R(6, 6.4, "Gal", 0.5)];
@@ -33,9 +34,9 @@ test("#3987 the style is an interval style: each setting kept and read for the t
   assert.deepEqual(st, { shape: "square", size: 1.5, opacity: 0.6, color: "#336699", widthBy: CODE_PREFIX + "Py" });
   assert.deepEqual(resolveLayerStyle(st, "interval"), { size: 1.5, opacity: 0.6, shape: "square", color: "#336699" });
   assert.equal(cleanLayerStyle({ shape: "square" }, "point"), null, "saved as a point style the shape was dropped: the panel saves with the layer's kind now");
-  const vm = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerSource();
   assert.match(vm, /const k = key === "mnlgy" && mineralAsTubes\(layers\.mnlgy\) \? "interval" : LAYER_META\[key\]\?\.kind;/);
-  assert.match(vm, /onStyle=\{\(p\) => setLayerStyle\(key, styleKindFor\(key\) \|\| "point", p\)\}/);
+  assert.match(vm, /onStyle=\{\(s\) => setLayerStyle\(key, styleKindFor\(key\) \|\| "point", s\)\}/);
   // Width by reaches short rows too (they are tubes now): a Py point row gets its factor
   const ws = widthScale(longForm, { widthBy: CODE_PREFIX + "Py", widthFull: 8 });
   assert.ok(ws.w(longForm[0]) > ws.w(longForm[1]));

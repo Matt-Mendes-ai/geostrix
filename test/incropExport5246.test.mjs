@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { incropLayer, latestIncrop } from "../src/lib/incropLines.js";
 import { EXPORT_FORMATS, exportMapLayer } from "../src/modules/viewer/mapLayerExport.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const src = (p) => readFileSync(new URL("../src/" + p, import.meta.url), "utf8");
 const line = (y) => Array.from({ length: 5 }, (_, k) => [520000 + 40 * k, y, 280]);
@@ -56,5 +57,5 @@ test("#5246 wiring: the layer card and the Strat. stack result both offer it; on
   assert.match(stack, /latestIncrop\(mapLayers\)/);
   assert.match(sel, /exportMapLayer/);
   assert.match(sel, /vectorExporters/);
-  assert.match(src("modules/ViewerModule.jsx"), /mapLayerExport\.js|mapLayerFeatures/); // the right-click is unchanged
+  assert.match(viewerSource(), /mapLayerExport\.js|mapLayerFeatures/); // the right-click is unchanged
 });

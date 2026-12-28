@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -52,12 +53,12 @@ test("#5689 each project keeps its own tab and scroll; its first surfaces are no
   assert.deepEqual(newIds(["s1", "s2", "s3"], again.seen), ["s3"]);
 });
 test("#5689 with the switch off the panel is the two parts as before; the tabs draw their own Model part from the same pieces", () => {
-  const s = read("modules/viewer/ModellingSidebar.jsx"), m = read("modules/viewer/ModellingModelPart.jsx"), v = read("modules/ViewerModule.jsx");
+  const s = read("modules/viewer/ModellingSidebar.jsx"), m = read("modules/viewer/ModellingModelPart.jsx"), v = viewerSource();
   assert.match(s, /if \(tabs\) return <SidePanelTabs \{\.\.\.props\} \/>;\n {2}return <><ModellingToolPart \{\.\.\.props\} \/><ModellingModelPart \{\.\.\.props\} \/><\/>;/);
   assert.match(m, /<button\n\s+onClick=\{\(\) => setSurfaceQueryOpen\(true\)\}/); assert.match(m, /\n\s+<X size=\{14\}[^\n]*confirmRemoveSurface\(s\)/); assert.doesNotMatch(m, /inTabs/);
   assert.match(read("modules/viewer/SidePanelTabs.jsx"), /<SidePanelModel key=\{key\} p=\{props\}/); assert.match(read("modules/viewer/SidePanelModel.jsx"), /from "\.\/ModelCardParts\.jsx"/); assert.match(m, /from "\.\/ModelCardParts\.jsx"/);
   assert.match(m, /acts\.menu\(e, s, /); assert.match(read("modules/viewer/ModelCardParts.jsx"), /label: w\.removeIt, onClick: \(\) => acts\.remove\(s\)/, "Remove… stays in the row's menu");
-  assert.match(v, /\{!ownHoles && holesPart\}\n\n\s+\{!ownHoles && messagesPart\}/); assert.match(v, /\[ownHoles, setOwnHoles\] = useState\(false\)/);
+  assert.match(v, /\{!ownHoles && \(sidebarTab === "home" \? [^\n]*\{holesPart\}<\/div>[^\n]* : holesPart\)\}\n\n\s+\{!ownHoles && messagesPart\}/ /* #5945: StrixViewer's has the tile look round it */); assert.match(v, /\[ownHoles, setOwnHoles\] = useState\(false\)/);
 });
 test("#5689 nothing of the trial is in the startup bundle, and Properties names the row", () => {
   for (const f of ["App.jsx", "main.jsx", "lib/store.jsx", "modules/ViewerModule.jsx", "modules/viewer/useMeshSelect.jsx"]) assert.doesNotMatch(read(f), /from "[^"]*(sidePanelTabs|SidePanelTabs)/, f);
@@ -67,7 +68,7 @@ test("#5689 the messages line opens its list at the latest message, the one pres
   assert.match(read("modules/viewer/SidePanelTabs.jsx"), /<details onToggle=\{[^\n]*list\.scrollTop = list\.scrollHeight/);
 });
 test("#5853 a new language redraws the whole app in one go: the panel finds its scrolling part before React has set that part's ref", () => {
-  const s = read("modules/viewer/SidePanelTabs.jsx"), v = read("modules/ViewerModule.jsx");
+  const s = read("modules/viewer/SidePanelTabs.jsx"), v = viewerSource();
   assert.match(s, /const box = \(panelScrollRef\.current \?\?= spot\.current\.closest\("\.ge-panel"\)\);\n\s+box\.before\(bars\.top\)/);
   assert.match(s, /return <>\n\s+<span ref=\{spot\} hidden \/>/); assert.match(v, /className="ge-panel" ref=\{panelScrollRef\}/);
 });

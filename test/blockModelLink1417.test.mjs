@@ -4,13 +4,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
-const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+const vm = viewerSource();
 const geo = geophysicsSource();
 
 test("the row's link and its menu item ask for that model's card", () => {
   assert.match(vm, /requestModuleAction\("open-pane", \{ pane: "blocks", ask: \["legend", v\.id\] \}\)/); // #5944: the panel is in 3D Modelling; one function for the row and its menu
-  assert.match(vm, /<span title=\{v\.name\}/);
+  assert.match(vm, /<ListRow key=\{v\.id\} id=\{key\} name=\{v\.name\}/); // #5945: the row gives its name a tooltip
 });
 
 test("the panel's card of that id opens, with its legend, and scrolls into view", () => {

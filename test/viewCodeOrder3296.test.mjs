@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { viewCodeOrder, entriesInCodeOrder } from "../src/lib/legendCodeOrder.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const g = { key: "litho", label: "Lithology", items: [["BIF", "#1"], ["DOL", "#2"], ["JER", "#3"], ["SHA", "#4"]], counts: [5, 40, 12, 3] };
 
@@ -23,14 +24,12 @@ test("#3296 the inspector: by count, the set order (by label) first", () => {
 });
 
 test("#3296 / #3295 wiring", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const v = viewerSource().replace(/\r\n/g, "\n");
   assert.match(v, /\.\.\.viewCodeOrder\(categoryLegendGroups\(\{ keys: CATEGORY_LAYER_KEYS,[^\n]*projectCodeOrders\(layoutPages, null, null, null\)\)/);
   assert.match(v, /surfaceStructures, layoutPages \/\* #3296 \*\/(, implicitSurfaces \/\* #3762 \*\/)?(, tracesSeq [^\]]*)?\]\);/); // #4174 / #4191 (4): tracesSeq and project?.displayUnits after it
   assert.match(v, /codeOrder=\{projectCodeOrders\(layoutPages, null, null, null\)\[LAYER_META\[inspectLayer\]\?\.label\]\} codeLabel=\{\(v\) => effectiveLabel\(inspectLayer, v\)\}/);
   assert.match(readFileSync(new URL("../src/components/LayerInspector.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /entriesInCodeOrder\(distinctValues\(rows\), codeOrder, codeLabel \|\| \(\(v\) => v\)\)/);
   // #3295 — the shown rows of a filtered layer, on its row
   assert.match(v, /const filteredShown = useMemo\(\(\) => \{[^\n]*if \(!hid\.has\(String\(r\.value\)\)\) n\+\+;/);
-  assert.match(v, /count=\{\(layers\[key\] \|\| \[\]\)\.length\} shown=\{shown\}/);
-  const p = readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(p, /shown != null && shown < count \? <span title=\{tr\("\{hidden\} of \{count\} intervals hidden by the code filter \(Filter \/ legend\)"/);
+  assert.match(v, /extra=\{cut \? <Count title=\{tr\("\{hidden\} of \{count\} intervals hidden by the code filter \(Filter \/ legend\)"/); // run in test/layerList5945.test.mjs
 });

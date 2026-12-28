@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { warpPlan, destRow, sourceRow, warpedCorners, warpArray, interp } from "../src/lib/sectionWarp.js";
 import { pxToWorld } from "../src/lib/sectionVertical.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const W = 200, H = 100;
 const im = { width: W, height: H, corners: [[1000, 0, 200], [1200, 0, 200], [1200, 0, 100], [1000, 0, 100]] }; // TL TR BR BL: z 200 at the top, 1 m / px
@@ -81,6 +82,6 @@ test("wired: the Match to terrain dialog offers Fit at each point, its depth and
 test("live-found: the warp's transparent margins are not painted black in 3D, and the sidebar says a warped picture is fitted, not 'adjusted undefined m'", () => {
   const sb = readFileSync(new URL("../src/lib/viewer/sceneBuilders.js", import.meta.url), "utf8");
   assert.match(sb, /transparent: true, opacity: im\.opacity \?\? 1, alphaTest: 0\.003 \}/); // under the opacity slider's 0.1 floor
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerSource();
   assert.match(vm, /im\.verticalAdjust\?\.warp \? tr\(" \(fitted at \{n\} points\)", \{ n: im\.verticalAdjust\.warp\.points \}\)/);
 });

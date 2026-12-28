@@ -48,6 +48,7 @@ test("store.jsx runs it wherever the map-layer cap runs", () => {
   assert.match(s, /const capTables = \(held\) => \{ const r = capUndoTables\(undoPast\.current, held\);/);
   assert.equal((s.match(/capTables\(\[/g) || []).length, 2); // after a new step, and when Undo commits a burst
   // the confirms for removing a custom or map layer no longer say it can't be undone: both are in Undo
-  const v = fs.readFileSync("src/modules/ViewerModule.jsx", "utf8");
-  assert.equal((v.match(/Remove the (custom layer|map layer) [^\n]*?\{ undoable: true \}\)/g) || []).length, 4);
+  const v = fs.readFileSync("src/modules/viewer/LayersPanel.jsx", "utf8"); // #5945: one question each, asked from the row's menu and its card
+  assert.equal((v.match(/Remove the (custom layer|map layer) [^\n]*?\{ undoable: true \}\)/g) || []).length, 2);
+  for (const ask of ["askCustom(l)", "askMap(l)"]) assert.equal(v.split(ask).length - 1, 2, ask);
 });

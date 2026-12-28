@@ -23,7 +23,7 @@ test("#3774 a sample symbol is never more than twice its readable minimum, never
 });
 
 test("#3772 the Hole labels select offers the toe and both ends", () => {
-  assert.match(vm, /<option value="hole_id_toe">\{tr\("Hole ID at the toe"\)\}<\/option><option value="hole_id_both">\{tr\("Hole ID at both ends"\)\}<\/option>/);
+  assert.match(vm, /<option value="hole_id_toe">\{tr\("Hole ID at the toe"\)\}<\/option>\s*<option value="hole_id_both">\{tr\("Hole ID at both ends"\)\}<\/option>/);
   for (const k of ["Hole ID at the toe", "Hole ID at both ends"]) for (const lang of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lang}.json`))[k], `${lang}: ${k}`);
 });
 

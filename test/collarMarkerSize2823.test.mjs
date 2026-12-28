@@ -8,6 +8,7 @@ import { medianCollarSpacing, autoCollarRadius, resolveCollarRadius, floorPxFor,
 import { COLLAR_MARKER_UNIFORMS, collarMarkerMaterial } from "../src/lib/viewer/collarMarkerShader.js";
 import { buildLayerBatches, batchTag } from "../src/lib/viewer/layerBatches.js";
 import { PROTO_SPHERE_12 } from "../src/lib/viewer/protos.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 // the report's drive: 145 holes 1 m apart along a line (scene z = -north), 2-5 m long (median 2.3 m in the report)
 const drive = Array.from({ length: 145 }, (_, i) => ({ x: 0.2 * Math.sin(i), y: -400, z: -i * 1.0, depth: [2, 2.3, 2.5, 3, 5][i % 5] }));
@@ -75,12 +76,12 @@ test("wiring: the build flags and sizes the markers; ViewerModule keeps the sett
   const ds = read("../src/modules/viewer/drillholeScene.js");
   assert.match(ds, /marker\.userData = \{ collarMarker: true/);
   assert.match(ds, /holeLabelAnchorsRef\.current = labelAnchors; \/\/ #1277\n\s+collarSize\?\.apply\(groups\.holes, labelAnchors\);/);
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerSource();
   assert.match(v, /const collarSize = useCollarMarkerSize\(figureOverlay\.collarsOff \? "off" : figureOverlay\.collarSize, layerGroupsRef, holeLabelAnchorsRef\);/);
-  // Matt: "we also need a way to turn collars on and off" — a 'Collars' switch beside Hole labels, saved with the view, apart from the size
-  assert.match(v, /<input type="checkbox" checked=\{!figureOverlay\.collarsOff\} onChange=\{\(e\) => setFigureOverlay\(\(f\) => \(\{ \.\.\.f, collarsOff: !e\.target\.checked \}\)\)\} \/>\{tr\("Collars"\)\}<\/label>/);
+  // Matt: "we also need a way to turn collars on and off" — the eye of the Collars row (#5945; a tick beside Hole labels before), saved with the view, apart from the size
+  assert.match(v, /eye=\{\{ on: !figureOverlay\.collarsOff, [^\n]*onClick: \(\) => setFigureOverlay\(\(f\) => \(\{ \.\.\.f, collarsOff: !f\.collarsOff \}\)\) \}\}/);
   // Matt: "I also would like to resize the collars" — the same size control under the sidebar's Collars switch, only while it is ticked
-  assert.match(v, /\{collars\.length > 0 && !figureOverlay\.collarsOff && <CollarSizeControl figureOverlay=\{figureOverlay\} setFigureOverlay=\{setFigureOverlay\} label=\{tr\("Collar size"\)\} \/>\}/);
+  assert.match(v, /\{!figureOverlay\.collarsOff && <CollarSizeControl row=\{RowPick\} figureOverlay=\{figureOverlay\} setFigureOverlay=\{setFigureOverlay\} label=\{tr\("Collar size"\)\} \/>\}/);
   for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${l}.json`))["Collar size"], l);
   const ctl = read("../src/modules/viewer/CollarSizeControl.jsx");
   assert.match(ctl, /\{label \|\| tr\("Collar markers"\)\}/);

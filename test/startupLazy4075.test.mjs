@@ -9,13 +9,13 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").re
 const vm = viewerWithSidebar();
 
 test("#4075 ViewerModule imports none of the moved parts statically", () => {
-  for (const f of ["StepPane.jsx", "HoleFilterBar.jsx", "RastersTerrainSection.jsx", "vectorFeatures.js", "interpretSnap.js", "mcpViewAction.js", "mcpModelAction.js"]) {
-    assert.ok(!new RegExp(`^import [^\\n]*from "[^"]*${f.replace(".", "\\.")}"`, "m").test(read("src/modules/ViewerModule.jsx")), `${f} is not a static import of ViewerModule`);
+  const alone = read("src/modules/ViewerModule.jsx"); // #5945: its layer list and its section tools, both loaded on use, import what they need
+  for (const f of ["LayersPanel.jsx", "SectionTools.jsx", "StepPane.jsx", "HoleFilterBar.jsx", "RastersTerrainSection.jsx", "vectorFeatures.js", "interpretSnap.js", "mcpViewAction.js", "mcpModelAction.js"]) {
+    assert.ok(!new RegExp(`^import [^\\n]*from "[^"]*${f.replace(".", "\\.")}"`, "m").test(alone), `${f} is not a static import of ViewerModule`);
   }
-  assert.match(vm, /const sectionTools = \(\) => import\("\.\/viewer\/SectionTools\.jsx"\)/); // #5945: StepPane comes with them
   assert.match(vm, /const HoleFilterBar = lazyPart\(\(\) => import\("\.\/viewer\/HoleFilterBar\.jsx"\)\)/);
-  assert.match(vm, /const RastersTerrainSection = lazyPart\(\(\) => import\("\.\/viewer\/RastersTerrainSection\.jsx"\)\)/);
-  assert.ok(vm.includes("{(rasters.length > 0 || terrain) && <RastersTerrainSection"), "a project with no raster or terrain does not even load the section");
+  assert.match(alone, /const LayersPanel = lazyPart\(\(\) => import\("\.\/viewer\/LayersPanel\.jsx"\)\), sectionTools = \(\) => import\("\.\/viewer\/SectionTools\.jsx"\)/);
+  assert.ok(vm.includes("{(rasters.length > 0 || terrain) && <RastersTerrainSection"), "nothing is drawn for a project with no raster or terrain");
 });
 
 test("#4075 the export builder and the interpretation snap are awaited where they are used", () => {
@@ -34,7 +34,7 @@ test("#4075 the AI app's hooks load their work on the first request, and answer 
 });
 
 test("#4075 what the first screen would otherwise wait for is fetched when idle, after the first frame", () => {
-  assert.match(vm, /preloadWhenIdle\(\[\(\) => import\("\.\.\/components\/StepPane\.jsx"\), sectionTools, loadModellingSidebar, \(\) => import\("\.\/viewer\/HoleFilterBar\.jsx"\), \(\) => import\("\.\/viewer\/RastersTerrainSection\.jsx"\)\]\)/);
+  assert.match(vm, /preloadWhenIdle\(\[\(\) => import\("\.\.\/components\/StepPane\.jsx"\), sectionTools, loadModellingSidebar, \(\) => import\("\.\/viewer\/HoleFilterBar\.jsx"\)\]\)/);
   const p = read("src/lib/idlePreload.js");
   assert.ok(p.includes("requestIdleCallback") && p.includes("setTimeout") && p.includes(".catch(() => {})") && p.includes('typeof window === "undefined"'));
 });

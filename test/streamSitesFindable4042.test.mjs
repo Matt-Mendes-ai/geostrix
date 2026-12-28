@@ -23,7 +23,7 @@ test("#4042 'Plan stream sites…' where the DEM is, and a pointer in Catchments
   const geo = read("../src/modules/GeophysicsModule.jsx");
   assert.match(geo, /<button className="gs-btn gs-btn--block" style=\{\{ marginTop: 6, marginBottom: 0 \}\} onClick=\{\(\) => \{ goToModule\?\.\("geochem"\); requestModuleAction\("plan-stream-sites", \{ tab: "streams" \}\); \}\}[^\n]*\{tr\("Plan stream sites…"\)\}<\/button>/, "Maps > Terrain, beside Export to GeoTIFF");
   const card = read("../src/modules/viewer/TerrainCard.jsx");
-  assert.match(card, /\{ label: tr\("Plan stream sites…"\), onClick: \(\) => \{ goToModule\("geochem"\); requestModuleAction\("plan-stream-sites", \{ tab: "streams" \}\); \} \}/, "the terrain row's menu");
+  assert.match(card, /\bstreams = \(\) => \{ goToModule\("geochem"\); requestModuleAction\("plan-stream-sites", \{ tab: "streams" \}\); \};[\s\S]*\{ label: tr\("Plan stream sites…"\), onClick: streams \}/, "the terrain row's menu");
   const c = read("../src/components/CatchmentsPanel.jsx");
   assert.match(c, ask); assert.match(c, /\{tr\("Plan new sites: Plan survey › Stream sites"\)\}/);
   for (const l of ["es", "pt", "fr", "ar"]) { const j = JSON.parse(read(`../src/locales/${l}.json`)); for (const k of ["Plan stream sites…", "Plan new sites: Plan survey › Stream sites"]) assert.ok(j[k], `${l}: ${k}`); }

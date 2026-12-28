@@ -37,7 +37,8 @@ test("#3914 the StrixViewer ribbon: Add data (the drop import), Interpret and Co
 test("#3906 with Basic tools an empty sidebar section waits for All tools; the Browser panel is closed by default", () => {
   const vm = viewerWithSidebar();
   assert.match(vm, /const basicTools = useUiMode\(\)\.mode === "simple";/);
-  for (const list of ["customLayers", "mapLayers", "sectionImages", "domains"]) assert.ok(vm.includes(`{(!basicTools || ${list}.length > 0) && (<>`), list);
+  assert.ok(vm.includes("{(!basicTools || domains.length > 0) && (<>"));
+  for (const [list, id] of [["customLayers", "custom"], ["mapLayers", "maps"], ["sectionImages", "images"]]) { assert.ok(vm.includes(`${id} = !basicTools || ${list}.length > 0`), list); assert.ok(vm.includes(`${id} && { id: "`), list); } // #5945: the Add card's buttons
   assert.match(vm, /<BrowserDock onImportFile=\{importBrowserFile\} onImportRows=\{openImportFromRows\}/);
   assert.doesNotMatch(vm, /<DbBrowserPanel/);
   const dock = rd("src/modules/viewer/BrowserDock.jsx");
