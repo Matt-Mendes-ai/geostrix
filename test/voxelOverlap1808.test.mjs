@@ -19,9 +19,7 @@ test("#1808 the same mesh (even with fewer cells: air left out) coincides; a mod
   assert.deepEqual(coincidentModels({ ...res, visible: false }, [res, chg]), []);
 });
 
-test("#1808 both range rows (3D sidebar and the panel's card) get the other models", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.ok(v.includes("onShell={makeVoxelShell} others={voxelModels} />"));
+test("#1808 the range on a block model's card gets the other models (the row in Targeting is gone: #5955)", () => {
   const g = geophysicsSource();
   assert.ok(g.includes("others={others} />{/* #1780; others: #1808 */}") && g.includes("others={voxelModels} /* #1808 */"));
 });

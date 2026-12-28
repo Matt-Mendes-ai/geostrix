@@ -37,7 +37,7 @@ import { undrilledNumbers, volumeWithheld /* #5540 */, inheritWithheld /* TASKS.
 const amber = { color: "var(--color-warn-text)" }, pair = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 6.2em), 1fr))", gap: 8, alignItems: "end" };
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
 // #1564 — what to do with an open mesh: the routes GeoStrix has (there is no general 'close this mesh' tool)
-const OPEN_ROUTE = "An open mesh has no inside. For an imported isosurface cut off at its model's edge, make the shell from the block model itself (Targeting > Voxel ranges, on the Advanced ribbon > Shell at this range), which closes along the grid's edge; for a unit, build it as a closed volume in 3D Modelling (unit volumes, an envelope, a vein solid, or a solid linked from section outlines). For a Grade shell, tick \"Close at the search radius\" in the Grade shell pane and run it again: the surface closes at the search radius, and its volume becomes an assumption.";
+const OPEN_ROUTE = "An open mesh has no inside. For an imported isosurface cut off at its model's edge, make the shell from the block model itself (3D Modelling > Block models > Shell at this range), which closes along the grid's edge; for a unit, build it as a closed volume in 3D Modelling (unit volumes, an envelope, a vein solid, or a solid linked from section outlines). For a Grade shell, tick \"Close at the search radius\" in the Grade shell pane and run it again: the surface closes at the search radius, and its volume becomes an assumption.";
 // TASKS.csv #2256 — with the field blank, gaps under this many blocks are not offered as targets (a default, typed over)
 const MIN_ZONE_BLOCKS = 8;
 const mm3 = (v) => (v >= 1e5 ? `${(v / 1e6).toFixed(2)} Mm³` : `${Math.round(v).toLocaleString()} m³`);
@@ -185,7 +185,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
         {/* TASKS.csv #5779 (group 10, as drawn): one column, a card per question, Find as the one gold primary; the run folds them to one line above its figures */}
         <StepPane id="undrilled" label={tr("Undrilled zones")} column fold={<><b><bdi>{unit?.name}</bdi></b> <span>{tr("{n} m", { n: coverM })}</span></>}
           top={<>
-            {!solids.length && <div style={{ ...note, color: "var(--color-danger-fg)" }}>{tr("No modelled solids yet. Build a closed unit in 3D Modelling, or a shell of a block model's range (Targeting > Voxel ranges, on the Advanced ribbon > Shell at this range).")}</div>}
+            {!solids.length && <div style={{ ...note, color: "var(--color-danger-fg)" }}>{tr("No modelled solids yet. Build a closed unit in 3D Modelling, or a shell of a block model's range (3D Modelling > Block models > Shell at this range).")}</div>}
             {!collars.length && solids.length > 0 && <div style={{ ...note, ...amber }}>{tr(plannedHoles.length ? "No drillholes yet: every part of a unit is undrilled. The {n} planned hole(s) are the only coverage that can be counted." : "No drillholes yet: every part of a unit is undrilled. Plan holes (Targeting > Planned holes) and count them here to see what they leave untested.", { n: plannedHoles.length })}</div>}{/* TASKS.csv #1833 — Kodiak: zero holes, said instead of a 0 % figure */}
           </>}
           steps={[
@@ -199,7 +199,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
                   </optgroup>
                 )}
               </select></NotedBox></label>
-              {choices.open.length > 0 && !unit && <div style={note} title={tr(OPEN_ROUTE, { n: choices.open.length })}>{tr("An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).")}</div>}{/* #3348 (13) — not while a closed shell is chosen; #1564: the routes to a closed one are the tooltip (and the Help page) */}
+              {choices.open.length > 0 && !unit && <div style={note} title={tr(OPEN_ROUTE, { n: choices.open.length })}>{tr("An open mesh has no inside to search. Make a closed shell on a block model's card (3D Modelling > Block models).")}</div>}{/* #3348 (13) — not while a closed shell is chosen; #1564: the routes to a closed one are the tooltip (and the Help page) */}
               {supportText && <div style={{ ...note, ...amber }}>{supportText}</div>}{/* #1725 */}
               {unit && !support && unit.type === "geophysical_shell" && <div style={note}>{tr("\"{name}\" was cut from a block model with no drillhole support per cell (imported or geophysical), so nothing here says how well drilled it is.", { name: unit.name })}</div>}{/* #2096 */}
             </>) },

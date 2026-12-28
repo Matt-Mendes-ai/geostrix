@@ -50,9 +50,9 @@ test("Planned holes: the list and a new hole under one switch, one gold button, 
   assert.equal(p.match(/gs-btn--primary/g).length, 1);
   assert.match(p, /setAimOpen\(true\)/, "a target handed over from Undrilled zones opens the target's boxes");
   reachable(p, ["onStartPick", "solveTarget", "solveCollar", "above?.use()", "planFromNearest(", "importCsv(", "<PlannedHolePattern", "setAzRef(", "<CollarPicker", "<ProbableGradePanel", "<DecidingHolePane", "setTarget(", "setFromCollarId(",
-    'onExport("csv")', 'onExport("kml")', 'onExport("gpx")', "onExportPierces", "onRemove(hole.id)", "<PlannedHoleTargeting", "<HoleChance", "<ProbableGradePlot", "<PlannedWidthField"], "Planned holes");
+    "onExportPierces", "onRemove(hole.id)", "<PlannedHoleTargeting", "<HoleChance", "<ProbableGradePlot", "<PlannedWidthField"], "Planned holes");
   assert.match(v, /paneHeader\("Planned drillholes", Target, "model", true/);
-  reachable(v, ["<PlannedHoleChecks", "onExport={exportPlannedHoles}", "onExportPierces={exportPiercePoints}", "onUpdate={updatePlannedHole}", "onRemove={removePlannedHole}"], "Planned holes list");
+  reachable(v, ["<PlannedHoleChecks", "onExportPierces={exportPiercePoints}", "onUpdate={updatePlannedHole}", "onRemove={removePlannedHole}"], "Planned holes list");
   // the shared pane: a pane can open on its Result, name that step, and grey it with its own words
   for (const k of ['start === "result"', "result?.label", "result.offTitle"]) assert.ok(st.includes(k), k);
 });
@@ -135,7 +135,7 @@ test("a pane's StepPane action is a handler, not a function that returns one (fo
 });
 
 test("the seven panes' new strings are in every language", () => {
-  const keys = [...["What kind of line?","After the first line","Which map file?","After the first layer","Where are the measurements?","Check the columns","Choose a file first.","Sets","After the first set","Polygons","After the first polygon"], "Cells scored","Occurrence cells","Posterior / known","ROC-AUC","Occurrences","Details","Factors","Which revenue factors?","Which benches?","Which block model and price?","Costs","What do mining and processing cost?","Aim at a target…","After the first hole","Which model and cut-off?","Levels","How are the levels and stopes cut?","An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).","Covered","Not covered","Holes counted","{drilled} drilled, {planned} planned","Notes on this run","{v} in 1 zone","{v} in {n} zones"];
+  const keys = [...["What kind of line?","After the first line","Which map file?","After the first layer","Where are the measurements?","Check the columns","Choose a file first.","Sets","After the first set","Polygons","After the first polygon"], "Cells scored","Occurrence cells","Posterior / known","ROC-AUC","Occurrences","Details","Factors","Which revenue factors?","Which benches?","Which block model and price?","Costs","What do mining and processing cost?","Aim at a target…","After the first hole","Which model and cut-off?","Levels","How are the levels and stopes cut?","An open mesh has no inside to search. Make a closed shell on a block model's card (3D Modelling > Block models).","Covered","Not covered","Holes counted","{drilled} drilled, {planned} planned","Notes on this run","{v} in 1 zone","{v} in {n} zones"];
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     for (const k of keys) assert.ok(d[k], `${lang}: ${k}`);

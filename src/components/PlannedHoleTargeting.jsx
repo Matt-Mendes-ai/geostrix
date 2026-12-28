@@ -136,9 +136,10 @@ export default function PlannedHoleTargeting({ tab, hole, onUpdate, plannedPts, 
   // ---- planned vs as-drilled -------------------------------------------------------------------
   const drilledId = hole.asDrilledHoleId || "";
   const traceable = useMemo(() => { // #2104
-    const surveyed = new Set((survey || []).map((s) => s.hole_id));
+    const rows = new Map(); // each hole's own stations: a stand-in has no attitude, so no surveyed hole was listed unless its collar had one (#5957)
+    for (const s of survey || []) (rows.get(s.hole_id) || rows.set(s.hole_id, []).get(s.hole_id)).push(s);
     // #4911: a collar marked proposed / planned is not drilled, so it is neither offered nor counted among those with no path
-    const ids = (collars || []).filter((c) => c.hole_id === drilledId || (!isProposedCollar(c) && !holeAttitudeAssumed(c, surveyed.has(c.hole_id) ? [1] : []))).map((c) => c.hole_id);
+    const ids = (collars || []).filter((c) => c.hole_id === drilledId || (!isProposedCollar(c) && !holeAttitudeAssumed(c, rows.get(c.hole_id)))).map((c) => c.hole_id);
     const listed = new Set(ids);
     return { ids, left: (collars || []).filter((c) => !isProposedCollar(c) && !listed.has(c.hole_id)).length };
   }, [collars, survey, drilledId]);

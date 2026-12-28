@@ -7,7 +7,7 @@ import { ModelIcon } from "../../components/ribbonIcons.jsx"; // TASKS.csv #4035
 import { requestModuleAction } from "../../lib/menuRequests.js";
 import { Pickaxe, Layers, Group, Droplets, Waves, Gem, Calculator, Settings, FileSpreadsheet, Globe, Spline, PenTool, Rows3, Crosshair, Target, Map as MapIcon, Mountain, Layers3, MapPin, Box, Compass, Activity, Ruler, Waypoints, GitCompare, Sparkles, SquareSplitVertical, Package, Settings2 } from "../../components/icons.js";
 
-export default function ModeRibbons({ mode, show, paneProps, simpleTools, project, plannedHoles, pickHoleMode, setPickHoleMode, setToolPane, exportPlannedHoles, setTadpoleOpen, setCoreOrientOpen, setVariogramOpen, setFenceOpen, setSurfaceQueryOpen, setStereonetOpen }) {
+export default function ModeRibbons({ mode, show, paneProps, simpleTools, plannedHoles, pickHoleMode, setPickHoleMode, setToolPane, exportPlannedHoles, setTadpoleOpen, setCoreOrientOpen, setVariogramOpen, setFenceOpen, setSurfaceQueryOpen, setStereonetOpen }) {
   return (<>
     {/* TASKS.csv #458 — 3D Modelling ribbon: each modelling tool opens as a pane at the top of the sidebar
         (the generated surfaces and domains stay below it); the analysis plots open directly. */}
@@ -80,7 +80,6 @@ export default function ModeRibbons({ mode, show, paneProps, simpleTools, projec
     {mode === "targeting" && (
       <Ribbon show={show} label="Targeting tools">
         <RibbonGroup label="Targets">
-          <RibbonButton advanced icon={Box} label="Voxel ranges" tone="view" title="Isolate a value band of a geophysical / block model" {...paneProps("ranges")} />
           <RibbonButton icon={Layers} label="Evidence overlay" tone="model" title="Where the evidence agrees: fuzzy overlay of rasters, map-layer distances and geochemistry; weights of evidence against known occurrences" {...paneProps("overlay")} />{/* TASKS.csv #851 */}
           <RibbonButton icon={Crosshair} label="Undrilled zones" tone="model" title="The parts of a modelled unit farther than a chosen distance from every drillhole" {...paneProps("undrilled")} />
           <RibbonButton icon={Target} label="Planned holes" tone="model" title="Design planned drillholes and check them" {...paneProps("plan")} />
@@ -88,8 +87,8 @@ export default function ModeRibbons({ mode, show, paneProps, simpleTools, projec
         </RibbonGroup>
         <RibbonGroup label="Export planned holes">
           <RibbonButton icon={FileSpreadsheet} label="CSV" tone="output" disabled={!plannedHoles.length} disabledReason="Plan a hole first" title="Collar and toe in project coordinates and lat/lon, azimuth against grid, true and magnetic north" onClick={() => exportPlannedHoles("csv")} />
-          <RibbonButton advanced={project?.crsSet === false} /* #2705 — Simple mode too with a real CRS */ icon={Globe} label="KML" tone="output" disabled={!plannedHoles.length} disabledReason="Plan a hole first" title="Google Earth / phone maps" onClick={() => exportPlannedHoles("kml")} />
-          <RibbonButton advanced={project?.crsSet === false} icon={MapPin} label="GPX" tone="output" disabled={!plannedHoles.length} disabledReason="Plan a hole first" title="Handheld GPS: collar waypoints" onClick={() => exportPlannedHoles("gpx")} />
+          <RibbonButton icon={Globe} /* #5954 — shown in Basic tools without a CRS too: pressed, it asks for one */ label="KML" tone="output" disabled={!plannedHoles.length} disabledReason="Plan a hole first" title="Google Earth / phone maps" onClick={() => exportPlannedHoles("kml")} />
+          <RibbonButton icon={MapPin} label="GPX" tone="output" disabled={!plannedHoles.length} disabledReason="Plan a hole first" title="Handheld GPS: collar waypoints" onClick={() => exportPlannedHoles("gpx")} />
         </RibbonGroup>
       </Ribbon>
     )}

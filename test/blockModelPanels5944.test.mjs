@@ -6,7 +6,7 @@ import { asked, buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs
 import { modelBins } from "../src/lib/modelBins.js";
 import { geophysicsSource } from "./helpers/geophysicsSource.mjs";
 
-const B = await buildStore(`export { default as Blocks } from "./src/components/BlockModelsPane.jsx"; export { default as One } from "./src/components/BlockModelOne.jsx"; export { default as Omf } from "./src/components/OmfPane.jsx"; export { default as Budget } from "./src/components/CellBudgetPane.jsx";
+const B = await buildStore(`export { default as Blocks } from "./src/components/BlockModelsPane.jsx"; export { default as One } from "./src/components/BlockModelOne.jsx"; export { default as Omf } from "./src/components/OmfPane.jsx"; export { default as Budget } from "./src/components/CellBudgetPane.jsx"; export { default as Badge } from "./src/components/AssayStaleBadge.jsx";
 export { askBlockModels, takeAsked } from "./src/lib/blockModelLinks.js"; export { setLanguage } from "./src/lib/i18n.js";`);
 const events = new EventTarget();
 for (const k of ["addEventListener", "removeEventListener", "dispatchEvent"]) globalThis[k] = events[k].bind(events);
@@ -151,4 +151,35 @@ test("a card in a list the 3D View's legend link does not lead to leaves the req
   await card(true); assert.deepEqual(done, [true]); assert.equal(B.takeAsked("legend"), null, "taken");
   const tab = (await import("node:fs")).readFileSync(new URL("../src/modules/viewer/SidePanelModel.jsx", import.meta.url), "utf8");
   assert.match(tab, /<BlockModelOne key=\{m\.id\} [^\n]* says linked=\{false\} extra=\{<AssayStaleBadge params=\{m\.params\} \/>\}/);
+});
+
+// TASKS.csv #5955 — what a row of Targeting > Voxel ranges said and the card did not
+test("a closed card says its range is narrowed, the ground it stood on changed, the assays changed (once, in the Model tab too), and that another model fills the same cells", async () => {
+  const old = { ...GOLD, params: { ...GOLD.params, assayStamp: "9:0000beef", heightsFrom: { kind: "surface", id: "gone", name: "Fault floor", print: "x", blocksWithoutHeight: 0, blocksInReach: 4, samplesLeftOut: 0, samples: 4 } } }, twin = { ...UBC, cells: cells() };
+  const p = await pane("Blocks", [old, twin, { ...UBC, name: "Far", cells: cells().map((c) => ({ ...c, x: c.x + 5000 })) }]);
+  const row = (n) => words(p.at(p.card(n), (q) => /^sp-row( |$)/.test(q.className || "")));
+  assert.equal(p.isOpen("Au grid"), false);
+  assert.doesNotMatch(row("Au grid"), /band/); assert.match(row("Au grid"), /assays changed/); assert.match(row("Au grid"), /surface changed/);
+  p.v.s.updateVoxelModel(p.v.s.voxelModels[0].id, { threshold: 0.6 }); await wait();
+  assert.match(row("Au grid"), /band/); assert.doesNotMatch(row("Far"), /band|assays changed/);
+  assert.match(words(p.at(p.card("Au grid"), (q, n) => n.type === "small")), /blocks band$/, "under the name, which keeps its width");
+  assert.match((await import("node:fs")).readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8"), /\.bm-card \.sp-two \.sp-badge \{ display: inline-block;/, "its whole box is in the line, which hides what is outside");
+  assert.match(words(p.card("Au grid")), /Drawn in the same cells as "Conductivity \(Conductivity \(S\/m\)\)": show one at a time\. Hide this one/);
+  assert.doesNotMatch(words(p.card("Far")), /same cells/);
+  await p.press(p.at(p.card("Au grid"), (q, n) => q.className === "sp-link" && words(n) === "Hide this one")); assert.equal(p.v.s.voxelModels[0].visible, false);
+  await p.press(p.at(p.card("Conductivity"), (q) => q.className === "sp-row-name")); assert.equal(words(p.card("Conductivity")).split("Drawn in the same cells").length, 1, "the other one is hidden: nothing to say");
+  const v = await mount(B); v.s.addVoxelModel(old); await wait();
+  v.put(() => React.createElement(B.One, { model: v.s.voxelModels[0], open: false, onOpen() {}, extra: React.createElement(B.Badge, { params: old.params }) })); await wait(200);
+  assert.equal(words(v.root).split("assays changed").length, 2, "said once where the list passes the mark itself");
+});
+
+test("Shell at this range stays in 3D Modelling, and goes to the 3D View from Geophysics, where the view has no panel for its message", async () => {
+  for (const [onZoom, goes] of [[() => {}, null], [null, "viewer"]]) {
+    const v = await mount(B), heard = []; v.s.addVoxelModel(GOLD); await wait(); v.s.updateVoxelModel(v.s.voxelModels[0].id, { threshold: 0.6 }); await wait();
+    const on = (e) => heard.push([e.detail.action, e.detail.payload.id]); globalThis.addEventListener("geostrix-module-action", on);
+    v.put((s) => React.createElement(B.One, { model: s.voxelModels[0], open: true, onOpen() {}, onZoom })); await wait(200);
+    await v.root.findAll((n) => n.type === "button" && /gs-btn--primary/.test(n.props.className || "") && /Shell at this range/.test(words(n)))[0].props.onClick(); await wait();
+    globalThis.removeEventListener("geostrix-module-action", on);
+    assert.deepEqual(heard, [["voxel-shell", v.s.voxelModels[0].id]]); assert.equal(v.s.requestedModule, goes);
+  }
 });

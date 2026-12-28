@@ -83,7 +83,7 @@ export const PANE_HELP = {
   "Probable grade": "planned-drillholes", // TASKS.csv #5779: a page inside Planned holes; before it, as the page's title is the last one here
   "Planned drillholes": "planned-drillholes",
   "Drill program": "drill-program", // TASKS.csv #3962 (P2) — the suggested program, in Planned drillholes
-  "Voxel value ranges": "voxel-ranges",
+  "Block model range": "voxel-ranges", // TASKS.csv #5955: no panel of its own any more; the range is on each block model's card
   // Getting started and the data pages (TASKS.csv #3528) — the dialogs' own titles; their "?" opens them
   "First project": "first-project",
   "Your own files": "your-own-files", // TASKS.csv #4336

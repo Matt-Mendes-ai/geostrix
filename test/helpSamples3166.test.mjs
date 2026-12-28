@@ -8,7 +8,7 @@ import { PAGES } from "../src/help/content.js";
 
 const menu = fs.readFileSync(new URL("../electron/main.js", import.meta.url), "utf8");
 
-test("no how-to names Woodjam or its ZTEM model (#4322; #4559: DC / IP moved to the bundled Black Mountain; #4369: Voxel ranges runs on WA lode gold, with its own estimate)", () => {
+test("no how-to names Woodjam or its ZTEM model (#4322; #4559: DC / IP moved to the bundled Black Mountain; #4369: a block model's range runs on WA lode gold, with its own estimate)", () => {
   const named = PAGES.filter((p) => /Woodjam|ZTEM/.test(JSON.stringify(p))).map((p) => p.id).sort();
   assert.deepEqual(named, []);
 });
@@ -29,7 +29,7 @@ test("the eight rewritten how-tos", () => {
   const byId = Object.fromEntries(PAGES.map((p) => [p.id, p]));
   for (const id of ["slice-3d", "section-by-coordinates", "slice-series", "undrilled-zones", "planned-drillholes"]) assert.equal(byId[id]?.howto?.sample, "WA lode gold", id);
   assert.match(byId["undrilled-zones"].howto.steps[1], /grade shell/i); // the walk-through rewrite (#4479) says "Make a grade shell"
-  // #4369 — Voxel ranges walks through a block model made here from WA lode gold's assays (nothing to download); #4363 — Evidence overlay on WA zinc-copper
+  // #4369 — a block model's range walks through a block model made here from WA lode gold's assays (nothing to download); #4363 — Evidence overlay on WA zinc-copper
   assert.equal(byId["voxel-ranges"].howto.sample, "WA lode gold");
   assert.match(byId["voxel-ranges"].howto.steps[1], /Estimation/);
   assert.equal(byId["evidence-overlay"].howto.sample, "WA zinc-copper");

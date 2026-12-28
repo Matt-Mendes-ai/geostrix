@@ -11,9 +11,7 @@ test("the score sheet's height reads as an elevation", () => {
   assert.ok(e.includes("flat at elevation {z} m below the deepest hole") && !e.includes("flat at {z} m below the holes"));
 });
 
-test("the ranges pane is not only geophysics, and its empty state names both routes", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
-  assert.ok(v.includes('paneHeader("Voxel value ranges"') && !v.includes('tr("Geophysical voxel ranges")'));
-  assert.ok(v.includes("estimate one from the assays (3D Modelling > Estimation) or import one (3D Modelling > Block models)"));
-  assert.ok(read("../src/help/pages/targeting.js").includes("estimate one from the assays (3D Modelling > Estimation)"));
+test("the ranges panel, its button and its names are gone (#5955): the range is on the model's card, and Help's page of it says where", async () => {
+  for (const f of ["modules/ViewerModule.jsx", "modules/viewer/ModeRibbons.jsx", "lib/commandList.js", "components/PlannedHoleParts.jsx", "components/UndrilledZonesPane.jsx", "help/pages/targeting.js", "help/pages/geophysics.js"]) assert.doesNotMatch(read("../src/" + f), /[Vv]oxel (value )?ranges|toolPane === "ranges"/, f);
+  const { default: pages } = await import("../src/help/pages/targeting.js"); assert.equal(pages.find((p) => p.id === "voxel-ranges").where, "3D Modelling > Block models");
 });

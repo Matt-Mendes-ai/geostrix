@@ -1,4 +1,4 @@
-// TASKS.csv #5946 — Targeting's Voxel ranges in the new style: one line with two handles in the model's own colours (components/RangeControl.jsx), a row per model that opens. What
+// TASKS.csv #5946 — a block model's range: one line with two handles in the model's own colours (components/RangeControl.jsx), on its card (#5955). What
 // is stored, counted and offered is what it was with two separate sliders. SYNTHETIC models.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -56,25 +56,11 @@ test("the shell is offered once the range is narrowed, with Largest body only", 
   assert.deepEqual(r.shells, [{ largestOnly: true }]);
 });
 
-test("a row per model: the first is open, a narrowed one is open and says 'band', the eye hides", async () => {
-  const other = { ...model({ id: "m0", name: "Cu" }), cells: cells([1]).map((c) => ({ ...c, x: 99 })) };
-  const shut = await row(model(), { others: [other, model()] });
-  assert.equal(shut.all("input").length, 0);
-  shut.all("button", (p) => p["aria-expanded"] === false)[0].props.onClick(); await wait();
-  assert.equal(shut.all("input").length, 4);
-  shut.button("Hide: Au").props.onClick(); await wait();
-  assert.deepEqual(shut.sent.at(-1), { visible: false });
-  assert.equal(shut.count(), "Hidden: 6 of 6 cell(s) are in the range, but the model is hidden");
-  const narrowed = await row(model({ threshold: 5 }), { others: [other, model()] });
-  assert.equal(narrowed.all("input").filter((n) => n.props.type === "range").length, 2);
-  assert.ok(narrowed.all("span", (p) => p.className === "sp-badge").some((n) => narrowed.text(n) === "band"));
-});
-
-test("compact (Geophysics' model card): the control alone, with no row round it", async () => {
-  const r = await row(model({ threshold: 5 }), { compact: true, onShell: null });
+test("the control alone, with no row round it: the name, the eye and the marks are the card's (#5955); a hidden model says so", async () => {
+  const r = await row(model({ threshold: 5, visible: false }), { onShell: null });
   assert.equal(r.all("button", (p) => p["aria-expanded"] !== undefined).length, 0);
-  assert.equal(r.all("input").length, 4);
-  assert.equal(r.button("Shell at this range"), undefined);
+  assert.equal(r.all("input").length, 4); assert.equal(r.button("Shell at this range"), undefined);
+  assert.equal(r.count(), "Hidden: 3 of 6 cell(s) are in the range, but the model is hiddenReset");
 });
 
 // asked for by the Block models cards (#5944)

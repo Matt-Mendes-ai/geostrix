@@ -92,6 +92,35 @@ function drilledTraceIndexOf(collars, survey, desurveyMethod, cell) {
   }
   return { grid, cell, holes, n: holes.length, assumed, proposed };
 }
+// TASKS.csv #5957 — a daughter hole starts ON its parent, so it was always 0.0 m from it. The rule: from the kick-off the two are not compared until the daughter has first moved
+// `min` metres away from the parent's line (carried straight on past its toe: a deepening leaves nothing to compare with). Compared from there, it must not come back inside. One
+// that never gets away is compared past the first COLLAR_ZONE_M, as holes of one pad are, wherever the parent still runs beside it. Its own path sets the depth, not a fixed
+// one: at 3°/30 m a hole needs 120 m to part by 12.5 m, at 1° 207 m, and 50 m would have kept the warning on every daughter.
+// daughter, parent: traces -> { below: the depth down the daughter where it is first clear (null: never), toe: metres apart at its toe, close: the closest it comes where it is
+// compared and inside the minimum { distance, md, parentMd } | null }
+export function partingOf(daughter, parent, min = 0) {
+  if (!daughter?.length || !parent?.length) return null;
+  const beside = segmentsFrom(parent), end = parent[parent.length - 1], before = parent[parent.length - 2] || end, step = apart(before, end), start = daughter[0].md ?? 0;
+  const on = step > 0 ? (((daughter[daughter.length - 1].md ?? 0) - start) + min + 1) / step : 0;
+  const beyond = { a: end, b: { ...along(end, end, 0), x: end.x + (end.x - before.x) * on, y: end.y + (end.y - before.y) * on, z: end.z + (end.z - before.z) * on } };
+  const toe = distanceTo(daughter[daughter.length - 1], beside);
+  if (!(min > 0)) return { below: null, toe, close: null };
+  const clear = daughter.find((p) => distanceTo(p, [...beside, beyond]) >= min), below = clear ? clear.md ?? 0 : null;
+  let close = null;
+  for (const g of segmentsFrom(daughter, clear ? below : start + COLLAR_ZONE_M)) {
+    let best = null;
+    for (const h of beside) { const r = segClosest(g.a, g.b, h.a, h.b); if (!best || r.d < best.d) best = { ...r, h }; }
+    if (!best || best.d >= min || (close && best.d >= close.distance) || (!clear && segClosest(g.a, g.b, beyond.a, beyond.b).d < best.d)) continue;
+    close = { distance: best.d, md: along(g.a, g.b, best.s).md, parentMd: along(best.h.a, best.h.b, best.t).md };
+  }
+  return { below, toe, close };
+}
+// the holes a planned hole came from: its parent, that one's parent...
+function parentsOf(hole, byId) {
+  const out = [];
+  for (let h = byId.get(hole?.parentId); h && h !== hole && !out.includes(h); h = byId.get(h.parentId)) out.push(h);
+  return out;
+}
 const RINGS = 3;
 // the drilled segment nearest the segment a-b: the grid cells around its box, a ring at a time until nothing outside the searched
 // block can be nearer, else every hole whose bounding box could hold something nearer. -> { best, hole, at: the fraction along a-b }
@@ -190,19 +219,24 @@ export const minSpacingFrom = (siteM) => (siteM > 0 ? Math.round((siteM / 4) * 1
 // open Planned holes with 19 planned holes, and again for every hole when one was added
 const nearMemo = new WeakMap();
 const holeGeomKey = (hole) => { const { name: _n, notes: _o, id: _i, ...g } = hole || {}; return JSON.stringify(g); };
-export function planChecks(plannedHoles, drilled, targets, traceOf = plannedTrace, { padM = PAD_M } = {}) {
+export function planChecks(plannedHoles, drilled, targets, traceOf = plannedTrace, { padM = PAD_M, minSpacing = 0 } = {}) { // minSpacing: only a daughter and its parent need it here (#5957)
   let near = drilled && typeof drilled === "object" ? nearMemo.get(drilled) : null;
   if (drilled && typeof drilled === "object" && !near) { near = new Map(); nearMemo.set(drilled, near); }
   const traces = (plannedHoles || []).map((hole) => traceOf(hole)); // dense (~3 m) desurveyed points, once per hole
-  const amongPlanned = nearestPlannedOf(plannedHoles || [], traces, MAX_PLANNED_REACH, padM); // #3343
+  const amongPlanned = nearestPlannedOf(plannedHoles || [], traces, MAX_PLANNED_REACH, padM, minSpacing); // #3343
+  const byId = new Map((plannedHoles || []).map((h) => [h.id, h])), drilledPts = (id) => (id == null || id === "" ? null : (drilled?.holes || []).find((h) => h.hole_id === id)?.pts || null);
   return (plannedHoles || []).map((hole, i) => {
     const pts = traces[i];
     if (!pts.length) return { hole, nearestReal: null, samePad: [], targetHits: [] };
-    const gk = traceOf === plannedTrace && near ? `${holeGeomKey(hole)}|${padM}` : null, hit = gk != null ? near.get(gk) : null;
-    const { nearestReal, samePad, padProfile, nearestOff } = hit || nearestOf(pts, drilled, hole?.target, padM); // padProfile / nearestOff: #3336; target: #3426
+    // #5957 — a drilled parent: the daughter leaves the drilled hole, which is judged by the same rule
+    const parents = parentsOf(hole, byId), kin = parents.map((h) => h.asDrilledHoleId).filter(drilledPts), own = parents[0] && (drilledPts(parents[0].asDrilledHoleId) || traces[plannedHoles.indexOf(parents[0])]);
+    const parted = own?.length ? partingOf(pts, own, minSpacing) : null;
+    const gk = traceOf === plannedTrace && near ? `${holeGeomKey(hole)}|${padM}${kin.length ? `|${kin.join("|")}|${minSpacing}` : ""}` : null, hit = gk != null ? near.get(gk) : null;
+    const { nearestReal, samePad, padProfile, nearestOff } = hit || nearestOf(pts, drilled, hole?.target, padM, kin, minSpacing); // padProfile / nearestOff: #3336; target: #3426
     if (gk != null && !hit) near.set(gk, { nearestReal, samePad, padProfile, nearestOff });
     const targetHits = targetHitsOf(pts, targets);
-    return { hole, nearestReal, samePad, targetHits, ...(padProfile ? { padProfile, nearestOff } : {}), ...(amongPlanned[i] ? { nearestPlanned: amongPlanned[i] } : {}) };
+    return { hole, nearestReal, samePad, targetHits, ...(padProfile ? { padProfile, nearestOff } : {}), ...(amongPlanned[i] ? { nearestPlanned: amongPlanned[i] } : {}),
+      ...(parted ? { parting: { id: parents[0].id, name: drilledPts(parents[0].asDrilledHoleId) ? parents[0].asDrilledHoleId : parents[0].name, drilled: !!drilledPts(parents[0].asDrilledHoleId), below: parted.below, toe: parted.toe } } : {}) };
   });
 }
 // TASKS.csv #3343 (review #3195, Galore Creek) — the planned holes were never checked against each other: ten planned holes listed only the
@@ -210,12 +244,20 @@ export function planChecks(plannedHoles, drilled, targets, traceOf = plannedTrac
 // { id, name, distance, md (down this hole), samePad }, with #1454's pad rule (collars within PAD_M: the first COLLAR_ZONE_M of both left
 // out). A box test skips a pair whose traces cannot come within `reach` (MAX_PLANNED_REACH: farther is not worth saying). -> [entry | null]
 export const MAX_PLANNED_REACH = 500;
-export function nearestPlannedOf(holes, traces, reach = MAX_PLANNED_REACH, padM = PAD_M) {
-  const n = holes.length, out = new Array(n).fill(null);
+export function nearestPlannedOf(holes, traces, reach = MAX_PLANNED_REACH, padM = PAD_M, minSpacing = 0) {
+  const n = holes.length, out = new Array(n).fill(null), byId = new Map(holes.map((h) => [h.id, h])), above = holes.map((h) => (h.parentId ? parentsOf(h, byId) : []));
   const box = traces.map((pts) => { let a = [Infinity, Infinity, Infinity], b = [-Infinity, -Infinity, -Infinity]; for (const p of pts) { if (p.x < a[0]) a[0] = p.x; if (p.y < a[1]) a[1] = p.y; if (p.z < a[2]) a[2] = p.z; if (p.x > b[0]) b[0] = p.x; if (p.y > b[1]) b[1] = p.y; if (p.z > b[2]) b[2] = p.z; } return [a, b]; });
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     const P = traces[i], Q = traces[j];
     if (!P?.length || !Q?.length) continue;
+    // #5957 — a daughter and a hole it came from: only where the rule compares them, and only inside the minimum
+    const down = above[j].includes(holes[i]) ? j : above[i].includes(holes[j]) ? i : -1;
+    if (down >= 0) {
+      const up = down === j ? i : j, c = partingOf(traces[down], traces[up], minSpacing)?.close;
+      if (c && (!out[down] || c.distance < out[down].distance)) out[down] = { id: holes[up].id, name: holes[up].name, distance: c.distance, md: c.md, samePad: false };
+      if (c && (!out[up] || c.distance < out[up].distance)) out[up] = { id: holes[down].id, name: holes[down].name, distance: c.distance, md: c.parentMd, samePad: false };
+      continue;
+    }
     const [a1, b1] = box[i], [a2, b2] = box[j];
     if (Math.hypot(Math.max(a2[0] - b1[0], 0, a1[0] - b2[0]), Math.max(a2[1] - b1[1], 0, a1[1] - b2[1]), Math.max(a2[2] - b1[2], 0, a1[2] - b2[2])) > reach) continue;
     const pad = apart(P[0], Q[0]) <= padM, from = pad ? COLLAR_ZONE_M : -Infinity, A = segmentsFrom(P, from), B = segmentsFrom(Q, from);
@@ -235,24 +277,29 @@ export function nearestPlannedOf(holes, traces, reach = MAX_PLANNED_REACH, padM 
 // drawn: the hole's own, and its neighbour's (which kept the old one)
 export function withCurrentHoles(checked, plannedHoles) {
   const now = new Map((plannedHoles || []).map((h) => [h.id, h]));
-  return checked.map((r) => ({ ...r, hole: now.get(r.hole.id) || r.hole, ...(r.nearestPlanned && now.has(r.nearestPlanned.id) ? { nearestPlanned: { ...r.nearestPlanned, name: now.get(r.nearestPlanned.id).name } } : {}) }));
+  return checked.map((r) => ({ ...r, hole: now.get(r.hole.id) || r.hole, ...(r.nearestPlanned && now.has(r.nearestPlanned.id) ? { nearestPlanned: { ...r.nearestPlanned, name: now.get(r.nearestPlanned.id).name } } : {}),
+    ...(r.parting && !r.parting.drilled && now.has(r.parting.id) ? { parting: { ...r.parting, name: now.get(r.parting.id).name } } : {}) }));
 }
-function nearestOf(pts, drilled, target = null, padM = PAD_M) {
+function nearestOf(pts, drilled, target = null, padM = PAD_M, kin = [], minSpacing = 0) { // kin: the drilled holes it leaves from (#5957)
     let nearestReal = null;
-    const c0 = pts[0], samePad = (drilled?.holes || []).filter((h) => h.pts[0] && Math.hypot(h.pts[0].x - c0.x, h.pts[0].y - c0.y, h.pts[0].z - c0.z) <= padM).map((h) => h.hole_id);
+    const family = new Set(kin), withKin = (near) => { // the drilled hole it leaves from counts where the rule compares the two
+      for (const h of kin) { const c = partingOf(pts, drilled.holes.find((x) => x.hole_id === h).pts, minSpacing)?.close; if (c && (!near || c.distance < near.distance)) near = { hole_id: h, distance: c.distance, md: c.md, assumed: false, steady: false, ...(near?.also ? { also: near.also } : {}) }; }
+      return near;
+    };
+    const c0 = pts[0], samePad = (drilled?.holes || []).filter((h) => !family.has(h.hole_id) && h.pts[0] && Math.hypot(h.pts[0].x - c0.x, h.pts[0].y - c0.y, h.pts[0].z - c0.z) <= padM).map((h) => h.hole_id);
     const skipMd = samePad.length ? COLLAR_ZONE_M : -Infinity, segs = segmentsFrom(pts, skipMd);
     // TASKS.csv #2457 (5) — beside parallel holes the separation is the same all the way down, and "at 48 m down this hole" read as a closest
     // point: the spread of the distance to that hole along the trace says so (steady)
     const spread = new Map();
     if (drilled?.n) {
-      nearestReal = nearestAlong(drilled, segs, null, (h, d) => { const r = spread.get(h) || { lo: Infinity, hi: -Infinity, n: 0 }; r.lo = Math.min(r.lo, d); r.hi = Math.max(r.hi, d); r.n++; spread.set(h, r); });
+      nearestReal = nearestAlong(drilled, segs, family, (h, d) => { const r = spread.get(h) || { lo: Infinity, hi: -Infinity, n: 0 }; r.lo = Math.min(r.lo, d); r.hi = Math.max(r.hi, d); r.n++; spread.set(h, r); });
       if (nearestReal) nearestReal.assumed = !!drilled.assumed?.has(nearestReal.hole_id); // #2097
     }
     if (nearestReal) { const r = spread.get(nearestReal.hole_id); nearestReal.steady = !!r && r.n >= 0.8 * segs.length && r.hi - r.lo < 1; }
     // TASKS.csv #3612 (8) — the check named one nearest hole; a planned hole beside a pad's own hole did not say that the second (34 m away, the pad's own) was there. The next two nearest HOLES, each at its
     // own closest point (the search again with the holes already named left out), are kept with the first as `also`
     if (nearestReal && drilled?.n) {
-      const skip = new Set([nearestReal.hole_id]), also = [];
+      const skip = new Set([nearestReal.hole_id, ...kin]), also = [];
       for (let k = 0; k < 2; k++) {
         const best = nearestAlong(drilled, segs, skip);
         if (!best) break;
@@ -265,13 +312,14 @@ function nearestOf(pts, drilled, target = null, padM = PAD_M) {
     // pad's own holes are now followed down the whole hole (padProfile: the separation at every point of this one), so the pane can say from
     // which depth the hole clears the minimum and how far apart the toes are; the spacing check proper is against the holes OFF the pad
     // (nearestOff, from the collar down).
+    nearestReal = withKin(nearestReal);
     if (!samePad.length) return { nearestReal, samePad };
-    const pad = new Set(samePad);
+    const pad = new Set([...samePad, ...kin]);
     // TASKS.csv #3426 (split from #3336) — a hole with a target (a hole planned to a point): the point of this hole nearest it, where the
     // separation to each pad hole is also judged
     let tIdx = -1;
     if (target && [target.x, target.y, target.z].every(Number.isFinite)) { let best = Infinity; pts.forEach((p, i) => { const d = Math.hypot(p.x - target.x, p.y - target.y, p.z - target.z); if (d < best) { best = d; tIdx = i; } }); }
-    const padProfile = (drilled.holes || []).filter((h) => pad.has(h.hole_id)).map((h) => {
+    const padProfile = (drilled.holes || []).filter((h) => pad.has(h.hole_id) && !family.has(h.hole_id)).map((h) => {
       const md = [], d = [], gap = [];
       pts.forEach((p, i) => {
         md.push(p.md ?? 0); d.push(distanceTo(p, h.segs));
@@ -280,7 +328,7 @@ function nearestOf(pts, drilled, target = null, padM = PAD_M) {
       });
       return { hole_id: h.hole_id, md, d, gap, ...(tIdx >= 0 ? { target: { md: md[tIdx], d: d[tIdx] } } : {}) };
     });
-    const nearestOff = nearestAlong(drilled, segs, pad);
+    const nearestOff = withKin(nearestAlong(drilled, segs, pad));
     return { nearestReal, samePad, padProfile, nearestOff };
 }
 // TASKS.csv #3336 — a pad hole's profile read against the minimum: { below (the depth down this hole from which it stays outside the minimum,

@@ -9,7 +9,9 @@ import { stampLines, withStamp, stampBeside, stampPlacement } from "../lib/prove
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
 import { parseGradeLabel } from "../lib/voxelProperty.js";
-import { VoxelRangeRow } from "../modules/viewer/ViewerPartsLate.jsx";
+import { BandBadge, SameCells, VoxelRangeRow } from "../modules/viewer/ViewerPartsLate.jsx";
+import HeightsRecord from "./GradeEstimationHeightsRecord.jsx";
+import { isTargetModel } from "../lib/targetModel.js";
 import { writtenModel } from "../lib/viewer/geomath.js";
 import UnmeasuredChoice from "./UnmeasuredChoice.jsx";
 import { usePrompt } from "./usePrompt.jsx";
@@ -97,11 +99,12 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
     <div ref={box} className="tl-card bm-card" data-voxel-id={model.id} /* #1417 */>
       {promptEl}
       <div className={open ? "sp-row sp-row--open" : "sp-row"}>
-        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => onOpen(!open)}><span className="sp-two"><span dir="auto">{name}</span><small title={paramsTitle}>{sourceLabel} · {tr("{n} blocks", { n: model.cells.length.toLocaleString() })}</small></span></button>{extra}
+        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => onOpen(!open)}><span className="sp-two"><span dir="auto">{name}</span><small title={paramsTitle}>{sourceLabel} · {tr("{n} blocks", { n: model.cells.length.toLocaleString() })}{isTargetModel(model) && <>{" "}<BandBadge /></>}{/* #5955 — as a row of Targeting's old Voxel ranges said; under the name, which it cut short beside it */}</small></span></button>{extra}<HeightsRecord params={model.params} tag />
         <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={shown} aria-label={tr("Show or hide {name}", { name: model.name })} title={tr("Show or hide {name}", { name: model.name })} onClick={() => onUpdate(model.id, { visible: !shown })}>{shown ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
       <NarrowRangeNote of={model} />
+      {!open && <SameCells model={model} others={others} onUpdate={onUpdate} />}{/* open: the range says it */}
       {open && <>
         {/* TASKS.csv #711 — an OMF / UBC volume names no property or unit: the user says what the values are (stored as model.property). #1786 — every block model of values */}
         {!categorical && <div className="bm-line"><span>{tr("Values are")}</span>
@@ -126,7 +129,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
           {onReciprocal && /^(Conductivity|Resistivity)/.test(model.property || "") && <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} type="button" onClick={() => onReciprocal(model)} title={tr("Adds a copy of this model at 1 / x (S/m conductivity to ohm·m resistivity, and back); the model itself is unchanged.")}>{/^Conductivity/.test(model.property) ? tr("As resistivity (1 / x)") : tr("As conductivity (1 / x)")}</button>}{/* TASKS.csv #3809 */}
         </div>}
         <UnmeasuredChoice model={model} onUpdate={onUpdate} />{/* #5863 */}
-        <VoxelRangeRow compact bins={bins} model={model} onUpdate={onUpdate} onShell={onShell} others={others} />{/* #1780; others: #1808 */}
+        <VoxelRangeRow bins={bins} model={model} onUpdate={onUpdate} onShell={onShell} others={others} />{/* #1780; others: #1808 */}
         <small>{tr("Range {min} to {max}", { min: sigFigs(model.min), max: sigFigs(model.max) })}</small>
         <label className="bm-line"><span>{tr("Opacity")}</span><span className="tl-slider"><input type="range" min={0.1} max={1} step={0.05} value={displayOpacity} style={{ "--at": `${(displayOpacity - 0.1) / 0.009}%` }} onChange={(e) => onOpacityInput(Number(e.target.value))} /></span><b dir="ltr">{Math.round(100 * displayOpacity)} %</b></label>
         <Squares items={[

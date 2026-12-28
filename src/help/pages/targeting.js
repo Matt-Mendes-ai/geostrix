@@ -12,20 +12,20 @@ export default [
     picture: { help: "planned", alt: "A section of a planned hole: the collar, the dip, a cross at the target with a shell round it, a drilled hole beside it and the spacing between them." }, // TASKS.csv #4366
     figure: { help: "norths", alt: "Grid, true and magnetic north on a map, with the angles between them." }, // N4, beside Azimuth from: TASKS.csv #3978
     cautions: ["A planned hole is a design, not a prediction.", "Blocks from one hole or extrapolated are not an intercept."], // the second is pinned by test/helpCardsTargeting3983
-    instead: [{ text: "Targets", to: "Evidence overlay", page: "evidence-overlay" }, { text: "Targets", to: "Undrilled zones", page: "undrilled-zones" }, { text: "Targets", to: "Voxel ranges", page: "voxel-ranges" }],
+    instead: [{ text: "Targets", to: "Evidence overlay", page: "evidence-overlay" }, { text: "Targets", to: "Undrilled zones", page: "undrilled-zones" }, { text: "Targets", to: "Block model range", page: "voxel-ranges" }],
     keys: ["Az / Dip / Length", "Aim", "Min. spacing (m) (under Checks and costs)"],
     strip: ["Make a shell", "Undrilled zones", "Plan a hole", "Export CSV"],
     summary: "Designs drillholes before they are drilled: typed, picked on the 3D view, taken from a collar, or solved to hit a target point.",
     more: "Each planned hole is drawn as a dashed orange line in the 3D view and on sections. The checks give the nearest existing hole, the metres inside a narrowed block-model range and where the hole crosses modelled surfaces; the holes export for the rig and the field crew as CSV, KML and GPX. To compare with a drilled hole, import its collar and survey as usual and link it under the hole's As-drilled.",
     notFor: [
       "A planned hole is a straight line unless you give it lift and drift.",
-      "It does not choose targets: use Evidence overlay, Undrilled zones or Voxel value ranges.",
+      "It does not choose targets: use Evidence overlay, Undrilled zones or a block model's range.",
       "Import CSV adds planned holes, not drilled ones: to compare with a drilled hole, link it under the hole's As-drilled.",
     ],
     fields: [
       { name: "Name", what: "The name used in the list, the checks and the exports." },
       { name: "Collar", what: "Fills E, N and Elev from a drilled collar.", more: "Collars within 10 m of a drilled one count as the same pad, and the checks then skip that hole's first 50 m. It starts a new hole from the same place: choose the pad you would drill from." },
-      { name: "E / N / Elev", what: "The collar position in project coordinates.", more: "With no terrain loaded, a picked Elev is whatever the click hit, and the form says so. Use surveyed or terrain elevations." },
+      { name: "E / N / Collar Elev", what: "The collar position in project coordinates.", more: "With no terrain loaded, a picked Elev is whatever the click hit, and the form says so. Use surveyed or terrain elevations." },
       { name: "Az / Dip / Length", gist: "dip negative downward", what: "The hole's direction and length; dip is negative downward.", choose: "A dip the rig can set up that crosses the target nearly square.", more: "A square intercept is short and near true width, an oblique one is long. Flat holes are hard to collar and wander more; the form warns when the dip is flatter than about 40°. Azimuth is from the north chosen under Azimuth from." },
       { name: "Azimuth from (under Fine-tune…)", what: "Which north the typed azimuth is from: grid, true or magnetic (today).", choose: "The north your design was drawn in.", more: "Holes are stored in grid north; a true or magnetic entry is converted at the collar and kept beside it. Magnetic uses today's declination, so it needs a project CRS and the collar." },
       { name: "Pick on view (or Pick collar on the ribbon)", what: "The next click in the 3D view places the collar.", more: "Pick in a top view on the terrain, then check the Elev." },
@@ -40,24 +40,24 @@ export default [
       { name: "Branch off", what: "A new hole that kicks off from this one at the depth you give.", more: "The daughter starts on this hole's trace (the linked drilled hole's, to its last survey, else the plan) with its attitude there, and follows it when the parent or a survey changes. Give it its own target, radius and max bend. The line under the field shows the depths where one bend within your max still reaches this hole's target; the field starts at the gentlest. Daughters are listed under their parent, and can have daughters of their own." },
       { name: "Plan bend / Unbend (Target)", what: "Bends the hole to its target without passing your Max bend.", more: "From the collar and its direction (a daughter's is its parent's at the kick-off), one circular arc reaches the target. If its bend is within Max bend that arc is the plan, and the length becomes the arc plus Past target. If it is sharper, the hole bends at the maximum to its closest approach and \"Current plan misses by\" shows what is left; kick off shallower, or raise the maximum. Clear bend goes back to a straight hole." },
       { name: "Watch folder (As-drilled, under Watch)", what: "New survey files in a folder you choose update the drilled hole's tracking.", more: "Pick the folder your rig or surveyor writes to (a local or network folder; Desktop apps only). Files already there are left alone; each new or rewritten .csv, .txt or .tsv is read once it has stopped changing and goes through the same survey import as a dropped file: the same column detection, a hole in the file replacing its earlier stations, and the import dialog only when the file is not certain (a magnetic azimuth, positive dips). GeoStrix only reads the folder: it never writes to it. The watch stops when you stop it or close GeoStrix; the folder is remembered for this project name on this computer, and Resume asks you to confirm it. Files over 20 MB or still locked are said under the control." },
-      { name: "Min. spacing (m) (under Checks and costs)", gist: "too close shows red", what: "A planned hole closer than this to an existing or planned hole says Too close.", choose: "From your target size and wanted intercept spacing.", more: "Open the hole to read which hole is near it, and the depth where they are closest." },
+      { name: "Min. spacing (m) (under Checks and costs)", gist: "too close shows red", what: "A planned hole closer than this to an existing or planned hole says Too close.", choose: "From your target size and wanted intercept spacing.", more: "Open the hole to read which hole is near it, and the depth where they are closest. A daughter hole is compared with its parent only once it has moved this far away: it says Too close when it comes back, or when it stays beside the parent for more than 50 m." },
       { name: "Cost ($/m) / Per hole ($) / Per new pad ($) (under Checks and costs)", what: "Your drilling rate per metre, and optional costs per hole and per new pad; the checks estimate the program's cost.", more: "Use your contractor's all-in rate, not another project's." },
       { name: "Import CSV", what: "Adds planned holes from a CSV with E, N, Elev, azimuth, dip and length.", more: "Name, type, notes, target and lift / drift are read if present. Azimuths are read as grid north, or you are asked whether they are from the north set in Azimuth from." },
-      { name: "Export: CSV / KML / GPX", what: "CSV for the rig, KML for Google Earth, GPX for a handheld GPS.", choose: "Export close to the drilling date: magnetic azimuth uses that day's declination.", more: "Also on the ribbon under Export planned holes. CSV has the collar and toe in project coordinates and latitude / longitude, azimuth against grid, true and magnetic north, the target and where the collar elevation came from. KML has the collars and traces; GPX the collar waypoints and traces." },
+      { name: "Export planned holes: CSV / KML / GPX", what: "CSV for the rig, KML for Google Earth, GPX for a handheld GPS.", choose: "Export close to the drilling date: magnetic azimuth uses that day's declination.", more: "On the ribbon. KML and GPX need the project's coordinate system, and ask for it. CSV has the collar and toe in project coordinates and latitude / longitude, azimuth against grid, true and magnetic north, the target and where the collar elevation came from. KML has the collars and traces; GPX the collar waypoints and traces." },
       // TASKS.csv #3962 (P1) — probable grade along the planned holes
       { name: "Probable grade: Grade model / Cut-off / Min. length / Dilution / Predict", what: "A button above the list of holes opens it. Each planned hole's chance of an intercept at the cut-off, a typical hit, and its low, middle and high grade × metres (P10, P50, P90). They come from 200 runs of a grade model fitted to the drilled composites.", choose: "Pick the Grade estimation run whose settings to use; type your intercept cut-off.", more: "The model is kriging in normal scores, with Grade estimation's composites, cap, search and trend. The runs are drawn jointly down each hole, so neighbouring metres move together, and each run's intercepts follow Best intercepts' rules. The prediction is kept on the hole: it changes only when you predict again, and a drilled hole keeps the one it had. Expand a hole to see its band down the hole. The range comes from the spacing of the holes and the variogram only, not from the geology being wrong. A part of a hole with no composite within the search is beyond the drilling: no prediction there. This is exploration targeting, not a resource estimate." },
       { name: "Export: Crossings", what: "Where each planned hole crosses the visible modelled surfaces: depth, position and angle.", more: "Both downhole and vertical depth are given. Show only the surfaces you want listed first." },
     ],
     warnings: [
       { says: "Dip 25° is shallow: flatter than about 40° a rig is hard to set up and the hole wanders. Use a dip you can drill, and solve the collar for it below.", do: "Type a steeper dip, or keep it if the rig can drill it.", more: "Move takes the collar to where this dip reaches the target." },
-      { says: "The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.", do: "Check Target Elev and the collar Elev.", more: "From underground collars the message instead says it is an uphole, normal from development." },
+      { says: "The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.", do: "Check Target Elev and Collar Elev.", more: "From underground collars the message instead says it is an uphole, normal from development." },
       { says: "No terrain: a picked Elev is whatever the click hit, or a flat plane through the data. Check it, or load a terrain.", do: "Type the surveyed elevation, or load a terrain.", more: "Then pick again." },
       { says: "No collar: a line through the target at this dip does not reach the terrain.", do: "Change the dip or azimuth, or check the target's elevation." },
       { says: "No terrain: the collar is placed at the typed Elev 1,480 m, 62 m from the target in plan. Check it against the ground.", do: "Check the new collar's elevation, or load a terrain.", more: "Then solve again." },
       { says: "Nearest existing hole: WG-012 — 14.5 m (within the 20 m minimum)", do: "Move the collar or turn the hole, unless a twin is intended." },
       { says: "Same pad as WG-012: the first 50 m are not compared.", do: "Nothing: the check starts below that depth." },
       { says: "WG-012: within the 20 m minimum down to 140 m down this hole; 38.2 m apart at the toe.", do: "Nothing if they part before the target; if red at the toe, change azimuth or dip.", more: "A hole fanned from a shared pad: the pad's own hole is followed down the whole hole. The planned hole is closer than the minimum spacing to it down to that depth, and clear of it below; the nearest-hole line then compares the holes off the pad only." },
-      { says: "Narrow a voxel model's Min/Max range in Targeting > Voxel ranges to check planned holes against a target band.", do: "Set a range under Targeting > Voxel ranges.", more: "The band then appears in the checks." },
+      { says: "Narrow a block model's Min/Max range in 3D Modelling > Block models to check planned holes against a target band.", do: "Set the range on the model's card in 3D Modelling > Block models.", more: "The band then appears in the checks." },
       { says: "Current plan misses by 12.4 m — right direction, but the hole is too short.", do: "Lengthen the hole, or press Apply." },
       { says: "The variogram of the Au normal scores fits weakly (r² 0.31): the ranges will be less reliable. Predict anyway?", do: "Check the variogram in the Variogram tool, or predict and read the ranges as rough.", more: "A weak fit is usually too few holes, or two populations in one domain." },
       { says: "Moved since: predict again.", do: "Press Predict to replace it, or move the hole back." },
@@ -72,7 +72,7 @@ export default [
         "Set Az and Dip (negative is down), and Length.",
         "Add hole: the hole joins the list and a dotted orange line shows in the 3D view.",
         "Press the hole's name to read its checks.",
-        "Export > CSV for the rig, or KML / GPX for the field.",
+        "On the ribbon, Export planned holes > CSV for the rig, or KML / GPX for the field.",
         "To aim at a target instead: press To a target, type Target E / N / Elev (or arrive from Plan a hole to here), press Aim, then Add hole.",
       ],
     },
@@ -91,10 +91,10 @@ export default [
     keys: ["Covered within (m)", "Planned holes", "Plan a hole to here"],
     strip: ["Make a grade shell", "Find undrilled zones", "Plan a hole to here"],
     summary: "Finds the parts of a modelled unit farther than a chosen distance from every drillhole: untested ground.",
-    more: "Distance is measured in 3D through the unit (a closed solid), on its blocks; a block partly within it counts in part. Undrilled zones reports how much of the unit is covered, lists each untested zone with its volume and position, and can add the zones to the 3D view or open Planned drillholes aimed at one. A hole counts as testing the rock beside it whether or not that interval was assayed, unless Fine-tune counts only the assayed parts. Build the unit as a closed volume in 3D Modelling, or make a shell under Voxel value ranges (Shell at this range).",
+    more: "Distance is measured in 3D through the unit (a closed solid), on its blocks; a block partly within it counts in part. Undrilled zones reports how much of the unit is covered, lists each untested zone with its volume and position, and can add the zones to the 3D view or open Planned drillholes aimed at one. A hole counts as testing the rock beside it whether or not that interval was assayed, unless Fine-tune counts only the assayed parts. Build the unit as a closed volume in 3D Modelling, or make a shell of a block model's range (3D Modelling > Block models > Shell at this range).",
     notFor: [
       "It does not say where grade is.",
-      "It needs a closed solid: build one in 3D Modelling or shell a range in Voxel value ranges.",
+      "It needs a closed solid: build one in 3D Modelling, or shell a block model's range.",
     ],
     fields: [
       { name: "Unit", what: "The closed solid to measure: a unit, envelope, vein, imported solid, or a grade or range shell.", choose: "The body your drilling question is about.", more: "The tool warns when the solid rests on one hole or is mostly extrapolated." },
@@ -110,7 +110,7 @@ export default [
       { name: "Add to 3D", what: "Adds the zones as one closed solid, Not covered by drilling.", more: "Use it to show the gaps on a section or a Layout page. The solid is named Not covered by drilling (> distance m) and the unit's name. It joins the model surfaces, where it can be exported, cut by sections or turned off." },
     ],
     warnings: [
-      { says: "No modelled solids yet. Build a closed unit in 3D Modelling, or a shell of a block model's range (Targeting > Voxel ranges, on the Advanced ribbon > Shell at this range).", do: "Build or import a closed solid, or shell a model's range." },
+      { says: "No modelled solids yet. Build a closed unit in 3D Modelling, or a shell of a block model's range (3D Modelling > Block models > Shell at this range).", do: "Build or import a closed solid, or shell a model's range." },
       { says: "No drillholes yet: every part of a unit is undrilled. …", do: "Plan holes, and count them under Fine-tune." },
       { says: "\"Unit A\" is not a closed solid (6 open edges), so its inside is not defined.", do: "Build it as a closed volume, or close the mesh.", more: "The surface has holes in it, so blocks cannot be sorted into inside and outside." },
       { says: "\"Unit A\" rests on one hole: 64% of its cells rely on it. Its uncovered parts are where the shell is least known, not where grade is expected.", do: "Read the zones as gaps in what the model knows.", more: "Away from that hole the shell's shape comes from the interpolator, not the rock, so its undrilled parts are where the shell is least known, not where grade is expected." },
@@ -139,8 +139,8 @@ export default [
   {
     id: "voxel-ranges",
     area: "Targeting",
-    where: "Targeting > Voxel ranges (All tools)", // TASKS.csv #4370 — the ribbon button, in the app's words
-    title: "Voxel value ranges",
+    where: "3D Modelling > Block models", // TASKS.csv #5955 — each model's card has the range; the page keeps its id and area, and so its address on geostrix.com
+    title: "Block model range",
     // TASKS.csv #3983 — the card (#3967's plan, section 8, batch C5); the summary and the rest are in its folds
     line: "Shows only a block model's cells between a Min and a Max.",
     picture: { help: "range", alt: "A block model, then only the cells in a range, then a shell round the main body." }, // TASKS.csv #4483
@@ -149,22 +149,21 @@ export default [
     keys: ["Min / Max (handles and boxes)", "Largest body only", "Shell at this range"],
     strip: ["Estimate Au", "Raise Min", "Make the shell"],
     summary: "Shows only the cells of a block model or inversion between a Min and a Max. A shell of a property is a target outline, not a geological contact.",
-    more: "The same range is used by the planned-hole checks, and Shell at this range turns it into a closed solid for sections, Undrilled zones and targeting. A band such as a chargeability high stands out. The model's colours, stretch and classes are on its card in 3D Modelling > Block models, and the cells outside the range are hidden. It looks at one model at a time. Import models under 3D Modelling > Block models, or from an OMF file.",
+    more: "The range is on each model's card in 3D Modelling > Block models; press the model's name to open it. The same range is used by the planned-hole checks, and Shell at this range turns it into a closed solid for sections, Undrilled zones and targeting. A band such as a chargeability high stands out. The cells outside the range are hidden. It looks at one model at a time. Import models under 3D Modelling > Block models, or from an OMF file.",
     notFor: [
       "It does not load models: import them under 3D Modelling > Block models.",
-      "Colours, stretch and classes are on the model's card in Geophysics.",
+      "Colours, stretch and classes are under Legend on the same card.",
       "To combine a model with other evidence, use Evidence overlay.",
     ],
     fields: [
       { name: "Eye and model name", what: "Shows or hides the whole model; a band tag shows when the range leaves out 2 % or more.", choose: "Hide the models you are not reading.", more: "A cut-off that only hides air cells is not a band. The 2 % is of the model's real cells." },
-      { name: "Min / Max (handles and boxes)", gist: "from what the property means here", what: "The lowest and highest value shown, same as the model's cut-off in Geophysics.", choose: "From what the property means here; check it against the holes.", more: "A chargeability above the survey's background, a resistivity below the host rock's, a grade above your cut-off. On holes, on the model's card, checks it. A model imported with log colours steps the sliders on a log scale. Type a value or drag the slider." },
+      { name: "Min / Max (handles and boxes)", gist: "from what the property means here", what: "The lowest and highest value shown.", choose: "From what the property means here; check it against the holes.", more: "A chargeability above the survey's background, a resistivity below the host rock's, a grade above your cut-off. On holes, on the same card, checks it. A model imported with log colours steps the sliders on a log scale. Type a value or drag the slider." },
       { name: "Showing 1,200 of 8,400 cell(s) / Reset", what: "How many cells the range keeps; Reset goes back to the model's full range.", choose: "Almost every cell shown means the range isolates nothing." },
       { name: "Largest body only", gist: "one main body", what: "Keeps only the biggest connected body of the range in the shell.", choose: "For one main body and many small bits.", more: "Leave it off when several separate bodies matter." },
       { name: "Shell at this range", gist: "a closed solid", what: "Draws a closed solid around the cells in the range.", choose: "Once the range is settled.", more: "Marching cubes on the model's grid. Its volume and tonnes are those of the blocks in the range (a partial block by its filled share), as in Grade-tonnage, not what the drawn surface encloses. A shell saved by an earlier version shows them too, and says so when you point at its volume; one saved with Largest body only keeps its surface's volume until you make it again. The figure stays if the model is changed or deleted. Where the model has a density per block (Grade-tonnage's Keep this density with the block model), the tonnes are each block's own; a density you type for the shell replaces them, and an empty box brings them back. The shell can be cut by sections, queried, measured by Undrilled zones and exported. It is added to the generated surfaces, and a new range needs a new shell." },
       { name: "Hide this one", what: "Hides this model where two fill the same cells.", choose: "One model at a time where they overlap." },
     ],
     warnings: [
-      { says: "No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (3D Modelling > Block models), then isolate a value range here.", do: "Estimate or import one, then come back." },
       { says: "Drawn in the same cells as Zn (%) and Pb (%): the two colour each other's blocks.", do: "Press Hide this one, or hide the other model." },
       { says: "No shell for \"Zn (%)\" at 2 to 5: no cell in that range, or the model is not on a rectilinear grid.", do: "Widen the range.", more: "A sub-blocked or rotated model cannot be shelled here." },
       { says: "Added \"Zn (%) 2 to 5\": 1,420 cell(s) in the range … A property's shell is a target outline, not a geological contact.", do: "Use the shell to target and section, not as a rock unit.", more: "The notice gives the cells, their volume and the lattice used. It outlines a property value." },
@@ -176,10 +175,10 @@ export default [
       steps: [
         "File > Open Sample Project > WA lode gold.",
         "3D Modelling > Estimation > Estimate grade into block model…: Next three times, then Run estimation, then Add as block model.",
-        "Switch to All tools, then Targeting > Voxel ranges.",
+        "3D Modelling > Block models: press the model's name to open its card.",
         "Type 0.5 in Min: the cell count drops (1,092 of 28,692).",
         "Press Shell at this range; read the notice.",
-        "Planned holes: the checks give each hole's metres in the band.",
+        "Targeting > Planned holes: the checks give each hole's metres in the band.",
       ],
     },
     related: ["block-models", "omf", "grade-estimation", "undrilled-zones", "planned-drillholes", "evidence-overlay"],
@@ -197,7 +196,7 @@ export default [
     keys: ["Add evidence", "0 at / 1 at", "Combine (and γ)"],
     strip: ["Add evidence", "Set the ramps", "Compute", "Score to map"],
     summary: "Combines evidence on one grid into a score of where it agrees: a ranking under your memberships, not the probability of a deposit.",
-    more: "Each evidence becomes a membership from 0 to 1 that you set. The kinds are value rasters, distance to map features, surface geochemistry, geophysics surveys, block models, and grades or logged codes along the drillholes. With known occurrences it also computes weights of evidence and a prediction-area plot. The recipe is saved with the project; the values are worked out again when Evidence overlay opens. Weights of evidence assume the layers are independent. Add a surface evidence (a survey, a raster, soil or rock samples, a map layer) to score beyond the holes. To isolate a value range of one 3D model, use Voxel value ranges; to find the parts of a modelled unit no hole has tested, use Undrilled zones.",
+    more: "Each evidence becomes a membership from 0 to 1 that you set. The kinds are value rasters, distance to map features, surface geochemistry, geophysics surveys, block models, and grades or logged codes along the drillholes. With known occurrences it also computes weights of evidence and a prediction-area plot. The recipe is saved with the project; the values are worked out again when Evidence overlay opens. Weights of evidence assume the layers are independent. Add a surface evidence (a survey, a raster, soil or rock samples, a map layer) to score beyond the holes. To isolate a value range of one 3D model, use its range in 3D Modelling > Block models; to find the parts of a modelled unit no hole has tested, use Undrilled zones.",
     notFor: [
       "Weights of evidence are not a deposit model: with few occurrences they are unstable.",
     ],
