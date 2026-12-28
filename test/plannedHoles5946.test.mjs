@@ -14,7 +14,7 @@ async function pane({ holes = [], props = {}, checks = {} } = {}) {
   const v = await mount(B), out = [];
   for (const h of holes) { const id = v.s.addPlannedHole({ ...h, parentId: h.parent ? v.s.plannedHoles.find((x) => x.name === h.parent).id : undefined }); await until(() => v.s.plannedHoles.some((x) => x.id === id), "the hole"); }
   v.put((s) => React.createElement(B.PlannedHoleAddForm, { onAdd: s.addPlannedHole, onStartPick: () => out.push("pick"), collars, survey: [], epsg: 26909, ...props,
-    resultBody: s.plannedHoles.length > 0 && React.createElement(B.PlannedHoleChecks, { plannedHoles: s.plannedHoles, collars, survey: [], voxelModels: [], surfaces: [], desurveyMethod: "minimum", onExport: (k) => out.push(k), onUpdate: s.updatePlannedHole, onRemove: s.removePlannedHole, ...checks }) }));
+    resultBody: s.plannedHoles.length > 0 && React.createElement(B.PlannedHoleChecks, { plannedHoles: s.plannedHoles, collars, survey: [], voxelModels: [], surfaces: [], desurveyMethod: "minimum", onUpdate: s.updatePlannedHole, onRemove: s.removePlannedHole, ...checks }) }));
   await wait();
   const all = (type, f = () => true) => v.root.findAll((n) => n.type === type && f(n.props, n)), at = () => all("div", (p) => p["data-step-pane"] === "plan")[0].props["data-step"];
   const button = (name) => all("button", (p, n) => text(n) === name && !p["aria-label"] || p["aria-label"] === name)[0], square = (id) => all("button", (p) => p["data-square"] === id)[0];
@@ -101,10 +101,10 @@ test("the ways to a target: Aim turns the hole, Move moves the collar, Vertical 
   assert.deepEqual([r.list()[0].target, r.list()[0].pastTargetM], [{ x: 1100, y: 2050, z: 400 }, 30]);
 });
 
-test("a target handed over, or a pick, opens the New hole page; what the ribbon exports is here too", async () => {
+test("a target handed over, or a pick, opens the New hole page; the holes' CSV, KML and GPX are on the ribbon alone (#5954), Crossings here", async () => {
   const r = await pane({ holes: [near], checks: { surfaces: [{ id: "s", name: "S", vertices: [], faces: [] }], onExportPierces: () => r.out.push("crossings") } });
-  for (const k of ["csv", "kml", "gpx", "crossings"]) await r.press(r.square(k));
-  assert.deepEqual(r.out, ["csv", "kml", "gpx", "crossings"]);
+  assert.deepEqual(["csv", "kml", "gpx"].filter((k) => r.square(k)), []);
+  await r.press(r.square("crossings")); assert.deepEqual(r.out, ["crossings"]);
   await r.press(r.button("New hole")); await r.press(r.button("Pick on view")); assert.equal(r.out.at(-1), "pick");
   await r.press(r.button("Holes 1"));
   assert.equal(r.at(), "holes");

@@ -21,11 +21,12 @@ test("(10) only each surface's first and last crossing is labelled", () => {
   assert.equal(pierceLabelIndices(null).size, 0);
 });
 
-test("wiring: the section labels the chosen crossings with the short name; KML / GPX are Simple-mode buttons with a real CRS", () => {
+test("wiring: the section labels the chosen crossings with the short name; KML / GPX are on the ribbon in Basic tools, with a CRS or without (#5954)", async () => {
   const sw = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
   assert.match(sw, /if \(labelled\.has\(k\) && inPlot\(\[x, y\]\)\) floatLabels\.push\(\{ key: `pp\$\{i\}_\$\{k\}`, text: tr\("\{md\} m · \{surface\}", \{ md: q\.md\.toFixed\(1\), surface: shortSurfaceName\(q\.name\) \}\)/);
   assert.match(sw, /<title>\{tr\("\{hole\} crosses \{surface\} at \{md\} m downhole", \{ hole: ph\.name, surface: q\.name/, "the marker's tooltip keeps the full name");
   const v = readFileSync(new URL("../src/modules/viewer/ModeRibbons.jsx", import.meta.url), "utf8"); // the ribbons: #3904
-  assert.match(v, /<RibbonButton advanced=\{project\?\.crsSet === false\} \/\* #2705[^*]*\*\/ icon=\{Globe\} label="KML"/);
-  assert.match(v, /<RibbonButton advanced=\{project\?\.crsSet === false\} icon=\{MapPin\} label="GPX"/);
+  assert.match(v, /<RibbonButton icon=\{Globe\} \/\* #5954[^*]*\*\/ label="KML"/); assert.match(v, /<RibbonButton icon=\{MapPin\} label="GPX"/);
+  const { RIBBON_COMMANDS } = await import("../src/lib/commandList.js"); // Find knows them as Basic tools too
+  assert.deepEqual(RIBBON_COMMANDS.filter(([n, t]) => t === "targeting" && ["CSV", "KML", "GPX"].includes(n)).map((c) => c[2] ?? null), [null, null, null]);
 });

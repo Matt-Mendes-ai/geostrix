@@ -3,7 +3,7 @@
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Crosshair, Eye, EyeOff, FileSpreadsheet, FileText, GitCompareArrows, Globe, Grid3x3, MapPin, Pencil, Target, Trash2 } from "./icons.js";
+import { Crosshair, Eye, EyeOff, FileSpreadsheet, FileText, GitCompareArrows, Grid3x3, Pencil, Target, Trash2 } from "./icons.js";
 import { DownMark, PlusMark, RightMark } from "./foldMarks.jsx";
 import { PanelFigures, RowPick, Squares, StepBox } from "./tileParts.jsx"; // TASKS.csv #5946 — style A
 import { AimMark, BackLine, BranchMark, Fact, MoveMark, Note, NumField, TextField, VerticalMark } from "./plannedHoleFields.jsx"; // TASKS.csv #5946
@@ -449,7 +449,7 @@ const cellsVersions = new WeakMap();
 let cellsVersionSeq = 0;
 function cellsVersion(cells) { if (!cells) return 0; let v = cellsVersions.get(cells); if (!v) { v = ++cellsVersionSeq; cellsVersions.set(cells, v); } return v; }
 // TASKS.csv #5946 — the Holes page: the program's figures, a row per hole with its own checks inside (red when one fails), the spacing and the rates in a fold, the files
-export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, desurveyMethod, surfaces = [], onExportPierces, onExport = null, onUpdate, onRemove }) { // #135; surfaces: #1009
+export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, desurveyMethod, surfaces = [], onExportPierces, onUpdate, onRemove }) { // #135; surfaces: #1009
   // TASKS.csv #2976 (review #2876, WA iron) — the minimum started at a fixed 25 m: on a 23 m pattern most infill holes read 'within the
   // minimum'. It starts at a quarter of the drilled holes' site spacing (a twin or a collar on the same pad, not an infill hole), said
   // under the field; blank where the drilling gives none. A typed value is kept while the pane is open.
@@ -522,13 +522,9 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
       </Note>
       <PlannedWidthField />{/* #4165 */}
     </div></AdvancedFold>
-    <div className="tl-card"><div className="tl-field"><span>{tr("Export")}</span></div>
-      <Squares items={[
-        onExport && { id: "csv", Icon: FileSpreadsheet, label: tr("CSV"), onClick: () => onExport("csv"), title: tr("Collar and toe in project coordinates and lat/lon, azimuth against grid, true and magnetic north (today's declination)") },
-        onExport && { id: "kml", Icon: Globe, label: tr("KML"), onClick: () => onExport("kml"), title: tr("Google Earth / phone maps: collars and collar-to-toe lines") }, // TASKS.csv #397
-        onExport && { id: "gpx", Icon: MapPin, label: tr("GPX"), onClick: () => onExport("gpx"), title: tr("Handheld GPS: collar waypoints") },
-        !blocked && surfaces.length > 0 && onExportPierces && { id: "crossings", Icon: FileText, label: tr("Crossings"), onClick: onExportPierces, title: tr("Export pierce points (CSV)") }]} />
-    </div>
+    {!blocked && surfaces.length > 0 && onExportPierces && <div className="tl-card"><div className="tl-field"><span>{tr("Export")}</span></div>{/* the holes as CSV, KML and GPX are on the ribbon alone (#5954) */}
+      <Squares items={[{ id: "crossings", Icon: FileText, label: tr("Crossings"), onClick: onExportPierces, title: tr("Export pierce points (CSV)") }]} />
+    </div>}
   </>);
 }
 

@@ -1399,7 +1399,7 @@
  "Set Az and Dip (negative is down), and Length.": "Fije Az e Inclinación (negativo es hacia abajo) y Largo.",
  "Add hole: the hole joins the list and a dotted orange line shows in the 3D view.": "Add hole: el sondaje se suma a la lista y una línea naranja punteada aparece en la vista 3D.",
  "Press the hole's name to read its checks.": "Pulse el nombre del sondaje para leer sus controles.",
- "Export > CSV for the rig, or KML / GPX for the field.": "Exportar > CSV para la máquina, o KML / GPX para el terreno.",
+ "On the ribbon, Export planned holes > CSV for the rig, or KML / GPX for the field.": "En la cinta, Export planned holes > CSV para la máquina, o KML / GPX para el terreno.",
  "To aim at a target instead: press To a target, type Target E / N / Elev (or arrive from Plan a hole to here), press Aim, then Add hole.": "Para apuntar a un objetivo: pulse Hasta un objetivo, escriba E / N / Elev del objetivo (o llegue desde Planificar un sondaje hasta aquí), pulse Apuntar y luego Agregar sondaje.",
  "Make a grade shell: Model > Grade model > Build it for me, as in Tutorial 5.": "Cree una envolvente de ley: Model > Grade model > Build it for me, como en el Tutorial 5.",
  "Set Covered within to what one hole tests.": "Ajuste Covered within a lo que prueba un sondaje.",

@@ -1399,7 +1399,7 @@
  "Set Az and Dip (negative is down), and Length.": "Defina Az e Mergulho (negativo é para baixo) e Comprimento.",
  "Add hole: the hole joins the list and a dotted orange line shows in the 3D view.": "Add hole: o furo entra na lista e uma linha laranja pontilhada aparece na vista 3D.",
  "Press the hole's name to read its checks.": "Clique no nome do furo para ler as verificações.",
- "Export > CSV for the rig, or KML / GPX for the field.": "Exportar > CSV para a sonda, ou KML / GPX para o campo.",
+ "On the ribbon, Export planned holes > CSV for the rig, or KML / GPX for the field.": "Na faixa, Export planned holes > CSV para a sonda, ou KML / GPX para o campo.",
  "To aim at a target instead: press To a target, type Target E / N / Elev (or arrive from Plan a hole to here), press Aim, then Add hole.": "Para mirar um alvo: clique em Até um alvo, digite E / N / Elev do alvo (ou chegue por Planejar um furo até aqui), clique em Mirar e depois em Adicionar furo.",
  "Make a grade shell: Model > Grade model > Build it for me, as in Tutorial 5.": "Crie uma casca de teor: Model > Grade model > Build it for me, como no Tutorial 5.",
  "Set Covered within to what one hole tests.": "Defina Covered within para o que um furo testa.",

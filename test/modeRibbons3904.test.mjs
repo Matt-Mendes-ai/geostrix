@@ -9,7 +9,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\
 test("#3904 ViewerModule renders the three mode ribbons through ModeRibbons, once, hidden when bare; no ribbon JSX is left in it", () => {
   const v = viewerWithSidebar();
   assert.equal(v.split("<ModeRibbons ").length, 2);
-  assert.match(v, /<ModeRibbons \{\.\.\.\{ mode, paneProps, simpleTools, project, plannedHoles, pickHoleMode, setPickHoleMode, setToolPane, exportPlannedHoles, [^}]*\}\} show=\{visible && !bare\} \/>/);
+  assert.match(v, /<ModeRibbons \{\.\.\.\{ mode, paneProps, simpleTools, plannedHoles, pickHoleMode, setPickHoleMode, setToolPane, exportPlannedHoles, [^}]*\}\} show=\{visible && !bare\} \/>/);
   assert.doesNotMatch(v, /<Ribbon |<RibbonGroup |<RibbonButton /);
   assert.ok(v.indexOf("<ModeRibbons ") < v.indexOf("<SurfaceRibbon "), "where the 3D Modelling ribbon was (one mode shows at a time)");
 });
