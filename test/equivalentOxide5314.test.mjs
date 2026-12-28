@@ -51,7 +51,7 @@ test("#5314 the pane shows Best intercepts' tick beside an oxide metal, on unles
     const html = (eq) => renderToStaticMarkup(React.createElement(Builder, { elements, eq, onChange: () => {}, result: equivalentFromInputs(eq, elements) }));
     const on = html({ base: "Au", rows: { U: { on: true } } });
     assert.match(on, /<input type="checkbox" checked=""\/>\$\/lb U3O8/);
-    assert.match(html({ base: "Au", rows: { U: { on: true, oxide: false } } }), /<input type="checkbox"\/>\$\/lb U3O8[\s\S]*\$\/lb /);
+    assert.match(html({ base: "Au", rows: { U: { on: true, oxide: false } } }), /aria-label="U price"[^>]*\/><\/span><i>\$\/lb<\/i>[\s\S]*<input type="checkbox"\/>\$\/lb U3O8/);
     assert.match(html({ base: "U", rows: {} }), /\$\/lb U3O8/);
     assert.doesNotMatch(html({ base: "Au", rows: {} }), /U3O8/);
   } finally { rmSync(dir, { recursive: true, force: true }); }

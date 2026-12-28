@@ -69,9 +69,9 @@ test("Isocon: pick a layer, a line per code with its count and Precursor / Alter
   assert.match(iso, /\{ids\.length\.toLocaleString\(\)\}/);
   assert.match(iso, /aria-pressed=\{inP\} onClick=\{\(\) => switchP\(ids\)\}/);
   assert.match(iso, /aria-pressed=\{inA\} onClick=\{\(\) => switchA\(ids\)\}/);
-  const fold = iso.slice(iso.indexOf('<MoreFold summary={tr("By interval…")}'), iso.indexOf("const immobileStep"));
+  const fold = iso.slice(iso.indexOf('data-fine-tune="isocon-intervals"'), iso.indexOf("const immobileSet"));
   for (const needle of ['placeholder={tr("Filter by hole ID…")}', 'tr("Add intervals by filter")', 'tr("Add to precursor")', 'tr("Add to altered")', "<IntervalList title={tr(\"Precursor\")}", "<IntervalList title={tr(\"Altered\")}", 'aria-label={tr("Second layer")}', 'aria-label={tr("Depth from (m)")}']) assert.ok(fold.includes(needle), `in the fold: ${needle}`);
-  const above = iso.slice(0, iso.indexOf('<MoreFold summary={tr("By interval…")}'));
+  const above = iso.slice(0, iso.indexOf('data-fine-tune="isocon-intervals"'));
   assert.ok(above.includes('tr("Clear precursor")') && above.includes('tr("Clear altered")'), "Clear stays in view");
   assert.ok(!fold.includes('tr("Clear precursor")'), "Clear is not inside the fold any more");
 });

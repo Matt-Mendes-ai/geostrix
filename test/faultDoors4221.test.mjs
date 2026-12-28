@@ -14,13 +14,13 @@ test("#4221 the guided Faults card names the route for a drawn fault", () => {
 
 test("#4221 the Faults pane: a door to draw a section, why Build waits, where Use in the stack went, 'a guess' spaced", () => {
   const b = read("../src/modules/viewer/FaultBuilder.jsx");
-  assert.ok(b.includes('{!items.length && <div data-fault-draw="" style={{ marginTop: 4 }}><button type="button" className="gs-btn gs-btn--sm" title={tr("Then Fault › Draw fault in the Section window.")} onClick={() => requestModuleAction("draw-section", {})}>{tr("Draw a section")}</button></div>}')); // the how-to: its tooltip and Help (Faults)
-  assert.ok(b.includes('const buildWaits = faults.some((f) => f.spec && !f.spec.ok && f.spec.why === "no-orientation") ? tr("Needs a dip (step 2).") : tr("Needs evidence (step 1).");'));
-  assert.ok(b.includes("{nOk === 0 && <div style={warn}>{buildWaits}</div>/* #4221 */}"));
+  assert.ok(b.includes('{!items.length && <div data-fault-draw=""><button type="button" className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} title={tr("Then Fault › Draw fault in the Section window.")} onClick={() => requestModuleAction("draw-section", {})}>{tr("Draw a section")}</button></div>}')); // the how-to: its tooltip and Help (Faults)
+  assert.ok(b.includes('const buildWaits = faults.some((f) => f.spec && !f.spec.ok && f.spec.why === "no-orientation") ? tr("Needs a dip.") : tr("Needs evidence.");'));
+  assert.ok(b.includes("{items.length > 0 && nOk === 0 && <div style={amber}>{buildWaits}</div>/* #4221 */}"));
   assert.ok(b.includes("title: nOk === 0 ? buildWaits : undefined /* #4221 */"));
   assert.ok(b.includes('setPaneIntent({ pane: "stack", faults: [k] });') && b.indexOf('setPaneIntent({ pane: "stack", faults: [k] });') < b.indexOf('requestModuleAction("open-pane", { pane: "stack" });'), "the intent before the pane opens");
   assert.ok(!b.includes("In the Strat. stack's faults"), "no extra line: the button reads In the stack, and the stack opens on its Faults step");
-  assert.ok(b.includes('{s.name}{s.params.faultEvidence.guess ? <>{" "}<span'));
+  assert.ok(read("../src/modules/viewer/FaultParts.jsx").includes('</b>{s.params.faultEvidence.guess ? <>{" "}<small'));
   // the stack takes a faults intent on its Faults step (#4033 / #4070)
   const p = read("../src/modules/viewer/ModellingPanes.jsx");
   assert.ok(p.includes('requestStep("stack", "faults");'));

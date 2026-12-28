@@ -12,6 +12,8 @@
 // Text width is estimated (0.58 em per character, Inter-like fonts at 9-10 px): it only needs to keep boxes apart.
 // Pure: no DOM, no React.
 
+import { arrMin, arrMax } from "./arrayStats.js";
+
 export const labelWidth = (text, fontSize) => Math.ceil(String(text).length * fontSize * 0.58) + 4;
 
 // TASKS.csv #3139 (#3022, WA iron review) — close-spaced holes (41 holes 25 m apart): the typical gap (px) between neighbouring collars
@@ -98,6 +100,64 @@ export function placeLabels(items, { fontSize = 9, bounds = null, yBounds = null
   }
   return out;
 }
+
+// TASKS.csv #5940 — a hole name placeLabels left out: the nearest clear room beside the holes, with its leader line. Never over a hole or its bars (what #3139 stopped), another name or
+// `avoid`; its leader passes at most three other holes, and no name or other leader. The outer holes choose first, so an inner name goes further out past them.
+// items: placeLabels' own, each with `line` (its hole); placed: what it drew; lines: [{ id, pts, band, half }] in px (the trace, and the middle and half width of what is drawn along it).
+// -> more boxes of the same shape
+export function namesElsewhere(items, placed, { fontSize = 9, bounds, yBounds, avoid = [], lines = [], widthOf = null, gap = 2, most = 120 } = {}) {
+  const got = new Set(placed.map((b) => b.key)), h = fontSize + 2, row = h + gap, far = 10 * row, out = [];
+  const left = items.filter((it) => !got.has(it.key)).sort((a, b) => a.ax - b.ax || a.ay - b.ay);
+  const order = left.map((it, i) => ({ it, edge: Math.min(i, left.length - 1 - i) })).sort((a, b) => a.edge - b.edge).slice(0, most);
+  const boxes = [...avoid, ...placed], leads = placed.filter((b) => b.leader).map((b) => [b.ax, b.ay, ...leaderEnd(b)]);
+  const shapes = lines.map((l) => { const xs = l.band.map((p) => p[0]), ys = l.band.map((p) => p[1]); return { ...l, x0: arrMin(xs) - l.half, x1: arrMax(xs) + l.half, y0: arrMin(ys) - l.half, y1: arrMax(ys) + l.half }; });
+  const overHole = (b) => shapes.some((l) => {
+    const x0 = b.x - b.w / 2 - gap, x1 = b.x + b.w / 2 + gap, y0 = b.y - b.h - gap, y1 = b.y + gap;
+    return x0 < l.x1 && x1 > l.x0 && y0 < l.y1 && y1 > l.y0 && l.band.some((p, i) => i > 0 && segmentInBox(l.band[i - 1], p, x0 - l.half, x1 + l.half, y0 - l.half, y1 + l.half));
+  });
+  let misses = 0;
+  for (const { it } of order) {
+    if (misses >= 8) break; // eight in a row with no room: the ones further in have less
+    const w = widthOf ? widthOf(it.text) : labelWidth(it.text, fontSize), cands = [];
+    for (let r = -10; r <= 10; r++) for (const side of [-1, 1]) for (let dx = 8; dx <= far; dx += 8) {
+      const b = { key: it.key, text: it.text, x: it.ax + side * (dx + w / 2), y: it.ay + h / 2 + r * row, w, h, ax: it.ax, ay: it.ay, dir: it.dir, moved: false, leader: true };
+      if (b.x - w / 2 < bounds[0] || b.x + w / 2 > bounds[1] || b.y - h < yBounds[0] || b.y > yBounds[1]) continue;
+      const end = leaderEnd(b), len = Math.hypot(end[0] - it.ax, end[1] - it.ay);
+      if (len <= far) cands.push({ b, end, len });
+    }
+    cands.sort((a, b) => a.len - b.len);
+    let best = null;
+    for (const c of cands) {
+      if (best && c.len >= best.cost) break;
+      if (boxes.some((p) => overlaps(c.b, p, gap)) || overHole(c.b)) continue;
+      const a = [it.ax, it.ay];
+      if (boxes.some((p) => segmentInBox(a, c.end, p.x - p.w / 2, p.x + p.w / 2, p.y - p.h, p.y))) continue;
+      if (leads.some((l) => cross(a, c.end, [l[0], l[1]], [l[2], l[3]]) || segmentInBox([l[0], l[1]], [l[2], l[3]], c.b.x - w / 2, c.b.x + w / 2, c.b.y - h, c.b.y))) continue;
+      let past = 0;
+      for (const l of shapes) if (l.id !== it.line && l.pts.some((p, i) => i > 0 && cross(a, c.end, l.pts[i - 1], p)) && ++past > 3) break;
+      if (past > 3) continue;
+      const cost = c.len + past * 2 * row;
+      if (!best || cost < best.cost) best = { ...c, cost };
+    }
+    if (!best) { misses++; continue; }
+    misses = 0;
+    boxes.push(best.b); leads.push([it.ax, it.ay, ...best.end]); out.push(best.b);
+  }
+  return out;
+}
+const cross = (a, b, c, d) => { const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0; };
+function segmentInBox(p, q, x0, x1, y0, y1) { // any part of p-q inside the box
+  let t0 = 0, t1 = 1;
+  for (const [s, d, lo, hi] of [[p[0], q[0] - p[0], x0, x1], [p[1], q[1] - p[1], y0, y1]]) {
+    if (Math.abs(d) < 1e-9) { if (s <= lo || s >= hi) return false; continue; }
+    const a = (lo - s) / d, b = (hi - s) / d;
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+    if (t0 >= t1) return false;
+  }
+  return true;
+}
+// #5940 — the holes with no name drawn at either end, by name (items carry `name`)
+export const namesOut = (items, placed) => { const got = new Set(placed.map((b) => b.key)), named = new Set(items.filter((it) => got.has(it.key)).map((it) => it.name)); return [...new Set(items.map((it) => it.name))].filter((n) => !named.has(n)); };
 
 // TASKS.csv #2705 (#2457 (10), review #2325) — a planned hole's pierce labels on a section: 'Not covered by drilling (> 50 m): U estimate
 // (idw2, 4m, r120m) 200-424 shell' eight times across the middle of the plot. The name loses its parenthesised run parameters and, past

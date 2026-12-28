@@ -33,18 +33,19 @@ test("Layout legend: its source in the head, its size in the place row, the rows
   assert.deepEqual(missing(layout, ['aria-label={tr("Key title")}', 'aria-label={tr("Key note")}', tr1("Add row"), tr1("Edit the key's lines")]), []);
 });
 
-test("Geochem calculated element: one card (#5779), Add is the primary, × closes it, the units question opens Fine-tune by itself, and the notes stay", () => {
-  assert.match(geochem, /<SideCard data-calc-form="">\s*<CardHead title=\{tr\("Calculated element"\)\} page="calc-element" onClose=\{\(\) => setCalc\(null\)\} \/>/);
-  assert.match(geochem, /className="gs-btn gs-btn--primary" data-calc-add="" onClick=\{add\}/);
-  assert.match(geochem, /<AdvancedFold data-fine-tune="calc" open=\{!!mixed\}/);
-  assert.match(geochem, /, mixed = !presetUnitsFor\(calc\.preset, calc\.expr\) && mixedUnitReads\(calc\.expr, calcEls\)/);
-  assert.deepEqual(missing(geochem, ['aria-label={tr("Calculated element formula")}', 'aria-label={tr("Calculated element name")}', 'aria-label={tr("Unit of the calculated element")}',
-    'aria-label={tr("Preset")}', 'aria-label={tr("Data source")}', "EquivalentBuilder", "calc.readPpm", "setCalc(null)"]), []);
+test("Geochem calculated element: one card (#5779, its own file since #5949), Add is the primary, × closes it, the units question stands beside the formula, and the notes stay", () => {
+  const calcCard = read("../src/components/GeochemCalcElement.jsx");
+  assert.match(calcCard, /<SideCard data-calc-form=""[^>]*>\s*<CardHead title=\{tr\("Calculated element"\)\} page="calc-element" onClose=\{\(\) => setCalc\(null\)\} \/>/);
+  assert.match(calcCard, /className="gs-btn gs-btn--primary gs-btn--block"[^\n]* data-calc-add="" onClick=\{add\}/);
+  assert.match(calcCard, /<MoreFold data-fine-tune="calc" /);
+  assert.match(calcCard, /, mixed = !presetUnitsFor\(calc\.preset, calc\.expr\) && mixedUnitReads\(calc\.expr, calcEls\)/);
+  assert.deepEqual(missing(calcCard, ['aria-label={tr("Calculated element formula")}', 'aria-label={tr("Calculated element name")}', 'aria-label={tr("Unit of the calculated element")}',
+    'aria-label={tr("Preset")}', '<Segmented fill label={tr("Data source")}', "EquivalentBuilder", "calc.readPpm", "setCalc(null)"]), []);
   // the form's controls fit the sidebar: no intrinsic-width overflow (a long preset name pushed a horizontal scrollbar)
-  assert.match(geochem, /aria-label=\{tr\("Preset"\)\}/);
+  assert.match(calcCard, /aria-label=\{tr\("Preset"\)\}/);
   for (const label of ["Preset", "Calculated element formula", "Calculated element name"]) {
-    const at = geochem.indexOf(`aria-label={tr("${label}")}`);
-    assert.match(geochem.slice(Math.max(0, at - 220), at + 220), /width: "100%"/, label);
+    const at = calcCard.indexOf(`aria-label={tr("${label}")}`);
+    assert.match(calcCard.slice(Math.max(0, at - 220), at + 220), /style=\{(?:box|\{ \.\.\.box,)/, label); // paneParts.jsx box: width 100 %
   }
 });
 
@@ -78,7 +79,7 @@ test("a pane with no header of its own has a ? at the end of its step bar, and t
   assert.match(read("../src/components/layoutPanelParts.jsx"), /PanelHead\(\{[^\n]*helpPage = "layout" \}\)/); // #5779 — one ? in the head of whatever is selected
   const card = read("../src/components/GeochemSideCard.jsx"); // #5779: the two forms are cards, with the same page behind their "?"
   assert.match(card, /<DialogHelpCard lines=\{lines \|\| \[\]\} page=\{page\} \/>/);
-  assert.match(geochem, /page="calc-element"/);
+  assert.match(read("../src/components/GeochemCalcElement.jsx"), /page="calc-element"/);
   assert.match(grid, /page="grid-element"/);
 });
 

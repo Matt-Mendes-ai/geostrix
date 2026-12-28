@@ -22,6 +22,6 @@ export function CardHead({ title, lines = null, page = null, onClose = null, chi
   );
 }
 
-export default function SideCard({ children, ...rest }) {
-  return <div {...rest} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "10px 12px", marginTop: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>{children}</div>;
+export default function SideCard({ children, style, ...rest }) {
+  return <div {...rest} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "10px 12px", marginTop: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4, ...style }}>{children}</div>;
 }

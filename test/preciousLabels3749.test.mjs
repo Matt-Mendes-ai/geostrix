@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { axisOf } from "../src/lib/geochemXY.js";
 import { gradeUnitLabel } from "../src/lib/geochemColumns.js";
 import { numericSourceChoices } from "../src/lib/numericSources.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src");
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(jsx?|mjs)$/.test(e.name) ? [path.join(d, e.name)] : []));
@@ -49,6 +50,6 @@ test("wired: Thresholds, the plan map, level surveys, the colour key and the cal
   assert.match(rd("components/ThresholdToolkit.jsx"), /dispUnit = gradeUnitLabel\(symbol, shownUnit\)/);
   assert.match(rd("components/SurfacePlanMap.jsx"), /\$\{symbol\} \(\$\{gradeUnitLabel\(symbol, unit\)\}\) in/);
   assert.match(rd("lib/levelPlan.js"), /gradeUnitLabel\(sym, pts\[0\]\.assay\.u\)/);
-  assert.match(rd("modules/GeochemModule.jsx"), /\$\{\+v\.toPrecision\(3\)\} \$\{colorUnitLabel\}/);
-  assert.match(rd("modules/GeochemModule.jsx"), /\$\{e\.symbol\} \$\{gradeUnitLabel\(e\.symbol, e\.unit\)\}/);
+  assert.match(geochemModuleSource(), /\$\{\+v\.toPrecision\(3\)\} \$\{colorUnitLabel\}/);
+  assert.match(geochemModuleSource(), /\$\{e\.symbol\} \$\{gradeUnitLabel\(e\.symbol, e\.unit\)\}/);
 });

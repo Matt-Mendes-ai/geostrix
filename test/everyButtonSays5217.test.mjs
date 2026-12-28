@@ -13,7 +13,7 @@ test("the Section image / Georeferencer image step, and both Isocon steps, say w
   assert.match(src("src/components/GeoreferencerModal.jsx"), /const hint = !img \? tr\("Load an image\."\) : usablePoints\.length < 3 \? tr\("Need at least 3 points/);
   assert.match(src("src/components/SectionGeorefModal.jsx"), /hint: points\.length > 0 \? hintText \|\| /); // #5779: what a point still needs stands beside Place in 3D
   const i = src("src/components/IsoconTool.jsx");
-  assert.match(i, /hint: precursorIds\.size && alteredIds\.size \? "" : tr\("Pick both groups\."\)/); assert.match(i, /hint: immobile\.size \? "" : tr\("Pick an immobile element\."\)/);
+  assert.match(i, /const why = !precursorIds\.size \|\| !alteredIds\.size \? tr\("Pick both groups\."\) : !immobile\.size \? tr\("Pick an immobile element\."\) : "";/); assert.match(i, /hint: why, hintIn: true,/); assert.match(i, /id="step-hint-0" role="status"/); // one page (#5949): the reason stands where the result comes
 });
 test("Reproject, Theme view and Reload from database give their reason when disabled", () => {
   assert.match(src("src/modules/CartographyModule.jsx"), /title=\{[^}]*tr\("Choose a layer…"\)/);

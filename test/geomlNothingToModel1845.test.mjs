@@ -11,6 +11,7 @@ test("the holes geoML could model: a collar placed and a log or assays", () => {
 });
 
 test("with none, a note before the offer and a secondary install button", () => {
+  const src = readFileSync(new URL("../src/modules/viewer/PredictiveAddonCard.jsx", import.meta.url), "utf8"); // the card is its own file since #5949
   assert.match(src, /\{modelableHoles === 0 && <div role="note"[^>]*>\{tr\("Load drillholes first: geoML needs a hole with a collar and a lithology log or assays\./);
   // the gold primary only with holes to model (#4069's roles, #4070)
   assert.match(src, /className=\{`gs-btn gs-btn--block\$\{modelableHoles > 0 \? " gs-btn--primary" : ""\}`\} \/\* gs-primary-alt: [^*]*#1845: not the primary action with nothing to model \*\//);

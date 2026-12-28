@@ -9,6 +9,7 @@ import { resolvedSegments } from "../src/lib/geochem.js";
 import { groupMeans } from "../src/lib/isoconGroups.js";
 import { addCalculatedElement, operandsOf } from "../src/lib/calcElement.js";
 import { correlationMatrix } from "../src/lib/correlation.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
@@ -40,7 +41,7 @@ test("Grade stats: a <DL % column, a warning over half, the Thresholds wording",
 });
 
 test("X-Y counts the below-detection samples of its element axes", () => {
-  const g = src("modules/GeochemModule.jsx");
+  const g = geochemModuleSource();
   assert.match(g, /diagramId === "xy" \? \[xyKeyX, xyKeyY\]\.filter\(\(k\) => String\(k\)\.startsWith\("el:"\)\)\.map\(\(k\) => k\.slice\(3\)\)/);
   const plotted = [{ qualifiers: { Cs: "<" } }, { qualifiers: {} }, { qualifiers: { Li: "<" } }];
   assert.equal(censoredSamples(plotted, ["Li", "Cs"]), 2);
@@ -93,6 +94,6 @@ test("calculated elements: '<' kept when every operand is '<'; a ratio with a '<
   // a surface sample keeps the flag in its bdl list
   const surf = addCalculatedElement([{ values: { Li: 0.005 }, bdl: ["Li"] }], [{ symbol: "Li", unit: "%" }], "Li2O", "Li*2.1527", "%");
   assert.deepEqual(surf.assays[0].bdl, ["Li", "Li2O"]);
-  const g = src("modules/GeochemModule.jsx");
+  const g = geochemModuleSource();
   assert.equal((g.match(/r\.leftBdl \? tr\("; \{n\} left out: a ratio with a below-detection operand is not a value"/g) || []).length, 2);
 });

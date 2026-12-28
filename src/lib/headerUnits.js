@@ -139,6 +139,8 @@ export const elevationNote = () => convertedNote(fieldName("z"));
 // TASKS.csv #5514, #5515 — what an imported terrain's heights were made of, and the question about tiles on different references
 export const terrainHeightNote = (parsed) => { const depthNote = parsed.fromDepth ? tr("Depths became negative heights.") : ""; return [parsed.fromFeet ? elevationNote() : "", depthNote, parsed.verticalNote || ""].filter(Boolean).join(" "); };
 export const askMergeHeights = (names) => { const mergeWarning = tr("Different height references ({names}). Merge anyway?", { names }); return askConfirm(mergeWarning); };
+// TASKS.csv #5938 — the unit a mapped column is read in, for its label: " (m)" | " (ft)" | "" (not mapped, or still asked)
+export const unitMark = (plan, field) => (!plan.units[field] ? "" : foot(plan.units[field]) ? " (ft)" : " (m)");
 export const hasFeet = (plan) => Object.values(plan.units).some(foot);
 // metres per the column's unit; a US survey foot only matters for elevations
 export const unitFactor = (field, unit) => (unit === "usft" && field === "z" ? FT_US : foot(unit) ? FEET : 1);

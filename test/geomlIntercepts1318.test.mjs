@@ -42,5 +42,6 @@ test("the add-on predicts at the app's points and the panel lists what it misses
   assert.match(m, /"check_probability": check_probability/);
   assert.match(p, /params\.check_points = check\.points/);
   assert.match(p, /scoreIntercepts\(check\.spans, res\.check_probability[,)]/); // #5055 adds the untestable list
-  assert.match(p, /<GeomlMissedIntercepts result=\{r\.intercepts\}/);
+  assert.match(readFileSync("src/modules/viewer/PredictiveRuns.jsx", "utf8"), /<GeomlMissedIntercepts result=\{r\.intercepts\}/); // #5949
+  assert.match(p, /<GeomlRuns runs=\{runs\} onFix=\{applyFix\} \/>/);
 });

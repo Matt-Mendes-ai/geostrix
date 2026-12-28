@@ -5,8 +5,8 @@ import { metresBlock } from "../../../lib/metresBlock.js";
 import { SurfaceFold, dipButtons, mapDipWords, note, problemOf, problemWord, r1, sourceWord, warn } from "../TraceFitBlock.jsx";
 import { Chips, Pair, box } from "./paneParts.jsx";
 
-// TASKS.csv #5779 (Matt: "Build as drawn") — the same fit in the Vein / dyke pane's column: the numbers as chips, Heights and Surface side by side
-export default function TraceFitColumn({ id, name, fit: f, sel = {}, hasZ = false, setSel, onRemove }) {
+// TASKS.csv #5779 (Matt: "Build as drawn") — a traced line's fit in the Vein / dyke and Faults (#5949) panes: the numbers as chips, Heights and Surface side by side
+export default function TraceFitColumn({ id, name, fit: f, sel = {}, hasZ = false, setSel, onRemove, surfaceOnly = true /* false: the Faults pane, where a fault has no thickness */ }) {
   const pl = f.plane || {}, order = sel.order || 1, problem = problemOf(pl);
   return (
     <div data-trace-fit={id} style={{ ...note, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -20,7 +20,7 @@ export default function TraceFitColumn({ id, name, fit: f, sel = {}, hasZ = fals
           <option value={1}>{tr("Plane")}</option><option value={2}>{tr("Order 2 surface")}</option><option value={3}>{tr("Order 3 surface")}</option></select></Field>
       </Pair>
       {(order > 1 || f.dropped > 0) && <SurfaceFold key={order > 1 ? "open" : "closed"} f={f} order={order} />}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}><span>{tr("A surface only, no thickness.")}</span><button type="button" className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }} onClick={onRemove}>{tr("Remove line")}</button></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}><span>{surfaceOnly && tr("A surface only, no thickness.")}</span><button type="button" className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }} onClick={onRemove}>{tr("Remove line")}</button></div>
     </div>
   );
 }

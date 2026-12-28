@@ -94,7 +94,7 @@ test("the window hands every value and action its controls read, and warnings st
   const read = [...c.matchAll(/const \{ ([^}]*) \} = s;/g)].flatMap((m) => m[1].split(/,\s*/));
   assert.ok(read.length > 70); assert.deepEqual(read.filter((k) => !given.has(k)), []);
   const head = w.slice(w.indexOf('className="sw-notes"'), w.indexOf("<LookSwitch"));
-  assert.deepEqual(missing(head, ["numbersLeftOut > 0", "dxfLeftOut.length > 0", "labelsLeftOut > 0", "fitTextPx < 7", "crowdedDefault(labels, holeCount)", "noAim && !planning", "data.hiddenHoleCount > 0", "stepping &&"]), []);
+  assert.deepEqual(missing(head, ["numbersLeftOut > 0", "dxfLeftOut.length > 0", "labelsLeftOut.n > 0", "fitTextPx < 7", "crowdedDefault(labels, holeCount)", "noAim && !planning", "data.hiddenHoleCount > 0", "stepping &&"]), []);
 });
 
 test("strip logs side by side: the two ways to hang the holes as pictures, the elements, the list of holes, the figure", () => {

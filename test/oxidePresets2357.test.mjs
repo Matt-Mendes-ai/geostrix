@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CALC_PRESETS, addCalculatedElement } from "../src/lib/calcElement.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 // molar masses (g/mol)
 const M = { U: 238.029, Li: 6.941, Ta: 180.948, Nb: 92.906, V: 50.942, W: 183.84, Sn: 118.71, Cs: 132.905, Rb: 85.468, O: 15.999 };
@@ -28,6 +29,6 @@ test("U3O8 on assays stored in ppm", () => {
 });
 
 test("the preset sets the result's unit in the dialog", () => {
-  const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
+  const g = geochemModuleSource();
   assert.match(g, /expr: p\.expr, unit: p\.unit \|\| "index"/);
 });

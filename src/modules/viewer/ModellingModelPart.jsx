@@ -44,7 +44,7 @@ export default function ModellingModelPart(props) {
           disabled={!implicitSurfaces.length}
           aria-expanded={surfaceSolidsOpen}
           className="gs-btn gs-btn--block" style={{ marginBottom: 8, opacity: implicitSurfaces.length ? 1 : 0.5, cursor: implicitSurfaces.length ? "pointer" : "default" }}
-          title={implicitSurfaces.length ? tr("Fill a grid of blocks with the units these surfaces bound (open: unit tops; closed: solids), then add them as closed solids or a block model") : tr("Build or import a surface first: an explicit surface, an implicit model or an imported solid.") /* TASKS.csv #863 */}
+          title={implicitSurfaces.length ? said().blocksTip : tr("Build or import a surface first: an explicit surface, an implicit model or an imported solid.") /* TASKS.csv #863 */}
         ><Box size={14} />{" "}{said().blocks}</button>
         {/* TASKS.csv #570 — explicit wireframe from outlines drawn on sections */}
         <LinkOutlines p={props} />
@@ -61,10 +61,10 @@ export default function ModellingModelPart(props) {
           onClick={runTopologyCheck}
           disabled={!implicitSurfaces.length || topologyBusy}
           className="gs-btn gs-btn--block" style={{ marginBottom: 8, opacity: implicitSurfaces.length && !topologyBusy ? 1 : 0.5, cursor: implicitSurfaces.length && !topologyBusy ? "pointer" : "default" }}
-          title={tr("Check the generated surfaces against their declared relationships (expand a row to declare one): wrong crossings, the wrong side of a surface, contacts folding over themselves.")}
+          title={said().checkTip}
         ><ShieldAlert size={14} /> {topologyBusy ? said().checking : said().check}</button>
         {implicitSurfaces.length === 0 && (
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }} title={tr("Generated surfaces save with the project, so a reported volume or tonnage can be reproduced.")}>{tr("None yet: build one with Implicit surface, Explicit surface or Grade shell above, or link section outlines into a solid.")}{/* #1694 — an instruction, not changelog notes */}</div>
+          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }} title={said().saved}>{tr("None yet: build one with Implicit surface, Explicit surface or Grade shell above, or link section outlines into a solid.")}{/* #1694 — an instruction, not changelog notes */}</div>
         )}
         <StopeRunRows stopes={stopeSurfaces} onShow={showSurfaces} onOpen={() => { goToModule("minedesign"); setToolPane("stopes"); }} />{/* #1968 — one row per stope run */}
         {implicitSurfaces.filter((s) => s.type !== "stope").map((s) => {
@@ -75,7 +75,7 @@ export default function ModellingModelPart(props) {
               style={{ background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px" }}>
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => toggleImplicitSurface(s.id)} aria-label={said().eye(surfaceLabels.get(s.id) ?? s.name)} aria-pressed={!!s.visible} style={{ cursor: "pointer", color: s.visible ? "var(--color-accent)" : "var(--color-text-disabled)" }}>{/* #2058 */}{s.visible ? <Eye size={14} /> : <EyeOff size={14} />}</div>
-                <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={tr("{vertexCount} vertices, {faceCount} faces", { vertexCount: s.vertexCount, faceCount: s.faceCount })}>{surfaceLabels.get(s.id) ?? s.name}</div>
+                <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={said().mesh(s)}>{surfaceLabels.get(s.id) ?? s.name}</div>
                 {/* TASKS.csv #93 — version badge, only when this surface is actually part of a lineage,
                     so a project with no re-runs looks exactly as it did before. */}
                 {(() => {
@@ -84,7 +84,7 @@ export default function ModellingModelPart(props) {
                   return (
                     <span
                       style={{ flexShrink: 0, fontSize: "var(--font-size-xs)", color: s.accepted ? "#20512f" : "var(--color-text-secondary)", background: s.accepted ? "#eaf3ec" : "#e8eaee", border: `1px solid ${s.accepted ? "#c6e0cb" : "var(--color-border)"}`, borderRadius: 4, padding: "1px 4px" }}
-                      title={s.accepted ? tr("Version {v} of {lineage} — marked as the version you are working from (a record of your choice, not a validation of the run)", { v: info.index + 1, lineage: info.lineage.length }) : tr("Version {v} of {lineage} of this surface", { v: info.index + 1, lineage: info.lineage.length })}
+                      title={said().version(s, info)}
                     >v{info.index + 1}/{info.lineage.length}{s.accepted ? " ✓" : ""}</span>
                   );
                 })()}
@@ -129,7 +129,7 @@ export default function ModellingModelPart(props) {
             <div key={d.id} style={{ background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px" }}>
                 <GitFork size={14} style={{ color: "var(--color-text-secondary)", flexShrink: 0 }} />
-                <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setExpandedDomainId(expanded ? null : d.id)} style={{ cursor: "pointer", flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={tr(d.constraints.length === 1 ? "{constraints} constraint" : "{constraints} constraints", { constraints: d.constraints.length })}>{d.name}</div>
+                <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setExpandedDomainId(expanded ? null : d.id)} style={{ cursor: "pointer", flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={said().constraints(d)}>{d.name}</div>
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setExpandedDomainId(expanded ? null : d.id)} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }}>
                   {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </div>

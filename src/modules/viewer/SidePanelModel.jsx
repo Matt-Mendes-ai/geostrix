@@ -1,5 +1,5 @@
-// TASKS.csv #5689 — 3D Modelling's side panel, the Model tab of the three-tab trial: what was built or imported as one-line rows in groups; a row opens its card (volume, tonnage and
-// five buttons), and everything else is one press further, in place of the card. Add and Check stay at the foot. The parts are those of today's panel (ModelCardParts.jsx).
+// TASKS.csv #5689 — 3D Modelling's side panel, the Model tab of the three tabs: what was built or imported as one-line rows in groups; a row opens its card (volume, tonnage and
+// five buttons), and everything else is one press further, in place of the card. Add and Check stay at the foot. The parts are those of the old panel too (ModelCardParts.jsx).
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Box, ChevronDown, ChevronRight, Combine, Download, Ellipsis, Eye, EyeOff, GitFork, ListFilter, Palette, Plus, ShieldCheck, Trash2, X, ZoomIn } from "../../components/icons.js";
@@ -141,9 +141,9 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
     const v = info && info.lineage.length > 1 ? `v${info.index + 1}/${info.lineage.length}${s.accepted ? " ✓" : ""}` : null;
     return (
       <div key={s.id} data-surface-row={s.id}>
-        <Row mark={<Square colour={s.style?.color || `#${(surfaceBaseLook(implicitMeshesRef.current[s.id]).color ?? 0xb4b4b4).toString(16).padStart(6, "0")}`} />} name={label(s)} title={label(s)} open={on} picked={chosen.includes(s.id)} onOpen={(e) => open(e, s)} onMenu={(e) => menu(e, s)}
+        <Row mark={<Square colour={s.style?.color || `#${(surfaceBaseLook(implicitMeshesRef.current[s.id]).color ?? 0xb4b4b4).toString(16).padStart(6, "0")}`} />} name={label(s)} title={`${label(s)}\n${words.mesh(s)}`} open={on} picked={chosen.includes(s.id)} onOpen={(e) => open(e, s)} onMenu={(e) => menu(e, s)}
           extra={<>
-            {v && <button type="button" data-btn-own="" className="sp-badge" title={said().compare} onClick={() => setCompareVersionsFor(s.id)}>{v}</button>}
+            {v && <button type="button" data-btn-own="" className="sp-badge" title={`${words.version(s, info)}\n${words.compare}`} onClick={() => setCompareVersionsFor(s.id)}>{v}</button>}
             {isStaleStamp(s.params?.lithoStamp, lithoNow) && <LithoStale />}
             <AssayStaleBadge params={s.params} /></>}
           eye={<EyeButton on={!!s.visible} name={label(s)} onClick={() => toggleImplicitSurface(s.id)} />} />
@@ -193,7 +193,7 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
   };
   const domainRow = (d) => (
     <div key={d.id}>
-      <Row mark={<GitFork size={14} className="sp-mark" />} name={d.name} title={d.name} open={expandedDomainId === d.id} onOpen={() => setExpandedDomainId(expandedDomainId === d.id ? null : d.id)} />
+      <Row mark={<GitFork size={14} className="sp-mark" />} name={d.name} title={`${d.name}\n${words.constraints(d)}`} open={expandedDomainId === d.id} onOpen={() => setExpandedDomainId(expandedDomainId === d.id ? null : d.id)} />
       {expandedDomainId === d.id && <div className="sp-card" data-card="domain" style={{ paddingTop: 8 }}>
         {!d.constraints.length && <DomainIntro className="sp-note" />}
         <DomainBody d={d} p={p} />
@@ -204,7 +204,7 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
 
   const adds = [
     { label: said().importSolid, Of: ImportSolid, run: () => importSolidRef.current?.click() },
-    { label: said().blocks, why: !implicitSurfaces.length && tr("Needs a surface"), run: () => setSurfaceSolidsOpen(true) },
+    { label: words.blocks, title: words.blocksTip, why: !implicitSurfaces.length && tr("Needs a surface"), run: () => setSurfaceSolidsOpen(true) },
     { label: said().link, why: !outlineNames.some((o) => !o.single) && tr("Needs an outline on two sections"), run: () => onForm("outlines") },
     { label: said().vein, why: implicitSurfaces.filter((x) => (!SOLID_SURFACE_TYPES.has(x.type) && x.type !== "stope") || x.type === "imported").length < 2 && tr("Needs two surfaces"), run: () => onForm("vein") },
     ...(!basicTools || domains.length ? [{ label: tr("Domain"), why: !implicitSurfaces.some((s) => s.type === "fault") && tr("Needs a fault surface"), run: () => askPrompt("Domain name?", "", (n) => { if (n?.trim()) setExpandedDomainId(addDomain(n.trim())); }) }] : []),
@@ -219,9 +219,9 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
       {many && <label className="sp-filter"><ListFilter size={14} /><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={own().filter} aria-label={own().filter} /></label>}
       {groups.map(surfaceGroup)}
       {models.length > 0 && <section aria-label={own().models}>{head("models", own().models, models.length, openModel != null)}{isOpen("models", models.length, openModel != null) && models.map(modelRow)}</section>}
-      {(!basicTools || domains.length > 0) && !nothing && <section aria-label={said().domains}>{head("domains", said().domains, domains.length, expandedDomainId != null)}
+      {(domains.length > 0 || (!basicTools && !nothing)) && <section aria-label={said().domains}>{head("domains", said().domains, domains.length, expandedDomainId != null)}
         {domains.length ? isOpen("domains", domains.length, expandedDomainId != null) && domains.map(domainRow) : <div className="sp-none">{own().none}</div>}</section>}
-      {nothing && <div className="sp-none">{own().none}</div>}
+      {nothing && <div className="sp-none" title={words.saved}>{own().none}</div>}
     </div>
     <ImportSolidInput p={p} />
     {active && createPortal(<ModelFoot adds={adds} check={implicitSurfaces.length ? { busy: topologyBusy, run: runTopologyCheck } : null}
@@ -239,7 +239,7 @@ function ModelFoot({ adds, check, picked }) {
   const menu = (label, items) => <>
     <div style={{ position: "fixed", inset: 0, zIndex: 54 }} onClick={close} />
     <div ref={keys.menuRef} role="menu" aria-label={label} onKeyDown={keys.onKeyDown} className="sp-addmenu">
-      {items.map(({ Of = "div", ...a }) => <Of key={a.label} role="menuitem" tabIndex={a.why ? -1 : 0} aria-disabled={a.why ? "true" : undefined} {...(Of === "div" ? null : { as: "div" })} onClick={() => { if (a.why) return; close(); a.run(); }}
+      {items.map(({ Of = "div", ...a }) => <Of key={a.label} role="menuitem" tabIndex={a.why ? -1 : 0} aria-disabled={a.why ? "true" : undefined} {...(Of === "div" ? { title: a.title } : { as: "div" })} onClick={() => { if (a.why) return; close(); a.run(); }}
         onKeyDown={(e) => { if (!a.why && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); close(); a.run(); } }}><span>{a.label}</span>{a.why && <small>{a.why}</small>}</Of>)}
     </div>
   </>;
@@ -260,7 +260,7 @@ function ModelFoot({ adds, check, picked }) {
   return (
     <div className="sp-foot">
       <button type="button" className="gs-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}><Plus size={16} />{own().add}</button>
-      {check && <button type="button" className="gs-btn" disabled={check.busy} title={said().check} onClick={check.run}><ShieldCheck size={16} />{check.busy ? said().checking : tr("Check")}</button>}
+      {check && <button type="button" className="gs-btn" disabled={check.busy} title={said().checkTip} onClick={check.run}><ShieldCheck size={16} />{check.busy ? said().checking : tr("Check")}</button>}
       {open && menu(own().add, adds)}
     </div>
   );

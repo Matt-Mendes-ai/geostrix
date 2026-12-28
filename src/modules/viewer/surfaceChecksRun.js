@@ -21,7 +21,7 @@ export async function topologyCheckRun({ implicitSurfaces, surfaceLabels, implic
   const steepNote = res.steep?.length ? " " + tr("Not tested for fold-back ({list}: they dip over {deg}° on average, and a steep contact has two elevations at one location).", { list: res.steep.map((s) => `${s.name} ${s.dip}°`).join(", "), deg: STEEP_DIP_DEG }) : "";
   const foldWhy = res.violations.some((v) => v.kind === "inverted") ? " " + tr(FOLD_EXPLAIN) : "";
   if (!res.checked) {
-    setNotices((p) => replaceNotices(p, "topologyCheck", notice("Nothing to check: none of the {surfacesChecked} surface(s) declare a relationship that implies a geometric constraint. Declare \"is below\" / \"is above\" / \"must not cross\" on a surface (expand its row) and run this again.", { surfacesChecked: res.surfacesChecked }))); // #3114
+    setNotices((p) => replaceNotices(p, "topologyCheck", notice("Nothing to check: none of the {surfacesChecked} surface(s) declare a relationship that implies a geometric constraint. Declare \"is below\" / \"is above\" / \"must not cross\" on a surface (Type & relationships) and run this again.", { surfacesChecked: res.surfacesChecked }))); // #3114
   } else if (!res.violations.length) {
     setNotices((p) => replaceNotices(p, "topologyCheck", notice("Topology check passed: {checked} check(s) across {surfacesChecked} surface(s), no violations.{v}", { checked: res.checked, surfacesChecked: res.surfacesChecked, v: (res.skipped ? tr(" {skipped} declared relationship(s) skipped: the target surface no longer exists, or the relationship (truncates / terminates against / cuts) expects an intersection, so has nothing to violate.", { skipped: res.skipped }) : "") + steepNote }))); // #3114
   } else {

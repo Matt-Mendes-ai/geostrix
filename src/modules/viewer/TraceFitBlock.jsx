@@ -1,12 +1,10 @@
-// TASKS.csv #4103 — what a line traced over the relief gave, in one line (Main: "Dip 55° → 120° ± 3°, RMS 4 m, 38 points (terrain)"), and when the dip is poorly constrained ONE sentence and the
-// button that swaps in the map / default dip. The surface choice (plane, order 2 / 3), its residuals and the order caution wait behind a small Details, which opens by itself once an order 2 / 3
-// surface is asked for. Shared by the Faults builder (a "Lines you chose" item) and the Vein / dyke pane ("Use a line…"). `fit` is traceFit.tracedEvidence's fit; `sel` the choices made.
+// TASKS.csv #4103 — the words of a line traced over the relief: where its heights come from, the most telling problem with its dip, the button that swaps in the map / default dip, and the small
+// Details with an order 2 / 3 surface's residuals and cautions (it opens by itself once one is asked for). Drawn by TraceFitColumn (panes/), shared by the Vein / dyke pane and, since #5949, the
+// Faults builder. `fit` is traceFit.tracedEvidence's fit; `sel` the choices made.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
-import { smallSel } from "../../lib/sidebarStyles.js";
 import MoreFold from "../../components/MoreFold.jsx";
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5367
-import { MetresNote } from "../../components/MetresOnly.jsx";
 
 export const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
 export const warn = { ...note, color: "var(--color-warn-text)" };
@@ -21,15 +19,9 @@ export const problemWord = (code, f) => (code === "straight" ? tr("Near-straight
   : code === "level" ? tr("Level ground: the plane is the ground, not a fault.")
   : tr("Little relief: the dip is known only to ± {err}°.", { err: Math.round(f.plane?.dipErrorDeg ?? 0) }));
 
-// the small Details: the surface choice (where setSel is given), the order 2 / 3 surface's own numbers and cautions, and the points left out
-export function SurfaceFold({ f, order, name, setSel }) { const surf = f.surface; return (
+// the small Details: the order 2 / 3 surface's own numbers and cautions, and the points left out
+export function SurfaceFold({ f, order }) { const surf = f.surface; return (
       <MoreFold open={order > 1} data-more-surface="" style={{ marginTop: 4, marginBottom: 0 }} summary={tr("Details")}>
-        {setSel && <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{tr("Surface")}
-          <select value={order} onChange={(e) => setSel({ order: Number(e.target.value) })} style={smallSel} aria-label={tr("Surface of {name}", { name })}>
-            <option value={1}>{tr("Plane")}</option>
-            <option value={2}>{tr("Order 2 surface")}</option>
-            <option value={3}>{tr("Order 3 surface")}</option>
-          </select></label>}
         {f.dropped > 0 && <div>{tr("Points off the terrain, left out: {n}.", { n: f.dropped })}</div>}
         {order > 1 && !surf && <div style={warn}>{tr("Too few points for an order {n} surface: the plane is used.", { n: order })}</div>}
         {surf && !metresBlock() && <div>{tr("Residuals: {rms} m typical, {worst} m worst, {terms} coefficients from {points}.", { rms: r1(surf.rms), worst: r1(surf.worst), terms: surf.terms, points: points(surf.n) })}</div>}
@@ -47,28 +39,3 @@ export const dipButtons = (pl, problem, sel, setSel) => <>
 export const traceFailureWord = (why, name) => (why === "few" ? tr("{name}: fewer than three points to fit.", { name })
   : why === "degrees" ? tr("{name}: the line is in degrees: set the project's CRS and import it again.", { name })
   : tr("{name}: no height: no altitudes on the line and no terrain.", { name }));
-
-export default function TraceFitBlock({ id, name, fit: f, sel = {}, hasZ = false, setSel, onRemove }) {
-  const pl = f.plane || {}, order = sel.order || 1;
-  const problem = problemOf(pl);
-  const dip = Math.round(f.dip), dd = Math.round(f.dipDir);
-  return (
-    <div data-trace-fit={id} style={{ ...note, paddingLeft: 12, marginBottom: 4 }}>
-      {f.usedMapDip
-        ? <div>{mapDipWords(f)}</div>
-        : metresBlock() ? <MetresNote /> /* TASKS.csv #5367: fitted from the trace with eastings in feet, so not shown */
-        : <div>{tr("Dip {dip}° → {dipDir}° ± {err}°, RMS {rms} m, {points} ({source}).", { dip, dipDir: dd, err: Math.round(pl.dipErrorDeg ?? 0), rms: r1(pl.rms ?? 0), points: points(f.points), source: sourceWord(f.source) })}</div>}
-      {problem && !metresBlock() && <div style={warn}>{problemWord(problem, f)}</div>}
-      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
-        {dipButtons(pl, problem, sel, setSel)}
-        {hasZ && <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{tr("Heights")}
-          <select value={sel.heights || "auto"} onChange={(e) => setSel({ heights: e.target.value })} style={smallSel} aria-label={tr("Heights of {name}", { name })}>
-            <option value="auto">{tr("The line's altitudes")}</option>
-            <option value="terrain">{tr("The terrain")}</option>
-          </select></label>}
-        <button type="button" className="gs-btn gs-btn--sm" onClick={onRemove}>{tr("Remove the line")}</button>
-      </div>
-      <SurfaceFold key={order > 1 ? "open" : "closed"} f={f} order={order} name={name} setSel={setSel} />
-    </div>
-  );
-}

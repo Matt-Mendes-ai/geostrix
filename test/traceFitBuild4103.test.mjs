@@ -121,18 +121,19 @@ test("#4103 Vein / dyke: the fitted surface from a line, with its result (points
 });
 
 test("#4103 the fit in words: a straight trace warns and offers the map / default dip; the surface section is a fold that opens at order 2", async () => {
-  const { default: Block } = await import(bundle("src/modules/viewer/TraceFitBlock.jsx", "tfb.mjs"));
+  const { default: Block } = await import(bundle("src/modules/viewer/panes/TraceFitColumn.jsx", "tfb.mjs"));
   const straight = { id: "t", name: "Straight", part: Array.from({ length: 30 }, (_, i) => [1000 + i * 20, 2000 + i * 20]), feature: { attributes: {}, parts: [] }, lengthM: 800 };
   const bad = tracedEvidence(straight, { ground: (x, y) => 100 + 0.1 * x + 0.05 * y });
   const html0 = un(renderToStaticMarkup(h(Block, { id: "t", name: "Straight", fit: bad.fit, sel: { order: 1 }, hasZ: false, setSel: () => {}, onRemove: () => {} })));
   assert.ok(html0.includes("Near-straight trace: any plane fits, so the dip is unknown."));
   assert.ok(/Dip \d+° → \d+°, the default \(not measured\)\./.test(html0), "the default dip is said in one line");
-  assert.ok(/<details data-more-fold="" data-more-surface=""/.test(html0) && !/<details[^>]*open=/.test(html0), "closed at the plane");
+  assert.ok(!html0.includes("data-more-surface"), "no surface fold at the plane (#5949: the one column block)");
   assert.ok(!html0.includes("Use the map or default dip"), "no 'instead' button when the map dip is already used");
   const good = tracedEvidence(lineOf(planeTrace()), { ground: valley });
   const html1 = un(renderToStaticMarkup(h(Block, { id: "g", name: "Falha 1", fit: good.fit, sel: { order: 1 }, hasZ: true, setSel: () => {}, onRemove: () => {} })));
-  assert.ok(/Dip 5[45]° → 12\d° ± \d+°, RMS [\d.]+ m, \d+ points \(terrain\)\./.test(html1), html1.slice(0, 400));
-  assert.ok(html1.includes("(terrain)") && html1.includes("The line's altitudes"), "the heights source in the line, and the choice when the line has its own");
+  const said1 = html1.replace(/<[^>]*>/g, " ").replace(/[\u2066\u2069]/g, "").replace(/\s+/g, " ");
+  assert.ok(/Dip 5[45]° → 12\d° ± \d+° Misfit [\d.]+ m Points \d+/.test(said1), said1.slice(0, 400));
+  assert.ok(/title="terrain"/.test(html1) && html1.includes("The line's"), "the heights source on the points, and the choice when the line has its own");
   assert.ok(!/Details[^]*Fitted/.test(html1) && !html1.includes("Heights:"), "no second line for the heights");
   const o2 = tracedEvidence(lineOf(planeTrace({ dy: 20 })), { ground: valley, order: 2 });
   const html2 = un(renderToStaticMarkup(h(Block, { id: "g", name: "Falha 1", fit: o2.fit, sel: { order: 2 }, hasZ: false, setSel: () => {}, onRemove: () => {} })));
@@ -151,9 +152,9 @@ test("#4103 the fit in words: a straight trace warns and offers the map / defaul
 
 test("#4103 wiring: the Faults builder lists every imported line and adds the chosen one as a 'Lines you chose' item; the Vein pane has its own 'Use a line…'; every control is still there", () => {
   const fb = read("src/modules/viewer/FaultBuilder.jsx"), vp = read("src/modules/viewer/panes/VeinPane.jsx"), mp = read("src/modules/viewer/ModellingPanes.jsx");
-  for (const k of ['const KINDS = ["pick", "logged", "outcrop", "mapped", "drawn", "string", "traced"]', "traceLines(mapLayers)", "tracedEvidence(line, {", "<TraceFitBlock", "pickLine(e.target.value)", 'data-trace-pick=""', "const items = useMemo(() => [...gathered, ...traced.filter((t) => t.res.ok).map((t) => t.res.item)]", "{linePicker}", 'traced: tr("Lines you chose")']) assert.ok(fb.includes(k), `Faults builder: ${k}`);
+  for (const k of ['const KINDS = ["pick", "logged", "outcrop", "mapped", "drawn", "string", "traced"]', "traceLines(mapLayers)", "tracedEvidence(line, {", "<TraceFitColumn", "pickLine(e.target.value)", 'data-trace-pick=""', "const items = useMemo(() => [...gathered, ...traced.filter((t) => t.res.ok).map((t) => t.res.item)]", "{linePicker}", 'traced: tr("Lines you chose")']) assert.ok(fb.includes(k), `Faults builder: ${k}`);
   // the original controls of the builder are still reachable
-  for (const k of ["setOff((p) => ({ ...p, [k]: !e.target.checked }))", "setAssign((p) => ({ ...p, [it.id]: v }))", "setShape(e.target.value)", "setGapM(", "setExtent(e.target.value)", "setMarginM(", "setUntil(e.target.value)", "onClick: build", "check(s)", "addToStack(s)", "setCheckN("]) assert.ok(fb.includes(k), `still there: ${k}`);
+  for (const k of ["setOff((p) => ({ ...p, [k]: !e.target.checked }))", "setAssign((p) => ({ ...p, [it.id]: v }))", "onChange={setShape}", "setGapM(", "onChange={setExtent}", "setMarginM(", "setUntil(e.target.value)", "onClick: build", "check(s)", "addToStack(s)", "setCheckN("]) assert.ok((fb + read("src/modules/viewer/FaultParts.jsx")).includes(k), `still there: ${k}`);
   for (const k of ['data-vein-line=""', "traceLines(props.mapLayers)", "tracedEvidence(chosen", "buildVeinFromLine({", 'tr("Build the vein surface")', "<TraceFitColumn", "runVeinModel(veinTarget)", "setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: \"\" }))"]) assert.ok(vp.includes(k), `Vein pane: ${k}`);
   assert.match(mp, /<VeinPane \{\.\.\.\{[^}]*vein_units, props \}\} \/>/);
   // the Faults pane builds its planes through addWorldMeshSurface: it must reach ModellingPanes (commit fdb819c1d, #4028, had dropped it from the mount's props, and Build made nothing, silently)
@@ -165,7 +166,7 @@ test("#4103 wiring: the Faults builder lists every imported line and adds the ch
 });
 
 test("#4103 every new string is in all four languages and none is missing", () => {
-  const files = ["src/modules/viewer/TraceFitBlock.jsx", "src/modules/viewer/FaultBuilder.jsx", "src/modules/viewer/panes/VeinPane.jsx", "src/modules/viewer/panes/TraceFitColumn.jsx", "src/modules/viewer/faultRun.js"];
+  const files = ["src/modules/viewer/TraceFitBlock.jsx", "src/modules/viewer/FaultBuilder.jsx", "src/modules/viewer/FaultParts.jsx", "src/modules/viewer/panes/VeinPane.jsx", "src/modules/viewer/panes/TraceFitColumn.jsx", "src/modules/viewer/faultRun.js"];
   const keys = new Set();
   for (const f of files) for (const m of read(f).matchAll(/\btr\(\s*"((?:[^"\\]|\\.)*)"/g)) keys.add(JSON.parse(`"${m[1]}"`));
   assert.ok(keys.size > 40);

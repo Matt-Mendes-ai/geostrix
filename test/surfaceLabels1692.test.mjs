@@ -8,6 +8,6 @@ import fs from "node:fs";
 test("the list row and the 'New version of' options use surfaceLabels", () => {
   const v = viewerWithSidebar();
   assert.match(v, /\{cands\.map\(\(c\) => <option key=\{c\.id\} value=\{c\.id\}>\{surfaceLabels\.get\(c\.id\) \?\? c\.name\}<\/option>\)\}/);
-  assert.match(v, /whiteSpace: "nowrap" \}\} title=\{tr\("\{vertexCount\} vertices, \{faceCount\} faces"[^\n]*\}>\{surfaceLabels\.get\(s\.id\) \?\? s\.name\}<\/div>/);
+  assert.match(v, /whiteSpace: "nowrap" \}\} title=\{said\(\)\.mesh\(s\)\}>\{surfaceLabels\.get\(s\.id\) \?\? s\.name\}<\/div>/);
   assert.ok(!/<option key=\{c\.id\} value=\{c\.id\}>\{c\.name\}<\/option>/.test(v), "no bare name left in the picker");
 });

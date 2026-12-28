@@ -68,7 +68,7 @@ import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { depthHintText } from "./AssayImportUnitHint.js"; // TASKS.csv #5750
 import { depthUnitOf } from "../lib/depthUnitHint.js"; // TASKS.csv #5771
-import { importUnitPlan, unitLine, coordinateLine, unitChoices } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { importUnitPlan, unitLine, coordinateLine, unitChoices, unitMark } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 
 export const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — above the other dialogs (60), below the CRS question (64)
@@ -191,6 +191,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #5400 — feet or metres, per column: the person's choice, else what the headers say; a feet CRS with a silent header is asked
   const crsFeet = isFootCrs(modal.sourceEpsg || (crsUnset ? null : projectEpsg));
   const unitsFor = importUnitPlan(modal, crsFeet);
+  const lengthUnit = unitMark(unitsFor, "length"); // TASKS.csv #5938 — it was only under Fine-tune
   const unitsSaid = unitLine(unitsFor, modal.units), xyFeet = coordinateLine(modal.mapping, modal.rowUnits, crsFeet);
   const unitsText = unitsShown ? [unitsSaid.line, xyFeet].filter(Boolean).join(" ") : "", unitsTip = [unitsSaid.tip, xyFeet].filter(Boolean).join(" ");
   const unitsAsked = unitsShown && unitsFor.mode === "ask";
@@ -328,9 +329,9 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           {schema.fields.map((f) => (
             <div key={f.key} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8 }}>
               <div title={tr(f.label)} style={{ width: 110, fontSize: "var(--font-size-base)", color: f.required ? "var(--color-text)" : "var(--color-text-secondary)", flexShrink: 0 }}>
-                {shortName(tr(f.label))}{f.required && <span style={{ color: "var(--color-danger-solid)" }}> *</span>}
+                {shortName(tr(f.label))}{f.key === "length" && lengthUnit && <bdi>{lengthUnit}</bdi>}{/* #5938 */}{f.required && <span style={{ color: "var(--color-danger-solid)" }}> *</span>}
               </div>
-              <select data-need={f.key} aria-label={tr(f.label)} value={modal.mapping[f.key] || ""} onChange={(e) => setMapping(f.key, e.target.value)} style={{ ...sel, flex: 1, minWidth: 0, borderColor: f.required && !modal.mapping[f.key] ? "var(--color-danger-border-strong)" : "var(--color-border)" }}>
+              <select data-need={f.key} aria-label={tr(f.label) + (f.key === "length" ? lengthUnit : "")} value={modal.mapping[f.key] || ""} onChange={(e) => setMapping(f.key, e.target.value)} style={{ ...sel, flex: 1, minWidth: 0, borderColor: f.required && !modal.mapping[f.key] ? "var(--color-danger-border-strong)" : "var(--color-border)" }}>
                 <option value="">{tr("— none —")}</option>
                 {modal.headers.map((h) => <option key={h} value={h}>{h}</option>)}
               </select>

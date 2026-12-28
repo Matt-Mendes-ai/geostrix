@@ -69,7 +69,7 @@ export async function runGuided({ tool, value, mode, ctx, getApi, getNotices = (
   }
   if (!made.length) { // TASKS.csv #3932 batch 3 — the run's own message, word for word (live: a vein code that is a set said only "Nothing was built")
     const why = (getNotices() || []).filter((n) => !noticesBefore.has(n)).map(noticeText).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(-2);
-    return fail(why.length ? `Nothing was built: ${why.join(" ").slice(0, 900)}` : "Nothing was built: it was cancelled, or the run stopped with a message (the messages under the sidebar say why).");
+    return fail(why.length ? `Nothing was built: ${why.join(" ").slice(0, 900)}` : "Nothing was built: it was cancelled, or the run stopped with a message (the messages at the foot of the side panel say why).");
   }
   const reasons = (tool.auto ? (auto.reasons || []).map((x) => x.text) : runReasons(auto, made) /* #4206 — what the run used */).filter(Boolean);
   const notes = [...(tool.result ? tool.result(made, ctx, getApi()) : []), ...(auto.notes || []), ...tool.notes(ctx, value)].filter(Boolean);

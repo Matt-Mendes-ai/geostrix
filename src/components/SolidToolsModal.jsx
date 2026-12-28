@@ -186,7 +186,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       <div style={note}><b>{tr("Trim by distance")}</b> {tr("Within or beyond a plan distance, which on steep bodies is not the true one.")}</div>
       <div style={note}><b>{tr("Merge ground")}</b> {tr("The terrain lowered to the excavation. 'Fill too' raises it. 'Cut units' copies solids below it.")}</div>
       <div style={note}><b>{tr("Closed")}</b> {tr("A result is open only where the cut could not be closed, as when the surface ends inside the solid.")}</div>
-      <div style={note}>{tr("The result is a new surface in Generated surfaces; the inputs are not changed. A grade-tonnage inside it (Block models › Grade-tonnage) needs it closed.")}</div>
+      <div style={note}>{tr("The result is a new surface in 3D Modelling › Model; the inputs are not changed. A grade-tonnage inside it (Block models › Grade-tonnage) needs it closed.")}</div>
     </details>
   );
   const clip = tool === "clip", trim = tool === "trim", merge = tool === "merge";

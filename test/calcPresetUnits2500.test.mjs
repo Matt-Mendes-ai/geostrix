@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addCalculatedElement, CALC_PRESETS, presetConversions } from "../src/lib/calcElement.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const krb = CALC_PRESETS.find((p) => p.name === "KRb");
 const rows = [{ values: { K: 2.6, Rb: 0.4 } }, { values: { K: 3.1, Rb: 0.0023 } }]; // an XRF suite: K and Rb both in %
@@ -25,6 +26,6 @@ test("stored as the preset expects: nothing converted; an unconvertible unit is 
 });
 
 test("the dialog passes the preset's units only while its formula is unchanged", () => {
-  const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
+  const g = geochemModuleSource();
   assert.equal((g.match(/readUnits: presetUnitsFor\(calc\.preset, calc\.expr\)/g) || []).length, 2); // #2619: spaces ignored, any other edit drops it
 });

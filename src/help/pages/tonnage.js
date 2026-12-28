@@ -9,15 +9,15 @@ export default [
     area: "3D Modelling",
     title: "Grade-tonnage",
     // TASKS.csv #3980 — the card; #4400 / #4401 (manual review) — cut-offs, a density, the table in view; the other density routes folded; opened
-    // from Fine-tune… in the Estimation pane; walk-through on Macpass, the shipped sample with specific gravity
+    // from the Estimation pane; walk-through on Macpass, the shipped sample with specific gravity
     line: "A cut-off table for one block model: volume, grade, and tonnes with a density.",
     picture: { help: "cutoff", alt: "A grade histogram cut at a cut-off; the blocks at or above it make up each row of the table." },
     shot: { src: "3d-modelling/grade-tonnage-table.webp", alt: "The Grade-tonnage result on Macpass zinc-lead-silver, with Interpolated ringed: 1 % of the volume lies between holes." }, // TASKS.csv #4540 (manual review) — after the #4614 fix
     cautions: ["Not a Mineral Resource or Reserve: report nothing from it as one.", "No density, no tonnes: none is assumed."],
     keys: ["Cut-offs", "Density (t/m³)", "Table columns"],
-    strip: ["Fine-tune…: Grade-tonnage table…", "Density: use the SG", "Read Interpolated first"],
+    strip: ["Estimation: Grade-tonnage", "Density: use the SG", "Read Interpolated first"],
     summary: "A cut-off table for one block model, on one screen that follows every change: blocks, volume and mean grade at or above each cut-off, and tonnes and metal with a density.",
-    more: "Grade-tonnage table… is under Fine-tune… in the Estimation pane, with the block model it reads. It never changes the model's grades. Only blocks classed interpolated and the Grade-tonnage curve are beside the table.",
+    more: "Grade-tonnage is in the Estimation pane, under the block model it reads. It never changes the model's grades. Only blocks classed interpolated and the Grade-tonnage curve are beside the table.",
     notFor: [
       "With few holes behind the model, read Interpolated and Beyond the samples before the tonnes.",
       "Where holes are far apart the estimate is smoothed, so tonnes and metal above a high cut-off usually come out too low (see Grade estimation).", // TASKS.csv #5402
@@ -47,7 +47,7 @@ export default [
       steps: [
         "File > Open Sample Project > Macpass zinc-lead-silver, Yukon.",
         "On the 3D Modelling ribbon, open Estimation; estimate Zn and add the block model (see Grade estimation).",
-        "In the Estimation pane, open Fine-tune…, then Grade-tonnage table….",
+        "In the Estimation pane, press Grade-tonnage.",
         "Keep the cut-offs; press Use the SG of this model's holes.",
         "Read Interpolated first, then the tonnes; Export CSV.",
       ],
@@ -64,7 +64,7 @@ export default [
     picture: { diagram: "blockCalc", alt: "A Zn block model plus k times a Pb block model makes ZnEq; the two blocks missing in Pb are left out of ZnEq." },
     cautions: ["Not a resource figure; every factor is yours."],
     keys: ["Block models, with the name each has in the formula", "Formula"],
-    strip: ["Fine-tune…: Block calculator…", "Formula: Zn + 0.8 * Pb", "Calculate, then the unit"],
+    strip: ["Estimation: Block calculator", "Formula: Zn + 0.8 * Pb", "Calculate, then the unit"],
     summary: "Makes a block model from a formula over models on the same blocks, such as a zinc equivalent. A block missing an input is left out, not zeroed.",
     more: "The result is added as an ordinary block model, a snapshot that does not change when its inputs do. A partial block stays partial; where the inputs' filled shares differ, the smallest is used. It is not a resource or reserve figure: its output is for colouring, filtering and comparing.",
     notFor: [
@@ -89,7 +89,7 @@ export default [
       steps: [
         "File > Open Sample Project > Macpass zinc-lead-silver, Yukon.",
         "Estimate Zn with Pb under Also estimate other elements…, then Add the set (see Grade estimation).",
-        "In the Estimation pane, open Fine-tune…, then Block calculator….",
+        "In the Estimation pane, press Block calculator.",
         "Pick the Zn model, then Add the rest of its set from the same list.",
         "Type Zn + 0.8 * Pb, with your own factor for 0.8, and press Calculate.",
         "Name it ZnEq, type the unit %, and press Add block model.",

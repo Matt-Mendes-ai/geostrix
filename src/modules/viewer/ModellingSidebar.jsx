@@ -4,11 +4,11 @@ import ModellingToolPart from "./ModellingToolPart.jsx";
 import ModellingModelPart from "./ModellingModelPart.jsx";
 import SidePanelTabs from "./SidePanelTabs.jsx";
 import { useModuleAction } from "../../lib/menuRequests.js";
-import { TRIAL_ACTION, setSidePanelTrial, sidePanelTrialOn } from "../../lib/sidePanelTabs.js";
+import { PANEL_ACTION, oldSidePanel, setOldSidePanel } from "../../lib/sidePanelTabs.js";
 
 export default function ModellingSidebar(props) {
-  const [tabs, setTabs] = useState(sidePanelTrialOn); // #5689 — the three-tab panel, a trial: off unless switched on
-  useModuleAction([TRIAL_ACTION], () => { setSidePanelTrial(!tabs); setTabs(!tabs); });
-  if (tabs) return <SidePanelTabs {...props} />;
-  return <><ModellingToolPart {...props} /><ModellingModelPart {...props} /></>;
+  const [old, setOld] = useState(oldSidePanel); // #5689 — the panel before the three tabs, for one more version
+  useModuleAction([PANEL_ACTION], () => { setOldSidePanel(!old); setOld(!old); });
+  if (old) return <><ModellingToolPart {...props} /><ModellingModelPart {...props} /></>;
+  return <SidePanelTabs {...props} />;
 }

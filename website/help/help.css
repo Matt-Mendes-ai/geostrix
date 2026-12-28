@@ -372,6 +372,7 @@
 .manual .s1dtovtm { border-collapse:collapse;font-size:var(--fig-label-size);color:var(--fig-ink); }
 .manual .s1dy0n2y { fill:none;stroke:var(--fig-include);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke;stroke-dasharray:2 2; }
 .manual .s1e41ucb { fill:var(--color-info);fill-opacity:0.45; }
+.manual .s1e67cil { fill:var(--fig-active-fill);stroke:var(--fig-active-line);stroke-width:var(--fig-w-boundary); }
 .manual .s1edhk2q { stroke:var(--color-danger-solid); }
 .manual .s1egn5l0 { fill:var(--fig-include);opacity:0.9; }
 .manual .s1eoc9wo { fill:var(--fig-surface);fill-opacity:0.9;stroke:var(--fig-context);stroke-width:var(--fig-w-context); }
@@ -514,6 +515,7 @@
 .manual .s1w5go5f { fill:var(--color-danger-solid);fill-opacity:0.67;stroke:none;stroke-width:var(--fig-w-context); }
 .manual .s1wb9rv5 { fill:url(#hpcgeology-maph); }
 .manual .s1wdal1u { font-size:var(--fig-label-size);fill:var(--fig-ink); }
+.manual .s1we3fp3 { fill:var(--fig-surface);stroke:var(--fig-context);stroke-width:var(--fig-w-context); }
 .manual .s1wl1fly { fill:url(#hpcgrade-shelll); }
 .manual .s1wlsv7i { fill:url(#hpcgrade-shellt); }
 .manual .s1wmgfu3 { stroke:var(--color-danger-solid);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke;fill:none; }

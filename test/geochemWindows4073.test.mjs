@@ -69,10 +69,10 @@ test("Grid a per-hole value: one form (#5779), Grid to raster the one action, th
   assert.deepEqual(missing(hv, ["setSourceId(", "setCodes(", "onChange={setStat}", "setThreshold(", "onChange={setPlaceAtChoice}", "onChange={setDepthAs}", "onChange={setMethod}", "typed(setCell)", "typed(setBlank)", "setLogChoice(", "<PanelFigures"]), []);
 });
 
-test("Isocon: Groups, Immobile and Result, Export as the result's primary, 'only samples with every immobile element' in Fine-tune", () => {
+test("Isocon: one page (#5949), Export as its primary, 'only samples with every immobile element' in Fine-tune", () => {
   assert.match(iso, /<StepDialog title=\{tr\("Isocon \/ mass-change calculator"\)\}/);
-  for (const k of ['key: "groups"', 'key: "immobile"', 'key: "result"']) assert.ok(iso.includes(k), k);
-  assert.match(iso, /<AdvancedFold data-fine-tune="isocon" changes=/); // #5286
+  assert.match(iso, /steps=\{steps\} at=\{0\} onAt=\{\(\) => \{\}\} inlineHint/);
+  assert.match(iso, /<AdvancedFold data-fine-tune="isocon" style=\{\{ marginBottom: 0 \}\} changes=/); // #5286
   assert.match(iso, /label: tr\("Export mass-balance table \(CSV\)"\), onClick: exportCSV/);
   assert.deepEqual(missing(iso, ["setFlt(", "addMatches(setPrecursorIds)", "addMatches(setAlteredIds)", "setPrecursorIds(new Set())", "setAlteredIds(new Set())", "setFilterText(", "toggle(immobile, setImmobile, s)", "setCommonOnly(", "<IntervalList"]), []);
 });

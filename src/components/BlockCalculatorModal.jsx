@@ -1,7 +1,7 @@
 // TASKS.csv #3164 (part 2) — the block calculator dialog: pick block models on one lattice (the first fixes it), name each in the formula,
 // write the formula (calcExpr's language, no eval), state the new value's name and unit, calculate, add. The maths is lib/blockCalc.js.
 // No default formula, price, factor or penalty (#264): the formula field starts empty and the help's examples are letters, not numbers.
-// Lazy-loaded from BlockCalculatorLauncher, so the startup JavaScript does not grow.
+// Lazy-loaded from GradeTonnageLauncher, so the startup JavaScript does not grow.
 import React, { useMemo, useRef, useState } from "react";
 import { decimalCommaFormula } from "../lib/blockCalc.js"; // TASKS.csv #4225
 import { X } from "./icons.js";

@@ -46,14 +46,14 @@ test("#4006 / #4070 the pane: the builder as steps; the tools the ribbon has are
   assert.deepEqual(named, ["Strat. stack", "Explicit surface", "Structures", "Model from map", "Stereonet", "Downhole plot", "Core orient."]);
   const ribbon = read("../src/modules/viewer/ModeRibbons.jsx");
   for (const n of named) assert.ok(ribbon.includes(`label="${n}"`), `the 3D Modelling ribbon still has ${n}`);
-  assert.match(p, /Fault blocks: the Domains list, below the panes\./); // shortened; the Section window line went: the empty pane's Draw a section button (#4221) and Help (Faults)
-  assert.match(p, /<MoreFold summary=\{tr\("Other fault tools…"\)\} data-fine-tune="faults">/);
+  assert.match(p, /Fault blocks: the Domains list\./); // shortened; the Section window line went: the empty pane's Draw a section button (#4221) and Help (Faults)
+  assert.match(p, /<MoreFold className="tl-more" summary=\{<><RightMark \/><span>\{tr\("Other fault tools…"\)/);
   assert.match(p, /From a few points, a fault is a guess\./); // the protective line, shortened (Modelling A words, 2026-11-30); 'extrapolated beyond its evidence' stays in Help (Faults)
-  // the steps
-  const b = read("../src/modules/viewer/FaultBuilder.jsx");
-  assert.match(b, /<StepPane id="faults" label=\{tr\("Faults"\)\}/);
+  // the builder: one column since #5949
+  const b = read("../src/modules/viewer/FaultBuilder.jsx") + read("../src/modules/viewer/FaultParts.jsx");
+  assert.match(b, /<StepPane id="faults" label=\{tr\("Faults"\)\} column/);
   for (const k of ['key: "evidence"', 'key: "faults"', 'key: "shape"']) assert.ok(b.includes(k), k);
-  for (const k of ["setOff(", "setAssign(", "setNames(", "setDips(", "setShape(", "setGapM(", "setExtent(", "setMarginM(", "setUntil(", "check(s)", "addToStack(s)", "setCheckN("]) assert.ok(b.includes(k), k);
+  for (const k of ["setOff(", "setAssign(", "setNames(", "setDips(", "onChange={setShape}", "setGapM(", "onChange={setExtent}", "setMarginM(", "setUntil(", "check(s)", "addToStack(s)", "setCheckN("]) assert.ok(b.includes(k), k);
   assert.match(b, /onClick: build/);
   // the guided card's tool id is the one opened
   assert.match(read("../src/modules/viewer/guided/guidedTools.js"), /id: "faults"/);

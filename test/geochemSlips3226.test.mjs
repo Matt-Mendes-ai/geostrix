@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 const src = readFileSync(new URL("../src/components/IsoconTool.jsx", import.meta.url), "utf8");
 const { sig3 } = new Function(`${src.match(/const sig3 = [^\n]*;/)[0]} return { sig3 };`)();
@@ -14,7 +15,7 @@ test("(6) Isocon's means keep three significant figures", () => {
 });
 
 test("(2) the notice says the values could not give a result", () => {
-  const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
+  const g = geochemModuleSource();
   assert.match(g, /could not be computed from their values \(a division by zero, the log or root of a negative number\)/);
   const c = readFileSync(new URL("../src/lib/calcElement.js", import.meta.url), "utf8");
   assert.match(c, /if \(!Number\.isFinite\(v\)\) \{ if \(ops\.length && ops\.every\(/);

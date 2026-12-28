@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { floorOf, floorElements, floorInputs } from "../src/lib/floorShare.js";
 import { defaultMcdElements } from "../src/lib/mcd.js";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
 // 300 samples: Au spread; Ag 84 % on 1 ppm (half of a 2 ppm limit); Cu spread; Pb spread
 let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -39,7 +40,7 @@ test("wiring: the panel, the correlation header and the calc notice read it; Com
   const rd = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
   assert.match(rd("components/McdAnomalyPanel.jsx"), /defaultMcdElements\(pool, elements, \{ floorShare: \(s\) => floors\.get\(s\)\?\.share \|\| 0 \}\)/);
   assert.match(rd("components/CorrelationMatrix.jsx"), /floors\.set\(todo\[i\], floorElements\(assays, \[todo\[i\]\], elementUnits\)\[0\]/); // #5437: each element once, in slices
-  assert.match(rd("modules/GeochemModule.jsx"), /const fl = floorInputs\(assays, r\.element\.calculated\.expr/);
+  assert.match(geochemModuleSource(), /const fl = floorInputs\(assays, r\.element\.calculated\.expr/);
   const c = rd("components/CompositingModal.jsx");
   assert.doesNotMatch(c, /\.slice\(0, 16\)/);
   assert.match(c, /\(symbols\.length - 1 > 16 \? extraSyms\.filter\(\(s\) => s !== symbol && symbols\.includes\(s\)\) : symbols\.filter\(\(s\) => s !== symbol\)\)/);

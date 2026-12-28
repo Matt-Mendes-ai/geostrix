@@ -10,7 +10,7 @@ import { relinkContacts, relinkPoints } from "../lib/projectFields.js"; // TASKS
 import { sectionPaper } from "../lib/pageFormats.js"; // TASKS.csv #1143
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 — the subset Exo 2 inside the figure
-import { placeLabels, leaderEnd, resolveLabels, labelWidth, shortSurfaceName, pierceLabelIndices, collarGapPx, gradeBarMax, collarLabelsCrowded, traceMidPx /* #4171 */ } from "../lib/sectionLabels.js"; // TASKS.csv #823; short pierce labels: #2705
+import { placeLabels, namesElsewhere, namesOut /* #5940 */, leaderEnd, resolveLabels, labelWidth, shortSurfaceName, pierceLabelIndices, collarGapPx, gradeBarMax, collarLabelsCrowded, traceMidPx /* #4171 */ } from "../lib/sectionLabels.js"; // TASKS.csv #823; short pierce labels: #2705
 import { groupSectionLegend, sectionAssayLegend, sectionMineralLegend, sectionModelLegend, rampRows, ribbonOrder, ribbonLayers } from "../lib/sectionLegend.js"; // TASKS.csv #1128 — the key goes to Layout, grouped; #1475
 import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization group name
 import { bentPoints } from "../lib/intervalPath.js"; // TASKS.csv #5534
@@ -210,7 +210,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   // with the section (relayed to the main window like contacts), so a re-opened section and its Layout snapshot keep them.
   const [labels, setLabels] = useState({ mode: "collar", leaders: "auto", offsets: {} });
   const report = labels.look === "report"; // TASKS.csv #5668
-  const [labelsLeftOut, setLabelsLeftOut] = useState(0); // #1536
+  const [labelsLeftOut, setLabelsLeftOut] = useState({ n: 0, names: [] }); // #1536; the holes with no name: #5940
+  const noteLeftOut = (n, names) => setLabelsLeftOut((p) => (p.n === n && p.names.join("\n") === names.join("\n") ? p : { n, names }));
   const [numbersLeftOut, setNumbersLeftOut] = useState(0); // #5356
   const numberKeepRef = useRef(null), compareKeepRef = useRef(null); // #5356 — the numbers chosen on screen: every export draws the same ones
   const [dxfLeftOut, setDxfLeftOut] = useState([]); // TASKS.csv #5357 — block models the last DXF could not outline
@@ -676,7 +677,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           {numbersLeftOut > 0 && <span>{numbersOmitted(numbersLeftOut)}</span>}{/* #5356 */}
           {dxfNo && <span role="status">{dxfNo}</span>}{/* #5393 */}
           {dxfLeftOut.length > 0 && <span role="status">{tr("Too many blocks for DXF: {names}", { names: dxfLeftOut.join(", ") })}</span>}{/* #5357 */}
-          {labelsLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }} title={tr("Narrow buffer or raise VE.")}>{labelsLeftOut === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n: labelsLeftOut })}</span>}{/* #1536 */}
+          {labelsLeftOut.n > 0 && <span data-left-out="" title={[tr("Narrow buffer or raise VE."), labelsLeftOut.names.join(", ")].join("\n").trim()}>{leftOutText(labelsLeftOut.n, labelsLeftOut.names, 4)}</span>}{/* #1536; #5940 */}
           {fitWhole && !report && fitTextPx != null && fitTextPx < 7 && <span role="note" title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}
           {crowdedDefault(labels, holeCount) && <span data-bent-off="">{tr("{n} holes: offsets and depth ticks off.", { n: holeCount })}</span>}{/* #3968 */}
           {noAim && !planning && <div role="note" data-metres-only="" data-bent-off="">{noAim}</div>}{/* TASKS.csv #5362 */}
@@ -717,7 +718,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
         )}
         {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click deletes it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[0].name}</div>}
-        {report ? <SectionReport data={data} svgRef={svgRef} geomRef={geomRef} vExag={vExag} onAutoVE={setVExag} contacts={contacts} labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} textFont={textFont} textScale={printScale ?? textScale} printing={printScale != null} printSpanM={printSpan} /> : <SectionSVG wrongPaths={data.wrongPaths} numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
+        {report ? <SectionReport data={data} svgRef={svgRef} geomRef={geomRef} vExag={vExag} onAutoVE={setVExag} contacts={contacts} labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} textFont={textFont} textScale={printScale ?? textScale} printing={printScale != null} printSpanM={printSpan} /> : <SectionSVG wrongPaths={data.wrongPaths} numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? noteLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
           snap={snapOn && !planning ? targets : null} projectSnaps={projectSnaps || outlineOnPlane} editingId={editingId} onEditPoints={editPoints} onCopyGhost={drawing || planning ? null : copyGhost}
           labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} /* #823 */ />}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[1].name}</div>}
@@ -755,6 +756,8 @@ function measureLabel(size, font) {
   };
 }
 
+// TASKS.csv #5940 — how many labels had no room, and which holes have no name; past `most` names, how many more (the tooltip has them all)
+const leftOutText = (n, names, most) => `${n === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n })}${names.length ? ` (${names.slice(0, most).join(", ")}${names.length > most ? ` +${names.length - most}` : ""})` : ""}`;
 const numbersOmitted = (n) => tr("Numbers omitted: {n}", { n }); // #5356 — the toolbar's and the figure's
 function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberScale = 1, onNumbersOut = null /* #5356 */, gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */, printing = false, printSpanM = null /* #4612 */, patterns = null, textFont = SECTION_FONTS[0].stack, textScale = 1, holeWidth = 5, structOpacity = 1, showSectionImages = true, showModel = true, data, svgRef, contacts, drawing, drawPoints, onAddPoint, vExag: vExagIn, onAutoVE = null, geomRef, planPts = [], snap = null, editingId = null, onEditPoints, labels = { mode: "collar", leaders: "auto", offsets: {} }, onLeftOut = null, onMoveLabel, onCopyGhost = null, projectSnaps = false, zoom = null, onWindow = null }) { // zoom, onWindow: #4009
   const plotClipId = `sectionPlotArea${useId().replace(/:/g, "")}`, patId = `${plotClipId}p`; // patId: #1995 // #1303 — a hidden tab's clip path would hide this one's drawing
@@ -777,7 +780,10 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
   // TASKS.csv #1536 — labels left out for lack of room (hole names, EOH depths, offsets), counted while drawing, told to the toolbar after
   const leftOutRef = useRef(0);
   leftOutRef.current = 0;
-  useEffect(() => { onLeftOut?.(leftOutRef.current); });
+  const namesOutRef = useRef([]), [namesMissing, setNamesMissing] = useState([]); // TASKS.csv #5940 — the figure says them under its title, which moves up: nothing below it moves, so one more pass settles it
+  namesOutRef.current = [];
+  useLayoutEffect(() => { const now = namesOutRef.current; setNamesMissing((p) => (p.join("\n") === now.join("\n") ? p : now)); });
+  useEffect(() => { onLeftOut?.(leftOutRef.current, namesOutRef.current); });
   const numbersOutRef = useRef(0); // #5356
   numbersOutRef.current = 0;
   useEffect(() => { onNumbersOut?.(numbersOutRef.current); });
@@ -890,6 +896,7 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
   const numberBand = numberHeads.length ? arrMax(numberHeads) + fs(6) : 0, numberRoom = numberHeads.length ? numberBand + fs(13) : 0;
   const warned = wrongPaths ? wrapText(wrongPaths, Math.floor((W - 2 * PAD) / (0.56 * fs(10)))) : []; // #5393
   subtitleLines.unshift(...warned);
+  if (printing && namesMissing.length) subtitleLines.push(...wrapText(leftOutText(namesMissing.length, namesMissing, 40), Math.floor((W - 2 * PAD) / (0.56 * fs(10))))); // #5940
   const { titleLines, titleY, subtitleY, topExtra } = sectionHeaderLayout(title || tr("Cross-section"), subtitleLines, W, PAD, fs, numberRoom);
   // Inverse of sx/sz — converts a click back to (l, z), then to world (x, y) via the section line's
   // own origin/direction, so a drawn contact point is stored as real-world coordinates, not a
@@ -914,6 +921,15 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
   // the horizontal does not swap sides); the #392 grade bars keep their side, and keep their lanes when the 3D view's assay bars are off
   const barSide = {}, sideOf = (holeId) => { if (barSide[holeId] == null) { const tr = traceByHole[holeId] || [], p = tr[0], q = tr[tr.length - 1]; const [nx, ny] = p && q ? screenNormal(sx(along(p.x, p.y)), sz(p.z), sx(along(q.x, q.y)), sz(q.z)) : [1, 0]; barSide[holeId] = nx < -1e-6 || (Math.abs(nx) <= 1e-6 && ny > 0) ? -1 : 1; } return barSide[holeId]; };
   const assayLook = points.some((r) => r.assay?.f != null), aShift = assayLook ? mLanes : 0, aSide = (holeId) => (assayLook ? sideOf(holeId) : 1);
+  // TASKS.csv #5940 — what is drawn along each hole, in px: its trace, and the middle and half width of its ribbons and bars, which a name looking for room keeps off
+  const holeShapes = () => [...holes.map((h) => ({ id: h.hole_id, h })), ...plannedHoles.map((ph) => ({ id: `plan:${ph.name}`, h: ph }))].filter(({ h }) => h.trace?.length > 1).map(({ id, h }) => {
+    const pts = h.trace.map((p) => [sx(along(p.x, p.y)), sz(p.z)]), a = pts[0], z = pts[pts.length - 1], [nx, ny] = screenNormal(a[0], a[1], z[0], z[1]);
+    const reach = { "-1": ribbonReach + holeWidth / 2, 1: ribbonReach + holeWidth / 2 }, bars = h.hole_id == null ? 0 : laneBase(mLanes + aLanes);
+    if (bars && mLanes) reach[sideOf(h.hole_id)] = bars;
+    if (bars && aLanes) reach[aSide(h.hole_id)] = bars;
+    const mid = (reach[1] - reach[-1]) / 2;
+    return { id, pts, band: pts.map(([x, y]) => [x + nx * mid, y + ny * mid]), half: (reach[1] + reach[-1]) / 2 };
+  });
   const assayMax = {};
   points.forEach((r) => { if (r.assay && Number.isFinite(r.assay.value)) assayMax[r.assay.sym] = Math.max(assayMax[r.assay.sym] || 0, r.assay.value); });
   // label the 8 highest values per element in this section, not every sample (unreadable at section scale); #3860 — or its 8 best intercepts
@@ -1421,8 +1437,8 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
           if (!firstIn) return;
           const collarOff = firstIn !== first ? offEnd(first) : null;
           const collarText = beyondText(h.hole_id, collarOff);
-          if (labels.mode === "collar" || labels.mode === "both") items.push({ key: `${h.hole_id}|collar`, text: collarText, ax: at(firstIn)[0], ay: at(firstIn)[1], dir: -1, color: h.highlighted ? "#c8007a" : "#1a2028" /* #4319 */ });
-          if (labels.mode === "end" || labels.mode === "both") items.push({ key: `${h.hole_id}|end`, text: show.eoh ? tr("{hole} · EOH {v} m", { hole: h.hole_id, v: Math.round(last.md ?? 0) }) : h.hole_id /* #3968 */, ax: at(lastIn)[0], ay: at(lastIn)[1], dir: 1, color: h.highlighted ? "#c8007a" : "#1a2028" });
+          if (labels.mode === "collar" || labels.mode === "both") items.push({ key: `${h.hole_id}|collar`, name: h.hole_id, line: h.hole_id, text: collarText, ax: at(firstIn)[0], ay: at(firstIn)[1], dir: -1, color: h.highlighted ? "#c8007a" : "#1a2028" /* #4319 */ });
+          if (labels.mode === "end" || labels.mode === "both") items.push({ key: `${h.hole_id}|end`, name: h.hole_id, line: h.hole_id, text: show.eoh ? tr("{hole} · EOH {v} m", { hole: h.hole_id, v: Math.round(last.md ?? 0) }) : h.hole_id /* #3968 */, ax: at(lastIn)[0], ay: at(lastIn)[1], dir: 1, color: h.highlighted ? "#c8007a" : "#1a2028" });
         });
         const frame = [PAD - 0.5, PAD - 0.5, W - PAD + 0.5, H - PAD + 0.5]; // inPlot's
         plannedHoles.forEach((ph) => {
@@ -1435,14 +1451,16 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
           if (!shown) return;
           const [px, py] = shown[atEnd ? 1 : 0];
           const text = beyondText(tr("{name} (planned)", { name: ph.name }), atEnd || inPlot(at(t[0])) ? null : offEnd(t[0]));
-          items.push({ key: `plan:${ph.name}|${atEnd ? "end" : "collar"}`, text, ax: px, ay: py, dir: atEnd ? 1 : -1, color: colors.planned });
+          items.push({ key: `plan:${ph.name}|${atEnd ? "end" : "collar"}`, name: ph.name, line: `plan:${ph.name}`, text, ax: px, ay: py, dir: atEnd ? 1 : -1, color: colors.planned });
         });
         // TASKS.csv #3139 — names wider than the gap between collars stacked six tiers deep and, with no room left above the collars, ran
         // down into the data: crowded, a collar name stays above its collar and is left out where there is no room (counted, #1536)
         if (collarLabelsCrowded(collarGap, items.filter((it) => it.dir < 0).map((it) => labelWidth(it.text, fs(9))))) items.forEach((it) => { if (it.dir < 0) it.noFlip = true; });
         const fixed = { ...labels.offsets, ...(labelDrag ? { [labelDrag.key]: { dx: labelDrag.dx, dy: labelDrag.dy } } : {}) };
         const color = Object.fromEntries(items.map((it) => [it.key, it.color]));
-        const placed = placeLabels(items, { fontSize: fs(9), bounds: [PAD, W - PAD] /* #3552: within the frame's width (was the page's: names past either end, over the elevation labels) */, yBounds: [2, totalH - 2], fixed, avoid: axisLabelBoxes, dropCrowded: true, fixedYield: printing /* #2761 */, widthOf: measureLabel(fs(9), textFont) /* #3552 */ });
+        const near = placeLabels(items, { fontSize: fs(9), bounds: [PAD, W - PAD] /* #3552: within the frame's width (was the page's: names past either end, over the elevation labels) */, yBounds: [2, totalH - 2], fixed, avoid: axisLabelBoxes, dropCrowded: true, fixedYield: printing /* #2761 */, widthOf: measureLabel(fs(9), textFont) /* #3552 */ });
+        const placed = near.length === items.length ? near : [...near, ...namesElsewhere(items, near, { fontSize: fs(9), bounds: [PAD, W - PAD], yBounds: [2, totalH - 2], avoid: axisLabelBoxes, widthOf: measureLabel(fs(9), textFont), lines: holeShapes() })]; // #5940
+        namesOutRef.current = namesOut(items, placed);
         leftOutRef.current += items.length - placed.length; // #1536 // the whole drawing: holes run past the plot frame
         holeLabelBoxes = placed; // #1134 — obstacles for the other labels
         return (

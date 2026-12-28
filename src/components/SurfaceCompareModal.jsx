@@ -132,7 +132,7 @@ export default function SurfaceCompareModal({
   );
   if (multiVersionLineages.length === 0) {
     return <StepDialog title={heading} onClose={onClose} help={help} width="min(600px, 96vw)" at={0} onAt={() => {}}
-      steps={[{ key: "none", label: heading, render: () => <div style={{ ...note, maxWidth: 560 }}>{tr("No surface has more than one version yet. Re-run a modelling tool with different parameters, then expand the new surface in the Generated surfaces list and set")}{" "}<em>{tr("“New version of…”")}</em>{" "}{tr("to the run it replaces. Both runs stay in the project; the link only records that one descends from the other.")}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
+      steps={[{ key: "none", label: heading, render: () => <div style={{ ...note, maxWidth: 560 }}>{tr("No surface has more than one version yet. Re-run a modelling tool with different parameters, then open the new surface (3D Modelling › Model, More, Versions) and set")}{" "}<em>{tr("“New version of…”")}</em>{" "}{tr("to the run it replaces. Both runs stay in the project; the link only records that one descends from the other.")}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
   }
   const same = surfA && surfB && surfA.id === surfB.id;
   const pick = (set) => (e) => { set(e.target.value); setResult(null); setError(null); };

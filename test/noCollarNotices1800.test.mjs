@@ -3,8 +3,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geochemModuleSource } from "./helpers/geochemModuleSource.mjs"; // #5949
 
-const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
+const g = geochemModuleSource();
 const NO_COLLARS = [
   "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} No collars are loaded, so they cannot be drawn until collars with these hole ids are imported.",
   "Added calculated element {symbol} = {expr} on {computed} assay interval(s) (range {min}–{max}){v}. Every Geochem tool can use it now; it is drawn downhole once collars are loaded. It is not recalculated if assays are re-imported.",
