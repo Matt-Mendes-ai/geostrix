@@ -2,7 +2,7 @@
 // stands out most (the lowest resistivity, the highest chargeability) among those inside the sensitivity limit and beside the receivers, and move a block at a time.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { colorForVoxelValue } from "../lib/layers.js";
-import { rolesOf } from "../lib/dcip3dReadings.js";
+import { MANY, markScale, rolesOf } from "../lib/dcip3dReadings.js";
 import { t as tr } from "../lib/i18n.js";
 import { ReachLine } from "./UnmeasuredChoice.jsx";
 import { ElectrodeKey, frameOf, MARKS, OffPicture, ScaleBar, useWidth } from "./Dcip3dDraw.jsx";
@@ -26,23 +26,25 @@ export default function Dcip3dSlices({ model, data, all, areaSwitch, low }) {
   const wide = (box[1] - box[0]) / (box[3] - box[2]) > 1.35, [pRef, pw] = useWidth(), [sRef, sw] = useWidth();
   // the plan
   const f = frameOf(box, pw, 330), plan = model.cells.filter((c) => Math.abs(c.z - atZ) < c.dz / 2 + 1e-6);
-  const inBox = ([x, yy]) => x >= box[0] && x <= box[1] && yy >= box[2] && yy <= box[3], el = (i) => data.electrodes[i], small = data?.electrodes.length > 250 || all ? 0.62 : roles?.shared ? 0.75 : 1;
+  const inBox = ([x, yy]) => x >= box[0] && x <= box[1] && yy >= box[2] && yy <= box[3], el = (i) => data.electrodes[i], small = data?.electrodes.length > MANY || all ? 0.62 : roles?.shared ? 0.75 : 1, scaled = (s) => markScale(roles?.apart * s, 8, small);
   const marks = !roles ? [] : [...(roles.shared ? [] : roles.currents.map((i) => ["c", i])), ...(roles.shared ? [...new Set([...roles.receivers, ...roles.currents])] : roles.receivers).map((i) => ["r", i]), ...roles.remotes.map((q) => ["m", q.i])];
   // the section: as tall as fits, twice the plan's scale at the most
   const cut = model.cells.filter((c) => Math.abs(c.y - atY) < c.dy / 2 + 1e-6 && c.x > box[0] && c.x < box[1]);
   const z0 = zs[0] - d.dz / 2, z1 = zs.at(-1) + d.dz / 2, sx = sw / (box[1] - box[0]), sz = Math.min(190 / (z1 - z0), 2 * sx), ve = Math.round((sz / sx) * 10) / 10, top = 9;
-  const scale = <><ScaleBar s={f.s} />{ve !== 1 && <span>{tr("section {n}× vertical", { n: ve })}</span>}</>;
+  const own = Math.abs(sx / f.s - 1) > 0.1; // a tall survey: the plan and the section are not to one scale, so each has its bar
+  const scale = <><ScaleBar s={sx} />{ve !== 1 && <span>{tr("section {n}× vertical", { n: ve })}</span>}</>;
   return (
     <div className="tl-card d3-slices" style={{ gridTemplateColumns: wide ? "minmax(0, 11fr) minmax(0, 10fr)" : "minmax(0, 4fr) minmax(0, 5fr)" }}>
       <figure><figcaption><b>{tr("Plan view")}</b><Step name={tr("Elevation")} list={zs} at={iz} onAt={setZ} unit="m" /></figcaption>
         <div ref={pRef}><Picture w={f.w} h={f.h} label={tr("Plan at elevation {z} m", { z: Math.round(atZ).toLocaleString() })} model={model} cells={plan} rect={(c) => [f.x(c.x - c.dx / 2), f.y(c.y + c.dy / 2), c.dx * f.s, c.dy * f.s]}>
-          <path className="d3-cut" d={`M0 ${f.y(atY)}h${f.w}`} />{marks.filter(([, i]) => inBox(el(i))).map(([k, i]) => MARKS[k](f.x(el(i)[0]), f.y(el(i)[1]), k === "m" ? 1 : small, `${k}${i}`))}
+          <path className="d3-cut" d={`M0 ${f.y(atY)}h${f.w}`} />{marks.filter(([, i]) => inBox(el(i))).map(([k, i]) => MARKS[k](f.x(el(i)[0]), f.y(el(i)[1]), k === "m" ? 1 : scaled(f.s), `${k}${i}`))}
           {roles && <OffPicture roles={roles} electrodes={data.electrodes} f={f} box={box} />}
         </Picture></div>
+        {own && <div className="d3-keys"><ScaleBar s={f.s} /></div>}
       </figure>
       <figure><figcaption><b>{tr("West–east section")}</b><Step name={tr("Northing")} list={ys} at={iy} onAt={setY} unit="N" /></figcaption>
         <div ref={sRef}><Picture w={sw} h={(z1 - z0) * sz + top} label={tr("West–east section, northing {y}", { y: Math.round(atY).toLocaleString() })} model={model} cells={cut} rect={(c) => [(c.x - c.dx / 2 - box[0]) * sx, top + (z1 - c.z - c.dz / 2) * sz, c.dx * sx, c.dz * sz]}>
-          <path className="d3-cut" d={`M0 ${top + (z1 - atZ) * sz}h${sw}`} />{marks.filter(([, i]) => inBox(el(i)) && Math.abs(el(i)[1] - atY) <= d.dy).map(([k, i]) => MARKS[k]((el(i)[0] - box[0]) * sx, top + (z1 - el(i)[2]) * sz - 3, small, `${k}${i}`))}
+          <path className="d3-cut" d={`M0 ${top + (z1 - atZ) * sz}h${sw}`} />{marks.filter(([, i]) => inBox(el(i)) && Math.abs(el(i)[1] - atY) <= d.dy).map(([k, i]) => MARKS[k]((el(i)[0] - box[0]) * sx, top + (z1 - el(i)[2]) * sz - 3, scaled(sx), `${k}${i}`))}
         </Picture></div>
         {areaSwitch}
         {roles ? <ElectrodeKey roles={roles} unmeasured={!!model.unmeasured}>{scale}</ElectrodeKey> : <div className="d3-keys">{scale}</div>}

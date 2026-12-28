@@ -361,7 +361,9 @@ input, select { font-family: inherit; }
 .d3-card .sp-link { text-decoration: underline; text-underline-offset: 2px; }
 .d3-card small.d3-ok, .d3-ok { color: var(--color-success-fg); }
 .d3-card small.d3-off, .d3-off { color: var(--color-warn-text); }
+.d3-card-in { container-type: inline-size; font-size: var(--font-size-sm); }
 @container (max-width: 17em) { .d3-card tr { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--color-border); } .d3-card thead tr { border: none; } .d3-card thead td { display: none; } .d3-card tbody th { grid-column: 1 / -1; padding-bottom: 0; } .d3-card :is(td, tbody th) { border: none; } } /* a narrow panel: the name of a row over its two figures */
+@container (max-width: 20em) { :root:is(:lang(es), :lang(pt), :lang(fr)) .d3-card tr { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--color-border); } :root:is(:lang(es), :lang(pt), :lang(fr)) .d3-card thead tr { border: none; } :root:is(:lang(es), :lang(pt), :lang(fr)) .d3-card thead td { display: none; } :root:is(:lang(es), :lang(pt), :lang(fr)) .d3-card tbody th { grid-column: 1 / -1; padding-bottom: 0; } :root:is(:lang(es), :lang(pt), :lang(fr)) .d3-card :is(td, tbody th) { border: none; } } /* the names of the two properties are longer there: they broke inside a word */
 .d3-lines { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border: 1px solid var(--color-border); border-radius: 9px; font-size: var(--font-size-sm); }
 .d3-lines > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 @media (max-width: 1100px) { .d3-fit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .d3-list :is(th, td) { padding-inline: 4px; } }
