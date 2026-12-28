@@ -1,5 +1,5 @@
 // TASKS.csv #5944 — what the Block models and OMF panels do, on either tab: moved out of GeophysicsModule.jsx as it was, for the panel now belongs to 3D Modelling too.
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ensureExportCrs } from "../lib/projectCrsRequest.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { blockAt } from "../lib/repeatedBlocks.js";
@@ -44,6 +44,7 @@ const failNote = (kind, err) => ({ info: false, ...failedNotice(FAILED[kind](), 
 // TASKS.csv #1178 — a conductivity cutoff read "0" with 5,765 cells hidden: three significant figures, whatever the size
 export const sigFigs = (v) => (Number.isFinite(v) ? (v === 0 ? "0" : Number(v.toPrecision(3)).toLocaleString(undefined, { maximumSignificantDigits: 3 })) : "—");
 
+const PC = "this computer", evaluatingRef = { current: false }; // #5689 — several lists, and each card, use these actions at once: one evaluation at a time, and an export choice made in one counts in all
 export function useBlockModelActions() {
   const {
     goToModule, collars, project, terrain, addTerrain, voxelModels, addVoxelModel, voxelCellBudget, survey, desurveyMethod, customLayers, setCustomLayers, addOmfObject, assays, layers, startProjectJob, getProjectToken,
@@ -74,7 +75,6 @@ export function useBlockModelActions() {
   // TASKS.csv #2248 (review #2174) — 'Evaluate onto the drillholes' showed nothing while it ran (31 s under load on a 36,267-cell
   // estimate and 245 holes; 0.6 s for 36,000 cells and 245 surveyed holes here): a busy line first, the time it took after, and no second
   // run while one is going
-  const evaluatingRef = useRef(false);
   const evaluateOnHoles = async (model) => {
     if (evaluatingRef.current) return;
     if (metresBlock()) { setVoxelError({ text: metresBlock() }); return; } // TASKS.csv #5340: the value is looked up where the hole runs
@@ -114,13 +114,13 @@ export function useBlockModelActions() {
   // budget" control near the UBC/OMF import buttons below — defaulting to voxel.js's own MAX_CELLS.
   const effectiveMaxCells = clampCellBudget(voxelCellBudget) || MAX_CELLS; // clamped on use too: #1074
   // TASKS.csv #979 — the block-model CSV's column names, a per-computer preference like the one above
-  const [bmNames, setBmNamesState] = useState(() => { try { return localStorage.getItem("geostrix.blockCsvNames") === "micromine" ? "micromine" : "datamine"; } catch { return "datamine"; } });
+  const [bmNames, setBmNamesState] = useKeptPane(PC, "blocks.csvNames", (() => { try { return localStorage.getItem("geostrix.blockCsvNames") === "micromine" ? "micromine" : "datamine"; } catch { return "datamine"; } })());
   const setBmNames = (v) => { setBmNamesState(v); try { localStorage.setItem("geostrix.blockCsvNames", v); } catch { /* private window */ } };
   // TASKS.csv #1061 — where the provenance notes go: "auto" (beside for Micromine names), "inline" (# lines) or "beside" (.zip)
-  const [bmStamp, setBmStampState] = useState(() => { try { return localStorage.getItem("geostrix.blockCsvStamp") || "auto"; } catch { return "auto"; } });
+  const [bmStamp, setBmStampState] = useKeptPane(PC, "blocks.csvStamp", (() => { try { return localStorage.getItem("geostrix.blockCsvStamp") || "auto"; } catch { return "auto"; } })());
   const setBmStamp = (v) => { setBmStampState(v); try { localStorage.setItem("geostrix.blockCsvStamp", v); } catch { /* private window */ } };
   // TASKS.csv #3014 part c — exports of a set member carry the set's other elements as columns (CSV) / arrays (VTK, OMF); off by default, so a CSV keeps its shape
-  const [bmWithSet, setBmWithSetState] = useState(() => { try { return localStorage.getItem("geostrix.blockExportWithSet") === "1"; } catch { return false; } });
+  const [bmWithSet, setBmWithSetState] = useKeptPane(PC, "blocks.withSet", (() => { try { return localStorage.getItem("geostrix.blockExportWithSet") === "1"; } catch { return false; } })());
   const setBmWithSet = (v) => { setBmWithSetState(v); try { localStorage.setItem("geostrix.blockExportWithSet", v ? "1" : "0"); } catch { /* private window */ } };
   const farNote = (cells) => { const km = modelGapKm(cells, collars, terrain?.bbox); return km != null && km > 20 ? ` ${tr("It lies {km} km from the drillholes: check its coordinate system (a neighbouring UTM zone?).", { km: Math.round(km).toLocaleString() })} ` : ""; };
   // TASKS.csv — Open Mining Format (OMF) import. User request: "let's build a tool to import OMF

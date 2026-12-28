@@ -5,20 +5,16 @@ import { FoldCard } from "./CardPane.jsx";
 import { RowPick, Squares } from "./tileParts.jsx";
 import { Head, ImportNote } from "./paneParts.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
-import DrawnWrongNote from "./DrawnWrongNote.jsx";
 import BlockModelMappingModal from "./BlockModelMappingModal.jsx";
-import BlockModelCard from "./BlockModelCard.jsx";
+import BlockModelOne from "./BlockModelOne.jsx";
 import { useBlockModelActions } from "./blockModelActions.js";
 import { useStore } from "../lib/store.jsx";
-import { requestModuleAction } from "../lib/menuRequests.js";
-import { ensureExportCrs } from "../lib/projectCrsRequest.js";
-import { stampEpsg } from "../lib/provenance.js";
 import { onAsked, takeAsked } from "../lib/blockModelLinks.js";
 import { scopeOf, useKeptPane } from "../lib/keptState.js";
 import { t as tr } from "../lib/i18n.js";
 
 export default function BlockModelsPane({ header, onClose, onZoom = null }) {
-  const { project, goToModule, voxelModels, updateVoxelModel, removeVoxelModel, getProjectToken } = useStore();
+  const { voxelModels, getProjectToken } = useStore();
   const a = useBlockModelActions(), n = voxelModels.length;
   const ubcInput = useRef(null), csvInput = useRef(null), sgridInput = useRef(null); // sgrid: TASKS.csv #2726 — a GOCAD SGrid with its side files
   const [openId, setOpenId] = useKeptPane(scopeOf(getProjectToken()), "blocks.open", undefined); // undefined: the newest model
@@ -29,7 +25,6 @@ export default function BlockModelsPane({ header, onClose, onZoom = null }) {
   // a model that was just added opens; one that was removed does not hold the place
   const count = useRef(n);
   useEffect(() => { if (n > count.current) { setOpenId(undefined); setImporting(false); } count.current = n; }, [n]);
-  const toShell = (m, opts = {}) => { goToModule("viewer"); requestModuleAction("voxel-shell", { id: m.id, model: m, largestOnly: !!opts.largestOnly }); }; // #1780; largestOnly: #1840
   const hasSet = voxelModels.some((m) => m.params?.set);
   const file = (ref, props, take) => <input ref={ref} type="file" style={{ display: "none" }} {...props} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />;
   return (
@@ -38,14 +33,7 @@ export default function BlockModelsPane({ header, onClose, onZoom = null }) {
       <div className="gs-steps cp" data-tiles="" data-step-pane="blocks">
         {a.voxelBusy && <div className="tl-card" role="status"><span className="cp-tick"><Loader2 size={14} className="spin" />{a.voxelProgress ? tr("Reading… {voxelProgress} values", { voxelProgress: a.voxelProgress.toLocaleString() }) : tr("Reading…")}</span></div>}
         {a.voxelError && <ImportNote of={a.voxelError} />}
-        {voxelModels.map((v) => (
-          <React.Fragment key={v.id}>
-            <DrawnWrongNote of={v} />{/* #5393 */}
-            <BlockModelCard open={v.id === open} onOpen={(on) => setOpenId(on ? v.id : null)} withSet={a.bmWithSet} /* #3014 part c */ epsg={stampEpsg(project)} /* #1052 */ others={voxelModels} /* #1808 */ model={v}
-              onUpdate={updateVoxelModel} onRemove={removeVoxelModel} onEvaluate={a.evaluateOnHoles} onExportPackage={a.exportModelPackage} onShell={toShell} onTerrain={a.terrainFromModelTop} /* #1806 */
-              onReciprocal={a.reciprocalCopy} /* #3809 */ getEpsg={() => ensureExportCrs(project)} /* #1021 */ csvNames={a.bmNames} stampChoice={a.bmStamp} onZoom={onZoom} />
-          </React.Fragment>
-        ))}
+        {voxelModels.map((v) => <BlockModelOne key={v.id} model={v} open={v.id === open} onOpen={(on) => setOpenId(on ? v.id : null)} onZoom={onZoom} />)}
         <FoldCard label={tr("Import")} open={!n || importing} onOpen={setImporting}>
           <div className="cp-body">
             <Squares items={[

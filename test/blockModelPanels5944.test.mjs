@@ -6,7 +6,7 @@ import { asked, buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs
 import { modelBins } from "../src/lib/modelBins.js";
 import { geophysicsSource } from "./helpers/geophysicsSource.mjs";
 
-const B = await buildStore(`export { default as Blocks } from "./src/components/BlockModelsPane.jsx"; export { default as Omf } from "./src/components/OmfPane.jsx"; export { default as Budget } from "./src/components/CellBudgetPane.jsx";
+const B = await buildStore(`export { default as Blocks } from "./src/components/BlockModelsPane.jsx"; export { default as One } from "./src/components/BlockModelOne.jsx"; export { default as Omf } from "./src/components/OmfPane.jsx"; export { default as Budget } from "./src/components/CellBudgetPane.jsx";
 export { askBlockModels, takeAsked } from "./src/lib/blockModelLinks.js"; export { setLanguage } from "./src/lib/i18n.js";`);
 const events = new EventTarget();
 for (const k of ["addEventListener", "removeEventListener", "dispatchEvent"]) globalThis[k] = events[k].bind(events);
@@ -122,4 +122,24 @@ test("the bars over the range: equal steps, log steps for a log model, the ends 
   assert.deepEqual(modelBins(m([1, 5, 50, 500, 1000], { min: 1, max: 1000, logScale: true }), 3), [2, 1, 2]);
   assert.deepEqual(modelBins(m([5, 5], { min: 5, max: 5 })), []); assert.deepEqual(modelBins(m([1, 2], { valueLabels: ["A", "B"] })), []);
   const grey = m([1, 9], { unmeasured: "grey" }); grey.cells[1].unmeasured = true; assert.deepEqual(modelBins(grey, 2), [1, 0]);
+});
+
+test("BlockModelOne: a list that has only the model gets the whole card; the list's own mark, menu and zoom go through", async () => {
+  const v = await mount(B); v.s.addVoxelModel(GOLD); await wait(); v.s.addVoxelModel(UBC); await wait();
+  const m = v.s.voxelModels.find((x) => x.name === "Au grid"), done = [];
+  v.put(() => React.createElement(B.One, { model: m, open: true, onOpen: (on) => done.push(on), onZoom: (x) => done.push(x.name), onMenu: () => done.push("menu"), extra: React.createElement("i", { "data-mark": "" }) })); await wait();
+  const host = (f) => v.root.findAll((n) => typeof n.type === "string" && f(n.props));
+  const row = host((p) => p["data-model-row"] === m.id)[0]; assert.ok(row); assert.equal(host((p) => p["data-mark"] === "").length, 1);
+  assert.deepEqual(host((p) => p["data-square"]).map((n) => n.props["data-square"]), ["zoom", "legend", "holes", "tonnage", "csv", "vtk", "zip", "remove"]);
+  row.props.onContextMenu(); host((p) => p["data-square"] === "zoom")[0].props.onClick(); host((p) => p.className === "sp-row-name")[0].props.onClick();
+  assert.deepEqual(done, ["menu", "Au grid", false]);
+});
+
+test("a choice under Fine-tune counts for the cards at once: the CSV button says the names it will write", async () => {
+  const p = await pane("Blocks", [GOLD]), csv = () => p.host((q) => q["data-square"] === "csv" && /block-model CSV/.test(q.title))[0].props.title;
+  assert.match(csv(), /XC, YC, ZC/);
+  p.host((q, n) => n.type === "select" && q["aria-label"] === "Block-model CSV column names")[0].props.onChange({ target: { value: "micromine" } }); await wait();
+  assert.match(csv(), /EAST, NORTH, RL/);
+  p.host((q, n) => n.type === "select" && q["aria-label"] === "Block-model CSV column names")[0].props.onChange({ target: { value: "datamine" } }); await wait();
+  assert.match(csv(), /XC, YC, ZC/);
 });

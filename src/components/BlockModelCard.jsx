@@ -53,7 +53,7 @@ async function exportBlockModelVTK(model, epsg) {
 // "Mx (in ms): calculated apparent chargeability") beside mV/V; the legend, the section key and the exports carry whichever is chosen
 const VOXEL_PROPERTIES = ["Conductivity (S/m)", "Resistivity (ohm·m)", "Chargeability (mV/V)", "Chargeability (ms)", "Susceptibility (SI)", "Susceptibility (×10⁻³ SI)" /* #2667 — KT-10 / KT-20 / SM-30 logs */, "Density (g/cc)", "Density contrast (g/cc)"];
 // TASKS.csv #5944 — a card per block model: its name, what it is and its eye on one line; open, everything it can do, each button with its word
-export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 part c */, others = null, model, onUpdate, onRemove, onEvaluate, onExportPackage, getEpsg, csvNames = "datamine", stampChoice = "auto", epsg = null, onShell = null, onTerrain = null, onReciprocal = null /* #3809 */, onZoom = null }) {
+export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 part c */, others = null, model, onUpdate, onRemove, onEvaluate, onExportPackage, getEpsg, csvNames = "datamine", stampChoice = "auto", epsg = null, onShell = null, onTerrain = null, onReciprocal = null /* #3809 */, onZoom = null, extra = null }) {
   const [askPrompt, promptEl] = usePrompt(); // TASKS.csv #1779 — window.prompt throws in Electron
   const [gtOpen, setGtOpen] = useState(false); // TASKS.csv #1052
   const [displayOpacity, setDisplayOpacity] = useState(model.opacity ?? 0.85);
@@ -97,7 +97,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
     <div ref={box} className="tl-card bm-card" data-voxel-id={model.id} /* #1417 */>
       {promptEl}
       <div className={open ? "sp-row sp-row--open" : "sp-row"}>
-        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => onOpen(!open)}><span className="sp-two"><span dir="auto">{name}</span><small title={paramsTitle}>{sourceLabel} · {tr("{n} blocks", { n: model.cells.length.toLocaleString() })}</small></span></button>
+        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => onOpen(!open)}><span className="sp-two"><span dir="auto">{name}</span><small title={paramsTitle}>{sourceLabel} · {tr("{n} blocks", { n: model.cells.length.toLocaleString() })}</small></span></button>{extra}
         <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={shown} aria-label={tr("Show or hide {name}", { name: model.name })} title={tr("Show or hide {name}", { name: model.name })} onClick={() => onUpdate(model.id, { visible: !shown })}>{shown ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
