@@ -5,7 +5,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { rasterFromGrid } from "../lib/raster.js";
 import { suggestSampleGrid } from "../lib/sampleGrid.js";
-import { snappedNodeRegion } from "../lib/idw.js"; // TASKS.csv #2872
+import { snappedNodeRegion, uniqueName } from "../lib/idw.js"; // TASKS.csv #2872; uniqueName: #5963
 import { planWidth } from "../lib/planWidth.js"; // TASKS.csv #4651
 import { b64ToF32 } from "../lib/inversion.js";
 import { surveyKey } from "../lib/geophysSurveys.js";
@@ -26,7 +26,8 @@ const failed = (e) => ({ failure: describeError(runFailure(tr("Gridding failed."
 const said = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
 const typed = (set) => (v) => set(v == null ? "" : String(v)); // an emptied box goes back to the suggested number
 
-export default function EqsGridBox({ survey, rows, units = "", method = null /* TASKS.csv #2639 */, addRaster, defaultElevation = 0 }) {
+export default function EqsGridBox({ survey, rows, units = "", method = null /* TASKS.csv #2639 */, addRaster, rasters, defaultElevation = 0 }) {
+  const there = useRef(rasters); there.current = rasters; // TASKS.csv #5963 — the project's rasters as a run lands, not as it started
   const startProjectJob = useStartProjectJob(); // TASKS.csv #3953
   const pts = useMemo(() => rows.filter((r) => surveyKey(r) === survey && Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value)), [rows, survey]);
   const withZ = pts.filter((r) => Number.isFinite(r.z)).length;
@@ -86,7 +87,7 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
     if (!r.ok) { setMsg(r.cancelled ? { info: true, text: r.error } : failed(r.error)); return; } // #5351
     const d = r.data;
     try {
-      const name = draped ? `${survey} — equivalent sources on the readings' surface (${cellM} m cells)` : `${survey} — equivalent sources at ${elevM} m (${cellM} m cells)`;
+      const name = uniqueName(draped ? `${survey} — equivalent sources on the readings' surface (${cellM} m cells)` : `${survey} — equivalent sources at ${elevM} m (${cellM} m cells)`, there.current?.map((x) => x.name)); // #5963
       // TASKS.csv #2392 (review #2325, WA uranium) — drawn at the elevation the field was computed at (the survey's own height), not the
       // collars' median RL (331 m under a grid at 340 m; ~200 m off on an underground project), as the IDW route since #2239
       const drawAt = Number.isFinite(elevM) ? elevM : draped && Number.isFinite(zMedian) ? zMedian : defaultElevation; // #2839: a draped grid at the readings' median

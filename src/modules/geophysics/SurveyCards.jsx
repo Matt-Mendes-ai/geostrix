@@ -88,7 +88,7 @@ function SurveyPoints({ sv, g, open, onOpen }) {
           {!noValue && gravity && chip("gravity", tr("Gravity reductions…")) /* TASKS.csv #1985 */}
         </div>
         {!noValue && tool && <Suspense fallback={null}>
-          {tool === "eqs" && <EqsGridBox survey={key} rows={rows} units={meta.units || ""} method={meta.method || null} /* #2639 */ addRaster={addRaster} defaultElevation={defaultElevation} />}
+          {tool === "eqs" && <EqsGridBox survey={key} rows={rows} units={meta.units || ""} method={meta.method || null} /* #2639 */ addRaster={addRaster} rasters={g.rasters} /* #5963 */ defaultElevation={defaultElevation} />}
           {tool === "profile" && <LineProfileBox survey={key} rows={rows} units={meta.units || ""} />}
           {tool === "gravity" && <GravityReductionBox survey={key} method={meta.method || null} /* #2841 */ units={meta.units || ""} rows={rows} zMeaning={meta.zMeaning || null} /* #4932 */ epsg={project?.epsg} terrain={terrain} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} />}
         </Suspense>}

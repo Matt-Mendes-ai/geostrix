@@ -4,6 +4,7 @@
 // layers, boundaries, collars and surface samples; wheel to zoom, drag to pan, Fit, the cursor's E / N and a scale bar. Pictures are
 // decoded once and map layers drawn once per style into a cached bitmap, so a pan redraws bitmaps; the 3D scene is not touched.
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import MiddleName from "./MiddleName.jsx"; // TASKS.csv #5963
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fontSizes, uiFontPx, colors } from "../lib/theme.js"; // TASKS.csv #3900 T2; colors: #3966
 import { useTextSize } from "../lib/useTextSize.js";
@@ -621,7 +622,7 @@ export default function MapsPlanView() {
           {surfaceSamples.length > 0 && samplesOn && <div className="gs-mapcard-row"><span className="gs-mapcard-dot" style={{ background: "#b0793a" }} /><span>{tr("Surface samples")}</span><span className="gs-mapcard-n">{surfaceSamples.length.toLocaleString()}</span></div>}
           {terrain && terrain.visible !== false && <div className="gs-mapcard-row"><span className="gs-mapcard-swatch" style={{ background: "linear-gradient(to right, #6b7280, #e5e7eb)" }} /><span>{tr("Terrain")}</span></div>}
           {rasters.filter((r) => r.visible !== false).map((r) => (
-            <div key={r.id} className="gs-mapcard-row"><span className="gs-mapcard-swatch" style={{ background: r.colourStops?.length > 1 ? `linear-gradient(to right, ${r.colourStops.map((c) => c.color).join(", ")})` : "#9ca3af" }} /><span dir="auto" title={r.name}>{r.name}</span></div>
+            <div key={r.id} className="gs-mapcard-row"><span className="gs-mapcard-swatch" style={{ background: r.colourStops?.length > 1 ? `linear-gradient(to right, ${r.colourStops.map((c) => c.color).join(", ")})` : "#9ca3af" }} /><MiddleName name={r.name} /></div>
           ))}
           {vectorRows.map((r) => ( /* #5706 — a swatch for a map layer's classes, a line for a boundary, a square for a survey */
             <div key={r.key} className="gs-mapcard-row"><span className={`gs-mapcard-swatch gs-mapcard-swatch--${r.kind}`} style={{ background: r.colours.length > 1 ? `linear-gradient(to right, ${r.colours.join(", ")})` : r.colours[0] }} /><span dir="auto" title={r.name}>{r.name}</span></div>

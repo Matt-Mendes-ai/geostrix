@@ -18712,5 +18712,14 @@
   "Block models: import, colours and cut-offs. The same panel as in 3D Modelling.": "Modelos de blocos: importação, cores e cortes. O mesmo painel que em Modelagem 3D.",
   "Legend, classes and palette (3D Modelling)": "Legenda, classes e paleta (Modelagem 3D)",
   "Block models: import, colours, cut-offs, tonnage and exports": "Modelos de blocos: importação, cores, cortes, tonelagem e exportações",
-  "The holes from above": "Os furos vistos de cima"
+  "The holes from above": "Os furos vistos de cima",
+  "Rows averaged, by {column}": "Linhas na média, por {column}",
+  "{column} {value}: {n} rows": "{column} {value}: {n} linhas",
+  "{column} blank: {n} rows": "{column} vazio: {n} linhas",
+  "Ask the contractor what {column} means, then untick the rejected rows.": "Pergunte à contratada o que {column} significa e desmarque as linhas rejeitadas.",
+  "{n} of {total} rows averaged. Left out: {list}.": "{n} de {total} linhas na média. Excluídas: {list}.",
+  "All {n} rows averaged, whatever their {column}.": "Todas as {n} linhas na média, seja qual for {column}.",
+  "Average other rows? The inverted section is removed.": "Calcular a média de outras linhas? A seção invertida é removida.",
+  "With a flag column, all rows averaged: {names}. Choose on each line.": "Com coluna de controle, todas as linhas na média: {names}. Escolha em cada linha.",
+  "{column} blank": "{column} vazio"
 }

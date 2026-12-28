@@ -12,6 +12,7 @@ import { placeLine } from "./maxwellTem.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 import { t as tr } from "./i18n.js";
 import { isTs2dip, parseTs2dip } from "./tqipdbPlot.js"; // TASKS.csv #4077
+import { flagColumn, lineFlag, averageRepeats } from "./ipFlag.js"; // TASKS.csv #5960
 
 const num = (v) => { if (v == null || String(v).trim() === "" || /^(\*|na|nan|null|inf)$/i.test(String(v).trim())) return null; const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) ? n : null; };
 const norm = (h) => String(h).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -45,13 +46,15 @@ function axisOf(pts) {
   return { c: [cx, cy], u, sdAcross: sd, length: arrMax(s) - arrMin(s), s, d };
 }
 
-// -> null (not an electrode-coordinate table, or its coordinates are a local grid: the along-line reader takes it as it is) | { error } | { lines: [{ name, headers, rows, pts, readings, note }] }
+// -> null (not an electrode-coordinate table, or its coordinates are a local grid: the along-line reader takes it as it is) | { error } | { lines: [{ name, headers, rows, pts, readings, note, flag? }] }
+// flag (#5960): the table's flag column, its rows by value; every row is averaged, the DC / IP pane offers the choice (lib/ipFlag.js)
 export function electrodeLines(headers, rows, { lineCol = null, base = "line", tag = null, allowLocal = false } = {}) {
   const el = electrodeColumns(headers);
   if (!el) return null;
   const g = guessDcipColumns(headers.filter((h) => !Object.values(el).some((c) => c.x === h || c.y === h || c.z === h)));
   const rhoCol = g.rho, ipCol = g.ip;
   if (!rhoCol) return null;
+  const flagged = flagColumn(headers.filter((h) => !Object.values(g).includes(h)), rows); // #5960
   const pt = (r, e) => { const c = el[e]; if (!c) return null; const x = num(r[c.x]), y = num(r[c.y]); return x != null && y != null ? [x, y] : null; };
   const groups = new Map();
   for (const r of rows || []) { const k = lineCol ? String(r[lineCol] ?? "") : ""; (groups.get(k) || groups.set(k, []).get(k)).push(r); }
@@ -82,24 +85,22 @@ export function electrodeLines(headers, rows, { lineCol = null, base = "line", t
     const s0 = arrMin(ax.s), s1 = arrMax(ax.s);
     const dist = (p) => (p ? +(sOf(p) - s0).toFixed(2) : null);
     // stack the repeats of one array
-    const stack = new Map();
+    const place = new Map(), arrays = [], used = [], outHeaders = ["A", "B", "M", "N", rhoCol, ...(ipCol ? [ipCol] : [])];
     for (const e of E) {
       const rho = num(e.r[rhoCol]), ip = ipCol ? num(e.r[ipCol]) : null;
       const k = [e.A, e.B, e.M, e.N].map((p) => (p ? dist(p) : "*")).join("|");
-      const a = stack.get(k) || stack.set(k, { A: dist(e.A), B: dist(e.B), M: dist(e.M), N: dist(e.N), rho: [], ip: [] }).get(k);
+      if (!place.has(k)) { place.set(k, arrays.length); arrays.push([dist(e.A), dist(e.B), dist(e.M), dist(e.N)]); }
       if (rho == null || !(rho > 0)) continue; // #4977 — the line reader refuses such a row whole, so its chargeability is not stacked
-      a.rho.push(rho);
-      if (ip != null) a.ip.push(ip);
+      used.push([place.get(k), rho, ip, flagged ? flagged.valueOf(e.r) : null]);
     }
-    const mean = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
-    const outRows = [...stack.values()].filter((a) => a.rho.length).map((a) => ({ A: a.A, B: a.B ?? "", M: a.M, N: a.N ?? "", [rhoCol]: +mean(a.rho).toPrecision(6), ...(ipCol ? { [ipCol]: a.ip.length ? +mean(a.ip).toPrecision(6) : "" } : {}) }));
+    const outRows = averageRepeats(arrays, used, outHeaders), flag = flagged ? lineFlag(flagged.column, arrays, used) : null;
     if (!outRows.length) continue;
     // the centre line: c + s u, with s counted from the mean; the along-line coordinate of the first electrode is s0
     const p0 = [ax.c[0] + s0 * ax.u[0], ax.c[1] + s0 * ax.u[1]], p1 = [ax.c[0] + s1 * ax.u[0], ax.c[1] + s1 * ax.u[1]];
     const span = s1 - s0, azimuth = ((Math.atan2(ax.u[0], ax.u[1]) * 180) / Math.PI + 360) % 360;
     const name = key ? `${base} ${shared.get(short(key)) > 1 ? key : short(key)}` : base;
     out.push({
-      name, headers: ["A", "B", "M", "N", rhoCol, ...(ipCol ? [ipCol] : [])], rows: outRows,
+      name, headers: outHeaders, rows: outRows, ...(flag ? { flag } : {}),
       pts: local ? null : { s1: 0, x1: p0[0], y1: p0[1], s2: span, x2: p1[0], y2: p1[1] },
       readings: E.length, stacked: E.length - outRows.length,
       note: tr("Electrodes read as one line (azimuth {az}°, {len} m){v}.", { az: azimuth.toFixed(1), len: Math.round(span).toLocaleString(), v: E.length !== outRows.length ? tr("; {n} repeats stacked", { n: (E.length - outRows.length).toLocaleString() }) : "" }),
