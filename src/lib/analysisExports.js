@@ -14,6 +14,9 @@ import { csvNumber } from "./cutoffTable.js"; // TASKS.csv #4928
 import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5148
 import { reportedLimit } from "./detectionLimit.js";
 import { ASSAY_READING_RULES } from "./provenance.js"; // TASKS.csv #5155
+import { LAYER_META } from "./layers.js";
+import { lengthOf } from "./rowTable.js";
+import { rowsRefOf } from "./tableFields.js";
 
 // QAQC — a standard's series, the blanks, the duplicate pairs
 export function qaqcStandardRows(points, standardId, symbol) {
@@ -160,6 +163,12 @@ export function holeDepths(collars, survey) {
 // The project report: sections of plain rows (arrays), each under a [TITLE] line ("=== TITLE ===" until #1083: a
 // leading "=" is a formula to a spreadsheet, so the CSV writer had to escape it as '=== ...). report: { totalMetres, layerCounts, assayStats, surfaceStats,
 // mediumCounts, qaqcExcluded }; generated: the timestamp text.
+// TASKS.csv #5964 — the layers logged down the holes that hold rows, the project's own (a gamma log, a table loaded as a custom layer) with the built-in ones.
+// Surface samples, rasters, maps and survey points are none of them: the report called the number "Layers with data".
+export function drillLogLayers(layers, customLayers) {
+  return [...Object.keys(LAYER_META).filter((k) => k !== "geophys_pts").map((k) => ({ key: k, label: LAYER_META[k].label, count: lengthOf(layers?.[k]) || 0 })),
+    ...(customLayers || []).map((l) => ({ key: l.id, label: l.name, count: lengthOf(rowsRefOf(l)) || 0 }))].filter((l) => l.count > 0);
+}
 export function projectReportRows({ project, collars: collarsIn, survey, surfaceSampleCount, report, generated }) {
   const rows = [], collars = collarsWithFirstStation(collarsIn, survey); // #3623 — an azimuth / dip the collar lacks comes from its first survey station
   rows.push(["[PROJECT]"]);
@@ -179,7 +188,7 @@ export function projectReportRows({ project, collars: collarsIn, survey, surface
   rows.push([]);
 
   if (report.layerCounts.length) {
-    rows.push(["[LAYER ROW COUNTS]"]);
+    rows.push(["[DRILLHOLE LOG LAYERS]"]); // #5964
     rows.push(["Layer", "Rows"]);
     report.layerCounts.forEach((l) => rows.push([l.label, l.count]));
     rows.push([]);

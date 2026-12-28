@@ -32,7 +32,7 @@ const D = {
       "{promptEl}", "overlayProps={backdropProps(onCancel)}", 'cancelLabel={tr("Close")}'],
     seen: { intercepts: ['stat(tr("Picks")', 'stat(tr("Left out")', 'stat(tr("Soft")', "The intercepts themselves are untouched."] } },
   ProjectReportModal: { steps: ["report"], help: false,
-    reach: ["onClick: exportCSV, disabled: empty", '<StatCard label={tr("Drillholes")}', '<StatCard label={tr("Total metres")}', '<StatCard label={tr("Surface samples")}', '<StatCard label={tr("Layers with data")}',
+    reach: ["onClick: exportCSV, disabled: empty", '<StatCard label={tr("Drillholes")}', '<StatCard label={tr("Total metres")}', '<StatCard label={tr("Surface samples")}', 'tr("Drillhole log layer") : tr("Drillhole log layers")}',
       "<MiniTable rows={report.assayStats} />", "<MiniTable rows={report.surfaceStats} />", "overlayProps={backdropProps(onClose)}", 'cancelLabel={tr("Close")}'],
     seen: { report: ["Length-weighted mean; QAQC inserts excluded{v}; all domains combined, not composited or capped.", "Import drillholes or surface samples to generate a report."] } },
   BlockCalculatorModal: { steps: ["calculator"], help: true, // #5779: one window

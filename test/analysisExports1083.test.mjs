@@ -60,7 +60,7 @@ test("#1083 correlation, isocon and project report rows", () => {
   const pr = projectReportRows({ project: { name: "Test", epsg: 26909 }, collars: [{ hole_id: "H1", x: 1, y: 2, z: 3, azimuth: 45, dip: 60, length: 100 }], surfaceSampleCount: 3, report, generated: "2026-10-29 12:00:00" });
   assert.deepEqual(pr.find((r) => r[0] === "H1"), ["H1", 1, 2, 3, 45, -60, 100]); // dip written negative-down
   assert.deepEqual(pr.find((r) => r[0] === "Total metres drilled"), ["Total metres drilled", "1234.6"]);
-  assert.ok(pr.some((r) => r[0] === "[LAYER ROW COUNTS]") && pr.some((r) => r[0] === "[SURFACE SAMPLES BY MEDIUM]"));
+  assert.ok(pr.some((r) => r[0] === "[DRILLHOLE LOG LAYERS]") && pr.some((r) => r[0] === "[SURFACE SAMPLES BY MEDIUM]"));
   assert.ok(!pr.some((r) => String(r[0]).startsWith("[ASSAY STATISTICS"))); // no assays: no section
   const csv = toExportCsv(pr).split(/\r?\n/);
   assert.equal(csv[0].replace(/,+$/, ""), "[PROJECT]"); // no "0,1,2..." header row, no formula escape
