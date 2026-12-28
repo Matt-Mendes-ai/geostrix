@@ -18730,5 +18730,9 @@
   "Show the points in 3D": "عرض النقاط ثلاثية الأبعاد",
   "Notices a move of (m)": "يلحظ حركة قدرها (م)",
   "Fitted (m)": "المطابَق (م)",
-  "True colour": "ألوان حقيقية"
+  "True colour": "ألوان حقيقية",
+  "Lidar": "ليدار",
+  "Hillshade": "التظليل",
+  "Import a boundary…": "استيراد حد…",
+  "Import claims…": "استيراد الامتيازات…"
 }

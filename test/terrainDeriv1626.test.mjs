@@ -11,7 +11,7 @@ test("the builder returns a node-registered value grid for slope, aspect and cur
 });
 
 test("the raster stores its terrain; the card says when that terrain was replaced, and offers no magnetic filters", () => {
-  const g = fs.readFileSync("src/modules/GeophysicsModule.jsx", "utf8");
+  const g = (fs.readFileSync("src/modules/GeophysicsModule.jsx", "utf8") + moved("GeophysicsModule"));
   assert.match(g, /terrainDerivative: \{ kind: derivKind, terrainId: terrain\.id \?\? null, terrainName: terrain\.name \|\| "", unit \}/);
   const r = (fs.readFileSync("src/modules/RasterModule.jsx", "utf8") + moved("RasterModule"));
   assert.match(r, /r\.terrainDerivative && r\.terrainDerivative\.terrainId != null && terrain\?\.id !== r\.terrainDerivative\.terrainId/);

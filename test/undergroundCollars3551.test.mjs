@@ -2,6 +2,7 @@
 // Macpass's 80 UDDH collars as ground (worst -163.6 m at TU078, 146 collars more than 5 m off) because the per-project check stays quiet at 10
 // upward holes of 559 (1.8 %). Collars typed underground, holes that start upward, and flat-drilled stations far under a collar nearby are now
 // left out of the collar ground and said; pit benches and surface holes are not.
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -127,12 +128,12 @@ test("a project whose collars are all typed underground is an underground projec
 });
 
 test("the terrain builder leaves them out, says how many and why, and offers to keep them; the stack note no longer assumes a pit", () => {
-  const src = read("../src/modules/GeophysicsModule.jsx");
+  const src = (read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(src, /const ugCollars = useMemo\(\(\) => undergroundCollars\(collars, survey\), \[collars, survey\]\);/);
   assert.match(src, /allCollarPts = groundCollarPts;/);
   assert.match(src, /const benches = useMemo\(\(\) => collarBenches\(groundCollarPts\), \[groundCollarPts\]\);/);
   assert.match(src, /undergroundCollarsText\(ugCollars\)\} \$\{ugMode === "out" \? tr\("They were left out of the terrain; 'Underground collars' can keep them\."\)/);
-  assert.match(src, /<option value="out">\{tr\("Leave them out of the ground"\)\}<\/option>/);
+  assert.match(src, /\["out", tr\("Leave them out of the ground"\)\]/);
   assert.match(src, /benches or levels\? The surface there is not the topography\./);
   assert.doesNotMatch(src, /benches drilled at different dates\?/);
 });

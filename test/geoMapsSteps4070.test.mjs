@@ -50,7 +50,7 @@ test("Mag / gravity inversion (cards, #5779): Survey, Earth's field (magnetics),
 });
 
 test("Point survey (Magnetics / Gravity / Radiometrics): 1 Survey, 2 Colours, 3 Grid with Generate raster the gold primary; spatial analysis and the holes in a fold", () => {
-  const s = read("modules/GeophysicsModule.jsx");
+  const s = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(s, /<StepPane id="points" label=\{tr\("Point survey"\)\}/);
   for (const k of ['key: "survey"', 'key: "colours"', 'key: "grid"']) assert.ok(s.includes(k), k);
   assert.match(s, /className="gs-btn gs-btn--primary gs-btn--block" style=\{\{ marginBottom: 0, justifyContent: "center" \}\} \/\* #4070 part 2: the Grid step's one gold primary \*\//);
@@ -63,25 +63,25 @@ test("Point survey (Magnetics / Gravity / Radiometrics): 1 Survey, 2 Colours, 3 
 test("Project CRS and A layer: one question each, the picker first, the change the gold primary; the mine grid beside a chosen CRS in a fold", () => {
   const s = read("modules/CartographyModule.jsx");
   assert.match(s, /<StepPane id="crs" label=\{tr\("Project CRS"\)\}/);
-  assert.match(s, /<StepPane id="layer" label=\{tr\("Reproject a layer"\)\}/);
+  assert.match(s, /<StepPane id="layer" label=\{tr\("Reproject a layer"\)\}/); assert.match(s, /<StepPane id="file" label=\{tr\("Reproject a file"\)\}/);
   assert.match(s, /project\.epsg && <React\.Suspense fallback=\{null\}><MineGridPanel \/>/); assert.match(read("components/MineGridPanel.jsx"), /<details data-more-minegrid=""/); // #5779: its own head folds it
   assert.ok(s.indexOf("<LocalGridPanel />") < s.indexOf('<StepPane id="crs"'), "with no CRS yet, keeping a local grid is a way in: on top");
-  assert.match(s, /className="gs-btn gs-btn--primary" disabled=\{busy\} onClick=\{moveAll\}/);
-  assert.deepEqual(missing(s, ["setNewCrs", "setRotate(e.target.checked)", "onClick={setOnly}", "moveObject", "setObjKey(e.target.value)", "setObjFrom("]), []);
+  assert.match(s, /className="gs-btn gs-btn--primary gs-btn--block tl-btn" disabled=\{busy\} onClick=\{moveAll\}/);
+  assert.deepEqual(missing(s, ["setNewCrs", "setRotate(e.target.checked)", "onClick={setOnly}", "moveObject", "onChange={setObjKey}", "setObjFrom("]), []);
 });
 
 test("EM: one question, the four kinds each with its Help page", () => {
-  const s = read("modules/GeophysicsModule.jsx");
+  const s = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(s, /<StepPane id="em" label=\{tr\("EM"\)\} steps=\{\[\{ key: "kind", label: tr\("EM"\), question: tr\("Which kind of EM survey\?"\)/);
   assert.deepEqual(missing(s, ['setGeoPane("tem")', 'setGeoPane("bhem")', 'setGeoPane("fdem")', 'setMethodHint("tem"); setGeoPane("points")', "openHelp(o.help)"]), []);
 });
 
-test("Terrain: one question, Fetch the gold primary; the source CRS, crop, online source and detail in Fine-tune", () => {
-  const s = read("modules/GeophysicsModule.jsx");
-  assert.match(s, /<StepPane id="terrain" label=\{tr\("Terrain"\)\} steps=\{\[\{ key: "terrain", label: tr\("Terrain"\), question: tr\("Where does the ground come from\?"\)/);
-  assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="terrain" changes=/);
-  const fine = s.slice(s.indexOf('data-fine-tune="terrain"'), s.indexOf("</AdvancedFold>} />", s.indexOf('data-fine-tune="terrain"')));
-  assert.deepEqual(missing(fine, ["setDemSourceEpsg(", "setDemCrop(", "setTerrainSource(", "setTerrainDetail("]), []);
+test("Terrain: where the ground comes from, Fetch the gold primary; the source CRS, crop, online source and detail in Fine-tune", () => {
+  const s = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
+  assert.match(s, /<StepPane id="terrain" label=\{tr\("Terrain"\)\} tiles steps=\{\[\{ key: "terrain"/); assert.match(s, /className="gs-btn gs-btn--primary gs-btn--block"[^\n]*\n\s+onClick=\{openSrtmPicker\}/);
+  assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} note=\{[^\n]*data-fine-tune="terrain" changes=/);
+  const fine = s.slice(s.indexOf('data-fine-tune="terrain"'), s.indexOf("</AdvancedFold>", s.indexOf('data-fine-tune="terrain"')));
+  assert.deepEqual(missing(fine, ["setDemSourceEpsg(", "setDemCrop(", "onChange={setTerrainSource}", "setTerrainDetail("]), []);
   assert.deepEqual(missing(s, ["terrainInput.current.click()", "onClick={openSrtmPicker}", "pointsTerrainInput.current.click()", "lidarInput.current.click()", "terrainFromProject"]), []);
 });
 

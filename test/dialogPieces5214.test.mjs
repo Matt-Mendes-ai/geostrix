@@ -2,6 +2,7 @@
 // (file, rows, sample ids, the raw message) behind More. AdvancedFold: "Advanced · N changed" with which, so a choice that changes the result is never hidden.
 // StepDialog's optional slots in the standard order: purpose, inputs, Advanced, Preview (tagged Approximate; a stale one can be cancelled), the hint / error, the named primary.
 // An error never clears what was typed. Two flows are converted as the pattern: the assay-table read error (Geochem) and Downhole compositing (Advanced).
+import { moved } from "./helpers/panelSource.mjs";
 import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -87,25 +88,25 @@ test("#5289 sweep: StrixViewer read failures and the Geophysics terrain read are
   for (const f of ["src/modules/viewer/importPipelineImpl.js", "src/modules/GeophysicsModule.jsx", "src/components/DcipPanel.jsx"]) assert.ok(readSrc(f).includes('readFailure(') && readSrc(f).includes('lib/importErrors.js'), f);
   assert.ok(!readSrc("src/lib/describeError.js").includes("fileProblem"), "one shared read-failure path");
   for (const f of ["DcipPanel", "Dcip3dPanel", "Dcip3dArrayPanel"]) assert.ok(/data-fine-tune="[a-z0-9-]+" changes=\{/.test(readSrc(`src/components/${f}.jsx`)), f);
-  assert.ok(readSrc("src/components/AdvancedFold.jsx").includes("summary,") && readSrc("src/modules/GeophysicsModule.jsx").includes("<Detail n={terrainError} />"));
+  assert.ok(readSrc("src/components/AdvancedFold.jsx").includes("summary,") && (readSrc("src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule")).includes("<PaneNotice n={terrainError} />"));
 });
 
 test("#5289 more of the sweep: Inversion, TEM, terrain folds count what changed; every Geophysics read failure is readFailure (no bare 'Could not read/parse {name}: {message}')", () => {
   for (const [f, k] of [["InversionPanel", "inversion"], ["TemInvertPanel", "tem-invert"]]) assert.ok(new RegExp(`<AdvancedFold summary=\\{tr\\("Fine-tune…"\\)\\} data-fine-tune="${k}"[^\\n]* changes=`).test(readSrc(`src/components/${f}.jsx`)), f);
-  assert.ok(/data-fine-tune="terrain" changes=/.test(readSrc("src/modules/GeophysicsModule.jsx")));
+  assert.ok(/data-fine-tune="terrain" changes=/.test((readSrc("src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"))));
   for (const f of ["src/modules/GeophysicsModule.jsx", "src/components/DcipPanel.jsx"]) assert.ok(!/Could not (read|parse) \{name\}: \{message\}/.test(readSrc(f)), f);
   assert.ok(readSrc("src/components/DcipPanel.jsx").includes("msg.more"));
 });
 
 test("#5289 Maps-tab panes: terrain / raster / OMF / voxel failures, the Boundaries / Claims / point-survey file lists and the Macrostrat messages use failedNotice / readFailure with More; no bare err.message", () => {
-  const g = readSrc("src/modules/GeophysicsModule.jsx");
+  const g = (readSrc("src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.ok(!/text: err\.message/.test(g) && !/failed\.push\(`/.test(g) && !g.includes("{v}Failed: {failed}") && !g.includes('tr("Problems: {failed}"'));
-  assert.ok(g.includes("failedNotice(FAILED[kind](), err)") && g.includes("withFailures(msg, failed,") && g.includes("<Detail n={claimMsg} />") && g.includes("<Detail n={boundaryError} />"));
+  assert.ok(g.includes("failedNotice(FAILED[kind](), err)") && g.includes("withFailures(msg, failed,") && g.includes("notice={claimMsg}") && g.includes("notice={boundaryError}") && /PaneNotice = [^\n]*<MoreFold/.test(g));
   for (const f of ["LayerInspector", "RasterLegend"]) { const s = readSrc(`src/components/${f}.jsx`); assert.ok(s.includes("failedNotice(") && s.includes("PaneMsg") && !s.includes('tr("Macrostrat: {message}"'), f); }
 });
 
 test("#5289 last Geophysics file lists: base stations, .inv models, SGrid and UBC model lists go through readFailure / withFailures (no 'Not used' / 'Not imported' / 'Could not read' joins)", () => {
-  const g = readSrc("src/modules/GeophysicsModule.jsx");
+  const g = (readSrc("src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   for (const s of ['tr("Not used: {v}"', 'tr("Not imported: {list}"', 'tr("Could not read: {list}."', 'invFailed.push(tr(']) assert.ok(!g.includes(s), s);
   assert.ok(g.includes("readFailure(failed, { affected: null })") && g.includes("withFailures(invNotes.join(\" \"), invFailed, true)") && g.includes("withFailures(infoNotes.join(\" \"), failed, true)"));
 });

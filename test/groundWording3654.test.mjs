@@ -2,6 +2,7 @@
 // 479 surface collars'; (2) 'Keep the lowest (the latest pit floor)' on mine levels and a hillside; (3) '(a pit or benches?)' for surface holes on
 // 25-29° slopes; (4) the share 'beyond the drilling' against the 15 m between collar sites beside a search from the 24 m between samples;
 // (5) '~2.5 min' for a 5,000,000-block run of 29-58 s, and window pauses at the end that moved to the worker (#3580 (b)).
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -32,9 +33,9 @@ test("(5) the budget labels: 5 million about a minute, no window pause promised"
 });
 
 test("(2) and (4): the stack choices, the beyond-drilling spacing; the keys in every language", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /<option value="lowest">\{tr\("Keep the lowest"\)\}<\/option>/);
-  assert.match(g, /<option value="highest">\{tr\("Keep the highest"\)\}<\/option>/);
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
+  assert.match(g, /\["lowest", tr\("Keep the lowest"\)\]/);
+  assert.match(g, /\["highest", tr\("Keep the highest"\)\]/);
   assert.doesNotMatch(g, /the latest pit floor\)"\)/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /const gsSpacing = gsSampleSpacing > 0 \? gsSampleSpacing : /);

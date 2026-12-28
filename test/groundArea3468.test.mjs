@@ -1,4 +1,5 @@
 // TASKS.csv #2997 / #3468 (WA iron review) — a 12 x 10 km tenement at a zone edge read 'Area 12,000 ha'; on the ground it is 11,982 ha
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,12 +21,12 @@ test("the review's tenement: 12,000 ha on the grid is about 11,982 ha on the gro
 });
 
 test("the Claims card says both areas when they differ", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule")).replace(/\r\n/g, "\n");
   assert.match(g, /tr\("\{v\} ha on the ground \(\{g\} ha on the map grid\)"/);
 });
 
 test("a closed boundary shows its area too (#3469)", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(g, /\{isAreaBoundary\(b\) && \(\(\) => \{ \/\/ TASKS\.csv #3469/);
-  assert.match(g, /tr\("Area \{v\} ha", \{ v: f\(ga\.gridHa\) \}\)/);
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule")).replace(/\r\n/g, "\n");
+  assert.match(g, /a = isAreaBoundary\(b\) \? areaOf\(b, project\) : null; \/\/ TASKS\.csv #3469/);
+  assert.match(g, /tr\("Area \{v\} ha", \{ v: a\.grid \}\)/);
 });

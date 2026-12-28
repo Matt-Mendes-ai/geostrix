@@ -1,5 +1,6 @@
 // TASKS.csv #1767 — a GeoJSON boundary kept its file extension as its name ('copley_outlines_26910.geojson') and its features' names were
 // dropped: claim block, two prospect outlines and a road became one boundary of 4 unnamed parts
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -38,7 +39,7 @@ test("GeoJSON and shapefile boundaries keep a name per part", async () => {
 });
 
 test("Boundaries names by the stem and shows the parts' names", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const src = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
   assert.match(src, /addBoundary\(\{ name: uniqueName\(fileStem\(file\.name\), boundaries\.map\(\(b\) => b\.name\)\) \/\* #3455 \*\/, polylines,/);
   assert.match(src, /addBoundary\(\{ name: `\$\{fileStem\(file\.name\)\}: \$\{p\.table\}`/);
   assert.match(src, /tr\("Parts: \{names\}"/);

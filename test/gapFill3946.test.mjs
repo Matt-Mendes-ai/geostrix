@@ -1,5 +1,6 @@
 // TASKS.csv #3946 (Matt's first-time test: "still have steps in the GEM-15") — the gap fill's offset field is solved coarse to fine, so a gap hundreds of nodes wide settles within
 // the finest level's sweeps: no constant blocks from the old pull-push start, and close to the fully settled fill. SYNTHETIC: a rolling surface, a rough offset (forest stands), one wide gap.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -41,7 +42,7 @@ test("#3946 the pull-push start is gone; GEM-15's own steps are said in Help", (
 });
 
 test("#3946 the surface option says it holds trees and buildings, and, while chosen, what shows as steps and that bare earth has the same 15 m", () => {
-  const m = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /<option value="gem15dsm">\{tr\("Google GEM-15 surface \(15 m, trees and buildings\)"\)\}<\/option>/);
-  assert.match(m, /\{terrainSource === "gem15dsm" && <div data-gem-surface-note=""[^\n]*tr\("Trees, buildings, cut blocks and flat snow or ice show as steps\. GEM-15 bare earth has the same 15 m\."\)/);
+  const m = (fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
+  assert.match(m, /\["gem15dsm", tr\("Google GEM-15 surface \(15 m, trees and buildings\)"\)\]/);
+  assert.match(m, /\{terrainSource === "gem15dsm" && <Note data-gem-surface-note=""[^\n]*tr\("Trees, buildings, cut blocks and flat snow or ice show as steps\. GEM-15 bare earth has the same 15 m\."\)/);
 });

@@ -4,5 +4,6 @@ import { readFileSync } from "node:fs";
 
 const MOVED = {
   RasterModule: ["RasterCard", "RasterFilterStep", "SatelliteControls"],
+  GeophysicsModule: ["TerrainPane", "MapLayersPane"],
 };
 export const moved = (module) => MOVED[module].map((f) => "\n" + readFileSync(new URL(`../../src/components/${f}.jsx`, import.meta.url), "utf8").replace(/\r\n/g, "\n")).join("");

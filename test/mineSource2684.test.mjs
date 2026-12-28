@@ -122,8 +122,9 @@ test("the picker offers the answer only where it is passed, and every importer o
   assert.match(field, /\{mineGrid && \(/);
   assert.match(field, /onChange\(MINE_SOURCE\)/);
   assert.match(field, /disabled=\{mineGrid\.kind === "none"\}/);
-  const geo = read("modules/GeophysicsModule.jsx");
-  assert.equal((geo.match(/mineGrid=\{mineSourceOf\(project\)/g) || []).length, 4); // points, the DEM, Boundaries, Claims
+  const geo = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
+  assert.equal((geo.match(/mineGrid=\{mineSourceOf\(project\)/g) || []).length, 3); // points, the DEM, the import card of Boundaries and Claims (#5948)
+  assert.equal((geo.match(/<ImportCard \{\.\.\.\{ project, boundarySource, setBoundarySource, input \}\}/g) || []).length, 2);
   assert.match(geo, /const mineSrc = isMineSource\(geophysSourceEpsg\); \/\/ #2684/);
   assert.match(geo, /mineSource: mineSourceOf\(project\) \/\* #2684 \*\/, chooseProjectEpsg/); // the DEM
   assert.equal((geo.match(/source: boundarySource, mineSource: mineSourceOf\(project\)/g) || []).length, 3); // shapefile, GeoPackage and the .dxf / .ply transform

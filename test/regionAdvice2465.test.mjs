@@ -1,5 +1,6 @@
 // TASKS.csv #2465 — British Columbia advice on a Western Australian project: the geographic-CRS refusal named BC CRSs, the NRCan terrain
 // sources were offered anywhere, and the claim number asked for 'e.g. 1234567'
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -17,8 +18,8 @@ test("the refusal, the terrain sources and the claim placeholder follow the plac
   const c = readFileSync(new URL("../src/modules/CartographyModule.jsx", import.meta.url), "utf8");
   assert.match(c, /so the project needs a projected CRS: \{suggest\}\./);
   assert.match(c, /crsCandidatesAt\(at\.lon, at\.lat\)\.slice\(0, 2\)/);
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /<option value="mrdem" disabled=\{outsideCanada && terrainSource !== "mrdem"\}>/);
-  assert.match(g, /<option value="hrdem" disabled=\{outsideCanada && terrainSource !== "hrdem"\}>/);
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
+  assert.match(g, /\["mrdem", tr\([^\n]*?\), true\], \["hrdem", tr\([^\n]*?\), true\]/); // true: Canada only
+  assert.match(g, /sources\.map\(\(\[k, name, canada\]\) => <option key=\{k\} value=\{k\} disabled=\{!!canada && outsideCanada && terrainSource !== k/);
   assert.match(g, /placeholder=\{tr\("e\.g\. the tenure or tenement number"\)\}/);
 });

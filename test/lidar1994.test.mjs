@@ -2,6 +2,7 @@
 // the ground grid and the cloud, the way into the project. The fixtures are made by test/fixtures/lidar/make*.py (laspy 2.6.1 +
 // lazrs 0.7.0): 600 points on a plane z = 1000 + 0.1 x' + 0.05 y' (398 ground, 199 vegetation 15 m up, 2 noise, 1 withheld), and
 // a 650-point COPC of three octree levels.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -128,7 +129,7 @@ test("cell size and thinning", () => {
 });
 
 test("wired: the Geophysics tab's button, drop and survey method; the 3D View sends lidar there; laz-perf's licence text ships", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
   assert.match(g, /accept="\.las,\.laz,\.ply"/); // ,.ply: TASKS.csv #5298
   assert.match(g, /<LidarImportBox key=/);
   assert.match(readFileSync(new URL("../src/lib/geophysSurveyTools.js", import.meta.url), "utf8"), /EQS_HIDDEN = new Set\(\["euler_depth", "mt_bostick", "lidar", "em1d_cond"/); // #3321 — the list moved with eqsApplies

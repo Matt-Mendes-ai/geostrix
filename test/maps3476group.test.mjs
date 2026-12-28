@@ -1,4 +1,5 @@
 // TASKS.csv #3476 / #3477 / #3478 / #3479 — follow-ups of the Maps lows
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,7 +19,7 @@ test("#3477 several rasters of one box are one line, with how many more share it
   assert.deepEqual(mergeSameBoxOptions(null), []);
 });
 test("#3478 a boundary keeps its source attributes up to 300 features and shows them on its card", () => {
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(g, /\(attributes \|\| \[\]\)\.length > 300/);
   assert.match(g, /\.\.\.\(attributes \? \{ featureOf, attributes \} : \{\}\) \/\* #3478 \*\//);
   assert.match(g, /tr\("\{n\} feature\(s\); attributes: \{cols\}"/);

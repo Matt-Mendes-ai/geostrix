@@ -1,4 +1,5 @@
 // TASKS.csv #2462 (review #2325, WA uranium) — the contour interval from the terrain's relief, sub-metre steps, a repeat replaces its copy
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,9 +19,9 @@ test("the terrain's range leaves out the no-data fill", () => {
 });
 
 test("the form: opens on the relief's step, takes decimals and says a raise, replaces a repeat", () => {
-  const s = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const s = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule")).replace(/\r\n/g, "\n");
   assert.match(s, /if \(!contourOpen && !contourTyped\) \{ const r = terrainRange\(terrain\); if \(r\) setContourInterval\(niceContourInterval\(r\[0\], r\[1\]\)\);/);
-  assert.match(s, /<NumberInput value=\{contourInterval\} onChange=\{\(v\) => \{ setContourTyped\(true\); setContourClamped\(v < MIN_CONTOUR_INTERVAL \? v : null\); setContourInterval\(Math\.max\(MIN_CONTOUR_INTERVAL, v\)\); \}/); // #3926 G4: decimals with a comma too; still raised with its note
+  assert.match(s, /value=\{contourInterval\}\n\s+onChange=\{\(v\) => \{ setContourTyped\(true\); setContourClamped\(v < MIN_CONTOUR_INTERVAL \? v : null\); setContourInterval\(Math\.max\(MIN_CONTOUR_INTERVAL, v\)\); \}/); // #3926 G4: decimals with a comma too; still raised with its note
   assert.match(s, /was raised to \{min\} m, the smallest interval/);
   assert.match(s, /b\.contourInterval === contourInterval && b\.contourTerrain === terrain\.name/);
 });

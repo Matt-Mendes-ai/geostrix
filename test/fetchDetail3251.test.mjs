@@ -46,12 +46,12 @@ test("the centre of the drawn area at full resolution: a square of the side aske
 });
 
 test("wired: the Full detail, the refusals before a fetch, the picker's plan and its smaller-area button, the card, the mesh budget", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(g, /<option value=\{2049\}>\{tr\("Full \(2,049 nodes\)"\)\}<\/option>/);
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule")).replace(/\r\n/g, "\n");
+  assert.match(g, /\["2049", tr\("Full \(2,049 nodes\)"\)\]/);
   assert.match(g, /const plan = planTerrainFetch\(bboxLonLat, terrainDetail, src\);\n\s*if \(!fetchFits\(plan\.memoryMB, ramGB\)\)/);
   assert.match(g, /extraControls=\{\(bbox, \{ setArea \}\) => \{/);
-  assert.match(g, /onClick=\{\(\) => setArea\(centreBox\(bbox, p\.fullSideKm \* 1000\)\)\}/);
-  assert.match(g, /terrain\.source\?\.nodeM \? ` · \$\{/);
+  assert.match(g, /onClick=\{\(\) => setArea\(centreBox\(bbox, q\.fullSideKm \* 1000\)\)\}/);
+  assert.match(g, /\{s\?\.nodeM \? ` · \$\{/);
   assert.match(readFileSync(new URL("../src/components/BasemapView.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /extraControls\(bbox, \{ setArea: pickAreaFromLayer/);
   assert.match(readFileSync(new URL("../src/lib/viewer/sceneBuilders.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /const adaptiveBudget = \(gridW, gridH\) => \(gridW \* gridH > 1100 \* 1100 \? 480000 : 160000\);/); // #3588 (8): one budget for the synchronous build and the worker's);
   const r = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule")).replace(/\r\n/g, "\n");

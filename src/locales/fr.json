@@ -18730,5 +18730,9 @@
   "Show the points in 3D": "Afficher les points en 3D",
   "Notices a move of (m)": "Remarque un déplacement de (m)",
   "Fitted (m)": "Ajusté (m)",
-  "True colour": "Couleurs naturelles"
+  "True colour": "Couleurs naturelles",
+  "Lidar": "LiDAR",
+  "Hillshade": "Ombrage",
+  "Import a boundary…": "Importer une limite…",
+  "Import claims…": "Importer des claims…"
 }

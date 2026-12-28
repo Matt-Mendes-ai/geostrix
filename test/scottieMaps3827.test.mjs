@@ -1,5 +1,6 @@
 // TASKS.csv #3827 (a boundary's area counted an open line), #3835 (a Common service fetched before the button), #3831 (the collar legend's unit and statistic), #3828 (plan text
 // at print size), #3830 (rock samples on the plan; Fit not framed by far ones), #3833, #3836, #3837 (5). Synthetic only.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,7 +22,7 @@ test("#3827 two polygons and a three-point road: the area is the polygons'; the 
   assert.ok(Math.abs(boundaryAreaHectares(cp.polylines) - 150) < 1e-6);
   assert.deepEqual(closedPartsOf({ polylines: [sq(0, 0, 10, 10)] }).open, 0); // no flags: closed, as before
   assert.equal(closedPartsOf({ polylines: [[{ x: 0, y: 0 }, { x: 1, y: 1 }]], closedFlags: [false] }).open, 0); // a two-point line is no area candidate to mention
-  const g = read("../src/modules/GeophysicsModule.jsx");
+  const g = (read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(g, /const cp = closedPartsOf\(b\), ga = groundArea\(boundaryAreaHectares\(cp\.polylines\), cp\.polylines,/);
   assert.match(g, /\{n\} open line\(s\) not counted/);
   assert.match(read("../src/components/ZonalStatsBox.jsx"), /zonalStats\(raster\.grid, closedPartsOf\(b\)\.polylines/);
@@ -103,6 +104,7 @@ test("#3836 the KMZ writes angles to two decimals, the credit once, and a sample
 });
 
 test("#3837 (5) one area figure when the ground and grid areas agree", () => {
-  const g = read("../src/modules/GeophysicsModule.jsx");
-  assert.equal((g.match(/ga\.groundHa != null && f\(ga\.groundHa\) !== f\(ga\.gridHa\)/g) || []).length, 2);
+  const g = (read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
+  assert.match(g, /ground: ga\.groundHa != null && ha\(ga\.groundHa\) !== grid \? ha\(ga\.groundHa\) : null/);
+  assert.match(g, /isAreaBoundary\(b\) \? areaOf\(b, project\)/); assert.match(g, /a = areaOf\(c, project\)/); // both cards read it
 });

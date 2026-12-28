@@ -44,10 +44,10 @@ test("#3926 G4 text kept in state stays text, an empty box stays empty (the [k, 
 });
 
 test("#3926 G4 GeophysicsModule: silent clamps are min / max with the plain line; the azimuth still wraps; the contour interval still says its raise", () => {
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(g, /<NumberInput min=\{0\.5\} step=\{0\.5\} value=\{idwPower\} onChange=\{\(v\) => setIdwPower\(v\)\}/, "Number(x) || 2 -> v, with a min that blocks 0");
   assert.match(g, /<NumberInput min=\{0\} max=\{1\} step=\{0\.05\} value=\{idwTension\}/);
-  assert.match(g, /<NumberInput min=\{1\} max=\{90\} value=\{hillshadeAltitude\}/);
+  assert.match(g, /<UnitBox [^\n]*allowEmpty=\{false\} min=\{1\} max=\{90\} value=\{hillshadeAltitude\}/);
   assert.match(g, /onChange=\{\(v\) => setHillshadeAzimuth\(\(v % 360 \+ 360\) % 360\)/);
   assert.match(g, /<NumberInput min=\{0\} max=\{99\} step=\{1\} value=\{xyzPending\.minQuality \?\? 50\}/);
   assert.match(g, /allowEmpty min=\{MIN_CELL_BUDGET\} max=\{MAX_BLOCK_MODEL_BUDGET\} step=\{10000\}\n\s+value=\{voxelCellBudget \?\? MAX_CELLS\}\n\s+onChange=\{\(v\) => setVoxelCellBudget\(v\)\}/, "empty: the default, as before");
@@ -62,7 +62,7 @@ test("#3926 G4 the last files: Number(x) || d became v only behind a min that bl
 });
 
 test("#3926 G4 a handler whose updater names its own `v` takes the typed value under another name (the level set's step, from and to)", () => {
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   for (const k of ["step", "lo", "hi"]) assert.ok(g.includes(`onChange={(t) => setLevelSet((v) => ({ ...v, ${k}: (t == null ? "" : String(t)) }))}`), k);
   assert.ok(!/onChange=\{\(v\) => set[A-Za-z]+\(\(v\) =>/.test(g), "no handler parameter shadowed by its updater's");
 });

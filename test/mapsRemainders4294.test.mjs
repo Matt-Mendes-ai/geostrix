@@ -45,9 +45,8 @@ test("(12) the assay elements the file leaves out are counted for the dialog, by
 
 test("wiring: grid labels step clear of the panels, the Terrain rows wrap, the satellite note wraps, outline names stack", () => {
   assert.match(rd("../src/components/MapsPlanView.jsx"), /an edge label under a panel[\s\S]*px = r\.x1 \+ 3/);
-  const g = rd("../src/modules/GeophysicsModule.jsx");
-  assert.equal((g.match(/#4294 \(8\)/g) || []).length >= 3, true);
-  assert.match(g, /<span style=\{\{ whiteSpace: "nowrap" \}\}>\{tr\("m from a point"\)\}<\/span>/);
+  const g = (rd("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
+  assert.match(g, /<Row label=\{tr\("Ground reaches at most"\)\}[^\n]*\n\s+<NumBox unit="m" allowEmpty min=\{0\} step=\{50\} value=\{reachText\}/, "#4294 (8): the unit stands in the box, so no row runs past the pane (#5948)");
   assert.match(moved("RasterModule"), /className="bm-choices"/); assert.match(rd("../src/styles/app.css"), /\.bm-choices \{[^}]*flex-wrap: wrap;[^}]*white-space: normal;/);
   assert.match(rd("../src/components/BasemapView.jsx"), /maxWidth: "100%" \/\* #4294 \(9\)/);
   assert.match(rd("../src/components/BasemapView.jsx"), /drops a line/);

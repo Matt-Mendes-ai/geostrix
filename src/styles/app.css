@@ -545,6 +545,13 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 /* TASKS.csv #5948 — the Maps panels in style A (RasterCard.jsx, MapPanes) */
 .mp-card > .mp-head { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: var(--font-size-base); font-weight: 600; }
 .mp-head > small { flex-shrink: 0; margin-inline-start: auto; font-weight: 400; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.mp-file { font-size: var(--font-size-base); overflow-wrap: anywhere; }
+.mp-rename { flex: 1; min-width: 0; padding: 2px 4px; border: 1px solid transparent; border-radius: 6px; background: none; font: inherit; color: var(--color-text); }
+.mp-rename:hover { border-color: var(--color-border-light); }
+.mp-rename:focus { border-color: var(--color-accent); }
+.mp-open { display: flex; flex-direction: column; gap: 10px; margin: 0 -11px; padding: 10px 11px; background: var(--color-bg-subtle); } /* a tool open in the card, edge to edge */
+.mp-open:last-child { margin-bottom: -10px; border-radius: 0 0 12px 12px; }
+.mp-error { padding: 8px 10px; border: 1px solid var(--color-danger-border); border-radius: 10px; background: var(--color-danger-bg); font-size: var(--font-size-base); line-height: 1.5; color: var(--color-danger-text); }
 .mp-ramp { height: 10px; border-radius: 5px; }
 .mp-ends { display: flex; justify-content: space-between; gap: 6px; margin-top: 3px; font-size: var(--font-size-xs); font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
 .mp-opacity { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
@@ -560,6 +567,11 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .mp-beside > [type="date"] { flex-basis: 9em; }
 .mp-beside > [type="date"] + .gs-btn { flex: 1 1 auto; }
 .mp-lines { display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-base); }
+.mp-beside > .tl-field { flex: 1; }
+.mp-beside--end { align-items: end; }
+.mp-beside--end > .tl-field:has(.tl-swatch) { flex: none; }
+.mp-beside--fields { flex-wrap: wrap; align-items: end; }
+.mp-beside--fields > .tl-field { flex: 1 1 calc(var(--font-size-base) * 7.6); }
 .mp-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
 .mp-pair { display: flex; flex-wrap: wrap; gap: 6px; }
 .mp-pair > .gs-btn { flex: 1 1 auto; max-width: 100%; }

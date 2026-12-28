@@ -18,7 +18,7 @@ test("#2657 a layer's box and the view that frames it", () => {
 test("#2657 the cards ask, the plan listens", () => {
   assert.match(read("components/MapsPlanView.jsx"), /usePlanZoom\(\(bbox\) => setView\(viewForBox\(bbox, size\.w, size\.h\)\)\)/);
   assert.match((read("modules/RasterModule.jsx") + moved("RasterModule")), /onClick: \(\) => requestPlanZoom\(r\.bbox\)/);
-  const g = read("modules/GeophysicsModule.jsx");
-  assert.match(g, /onClick=\{\(\) => requestPlanZoom\(polylinesBox\(b\.polylines\)\)\}/);
-  assert.match(g, /onClick=\{\(\) => requestPlanZoom\(polylinesBox\(c\.polylines\)\)\}/);
+  const g = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
+  assert.match(g, /onClick: \(\) => requestPlanZoom\(polylinesBox\(b\.polylines\)\)/);
+  assert.match(g, /<Squares items=\{tools\(b, /); assert.match(g, /<Squares items=\{tools\(c, /); // #5948: boundaries and claims share it
 });

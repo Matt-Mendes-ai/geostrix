@@ -37,7 +37,8 @@ test("#4290 the plan, the panes and the boxes", () => {
   assert.ok(p.includes("let p = p0, best = 8 * v.mPerPx;"), "(13) Measure takes a collar within 8 px");
   assert.ok(p.includes("gradeUnitLabel(e.symbol, e.unit)"), "(3) the sample legend's unit");
   assert.ok(src("components/HoleValueGridPanel.jsx").includes('tr("{n} of {total} holes share one collar point."'), "(6)");
-  assert.equal((src("modules/GeophysicsModule.jsx").match(/Math\.round\([bc]\.elevation \* 10\) \/ 10/g) || []).length, 2, "(10) 558.5 shows 558.5");
+  assert.equal(((src("modules/GeophysicsModule.jsx") + moved("GeophysicsModule")).match(/Math\.round\(b\.elevation \* 10\) \/ 10/g) || []).length, 1, "(10) 558.5 shows 558.5");
+  assert.equal((moved("GeophysicsModule").match(/<OnGround /g) || []).length, 2, "(10) in both cards: boundaries and claims (#5948)");
   assert.match(moved("RasterModule"), /<label className="mp-opacity"><span>\{tr\("Opacity"\)\}<\/span><span className="tl-slider"/, "(15): the slider takes what the word leaves (#5948)");
   assert.ok(src("components/MineGridPanel.jsx").includes("<PictureChoice label={tr(\"Tie from\")}"), "(16): pictures in a grid, not a list that ran past the pane (#5779)");
 });
