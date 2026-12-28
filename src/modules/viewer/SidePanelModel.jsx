@@ -18,6 +18,7 @@ import { useStore } from "../../lib/store.jsx";
 import { surfaceBaseLook } from "../../lib/surfaceStyle.js";
 import { useMenuKeys } from "../../lib/useMenuKeys.js";
 import { SOLID_SURFACE_TYPES } from "../../lib/viewer/modelHelpers.js";
+import { updateVolume, wholeCells } from "../../lib/viewer/domainUpdateVolume.js"; // TASKS.csv #5969
 import { bigFigure, isSolid, rangeOf, versionRows, volumeState } from "../../lib/viewer/surfaceCard.js";
 import { ClipToBoundary, CrossCutting, DomainBody, DomainIntro, ExportMesh, ImportSolid, ImportSolidInput, LithoStale, OffsetCopy, SupportColours, SurfaceParams, SurfaceSculpt, SurfaceVersions, SurfaceVolume, TypeAndRelations, canOffset, said, surfaceActs, volumeTitle } from "./ModelCardParts.jsx";
 
@@ -45,11 +46,12 @@ const Square = ({ colour }) => <i className="sp-swatch" style={{ background: col
 const WHY = { mesh: "No volume", crs: "No volume: set a metre CRS", samples: "No volume", one: "No volume", far: "No volume (far from the logs)", radius: "Closed at its limit: no volume.", open: "Open: no volume", inside: "No volume (no inside)" };
 function Figures({ s, p, onWhy }) {
   const { expandedSurfaceVolume: vol, implicitMeshesRef, layers, project, setSurfaceDensity, tracesRef } = p;
-  const state = volumeState(s, vol, isMetricProjectedEpsg(project?.epsg) === true, !!implicitMeshesRef.current[s.id]?.geometry), ok = state === "ok", mean = s.params?.meanGradeInShell;
+  const state = volumeState(s, vol, isMetricProjectedEpsg(project?.epsg) === true, !!implicitMeshesRef.current[s.id]?.geometry), ok = state === "ok", mean = s.params?.meanGradeInShell, counted = updateVolume(s.params?.volumeM3);
   return <>
     {s.params?.shellOf && <NarrowRangeNote of={s} />}
     {ok || state === "wait" ? <div className="sp-kv"><span>{tr("Volume")}</span>{state === "wait" ? <b>…</b> : <b dir="ltr" title={volumeTitle(vol)}>{bigFigure(vol.volumeM3, "m³")}{vol.unchecked && ` (${said().unchecked})`}</b>}</div>
       : <div className="sp-kv"><button type="button" data-btn-own="" className="sp-link" onClick={onWhy}>{tr(WHY[state])}</button></div>}
+    {(state === "open" || state === "inside") && counted?.cells && <div className="sp-kv"><span>{tr("Volume")} ({wholeCells()})</span><b dir="ltr">{bigFigure(counted.m3, "m³")}</b></div>}{/* #5969: an updated domain's, as its message gave it */}
     {ok && vol.componentCount > 1 && <div className="sp-kv"><span /><button type="button" data-btn-own="" className="sp-link" onClick={onWhy}>{said().bodies(vol.componentCount)}</button></div>}
     {mean != null && ["ok", "open", "inside"].includes(state) && <><div className="sp-kv"><span>{tr("Mean grade")}</span><b dir="ltr">{Number(mean.toPrecision(4)).toLocaleString()} {PRECIOUS_METALS.has(s.params.element) && s.params.unit === "ppm" ? "g/t" : s.params.unit}</b></div><div className="sp-warn">{tr("Not a resource estimate.")}</div></>}
     {ok && <SurfaceTonnage card s={s} volumeM3={vol.volumeM3} sgRows={layers.sg} traces={tracesRef.current} geometry={implicitMeshesRef.current[s.id]?.geometry} onDensity={(d, from) => setSurfaceDensity(s.id, d, from)} smallSel={smallSel} />}

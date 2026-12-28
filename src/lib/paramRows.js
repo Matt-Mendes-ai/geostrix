@@ -6,6 +6,7 @@
 import { shownMinute } from "./localDate.js"; // TASKS.csv #5871
 import { NAMES, WORDS, TOOLS, CAUTION } from "./paramNames.js"; // TASKS.csv #5893
 import { t as tr, fmtNum } from "./i18n.js";
+import { updateVolume, wholeCells } from "./viewer/domainUpdateVolume.js"; // TASKS.csv #5969
 import { gradeUnitLabel } from "./geochemColumns.js"; import { isPlainUnit, toDisplay } from "./displayUnits.js"; // TASKS.csv #5779
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };
 
@@ -61,7 +62,7 @@ export function paramRows(params) {
     trend: (v) => { if (typeof v === "string") return v; const dip = v?.dip, az = v?.dipAzimuth ?? v?.azimuth; return [typeof v?.trend === "string" ? v.trend : v?.name, Number.isFinite(dip) && Number.isFinite(az) ? `${num(dip)}° → ${num(az)}°` : null, Array.isArray(v?.ratios) ? list(v.ratios, " : ") : Number.isFinite(v?.ratio) ? `${num(v.ratio)} : 1` : null].filter(Boolean).join(" · ") || null; },
     planes: (v) => (Array.isArray(v) ? [...new Set(v.map((x) => (Number.isFinite(x?.dip) && Number.isFinite(x?.dipAzimuth) ? `${num(x.dip)}° → ${num(x.dipAzimuth)}°` : null)).filter(Boolean))].join(", ") || null : null), // #5779
     dip: (v) => (v && typeof v === "object" ? (Number.isFinite(v.dipDeg) ? `${num(v.dipDeg)}° → ${num(v.dipDirDeg)}°` : null) : plain(v)), floor: (v) => (v?.field ? `${v.field} ≥ ${plain(v.atLeast ?? v.alteredAtLeast) ?? ""}` : null),
-    volume: (v) => plain(v && typeof v === "object" ? v.new : v), evidence: (v) => names(v?.items), cutters: (v) => (Array.isArray(v) ? [...new Set(v.map((x) => x?.cutter).filter(Boolean))].join(", ") || null : null),
+    volume: (v) => { const u = updateVolume(v); return u ? `${num(u.m3)}${u.cells ? ` (${wholeCells()})` : ""}` /* #5969 */ : plain(v); }, evidence: (v) => names(v?.items), cutters: (v) => (Array.isArray(v) ? [...new Set(v.map((x) => x?.cutter).filter(Boolean))].join(", ") || null : null),
     cut: (v) => (v && typeof v === "object" ? word(v.terrain) : typeof v === "string" ? word(v.replace(/: \d+ grid node.*$/, "")) : plain(v)), profile: (v) => list([v?.width, v?.height], " × "), metal: (v) => (Number.isFinite(v) ? `${num(v)} ${p.containedMetalUnit || ""}`.trim() : null),
     precision: (v) => (PRECISION[v] ? tr(PRECISION[v]) : plain(v)), caution: (v) => (/Mineral Re/.test(v) ? tr(CAUTION) : null),
   };

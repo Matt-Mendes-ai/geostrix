@@ -3173,7 +3173,7 @@
   "Reach of the new holes' grade in metres": "مدى عيار الثقوب الجديدة بالأمتار",
   "The block budget ({budget}) makes {cell} m cells over this domain, not the {asked} m asked: raise the budget above for a finer update.": "تعطي ميزانية الكتل ({budget}) خلايا بحجم {cell} م على هذا النطاق بدل {asked} م المطلوبة: ارفع الميزانية أعلاه لتحديث أدق.",
   "None of the {n} chosen hole(s) has {symbol} composites within {d} m of \"{name}\": nothing to update.": "لا يملك أي من الثقوب المختارة ({n}) مركّبات {symbol} ضمن {d} م من \"{name}\": لا شيء لتحديثه.",
-  "Updated \"{name}\" with {what} ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. Volume {old} -> {new} Mm³: {add} added, {rem} removed.": "حُدِّث \"{name}\" بـ{what} ({near} قريبة منه): {agree} تتفق معه، و{outside} لها عيار أعلى خارجه مباشرة من ثقوبه نفسها، و{weaker} أضعف داخله، و{dis} كلاهما. الحجم {old} -> {new} مليون م³: {add} مضافة، {rem} محذوفة.",
+  "Updated \"{name}\" with {what} ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. Volume {old} -> {new}: {add} added, {rem} removed.": "حُدِّث \"{name}\" بـ{what} ({near} قريبة منه): {agree} تتفق معه، و{outside} لها عيار أعلى خارجه مباشرة من ثقوبه نفسها، و{weaker} أضعف داخله، و{dis} كلاهما. الحجم {old} -> {new}: {add} مضافة، {rem} محذوفة.",
   "the {n} chosen hole(s)": "{n} من الثقوب المختارة",
   "the {n} hole(s) dated {date} or later": "{n} من الثقوب المؤرخة {date} أو بعده",
   "High grades from ({unit})": "العيارات العالية من ({unit})",
@@ -3281,7 +3281,7 @@
   "The holes' samples are too few to tell their spacing: no update.": "عينات الثقوب أقل من أن يُعرف تباعدها: لا تحديث.",
   "None of the {n} hole(s) drilled from {year} on has {symbol} composites within {d} m of \"{name}\": nothing to update.": "لا يملك أي من الثقوب الـ{n} المحفورة منذ {year} مركّبات {symbol} ضمن {d} م من \"{name}\": لا شيء للتحديث.",
   "Updating \"{name}\" gave no surface.": "لم ينتج تحديث \"{name}\" أي سطح.",
-  "Updated \"{name}\" with the {n} hole(s) drilled from {year} on ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. {a} composite(s) at or above {cutoff} {unit} lie just outside it ({am} m), {b} below it inside it ({bm} m). Volume {old} -> {new} Mm³: {add} added, {rem} removed. Its own holes: {ri} % at or above inside it, {ro} % just outside.": "حُدّث \"{name}\" بالثقوب الـ{n} المحفورة منذ {year} ({near} قريبة منه): {agree} تتفق معه، و{outside} فيها محتوى خارجه مباشرة أكثر من ثقوبه، و{weaker} أضعف داخله، و{dis} كلاهما. تقع {a} مركّبات تساوي {cutoff} {unit} أو تزيد خارجه مباشرة ({am} م)، و{b} أقل منه داخله ({bm} م). الحجم {old} -> {new} مليون م³: أُضيف {add} وأُزيل {rem}. ثقوبه: {ri} % تساوي أو تزيد داخله، و{ro} % خارجه مباشرة.",
+  "Updated \"{name}\" with the {n} hole(s) drilled from {year} on ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. {a} composite(s) at or above {cutoff} {unit} lie just outside it ({am} m), {b} below it inside it ({bm} m). Volume {old} -> {new}: {add} added, {rem} removed. Its own holes: {ri} % at or above inside it, {ro} % just outside.": "حُدّث \"{name}\" بالثقوب الـ{n} المحفورة منذ {year} ({near} قريبة منه): {agree} تتفق معه، و{outside} فيها محتوى خارجه مباشرة أكثر من ثقوبه، و{weaker} أضعف داخله، و{dis} كلاهما. تقع {a} مركّبات تساوي {cutoff} {unit} أو تزيد خارجه مباشرة ({am} م)، و{b} أقل منه داخله ({bm} م). الحجم {old} -> {new}: أُضيف {add} وأُزيل {rem}. ثقوبه: {ri} % تساوي أو تزيد داخله، و{ro} % خارجه مباشرة.",
   "The holes against \"{name}\": {list}.": "الثقوب مقابل \"{name}\": {list}.",
   "{hole} {status} (inside {i} %, just outside {o} %)": "{hole} {status} (داخله {i} %، خارجه مباشرة {o} %)",
   "agrees": "يتفق",
@@ -18731,5 +18731,7 @@
   "Drillhole log layer": "طبقة سجلات الثقوب",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " خُفضت بمتوسط الكتل من {rawTotal} إلى {coarseTotal} خلية ({fx}×{fy}×{fz} في واحدة) لتناسب ميزانية {effectiveMaxCells} خلية. لتفاصيل أدق، ارفعها (نماذج الكتل > الضبط الدقيق) وأعد الاستيراد.",
   "Added {n} times with the same settings: {name}.": "أُضيف {n} مرات بالإعدادات نفسها: {name}.",
-  "Each one counts.": "كل إضافة تُحتسب."
+  "Each one counts.": "كل إضافة تُحتسب.",
+  "The updated surface is not closed: these volumes count whole cells.": "السطح المُحدَّث غير مغلق: هذه الأحجام تحسب خلايا كاملة.",
+  "whole cells": "خلايا كاملة"
 }

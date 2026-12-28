@@ -3173,7 +3173,7 @@
   "Reach of the new holes' grade in metres": "Alcance do teor dos furos novos em metros",
   "The block budget ({budget}) makes {cell} m cells over this domain, not the {asked} m asked: raise the budget above for a finer update.": "O orçamento de blocos ({budget}) dá células de {cell} m sobre este domínio, não as de {asked} m pedidas: aumente o orçamento acima para uma atualização mais fina.",
   "None of the {n} chosen hole(s) has {symbol} composites within {d} m of \"{name}\": nothing to update.": "Nenhum dos {n} furo(s) escolhidos tem compósitos de {symbol} a menos de {d} m de \"{name}\": nada a atualizar.",
-  "Updated \"{name}\" with {what} ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. Volume {old} -> {new} Mm³: {add} added, {rem} removed.": "\"{name}\" atualizado com {what} ({near} perto): {agree} concordam, {outside} têm mais teor logo fora do que os seus próprios furos, {weaker} são mais fracos dentro, {dis} ambos. Volume {old} -> {new} Mm³: {add} adicionados, {rem} removidos.",
+  "Updated \"{name}\" with {what} ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. Volume {old} -> {new}: {add} added, {rem} removed.": "\"{name}\" atualizado com {what} ({near} perto): {agree} concordam, {outside} têm mais teor logo fora do que os seus próprios furos, {weaker} são mais fracos dentro, {dis} ambos. Volume {old} -> {new}: {add} adicionados, {rem} removidos.",
   "the {n} chosen hole(s)": "os {n} furo(s) escolhidos",
   "the {n} hole(s) dated {date} or later": "os {n} furo(s) com data {date} ou posterior",
   "High grades from ({unit})": "Teores altos a partir de ({unit})",
@@ -3281,7 +3281,7 @@
   "The holes' samples are too few to tell their spacing: no update.": "As amostras dos furos são poucas demais para saber o seu espaçamento: sem atualização.",
   "None of the {n} hole(s) drilled from {year} on has {symbol} composites within {d} m of \"{name}\": nothing to update.": "Nenhum dos {n} furo(s) perfurados a partir de {year} tem compósitos de {symbol} a até {d} m de \"{name}\": nada a atualizar.",
   "Updating \"{name}\" gave no surface.": "A atualização de \"{name}\" não deu superfície.",
-  "Updated \"{name}\" with the {n} hole(s) drilled from {year} on ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. {a} composite(s) at or above {cutoff} {unit} lie just outside it ({am} m), {b} below it inside it ({bm} m). Volume {old} -> {new} Mm³: {add} added, {rem} removed. Its own holes: {ri} % at or above inside it, {ro} % just outside.": "\"{name}\" atualizado com os {n} furo(s) perfurados a partir de {year} ({near} perto): {agree} concordam, {outside} têm mais teor logo fora do que os seus próprios furos, {weaker} são mais fracos dentro, {dis} ambos. {a} compósito(s) iguais ou acima de {cutoff} {unit} ficam logo fora ({am} m), {b} abaixo dentro ({bm} m). Volume {old} -> {new} Mm³: {add} adicionados, {rem} removidos. Os seus próprios furos: {ri} % iguais ou acima dentro, {ro} % logo fora.",
+  "Updated \"{name}\" with the {n} hole(s) drilled from {year} on ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. {a} composite(s) at or above {cutoff} {unit} lie just outside it ({am} m), {b} below it inside it ({bm} m). Volume {old} -> {new}: {add} added, {rem} removed. Its own holes: {ri} % at or above inside it, {ro} % just outside.": "\"{name}\" atualizado com os {n} furo(s) perfurados a partir de {year} ({near} perto): {agree} concordam, {outside} têm mais teor logo fora do que os seus próprios furos, {weaker} são mais fracos dentro, {dis} ambos. {a} compósito(s) iguais ou acima de {cutoff} {unit} ficam logo fora ({am} m), {b} abaixo dentro ({bm} m). Volume {old} -> {new}: {add} adicionados, {rem} removidos. Os seus próprios furos: {ri} % iguais ou acima dentro, {ro} % logo fora.",
   "The holes against \"{name}\": {list}.": "Os furos frente a \"{name}\": {list}.",
   "{hole} {status} (inside {i} %, just outside {o} %)": "{hole} {status} (dentro {i} %, logo fora {o} %)",
   "agrees": "concorda",
@@ -18731,5 +18731,7 @@
   "Drillhole log layer": "Camada de log de furo",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Reduzida por média em blocos de {rawTotal} para {coarseTotal} células ({fx}×{fy}×{fz} em uma) para caber no orçamento de {effectiveMaxCells} células. Para mais detalhe, aumente-o (Modelos de blocos > Ajuste fino) e importe de novo.",
   "Added {n} times with the same settings: {name}.": "Adicionada {n} vezes com as mesmas configurações: {name}.",
-  "Each one counts.": "Cada uma conta."
+  "Each one counts.": "Cada uma conta.",
+  "The updated surface is not closed: these volumes count whole cells.": "A superfície atualizada não está fechada: estes volumes contam células inteiras.",
+  "whole cells": "células inteiras"
 }
