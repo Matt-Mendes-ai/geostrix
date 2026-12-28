@@ -37,7 +37,7 @@ async function drawn(last, props = {}) {
     const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
     const { default: Block } = await import(pathToFileURL(out).href);
     const h = renderToStaticMarkup(React.createElement(Block, { last: { title: "Top of GRAN", when: "10:15", ...last }, ...props }));
-    return { h, lines: [...h.matchAll(/<div data-match="[^"]*"[^>]*>(.*?)<\/div>/g)].map((m) => m[1].replace(/<[^>]+>/g, "")) };
+    return { h, lines: [...h.matchAll(/<div data-match="[^"]*"[^>]*>(.*?)<\/div>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'")) };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -65,7 +65,7 @@ test("no metres: said, never a percentage; an older result says what its one fig
   assert.deepEqual((await drawn({ matchedPct: null, match: ["A", "B"].map((unit) => ({ unit, logged: 0, matched: 0, called: 500, loggedAs: 0 })) })).lines, ["Logged as A, B: no metres in the model, share not available"]);
   assert.deepEqual((await drawn({ matchedPct: 0, match: [{ unit: "GRAN", logged: 20, matched: 0, called: 0, loggedAs: 0 }] })).lines, ["Logged as GRAN: 20 m, 0% modelled as GRAN", "Modelled as GRAN: no logged metres, share not available"]);
   const old = await drawn({ matchedPct: 63 });
-  assert.deepEqual(old.lines, ["63% of the metres logged as its units are modelled as them. The other direction was not kept."]);
+  assert.deepEqual(old.lines, ["63% of the metres logged as the model's units are modelled as them. The other direction was not kept."]);
   assert.deepEqual((await drawn({ matchedPct: null, fromSurfaces: true })).lines, []); // blocks built from surfaces are not checked against the logs
 });
 

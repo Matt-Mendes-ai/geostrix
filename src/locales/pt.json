@@ -13000,7 +13000,6 @@
   "No steady order: build bodies (step 4).": "Sem ordem estável: construa corpos (passo 4).",
   "No logs: step 6 needs none.": "Sem descrições: o passo 6 não precisa delas.",
   "Map match: {pct}": "Coincidência com o mapa: {pct}",
-  "Log match: {pct}": "Coincidência com as descrições: {pct}",
   "Add logs, a map or assays.": "Adicione descrições, um mapa ou análises.",
   "Needs a model, alteration or assays.": "Precisa de um modelo, alteração ou análises.",
   "Needs contacts in three holes.": "Precisa de contatos em três furos.",
@@ -18714,7 +18713,6 @@
   "Modelled as {unit}: no logged metres, share not available": "Modelado como {unit}: sem metros descritos, proporção não disponível",
   "Logged as {units}: {m} m, {pct}% modelled as the same unit": "Descrito como {units}: {m} m, {pct}% modelado como a mesma unidade",
   "Modelled as {units}: {m} m, {pct}% logged as the same unit": "Modelado como {units}: {m} m, {pct}% descrito como a mesma unidade",
-  "{pct}% of the metres logged as its units are modelled as them. The other direction was not kept.": "{pct}% dos metros descritos como suas unidades estão modelados como elas. O outro sentido não foi guardado.",
   "By unit": "Por unidade",
   "{n} merged into {k}: same group": "{n} unidas em {k}: mesmo grupo",
   "{n} merged into {k}: same age and rock": "{n} unidas em {k}: mesma idade e rocha",
@@ -18731,5 +18729,7 @@
   "Drillhole log layer": "Camada de log de furo",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Reduzida por média em blocos de {rawTotal} para {coarseTotal} células ({fx}×{fy}×{fz} em uma) para caber no orçamento de {effectiveMaxCells} células. Para mais detalhe, aumente-o (Modelos de blocos > Ajuste fino) e importe de novo.",
   "Added {n} times with the same settings: {name}.": "Adicionada {n} vezes com as mesmas configurações: {name}.",
-  "Each one counts.": "Cada uma conta."
+  "Each one counts.": "Cada uma conta.",
+  "under 50%": "menos de 50%",
+  "{pct}% of the metres logged as the model's units are modelled as them. The other direction was not kept.": "{pct}% dos metros descritos como as unidades do modelo estão modelados como elas. O outro sentido não foi guardado."
 }

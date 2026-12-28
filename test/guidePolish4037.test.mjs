@@ -154,12 +154,35 @@ test("(10) step 7 shows the model's fit: a low match is flagged", async () => {
   assert.equal(f.fit.map, 0.41);
   const c = step(f, "check");
   assert.deepEqual(c.asks.rows.map((r) => [r.text, r.low]), [["Map match: 41 %", true]]);
-  const logs = step(facts({ ...mapped, rasters: [] }), "check", { ui: { fit: 83 } });
-  assert.deepEqual(logs.asks.rows.map((r) => [r.text, r.low]), [["Log match: 83 %", false]]);
   const h = await render(mapped, "check");
   assert.match(h, /Map match: 41 %/);
   assert.match(read("src/modules/viewer/modellingRuns.js"), /provenance: \{ tool: DIFFER_TOOL, cellM, differ: fit\.differ, compared: fit\.compared, overall: fit\.overall/);
-  assert.match(read("src/modules/ViewerModule.jsx"), /lastFit: lastLithBlock\?\.matchedPct \?\? null/);
+  assert.match(h, /Map match: 41 % · under 50%/);
+});
+
+// TASKS.csv #5977 — step 7 said "Log match: 63 %" for a surface that also put 206 m of other rock in the unit: only 36 % of what it calls GRAN was logged as GRAN
+test("step 7 shows the match with the logs both ways, in the result's own lines; a share under 50 % is marked, in words", async () => {
+  const p = project({ extra: { generatedSurfaces: [{ id: "s1", type: "stratigraphic_contact", params: { surface: "GRAN" } }] } });
+  const rows = (last) => step(facts(p), "check", { ui: { last } }).asks.rows.map((r) => [r.text, r.low]);
+  const gran = { matchedPct: 63, match: [{ unit: "GRAN", logged: 183, matched: 115, called: 321, loggedAs: 115 }] };
+  assert.deepEqual(rows(gran), [["Logged as GRAN: 183 m, 63% modelled as GRAN", false], ["Modelled as GRAN: 321 m, 36% logged as GRAN", true]]);
+  // the other way round: a model that misses most of the unit; and the mark follows the figure on the row (49.6 % reads 50 %)
+  assert.deepEqual(rows({ match: [{ unit: "A", logged: 1000, matched: 496, called: 500, loggedAs: 496 }] }).map((r) => r[1]), [false, false]);
+  assert.deepEqual(rows({ match: [{ unit: "A", logged: 1000, matched: 200, called: 210, loggedAs: 200 }] }).map((r) => r[1]), [true, false]);
+  // two units: the totals, named
+  assert.deepEqual(rows({ match: [{ unit: "R", logged: 399, matched: 67, called: 185, loggedAs: 67 }, { unit: "S", logged: 105, matched: 55, called: 421, loggedAs: 55 }] }),
+    [["Logged as R, S: 504 m, 24% modelled as the same unit", true], ["Modelled as R, S: 606 m, 20% logged as the same unit", true]]);
+  // no logged metres: said, never marked; a result from before keeps its one figure and says what it counts; blocks built from surfaces have none
+  assert.deepEqual(rows({ matchedPct: null, match: [{ unit: "A", logged: 0, matched: 0, called: 0, loggedAs: 0 }] }), [["Logged as A: no metres in the model, share not available", false]]);
+  assert.deepEqual(rows({ matchedPct: 41 }), [["41% of the metres logged as the model's units are modelled as them. The other direction was not kept.", true]]);
+  assert.deepEqual(rows({ matchedPct: null, fromSurfaces: true }), []);
+  assert.deepEqual(rows(null), []);
+  const h = (await render(p, "check", { modelResolution: 48, notices: [], last: gran })).replace(/<[^>]+>/g, "|");
+  assert.match(h, /36% logged as GRAN · under 50%/);
+  assert.doesNotMatch(h, /63% modelled as GRAN · under/);
+  // one source for the two places
+  for (const f of ["src/lib/guide/guideSteps.js", "src/components/ModelResultBlock.jsx"]) assert.match(read(f), /import \{ matchLines \} from "[./]+(lib\/)?matchLines\.js"/);
+  assert.match(read("src/modules/ViewerModule.jsx"), /last: lastLithBlock \}/);
 });
 
 test("(11) the dots' states in words beside the step's title; Skip only where it means something", async () => {

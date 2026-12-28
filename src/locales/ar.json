@@ -13000,7 +13000,6 @@
   "No steady order: build bodies (step 4).": "لا ترتيب ثابت: ابنِ أجسامًا (الخطوة 4).",
   "No logs: step 6 needs none.": "لا أوصاف: الخطوة 6 لا تحتاج إليها.",
   "Map match: {pct}": "مطابقة الخريطة: {pct}",
-  "Log match: {pct}": "مطابقة الأوصاف: {pct}",
   "Add logs, a map or assays.": "أضف أوصافًا أو خريطة أو تحاليل.",
   "Needs a model, alteration or assays.": "يحتاج إلى نموذج أو تحول أو تحاليل.",
   "Needs contacts in three holes.": "يحتاج إلى حدود في ثلاثة ثقوب.",
@@ -18714,7 +18713,6 @@
   "Modelled as {unit}: no logged metres, share not available": "منمذج على أنه {unit}: لا أمتار مسجّلة، النسبة غير متاحة",
   "Logged as {units}: {m} m, {pct}% modelled as the same unit": "مسجّل على أنه {units}: {m} م، {pct}% منه منمذج على أنه الوحدة نفسها",
   "Modelled as {units}: {m} m, {pct}% logged as the same unit": "منمذج على أنه {units}: {m} م، {pct}% منه مسجّل على أنه الوحدة نفسها",
-  "{pct}% of the metres logged as its units are modelled as them. The other direction was not kept.": "{pct}% من الأمتار المسجّلة على أنها وحداته منمذجة على أنها هي. لم يُحفظ الاتجاه الآخر.",
   "By unit": "حسب الوحدة",
   "{n} merged into {k}: same group": "{n} دُمجت في {k}: المجموعة نفسها",
   "{n} merged into {k}: same age and rock": "{n} دُمجت في {k}: العمر نفسه والصخر نفسه",
@@ -18731,5 +18729,7 @@
   "Drillhole log layer": "طبقة سجلات الثقوب",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " خُفضت بمتوسط الكتل من {rawTotal} إلى {coarseTotal} خلية ({fx}×{fy}×{fz} في واحدة) لتناسب ميزانية {effectiveMaxCells} خلية. لتفاصيل أدق، ارفعها (نماذج الكتل > الضبط الدقيق) وأعد الاستيراد.",
   "Added {n} times with the same settings: {name}.": "أُضيف {n} مرات بالإعدادات نفسها: {name}.",
-  "Each one counts.": "كل إضافة تُحتسب."
+  "Each one counts.": "كل إضافة تُحتسب.",
+  "under 50%": "أقل من 50%",
+  "{pct}% of the metres logged as the model's units are modelled as them. The other direction was not kept.": "{pct}% من الأمتار المسجّلة على أنها وحدات النموذج منمذجة على أنها هي. لم يُحفظ الاتجاه الآخر."
 }

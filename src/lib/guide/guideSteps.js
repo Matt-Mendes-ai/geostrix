@@ -6,6 +6,7 @@
 //           (a pane opened with its intent, #4033, or a run); `act`s here are names, nothing runs from this file.
 // title and line are English tr() keys (translated where they are drawn, as guidedTools.js does); every reason is tr()'d here, at call time.
 import { t as tr } from "../i18n.js";
+import { matchLines } from "../matchLines.js";
 import { suggestRoute } from "./suggestRoute.js";
 import { MIN_HOLES, SET_PER_HOLE } from "./guideFacts.js";
 import { QUICK_RESOLUTION } from "../auto/autoSurface.js";
@@ -137,9 +138,10 @@ const CHECK = {
   status(f, g) {
     const b = f.built, any = b.strat + b.faults + b.veins + b.explicit + b.shells + b.halos + b.bodies + b.blocks;
     // TASKS.csv #4037 (Mount Raymond's map model matched 41 % and only the pane said so): the fit, here too; under half is flagged
-    const rows = [], pct = (v) => `${Math.round(v)} %`;
-    if (f.fit.map != null) rows.push({ key: "fit", low: f.fit.map < 0.5, text: tr("Map match: {pct}", { pct: pct(100 * f.fit.map) }) });
-    if (g?.ui?.fit != null) rows.push({ key: "fit", low: g.ui.fit < 50, text: tr("Log match: {pct}", { pct: pct(g.ui.fit) }) });
+    // #5977: each direction of the log match is a row of its own, marked on its own figure as shown: the first is low where the model misses the unit, the second where it calls too much ground the unit
+    const rows = [], fit = (text, share) => rows.push({ key: "fit", low: share != null && share < 50, text }), map = f.fit.map == null ? null : Math.round(100 * f.fit.map);
+    if (map != null) fit(tr("Map match: {pct}", { pct: `${map} %` }), map);
+    for (const l of matchLines(g?.ui?.last).lines) fit(l.text, l.share);
     return any ? { state: "next", reason: null, asks: { act: "section", rows } } : { state: "waiting", reason: tr("Build something first."), asks: null };
   },
 };

@@ -5,26 +5,7 @@
 import React, { useState } from "react";
 import { Box, Layers3, ChevronDown, ChevronUp, X } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
-
-// TASKS.csv #5958 — the match with the logs, both ways (lib/modelCheck.js matchBothWays): a share of the metres logged as the units alone is 100 % for a model that calls
-// everything that unit. Each line names its units, so it makes sense when copied. -> { lines: [text], units: [text] (each unit's own two, when there are more) }
-const pct = (a, b) => Math.round((100 * a) / b), sum = (list, k) => list.reduce((n, u) => n + u[k], 0), metres = (v) => Math.round(v).toLocaleString();
-function unitLines(u) {
-  const unit = u.unit;
-  return [u.logged > 0 ? tr("Logged as {unit}: {m} m, {pct}% modelled as {unit}", { unit, m: metres(u.logged), pct: pct(u.matched, u.logged) }) : tr("Logged as {unit}: no metres in the model, share not available", { unit }),
-    u.called > 0 ? tr("Modelled as {unit}: {m} m, {pct}% logged as {unit}", { unit, m: metres(u.called), pct: pct(u.loggedAs, u.called) }) : tr("Modelled as {unit}: no logged metres, share not available", { unit })];
-}
-function matchLines(last) {
-  const list = last?.match || [];
-  if (!list.length) return { units: [], lines: last?.matchedPct == null ? [] : [tr("{pct}% of the metres logged as its units are modelled as them. The other direction was not kept.", { pct: last.matchedPct })] }; // a result from before
-  const checked = sum(list, "logged") > 0; // none: the logs do not name these units (a model from a map alone), so neither direction can be scored
-  if (list.length === 1) return { units: [], lines: unitLines(list[0]).slice(0, checked ? 2 : 1) };
-  const unit = list.length > 4 ? `${list.slice(0, 3).map((u) => u.unit).join(", ")} ${tr("and {n} more", { n: list.length - 3 })}` : list.map((u) => u.unit).join(", ");
-  const all = { unit, logged: sum(list, "logged"), matched: sum(list, "matched"), called: sum(list, "called"), loggedAs: sum(list, "loggedAs") }, none = unitLines(all);
-  if (!checked) return { units: [], lines: [none[0]] };
-  return { units: list.flatMap(unitLines), lines: [tr("Logged as {units}: {m} m, {pct}% modelled as the same unit", { units: unit, m: metres(all.logged), pct: pct(all.matched, all.logged) }),
-    all.called > 0 ? tr("Modelled as {units}: {m} m, {pct}% logged as the same unit", { units: unit, m: metres(all.called), pct: pct(all.loggedAs, all.called) }) : none[1]] };
-}
+import { matchLines } from "../lib/matchLines.js"; // #5958, #5977
 
 export default function ModelResultBlock({ last, stale, buildPanel, onClose, onUnitVolumes, onBlockModel, onModelledLayer, pBtn }) {
   // a short panel starts folded to its heading line; the chevron opens it
@@ -48,7 +29,7 @@ export default function ModelResultBlock({ last, stale, buildPanel, onClose, onU
         {!last && onClose && <button data-btn-own="" type="button" onClick={onClose} aria-label={tr("Close")} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-secondary)", padding: 0, flexShrink: 0 }}><X size={14} /></button>}
       </div>
       {match.lines.length > 0 && <div style={{ margin: open ? "-2px 0 8px" : "4px 0 0", fontSize: "var(--font-size-xs)", lineHeight: 1.4, color: "var(--color-text-secondary)", opacity: stale ? 0.55 : 1, userSelect: "text" }}>
-        {match.lines.map((t, i) => <div key={i} data-match={i ? "modelled" : "logged"}>{t}</div>)}
+        {match.lines.map((l, i) => <div key={i} data-match={i ? "modelled" : "logged"}>{l.text}</div>)}
         {match.units.length > 0 && <button type="button" data-btn-own="" className="sp-link" aria-expanded={byUnit} title={match.units.join("\n")} style={{ fontSize: "inherit" }} onClick={() => setByUnit((v) => !v)}>{tr("By unit")}</button>}
         {byUnit && match.units.length > 0 && <div tabIndex={0} style={{ whiteSpace: "pre-line", maxHeight: 140, overflowY: "auto" }}>{match.units.join("\n")}</div>}
       </div>}

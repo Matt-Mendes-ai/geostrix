@@ -36,7 +36,7 @@ function Door({ act, arg, env, primary, label }) {
 function Rows({ rows, env }) {
   return (rows || []).map((r, i) => (
     <div key={`${r.key}${i}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "4px 0", borderTop: i ? "1px solid var(--color-border)" : "none" }}>
-      {r.text ? <span style={r.low ? { color: "var(--color-warn-text-strong)" } : undefined}>{r.text}</span> : r.done || !r.act ? <span>{tr(ACT_LABELS[r.act])}</span> : null}{/* a row with no words of its own is its button (step 6) */}
+      {r.text ? <span style={r.low ? { color: "var(--color-warn-text-strong)" } : undefined}>{r.text}{r.low && ` · ${tr("under 50%")}`}</span> : r.done || !r.act ? <span>{tr(ACT_LABELS[r.act])}</span> : null}{/* a row with no words of its own is its button (step 6) */}
       {r.done ? <span aria-label={tr("Done")} style={{ color: DOT.done }}>✓</span> : r.act ? <Door act={r.act} arg={r} env={env} label={r.code ? tr("Build {code}", { code: r.code }) : undefined} /> : null}{/* a vein's button names it (#4037) */}
     </div>
   ));
@@ -48,7 +48,7 @@ export const routesOf = (asks) => [...new Set([...(asks?.suggest?.routes || []),
 // shown: a ref the card keeps the shown step in, { n, of, title } (the bar names it without loading this chunk or reading the project)
 export default function GuideSteps({ store, api, setTool, toBar, viewId, setViewId, since, shown }) {
   const facts = guideFacts(store), guide = store.modelGuide || {};
-  const status = guideStatus(facts, { ...guide, ui: { modelResolution: api.modelResolution, fit: api.lastFit } });
+  const status = guideStatus(facts, { ...guide, ui: { modelResolution: api.modelResolution, last: api.last } });
   const id = shownStep(status, viewId, guide.at);
   if (shown) shown.current = { n: GUIDE_STEPS.findIndex((x) => x.id === id) + 1, of: GUIDE_STEPS.length, title: GUIDE_STEPS.find((x) => x.id === id).title };
   const k = GUIDE_STEPS.findIndex((x) => x.id === id), step = GUIDE_STEPS[k], s = status.steps[k], asks = s.asks || {};
