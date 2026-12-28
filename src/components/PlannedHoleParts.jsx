@@ -207,7 +207,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     const fc = !pickedPoint.on && collarZ ? collarFillAt(collarZ, siteSpacing, pickedPoint.x, pickedPoint.y) : null; // #2100 — the click hit nothing; #3335 — judged by the site spacing
     if (fc?.far) { // #3335 — too far from any collar: the E / N are kept, no Elev is made up
       setDraft((p) => ({ ...p, x: Math.round(pickedPoint.x * 10) / 10, y: Math.round(pickedPoint.y * 10) / 10, z: "" }));
-      setZSource("typed"); setCollarNote({ warn: true, text: farText(fc) }); setPickInForm(false); // #4287 (5): the far note stands alone, not beside "Elev is the ground interpolated…"
+      setZSource("typed"); setCollarNote({ warn: true, far: true, text: farText(fc) }); setPickInForm(false); // #4287 (5): the far note stands alone, not beside "Elev is the ground interpolated…"
     } else {
       const zc = fc?.z ?? NaN;
       setDraft((p) => ({ ...p, x: Math.round(pickedPoint.x * 10) / 10, y: Math.round(pickedPoint.y * 10) / 10, z: Number.isFinite(zc) ? zc : Math.round(pickedPoint.z * 10) / 10 }));
@@ -362,7 +362,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
         {!groundAt && !underground && (zOffer || /collars/.test(zSource)) && <CollarLevelsNote collars={collars} survey={survey} style={{ marginTop: 0 }} />}{/* #2584; survey: #3634 */}
         {/* TASKS.csv #1182 — with no terrain a click on empty space gets its Elev from a flat plane at the data's origin, and that value reached the rig sheet's CSV and GPX unmarked */}
         {noTerrain && pickedPoint && pickInForm && <Note warn>{pickedPoint.fromModel && pickedPoint.onCollarSurface && !underground ? tr("Clicked a {model} over the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.", { model: tr(pickedPoint.fromModel) }) /* TASKS.csv #3697 */ : pickedPoint.fromHole && pickedPoint.onCollarSurface && !underground ? tr("Clicked hole {id}, under the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.", { id: pickedPoint.fromHole }) /* TASKS.csv #3652 */ : pickedPoint.onRaster && pickedPoint.onCollarSurface && !underground ? tr("No terrain: E / N are the map cell you clicked; Elev is the ground interpolated between the nearest collars. Check it, or load a terrain.") /* #2447 */ : pickedPoint.onCollarSurface && !underground ? tr("No terrain: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.") /* #2574 */ : zSource.startsWith("the ground interpolated") ? tr(underground ? "No terrain, underground collars: Elev is on a drill level, not the ground (a flat plane gives {p} m). Type its RL, or load a terrain." /* #2253 */ : "No terrain: Elev is the ground interpolated between the nearest collars (a flat plane gives {p} m). Check it, or load a terrain.", { p: Math.round(pickedPoint.z) }) : tr("No terrain: the picked Elev is whatever the click hit. Check it, or load a terrain.")}</Note>}{/* #2100 */}
-        {collarNote && <Note warn={collarNote.warn}>{collarNote.text}</Note>}
+        {collarNote && !(collarNote.far && zOffer?.far) /* said already, under the boxes: #5946 */ && <Note warn={collarNote.warn}>{collarNote.text}</Note>}
       </div>
       <div className="tl-card" data-step-body="direction" role="group" aria-label={tr("Direction")}>
         <div className="tl-seg" role="group" aria-label={tr("Direction")}>

@@ -112,6 +112,12 @@ test("a target handed over, or a pick, opens the New hole page; what the ribbon 
   assert.equal(p.at(), "new"); assert.equal(Number(p.value("Target E")), 1100); assert.match(text(p.all("div", (x) => x["data-hand-note"] === "")[0]), /Target: E 1,100, N 2,050, Elev 400\./);
 });
 
+test("a pick far from every collar, with no terrain: E and N are filled, Elev waits, and the reason is said once", async () => {
+  const r = await pane({ props: { pickedPoint: { x: 1600, y: 2900, z: 512, on: null } } }); await until(() => r.value("E") !== "", "the pick");
+  assert.deepEqual([r.at(), r.value("E"), r.value("N"), r.value("Elev")].map(String), ["new", "1600", "2900", ""]);
+  assert.equal(text(r.v.root).split("No Elev offered").length - 1, 1);
+});
+
 test("a box shows its name above and its unit inside", () => {
   const cases = { "Length m": ["Length", "m"], "Az°": ["Az", "°"], "Az° grid": ["Az grid", "°"], "Max bend °/30 m": ["Max bend", "°/30 m"], "Cost (C$/m)": ["Cost", "C$/m"], "Bearing° (grid)": ["Bearing (grid)", "°"], "الطول م": ["الطول", "م"], "الاتجاه° (الشبكة)": ["الاتجاه (الشبكة)", "°"], "(no type)": ["(no type)", ""], E: ["E", ""] };
   for (const [k, want] of Object.entries(cases)) assert.deepEqual(B.nameAndUnit(k), want, k);
