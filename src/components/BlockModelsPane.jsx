@@ -18,14 +18,18 @@ export default function BlockModelsPane({ header, onClose, onZoom = null }) {
   const { voxelModels, voxelCellBudget, getProjectToken } = useStore();
   const a = useBlockModelActions(), n = voxelModels.length;
   const ubcInput = useRef(null), csvInput = useRef(null), sgridInput = useRef(null); // sgrid: TASKS.csv #2726 — a GOCAD SGrid with its side files
-  const [openId, setOpenId] = useKeptPane(scopeOf(getProjectToken()), "blocks.open", undefined); // undefined: the newest model
+  const scope = scopeOf(getProjectToken()), [openId, setOpenId] = useKeptPane(scope, "blocks.open", undefined); // undefined: the newest model; { closedAt }: none, closed when there were that many (#5971; null reads as undefined)
   const [importing, setImporting] = useState(false);
-  const open = openId === undefined ? voxelModels[n - 1]?.id : openId;
+  const open = openId === undefined || n > openId.closedAt ? voxelModels[n - 1]?.id : openId;
   // TASKS.csv #3756 (2) — a UBC mesh and its model dropped on the 3D View, or handed over by the DC / IP panel: read together
   useEffect(() => onAsked(() => { const files = takeAsked("files"); if (files?.length) a.importUBC(files); }), []);
   // a model that was just added opens; one that was removed does not hold the place
-  const count = useRef(n);
-  useEffect(() => { if (n > count.current) { setOpenId(undefined); setImporting(false); } count.current = n; }, [n]);
+  const count = useRef({ scope, n });
+  useEffect(() => {
+    const was = count.current; count.current = { scope, n };
+    if (was.scope !== scope) return; // another project tab
+    if (n > was.n) { setOpenId(undefined); setImporting(false); } else if (n < openId?.closedAt) setOpenId({ closedAt: n });
+  }, [scope, n]);
   const hasSet = voxelModels.some((m) => m.params?.set);
   const file = (ref, props, take) => <input ref={ref} type="file" style={{ display: "none" }} {...props} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />;
   return (
@@ -34,7 +38,7 @@ export default function BlockModelsPane({ header, onClose, onZoom = null }) {
       <div className="gs-steps cp" data-tiles="" data-step-pane="blocks">
         {a.voxelBusy && <div className="tl-card" role="status"><span className="cp-tick"><Loader2 size={14} className="spin" />{a.voxelProgress ? tr("Reading… {voxelProgress} values", { voxelProgress: a.voxelProgress.toLocaleString() }) : tr("Reading…")}</span></div>}
         {a.voxelError && <ImportNote of={a.voxelError} />}
-        {voxelModels.map((v) => <BlockModelOne key={v.id} model={v} open={v.id === open} onOpen={(on) => setOpenId(on ? v.id : null)} onZoom={onZoom} />)}
+        {voxelModels.map((v) => <BlockModelOne key={v.id} model={v} open={v.id === open} onOpen={(on) => setOpenId(on ? v.id : { closedAt: n })} onZoom={onZoom} />)}
         <FoldCard label={tr("Import")} open={!n || importing} onOpen={setImporting}>
           <div className="cp-body">
             <Squares items={[

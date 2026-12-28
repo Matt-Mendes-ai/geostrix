@@ -445,7 +445,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
       if (!src) return gone();
       const band = { zMin: Number.isFinite(l.zMin) ? l.zMin : null, zMax: Number.isFinite(l.zMax) ? l.zMax : null }; // #1831
       const values = computeValues(src, { field: l.field, value: l.value, reach: l.reach, lowest: !!l.lowest /* #2578 */, hpick: l.hpick, ...band }, lvSaved);
-      return values ? [{ id: nextId++, ...src, shape: l.shape, low: l.low, high: l.high, log: !!l.log, lowText: numText(l.low), highText: numText(l.high), endsEdited: true /* #1565 — a saved card's ends were chosen */, field: l.field || "", value: l.value || "", reach: l.reach || reachOf(src), ...(l.lowest ? { lowest: true } : {}) /* #2578 */, ...band, values }] : gone();
+      return values ? [{ id: nextId++, ...src, shape: l.shape, low: l.low, high: l.high, log: !!l.log, lowText: numText(l.low), highText: numText(l.high), endsEdited: true /* #1565 — a saved card's ends were chosen */, field: l.field || "", value: l.value || "", reach: l.reach || reachOf(src), ...(l.lowest ? { lowest: true } : {}) /* #2578 */, ...(l.hpick ? { hpick: l.hpick } : {}) /* #5972 */, ...band, values }] : gone();
     });
     setLayers(back);
     if (missing.length) setMsg(tr("Restored the saved overlay without {list}: not in this project any more.", { list: missing.join(", ") }));
@@ -462,7 +462,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     if (k.sig === gridSignature(grid) && k.recipe === JSON.stringify(recipe) && k.deps.length === dataDeps.length && k.deps.every((d, i) => d === dataDeps[i])) { resultBack.current = true; setResult(k.result); }
   }, [layers, grid]); // once the restored cards are in
   const recipe = useMemo(() => ({
-    layers: layers.map((l) => ({ key: l.key, kind: l.kind, ref: l.ref, label: l.label, shape: l.shape, low: l.low, high: l.high, ...(l.log ? { log: true } : {}), ...(l.lowest ? { lowest: true } : {}) /* #2578 */, field: l.field || "", value: l.value || "", reach: l.reach, ...(l.kind === "voxel" ? { zMin: l.zMin ?? null, zMax: l.zMax ?? null } : {}) })),
+    layers: layers.map((l) => ({ key: l.key, kind: l.kind, ref: l.ref, label: l.label, shape: l.shape, low: l.low, high: l.high, ...(l.log ? { log: true } : {}), ...(l.lowest ? { lowest: true } : {}) /* #2578 */, ...(l.hpick ? { hpick: l.hpick } : {}) /* #5972: the holes a drilling card measures from */, field: l.field || "", value: l.value || "", reach: l.reach, ...(l.kind === "voxel" ? { zMin: l.zMin ?? null, zMax: l.zMax ?? null } : {}) })),
     operator, gamma, floor, training,
     ...(gridArea !== "all" || cellTyped ? { grid: { area: gridArea, cell: cellTyped, ...(gridArea === "box" ? { box: gridBox.map((v) => (v === "" ? null : Number(v))) } : {}) } } : {}), // #1450
     ...(level ? { level } : {}), // #2326
