@@ -18783,5 +18783,8 @@
   "Chargeability left out: {names} lack it for some readings. Leave them out to invert IP in 3D.": "La chargeabilité est laissée de côté : {names} n'en ont pas pour certaines lectures. Écartez-les pour inverser la PP en 3D.",
   "{n} terrain samples left out (off the terrain or no data): station elevations define the ground.": "{n} échantillons de terrain écartés (hors du terrain ou sans données) : les altitudes des stations définissent le sol.",
   "Needs a GPS / station file or two different points, under Place.": "Donnez-lui un fichier GPS / de stations ou deux points différents, sous Placer.",
-  "Readings not kept: run again.": "Lectures non conservées : relancez-la."
+  "Readings not kept: run again.": "Lectures non conservées : relancez-la.",
+  "{name} has no place on {grid}.": "{name} n'a pas de place sur {grid}.",
+  "The terrain would be empty on {grid}.": "Le terrain serait vide sur {grid}.",
+  "The mine grid is not in metres.": "La grille minière n'est pas en mètres."
 }

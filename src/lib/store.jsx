@@ -1701,6 +1701,24 @@ export function StoreProvider({ children }) {
     return filePath ? autosaveTabsRef.current.workspaceTabs.find((t) => t.id !== except && t.filePath && key(t.filePath) === key(filePath)) : undefined;
   };
   const openTurnRef = useRef(Promise.resolve());
+  // TASKS.csv #5304 — a changed COPY of the shown project, in its own file and its own tab ("Work on the mine grid", lib/mineGridCopy.js). make(live) -> { fields,
+  // name } from the project as it is now, which is only read; step(n) before the text is made and before the file is asked for. Until then a stop leaves nothing.
+  const saveCopy = useLatestCallback(async (make, step = async () => {}) => {
+    const tok = getProjectToken(), stopped = { ok: false, cancelled: true };
+    if (newerFormatTabsRef.current.has(activeTabId) && !await askConfirm(tr("This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?"))) return stopped; // #342
+    if (!(await leaveProjectWindows()) || !(await sectionWindowsMayClose())) return stopped; // asked first: no file that is then not opened
+    await rendered(); // #5577
+    if (!isSameProject(tok)) return stopped;
+    const live = liveRef.current, { fields, name } = await make(live), all = { ...live, ...fields };
+    await step(3);
+    const content = joinParts(await projectPartsSliced({ ...all, project: withProjectTitle(all.project, titleToKeep(live.project) || all.project.title) })); // #3611 — the sheets keep their title
+    await step(3);
+    const paths = autosaveTabsRef.current.workspaceTabs.map((t) => t.filePath).filter(Boolean);
+    const res = await saveFile({ quiet: true, suggestedName: freeProjectName(name.replace(/[\\/:*?"<>|]/g, "-"), paths), filters: [{ name: "GeoStrix Project", extensions: ["geostrix.json", "geox.json", "json"] }], content, project: true, avoid: paths });
+    if (!res.ok) return res;
+    const opened = await openProject({ ...res, content });
+    return opened.ok ? opened : { ...opened, savedTo: res.filePath };
+  });
   // TASKS.csv #4742 — the rest of an open, on the tabs as they are NOW: the picker, the question and the decode all wait, and a tab changed
   // or opened meanwhile must keep its work and its unsaved mark
   const openNow = useLatestCallback((res, data, newer) => {
@@ -2460,7 +2478,7 @@ export function StoreProvider({ children }) {
     layoutSelectRequest, setLayoutSelectRequest,
     stripLogRequest, requestStripLogRedraw, clearStripLogRequest, // TASKS.csv #3873 (a)
     layoutPrintRequest, requestLayoutPrint, // TASKS.csv #908
-    newProject, saveProject, openProject,
+    newProject, saveProject, saveCopy, openProject,
     workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, saveAllForClose, projectLoading, whenProjectLoaded /* #3931 */,
     checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, autosaveHeld, // #465, #5663
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws

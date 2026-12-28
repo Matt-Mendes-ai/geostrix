@@ -34,6 +34,7 @@ import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./
 import { arrMin, arrMax } from "./arrayStats.js";
 import { roundXY } from "./mapLayers.js";
 import { moveReadings } from "./dcip3dReadings.js"; // TASKS.csv #5984
+import { sectionTrueSize } from "./blockModelExport.js"; // TASKS.csv #5304
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -63,9 +64,16 @@ function movedFigures(s, moved, dropped) {
   return own == null ? kept : { ...kept, volumeM3: own };
 }
 
+// TASKS.csv #5304 — opts.grid: the target is a mine grid, not a CRS (lib/mineGridCopy.js; with opts.transform and toEpsg = fromEpsg). { name, localGrid (the project's new
+// one), at ([x, y] where a bearing without a place turns), terrain(t) and values(g): each redrawn on the grid, null when nothing lands there }. Coordinates are
+// then kept to a tenth of a millimetre, so that the way back closes, and a block model that turns is marked (turnedDeg: lib/turnedBlocks.js).
+export const unbuildable = (fromEpsg, toEpsg) => new Error(tr("Can't reproject from EPSG:{fromEpsg} to EPSG:{toEpsg} — one of them isn't a CRS GeoStrix can build.", { fromEpsg, toEpsg }));
+export const offGrid = (name, grid) => new Error(tr("{name} has no place on {grid}.", { name, grid }));
+const round4 = (x, y) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4];
 export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
+  const G = opts.grid || null, gridName = G?.name || "", tidy = G ? round4 : roundXY;
   const raw = opts.transform || pointTransform(fromEpsg, toEpsg); // opts.transform: a mine grid's way in (TASKS.csv #2826), through its tie
-  if (!raw) throw new Error(tr("Can't reproject from EPSG:{fromEpsg} to EPSG:{toEpsg} — one of them isn't a CRS GeoStrix can build.", { fromEpsg, toEpsg }));
+  if (!raw) throw unbuildable(fromEpsg, toEpsg);
   const fromDef = getProj4DefSync(fromEpsg), toDef = getProj4DefSync(toEpsg);
   const rotate = opts.rotateAzimuths !== false;
   const counts = {}, notes = [];
@@ -78,7 +86,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   const on = (name) => { what = String(name ?? ""); };
   const T = Object.assign((x, y) => {
     const p = raw(x, y);
-    if (fin(x) && fin(y) && !(fin(p?.[0]) && fin(p?.[1]))) throw new Error(tr("Not moved: {name} has no place in EPSG:{toEpsg}.", { name: what, toEpsg }));
+    if (fin(x) && fin(y) && !(fin(p?.[0]) && fin(p?.[1]))) throw G ? offGrid(what, gridName) : new Error(tr("Not moved: {name} has no place in EPSG:{toEpsg}.", { name: what, toEpsg }));
     return p;
   }, { geographic: raw.geographic });
   const xy = (x, y) => (fin(x) && fin(y) ? T(x, y) : [x, y]);
@@ -164,12 +172,12 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
         ...ft,
         parts: (ft.parts || []).map((part) => part.map(([px, py, ...rest]) => {
           const [x, y] = xy(px, py);
-          const [rx, ry] = roundXY(x, y); // as at import; a move into degrees keeps 7 decimals (#5460)
+          const [rx, ry] = tidy(x, y); // as at import; a move into degrees keeps 7 decimals (#5460)
           if (rx < x0) x0 = rx; if (rx > x1) x1 = rx; if (ry < y0) y0 = ry; if (ry > y1) y1 = ry;
           return [rx, ry, ...rest];
         })),
       }));
-      return { ...l, features, ...(x0 <= x1 ? { bbox: [x0, y0, x1, y1] } : {}), crsNote: `${l.crsNote ? `Imported as ${l.crsNote}; ` : ""}reprojected EPSG:${fromEpsg} → EPSG:${toEpsg} with the project.` };
+      return { ...l, features, ...(x0 <= x1 ? { bbox: [x0, y0, x1, y1] } : {}), crsNote: `${l.crsNote ? `Imported as ${l.crsNote}; ` : ""}${G ? `moved from EPSG:${fromEpsg} onto the mine grid${G.name ? ` "${G.name}"` : ""}` : `reprojected EPSG:${fromEpsg} → EPSG:${toEpsg}`} with the project.` };
     });
     count("map layers", f.mapLayers.length);
   }
@@ -230,7 +238,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       if (s.crsOff || (s.epsg && s.epsg !== fromEpsg)) return s; // its points are not in the CRS being left
       const vertices = (s.vertices || []).map((v) => { const [x, y] = xy(v.x, v.y); return { ...v, x, y }; });
       const a = vertices[0], b = vertices.at(-1);
-      return { ...s, epsg: toEpsg, vertices, ...(a ? { ax: a.x, ay: a.y, bx: b.x, by: b.y } : {}) };
+      return { ...s, epsg: G ? undefined : toEpsg, vertices, ...(a ? { ax: a.x, ay: a.y, bx: b.x, by: b.y } : {}) };
     });
     count("sections", f.bentSections.length);
   }
@@ -267,7 +275,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < v.length; i += 3) {
         const [x, y] = xy(v[i], v[i + 1]);
-        [out[i], out[i + 1]] = roundXY(x, y); out[i + 2] = v[i + 2];
+        [out[i], out[i + 1]] = tidy(x, y); out[i + 2] = v[i + 2];
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
       let params = s.params;
@@ -309,13 +317,22 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       on(m.name);
       // TASKS.csv #5333 — a block's plan size is in the CRS's unit as its centre is: from a foot CRS the centres came 3.28 times closer and the blocks kept
       // their size, so they overlapped. Its height is a height: kept.
-      const k = (c0 && fin(c0.x) && fin(c0.y) && unitScale(T, c0.x, c0.y)) || 1;
-      const cells = (m.cells || []).map((c) => { const [x, y] = xy(c.x, c.y); return k === 1 ? { ...c, x, y } : { ...c, x, y, ...(fin(c.dx) ? { dx: c.dx * k } : {}), ...(fin(c.dy) ? { dy: c.dy * k } : {}) }; });
+      let k = (c0 && fin(c0.x) && fin(c0.y) && unitScale(T, c0.x, c0.y)) || 1, turnedDeg = 0, section = null;
+      if (G && c0 && fin(c0.x) && fin(c0.y)) {
+        const deg = convergence(c0.x, c0.y), size = m.section && c0.dx > 0 && sectionTrueSize(m, c0);
+        if (size) { // one DC / IP line: its boxes go round cells that lie along the line (#1093), so they are drawn round the turned ones
+          const azimuthDeg = +((m.section.azimuthDeg + turn(0, turnGridBearing(T, c0.x, c0.y, 0)) + 360) % 360).toFixed(3), r = (azimuthDeg * Math.PI) / 180;
+          section = { ...m.section, azimuthDeg, u: [Math.sin(r), Math.cos(r)] };
+        } else if (deg > 1e-4) turnedDeg = +deg.toFixed(4);
+        else { const [x0, y0] = T(c0.x, c0.y), [x1, y1] = T(c0.x + 1000, c0.y), s = Math.hypot(x1 - x0, y1 - y0) / 1000; if (k === 1 && Math.abs(s - 1) > 1e-9) k = s; } // no turn: the blocks still fit one another
+      }
+      const boxOf = (c) => { const q = sectionTrueSize(m, c), [ax, ay] = section.u.map(Math.abs); return q ? { dx: ax * q.ds + ay * q.T, dy: ay * q.ds + ax * q.T } : {}; };
+      const cells = section ? m.cells.map((c) => { const [x, y] = xy(c.x, c.y); return { ...c, x, y, ...boxOf(c) }; }) : (m.cells || []).map((c) => { const [x, y] = xy(c.x, c.y); return k === 1 ? { ...c, x, y } : { ...c, x, y, ...(fin(c.dx) ? { dx: c.dx * k } : {}), ...(fin(c.dy) ? { dy: c.dy * k } : {}) }; });
       if (c0 && fin(c0.x) && fin(c0.y)) worst = Math.max(worst, convergence(c0.x, c0.y));
       let params = m.params;
       if (params) {
         params = { ...params };
-        if (typeof params.crs === "string" && /^EPSG:/i.test(params.crs)) params.crs = `EPSG:${toEpsg}`;
+        if (typeof params.crs === "string" && /^EPSG:/i.test(params.crs)) params.crs = G ? `mine grid${G.name ? ` "${G.name}"` : ""}` : `EPSG:${toEpsg}`;
         const pt = (p) => (Array.isArray(p) && fin(p[0]) && fin(p[1]) ? [...xy(p[0], p[1]), ...p.slice(2)] : p);
         if (params.lineStart) params.lineStart = pt(params.lineStart);
         if (params.lineEnd) params.lineEnd = pt(params.lineEnd);
@@ -332,7 +349,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
         const base = pts.length ? [pts[0][0], pts[0][1]] : stationData.base;
         stationData = { ...stationData, base, x: f32ToB64(pts.map((p) => p[0] - base[0])), y: f32ToB64(pts.map((p) => p[1] - base[1])) };
       }
-      return { ...m, cells, ...(params ? { params } : {}), ...(stationData ? { stationData } : {}), ...(m.readings3d?.n ? { readings3d: moveReadings(m.readings3d, xy) } : {}) /* #5984 */ };
+      return { ...m, cells, ...(turnedDeg ? { turnedDeg } : {}), ...(section ? { section } : {}), ...(params ? { params } : {}), ...(stationData ? { stationData } : {}), ...(m.readings3d?.n ? { readings3d: moveReadings(m.readings3d, xy) } : {}) /* #5984 */ };
     });
     // TASKS.csv #5725 — a range shell's volume is its blocks', which have just changed unit: by what they changed, while its model is as it was (else it is the surface's)
     if (offUnit) f.generatedSurfaces = f.generatedSurfaces?.map((s, i) => {
@@ -343,11 +360,15 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       return { ...s, params: { ...s.params, cellVolumeM3: Math.round(all), ...own } };
     });
     count("voxel models", f.voxelModels.length);
-    if (worst > 0.2) notes.push(tr("Voxel models: cell centres moved, but blocks keep the old grid axes, turned {worst}° against the ground; re-run an inversion if orientation matters.", { worst: worst.toFixed(2) }));
+    if (worst > 0.2 && !G) notes.push(tr("Voxel models: cell centres moved, but blocks keep the old grid axes, turned {worst}° against the ground; re-run an inversion if orientation matters.", { worst: worst.toFixed(2) }));
   }
 
   // ---- terrain (node grid) and raster value grids ----
-  if (live.terrain?.elevations?.length && Array.isArray(live.terrain.bbox)) {
+  if (G && live.terrain?.elevations?.length && Array.isArray(live.terrain.bbox)) {
+    f.terrain = G.terrain(live.terrain);
+    if (!f.terrain) throw new Error(tr("The terrain would be empty on {grid}.", { grid: gridName }));
+    count("terrain", 1);
+  } else if (live.terrain?.elevations?.length && Array.isArray(live.terrain.bbox)) {
     const t = live.terrain, [xmin, ymin, xmax, ymax] = t.bbox;
     const src = Float32Array.from(t.elevations);
     const mask = t.noDataMask ? maskBits(t.noDataMask, src.length) : null;
@@ -370,7 +391,12 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     count("terrain", 1);
   }
   if (live.rasters?.some((r) => r.grid)) {
-    f.rasters = stampLengths(live.rasters, fromEpsg).map((r) => (r.grid ? { ...r, grid: reprojectValueGrid(r.grid, fromDef, toDef) } : r));
+    f.rasters = stampLengths(live.rasters, fromEpsg).map((r) => {
+      if (!r.grid) return r;
+      const grid = G ? G.values(r.grid) : reprojectValueGrid(r.grid, fromDef, toDef);
+      if (!grid) throw offGrid(r.name, gridName);
+      return { ...r, grid };
+    });
   }
 
   const surveyMeta = stampLengths(live.geophysSurveys, fromEpsg); // #5352 — which Euler depths were made in feet
@@ -378,7 +404,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
 
   // ---- layout: world anchors of captured viewports / north arrows ----
   const cs = (live.collars || []).filter((c) => fin(c.x) && fin(c.y));
-  const cxy = cs.length ? [cs.reduce((a, c) => a + c.x, 0) / cs.length, cs.reduce((a, c) => a + c.y, 0) / cs.length] : null;
+  const cxy = cs.length ? [cs.reduce((a, c) => a + c.x, 0) / cs.length, cs.reduce((a, c) => a + c.y, 0) / cs.length] : G?.at || null;
   const at0 = cxy || (fin(live.voxelModels?.[0]?.cells?.[0]?.x) ? [live.voxelModels[0].cells[0].x, live.voxelModels[0].cells[0].y] : null);
   // #5334 — a move that changes the unit: the old pictures span their old width in the new one, and are no longer at the 1 : N asked for
   const kOf = (x, y) => { const k = fin(x) && fin(y) ? unitScale(T, x, y) : null; return k > 0 ? k : 1; };
@@ -417,7 +443,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     f.fieldStructuralRefs = live.fieldStructuralRefs.map((r) => (fin(num(r.dipDirDeg)) ? { ...r, dipDirDeg: az(cxy[0], cxy[1], num(r.dipDirDeg)) } : r));
   }
   if (live.dcipLines?.length) {
-    const s2 = (v) => String(+v.toFixed(2));
+    const s2 = (v) => String(+v.toFixed(G ? 4 : 2));
     const pair = (o, kx, ky) => {
       const x = num(o[kx]), y = num(o[ky]);
       if (!fin(x) || !fin(y)) return {};
@@ -427,11 +453,13 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     f.dcipLines = live.dcipLines.map((d) => {
       if (!d.line) return d;
       on(d.name);
-      const L = d.line;
-      const line = { ...L, ...pair(L, "x0", "y0"), ...pair(L, "x1", "y1") };
-      if (L.pts && typeof L.pts === "object") line.pts = { ...L.pts, ...pair(L.pts, "x1", "y1"), ...pair(L.pts, "x2", "y2") };
-      if (L.stations?.list) line.stations = { ...L.stations, list: L.stations.list.map((st) => { const [x, y] = xy(st.x, st.y); return { ...st, x, y }; }) };
-      return { ...d, line };
+      const moved = (L) => {
+        const line = { ...L, ...pair(L, "x0", "y0"), ...pair(L, "x1", "y1") };
+        if (L.pts && typeof L.pts === "object") line.pts = { ...L.pts, ...pair(L.pts, "x1", "y1"), ...pair(L.pts, "x2", "y2") };
+        if (L.stations?.list) line.stations = { ...L.stations, list: L.stations.list.map((st) => { const [x, y] = xy(st.x, st.y); return { ...st, x, y }; }) };
+        return line;
+      };
+      return { ...d, line: moved(d.line), ...(d.section?.line ? { section: { ...d.section, line: moved(d.section.line) } } : {}) }; // the saved result keeps its own copy of the line (#5304)
     });
     count("DC/IP lines", f.dcipLines.length);
   }
@@ -460,13 +488,13 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     };
   });
 
-  f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true, ...(live.project?.sectionDrafts ? { sectionDrafts: drafts } : {}), ...(programs ? { drillPrograms: programs } : {}) }; // #615
+  f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true, ...(G ? { crsSet: false, localGrid: G.localGrid, mineGrid: null } : {}), ...(live.project?.sectionDrafts ? { sectionDrafts: drafts } : {}), ...(programs ? { drillPrograms: programs } : {}) }; // #615
   // TASKS.csv #5393 — what was built from hole paths drawn wrong in feet says so on itself, and is named
   const wrong = markDrawnWrong(fromEpsg, { surfaces: live.generatedSurfaces, models: live.voxelModels }, f);
   if (wrong.generatedSurfaces) f.generatedSurfaces = wrong.generatedSurfaces;
   if (wrong.voxelModels) f.voxelModels = wrong.voxelModels;
   if (wrong.names.length) notes.push(tr("Built in feet, run again: {names}.", { names: wrong.names.slice(0, 3).join(", ") + (wrong.names.length > 3 ? ` +${wrong.names.length - 3}` : "") }));
-  if (maxRot > 0.005) notes.push(tr("Bearings turned up to {maxRot}° to keep their ground direction.", { maxRot: maxRot.toFixed(2) }));
+  if (maxRot > 0.005 && !G) notes.push(tr("Bearings turned up to {maxRot}° to keep their ground direction.", { maxRot: maxRot.toFixed(2) }));
   return { fields: f, report: { counts, notes, maxRotationDeg: maxRot } };
 }
 

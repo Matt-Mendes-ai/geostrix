@@ -18783,5 +18783,8 @@
   "Chargeability left out: {names} lack it for some readings. Leave them out to invert IP in 3D.": "تُستبعد الشحنية: لا تتوفر في {names} لبعض القراءات. استبعدها لعكس الاستقطاب المحرَّض ثلاثي الأبعاد.",
   "{n} terrain samples left out (off the terrain or no data): station elevations define the ground.": "استُبعدت {n} عينة من سطح الأرض (خارجه أو بلا بيانات): ارتفاعات المحطات تحدد الأرض.",
   "Needs a GPS / station file or two different points, under Place.": "أعطه ملف GPS / محطات أو نقطتين مختلفتين، ضمن «ضع».",
-  "Readings not kept: run again.": "القراءات غير محفوظة: شغّله من جديد."
+  "Readings not kept: run again.": "القراءات غير محفوظة: شغّله من جديد.",
+  "{name} has no place on {grid}.": "لا مكان لـ {name} على {grid}.",
+  "The terrain would be empty on {grid}.": "ستكون التضاريس فارغة على {grid}.",
+  "The mine grid is not in metres.": "شبكة المنجم ليست بالأمتار."
 }
