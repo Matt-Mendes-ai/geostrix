@@ -4,7 +4,7 @@
 // rasterising the panel's SVG, so it has the resolution and the labels a figure needs.
 import { colors, printPt, printPx, PLACED_W } from "./theme.js"; // PLACED_W: theme.js since #1090
 import { colorForVoxelValue } from "./layers.js";
-import { conductiveHotStops, spectrumStops, fitVerdict } from "./inversion.js";
+import { conductiveHotStops, spectrumStops, fitVerdict, ipTarget } from "./inversion.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 import { canvasHatch, HATCH } from "./supportHatch.js"; // TASKS.csv #535
 import { supportEnvelope } from "./supportEnvelope.js"; // TASKS.csv #641
@@ -75,7 +75,7 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
   // TASKS.csv #772 — the DOI index line, when the run computed it
   const doiT = result.doiMethod?.threshold ?? 0.2;
   const doiOk = c.doi && !(result.doiMethod?.misfitOfEachRun || []).some((v) => !(v <= 1.5)); // as the panel: no line from a failed run
-  const chi = isRho ? fitVerdict(result).chi : result.ip ? result.ip.phi_d / (result.ip.target ?? result.target) /* #2704 */ : NaN;
+  const chi = isRho ? fitVerdict(result).chi : result.ip ? result.ip.phi_d / ipTarget(result) /* #2704 */ : NaN;
   // #5703 — the caption in lines no wider than the plot; the plot starts that much lower
   g.font = font(fpx(printPt.caption));
   const caption = wrapParts(g, [

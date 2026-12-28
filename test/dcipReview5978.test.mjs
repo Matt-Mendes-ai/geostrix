@@ -1,0 +1,112 @@
+// TASKS.csv #5978 to #5983 — how a DC / IP result is reported (the 3D inversion review of 2026-12-28). The real store and panes; the engine is a stand-in, the surveys are made up.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import React from "react";
+import { buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
+import * as fits from "../src/lib/inversion.js";
+import { slimDcipResult } from "../src/lib/dcip.js";
+
+const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
+const engine = { runs: [] };
+globalThis.__engine5978 = engine;
+const PLAN = { ok: true, reasons: [], limit: null, readings: 6, electrodes: 12, cells: 100, active: 80, peakRamBytes: 1e9, seconds: 60 };
+const fake = { name: "fake-engine", setup(b) {
+  b.onResolve({ filter: /inversionJobs\.js$/ }, () => ({ path: "inversion", namespace: "fake" }));
+  b.onResolve({ filter: /desktopJobs\.js$/ }, () => ({ path: "desktop", namespace: "fake" }));
+  b.onLoad({ filter: /^inversion$/, namespace: "fake" }, () => ({ loader: "js", contents: `
+    export const subscribeInversionJob = (fn) => { fn(null); return () => {}; };
+    export const startInversionJob = async (request, meta, o) => { globalThis.__engine5978.runs.push({ request, ...o }); return { ok: true, id: "j1" }; };
+    export const cancelInversionJob = async () => {};
+    export const currentInversionJob = () => null;` }));
+  b.onLoad({ filter: /^desktop$/, namespace: "fake" }, () => ({ loader: "js", contents: jobNames.map((n) => `export const ${n} = async () => (${n === "sidecarPlanDcip3d" ? `{ ok: true, data: ${JSON.stringify(PLAN)} }` : "{ ok: false }"});`).join("\n") }));
+} };
+const B = await buildStore(`export { default as Lines } from "./src/components/Dcip3dPanel.jsx"; export { default as Cloud } from "./src/components/Dcip3dArrayPanel.jsx";`, { plugins: [fake] });
+const text = (n) => (typeof n === "string" ? n : (n?.children || []).map(text).join(""));
+
+// two saved lines of three readings with a chargeability; the array file: four current positions with one far return, over a 100 m grid of receivers
+const entry = (name, y) => ({ name, readings: [[0, 25, 50, 75], [25, 50, 75, 100], [50, 75, 100, 125]], rho: [100, 110, 120], ip: [5, 6, 7], line: { x0: "1000", y0: String(y), x1: "1200", y1: String(y), ground: "750", scale: "", stations: null }, opts: { pct: "5", floor: "", ipPct: "5", ipFloor: "" } });
+const FAR = [2000, 200];
+const arrayFile = () => {
+  const rows = ["C1_X,C1_Y,C1_Z,C2_X,C2_Y,C2_Z,P1_X,P1_Y,P1_Z,P2_X,P2_Y,P2_Z,Ra,Mx"];
+  for (const c of [[50, 50], [350, 50], [50, 350], [350, 350]]) for (let x = 0; x < 400; x += 100) for (let y = 0; y <= 400; y += 100) rows.push([...c, 100, ...FAR, 100, x, y, 100, x + 100, y, 100, 100 + x / 10, 5].join(","));
+  return { name: "made-up.csv", text: async () => rows.join("\n"), arrayBuffer: async () => new TextEncoder().encode(rows.join("\n")).buffer };
+};
+const pane = (v) => v.root.find((n) => n.props?.action?.onClick && n.props.steps).props;
+async function ran(v, result) {
+  const press = async () => { pane(v).action.onClick(); await wait(); };
+  engine.runs = [];
+  await press(); await until(() => /Invert in 3D/.test(pane(v).action.label), "the estimate");
+  await press(); await until(() => engine.runs.length === 1, "the start");
+  const { request, onDone } = engine.runs[0], r = result(request);
+  onDone(r); await until(() => v.s.voxelModels.length > 0, "the model"); await wait();
+  return { v, request, result: r, models: v.s.voxelModels, said: text(v.root).replace(/\s+/g, " ") };
+}
+const runLines = async (result) => {
+  const v = await mount(B);
+  globalThis.document ??= { activeElement: null, body: {} };
+  for (const l of [entry("L1", 5100), entry("L2", 5200)]) v.s.saveDcipLine(l);
+  await until(() => v.s.dcipLines.length === 2, "the lines");
+  v.put(() => React.createElement(B.Lines)); await wait();
+  return ran(v, result);
+};
+const runArray = async (result) => {
+  const v = await mount(B);
+  globalThis.document ??= { activeElement: null, body: {} };
+  v.put(() => React.createElement(B.Cloud)); await wait();
+  v.root.find((n) => n.type === "input" && n.props.type === "file").props.onChange({ target: { files: [arrayFile()], value: "" } });
+  await until(() => v.root.findAll((n) => n.props?.action?.onClick && n.props.steps).length && /readings/.test(text(v.root)) && v.root.findAll((n) => n.props?.["aria-label"] === "Resistivity uncertainty (%)").length, "the file");
+  for (const k of ["Resistivity uncertainty (%)", "Chargeability uncertainty (%)"]) { const box = v.root.findAll((n) => n.props?.["aria-label"] === k && n.props.onChange); if (box.length) { box[0].props.onChange(5); await wait(); } }
+  return ran(v, result);
+};
+
+// what an engine returns over a request's electrodes: cells of `d` m, seen to 0.9 at the top and worse downward. rho, ip: (x, y, level) -> value; support: per level
+const made = ({ d = 25, support = [0.9, 0.7, 0.5, 0.2], rho = (x, y, k) => 100 + 10 * k, ip = () => 5, more = {} } = {}) => (request) => {
+  const c = { x: [], y: [], z: [], dx: [], dy: [], dz: [], resistivity: [], chargeability: [], support: [] };
+  const at = request.readings.flatMap((r) => [0, 3, 6, 9].filter((k) => r[k] != null).map((k) => [r[k], r[k + 1], r[k + 2]])), lo = [0, 1].map((k) => Math.min(...at.map((p) => p[k])) - 2 * d), hi = [0, 1].map((k) => Math.max(...at.map((p) => p[k])) + 2 * d), top = at[0][2];
+  for (let x = lo[0] + d / 2; x < hi[0]; x += d) for (let y = lo[1] + d / 2; y < hi[1]; y += d) support.forEach((s, k) => {
+    c.x.push(x); c.y.push(y); c.z.push(top - d * (k + 0.5)); c.dx.push(d); c.dy.push(d); c.dz.push(d);
+    c.resistivity.push(rho(x, y, k)); c.chargeability.push(ip(x, y, k)); c.support.push(typeof s === "function" ? s(x, y) : s);
+  });
+  return { cells: c, mesh: { core: d, depth: d * support.length }, phi_d: 279, target: 348, reachedTarget: true, iterations: 8, history: [], solver: "x", versions: {}, seconds: 4, supportReference: { depthM: 60 },
+    ip: { phi_d: 167.378, target: 232, readingsUsed: 232, reachedTarget: true, iterations: 3, fitChoice: { how: "last", lastPhi: 167.378, iteration: 3 } }, ...more };
+};
+const paramsOf = (o, method) => o.models.find((m) => m.method === method).params;
+
+// ---- #5978: 348 readings, 232 of them with a chargeability; the review's own numbers
+const SOME = { phi_d: 279, target: 348, reachedTarget: true, iterations: 8, ip: { phi_d: 167.378, target: 232, readingsUsed: 232, reachedTarget: true, iterations: 3, fitChoice: { how: "last", lastPhi: 167.378, iteration: 3 } } };
+test("#5978 the IP fit is judged on the readings the IP model used", () => {
+  const some = fits.ipFitOf(SOME);
+  assert.deepEqual([some.chi, some.level], [0.721, "ok"]);
+  const all = fits.ipFitOf({ ...SOME, ip: { ...SOME.ip, phi_d: 281.68, target: 348 } }); // every reading has one
+  assert.deepEqual([all.chi, all.level], [0.809, "ok"]);
+  const { target, readingsUsed, ...older } = SOME.ip; // an engine or a record without the IP's own count
+  assert.equal(fits.ipFitOf({ ...SOME, ip: { ...older, phi_d: 281.68 } }).chi, 0.809);
+  // the last iteration's figure too
+  assert.match(fits.ipFitOf({ ...SOME, ip: { ...SOME.ip, phi_d: 220, fitChoice: { how: "refined", lastPhi: 116, iteration: 3 } } }).verdict, /overshot to 0\.50x/);
+});
+test("#5978 the record keeps the IP target and how many readings were left out", () => {
+  const r = fits.ipFitRecord(SOME);
+  assert.deepEqual([r.phiD, r.target, r.readingsLeftOut, r.chi, r.level, r.iterations], [167.378, 232, 116, 0.721, "ok", 3]);
+  assert.ok(!("readingsLeftOut" in fits.ipFitRecord({ ...SOME, ip: { ...SOME.ip, target: 348 } })));
+  const { target, readingsUsed, ...older } = SOME.ip;
+  assert.equal(fits.ipFitRecord({ ...SOME, ip: older }).target, 348);
+  // a 2D section saved with the project is judged again when it is shown: from its own IP count, or as before where it has none
+  const cells = { s: [0], z: [0], ds: [1], dz: [1], resistivity: [1], support: [1] };
+  assert.equal(fits.ipFitOf(JSON.parse(JSON.stringify(slimDcipResult({ ...SOME, cells })))).chi, 0.721);
+  assert.equal(fits.ipFitOf(JSON.parse(JSON.stringify(slimDcipResult({ ...SOME, ip: older, cells })))).chi, 0.481);
+});
+test("#5978 3D lines: the message and the model's record", async () => {
+  const o = await runLines(made());
+  assert.match(o.said, /misfit 0\.80x the target, chargeability 0\.72x/);
+  const { ip } = paramsOf(o, "ip-3d").fit;
+  assert.deepEqual([ip.target, ip.readingsLeftOut, ip.chi, ip.level], [232, 116, 0.721, "ok"]);
+  const none = await runLines((q) => { const r = made()(q); delete r.cells.chargeability; return { ...r, ip: null }; }); // no reading has one
+  assert.match(none.said, /misfit 0\.80x the target; added/); assert.ok(!("ip" in paramsOf(none, "dc-3d").fit));
+});
+test("#5978 a 3D array says the same", async () => {
+  const o = await runArray(made({ d: 50 }));
+  assert.match(o.said, /misfit 0\.80x the target, chargeability 0\.72x/);
+  const { ip } = paramsOf(o, "ip-3d").fit;
+  assert.deepEqual([ip.target, ip.readingsLeftOut], [232, 116]);
+});

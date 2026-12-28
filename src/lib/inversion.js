@@ -175,8 +175,11 @@ export function outsideDataRange(values, dataValues, shown = null, factor = 3) {
 // TASKS.csv #682 — the IP verdict: chargeability is a linearization about the recovered conductivity, so when the
 // resistivity model did not fit (under or close to the target), the IP fit is marked unfinished whatever its own misfit.
 // TASKS.csv #970 — moved here from DcipPanel so the 3D panel applies the same rule.
+// TASKS.csv #5978 — judged on the readings the IP model used (ip.target): where some have no chargeability, the resistivity's count made the fit look better than it is.
+// A result without that count (an older engine, a record made before) keeps the resistivity's
+export const ipTarget = (result) => result.ip.target ?? result.target;
 export function ipFitOf(result) {
-  const v = fitVerdict({ phi_d: result.ip.phi_d, target: result.target, reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations ?? result.ip.history?.length ?? 0, fitChoice: result.ip.fitChoice });
+  const v = fitVerdict({ phi_d: result.ip.phi_d, target: ipTarget(result), reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations ?? result.ip.history?.length ?? 0, fitChoice: result.ip.fitChoice });
   const dc = fitVerdict(result);
   if (dc.level === "under" || dc.level === "close") { // not "over": an over-fitted resistivity model still explains the data
     const m = say("computed on a resistivity model that did not fit the data, so treat it as unfinished as well (its own misfit: {x}x the target).", { x: v.chi.toFixed(2) });
@@ -187,6 +190,9 @@ export function ipFitOf(result) {
 
 // TASKS.csv #1116 — the IP fit as stored in a model's params: English only (no interface-language copy)
 export function ipFitStored(result) { const f = ipFitOf(result); delete f.shown; return f; }
+// #5978 — what a record keeps of an IP fit: also the readings it was judged on and how many had no chargeability to use
+export const ipFitCount = (result) => { const target = ipTarget(result), left = Math.round(result.target - target); return { target, ...(left > 0 ? { readingsLeftOut: left } : {}) }; };
+export const ipFitRecord = (result) => ({ phiD: result.ip.phi_d, ...ipFitCount(result), iterations: result.ip.iterations, ...ipFitStored(result) });
 
 // TASKS.csv #775 — SimPEG's magnetic tutorials: "a constant floor of 2 % of the maximum |TMI|, percent uncertainties
 // avoided". Shown as a HINT beside the field, never filled in (#564: nothing physical is defaulted). The anomaly is
