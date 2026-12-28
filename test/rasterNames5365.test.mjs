@@ -35,6 +35,9 @@ test("the name never spills out of its box, and reads in its own direction", asy
     assert.match(tail, /text-overflow:ellipsis/);
     assert.match(tail, /min-width:0/);
     assert.doesNotMatch(tail, /flex-shrink:0/, "the end can shrink too");
+    // #5948 — seven zeros are wider than "Prospec": the name read "Prospec  ts 2026", with a gap, though all of it had room
+    const short = /min-width:(\d+)ch/.exec(renderToStaticMarkup(React.createElement(MiddleName, { name: "Prospects 2026" })))?.[1];
+    assert.ok(Number(short) <= 5, `a start of seven letters keeps at most five zeros of room, not ${short}`);
   } finally { (await import("node:fs")).rmSync(out, { force: true }); }
 });
 

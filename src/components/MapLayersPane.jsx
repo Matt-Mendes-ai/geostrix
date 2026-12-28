@@ -113,10 +113,8 @@ export function ClaimsPane({ project, terrain, list, boundarySource, setBoundary
               <input className="mp-rename" value={c.name} aria-label={tr("Name")} onChange={(e) => updateBoundary(c.id, { name: e.target.value })} />
             </div>
             <Over label={tr("Tenure #")}><input className="tl-in" value={c.tenureNumber || ""} placeholder={tr("e.g. the tenure or tenement number")} /* #2465 — not a BC-style number everywhere */ onChange={(e) => updateBoundary(c.id, { tenureNumber: e.target.value })} /></Over>
-            <div className="mp-beside mp-beside--fields">
-              <PickBox label={tr("Status")} value={c.status || "active"} onChange={(status) => updateBoundary(c.id, { status, color: claimStatusColor(status) })} options={[["active", tr("Active")], ["pending", tr("Pending")], ["expired", tr("Expired")]]} />
-              <Over label={tr("Expiry")}><input type="date" className="tl-in" value={c.expiryDate || ""} onChange={(e) => updateBoundary(c.id, { expiryDate: e.target.value })} /></Over>
-            </div>
+            <PickBox label={tr("Status")} value={c.status || "active"} onChange={(status) => updateBoundary(c.id, { status, color: claimStatusColor(status) })} options={[["active", tr("Active")], ["pending", tr("Pending")], ["expired", tr("Expired")]]} />
+            <Row label={tr("Expiry")}><input type="date" className="tl-in" value={c.expiryDate || ""} onChange={(e) => updateBoundary(c.id, { expiryDate: e.target.value })} /></Row>
             <Row as="div" label={tr("Area")}><b>{a.ground ? tr("{v} ha on the ground ({g} ha on the map grid)", { v: a.ground, g: a.grid }) : tr("{v} ha", { v: a.grid })}</b></Row>
             <Squares items={tools(c, tr("Remove claim \"{name}\"", { name: c.name }), async () => { if (await askConfirm(tr("Remove claim \"{name}\"?", { name: c.name }))) removeBoundary(c.id); }, updateBoundary)} />
             <AdvancedFold summary={tr("Fine-tune…")} note={lie(c)} style={{ marginBottom: 0 }} data-fine-tune={`claim-${c.id}`}><OnGround b={c} terrain={terrain} updateBoundary={updateBoundary} /></AdvancedFold>

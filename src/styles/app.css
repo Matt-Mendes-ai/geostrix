@@ -571,8 +571,6 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .mp-beside > .tl-field { flex: 1; }
 .mp-beside--end { align-items: end; }
 .mp-beside--end > .tl-field:has(.tl-swatch) { flex: none; }
-.mp-beside--fields { flex-wrap: wrap; align-items: end; }
-.mp-beside--fields > .tl-field { flex: 1 1 calc(var(--font-size-base) * 7.6); }
 .mp-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
 .mp-pair { display: flex; flex-wrap: wrap; gap: 6px; }
 .mp-pair > .gs-btn { flex: 1 1 auto; max-width: 100%; }

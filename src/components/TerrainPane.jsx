@@ -81,7 +81,7 @@ function ProjectPointsCard({ projectZPoints, zCount, terrainFromProject, terrain
       )}
       {/* TASKS.csv #3338 */}
       <Row label={tr("Ground reaches at most")} title={tr("Grid cells further than this from every sample or collar are left without ground. Blank: five times their typical spacing, and at least 500 m.")}>
-        <NumBox unit="m" allowEmpty min={0} step={50} value={reachText} placeholder={tr("auto")} onChange={(v) => setReachText(text(v))} aria-label={tr("Ground reaches at most (m from a sample or collar)")} />
+        <NumBox unit={tr("m")} allowEmpty min={0} step={50} value={reachText} placeholder={tr("auto")} onChange={(v) => setReachText(text(v))} aria-label={tr("Ground reaches at most (m from a sample or collar)")} />
       </Row>
       {projectZPoints.collarsOut.length > 0 && <Note>{collarsOutNote(projectZPoints.collarsOut)}</Note>}{/* TASKS.csv #2987 */}
       {ugCollars.ids.size > 0 && ( /* TASKS.csv #3551 */
@@ -266,7 +266,7 @@ function TerrainFineTune({ project, collars, demSourceEpsg, setDemSourceEpsg, de
         {(collars || []).length > 0 && (
           <Switch label={tr("Crop to the drillholes +")} title={tr("Reads only each DEM tile's part around the drillholes, at the terrain grid's resolution: less memory, finer cells. Untick to import whole tiles.")} checked={demCrop} onChange={(e) => setDemCrop(e.target.checked)} />
         )}
-        {(collars || []).length > 0 && <NumBox unit="m" allowEmpty min={1000} step={500} value={demCropBuffer} disabled={!demCrop} onChange={(v) => setDemCropBuffer(text(v))} aria-label={tr("Crop buffer in metres")} />}
+        {(collars || []).length > 0 && <NumBox unit={tr("m")} allowEmpty min={1000} step={500} value={demCropBuffer} disabled={!demCrop} onChange={(v) => setDemCropBuffer(text(v))} aria-label={tr("Crop buffer in metres")} />}
         <PickBox label={tr("Online source")} value={terrainSource} short={sources.find((x) => x[0] === terrainSource)?.[1]} onChange={setTerrainSource} title={tr("Copernicus GLO-30 (default): global ≈ 30 m, with forest. AWS Terrain Tiles: to ≈ 5 m, checked for cones. NRCan MRDEM-30: bare earth; HRDEM: 1 m lidar.")}>
           {sources.map(([k, name, canada]) => <option key={k} value={k} disabled={!!canada && outsideCanada && terrainSource !== k /* #2465 */}>{name}</option>)}
         </PickBox>
