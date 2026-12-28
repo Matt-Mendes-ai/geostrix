@@ -92,3 +92,7 @@ test("saved views carry it, and are read with it", () => {
   const vm = read("modules/ViewerModule.jsx");
   assert.equal((vm.match(/camState: camNow\(\)/g) || []).length, 2); assert.match(vm, /viewTarget\(theme\.camState\.target \|\| NOWHERE, theme\.camState\.origin, originRef\.current, noAnchorRef\.current\)/);
 });
+test("what is picked or drawn in the 3D view follows when the solids give it an origin", () => {
+  const vm = read("modules/ViewerModule.jsx"), deps = (from) => { const i = vm.indexOf(from); assert.ok(i > 0, from); return /\n  \}, \[([^\n]*)\]\);/.exec(vm.slice(i))[1]; };
+  for (const from of [`explicitOverlayRef.current.name = "explicitPicks"`, "syncInterpretPreview(interpretGroupRef.current", "const pts = measurePts.map("]) assert.match(deps(from), /\bdeferRound\b/, from);
+});

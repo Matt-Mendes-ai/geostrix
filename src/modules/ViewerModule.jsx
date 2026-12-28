@@ -5074,7 +5074,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!interpretGroupRef.current) { interpretGroupRef.current = new THREE.Group(); scene.add(interpretGroupRef.current); }
     syncInterpretPreview(interpretGroupRef.current, interpret.on ? interpret.points : [], originRef.current);
     addLevelPlane(interpretGroupRef.current, interpret.on ? interpret.level : null, originRef.current, tracesRef.current); // TASKS.csv #3972
-  }, [interpret]);
+  }, [interpret, deferRound]); // deferRound: #5928
   useModuleAction(["interpret-lines"], (a, payload) => { const other = interpretOpen === "polygon" || (interpret.on && interpret.tab !== "view"); leaveDrawing(other && interpretOpen, interpret, () => { if (other) freshInterpret(); setInterpretOpen(true); setInterpret((s) => ({ ...s, survey: payload?.survey || null })); }); }); // #5874: a half-drawn unit outline became a line; #5875: nor one resting on another tab
   // TASKS.csv #1780 (review #1646, Kodiak) — a block model's value range as a closed solid: the chargeability high, the resistivity
   // low or a band becomes a generated surface to section, query and target (lib/voxelShell.js: marching cubes on the model's grid)
@@ -5159,7 +5159,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       g.add(pts);
     });
     lastActivityRef.current = Date.now();
-  }, [explicitSurfaces, explicitPickFor, mode, tracesSeq /* #888 */]);
+  }, [explicitSurfaces, explicitPickFor, mode, tracesSeq /* #888 */, deferRound /* #5928 */]);
   // TASKS.csv #599 — overlay in the Modelling tab: a tie line (in the code's colour) between the middles of each
   // pair of connected intervals, and the selected / "connect from" interval highlighted along its trace.
   const mcOverlayRef = useRef(null);
