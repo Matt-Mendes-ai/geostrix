@@ -8,6 +8,7 @@ import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
 import { methodWithHint, METHOD_HINTS } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { PANE_HELP } from "../src/lib/help.js";
 import { pageById } from "../src/help/content.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("the method a button opened the importer with: the column's own product of that kind, else the kind's usual method", () => {
   assert.equal(methodWithHint("mag_rtp", "mag"), "mag_rtp"); // a reduced-to-pole column stays reduced to pole
@@ -25,7 +26,7 @@ test("the method a button opened the importer with: the column's own product of 
   for (const m of Object.values(METHOD_HINTS)) assert.ok(SURVEY_METHODS[m], m);
 });
 
-const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const src = geophysicsSource();
 const ribbon = src.slice(src.indexOf('<RibbonGroup label="Surveys">'), src.indexOf('<RibbonGroup label="Models">'));
 
 test("the Surveys group: a button per method, every one in Simple mode, each with a tooltip saying what it measures", () => {

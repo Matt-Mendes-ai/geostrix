@@ -4,12 +4,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // files whose number boxes are all G4 (none left as <input type="number">)
 const DONE = ["components/InversionPanel.jsx", "modules/GeophysicsModule.jsx",
   "components/DcipPanel.jsx", "components/Dcip3dParts.jsx",
-  "components/FdemPane.jsx", "components/TemPane.jsx", "modules/RasterModule.jsx", "components/EqsGridBox.jsx", "components/GravityReductionBox.jsx", "components/LevellingPanel.jsx"];
+  "components/FdemPane.jsx", "components/TemPane.jsx", "modules/RasterModule.jsx", "components/LevellingPanel.jsx"];
 const imp = (f) => (f.startsWith("modules/") ? /import NumberInput from "\.\.\/components\/NumberInput\.jsx";/ : /import NumberInput from "\.\/NumberInput\.jsx";/);
 
 test("#3926 G4 every number box in these files is a NumberInput", () => {
@@ -22,6 +23,7 @@ test("#3926 G4 every number box in these files is a NumberInput", () => {
 });
 
 test("#3926 G4 the 3D DC / IP tools' boxes are the shared ones, each a NumberInput (#5779)", () => {
+  for (const f of ["components/EqsGridBox.jsx", "components/GravityReductionBox.jsx", "modules/geophysics/SurveyPane.jsx", "modules/geophysics/SurveyPicker.jsx"]) { const s = read(f); assert.match(s, /<StepBox /, f); assert.doesNotMatch(s, /<input[^>]*type="number"/, f); } // #5947
   { const s = read("components/TemInvertPanel.jsx"); assert.match(s, /<UnitBox /); assert.doesNotMatch(s, /<input[^>]*type="number"/); }
   for (const f of ["Dcip3dPanel", "Dcip3dArrayPanel", "DcipMergePanel"]) { const s = read(`components/${f}.jsx`); assert.match(s, /<StepBox allowEmpty /, f); assert.doesNotMatch(s, /<input[^>]*(type="number"|inputMode)/, f); }
 });
@@ -39,12 +41,12 @@ test("#3926 G4 text kept in state stays text, an empty box stays empty (the [k, 
 });
 
 test("#3926 G4 GeophysicsModule: silent clamps are min / max with the plain line; the azimuth still wraps; the contour interval still says its raise", () => {
-  const g = read("modules/GeophysicsModule.jsx");
-  assert.match(g, /<NumberInput min=\{0\.5\} step=\{0\.5\} value=\{idwPower\} onChange=\{\(v\) => setIdwPower\(v\)\}/, "Number(x) || 2 -> v, with a min that blocks 0");
-  assert.match(g, /<NumberInput min=\{0\} max=\{1\} step=\{0\.05\} value=\{idwTension\}/);
+  const g = geophysicsSource();
+  assert.match(g, /<StepBox label=\{tr\("Power"\)\}[^\n]* min=\{0\.5\} value=\{idwPower\} onChange=\{g\.setIdwPower\}/, "Number(x) || 2 -> v, with a min that blocks 0");
+  assert.match(g, /<StepBox label=\{tr\("Tension"\)\}[^\n]* min=\{0\} max=\{1\} value=\{idwTension\}/);
   assert.match(g, /<NumberInput min=\{1\} max=\{90\} value=\{hillshadeAltitude\}/);
   assert.match(g, /onChange=\{\(v\) => setHillshadeAzimuth\(\(v % 360 \+ 360\) % 360\)/);
-  assert.match(g, /<NumberInput min=\{0\} max=\{99\} step=\{1\} value=\{xyzPending\.minQuality \?\? 50\}/);
+  assert.match(g, /<StepBox label=\{tr\("drop under"\)\}[^\n]* min=\{0\} max=\{99\} value=\{p\.minQuality \?\? 50\}/);
   assert.match(g, /allowEmpty min=\{MIN_CELL_BUDGET\} max=\{MAX_BLOCK_MODEL_BUDGET\} step=\{10000\}\n\s+value=\{voxelCellBudget \?\? MAX_CELLS\}\n\s+onChange=\{\(v\) => setVoxelCellBudget\(v\)\}/, "empty: the default, as before");
   assert.match(g, /const effectiveMaxCells = clampCellBudget\(voxelCellBudget\) \|\| MAX_CELLS;/, "still clamped on use");
   assert.match(g, /<NumberInput min=\{2\} max=\{64\} step=\{1\} value=\{classCount\} onChange=\{\(v\) => setClassCount\(Math\.round\(v\)\)\}/);
@@ -57,7 +59,8 @@ test("#3926 G4 the last files: Number(x) || d became v only behind a min that bl
 });
 
 test("#3926 G4 a handler whose updater names its own `v` takes the typed value under another name (the level set's step, from and to)", () => {
-  const g = read("modules/GeophysicsModule.jsx");
-  for (const k of ["step", "lo", "hi"]) assert.ok(g.includes(`onChange={(t) => setLevelSet((v) => ({ ...v, ${k}: (t == null ? "" : String(t)) }))}`), k);
+  const g = geophysicsSource();
+  for (const k of ["step", "lo", "hi"]) assert.ok(g.includes(`{box("${k}", `), k);
+  assert.ok(g.includes('onChange={(v) => setLevelSet((q) => ({ ...q, [key]: v == null ? "" : String(v) }))}'));
   assert.ok(!/onChange=\{\(v\) => set[A-Za-z]+\(\(v\) =>/.test(g), "no handler parameter shadowed by its updater's");
 });

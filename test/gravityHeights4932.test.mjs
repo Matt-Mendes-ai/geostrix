@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gravityStations, grs67FreeAir } from "../src/lib/gravityReduction.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const raw = [{ x: 0, y: 0, z: 50, value: 980000 }, { x: 1, y: 0, z: 60, value: 980001 }];
 const converted = [{ x: 0, y: 0, z: 1050, zAgl: 50, value: 980000 }, { x: 1, y: 0, z: null, zAgl: 60, value: 980001 }];
@@ -30,6 +31,6 @@ test("elevation, or not stated: every z, as before (the control); no z: none", (
 test("wired: the box reads its stations through it, given the survey's z meaning", () => {
   const box = readFileSync(new URL("../src/components/GravityReductionBox.jsx", import.meta.url), "utf8");
   assert.match(box, /gravityStations\(pts, zMeaning\)/);
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /<GravityReductionBox [^>]*zMeaning=\{meta\.zMeaning \|\| null\}/);
 });

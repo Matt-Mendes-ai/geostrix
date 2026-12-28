@@ -7,6 +7,7 @@ import path from "node:path";
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
@@ -37,6 +38,6 @@ test("#4070 { text, level } takes the error and warn looks; a node is kept; noth
 
 test("#4070 the survey pane and the DC / IP line use the slot", () => {
   const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /<StepPane id="points" label=\{tr\("Point survey"\)\}\n\s+message=\{xyzError \|\| error \? <>/);
+  assert.match(geophysicsSource(), /<CardPane id="points" label=\{tr\("Point survey"\)\}\n\s+top=\{<>[^]*?<Said note=\{xyzError\} \/>\n\s+\{!gridSaid && <Said note=\{error\} \/>\}\n\s+<\/>\}\n\s+steps=/);
   assert.match(read("src/components/DcipPanel.jsx"), /message=\{msg \|\| job\?\.error \? <>/);
 });

@@ -5,8 +5,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
-const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+const src = geophysicsSource();
 const line = src.split(/\r?\n/).find((l) => l.includes('aria-label={tr("Units of'));
 
 test("the Units field's style never adds or drops a border longhand", () => {

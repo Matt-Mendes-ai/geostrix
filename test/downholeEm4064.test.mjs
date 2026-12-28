@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { downholeEmKind, readDownholeEm, parseChn, matchEmHoles, emLayerRows, stationIntervals, defaultChannel, symlog, sortComps, holesFromLayers } from "../src/lib/downholeEm.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const j = (...ls) => ls.join("\r\n") + "\r\n"; // the files are CRLF
 
@@ -190,7 +191,7 @@ test("layers keep what the pane needs after a save: the channels as columns, the
 });
 
 test("wired: the pane, the EM menu, the tab's drop, the help page, the refusals that point to it; no plate modelling claimed", () => {
-  const g = read("src/modules/GeophysicsModule.jsx"), p = read("src/components/BoreholeEmPane.jsx"), help = read("src/lib/help.js"), em = read("src/lib/boreholeEm.js");
+  const g = geophysicsSource(), p = read("src/components/BoreholeEmPane.jsx"), help = read("src/lib/help.js"), em = read("src/lib/boreholeEm.js");
   assert.match(g, /const BoreholeEmPane = retryLazy\(\(\) => import\("\.\.\/components\/BoreholeEmPane\.jsx"\)\);/);
   assert.match(g, /geoPane === "bhem" && \(<Suspense fallback=\{null\}><BoreholeEmPane collars=\{collars\} customLayers=\{customLayers\} setCustomLayers=\{setCustomLayers\} pendingFiles=\{bhemDrop\}/);
   assert.match(g, /go: \(\) => setGeoPane\("bhem"\), help: "borehole-em"/);

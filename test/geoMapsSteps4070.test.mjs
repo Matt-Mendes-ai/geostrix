@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const missing = (src, list) => list.filter((k) => !src.includes(k));
@@ -48,15 +49,15 @@ test("Mag / gravity inversion (cards, #5779): Survey, Earth's field (magnetics),
     "<StructFitPanel"]), []);
 });
 
-test("Point survey (Magnetics / Gravity / Radiometrics): 1 Survey, 2 Colours, 3 Grid with Generate raster the gold primary; spatial analysis and the holes in a fold", () => {
-  const s = read("modules/GeophysicsModule.jsx");
-  assert.match(s, /<StepPane id="points" label=\{tr\("Point survey"\)\}/);
+test("Point survey (Magnetics / Gravity / Radiometrics): the cards Survey, Colours, Grid with Generate raster the gold primary; spatial analysis and the holes in a card of their own (#5947)", () => {
+  const s = geophysicsSource();
+  assert.match(s, /<CardPane id="points" label=\{tr\("Point survey"\)\}/);
   for (const k of ['key: "survey"', 'key: "colours"', 'key: "grid"']) assert.ok(s.includes(k), k);
-  assert.match(s, /className="gs-btn gs-btn--primary gs-btn--block" style=\{\{ marginBottom: 0, justifyContent: "center" \}\} \/\* #4070 part 2: the Grid step's one gold primary \*\//);
-  assert.match(s, /<MoreFold summary=\{tr\("Spatial analysis, values along the holes…"\)\} data-more-points="">/);
+  assert.match(s, /className="gs-btn gs-btn--primary gs-btn--block" [^\n]*data-mcp="grid-run" onClick=\{\(\) => runSurveyGrid\(g\)\}>\{tr\("Generate raster"\)\}/);
+  assert.match(s, /<FoldCard label=[^\n]*\{tr\("Spatial analysis, values along the holes…"\)\}[^\n]*data-more-points="">/);
   assert.ok(s.includes('const idwRows = useMemo(() => (geoPane === "points" ? rows.filter('), "the Grid step is always there");
-  assert.deepEqual(missing(s, ["fileInput.current.click()", "xyzInput.current.click()", "setGeophysSourceEpsg(v)", "confirmImportXYZ()", "setLegendSurvey(e.target.value)", 'ptsLegendUpdate("geophys_pts"',
-    "<VoxelLegendEditor", 'replaceLayer("geophys_pts", [])', "setSpatialOpen(true)", "setHoleOpen(", "convertAgl(sv.key)", "makeLevelGr", "setMethodHint(null)"]), []);
+  assert.deepEqual(missing(s, ["fileInput.current.click()", "xyzInput.current.click()", "setGeophysSourceEpsg(", "confirmImportXYZ()", "setLegendSurvey(v)", 'ptsLegendUpdate("geophys_pts"',
+    "<VoxelLegendEditor", 'replaceLayer("geophys_pts", [])', "setSpatialOpen(true)", "setHoleOpen(", "convertAgl(key, g)", "runLevelGrids(g)", "setMethodHint(null)"]), []);
 });
 
 test("Project CRS and A layer: one question each, the picker first, the change the gold primary; the mine grid beside a chosen CRS in a fold", () => {
@@ -69,14 +70,14 @@ test("Project CRS and A layer: one question each, the picker first, the change t
   assert.deepEqual(missing(s, ["setNewCrs", "setRotate(e.target.checked)", "onClick={setOnly}", "moveObject", "setObjKey(e.target.value)", "setObjFrom("]), []);
 });
 
-test("EM: one question, the four kinds each with its Help page", () => {
-  const s = read("modules/GeophysicsModule.jsx");
+test("EM: the four kinds as cards, each with its Help page (#5947)", () => {
+  const s = geophysicsSource();
   assert.match(s, /<StepPane id="em" label=\{tr\("EM"\)\} steps=\{\[\{ key: "kind", label: tr\("EM"\), question: tr\("Which kind of EM survey\?"\)/);
   assert.deepEqual(missing(s, ['setGeoPane("tem")', 'setGeoPane("bhem")', 'setGeoPane("fdem")', 'setMethodHint("tem"); setGeoPane("points")', "openHelp(o.help)"]), []);
 });
 
 test("Terrain: one question, Fetch the gold primary; the source CRS, crop, online source and detail in Fine-tune", () => {
-  const s = read("modules/GeophysicsModule.jsx");
+  const s = geophysicsSource();
   assert.match(s, /<StepPane id="terrain" label=\{tr\("Terrain"\)\} steps=\{\[\{ key: "terrain", label: tr\("Terrain"\), question: tr\("Where does the ground come from\?"\)/);
   assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="terrain" changes=/);
   const fine = s.slice(s.indexOf('data-fine-tune="terrain"'), s.indexOf("</AdvancedFold>} />", s.indexOf('data-fine-tune="terrain"')));

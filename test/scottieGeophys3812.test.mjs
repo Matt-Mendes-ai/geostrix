@@ -7,10 +7,11 @@ import { onHolesRoutes } from "../src/lib/downholeLogs.js";
 import { isUBCMeshText } from "../src/lib/voxel.js";
 import { geophysLegendGroups } from "../src/lib/legendGroups.js";
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const hasKeys = (keys) => { for (const k of keys) for (const lang of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lang}.json`))[k], `${lang}: ${k.slice(0, 50)}`); };
-const gm = read("../src/modules/GeophysicsModule.jsx");
+const gm = geophysicsSource();
 
 test("#3812 a 3D UBC mesh is told where it goes; the pane says where a 3D model and a cloud go", () => {
   assert.equal(isUBCMeshText("72 182 75\n531000 5531000 1500\n"), true); // the review's Model_Fine_Con.msh shape: nx ny nz, then the origin
@@ -40,7 +41,7 @@ test("#3814 a method's pane lists that method's surveys; the others are named ap
   assert.equal(SURVEY_METHODS.mag.group, "mag"); assert.equal(SURVEY_METHODS.grav.group, "grav"); assert.equal(SURVEY_METHODS.rad_k.group, "rad"); assert.equal(SURVEY_METHODS.em_cond.group, "em");
   assert.match(gm, /const inMethodPane = methodHint === "mag" \|\| methodHint === "grav" \|\| methodHint === "rad";/);
   assert.match(gm, /const ofPane = \(sv\) => SURVEY_METHODS\[geophysSurveys\[sv\.key\]\?\.method\]\?\.group === methodHint;/);
-  assert.match(gm, /\{paneSurveys\.map\(\(sv\) => \{/);
+  assert.match(gm, /\{paneSurveys\.map\(\(sv, i\) => <SurveyPoints /);
   assert.match(gm, /tr\("Other surveys in the project \(\{n\}\)", \{ n: otherSurveys\.length \}\)/);
   hasKeys(["No magnetic survey yet.", "No gravity survey yet.", "No radiometric survey yet.", "Other surveys in the project ({n})", "Their method, rename and export are under Point survey."]);
 });

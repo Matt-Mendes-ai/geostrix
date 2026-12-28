@@ -7,6 +7,7 @@ import { readFileSync as readRaw } from "node:fs";
 // v0.1.103 release CI: the Windows runner checks the sources out with CRLF, so the text pins compare LF text
 const readFileSync = (p, enc) => readRaw(p, enc).replace(/\r\n/g, "\n");
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -33,16 +34,16 @@ test("the engine: a 'pfields' job, validated, run in its own process", () => {
 });
 
 test("the app: Euler in the grid filters, equivalent sources on each survey, one job helper", () => {
-  const d = read("src/lib/desktopJobs.js"), r = read("src/modules/RasterModule.jsx"), g = read("src/modules/GeophysicsModule.jsx"), box = read("src/components/EqsGridBox.jsx");
+  const d = read("src/lib/desktopJobs.js"), r = read("src/modules/RasterModule.jsx"), g = geophysicsSource(), box = read("src/components/EqsGridBox.jsx");
   // #1986: one runner for the job kinds (pfields, em1d)
   assert.match(d, /export const runPfieldsJob = \(request, opts\) => runSidecarJobKind\("pfields", request, opts\);/);
   assert.match(d, /async function runSidecarJobKind\(kind, request, \{ signal = null, onProgress = null \} = \{\}\) \{\n  const stopped = [^\n]*\n  if \(signal\?\.aborted\) return stopped\(\);\n  const start = await startSidecarJob\(kind, request\);/);
   assert.ok(r.includes('<option value="euler">'));
   assert.match(r, /eulerRequest\(g, k, \{ si: filt\.si, windowM: filt\.window \}\)[\s\S]*?runPfieldsJob\(request, \{/);
   assert.match(r, /placeEulerSolutions\(d, \{ levelM, groundAt: terrain \?/); // #2553: the grid's level first, the terrain for draped grids
-  assert.ok(g.includes('const EqsGridBox = retryLazy(() => import("../components/EqsGridBox.jsx"));'));
+  assert.ok(g.includes('const EqsGridBox = retryLazy(() => import("../../components/EqsGridBox.jsx"));'));
   // #3321 — the rule moved to geophysSurveys eqsApplies: the derived points (and a lidar cloud, #1994) are still 'hidden'
-  assert.ok(g.includes('{(eqsApplies(meta.method) === "ok" || eqsApplies(meta.method) === "assume")'), "not offered on derived points (nor on a lidar cloud, #1994)");
+  assert.ok(/\{!noValue && \(eqs === "ok" \|\| eqs === "assume"\)[^\n]*chip\("eqs"/.test(g), "not offered on derived points (nor on a lidar cloud, #1994)");
   assert.match(box, /runPfieldsJob\(request, \{ signal: abort\.current\.signal/);
   assert.equal(SURVEY_METHODS.euler_depth.units, "m");
 });

@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, buildSync } from "esbuild";
 import { desurveyHole } from "../src/lib/desurvey.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
@@ -197,7 +198,8 @@ const ACROSS = {
   "modules/viewer/ViewerParts.jsx": ["Grid size (m)", "Buffer (m)"],
   "modules/ViewerModule.jsx": ["Width (m)"],
   "modules/LayoutModule.jsx": ["Grid spacing (m)"],
-  "modules/GeophysicsModule.jsx": ["Crop buffer around the drillholes (m)", "Blank > (m)"],
+  "modules/GeophysicsModule.jsx": ["Crop buffer around the drillholes (m)"],
+  "modules/geophysics/SurveyPane.jsx": ["Blank > (m)", "Cell size (m)"], // #5947
   "modules/viewer/FenceOptions.jsx": ["Margin (m)"],
   "components/FdemPane.jsx": ["One sounding per (m of path)", "Sounding spacing (m)"],
   "components/GeoreferencerModal.jsx": ["Error (m)"],
@@ -269,6 +271,6 @@ test("the surface query reads along the hole's path, so it waits for metres; mod
   assert.ok(open(FEET).includes(REASON));
   assert.ok(!open(FEET).includes("Sweep"));
   for (const [name, project] of Object.entries(OTHERS)) { assert.ok(!open(project).includes(REASON), name); assert.ok(open(project).includes("Sweep"), name); }
-  const geo = fs.readFileSync(path.join(root, "src/modules/GeophysicsModule.jsx"), "utf8").replace(/\r\n/g, "\n");
+  const geo = geophysicsSource();
   assert.match(geo, /const evaluateOnHoles = async \(model\) => \{\n\s*if \(evaluatingRef\.current\) return;\n\s*if \(metresBlock\(\)\)/);
 });

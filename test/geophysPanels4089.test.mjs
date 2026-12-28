@@ -50,12 +50,12 @@ test("#4089 DC / IP 3D array: the read summary and the run seen; uncertainties, 
 
 test("#4089 the equivalent-sources and gravity-reduction boxes: the standing notes behind More, a run's note as its first sentence, the cautions seen", () => {
   const e = read("src/components/EqsGridBox.jsx"), g = read("src/components/GravityReductionBox.jsx");
-  assert.ok(/: <MoreFold style=\{\{ \.\.\.note, marginBottom: 0 \}\}>\{tr\("Blank: the grid follows the readings' surface/.test(e));
-  assert.ok(/noZ \? <div style=\{note\}>\{tr\("\{n\} reading\(s\) have no elevation/.test(e), "the no-elevation caution stays seen"); // shortened with #4651
+  assert.ok(/: <MoreFold style=\{\{ marginBottom: 0 \}\}><div className="cp-note">\{tr\("Blank: the grid follows the readings' surface/.test(e));
+  assert.ok(/noZ \? <div className="cp-warn">\{tr\("\{n\} reading\(s\) have no elevation/.test(e), "the no-elevation caution stays seen"); // shortened with #4651
   assert.ok(e.includes("msg.info ? <ShortNote text={msg.text}") && g.includes("msg.ok ? <ShortNote text={msg.text}"));
-  assert.ok(/<MoreFold style=\{\{ \.\.\.note, marginBottom: 0 \}\}>\{tr\("Match a public survey's convention/.test(g));
-  assert.ok(/correction !== "none" && <MoreFold style=\{\{ \.\.\.note, marginBottom: 0 \}\}>\{tr\("2,670 kg\/m³ is the conventional crustal density/.test(g));
-  assert.ok(g.includes('{twice && <div style={{ ...note, color: "var(--color-warn-text)" }}>') && g.includes("!looksAbsolute && <div"), "the cautions stay seen");
+  assert.ok(/<MoreFold style=\{\{ marginBottom: 0 \}\}><div className="cp-note">\{tr\("Match a public survey's convention/.test(g));
+  assert.ok(/correction !== "none" && <MoreFold style=\{\{ marginBottom: 0 \}\}><div className="cp-note">\{tr\("2,670 kg\/m³ is the conventional crustal density/.test(g));
+  assert.ok(g.includes('{twice && <div className="tl-caution">') && g.includes("!looksAbsolute && <div"), "the cautions stay seen");
 });
 
 test("#4089 ShortNote: a short note whole, a long one as its first sentence with the whole text one click away", async () => {

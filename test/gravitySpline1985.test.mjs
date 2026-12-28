@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { gridSamples, splineRequest, splineFinish, gridMethodParts, SPLINE_MAX_CELLS } from "../src/lib/sampleGrid.js";
 import { terrainGrid, looksAbsoluteGravity } from "../src/lib/gravityReduction.js";
 import { b64ToF32 } from "../src/lib/inversion.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const samples = [];
@@ -62,8 +63,8 @@ test("wiring: the engine's ops, the Geophysics button and the gridding method", 
   assert.ok(pf.includes("bl.WGS84.normal_gravity((lon, lat, h))") && pf.includes("hm.bouguer_correction(h, density_crust=density)") && pf.includes("hm.prism_layer((easting, northing), surface=topo, reference=0"));
   assert.ok(pf.includes("vd.SplineCV(dampings=SPLINE_DAMPINGS, cv=cv)") && pf.includes("vd.BlockKFold("));
   assert.ok(main.includes("op must be 'euler', 'eqs', 'gravred' or 'spline'."));
-  const gm = read("src/modules/GeophysicsModule.jsx");
-  assert.ok(gm.includes("retryLazy(() => import(\"../components/GravityReductionBox.jsx\"))"));
+  const gm = geophysicsSource();
+  assert.ok(gm.includes("retryLazy(() => import(\"../../components/GravityReductionBox.jsx\"))"));
   assert.ok(gm.includes("[\"grav\", \"grav_fa\"].includes(meta.method)"));
   const box = read("src/components/GravityReductionBox.jsx");
   assert.ok(box.includes('op: "gravred"') && box.includes('method: "grav_fa"') && box.includes("reprojectXY(r.x, r.y, epsg, 4326)"));

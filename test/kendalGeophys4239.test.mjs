@@ -12,6 +12,7 @@ import { inversionAreaBox, rowsInBox } from "../src/lib/inversionArea.js";
 import { surveyLines, lineProfile } from "../src/lib/lineProfile.js";
 import { ternaryChoices } from "../src/lib/rasterMethod.js";
 import { tableRefusal } from "../src/lib/tableRefusal.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => fs.readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
@@ -36,7 +37,7 @@ test("#4239 the .xyz channel guess proposes Galt too, from the numbers that are 
 });
 
 test("#4239 the import notice names the elevation, or says why the points will not be drawn", () => {
-  const g = read("src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /Elevation: \{col\} \(GPS altitude, possibly above the ellipsoid\)\./); // a GPS height can be above the ellipsoid, not sea level (#484 left Z to the user for that reason): proposed, and named
   assert.match(g, /No elevation: not drawn in 3D\./);
   assert.match(g, /\{v\}\.\{zNote\}\{doorNote\}\{reprojectNote\}/);
@@ -51,7 +52,7 @@ test("#4243 readings on lines open on minimum curvature (magnetics, gravity); sc
   let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const scattered = Array.from({ length: 300 }, () => ({ x: 540000 + rnd() * 900, y: 6040000 + rnd() * 900, value: 55000 + rnd() * 50 }));
   assert.doesNotMatch(surveyGridDefaults(scattered).basis, /line/);
-  const g = read("src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /const \[idwMethodPick, setIdwMethod\] = useKeptState|const \[idwMethodPick, setIdwMethod\] = useState\(null\)/);
   assert.match(g, /const idwAutoMethod = idwSuggest && \/line\/\.test\(idwSuggest\.basis \|\| ""\) && \["mag", "grav"\]\.includes\(SURVEY_METHODS\[geophysSurveys\[idwKey\]\?\.method\]\?\.group\) \? "mincurv" : "idw";/);
   assert.match(g, /const idwMethod = idwMethodPick \|\| idwAutoMethod;/);
@@ -67,7 +68,7 @@ test("#4248 a column that names its own method wins over the door; a weak name o
   assert.equal(methodWithHint(null, "grav", { header: "Value" }), "grav");
   assert.equal(doorMismatch("grav_fa", "grav", "FA_mGal"), null, "its own kind: nothing to say");
   assert.equal(guessSurveyMethod("TMI"), "mag");
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /reads as \{kind\}: imported as \{kind\}\./);
+  assert.match(geophysicsSource(), /reads as \{kind\}: imported as \{kind\}\./);
 });
 
 // ---------- #4250
@@ -125,7 +126,7 @@ test("#4252 a line's profile: along-line distance, neighbours aligned by where t
   assert.equal(lineProfile(lines, "Tie 5000", { neighbours: 2 }).neighbours.length, 0, "a tie line has no traverse neighbours");
   assert.equal(lineProfile(lines, "nope"), null);
   assert.deepEqual(surveyLines([{ x: 1, y: 2, value: 3 }]), [], "no line column: no lines");
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /\{profFor === sv\.key && <Suspense fallback=\{null\}><LineProfileBox survey=\{sv\.key\} rows=\{rows\}/);
+  assert.match(geophysicsSource(), /\{tool === "profile" && <LineProfileBox survey=\{key\} rows=\{rows\}/);
 });
 
 // ---------- #4253
@@ -146,16 +147,16 @@ test("#4253 (5) a table with no number in any column is not a survey; (4) a lone
   assert.match(tableRefusal("MANIFEST.csv", ["file", "description", "licence", "note"], manifest, "point"), /has no numbers: not a survey/);
   assert.equal(tableRefusal("ok.csv", ["x", "y", "v"], [{ x: 1, y: 2, v: 3 }], "point"), null);
   assert.equal(tableRefusal("ok.csv", ["x", "y", "v"], [{ x: "1,5", y: "2", v: "3" }], "point"), null, "comma decimals are numbers");
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /a GPS file needs a survey file beside it/);
+  assert.match(geophysicsSource(), /a GPS file needs a survey file beside it/);
 });
 
 test("#4253 (2) (3) (6) (7) (8) (10) (11) wiring: separators, the kept pane, the picker's widths, plain-number ranges, the Use-it floor, one notice for a set, the unit with the method", () => {
-  const g = read("src/modules/GeophysicsModule.jsx"), r = read("src/modules/RasterModule.jsx"), c = read("src/components/RasterColourControls.jsx"), i = read("src/components/InversionPanel.jsx");
+  const g = geophysicsSource(), r = read("src/modules/RasterModule.jsx"), c = read("src/components/RasterColourControls.jsx"), i = read("src/components/InversionPanel.jsx");
   assert.match(g, /rows: rows\.length\.toLocaleString\(\) \/\* #4253 \(2\) \*\//);
   assert.match(g, /skipped: skipped\.toLocaleString\(\) \/\* #4253 \(2\) \*\//);
   assert.match(g, /useKeptState\(keptScope, "geophysics\.pane", "points"\)/);
   assert.match(g, /useKeptState\(keptScope, "geophysics\.methodHint", null\)/);
-  assert.match(g, /flex: "1 1 160px", minWidth: 0, maxWidth: "100%" \}\}/, "the picker's selects drop under their label, not 60 px wide");
+  assert.match(g, /<div className="tl-pair">\{column\("X", "xCol"\)\}\{column\("Y", "yCol"\)\}<\/div>/, "the picker's selects stand under their label, not 60 px wide"); // #5947
   assert.match(g, /overflowWrap: "anywhere" \/\* #4253 \(6\)/);
   assert.match(r, /nr\.colourRange\.map\(sig3\)/);
   assert.match(r, /const sig3 = \(v\) => Number\(Number\(v\)\.toPrecision\(3\)\)\.toLocaleString/);

@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { pickRaster, filterPlan, FILTER_KINDS } from "../src/lib/mcpFilter.js";
 import { gridAction } from "../src/components/useMcpGrid.js";
 import { runChange } from "../src/lib/mcpActions.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 const defs = JSON.parse(read("../electron/mcpToolDefs.json")), by = Object.fromEntries(defs.map((d) => [d.name, d]));
@@ -142,7 +143,7 @@ test("wiring: the Raster pane runs its own runFilter with the call's settings an
   assert.match(raster, /const newId = addRaster\(\{ \.\.\.nr, drapeMode: place\.drapeMode, elevation: place\.elevation \}\);\s+if \(ov\) ov\.out = \{ \.\.\.\(ov\.out \|\| \{\}\), id: newId, name: nr\.name, units: ou\.units, filter: filt\.kind, warning: out\.warning \|\| null \};/);
   assert.match(raster, /useModuleAction\(\["mcp-filter-run"\]/); assert.match(raster, /await runFilter\(r, ov\);/);
   assert.match(read("../src/modules/MapsModule.jsx"), /useModuleAction\(\["mcp-filter-raster"\], \(_a, p\) => \{ setPane\("raster"\); requestModuleAction\("mcp-filter-run", p\); \}\);/);
-  const geo = read("../src/modules/GeophysicsModule.jsx");
+  const geo = geophysicsSource();
   assert.match(geo, /useMcpGrid\(\(\) => \(\{ geoPane, setGeoPane, measuredList, idwKey, setIdwSurvey, setLegendSurvey, idwMethod, setIdwMethod, idwCellText, setIdwCellText, idwBusy, rasters, error, setError \}\)\);/);
   assert.match(geo, /disabled=\{!!idwBusy\} data-mcp="grid-run"/);
   for (const n of ["filter_raster", "grid_survey"]) { assert.match(by[n].description, /^Makes a change in GeoStrix:/); assert.equal(by[n].annotations.readOnlyHint, false); assert.equal(by[n].annotations.openWorldHint, false, "no network"); assert.equal(by[n]._meta["geostrix/long"], true); }

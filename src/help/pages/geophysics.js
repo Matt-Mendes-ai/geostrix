@@ -18,7 +18,7 @@ export default [
     summary: "Imports magnetics, gravity, radiometrics, EM, IP or any value measured at points, from CSV or .xyz files, and draws it as coloured points in 3D.",
     when: "When readings measured at points need to be seen in 3D or gridded.", // TASKS.csv #5217 — the gravity lesson: when to use it, what it needs, what you get
     needs: "A CSV or .xyz file with x, y and a value. The Blake River sample has 7,810 gravity stations, a published Bouguer grid and no drillholes.",
-    result: "Coloured points and, from step 3, Grid, a raster. With Blake River, compare your grid with the published one in 3D: they won't match exactly, because the method and settings differ.",
+    result: "Coloured points and, from Grid, a raster. With Blake River, compare your grid with the published one in 3D: they won't match exactly, because the method and settings differ.",
     more: "Each file becomes its own survey with a method, units and a meaning for z. From here a survey can be diurnally corrected on import, gridded to a raster, declustered (Voronoi), reduced (gravity) and handed to Mag / gravity inversion. A file with cell indices or cell-centre columns is a block model. IP or resistivity line readings with electrode positions go to DC resistivity / IP line. GeoStrix warns when most points sit well below the ground.",
     notFor: [ // TASKS.csv #4546: what the cautions and Use instead say is not said again here
       "Gridded data goes to Maps > GeoTIFF / GXF.",
@@ -51,7 +51,7 @@ export default [
         "File > Open Sample Project > Osborne magnetics.",
         "Geophysics > Point survey.",
         "Check the survey: Magnetics, nT.",
-        "Step 3, Grid: press Generate raster.",
+        "In Grid, press Generate raster.",
         "Find the raster in Maps > GeoTIFF / GXF.",
       ],
     },
@@ -117,7 +117,7 @@ export default [
       steps: [
         "File > Open Sample Project > Blake River gravity.",
         "Geophysics > Gravity: the stations are a survey.",
-        "Step 3, Grid: press Generate raster.",
+        "In Grid, press Generate raster.",
         "In Maps > GeoTIFF / GXF, compare it with the published grid.",
       ],
     },
@@ -148,7 +148,7 @@ export default [
       steps: [
         "Geophysics > Radiometrics > Import survey .xyz (one or many)…, and pick your file.",
         "Tick K, eTh and eU (leave out the raw count windows), then Import.", // TASKS.csv #4606: four steps, ending on the ternary image, walked in the app; #4619: no Value to pick
-        "Step 3, Grid: pick each of K, eTh and eU under Survey and press Generate raster.",
+        "In Grid, pick each of K, eTh and eU under Survey and press Generate raster.",
         "Maps > GeoTIFF / GXF, step 3, Filter: open Radiometric ternary image (K-eTh-eU)…, check the three grids and press Build the ternary image.",
       ],
     },

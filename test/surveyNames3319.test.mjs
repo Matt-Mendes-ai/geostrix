@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sameSurveyFile, surveyNameClashes, uniqueSurveyKey, renameSurvey, soleValueColumn, surveyExtent, replaceSurveyPoints } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const grid = (n, x0, y0, src, step = 25) => Array.from({ length: n }, (_, i) => ({ x: x0 + (i % 100) * step, y: y0 + Math.floor(i / 100) * step, z: 1000, value: i, _src: src }));
 const main = grid(5000, 400000, 6300000, "IP.xyz"), again = main.map((r) => ({ ...r })), ext = grid(830, 404000, 6302000, "IP.xyz");
@@ -43,11 +44,11 @@ test("a file without the chosen value column takes its only other numeric column
 });
 
 test("wired: asked on the single, multi-file and CSV imports; the method from each file's own column; the rename on the card", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = geophysicsSource();
   assert.equal((g.match(/keepOrReplace\((mapped|points|good)\)/g) || []).length, 3);
   assert.match(g, /if \(columns\.includes\(xCol\) && columns\.includes\(yCol\) && !columns\.includes\(valueCol\)\) \{ const alt = soleValueColumn\(columns, raw, \[xCol, yCol, zCol\]\);/);
   assert.match(g, /value: r\[vCol\]/);
   assert.match(g, /guessSurveyMethodFrom\(colOf\.get\(orig\) \|\| valueCol,/);
-  assert.match(g, /aria-label=\{tr\("Rename survey \\"\{key\}\\"", \{ key: sv\.key \}\)\}/);
-  assert.match(g, /const out = renameSurvey\(rows, geophysSurveys, from, name\);/);
+  assert.match(g, /aria-label=\{tr\("Rename survey \\"\{key\}\\"", \{ key \}\)\}/);
+  assert.match(g, /const out = renameSurvey\(rows, geophysSurveys, key, name\);/);
 });

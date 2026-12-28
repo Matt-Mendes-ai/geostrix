@@ -12,6 +12,7 @@ import path from "node:path";
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
@@ -67,14 +68,14 @@ test("#4102 Number: past twelve codes the ones with the most runs are in view, a
 });
 
 test("#4102 the survey card: the details are one Fine-tune fold; the name, hide, rename, export, remove, the count and 'Draw interpretation lines…' stay out", () => {
-  const g = read("src/modules/GeophysicsModule.jsx");
-  const at = g.indexOf('data-fine-tune="survey"'), end = g.indexOf("</MoreFold>", at), card = g.slice(g.lastIndexOf("paneSurveys.map((sv) => {"), at), fold = g.slice(at, end);
+  const g = geophysicsSource();
+  const at = g.indexOf('data-fine-tune="survey"'), end = g.indexOf("</AdvancedFold>", at), card = g.slice(g.lastIndexOf("function SurveyPoints(", at), at), fold = g.slice(at, end);
   assert.ok(at > 0 && end > at);
-  for (const k of ["setRenamingSurvey(sv.key)", "exportSurvey(sv.key)", "Remove survey", "meta.hidden", 'tr("Draw interpretation lines…")']) assert.ok(card.includes(k), `in view: ${k}`);
+  for (const k of ["setRenaming(true)", "exportSurvey(key, g)", "Remove survey", "meta.hidden", 'tr("Draw interpretation lines…")']) assert.ok(card.includes(k), `in view: ${k}`);
   assert.ok(!fold.includes('tr("Draw interpretation lines…")'));
-  for (const k of ["updateGeophysSurvey(sv.key, { method: e.target.value", "updateGeophysSurvey(sv.key, { units: e.target.value", "updateGeophysSurvey(sv.key, { zMeaning: e.target.value }", "convertAgl(sv.key)"]) assert.ok(fold.includes(k), `in the fold: ${k}`);
+  for (const k of ["updateGeophysSurvey(key, { method: v", "updateGeophysSurvey(key, { units: e.target.value", "updateGeophysSurvey(key, { zMeaning: v }", "convertAgl(key, g)"]) assert.ok(fold.includes(k), `in the fold: ${k}`);
   // TASKS.csv #4135 — equivalent sources and gravity reduction moved out of the fold, onto the card
-  for (const k of ["setEqsFor(eqsFor === sv.key ? null : sv.key)", "setGravFor(gravFor === sv.key ? null : sv.key)", "<EqsGridBox", "<GravityReductionBox"]) assert.ok(card.includes(k) && !fold.includes(k), `on the card: ${k}`);
+  for (const k of ['chip("eqs", ', 'chip("gravity", ', "<EqsGridBox", "<GravityReductionBox"]) assert.ok(card.includes(k) && !fold.includes(k), `on the card: ${k}`);
   assert.ok(g.includes('!noValue && !meta.method ? tr("Fine-tune: method not set…") : tr("Fine-tune…")'), "a survey with no method says so on the closed fold");
   for (const l of LOCALES) assert.ok(dict(l)["Fine-tune: method not set…"], l);
 });

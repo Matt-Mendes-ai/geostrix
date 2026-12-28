@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, isFdemCsv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints } from "../src/lib/fdem.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 // the layout of the USGS Indiana release's Workbench exports (Terry et al. 2024), values made up
 const HEAD = (extra) => ["/INFO", "/Aarhus Workbench export file. File created: 09-08-2023 21:49:23.", "/WB VERSION", "/6.7.1.0", "/DUMMY", "/9999",
@@ -106,7 +107,7 @@ test("the models as points at depth: each layer's middle below the ground, cut a
 });
 
 test("wired: the pane, the ribbon, a Workbench .xyz dropped on the tab, the job, the help page; the engine's job and pins", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /const FdemPane = retryLazy\(\(\) => import\("\.\.\/components\/FdemPane\.jsx"\)\)/);
   assert.match(g, /label: tr\("FDEM 1D: ground loop-loop \(DUALEM, GEM-2\)…"\)[^\n]*go: \(\) => setGeoPane\("fdem"\), help: "fdem-1d"/); // #3400 — under the EM button's chooser
   assert.match(g, /if \(wbs\.length\) \{ setFdemDrop\(wbs\); setGeoPane\("fdem"\); \}/);

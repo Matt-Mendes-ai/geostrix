@@ -15,6 +15,7 @@ import { madeInFeet, lengthsOf } from "../src/lib/feetGrids.js";
 import { reprojectProject } from "../src/lib/projectReproject.js";
 import { emptyFields } from "../src/lib/projectFields.js";
 import { f32ToB64 } from "../src/lib/inversion.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 installEpsgRegistry(JSON.parse(readFileSync(new URL("../src/lib/epsgRegistry.json", import.meta.url), "utf8")));
 const FT = 1200 / 3937, METRE = { epsg: 26910, crsSet: true }, FEET = { epsg: 2285, crsSet: true };
@@ -121,5 +122,5 @@ test("the Raster pane writes the record on every filtered grid, and both cards c
   assert.equal(raster.match(/filter: \{ kind:/g), null); assert.equal(raster.match(/filter: \{ lengthsIn: lengthsOf\(r, project\), kind:/g).length, 4);
   assert.match(raster, /await getProj4Def\(project\.epsg\);[^\n]*\n\s*const k = mapUnitMetres\(project\), gm =/); // the unit is known before it is used
   assert.match(raster, /method: "euler_depth", units: "m", lengthsIn: "m"/);
-  assert.match(raster, /<FeetGridNote of=\{r\} project=\{project\}/); assert.match(src("GeophysicsModule.jsx"), /<FeetGridNote of=\{meta\} project=\{project\}/);
+  assert.match(raster, /<FeetGridNote of=\{r\} project=\{project\}/); assert.match(geophysicsSource(), /<FeetGridNote of=\{meta\} project=\{project\}/);
 });

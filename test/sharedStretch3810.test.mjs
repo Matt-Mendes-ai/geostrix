@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }), toDataURL: () => "data:image/png;base64," }) };
 const { gridValuesToRasterInput } = await import("../src/lib/idw.js");
@@ -22,7 +23,7 @@ test("#3810 two levels with different ranges: their own stretch differs; with th
 });
 
 test("#3810 the level set passes the cloud's values over its whole range to every level", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = geophysicsSource();
   assert.match(g, /const shared = Float64Array\.from\(rows3\.filter\(\(r\) => r\.z >= wins\[0\]\.lo && r\.z <= wins\[wins\.length - 1\]\.hi && Number\.isFinite\(r\.value\)\)\.map\(\(r\) => r\.value\)\);/);
   assert.match(g, /idwGridToRasterInput\(pts, \{ \.\.\.box, cellSize: idwCellSize, power: idwPower, stretch: idwStretch, maxDistance: blank, name, stretchFrom: shared \}\)/);
   assert.match(g, /addRaster\(\{ \.\.\.raster, elevation: median\(zs\), provenance: \{ tool: "IDW gridding \(level set\)"/, "each level at its own elevation (as before)");

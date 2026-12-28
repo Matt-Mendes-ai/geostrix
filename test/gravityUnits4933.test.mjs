@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gravityUnitScale } from "../src/lib/gravityReduction.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("known gravity units scale to mGal", () => {
   assert.equal(gravityUnitScale("mGal"), 1);
@@ -32,6 +33,6 @@ test("wired: the box scales the values before the median and the request, and re
   assert.match(box, /const scale = gravityUnitScale\(units\)/);
   assert.match(box, /const mg = \(r\) => r\.value \* \(scale \?\? 1\)/);
   assert.match(box, /if \(scale == null\) \{ setMsg/);
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /<GravityReductionBox [^>]*units=\{meta\.units \|\| ""\}/);
 });
