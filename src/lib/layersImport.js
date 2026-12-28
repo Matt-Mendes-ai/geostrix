@@ -383,6 +383,15 @@ function collarNoElevation(headers) {
   const has = (s) => headers.some((h) => normHeader(h).includes(s) || String(h).toLowerCase().includes(s));
   return !!(holeIdColumn(headers) && m.x && m.y && !m.z && !has("from"));
 }
+// TASKS.csv #5936 — a collar table that has lost its easting or its northing: a hole id once per row, the other coordinate and the elevation in numbers, and what only a hole's own row has (its
+// length, or an azimuth and a dip). Collars then, and the import dialog names the column that is missing. A from / to, a depth down the hole, or a value to draw: not this.
+export function collarNoXorY(headers, rows) {
+  const m = guessMapping("collars", headers, rows);
+  if (!!m.x === !!m.y || !m.z || !(m.length || (m.azimuth && m.dip)) || !depthsAreHoleLength(headers) || !onePerHole(headers, rows)) return false;
+  const c = guessMapping("custom", headers, rows);
+  if (c.from || c.to || c.value) return false;
+  return [m.x || m.y, m.z].every((col) => { const seen = rows.slice(0, 500).map((r) => String(r?.[col] ?? "").trim()).filter(Boolean); return seen.length > 0 && seen.every((v) => Number.isFinite(num(v)) || Number.isFinite(Number(v)) /* -999: no data, but no word */); });
+}
 const LITHO_COLUMN = /^(geol_)?(maj(or)?_)?(lith(ology)?|rock|lith_?code)\d*(_code)?\d*$/; // #2153
 const FORMATION_COLUMN = /^(formation|fm|strat|stratigraphy|stratigraphic)(_?(name|code|unit))?\d*$|^group_unit$/; // #5278
 // TASKS.csv #5278 — a Lithology import whose file also has a Formation column (or the other way round) offers it as the second layer: { column, rows, as } (rows with a value), or null.
@@ -590,6 +599,7 @@ export function guessTargetFor(fileHeaders, name, rows = null) {
   if ((t === "survey" || t === "structure" || t === "custom") && collarNoElevation(headers) && onePerHole(headers, rows) && !CUSTOM_LOG_NAMES.test(String(name || ""))) return "collars";
   // TASKS.csv #5593 — a hole id with longitude / latitude columns, each hole once: a collar table in degrees
   if ((t === "custom" || t === "survey" || t === "structure") && rows && holeIdColumn(headers) && !guessMapping("litho", headers).from && lonLatColumns(headers, rows) && onePerHole(headers, rows) && !CUSTOM_LOG_NAMES.test(String(name || ""))) return "collars";
+  if ((t === "survey" || t === "structure" || t === "custom") && collarNoXorY(headers, rows) && !CUSTOM_LOG_NAMES.test(String(name || ""))) return "collars"; // #5936
   return valueColumnIsWords(t, headers, rows) ? "custom" : t; // #3210
 }
 function guessTargetForRaw(headers, name, rows) {

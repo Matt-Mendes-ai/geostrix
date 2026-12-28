@@ -15,7 +15,7 @@ import { spectralColumns, guessMapping } from "../layersImport.js"; // TASKS.csv
 import { logReadSpec, LOG_READ_MIN_BYTES } from "../logOnRead.js"; // TASKS.csv #3038
 import { isOverturnedValue } from "../layers.js";
 import { guessColumnExact /* #2268 */ } from "../layersImport.js"; // TASKS.csv #3590 // INTERVAL_*: #2150
-import { num, targetFromName, guessTargetFor, guessColumn, TARGET_SCHEMAS, INTERVAL_FROM_ALIASES, INTERVAL_TO_ALIASES, normHeader, bareEN } from "../layersImport.js"; // TASKS.csv #3590
+import { num, targetFromName, guessTargetFor, guessColumn, TARGET_SCHEMAS, INTERVAL_FROM_ALIASES, INTERVAL_TO_ALIASES, normHeader, bareEN, collarNoXorY } from "../layersImport.js"; // TASKS.csv #3590
 import { gridXY } from "../gridColumns.js"; // TASKS.csv #2564
 const tabular = () => import("../tabular.js"); // TASKS.csv #1493 — the CSV engine (papaparse) loads with the first table, not at launch
 import { t as tr } from "../i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -265,7 +265,7 @@ export async function orderImportFiles(files) {
         const { parseTableText } = await tabular(), headers = parseTableText(firstLine + "\n").headers; // #1493
         // #5617 — E / N collars are told from a survey by their rows
         const some = parseTableText(head.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).slice(0, 21).join("\n") + "\n").rows;
-        target = guessTargetFor(headers, f.name, bareEN(headers, some) ? some : null);
+        target = guessTargetFor(headers, f.name, bareEN(headers, some) || collarNoXorY(headers, some) /* #5936 */ ? some : null);
       } catch { /* keep the name guess */ }
     }
     return { f, i, r: rank[target] ?? 2 };
