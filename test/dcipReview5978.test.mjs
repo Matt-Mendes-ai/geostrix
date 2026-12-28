@@ -202,3 +202,31 @@ test("#5982 IP computed on a resistivity model that did not fit is called unfini
   const fitted = await runArray(made({ d: 50 }));
   assert.match(fitted.said, /chargeability 0\.72x; added/); assert.equal(paramsOf(fitted, "ip-3d").fit.ip.level, "ok");
 });
+
+// ---- #5983: blocks of 20 m, 30 x 30 x 4; high and low: [x, y] of bodies 100 m across, 60 m deep: 75 blocks, more than the 2 %
+const grid = ({ high = [], low = [], to = 30, d = 20, more = {} } = {}) => Array.from({ length: 30 * 30 * 4 }, (_, i) => { const x = d * (Math.floor(i / 120) + 0.5), y = d * (Math.floor((i % 120) / 4) + 0.5), z = -d * ((i % 4) + 0.5), at = (l) => l.some(([a, b]) => Math.max(Math.abs(x - a), Math.abs(y - b)) <= 50 && z > -55);
+  return { x, y, z, dx: d, dy: d, dz: d, value: at(high) ? 1000 : at(low) ? 10 : 100 + i / 1e4, ...more }; }).filter((c) => c.x < to * d);
+test("#5983 a resistivity comparison places the lowest 2 % too, and says how many blocks have a partner and how many groups each end makes", async () => {
+  const { compareBlockModels } = await import("../src/lib/dcipArray.js");
+  const a = grid({ high: [[110, 110], [470, 470]], low: [[110, 470]] }), b = grid({ high: [[110, 110]], low: [[190, 470]], to: 27 }), c = compareBlockModels(a, b, { log: true });
+  assert.deepEqual([c.n, c.of], [27 * 30 * 4, 30 * 30 * 4]);
+  assert.deepEqual([c.groups, c.low.groups], [{ a: 2, b: 1 }, { a: 1, b: 1 }]);
+  assert.ok(Math.abs(c.low.offsetM.plan - 80) < 1 && Math.abs(c.low.offsetM.vertical) < 1, JSON.stringify(c.low.offsetM));
+  assert.ok(Math.abs(c.offsetM.plan - Math.hypot(180, 180)) < 1); // the first model's centre falls between its two bodies: no block there is high
+  assert.equal(compareBlockModels(a, b).low, null); // a chargeability has no conductors to place
+  const back = compareBlockModels([...a].reverse(), [...b].reverse(), { log: true }).low;
+  assert.ok(Math.abs(back.offsetM.plan - c.low.offsetM.plan) < 1e-6 && back.groups.a === 1);
+});
+test("#5983 the array tool's comparison shows it, with units", async () => {
+  const o = await runArray(made({ d: 50, rho: (x, y) => (near(x, y, [100, 100], 80) || near(x, y, [300, 300], 80) ? 20 : 110 + x / 100), ip: (x) => 5 + x / 100 })), mine = o.models.find((m) => m.method === "dc-3d"), ip = o.models.find((m) => m.method === "ip-3d");
+  const other = (name, property, of, value) => ({ name, property, source: "ubc", cells: of.cells.map(({ x, y, z, dx, dy, dz, value: v }) => ({ x, y, z, dx, dy, dz, value: value(v, x) })), min: 0, max: 1, visible: false });
+  o.v.s.addVoxelModel(other("theirs.con", "Conductivity (S/m)", mine, (v) => 1 / v)); o.v.s.addVoxelModel(other("theirs.chg", "", ip, (v, x) => v + x / 1000));
+  await until(() => o.v.s.voxelModels.length === 4, "the contractor's models");
+  for (const [label, name] of [["Compare the resistivity with", "theirs.con"], ["Compare the chargeability with", "theirs.chg"]]) { const box = o.v.root.find((n) => n.type === "select" && n.props["aria-label"] === label); box.props.onChange({ target: { value: String(o.v.s.voxelModels.find((m) => m.name === name).id) } }); await wait(); }
+  const said = text(o.v.root).replace(/\s+/g, " "), n = mine.cells.filter((c) => !c.unmeasured).length.toLocaleString();
+  assert.ok(said.includes(`${n} of ${n} blocks have a partner: rank correlation 1.00 (on the logs), medians `), said);
+  assert.match(said, /medians [\d.,]+ ohm·m here and [\d.,]+ ohm·m there\./);
+  assert.match(said, /Highest 2 %: 0 m apart in plan, 0 m in elevation\./);
+  assert.match(said, /Lowest 2 %: 0 m apart in plan, 0 m in elevation\. Groups: 2 here, 2 there; a centre can lie between them\./);
+  assert.match(said, /medians [\d.,]+ ms here and [\d.,]+ \(unit not stated\) there\./);
+});

@@ -28,6 +28,9 @@ import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 const fmt = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : +v.toPrecision(3));
 
+// a block model's unit as its property gives it, "Chargeability (ms)", or its record; "": it states none (#5983)
+const unitOf = (m) => /\(([^()]+)\)\s*$/.exec(m.property || "")?.[1] || m.params?.unit || "";
+
 export default function Dcip3dArrayPanel() {
   const { terrain, voxelModels = [], addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */ } = useStore();
   const setTaskProgress = useSetTaskProgress();
@@ -135,7 +138,8 @@ export default function Dcip3dArrayPanel() {
     if (!made?.[field] || !b) return null;
     const conductivity = field === "resistivity" && /conduct|\(con\)|\.con\b|S\/m/i.test(`${b.property || ""} ${b.name}`); // a UBC .con model: 1 / conductivity
     const bCells = conductivity ? b.cells.map((c) => ({ ...c, value: c.value > 0 ? 1 / c.value : NaN })) : b.cells;
-    return compareBlockModels(made[field].cells, bCells, { log: field === "resistivity" }); // its measured blocks, #5863, #5907
+    const c = compareBlockModels(made[field].cells, bCells, { log: field === "resistivity" }); // its blocks inside the sensitivity limit, #5863, #5907
+    return c && { ...c, units: [unitOf(made[field]), conductivity ? "ohm·m" : unitOf(b)] }; // #5983
   };
   const pick = (<>
     <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => fileRef.current?.click()} disabled={running}><Upload size={14} />{" "}{tr("Read a 3D array file…")}</button>
@@ -183,9 +187,11 @@ export default function Dcip3dArrayPanel() {
           options={[["", opts.length ? tr("Choose a block model…") : tr("No other model of this kind is loaded")], ...opts.map((m) => [m.id, `${m.name}${m.property ? ` (${m.property})` : ""}`])]} />
         {against[field] && (c ? (
           <div className="cp-note">
-            {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.", {
-              n: c.n.toLocaleString(), r: c.rank.toFixed(2), log: dc ? tr(" (on the logs)") : "", a: fmt(c.medianA), b: fmt(c.medianB), d: Math.round(c.offsetM.plan), v: Math.round(Math.abs(c.offsetM.vertical)) })}
+            {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} of {all} blocks have a partner: rank correlation {r}{log}, medians {a} here and {b} there.", {
+              n: c.n.toLocaleString(), all: c.of.toLocaleString(), r: c.rank.toFixed(2), log: dc ? tr(" (on the logs)") : "", a: `${fmt(c.medianA)} ${c.units[0]}`.trim(), b: `${fmt(c.medianB)} ${c.units[1] || `(${tr("unit not stated")})`}` })}
             {!dc && o.ipUnits === "mVV" ? " " + tr("This model is in mV/V: a contractor model made from Mx in ms differs by the window factor.") : ""}
+            {c.rank != null && [[tr("Highest 2 %"), c], c.low && [tr("Lowest 2 %"), c.low]].filter(Boolean).map(([what, { offsetM, groups }]) => <div key={what}>{/* #5983 */}
+              {tr("{what}: {d} m apart in plan, {v} m in elevation.", { what, d: Math.round(offsetM.plan), v: Math.round(Math.abs(offsetM.vertical)) })}{groups.a > 1 || groups.b > 1 ? ` ${tr("Groups: {a} here, {b} there; a centre can lie between them.", groups)}` : ""}</div>)}
           </div>
         ) : <div className="cp-note">{tr("Too few cells of the two models overlap to compare.")}</div>)}
       </React.Fragment>);

@@ -8782,7 +8782,7 @@
   "Compare the chargeability with": "Comparer la chargeabilité avec",
   "Choose a block model…": "Choisissez un modèle de blocs…",
   "No other model of this kind is loaded": "Aucun autre modèle de ce type n'est chargé",
-  "{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.": "{n} cellules communes là où les données voient : corrélation de rangs {r}{log}, médianes {a} ici et {b} là-bas. Les 2 % supérieurs sont à {d} m en plan et {v} m en altitude.",
+  "{n} of {all} blocks have a partner: rank correlation {r}{log}, medians {a} here and {b} there.": "{n} des {all} blocs ont un vis-à-vis : corrélation de rangs {r}{log}, médianes {a} ici et {b} là.",
   " (on the logs)": " (sur les logarithmes)",
   "This model is in mV/V: a contractor model made from Mx in ms differs by the window factor.": "Ce modèle est en mV/V : un modèle de l'entrepreneur fait de Mx en ms en diffère du facteur de la fenêtre.",
   "Too few cells of the two models overlap to compare.": "Trop peu de cellules des deux modèles se recouvrent pour comparer.",
@@ -18740,5 +18740,9 @@
   "Highest chargeability": "Chargeabilité maximale",
   "Highest IP phase": "Phase IP maximale",
   "{k} of {n} resistivity blocks lie far outside the readings ({a}–{b} ohm·m).": "{k} des {n} blocs de résistivité sont très en dehors des lectures ({a}–{b} ohm·m).",
-  "Below 1/{f} or above {f}× the readings; the model runs {lo}–{hi}. Check electrode positions, the return electrode and poorly fitted readings.": "Sous 1/{f} ou au-dessus de {f}× les lectures ; le modèle va de {lo} à {hi}. Vérifiez les positions des électrodes, l'électrode de retour et les lectures mal ajustées."
+  "Below 1/{f} or above {f}× the readings; the model runs {lo}–{hi}. Check electrode positions, the return electrode and poorly fitted readings.": "Sous 1/{f} ou au-dessus de {f}× les lectures ; le modèle va de {lo} à {hi}. Vérifiez les positions des électrodes, l'électrode de retour et les lectures mal ajustées.",
+  "Highest 2 %": "Les 2 % les plus élevés",
+  "Lowest 2 %": "Les 2 % les plus bas",
+  "{what}: {d} m apart in plan, {v} m in elevation.": "{what} : à {d} m en plan, {v} m en élévation.",
+  "Groups: {a} here, {b} there; a centre can lie between them.": "Groupes : {a} ici, {b} là ; un centre peut tomber entre eux."
 }

@@ -8782,7 +8782,7 @@
   "Compare the chargeability with": "قارن الشحنية بـ",
   "Choose a block model…": "اختر نموذج كتل…",
   "No other model of this kind is loaded": "لا يوجد نموذج آخر من هذا النوع محمَّلاً",
-  "{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.": "{n} خلية مشتركة حيث ترى البيانات: ارتباط الرتب {r}{log}، والوسيط {a} هنا و{b} هناك. يبعد أعلى 2 % {d} م في المسقط و{v} م في الارتفاع.",
+  "{n} of {all} blocks have a partner: rank correlation {r}{log}, medians {a} here and {b} there.": "{n} من {all} كتلة لها نظير: ارتباط الرتب {r}{log}، والوسيطان {a} هنا و{b} هناك.",
   " (on the logs)": " (على اللوغاريتمات)",
   "This model is in mV/V: a contractor model made from Mx in ms differs by the window factor.": "هذا النموذج بوحدة mV/V: يختلف نموذج المقاول المصنوع من Mx بوحدة ms بعامل النافذة.",
   "Too few cells of the two models overlap to compare.": "تتداخل خلايا قليلة جداً من النموذجين للمقارنة.",
@@ -18740,5 +18740,9 @@
   "Highest chargeability": "أعلى شحنية",
   "Highest IP phase": "أعلى طور IP",
   "{k} of {n} resistivity blocks lie far outside the readings ({a}–{b} ohm·m).": "{k} من {n} من كتل المقاومة النوعية بعيدة عن نطاق القراءات ({a}–{b} ohm·m).",
-  "Below 1/{f} or above {f}× the readings; the model runs {lo}–{hi}. Check electrode positions, the return electrode and poorly fitted readings.": "أقل من 1/{f} أو أعلى من {f}× القراءات؛ يمتد النموذج من {lo} إلى {hi}. تحقق من مواقع الأقطاب وقطب العودة والقراءات ضعيفة التطابق."
+  "Below 1/{f} or above {f}× the readings; the model runs {lo}–{hi}. Check electrode positions, the return electrode and poorly fitted readings.": "أقل من 1/{f} أو أعلى من {f}× القراءات؛ يمتد النموذج من {lo} إلى {hi}. تحقق من مواقع الأقطاب وقطب العودة والقراءات ضعيفة التطابق.",
+  "Highest 2 %": "أعلى 2 %",
+  "Lowest 2 %": "أدنى 2 %",
+  "{what}: {d} m apart in plan, {v} m in elevation.": "{what}: تباعد {d} m في المسقط الأفقي و{v} m في الارتفاع.",
+  "Groups: {a} here, {b} there; a centre can lie between them.": "المجموعات: {a} هنا و{b} هناك؛ وقد يقع المركز بينها."
 }
