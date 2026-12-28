@@ -1,13 +1,12 @@
 import React, { useEffect, useId, useMemo, useState, useRef, useLayoutEffect } from "react";
 import { bearingText, sectionLookText } from "../lib/layoutLinks.js"; // TASKS.csv #2308 — the side the section is seen from
-import { Camera, Pencil, Check, Undo2, X, Save, Download, FileText, Crosshair } from "./icons.js";
+import { Camera, Download, FileText } from "./icons.js";
 import { drawnIntervalCount } from "../lib/sectionBars.js"; // TASKS.csv #4008 — the count includes the bars
 import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343 — a pushed payload's packed bulk
 import { onSectionData, sendSectionSnapshot, sendSectionContacts, askSectionContacts, setSectionProject, saveFile, savePDF, canvasPngBytes, onSectionResnap } from "../lib/desktop.js"; // onSectionResnap: TASKS.csv #1485
 import { solveOrientationToTarget } from "../lib/holePlanning.js"; // TASKS.csv #395
 import { snapTargets, snapClick, moveVertex, deleteVertex, insertVertex, nearestSegment, setTieVertex, copyGhostString, onSectionPlane, contactsKey, sectionHasUnsaved } from "../lib/sectionDigitise.js"; // TASKS.csv #519; copyGhostString: #1059
 import { relinkContacts, relinkPoints } from "../lib/projectFields.js"; // TASKS.csv #5343
-import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { sectionPaper } from "../lib/pageFormats.js"; // TASKS.csv #1143
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 — the subset Exo 2 inside the figure
@@ -34,20 +33,20 @@ import { numberChoice, withNumberSide, layoutNumbers } from "../lib/sectionNumbe
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3573 — g/t for a precious metal stored in ppm in the top-grade labels
 import { sectionIntercepts, sectionAssayRows, gradeBarAxis, gradeBarFrac, interceptKeyRows } from "../lib/sectionIntercepts.js"; // TASKS.csv #3860; interceptKeyRows: #4303
 import { sectionSheetData } from "../lib/sectionSheetData.js"; // TASKS.csv #5705
-import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
 import { drawnZRange } from "../lib/sectionExtent.js"; // TASKS.csv #4315
 import { groundToFrame } from "../lib/sectionGround.js"; // TASKS.csv #4618
 import { edgeAt, edgeValue, outlineRect, EDGE_KEY, EDGE_CURSOR } from "../lib/sectionEdgeDrag.js"; // TASKS.csv #4316
-import { FIT, windowOf, normalize as normalizeZoom, zoomBy, panBy, plotFraction, zoomText, isFit, keepZoom, keptZoom, WHEEL_STEP, BUTTON_STEP } from "../lib/sectionZoom.js"; // TASKS.csv #4009 — the zoom
+import { FIT, windowOf, normalize as normalizeZoom, zoomBy, panBy, plotFraction, isFit, keepZoom, keptZoom, WHEEL_STEP } from "../lib/sectionZoom.js"; // TASKS.csv #4009 — the zoom
 import { lazyPart } from "../lib/lazyModal.jsx";
 import SectionMapBands from "./SectionMapBands.jsx"; // TASKS.csv #4041
 import SectionReport from "./SectionReport.jsx"; // TASKS.csv #5668 — the Report look
-import SectionToolbarGroup from "./SectionToolbarGroup.jsx"; // TASKS.csv #4070 — the toolbar's folded Draw / View / Export groups
+import SectionToolbarGroup from "./SectionToolbarGroup.jsx"; // TASKS.csv #4070 — a folded group (Export here; the others are in SectionControls)
+import { SectionCards, LookSwitch, PlanLine, DrawnLines } from "./SectionControls.jsx"; // TASKS.csv #5950
 import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../lib/sectionMaps.js"; // TASKS.csv #4041
 const SectionOverview = lazyPart(() => import("./SectionOverview.jsx")); // TASKS.csv #3977 — on use only
 const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx"), undefined, true); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
-import { LABEL_KINDS, labelShow, floatLabelKind, labelsPatch, labelsPatchAll, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
+import { labelShow, floatLabelKind, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
 import { sectionNoAim, moveWay } from "../lib/metresBlock.js"; // TASKS.csv #5362
 // TASKS.csv #5334 — metres in one map unit, sent with the section (this window has no project): the distances along and off the line are in it, depths are metres
 const unitOf = (section) => section?.unitM || 1;
@@ -649,24 +648,41 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const toolbarRef = useRef(null), toolbarHeight = useRef(0);
   useLayoutEffect(() => { if (!drawing && toolbarRef.current) toolbarHeight.current = toolbarRef.current.offsetHeight; });
   if (!data) return <div style={{ padding: 20, color: "#55606e", fontFamily: "'Exo 2', system-ui, sans-serif" }}>{tr("Waiting for data…")}</div>;
+  // TASKS.csv #5950 — what the controls (SectionControls.jsx) read and call
+  const setLook = (id) => { cancelDrawing(); cancelPlanning(); changeLabels({ look: id }); };
+  const sendBuffer = (v) => { if (v > 0 && v !== data.section?.corridor) sendSectionContacts({ id: data.id, corridor: v }); };
+  const s = { data, report, setLook, inM, unitName, stepTo, rlOffW,
+    drawing, setDrawing, kindPick, setKindPick, unitPick, setUnitPick, outlineListId, lithoUnits, tagCodes, tagGroups, tagExplicit, pickName, pickExplicit, startDrawing, drawTip, undoPoint, drawPoints, finishContact, cancelDrawing, saveContacts, contacts, setContacts, removeContact, saved, editingId, setEditingId, snapOn, setSnapOn, projectSnaps, outlineOnPlane, setProjectSnaps,
+    planning, startPlanning, cancelPlanning, noAim, planPts, setPlanPts, planSolution, planPast, setPlanPast, planName, setPlanName, addPlannedHole, refused, planAdded,
+    sendBuffer, setExtent, vExag, setVExag, zoom, setZoom, fonts: SECTION_FONTS, textFont, setTextFont, textScale, setTextScale, structOpacity, setStructOpacity, ribbonChoices, ribbonHidden, toggleRibbon, gradeLabelMode, setGradeLabelMode, interceptCutoffs, setInterceptCutoffs, holeWidth, setHoleWidth, patternCodes, patternsOn, setPatternsOn, showModel, setShowModel, showSectionImages, setShowSectionImages, fitWhole, setFitWhole,
+    labels, labelsShown, inBoxes, holeCount, changeLabels, numbers, chooseNumbers, mapIds };
 
   return (
     <div data-bent={data.bent ? "" : undefined} style={{ height: tabId ? "100%" : "100vh", background: "#ffffff", color: "#1a2028", fontFamily: "'Exo 2', system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
       {/* TASKS.csv #3678 — view only so far: no drawing, planning, stepping, extent or Layout snapshot on a bent line, and what it leaves out is said */}
       {data.bent && <><style>{`[data-bent] [data-section-group-row="draw"], [data-bent] [data-bent-off] { display: none !important; } @media print { [data-bent-note] { display: none !important; } }`}</style>
         <div data-bent-note="" role="note" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("View only.")}</div></>}
-      <div ref={toolbarRef} className="ge-section-toolbar" style={{ padding: "10px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-lg)", color: "#8a6a1f", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, boxSizing: "border-box", ...(drawing && toolbarHeight.current ? { height: toolbarHeight.current } : null) }}>
-        <span>{data.title || tr("Cross-section")} <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)", marginLeft: 8 }}>{data.bent ? `±${inM(data.section?.corridor, data.section)}m` : tr("azimuth {v}° · buffer ±{v2}m", { v: data.section?.azimuth?.toFixed(0), v2: inM(data.section?.corridor, data.section) })}</span></span>
-        <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)" }}>{tr("{v} · {v2} · {v3} · {v4}{v5}{v6}", { v: countText(data.holes?.length, "{n} hole", "{n} holes"), v2: countText(drawnIntervalCount(data.intervals, data.mineralBars), "{n} interval", "{n} intervals") /* #4008 — bars count too */, v3: countText(data.points?.length, "{n} point", "{n} points"), v4: countText(data.planes?.length, "{n} structure", "{n} structures") /* #3280 — '1 holes' */, v5: data.elevationProfile?.length > 1 ? tr(" · terrain profile") : "", v6: data.voxelSlices?.length ? ` · ${data.voxelSlices.map((v) => v.name).join(", ")}` : "" })}{data.scatterCounts && (data.scatterCounts.geophys || data.scatterCounts.samples) ? tr(" · {g} geophysics points · {s} surface samples", { g: data.scatterCounts.geophys.toLocaleString(), s: data.scatterCounts.samples.toLocaleString() }) : ""}</span>
-          {stepping && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Building the section…")}</span>}{/* #2210 */}
-          {!(data.holes?.length > 0) && data.hiddenHoleCount > 0 && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr(data.hiddenHoleCount === 1 ? "No hole is drawn: {n} hole is unchecked in the Holes list (show it, or move the line)" : "No hole is drawn: {n} holes are unchecked in the Holes list (show them, or move the line)", { n: data.hiddenHoleCount })}</span>}{/* #3680 */}
-          {numbersLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{numbersOmitted(numbersLeftOut)}</span>}{/* #5356 */}
-          {dxfNo && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{dxfNo}</span>}{/* #5393 */}
-          {dxfLeftOut.length > 0 && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Too many blocks for DXF: {names}", { names: dxfLeftOut.join(", ") })}</span>}{/* #5357 */}
+      <div ref={toolbarRef} className="ge-section-toolbar" style={drawing && toolbarHeight.current ? { height: toolbarHeight.current } : undefined}>
+        <div className="sw-head">
+          <h1>{data.title || tr("Cross-section")}</h1>
+          <div className="sw-notes">
+            {[data.bent ? `±${inM(data.section?.corridor, data.section)} m` : tr("azimuth {v}° · buffer ±{v2}m", { v: data.section?.azimuth?.toFixed(0), v2: inM(data.section?.corridor, data.section) }),
+              countText(data.holes?.length, "{n} hole", "{n} holes"), countText(drawnIntervalCount(data.intervals, data.mineralBars), "{n} interval", "{n} intervals") /* #4008 — bars count too */, countText(data.points?.length, "{n} point", "{n} points"), countText(data.planes?.length, "{n} structure", "{n} structures") /* #3280 — '1 holes' */,
+              data.elevationProfile?.length > 1 && tr(" · terrain profile"), ...(data.voxelSlices || []).map((v) => v.name),
+              data.scatterCounts && (data.scatterCounts.geophys || data.scatterCounts.samples) && tr(" · {g} geophysics points · {s} surface samples", { g: data.scatterCounts.geophys.toLocaleString(), s: data.scatterCounts.samples.toLocaleString() })]
+              .filter(Boolean).map((text, i) => <span key={i} className="ge-stat">{String(text).replace(/^\s*·\s*/, "")}</span>)}
+          {stepping && <span role="status">{tr("Building the section…")}</span>}{/* #2210 */}
+          {!(data.holes?.length > 0) && data.hiddenHoleCount > 0 && <span role="status">{tr(data.hiddenHoleCount === 1 ? "No hole is drawn: {n} hole is unchecked in the Holes list (show it, or move the line)" : "No hole is drawn: {n} holes are unchecked in the Holes list (show them, or move the line)", { n: data.hiddenHoleCount })}</span>}{/* #3680 */}
+          {numbersLeftOut > 0 && <span>{numbersOmitted(numbersLeftOut)}</span>}{/* #5356 */}
+          {dxfNo && <span role="status">{dxfNo}</span>}{/* #5393 */}
+          {dxfLeftOut.length > 0 && <span role="status">{tr("Too many blocks for DXF: {names}", { names: dxfLeftOut.join(", ") })}</span>}{/* #5357 */}
           {labelsLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }} title={tr("Narrow buffer or raise VE.")}>{labelsLeftOut === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n: labelsLeftOut })}</span>}{/* #1536 */}
-          {fitWhole && !report && fitTextPx != null && fitTextPx < 7 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }} title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}
-          <span data-section-group-row="output" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          {fitWhole && !report && fitTextPx != null && fitTextPx < 7 && <span role="note" title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}
+          {crowdedDefault(labels, holeCount) && <span data-bent-off="">{tr("{n} holes: offsets and depth ticks off.", { n: holeCount })}</span>}{/* #3968 */}
+          {noAim && !planning && <div role="note" data-metres-only="" data-bent-off="">{noAim}</div>}{/* TASKS.csv #5362 */}
+          </div>
+          <LookSwitch s={s} />
+          <div data-section-group-row="output" className="sw-row">
           <button data-bent-off="" onClick={() => snapshotToLayout()} className="gs-btn gs-btn--sm gs-btn--primary">
             <Camera size={14} /> {snapped ? tr("Sent ✓") : tr("Snapshot to Layout")}
           </button>
@@ -678,233 +694,12 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           <button onClick={() => exportDXF("section")} className="gs-btn gs-btn--sm" title={tr("Section DXF: flat drawing, 1:1")}><Download size={14} />{" "}{tr("DXF")}</button>{/* #5357 */}
           <button onClick={() => exportDXF("3d")} className="gs-btn gs-btn--sm" title={tr("3D DXF: on the section line, in project coordinates")}><Download size={14} />{" "}{tr("3D DXF")}</button>
             </SectionToolbarGroup>
-          </span>
-        </span>
-        <div data-section-controls="" style={{ flex: "1 1 100%", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 }}>{/* TASKS.csv #4070 — Draw / View / Output: one compact row, the rest folded per group */}
-          <span data-section-group-row="draw" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          {!drawing ? (
-            <>
-              {/* Unit picked BEFORE drawing starts — a contact is always a specific unit's upper
-                  contact, not a freeform name (see finishContact's comment). Falls back to a text box
-                  if this property has no litho data loaded yet (data.lithoUnits empty) rather than
-                  blocking the tool entirely. */}
-              <select value={kindPick} onChange={(e) => { setKindPick(e.target.value); setUnitPick(""); }} style={{ ...selectStyle, maxWidth: 150 }} aria-label={tr("What to draw")}>
-                <option value="contact">{tr("Upper contact")}</option>
-                <option value="fault">{tr("Fault")}</option>
-                <option value="string">{tr("String")}</option>
-                <option value="outline">{tr("Outline (closed, for a solid)")}</option>{/* TASKS.csv #570 */}
-              </select>
-              {kindPick !== "contact" ? (
-                <><input value={unitPick} onChange={(e) => setUnitPick(e.target.value)} list={kindPick === "outline" ? outlineListId : undefined} placeholder={kindPick === "fault" ? tr("Fault name") : kindPick === "outline" ? tr("Body name (same on every section)") : tr("String name")} style={{ ...selectStyle, width: 140 }} />
-                {kindPick === "outline" && <datalist id={outlineListId}>{(data.outlineNames || []).map((n) => <option key={n} value={n} />)}</datalist>}{/* TASKS.csv #874 — names used on other sections */}</>
-              ) : lithoUnits.length > 0 ? (
-                <select value={unitPick} onChange={(e) => setUnitPick(e.target.value)} style={selectStyle} aria-label={tr("Unit")}>{/* aria-label: TASKS.csv #893 */}
-                  <option value="">{tr("Unit…")}</option>
-                  {lithoUnits.map((u) => <option key={u} value={u}>{u}</option>)}
-                  {tagCodes.length > 0 && <optgroup label={tr("Modelling codes")}>{tagCodes.map((u) => <option key={`c:${u}`} value={u}>{u}</option>)}</optgroup>}
-                  {tagGroups.length > 0 && <optgroup label={tr("Groups")}>{tagGroups.map((u) => <option key={`g:${u}`} value={u}>{u}</option>)}</optgroup>}
-                  {tagExplicit.length > 0 && <optgroup label={tr("Explicit surfaces")}>{tagExplicit.map((u) => <option key={`e:${u}`} value={`e:${u}`}>{u}</option>)}</optgroup>}
-                </select>
-              ) : (
-                <input value={unitPick} onChange={(e) => setUnitPick(e.target.value)} placeholder={tr("Unit name (no litho data loaded)")} style={{ ...selectStyle, width: 170 }} />
-              )}
-              <button onClick={startDrawing} disabled={!unitPick || report} className="gs-btn gs-btn--sm" style={{ opacity: unitPick && !report ? 1 : 0.5 }} title={report ? tr("Switch to Working to draw.") : drawTip(kindPick, unitPick, pickName, pickExplicit)}>
-                <Pencil size={14} /> {kindPick === "contact" && pickExplicit ? tr("Draw a line of {name}", { name: pickName }) /* TASKS.csv #884 */ : kindPick === "contact" ? tr("Draw upper contact") : kindPick === "fault" ? tr("Draw fault") : kindPick === "outline" ? tr("Draw outline") : tr("Draw string")}
-              </button>
-            </>
-          ) : (
-            <>
-              <button onClick={undoPoint} disabled={!drawPoints.length} className="gs-btn gs-btn--sm" style={{ opacity: drawPoints.length ? 1 : 0.5 }}><Undo2 size={14} />{" "}{tr("Undo point")}</button>
-              <button onClick={finishContact} disabled={drawPoints.length < (kindPick === "outline" ? 3 : 2)} className="gs-btn gs-btn--sm" style={{ opacity: drawPoints.length >= (kindPick === "outline" ? 3 : 2) ? 1 : 0.5 }}><Check size={14} />{" "}{tr("Finish")}</button>
-              <button onClick={cancelDrawing} className="gs-btn gs-btn--sm"><X size={14} />{" "}{tr("Cancel")}</button>
-            </>
-          )}
-          <button onClick={saveContacts} disabled={!contacts.length && !drawing} className="gs-btn gs-btn--sm" style={{ opacity: contacts.length || drawing ? 1 : 0.5 }}>
-            <Save size={14} /> {saved ? tr("Saved ✓") : drawing && kindPick === "fault" ? tr("Save fault") /* #4224 (14) */ : tr("Save contacts")}
-          </button>
-            <SectionToolbarGroup id="draw" summary={tr("Draw options")}>
-          <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("A click within ≈ 12 px of a hole snaps to the unit's logged top (any boundary for faults / strings), else to the trace, at the hole's exact position (square marker)")}>
-            <input type="checkbox" checked={snapOn} onChange={(e) => setSnapOn(e.target.checked)} />{" "}{tr("Snap to holes")}</label>
-          {snapOn && <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("On: points snapped to a hole stay on this section's plane, so the cut follows what you draw. Off: they keep the hole's real position, off the section.")}>
-            <input type="checkbox" checked={projectSnaps || outlineOnPlane} disabled={outlineOnPlane} onChange={(e) => setProjectSnaps(e.target.checked)} />{" "}{tr("Keep snaps on the section")}</label>}
-          {/* TASKS.csv #876 — step to the parallel section beside this one, and refresh what the main window draws on it */}
-              <span style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-          <button onClick={() => stepTo({ id: data.id, step: -1 })} title={tr("Save your contacts, then open the parallel section to the right (looking from its start); one is made at the section spacing if none exists.")} className="gs-btn gs-btn--sm">‹</button>
-          <button onClick={() => stepTo({ id: data.id, step: 1 })} title={tr("Save your contacts, then open the parallel section to the left (looking from its start); one is made at the section spacing if none exists.")} className="gs-btn gs-btn--sm">›</button>
-          {/* TASKS.csv #1131 — move the section by exactly ± its buffer (a new parallel section, or the saved one there) */}
-          <button onClick={() => stepTo({ id: data.id, step: -1, by: "buffer" })} title={tr("Move the section {v} m to the right (one buffer width), as a new parallel section. Save your contacts first.", { v: inM(data.section?.corridor, data.section) })} className="gs-btn gs-btn--sm">−{data.section?.corridor} {unitName(data.section)}</button>
-          <button onClick={() => stepTo({ id: data.id, step: 1, by: "buffer" })} title={tr("Move the section {v} m to the left (one buffer width), as a new parallel section. Save your contacts first.", { v: inM(data.section?.corridor, data.section) })} className="gs-btn gs-btn--sm">+{data.section?.corridor} {unitName(data.section)}</button>
-              </span>
-            </SectionToolbarGroup>
-          </span>
-          <span data-section-group-row="view" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("How far either side of the line holes and data are included; press Enter to redraw. Saved with the section.")}>
-            {tr("Buffer ±")}
-            <NumberInput min={1} step={5} value={data.section?.corridor ?? null}
-              onChange={(v) => { if (v > 0 && v !== data.section?.corridor) sendSectionContacts({ id: data.id, corridor: v }); }}
-              style={{ width: 52, fontSize: "var(--font-size-sm)" }} aria-label={tr("Buffer ±")} />{` ${unitName(data.section)}`}
-          </label>
-          {/* TASKS.csv #4315 — the drawn extent; blank (the placeholder): Auto */}
-          <span data-section-extent="" data-bent-off="" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }}>
-            {[["lengthM", "Length", data.section?.lengthM, 50], ["zTop", "Top", data.section?.zTop, 10], ["zBottom", "Bottom", data.section?.zBottom, 10]].map(([k, label, v, step]) => (
-              <label key={k} style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr(label)}
-                <NumberInput allowEmpty min={k === "lengthM" ? 1 : null} step={step} value={v == null ? null : k === "lengthM" ? v : v + rlOffW} placeholder={tr("Auto")} onChange={(n) => setExtent(k, n)} style={{ width: 52, fontSize: "var(--font-size-sm)" }} />
-              </label>))}{" m"}
-          </span>
-          <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Vertical exaggeration — 1x is true scale")}>{tr("VE")}<NumberInput min={0.1} max={MAX_SECTION_VE} step={0.5} value={vExag ?? null} onChange={(v) => setVExag(v)} style={{ width: 46, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 4, color: "#1a2028", fontSize: "var(--font-size-sm)", padding: "3px 5px" }} />
-            ×
-          </label>
-          <span data-zoom-controls="" style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>{/* TASKS.csv #4009 */}
-            <button onClick={() => setZoom(zoomBy(zoom, 1 / BUTTON_STEP))} disabled={isFit(zoom)} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px", opacity: isFit(zoom) ? 0.5 : 1 }} aria-label={tr("Zoom out")} title={tr("Zoom out")}>−</button>
-            <button onClick={() => setZoom(zoomBy(zoom, BUTTON_STEP))} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }} aria-label={tr("Zoom in")} title={tr("Zoom in (or the wheel); pan with the middle button or Space + drag")}>+</button>
-            <button onClick={() => setZoom(FIT)} disabled={isFit(zoom)} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px", opacity: isFit(zoom) ? 0.5 : 1 }} title={tr("Fit the whole section (or double-click empty ground)")}>{tr("Fit")}</button>
-            <span data-zoom-readout="" role="status" style={{ minWidth: 34, textAlign: "center", fontSize: "var(--font-size-sm)", color: "#55606e", fontVariantNumeric: "tabular-nums" }}>{zoomText(zoom)}</span>
-          </span>
-            <SectionToolbarGroup id="view" summary={tr("View options")} align="right">
-          <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Font and size of the text on the section (and in its exports)")}>
-            {tr("Text")}
-            <select value={textFont} onChange={(e) => setTextFont(e.target.value)} style={{ fontSize: "var(--font-size-sm)" }} aria-label={tr("Section font")}>
-              {SECTION_FONTS.map((f) => <option key={f.stack} value={f.stack}>{f.label}</option>)}
-            </select>
-            <select value={String(textScale)} onChange={(e) => setTextScale(e.target.value)} style={{ fontSize: "var(--font-size-sm)" }} aria-label={tr("Section text size")}>
-              {[0.8, 1, 1.2, 1.4, 1.6, 2].map((v) => <option key={v} value={String(v)}>{Math.round(v * 100)}%</option>)}
-            </select>
-          </label>
-          {data.planes?.length > 0 && (
-            <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Opacity of the structure symbols on the section")}>
-              {tr("Structures")}
-              <input type="range" min="0.05" max="1" step="0.05" value={structOpacity} onChange={(e) => setStructOpacity(e.target.value)} style={{ width: 70 }} aria-label={tr("Opacity of the structure symbols on the section")} />
-            </label>
-          )}
-          {ribbonChoices.length > 1 && <details style={{ position: "relative", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{/* #1700 */}
-            <summary style={{ cursor: "pointer", listStyle: "none", padding: "4px 8px", border: "1px solid #d9dce1", borderRadius: 6, background: "#f4f5f7" }} title={tr("Which interval layers draw as ribbons beside each hole (custom layers only when ticked)")}>{tr("Ribbons {n} of {m}", { n: ribbonChoices.filter((c) => !ribbonHidden(c.key)).length, m: ribbonChoices.length })}</summary>
-            <div style={{ position: "absolute", zIndex: 5, top: "100%", left: 0, marginTop: 4, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 6, padding: "6px 10px", display: "flex", flexDirection: "column", gap: 4, minWidth: 180, boxShadow: "0 4px 14px rgba(0,0,0,0.12)" }}>
-              {ribbonChoices.map((c) => <label key={c.key} style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}><input type="checkbox" checked={!ribbonHidden(c.key)} onChange={() => toggleRibbon(c.key)} />{c.label}</label>)}
-            </div>
-          </details>}
-          {(data?.points || []).some((r) => r.assay) && <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Grade labels: the highest single samples, or best intercepts (at the cut-off typed here, or this section's P90 when blank; up to 2 m dilution)")}>
-            {tr("Grade labels")}
-            <select value={gradeLabelMode} onChange={(e) => setGradeLabelMode(e.target.value)} style={{ fontSize: "var(--font-size-sm)" }} aria-label={tr("Grade labels")}>
-              <option value="samples">{tr("Highest samples")}</option>
-              <option value="intercepts">{tr("Best intercepts (m @ grade)")}</option>
-            </select>
-            {gradeLabelMode === "intercepts" && [...new Set([...(data?.points || []), ...(data?.assayBelow || [])].filter((r) => r.assay && !r.assay.pxrf).map((r) => r.assay.sym))].map((sym) => <NumberInput key={sym} allowEmpty min={0} value={interceptCutoffs[sym] === "" ? null : interceptCutoffs[sym] ?? null} placeholder={tr("{sym} cut-off (P90)", { sym })} onChange={(v) => setInterceptCutoffs((c) => ({ ...c, [sym]: v == null ? "" : String(v) }))} style={{ width: 92, fontSize: "var(--font-size-sm)" }} aria-label={tr("{sym} cut-off", { sym })} />)}
-          </label>}{/* TASKS.csv #3860 */}
-          <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Width of the drillhole interval ribbons on the section, in pixels")}>
-            {tr("Hole width")}
-            <NumberInput min={1} max={20} step={1} value={holeWidth} onChange={(v) => setHoleWidth(v)} style={{ width: 40, fontSize: "var(--font-size-sm)" }} aria-label={tr("Hole width")} />
-          </label>
-          {patternCodes.length > 0 && <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("FGDC lithology patterns on the lithology ribbon, as chosen in the strip log; readable from a hole width of about 10 px.")}>
-            <input type="checkbox" checked={patternsOn} onChange={(e) => setPatternsOn(e.target.checked)} />{tr("Patterns")}
-          </label>}
-          <button onClick={() => stepTo({ id: data.id, refresh: true })} title={tr("Redraw the surface traces, models and neighbouring sections' strings on this section from the main window (what you are drawing is kept).")} className="gs-btn gs-btn--sm">{tr("Refresh")}</button>
-          {data.modelBackdrop && ( // TASKS.csv #759
-            <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("{name}: the modelled units on this section, behind the logged holes, {source}. Grey: above the youngest modelled top (younger rock, or air where no terrain clips it).", { name: data.modelBackdrop.name, source: data.modelBackdrop.source })}>
-              <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} />{" "}{tr("Modelled units")}{data.modelBackdrop.cellM ? ` (${tr("{n} m cells", { n: data.modelBackdrop.cellM.toLocaleString() })})` : ""}</label>
-          )}
-          {data.sectionImages?.length > 0 && ( // TASKS.csv #631
-            <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Georeferenced section image(s) on this line, drawn behind the holes and contacts: {v}", { v: data.sectionImages.map((i) => i.name).join(", ") })}>
-              <input type="checkbox" checked={showSectionImages} onChange={(e) => setShowSectionImages(e.target.checked)} />{" "}{tr("Section image")}</label>
-          )}
-          <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Scale the section to fit the window, both ways, at its VE (off: full width, scroll for detail)")}><input type="checkbox" checked={fitWhole} onChange={(e) => setFitWhole(e.target.checked)} />{tr("Fit to window")}</label>{/* #3259 */}
-            </SectionToolbarGroup>
-          </span>
+          </div>
         </div>
+        <SectionCards s={s} />
       </div>
-
-      {/* TASKS.csv #395 — planned-hole design bar */}
-      <div className="ge-section-chips" data-bent-off="" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "6px 16px", borderBottom: "1px solid #e6e8eb", fontSize: "var(--font-size-sm)" }}>
-        {!planning ? (
-          <><button onClick={startPlanning} disabled={!!noAim || report} className="gs-btn gs-btn--sm" title={(report && tr("Switch to Working to draw.")) || noAim || tr("Click the collar (snapped to the ground profile when there is one), then the target — gives azimuth, dip and length for a new planned hole")}><Crosshair size={14} />{" "}{tr("Plan a hole")}</button>
-          {/* TASKS.csv #5362 */}
-          {noAim && <div role="note" data-metres-only="" style={{ color: "var(--color-warn-text)" }}>{noAim}</div>}</>
-        ) : (
-          <>
-            <span style={{ color: colors.planned }}>
-              {planPts.length === 0 ? tr("Click the collar position{v}…", { v: data.elevationProfile?.length > 1 ? tr(" (snaps to the ground surface)") : tr(" (no terrain here: the click's elevation is used)") }) : planPts.length === 1 ? tr("Click the target…") : null}
-            </span>
-            {planSolution && (
-              <>
-                <span style={{ color: "#1a2028" }}>{tr("Az")}{" "}<b>{planSolution.azimuth.toFixed(1)}°</b>{" "}{tr("· dip")}{" "}<b>{planSolution.dip.toFixed(1)}°</b> · <b>{Math.round(planSolution.length)} m</b>{" "}{tr("to target")}</span>
-                <label style={{ display: "flex", alignItems: "center", gap: 4, color: "#55606e" }}>{tr("+ past target")}{" "}<NumberInput min={0} step={10} value={planPast} onChange={(v) => setPlanPast(String(v))} style={{ width: 52, ...selectStyle, padding: "3px 5px" }} aria-label={tr("Metres past target")} /> m</label>
-                <input value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder={tr("Name (optional)")} style={{ ...selectStyle, width: 120 }} aria-label={tr("Planned hole name")} />
-                <button onClick={addPlannedHole} className="gs-btn gs-btn--sm"><Check size={14} />{" "}{tr("Add planned hole")}</button>
-              </>
-            )}
-            {planPts.length > 0 && <button onClick={() => setPlanPts((p) => p.slice(0, -1))} className="gs-btn gs-btn--sm"><Undo2 size={14} />{" "}{tr("Undo point")}</button>}
-            <button onClick={cancelPlanning} className="gs-btn gs-btn--sm"><X size={14} />{" "}{tr("Cancel")}</button>
-          </>
-        )}
-        {/* TASKS.csv #823 — hole labels */}
-        <span style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto", color: "#55606e" }}>
-          {/* TASKS.csv #3968 — each kind of label on or off, saved with the section; a crowded section starts with offsets and depth ticks off */}
-          {/* TASKS.csv #5668 — the look: today's working view, or the figure for a report; saved with the section */}
-          <span role="group" data-section-look="" className="ge-ui-mode" style={{ display: "inline-flex", gap: 2 }}>
-            {[["working", tr("Working")], ["report", tr("Report")]].map(([id, name]) => <button key={id} type="button" className="gs-btn gs-btn--sm" aria-pressed={(id === "report") === report} onClick={() => { cancelDrawing(); cancelPlanning(); changeLabels({ look: id }); }}>{name}</button>)}
-          </span>
-          {crowdedDefault(labels, holeCount) && <span style={{ fontSize: "var(--font-size-sm)" }}>{tr("{n} holes: offsets and depth ticks off.", { n: holeCount })}</span>}
-          <details data-section-labels="" style={{ position: "relative", fontSize: "var(--font-size-sm)" }}>
-            <summary style={{ cursor: "pointer", listStyle: "none", padding: "4px 8px", border: "1px solid #d9dce1", borderRadius: 6, background: "#f4f5f7" }}>{tr("Labels")} ▾</summary>
-            <div style={{ position: "absolute", zIndex: 5, top: "100%", right: 0, marginTop: 4, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 6, padding: "6px 10px", display: "flex", flexDirection: "column", gap: 4, whiteSpace: "nowrap" }}>
-              <span style={{ display: "flex", gap: 6, marginBottom: 2 }}>
-                <button type="button" onClick={() => changeLabels({ ...labelsPatchAll(labels, true), ...(report ? { distance: true } : {}) })} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }}>{tr("All")}</button>
-                <button type="button" onClick={() => changeLabels({ ...labelsPatchAll(labels, false), ...(report ? { distance: false } : {}) })} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }}>{tr("None")}</button>
-              </span>
-              {LABEL_KINDS.map(([k, name]) => <label key={k} style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" data-section-distance={inBoxes(k) ? "" : undefined} checked={inBoxes(k) ? labels.distance !== false : !!labelsShown[k]} onChange={(e) => changeLabels({ ...labelsPatch(labels, holeCount, k, e.target.checked), ...(inBoxes(k) ? { distance: e.target.checked } : {}) })} />{tr(name)}</label>)}
-              {data?.numberChoices?.length > 0 && <>{/* #5356 — numbers beside the holes */}
-                <span style={{ marginTop: 6, fontWeight: 600, color: "#55606e" }} title={tr("Highest, lowest kept.")}>{tr("Numbers")}</span>
-                {data.numberChoices.map((c) => {
-                  const at = numbers.left.includes(c.key) ? "left" : numbers.right.includes(c.key) ? "right" : "off";
-                  return <label key={c.key} data-section-number={c.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>{c.head}
-                    <select value={at} onChange={(e) => chooseNumbers(c.key, e.target.value)} style={{ fontSize: "var(--font-size-sm)" }} aria-label={c.head}>
-                      <option value="off">{tr("off")}</option>
-                      {["left", "right"].map((side) => <option key={side} value={side} disabled={at !== side && numbers[side].length >= 2}>{tr(side)}</option>)}
-                    </select>
-                  </label>;
-                })}
-              </>}
-              {data?.maps?.layers?.length > 0 && <>{/* TASKS.csv #4041 — the map layers along the line and on the overview: as in Maps until changed here, then saved with the section */}
-                <span style={{ marginTop: 6, fontWeight: 600, color: "#55606e" }}>{tr("Map layers")}</span>
-                {data.maps.layers.map((l) => <label key={l.id} data-section-map-layer={l.id} style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={mapIds.includes(l.id)} onChange={(e) => changeLabels({ maps: e.target.checked ? [...mapIds, l.id] : mapIds.filter((x) => x !== l.id) })} />{l.name}</label>)}
-              </>}
-            </div>
-          </details>
-          <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Hole labels")}
-            <select value={report ? labels.names || "along" : labels.mode} onChange={(e) => changeLabels({ [report ? "names" /* #5858: the Report's own */ : "mode"]: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Hole labels")}>
-              {report && <option value="along">{tr("along the hole")}</option>}<option value="collar">{tr("at the collar")}</option><option value="end">{tr("at the end of the hole")}</option><option value="both">{tr("at both ends")}</option><option value="off">{tr("off")}</option>
-            </select></label>
-          <label style={{ display: "flex", alignItems: "center", gap: 4 }} title={tr("Leader lines from a label to its hole: automatic draws one when a label had to move away from its hole (crowded collars, or dragged)")}>{tr("Leaders")}
-            <select value={labels.leaders} onChange={(e) => changeLabels({ leaders: e.target.value })} disabled={labels.mode === "off"} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Leader lines")}>
-              <option value="auto">{tr("automatic")}</option><option value="always">{tr("always")}</option><option value="off">{tr("off")}</option>
-            </select></label>
-          {report && <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Results")}{/* TASKS.csv #5790 */}
-            <select value={labels.results || "boxes"} onChange={(e) => changeLabels({ results: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Results")}>
-              <option value="boxes">{tr("Call-outs")}</option><option value="table">{tr("Table")}</option>
-            </select></label>}
-          {report && <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Title block")}
-            {/* TASKS.csv #5704 — where the Report look puts it; each place keeps where the block was dragged to in it */}
-            <select value={labels.block || "section"} onChange={(e) => changeLabels({ block: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Title block")}>
-              <option value="section">{tr("On the section")}</option><option value="below">{tr("Below")}</option><option value="above">{tr("Above")}</option><option value="left">{tr("Left")}</option><option value="right">{tr("Right")}</option>
-            </select></label>}
-          <button onClick={() => changeLabels({ offsets: {} })} disabled={!Object.keys(labels.offsets).length} className="gs-btn gs-btn--sm" style={{ opacity: Object.keys(labels.offsets).length ? 1 : 0.5 }}
-            title={tr("Put dragged labels back. Drag a label to move it.")}><Undo2 size={14} />{" "}{tr("Reset labels")}</button>
-        </span>
-        {refused && <span role="alert" style={{ color: "var(--color-warn-text)" }}>{refused}</span>}
-        {planAdded.length > 0 && !planning && <span style={{ color: "#2e7d4f" }}>{tr("Added {planAdded} {v} to Targeting.", { planAdded: planAdded.length, v: tr(planAdded.length > 1 ? "planned holes" : "planned hole") })}</span>}
-      </div>
-
-      {contacts.length > 0 && (
-        <div className="ge-section-chips" style={{ display: "flex", gap: 8, flexWrap: "wrap", padding: "8px 16px", borderBottom: "1px solid #e6e8eb" }}>
-          {contacts.map((c) => (
-            <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", background: "#f4f5f7", border: "1px solid #d9dce1", borderRadius: 12, fontSize: "var(--font-size-xs)" }}>
-              <span style={{ width: 9, height: 9, borderRadius: "50%", background: c.color, display: "inline-block" }} />
-              {c.unit} <span style={{ color: "#65717e" }}>{tr("({v}, {points} pts)", { v: c.kind === "fault" ? tr("fault") : c.kind === "string" ? tr("string") : c.kind === "outline" ? tr("outline") : tr("upper contact"), points: c.points.length })}</span>
-              <Pencil role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Edit the vertices of {unit}", { unit: c.unit })} size={12} style={{ cursor: "pointer", color: editingId === c.id ? "#b06a1f" : "#55606e" }} onClick={() => { setDrawing(false); setEditingId(editingId === c.id ? null : c.id); }}><title>{tr("Edit vertices: drag to move, Alt-click to delete, click the line to insert")}</title></Pencil>
-              {report && (c.kind || "contact") === "contact" && [["toEdge", tr("To the edge")], ["inferred", tr("Inferred")]].map(([k, label]) => <button key={k} type="button" data-contact-mark={k} aria-pressed={!!c[k]} onClick={() => setContacts((p) => p.map((o) => (o.id === c.id ? { ...o, [k]: !o[k] } : o)))} className="gs-btn gs-btn--sm" style={{ background: c[k] ? "#e8f0fb" : undefined }}>{label}</button>)}<X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove {v} \"{unit}\"", { v: c.kind === "fault" ? "fault" : c.kind === "string" ? "string" : "contact", unit: c.unit })} size={12} style={{ cursor: "pointer", color: "#8a5555" }} onClick={() => removeContact(c.id)} />
-            </div>
-          ))}
-        </div>
-      )}
+      <PlanLine s={s} />
+      <DrawnLines s={s} />
 
       {edgeDrag && <div data-edge-outline={edgeDrag.edge} style={{ position: "fixed", left: edgeDrag.left, top: edgeDrag.top, width: edgeDrag.width, height: edgeDrag.height, border: "1.5px dashed #b8860b", pointerEvents: "none", zIndex: 6, boxSizing: "border-box" }}>{/* TASKS.csv #4316 — the new extent while an edge is dragged */}
         <span style={{ position: "absolute", left: edgeDrag.edge === "right" ? "auto" : 4, right: edgeDrag.edge === "right" ? 4 : "auto", top: edgeDrag.edge === "bottom" ? "auto" : 4, bottom: edgeDrag.edge === "bottom" ? 4 : "auto", background: "#ffffff", color: "#8a6a1f", fontSize: "var(--font-size-sm)", padding: "1px 4px", borderRadius: 3 }}>{`${edgeDrag.edge === "left" || edgeDrag.edge === "right" ? edgeDrag.value : edgeDrag.value + rlOffW} m`}</span>
@@ -935,8 +730,6 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
     </div>
   );
 }
-
-const selectStyle = { padding: "5px 8px", background: "#f4f5f7", border: "1px solid #d9dce1", borderRadius: 6, color: "#1a2028", fontSize: "var(--font-size-sm)" };
 
 // TASKS.csv #3280 (Galore review) — '1 holes · 60 intervals' and an offset of '-0…+6 m': singular / plural, and a sign from the rounded metre
 // TASKS.csv #5021 — a sample's grade label: the result as written ('<', '>'), unit, element, pXRF

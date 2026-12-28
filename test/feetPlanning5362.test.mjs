@@ -161,12 +161,12 @@ test("one way to a window; the window reads it from there, and an open one is se
   const viewer = read("modules/ViewerModule.jsx");
   assert.equal(viewer.match(/openSectionWindow\(/g).length, 1);
   assert.match(viewer, /const aimOff = !!metresBlock\(project\);[\s\S]{0,400}reopenSection\(s, \{ quiet: true, history: true \}\)/);
-  const win = read("components/SectionWindow.jsx");
+  const win = (read("components/SectionWindow.jsx") + read("components/SectionControls.jsx"));
   assert.match(win, /const noAim = sectionNoAim\(data\);/);
   assert.match(win, /useEffect\(\(\) => \{ setPlanning\(false\); setPlanPts\(\[\]\); \}, \[noAim\]\);/);
   assert.match(win, /const planSolution = !noAim && planPts\.length === 2 \?/);
-  assert.match(win, /<button onClick=\{startPlanning\} disabled=\{!!noAim \|\| report\}/);
-  assert.match(win, /\{noAim && <div role="note"/);
+  assert.match(win, /onClick=\{startPlanning\} disabled=\{!!noAim \|\| report\}/);
+  assert.match(win, /\{noAim && !planning && <div role="note"/);
 });
 
 test("pads and collar distances are across the ground: counted in metres in a feet project", () => {

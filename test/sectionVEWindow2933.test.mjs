@@ -6,9 +6,9 @@ import fs from "node:fs";
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../src/lib/sectionVE.js";
 
 test("the review's section: 1,138 m by about 80 m in a 1084 x 655 window (a 190 px toolbar) opens at 4x (was 1x); round values, capped", () => {
-  const a = plotAspect(1084, 655, 190);
+  const a = plotAspect(1084, 655, 231);
   assert.ok(a > 0.28 && a < 0.30, String(a));
-  assert.equal(plotAspect(1084, 655), a, "190 px until the toolbar is measured");
+  assert.equal(plotAspect(1084, 655), a, "231 px until the controls are measured (190 of toolbar + the 41 of the labels row, #5950)");
   assert.equal(defaultSectionVE(1138, 80, a), 4);
   assert.equal(defaultSectionVE(2600, 90, a), 8); // the WA uranium palaeochannel, in the same window
   assert.equal(defaultSectionVE(800, 600, a), 1); // deep: true scale
@@ -20,7 +20,7 @@ test("the review's section: 1,138 m by about 80 m in a 1084 x 655 window (a 190 
 });
 
 test("wiring: the auto VE reads the window; a step hands its VE to the next tab; the box is clamped", () => {
-  const s = fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+  const s = (fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/components/SectionControls.jsx", import.meta.url), "utf8"));
   assert.match(s, /defaultSectionVE\(len, maxZ - minZ, typeof window !== "undefined" \? plotAspect\(window\.innerWidth, window\.innerHeight, document\.querySelector\("\.ge-section-toolbar"\)\?\.offsetHeight\) : null\)/);
   assert.match(s, /const stepTo = \(msg\) => \{ if \(!msg\.refresh\) stepVE = \{ ve: vExag, kind: kindPick, unit: unitPick, at: Date\.now\(\) \};/);
   assert.match(s, /setVExag\(Math\.min\(MAX_SECTION_VE, Math\.max\(0\.1, Number\(e\.target\.value\) \|\| 1\)\)\)|<NumberInput min=\{0\.1\} max=\{MAX_SECTION_VE\} step=\{0\.5\} value=\{vExag \?\? null\} onChange=\{\(v\) => setVExag\(v\)\}/ /* #3926: the same limits, kept by the NumberInput */);

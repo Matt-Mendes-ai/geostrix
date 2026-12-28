@@ -16,7 +16,7 @@ test("#1193 a line for the logged unit does not feed the surface of that name, a
   const src = read("src/lib/explicitSurface.js");
   assert.match(src, /c\.target === "unit"/);
   assert.match(read("src/modules/viewer/modellingRuns.js"), /c\.target === "explicit"/);
-  const win = read("src/components/SectionWindow.jsx");
+  const win = (read("src/components/SectionWindow.jsx") + read("src/components/SectionControls.jsx"));
   assert.match(win, /value=\{`e:\$\{u\}`\}/);
   assert.match(win, /unit: pickName, \.\.\.\(tagExplicit\.includes\(pickName\) \? \{ target:/);
 });

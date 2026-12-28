@@ -52,10 +52,11 @@ test("a Cross-section sheet keeps the choice, both ways round", async () => {
 });
 
 test("one tick, the offset's: in the Report look it sets the boxes' line, and the sheet takes it", () => {
-  const win = read("components/SectionWindow.jsx");
+  const win = (read("components/SectionWindow.jsx") + read("components/SectionControls.jsx"));
   assert.match(win, /checked=\{inBoxes\(k\) \? labels\.distance !== false : !!labelsShown\[k\]\}[^\n]*inBoxes\(k\) \? \{ distance: e\.target\.checked \}/);
   assert.match(win, /const inBoxes = \(k\) => report && k === "offsets";/);
   assert.equal(win.split("data-section-distance").length, 2);
-  for (const on of ["true", "false"]) assert.ok(win.includes(`labelsPatchAll(labels, ${on}), ...(report ? { distance: ${on} } : {})`), `All / None: ${on}`);
+  assert.ok(win.includes("const all = (on) => changeLabels({ ...labelsPatchAll(labels, on), ...(report ? { distance: on } : {}) });"));
+  for (const on of ["true", "false"]) assert.ok(win.includes(`onClick={() => all(${on})}`), `All / None: ${on}`);
   assert.match(win, /sectionSheetData\(data, \{[^}]*noDistance: labels\.distance === false/);
 });

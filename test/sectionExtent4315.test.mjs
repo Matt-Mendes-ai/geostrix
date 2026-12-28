@@ -68,7 +68,7 @@ test("the drawn elevation range: automatic ends padded as before, set ends exact
 });
 
 test("wired: the window's Length / Top / Bottom, the relay, the save and recut, and the drawn extent", () => {
-  const w = read("../src/components/SectionWindow.jsx");
+  const w = (read("../src/components/SectionWindow.jsx") + read("../src/components/SectionControls.jsx"));
   assert.match(w, /\[\["lengthM", "Length", data\.section\?\.lengthM, 50\], \["zTop", "Top", data\.section\?\.zTop, 10\], \["zBottom", "Bottom", data\.section\?\.zBottom, 10\]\]/);
   assert.match(w, /placeholder=\{tr\("Auto"\)\} onChange=\{\(n\) => setExtent\(k, n\)\}/);
   assert.match(w, /setZoom\(FIT\); stepTo\(\{ id: data\.id, extent: \{ \[k\]: next \} \}\);/); // Fit shows the new extent

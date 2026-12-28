@@ -11679,7 +11679,6 @@
   "{hidden} of {count} intervals hidden by the code filter (Filter / legend)": "{hidden} de {count} intervalos ocultos pelo filtro de códigos (Filtro / legenda)",
   "Undo could not remove {symbol}: the assay table changed.": "Desfazer não conseguiu remover {symbol}: a tabela de análises mudou.",
   "Only .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files can be dropped in directly.": "Só arquivos .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, perfis .las, grades GeoTIFF / .gxf / .grd e arquivos .dxf / .obj podem ser soltos diretamente.",
-  "{v} · {v2} · {v3} · {v4}{v5}{v6}": "{v} · {v2} · {v3} · {v4}{v5}{v6}",
   "{n} hole": "{n} furo",
   "{n} holes": "{n} furos",
   "{n} interval": "{n} intervalo",

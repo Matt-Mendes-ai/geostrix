@@ -108,6 +108,6 @@ test("#5790 on a sheet the names of the holes of one pad stand clear of its mark
 
 test("#5790 both places offer the choice", () => {
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
-  assert.match(read("components/SectionWindow.jsx"), /<option value="boxes">\{tr\("Call-outs"\)\}<\/option>\s*<option value="table">\{tr\("Table"\)\}/);
+  assert.match((read("components/SectionWindow.jsx") + read("components/SectionControls.jsx")), /\[\["boxes", tr\("Call-outs"\)\], \["table", tr\("Table"\)\]\]/);
   assert.match(read("modules/LayoutModule.jsx"), /\[\["boxes", tr\("Call-outs"\)\], \["table", tr\("Table"\)\]\]/); // #5779 — two buttons
 });

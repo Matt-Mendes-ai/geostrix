@@ -78,7 +78,7 @@ test("readout, the pointer's place in the plot, and the zoom kept per tab", () =
 
 import fs from "node:fs";
 test("wired: SectionSVG maps through the zoom window (exports and print at fit), the snap distance is 12 screen pixels, the window goes to the overview as a box, the toolbar has + / - / Fit and a readout", () => {
-  const w = fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+  const w = (fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/components/SectionControls.jsx", import.meta.url), "utf8"));
   assert.match(w, /const win = windowOf\(printing \? null : zoom, minL, maxL, minZ, maxZ\);/, "an export (printing) draws the fitted section");
   assert.match(w, /const hScale = hScale0 \* win\.k, vScale = vScale0 \* win\.k;/, "both scales: the VE is unchanged");
   assert.match(w, /geomRef\.current = \{ hScale: hScale0, span: maxL - minL \/\* #4612 \*\/, ve: vExag, fit: /, "Layout's snapshot scale is the fitted one"); // fit: #4316, the frame for the edge drags

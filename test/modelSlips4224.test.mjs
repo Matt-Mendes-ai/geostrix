@@ -40,7 +40,7 @@ test("#4224 (7) (8) (9) (14) (15) the wording slips", () => {
   assert.ok(s.includes('use Erode for discontinuous units.")]'));
   assert.doesNotMatch(s, /discontinuous units\."\)\}\}`/);
   assert.ok(read("../src/modules/viewer/AddAllUnits.jsx").includes('final.added.length === 1 ? tr("Add {n} unit", { n: 1 }) : tr("Add {n} units", { n: final.added.length })'));
-  assert.ok(read("../src/components/SectionWindow.jsx").includes('drawing && kindPick === "fault" ? tr("Save fault")'));
+  assert.ok((read("../src/components/SectionWindow.jsx") + read("../src/components/SectionControls.jsx")).includes('drawing && kindPick === "fault" ? tr("Save fault")'));
   const g = read("../src/modules/viewer/guided/GuidedTool.jsx");
   assert.ok(g.includes("res0: api.modelResolution /* #4224 (15) */"));
   assert.ok(g.includes('tr("Detail set to {n} (was {m}).", { n: api.modelResolution, m: p.res0 })'));

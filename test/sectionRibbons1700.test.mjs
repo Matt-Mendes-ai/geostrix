@@ -22,7 +22,7 @@ test("ribbonLayers: one entry per interval layer, in first-seen order, custom la
 });
 
 test("the window: built-in ribbons on by default, custom layers off, a per-user preference; grade labels in the collision pass", () => {
-  const s = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+  const s = (readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/components/SectionControls.jsx", import.meta.url), "utf8"));
   assert.match(s, /const ribbonHidden = \(k\) => \(ribbonPref\[k\] != null \? !!ribbonPref\[k\] : k\.startsWith\("custom:"\)\);/);
   assert.match(s, /localStorage\.setItem\("geostrix\.sectionRibbons", JSON\.stringify\(next\)\)/);
   assert.match(s, /intervals: rawData\.intervals\.filter\(\(r\) => !ribbonHidden\(r\.layer \|\| "_"\)\)/);
