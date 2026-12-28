@@ -124,6 +124,8 @@ test("#5884 the suggested floor is a button beside the box: nothing is filled in
   assert.equal(p.floor().props.value, "0.14");
   assert.match(p.text("decays"), /1 of 102 stations fits poorly/);
   assert.equal(p.button("Suggested: 0.14 pT/A").props.disabled, true, "it is in the box");
+  p.head("data").props.onClick(); await wait();
+  assert.match(words(p.head("decays")), /1 of 102 stations fits poorly/, "said on the folded card too");
   assert.equal((await p.map()).length, 102, "still every station: only the floor was asked for");
 });
 

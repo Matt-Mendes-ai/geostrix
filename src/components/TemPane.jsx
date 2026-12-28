@@ -261,6 +261,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         </>)}
   </>);
 
+  const poorLine = !taus?.poorCount ? null : taus.poorCount === 1 ? tr("1 of {m} stations fits poorly", { m: taus.fitted.toLocaleString() }) : tr("{n} of {m} stations fit poorly", { n: taus.poorCount.toLocaleString(), m: taus.fitted.toLocaleString() }); // #5884 — on the folded card too: the floor is set with it folded
   const tauLine = fit ? `${fmt(fit.tau)} ms` : "–";
   const decaysCard = data && (<>
         {lines.length > 1 && <div className="cp-inline"><PickBox label={tr("Line")} name={tr("TEM line")} value={String(line?.key ?? "")} onChange={(v) => save({ ...st, line: lines.find((l) => String(l.key) === v)?.key, sel: null })} options={lines.map((l) => [String(l.key), `${l.key} (${l.idx.length})`])} /></div>}
@@ -272,7 +273,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
             ? <><div className="tl-line"><span>{tr("Decay constant (tau)")}</span><b>{tauLine}</b></div><div className="cp-note">{tr("gates {a}–{b} · {t0}–{t1} ms · r² {r2}", { a: fit.from + 1, b: fit.to + 1, t0: fmt(times[fit.from]), t1: fmt(times[fit.to]), r2: fit.r2.toFixed(3) })}</div>{poorFit(fit) && <div className="cp-warn">{tr("Poor fit: ± {p} % from the scatter alone. The true error can be far larger.", { p: fmt(fit.unc * 100) })}</div>}</>
             : <div className="cp-warn">{tr("No tau: fewer than three positive late readings that fall.")}</div>}{masked?.dropped ? <div className="cp-note">{tr("{n} reading(s) in the noise were left out.", { n: masked.dropped })}</div> : null}</div>}
         </>)}
-        {taus?.poorCount > 0 && <div role="group" aria-labelledby="tem-poor"><div id="tem-poor" className="cp-warn">{taus.poorCount === 1 ? tr("1 of {m} stations fits poorly", { m: taus.fitted.toLocaleString() }) : tr("{n} of {m} stations fit poorly", { n: taus.poorCount.toLocaleString(), m: taus.fitted.toLocaleString() })}</div>
+        {poorLine && <div role="group" aria-labelledby="tem-poor"><div id="tem-poor" className="cp-warn">{poorLine}</div>
           <label className="cp-tick" style={{ marginTop: 4 }}><input type="checkbox" checked={!!st.leavePoor} onChange={(e) => save({ ...st, leavePoor: e.target.checked })} /><span>{tr("Leave them out")}</span></label></div>}{/* #5884 */}
   </>);
   const oneGate = data && (
@@ -294,7 +295,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
         steps={[
           { key: "data", label: tr("File"), name: data?.name, head: !!data, open: !data || !times || needsTie || typed, sum: data && [tr("{n} stations", { n: data.n.toLocaleString() }), group.prefix, span].filter(Boolean).join(" · "), body: fileCard },
-          data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, plain: tab === "invert" && !stepResp, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`].filter(Boolean).join(" · ") : null,
+          data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, plain: tab === "invert" && !stepResp, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`, poorLine].filter(Boolean).join(" · ") : null,
             before: canInvert && <Segmented again /* #5915 */ label={null} name={paneName} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
             body: (<>
               <div className="cp-body" hidden={tab !== "decays"}>{decaysCard}</div>
