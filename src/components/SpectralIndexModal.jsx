@@ -20,7 +20,8 @@ import { discoverS2Files } from "../lib/sentinel2Safe.js"; // TASKS.csv #4829
 import { NDSI_SNOW_MIN, ndsiMinOf } from "../lib/snowTest.js"; // TASKS.csv #4051 — the second snow test
 import { searchAdvice, monthName } from "../lib/asterScenes.js"; import { indexTrust } from "../lib/tirDestripe.js"; // TASKS.csv #4052 — ASTER: which scene first, and whether the index can be trusted
 import BasemapView from "./BasemapView.jsx";
-import HyperspectralTab from "./HyperspectralTab.jsx"; // TASKS.csv #807
+import HyperspectralTab, { emitNote } from "./HyperspectralTab.jsx"; // TASKS.csv #807
+import { FEATURES } from "../lib/hyperspectral.js"; // #5927 — what each feature says, in "?"
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { lastSummer } from "../lib/summerDates.js"; // TASKS.csv #2464 — the project's own hemisphere
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -32,7 +33,7 @@ const CUSTOM = "custom";
 
 // tie (TASKS.csv #2648): a tied local grid (lib/localGridTie.js tieOf), epsg null: scenes are fetched in the tie's CRS and the index comes
 // into the grid through it (buildRasterImport's tie path, #2587)
-export default function SpectralIndexModal({ epsg, tie = null, defaultElevation, sourceEpsg, areaOptions = [], defaultPreset = "s2_clay", onImport, onDrape = null, onClose }) { // defaultPreset: TASKS.csv #3479 — from the loaded assays; onDrape: #4051 — the scene in true colour, placed by the Maps tab
+export default function SpectralIndexModal({ epsg, tie = null, defaultElevation, sourceEpsg, areaOptions = [], mapLayers = [] /* #5927 */, defaultPreset = "s2_clay", onImport, onDrape = null, onClose }) { // defaultPreset: TASKS.csv #3479 — from the loaded assays; onDrape: #4051 — the scene in true colour, placed by the Maps tab
   const startProjectJob = useStartProjectJob(); // TASKS.csv #3953
   const setTaskProgress = useSetTaskProgress(); // TASKS.csv #3976 — the scene's download in the status bar
   const fileInput = useRef(null);
@@ -256,7 +257,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const pickMode = (m) => { setMode(m); setError(null); setNone(null); if (m === "file") pickSensor(sensor); else if (m === "fetch") pickSource(source); };
   const canRun = !parsed.error && !busy && (fetchMode ? !!scene : !!file && !unmapped.length);
   const modes = <Segmented name={tr("Source")} value={mode} onChange={pickMode} options={[["fetch", tr("Fetch imagery")], ["file", tr("Use a file")], ["hyper", tr("Hyperspectral (EMIT)")]]} />;
-  const help = (
+  const indexHelp = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={small}><b>Sentinel-2</b> {tr("Copernicus reflectance (Element 84 Earth Search), free. Cloud, shadow, snow and water are masked.")}</div>
@@ -464,14 +465,15 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const runLabel = busy ? (fetchMode ? tr("Fetching…") : tr("Computing…")) : fetchMode ? tr("Fetch and make the index") : tr("Make the index raster");
   const hint = busy ? "" : fetchMode ? (scene || none ? "" : tr("Find the scenes first.")) : !file ? tr("Choose a file first.") : bandHint;
   const steps = mode === "hyper"
-    ? [{ key: "hyper", label: tr("Hyperspectral (EMIT)"), render: () => page(<><div>{modes}</div><HyperspectralTab epsg={epsg} tie={tie} defaultElevation={defaultElevation} sourceEpsg={sourceEpsg} onImport={onImport} onClose={onClose} bare onPrimary={setHyperPrimary} /></>),
-        primary: hyperPrimary || { label: tr("Make the feature maps"), disabled: true } }]
+    ? [{ key: "hyper", label: tr("Hyperspectral (EMIT)"), bodyStyle: { flexWrap: "nowrap", flex: "1 1 auto", minHeight: 0 }, render: () => <HyperspectralTab epsg={epsg} tie={tie} defaultElevation={defaultElevation} sourceEpsg={sourceEpsg} mapLayers={mapLayers} modes={modes} onImport={onImport} onClose={onClose} bare onPrimary={setHyperPrimary} />,
+        primary: hyperPrimary || { label: tr("Make the map"), disabled: true } }]
     : [{ key: mode, label: tr("Spectral index"), render: fetchMode ? fetchPage : filePage, hint, primary: { label: runLabel, onClick: run, disabled: !canRun },
         secondary: fetchMode && source === "sentinel2" && onDrape ? { label: tr("Show the scene in true colour"), onClick: showColour, disabled: !scene || busy, title: tr("This scene in true colour, as a layer named with its date: what the index saw (snow, cloud, shadow).") } : null }];
+  const help = mode !== "hyper" ? indexHelp : <><div>{emitNote()}</div>{Object.values(FEATURES).map((x) => <div key={x.label}><b>{tr(x.label)}</b><br />{tr(x.what)}</div>)}</>;
   const heading = tr("Spectral index");
   return (<>
     {/* TASKS.csv #968 — no backdrop close (#387: it holds a file, a scene, band choices); Esc or Close */}
-    <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint help={help} error={error} width="min(960px, 95vw)" />
+    <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint help={help} error={error} width={mode === "hyper" ? "min(1180px, 95vw)" : "min(960px, 95vw)"} panelStyle={mode === "hyper" ? { height: "min(700px, 90vh)" } : null} />
     {drawing && (
       <BasemapView mode="draw" title={tr("Draw the area to fetch imagery for")} confirmLabel="Use this area" initialBboxLonLat={area?.bboxLonLat || null}
         lon={area ? (area.bboxLonLat[0] + area.bboxLonLat[2]) / 2 : undefined} lat={area ? (area.bboxLonLat[1] + area.bboxLonLat[3]) / 2 : undefined}
