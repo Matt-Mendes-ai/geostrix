@@ -35,6 +35,8 @@ import { stopsAreLogSpaced } from "../lib/legendScale.js";
 import { askConfirm } from "../lib/confirmDialog.js";
 import { fig } from "../lib/metreUnits.js";
 import { metresBlock } from "../lib/metresBlock.js";
+import { mergedMessage } from "../lib/rockUnits.js"; // TASKS.csv #5516
+import { unitLook, withLook } from "../lib/unitLook.js"; // TASKS.csv #5516
 import { newCustomLayerId } from "../lib/customLayerId.js";
 import { scopeOf, useKeptPane } from "../lib/keptState.js";
 
@@ -158,7 +160,7 @@ export function useBlockModelActions() {
       const pointsCount = res.omfObjects.filter((o) => o.kind === "points").length, linesCount = res.omfObjects.filter((o) => o.kind === "lines").length;
       const surfacesCount = res.omfObjects.filter((o) => o.kind === "surface").length, volumesCount = res.voxelModels.length;
       res.omfObjects.forEach((o) => addOmfObject(o));
-      res.voxelModels.forEach((m) => addVoxelModel(m));
+      res.voxelModels.forEach((m) => addVoxelModel(withLook(m))); // #5516
       const skipped = res.skipped, coarsenNotes = res.notes;
       const parts = [];
       if (pointsCount) parts.push(tr("{pointsCount} point set(s)", { pointsCount }));
@@ -446,14 +448,14 @@ export function useBlockModelActions() {
     if (!(await landed(job))) { setVoxelError(null); return; } // TASKS.csv #3953 — into the project it started in
     job.end();
     let refused = false, clash = false; // #5549; #5643
-    results.forEach(({ attr, empty, repeats, raw: rawCount, badRows, part, inferred, air, guessed, logMean, cells, factors, sourceM3, mergedM3, rockUnits, unitsTwice }) => {
+    results.forEach(({ attr, empty, repeats, raw: rawCount, badRows, part, inferred, air, guessed, logMean, cells, factors, sourceM3, mergedM3, rockUnits, unitsTwice, units }) => {
       if (empty) { msgs.push(tr("{attr}: no usable rows (x/y/z and {attr} all need numbers).", { attr })); return; }
       if (repeats?.differ) { refused = true; msgs.push(twiceSaid(attr, repeats.differ, repeats.at)); return; }
       const { min, max } = cellValueRange(cells);
       // TASKS.csv #1662 — the UBC rule (#481): a positive property spanning two decades or more gets log-spaced colours and log-stepped sliders
       const logColours = isLogProperty(guessed, min, max); // #1786
       const ramp = propertyRamp(guessed); // #1788 — resistivity low = red
-      addVoxelModel({ name: `${base} (${attr})`, source: "csv", cells, min, max, ...(guessed ? { property: guessed } : {}), ...(logColours ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}), ...(rockUnits ? { rockUnits } : {}) /* #5516 */ });
+      addVoxelModel({ name: `${base} (${attr})`, source: "csv", cells, min, max, ...(guessed ? { property: guessed } : {}), ...(logColours ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}), ...(rockUnits ? { rockUnits } : {}), ...(units ? unitLook(units) : {}) /* #5516 */ });
       let m = farNote(cells) + tr("{attr}: {n} block(s)", { attr, n: cells.length.toLocaleString() }); // far: #1427
       // TASKS.csv #5643 — the partial blocks read, those that could not be, and two columns that disagree
       if (part?.partial) m += tr(", {n} partial", { n: part.partial.toLocaleString() });
@@ -462,7 +464,8 @@ export function useBlockModelActions() {
       if (air) m += tr(", {n} block(s) at {v} (this model's air) left out", { n: air.count.toLocaleString(), v: Number(air.value).toExponential(2) }); // #1662
       if (logColours) m += tr(", log-spaced colours (the values span {d} decades)", { d: Math.log10(max / min).toFixed(1) });
       if (guessed) m += tr(", values read as {p} from the name (change it under Values are)", { p: tr(guessed) }); // #1786
-      if (factors) m += tr(" ({raw} merged {fx}×{fy}×{fz} to fit the {budget}-cell budget: values averaged, so figures above a cut-off change)", { raw: rawCount.toLocaleString(), fx: factors.fx, fy: factors.fy, fz: factors.fz, budget: effectiveMaxCells.toLocaleString() });
+      if (units && factors) msgs.push(mergedMessage(effectiveMaxCells)); // #5516
+      else if (factors) m += tr(" ({raw} merged {fx}×{fy}×{fz} to fit the {budget}-cell budget: values averaged, so figures above a cut-off change)", { raw: rawCount.toLocaleString(), fx: factors.fx, fy: factors.fy, fz: factors.fz, budget: effectiveMaxCells.toLocaleString() });
       if (factors && logMean) m += tr(", merged on the logs (geometric means: a log-normal property)"); // #1785
       // TASKS.csv #943 — merged blocks are full cells: where the model did not fill them, they are larger than it
       if (factors && mergedM3 > sourceM3 * 1.005) m += tr(". Blocks {pct}% larger than the model ({src} m³): each keeps its share (COVERAGE)", { pct: (((mergedM3 - sourceM3) / sourceM3) * 100).toFixed(0), src: fig(Math.round(sourceM3).toLocaleString()) });
@@ -470,7 +473,7 @@ export function useBlockModelActions() {
       if (repeats) m += tr(", {n} repeated row(s) counted once", { n: repeats.same.toLocaleString() }); // #5549
       msgs.push(m + ".");
       if (msgs.length === 1) (unitsTwice || []).forEach((u) => { refused = true; msgs.push(twiceSaid(u.name, u.n, u.at)); }); // #5516
-      if (inferred && msgs.length === 1) msgs.push(tr("Block size inferred from centroid spacing: {v} — check it matches the model.", { v: ["dx", "dy", "dz"].map((k) => (inferred[k] != null ? (inferred[k].variable ? `${k} ${+inferred[k].min.toFixed(3)}–${+inferred[k].max.toFixed(3)} (${tr("variable")})` : `${k} ${+inferred[k].min.toFixed(3)}`) : null)).filter(Boolean).join(", ") })); // variable widths: #1662
+      if (inferred && msgs.length === 1) msgs.push(tr("Block size from the centroid spacing: {v}. Check it.", { v: ["dx", "dy", "dz"].map((k) => (inferred[k] != null ? (inferred[k].variable ? `${k} ${+inferred[k].min.toFixed(3)}–${+inferred[k].max.toFixed(3)} (${tr("variable")})` : `${k} ${+inferred[k].min.toFixed(3)}`) : null)).filter(Boolean).join(", ") })); // variable widths: #1662
     });
     setVoxelError({ info: !refused && !clash, text: tr("Imported \"{fileName}\": {msgs}{v}", { fileName: p.fileName, msgs: msgs.join(" "), v: p.note ? ` ${p.note.trim()}` : "" }) });
   };

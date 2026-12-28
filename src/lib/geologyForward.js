@@ -15,9 +15,9 @@ export function forwardModels(voxelModels) {
   const own = new Set(categoricalModels(voxelModels));
   return (voxelModels || []).filter((m) => own.has(m) || (IMPORTED.has(m.source) && m.cells?.length));
 }
-// the columns of an imported model, those with units first -> [{ name, n, kind? }], or null for a model whose cells are units
+// the columns of an imported model, those with units first -> [{ name, n, kind? }], or null for a model whose cells are units (GeoStrix's own: a file with no grade is one too, but keeps its columns)
 export function unitChoices(model) {
-  if (!model || categoricalModels([model]).length) return null;
+  if (!model || (!model.rockUnits && categoricalModels([model]).length)) return null;
   const all = model.rockUnits?.columns || [];
   return [...all.filter((c) => c.kind), ...all.filter((c) => !c.kind)];
 }
@@ -148,8 +148,8 @@ export function withTyped(list, model, column, method, patch) {
   const now = { ...was, model: model.name, ...patch, units: { ...was.units, ...patch.units } };
   return [now, ...(list || []).filter((r) => r !== was)].slice(0, 40);
 }
-// the column last used with a model
-export const typedColumn = (list, model) => (list || []).find((r) => r.id === model?.id && r.column != null)?.column ?? "";
+// the column last used with a model, else the one a model of units draws
+export const typedColumn = (list, model) => (list || []).find((r) => r.id === model?.id && r.column != null)?.column ?? model?.rockUnits?.shown ?? "";
 // values typed for ANOTHER model for units of the same names, that would fill or change something here: the one that shares most names -> { model, units, background } or null.
 // Air is not handed on: whether this model's block is air is for the user to say
 export function typedElsewhere(list, model, column, method, labels, now = {}) {

@@ -12,6 +12,8 @@ import { stampEpsg } from "../lib/provenance.js"; // TASKS.csv #2195
 import { tonnageModels, openingModel, isGradeEstimate } from "../lib/tonnageModels.js"; // TASKS.csv #3594 — in lib, testable
 import { metresOnlyDialog } from "../lib/metresOnlyLazy.js"; // TASKS.csv #5334
 
+import NotOfferedGrades from "./NotOfferedGrades.jsx";
+import { categoricalModels } from "../lib/geologyForward.js"; // TASKS.csv #5516
 const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx"), metresOnlyDialog(() => tr("Grade-tonnage")));
 const BlockCalculatorModal = lazyModal(() => import("./BlockCalculatorModal.jsx"));
 
@@ -24,6 +26,7 @@ export default function GradeTonnageLauncher() {
   const [open, setOpen] = useState(null); // "tonnage" or "calculator"
   if (!models.length && !voxelModels.some((m) => m.cells?.length)) return null;
   const key = (m) => String(m.id ?? m.name);
+  const units = models.length ? [] : categoricalModels(voxelModels); // TASKS.csv #5516 — a model of rock units has no grade to tabulate: said, not only left out
   const model = models.find((m) => key(m) === id) || openingModel(models); // #3594: the latest set's primary element
   return (
     <div className="tl-card" data-estimation-models="">
@@ -35,6 +38,7 @@ export default function GradeTonnageLauncher() {
       <Squares items={[
         model && { id: "tonnage", Icon: Scale, label: tr("Grade-tonnage"), title: tr("Tonnage and mean grade above a series of cut-offs (an exploration target, not a Mineral Resource)"), onClick: () => setOpen("tonnage") },
         { id: "calculator", Icon: Calculator, label: tr("Block calculator"), title: tr("A new block model from a formula over block models on the same blocks (calcined grade, a metal equivalent, a value per tonne)"), onClick: () => setOpen("calculator") }]} />
+      {units.length > 0 && <NotOfferedGrades voxelModels={units} />}
       {open === "tonnage" && <GradeTonnageModal model={model} epsg={stampEpsg(project)} onClose={() => setOpen(null)} />}
       {open === "calculator" && <BlockCalculatorModal onClose={() => setOpen(null)} />}
     </div>

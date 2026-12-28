@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { wait, until } from "./helpers/twoTabStore.mjs";
 import { pane, words, started } from "./helpers/inversionPane.mjs";
 import { guessBlockModelMapping, importBlockModelAttrs } from "../src/lib/blockModelCsv.js";
+import { unitLook } from "../src/lib/unitLook.js";
 
 // a slab under the survey: ore in the middle, a block row without a unit, a stope, a grade everywhere but in the waste
 const rows = [];
@@ -34,12 +35,12 @@ test("#5516 an imported model: its unit column, a density each, air by a click, 
   assert.match(text(p), /192 different values/); assert.match(text(p), /AU looks like a measurement, not rock units/);
   assert.equal(go(p).disabled, true);
   pick(p, "Rock units from").onChange("LITH"); await wait();
-  assert.match(text(p), /256 blocks/, "also those without a grade"); assert.match(text(p), /32 blocks without a unit/); assert.match(text(p), /13 %\u2069 of the volume, counted as background/);
+  assert.match(text(p), /256 blocks/, "also those without a grade"); assert.match(text(p), /64 not drawn: no value/, "and it says why that is more than the 3D view's"); assert.match(text(p), /32 blocks without a unit/); assert.match(text(p), /13 %\u2069 of the volume, counted as background/);
   await type(p, "Andesite (g/cm³)", 2.7); await type(p, "Sulphide (g/cm³)", 4.1); await type(p, "Background (g/cm³)", 2.67);
   assert.match(text(p), /1 without a value/); assert.equal(go(p).disabled, true, "the stope has no value: not taken as air by itself");
   await press(p, /^Air\?$/);
   assert.equal(go(p).disabled, false);
-  assert.match(text(p), /Air counts only under the terrain/);
+  assert.match(text(p), /Air counts under the terrain only/);
   const n = started.length; await go(p).onClick(); await until(() => started.length > n, "the run");
   const cells = started.at(-1).model.cells, by = (c) => cells.filter((r) => Math.abs(r[6] - c) < 1e-9).length;
   assert.deepEqual([by(0.03), by(1.43), by(-2.67), cells.length], [208, 14, 2, 224]);
@@ -60,4 +61,11 @@ test("#5516 an imported model: its unit column, a density each, air by a click, 
   pick(p, "Model").onChange(id("old")); await wait();
   assert.match(text(p), /No rock units in this model\. Imported before v0\.2\.49\? Import its file again\./); assert.equal(go(p).disabled, true);
   assert.equal(pick(p, "Rock units from"), undefined);
+  // a file with nothing but rock units: a model of units, ready at the column it draws
+  const bare = rows.map(({ AU, ...r }) => r), g = guessBlockModelMapping(Object.keys(bare[0]), bare), [m] = importBlockModelAttrs(bare, "units", g.mapping, g.defaultAttributes, 1e6);
+  p.v.s.addVoxelModel({ name: "units (LITH)", source: "csv", cells: m.cells, rockUnits: m.rockUnits, ...unitLook(m.units) }); await wait();
+  pick(p, "Model").onChange(id("units (LITH)")); await wait();
+  assert.equal(pick(p, "Rock units from").value, "LITH"); assert.match(text(p), /256 blocks/); assert.match(text(p), /32 not drawn: no value/);
+  await press(p, /^Use the values of mine/); await press(p, /^Air\?$/);
+  assert.equal(go(p).disabled, false);
 });

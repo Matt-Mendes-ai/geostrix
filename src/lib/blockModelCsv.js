@@ -31,7 +31,7 @@ const GRADE_HINT = /^(au|ag|cu|zn|pb|mo|ni|co|u3o8|fe|grade|value|val|density|sg
 import { num } from "./layersImport.js"; // TASKS.csv #3590
 import { repeatedBlocks } from "./repeatedBlocks.js"; // TASKS.csv #5549
 import { ownColumns, fieldReader, saysMore, mergeFields, isBlockField } from "./blockFields.js"; // TASKS.csv #5643
-import { scanColumn, isUnitColumn, keepUnits, mostVolume } from "./rockUnits.js"; // TASKS.csv #5516
+import { scanColumn, isUnitColumn, keepUnits, mostVolume, namesRock, onlyUnits } from "./rockUnits.js"; // TASKS.csv #5516
 export { isStamped, SUPPORT_CLASSES } from "./blockFields.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
@@ -58,10 +58,19 @@ export function guessBlockModelMapping(headers, rows, { stamped = false } = {}) 
   const own = ownColumns(headers, stamped);
   if (own) { mapping.own = [...own]; mapping.volume = ["VOLUME_M3", "COVERAGE"].find((n) => own.has(n)) || ""; }
   const attributes = numeric.filter((h) => !used.has(h) && !NOT_ATTR.has(norm(h)) && !NOT_ATTR.has(key(h)));
+  if (namesRock(attributes)) { // TASKS.csv #5516 — nothing measured: the file's columns of rock units, if it has any (units: true, on the mapping too, for the import)
+    const units = onlyUnits(unitHeaders(headers, mapping).map((h) => scanColumn(h, rows.length, (i) => rows[i][h])), attributes).map((c) => c.name);
+    if (units.length) return { mapping: { ...mapping, units: true }, attributes: units, defaultAttributes: [units[0]] };
+  }
   const preferred = attributes.find((h) => GRADE_HINT.test(norm(h))) || attributes[0] || "";
   return { mapping, attributes, defaultAttributes: preferred ? [preferred] : [] };
 }
 
+// the columns that may hold a block's rock unit: not its place, its size, an index or GeoStrix's own fields
+function unitHeaders(headers, mapping) {
+  const roles = new Set(["x", "y", "z", "dx", "dy", "dz", "volume"].map((k) => mapping[k]).filter(Boolean)), own = mapping.own?.length ? new Set(mapping.own) : null;
+  return headers.filter((h) => !roles.has(h) && !NOT_ATTR.has(norm(h)) && !NOT_ATTR.has(key(h)) && !(own?.has(h) && isBlockField(h) && h !== "DOMAIN"));
+}
 const isShare = (column) => norm(column) === "coverage"; // a share 0-1; any other column picked is a volume, m3
 // the share of a block of `box` m3 a column's cell gives: NaN when blank, -1 when it cannot be one (negative, larger than the block)
 const slack = (box) => 1e-3 + 1e-3 / box; // both columns are rounded in the file
@@ -277,16 +286,15 @@ export function coarsenBlockCells(cells, maxCells, { log = false, onPart = null 
 
 // TASKS.csv #5516 — the blocks of the units, over the budget: merged as the model's own are, each merged block the unit with most of its volume
 export function mergeUnits(blocks, columns, maxCells) {
-  if (blocks.length <= maxCells) return { blocks, columns };
+  if (blocks.length <= maxCells) return { blocks, columns, factors: null };
   const parts = [], r = coarsenBlockCells(blocks, maxCells, { onPart: (t, k, w) => parts.push(t, k, w) }), no = new Map(r.keys.map((k, i) => [k, i]));
   const votes = (ids) => (add) => { for (let p = 0; p < parts.length; p += 3) add(no.get(parts[p + 1]), ids[parts[p]], parts[p + 2]); };
-  return { blocks: r.cells, columns: columns.map((c) => (isUnitColumn(c) ? { ...c, ids: mostVolume(r.cells.length, c.units.length, votes(c.ids)) } : c)) };
+  return { blocks: r.cells, factors: r.factors, columns: columns.map((c) => (isUnitColumn(c) ? { ...c, ids: mostVolume(r.cells.length, c.units.length, votes(c.ids)) } : c)) };
 }
 // TASKS.csv #5516 — every block the file lists, whatever its grade, with the columns that hold rock units: (cells) -> what the model keeps of them, or null with
 // no such column. The air rule is not asked: a flagged grade does not make the block's unit unknown. twice: unit columns left out, a block being listed twice with two units
 export function rockUnitsFromRows(rows, mapping, maxCells) {
-  const roles = new Set(["x", "y", "z", "dx", "dy", "dz", "volume"].map((k) => mapping[k]).filter(Boolean)), own = mapping.own?.length ? new Set(mapping.own) : null;
-  const headers = [...new Set(rows.slice(0, 200).flatMap((r) => Object.keys(r)))].filter((h) => !roles.has(h) && !NOT_ATTR.has(norm(h)) && !NOT_ATTR.has(key(h)) && !(own?.has(h) && isBlockField(h) && h !== "DOMAIN"));
+  const headers = unitHeaders([...new Set(rows.slice(0, 200).flatMap((r) => Object.keys(r)))], mapping);
   const place = ["x", "y", "z"].map((k) => mapping[k]), size = ["dx", "dy", "dz"].map((k) => mapping[k]);
   let at = [], blocks = [];
   rows.forEach((r, i) => {
@@ -297,10 +305,13 @@ export function rockUnitsFromRows(rows, mapping, maxCells) {
   });
   let columns = headers.map((h) => scanColumn(h, at.length, (i) => rows[at[i]][h])).filter(Boolean);
   if (!columns.some(isUnitColumn)) return null;
+  let inferred = null;
   for (const [p, d] of [["x", "dx"], ["y", "dy"], ["z", "dz"]]) {
     if (blocks.every((b) => b[d] > 0)) continue;
     const w = inferAxisWidths(Float64Array.from(new Set(blocks.map((b) => b[p]))).sort(), 1);
     for (const b of blocks) if (!(b[d] > 0)) b[d] = w.get(b[p]);
+    const all = Float64Array.from(w.values()), min = arrMin(all), max = arrMax(all);
+    (inferred ||= { dx: null, dy: null, dz: null })[d] = { min, max, variable: max - min > 1e-6 };
   }
   if (mapping.volume) blocks.forEach((b, i) => { const s = shareIn(rows[at[i]], mapping.volume, b.dx * b.dy * b.dz); if (s >= 0) b.coverage = s; });
   // a block listed twice: once; with two units, that column is not kept (#5549's rule)
@@ -316,14 +327,24 @@ export function rockUnitsFromRows(rows, mapping, maxCells) {
     blocks = repeatedBlocks(blocks.map((b) => ({ ...b, coverage: undefined }))).cells.map((b) => ({ ...b, coverage: blocks[b.i].coverage }));
     columns = columns.map((c) => (isUnitColumn(c) ? { ...c, ids: Uint8Array.from(blocks, (b) => c.ids[b.i]) } : c));
   }
-  ({ blocks, columns } = mergeUnits(blocks, columns, maxCells));
-  return { twice, on: (cells) => keepUnits(blocks, columns, cells) };
+  const raw = blocks.length, badRows = rows.length - at.length;
+  let factors; ({ blocks, columns, factors } = mergeUnits(blocks, columns, maxCells));
+  return { twice, blocks, columns, factors, raw, badRows, inferred, on: (cells) => keepUnits(blocks, columns, cells) };
+}
+// TASKS.csv #5516 — one column of a file that holds only rock units: a cell for each block that has one, its value the unit's number
+function unitAttr(rock, attr) {
+  const c = rock?.columns.find((q) => q.name === attr), again = rock?.twice.find((t) => t.name === attr);
+  if (again) return { attr, repeats: { differ: again.n, at: again.at } };
+  const cells = isUnitColumn(c) ? rock.blocks.flatMap((b, i) => (c.ids[i] ? [{ x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz, value: c.ids[i], ...(b.coverage < 1 ? { coverage: b.coverage } : {}) }] : [])) : [];
+  if (!cells.length) return { attr, empty: true };
+  return { attr, units: c.units, raw: rock.raw, badRows: rock.badRows, inferred: rock.inferred, cells, factors: rock.factors, rockUnits: { ...rock.on(cells), shown: attr } };
 }
 
 // TASKS.csv #1671 — the Import of a mapped block-model CSV, per attribute: its cells, merged to maxCells (on the logs for a log-normal
 // property), as GeophysicsModule's importMappedBlockModel did on the UI thread. Runs in lib/blockModelCsv.worker.js.
 export function importBlockModelAttrs(rows, base, mapping, attrs, maxCells) {
   const rock = rockUnitsFromRows(rows, mapping, maxCells); // #5516
+  if (mapping.units) return attrs.map((attr) => unitAttr(rock, attr));
   return attrs.map((attr) => {
     const { cells: raw, badRows, part, inferred, air, repeats } = blockModelCellsFromRows(rows, mapping, attr);
     if (!raw.length) return { attr, empty: true };

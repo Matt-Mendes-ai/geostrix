@@ -27,6 +27,7 @@ export async function omfToProjectObjects(arrayBuffer, maxCells, { attribute = n
   noteUnit(res.notes, project.units); // TASKS.csv #5685 — it was dropped in silence
   return res;
 }
+const hexOf = (c) => `#${Array.from(c).slice(0, 3).map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
 // a file whose coordinates are not in metres says so (OMF, .geoh5)
 export const noteUnit = (notes, u) => { if (u && !/^m(et(er|re)s?)?$/i.test(String(u).trim())) notes.push(tr("Coordinates in {u}: used as they are, not converted.", { u })); };
 // TASKS.csv #1993 — the elements (OMF's, or a .geoh5 read into the same shapes by lib/geoh5.js) -> project objects; source: the voxel models' "source"
@@ -37,12 +38,12 @@ export function elementsToProjectObjects(elements, maxCells, { attribute = null,
     if (volume && el.kind === "volume" && el.name !== volume) continue; // that volume only
     if (el.kind === "skipped") { skipped.push(`${el.name} (${el.reason})`); continue; }
     if (el.kind === "points" || el.kind === "lines" || el.kind === "surface") {
-      const hex = el.color ? `#${el.color.slice(0, 3).map((c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, "0")).join("")}` : undefined;
+      const hex = el.color ? hexOf(el.color) : undefined;
       omfObjects.push({ name: el.name, description: el.description, kind: el.kind, color: hex, origin: el.origin, vertices: el.vertices, segments: el.segments, triangles: el.triangles, attributes: el.attributes });
     } else if (el.kind === "volume") {
       // #159 — a large real block model is coarsened (block-averaged) to the cell budget so it can't hang the 3D view
       const pick = attribute && (el.attributes || []).some((a) => a.name === attribute) ? attribute : null;
-      const { cells, attrName, availableAttrs, coarsenNote, coarsenedFrom, cropNote, colormap, air, rockUnits } = omfVolumeToCells(el, pick, maxCells, crop);
+      const { cells, attrName, availableAttrs, coarsenNote, coarsenedFrom, cropNote, colormap, air, rockUnits, look } = omfVolumeToCells(el, pick, maxCells, crop);
       if (cropNote) notes.push(`${el.name}: ${cropNote}`); // #1596
       if (!cells.length && cropNote) continue; // #1596 — cropped away: the note says so
       if (!cells.length) {
@@ -60,9 +61,10 @@ export function elementsToProjectObjects(elements, maxCells, { attribute = null,
         colorInit = { colorMode: "continuous", stops: logStops(min, max, SEQUENTIAL_ANCHORS) }; // #482, as #481
       }
       if (air?.count) notes.push(tr("{name}: {count} cells at {v} (the value this model uses for air above the ground) treated as air (no data).", { name: el.name, count: air.count.toLocaleString(), v: Number(air.value).toPrecision(3) }));
-      const numeric = (el.attributes || []).filter((a) => a.kind === "numeric").map((a) => a.name);
+      if (look) for (const [u, c] of Object.entries(look.colours)) look.colours[u] = hexOf(c); // #5516
+      const numeric = look ? availableAttrs : (el.attributes || []).filter((a) => a.kind === "numeric").map((a) => a.name);
       if (numeric.length > 1) choices.push({ volume: el.name, shown: attrName, attributes: numeric });
-      voxelModels.push({ name: `${el.name} (${attrName})`, source, cells, min, max, ...colorInit, ...(coarsenedFrom ? { params: { coarsenedFrom } } : {}), ...(rockUnits ? { rockUnits } : {}) /* #5516 */ }); // #1095
+      voxelModels.push({ name: `${el.name} (${attrName})`, source, cells, min, max, ...colorInit, ...(coarsenedFrom ? { params: { coarsenedFrom } } : {}), ...(rockUnits ? { rockUnits } : {}), ...(look ? { look } : {}) /* #5516; look: its colours are given where the project's are known (unitLook.js) */ }); // #1095
       if (coarsenNote) notes.push(`${el.name}: ${coarsenNote}`);
     }
   }

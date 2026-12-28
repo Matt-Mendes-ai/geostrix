@@ -53,6 +53,9 @@ export default function GeologyCard({ g, method, medians, onPick, note, needUnit
         <span className="tl-pick" style={{ flex: "none", display: "flex", alignItems: "center", padding: 0 }}><i aria-hidden="true">{unit}</i><DownMark />{list}</span></div>; };
   const medianOf = (u) => medians?.[u.value], filled = Object.fromEntries(units.filter((u) => medianOf(u) && !isAir(u)).map((u) => [u.label, String(+medianOf(u).median.toPrecision(3))]));
   const other = view && typedElsewhere(g.list, model, column, method, units.map((u) => u.label), typed.units);
+  // the 3D view draws the blocks with a value: a file's other blocks count here too, which looked like a fault (Matt's yes, 2026-12-28). Merged on their own (cells: 0), the two counts differ
+  const r = view && view !== model && model.rockUnits, count = (view?.cells.length || 0).toLocaleString(), hidden = r && r.cells ? view.cells.length - model.cells.length : 0;
+  const blocks = r && !r.cells ? tr("{n} merged blocks", { n: count }) : tr("{n} blocks", { n: count });
   const air = units.some(isAir), none = shares.none.cells, asked = typed.none !== undefined; // asked: "Give them a value" was pressed; empty, they are the background still
   return (<>
     <PickBox label={modelWord} value={model?.id || ""} onChange={onPick} options={[...(g.models.length > 1 || !model ? [["", choose]] : []), ...g.models.map((m) => [m.id, m.name])]} />
@@ -62,7 +65,7 @@ export default function GeologyCard({ g, method, medians, onPick, note, needUnit
     {picked && !picked.kind && <><div className="cp-chips"><Chip warn>{tr("{n} different values", { n: picked.n.toLocaleString() })}</Chip></div>
       <div className="cp-note" role="status" style={orange}>{tr("{column} looks like a measurement, not rock units.", { column })}</div></>}
     {view && (<>
-      <div className="cp-chips"><Chip>{tr("{n} blocks", { n: view.cells.length.toLocaleString() })}</Chip><Chip>{unitsOf(units.length)}</Chip>
+      <div className="cp-chips"><Chip>{blocks}</Chip>{hidden > 0 && <Chip>{tr("{n} not drawn: no value", { n: hidden.toLocaleString() })}</Chip>}<Chip>{unitsOf(units.length)}</Chip>
         {missing.length > 0 && missing.length < units.length && <Chip warn>{tr("{n} without a value", { n: missing.length })}</Chip>}
         {none > 0 && <Chip warn>{tr("{n} blocks without a unit", { n: none.toLocaleString() })}</Chip>}</div>
       {none > 0 && !Number.isFinite(num(typed.none)) && <div className="cp-note" style={orange}>{tr("{p} of the volume, counted as background.", { p: percent(shares.none.share) })}{!asked && <>{" "}<button type="button" data-btn-own="" className="sp-link" style={{ fontSize: "inherit" }} onClick={() => save({ none: "" })}>{tr("Give them a value")}</button></>}</div>}
@@ -72,8 +75,8 @@ export default function GeologyCard({ g, method, medians, onPick, note, needUnit
         {none > 0 && asked && <Line name={noUnit} under={percent(shares.none.share)}>{box(typed.none, (v) => save({ none: v }), noUnit)}</Line>}
         <Line name={ground} under={tr("rock around the model")}>{box(typed.background, (v) => save({ background: v }), ground, typed.background === "")}</Line>
       </div>
-      {air && <div className="cp-note">{g.ground ? tr("Air counts only under the terrain (a pit, a stope), as 0.") : tr("No terrain: air is left out.")}</div>}
-      {needUnits && <div className="cp-note">{tr("Medians from the logs need their units (Fine-tune, Drillholes).")}</div>}
+      {air && <div className="cp-note">{g.ground ? tr("Air counts under the terrain only, as 0.") : tr("No terrain: air is left out.")}</div>}
+      {needUnits && <div className="cp-note">{tr("Log medians need the logs' units (Fine-tune, Drillholes).")}</div>}
       {Object.keys(filled).length > 0 && <button type="button" data-btn-own="" className="sp-link" onClick={() => save({ units: filled })} title={tr("Each unit gets its log samples' median, weak from a few; without samples, it stays as entered.")}>{tr("Use the log medians")}</button>}
       {other && <button type="button" data-btn-own="" className="sp-link" onClick={() => save({ units: other.units, ...(typed.background === "" ? { background: other.background } : {}) })}>{tr("Use the values of {model}", { model: other.model })}</button>}
       {note}

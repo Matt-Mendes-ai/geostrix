@@ -2,14 +2,18 @@
 // model for the gravity / magnetic forward model (lib/geologyForward.js). Pure. The importers (blockModelCsv.js, omf.js) call keepUnits; a file with no such
 // column gets nothing, so its model is what it always was.
 //
+// shown: the column whose units a model of units draws (a file with no grade).
 // model.rockUnits: { columns: [{ name, n: different values, blank: blocks without one, kind: "text" | "codes", units: [names], ids: base64, a byte a block, 0 = none }],
 //   n: blocks, cells: how many of them are the model's own cells (all of them, in order, or none), at: the place and size of the others, coverage? }
 //   A column that holds no units is { name, n } (n: how many different values), so the pane can say why. rotated: true on a turned grid: no ids, its boxes are not where the blocks are.
 // The others are blocks the drawn model leaves out, for they have no grade or an air value: waste, which has a rock unit all the same.
 import { bytesToB64, b64ToBytes, f32ToB64, b64ToF32 } from "./base64.js";
 import { NO_DATA_TEXT, num } from "./layersImport.js";
+import { t as tr } from "./i18n.js";
 
 export const MAX_UNITS = 50; // more different values than this is a measurement (or a name per block), not rock units
+// of a file with no grade, over the cell budget
+export function mergedMessage(max) { const note = tr("Over {n} blocks: merged by the unit with most volume.", { n: max.toLocaleString() }); return note; }
 const AXES = ["x", "y", "z", "dx", "dy", "dz"];
 
 // one column of a file -> { name, n, kind?, units?, ids? }, or null when it is empty. get(i): the value of block i as the file has it
@@ -27,6 +31,15 @@ export function scanColumn(name, count, get) {
   return { name, n: names.size, kind: text ? "text" : "codes", units, ids };
 }
 export const isUnitColumn = (c) => !!c?.units;
+// A file with nothing BUT rock units is a model of units (Matt's yes, 2026-12-28). Codes are taken so only where the column's name says it: 0 to 50 in whole numbers may as
+// well be a grade. numbers: the columns that hold numbers. -> the unit columns, the likeliest first; [] when any column measures something
+const ROCK_NAME = /code|codigo|(^|[^a-z])(lith|rock|geol|domain|unit|strat|formation|zone|zona|material|type|tipo|alter|(dom|fm|alt)(?![a-z]))/i;
+export const namesRock = (names) => names.every((n) => ROCK_NAME.test(n));
+export function onlyUnits(columns, numbers) {
+  const all = columns.filter(Boolean), of = new Set(numbers), units = all.filter(isUnitColumn);
+  if (!units.length || !namesRock([...of]) || all.some((c) => of.has(c.name) && !isUnitColumn(c))) return [];
+  return [...units].sort((a, b) => /lith|rock|geol/i.test(b.name) - /lith|rock|geol/i.test(a.name));
+}
 
 // the unit with most of the volume, never a mean: what each merged block is. votes(add): calls add(merged block, unit id, volume); "no unit" is counted as one of them
 export function mostVolume(merged, units, votes) {
