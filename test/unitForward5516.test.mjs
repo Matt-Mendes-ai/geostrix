@@ -66,14 +66,16 @@ test("#5516 blocks without a unit are the background until they are given a valu
 });
 
 test("#5516 air: nothing above the terrain, 0 less the background under it, cut at the ground; nothing without a terrain", () => {
-  // the ground at 45 m; a pit's air down to 20 m in the middle; the top two layers all air
+  // the ground at 48 m; a pit's air down to 20 m in the middle; the top two layers all air
   const rows = grid(6, (i, j, k, t) => ({ AU: k > 3 ? "" : 1 + t * 0.013, LITH: k > 3 || (k > 1 && i > 1 && i < 4 && j > 1 && j < 4) ? "Air" : "Andesite" })), v = unitModel(csv(rows), "LITH");
   const air = new Set(modelUnits(v).filter((u) => u.label === "Air").map((u) => u.value)), p = { [modelUnits(v).find((u) => u.label === "Andesite").value]: 2.9 };
   assert.match(modelBody(v, p, 2.7).problem, /missing: Air/, "air is never taken for granted");
-  const b = modelBody(v, p, 2.7, { air, groundAt: flat(45) }), holes = b.cells.filter((c) => c[6] < 0), top = (c) => c[2] + c[5] / 2;
-  assert.ok(holes.every((c) => c[6] === -2.7 && top(c) <= 45 + 1e-9), "never above the ground: the engine would call it rock it lost");
+  const b = modelBody(v, p, 2.7, { air, groundAt: flat(48) }), holes = b.cells.filter((c) => c[6] < 0), top = (c) => c[2] + c[5] / 2;
+  assert.ok(holes.every((c) => c[6] === -2.7 && top(c) <= 48 + 1e-9), "never above the ground: the engine would call it rock it lost");
   const volume = holes.reduce((n, c) => n + c[3] * c[4] * c[5], 0);
-  assert.equal(volume, 4 * 100 * 20 + 36 * 100 * 5, "the pit under 40 m, and all of the layer from 40 m to the ground");
+  assert.equal(volume, 4 * 100 * 20 + 36 * 100 * 8, "the pit under 40 m, and all of the layer from 40 m to the ground");
+  // the ground at 43 m: the layer of 40 to 50 m has its centre above it, so its lowest 3 m are the steps of the blocks, not a hole
+  assert.equal(modelBody(v, p, 2.7, { air, groundAt: flat(43) }).cells.filter((c) => c[6] < 0).reduce((n, c) => n + c[3] * c[4] * c[5], 0), 4 * 100 * 20, "only the pit");
   assert.equal(b.cells.length - holes.length, 36 * 4 - 8);
   assert.deepEqual(b.units.find((u) => u.label === "Air"), { label: "Air", cells: 80, value: 0, contrast: -2.7 });
   for (const ground of [null, () => NaN]) assert.ok(modelBody(v, p, 2.7, { air, groundAt: ground }).cells.every((c) => c[6] > 0), "no ground there: no air");

@@ -9278,7 +9278,7 @@
   "Type the line's coordinates at distance 0 and at {sEnd} m (project CRS), or add the line's station file to the selection.": "اكتب إحداثيات الخط عند المسافة 0 وعند {sEnd} م (نظام إحداثيات المشروع)، أو أضف ملف محطات الخط إلى الاختيار.",
   "Placed from {n} stations (azimuth {az}°, chaining scale {scale}); the coordinates are taken as the project's CRS.": "وُضع من {n} محطة (سمت {az}°، مقياس التسلسل {scale})؛ تُؤخذ الإحداثيات بنظام إحداثيات المشروع.",
   "Enter the elevation of the mesh top (the topography file's first line gives it).": "أدخل ارتفاع قمة الشبكة (يعطيه السطر الأول من ملف الطبوغرافيا).",
-  "This is a UBC DCIP2D mesh: import it under DC / IP, with its model, topography and station files.": "هذه شبكة UBC DCIP2D: استوردها ضمن DC / IP، مع ملفات النموذج والطبوغرافيا والمحطات.",
+  "This is a UBC DCIP2D mesh: import it with DC / IP > Import a UBC DCIP2D inversion.": "هذه شبكة UBC DCIP2D: استوردها عبر DC / IP > استيراد انعكاس UBC DCIP2D.",
   "Imported {v} inversion: its fit and data are not in the files, so GeoStrix does not judge it.": "انعكاس {v} مستورد: ملاءمته وبياناته ليست في الملفات، لذلك لا يقيّمه GeoStrix.",
   "Already in Block models.": "موجود بالفعل في نماذج الكتل.",
   "Imported from the contractor's files (kept in the project).": "مستورد من ملفات المقاول (محفوظ في المشروع).",

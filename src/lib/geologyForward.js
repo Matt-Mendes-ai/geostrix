@@ -117,7 +117,8 @@ export function unitMedians(model, points) {
 // The request body: one row [x, y, z, dx, dy, dz, contrast] per cell whose unit differs from the background
 // (contrast = unit property - background). Every unit needs a number; nothing is defaulted.
 // TASKS.csv #5516 — air: the units that are air (values), 0 less the background, only under the ground: groundAt(x, y), the height of the terrain. Above it air is left out
-// here, for the engine has no rock there and would call it a part of the model it lost; with no ground no air is sent. none: the value of blocks without a unit (else the background)
+// here, for the engine has no rock there and would call it a part of the model it lost; with no ground no air is sent. A block is above the ground when its centre is, as the
+// engine's own cells are: the slice of it below the ground comes from the steps of the blocks and is no hole (12 % of a made-up mine's contrast, 0.09 mGal). none: the value of blocks without a unit (else the background)
 export function modelBody(model, props, background, { air = null, groundAt = null, none = NaN } = {}) {
   const units = modelUnits(model), isAir = (v) => !!air?.has(v);
   const missing = units.filter((u) => !isAir(u.value) && !Number.isFinite(props?.[u.value])).map((u) => u.label);
@@ -127,7 +128,7 @@ export function modelBody(model, props, background, { air = null, groundAt = nul
   model.cells.forEach((c) => {
     if (isAir(c.value) && !noUnit(model, c)) {
       const ground = groundAt ? groundAt(c.x, c.y) : NaN, low = c.z - c.dz / 2, top = Math.min(c.z + c.dz / 2, ground);
-      if (top - low > 1e-6 && background !== 0) cells.push([c.x, c.y, (top + low) / 2, c.dx, c.dy, top - low, -background * (Number.isFinite(c.coverage) ? c.coverage : 1)]);
+      if (c.z < ground && background !== 0) cells.push([c.x, c.y, (top + low) / 2, c.dx, c.dy, top - low, -background * (Number.isFinite(c.coverage) ? c.coverage : 1)]);
       return;
     }
     const contrast = ((noUnit(model, c) ? (Number.isFinite(none) ? none : background) : props[c.value]) - background) * (Number.isFinite(c.coverage) ? c.coverage : 1); // #5767: a partly filled block, the rest of it the rock around

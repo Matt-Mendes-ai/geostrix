@@ -9278,7 +9278,7 @@
   "Type the line's coordinates at distance 0 and at {sEnd} m (project CRS), or add the line's station file to the selection.": "Escriba las coordenadas de la línea a la distancia 0 y a {sEnd} m (CRS del proyecto), o agregue el archivo de estaciones de la línea a la selección.",
   "Placed from {n} stations (azimuth {az}°, chaining scale {scale}); the coordinates are taken as the project's CRS.": "Ubicada a partir de {n} estaciones (azimut {az}°, escala de encadenamiento {scale}); las coordenadas se toman en el CRS del proyecto.",
   "Enter the elevation of the mesh top (the topography file's first line gives it).": "Ingrese la elevación del tope de la malla (la primera línea del archivo de topografía la indica).",
-  "This is a UBC DCIP2D mesh: import it under DC / IP, with its model, topography and station files.": "Esta es una malla UBC DCIP2D: impórtela en DC / IP, con sus archivos de modelo, topografía y estaciones.",
+  "This is a UBC DCIP2D mesh: import it with DC / IP > Import a UBC DCIP2D inversion.": "Esta es una malla UBC DCIP2D: impórtela con DC / IP > Importar una inversión UBC DCIP2D.",
   "Imported {v} inversion: its fit and data are not in the files, so GeoStrix does not judge it.": "Inversión {v} importada: su ajuste y sus datos no están en los archivos, así que GeoStrix no la evalúa.",
   "Already in Block models.": "Ya está en Modelos de bloques.",
   "Imported from the contractor's files (kept in the project).": "Importada de los archivos del contratista (guardada en el proyecto).",
