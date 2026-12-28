@@ -504,6 +504,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 
 /* body split */
 .ge-body { flex: 1; display: flex; min-height: 0; }
+.ge-app > .ge-body > :first-child { min-width: 0; } /* TASKS.csv #5930 — the 3D view beside the Geophysics sidebar: narrower than its canvas, which has a width in pixels */
 .ge-main { flex: 1; position: relative; min-width: 0; }
  /* the whole X-Y plot and its axis title in view */
 .ge-stat { border: 1px solid var(--color-border); border-radius: 999px; padding: 3px 10px; } /* #5706: a number above a plot */
