@@ -4643,7 +4643,7 @@
   "This surface's mesh is empty or degenerate — nothing to query.": "La malla de esta superficie está vacía o degenerada — nada que consultar.",
   "{holes} {v} · {piercing} pierce this surface{v2}": "{holes} {v} · {piercing} atraviesan esta superficie{v2}",
   " · {inside} m total inside": " · {inside} m dentro en total",
-  "— no hole intersects this surface at all, which is usually worth a second look at the modelling inputs.": "— ningún sondaje intersecta esta superficie, lo que suele merecer una segunda mirada a los datos de modelado.",
+  "— no hole intersects this surface, which is usually worth a second look at the modelling inputs.": "— ningún sondaje intersecta esta superficie, lo que suele merecer una segunda mirada a los datos de modelado.",
   "— holes lie inside.": "— los sondajes quedan dentro.",
   "Closest (m)": "Más cercano (m)",
   "at MD (m)": "en MD (m)",
@@ -18709,5 +18709,6 @@
   "Results that changed… ({n})": "Resultados que cambiaron… ({n})",
   "Measured from {a} of {an} vertices on A and {b} of {bn} on B: the maximum is a lower bound.": "Medido desde {a} de {an} vértices en A y {b} de {bn} en B: el máximo es una cota inferior.",
   "Search planes": "Planos de búsqueda",
-  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Solo {n} banda(s) entre {lo} y {hi} nm: este rasgo no se puede cartografiar."
+  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Solo {n} banda(s) entre {lo} y {hi} nm: este rasgo no se puede cartografiar.",
+  "My holes": "Mis sondajes"
 }

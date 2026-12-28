@@ -230,7 +230,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
   const holesResult = () => (<>
     {(inArea || sweepNote(totals)) && <div style={note}>{inArea && <span>{" "}{tr("(the Model area's checked holes, Model settings)")}</span>}{/* #3016 */}
       {sweepNote(totals) === "inside" && <span>{" "}{tr("— holes lie inside.")}</span>}{/* #5464 */}
-      {sweepNote(totals) === "miss" && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("— no hole intersects this surface at all, which is usually worth a second look at the modelling inputs.")}</span>}
+      {sweepNote(totals) === "miss" && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("— no hole intersects this surface, which is usually worth a second look at the modelling inputs.")}</span>}
     </div>}
     {mesh.closed && shellEl && totals.inside > 0 && ( /* TASKS.csv #2626 — the shell's metres with no sample of its element */
       <div role="note" style={{ ...note, color: few ? "var(--color-warn-text)" : undefined }}>

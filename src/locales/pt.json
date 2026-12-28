@@ -4643,7 +4643,7 @@
   "This surface's mesh is empty or degenerate — nothing to query.": "A malha desta superfície está vazia ou degenerada — nada para consultar.",
   "{holes} {v} · {piercing} pierce this surface{v2}": "{holes} {v} · {piercing} atravessam esta superfície{v2}",
   " · {inside} m total inside": " · {inside} m dentro no total",
-  "— no hole intersects this surface at all, which is usually worth a second look at the modelling inputs.": "— nenhum furo intercepta esta superfície, o que costuma merecer uma segunda olhada nas entradas da modelagem.",
+  "— no hole intersects this surface, which is usually worth a second look at the modelling inputs.": "— nenhum furo intercepta esta superfície, o que costuma merecer uma segunda olhada nas entradas da modelagem.",
   "— holes lie inside.": "— os furos ficam dentro dela.",
   "Closest (m)": "Mais próximo (m)",
   "at MD (m)": "em MD (m)",
@@ -18709,5 +18709,6 @@
   "Results that changed… ({n})": "Resultados que mudaram… ({n})",
   "Measured from {a} of {an} vertices on A and {b} of {bn} on B: the maximum is a lower bound.": "Medido a partir de {a} de {an} vértices em A e {b} de {bn} em B: o máximo é um limite inferior.",
   "Search planes": "Planos de busca",
-  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Apenas {n} banda(s) entre {lo} e {hi} nm: esta feição não pode ser mapeada."
+  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Apenas {n} banda(s) entre {lo} e {hi} nm: esta feição não pode ser mapeada.",
+  "My holes": "Meus furos"
 }

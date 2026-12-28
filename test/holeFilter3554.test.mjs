@@ -69,7 +69,7 @@ test("the view says how many holes are shown, and the fence series follows them 
   assert.equal(fenceTracesOf(traces, {}), traces, "the same array when none is hidden");
   const note = read("../src/modules/viewer/HiddenHolesNote.jsx"), vm = read("../src/modules/ViewerModule.jsx");
   assert.match(note, /\{shown\} of \{total\} holes shown/);
-  assert.match(vm, /<HiddenHolesNote collars=\{collars\} visibleHoles=\{visibleHoles\} setVisibleHoles=\{setVisibleHoles\} \/>/);
+  assert.match(vm, /<HiddenHolesNote collars=\{collars\} visibleHoles=\{visibleHoles\} setVisibleHoles=\{setVisibleHoles\} zoomToHole=/);
   assert.match(vm, /const shownT = fenceTracesOf\(tracesRef\.current, visibleHolesRef\.current\);/);
   assert.match(vm, /fenceLinesInBox\(pts, sliceSeriesAzimuth, width, shownT, /); // #3971: fenceLinesWithData within the series box
   assert.match(vm, /useDrillLineDefaults\(shownCollars(, survey)?\)/);

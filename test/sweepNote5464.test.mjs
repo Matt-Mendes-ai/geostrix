@@ -13,6 +13,6 @@ test("which line the sweep shows", () => {
 
 test("the dialog words each case", () => {
   const s = readFileSync(new URL("../src/components/SurfaceQueryModal.jsx", import.meta.url), "utf8");
-  assert.match(s, /sweepNote\(totals\) === "miss" &&[^\n]*no hole intersects this surface at all/);
+  assert.match(s, /sweepNote\(totals\) === "miss" &&[^\n]*no hole intersects this surface/);
   assert.match(s, /sweepNote\(totals\) === "inside" &&[^\n]*lie inside\./);
 });

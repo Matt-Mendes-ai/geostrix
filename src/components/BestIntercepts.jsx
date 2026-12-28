@@ -51,6 +51,7 @@ import { toFixedHalfUp } from "../lib/numberFormat.js"; // TASKS.csv #3754 (9)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
 import { MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5779
+import { requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #5937
 
 const RESULT_ROW_H = 26; // TASKS.csv #222 — matches AttributeTableModal's row-windowing pattern
 
@@ -435,6 +436,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
 
   // #5706: where each intercept sits down its hole, and how its grade × length compares, drawn in the table
   const holeDepth = new Map((collars || []).map((c) => [c.hole_id, Number(c.length) || 0]));
+  // TASKS.csv #5937 — a hole's name shows that hole in the 3D View (plain text for a hole with no collar: nothing to show)
+  const holeLink = (id) => (holeDepth.has(id) ? <button data-btn-own="" type="button" className="sp-link" style={{ fontSize: "inherit" }} title={tr("Show in the 3D view")} onClick={() => { onClose(); goToModule("viewer"); requestModuleAction("show-hole", { holeId: id }); }}>{id}</button> : id);
   let deepest = 1; for (const d of holeDepth.values()) if (d > deepest) deepest = d; for (const r of results) if (r.to > deepest) deepest = r.to;
   const topGl = results.reduce((m, r) => Math.max(m, interceptGradeLength(r) || 0), 0);
   const lineW = typeof window !== "undefined" && window.innerWidth < 1280 ? 64 : 120;
@@ -601,7 +604,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             <div ref={hv.scrollRef} onScroll={hv.onScroll} style={{ overflow: "auto", minHeight: 160, flex: "1 1 auto" }}>{/* windowed: #3160 */}
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
                 <thead><tr style={{ position: "sticky", top: 0, background: "var(--color-bg)" }}>{[tr("Hole"), tr("Intercepts"), tr("Total length (m, downhole)"), tr("Grade × length ({unit} × m)", { unit: dispUnit }), `${gradeSym} (${dispUnit}${weightedOn ? `, ${byDens}` : ""})`, ...shownExtras.map((s) => `${s} (${s === symbol && pct ? dispUnit : gradeUnitLabel(s, elementUnits[s])}${weightedOn ? `, ${byDens}` : ""})`)].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-                <tbody>{hv.topPad > 0 && <tr style={{ height: hv.topPad }}><td colSpan={5 + shownExtras.length} style={{ padding: 0, border: "none" }} /></tr>}{hs.slice(hv.startIndex, hv.endIndex).map((h) => <tr key={h.hole_id} style={{ height: RESULT_ROW_H, boxSizing: "border-box" }}><td style={td}>{h.hole_id}</td><td style={td}>{h.intercepts}</td><td style={td} title={h.thicknessM - h.sampledM > 0.05 ? tr("{len} ({s} sampled)", { len: h.thicknessM.toFixed(2), s: h.sampledM.toFixed(2) }) : undefined /* #5760: no width */}>{h.thicknessM.toFixed(2)}</td><td style={td}>{hGT(h.gt)}</td><td style={td}>{h.meanGrade == null ? "—" : hGrade(h.meanGrade)}</td>{shownExtras.map((s) => { const part = h.extras?.[s] != null && h.extraM[s] < h.thicknessM - 0.005; /* #5032 — assayed over part of the length */ return <td key={s} style={td} title={part ? `${s}: ${h.extraM[s].toFixed(2)} / ${h.thicknessM.toFixed(2)} m` : undefined}>{h.extras?.[s] == null ? "—" : hExtra[s]((s === symbol ? dg(h.extras[s]) : h.extras[s]))}{part ? ` (${h.extraM[s].toFixed(2)} m)` : ""}</td>; })}</tr>)}{hv.bottomPad > 0 && <tr style={{ height: hv.bottomPad }}><td colSpan={5 + shownExtras.length} style={{ padding: 0, border: "none" }} /></tr>}</tbody>
+                <tbody>{hv.topPad > 0 && <tr style={{ height: hv.topPad }}><td colSpan={5 + shownExtras.length} style={{ padding: 0, border: "none" }} /></tr>}{hs.slice(hv.startIndex, hv.endIndex).map((h) => <tr key={h.hole_id} style={{ height: RESULT_ROW_H, boxSizing: "border-box" }}><td style={td}>{holeLink(h.hole_id)}</td><td style={td}>{h.intercepts}</td><td style={td} title={h.thicknessM - h.sampledM > 0.05 ? tr("{len} ({s} sampled)", { len: h.thicknessM.toFixed(2), s: h.sampledM.toFixed(2) }) : undefined /* #5760: no width */}>{h.thicknessM.toFixed(2)}</td><td style={td}>{hGT(h.gt)}</td><td style={td}>{h.meanGrade == null ? "—" : hGrade(h.meanGrade)}</td>{shownExtras.map((s) => { const part = h.extras?.[s] != null && h.extraM[s] < h.thicknessM - 0.005; /* #5032 — assayed over part of the length */ return <td key={s} style={td} title={part ? `${s}: ${h.extraM[s].toFixed(2)} / ${h.thicknessM.toFixed(2)} m` : undefined}>{h.extras?.[s] == null ? "—" : hExtra[s]((s === symbol ? dg(h.extras[s]) : h.extras[s]))}{part ? ` (${h.extraM[s].toFixed(2)} m)` : ""}</td>; })}</tr>)}{hv.bottomPad > 0 && <tr style={{ height: hv.bottomPad }}><td colSpan={5 + shownExtras.length} style={{ padding: 0, border: "none" }} /></tr>}</tbody>
               </table>
             </div>); })()}
           {perHole && results.length > 0 && !showAll && holeRows.length > SHOW_FIRST && <button type="button" className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(true)}>{tr("Show all {n}", { n: holeRows.length.toLocaleString() })}</button>}
@@ -636,7 +639,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                   {topPad > 0 && <tr style={{ height: topPad }}><td colSpan={8 + (topCutStored != null ? 1 : 0) + shownExtras.length + (twEnabled ? 2 : 0) + (domainLayer ? 1 : 0) + (incOn ? 1 : 0) + (meqCol ? 1 : 0)} style={{ padding: 0, border: "none" }} /></tr>}
                   {results.slice(startIndex, endIndex).map((r, i) => (
                     <tr key={startIndex + i} style={{ borderBottom: "1px solid var(--color-hover-bg)", height: RESULT_ROW_H, boxSizing: "border-box" }}>
-                      <td style={td}>{r.hole_id}</td>
+                      <td style={td}>{holeLink(r.hole_id)}</td>
                       <td style={td}>{r.from.toFixed(2)}</td>
                       <td style={td}>{r.to.toFixed(2)}</td>
                       <td style={td} title={r.unsampledM > 0.05 ? tr("{u} m of this intercept has no result: the grade and grade × length are over the {s} m sampled.", { u: r.unsampledM.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : undefined}>{r.unsampledM > 0.05 ? tr("{len} ({s} sampled)", { len: r.length.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : r.length.toFixed(2)}</td>{/* #2511 — the unsampled metres shown in the dialog too (#2475 did the sheet) */}

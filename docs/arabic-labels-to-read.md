@@ -105,3 +105,9 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `A reference against the scene's background` | مرجع مقابل خلفية المشهد | the Method list |
 | `Pixels unlike the scene's background` | بكسلات تختلف عن خلفية المشهد | the Method list |
 | `Wavelength and reflectance lines (µm or nm), fitted to the file's bands.` | أسطر الطول الموجي والانعكاسية (ميكرومتر أو نانومتر)، مواءمة مع نطاقات الملف. | under the graph |
+
+## 3D View: the line under the holes (#5937)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `My holes` | ثقوبي | beside "Show all", after a hole was opened from Best intercepts |

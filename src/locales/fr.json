@@ -4643,7 +4643,7 @@
   "This surface's mesh is empty or degenerate — nothing to query.": "Le maillage de cette surface est vide ou dégénéré — rien à interroger.",
   "{holes} {v} · {piercing} pierce this surface{v2}": "{holes} {v} · {piercing} percent cette surface{v2}",
   " · {inside} m total inside": " · {inside} m au total à l'intérieur",
-  "— no hole intersects this surface at all, which is usually worth a second look at the modelling inputs.": "— aucun sondage ne recoupe cette surface, ce qui mérite généralement un second regard sur les entrées de la modélisation.",
+  "— no hole intersects this surface, which is usually worth a second look at the modelling inputs.": "— aucun sondage ne recoupe cette surface, ce qui mérite généralement un second regard sur les entrées de la modélisation.",
   "— holes lie inside.": "— les sondages sont à l’intérieur.",
   "Closest (m)": "Plus proche (m)",
   "at MD (m)": "à la PM (m)",
@@ -18709,5 +18709,6 @@
   "Results that changed… ({n})": "Résultats qui ont changé… ({n})",
   "Measured from {a} of {an} vertices on A and {b} of {bn} on B: the maximum is a lower bound.": "Mesuré depuis {a} des {an} sommets de A et {b} des {bn} de B : le maximum est une borne inférieure.",
   "Search planes": "Plans de recherche",
-  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Seulement {n} bande(s) entre {lo} et {hi} nm : cette bande d'absorption ne peut pas être cartographiée."
+  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Seulement {n} bande(s) entre {lo} et {hi} nm : cette bande d'absorption ne peut pas être cartographiée.",
+  "My holes": "Mes sondages"
 }

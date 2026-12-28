@@ -6412,7 +6412,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             replaced by axisGizmo (created above, rendered every frame via the same viewport/scissor
             technique CompassRose uses), a real camera-synced N/E/Z arrow-triad drawn directly onto
             the canvas at this same bottom-left corner — no DOM element needed for it anymore. */}
-        <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} />{/* #3555 */}
+        <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} zoomToHole={zoomToHole} frameShown={() => { framePendingRef.current = true; } /* #5937 */} />{/* #3555 */}
         {hl.highlighted.length > 0 && <Suspense fallback={null}><HighlightChip count={hl.highlighted.length} dimOthers={hl.dimOthers} setDimOthers={hl.setDimOthers} onZoom={zoomToHighlighted} onAdd={pasteHighlight} onClear={() => hl.setHighlighted([])} /></Suspense>}{/* #4319 */}
         {sectionGuide && sectionGuide.phase !== "drawing" && !sectionMode && <SectionGuideCard phase={sectionGuide.phase} check={sectionGuideCheck({ collars, traces: tracesRef.current, visibleHoles })} sent={!!sectionGuide.sent} onAct={guideAct} onClose={() => { setGuidePending(false); setSectionGuide(null); }} />}{/* TASKS.csv #5209 */}
         {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */
