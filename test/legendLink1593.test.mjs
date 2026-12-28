@@ -7,6 +7,6 @@ import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv 
 test("the request names the model; its card opens its legend (now, or when it mounts after the pane switch)", () => {
   const g = geophysicsSource();
   assert.match(g, /asked\[kind\] = \{ value, at: Date\.now\(\) \};\n\s*if \(typeof window !== "undefined"\) window\.dispatchEvent\(new CustomEvent\(EVENT\)\);/);
-  assert.match(g, /useEffect\(\(\) => onAsked\(\(\) => \{\n\s*if \(takeAsked\("legend"/);
+  assert.match(g, /useEffect\(\(\) => linked \? onAsked\(\(\) => \{\n\s*if \(takeAsked\("legend"/);
   assert.match(fs.readFileSync("src/modules/ViewerModule.jsx", "utf8"), /requestModuleAction\("open-pane", \{ pane: "blocks", ask: \["legend", v\.id\] \}\)/);
 });

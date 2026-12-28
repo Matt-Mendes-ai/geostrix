@@ -53,14 +53,14 @@ async function exportBlockModelVTK(model, epsg) {
 // "Mx (in ms): calculated apparent chargeability") beside mV/V; the legend, the section key and the exports carry whichever is chosen
 const VOXEL_PROPERTIES = ["Conductivity (S/m)", "Resistivity (ohm·m)", "Chargeability (mV/V)", "Chargeability (ms)", "Susceptibility (SI)", "Susceptibility (×10⁻³ SI)" /* #2667 — KT-10 / KT-20 / SM-30 logs */, "Density (g/cc)", "Density contrast (g/cc)"];
 // TASKS.csv #5944 — a card per block model: its name, what it is and its eye on one line; open, everything it can do, each button with its word
-export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 part c */, others = null, model, onUpdate, onRemove, onEvaluate, onExportPackage, getEpsg, csvNames = "datamine", stampChoice = "auto", epsg = null, onShell = null, onTerrain = null, onReciprocal = null /* #3809 */, onZoom = null, extra = null }) {
+export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 part c */, others = null, model, onUpdate, onRemove, onEvaluate, onExportPackage, getEpsg, csvNames = "datamine", stampChoice = "auto", epsg = null, onShell = null, onTerrain = null, onReciprocal = null /* #3809 */, onZoom = null, extra = null, linked = true }) {
   const [askPrompt, promptEl] = usePrompt(); // TASKS.csv #1779 — window.prompt throws in Electron
   const [gtOpen, setGtOpen] = useState(false); // TASKS.csv #1052
   const [displayOpacity, setDisplayOpacity] = useState(model.opacity ?? 0.85);
   const [legendOpen, setLegendOpen] = useState(false);
   const box = useRef(null);
   // TASKS.csv #1417, #1593 — the 3D View's palette link: this card opens with its legend, comes into view and is outlined briefly
-  useEffect(() => onAsked(() => {
+  useEffect(() => linked ? onAsked(() => {
     if (takeAsked("legend", (id) => String(id) === String(model.id)) == null) return;
     onOpen(true); setLegendOpen(true);
     setTimeout(() => {
@@ -69,7 +69,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
       el.style.outline = "2px solid var(--color-accent)";
       setTimeout(() => { el.style.outline = ""; }, 1800);
     }, 120);
-  }), [model.id]);
+  }) : undefined, [model.id, linked]); // linked: false in a list the link does not lead to (3D Modelling's Model tab is there beside the Block models panel, #5689)
   const opacityDebounceRef = useRef(null);
   // Debounced, as the range is: the 3D view rebuilds the whole model on any change of it
   const onOpacityInput = (v) => {

@@ -143,3 +143,12 @@ test("a choice under Fine-tune counts for the cards at once: the CSV button says
   p.host((q, n) => n.type === "select" && q["aria-label"] === "Block-model CSV column names")[0].props.onChange({ target: { value: "datamine" } }); await wait();
   assert.match(csv(), /XC, YC, ZC/);
 });
+
+test("a card in a list the 3D View's legend link does not lead to leaves the request for the Block models panel (3D Modelling's Model tab is there beside it)", async () => {
+  const v = await mount(B); v.s.addVoxelModel(GOLD); await wait(); const m = v.s.voxelModels[0], done = [];
+  const card = (linked) => { v.put(() => React.createElement(B.One, { key: String(linked), model: m, open: false, onOpen: (on) => done.push(on), linked })); return wait(); };
+  await card(false); B.askBlockModels("legend", m.id); await wait(); assert.deepEqual(done, []);
+  await card(true); assert.deepEqual(done, [true]); assert.equal(B.takeAsked("legend"), null, "taken");
+  const tab = (await import("node:fs")).readFileSync(new URL("../src/modules/viewer/SidePanelModel.jsx", import.meta.url), "utf8");
+  assert.match(tab, /<BlockModelOne key=\{m\.id\} [^\n]* says linked=\{false\} extra=\{<AssayStaleBadge params=\{m\.params\} \/>\}/);
+});
