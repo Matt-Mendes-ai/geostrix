@@ -42,11 +42,12 @@ export const PANE_HELP = {
   "Dump / stockpile": "dump-stockpile",
   "Design strings": "design-strings",
   // 3D Modelling
+  "Side panel": "side-panel", // TASKS.csv #5689
   "Model settings": "model-settings",
   "Guided modelling": "guided-model", // TASKS.csv #4036 - the guide behind the Model button (a card, not a pane; the Help button on its step view opens it)
   "Cover and weathering": "cover-weathering", // TASKS.csv #4611 - the Model menu's guided tool; its Help button opens the page
   "Contact picks": "contact-picks",
-  "Domains": "domains", // TASKS.csv #4611 - the fault blocks list under the 3D Modelling panes
+  "Domains": "domains", // TASKS.csv #4611 - the fault blocks list, in the side panel's Model tab
   "Lithology groups": "lithology-groups",
   "Modelling codes": "modelling-codes",
   "Implicit surface": "implicit-surface",

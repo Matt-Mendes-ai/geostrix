@@ -122,7 +122,9 @@ Each leaves a working panel. Sizes are estimates.
 | 4 | Help, texts, languages, narrow and Arabic checks; the switch turned on for everyone | Mostly text |
 | 5 | One release later: today's panel and the switch are removed | 300 lines out |
 
-**The switch:** "New side panel (trial)", kept on this computer, off at first. Both panels are made of the same parts, so a fix reaches both. Matt can try phase 2 on his own project before phase 3 starts.
+**Phase 4 is built** (Matt, 2026-12-27: "yes, make the three-tab side panel the standard one"): on for everyone in 3D Modelling, also where the trial had been switched on and off again. Find lists "Old side panel", and "New side panel" while the old one is in use, until phase 5. The choice is kept on this computer.
+
+**The trial's switch, until then:** "New side panel (trial)", kept on this computer, off at first. Both panels are made of the same parts, so a fix reaches both. Matt can try phase 2 on his own project before phase 3 starts.
 
 ## 7. Where I disagree with the drawing
 

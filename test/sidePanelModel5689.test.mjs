@@ -1,4 +1,4 @@
-// TASKS.csv #5689 — 3D Modelling's Model tab in the three-tab trial: rows in groups, a surface's card with five square buttons, More, Add and Check. SYNTHETIC names.
+// TASKS.csv #5689 — 3D Modelling's Model tab: rows in groups, a surface's card with five square buttons, More, Add and Check. SYNTHETIC names.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -76,4 +76,10 @@ test("#5689 the buttons over the holes never break their words", () => assert.ma
 test("#5689 the six export buttons of an open surface go on two lines in a narrow panel, not past its edge", () => {
   const s = read("modules/viewer/ModelCardParts.jsx"), at = s.indexOf('onClick={() => exportImplicitSurface(s.id, "obj")}');
   assert.match(s.slice(at - 120, at), /flexWrap: "wrap"/);
+});
+
+test("#5689 what the old list told on hover is still told: the mesh's size, which version this is, a domain's constraints, what Check does", () => {
+  assert.match(model, /title=\{`\$\{label\(s\)\}\\n\$\{words\.mesh\(s\)\}`\}/); assert.match(model, /title=\{`\$\{words\.version\(s, info\)\}\\n\$\{words\.compare\}`\}/);
+  assert.match(model, /title=\{`\$\{d\.name\}\\n\$\{words\.constraints\(d\)\}`\}/); assert.match(model, /title=\{said\(\)\.checkTip\}/); assert.match(model, /title: words\.blocksTip/);
+  assert.match(model, /\(domains\.length > 0 \|\| \(!basicTools && !nothing\)\) && <section/, "domains stay in reach when their last surface was removed");
 });

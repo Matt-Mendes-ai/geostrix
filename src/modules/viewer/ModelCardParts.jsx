@@ -158,7 +158,7 @@ export function TypeAndRelations({ s, p }) {
       {/* TASKS.csv #804 — Matt: "I change the type of mineralization but it doesn't do anything". Say what it does. */}
       <div style={{ fontSize: "var(--font-size-xs)", color: SOLID_SURFACE_TYPES.has(s.type) && expandedSurfaceVolume?.openEdgeCount > 0 ? "var(--color-warn-text)" : "var(--color-text-muted)", marginTop: -2, marginBottom: 8, lineHeight: 1.45 }}>
         {SOLID_SURFACE_TYPES.has(s.type) && expandedSurfaceVolume?.openEdgeCount > 0 /* #4755 — open edges only, not a withheld volume */
-          ? tr("To get solids from contact surfaces, use \"Solid blocks from surfaces…\" above, then \"Add unit volumes (closed)\": this surface is open ({n} open edges), so it has no inside.", { n: expandedSurfaceVolume.openEdgeCount.toLocaleString() })
+          ? tr("To get solids from contact surfaces, use \"Solid blocks from surfaces…\", then \"Add unit volumes (closed)\": this surface is open ({n} open edges), so it has no inside.", { n: expandedSurfaceVolume.openEdgeCount.toLocaleString() })
           : tr("The type is a label, not a change to the mesh: \"Check relationships\" reads it, it decides which closed surfaces Grade estimation can restrict to, and it sets the role \"Solid blocks from surfaces\" proposes.")}
       </div>
       <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 4 }}>{tr("Relationships to other surfaces")}</div>
@@ -361,6 +361,10 @@ export const said = () => ({
   params: tr("Parameters used"), compare: tr("Compare versions…"), check: tr("Check relationships"), checking: tr("Checking relationships…"), domains: tr("Domains"),
   unchecked: tr("unchecked"), rename: tr("Rename…"), style: tr("Style (colour, opacity)…"), solid: tr("Solid tools: clip, combine, trim…"), removeIt: tr("Remove…"),
   eye: (name) => tr("Show or hide {name}", { name }), bodies: (n) => tr("{n} separate bodies", { n }), deleteDomain: (name) => tr("Delete domain \"{name}\"", { name }),
+  checkTip: tr("Check the surfaces against the relationships declared in Type & relationships: wrong crossings, the wrong side of a surface, contacts folding over themselves."), saved: tr("Generated surfaces save with the project, so a reported volume or tonnage can be reproduced."),
+  blocksTip: tr("Fill a grid of blocks with the units these surfaces bound (open: unit tops; closed: solids), then add them as closed solids or a block model"),
+  version: (s, info) => (s.accepted ? tr("Version {v} of {lineage} — marked as the version you are working from (a record of your choice, not a validation of the run)", { v: info.index + 1, lineage: info.lineage.length }) : tr("Version {v} of {lineage} of this surface", { v: info.index + 1, lineage: info.lineage.length })),
+  mesh: (s) => tr("{vertexCount} vertices, {faceCount} faces", { vertexCount: s.vertexCount, faceCount: s.faceCount }), constraints: (d) => tr(d.constraints.length === 1 ? "{constraints} constraint" : "{constraints} constraints", { constraints: d.constraints.length }),
 });
 export const DomainIntro = (rest) => <div {...rest}>{tr("A domain is one or more faults plus a side of each (AND), so it can lie between two faults. Pick fault surfaces below; with none, or a deleted one, it matches everything. Saved with the project.")}</div>;
 export const ImportSolid = ({ as: As = "button", ...rest }) => <As title={tr("Import a solid (pit shell, stope, wireframe): DXF, OBJ, Leapfrog .msh, GOCAD .ts or Surpac .dtm with its .str. Coordinates are used as-is.")} {...rest} />;
@@ -507,9 +511,9 @@ export function DomainBody({ d, p }) {
           >+</button>
         </div>
       ) : (
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("No fault surfaces yet — generate one with the Structural tool above and set its type to \"Fault\".")}</div>
+        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("No fault surfaces yet — generate one with the Structural tool and set its type to \"Fault\".")}</div>
       )}
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 8 }}>{tr("{n} of {total} collars fall inside this domain (collar-only estimate — the modelling tools above classify each control point individually).", { n: countCollarsInDomain(d, pointInDomain), total: collars.length })}</div>
+      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 8 }}>{tr("{n} of {total} collars fall inside this domain (collar-only estimate — the modelling tools classify each control point individually).", { n: countCollarsInDomain(d, pointInDomain), total: collars.length })}</div>
     </>
   );
 }

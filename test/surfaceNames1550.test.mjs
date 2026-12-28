@@ -22,7 +22,7 @@ test("the shared rule: a repeated name carries its run's time", () => {
 
 test("the list, the relationship check, Surface query, Solid blocks and the trim select all use it; the row can be renamed", () => {
   const v = viewerWithSidebar();
-  assert.match(v, /faceCount: s\.faceCount \}\)\}>\{surfaceLabels\.get\(s\.id\) \?\? s\.name\}<\/div>/);
+  assert.match(v, /title=\{said\(\)\.mesh\(s\)\}>\{surfaceLabels\.get\(s\.id\) \?\? s\.name\}<\/div>/);
   assert.match((src("../src/modules/viewer/useSurfaceChecks.js") + src("../src/modules/viewer/surfaceChecksRun.js")), /id: s\.id, name: surfaceLabels\.get\(s\.id\) \?\? s\.name, type: s\.type, closure: s\.closure/); // moved out of ViewerModule (#1084)
   assert.match((src("../src/modules/viewer/useSurfaceChecks.js") + src("../src/modules/viewer/surfaceChecksRun.js")), /\}, \[implicitSurfaces, surfaceLabels\]\);/);
   assert.match(v, /return \{ id: s\.id, name: surfaceLabels\.get\(s\.id\) \?\? s\.name, positions:/);

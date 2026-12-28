@@ -31,7 +31,7 @@ export default function FaultsPanel(props) {
         <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 6 }}>
           <Squares items={faultTools().map((r) => ({ id: r.id, Icon: r.Icon, label: r.name, onClick: () => r.open(props) }))} />
           <div data-fault-ribbon="" style={muted}>{tr("In the ribbon: {tools}.", { tools: RIBBON_FAULT_TOOLS.map((n) => tr(n)).join(", ").replace(/\.$/, "") /* #4224 (8): 'Core orient..' */ })}</div>
-          <div style={muted}>{tr("Fault blocks: the Domains list, below the panes.")}</div>
+          <div style={muted}>{tr("Fault blocks: the Domains list.")}</div>
         </div>
       </MoreFold>
     </div>

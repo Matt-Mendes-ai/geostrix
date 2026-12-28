@@ -1,13 +1,13 @@
-// TASKS.csv #5689 — 3D Modelling's side panel as three tabs (Tool, Model, Holes): a trial, off until it is switched on (Find: "New side panel (trial)"). The
-// switch is a personal setting, kept on this computer. The tab open and each tab's scroll are kept per project while GeoStrix runs, never in the project file.
+// TASKS.csv #5689 — 3D Modelling's side panel as three tabs (Tool, Model, Holes): the standard one (Matt, 2026-12-27). For one more version Find brings the old one back
+// ("Old side panel", then "New side panel"): a personal setting, kept on this computer. The trial's own setting ("geostrix.sidePanelTrial") is no longer read. The tab open and each tab's scroll are kept per project while GeoStrix runs, never in the project file.
 // Loaded with the 3D Modelling sidebar, on use: nothing here is in the startup bundle.
 export const TABS = ["tool", "model", "holes"];
-export const TRIAL_ACTION = "side-panel-trial"; // the module action Find sends (lib/startChecklistFind.js)
+export const PANEL_ACTION = "side-panel"; // the module action Find sends (lib/startChecklistFind.js)
 export const SURFACE_ROW_EVENT = "geostrix-surface-row"; // Properties on a surface clicked in 3D (viewer/MeshSelect.jsx): show its row
 
-const KEY = "geostrix.sidePanelTrial";
-export function sidePanelTrialOn() { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } }
-export function setSidePanelTrial(on) { try { if (on) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY); } catch { /* storage unavailable: off */ } }
+const KEY = "geostrix.oldSidePanel";
+export function oldSidePanel() { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } }
+export function setOldSidePanel(old) { try { if (old) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY); } catch { /* storage unavailable: the new one */ } }
 
 // 9,999 as it is, 30,412 as 30k: the tab is narrow (the exact number is in its tooltip)
 export const shortCount = (n) => (n < 10000 ? String(n) : `${Math.floor(n / 1000)}k`);

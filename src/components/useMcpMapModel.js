@@ -98,7 +98,7 @@ export async function mapModelAction(g, p, { sleep = realSleep, runMs = 9 * 6000
   s = g();
   const made = getSurfaces().filter((x) => !surfBefore.has(x.id)), rasterIds = getRasters().filter((x) => !rasterBefore.has(x.id)).map((x) => x.id);
   const said = (getNotices() || []).filter((x) => !noticesBefore.has(x)).map(noticeText).map(clean).filter(Boolean);
-  if (!made.length) return fail(said.length ? `Nothing was built: ${said.slice(-2).join(" ").slice(0, 900)}` : "Nothing was built: it was cancelled, or the run stopped with a message (the messages under the sidebar say why).");
+  if (!made.length) return fail(said.length ? `Nothing was built: ${said.slice(-2).join(" ").slice(0, 900)}` : "Nothing was built: it was cancelled, or the run stopped with a message (the messages at the foot of the side panel say why).");
   const f = s.fit;
   return { ok: true, changed: "model from map", built: made.map((x) => clean(x.name).slice(0, 80)).slice(0, 40), ids: made.map((x) => x.id), ...(rasterIds.length ? { raster_ids: rasterIds } : {}),
     map: clean(s.layer?.name).slice(0, 80), unit_field: s.unitField, order, order_from: byAge ? "the map's ages" : "bedding younging", relation: relation === "erode" ? "Erosional" : "Conformable",

@@ -73,4 +73,21 @@ function ContactPicksFig() {
   );
 }
 
-export const MODELLINGB_DIAGRAMS = { coverBase: CoverBase, domainBlocks: DomainBlocks, contactPicks: ContactPicksFig, heightsFrom: HeightsFrom };
+// #5689 — 3D Modelling's side panel: the three tabs, one surface open as a card, Add and Check at the foot
+function SideTabs() {
+  const tabs = [["Tool", 58], ["Model", 142], ["Holes", 226]], line = (y) => <path key={y} d={`M34 ${y} H250`} style={ink(1, "border")} />;
+  return (
+    <Box h={150} w={330}>
+      <rect x={24} y={6} width={236} height={138} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)", strokeWidth: WEIGHT.context }} />
+      {tabs.map(([t, x]) => <T key={t} x={x} y={22} h={t === "Model"} m={t !== "Model"}>{tr(t)}</T>)}
+      <path d="M24 30 H260" style={ink(1, "border")} /><path d="M104 30 H180" style={ink(2.6, "accent")} />
+      <rect x={32} y={40} width={220} height={46} rx={4} style={{ fill: "var(--fig-active-fill)", stroke: "var(--fig-active-line)", strokeWidth: WEIGHT.boundary }} />
+      <T x={40} y={54} a="start">{tr("Surface")}</T><T x={40} y={76} a="start" m>{tr("Volume")}</T>
+      {[150, 170, 190, 210, 230].map((x) => <rect key={x} x={x} y={64} width={14} height={14} rx={2} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)", strokeWidth: WEIGHT.context }} />)}
+      {line(102)}{line(118)}
+      <T x={64} y={136}>{tr("Add")}</T><T x={124} y={136}>{tr("Check")}</T>
+    </Box>
+  );
+}
+
+export const MODELLINGB_DIAGRAMS = { sideTabs: SideTabs,  coverBase: CoverBase, domainBlocks: DomainBlocks, contactPicks: ContactPicksFig, heightsFrom: HeightsFrom };
