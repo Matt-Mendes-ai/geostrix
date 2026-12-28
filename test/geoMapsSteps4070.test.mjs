@@ -94,23 +94,23 @@ test("TEM line data: a File card, then the tabs Decays (Map the decay constant g
     "sel: i", "gate: e.target.value", "addGate(st.gate)", "<TemGridTie", "<TemInvertPanel", "<Profiles", "<Decay "]), []);
 });
 
-test("FDEM 1D: 1 Data, 2 Fit -> Invert (the gold action), the Result step with the section and Add to 3D", () => {
+test("FDEM 1D (cards, #5779): the soundings, the errors -> Invert (the gold action), the figures and Add to 3D; the section in the main area", () => {
   const s = read("components/FdemPane.jsx");
-  assert.match(s, /<StepPane id="fdem" label=\{tr\("FDEM 1D"\)\}/);
+  assert.match(s, /<CardPane id="fdem" label=\{tr\("FDEM 1D"\)\}/);
   for (const k of ['key: "data"', 'key: "fit"']) assert.ok(s.includes(k), k);
-  assert.match(s, /action=\{survey\?\.data\?\.length > 0 \? \{ label: tr\("Invert"\), onClick: run, disabled: busy/);
+  assert.match(s, /action=\{data \? \{ label: tr\("Invert"\), onClick: run, disabled: busy/);
   assert.match(s, /result=\{result && ksLine\.length > 0 \? \{ key: result, body:/);
-  assert.deepEqual(missing(s, ["openFiles(e.target.files)", "use: e.target.checked", "inphase: e.target.checked", "height: (v == null", "spacing: v", "errRel: (v == null", "errAbs: (v == null",
-    "n: (v == null", "first: (v == null", "bottom: (v == null", "lateral: Number(e.target.value)", "every: Math.round(v)", "abort.current?.abort()", "setLineKey(", "setSel(", "setAboveDoi(", "addTo3d"]), []);
+  assert.deepEqual(missing(s, ["openFiles(e.target.files)", "<InResultArea slot={resultSlot} wide view={tr(\"Plots\")} id=\"fdem\" of={result}", "use: e.target.checked", "inphase: e.target.checked", "height: (v == null", "spacing: v", "errRel: (v == null", "errAbs: (v == null",
+    "n: (v == null", "first: (v == null", "bottom: (v == null", "lateral: Number(v)", "every: Math.round(v)", "abort.current?.abort()", "setLineKey(", "setSel(", "setAboveDoi(", "addTo3d"]), []);
 });
 
-test("MT / AMT: 1 Line (the pseudosection), 2 Station (its curves); a viewer, so no gold primary; the import report in the message slot", () => {
+test("MT / AMT (cards, #5779): the files, what to show, the depths in 3D; the pseudosection and the curves in the main area; a viewer, so no gold primary", () => {
   const s = read("components/MtSoundingsPane.jsx");
-  assert.match(s, /<StepPane id="mt" label=\{tr\("MT \/ AMT"\)\}\n\s+message=\{msg \?/);
-  for (const k of ['key: "line"', 'key: "station"']) assert.ok(s.includes(k), k);
+  assert.match(s, /<CardPane id="mt" label=\{tr\("MT \/ AMT"\)\}\n\s+message=\{msg \?/);
+  for (const k of ['key: "line"', '<FoldCard label={tr("Soundings")}', '<InResultArea slot={resultSlot} wide view={tr("Plots")} id="mt" of={stations}']) assert.ok(s.includes(k), k);
   assert.ok(!s.includes("gs-btn--primary"));
-  assert.deepEqual(missing(s, ["importEdi(e.target.files)", "setSurveyName(e.target.value)", "setLineKey(e.target.value)", "setQuantity(e.target.value)", "setComp(e.target.value)", "onPick={setStationId}",
-    "setStationId(e.target.value)", "<SoundingPlot", "Niblett–Bostick transform: a 1D estimate, wrong under a 3D body"]), []);
+  assert.deepEqual(missing(s, ["importEdi(e.target.files)", "setSurveyName(v)", "setLineKey(v)", "onChange={setQuantity}", "onChange={setComp}", "onPick={setStationId}",
+    "setStationId(listed[here + d].id)", "<CurvePlot", "Niblett–Bostick transform: a 1D estimate, wrong under a 3D body"]), []);
 });
 
 test("GeoTIFF / GXF follows the house rules: Build + what, an index or filter is Compute", () => {
