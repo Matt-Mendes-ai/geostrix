@@ -142,11 +142,11 @@ test("no default formula; the help's examples carry letters, not prices or facto
   assert.match(s, /GeoStrix proposes no price, recovery or penalty/);
 });
 
-test("wiring: the launcher beside grade-tonnage, the lazy modal, the strings in the four locales", () => {
+test("wiring: its button beside grade-tonnage's, shown once a block model has cells; the lazy modal, the strings in the four locales", () => {
   const panes = modellingPanesSource();
-  assert.match(panes, /<GradeTonnageLauncher \/>\{\/\* TASKS\.csv #1577 \*\/\}\s*<BlockCalculatorLauncher \/>/);
-  const l = readFileSync(new URL("../src/components/BlockCalculatorLauncher.jsx", import.meta.url), "utf8");
-  assert.match(l, /lazyModal\(\(\) => import\("\.\/BlockCalculatorModal\.jsx"\)\)/);
+  assert.match(panes, /<GradeTonnageLauncher \/>/);
+  const l = readFileSync(new URL("../src/components/GradeTonnageLauncher.jsx", import.meta.url), "utf8");
+  assert.match(l, /lazyModal\(\(\) => import\("\.\/BlockCalculatorModal\.jsx"\)\)/); assert.match(l, /if \(!models\.length && !voxelModels\.some\(\(m\) => m\.cells\?\.length\)\) return null;/); assert.match(l, /\{ id: "calculator",/);
   const m = readFileSync(new URL("../src/components/BlockCalculatorModal.jsx", import.meta.url), "utf8");
   assert.match(m, /addVoxelModel\(\{ \.\.\.rec, \.\.\.\(rampLike \|\| rampOf\(rec\.cells\)\) \}\)/); // #3522: the first input's colours when asked
   const all = m + l + readFileSync(new URL("../src/lib/blockCalc.js", import.meta.url), "utf8");

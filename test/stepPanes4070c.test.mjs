@@ -76,11 +76,11 @@ test("Structural modelling (#5779: one column): the structure type, Build as the
   reachable(b, ["runStructuralModel(structuralTarget)", "setStructuralTarget(", "setCoreOrientOpen(true)", "setStereonetOpen(true)", "setTadpoleOpen(true)", "betaReferenceCounts(", "<AlphaOnlyHint", "structuralResult(implicitSurfaces)"]);
 });
 
-test("Grade estimation: one step, the estimation as the action; Grade x thickness, the variogram, the tonnage and block calculators in Fine-tune", () => {
+test("Grade estimation (#5949): in one column, the estimation as the action; Grade x thickness, the variogram, the tonnage and block calculators as square buttons, none behind a fold", () => {
   const b = block("gradeEst");
-  assert.match(b, /<StepPane id="estimation" label=\{tr\("Grade estimation"\)\}/);
-  assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="estimation">/);
-  reachable(b, ["setGradeEstOpen(true)", "setGtOpen(true)", "setVariogramOpen(true)", "<GradeTonnageLauncher", "<BlockCalculatorLauncher", "<GradeThicknessModal"]);
+  assert.match(b, /<StepPane column id="estimation" label=\{tr\("Grade estimation"\)\}/);
+  assert.doesNotMatch(b, /MoreFold|AdvancedFold/); assert.equal([...b.matchAll(/disabled: none/g)].length, 3, "without assays all three say why on hover");
+  reachable(b, ["setGradeEstOpen(true)", "setGtOpen(true)", "setVariogramOpen(true)", "<GradeTonnageLauncher", "<GradeThicknessModal"]);
 });
 
 test("Lithology groups in one column (#5779), New group as the action, the suggestions and the groups' list with everything they had", () => {
@@ -98,7 +98,7 @@ test("a pane's StepPane action is a handler, not a function that returns one (fo
 test("the six panes' new strings are in every language", async () => {
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
-    for (const k of ["Which codes belong together?", "Fill a block model from the assays?", "True thickness", "Dip / dip direction",
+    for (const k of ["Which codes belong together?", "True thickness", "Dip / dip direction",
       "Contact misfit (RMS)", "Samples inside", "Over {d} m from logs", "Envelope", "Closed by the search wall", "Closed naturally", "Cell / search", "Planar", "Curved"]) assert.ok(d[k], `${lang}: ${k}`);
   }
 });

@@ -939,7 +939,7 @@ export default [
     keys: ["Search (m)", "Min holes", "Cap (in the element's unit)"],
     strip: ["Estimate grade into block model…", "Element: Au", "Search (m)", "Run, then add it"],
     summary: "Fills a block model with grades from composited assays, in one window. It is not a resource estimate.",
-    more: "The method is nearest neighbour, inverse distance, moving least squares or ordinary kriging. Run the Variogram (its own ribbon button) first: where it levels off guides the search radius. Grade-tonnage and Block calculator, under Fine-tune… in the Estimation pane, read the block model it adds.",
+    more: "The method is nearest neighbour, inverse distance, moving least squares or ordinary kriging. Run the Variogram (its own ribbon button) first: where it levels off guides the search radius. Grade-tonnage and Block calculator, in the Estimation pane, read the block model it adds.",
     notFor: [
       "Not a resource estimate: no declustering, no classification, and nothing it makes is a Mineral Resource under NI 43-101 or JORC.",
       "Not for joining reconnaissance holes far apart: estimate one prospect at a time.",
@@ -958,7 +958,7 @@ export default [
       { name: "Source", what: "With numeric logs loaded: Assays, a numeric log, or Specific gravity to estimate density." },
       { name: "Also", what: "More elements on the same blocks, each with its method and Top cut." },
       { name: "Below the ground", what: "Leaves out blocks above the terrain, or above the collars when no terrain is loaded." },
-      { name: "Grade-tonnage and Block calculator", what: "Under Fine-tune… in the Estimation pane (Grade-tonnage… also beside the result): both read the block model you added." },
+      { name: "Grade-tonnage and Block calculator", what: "In the Estimation pane, once there is a block model (Grade-tonnage… also beside the result): both read the block model you added." },
       { name: "Run estimation", what: "Shows the swath plot, the figures and the strongest cautions; then Add as block model asks its name (Add the set with other elements). A changed setting greys the result until you run again.", more: "The ⋯ menu adds the Data Support Index or the kriging variance as a model of its own. The Hole-out check's variogram is the run's, fitted with the left-out hole in it, unless Per-hole refit is ticked (slow). Data support per block adds about 80 % to the run; keep it on. The block budget caps the grid." },
       { name: "Unsampled metres inside a sampled hole", what: "How unassayed core in a sampled hole is read; by default barren, at half the lowest grade.", choose: "See Unsampled metres inside a sampled hole." },
       { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
@@ -1068,8 +1068,8 @@ export default [
       sample: "WA lode gold",
       steps: [
         "File > Open Sample Project > WA lode gold.",
-        "On the 3D Modelling ribbon, open Estimation, then Fine-tune….",
-        "Press Grade × thickness, in plan or on a long section….",
+        "On the 3D Modelling ribbon, open Estimation.",
+        "Press Grade × thickness.",
         "Keep Plan and Au, and type 1 as the Cut-off.",
         "Press Estimate.",
         "Read the per-hole plan: circles, and hollow rings with no intercept.",
