@@ -18786,5 +18786,6 @@
   "Readings not kept: run again.": "القراءات غير محفوظة: شغّله من جديد.",
   "{name} has no place on {grid}.": "لا مكان لـ {name} على {grid}.",
   "The terrain would be empty on {grid}.": "ستكون التضاريس فارغة على {grid}.",
-  "The mine grid is not in metres.": "شبكة المنجم ليست بالأمتار."
+  "The mine grid is not in metres.": "شبكة المنجم ليست بالأمتار.",
+  "Estimate again: the blocks are turned.": "أعد التقدير: الكتل مُدارة."
 }

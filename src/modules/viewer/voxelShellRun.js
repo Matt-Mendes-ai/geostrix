@@ -5,14 +5,14 @@ import { groundCounted } from "../../lib/unmeasuredText.js"; // TASKS.csv #5863
 import { asFailure, errorNotice, notice } from "../../lib/notices.js";
 import { unitSupport } from "../../lib/unitSupport.js"; // #2096
 import { blocksOnce } from "../../lib/repeatedBlocks.js"; // TASKS.csv #5761
-import { rowsDiffer } from "../../lib/rowsDiffer.js"; // TASKS.csv #5766
+import { blocksRefused } from "../../lib/turnedBlocks.js"; // TASKS.csv #5766
 import { blocksCounted, countedTag, measuredModel } from "../../lib/viewer/geomath.js"; // TASKS.csv #5863
 
 export async function makeVoxelShellWith({ setNotices, addUndrilledSolid }, whole, { largestOnly = false } = {}) { // largestOnly: #1840
   const model = measuredModel(whole), counts = blocksCounted(whole); // #5863
   const lo = Number.isFinite(model.threshold) ? model.threshold : -Infinity, hi = Number.isFinite(model.rangeMax) ? model.rangeMax : Infinity;
   const { voxelShell, shellRecord } = await import("../../lib/voxelShell.js");
-  const twice = blocksOnce(model.cells), no = rowsDiffer(model); // #5761 — as Grade-tonnage: once when the rows agree, nothing when they do not
+  const twice = blocksOnce(model.cells), no = blocksRefused(model); // #5761 — as Grade-tonnage: once when the rows agree, nothing when they do not
   if (no) { setNotices((p) => [...p, errorNotice(no)]); return; }
   const r = voxelShell(model, { lo, hi, largestOnly });
   const fmtB = (v, open) => (Number.isFinite(v) ? String(+v.toPrecision(3)) : open);

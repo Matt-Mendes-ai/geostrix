@@ -18786,5 +18786,6 @@
   "Readings not kept: run again.": "Leituras não guardadas: execute de novo.",
   "{name} has no place on {grid}.": "{name} não tem lugar em {grid}.",
   "The terrain would be empty on {grid}.": "O terreno ficaria vazio em {grid}.",
-  "The mine grid is not in metres.": "A grade de mina não está em metros."
+  "The mine grid is not in metres.": "A grade de mina não está em metros.",
+  "Estimate again: the blocks are turned.": "Estime de novo: os blocos estão girados."
 }
