@@ -23,7 +23,7 @@ test("the strings and wiring", () => {
   assert.match(ev, /tr\(floor > 0 \? "\{p\}% of the scored cells sit at the lowest score/);
   assert.match(ev, /const nameGrid = `\$\{name\}, \$\{grid\.nx\} × \$\{grid\.ny\} × \$\{across\(Math\.round\(grid\.dx\)\)\}`;/);
   const vp = (fs.readFileSync("src/modules/viewer/ViewerParts.jsx", "utf8") + fs.readFileSync("src/modules/viewer/ViewerPartsLate.jsx", "utf8"));
-  assert.equal((vp.match(/\{valueUnit\(model\) && <span/g) || []).length, 2);
+  assert.match(vp, /unit = valueUnit\(model\)/); assert.match(vp, /<RangeControl model=\{model\} bins=\{bins\} unit=\{unit/); // in both boxes: test/rangeControl5946
   assert.ok(vp.includes("a grade shell, or a geophysical high or low.")); // #3899: shorter
   assert.match(fs.readFileSync("src/components/PlannedHoleParts.jsx", "utf8"), /nearestReal\.steady \? tr\(", the same all the way down"\)/);
 });

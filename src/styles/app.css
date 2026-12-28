@@ -819,6 +819,56 @@ button.crs-box { width: 100%; font: inherit; text-align: start; cursor: pointer;
 [data-tiles] .gs-btn--primary:enabled { box-shadow: 0 2px 5px rgba(138, 90, 20, 0.35); }
 .tl-card .sp-squares, .sp-squares:first-child { margin-top: 0; }
 /* TASKS.csv #5779 (group 18) — a switch on its own line, a small choice in a pill, and the atlas window's two columns */
+/* TASKS.csv #5946 — Planned holes: three boxes in a row (two where the panel is narrow or the text larger), a box or a text beside its button, notes, what fails, the crossings */
+.tl-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.8em, 1fr)); gap: 6px; font-size: var(--font-size-base); }
+.tl-trio--short { grid-template-columns: repeat(auto-fit, minmax(4.9em, 1fr)); }
+.tl-trio .tl-box { gap: 2px; padding: 0 6px; }
+.tl-with-btn { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.tl-with-btn > :first-child:not(button) { flex: 1 1 8em; min-width: 0; }
+.tl-with-btn > .gs-btn:not(.gs-btn--sm) { flex: 1 0 auto; justify-content: center; min-height: 34px; margin: 0; border-radius: 8px; }
+.tl-with-btn > span:first-child { align-self: center; font-size: var(--font-size-sm); }
+[data-survey-watch] .tl-with-btn > span:first-child { flex-basis: auto; max-width: 100%; } /* the folder's name takes a line of its own before it is cut */
+.tl-with-btn > .gs-btn--sm { align-self: center; margin: 0; }
+.tl-with-btn > .gs-btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-chosen-bg); font-weight: 600; }
+.tl-with-btn > .tl-seg { flex: none; }
+.tl-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-btns > .gs-btn { flex: 1; justify-content: center; margin: 0; }
+.tl-holes { display: flex; flex-direction: column; gap: 6px; }
+.tl-fails { display: flex; flex-direction: column; gap: 4px; padding: 6px 9px; border-radius: 8px; background: var(--color-danger-bg-soft); font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-danger-fg); }
+.tl-holes .sp-two small { white-space: normal; }
+.sp-two > .tl-named { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 6px; white-space: normal; overflow-wrap: anywhere; }
+.sp-badge.tl-badge-bad { font-weight: 500; border-color: var(--color-danger-fg); background: var(--color-danger-bg-soft); color: var(--color-danger-fg); cursor: default; }
+.sp-row:has(+ .tl-under) { border-end-start-radius: 0; border-end-end-radius: 0; }
+.tl-under { padding: 2px 10px 8px; border-radius: 0 0 10px 10px; background: var(--color-bg); }
+[data-prediction] { font-size: var(--font-size-base); }
+:is([data-prediction], .tl-result) small { font-size: var(--font-size-sm); line-height: 1.35; color: var(--color-text-secondary); }
+.tl-result { display: flex; flex-direction: column; gap: 3px; padding-top: 9px; border-top: 1px solid var(--color-border-subtle); font-size: var(--font-size-base); }
+.tl-result .tl-line { flex-wrap: wrap; row-gap: 0; }
+.tl-result small { white-space: nowrap; }
+.tl-result .gs-btn { justify-content: center; margin: 4px 0 0; }
+.tl-door { width: 100%; margin: 0; padding: 0 8px; gap: 9px; border: none; font: inherit; font-size: var(--font-size-base); color: var(--color-text); text-align: start; cursor: pointer; }
+.tl-door > svg { flex-shrink: 0; color: var(--color-tile-icon); }
+.tl-door > span:nth-of-type(1) { flex: 1; }
+.tl-door > .sp-flip { display: flex; color: var(--color-text-muted); }
+.sp-stack > .sp-kv { margin-top: 0; align-items: baseline; }
+.sp-stack > .sp-kv small { font-weight: 400; color: var(--color-text-muted); }
+.tl-box textarea { width: 100%; min-width: 0; padding: 6px 0; border: none; background: none; font: inherit; font-size: var(--font-size-base); color: var(--color-text); resize: vertical; }
+.tl-crossings { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); color: var(--color-text); }
+.tl-crossings th { font-weight: 500; color: var(--color-text-muted); }
+.tl-crossings :is(th, td) { text-align: end; }
+.tl-crossings :is(th, td):first-child { text-align: start; }
+/* TASKS.csv #5946 — a model's Min / Max range (components/RangeControl.jsx): two sliders on one line in the model's colours, grey outside the range */
+.tl-ranges { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
+.tl-range { display: flex; flex-direction: column; gap: 8px; }
+.tl-range-line { position: relative; height: 18px; }
+.tl-range-bins { width: calc(100% - 14px); height: 44px; margin: 0 7px -6px; }
+.tl-range-line > span { position: absolute; inset: 4px 7px; border-radius: 5px; overflow: hidden; }
+.tl-range-line > span > i { position: absolute; top: 0; bottom: 0; background: var(--color-border-light); }
+.tl-range-line > input { appearance: none; position: absolute; inset: 0; width: 100%; height: 18px; margin: 0; background: none; pointer-events: none; }
+.tl-range-line > input::-webkit-slider-runnable-track { appearance: none; height: 18px; background: none; }
+.tl-range-line > input::-webkit-slider-thumb { appearance: none; width: 14px; height: 18px; box-sizing: border-box; border: 2px solid var(--color-text); border-radius: 5px; background: var(--color-bg); pointer-events: auto; cursor: ew-resize; }
+.tl-range-line[data-top="lo"] > input[data-end="lo"] { z-index: 1; }
+.tl-range-line > input:focus-visible::-webkit-slider-thumb { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary); }
 .tl-switch { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--font-size-base); color: var(--color-text); cursor: pointer; }
 .tl-switch > span { flex: 1; min-width: 0; }
 .tl-switch > input { appearance: none; position: relative; flex-shrink: 0; width: 34px; height: 19px; margin: 0; border-radius: 10px; background: var(--color-text-disabled); cursor: pointer; }
@@ -877,7 +927,7 @@ select.tl-in { font-weight: 600; cursor: pointer; }
 [data-tiles] .tl-btn svg { flex-shrink: 0; color: var(--color-tile-icon); }
 [data-tiles] .tl-btn.gs-btn--primary { font-size: var(--font-size-base); }
 [data-tiles] .tl-btn.gs-btn--primary svg { color: inherit; }
-.tl-note { font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-text-secondary); }
+.tl-note { font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .tl-note--warn { color: var(--color-warn-text); }
 .tl-place { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .tl-place > .tl-box { gap: 2px; padding-inline: 4px 1px; }

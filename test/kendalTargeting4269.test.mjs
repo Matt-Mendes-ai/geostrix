@@ -66,7 +66,7 @@ test("#4270 the prediction line says how much of the hole it covers when more th
   assert.equal(coverageNote({ lengthM: 300, beyondM: 15 }), "Predicts 285 of 300 m; 15 m are beyond the drilling.");
   assert.equal(coverageNote({ lengthM: 100, beyondM: 5 }), "Predicts 95 of 100 m; 5 m are beyond the drilling.", "5 % of a short hole");
   assert.equal(coverageNote({ lengthM: 354, beyondM: 354, beyond: true }), null, "fully beyond: the line already says so");
-  assert.match(read("src/components/PlannedHoleParts.jsx"), /coverageNote\(p\) && <div data-prediction-coverage=""/);
+  assert.match(read("src/components/PlannedHoleGradeRows.jsx"), /coverageNote\(p\) && <small data-prediction-coverage=""/); // under the hole's row and in its card: #5946
   assert.match(read("src/components/PlannedHoleGradeRows.jsx"), /ok = pred && !pred\.beyond[\s\S]*\{ok && coverageNote\(pred\) && <small/); // #5779
 });
 
@@ -75,14 +75,14 @@ test("#4271 a handed-over target opens the Direction step and says what arrived;
   assert.match(s, /requestStep\("plan", "direction"\);/);
   assert.match(s, /requestStep\("plan", "collar"\); \/\/ #4271/);
   assert.match(s, /Target: E \{x\}, N \{y\}\. Type its Elev\./);
-  assert.match(s, /\{handNote && <div role="note" data-hand-note=""/);
+  assert.match(s, /\{handNote && <Note data-hand-note=""/);
   assert.match(s, /Needs the target's E, N and Elev\./);
   assert.match(s, /Needs the target, azimuth and dip\./);
 });
 
 test("#4273 the pierce table's closed-solid heading and run cells wrap instead of ending in an ellipsis", () => {
   const s = read("src/components/PlannedHoleParts.jsx");
-  assert.match(s, /const tdWrap = \{ textAlign: "start", overflowWrap: "anywhere", verticalAlign: "top" \};/);
+  assert.match(s, /const tdWrap = \{ overflowWrap: "anywhere", verticalAlign: "top" \};/);
   assert.match(s, /<td colSpan=\{4\} style=\{tdWrap\} title=\{g\.surfaceName\}>/);
   assert.match(s, /<td style=\{\{ \.\.\.tdWrap, paddingInlineStart: 8 \}\}>\{tr\("\{a\}, \{b\} \(\{m\} m\)"/);
 });
@@ -111,7 +111,7 @@ test("#4287 (2) (3) the drill program: no cost line that prints the metres again
 test("#4287 (4) (5) (6) (12) the planned collar slips: the pattern's wording follows a function label, a far pick keeps one note, a refused Solve clears the old collar, a listed collar says when the terrain differs", () => {
   assert.match(read("src/components/PlannedHolePattern.jsx"), /typeof groundLabel !== "function" && placed\.some\(\(h\) => h\.zSource !== groundLabel\)/);
   const p = read("src/components/PlannedHoleParts.jsx");
-  assert.match(p, /setCollarNote\(\{ warn: true, text: farText\(fc\) \}\); setPickInForm\(false\);/);
+  assert.match(p, /setCollarNote\(\{ warn: true, far: true, text: farText\(fc\) \}\); setPickInForm\(false\);/);
   assert.match(p, /lastSolved\.current && Number\(draft\.x\) === lastSolved\.current\[0\] && Number\(draft\.y\) === lastSolved\.current\[1\]\) \{ setDraft\(\(p\) => \(\{ \.\.\.p, x: "", y: "", z: "" \}\)\)/); // #4311: and its z_source with it
   assert.match(p, /Terrain here: \{g\} m\./);
 });

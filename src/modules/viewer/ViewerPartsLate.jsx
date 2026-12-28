@@ -3,8 +3,9 @@
 // them with lazyPart; GeophysicsModule imports VoxelRangeRow from here. The code is unchanged.
 import { retryLazy } from "../../lib/lazyRetry.js";
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { Eye, EyeOff, Trash2 } from "../../components/icons.js";
-import VoxelRangeNumber from "../../components/VoxelRangeNumber.jsx"; // TASKS.csv #1208
+import { Box, Eye, EyeOff, Trash2 } from "../../components/icons.js";
+import RangeControl, { rampOf } from "../../components/RangeControl.jsx"; // TASKS.csv #5946
+import { DownMark, RightMark } from "../../components/foldMarks.jsx";
 import AssayStaleBadge from "../../components/AssayStaleBadge.jsx"; // TASKS.csv #3686
 import HeightsRecord from "../../components/GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
 import { iconAction, activateOnKey } from "../../lib/a11y.js";
@@ -13,19 +14,20 @@ import { coincidentModels } from "../../lib/voxelOverlap.js"; // TASKS.csv #1808
 import { isTargetModel } from "../../lib/targetModel.js"; // TASKS.csv #1832
 import { modelListName } from "../../lib/modelListName.js"; // TASKS.csv #1839
 import { distinctValues } from "../../lib/layers.js";
+import { gradeUnitLabel } from "../../lib/geochemColumns.js";
 import { chipLook } from "../../lib/viewer/modelHelpers.js";
 import { pickColour } from "../../lib/pickColour.js"; // TASKS.csv #5636
 import { lazyModal } from "../../lib/lazyModal.jsx";
 import { t as tr, fmtNum } from "../../lib/i18n.js";
 import { mineralBarColour } from "../../lib/traceBarsData.js"; // TASKS.csv #3943
-import { miniBtn } from "./ViewerParts.jsx";
 const TotalSulphidesBox = retryLazy(() => import("../../components/TotalSulphidesBox.jsx")); // TASKS.csv #3941 — loaded when the Mineralization panel opens (startup size)
 const MineralBarsChooser = retryLazy(() => import("../../components/TraceBarsChooser.jsx")); // TASKS.csv #3943
 const NumericSymbologyEditor = lazyModal(() => import("../../components/NumericSymbologyEditor.jsx"));
 const FieldColourPanel = lazyModal(() => import("../../components/FieldColourPanel.jsx")); // TASKS.csv #3553
 // TASKS.csv #2585 — the unit beside Min / Max: the estimate's unit, else the "(unit)" of the property (blockModelExport.valueUnit would pull the
 // CSV library into the startup chunk)
-const valueUnit = (m) => (m?.params?.unit && m.params.unit !== "index" ? m.params.unit : /\(([^)]*)\)\s*$/.exec(String(m?.property || ""))?.[1] || null);
+// TASKS.csv #5946 — said as the legend and the lists say it: g/t for gold kept in ppm (the numbers are the same)
+const valueUnit = (m) => (m?.params?.unit && m.params.unit !== "index" ? (m.params.element ? gradeUnitLabel(m.params.element, m.params.unit) : m.params.unit) : /\(([^)]*)\)\s*$/.exec(String(m?.property || ""))?.[1] || null);
 
 // TASKS.csv #66 — the inline-expand content: category chips (click to toggle, shift-click to
 // isolate) for non-numeric layers, plus a compact sources list, both reusing the same
@@ -99,7 +101,7 @@ export function LayerQuickPanel({ rows, meta, layerKey, categoryFilter, onToggle
 // TASKS.csv #1780 (review #1646, Kodiak) — `compact` leaves out the name / eye line (the Geophysics card has its own); `onShell`
 // adds "Shell at this range" (a closed solid of the cells in the band, lib/voxelShell.js); a model imported with log colours
 // (model.logScale) gets log-stepped sliders: a linear step over 15-15,000 ohm.m put 2-3 positions in the 100-600 ohm.m range.
-export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null, others = null }) {
+export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null, others = null, bins = null /* the histogram over the line: RangeControl */ }) {
   const sameCells = others ? coincidentModels(model, others) : []; // TASKS.csv #1808 — drawn into each other
   // TASKS.csv #2073 (review #2013, Geophysics) — a model whose colour range is narrower than its cells (an inversion voxel stretched over the
   // 2nd-98th percentile) showed three maxima: the Max box 8,801 (rangeMax = the largest cell, set by addVoxelModel), the slider's end 1,385
@@ -136,45 +138,48 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
   const isFiltered = dispMin > model.min || dispMax < model.max;
   const isBand = isFiltered && isTargetModel({ ...model, threshold: bandLo, rangeMax: bandHi }); // #1832 — a cutoff that only hides air is no band
   const [largestOnly, setLargestOnly] = useState(false); // TASKS.csv #1840 — one target body, not every speck in the range
+  // TASKS.csv #5946 — the models are rows that open, as 3D Modelling's list: the first one is open, and one whose range is narrowed
+  const [open, setOpen] = useState(() => compact || !others?.length || others[0].id === model.id || isBand);
+  const unit = valueUnit(model), name = modelListName(model, others) /* #1839 — the property beside a shared name */, valueAt = (f) => fromS(sMin + f * (sMax - sMin)), seen = model.visible !== false;
+  const mixed = sameCells.length > 0 && ( // TASKS.csv #1808 (review #1646, Kodiak) — two inversions on one mesh drew a mosaic of two palettes; said on a closed row too
+    <div className="tl-caution">
+      {tr("Drawn in the same cells as {names}: show one at a time.", { names: sameCells.map((m) => `"${m.name}${m.property ? ` (${m.property})` : ""}"`).join(", ") })}{" "}
+      <button type="button" data-btn-own="" className="sp-link" onClick={() => onUpdate(model.id, { visible: false })}>{tr("Hide this one")}</button>
+    </div>
+  );
+  const control = (
+    <div className="sp-stack">
+      <RangeControl model={model} bins={bins} unit={unit /* #2585 / #2457 */} valueAt={valueAt} title={useLog ? tr("Log-stepped: the model's values span decades") : undefined}
+        sliders={{ min: sMin, max: sMax, step: sStep }} lo={toS(dispMin)} hi={toS(dispMax)} values={{ lo: dispMin, hi: dispMax }}
+        names={{ lo: tr("Lowest value shown of \"{name}\"", { name: model.name }), hi: tr("Highest value shown of \"{name}\"", { name: model.name }) }}
+        onLoSlide={(s) => onMinInput(Math.min(fromSlider(s), dispMax))} onHiSlide={(s) => onMaxInput(Math.max(fromSlider(s), dispMin))}
+        onLo={(v) => { const x = Math.min(Math.max(v, model.min), dispMax); setDispMin(x); onUpdate(model.id, { threshold: storeMin(x) }); }}
+        onHi={(v) => { const x = Math.max(Math.min(v, model.max), dispMin); setDispMax(x); onUpdate(model.id, { rangeMax: storeMax(x) }); }} />
+      <div className="tl-line" data-range-count="" style={{ fontSize: "var(--font-size-sm)" }}>
+        <span>{!seen ? tr("Hidden: {visibleCount} of {cells} cell(s) are in the range, but the model is hidden", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured ?? model.cells.length) }) /* TASKS.csv #3824 (7) — 'Showing 67,344 of 67,344' for a hidden model */ : measured != null ? tr("Showing {visibleCount} of {cells} measured cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured) }) : tr("Showing {visibleCount} of {cells} cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(model.cells.length) })}</span>
+        {isFiltered && <button type="button" data-btn-own="" className="sp-link" onClick={reset}>{tr("Reset")}</button>}
+      </div>
+      {mixed}
+      {onShell && isFiltered && visibleCount > 0 && (<>{/* TASKS.csv #1780 — the band as a closed solid for targeting and sections */}
+        <label className="tl-switch" title={tr("Keep only the biggest connected body of this range.")}><span>{tr("Largest body only")}</span><input type="checkbox" role="switch" checked={largestOnly} onChange={(e) => setLargestOnly(e.target.checked)} /></label>
+        <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => onShell(model, { largestOnly })} title={tr("A closed solid around the cells in this range, added to the surfaces: a grade shell, or a geophysical high or low.")} /* #2585 (4) — not only geophysics */><Box size={16} />{tr("Shell at this range")}</button>
+      </>)}
+    </div>
+  );
+  if (compact) return <div data-range-model={model.id} style={{ marginTop: 6 }}>{control}</div>;
   return (
-    <div style={compact ? { marginTop: 6, fontSize: "var(--font-size-base)" } : { marginTop: 8, padding: "8px 9px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-      {!compact && <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onUpdate(model.id, { visible: model.visible === false })} style={{ cursor: "pointer", color: model.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }} title={model.visible !== false ? tr("Hide") : tr("Show")}>
-          {model.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-        </div>
-        <div style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={modelListName(model, others)}>{modelListName(model, others)}</div>{/* #1839 — the property beside a shared name */}
+    <div data-range-model={model.id}>
+      <div className={open ? "sp-row sp-row--open" : "sp-row"}>
+        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => setOpen(!open)}>
+          <i className="sp-swatch" aria-hidden="true" style={{ background: `linear-gradient(90deg, ${rampOf(model, valueAt)})` }} /><span>{name}</span>
+        </button>
         <AssayStaleBadge params={model.params} />{/* TASKS.csv #3686 */}
         <HeightsRecord params={model.params} tag />{/* #5543 */}
-        {isBand && <span style={{ color: "var(--color-link)", fontSize: "var(--font-size-xs)", flexShrink: 0 }} title={tr("A range filter is active on this model")}>{tr("band")}</span>}
-      </div>}
-      <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 6 }}>
-        <span style={{ color: "var(--color-text-faint)", width: 30, flexShrink: 0 }}>{tr("Min")}</span>
-        <input type="range" min={sMin} max={sMax} step={sStep} value={toS(dispMin)} onChange={(e) => onMinInput(Math.min(fromSlider(Number(e.target.value)), dispMax))} style={{ flex: 1, minWidth: 0 }} title={useLog ? tr("Log-stepped: the model's values span decades") : undefined} />
-        <VoxelRangeNumber value={dispMin} label={tr("Lowest value shown of \"{name}\"", { name: model.name })} onCommit={(v) => { const x = Math.min(Math.max(v, model.min), dispMax); setDispMin(x); onUpdate(model.id, { threshold: storeMin(x) }); }} />{valueUnit(model) && <span style={{ color: "var(--color-text-faint)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>{valueUnit(model)}</span>}{/* #2585 / #2457 */}
+        {isBand && <span className="sp-badge" style={{ cursor: "default" }} title={tr("A range filter is active on this model")}>{tr("band")}</span>}
+        <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={seen} aria-label={`${seen ? tr("Hide") : tr("Show")}: ${name}`} title={seen ? tr("Hide") : tr("Show")} onClick={() => onUpdate(model.id, { visible: !seen })}>{seen ? <Eye size={15} /> : <EyeOff size={15} />}</button>
+        <span className="sp-row-more" aria-hidden="true" onClick={() => setOpen(!open)}>{open ? <DownMark /> : <span className="sp-flip" style={{ display: "flex" }}><RightMark /></span>}</span>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 4 }}>
-        <span style={{ color: "var(--color-text-faint)", width: 30, flexShrink: 0 }}>{tr("Max")}</span>
-        <input type="range" min={sMin} max={sMax} step={sStep} value={toS(dispMax)} onChange={(e) => onMaxInput(Math.max(fromSlider(Number(e.target.value)), dispMin))} style={{ flex: 1, minWidth: 0 }} title={useLog ? tr("Log-stepped: the model's values span decades") : undefined} />
-        <VoxelRangeNumber value={dispMax} label={tr("Highest value shown of \"{name}\"", { name: model.name })} onCommit={(v) => { const x = Math.max(Math.min(v, model.max), dispMin); setDispMax(x); onUpdate(model.id, { rangeMax: storeMax(x) }); }} />{valueUnit(model) && <span style={{ color: "var(--color-text-faint)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>{valueUnit(model)}</span>}{/* #2585 / #2457 */}
-      </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
-        <span>{model.visible === false ? tr("Hidden: {visibleCount} of {cells} cell(s) are in the range, but the model is hidden", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured ?? model.cells.length) }) /* TASKS.csv #3824 (7) — 'Showing 67,344 of 67,344' for a hidden model */ : measured != null ? tr("Showing {visibleCount} of {cells} measured cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured) }) : tr("Showing {visibleCount} of {cells} cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(model.cells.length) })}</span>
-        {isFiltered && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={reset} style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("Reset")}</span>}
-      </div>
-      {sameCells.length > 0 && ( // TASKS.csv #1808 (review #1646, Kodiak) — two inversions on one mesh drew a mosaic of two palettes
-        <div style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.35 }}>
-          {tr("Drawn in the same cells as {names}: show one at a time.", { names: sameCells.map((m) => `"${m.name}${m.property ? ` (${m.property})` : ""}"`).join(", ") })}{" "}
-          <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onUpdate(model.id, { visible: false })} style={{ cursor: "pointer", color: "var(--color-link)", textDecoration: "underline" }}>{tr("Hide this one")}</span>
-        </div>
-      )}
-      {onShell && isFiltered && visibleCount > 0 && ( // TASKS.csv #1780 — the band as a closed solid for targeting and sections
-        <>
-        <label style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 5, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }} title={tr("Keep only the biggest connected body of this range.")}>
-          <input type="checkbox" checked={largestOnly} onChange={(e) => setLargestOnly(e.target.checked)} />{tr("Largest body only (in the shell)")}{/* #2457 (6) — it acts when the shell is made */}
-        </label>
-        <button data-btn-own="" type="button" onClick={() => onShell(model, { largestOnly })} style={{ ...miniBtn, marginTop: 5, width: "100%", justifyContent: "center" }} title={tr("A closed solid around the cells in this range, added to the surfaces: a grade shell, or a geophysical high or low.")} /* #2585 (4) — not only geophysics */>{tr("Shell at this range → generated surfaces")}</button>
-        </>
-      )}
+      {open ? <div className="sp-card">{control}</div> : mixed && <div style={{ marginTop: 4 }}>{mixed}</div>}
     </div>
   );
 }

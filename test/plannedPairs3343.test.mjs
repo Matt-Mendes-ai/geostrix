@@ -35,7 +35,7 @@ test("a fan from one planned pad leaves the first 50 m of both out; planChecks c
 test("wiring: the pane says the nearest planned hole and flags it within the minimum; keys", () => {
   const p = readFileSync(new URL("../src/components/PlannedHoleParts.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(p, /const plannedClose = minSpacing > 0 && !!nearestPlanned && nearestPlanned\.distance < minSpacing;/);
-  assert.match(p, /\{nearestPlanned && <div style=\{\{ color: plannedClose \?/);
+  assert.match(p, /\{nearestPlanned && <Fact name=\{tr\("Nearest planned"\)\} title=\{plannedText\} warn=\{plannedClose\}/);
   const keys = ["Nearest planned hole: {name} — {distance} m{v}, at {md} m down this hole{pad}", " (same pad: the first {m} m of both are not compared)"];
   for (const k of keys) assert.ok(p.includes(`tr("${k}"`), k);
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8")); for (const k of keys) assert.ok(d[k], `${l}: ${k}`); }

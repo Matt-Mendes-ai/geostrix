@@ -50,7 +50,7 @@ import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, ass
 import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { repeatColumns, columnDetectionLimit, minusOneIsCode, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
 import { suspectReader } from "../lib/suspectGrades.js"; // TASKS.csv #5531 / #5568
-import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
+import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords, parentColumn, firstOfDuplicatePairs, surfacePairRow } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
 import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes, longElementCells } from "../lib/longAssays.js"; // TASKS.csv #623
@@ -63,7 +63,8 @@ import { certificateSkipped, certificateShort, unitNotRead, noSampleMatch, over1
 import { assayFileSummary, removeAssayFile, removeAssayElement, carbonateShare, VOLCANIC_DIAGRAMS, LOI, isLoiHeader, readLoiCell, projectKeepsOxide, unitBasis } from "../lib/geochem.js"; // LOI: #2734; // TASKS.csv #624; carbonateShare: #1392
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #624
 import ElementBasisSelect from "../components/ElementBasisSelect.jsx"; // TASKS.csv #2627
-import GeochemPlot, { onAxes } from "../components/GeochemPlot.jsx"; // onAxes: #3231
+import GeochemPlot from "../components/GeochemPlot.jsx";
+import { drawnSamples, countedSamples, rockKeyCounts } from "../lib/drawnSamples.js"; // TASKS.csv #5931, #5933
 import { lithologyBySample, lithologyCounts, NOT_LOGGED } from "../lib/sampleLithology.js"; // TASKS.csv #619
 import AssayImportModal from "../components/AssayImportModal.jsx";
 import { dbImportRecord, upsertDbImport } from "../lib/dbImports.js"; // TASKS.csv #1963
@@ -405,7 +406,8 @@ export default function GeochemModule() {
   // TASKS.csv #2353 — n, Spearman, the median Y / X and the length-weighted ratio, over X >= the typed value
   // TASKS.csv #2909 (WA iron review) — the statistics line of the samples the plot draws: it read every sample ('n 147,659 · Spearman -0.96') under a
   // lithology filter showing 26,253 (three ore strands), the question the filter is for
-  const xyStat = useMemo(() => (xyAxes && xyAxes[0] && xyAxes[1] ? keptMemo([plotted, dEls, store.layers, store.customLayers, store.project?.displayUnits], `stat|${xyKeyX}|${xyKeyY}|${xyMin}|${!!xyDiag?.logX}|${!!xyDiag?.logY}`, () => xyStats(xyAxes[0], xyAxes[1], plotted, elementUnits, { xMin: xyMin !== "" && Number.isFinite(Number(xyMin)) ? Number(xyMin) : null, logX: xyDiag?.logX, logY: xyDiag?.logY })) : null), [xyAxes, plotted, elementUnits, xyMin, xyDiag]); // kept: #3120
+  const xyMinX = xyMin !== "" && Number.isFinite(Number(xyMin)) ? Number(xyMin) : null;
+  const xyStat = useMemo(() => (xyAxes && xyAxes[0] && xyAxes[1] ? keptMemo([plotted, dEls, store.layers, store.customLayers, store.project?.displayUnits], `stat|${xyKeyX}|${xyKeyY}|${xyMin}|${!!xyDiag?.logX}|${!!xyDiag?.logY}`, () => xyStats(xyAxes[0], xyAxes[1], plotted, elementUnits, { xMin: xyMinX, logX: xyDiag?.logX, logY: xyDiag?.logY })) : null), [xyAxes, plotted, elementUnits, xyMin, xyDiag]); // kept: #3120
   // TASKS.csv #1519 — the holes plotted, for the on-screen key of 'by hole' (only worked out in that mode: 83,670 samples on Lawyers)
   const plottedHoles = useMemo(() => (colorMode === "hole" ? [...new Set(plotted.map((a) => a.hole_id))] : []), [colorMode, plotted]);
   const describeSample = (sm) => {
@@ -479,12 +481,17 @@ export default function GeochemModule() {
   // all 83,670 samples again in the caption and the export furniture)
   // TASKS.csv #2018 — the half-detection sentence counts the plotted samples that hold a '<' value for the diagram's elements
   const unitsKey = useMemo(() => JSON.stringify(elementUnits), [elementUnits]); // #3120 — the units as part of a kept result's key
-  const censoredCount = useMemo(() => (diagram.ratio ? 0 : keptMemo([plotted, diagram], `cens|${diagramId}|${xyKeyX}|${xyKeyY}`, () => censoredSamples(plotted, diagram.spider ? diagram.order : diagramId === "xy" ? [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) : diagramId === "ternary" ? ternKeysNow.filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) /* #3051 */ : diagram.requires))), [plotted, diagram, diagramId, xyKeyX, xyKeyY]); // ratio: #2501, none plotted; xy (requires []): #2505
+  // TASKS.csv #5931 — counted over the samples the diagram draws: it ran over every sample of the source (Au against Te: 6,740 beside n = 814, for 367)
+  const drawnRows = useMemo(() => keptMemo([plotted, diagram], `drawn|${unitsKey}`, () => drawnSamples(plotted, diagram, elementUnits)), [diagram, plotted, elementUnits, unitsKey]); // kept: #3120
+  const plottedCount = drawnRows.length; // #3231 — drawn, not only projected
+  const rockCounts = useMemo(() => (rockKey ? rockKeyCounts(lithCounts.map(([k]) => k), lithFilter ? drawnSamples(anhydrousOn ? anhydrousRows(sourceRows, anhMajors) : sourceRows, diagram, elementUnits) : drawnRows, (r) => sampleLith.get(sourceRow(r)), lithFilter, NOT_LOGGED) : []), [rockKey, lithCounts, lithFilter, sourceRows, drawnRows, diagram, elementUnits, sampleLith, anhydrousOn, anhMajors]); // #5933
+  const censoredSyms = diagram.spider ? diagram.order : diagramId === "xy" ? [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) : diagramId === "ternary" ? ternKeysNow.filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) /* #3051 */ : diagram.requires;
+  const censoredCount = useMemo(() => (diagram.ratio ? 0 : censoredSamples(drawnRows, censoredSyms)), [drawnRows, diagram, censoredSyms.join()]); // ratio: #2501, none plotted; xy (requires []): #2505
+  const censoredStat = useMemo(() => (diagramId === "xy" ? censoredSamples(countedSamples(plotted, diagram, elementUnits, xyMinX), censoredSyms) : censoredCount), [plotted, diagram, elementUnits, xyMinX, censoredCount, censoredSyms.join()]); // beside n: the samples n counts (X at least the typed value)
   const belowXY = useMemo(() => { const syms = [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)); return syms.length && !diagram.ratio ? (r) => syms.some((e) => r?.qualifiers?.[e] === "<" || r?.bdl?.includes?.(e)) : null; }, [xyKeyX, xyKeyY, diagram.ratio]); // #5706
   const headed = (title, control) => (diagramId !== "xy" ? control : <Field label={title}>{control}</Field>); // #5706: a small heading over each choice of the scatter
   const xyWide = (w) => (diagramId === "xy" ? { ...selectStyle, width: w, padding: "5px 6px" } : null);
   const ratioLeftOut = useMemo(() => censoredLeftOut(diagram, plotted, elementUnits), [diagram, plotted, elementUnits]); // #2501
-  const plottedCount = useMemo(() => keptMemo([plotted, diagram], `count|${unitsKey}`, () => (diagram.spider ? plotted.filter((a) => reeProfile(a, elementUnits, diagram.order, diagram.norm).some((p) => p.value != null)).length : plotted.filter((a) => { const p = diagram.project(a, elementUnits); return p && onAxes(diagram, p); }).length)), [diagram, plotted, elementUnits, unitsKey]); // kept: #3120; onAxes: #3231 — drawn, not only projected
   const availableSymbols = new Set(dEls.map((e) => e.symbol));
   const missingForDiagram = diagram.requires.filter((s) => !availableSymbols.has(s));
 
@@ -1734,7 +1741,7 @@ export default function GeochemModule() {
               {xyStat?.ratioOk && <span className="ge-stat">Y / X <b>{Number.isFinite(xyStat.weightedRatio) ? axisFig(xyStat.weightedRatio) : "—"}</b>{xyStat.inPpm ? " (ppm)" : ""}</span>}
               {xyStat && !xyStat.ratioOk && <span className="ge-stat">{tr("Median")} Y <b>{Number.isFinite(xyStat.medianY) ? +xyStat.medianY.toPrecision(4) : "—"}</b></span>}
               {xyFit && xyStat?.fit && <span className="ge-stat" >{tr("Fit: Y = {a} × X {sign} {b} · r² {r2} · n {n}", { a: +xyStat.fit.slope.toPrecision(4), sign: xyStat.fit.intercept < 0 ? "−" : "+", b: +Math.abs(xyStat.fit.intercept).toPrecision(4), r2: xyStat.fit.r2.toFixed(3), n: xyStat.fit.n.toLocaleString() })}</span>}
-              {censoredCount > 0 && <span className="ge-stat" title={tr(censoredCount === 1 ? "1 of them holds a below-detection value ('<'), plotted at half the detection limit or the file's stored value." : "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or the file's stored value.", { n: censoredCount.toLocaleString() })}>○ {tr("Below detection")} <b>{fmtNum(censoredCount)}</b></span>}
+              {censoredStat > 0 && <span className="ge-stat" title={tr(censoredStat === 1 ? "1 of them holds a below-detection value ('<'), plotted at half the detection limit or the file's stored value." : "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or the file's stored value.", { n: censoredStat.toLocaleString() })}>○ {tr("Below detection")} <b>{fmtNum(censoredStat)}</b></span>}
               </div>
             </>
           )}
@@ -1907,7 +1914,7 @@ export default function GeochemModule() {
           {rockKey && ( /* #5706: the rock key, a click hides a rock */
             <div data-rock-key="" style={{ width: 140, maxHeight: "72vh", overflowY: "auto", fontSize: "var(--font-size-sm)", color: "#55606e" }}>
               <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Rock")}</div>
-              {lithCounts.map(([code, n]) => { const on = !lithFilter || lithFilter.has(code); return (
+              {rockCounts.map(([code, n]) => { const on = !lithFilter || lithFilter.has(code); return (
                 <button data-btn-own="" key={code} type="button" aria-pressed={on} onClick={() => setLithFilter((prev) => { const next = new Set(prev || lithCounts.map(([k]) => k)); if (next.has(code)) next.delete(code); else next.add(code); return next.size === lithCounts.length ? null : next; })}
                   style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", padding: "3px 2px", border: 0, background: "none", cursor: "pointer", color: "var(--color-text)", opacity: on ? 1 : 0.4, textAlign: "start" }}>
                   <span style={{ width: 10, height: 10, borderRadius: 5, background: lithColors[code], flexShrink: 0 }} />

@@ -92,6 +92,7 @@ const REVIEWED = {
   "lib/terrainTie.js": 4, // four corners
   "lib/viewer/contactFit.js": 1,
   "lib/wireframe.js": 1, // a section's loops
+  "components/RangeControl.jsx": 1, // #5946: the histogram's bins
   "modules/GeophysicsModule.jsx": 4, // four corners
   "modules/LayoutModule.jsx": 8, // the sheet's boxes, four corners
   "modules/RasterModule.jsx": 3, // the spectrum's radial bins (half the grid's side)

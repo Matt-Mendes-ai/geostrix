@@ -13,11 +13,12 @@ import { unitBlockOf } from "../lib/interpretations.js";
 import { nextHoleId } from "../lib/holeSeries.js";
 import { padsFromCollars, candidateHoles, PROGRAM_DEFAULTS } from "../lib/drillPlanner/program.js";
 import { runPlanner } from "../lib/drillPlanner/drillPlannerClient.js";
-import MoreFold from "./MoreFold.jsx";
+import AdvancedFold from "./AdvancedFold.jsx";
+import { PickBox } from "./tileParts.jsx"; // TASKS.csv #5946
+import { Note } from "./plannedHoleFields.jsx";
 
 const english = (k, v) => String(k).replace(/\{(\w+)\}/g, (_, n) => (v && v[n] != null ? v[n] : "")); // project data stays English (CLAUDE.md)
 const isEntropy = (m) => m?.source === "gempy-ensemble" && /^Entropy/.test(m.name || "");
-const cell = { padding: "3px 4px", textAlign: "left", verticalAlign: "top", borderBottom: "1px solid var(--color-border)" };
 
 export default function DecidingHolePane({ collars }) {
   const { project, interpretations, voxelModels, plannedHoles, addPlannedHole, undoCheckpoint, getProjectToken } = useStore();
@@ -78,31 +79,22 @@ export default function DecidingHolePane({ collars }) {
   const when = (r) => (result.basis.model ? tr("Peak at {m} m", { m: Math.round(r.peakMd ?? 0) }) : tr("Decides by {m} m", { m: Math.round(r.decidesBy ?? 0) }));
 
   return (
-    <MoreFold summary={tr("Deciding hole")} style={{ marginTop: 10 }}>
-      <div style={{ display: "flex", gap: 4, marginBottom: 6, alignItems: "center" }}>
-        <select value={basis.key} onChange={(e) => { setPick(e.target.value); setResult(null); }} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }}>
-          {bases.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
-        </select>
-        {busy ? <button type="button" className="gs-btn gs-btn--sm" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button>
-          : <button type="button" className="gs-btn gs-btn--sm" onClick={run}>{tr("Find")}</button>}
-      </div>
-      {error && <div role="alert" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{error}</div>}
-      {result && !result.rows.length && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{tr("None decides.")}</div>}
-      {result && result.rows.length > 0 && (
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-xs)", color: "var(--color-text)" }}>
-          <tbody>{result.rows.map((r, i) => (
-            <tr key={r.id}>
-              <td style={cell}>{i + 1}</td>
-              <td style={cell}>
-                <div>{`${r.from}: ${Math.round(r.c.azimuth)}° / ${Math.round(r.c.dip)}° / ${Math.round(r.c.length)} m · ${when(r)}`}</div>
-                <div style={{ color: "var(--color-text-secondary)" }}>{score(r)}</div>
-                {!result.basis.model && <div style={{ color: "var(--color-text-secondary)" }}>{`${result.basis.a.name}: ${r.a}`}<br />{`${result.basis.b.name}: ${r.b}`}</div>}
-                <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 3 }} onClick={() => send(r)}>{tr("Send to Planned holes")}</button>
-              </td>
-            </tr>))}</tbody>
-        </table>
-      )}
-      {sent && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 4 }}>{tr("Added {name}.", { name: sent })}</div>}
-    </MoreFold>
+    <AdvancedFold summary={tr("Deciding hole")} data-fine-tune="deciding" note="" style={{ marginBottom: 0 }}><div className="sp-stack">
+      <PickBox label={basis.model ? tr("Model") : tr("Compare")} name={tr("Deciding hole")} value={basis.key} onChange={(v) => { setPick(v); setResult(null); }} options={bases.map((b) => [b.key, b.label])} />
+      {busy ? <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => abort.current?.abort()}>{tr("Cancel")}</button>
+        : <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={run}>{tr("Find")}</button>}
+      {error && <div role="alert" className="tl-fails">{error}</div>}
+      {result && !result.rows.length && <Note role="status">{tr("None decides.")}</Note>}
+      {result && result.rows.length > 0 && <ol className="tl-holes" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+        {result.rows.map((r, i) => (
+          <li key={r.id} className="tl-result" data-deciding-row="">
+            <div className="tl-line"><b><bdi>{`${i + 1}. ${r.from}`}</bdi></b><b>{score(r)}</b></div>
+            <div className="tl-line"><small dir="ltr">{`${Math.round(r.c.azimuth)}° / ${Math.round(r.c.dip)}° / ${Math.round(r.c.length)} m`}</small><small>{when(r)}</small></div>
+            {!result.basis.model && [[result.basis.a, r.a], [result.basis.b, r.b]].map(([m, units]) => <Note key={m.id}><bdi dir="ltr">{`${m.name}: ${units}`}</bdi></Note>)}
+            <button type="button" className="gs-btn" onClick={() => send(r)}>{tr("Send to Planned holes")}</button>
+          </li>))}
+      </ol>}
+      {sent && <Note role="status">{tr("Added {name}.", { name: sent })}</Note>}
+    </div></AdvancedFold>
   );
 }

@@ -39,10 +39,10 @@ test("wiring: the store keeps it with the project; the pane sets it; the 3D view
   assert.match(store, /setProjectPlannedHoleWidth \/\* #4165 \*\/, /);
   const parts = src("components/PlannedHoleParts.jsx");
   assert.match(parts, /export function PlannedWidthField\(\) \{\n  const \{ project, setProjectPlannedHoleWidth \} = useStore\(\);/);
-  assert.match(parts, /\{tr\("Hole width"\)\}\n\s*<NumberInput min=\{PLANNED_WIDTH_MIN\} max=\{PLANNED_WIDTH_MAX\} step=\{1\} value=\{plannedWidthOf\(project\)\} onChange=\{\(v\) => setProjectPlannedHoleWidth\(v\)\}/);
+  assert.match(parts, /<StepBox label=\{`\$\{tr\("Hole width"\)\} \(px\)`\} name=\{tr\("Hole width"\)\} min=\{PLANNED_WIDTH_MIN\} max=\{PLANNED_WIDTH_MAX\} value=\{plannedWidthOf\(project\)\} onChange=\{\(v\) => setProjectPlannedHoleWidth\(v\)\}/);
   assert.ok(!/data-planned-width[^>]*title=/.test(parts), "no tooltip (less text)");
   const v = src("modules/ViewerModule.jsx");
-  assert.match(v, /\{plannedHoles\.length > 0 && <PlannedWidthField \/>\}/);
+  assert.match(parts, /<PlannedWidthField \/>/); assert.match(v, /resultBody=\{plannedHoles\.length > 0 && <PlannedHoleChecks/);
   assert.match(v, /holeGroup\.add\(line\);\n      if \(fat\) holeGroup\.add\(fat\.plannedBand\(pts, \{ color: PLANNED_COLOR, width \}\)\);/);
   assert.match(v, /if \(width > 1 && !plannedFatRef\.current\) import\("\.\.\/lib\/viewer\/plannedLine\.js"\)/);
   assert.match(v, /\}, \[plannedHoles, deferRound, plannedWidth, plannedFatReady, planTracks\]\);/);

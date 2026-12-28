@@ -25,7 +25,7 @@ test("#1974 no English-only strings left at the listed places", () => {
   assert.match(geophysicsSource(), /options=\{Object\.entries\(Z_MEANINGS\)\.map\(\(\[k, label\]\) => \[k, tr\(label\)\]\)\}/);
   assert.doesNotMatch(read("lib/omf.js"), /coarsenNote = `Coarsened/);
   assert.doesNotMatch(read("lib/boundaryImport.js"), /note = T \? `|`it states no CRS/);
-  assert.match(read("components/PlannedHoleTargeting.jsx"), /tr\("As-drilled"\)/);
+  assert.match(read("components/PlannedHoleParts.jsx"), /tr\("As-drilled"\)/);
   assert.match(viewerWithSidebar(), /tr\("slab"\)/);
   assert.doesNotMatch(viewerWithSidebar(), /`Vertical slab \$\{/);
   assert.match(read("components/PredictivePanel.jsx"), /\{tr\(q\.label\)\}/);

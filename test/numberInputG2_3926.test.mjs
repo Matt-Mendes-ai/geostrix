@@ -8,10 +8,10 @@ import { readFileSync } from "node:fs";
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 // files whose number boxes are all G2 (none left as <input type="number">)
 const DONE = [
-  "components/PlannedHolePattern.jsx", "components/ModelAreaRange.jsx", "components/LocalGridPanel.jsx", "components/SectionImageVerticalModal.jsx",
+  "components/plannedHoleFields.jsx" /* Planned holes' boxes, #5946 */, "components/ModelAreaRange.jsx", "components/LocalGridPanel.jsx", "components/SectionImageVerticalModal.jsx",
   "components/SlicePlaceRow.jsx", "components/LevelPlanWindow.jsx", "components/ProjectCrsModal.jsx", "components/GeoreferencerModal.jsx",
   "components/tileParts.jsx" /* InterpretPane's boxes, #5853 */, "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
-  "components/PlanModelsList.jsx", "components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/SectionEditModal.jsx",
+  "components/PlanModelsList.jsx", "components/SectionEditModal.jsx",
   "components/StereonetModal.jsx", "components/StripLog.jsx", "components/SurfaceGeologyProjection.jsx",
   "components/MapModelPanel.jsx", "components/SectionControls.jsx" /* the Section window's, #5950 */,
   "components/CoreOrientationCalculator.jsx", "components/SectionGeorefModal.jsx", "components/SurfaceMappingPanel.jsx", "components/SurveyPlannerPanel.jsx",
@@ -28,7 +28,7 @@ test("every G2 box in these files is a NumberInput", () => {
 
 test("the wrapper and the rules: text state stays text, empty stays 'not set', min / max kept", () => {
   const p = read("components/PlannedHolePattern.jsx");
-  assert.match(p, /type === "number"[\s\S]{0,120}\? <NumberInput allowEmpty value=\{value === "" \? null : value\} placeholder=\{placeholder\} onChange=\{\(v\) => onChange\(v == null \? "" : String\(v\)\)\}/);
+  assert.match(p, /<NumField value=\{value\} onChange=\{\(v\) => onChange\(v === "" \? "" : String\(v\)\)/);
   const g = read("components/LocalGridPanel.jsx");
   assert.match(g, /value=\{rl === "" \? null : rl\} onChange=\{\(v\) => \{ const s = v == null \? "" : String\(v\); setRl\(s\); setLocalGridDatum\(\{ rlOffset: s \}\); \}\}/);
   const a = read("components/AlterationBoxModal.jsx");
@@ -38,8 +38,9 @@ test("the wrapper and the rules: text state stays text, empty stays 'not set', m
 });
 
 test("the planned hole's fields: the azimuth wrapped and the dip held when the box commits (#3824), as on blur before", () => {
-  const h = read("components/PlannedHoleParts.jsx");
-  assert.match(h, /<NumberInput allowEmpty value=\{value === "" \? null : value\} placeholder=\{placeholder\} onChange=\{\(v\) => onChange\(v == null \? "" : limit && limit\(v\) !== v \? Math\.round\(limit\(v\) \* 1000\) \/ 1000 : v\)\}/);
+  const h = read("components/plannedHoleFields.jsx");
+  for (const f of ["PlannedHoleParts", "PlannedHoleTargeting", "PlannedHolePattern"]) assert.doesNotMatch(read(`components/${f}.jsx`), /<input[^>]*type="number"|<NumberInput/, f);
+  assert.match(h, /<NumberInput allowEmpty aria-label=\{label\} value=\{value === "" \? null : value\} placeholder=\{placeholder\} onChange=\{\(v\) => onChange\(v == null \? "" : limit && limit\(v\) !== v \? Math\.round\(limit\(v\) \* 1000\) \/ 1000 : v\)\}/);
   assert.match(read("components/PlannedHoleTargeting.jsx"), /allowEmpty value=\{value \?\? null\} placeholder="—"/);
   assert.match(read("components/StereonetModal.jsx"), /<NumberInput min=\{0\} max=\{89\} step=\{5\} value=\{roseMinDip\}/);
 });
