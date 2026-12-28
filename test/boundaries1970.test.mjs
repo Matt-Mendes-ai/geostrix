@@ -1,6 +1,7 @@
 // TASKS.csv #1970 — Boundaries, Claims, OMF and the cell budget: claim areas take holes away, a tenure file gives one claim per
 // feature with its tenure number / name / good-to date, every GeoPackage table is read, OMF volumes offer their other
 // attributes, the 3D view cell budget is remembered, the dead Map layers pane is gone, and the WFS clip needs a project area
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -46,7 +47,7 @@ test("#1970 the cell budget is remembered, clamped, and cleared by Reset", () =>
 });
 
 test("#1970 GeophysicsModule: every GeoPackage table, no dead pane, OMF choices, texts", () => {
-  const g = read("modules/GeophysicsModule.jsx"), w = read("components/AddWebLayerModal.jsx");
+  const g = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule")), w = read("components/AddWebLayerModal.jsx");
   assert.match(g, /for \(const layer of layers\) \{/);
   assert.doesNotMatch(g, /layers\.find\(\(l\) => l\.features\.length\)/);
   assert.doesNotMatch(g, /geoPane === "maps"/);
@@ -63,8 +64,8 @@ test("#1970 GeophysicsModule: every GeoPackage table, no dead pane, OMF choices,
 });
 
 test("#1970 the Claims pane shows its own import message", () => {
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = (read("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   const a = g.indexOf("const importClaims = async"), b = g.indexOf("\n  };", a);
   assert.doesNotMatch(g.slice(a, b), /setBoundaryError\(/);
-  assert.match(g, /\{claimMsg && \(/);
+  assert.match(g, /<ClaimsPane [^\n]*notice=\{claimMsg\}/); assert.match(g, /<PaneNotice n=\{notice\} \/>/);
 });

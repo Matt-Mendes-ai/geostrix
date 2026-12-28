@@ -1,6 +1,11 @@
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+// TASKS.csv #5948 — the panel in style A: its card, its filter step and the satellite choices are files of their own
+import RasterCard from "../components/RasterCard.jsx";
+import { FilterCard, TernaryCard } from "../components/RasterFilterStep.jsx";
+import SatelliteControls from "../components/SatelliteControls.jsx";
+import { Note, Switch } from "../components/tileRows.jsx";
 import PaneMsg from "../components/PaneMsg.jsx"; // TASKS.csv #5288
-import { Ribbon, RibbonGroup, RibbonButton, firstSentence } from "../components/Ribbon.jsx"; // TASKS.csv #458; firstSentence: #4087
+import { Ribbon, RibbonGroup, TaskPaneHeader, RibbonButton, firstSentence } from "../components/Ribbon.jsx"; // TASKS.csv #458; firstSentence: #4087
 import { defaultDrapeElevation, rasterDrapeElevation, drapeElevationNote, rasterPlacedNote } from "../lib/drapeElevation.js"; // rasterPlacedNote: #4278 // TASKS.csv #1856; rasterDrapeElevation: #1505
 import { ensureProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615
 import { exportCrs, gridBandsToWorld, imageToWorld, tiedExportNote } from "../lib/tiedExport.js"; // TASKS.csv #1021; a tied local grid: #2322
@@ -11,43 +16,32 @@ import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out o
 import { terrainElevationAt } from "../lib/inversion.js"; // TASKS.csv #1985 — Euler solutions under the terrain
 import React, { useEffect, useMemo, useRef, useState } from "react"; // useEffect: #2865
 import { useKeptState, shownScope } from "../lib/keptState.js"; // TASKS.csv #5488
-import { Image, Upload, Check, Eye, EyeOff, Trash2, Loader2, Satellite, MapPinned, ScatterChart, SlidersHorizontal, Rainbow, Download, Crosshair, ChevronUp, ChevronDown, Sigma } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
-import { requestPlanZoom } from "../lib/planZoom.js"; // TASKS.csv #2657
+import { Image, Upload, Check, Loader2, Satellite, MapPinned, SlidersHorizontal, Rainbow } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
 import SpectralIndexModal from "../components/SpectralIndexModal.jsx"; // TASKS.csv #783
-import RasterScene from "../components/RasterScene.jsx"; import { sceneOfRaster } from "../lib/sceneInfo.js"; // TASKS.csv #4051 — the scene an index was made from
+import { sceneOfRaster } from "../lib/sceneInfo.js"; // TASKS.csv #4051 — the scene an index was made from
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #3976
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
 import { buildRasterImport, gridToSurveyRows, ternaryRaster, parseWorldFile, tieFetchedImage, dataUrlPixels } from "../lib/raster.js"; // dataUrlPixels: #1860; // parseWorldFile: TASKS.csv #1855; tieFetchedImage: #2648
 import { b64ToF32 } from "../lib/inversion.js"; // TASKS.csv #373
 import { gridDeclinationTied } from "../lib/gridConvergence.js"; // TASKS.csv #4935 — through a local grid's tie
-import { SAT_LEVELS, planLatestFetch, levelsAddingNothing, naipCoverage, levelsAtNative } from "../lib/imageryLevels.js"; // levelsAtNative: #3450
-import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #781 / #837; naipCoverage: #1474
+import { SAT_LEVELS, planLatestFetch, naipCoverage } from "../lib/imageryLevels.js"; // levelsAtNative: #3450
+import { useMachineMemoryGB, fetchFits, fetchBudgetMB } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #781 / #837; naipCoverage: #1474
 const NAIP_FINEST_M = 0.6; // lib/naipFetch.js, which stays out of this module until NAIP is fetched
 import { gridToGeoTIFF, saveGeoTIFF, safeFileName, rasterExportNote, imageToGeoTIFF, pictureExportNote } from "../lib/gridExport.js"; // TASKS.csv #854; rasterExportNote: #1095; picture: #1860
 import { toLonLat, crsName } from "../lib/reproject.js";
 import { getProj4Def } from "../lib/crsDefs.js"; // TASKS.csv #5352
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import StepPane, { requestStep } from "../components/StepPane.jsx"; // TASKS.csv #4087 — the panel as steps
-import StripButton from "../components/MapStrip.jsx"; // TASKS.csv #5706
-import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #4087 — each card's Fine-tune…, each filter's More
 import BasemapView from "../components/BasemapView.jsx";
 import GeoreferencerModal from "../components/GeoreferencerModal.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 // TASKS.csv #3948 — its own empty card is gone: since #749 this module is only mounted inside Maps (embedded), where Maps shows the card
-import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { fetchAreaBox, imageryAreaCollars } from "../lib/dataExtent.js";
 import { defaultSpectralIndex } from "../lib/indexForProject.js"; // TASKS.csv #3479 // #1461; imageryAreaCollars: #2126
-import RasterColourControls from "../components/RasterColourControls.jsx"; // TASKS.csv #1236
-import ZonalStatsBox from "../components/ZonalStatsBox.jsx"; // TASKS.csv #2002
 import LodCacheLine from "../components/LodCacheLine.jsx"; // TASKS.csv #3252
-import GridContourControls from "../components/GridContourControls.jsx"; // TASKS.csv #1622
-import { gridCellText } from "../lib/raster.js"; // TASKS.csv #1242
-import { detectKeyColour } from "../lib/rasterKey.js"; // TASKS.csv #1623
-import RasterLegend from "../components/RasterLegend.jsx"; // TASKS.csv #2011
-import RasterPictureLegend from "../components/RasterPictureLegend.jsx"; // TASKS.csv #1858
 import { tieOf, localToWorld } from "../lib/localGridTie.js"; // TASKS.csv #2587 — a tied local grid's way in; localToWorld: #2648
 import { sideFileCrs } from "../lib/geosoftXml.js"; // sideFileCrs: #4277 (the .xml, the .prj, then a Geosoft .gi) // TASKS.csv #2830 (sideXmlFor: lib/rasterSideFiles.js since #2857)
 import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2857 — the dialog, the sidebar drop and the plan drop pair alike
@@ -56,15 +50,12 @@ import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2
 import { fetchAreaChoices, optionForBox, boxToLonLat, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { acrossLabel, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5352
-import { rasterLevelM, filteredLevelM, placeEulerSolutions, filteredPlacement, eulerRequest, eulerOnMap, madeByIdw } from "../lib/eulerPlace.js"; // TASKS.csv #2553; filteredPlacement: #2560
+import { rasterLevelM, filteredLevelM, placeEulerSolutions, filteredPlacement, eulerRequest, eulerOnMap } from "../lib/eulerPlace.js"; // TASKS.csv #2553; filteredPlacement: #2560
 import { pickRaster, filterPlan } from "../lib/mcpFilter.js"; // TASKS.csv #4093 (batch 5) — filter_raster
 import { rasterMethodOf, filterBlockedBy, ternaryChoices, fieldFilterNeedsMethod, rasterUnitOf } from "../lib/rasterMethod.js"; // TASKS.csv #2557; fieldFilterNeedsMethod: #2835; rasterUnitOf: #2837
-import { SURVEY_METHODS } from "../lib/geophysSurveys.js"; // TASKS.csv #2557 — the method's label
-import MiddleName from "../components/MiddleName.jsx"; // TASKS.csv #2852
-import FeetGridNote from "../components/FeetGridNote.jsx"; import { lengthsOf } from "../lib/feetGrids.js"; // TASKS.csv #5352
+import { lengthsOf } from "../lib/feetGrids.js"; // TASKS.csv #5352
 import { sharedHeads } from "../lib/middleName.js"; // TASKS.csv #4278
-import { defaultFilterKind, magneticsFromName /* #2862 */ } from "../lib/filterDefault.js"; // TASKS.csv #1863
-import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
+import { defaultFilterKind } from "../lib/filterDefault.js"; // TASKS.csv #1863
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 
 // TASKS.csv — split out of the Geophysics module into its own tab (user request: "let's make a
@@ -113,7 +104,6 @@ function SpectrumPanel({ spectrum, onSplit }) {
   );
 }
 
-const GRAVITY_UNIT_RE = /^(mgal|µgal|μgal|ugal)$/i; // TASKS.csv #2947 — gridFilters.js GRAVITY_UNITS (that module loads on first use, so the form keeps its own copy)
 // TASKS.csv #5288 — a failed run in the pane's own { info, text } shape: what happened and how to go on in the text, the raw message (and file) behind More
 const failedErr = (what, err, details) => { const n = failedNotice(what, err, details); return { info: false, text: n.text, more: n.more, raw: String(err?.message ?? err ?? "").trim() }; };
 
@@ -567,6 +557,12 @@ export default function RasterModule({ embedded = false } = {}) {
     : project?.localGrid ? tr("The local grid's own numbers (a file's CRS tag is not used until the grid is tied to a CRS)")
     : tr("The project CRS — not chosen yet");
 
+  // TASKS.csv #854 — a value grid out as a GeoTIFF; #1021; #2322 — a tied local grid: through its tie
+  const exportGrid = async (r) => {
+    const ex = await exportCrs(project); if (!ex) return;
+    const g = r.grid, res = await saveGeoTIFF(`${safeFileName(r.name)}.tif`, gridToGeoTIFF({ ...gridBandsToWorld({ nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, bands: [{ values: g.values }] }, ex.tie), epsg: ex.epsg }));
+    if (res?.ok) setError({ info: true, text: rasterExportNote(r) + tiedExportNote(ex.tie) }); // #1095 — what the file holds
+  };
   // TASKS.csv #1860 (review #1646) — a picture raster out as an RGBA GeoTIFF in the project CRS: a plan map georeferenced here can go to
   // QGIS or a colleague without its four points being placed again
   const exportPicture = async (r) => {
@@ -693,6 +689,7 @@ export default function RasterModule({ embedded = false } = {}) {
       }}
     >
       <div className="ge-panel" style={{ padding: "16px 14px", overflowY: "auto", width: sidebarWidth }}>
+        <TaskPaneHeader title="GeoTIFF / GXF" icon={Image} tone="data" helpId="geotiff-gxf" />
         {/* TASKS.csv #458 — Raster ribbon: the import actions; the sidebar keeps the import CRS and the rasters. */}
         <Ribbon label="Raster tools" show={!embedded}>
           <RibbonGroup label="Import">
@@ -705,202 +702,32 @@ export default function RasterModule({ embedded = false } = {}) {
         {/* TASKS.csv #4087 — the panel as steps (#4070's StepPane, Matt's layout C): Import (the file's CRS and the import), Rasters (a compact card each: shown,
             drape, elevation, opacity; its colours, contours, statistics and legend under Fine-tune…), Filter (a grid, a filter, its values: Compute) and the Result a
             run opens. Each filter's explanation is behind its More; the panel's is on Help (the "?" at the end of the step bar). */}
-        <StepPane id="rasters" label={tr("GeoTIFF / GXF")} helpPage="geotiff-gxf" start={rasters.length ? 1 : 0}
+        <StepPane id="rasters" label={tr("GeoTIFF / GXF")} tiles start={rasters.length ? 1 : 0}
           message={error && !error.run ? noteOf(error) : null}
           steps={[
-            { key: "import", icon: Upload, label: tr("Import"), body: (<>
+            { key: "import", bare: true, icon: Upload, label: tr("Import"), body: (<><div className="tl-card">
               {/* TASKS.csv #287 — Source CRS override. Sits ABOVE the import button (and applies to
                   drag-dropped files too) because it has to be set before the file is read, not after. */}
-              <SourceCrsField
+              <SourceCrsField tile
                 value={sourceEpsg} onChange={(c) => setSourceEpsg(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project) /* #2684 */}
                 defaultText={rasterSourceDefault /* #2289; #2744 */}
                 title={tr("The file's own CRS. Keep its tag for a GeoTIFF; set it for a .gxf (no tag) or a wrong tag. It is reprojected on import.")}
               />
-              <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("For drone or contractor orthophotos: keeps 4096 px on the long side, not 2048, at four times the graphics memory and a larger project file. Import again after changing this.")}>
-                <input type="checkbox" checked={keepDetail} onChange={(e) => setKeepDetail(e.target.checked)} />{tr("Keep full detail (up to 4096 px)")}
-              </label>
-              <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center" }} disabled={busy} onClick={() => fileInput.current.click()}>{busy ? tr("Reading…") : tr("Import a grid…")}</button>
+              <Switch label={tr("Keep full detail (up to 4096 px)")} checked={keepDetail} onChange={(e) => setKeepDetail(e.target.checked)}
+                title={tr("For drone or contractor orthophotos: keeps 4096 px on the long side, not 2048, at four times the graphics memory and a larger project file. Import again after changing this.")} />
+              </div>
+              <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} disabled={busy} onClick={() => fileInput.current.click()}>{busy ? tr("Reading…") : tr("Import a grid…")}</button>
             </>) },
-            { key: "rasters", icon: Image, label: tr("Rasters"), body: (<>
-              {rasters.length === 0 && (
-                <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-muted)" }}>{tr("No rasters imported yet.")}</div>
-              )}
+            { key: "rasters", bare: true, icon: Image, label: tr("Rasters"), body: (<>
+              {rasters.length === 0 && <div className="tl-card"><Note>{tr("No rasters imported yet.")}</Note></div>}
               <LodCacheLine hasLod={rasters.some((r) => r.lod)} rasters={rasters} />{/* TASKS.csv #3252 */}
-              {rasters.length > 1 && <div style={{ marginTop: 8, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("The Maps plan draws these in order, the last on top; the arrows on a card move it.")}</div>}{/* #2853 */}
-              {rasters.map((r) => (
-                <div key={r.id} style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-                  <div data-raster-head="" style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0, fontWeight: 600 }}>
-                    <MiddleName name={r.name} drop={rasterHeads.get(String(r.name ?? "")) || ""} onRename={(name) => updateRaster(r.id, { name })} style={{ color: "var(--color-text)" }} />{/* #2852 — the tail kept, the full name on hover; #4278 — the shared start dropped, a double-click renames */}
-                    {r.pixelM > 0 && <span style={{ marginInlineStart: "auto", flexShrink: 0, fontWeight: 400, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={tr("Fetched at {m} m pixels, {w} × {h} px", { m: r.pixelM < 1 ? r.pixelM.toFixed(2) : r.pixelM.toFixed(1), w: r.gridW, h: r.gridH })}>{tr("{m} m px", { m: r.pixelM < 1 ? r.pixelM.toFixed(2) : r.pixelM.toFixed(1) })}</span>}{/* #3251 */}
-                  </div>
-                  <FeetGridNote of={r} project={project} />{/* #5352 */}
-                  {r.terrainDerivative && r.terrainDerivative.terrainId != null && terrain?.id !== r.terrainDerivative.terrainId && ( /* TASKS.csv #1626 — made from a terrain since replaced */
-                    <div style={{ marginTop: 5, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Made from the terrain \"{name}\", since replaced: it still shows that old ground. Make it again from the current terrain (Maps > Terrain > Hillshade, slope, aspect…).", { name: r.terrainDerivative.terrainName || "?" })}</div>
-                  )}
-                  {r.grid && r.colourStops?.length > 1 && <div aria-hidden="true" data-raster-ramp="" style={{ height: 10, marginTop: 7, borderRadius: 3, background: `linear-gradient(to right, ${r.colourStops.map((c) => c.color).join(", ")})` }} />}
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-                    <span style={{ color: "var(--color-text-faint)", minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Opacity")}{/* #4290 (15): it ran into the slider at Larger */}</span>
-                    <input type="range" min={0.1} max={1} step={0.05} value={r.opacity ?? 0.85} onChange={(e) => updateRaster(r.id, { opacity: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }} />
-                  </div>
-                  <div data-raster-tools="" className="gs-card-tools">{/* TASKS.csv #5706 — the four everyday tools as square buttons; the rest under Fine-tune */}
-                    <StripButton icon={r.visible !== false ? Eye : EyeOff} label={tr("Show")} pressed={r.visible !== false} onClick={() => updateRaster(r.id, { visible: r.visible === false })} />
-                    {r.bbox && <StripButton icon={Crosshair} label={tr("Zoom")} name={tr("Zoom the plan to \"{name}\"", { name: r.name })} title={tr("Zoom the plan to \"{name}\"", { name: r.name })} onClick={() => requestPlanZoom(r.bbox)} />}{/* TASKS.csv #2657 */}
-                    {r.grid && <StripButton icon={Download} label={tr("Export")} name={tr("Export the values of \"{name}\" as a GeoTIFF", { name: r.name })} title={tr("Export the values of \"{name}\" as a GeoTIFF", { name: r.name })} onClick={async () => { const ex = await exportCrs(project); if (!ex) return; /* #1021; #2322 — a tied local grid: through its tie */ const g = r.grid; const res = await saveGeoTIFF(`${safeFileName(r.name)}.tif`, gridToGeoTIFF({ ...gridBandsToWorld({ nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, bands: [{ values: g.values }] }, ex.tie), epsg: ex.epsg })); if (res?.ok) setError({ info: true, text: rasterExportNote(r) + tiedExportNote(ex.tie) }); /* #1095 — what the file holds */ }} />}{/* TASKS.csv #854 */}
-                    {!r.grid && r.dataUrl && <StripButton icon={Download} label={tr("Export")} name={tr("Export the picture \"{name}\" as a GeoTIFF", { name: r.name })} title={tr("Export the picture \"{name}\" as a GeoTIFF", { name: r.name })} onClick={() => exportPicture(r)} />}{/* TASKS.csv #1860 — an RGB plan map, a scan, imagery */}
-                    <StripButton icon={Trash2} label={tr("Delete")} name={tr("Remove raster \"{name}\"", { name: r.name })} title={tr("Remove raster \"{name}\"", { name: r.name })} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: r.name }))) removeRaster(r.id); }} />
-                  </div>
-                  <MoreFold summary={tr("Fine-tune…")} style={{ marginTop: 6, marginBottom: 0 }} data-fine-tune={`raster-${r.id}`}>
-                    <div data-raster-more="" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12, marginTop: 6 }}>
-                      {r.grid && !r.geochem /* #1622 — no magnetic filters for a geochemistry grid */ && !r.terrainDerivative /* #1626 — nor for a slope / aspect / curvature */ && <SlidersHorizontal role="button" tabIndex={0} onKeyDown={activateOnKey} size={16} style={{ cursor: "pointer", color: fr?.id === r.id ? "var(--color-info)" : "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Filter the values of \"{name}\"", { name: r.name })} title={tr("Grid filters: RTP, first vertical derivative, upward continuation, tilt derivative, analytic signal")} onClick={() => { setFilterFor(r.id); requestStep("rasters", "filter"); }} />}
-                      {r.grid && <ScatterChart role="button" tabIndex={0} onKeyDown={activateOnKey} size={16} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Use the values of \"{name}\" as survey points", { name: r.name })} title={tr("Use as survey points ({nx}×{ny} grid values, {v}) — for the Geophysics inversion", { nx: r.grid.nx, ny: r.grid.ny, v: gridCellText(r.grid) })} onClick={() => gridAsSurvey(r)} />}
-                      {r.spectralIndex?.pca && <Sigma role="button" tabIndex={0} onKeyDown={activateOnKey} size={16} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} title={tr("CSV")} onClick={() => savePcaTable(r)} />}{/* TASKS.csv #4828 */}
-                      {sceneOfRaster(r)?.sentinel && sceneOfRaster(r).areaLonLat && !sceneOfRaster(r).trueColour && <Image role="button" tabIndex={0} onKeyDown={activateOnKey} size={16} style={{ cursor: sceneColourBusy ? "default" : "pointer", color: "var(--color-text-secondary)", flexShrink: 0, opacity: sceneColourBusy ? 0.4 : 1 }} aria-label={tr("Show the scene of \"{name}\" in true colour", { name: r.name })} title={tr("Show the scene in true colour")} onClick={() => showSceneColour(r)} />}{/* TASKS.csv #4051 */}
-                      {rasters.length > 1 && <ChevronUp role="button" tabIndex={0} onKeyDown={activateOnKey} size={16} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Move \"{name}\" up the list (drawn under the next on the plan)", { name: r.name })} title={tr("Move \"{name}\" up the list (drawn under the next on the plan)", { name: r.name })} onClick={() => moveRaster(r.id, -1)} />}{/* #2853 */}
-                      {rasters.length > 1 && <ChevronDown role="button" tabIndex={0} onKeyDown={activateOnKey} size={16} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Move \"{name}\" down the list (drawn over the one before on the plan)", { name: r.name })} title={tr("Move \"{name}\" down the list (drawn over the one before on the plan)", { name: r.name })} onClick={() => moveRaster(r.id, 1)} />}
-                    </div>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, cursor: terrain ? "pointer" : "default", opacity: terrain ? 1 : 0.45 }}>
-                    <input type="checkbox" checked={r.drapeMode === "terrain" || (r.drapeMode === "collars" && !!terrain)} disabled={!terrain}
-                      onChange={(e) => updateRaster(r.id, { drapeMode: e.target.checked ? "terrain" : "flat" })} />
-                    <span style={{ color: "var(--color-text-caption)" }}>{tr("Drape on terrain{v}", { v: !terrain ? tr(" (import a DEM under Maps → Terrain first)") : "" })}</span>
-                  </label>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: r.drapeMode === "terrain" || r.drapeMode === "collars" ? 0.4 : 1 }}>
-                    <span style={{ color: "var(--color-text-faint)", minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Elev.")}</span>
-                    <NumberInput value={Math.round(r.elevation * 10) / 10 /* #4290 (10) */} disabled={r.drapeMode === "terrain" || r.drapeMode === "collars"} onChange={(v) => updateRaster(r.id, { elevation: v })} style={numInput} />
-                  </div>
-                    {/* TASKS.csv #2447 — with no terrain, on the collar surface (a score map's default), drawn under the holes */}
-                    {!terrain && collars.length >= 3 && (
-                      <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, cursor: "pointer" }}>
-                        <input type="checkbox" checked={r.drapeMode === "collars"} onChange={(e) => updateRaster(r.id, { drapeMode: e.target.checked ? "collars" : "flat" })} />
-                        <span style={{ color: "var(--color-text-caption)" }}>{tr("On the ground between the collars (no terrain): the holes are drawn over it")}</span>
-                      </label>
-                    )}
-                    {r.grid && !r.ternary && <RasterColourControls raster={r} onUpdate={updateRaster} inputStyle={numInput} />}{/* #1236 */}
-                    {r.grid && <GridContourControls raster={r} inputStyle={numInput} />}{/* #1622 — contours of a geochemistry grid; #2398 — of any raster that keeps its grid (a TMI, an eU grid) */}
-                    {!r.grid && r.dataUrl && ( /* TASKS.csv #1623 - a colour picture's background (white fill) shown transparent */
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-                        <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", flex: 1, minWidth: 0 }}>
-                          <input type="checkbox" checked={!!r.keyColour} onChange={async (e) => {
-                            if (!e.target.checked) { updateRaster(r.id, { keyColour: null }); return; }
-                            const k = await detectKeyColour(r.dataUrl);
-                            updateRaster(r.id, { keyColour: k?.colour || "#ffffff" });
-                          }} />
-                          <span style={{ color: "var(--color-text-caption)" }}>{tr("Transparent colour")}</span>
-                        </label>
-                        {r.keyColour && <input type="color" value={r.keyColour} onChange={(e) => updateRaster(r.id, { keyColour: e.target.value })} title={tr("This colour (and colours within a few shades of it) is not drawn")} style={{ width: 28, height: 20, padding: 0, border: "1px solid var(--color-border)", background: "none" }} />}
-                      </div>
-                    )}
-                    <RasterScene raster={r} />{/* TASKS.csv #4051 — the scene's date */}
-                    <RasterLegend raster={r} updateRaster={updateRaster} />{/* TASKS.csv #2011 */}
-                    {!r.grid && !r.ternary && !r.legend && r.dataUrl && <RasterPictureLegend raster={r} updateRaster={updateRaster} />}{/* TASKS.csv #1858 */}
-                    {r.grid && <ZonalStatsBox raster={r} boundaries={boundaries} onClip={(b) => clipRasterTo(r, b)} />}{/* TASKS.csv #2002 */}
-                  </MoreFold>
-                </div>
-              ))}
+              {rasters.length > 1 && <Note>{tr("The Maps plan draws these in order, the last on top; the arrows on a card move it.")}</Note>}{/* #2853 */}
+              {rasters.map((r) => <RasterCard key={r.id} raster={r} count={rasters.length} filtered={fr?.id === r.id} head={rasterHeads.get(String(r.name ?? "")) || ""} sceneBusy={sceneColourBusy}
+                {...{ project, terrain, collars, boundaries, updateRaster, removeRaster, moveRaster }}
+                on={{ exportGrid, exportPicture, points: gridAsSurvey, pca: savePcaTable, trueColour: showSceneColour, clip: clipRasterTo, filter: (x) => { setFilterFor(x.id); requestStep("rasters", "filter"); } }} />)}
             </>) },
-            { key: "filter", icon: SlidersHorizontal, label: tr("Filter"), body: (<>
-              {!fr ? <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-muted)" }}>{tr("No grid to filter yet.")}</div> : (<>
-                <select value={fr.id} onChange={(e) => setFilterFor(e.target.value)} style={{ ...numInput, width: "100%", marginBottom: 6 }} aria-label={tr("Grid")}>
-                  {filterable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-                <select value={filt.kind} onChange={(e) => setFilt((p) => ({ ...p, kind: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0, width: "100%" /* #2865 — inside the panel */ }} aria-label={tr("Grid filter")}>
-                  <option value="rtp">{tr("Reduction to the pole (RTP)")}</option>
-                  <option value="rtpa">{tr("RTP for low latitudes (amplitude-corrected)")}</option>{/* TASKS.csv #1988 */}
-                  <option value="rte">{tr("Reduction to the equator (RTE)")}</option>
-                  <option value="vd1">{tr("First vertical derivative (1VD)")}</option>
-                  <option value="tilt">{tr("Tilt derivative")}</option>
-                  <option value="as">{tr("Analytic signal (3D)")}</option>
-                  <option value="upward">{tr("Upward continuation")}</option>
-                  <option value="tiltdepth">{tr("Tilt-depth (contact depths)")}</option>{/* TASKS.csv #808 */}
-                  <option value="worms">{tr("Worms (edges at several heights)")}</option>{/* TASKS.csv #1988 */}
-                  <option value="euler">{tr("Euler deconvolution (source depths)")}</option>{/* TASKS.csv #1985 */}
-                  <option value="spectrum">{tr("Power spectrum depths + matched filter")}</option>
-                </select>
-                {filt.kind === "rtp" && magneticsFromName(fr, rasterMethodOf(fr, geophysSurveys)) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{tr("Opened on RTP: taken as magnetics from its name. Choose another filter above if it is not.")}</div>}{/* #2862 */}
-                {(filt.kind === "rtp" || filt.kind === "rtpa" || filt.kind === "rte") && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
-                    <NumberInput allowEmpty placeholder={tr("Inclination °")} value={filt.inclination} onChange={(v) => setFilt((p) => ({ ...p, inclination: (v == null ? "" : String(v)), igrfSource: null }))} style={numInput} aria-label={tr("Field inclination")} />
-                    <NumberInput allowEmpty placeholder={tr("Declination ° (true)")} value={filt.declination} onChange={(v) => setFilt((p) => ({ ...p, declination: (v == null ? "" : String(v)), igrfSource: null }))} style={numInput} aria-label={tr("Field declination, true north")} />
-                  </div>
-                )}
-                {(filt.kind === "rtp" || filt.kind === "rtpa" || filt.kind === "rte") && ( /* TASKS.csv #2561 — I and D from IGRF-14 for the survey date */
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-                    <input type="date" value={filt.date} onChange={(e) => setFilt((p) => ({ ...p, date: e.target.value }))} style={{ ...numInput, flex: 1 }} aria-label={tr("Survey date (for IGRF)")} />
-                    <button className="gs-btn gs-btn--sm" style={{ flex: "0 0 auto" }} type="button" onClick={() => fillIgrf(fr)}>{tr("Fill from IGRF-14")}</button>
-                    {filt.igrfSource && <div style={{ flexBasis: "100%", fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)" }}>{tr("Source: {source}", { source: filt.igrfSource })}</div>}
-                  </div>
-                )}
-                {filt.kind === "rtpa" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
-                    <NumberInput allowEmpty min={0} max={90} placeholder={tr("Amplitude inclination ° (blank: 20° or the field's own if steeper)")} value={filt.amplitudeInclination} onChange={(v) => setFilt((p) => ({ ...p, amplitudeInclination: (v == null ? "" : String(v)) }))} style={numInput} aria-label={tr("Amplitude-correction inclination")} />
-                  </div>
-                )}
-                {filt.kind === "euler" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
-                    <select value={filt.si} aria-label={tr("Structural index")} onChange={(e) => setFilt((p) => ({ ...p, si: e.target.value }))} style={{ ...numInput, flex: 2 }}>
-                      <option value="0">{tr("SI 0: magnetic contact")}</option>
-                      <option value="1">{tr("SI 1: magnetic dyke, sill or thin-sheet edge")}</option>
-                      <option value="2">{tr("SI 2: magnetic pipe; gravity sphere")}</option>
-                      <option value="3">{tr("SI 3: magnetic sphere (dipole)")}</option>
-                    </select>
-                    <NumberInput allowEmpty min={0} placeholder={tr("Window (m)")} value={filt.window} onChange={(v) => setFilt((p) => ({ ...p, window: (v == null ? "" : String(v)) }))} style={{ ...numInput, flex: 1 }} aria-label={tr("Euler window size")} />
-                  </div>
-                )}
-                {filt.kind === "euler" && madeByIdw(fr, rasters) && ( /* TASKS.csv #5602 */
-                  <div style={{ marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("IDW grids make depths too shallow: use minimum curvature.")}</div>
-                )}
-                {filt.kind === "worms" && (
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-                    <input type="checkbox" checked={!!filt.integrate} onChange={(e) => setFilt((p) => ({ ...p, integrate: e.target.checked }))} />{tr("Magnetic RTP grid: integrate it first (pseudo-gravity)")}
-                  </label>
-                )}
-                {(filt.kind === "vd1" || filt.kind === "as") && GRAVITY_UNIT_RE.test(String(rasterUnitOf(fr) || "").trim()) && ( /* TASKS.csv #2947 — a gravity derivative's unit */
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>{tr("Derivative in")}
-                    <select value={filt.gravPer || "km"} aria-label={tr("Unit of the gravity derivative")} onChange={(e) => setFilt((p) => ({ ...p, gravPer: e.target.value }))} style={{ ...numInput, flex: 1 }}>
-                      <option value="km">{tr("per kilometre (as published)")}</option>
-                      <option value="m">{tr("per metre")}</option>
-                      <option value="E">{tr("Eötvös")}</option>
-                    </select>
-                  </label>
-                )}
-                {filt.kind === "upward" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
-                    <NumberInput allowEmpty min={1} placeholder={tr("Height (m)")} value={filt.height} onChange={(v) => setFilt((p) => ({ ...p, height: (v == null ? "" : String(v)) }))} style={numInput} aria-label={tr("Upward continuation height")} />
-                  </div>
-                )}
-                {/* #4087 — what the filter does and assumes, behind its More */}
-                <MoreFold style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 6, marginBottom: 0, lineHeight: 1.4 }}>
-                  {{ rtp: tr("For total-field magnetics, assuming induced magnetization (remanence breaks it). Unstable below ≈ 20° inclination: use RTP for low latitudes, RTE, tilt or analytic signal there."),
-                     rtpa: tr("RTP with amplitude from a steeper inclination (MacLeod, Jones & Dai 1993), stable near the magnetic equator. Same positions and shapes as RTP, lower amplitudes. Assumes induced magnetization."), // #1988
-                     rte: tr("Reduction to the equator (Leu 1982), stable at any inclination. Magnetic bodies show as lows elongated along the declination; flip the colour ramp to read highs."),
-                     euler: tr("Euler depth and position in sliding windows (Reid et al. 1990) on an RTP or gravity grid. Structural index = source shape; the window should span an anomaly (blank: 10 cells). The first run starts the engine."),
-                     worms: tr("Edges at doubling heights of upward continuation (Hornby et al. 1999): crests of the horizontal gradient. Run it on gravity, or on an RTP grid with the box ticked."), vd1: tr("Sharpens shallow sources; also amplifies noise."), tiltdepth: tr("Depth to the top of contacts along the tilt's zero contour, 1 / its horizontal gradient (Salem et al. 2007). For an RTP grid and near-vertical contacts; depth is below the sensor."), spectrum: tr("Radially averaged power spectrum: each straight segment's slope gives the mean depth of a group of sources (Spector & Grant 1970). Deep and shallow segments are fitted for you; a matched filter splits the grid."), tilt: tr("Angle between vertical and horizontal gradients (±90°); zero-crossings trace source edges whatever the depth or amplitude."), as: tr("Peaks over source edges regardless of magnetization direction — the honest choice where remanence breaks RTP."), upward: tr("Smooths out shallow sources to show the deeper / regional field; the height is metres above the grid's observation level.") }[filt.kind]}
-                </MoreFold>
-                {(() => { const m = rasterMethodOf(fr, geophysSurveys), why = filterBlockedBy(filt.kind, m); /* #2557 */ return why ? <div style={{ marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>{why === "magnetic" ? tr("\"{name}\" is {method}: reducing to the pole or equator only suits a magnetic field (gravity is already vertical). Use the derivatives, continuation, worms or Euler.", { name: fr.name, method: tr(SURVEY_METHODS[m].label) }) : tr("\"{name}\" is {method}: these filters assume a magnetic or gravity field (a potential field), which this grid is not.", { name: fr.name, method: tr(SURVEY_METHODS[m].label) })}</div> : null; })()}
-                {!rasterMethodOf(fr, geophysSurveys) && fieldFilterNeedsMethod(filt.kind) && ( /* TASKS.csv #2835 / #2842 */
-                  <div style={{ marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>
-                    {tr("\"{name}\" has no method set. Set 'This grid is' on its card, or tick to run anyway: this filter assumes a magnetic or gravity field, not EM, radiometric or IP.", { name: fr.name })}
-                    <label style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3, color: "var(--color-text-secondary)" }}><input type="checkbox" checked={!!assumeField[fr.id]} onChange={(e) => setAssumeField((p) => ({ ...p, [fr.id]: e.target.checked }))} />{tr("It is a magnetic or gravity field")}</label>
-                  </div>
-                )}
-              </>)}
-              {/* TASKS.csv #375 — the radiometric ternary image, from three grids (#2559: opening it fills each channel known from one import) */}
-              {gridRasters.length >= 3 && (
-                <MoreFold summary={tr("Radiometric ternary image (K-eTh-eU)…")} style={{ marginTop: 10, marginBottom: 0 }} onToggle={(e) => { if (e.currentTarget.open) openTernary(); }}>
-                  <div style={{ marginTop: 6, padding: "7px 8px", border: "1px solid var(--color-border)", borderRadius: 5 }}>
-                    {[["k", "K (red)"], ["th", tr("eTh (green)")], ["u", tr("eU (blue)")]].map(([key, label]) => (
-                      <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 5 }}>
-                        <span style={{ width: 74, flexShrink: 0, color: "var(--color-text-faint)", fontSize: "var(--font-size-sm)" }}>{label}</span>
-                        <select value={tern[key]} onChange={(e) => setTern((p) => ({ ...p, [key]: e.target.value }))} style={{ ...numInput, minWidth: 0 }} aria-label={tr("{label} grid", { label })}>
-                          <option value="">{tr("Choose a grid…")}</option>
-                          {ternaryChoices(gridRasters, key, (x) => rasterMethodOf(x, geophysSurveys)).map(({ raster: g, other }) => <option key={g.id} value={g.id}>{other ? tr("{name} (not radiometric)", { name: g.name }) : g.name}</option>)}{/* #2557 */}
-                        </select>
-                      </div>
-                    ))}
-                    <button className="gs-btn gs-btn--block gs-btn--sm" style={{ marginBottom: 0 }} type="button" onClick={makeTernary}>{tr("Build the ternary image")}</button>
-                  </div>
-                </MoreFold>
-              )}
-            </>) },
+            { key: "filter", bare: true, icon: SlidersHorizontal, label: tr("Filter"), body: <FilterCard {...{ fr, filterable, rasters, geophysSurveys, setFilterFor, filt, setFilt, fillIgrf, assumeField, setAssumeField }} />,
+              after: gridRasters.length >= 3 ? <TernaryCard {...{ gridRasters, geophysSurveys, tern, setTern }} onOpen={openTernary} onBuild={makeTernary} /> : null },
           ]}
           action={fr ? { label: filtering ? tr("Filtering…") : filt.kind === "spectrum" ? tr("Compute the spectrum") : tr("Compute the filtered grid"), onClick: () => runFilter(fr), disabled: filtering || !!filterBlockedBy(filt.kind, rasterMethodOf(fr, geophysSurveys)) || unknownNeedsTick(fr) /* #2835 */ } : null}
           result={{ key: ranAt, icon: Check, body: (<>
@@ -931,46 +758,7 @@ export default function RasterModule({ embedded = false } = {}) {
             areaOptions={satAreaOptions}
             onClose={() => setSatPickerOpen(false)}
             onConfirm={runSatFetch}
-            extraControls={(bbox, { setArea } = {}) => { // TASKS.csv #781 — resolution, and what it would fetch for this area; setArea: #3251
-              const naip = satSource === "naip";
-              const p = bbox ? planLatestFetch(bbox, satLevel, naip ? NAIP_FINEST_M : undefined, { naip }) : null; // #837; naip: #3251 — Full in up to 2 x 2 pictures
-              const outlined = !!optionForBox(satAreaOptions, bbox)?.outline?.length; // #3954
-              return (
-                <span style={{ display: "flex", flexWrap: "wrap" /* #4294 (9) */, alignItems: "center", gap: 8, marginRight: 10, fontSize: "var(--font-size-sm)", color: "#5a6472" }}>
-                  {outlined && <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={clipSat} onChange={(e) => setClipSat(e.target.checked)} />{tr("Clip to the outline")}</label>}
-                  <select value={satSource} onChange={(e) => setSatSource(e.target.value)} aria-label={tr("Imagery source")} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid var(--color-border)", maxWidth: 300 }}
-                    title={naip ? tr("USDA NAIP aerial imagery: public domain, the USA only, usually 0.6 m, flown every few years, so it can be older than Sentinel-2.") : tr("Latest clear Sentinel-2 scene — Copernicus data, free for any use with attribution")}>{/* TASKS.csv #816 / #837 / #838 */}
-                    <option value="sentinel2">{tr("Sentinel-2, worldwide (10 m, latest clear scene)")}</option>
-                    <option value="naip">{tr("NAIP aerial, USA only (about 0.6 m)")}</option>
-                  </select>
-                  <select value={satLevel} onChange={(e) => setSatLevel(e.target.value)} aria-label={tr("Image resolution")} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text)" }}
-                    title={naip ? tr("Higher levels keep more aerial detail over a large area; over a small one they reach the imagery's own pixels.") : tr("Higher levels keep more of the 10 m detail over a large area. Past Sentinel-2's own 10 m pixels, a higher level adds nothing.")}>
-                    {Object.entries(SAT_LEVELS).map(([k, l]) => { const same = bbox && levelsAddingNothing(bbox, naip ? NAIP_FINEST_M : undefined).has(k); /* #1766 */ return <option key={k} value={k} disabled={same && k !== satLevel}>{same ? tr("{label} resolution (no finer here: the imagery's own pixels)", { label: l.label }) : tr("{label} resolution", { label: l.label })}</option>; })}
-                  </select>
-                  {naip && bbox && naipCoverage(bbox) !== "inside" && <span style={{ color: "var(--color-danger-icon-strong)" }}>{naipCoverage(bbox) === "outside" ? tr("Outside the USA: NAIP has no imagery here.") : tr("Part of this area is outside the USA: NAIP covers only the rest.")}</span>}{/* #1474 */}
-                  {p && <span>{tr("≈ {v} m pixels · image {gridW} × {gridH} px{v3}", { gridW: p.gridW, gridH: p.gridH, v: naip ? (p.pixelM < 10 ? p.pixelM.toFixed(1) : Math.round(p.pixelM)) : Math.round(p.pixelM), v3: p.nativeLimited ? (naip ? tr(" · imagery's finest") : tr(" · imagery's finest (10 m)")) : "" })}</span>}
-                  {(() => { // #3251 — the pictures and memory, at the most (NAIP planned at 0.3 m); over this computer's share, said
-                    const w = bbox ? satWorst(bbox) : null;
-                    if (!w || (w.parts <= 1 && fetchFits(w.memoryMB, ramGB))) return null;
-                    return <span style={fetchFits(w.memoryMB, ramGB) ? undefined : { color: "var(--color-warn-text)" }}>{w.parts > 1 ? tr("up to {n} pictures, about {mb} MB", { n: w.parts, mb: w.memoryMB.toLocaleString() }) : tr("about {mb} MB", { mb: w.memoryMB.toLocaleString() })}{fetchFits(w.memoryMB, ramGB) ? "" : " " + tr("over this computer's {max} MB", { max: fetchBudgetMB(ramGB).toLocaleString() })}</span>;
-                  })()}
-                  {p && setArea && !p.nativeLimited && p.pixelM > 1.5 * (naip ? NAIP_FINEST_M : 10) && (
-                    <button className="gs-btn gs-btn--sm" type="button" onClick={() => setArea(centreBox(bbox, p.fullSideM))}
-                      title={tr("The imagery's own pixels at this resolution cover about {km} km across: keep the centre of the drawn area", { km: (p.fullSideM / 1000).toFixed(1) })}>{tr("Full resolution: centre {km} km", { km: (p.fullSideM / 1000).toFixed(1) })}</button>
-                  )}
-                  {bbox && (() => { // TASKS.csv #3450 — why the higher levels are greyed out, and what gives finer detail
-                    const n = levelsAtNative(bbox, naip ? NAIP_FINEST_M : undefined);
-                    if (!n) return null;
-                    const level = tr("{label} resolution", { label: SAT_LEVELS[n.reached].label });
-                    return <span role="note" style={{ flexBasis: "100%", lineHeight: 1.4, whiteSpace: "normal" }}>{naip
-                      ? tr("{level} already reaches NAIP's own pixels for an area this size: the higher levels would give the same picture.", { level })
-                      : tr("Sentinel-2's pixels are 10 m, and {level} already fetches them for an area this size. For finer detail, import an orthophoto as a GeoTIFF (Maps > GeoTIFF / GXF).", { level })}</span>;
-                  })()}
-                  {naip && satLevel === "full" && <span>{tr("Some states are flown at 0.3 m (Colorado since 2023): Full then fetches 0.3 m pixels, over a quarter of the area at the most.")}</span>}
-                  {p && !p.nativeLimited && p.pixelM > 3 * (naip ? NAIP_FINEST_M : 10) && <span style={{ color: "var(--color-warn-text)" }}>{tr("Pixels {k} times coarser than the imagery's own: a smaller area gets finer ones.", { k: Math.round(p.pixelM / (naip ? NAIP_FINEST_M : 10)) })}</span>}{/* #2126 */}
-                </span>
-              );
-            }}
+            extraControls={(bbox, { setArea } = {}) => <SatelliteControls {...{ bbox, setArea, satSource, setSatSource, satLevel, setSatLevel, clipSat, setClipSat, satAreaOptions, satWorst, ramGB }} />}
           />
         )}
         {spectralOpen && ( // TASKS.csv #783
@@ -1010,4 +798,3 @@ export default function RasterModule({ embedded = false } = {}) {
 const sameRaster = (r, list) => (list || []).some((x) => x.name === r.name && Array.isArray(x.bbox) && Array.isArray(r.bbox) && x.bbox.length === r.bbox.length && x.bbox.every((v, i) => Math.abs(v - r.bbox[i]) < 1e-6));
 // TASKS.csv #4253 (7) — three significant figures as a plain number with separators: toPrecision wrote 54,900 as "5.49e+4"
 const sig3 = (v) => Number(Number(v).toPrecision(3)).toLocaleString(undefined, { maximumFractionDigits: 10 });
-const numInput = { flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" };

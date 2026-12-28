@@ -1,4 +1,5 @@
 // TASKS.csv #3470 — Clip to boundary makes a new raster: the cells inside a polygon, cropped to it, the rest no-data
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -27,8 +28,8 @@ test("cells outside the polygon (a hole, a no-data cell) are NaN and not counted
 
 test("a polygon off the grid gives none; the raster card offers it and makes a new raster, the original unchanged", () => {
   assert.equal(clipGridToPolygon(grid, [sq(5000, 5000, 6000, 6000)]), null);
-  const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(m, /onClip=\{\(b\) => clipRasterTo\(r, b\)\}/);
+  const m = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule")).replace(/\r\n/g, "\n");
+  assert.match(m, /clip: clipRasterTo,/); assert.match(m, /onClip=\{\(b\) => on\.clip\(r, b\)\}/);
   assert.match(m, /name: `\$\{r\.name\} — inside \$\{b\.name\}`/);
   assert.match(m, /clippedTo: \{ boundary: b\.name, source: r\.name \}/);
 });

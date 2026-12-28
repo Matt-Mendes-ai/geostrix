@@ -31,5 +31,5 @@ test("#1857 legend stops are log-spaced, the legend draws a log bar, and the men
   assert.ok(decadesSpanned(values) > 1.9 && decadesSpanned(values) < 2.1);
   assert.equal(decadesSpanned(Float32Array.from([-1, -2, -3])), 0);
   const c = readFileSync(new URL("../src/components/RasterColourControls.jsx", import.meta.url), "utf8");
-  assert.ok(c.includes('<option value="log">{decades > 1 ? tr("Log (suggested: the values span {n} decades)"'));
+  assert.ok(c.includes('["log", decades > 1 ? tr("Log (suggested: the values span {n} decades)"'));
 });

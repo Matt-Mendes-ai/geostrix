@@ -56,7 +56,7 @@ test("#5723 one from another project is refused: said for the person's work, sil
 test("#5723 the words: the project by name while it is open in another tab", () => {
   const store = { tabIdOfProjectKey: (k) => (k === "pA" ? "t1" : null), workspaceTabs: [{ id: "t1", name: "North zone" }] };
   assert.equal(refusedText(store, "pA"), "Not done for \"North zone\": another project was opened meanwhile.");
-  assert.equal(refusedText(store, "gone"), "Not added: the project it was for is no longer open.");
+  assert.equal(refusedText(store, "gone"), "Not added: its project is no longer open.");
 });
 
 test("#5723 the key is taken before the section is built, and a section whose project has gone meanwhile is not opened", () => {

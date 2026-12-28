@@ -2,6 +2,7 @@
 // fetched picture's grid was capped at the level's longest side (1,024 / 2,048 / 3,072 px): a 3 km area came in at 2.9 / 1.5 / 1.0 m pixels,
 // while Colorado's 2023 NAIP is 0.3 m. 'Full' fetches at the imagery's own pixels in up to 2 x 2 pictures of at most 4,096 px; the fetched
 // pixel size is on the raster's card.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -46,11 +47,11 @@ test("the picker's plan: Full gives the own pixels and says how many pictures an
 });
 
 test("wired: the fetch passes Full, each part is added with its pixel size, and the card says it", () => {
-  const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const m = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule")).replace(/\r\n/g, "\n");
   assert.match(m, /full: satLevel === "full"/);
   assert.match(m, /for \(const part of r\.parts \|\| \[r\]\)/);
   assert.match(m, /pixelM: p\.pixelM, gridW: p\.gridW, gridH: p\.gridH/);
-  assert.match(m, /\{r\.pixelM > 0 && <span/);
+  assert.match(m, /m = r\.pixelM > 0 \? [\s\S]*\{m && <small title=\{tr\("Fetched at/);
   assert.match(m, /planLatestFetch\(bbox, satLevel, naip \? NAIP_FINEST_M : undefined, \{ naip \}\)/);
   const n = readFileSync(new URL("../src/lib/naipFetch.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(n, /const plan = full \? naipTiles\(whole\.box, finest\) : \{ cell: whole\.cell, tiles: \[whole\] \};/);

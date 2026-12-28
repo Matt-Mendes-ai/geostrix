@@ -6873,7 +6873,6 @@
   "{pct}% of the triangles are flat (all corners on one contour): terraces on hilltops and valley floors, where contours don't say how the ground continues.": "{pct}% من المثلثات مستوية (كل رؤوسها على خط كنتور واحد): مصاطب على القمم وفي قيعان الأودية، حيث لا تبيّن خطوط الكنتور كيف تستمر الأرض.",
   "{pct}% of the grid ({n} cells) is outside the points and left out of the surface: modelling, inversions and collar checks read no ground there.": "{pct}% من الشبكة ({n} خلية) تقع خارج النقاط وتُستبعد من السطح: لا تقرأ النمذجة وعمليات القلب وفحوص الفوهات أي سطح أرض هناك.",
   "Exported {n} page(s) to {path}.": "صُدّرت {n} صفحة إلى {path}.",
-  "Export every page as a PDF, each at its own paper size and orientation": "صدّر كل الصفحات كملف PDF، كل صفحة بحجم ورقها واتجاهها",
   "Drag the tip to aim and lengthen the arrow": "اسحب الرأس لتوجيه السهم وإطالته",
   "Position and size on the paper, in millimetres (the rulers' unit). Drag an element's handles to resize it; Shift keeps its shape.": "الموضع والحجم على الورقة بالمليمتر (وحدة المساطر). اسحب مقابض العنصر لتغيير حجمه؛ Shift يحافظ على شكله.",
   "X (mm)": "X (مم)",
@@ -16792,7 +16791,6 @@
   "Not added to \"{project}\": it changed in the meantime.": "لم تتم الإضافة إلى \"{project}\": تغيّر في هذه الأثناء.",
   "Not added to \"{project}\": a part of GeoStrix could not be loaded.": "لم تتم الإضافة إلى \"{project}\": تعذّر تحميل جزء من GeoStrix.",
   "Not done for \"{project}\": another project was opened meanwhile.": "لم يُنفَّذ لـ \"{project}\": فُتح مشروع آخر في هذه الأثناء.",
-  "Not added: the project it was for is no longer open.": "لم تتم الإضافة: المشروع المقصود لم يعد مفتوحًا.",
   "Diluted over the downhole length": "مخفَّف على طول الثقب",
   "No survey, azimuth or dip": "لا مسح ولا سمت ولا ميل",
   "Past the end of the hole": "بعد نهاية الثقب",
@@ -18719,5 +18717,16 @@
   "Notices a move of (m)": "يلحظ حركة قدرها (م)",
   "Fitted (m)": "المطابَق (م)",
   "Component": "المركّبة",
-  "Clear the box for the suggested size.": "أفرغ الحقل لاستخدام الحجم المقترح."
+  "Clear the box for the suggested size.": "أفرغ الحقل لاستخدام الحجم المقترح.",
+  "Not added: its project is no longer open.": "لم تتم الإضافة: المشروع المقصود لم يعد مفتوحًا.",
+  "Export the {n} pages as one PDF, each at its own paper size and orientation": "صدّر الصفحات الـ {n} في ملف PDF واحد، كل صفحة بحجم ورقها واتجاهها",
+  "Export the page as a PDF": "صدّر الصفحة كملف PDF",
+  "Exports the {n} Layout pages (switches there first if needed)": "يصدّر صفحات التخطيط الـ {n} (ينتقل إليها أولًا عند الحاجة)",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer.": "صفحة جديدة بمخطط حفر للثقوب المحددة في StrixViewer ({n} من {m}).",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer and every planned hole.": "صفحة جديدة بمخطط حفر للثقوب المحددة في StrixViewer ({n} من {m}) ولكل الثقوب المخططة.",
+  "True colour": "ألوان حقيقية",
+  "Lidar": "ليدار",
+  "Hillshade": "التظليل",
+  "Import a boundary…": "استيراد حد…",
+  "Import claims…": "استيراد الامتيازات…"
 }

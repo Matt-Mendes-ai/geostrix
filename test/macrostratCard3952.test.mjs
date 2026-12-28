@@ -15,7 +15,7 @@ test("the card has a background: panel is called, not spread", async () => {
   const m = read("../src/components/MacrostratModal.jsx");
   assert.doesNotMatch(m, /\.\.\.panel\b/);
   // TASKS.csv #4073 — the card is the shared step shell now (StepDialog), whose dialog box has its own opaque background
-  assert.match(m, /<StepDialog title=\{heading\}[^\n]*width="min\(520px, 94vw\)"/);
+  assert.match(m, /<StepDialog title=\{heading\}[^\n]*inlineHint fit width="min\(640px, 94vw\)"/); // #5952: style A
   assert.match(read("../src/components/StepDialog.jsx"), /<div style=\{\{ width, maxHeight: "92vh", background: "var\(--color-bg\)"/);
 });
 
@@ -26,7 +26,7 @@ test("picture, one line of scale, the area and the buttons in view; the rest in 
   assert.ok(h > 0 && st > h);
   const body = m.slice(st), after = m.slice(h, st);
   assert.match(after, /^const help = \(\n\s*<details open>/);
-  assert.match(body, /<DropPicture picture="units" \/>/);
+  assert.match(body, /<DropPicture picture="units" style=/);
   assert.match(body, /tr\("Regional geology \(1:250,000 to 1:1,000,000\), not property-scale mapping\."\)/);
   // the units are the main (gold) button, the image a second choice that says it is a picture
   const units = body.indexOf('tr("Add the units as a map layer")'), image = body.indexOf('tr("Add as an image only")');
@@ -40,6 +40,15 @@ test("picture, one line of scale, the area and the buttons in view; the rest in 
   assert.match(body, /tr\("CC BY 4\.0: credit Macrostrat\."\)/, "the licence stays seen, in one line");
   assert.match(m, /credit: MACROSTRAT_CREDIT/, "the layer still carries the credit for maps and figures");
   assert.match(read("../src/components/DropDiagram.jsx"), /\n  units: \(id\) => <Block id=\{id\} top=\{<>/); // #3956: the units picture is drawn in style A, on the geology block
+});
+
+test("#5952 style A: the units at the centre are one list, each with its map colour down its side, and the area's size is in its own pill", () => {
+  const m = read("../src/components/MacrostratModal.jsx"), css = read("../src/styles/app.css");
+  assert.match(m, /<div className="mac-units" aria-label=\{unitsLabel\}>/);
+  assert.match(m, /borderInlineStartColor: u\.color \|\| undefined/, "no colour of its own: the list's grey");
+  assert.match(css, /\.mac-units > div \{[^}]*border-inline-start: 6px solid var\(--color-border-light\)/);
+  for (const said of ['u.name || u.strat || tr("(unnamed unit)")', 'tr("{scale} scale", { scale: u.scale })', "u.ma[0]", "u.lith || u.descrip", 'tr("Map: {source}", { source: u.source })', 'tr("Map: Macrostrat source {id}, which Macrostrat does not describe.", { id: u.sourceId })', 'tr("Macrostrat has no mapped unit at this point.")']) assert.ok(m.includes(said), said);
+  assert.match(m, /data-area-size="">\{areaSizeText\(bboxLonLat\)\}/, "the stacked chooser leaves the size to the window");
 });
 
 test("the image is drawn from the unit polygons, sized to the area: sharp, flat colours, contacts darker", async () => {

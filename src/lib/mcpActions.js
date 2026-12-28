@@ -14,6 +14,8 @@ import { requestModuleAction } from "./menuRequests.js";
 import { holeTraces } from "./evidenceSources.js";
 import { sectionThroughHole } from "./sectionDefs.js";
 import { interceptTablePlan, columnFormat } from "./interceptTable.js";
+import { projectCredits } from "./credits.js";
+import { untouchedStarter } from "./starterPage.js"; // TASKS.csv #5934
 import { pagePx, pageFormatOf, addPagesOnPaper } from "./pageFormats.js";
 import { recordChange } from "./mcpChangeLog.js";
 
@@ -148,7 +150,7 @@ export const ACTIONS = {
     if (!r.ok) return r;
     const d = r.data, rows = d.rows || [];
     if (!rows.length) return fail(`No intercept of ${d.element} at ${d.cutoff} ${d.unit}: nothing to put on a page.`);
-    const fmt = pageFormatOf((s.layoutPages || []).find((pg) => pg.id === s.activeLayoutPageId)), page = pagePx(fmt), w = Math.min(page.w - 80, 560);
+    const open = (s.layoutPages || []).find((pg) => pg.id === s.activeLayoutPageId), fmt = pageFormatOf(open), page = pagePx(fmt), w = Math.min(page.w - 80, 560);
     const plan = interceptTablePlan([], { ...page, h: page.h - 40 /* the data credit's line */ }, { total: d.total, w });
     const shown = rows.slice(0, plan.shown), unit = d.unit || "";
     const fG = columnFormat(shown.map((x) => x.average_grade)), fGT = columnFormat(shown.map((x) => x.average_grade * x.length));
@@ -161,7 +163,7 @@ export const ACTIONS = {
     const stamp = Date.now();
     const table = { id: `table_${stamp}`, type: "table", source: "static", align: columns.map((_, j) => (j === 0 ? "left" : "right")), x: plan.x, y: plan.y, w, fontPt: 7, frameWidth: 1,
       title: tr("Best intercepts: {from}", { from }), from, note, columns, rows: more > 0 ? [...body, [tr("… and {n} more intercept(s), not shown on this sheet", { n: more }), ...columns.slice(1).map(() => "")]] : body };
-    const ids = addPagesOnPaper(s.addLayoutPages, s.setLayoutPageFormat, [{ name: tr("Best intercepts"), elements: [table] }], fmt);
+    const ids = addPagesOnPaper(s.addLayoutPages, s.setLayoutPageFormat, [{ name: tr("Best intercepts"), elements: [table] }], fmt, untouchedStarter(open, projectCredits(s.terrain, s.rasters, s.project?.dataCredit)) ? open.id : null);
     s.goToModule?.("layout");
     return { ok: true, tracked: true, data: { changed: "layout page", name: tr("Best intercepts"), id: ids[0] || null, intercepts: d.total, on_the_page: shown.length }, // tracked: see make_sheet
       say: tr("added a Best intercepts page ({n} of {symbol})", { n: d.total, symbol: d.element }), revert: (st) => { const have = new Set((st?.layoutPages || []).map((p) => p.id)); const gone = ids.filter((x) => have.has(x)); if (gone.length) st.deleteLayoutPage(gone); } };

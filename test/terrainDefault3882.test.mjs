@@ -1,6 +1,7 @@
 // TASKS.csv #3882 — Copernicus GLO-30 is the default online terrain: a NEW fetch reads it unless another source was chosen before; a chosen source is
 // kept, a project's saved terrain keeps its own service, AWS / NRCan / GEM-15 stay choices, the AWS cone warning is AWS's alone, the credit line is
 // Copernicus's. No network.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,11 +25,11 @@ test("#3882 no remembered choice reads GLO-30; a remembered choice is kept; a va
 });
 
 test("#3882 the Terrain pane reads the default through the helper, lists GLO-30 first, keeps every other choice, and remembers a choice under the same key", () => {
-  const g = read("../src/modules/GeophysicsModule.jsx");
+  const g = (read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(g, /useState\(\(\) => savedTerrainSource\(localStorage\)\)/);
   assert.match(g, /localStorage\.setItem\(TERRAIN_SOURCE_KEY, v\)/);
   assert.equal(TERRAIN_SOURCE_KEY, "geostrix.terrainSource", "the key earlier versions wrote");
-  const at = (v) => g.indexOf(`<option value="${v}"`);
+  const at = (v) => g.indexOf(`["${v}", tr(`);
   assert.ok(at("copernicus") > 0 && at("copernicus") < at("aws"), "the default is first");
   for (const v of ["aws", "mrdem", "hrdem", "gem15", "gem15dsm"]) assert.ok(at(v) > 0, `${v} is still offered`);
   assert.match(g, /Copernicus GLO-30 \(default\)/, "the tooltip names the default");
@@ -46,7 +47,7 @@ test("#3882 the fetch's own default is GLO-30 (a caller that names no source), A
 test("#3882 the AWS cone warning is AWS's alone: only the AWS fetch looks for cones, and the message is shown only for a fetch that found some", () => {
   assert.match(read("../src/lib/srtmFetch.js"), /suspectCones/);
   assert.doesNotMatch(read("../src/lib/copernicusDem.js"), /suspectCones/);
-  assert.match(read("../src/modules/GeophysicsModule.jsx"), /if \(parsed\.suspectCones\?\.length\) \{/);
+  assert.match((read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule")), /if \(parsed\.suspectCones\?\.length\) \{/);
 });
 
 test("#3882 a GLO-30 terrain: the credit line ESA's licence asks for, tiles in the 3D View, no-data over open ocean; a saved AWS terrain keeps its own", () => {

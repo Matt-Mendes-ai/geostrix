@@ -5,7 +5,7 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3286 (3
 import { ensureProjectCrs, ensureExportCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615; export: #1021
 import { exportCrs, terrainToWorld, tiedExportNote } from "../lib/tiedExport.js"; // TASKS.csv #2322 — a tied local grid's exports through its tie
 import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js";
-import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #565; requestModuleAction: #1152
+import { useMachineMemoryGB, fetchFits, fetchBudgetMB } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #565; requestModuleAction: #1152
 import { askAdoptCrs, projectEpsgChooser, medianLonLat, placeIn /* #5334 */, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; medianLonLat: #2833; unsetProjectCrs: #4160
 import { gemHeaderEpsg, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile, batchSourceOf /* #4931 */ } from "../lib/xyzBatch.js"; // TASKS.csv #1329
 const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over this many readings offers thinning
@@ -14,15 +14,13 @@ import { blockAt } from "../lib/repeatedBlocks.js"; // TASKS.csv #5549
 import { guessBlockModelMapping, numericColumns, importBlockModelAttrs, isStamped } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
 import { parseTableFile, skipPreamble } from "../lib/tabular.js"; // TASKS.csv #444; toExportCsv: #1094; skipPreamble: #1666
 import { guessGeophysColumns, guessXyColumns, rowsToGeophysPoints, isGpsAltitudeName } from "../lib/geophysColumns.js"; // TASKS.csv #484; guessXyColumns: #4233; isGpsAltitudeName: #4239
-import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import Papa from "papaparse";
 import { zeroMeansMissing } from "../lib/missingElevation.js"; // TASKS.csv #1436
 import { suspectElevationIds, elevationTrust } from "../lib/collarElevationTrust.js"; // TASKS.csv #2987 (the shared rule, #3004)
 import { logReadingCounts } from "../lib/inversionLogSources.js"; // TASKS.csv #2950
 import { mainClusters } from "../lib/dataClusters.js"; // TASKS.csv #1461
 import { fetchAreaBox, modelGapKm } from "../lib/dataExtent.js"; // #1461; modelGapKm: #1427
-import { Radio, Upload, Trash2, Eye, EyeOff, Loader2, Mountain, Triangle, Box, MapPin, Waypoints, Plus, Palette, Download, Flag, Globe, ArrowDownToLine, PackageOpen, Scale, Crosshair } from "../components/icons.js"; // Crosshair: #2657
-import { requestPlanZoom, polylinesBox } from "../lib/planZoom.js"; // TASKS.csv #2657 // Scale: #1052
+import { Radio, Upload, Trash2, Eye, EyeOff, Loader2, Box, Plus, Palette, Download, ArrowDownToLine, PackageOpen, Scale } from "../components/icons.js"; // Scale: #1052
 import { lazyModal } from "../lib/lazyModal.jsx";
 import { withSetColumns } from "../lib/estimateSet.js"; // TASKS.csv #3014 part c — a set member exported with its siblings' columns
 import { sampleModelOnHoles } from "../lib/voxelSample.js"; // TASKS.csv #323
@@ -43,9 +41,6 @@ import StopValueInput from "../components/StopValueInput.jsx"; // TASKS.csv #142
 import { parseDEMFiles, buildRasterImport, terrainToGeoTIFFArrayBuffer, parseWorldFile } from "../lib/raster.js"; // parseWorldFile: #2901
 import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster
 import { sideFileCrs } from "../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
-import { boundaryAreaHectares } from "../lib/geoprocessing.js";
-import { closedPartsOf } from "../lib/areaBoundary.js"; // TASKS.csv #3827
-import { groundArea } from "../lib/groundArea.js"; // TASKS.csv #3468 — areas on the ground, not on the grid
 import { saveFile, safeFileName, isCancelledError } from "../lib/desktop.js"; // isCancelledError: #3976 // safeFileName: #1114; runPfieldsJob: #2846 (the spline)
 import NarrowRangeNote from "../components/NarrowRangeNote.jsx"; // TASKS.csv #5344
 import { blockModelCsvText, blockModelParamLines, isGeomlSpread } from "../lib/blockModelExport.js"; // TASKS.csv #411; #1041
@@ -54,8 +49,7 @@ import { version as APP_VERSION } from "../../package.json"; // TASKS.csv #529
 import InfoButton from "../components/InfoButton.jsx";
 import { fetchSRTMTerrain, collarGroundMisfit, findBetterUtmZone, planTerrainFetch, MISFIT_ZONE_M } from "../lib/srtmFetch.js"; // planTerrainFetch: #3251; MISFIT_ZONE_M: #3918 (shared with the start dialog)
 import { fetchCopernicusTerrain } from "../lib/copernicusDem.js"; // TASKS.csv #814
-import { terrainColour } from "../lib/terrainColour.js"; // TASKS.csv #3947
-import { savedTerrainSource, TERRAIN_SOURCE_KEY, DEFAULT_TERRAIN_SOURCE } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
+import { savedTerrainSource, TERRAIN_SOURCE_KEY } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
 import { toLonLat, reprojectXY, crsName, pointTransform, getProj4Def, isMetricProjectedEpsg } from "../lib/reproject.js";
 import { geosoftHeaderEpsg } from "../lib/stationDegrees.js"; // TASKS.csv #2832
 import { degreesState } from "../lib/degreeCoords.js"; // TASKS.csv #5611
@@ -78,10 +72,7 @@ import { groupShapefileParts } from "../lib/viewer/importHelpers.js"; // TASKS.c
 import { parseGeoPackage } from "../lib/gpkg.js";
 import { uniqueName } from "../lib/idw.js"; // uniqueName: #2562; gridValuesToRasterInput, snappedGridExtent: #2846, #2872
 import { useMcpGrid } from "../components/useMcpGrid.js"; // TASKS.csv #4093 (batch 5) — grid_survey
-import { hillshadeToRasterInput, terrainDerivativeToRasterInput, autoZFactor, earlierDerivatives } from "../lib/hillshade.js"; // derivatives: TASKS.csv #797; autoZFactor: #2460; earlierDerivatives: #1764
-import { contourTerrain } from "../lib/contours.js";
 import SpatialAnalysis from "../components/SpatialAnalysis.jsx";
-import BasemapView from "../components/BasemapView.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309
@@ -89,14 +80,14 @@ import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import { readFailure, withFailures } from "../lib/importErrors.js"; // TASKS.csv #5285 / #5214 — one shared path for a file that could not be read
-import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TASKS.csv #5214
 // a notice-shaped error's details behind More (describeError / readFailure)
 // #5289 — a tool's failure in the standard shape (lib/failedNotice.js): one sentence per kind, the raw message behind More
 const FAILED = { raster: () => tr("Couldn't import the raster."), terrain: () => tr("Couldn't import the terrain."), build: () => tr("Couldn't build the terrain."), fetch: () => tr("Couldn't fetch the terrain."), export: () => tr("Couldn't export the terrain."), omf: () => tr("Couldn't import the OMF."), sgrid: () => tr("Couldn't read the GOCAD SGrid."), model: () => tr("Couldn't import the model."), idw: () => tr("Gridding failed.") };
 const failNote = (kind, err) => ({ info: false, ...failedNotice(FAILED[kind](), err) });
 // the failed files of a drop (a list of { file, error }) as a notice: the names in a sentence, each raw message behind More; none: the message as it is
 const Detail = ({ n }) => (n?.more ? <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold> : null);
-import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2 — the survey, EM and terrain panes as steps
+import TerrainPane from "../components/TerrainPane.jsx"; // TASKS.csv #5948
+import { BoundariesPane, ClaimsPane, WebLayersPane } from "../components/MapLayersPane.jsx";
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #3939
 import InversionPanel from "../components/InversionPanel.jsx"; // TASKS.csv #321 — SimPEG
 import DcipPanel from "../components/DcipPanel.jsx"; // TASKS.csv #322 — 2D DC resistivity / IP
@@ -145,8 +136,7 @@ import { tieOf, fileToLocal, localToWorld } from "../lib/localGridTie.js"; // TA
 import { tieTerrainToLocal } from "../lib/terrainTie.js"; // TASKS.csv #2648
 import { fetchAreaChoices, optionForBox, clipTerrainToOutline, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { collarCentreLonLat } from "../lib/projectCrs.js"; // TASKS.csv #2465
-import { niceContourInterval, terrainRange, MIN_CONTOUR_INTERVAL } from "../lib/contourInterval.js"; // TASKS.csv #2462
-import { vectorToBoundaryPolylines, boundaryCrsTransform, boundaryTarget /* #5417 */, claimsFromVector, closedFeaturesOnly, isAreaBoundary, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
+import { vectorToBoundaryPolylines, boundaryCrsTransform, boundaryTarget /* #5417 */, claimsFromVector, closedFeaturesOnly, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
 import { clampCellBudget, MIN_CELL_BUDGET, MAX_BLOCK_MODEL_BUDGET } from "../lib/estimationMeta.js"; // TASKS.csv #1074
 import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { sniffTable, estimateRows, streamTableRows, streamXyzRows, headText } from "../lib/streamTable.js"; // TASKS.csv #1351
@@ -160,8 +150,6 @@ const STREAM_FROM_BYTES = 150e6;
 // columns, and Import reads the kept columns in 1 MB slices with the status bar's progress (streamXyzRows).
 const XYZ_STREAM_FROM_BYTES = 8e6;
 import { usePrompt } from "../components/usePrompt.jsx"; // TASKS.csv #1779
-import LidarImportBox from "../components/LidarImportBox.jsx"; // TASKS.csv #1994
-import PlyImportBox from "../components/PlyImportBox.jsx"; // TASKS.csv #5298 — a PLY point cloud (a phone scan)
 import { plyCentre } from "../lib/ply.js"; // TASKS.csv #5298
 import { viewCentre } from "../lib/viewCentreShare.js"; // TASKS.csv #5298 — set while the 3D view has been open
 import { lidarResultToProject, CLASS_NAMES } from "../lib/lidar.js"; // TASKS.csv #1994 — small, and the box imports it anyway
@@ -177,7 +165,6 @@ import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 �
 import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 — the model's own scale for its on-hole layer
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
-import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
 import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { fig, acrossLabel, mapUnit, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresOnlyDialog } from "../lib/metresOnlyLazy.js";
@@ -2513,405 +2500,18 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         </>)}
         {geoPane === "terrain" && (<>
         <TaskPaneHeader title="Terrain (SRTM / DEM)" icon={RMountain} tone="data" />
-        {/* TASKS.csv #4070 part 2 (side 2) — one question; Fetch is the gold primary. The source CRS, crop, online source and detail shape the next fetch or
-            import, so they sit in Fine-tune; the long explanations are on the Terrain Help page. */}
-        <StepPane id="terrain" label={tr("Terrain")} steps={[{ key: "terrain", label: tr("Terrain"), question: tr("Where does the ground come from?"), body: (<>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{/* #5217 B3: the two buttons stack when the pane is narrow */}
-          <button className="gs-btn" style={{ flex: "1 1 120px" }} onClick={() => terrainInput.current.click()} disabled={terrainBusy}>
-            {terrainBusy && !srtmProgress ? <Loader2 size={14} className="spin" /> : <Mountain size={14} />} {terrainBusy && !srtmProgress ? tr("Reading…") : terrain ? tr("Replace terrain…") : tr("Import SRTM/DEM…")}
-          </button>
-          <button className="gs-btn gs-btn--primary" style={{ flex: "1 1 120px" }} /* #4070 part 2: the Terrain pane's gold primary; gs-primary-alt: shown instead of the survey pane */
-            onClick={openSrtmPicker}
-            disabled={terrainBusy}
-            title={tr("Pick an area on a map and fetch elevation for it — no manual download needed")}
-          >
-            {srtmProgress ? <Loader2 size={14} className="spin" /> : <Radio size={14} />} {srtmProgress ? tr("Fetching {done}/{total}…", { done: srtmProgress.done, total: srtmProgress.total }) : tr("Fetch terrain for this area")}
-          </button>
-        </div>
-        <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => pointsTerrainInput.current.click()} disabled={terrainBusy}
-          title={tr("Survey points (CSV, TXT or XYZ: X, Y, elevation) or DXF contours and spot heights, triangulated into a terrain where there is no elevation model")}>
-          <Triangle size={14} /> {tr("Terrain from points or contours…")}
-        </button>{/* TASKS.csv #894 */}
-        <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => lidarInput.current.click()} disabled={terrainBusy || lidarBusy}
-          title={tr("Lidar (LAS, LAZ, COPC) or a scan (PLY): a thinned cloud in StrixViewer; from lidar, a terrain")}>
-          <Mountain size={14} /> {tr("Point cloud (LAS / LAZ / PLY)…")}
-        </button>{/* TASKS.csv #1994 */}
-        <input ref={lidarInput} type="file" accept=".las,.laz,.ply" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) openLidar(f); e.target.value = ""; }} />
-        {lidarPending?.info.kind === "PLY" && <PlyImportBox key={lidarPending.file.name + lidarPending.file.size} pending={lidarPending} busy={lidarBusy} onImport={confirmPly} onCancel={() => setLidarPending(null)} />}
-        {lidarPending && lidarPending.info.kind !== "PLY" && <LidarImportBox key={lidarPending.file.name + lidarPending.file.size} pending={lidarPending} projectEpsg={lidarPending.epsg} busy={lidarBusy} onImport={confirmLidar} onCancel={() => setLidarPending(null)} btn={pBtn} />}
-        {projectZPoints.points.length >= 3 && (
-          <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={terrainFromProject} disabled={terrainBusy || zCount < 3}
-            title={tr("Triangulates the elevations of the project's surface samples and collars, offline. Only as good as those elevations (GPS heights are rough).")}>
-            <Triangle size={14} /> {tr("Terrain from this project's samples and collars ({n})", { n: zCount.toLocaleString() })}
-          </button>
-        )}{/* TASKS.csv #1599 */}
-        {projectZPoints.points.length >= 3 && ( /* TASKS.csv #3095 — the points inside a drawn area only */
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flexWrap: "wrap" }}>
-            <button className="gs-btn gs-btn--sm" style={{ flex: "0 0 auto" }} type="button" onClick={() => openProjArea()} title={tr("Build the terrain from the samples and collars inside an area you draw: for a field wider than one grid can resolve")}>{tr("Limit to a drawn area…")}</button>
-            {projArea && <span>{tr("Inside {w} × {h} km", { w: ((projArea[2] - projArea[0]) * 111.32 * Math.cos(((projArea[1] + projArea[3]) / 2) * Math.PI / 180)).toFixed(1), h: ((projArea[3] - projArea[1]) * 110.57).toFixed(1) })} <button data-btn-own="" type="button" onClick={() => setProjArea(null)} style={{ background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0, fontSize: "var(--font-size-sm)" }}>{tr("Clear")}</button></span>}
-          </div>
-        )}
-        {projAreaPicker && (
-          <BasemapView mode="draw" title={tr("Draw the area to build the terrain over")} lon={srtmSeedLonLat?.lon} lat={srtmSeedLonLat?.lat} initialBboxLonLat={srtmSeedBbox} areaOptions={srtmAreaOptions}
-            confirmLabel="Use this area" onClose={() => setProjAreaPicker(false)} onConfirm={(bbox) => { setProjArea(bbox); setProjAreaPicker(false); }} />
-        )}
-        {projectZPoints.points.length >= 3 && zBoth && ( /* TASKS.csv #3381 */
-          <label style={{ display: "flex", flexWrap: "wrap" /* #4294 (8) */, alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("From")}
-            <select value={zSource} onChange={(e) => setZSource(e.target.value)} aria-label={tr("Elevations the terrain is built from")} style={{ flex: "1 1 200px", minWidth: 0 }}>
-              <option value="both">{tr("Samples and collars ({s} + {c})", { s: projectZPoints.samples.toLocaleString(), c: projectZPoints.collars.toLocaleString() })}</option>
-              <option value="collars">{tr("Collars only ({c}): surveyed, usually", { c: projectZPoints.collars.toLocaleString() })}</option>
-              <option value="samples">{tr("Samples only ({s}): GPS heights are rough", { s: projectZPoints.samples.toLocaleString() })}</option>
-            </select>
-          </label>
-        )}
-        {projectZPoints.points.length >= 3 && ( /* TASKS.csv #3338 */
-          <label style={{ display: "flex", flexWrap: "wrap" /* #4294 (8): 'm from a point' kept with its box, not a word a line */, alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}
-            title={tr("Grid cells further than this from every sample or collar are left without ground. Blank: five times their typical spacing, and at least 500 m.")}>
-            {tr("Ground reaches at most")}
-            <NumberInput allowEmpty min={0} step={50} value={reachText} placeholder={tr("auto")} onChange={(v) => setReachText((v == null ? "" : String(v)))} aria-label={tr("Ground reaches at most (m from a sample or collar)")} wrapStyle={{ flex: "0 0 80px", minWidth: 0 /* #4294 (8): on the wrapper; on the input it made the box 80 px tall */ }} style={{ ...numInput, flex: "0 0 auto" }} />
-            <span style={{ whiteSpace: "nowrap" }}>{tr("m from a point")}</span>
-          </label>
-        )}
-        {projectZPoints.collarsOut.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{collarsOutNote(projectZPoints.collarsOut)}</div>}{/* TASKS.csv #2987 */}
-        {projectZPoints.points.length >= 3 && ugCollars.ids.size > 0 && ( /* TASKS.csv #3551 */
-          <label style={{ display: "block", marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}
-            title={undergroundCollarsText(ugCollars)}>
-            {tr("Underground collars ({n}: by hole type, starting upward, or far under a collar nearby)", { n: ugCollars.ids.size.toLocaleString() })}
-            <select value={ugMode} onChange={(e) => setUgMode(e.target.value)} style={{ ...numInput, width: "100%", marginTop: 3 }}>
-              <option value="out">{tr("Leave them out of the ground")}</option>
-              <option value="keep">{tr("Keep them all")}</option>
-            </select>
-          </label>
-        )}
-        {projectZPoints.points.length >= 3 && benches.n > 0 && ( /* TASKS.csv #2589 */
-          <label style={{ display: "block", marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
-            {tr("Where collars stack ({n} collars share a spot with one {dz} m or more higher or lower, up to {max} m)", { n: benches.n.toLocaleString(), dz: BENCH_DZ_M, max: benches.maxDz.toFixed(1) })}
-            {/* TASKS.csv #3654 (2) — the choices name no pit (Macpass's stacked collars are mine levels and a hillside); why, in the tooltip */}
-            <select value={benchMode} onChange={(e) => setBenchMode(e.target.value)} style={{ ...numInput, width: "100%", marginTop: 3 }} title={tr("Where collars stack, the lowest is the latest pit floor, the highest nearest the original ground. Keep all for mine levels or steep hillsides.")}>
-              <option value="all">{tr("Keep them all")}</option>
-              <option value="lowest">{tr("Keep the lowest")}</option>
-              <option value="highest">{tr("Keep the highest")}</option>
-            </select>
-          </label>
-        )}
-        <input ref={pointsTerrainInput} type="file" accept=".csv,.txt,.xyz,.dxf" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) importPointsTerrain(f); e.target.value = ""; }} />
-        {srtmPickerOpen && (
-          <BasemapView
-            mode="draw"
-            title={tr("Draw the area to fetch terrain for")} // #815
-            lon={srtmSeedLonLat?.lon}
-            lat={srtmSeedLonLat?.lat}
-            initialBboxLonLat={srtmSeedBbox}
-            areaOptions={srtmAreaOptions}
-            onClose={() => setSrtmPickerOpen(false)}
-            onConfirm={runSrtmFetch}
-            extraControls={(bbox, { setArea }) => { // TASKS.csv #3251 — the spacing this area gets against the source's own pixel, before the fetch
-              if (!bbox) return null;
-              const p = planTerrainFetch(bbox, terrainDetail, terrainSource), fits = fetchFits(p.memoryMB, ramGB);
-              const coarse = p.effectiveM > 1.5 * p.nativeM;
-              const outlined = !!optionForBox(srtmAreaOptions, bbox)?.outline?.length; // #3954
-              return (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, marginRight: 10, fontSize: "var(--font-size-sm)", color: "#5a6472" }}>
-                  {outlined && <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={clipTerrain} onChange={(e) => setClipTerrain(e.target.checked)} />{tr("Clip to the outline")}</label>}
-                  <span title={tr("Nodes {n} m apart; the source's pixels here {s} m (its finest {f} m){tiles}", { n: p.nodeM.toFixed(1), s: p.sourcePixelM.toFixed(1), f: p.nativeM.toFixed(1), tiles: p.tiles ? tr(", {t} tiles, about {mb} MB to download", { t: p.tiles, mb: p.downloadMB }) : "" })}>
-                    {tr("≈ {m} m ground detail · {mem} MB", { m: p.effectiveM < 10 ? p.effectiveM.toFixed(1) : Math.round(p.effectiveM), mem: p.memoryMB.toLocaleString() })}</span>
-                  {/* TASKS.csv #3504 — the spacing of the grid's nodes at the chosen Terrain detail, beside the area's size: '~44 km × 23 km, nodes ~220 m apart at Standard' */}
-                  <span>{tr("nodes ≈ {n} m apart at {level}", { n: p.nodeM < 10 ? p.nodeM.toFixed(1) : Math.round(p.nodeM).toLocaleString(), level: tr(TERRAIN_DETAIL_NAMES[terrainDetail] || "Standard") })}</span>
-                  {!fits && <span style={{ color: "var(--color-warn-text)" }}>{tr("over this computer's {max} MB", { max: fetchBudgetMB(ramGB).toLocaleString() })}</span>}
-                  {coarse && p.fullSideKm * 1000 < Math.max((bbox[2] - bbox[0]) * 111320 * Math.cos(((bbox[1] + bbox[3]) / 2) * Math.PI / 180), (bbox[3] - bbox[1]) * 110574) && (
-                    <button className="gs-btn gs-btn--sm" type="button" onClick={() => setArea(centreBox(bbox, p.fullSideKm * 1000))}
-                      title={tr("The source's own {f} m detail at this Terrain detail covers about {km} km across: keep the centre of the drawn area", { f: p.nativeM.toFixed(1), km: p.fullSideKm.toFixed(1) })}>{tr("Full resolution: centre {km} km", { km: p.fullSideKm.toFixed(1) })}</button>
-                  )}
-                </span>
-              );
-            }}
-          />
-        )}
-        <input
-          ref={terrainInput}
-          type="file"
-          accept=".tif,.tiff,.grd,.gxf,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj,.gi" /* grids: TASKS.csv #4151; .gi: #4277; world files: #4758 */
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { const files = e.target.files; importTerrain(files); e.target.value = ""; }}
-        />
-        {terrainError && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: terrainError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${terrainError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: terrainError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {terrainError.text}<Detail n={terrainError} />{/* TASKS.csv #5214 — a notice-shaped error: its details behind More */}
-          </div>
-        )}
-        {terrain && (
-          <div style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateTerrain({ visible: terrain.visible === false })} style={{ cursor: "pointer", color: terrain.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-                {terrain.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <div style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{terrain.name}</div>
-              <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }} title={terrain.source?.nodeM ? tr("Nodes {n} m apart; the source's pixels {s} m", { n: terrain.source.nodeM.toFixed(1), s: Number(terrain.source.sourcePixelM || 0).toFixed(1) }) : undefined}>{terrain.gridW}×{terrain.gridH}{terrain.source?.nodeM ? ` · ${terrain.source.nodeM < 10 ? terrain.source.nodeM.toFixed(1) : Math.round(terrain.source.nodeM)} m` : ""}</span>{/* · m: #3251 */}
-              <Trash2 aria-label={tr("Remove terrain \"{name}\"", { name: terrain.name })} title={tr("Remove terrain \"{name}\"", { name: terrain.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove the terrain surface \"{name}\"? Any rasters draped on it will fall back to a flat elevation.", { name: terrain.name }))) removeTerrain(); }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Colour")}</span>
-              <input type="color" value={terrainColour(terrain)} onChange={(e) => updateTerrain({ color: e.target.value })} style={{ width: 26, height: 22, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent" }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Opacity")}</span>
-              <input type="range" min={0.1} max={1} step={0.05} value={terrain.opacity ?? 1} onChange={(e) => updateTerrain({ opacity: Number(e.target.value) })} style={{ flex: 1 }} />
-            </div>
-            {/GEM-15/.test(String(terrain.source?.service || "")) && ( /* TASKS.csv #3950 — for a GEM-15 terrain already fetched; Undo restores the heights (this session) */
-              gemOriginal.current.has(terrain.id)
-                ? <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 0 }} data-gem-smooth-undo="" onClick={() => { const orig = gemOriginal.current.get(terrain.id); gemOriginal.current.delete(terrain.id); const { stepSmooth: _drop, ...src } = terrain.source || {}; updateTerrain({ elevations: orig, source: src }); setTerrainError({ info: true, text: tr("Smoothing undone.") }); }}>{tr("Undo smoothing")}</button>
-                : !terrain.source?.stepSmooth && <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 0 }} data-gem-smooth-run="" onClick={async () => {
-                    const { smoothSteps } = await import("../lib/stepSmooth.js");
-                    const r = smoothSteps(terrain.elevations, terrain.gridW, terrain.gridH, { nodeM: terrain.source?.nodeM || 15 });
-                    if (!r.changed) { setTerrainError({ info: true, text: tr("No steps found: nothing changed.") }); return; }
-                    const sm = { changed: r.changed, maxM: +r.maxM.toFixed(2), medianM: +r.medianM.toFixed(2), steps: r.steps };
-                    gemOriginal.current.set(terrain.id, terrain.elevations);
-                    updateTerrain({ elevations: r.out, source: { ...terrain.source, stepSmooth: sm } });
-                    setTerrainError({ info: true, text: stepSmoothNote(sm).trim() });
-                  }} title={tr("Feathers straight steps on flat ground. Slopes, ridges and cliffs stay.")}>{tr("Smooth its steps")}</button>
-            )}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 0 }} onClick={exportTerrainGeoTIFF} title={tr("Export the merged/processed terrain's elevation grid as a single-band GeoTIFF")}>
-              <Download size={14} />{" "}{tr("Export to GeoTIFF…")}</button>
-            {/* TASKS.csv #4042 — stream-sediment sites from this DEM: the Survey planner's Stream sites (in Geochem) */}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={() => { goToModule?.("geochem"); requestModuleAction("plan-stream-sites", { tab: "streams" }); }}><MapPin size={14} />{" "}{tr("Plan stream sites…")}</button>
-            {/* TASKS.csv #237 — raster derivative: hillshade from the terrain's own elevation grid,
-                standard Horn-method slope/aspect shading (same algorithm GDAL/QGIS's own hillshade tools
-                use). Lands as an ordinary raster drape, same pipeline as every other raster source. */}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0, background: hillshadeOpen ? "var(--color-selected-bg)" : undefined }} onClick={() => setHillshadeOpen((v) => !v)}>
-              <Mountain size={14} />{" "}{tr("Hillshade, slope, aspect…")}</button>
-            {hillshadeOpen && (
-              <div style={{ marginTop: 6, padding: "8px 9px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                {/* TASKS.csv #797 — which terrain derivative */}
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Product")}</span>
-                  <select value={derivKind} onChange={(e) => setDerivKind(e.target.value)} style={{ ...numInput, width: "auto", flex: 1 }} aria-label={tr("Terrain derivative")}>
-                    <option value="hillshade">{tr("Hillshade (one sun)")}</option>
-                    <option value="multi">{tr("Multidirectional hillshade")}</option>
-                    <option value="slope">{tr("Slope (degrees)")}</option>
-                    <option value="aspect">{tr("Aspect (direction the slope faces)")}</option>
-                    <option value="curvature">{tr("Curvature (ridges / hollows)")}</option>
-                  </select>
-                </div>
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr({
-                  hillshade: "Lit by one sun: structures parallel to the light direction disappear.",
-                  multi: "Lit from 225°, 270°, 315° and 360°, each weighted by the slope's facing (GDAL's multidirectional method): structures at every strike show, useful for lineaments.",
-                  slope: "Steepness from the terrain grid: white flat, dark steep (the darkest grey is the 98th percentile).",
-                  aspect: "The compass direction each slope faces, as a colour wheel: north red, east yellow-green, south cyan, west blue; flat ground grey.",
-                  curvature: "Convex (ridges, spurs) red, concave (hollows, gullies) blue, planar white - from the terrain grid's own spacing, so it sees landforms that size and larger.",
-                }[derivKind])}</div>
-                {derivKind === "hillshade" && <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }} title={tr("Compass direction the light comes FROM (0=N, 90=E, 180=S, 270=W).")}>{tr("Sun azimuth")}</span>
-                  <NumberInput value={hillshadeAzimuth} onChange={(v) => setHillshadeAzimuth((v % 360 + 360) % 360) /* #3926 — wrapped to 0-359 as before, not refused */} style={numInput} />
-                </div>}
-                {(derivKind === "hillshade" || derivKind === "multi") && <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }} title={tr("Height of the sun above the horizon, in degrees.")}>{tr("Sun altitude")}</span>
-                  <NumberInput min={1} max={90} value={hillshadeAltitude} onChange={(v) => setHillshadeAltitude(v)} style={numInput} />
-                </div>}
-                <button className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }}
-                  onClick={() => {
-                    // TASKS.csv #2460 — a hillshade exaggerated by the terrain's own slopes (1x on rugged ground), the factor in its name and message
-                    const shade = derivKind === "hillshade" || derivKind === "multi";
-                    const zf = shade ? autoZFactor(terrain) : 1, zTag = zf > 1 ? `_x${zf}` : "";
-                    const raster = derivKind === "hillshade"
-                      ? hillshadeToRasterInput(terrain, { azimuthDeg: hillshadeAzimuth, altitudeDeg: hillshadeAltitude, zFactor: zf, name: `hillshade${zTag}_${terrain.name}` })
-                      : terrainDerivativeToRasterInput(terrain, derivKind, { altitudeDeg: hillshadeAltitude, zFactor: zf, name: `${derivKind === "multi" ? "hillshade_multi" : derivKind}${zTag}_${terrain.name}` });
-                    const { scale, ...r } = raster;
-                    // #1626 — which terrain it was made from, so a replaced terrain can say this one is stale; its unit for the value grid
-                    const unit = derivKind === "slope" ? "degrees" : derivKind === "aspect" ? "degrees from grid north" : derivKind === "curvature" ? "1/100 m" : null;
-                    const earlier = earlierDerivatives(rasters, terrain); // #1764 — the new one is the one shown
-                    earlier.forEach((x) => updateRaster(x.id, { visible: false }));
-                    addRaster({ ...r, elevation: defaultElevation, drapeMode: "terrain", terrainDerivative: { kind: derivKind, terrainId: terrain.id ?? null, terrainName: terrain.name || "", unit } });
-                    const hid = earlier.length ? " " + tr("{n} earlier derivative(s) of this terrain were hidden so this one shows: {names}. Tick them in the GeoTIFF / GXF list to show them again.", { n: earlier.length, names: earlier.map((x) => x.name).join(", ") }) : "";
-                    if (shade && zf > 1) setTerrainError({ info: true, text: tr("Hillshade at {z}× vertical exaggeration, set from this terrain's slopes (its steepest 2 % near 30°): on low relief a true-scale hillshade is flat grey.", { z: zf }) }); // #2460
-                    else if (scale) setTerrainError({ info: true, text: derivKind === "slope" ? tr("Slope draped on the terrain: white {min}° or flatter, darkest grey {max}° or steeper (this terrain's 2-98 % range).", { min: +scale.min.toPrecision(2), max: +scale.max.toPrecision(2) }) /* #2460 */ : tr("Curvature draped on the terrain: red convex, blue concave, saturated at ±{max} (1/100 m).", { max: +scale.max.toPrecision(2) }) + (r.grid ? " " + tr("Its values are kept: export them, restyle them, or use them as targeting evidence from the raster's card.") : "") });
-                    else setTerrainError(derivKind === "aspect" ? { info: true, text: tr("Aspect on the terrain: the direction each slope faces, clockwise from grid north (red north, yellow-green east, cyan south, blue-magenta west; grey flat).") } : null); // #1626 — the previous product's message was left showing
-                    if (hid) setTerrainError((prev) => ({ info: true, text: (prev?.text ? prev.text + " " : "") + hid.trim() })); // #1764
-                    setHillshadeOpen(false);
-                  }}
-                >{tr("Generate")}</button>
-              </div>
-            )}
-
-            {/* TASKS.csv #237 sub-item (2) — the other half of the original "no raster derivatives
-                (contours, hillshade)" finding. Marching squares over the same terrain grid; output
-                lands as ordinary BOUNDARY polylines (not a raster) since contours are genuinely
-                vector data, and that pipeline already gives them colour, opacity and drape-on-terrain
-                for free. One boundary per contour level so individual levels can be styled/hidden. */}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0, background: contourOpen ? "var(--color-selected-bg)" : undefined }} onClick={() => { if (!contourOpen && !contourTyped) { const r = terrainRange(terrain); if (r) setContourInterval(niceContourInterval(r[0], r[1])); } setContourOpen((v) => !v); }}>{/* #2462 — the interval from the relief */}
-              <Waypoints size={14} />{" "}{tr("Generate contours…")}</button>
-            {contourMsg && ( /* #1759 */
-              <div style={{ marginTop: 6, padding: "6px 8px", fontSize: "var(--font-size-sm)", borderRadius: 6, background: typeof contourMsg === "object" && contourMsg.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", color: typeof contourMsg === "object" && contourMsg.info ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{typeof contourMsg === "object" ? contourMsg.text : contourMsg}</div>
-            )}
-            {contourOpen && (
-              <div style={{ marginTop: 6, padding: "8px 9px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }} title={tr("Vertical spacing between contour lines, in the DEM's own elevation units (metres).")}>{tr("Interval (m)")}</span>
-                  <NumberInput value={contourInterval} onChange={(v) => { setContourTyped(true); setContourClamped(v < MIN_CONTOUR_INTERVAL ? v : null); setContourInterval(Math.max(MIN_CONTOUR_INTERVAL, v)); } /* #3926 — still raised to the smallest interval, with its note (#2462) */} style={numInput} />
-                </div>
-                {contourClamped != null && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", margin: "-2px 0 6px" }}>{tr("{v} m was raised to {min} m, the smallest interval.", { v: contourClamped, min: MIN_CONTOUR_INTERVAL })}</div>}{/* #2462 */}
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }} title={tr("Colour of the contour lines (all levels are one boundary).")}>{tr("Colour")}</span>
-                  <input type="color" value={contourColor} onChange={(e) => setContourColor(e.target.value)} style={{ width: 30, height: 20, padding: 0, border: "1px solid var(--color-border-light)", borderRadius: 3, background: "none", cursor: "pointer" }} />
-                </div>
-                <button className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }}
-                  onClick={() => {
-                    setContourMsg(null);
-                    const { levels, truncated, min, max } = contourTerrain(terrain, { interval: contourInterval });
-                    if (!levels.length) {
-                      setContourMsg(tr("No contours generated — the terrain spans {v}–{v2} m, so an interval of {contourInterval} m doesn't cross it anywhere. Try a smaller interval.", { v: Number.isFinite(min) ? min.toFixed(1) : "?", v2: Number.isFinite(max) ? max.toFixed(1) : "?", contourInterval }));
-                      return;
-                    }
-                    // TASKS.csv #1466 (review #1352) — one boundary holding every level (each line at its own height), not one per level: 28
-                    // entries for the Silvertip soil terrain flooded the Boundaries list and every area picker. A line that does not close on
-                    // itself is flagged open, so area pickers leave it out.
-                    const lines = [], closed = [], lineLevels = [];
-                    levels.forEach(({ level, polylines }) => polylines.forEach((pl) => {
-                      lines.push(pl.map((p) => ({ ...p, z: level })));
-                      const a = pl[0], b = pl[pl.length - 1];
-                      closed.push(pl.length > 3 && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6);
-                      lineLevels.push(level);
-                    }));
-                    // TASKS.csv #2462 — the same terrain at the same interval again replaces its contours (each repeat added an identical boundary)
-                    const same = (boundaries || []).filter((b) => b.contourInterval === contourInterval && b.contourTerrain === terrain.name);
-                    same.forEach((b) => removeBoundary(b.id));
-                    addBoundary({ contourTerrain: terrain.name, name: tr("{terrain} contours ({interval} m)", { terrain: terrain.name, interval: contourInterval }), polylines: lines, closedFlags: closed, contourLevels: lineLevels, contourInterval: contourInterval, useVertexZ: true, color: contourColor, drapeMode: "flat" }); // contourInterval: #1466, its index contours
-                    setContourMsg({ info: true, text: tr(levels.length === 1 ? "Generated {levels} contour level ({contourInterval} m interval) as one boundary.{v2}" : "Generated {levels} contour levels ({contourInterval} m interval) as one boundary.{v2}", { levels: levels.length, contourInterval, v2: truncated ? tr(" Stopped at the 200-level cap — use a larger interval for full coverage.") : "" }) + (same.length ? tr(" It replaces the earlier contours of this terrain at this interval.") : "") }); // #2462
-                    setContourOpen(false);
-                  }}
-                >{tr("Generate")}</button>
-              </div>
-            )}
-          </div>
-        )}
-        </>) }]}
-          fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="terrain" changes={changedOf([["DEM source CRS", demSourceEpsg, ""], ["Crop to the drillholes +", `${demCrop}|${demCropBuffer}`, "true|2000"], ["Online source", terrainSource, DEFAULT_TERRAIN_SOURCE], ["Smooth GEM-15's steps on flat ground", gemSmooth, false], ["Terrain detail", terrainDetail, 200]])}>
-        {/* TASKS.csv #419 — for a DEM with no CRS tag or a wrong one */}
-        <SourceCrsField
-          label={tr("DEM source CRS")} value={demSourceEpsg} onChange={(c) => setDemSourceEpsg(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project) /* #2684 */}
-          defaultText={tr("From the file's own CRS tag")}
-          title={tr("Leave it on the file's tag; change it for a DEM with none or a wrong one (BC TRIM: BC Albers; CDEM: NAD83(CSRS) lon/lat).")}
-        />
-        {(collars || []).length > 0 && (
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }} title={tr("Reads only each DEM tile's part around the drillholes, at the terrain grid's resolution: less memory, finer cells. Untick to import whole tiles.")}>
-            <input type="checkbox" checked={demCrop} onChange={(e) => setDemCrop(e.target.checked)} />{" "}{tr("Crop to the drillholes +")}<NumberInput allowEmpty min={1000} step={500} value={demCropBuffer} onChange={(v) => setDemCropBuffer((v == null ? "" : String(v)))} style={{ ...numInput, width: 70, flex: "none" }} aria-label={tr("Crop buffer in metres")} /> m
-          </label>
-        )}
-        {/* TASKS.csv #814 — online elevation model */}
-        <div style={{ display: "flex", flexWrap: "wrap" /* #4294 (8) */, alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-          <span style={{ flexShrink: 0 }}>{tr("Online source")}</span>
-          <select value={terrainSource} onChange={(e) => setTerrainSource(e.target.value)} style={{ ...numInput, width: "auto", flex: "1 1 200px" }} aria-label={tr("Online source")}
-            title={tr("Copernicus GLO-30 (default): global ≈ 30 m, with forest. AWS Terrain Tiles: to ≈ 5 m, checked for cones. NRCan MRDEM-30: bare earth; HRDEM: 1 m lidar.")}>
-            <option value="copernicus">{tr("Copernicus GLO-30 (≈ 30 m)")}</option>{/* TASKS.csv #3882 — the default, so first */}
-            <option value="aws">{tr("AWS Terrain Tiles (SRTM / CDEM blend)")}</option>
-            <option value="mrdem" disabled={outsideCanada && terrainSource !== "mrdem"}>{tr("NRCan MRDEM-30 (Canada, bare earth)")}</option>{/* TASKS.csv #815; disabled outside Canada: #2465 */}
-            <option value="hrdem" disabled={outsideCanada && terrainSource !== "hrdem"}>{tr("NRCan HRDEM lidar (Canada, where flown)")}</option>
-            <option value="gem15">{tr("Google GEM-15 (15 m, bare earth)")}</option>{/* TASKS.csv #3721 — experimental; gaps filled from GLO-30 and said */}
-            <option value="gem15dsm">{tr("Google GEM-15 surface (15 m, trees and buildings)")}</option>
-          </select>
-        </div>
-        {terrainSource === "gem15dsm" && <div data-gem-surface-note="" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-2px 0 6px", lineHeight: 1.4 }}>{tr("Trees, buildings, cut blocks and flat snow or ice show as steps. GEM-15 bare earth has the same 15 m.")}</div>}{/* TASKS.csv #3946 */}
-        {(terrainSource === "gem15" || terrainSource === "gem15dsm") && ( /* TASKS.csv #3950 — off by default */
-          <label data-gem-smooth="" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("Feathers straight steps on flat ground. Slopes, ridges and cliffs stay.")}>
-            <input type="checkbox" checked={gemSmooth} onChange={(e) => setGemSmooth(e.target.checked)} />{tr("Smooth GEM-15's steps on flat ground")}
-          </label>
-        )}
-        {/* TASKS.csv #796 — terrain detail */}
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-          <span style={{ flexShrink: 0 }}>{tr("Terrain detail")}</span>
-          <select value={terrainDetail} onChange={(e) => setTerrainDetail(Number(e.target.value))} style={{ ...numInput, width: "auto", flex: 1 }} aria-label={tr("Terrain detail")}
-            title={tr("Nodes along the terrain's longer side, for the next fetch or import. High and Very high are adaptive: more triangles where the ground is rough.")}>
-            <option value={200}>{tr("Standard (200 nodes)")}</option>
-            <option value={513}>{tr("High (513 nodes)")}</option>
-            <option value={1025}>{tr("Very high (1,025 nodes)")}</option>
-            <option value={2049}>{tr("Full (2,049 nodes)")}</option>{/* TASKS.csv #3251 — the fetch reads tiles to match (srtmFetch tileBudget) */}
-          </select>
-        </div>
-        {terrainDetail > 200 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("Finer ground for the next fetch or import: about {mb} MB in memory, {mb2} MB in the project file, up to a second to build.", { mb: terrainDetail > 1500 ? 40 : terrainDetail > 600 ? 9 : 2, mb2: terrainDetail > 1500 ? 22 : terrainDetail > 600 ? 6 : 1.5 })}</div>}
-          </AdvancedFold>} />
+        <TerrainPane /* TASKS.csv #5948 — in a file of its own */ {...{
+          project, collars, boundaries, rasters, terrain, updateTerrain, removeTerrain, addBoundary, removeBoundary, addRaster, updateRaster, goToModule, defaultElevation, terrainError, setTerrainError, terrainBusy, srtmProgress,
+          terrainInput, importTerrain, pointsTerrainInput, importPointsTerrain, lidarInput, openLidar, lidarPending, setLidarPending, lidarBusy, confirmPly, confirmLidar, openSrtmPicker, srtmPickerOpen, setSrtmPickerOpen, srtmSeedLonLat, srtmSeedBbox, srtmAreaOptions, runSrtmFetch, clipTerrain, setClipTerrain, ramGB, detailNames: TERRAIN_DETAIL_NAMES,
+          projectZPoints, zCount, zBoth, zSource, setZSource, terrainFromProject, openProjArea, projAreaPicker, setProjAreaPicker, projArea, setProjArea, reachText, setReachText, collarsOutNote, ugCollars, ugMode, setUgMode, benches, benchMode, setBenchMode,
+          exportTerrainGeoTIFF, gemOriginal, stepSmoothNote, hillshadeOpen, setHillshadeOpen, derivKind, setDerivKind, hillshadeAzimuth, setHillshadeAzimuth, hillshadeAltitude, setHillshadeAltitude,
+          contourOpen, setContourOpen, contourMsg, setContourMsg, contourInterval, setContourInterval, contourTyped, setContourTyped, contourClamped, setContourClamped, contourColor, setContourColor,
+          demSourceEpsg, setDemSourceEpsg, demCrop, setDemCrop, demCropBuffer, setDemCropBuffer, terrainSource, setTerrainSource, outsideCanada, gemSmooth, setGemSmooth, terrainDetail, setTerrainDetail }} />
 
         </>)}
         {geoPane === "boundaries" && (<>
         <TaskPaneHeader title="Boundaries" icon={RShapes} tone="data" />
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Boundaries (.ply / DXF / shapefile / GeoPackage)")}<InfoButton title={tr("Boundaries")} text={tr("Import boundaries (property lines, claims, grid extents) as 3D polylines: .ply, DXF, shapefile, GeoPackage, KML/KMZ, GPX, GeoJSON. A stated CRS is reprojected to the project's ({v}); none (or .ply, DXF) is taken as the project's: check where it lies.", { v: project?.crsSet === false ? tr("not chosen yet") : project?.epsg ?? "?" } /* #2289 */)} />
-        </div>
-        <SourceCrsField /* TASKS.csv #2684 — over the file's own CRS (.prj / GeoPackage); places a .ply / .dxf, which states none */
-          value={boundarySource} onChange={(c) => setBoundarySource(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project)}
-          defaultText={tr("From the file (.prj / GeoPackage), else the project CRS")}
-          title={tr("Change it only for a missing or wrong .prj, or a .ply / .dxf on a mine grid. KML, GPX and GeoJSON are lon/lat.")}
-        />
-        <button className="gs-btn gs-btn--block" onClick={() => boundaryInput.current.click()}>
-          <Waypoints size={14} />{" "}{tr("Import boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…")}</button>
-        <input
-          ref={boundaryInput}
-          type="file"
-          accept=".ply,.dxf,.zip,.shp,.prj,.dbf,.shx,.cpg,.gpkg,.kml,.kmz,.gpx,.geojson,.json" /* .prj .dbf .shx .cpg: #2121 */
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { importBoundaries(e.target.files); e.target.value = ""; }}
-        />
-        {boundaryError && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: boundaryError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${boundaryError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: boundaryError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {boundaryError.text}<Detail n={boundaryError} />
-          </div>
-        )}
-        {nonClaimBoundaries.map((b) => (
-          <div key={b.id} style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateBoundary(b.id, { visible: b.visible === false })} style={{ cursor: "pointer", color: b.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-                {b.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <div style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</div>
-              <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }} title={b.partNames?.some(Boolean) ? b.partNames.filter(Boolean).join(", ") : undefined}>{tr("{v} part(s)", { v: b.polylines?.length || 0 })}</span>
-              {polylinesBox(b.polylines) && <Crosshair role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Zoom the plan to \"{name}\"", { name: b.name })} title={tr("Zoom the plan to \"{name}\"", { name: b.name })} onClick={() => requestPlanZoom(polylinesBox(b.polylines))} />}{/* TASKS.csv #2657 */}
-              <Trash2 aria-label={tr("Remove boundary \"{name}\"", { name: b.name })} title={tr("Remove boundary \"{name}\"", { name: b.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: b.name }))) removeBoundary(b.id); }} />
-            </div>
-            {b.attributes?.length > 0 && ( /* TASKS.csv #3478 — the source's attributes, as a claim keeps them: the columns, and the first feature's values */
-              <div style={{ marginTop: 4, color: "var(--color-text-faint)", fontSize: "var(--font-size-sm)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                title={b.attributes.slice(0, 12).map((a, i) => `${i + 1}: ${Object.entries(a || {}).slice(0, 12).map(([k, v]) => `${k}=${v}`).join(", ")}`).join("\n")}>
-                {tr("{n} feature(s); attributes: {cols}", { n: b.attributes.length.toLocaleString(), cols: [...new Set(b.attributes.flatMap((a) => Object.keys(a || {})))].slice(0, 6).join(", ") })}
-              </div>
-            )}
-            {isAreaBoundary(b) && (() => { // TASKS.csv #3469 — a closed boundary has an area too, as a claim does (on the ground where the grid's scale factor matters, #3468)
-              const cp = closedPartsOf(b), ga = groundArea(boundaryAreaHectares(cp.polylines), cp.polylines, project?.crsSet !== false ? project?.epsg : null), f = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 }); // #3827 — only the parts the file closed are areas
-              return <div style={{ marginTop: 4, color: "var(--color-text-faint)", fontSize: "var(--font-size-sm)" }}>{ga.groundHa != null && f(ga.groundHa) !== f(ga.gridHa) /* TASKS.csv #3837 (5) — one figure when the two agree at this precision */ ? tr("Area {v} ha on the ground ({g} ha on the map grid)", { v: f(ga.groundHa), g: f(ga.gridHa) }) : tr("Area {v} ha", { v: f(ga.gridHa) })}{cp.open > 0 ? " · " + tr("{n} open line(s) not counted", { n: cp.open }) : ""}</div>;
-            })()}
-            {b.partNames?.some(Boolean) && ( /* TASKS.csv #2673 — the parts' names as labels in the 3D view (hovering a part names it anyway) */
-              <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5, cursor: "pointer", color: "var(--color-text-caption)", fontSize: "var(--font-size-sm)" }}>
-                <input type="checkbox" checked={!!b.partLabels} onChange={(e) => updateBoundary(b.id, { partLabels: e.target.checked })} />{tr("Label the parts (3D view and Maps plan)")}
-              </label>
-            )}
-            {b.partNames?.some(Boolean) && ( /* TASKS.csv #1767 — the parts' own names, from the file */
-              <div style={{ marginTop: 5, color: "var(--color-text-caption)", fontSize: "var(--font-size-sm)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={[...new Set(b.partNames.filter(Boolean))].join(", ")}>{tr("Parts: {names}", { names: [...new Set(b.partNames.filter(Boolean))].join(", ") })}</div>
-            )}
-            {b.useVertexZ ? ( /* TASKS.csv #1630 — a contour set is drawn at its own levels: 'Drape' and 'Elev. 0' did nothing */
-              <div style={{ marginTop: 7, color: "var(--color-text-caption)" }}>{tr("Drawn at its own levels (each contour at its elevation).")}</div>
-            ) : (<>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, cursor: terrain ? "pointer" : "default", opacity: terrain ? 1 : 0.45 }}>
-              <input type="checkbox" checked={b.drapeMode === "terrain"} disabled={!terrain}
-                onChange={(e) => updateBoundary(b.id, { drapeMode: e.target.checked ? "terrain" : "flat" })} />
-              <span style={{ color: "var(--color-text-caption)" }}>{tr("Drape on terrain{v}", { v: !terrain ? tr(" (import a DEM in Terrain first)") : "" })}</span>
-            </label>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: b.drapeMode === "terrain" ? 0.4 : 1 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Elev.")}</span>
-              <NumberInput value={Math.round(b.elevation * 10) / 10 /* #4290 (10): 558.5 showed 559 */} disabled={b.drapeMode === "terrain"} onChange={(v) => updateBoundary(b.id, { elevation: v })} style={numInput} />
-            </div>
-            </>)}
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Colour")}</span>
-              <input type="color" value={b.color || "#e2a63c"} onChange={(e) => updateBoundary(b.id, { color: e.target.value })} style={{ width: 26, height: 22, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent" }} />
-            </div>
-            <LineWidthSelect value={b.lineWidth} onChange={(lineWidth) => updateBoundary(b.id, { lineWidth })} />{/* #5230 */}
-            {(b.contourLevels || []).length > 0 && ( /* TASKS.csv #1466 / #1622 — a contour layer's labels in the 3D View */
-              <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, cursor: "pointer" }}
-                title={tr("Labels the index contours in StrixViewer and on the Maps plan (every fifth of a regular series, every chosen level); the others are drawn fainter.")}>
-                <input type="checkbox" checked={b.contourLabels !== false} onChange={(e) => updateBoundary(b.id, { contourLabels: e.target.checked })} />
-                <span style={{ color: "var(--color-text-caption)" }}>{tr("Label index contours")}</span>
-              </label>
-            )}
-          </div>
-        ))}
-
+        <BoundariesPane /* TASKS.csv #5948 — the three panes in a file of their own */ {...{ project, terrain, boundarySource, setBoundarySource, updateBoundary, removeBoundary, importBoundaries }} list={nonClaimBoundaries} input={boundaryInput} notice={boundaryError} />
         </>)}
         {geoPane === "web" && (<>
         {/* TASKS.csv #543 — this dialog sat inside the Terrain pane, so "Add web layer" in this pane never showed it */}
@@ -2927,112 +2527,17 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           />
         )}
         <TaskPaneHeader title="Web layers (WMS / WFS)" icon={RGlobe} tone="data" />
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Web layers (WMS / WFS)")}<InfoButton title={tr("Web layers")} text={tr("Add a layer from an OGC service URL, as in QGIS: a WMS layer (bedrock geology, airborne mag) as a raster drape, a WFS layer (claims) as a Map layer or boundary lines.")} />
-        </div>
-        <button className="gs-btn gs-btn--block" onClick={async () => {
+        <WebLayersPane onMacrostrat={openMacrostrat /* #3287 — shared with the Maps ribbon's button */} onAdd={async () => {
           // #615 — a web map is fetched for wherever the project CRS puts the data: choose it first when it never was
           if (project?.crsSet === false) { if (await ensureProjectCrs(project, tr("Web map layers are downloaded for the place your coordinates point to, so the project needs its coordinate system first."))) setWebLayerModalOpen(true); return; }
           setWebLayerDefaultBbox(await defaultSrtmBboxLonLat()); setWebAreaOptions(await buildFetchAreas()); setWebLayerModalOpen(true); // #3954
-        }}>
-          <Globe size={14} />{" "}{tr("Add web layer (WMS / WFS)…")}</button>
-        {/* TASKS.csv #2005 — Macrostrat's world geologic map (CC BY 4.0) for the project area, and the units at its centre */}
-        <button className="gs-btn gs-btn--block" onClick={openMacrostrat /* #3287 — shared with the Maps ribbon's button */} title={tr("Macrostrat's compilation of geologic maps (CC BY 4.0) for the project area, and the map units at its centre with their original maps")}>
-          <Globe size={14} />{" "}{tr("Macrostrat geology…")}</button>
+        }} />
         {macrostratOpen && <React.Suspense fallback={null}><MacrostratModal onClose={() => setMacrostratOpen(false)} addRaster={addRaster} addMapLayer={addMapLayer} /* #2012 */ projectEpsg={project?.epsg} bboxLonLat={webLayerDefaultBbox} areaOptions={webAreaOptions} /* #3954 */ /></React.Suspense>}
 
         </>)}
         {geoPane === "claims" && (<>
         <TaskPaneHeader title="Mineral claims / tenure" icon={RFlag} tone="data" />
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Mineral claims / tenure")}<InfoButton title={tr("Mineral claims / tenure")} text={tr("Import claims (.ply, DXF, shapefile, GeoPackage, KML/KMZ, GPX, GeoJSON), one per feature: tenure number, status, expiry, area; status sets the colour. A stated CRS is reprojected; none (or .ply, DXF) is taken as the project's: check where it lies.")} />
-        </div>
-        <SourceCrsField /* TASKS.csv #2684 — over the file's own CRS (.prj / GeoPackage); places a .ply / .dxf, which states none */
-          value={boundarySource} onChange={(c) => setBoundarySource(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project)}
-          defaultText={tr("From the file (.prj / GeoPackage), else the project CRS")}
-          title={tr("Change it only for a missing or wrong .prj, or a .ply / .dxf on a mine grid. KML, GPX and GeoJSON are lon/lat.")}
-        />
-        <button className="gs-btn gs-btn--block" onClick={() => claimInput.current.click()}>
-          <Flag size={14} />{" "}{tr("Import claim boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…")}</button>
-        <input
-          ref={claimInput}
-          type="file"
-          accept=".ply,.dxf,.zip,.shp,.prj,.dbf,.shx,.cpg,.gpkg,.kml,.kmz,.gpx,.geojson,.json" /* .prj .dbf .shx .cpg: #2121 */
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { importClaims(e.target.files); e.target.value = ""; }}
-        />
-        {claimMsg && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: claimMsg.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${claimMsg.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: claimMsg.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {claimMsg.text}<Detail n={claimMsg} />
-          </div>
-        )}
-        {claims.length === 0 && (
-          <div style={{ marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No claims imported yet.")}</div>
-        )}
-        {claims.map((c) => (
-          <div key={c.id} style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateBoundary(c.id, { visible: c.visible === false })} style={{ cursor: "pointer", color: c.visible !== false ? (c.color || "#3ca65e") : "var(--color-text-disabled)", flexShrink: 0 }}>
-                {c.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <input
-                value={c.name} onChange={(e) => updateBoundary(c.id, { name: e.target.value })}
-                style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", color: "var(--color-text)", fontSize: "var(--font-size-base)", padding: 0 }}
-              />
-              {polylinesBox(c.polylines) && <Crosshair role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Zoom the plan to \"{name}\"", { name: c.name })} title={tr("Zoom the plan to \"{name}\"", { name: c.name })} onClick={() => requestPlanZoom(polylinesBox(c.polylines))} />}{/* TASKS.csv #2657 */}
-              <Trash2 aria-label={tr("Remove claim \"{name}\"", { name: c.name })} title={tr("Remove claim \"{name}\"", { name: c.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove claim \"{name}\"?", { name: c.name }))) removeBoundary(c.id); }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Tenure #")}</span>
-              <input value={c.tenureNumber || ""} placeholder={tr("e.g. the tenure or tenement number")} /* #2465 — not a BC-style number everywhere */ onChange={(e) => updateBoundary(c.id, { tenureNumber: e.target.value })} style={{ ...numInput, flex: 1 }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Status")}</span>
-              <select
-                value={c.status || "active"}
-                onChange={(e) => updateBoundary(c.id, { status: e.target.value, color: claimStatusColor(e.target.value) })}
-                style={{ ...numInput, flex: 1 }}
-              >
-                <option value="active">{tr("Active")}</option>
-                <option value="pending">{tr("Pending")}</option>
-                <option value="expired">{tr("Expired")}</option>
-              </select>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Expiry")}</span>
-              <input type="date" value={c.expiryDate || ""} onChange={(e) => updateBoundary(c.id, { expiryDate: e.target.value })} style={{ ...numInput, flex: 1 }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, fontSize: "var(--font-size-sm)", color: "var(--color-text-faint)" }}>
-              <span style={{ width: 60, flexShrink: 0 }}>{tr("Area")}</span>
-              <span>{(() => { // #3468 — the grid area, and the ground area where the scale factor makes them differ
-                const cp = closedPartsOf(c), ga = groundArea(boundaryAreaHectares(cp.polylines), cp.polylines, project?.crsSet !== false ? project?.epsg : null), f = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
-                return ga.groundHa != null && f(ga.groundHa) !== f(ga.gridHa) /* #3837 (5) */ ? tr("{v} ha on the ground ({g} ha on the map grid)", { v: f(ga.groundHa), g: f(ga.gridHa) }) : tr("{v} ha", { v: f(ga.gridHa) });
-              })()}</span>
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, cursor: terrain ? "pointer" : "default", opacity: terrain ? 1 : 0.45 }}>
-              <input type="checkbox" checked={c.drapeMode === "terrain"} disabled={!terrain}
-                onChange={(e) => updateBoundary(c.id, { drapeMode: e.target.checked ? "terrain" : "flat" })} />
-              <span style={{ color: "var(--color-text-caption)" }}>{tr("Drape on terrain{v}", { v: !terrain ? tr(" (import a DEM in Terrain first)") : "" })}</span>
-            </label>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: c.drapeMode === "terrain" ? 0.4 : 1 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Elev.")}</span>
-              <NumberInput value={Math.round(c.elevation * 10) / 10 /* #4290 (10) */} disabled={c.drapeMode === "terrain"} onChange={(v) => updateBoundary(c.id, { elevation: v })} style={{ ...numInput, flex: 1 }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Colour")}</span>
-              <input type="color" value={c.color || claimStatusColor(c.status)} onChange={(e) => updateBoundary(c.id, { color: e.target.value })} style={{ width: 26, height: 22, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent" }} />
-            </div>
-          </div>
-        ))}
-
-        {/* User question: "do you think we can increase the 100,000 3d budget? Is it gonna make GeoStrix
-            crash?" — this budget (voxel.js's MAX_CELLS) was picked from THIS DEV SANDBOX's own render
-            timing (no real GPU here, so it's a conservative guess, not a hard technical ceiling on
-            Matt's actual machine) — see voxel.js's header comment. #1074: it CAN run out of memory
-            (~0.4 GB per million cells, #661), so it stops at MAX_BLOCK_MODEL_BUDGET (2 million).
-            Made adjustable here so Matt can raise
-            it and see how his own hardware handles it, applies to both the OMF and UBC import sections
-            below (both already accepted a maxCells parameter, just previously always the same
-            hardcoded default). */}
+        <ClaimsPane {...{ project, terrain, boundarySource, setBoundarySource, updateBoundary, removeBoundary, importClaims, claimStatusColor }} list={claims} input={claimInput} notice={claimMsg} />
         </>)}
         {geoPane === "em" && (<Suspense fallback={null}><EmList open={(kind) => { if (kind === "points") setMethodHint("tem"); setGeoPane(kind); }} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #3400, #5947 */}
         {geoPane === "mt" && (<Suspense fallback={null}><MtSoundingsPane layers={layers} setLayers={setLayers} geophysSurveys={geophysSurveys} updateGeophysSurvey={updateGeophysSurvey} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} pendingFiles={mtDrop} onPendingDone={() => setMtDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1989 */}
@@ -3565,7 +3070,6 @@ function VoxelLegendEditor({ model, onUpdate }) {
   );
 }
 
-const pBtn ={ display: "flex", alignItems: "center", gap: 7, width: "100%", padding: "8px 10px", marginBottom: 6, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, color: "var(--color-text)", fontSize: "var(--font-size-base)", cursor: "pointer" };
 // TASKS.csv #3095 — a lon / lat box as a box in the project CRS (the corners' extent), or null with no area / no CRS
 function projAreaBox(area, epsg) {
   if (!area || !epsg) return null;

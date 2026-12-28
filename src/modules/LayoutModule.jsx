@@ -58,6 +58,8 @@ import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Spac
 import { viewportHoleVisibility, fitHoleSet } from "../lib/viewportHoles.js"; // TASKS.csv #3371
 import { cropStripLogSlices, patternsAsVectors } from "../lib/svgCrop.js"; // TASKS.csv #3867; patternsAsVectors: #3875
 import { splitStripLog, stripLogSliceElements, wholeStripLog, pageWidthDenom, sliceLabelPt, CAPTION_CLEAR_PX /* #3856 */, redrawAdvice /* #3861 */ } from "../lib/stripLogPages.js"; // TASKS.csv #3372
+import { untouchedStarter } from "../lib/starterPage.js"; // TASKS.csv #5934
+import { planMapSays } from "../lib/layoutPlanSays.js"; // TASKS.csv #5939
 import { PAGE_FORMATS, pageFormatOf, pagePx, pageMm, pageCssName, addPagesOnPaper, snapshotPagePaper } from "../lib/pageFormats.js"; // TASKS.csv #398; mm / named pages: #908; on their paper: #3370
 import { azimuthToGridOffset, setIgrfModule } from "../lib/azimuthRef.js"; // TASKS.csv #399 — GN/TN/MN diagram
 import { localDate, collarDrillDate, schematicAngles, rayTip, yearLater, keepOnSheet, DIAGRAM_W, DIAGRAM_H, ORIGIN } from "../lib/northDiagram.js"; // TASKS.csv #1773 / #2137 / #2310 / #2478 / #2613
@@ -570,11 +572,11 @@ export default function LayoutModule() {
         const w = Math.round(Math.min(P.w - 160, 700, (P.h - 160) * a.aspect)); return { ...a, x: 40, y: 40 + i * 20, w, h: Math.round(w / a.aspect) };
       });
       const moved = atTop.map((a) => { const l = legends.find((g) => g.boundViewportId === a.id); if (!l) return null; const right = a.x + a.w + 16; return { ...l, x: right + 170 <= P.w ? right : a.x, y: right + 170 <= P.w ? a.y : a.y + a.h + 16 }; }).filter(Boolean);
-      const name = tr("Snapshot {n}", { n: layoutPages.length + 1 });
+      const name = tr("Snapshot {n}", { n: layoutPages.length + (starterId ? 0 : 1) });
       const map0 = atTop[0]?.y === 90 ? atTop[0] : null; // the fitted map: the furniture goes with it
       const furniture = map0 ? [{ id: "north", type: "north", x: S.north.x, y: S.north.y }, { id: "scale", type: "scale", x: 40, y: S.scale.y, meters: 100 }] : [];
-      addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: map0 ? tieStarterFurniture([...atTop, ...moved, ...furniture], map0) : [...atTop, ...moved] }], paper);
-      const whereNote = frames.length && additions.some(overlapsFrame) ? tr("The snapshot would have covered a frame on this page, so it is on a new page, \"{name}\".", { name }) : tr("The picture is on a new page, \"{name}\": on this one it would cover the title block, legend, scale bar or text.", { name }); setSyncNotice(whereNote); setExportNote({ text: whereNote, error: false }); // #3608; TASKS.csv #3857 — also in the page bar: nothing is selected on the open page, and the notice in an element's panel was never seen
+      addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: map0 ? tieStarterFurniture([...atTop, ...moved, ...furniture], map0) : [...atTop, ...moved] }], paper, starterId);
+      const whereNote = frames.length && additions.some(overlapsFrame) ? tr("The snapshot would have covered a frame on this page, so it is on a new page, \"{name}\".", { name }) : tr("The picture is on a new page, \"{name}\": on this one it would cover the title block, legend, scale bar or text.", { name }); if (!starterId) { setSyncNotice(whereNote); setExportNote({ text: whereNote, error: false }); } // #3608; TASKS.csv #3857 — also in the page bar: nothing is selected on the open page, and the notice in an element's panel was never seen
       setLanded(landedSection(additions, name)); // #5212
       atTop.forEach(drawReadable);
       additions.forEach((img) => consumeLayoutImage(img.id));
@@ -1062,7 +1064,7 @@ export default function LayoutModule() {
     // the text for that width); with the window closed the sheet stays as it was laid out
     if (pic?.sectionTabId && res.widen) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor({ w: res.widen.w }), stripWorldWidthM: res.widen.worldWidthM });
     else if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextRequest(pic) });
-    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements, sheet: { kind, stamp, ...(kind === "plan" || kind === "section" ? { frame: 2 } : {}), ...(kind === "log" && sheetSrc.logEnd != null ? { end: sheetSrc.logEnd } : {}) } /* #4305 — for a refit to new paper */ }], res.format || fmt); // a hole log: portrait
+    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements, sheet: { kind, stamp, ...(kind === "plan" || kind === "section" ? { frame: 2 } : {}), ...(kind === "log" && sheetSrc.logEnd != null ? { end: sheetSrc.logEnd } : {}) } /* #4305 — for a refit to new paper */ }], res.format || fmt, starterId); // a hole log: portrait
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
   // TASKS.csv #3932 — an AI app's make_sheet (lib/mcpActions.js, only while 'Allow AI apps to make changes' is on): the same sheet as the button, its result handed back
@@ -1351,6 +1353,8 @@ export default function LayoutModule() {
   // first true-scale one, else the approximate scale of the first viewport
   const activePageIndex = Math.max(0, layoutPages.findIndex((pg) => pg.id === activeLayoutPageId));
   const credits = useMemo(() => projectCredits(terrain, rasters, project?.dataCredit), [terrain, rasters, project?.dataCredit]); creditsRef.current = credits; // #3591 // TASKS.csv #949; dataCredit: #3496
+  const starterId = untouchedStarter(activePage && { ...activePage, elements }, credits) ? activePage.id : null; // TASKS.csv #5934 — a sheet made now takes its place
+  const pdfTitle = layoutPages.length > 1 ? tr("Export the {n} pages as one PDF, each at its own paper size and orientation", { n: layoutPages.length }) : tr("Export the page as a PDF");
   // TASKS.csv #3657 — a data credit that arrives after the page (a sample project sets it as it opens) lengthens the credit's box: the starter's scale bar and credit, still where a credit-less layout put them, move up to fit it
   useEffect(() => {
     if (!credits) return;
@@ -1360,7 +1364,7 @@ export default function LayoutModule() {
     setElementsQuietly((prev) => refitStarterOf(prev || [], f, f, credits, ""), { derived: true }); // TASKS.csv #3960 — not an undo step: it sat on top of a page delete, so Ctrl+Z undid it and not the delete
   }, [credits, activeLayoutPageId]);
   // TASKS.csv #1483 — a collar with no azimuth / dip of its own (Silvertip's) takes its shallowest survey station's, marked so
-  useHoleVisibility(); // TASKS.csv #3605 — a plan that follows the checked holes redraws when they change
+  const planSays = planMapSays(collars, useHoleVisibility(), plannedHoles); // TASKS.csv #5939; #3605 — a plan that follows the checked holes redraws when they change
   const tableCollars = useMemo(() => collarsWithSurveyAttitude(collars, survey), [collars, survey]); // #1483 / #1771 / #2133 (lib/collarTable.js)
   const sectionSource = useMemo(() => planSectionSource(sections, bentSections), [sections, bentSections]); // #5705 — the section lines a framed plan shows
   const pageContext = (els, page) => ({ ...textContextFor(els, project, page, activePageIndex, layoutPages.length, tableCollars, credits), mapLayers, boundaries /* #5247 */, assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, sectionSource /* #5705 */ }); // #5779: also the atlas window's picture of a page
@@ -1623,7 +1627,7 @@ export default function LayoutModule() {
         <Ribbon label="Layout tools">
           {/* TASKS.csv #3912 (redesign P9) — one-click sheets: each a new page laid out from what the project holds (lib/layoutSheets.js) */}
           <RibbonGroup label="Sheets">
-            <RibbonButton icon={MapPinned} label="Plan map" tone="output" disabled={!collars.length && !(plannedHoles || []).length} disabledReason="Import collars or plan a hole first" title="A new page with a drill plan of every hole at a round scale, plus key, north arrow, scale bar, title and data credit." onClick={() => makeSheet("plan")} />
+            <RibbonButton icon={MapPinned} label="Plan map" tone="output" disabled={!collars.length && !(plannedHoles || []).length} disabledReason="Import collars or plan a hole first" title={planSays.title} onClick={() => makeSheet("plan")} />
             <RibbonButton icon={Scissors} label="Cross-section" tone="output" disabled={!sheetSrc.section} disabledReason="Send a section to Layout first (Snapshot in the section window)" title="A new page with the newest section sent to Layout at a round scale, plus legend, north arrow, scale bar, title and data credit." onClick={() => makeSheet("section")} />
             <RibbonButton icon={Rows3} label="Hole log" tone="output" disabled={!sheetSrc.log} disabledReason="Send a strip log to Layout first (Add to Layout in the strip log)" title="A new portrait page: the newest strip log sent to Layout at the page's height, with its legend, a title and the data credit" onClick={() => makeSheet("log")} />
             <RibbonButton icon={Sheet} label="Intercepts table" tone="output" disabled={!sheetSrc.intercepts} disabledReason="Put a Best intercepts table on a page first (Best intercepts in StrixViewer)" title="A new page: the newest Best intercepts table, with a title and the data credit" onClick={() => makeSheet("intercepts")} />
@@ -1648,7 +1652,7 @@ export default function LayoutModule() {
             <RibbonButton icon={FolderOpen} label={tr("Templates ({n})", { n: layoutTemplates.length + STOCK_TEMPLATES.length })} tone="data" active={tab === "templates"} title="Starter templates, the ones saved in this project, and Import (list in the sidebar)" onClick={() => setPanelTab(tab !== "templates" ? "templates" : sel || several ? "element" : "page")} />
           </RibbonGroup>
           <RibbonGroup label="Output">
-            <RibbonButton icon={FileDown} label="Export PDF" tone="output" title="Export every page as a PDF, each at its own paper size and orientation" onClick={() => requestLayoutPrint()} />
+            <RibbonButton icon={FileDown} label="Export PDF" tone="output" title={pdfTitle} onClick={() => requestLayoutPrint()} />
             <RibbonButton icon={ImageIcon} label="Export PNG" tone="output" title="Export the current page as a PNG image, at the resolution chosen in the page bar" onClick={() => requestLayoutPrint({ kind: "png", dpi: pngDpi })} />{/* TASKS.csv #909 */}{/* #511 — the page's own size / orientation, as Ctrl+P does (#398) */}
           </RibbonGroup>
         </Ribbon>
@@ -2225,7 +2229,7 @@ export default function LayoutModule() {
             <span data-section-landed="" role="status" style={{ padding: "6px 30px 0", fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             {landed.closed ? tr("Closed.") : tr("On {page}", { page: landed.page })}
               {!landed.closed && <button type="button" className="gs-btn gs-btn--sm" onClick={async () => { const r = await showSection(landed.id); if (!r?.ok) setLanded({ ...landed, closed: true }); }}>{tr("Back to section")}</button>}
-              <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" onClick={() => requestLayoutPrint()}>{tr("Export PDF")}</button>
+              <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" title={pdfTitle} onClick={() => requestLayoutPrint()}>{tr("Export PDF")}</button>
               <X size={12} role="button" tabIndex={0} aria-label={tr("Close")} style={{ cursor: "pointer", flexShrink: 0 }} onClick={() => setLanded(null)} onKeyDown={activateOnKey} />
             </span>
           )}
@@ -2237,7 +2241,7 @@ export default function LayoutModule() {
             layers={layers}
             legendOverride={viewerUiState?.legendOverride} // TASKS.csv #1092 — the 3D legend's colours / names
             sections={sections}
-            addLayoutPages={(pgs) => addPagesOnPaper(addLayoutPages, setLayoutPageFormat, pgs, activePage?.format) /* #3370 — laid out for this page's paper, so made on it */}
+            addLayoutPages={(pgs) => addPagesOnPaper(addLayoutPages, setLayoutPageFormat, pgs, activePage?.format, starterId) /* #3370 — laid out for this page's paper, so made on it */}
             page={A4}
             assays={assays} assayElements={assayElements} /* #1480 — assay tracks on the strip logs */
             drawElements={(els, name) => sheetElements({ elements: els }, A4, pageContext(els, { ...activePage, name }))} /* #5779 — the picture of the first page */
@@ -2249,7 +2253,7 @@ export default function LayoutModule() {
           <div style={{ position: "sticky", top: 0, left: 0, height: 0, zIndex: 6, display: "flex", justifyContent: "center", alignItems: "flex-start", pointerEvents: "none" }}>{/* flex-start: a zero-height row must not squash the card */}
             <div dir="auto" style={{ marginTop: 110, display: "flex", justifyContent: "center", alignItems: "flex-start", width: "100%" }}>
               <LayoutStartCard onClose={() => setStartCardClosed(true)} onMake={(k) => makeSheet(k)} onCurrentView={() => startViewportRender(null, "new")} sheets={[ // the ribbon's Sheets group, same conditions and words
-                { kind: "plan", label: "Plan map", disabled: !collars.length && !(plannedHoles || []).length, reason: "Import collars or plan a hole first", title: "A new page with a drill plan of every hole at a round scale, plus key, north arrow, scale bar, title and data credit.", need: "Needs collars" /* #4292 (11) — said under a disabled tile */ },
+                { kind: "plan", label: "Plan map", disabled: !collars.length && !(plannedHoles || []).length, reason: "Import collars or plan a hole first", title: planSays.title, note: planSays.note, need: "Needs collars" /* #4292 (11) — said under a disabled tile */ },
                 { kind: "section", label: "Cross-section", disabled: !sheetSrc.section, reason: "Send a section to Layout first (Snapshot in the section window)", title: "A new page with the newest section sent to Layout at a round scale, plus legend, north arrow, scale bar, title and data credit.", need: "Needs a section" },
                 { kind: "log", label: "Hole log", disabled: !sheetSrc.log, reason: "Send a strip log to Layout first (Add to Layout in the strip log)", title: "A new portrait page: the newest strip log sent to Layout at the page's height, with its legend, a title and the data credit", need: "Needs a strip log" },
                 { kind: "intercepts", label: "Intercepts table", disabled: !sheetSrc.intercepts, reason: "Put a Best intercepts table on a page first (Best intercepts in StrixViewer)", title: "A new page: the newest Best intercepts table, with a title and the data credit", need: "Needs a table" },

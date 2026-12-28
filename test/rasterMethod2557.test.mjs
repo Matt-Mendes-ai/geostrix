@@ -1,5 +1,6 @@
 // TASKS.csv #2557 — a gridded survey forgot its method: RTP ran on a radiometric grid, a single line became an 80 x 1 grid, and the ternary
 // listed every raster. The raster keeps its survey's method; the filters, the ternary and the gridder follow it.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -46,7 +47,7 @@ test("the gridder refuses a single line and stamps the method; filter products k
   const g = geophysicsSource();
   assert.match(g, /if \(pointsAlongOneLine\(pts, idwCellSize\)\)/);
   assert.match(g, /surveyMethod: geophysSurveys\?\.\[idwKey\]\?\.method \|\| undefined/);
-  const r = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
+  const r = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
   // #2837 / #2843: the unit now comes from filterOutputUnits(kind, rasterUnitOf(r)) (the typed unit too; tilt: degrees; gravity per km)
   assert.match(r, /surveyMethod: rasterMethodOf\(r, geophysSurveys\) \|\| undefined, units: ou\.units/);
   assert.match(r, /disabled: filtering \|\| !!filterBlockedBy\(filt\.kind, rasterMethodOf\(fr, geophysSurveys\)\)( \|\| unknownNeedsTick\(fr\) \/\* #2835 \*\/)? \}/); // #4087 — the Filter step's Compute

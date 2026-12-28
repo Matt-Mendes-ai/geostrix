@@ -1,6 +1,7 @@
 // TASKS.csv #3926 group G4 — geophysics method and inversion parameters: the number boxes read '0,05' as 0.05 (components/NumberInput.jsx), a box
 // that kept its text in state still gets text (an empty one stays empty: 'not set' as before), a min / max is kept with a plain line, and a box that
 // parsed at once gets the number.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +11,7 @@ const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"
 // files whose number boxes are all G4 (none left as <input type="number">)
 const DONE = ["components/InversionPanel.jsx", "modules/GeophysicsModule.jsx",
   "components/DcipPanel.jsx", "components/Dcip3dParts.jsx",
-  "components/FdemPane.jsx", "components/TemPane.jsx", "modules/RasterModule.jsx", "components/LevellingPanel.jsx"];
+  "components/FdemPane.jsx", "components/TemPane.jsx", "components/LevellingPanel.jsx"];
 const imp = (f) => (f.startsWith("modules/") ? /import NumberInput from "\.\.\/components\/NumberInput\.jsx";/ : /import NumberInput from "\.\/NumberInput\.jsx";/);
 
 test("#3926 G4 every number box in these files is a NumberInput", () => {
@@ -20,6 +21,10 @@ test("#3926 G4 every number box in these files is a NumberInput", () => {
     assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
     assert.match(s, /<NumberInput\s/, f);
   }
+});
+
+test("#3926 G4 the raster panel's boxes are the shared ones, each a NumberInput (#5948)", () => {
+  const s = read("modules/RasterModule.jsx") + moved("RasterModule"); assert.match(s, /<UnitBox /); assert.match(s, /<NumBox /); assert.doesNotMatch(s, /<input[^>]*type="number"/);
 });
 
 test("#3926 G4 the 3D DC / IP tools' boxes are the shared ones, each a NumberInput (#5779)", () => {
@@ -44,7 +49,7 @@ test("#3926 G4 GeophysicsModule: silent clamps are min / max with the plain line
   const g = geophysicsSource();
   assert.match(g, /<StepBox label=\{tr\("Power"\)\}[^\n]* min=\{0\.5\} value=\{idwPower\} onChange=\{g\.setIdwPower\}/, "Number(x) || 2 -> v, with a min that blocks 0");
   assert.match(g, /<StepBox label=\{tr\("Tension"\)\}[^\n]* min=\{0\} max=\{1\} value=\{idwTension\}/);
-  assert.match(g, /<NumberInput min=\{1\} max=\{90\} value=\{hillshadeAltitude\}/);
+  assert.match(g, /<UnitBox [^\n]*allowEmpty=\{false\} min=\{1\} max=\{90\} value=\{hillshadeAltitude\}/);
   assert.match(g, /onChange=\{\(v\) => setHillshadeAzimuth\(\(v % 360 \+ 360\) % 360\)/);
   assert.match(g, /<StepBox label=\{tr\("drop under"\)\}[^\n]* min=\{0\} max=\{99\} value=\{p\.minQuality \?\? 50\}/);
   assert.match(g, /allowEmpty min=\{MIN_CELL_BUDGET\} max=\{MAX_BLOCK_MODEL_BUDGET\} step=\{10000\}\n\s+value=\{voxelCellBudget \?\? MAX_CELLS\}\n\s+onChange=\{\(v\) => setVoxelCellBudget\(v\)\}/, "empty: the default, as before");
@@ -55,7 +60,7 @@ test("#3926 G4 GeophysicsModule: silent clamps are min / max with the plain line
 test("#3926 G4 the last files: Number(x) || d became v only behind a min that blocks 0", () => {
   assert.match(read("components/FdemPane.jsx"), /<NumberInput min=\{1\} step=\{1\} value=\{s\.every\}[^\n]*onChange=\{\(v\) => set\(\{ every: Math\.round\(v\) \}\)\}/);
   assert.match(read("components/LevellingPanel.jsx"), /<NumberInput min=\{1\} step=\{5\} value=\{radiusM\} onChange=\{\(v\) => setRadiusM\(v\)\}/);
-  assert.match(read("modules/RasterModule.jsx"), /<NumberInput value=\{Math\.round\(r\.elevation \* 10\) \/ 10[^\n]*onChange=\{\(v\) => updateRaster\(r\.id, \{ elevation: v \}\)\}/);
+  assert.match((read("modules/RasterModule.jsx") + moved("RasterModule")), /<NumBox value=\{Math\.round\(r\.elevation \* 10\) \/ 10[^\n]*onChange=\{\(v\) => updateRaster\(r\.id, \{ elevation: v \}\)\}/);
 });
 
 test("#3926 G4 a handler whose updater names its own `v` takes the typed value under another name (the level set's step, from and to)", () => {

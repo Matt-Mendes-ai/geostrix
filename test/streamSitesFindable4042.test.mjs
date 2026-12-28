@@ -1,6 +1,7 @@
 // TASKS.csv #4042 (a user asked for "automated identification of stream sampling locations based on a DEM"; it exists: the Survey planner's
 // Stream sites, #844 on #845's routing) — made findable: Plan survey in Geochem's Basic tools; "Plan stream sites…" where the DEM is (Maps >
 // Terrain, the terrain's menu in the 3D View) opening the planner on Stream sites; a Help page the words find; a pointer in Catchments.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,8 +21,8 @@ test("#4042 Plan survey is in Geochem's Basic tools, and the planner opens on St
 
 test("#4042 'Plan stream sites…' where the DEM is, and a pointer in Catchments: each asks Geochem for the planner on Stream sites", () => {
   const ask = /requestModuleAction\("plan-stream-sites", \{ tab: "streams" \}\)/; // a payload: kept for two minutes while Geochem loads
-  const geo = read("../src/modules/GeophysicsModule.jsx");
-  assert.match(geo, /<button className="gs-btn gs-btn--block" style=\{\{ marginTop: 6, marginBottom: 0 \}\} onClick=\{\(\) => \{ goToModule\?\.\("geochem"\); requestModuleAction\("plan-stream-sites", \{ tab: "streams" \}\); \}\}[^\n]*\{tr\("Plan stream sites…"\)\}<\/button>/, "Maps > Terrain, beside Export to GeoTIFF");
+  const geo = (read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
+  assert.match(geo, /id: "streams"[^\n]*title: tr\("Plan stream sites…"\), onClick: \(\) => \{ goToModule\?\.\("geochem"\); requestModuleAction\("plan-stream-sites", \{ tab: "streams" \}\); \}/, "Maps > Terrain, beside Export to GeoTIFF");
   const card = read("../src/modules/viewer/TerrainCard.jsx");
   assert.match(card, /\{ label: tr\("Plan stream sites…"\), onClick: \(\) => \{ goToModule\("geochem"\); requestModuleAction\("plan-stream-sites", \{ tab: "streams" \}\); \} \}/, "the terrain row's menu");
   const c = read("../src/components/CatchmentsPanel.jsx");

@@ -1,4 +1,5 @@
 // TASKS.csv #2460 (review #2325, WA uranium) — an automatic vertical exaggeration for a hillshade of low relief; slope stretched to its range
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,7 +30,7 @@ test("rugged ground stays at 1x; nothing to read stays at 1x", () => {
 test("the hillshade takes it and says it; slope is stretched to its 2-98 % range", () => {
   const h = readFileSync(new URL("../src/lib/hillshade.js", import.meta.url), "utf8");
   assert.match(h, /const lo = Math\.max\(0, pctl\(shown, 0\.02\)\), hi = Math\.max\(lo \+ 0\.1, pctl\(shown, 0\.98\)\)/);
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /const zf = shade \? autoZFactor\(terrain\) : 1/);
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
+  assert.match(g, /const zf = lit \? autoZFactor\(terrain\) : 1/);
   assert.match(g, /Hillshade at \{z\}× vertical exaggeration/);
 });

@@ -1,6 +1,7 @@
 // TASKS.csv #3034 / #3036 / #2987 (review #2876, WA iron) — Terrain from the project's samples and collars: every collar gets ground (a collar on
 // the edge of its patch or on a drill line had a corner node outside every triangle: 2,618 / 1,437 / 1,071 with no ground at 200 / 513 /
 // 1,025 nodes), the grid follows the points' spacing, and collars with an assumed or suspect elevation are left out and named.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -67,7 +68,7 @@ test("#2987 — the shared rule: an import-filled elevation is 'assumed', a 0 m 
 });
 
 test("#2987 / #3034 / #3036 — Geophysics' terrain from the project uses measured collars only, names the rest, fits the spacing and says what it did", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const src = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
   assert.match(src, /const measured = \(collars \|\| \[\]\)\.filter\(\(c\) => trustOf\(c\) === "measured"\);/);
   assert.match(src, /c = pick\(measured\)/);
   assert.match(src, /tr\("\{n\} collar\(s\) are left out: \{a\} with an elevation the import filled in, \{s\} with one that looks like a missing value \(\{ids\}\)\."/);
@@ -75,5 +76,5 @@ test("#2987 / #3034 / #3036 — Geophysics' terrain from the project uses measur
   assert.match(src, /terrainFromPointsAsync\(\{ points, lines \}, \{ gridMax: terrainDetail, spacingFit, reach \}\)/);
   assert.match(src, /if \(t\.stats\.pointNodes\) msg \+=/);
   assert.match(src, /if \(t\.stats\.gridFromSpacing\) msg \+=/);
-  assert.match(src, /\{projectZPoints\.collarsOut\.length > 0 && <div/, "said under the button, before it is pressed");
+  assert.match(src, /\{projectZPoints\.collarsOut\.length > 0 && <Note>/, "said under the button, before it is pressed");
 });

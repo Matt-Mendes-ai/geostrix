@@ -1,5 +1,6 @@
 // TASKS.csv #5230 — a line width for the line layers on the Maps plan (incrop lines, contours, boundaries, imported lines), kept with the project;
 // the Layout plan snapshot is drawn by the same code at its own pixel ratio.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -51,7 +52,7 @@ test("#5230: the Maps plan strokes boundaries at their own width and draws wide-
   assert.doesNotMatch(plan, /ctx\.strokeStyle = b\.color \|\| "#e2a63c"; ctx\.lineWidth = 1\.5;/);
   assert.match(plan, /ctx\.lineWidth = lineWidthPx\(b\)/);
   assert.match(plan, /drawMapLineLayer\(ctx, l, X, Y, viewBoxL, l\.opacity \?\? 0\.6\)/);
-  assert.match(src("../src/modules/GeophysicsModule.jsx"), /<LineWidthSelect value=\{b\.lineWidth\} onChange=\{\(lineWidth\) => updateBoundary\(b\.id, \{ lineWidth \}\)\}/);
+  assert.match((src("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule")), /<LineWidthSelect tile value=\{b\.lineWidth\} onChange=\{\(lineWidth\) => updateBoundary\(b\.id, \{ lineWidth \}\)\}/);
   assert.match(src("../src/components/SurfaceMappingPanel.jsx"), /<LineWidthPictures value=\{l\.lineWidth\} onChange=\{\(lineWidth\) => updateMapLayer\(l\.id, \{ lineWidth \}\)\}/);
   const sel = src("../src/components/LineWidthSelect.jsx");
   for (const k of ["Thin", "Normal", "Thick", "Heavier"]) assert.match(sel, new RegExp(`tr\\("${k}"\\)`));

@@ -31,5 +31,5 @@ test("the Surface Geology empty card has its own body; the tab name is translate
   assert.match(b, /surface \? tr\("Drop your geology map here"\) : tr\("Drop files here"\)/);
   assert.ok(read("../src/modules/ViewerModule.jsx").includes("<EmptyViewerBody mode={mode} />"));
   assert.ok(read("../src/modules/ViewerModule.jsx").includes("({featureCountText(l.features.length, l.geomType)})"));
-  assert.match(read("../src/App.jsx"), /const label = !rawLabel \|\| rawLabel === "Untitled project" \? tr\("Untitled project"\) : rawLabel;/);
+  assert.match(read("../src/App.jsx"), /const label = names\[i\];/);
 });

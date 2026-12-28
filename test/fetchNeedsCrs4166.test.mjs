@@ -3,6 +3,7 @@
 // for the CRS first (#615), but the area lists, the default area, the fetch itself, the drawn-area picker, Macrostrat after the dialog, the
 // index layer's scene colour and the RTP declination did not. Now nothing is located and no request is built while the CRS is not chosen: the
 // Project CRS dialog opens, and the step runs again once it is set. #614's wrong-zone re-fetch (an explicit EPSG) still goes through.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,7 +35,7 @@ test("#4166: no area is located (lonLatOf never called) while the project's CRS 
 });
 
 test("#4166: every terrain / imagery / IGRF way in goes through the fetch CRS, and the fetches refuse before building a request", () => {
-  const g = read("../src/modules/GeophysicsModule.jsx"), r = read("../src/modules/RasterModule.jsx");
+  const g = (read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule")), r = read("../src/modules/RasterModule.jsx");
   // terrain (Copernicus / SRTM)
   assert.match(g, /const lonLatOf = \(x, y\) => \{ const tie = tieOf\(project\); if \(!tie\) \{ const e = fetchTargetEpsg\(project\); return e \? toLonLat\(x, y, e\) : Promise\.resolve\(null\); \}/);
   assert.match(g, /if \(!fetchTargetEpsg\(project, null, tieOf\(project\)\)\) return null; \/\/ #4166 — no area is located/, "the default area");

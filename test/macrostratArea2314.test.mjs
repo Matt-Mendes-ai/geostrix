@@ -19,7 +19,7 @@ test("#2314 the dialog keeps a drawn area, falls back to the project area, and e
   assert.match(m, /fetchMacrostratMapLayer\(\{ bboxLonLat,/);
   assert.match(m, /const centre = bboxLonLat \?/);
   // drawing is possible with no project area at all
-  assert.match(m, /<AreaChooser options=\{options\} area=\{area\} disabled=\{!!busy\} onDraw=\{\(\) => setPicking\(true\)\} \/>/);
+  assert.match(m, /<AreaChooser options=\{options\} area=\{area\} disabled=\{!!busy\} onDraw=\{\(\) => setPicking\(true\)\} stacked \/>/); // stacked: #5952
 });
 
 test("#2314 the area size line", async () => {

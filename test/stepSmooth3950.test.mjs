@@ -1,5 +1,6 @@
 // TASKS.csv #3950 — the optional smoothing of GEM-15's own steps on flat ground: the straight steps are feathered, real relief is left alone, the change is said, and the code
 // loads only when used. SYNTHETIC: plateaus with grid-aligned steps (a 15 m step sampled on ~3 m nodes ramps over ~7 nodes), a hillside and a ridge.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -49,7 +50,7 @@ test("#3950 a window that touches no value is skipped; nothing found, nothing ch
 });
 
 test("#3950 wiring: off by default beside a GEM-15 source; on the raw GEM-15 grid before the gap fill; said; Smooth its steps with Undo; loaded on demand", () => {
-  const g = fs.readFileSync(new URL("../src/lib/gem15Dem.js", import.meta.url), "utf8"), m = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = fs.readFileSync(new URL("../src/lib/gem15Dem.js", import.meta.url), "utf8"), m = (fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
   assert.match(g, /gapFill = "delta", smoothSteps = false(, signal)? \}\)/); // signal: #3963
   assert.ok(g.indexOf("smoothGemSteps(out, gridW, gridH") < g.indexOf("fillWithDelta(out, cop.elevations"), "before the gap fill");
   assert.match(g, /\.\.\.\(stepSmooth \? \{ stepSmooth \} : \{\}\)/);

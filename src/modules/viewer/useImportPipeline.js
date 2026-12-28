@@ -14,7 +14,7 @@ let implPromise = null;
 export const loadImportPipeline = () => (implPromise ||= import("./importPipelineImpl.js").catch((e) => { implPromise = null; throw e; }));
 
 export function useImportPipeline(ctx) {
-  const { addVoxelModel, addOmfObject, voxelCellBudget, fillCodeDictionary, recordImportLeftOut, assays: storeAssays, viewerUiState, undoCheckpoint } = useStore(); // addOmfObject, voxelCellBudget: #3895 // undoCheckpoint: #3616 // viewerUiState: #3043 // assays: #3039 // #2632; fillCodeDictionary: #2163; recordImportLeftOut: #2493
+  const { noteFirstFile /* #5935 */, addVoxelModel, addOmfObject, voxelCellBudget, fillCodeDictionary, recordImportLeftOut, assays: storeAssays, viewerUiState, undoCheckpoint } = useStore(); // addOmfObject, voxelCellBudget: #3895 // undoCheckpoint: #3616 // viewerUiState: #3043 // assays: #3039 // #2632; fillCodeDictionary: #2163; recordImportLeftOut: #2493
   const { importStateRef, setNotices, setDragOver, setImportModal, goToModule } = ctx;
   const [layerPicker, setLayerPicker] = useState(null); // TASKS.csv #288 — {file, forceTarget, options} while the layer picker is open
   const batchRowsRef = useRef(null);
@@ -28,7 +28,7 @@ export function useImportPipeline(ctx) {
   const dropOriginRef = useRef(null); // TASKS.csv #2660 — the tab a drop came from (Maps), for Cancel
   const [sampleLoading, setSampleLoading] = useState(false);
   const env = useRef(null);
-  env.current = { ctx, h: { viewerUiState, addVoxelModel, addOmfObject, voxelCellBudget, fillCodeDictionary, recordImportLeftOut, storeAssays, layerPicker, setLayerPicker, batchRowsRef, commitBusyRef, importQueueRef, importQueueTotalRef, importActiveRef, assayHandoffRef, surfaceHandoffRef, queueLogRef, sampleLoading, setSampleLoading, undoCheckpoint } };
+  env.current = { ctx, h: { viewerUiState, addVoxelModel, noteFirstFile, addOmfObject, voxelCellBudget, fillCodeDictionary, recordImportLeftOut, storeAssays, layerPicker, setLayerPicker, batchRowsRef, commitBusyRef, importQueueRef, importQueueTotalRef, importActiveRef, assayHandoffRef, surfaceHandoffRef, queueLogRef, sampleLoading, setSampleLoading, undoCheckpoint } };
   // TASKS.csv #5436 — an import dialog, and the files waiting behind it, belong to the project they were opened in
   const clickedRef = useRef(false); // TASKS.csv #5731 — Import pressed: the commit says for itself what became of the file
   useProjectDraft(null, () => { const d = env.current.ctx, several = importActiveRef.current && importQueueTotalRef.current > 1; if ((d.importModal || layerPicker) && !several && !clickedRef.current) d.startBatch?.().leave(true); /* #5731: one file's window taken down is said, as several are */ if (importActiveRef.current) { importQueueRef.current.gone?.leave?.(); importQueueRef.current.drop?.(); } setLayerPicker(null); env.current.ctx.setImportModal?.(null); });

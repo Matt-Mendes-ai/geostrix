@@ -15,13 +15,17 @@ import { retryLazy } from "../lib/lazyRetry.js";
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #528
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "../components/PaneMsg.jsx"; // TASKS.csv #5288
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Globe2, Layers, FileSpreadsheet, Loader2, CheckCircle2 } from "../components/icons.js";
 import { useStore } from "../lib/store.jsx";
 import { Ribbon, RibbonGroup, RibbonButton, TaskPaneHeader } from "../components/Ribbon.jsx";
 import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2
 import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4155
+import MiddleName from "../components/MiddleName.jsx";
 import CrsPicker from "../components/CrsPicker.jsx";
+import InfoButton from "../components/InfoButton.jsx";
+import { PickBox } from "../components/tileParts.jsx"; // TASKS.csv #5948 — the three panes in style A
+import { Note, Switch } from "../components/tileRows.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { crsName, isMetricProjectedEpsg, pointTransform, getProj4DefSync, isGeographicCrs, datumNote, nadCsrsNote, crsAreaOf, loadEpsgRegistry, onEpsgRegistry } from "../lib/reproject.js"; // datumNote: #2467; area, registry: #3339
@@ -45,11 +49,9 @@ import { inFeet } from "../lib/metreUnits.js"; import { FEET_DEPTHS } from "../l
 const LocalGridPanel = retryLazy(() => import("../components/LocalGridPanel.jsx")); // TASKS.csv #2288 — on demand
 const MineGridPanel = retryLazy(() => import("../components/MineGridPanel.jsx")); // TASKS.csv #2586 — on demand
 
-const btn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", padding: "8px 10px", marginTop: 8, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, color: "var(--color-text)", fontSize: "var(--font-size-base)", cursor: "pointer", fontFamily: "inherit" };
 const noCrsText = () => tr("The project's coordinate system is not chosen yet, so there is no CRS to reproject a layer into. Choose it under Project CRS first."); // TASKS.csv #5288 — one string, said where it is shown
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginTop: 8 };
 const box = (ok) => ({ marginTop: 10, padding: "8px 10px", borderRadius: 6, fontSize: "var(--font-size-base)", lineHeight: 1.5, background: ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${ok ? "var(--color-border)" : "var(--color-danger-border)"}`, color: ok ? "var(--color-text-secondary)" : "var(--color-danger-text)" });
-const selectStyle = { width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 7px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
 const nameOf = (epsg) => `${crsName(epsg) || tr("Unrecognized CRS")} (EPSG:${epsg})`;
 
 function reportText(report, verb) {
@@ -68,6 +70,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   useEffect(() => { setMsg(null); }, [pane]); // #1473 — the Maps ribbon picks the pane (forcePane): one pane's result stayed on the next
+  const fileInput = useRef(null);
   const run = async (fn) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg({ ok: false, notice: failedNotice(tr("The action failed."), e) }); } finally { setBusy(false); } };
 
   // ---- what's loaded (and where) ----
@@ -157,6 +160,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const [fileTo, setFileTo] = useState(() => (project?.crsSet !== false && project?.epsg ? project.epsg : null)); // #1630 — the project's CRS, the obvious target (was 'No CRS chosen')
   // TASKS.csv #5305 — or the mine grid itself ("mine"), when there is one and the file's numbers aren't already on it
   const toMine = isMineSource(fileTo) && fileGrid && !fileMine ? { mg: fileGrid.mg, name: fileGrid.name, rlOffset: rlOffsetOf(project) || 0 } : null;
+  const homeEpsg = project?.crsSet !== false && project?.epsg ? project.epsg : null; // the target until another is picked
   const toEpsg = isMineSource(fileTo) ? null : fileTo;
   const hasTo = !!(toMine || toEpsg);
   const toSuffix = toMine ? "minegrid" : `EPSG${toEpsg}`;
@@ -278,12 +282,10 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const toPicker = (
     <>
       {fileGrid && !fileMine && (
-        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", marginBottom: 6 }} title={tr("Write the copy in the mine grid's coordinates, through its tie.")}>
-          <input type="checkbox" checked={!!toMine} data-to-mine="" onChange={(e) => setFileTo(e.target.checked ? MINE_SOURCE : project?.crsSet !== false && project?.epsg ? project.epsg : null)} />
-          {fileGrid.name ? tr("To the mine grid \"{name}\"", { name: fileGrid.name }) : tr("To the mine grid")}
-        </label>
+        <Switch label={fileGrid.name ? tr("To the mine grid \"{name}\"", { name: fileGrid.name }) : tr("To the mine grid")} title={tr("Write the copy in the mine grid's coordinates, through its tie.")}
+          checked={!!toMine} data-to-mine="" onChange={(e) => setFileTo(e.target.checked ? MINE_SOURCE : homeEpsg)} />
       )}
-      {!toMine && <CrsPicker label={tr("To")} value={toEpsg} onChange={setFileTo} height={120} />}
+      {!toMine && <SourceCrsField tile label={tr("To")} value={toEpsg && Number(toEpsg) !== Number(homeEpsg) ? toEpsg : ""} onChange={(c) => setFileTo(c === "" ? homeEpsg : Number(c))} defaultText={homeEpsg ? nameOf(homeEpsg) : tr("No CRS chosen")} />}
     </>
   );
 
@@ -308,18 +310,18 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                 itself was below the fold); with no CRS yet, keeping a local grid is a way in, so it stays on top */}
             {project.crsSet === false && <React.Suspense fallback={null}><LocalGridPanel /></React.Suspense>}{/* #2180 / #2288 — keep a local mine grid, tie it to a CRS */}
             <StepPane id="crs" label={tr("Project CRS")} tiles steps={[{ key: "crs", label: tr("Project CRS"), question: tr("Which coordinate system?"), body: (<>
-            <div style={note}>{tr("Imports are reprojected into it:")}{" "}<b>{project.crsSet === false ? tr("not chosen yet") : nameOf(project.epsg)}</b>.{project.crsSet === false ? tr(" Pick your coordinates' CRS; maps are converted.") : ""}</div>
-            <div style={{ marginTop: 12 }}><CrsPicker label={tr("Change to")} value={newCrs || (project.crsSet === false ? null : project.epsg) /* #2289: the placeholder is not a current choice */} onChange={setNewCrs} candidatesFirst /* #4100 */ /></div>
+            <Note>{tr("Imports are reprojected into it:")}{" "}<b>{project.crsSet === false ? tr("not chosen yet") : nameOf(project.epsg)}</b>.{project.crsSet === false ? tr(" Pick your coordinates' CRS; maps are converted.") : ""}</Note>
+            <CrsPicker label={tr("Change to")} value={newCrs || (project.crsSet === false ? null : project.epsg) /* #2289: the placeholder is not a current choice */} onChange={setNewCrs} candidatesFirst /* #4100 */ />
             {changing && isGeographic(newCrs) && (
               /* TASKS.csv #613 — a geographic CRS (WGS 84 lat/long, NAD83 geographic…) can't be the project CRS: the 3D
                  scene, depths, distances and grids are metres, so collars in degrees put every hole on one point with
                  traces hundreds of "degrees" long (Matt's WGS 84 test: all holes fanned out of one spot). */
-              <div role="alert" style={{ ...note, color: "var(--color-warn-text-strong)" }}>
-                {tr("{v} is geographic (degrees). The 3D view, depths and grids work in metres, so the project needs a projected CRS: {suggest}. To hand data to someone in WGS 84, use", { v: nameOf(newCrs), suggest: (() => { /* #2465 — where the collars are, not British Columbia everywhere */ const at = project?.crsSet !== false && project?.epsg ? collarCentreLonLat(store.collars, project.epsg) : null; const c = at ? crsCandidatesAt(at.lon, at.lat).slice(0, 2).map((x) => x.name) : []; return c.length ? tr("where the collars are, for example {names}", { names: c.join(tr(" or ")) }) : tr("a UTM zone or the national grid of the area"); })() })}{" "}<b>{tr("A file")}</b>{" "}{tr("in the ribbon above: it writes a reprojected copy and leaves the project as it is.")}</div>
+              <Note warn role="alert">
+                {tr("{v} is geographic (degrees). The 3D view, depths and grids work in metres, so the project needs a projected CRS: {suggest}. To hand data to someone in WGS 84, use", { v: nameOf(newCrs), suggest: (() => { /* #2465 — where the collars are, not British Columbia everywhere */ const at = project?.crsSet !== false && project?.epsg ? collarCentreLonLat(store.collars, project.epsg) : null; const c = at ? crsCandidatesAt(at.lon, at.lat).slice(0, 2).map((x) => x.name) : []; return c.length ? tr("where the collars are, for example {names}", { names: c.join(tr(" or ")) }) : tr("a UTM zone or the national grid of the area"); })() })}{" "}<b>{tr("A file")}</b>{" "}{tr("in the ribbon above: it writes a reprojected copy and leaves the project as it is.")}</Note>
             )}
             {offMetric && hasData && project.crsSet !== false && (
-              <div role="alert" style={{ ...note, color: "var(--color-warn-text-strong)" }}>
-                {tr("Needs a CRS in metres.")}{" "}{tr("For a copy, use")}{" "}<b>{tr("A file")}</b>.</div>
+              <Note warn role="alert">
+                {tr("Needs a CRS in metres.")}{" "}{tr("For a copy, use")}{" "}<b>{tr("A file")}</b>.</Note>
             )}
             {/* TASKS.csv #2291 (review #2174) — the status-bar dialog's landing check, here too: the pane set GDA94 / MGA 51 on a local mine grid
                 with no word, and the 245 collars "were" in the Southern Ocean */}
@@ -342,38 +344,35 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                 {small ? " " + tr("{n} of {of} collars have eastings {x0}–{x1} and northings {y0}–{y1}, which no UTM / MGA zone has: they look like a local mine grid.", { n: small.n, of: small.of, x0: Math.round(small.x[0]).toLocaleString(), x1: Math.round(small.x[1]).toLocaleString(), y0: Math.round(small.y[0]).toLocaleString(), y1: Math.round(small.y[1]).toLocaleString() }) : ""}
               </>;
               if (both) return (
-                <div role="note" style={note}>
+                <Note role="note">
                   {here ? tr("Reproject keeps your {n} collars where they are ({where}) and gives them {v} numbers.", { n: cols.length, where: formatLonLat(here), v: crsName(newCrs) || tr("EPSG:{newCrs}", { newCrs }) }) : null}
                   <span style={{ color: labelWrong ? "var(--color-warn-text-strong)" : undefined }}>{" "}
                     {at ? tr("Only changing the label would put them at {where}.", { where: formatLonLat(at) }) + ((off) => (off && off.km >= 1 ? " " + tr("That is about {km} km {dir} of where the project says they are now.", { km: off.km.toLocaleString(), dir: tr(off.dir) }) : ""))(offsetFrom(here, at)) /* #2999 */ : tr("Only changing the label: your collars do not fit this CRS (they land off the globe).")}
                     {problems}
                   </span>
-                </div>
+                </Note>
               );
               return (
-                <div role="note" style={{ ...note, color: labelWrong ? "var(--color-warn-text-strong)" : undefined }}>
+                <Note warn={!!labelWrong} role="note">
                   {at ? tr("Your {n} collars would be at {where}.", { n: cols.length, where: formatLonLat(at) }) : tr("Your collars do not fit this CRS (they land off the globe).")}
                   {problems}
-                </div>
+                </Note>
               );
             })()}
             {(changing || project.crsSet === false) && newCrs && !isGeographic(newCrs) && (
               hasData && project.crsSet !== false ? ( /* #615 — "reproject FROM" an unchosen placeholder means nothing: only set the label */
                 <>
-                  <div style={note}>{tr("The project already holds data in {v}. What should happen to it?", { v: nameOf(project.epsg) })}</div>
-                  {!offMetric && <><label style={{ ...note, display: "flex", gap: 6, alignItems: "flex-start", cursor: "pointer" }}>
-                    <input type="checkbox" checked={rotate} onChange={(e) => setRotate(e.target.checked)} style={{ marginTop: 3 }} />
-                    <span>{tr("Turn azimuths and dip directions with grid north, so holes and structures keep pointing the same way on the ground (recommended).")}</span>
-                  </label>
-                  <button className="gs-btn gs-btn--primary" disabled={busy} onClick={moveAll}>{busy ? <Loader2 size={14} className="spin" /> : <Globe2 size={14} />}{" "}{tr("Reproject all data to {v}", { v: crsName(newCrs) || tr("EPSG:{newCrs}", { newCrs }) })}</button></>}
-                  <button className="gs-btn" disabled={busy} onClick={setOnly} title={tr("Use this when the label was wrong: the coordinates already ARE in the new CRS")}>{tr("Only change the label (the data is already in it)")}</button>
+                  <Note>{tr("The project already holds data in {v}. What should happen to it?", { v: nameOf(project.epsg) })}</Note>
+                  {!offMetric && <><Switch label={tr("Turn azimuths and dip directions with grid north, so holes and structures keep pointing the same way on the ground (recommended).")} checked={rotate} onChange={(e) => setRotate(e.target.checked)} />
+                  <button className="gs-btn gs-btn--primary gs-btn--block tl-btn" disabled={busy} onClick={moveAll}>{busy ? <Loader2 size={14} className="spin" /> : <Globe2 size={14} />}{" "}{tr("Reproject all data to {v}", { v: crsName(newCrs) || tr("EPSG:{newCrs}", { newCrs }) })}</button></>}
+                  <button className="gs-btn gs-btn--block tl-btn" disabled={busy} onClick={setOnly} title={tr("Use this when the label was wrong: the coordinates already ARE in the new CRS")}>{tr("Only change the label (the data is already in it)")}</button>
                 </>
               ) : (
-                <button className="gs-btn gs-btn--primary" /* gs-primary-alt: the other branch of Reproject all (no data to move) */ onClick={setOnly}><CheckCircle2 size={14} />{" "}{tr("Use {v}", { v: crsName(newCrs) || tr("EPSG:{newCrs}", { newCrs }) })}</button>
+                <button className="gs-btn gs-btn--primary gs-btn--block tl-btn" /* gs-primary-alt: the other branch of Reproject all (no data to move) */ onClick={setOnly}><CheckCircle2 size={14} />{" "}{tr("Use {v}", { v: crsName(newCrs) || tr("EPSG:{newCrs}", { newCrs }) })}</button>
               )
             )}
             </>) }]} />
-            <div className="tl-card" style={{ marginTop: 10 }}><DataCreditField style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }} inputStyle={{ ...selectStyle, marginTop: 4, minHeight: 34, borderRadius: 8, borderColor: "var(--color-border-light)", fontWeight: 600 }} /></div>{/* TASKS.csv #4155 — the project's data credit, typed once */}
+            <div className="tl-card" style={{ marginTop: 10 }}><DataCreditField className="tl-field" inputClass="tl-in" /></div>{/* TASKS.csv #4155 — the project's data credit, typed once */}
             {project.crsSet !== false && project.epsg && <React.Suspense fallback={null}><MineGridPanel /></React.Suspense>}{/* #2586 — a mine grid beside the CRS */}
           </>
         )}
@@ -381,23 +380,20 @@ export default function CartographyModule({ embedded = false, forcePane = null }
         {pane === "layer" && (
           <>
             <TaskPaneHeader icon={Layers} title="Reproject a layer" />
-            <StepPane id="layer" label={tr("Reproject a layer")} steps={[{ key: "layer", label: tr("Reproject a layer"), question: tr("Which layer, really in which CRS?"), body: (<>
-            <div style={note}>{tr("Imported in the wrong CRS? Pick it and the CRS it is really in: it moves into {v}.", { v: nameOf(project.epsg) })}</div>
+            <StepPane id="layer" label={tr("Reproject a layer")} tiles steps={[{ key: "layer", label: tr("Reproject a layer"), question: tr("Which layer, really in which CRS?"), body: (<>
+            <Note>{tr("Imported in the wrong CRS? Pick it and the CRS it is really in: it moves into {v}.", { v: nameOf(project.epsg) })}</Note>
             {project.crsSet === false ? ( /* TASKS.csv #2290 — a local-grid boundary was moved 10,700 km into the placeholder */
-              <div style={box(true)}>{noCrsText()}</div>
+              <Note warn>{noCrsText()}</Note>
             ) : inventory.length ? (
               <>
-                <select value={objKey} onChange={(e) => setObjKey(e.target.value)} style={{ ...selectStyle, marginTop: 10 }} aria-label={tr("Layer to reproject")}>
-                  <option value="">{tr("Choose a layer…")}</option>
-                  {inventory.map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}
-                </select>
+                <PickBox label={tr("Layer to reproject")} value={objKey} onChange={setObjKey} options={[["", tr("Choose a layer…")], ...inventory.map((i) => [i.key, i.label])]} />
                 {mineGridOf(project) /* #2826 — a project with a mine grid reads a layer on it too */
-                  ? <div style={{ marginTop: 10 }}><SourceCrsField label={tr("Its coordinates are really in")} value={objFrom ?? ""} onChange={(c) => setObjFrom(c === "" ? null : isMineSource(c) ? MINE_SOURCE : Number(c))} mineGrid={fileGrid} defaultText={tr("Choose…")} title={tr("The CRS the layer's numbers are really in, or the project's local mine grid.")} /></div>
-                  : <div style={{ marginTop: 10 }}><CrsPicker label={tr("Its coordinates are really in")} value={objFrom} onChange={setObjFrom} height={150} candidatesFirst /* #4100 */ /></div>}
-                <button className="gs-btn gs-btn--primary" /* gs-primary-alt: the A layer pane's, shown instead of Project CRS */ disabled={busy || !obj || !objFrom || (!isMineSource(objFrom) && Number(objFrom) === Number(project.epsg))} title={!obj ? tr("Choose a layer…") : !objFrom ? tr("No CRS chosen") : !isMineSource(objFrom) && Number(objFrom) === Number(project.epsg) ? tr("Already the project CRS") : undefined} onClick={moveObject}>
+                  ? <SourceCrsField tile label={tr("Its coordinates are really in")} value={objFrom ?? ""} onChange={(c) => setObjFrom(c === "" ? null : isMineSource(c) ? MINE_SOURCE : Number(c))} mineGrid={fileGrid} defaultText={tr("Choose…")} title={tr("The CRS the layer's numbers are really in, or the project's local mine grid.")} />
+                  : <CrsPicker label={tr("Its coordinates are really in")} value={objFrom} onChange={setObjFrom} height={150} candidatesFirst /* #4100 */ />}
+                <button className="gs-btn gs-btn--primary gs-btn--block tl-btn" /* gs-primary-alt: the A layer pane's, shown instead of Project CRS */ disabled={busy || !obj || !objFrom || (!isMineSource(objFrom) && Number(objFrom) === Number(project.epsg))} title={!obj ? tr("Choose a layer…") : !objFrom ? tr("No CRS chosen") : !isMineSource(objFrom) && Number(objFrom) === Number(project.epsg) ? tr("Already the project CRS") : undefined} onClick={moveObject}>
                   {busy ? <Loader2 size={14} className="spin" /> : <Layers size={14} />}{" "}{tr("Reproject into the project CRS")}</button>
               </>
-            ) : <div style={box(true)}>{tr("Nothing with map coordinates is loaded yet.")}</div>}
+            ) : <Note>{tr("Nothing with map coordinates is loaded yet.")}</Note>}
             </>) }]} />
           </>
         )}
@@ -405,75 +401,67 @@ export default function CartographyModule({ embedded = false, forcePane = null }
         {pane === "file" && (
           <>
             <TaskPaneHeader icon={FileSpreadsheet} title="Reproject a file" />
-            <div style={note}>{tr("A CSV: X/Y converted in a copy with two new columns. A zipped shapefile: converted into a new zip with a .prj. A GeoTIFF: warped (bilinear for decimal grids, nearest for classes and imagery) into a new GeoTIFF. Nothing is imported into the project.")}</div>
-            <label style={{ ...btn, marginTop: 10 }}>
-              <FileSpreadsheet size={14} /> {file ? file.name : tr("Choose a CSV, zipped shapefile or GeoTIFF…")}
-              <input type="file" accept=".csv,.txt,.zip,.tif,.tiff" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); e.target.value = ""; }} />
-            </label>
+            <StepPane id="file" label={tr("Reproject a file")} tiles steps={[{ key: "file", label: tr("Reproject a file"), body: (<>
+            <div className="mp-beside">
+              <button type="button" className={file ? "gs-btn tl-btn" : "gs-btn gs-btn--primary"} style={{ flex: 1, minWidth: 0, justifyContent: "center" }} title={file?.name} /* gs-primary-alt: gold until a file is chosen, then its Save is */ onClick={() => fileInput.current.click()}><FileSpreadsheet size={14} /> {file ? <MiddleName name={file.name} /> : tr("Choose a CSV, zipped shapefile or GeoTIFF…")}</button>
+              <InfoButton title={tr("Reproject a file")} text={tr("A CSV: X/Y converted in a copy with two new columns. A zipped shapefile: converted into a new zip with a .prj. A GeoTIFF: warped (bilinear for decimal grids, nearest for classes and imagery) into a new GeoTIFF. Nothing is imported into the project.")} />
+            </div>
+            <input ref={fileInput} type="file" accept=".csv,.txt,.zip,.tif,.tiff" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); e.target.value = ""; }} />
             {file?.kind === "tif" && (
               <>
-                <div style={{ marginTop: 10 }}>
-                  <SourceCrsField label={tr("From")} value={fileFrom ?? ""} onChange={(c) => setFileFrom(c === "" ? null : isMineSource(c) ? MINE_SOURCE : Number(c))} mineGrid={fileGrid /* #2812 */}
+                  <SourceCrsField tile label={tr("From")} value={fileFrom ?? ""} onChange={(c) => setFileFrom(c === "" ? null : isMineSource(c) ? MINE_SOURCE : Number(c))} mineGrid={fileGrid /* #2812 */}
                     defaultText={file.epsg ? tr("The file's own tag — {v}", { v: nameOf(file.epsg) }) : tr("Choose — the file has no EPSG tag")}
                     title={tr("Leave it on the file's tag unless that is missing or wrong.")} />
-                </div>
-                <div style={{ marginTop: 4 }}>{toPicker}</div>
-                <button className="gs-btn" disabled={busy || !hasTo || (!fileFrom && !file.epsg)} onClick={saveReprojectedTif}>
+                {toPicker}
+                <button className="gs-btn gs-btn--primary gs-btn--block tl-btn" /* gs-primary-alt: one Save per kind of file */ disabled={busy || !hasTo || (!fileFrom && !file.epsg)} onClick={saveReprojectedTif}>
                   {busy ? <Loader2 size={14} className="spin" /> : <FileSpreadsheet size={14} />}{" "}{tr("Save reprojected GeoTIFF…")}</button>
               </>
             )}
             {file?.kind === "shp" && (
               <>
-                <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.6 }}>
+                <ul className="tl-note" style={{ margin: 0, paddingInlineStart: 18 }}>
                   {file.layers.map((l) => <li key={l.name}>{tr("{name}: {features} {geomType} feature(s) · {v}", { name: l.name, features: l.features.length.toLocaleString(), geomType: l.geomType, v: l.epsg ? nameOf(l.epsg) : l.hasPrj ? tr(".prj not recognized") : tr("no .prj") })}</li>)}
                 </ul>
-                <div style={{ marginTop: 10 }}>
-                  <SourceCrsField label={tr("From")} value={fileFrom ?? ""} onChange={(c) => setFileFrom(c === "" ? null : isMineSource(c) ? MINE_SOURCE : Number(c))} mineGrid={fileGrid /* #2812 */}
+                  <SourceCrsField tile label={tr("From")} value={fileFrom ?? ""} onChange={(c) => setFileFrom(c === "" ? null : isMineSource(c) ? MINE_SOURCE : Number(c))} mineGrid={fileGrid /* #2812 */}
                     defaultText={file.layers.every((l) => l.epsg) ? tr("Each layer's own .prj") : tr("Choose — not every layer has a recognisable .prj")}
                     title={tr("Leave it on the .prj unless that is missing or wrong.")} />
-                </div>
-                <div style={{ marginTop: 4 }}>{toPicker}</div>
-                <button className="gs-btn" disabled={busy || !hasTo || (!fileFrom && !file.layers.every((l) => l.epsg))} onClick={saveReprojectedShp}>
+                {toPicker}
+                <button className="gs-btn gs-btn--primary gs-btn--block tl-btn" /* gs-primary-alt */ disabled={busy || !hasTo || (!fileFrom && !file.layers.every((l) => l.epsg))} onClick={saveReprojectedShp}>
                   {busy ? <Loader2 size={14} className="spin" /> : <FileSpreadsheet size={14} />}{" "}{tr("Save reprojected shapefile…")}</button>
               </>
             )}
             {file && !file.kind && (
               <>
                 {[[tr("X / easting / longitude"), "xCol"], [tr("Y / northing / latitude"), "yCol"]].map(([lab, key]) => (
-                  <label key={key} style={{ display: "block", marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-caption)" }}>
-                    {lab}
-                    <select value={file[key]} onChange={(e) => setFile((f) => ({ ...f, [key]: e.target.value }))} style={{ ...selectStyle, marginTop: 3 }}>
-                      <option value="">{tr("(choose a column)")}</option>
-                      {file.headers.map((h) => <option key={h} value={h}>{h}</option>)}
-                    </select>
-                  </label>
+                  <PickBox key={key} label={lab} value={file[key]} onChange={(v) => setFile((f) => ({ ...f, [key]: v }))} options={[["", tr("(choose a column)")], ...file.headers.map((h) => [h, h])]} />
                 ))}
-                <div style={{ marginTop: 10 }}><CrsPicker label={tr("From (the file's CRS)")} value={fileFrom} onChange={setFileFrom} height={120} /></div>
-                <div style={{ marginTop: 10 }}>{toPicker}</div>
+                <SourceCrsField tile label={tr("From (the file's CRS)")} value={fileFrom ?? ""} onChange={(c) => setFileFrom(c === "" ? null : Number(c))} defaultText={tr("No CRS chosen")} />
+                {toPicker}
                 {/* TASKS.csv #2461 — metres declared as degrees: said before Save, and Save held while most rows cannot be longitude / latitude */}
                 {fromDegrees && fromDegrees.outside > 0 && (
-                  <div role="alert" style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Check the From CRS: {n} of {m} rows checked have X / Y outside ±180 / ±90 (e.g. {x}, {y}), so are not longitude / latitude. Such rows are left blank.", { n: fromDegrees.outside.toLocaleString(), m: fromDegrees.checked.toLocaleString(), x: fromDegrees.example[0].toLocaleString(), y: fromDegrees.example[1].toLocaleString() })}</div>
+                  <Note warn role="alert">{tr("Check the From CRS: {n} of {m} rows checked have X / Y outside ±180 / ±90 (e.g. {x}, {y}), so are not longitude / latitude. Such rows are left blank.", { n: fromDegrees.outside.toLocaleString(), m: fromDegrees.checked.toLocaleString(), x: fromDegrees.example[0].toLocaleString(), y: fromDegrees.example[1].toLocaleString() })}</Note>
                 )}
                 {fromLanding && ( /* TASKS.csv #3460 */
-                  <div role="note" style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: fromLanding.off && fromLanding.off.km > 50 ? "var(--color-warn-text)" : "var(--color-text-secondary)", lineHeight: 1.4 }}>
+                  <Note warn={!!fromLanding.off && fromLanding.off.km > 50} role="note">
                     {tr("Read as {v}, the file's points would be at {where}.", { v: nameOf(fileFrom), where: formatLonLat(fromLanding.at) })}
                     {fromLanding.off && fromLanding.off.km > 50 ? " " + tr("That is about {km} km {dir} of the project's collars: probably the wrong From.", { km: fromLanding.off.km.toLocaleString(), dir: fromLanding.off.dir }) : ""}
-                  </div>
+                  </Note>
                 )}
                 {fromUtm && fromUtm.outside > 0 && ( /* TASKS.csv #2588 */
-                  <div role="alert" style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Check the X / Y columns and the From CRS: {n} of {m} rows checked fit no UTM / MGA zone (e.g. {x}, {y}), more like a local mine grid than {crs}. Such rows are left blank.", { n: fromUtm.outside.toLocaleString(), m: fromUtm.checked.toLocaleString(), x: fromUtm.example[0].toLocaleString(), y: fromUtm.example[1].toLocaleString(), crs: nameOf(fileFrom) })}</div>
+                  <Note warn role="alert">{tr("Check the X / Y columns and the From CRS: {n} of {m} rows checked fit no UTM / MGA zone (e.g. {x}, {y}), more like a local mine grid than {crs}. Such rows are left blank.", { n: fromUtm.outside.toLocaleString(), m: fromUtm.checked.toLocaleString(), x: fromUtm.example[0].toLocaleString(), y: fromUtm.example[1].toLocaleString(), crs: nameOf(fileFrom) })}</Note>
                 )}
-                <button className="gs-btn" disabled={busy || !file.xCol || !file.yCol || !fileFrom || !hasTo || (fromDegrees && fromDegrees.outside > fromDegrees.checked / 2) || (fromUtm && fromUtm.outside > fromUtm.checked / 2)} onClick={saveReprojected}>
+                <button className="gs-btn gs-btn--primary gs-btn--block tl-btn" /* gs-primary-alt */ disabled={busy || !file.xCol || !file.yCol || !fileFrom || !hasTo || (fromDegrees && fromDegrees.outside > fromDegrees.checked / 2) || (fromUtm && fromUtm.outside > fromUtm.checked / 2)} onClick={saveReprojected}>
                   {busy ? <Loader2 size={14} className="spin" /> : <FileSpreadsheet size={14} />}{" "}{tr("Save reprojected CSV…")}</button>
                 {/* TASKS.csv #2130 — GeoJSON is always WGS 84, so only From matters */}
-                <button className="gs-btn" style={{ marginTop: 6 }} disabled={busy || !file.xCol || !file.yCol || !fileFrom || (fromDegrees && fromDegrees.outside > fromDegrees.checked / 2) || (fromUtm && fromUtm.outside > fromUtm.checked / 2)} onClick={saveGeoJSON}>
+                <button className="gs-btn gs-btn--block tl-btn" disabled={busy || !file.xCol || !file.yCol || !fileFrom || (fromDegrees && fromDegrees.outside > fromDegrees.checked / 2) || (fromUtm && fromUtm.outside > fromUtm.checked / 2)} onClick={saveGeoJSON}>
                   {tr("Save as GeoJSON points (WGS 84)…")}</button>
               </>
             )}
+            </>) }]} />
           </>
         )}
 
-        {msg && (msg.notice ? <PaneMsg msg={msg.notice} style={box(false)} /> : <div role="status" style={box(msg.ok)}>{msg.text}</div>)}
+        {msg && (msg.notice ? <PaneMsg msg={msg.notice} style={box(false)} /> : <div role="status" className={msg.ok ? "tl-card tl-note" : "mp-error"} style={{ marginTop: 10 }}>{msg.text}</div>)}
       </div>
       <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />
 

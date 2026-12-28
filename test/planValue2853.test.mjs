@@ -1,5 +1,6 @@
 // TASKS.csv #2853 / #2863 (review GSC geophysics) — (2853) the Maps plan drew rasters in import order with no way to change it, and the cursor
 // chip gave no value; (2863) a value grid could not be sun-shaded (hillshade was for the terrain only).
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -23,8 +24,8 @@ test("#2853 the top visible grid's value under the cursor", () => {
 test("#2853 the cards move, and the plan chip and note say so", () => {
   const s = read("lib/store.jsx");
   assert.ok(s.includes("const moveRaster = useCallback((id, step) =>") && s.includes("moveRaster /* #2853 */"));
-  const r = read("modules/RasterModule.jsx");
-  assert.ok(r.includes("onClick={() => moveRaster(r.id, -1)}") && r.includes("onClick={() => moveRaster(r.id, 1)}"));
+  const r = (read("modules/RasterModule.jsx") + moved("RasterModule"));
+  assert.ok(r.includes("onClick: () => moveRaster(r.id, -1)") && r.includes("onClick: () => moveRaster(r.id, 1)"));
   assert.ok(r.includes("The Maps plan draws these in order, the last on top; the arrows on a card move it."));
   assert.ok(read("components/MapsPlanView.jsx").includes("${cursorValueText(rasters, cursor)}"));
 });

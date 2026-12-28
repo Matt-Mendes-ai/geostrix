@@ -5,6 +5,9 @@ import { t as tr } from "../lib/i18n.js";
 import { zonalStats } from "../lib/zonalStats.js";
 import { isAreaBoundary, closedPartsOf } from "../lib/areaBoundary.js";
 import { rasterUnitOf } from "../lib/rasterMethod.js";
+import { RightMark } from "./foldMarks.jsx";
+import { PickBox } from "./tileParts.jsx";
+import { Line, Note } from "./tileRows.jsx";
 
 const fmt = (v) => (Number.isFinite(v) ? (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : Number(v.toPrecision(4)).toLocaleString()) : "–");
 
@@ -18,21 +21,22 @@ export default function ZonalStatsBox({ raster, boundaries, onClip = null }) { /
   const rows = s ? [[tr("Cells with a value"), `${s.count.toLocaleString()} of ${s.cells.toLocaleString()}`], [tr("Area of those cells"), `${s.areaHa.toLocaleString(undefined, { maximumFractionDigits: 1 })} ha`], [tr("Mean"), fmt(s.mean)], [tr("Minimum"), fmt(s.min)], [tr("10th percentile"), fmt(s.p10)], [tr("Median"), fmt(s.p50)], [tr("90th percentile"), fmt(s.p90)], [tr("Maximum"), fmt(s.max)]] : [];
   const text = s ? `${raster.name} inside ${b.name}${unit ? ` (${unit})` : ""}\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}` : "";
   return (
-    <details style={{ marginTop: 6, fontSize: "var(--font-size-xs)" }}>
-      <summary style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Statistics inside a boundary")}</summary>
-      <select value={id} onChange={(e) => setId(e.target.value)} aria-label={tr("Boundary to read the grid inside")} style={{ width: "100%", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
-        <option value="">{tr("Choose a boundary or claim…")}</option>
-        {areas.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-      </select>
-      {b && onClip && <button data-btn-own="" type="button" onClick={() => onClip(b)} title={tr("A new raster of this grid's cells inside the boundary (the original stays), cropped to its extent")} style={{ marginTop: 4, display: "block", fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 }}>{tr("Clip to this boundary (new raster)")}</button>}
-      {b && !s && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No cell of this grid lies inside it.")}</div>}
-      {s && (
-        <div style={{ marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-          {rows.map(([k, v]) => <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span style={{ color: "var(--color-text-muted)" }}>{k}</span><span>{v}</span></div>)}
-          {unit && <div style={{ color: "var(--color-text-muted)" }}>{tr("Values in {unit}; cells are read at their centres.", { unit })}</div>}
-          <button data-btn-own="" type="button" onClick={() => navigator.clipboard?.writeText(text).catch(() => {})} style={{ marginTop: 4, fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 }}>{tr("Copy as text")}</button>
-        </div>
-      )}
+    <details className="mp-more">
+      <summary className="cp-head"><span><b>{tr("Statistics inside a boundary")}</b></span><RightMark /></summary>
+      <div className="mp-part">
+        <PickBox label={tr("Boundary")} name={tr("Boundary to read the grid inside")} value={id} onChange={setId} options={[["", tr("Choose a boundary or claim…")], ...areas.map((x) => [x.id, x.name])]} />
+        {b && !s && <Note>{tr("No cell of this grid lies inside it.")}</Note>}
+        {s && (
+          <div className="mp-lines" style={{ fontVariantNumeric: "tabular-nums" }}>
+            {rows.map(([k, v]) => <Line key={k} label={k} value={v} />)}
+            {unit && <Note>{tr("Values in {unit}; cells are read at their centres.", { unit })}</Note>}
+          </div>
+        )}
+        {(s || (b && onClip)) && <div className="mp-pair">
+          {s && <button type="button" className="gs-btn tl-btn" onClick={() => navigator.clipboard?.writeText(text).catch(() => {})}>{tr("Copy as text")}</button>}
+          {b && onClip && <button type="button" className="gs-btn tl-btn" onClick={() => onClip(b)} title={tr("A new raster of this grid's cells inside the boundary (the original stays), cropped to its extent")}>{tr("Clip to this boundary (new raster)")}</button>}
+        </div>}
+      </div>
     </details>
   );
 }

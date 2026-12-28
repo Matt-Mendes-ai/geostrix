@@ -6873,7 +6873,6 @@
   "{pct}% of the triangles are flat (all corners on one contour): terraces on hilltops and valley floors, where contours don't say how the ground continues.": "{pct} % des triangles sont plats (tous leurs sommets sur une même courbe) : des terrasses sur les sommets et les fonds de vallée, où les courbes ne disent pas comment le terrain continue.",
   "{pct}% of the grid ({n} cells) is outside the points and left out of the surface: modelling, inversions and collar checks read no ground there.": "{pct} % de la grille ({n} cellules) se trouve hors des points et est exclue de la surface : la modélisation, les inversions et les contrôles de collets n’y lisent aucun sol.",
   "Exported {n} page(s) to {path}.": "{n} page(s) exportée(s) vers {path}.",
-  "Export every page as a PDF, each at its own paper size and orientation": "Exporter toutes les pages en PDF, chacune à son format de papier et son orientation",
   "Drag the tip to aim and lengthen the arrow": "Faites glisser la pointe pour orienter et allonger la flèche",
   "Position and size on the paper, in millimetres (the rulers' unit). Drag an element's handles to resize it; Shift keeps its shape.": "Position et taille sur le papier, en millimètres (l'unité des règles). Faites glisser les poignées d'un élément pour le redimensionner ; Maj conserve sa forme.",
   "X (mm)": "X (mm)",
@@ -16792,7 +16791,6 @@
   "Not added to \"{project}\": it changed in the meantime.": "Non ajouté à « {project} » : il a changé entre-temps.",
   "Not added to \"{project}\": a part of GeoStrix could not be loaded.": "Non ajouté à « {project} » : une partie de GeoStrix n’a pas pu être chargée.",
   "Not done for \"{project}\": another project was opened meanwhile.": "Non effectué pour « {project} » : un autre projet a été ouvert entre-temps.",
-  "Not added: the project it was for is no longer open.": "Non ajouté : le projet auquel il était destiné n'est plus ouvert.",
   "Diluted over the downhole length": "Dilué sur la longueur en sondage",
   "No survey, azimuth or dip": "Ni levé, ni azimut, ni pendage",
   "Past the end of the hole": "Au-delà du fond du sondage",
@@ -18719,5 +18717,16 @@
   "Notices a move of (m)": "Remarque un déplacement de (m)",
   "Fitted (m)": "Ajusté (m)",
   "Component": "Composante",
-  "Clear the box for the suggested size.": "Videz la case pour la taille suggérée."
+  "Clear the box for the suggested size.": "Videz la case pour la taille suggérée.",
+  "Not added: its project is no longer open.": "Non ajouté : le projet auquel il était destiné n'est plus ouvert.",
+  "Export the {n} pages as one PDF, each at its own paper size and orientation": "Exporter les {n} pages en un seul PDF, chacune à son format de papier et son orientation",
+  "Export the page as a PDF": "Exporter la page en PDF",
+  "Exports the {n} Layout pages (switches there first if needed)": "Exporte les {n} pages de mise en page (y bascule d'abord si nécessaire)",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer.": "Une nouvelle page avec un plan de forage des {n} sondages sur {m} cochés dans StrixViewer.",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer and every planned hole.": "Une nouvelle page avec un plan de forage des {n} sondages sur {m} cochés dans StrixViewer et de tous les sondages planifiés.",
+  "True colour": "Couleurs naturelles",
+  "Lidar": "LiDAR",
+  "Hillshade": "Ombrage",
+  "Import a boundary…": "Importer une limite…",
+  "Import claims…": "Importer des claims…"
 }

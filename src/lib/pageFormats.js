@@ -51,8 +51,10 @@ export function sectionPaper(w, h) { return { landscape: !(h > w) }; }
 // TASKS.csv #3370 (review #3195) — pages the app makes (Atlas pages, a table's continuation, a snapshot's own page, Best intercepts' pages)
 // were always A4 landscape: the store's addLayoutPages keeps a page's id, name, elements and batch only, so their paper (laid out for the
 // page they came from) was lost. This adds them, then gives each the paper, as 'Add page' (#3028) does. `format` null = the default paper.
-export function addPagesOnPaper(addLayoutPages, setLayoutPageFormat, pages, format) {
-  const ids = addLayoutPages(format ? pages.map((pg) => ({ ...pg, format })) : pages) || [];
+// inPlaceOf (#5934): the untouched starter page they take the place of (lib/starterPage.js)
+export const withPagesAdded = (pages, added, inPlaceOf) => (inPlaceOf && pages.some((p) => p.id === inPlaceOf) ? pages.flatMap((p) => (p.id === inPlaceOf ? added : [p])) : [...pages, ...added]);
+export function addPagesOnPaper(addLayoutPages, setLayoutPageFormat, pages, format, inPlaceOf = null) {
+  const ids = addLayoutPages(format ? pages.map((pg) => ({ ...pg, format })) : pages, inPlaceOf) || [];
   if (format && typeof setLayoutPageFormat === "function") for (const id of ids) setLayoutPageFormat(id, pageFormatOf({ format }));
   return ids;
 }

@@ -12,13 +12,13 @@ test("#3939 the card's four sheets say what the ribbon's Sheets group says, with
   const card = m.slice(m.indexOf("<LayoutStartCard "), m.indexOf("]} />", m.indexOf("<LayoutStartCard ")));
   const ribbon = m.slice(m.indexOf('<RibbonGroup label="Sheets">'), m.indexOf('<RibbonGroup label="Insert">'));
   for (const label of ["Plan map", "Cross-section", "Hole log", "Intercepts table"]) {
-    const r = ribbon.match(new RegExp(`label="${label}" tone="output" disabled=\\{([^}]+\\}?)\\} disabledReason="([^"]+)" title="([^"]+)"`));
+    const r = ribbon.match(new RegExp(`label="${label}" tone="output" disabled=\\{([^}]+\\}?)\\} disabledReason="([^"]+)" title=(?:"([^"]+)"|\\{(planSays\\.title)\\})`)); // planSays: #5939
     assert.ok(r, `ribbon: ${label}`);
-    const c = card.match(new RegExp(`label: "${label}", disabled: ([^,]+(?:\\|\\| \\[\\]\\)\\.length)?), reason: "([^"]+)", title: "([^"]+)"`));
+    const c = card.match(new RegExp(`label: "${label}", disabled: ([^,]+(?:\\|\\| \\[\\]\\)\\.length)?), reason: "([^"]+)", title: (?:"([^"]+)"|(planSays\\.title))`));
     assert.ok(c, `card: ${label}`);
     assert.equal(c[1].replace(/\s+/g, " "), r[1].replace(/\s+/g, " "), `${label}: the same condition`);
     assert.equal(c[2], r[2], `${label}: the same reason`);
-    assert.equal(c[3], r[3], `${label}: the same title`);
+    assert.equal(c[3] || c[4], r[3] || r[4], `${label}: the same title`); assert.ok(r[3] || r[4]);
   }
   assert.match(card, /onMake=\{\(k\) => makeSheet\(k\)\}/);
 });

@@ -1,5 +1,6 @@
 // TASKS.csv #2005 — Macrostrat (Matt 2026-11-07: yes, with the hosts in the privacy pages first, the attribution shown, and the layer
 // switchable off): the geology tiles for the project area as a raster drape, and the units at the centre with their original maps.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -59,7 +60,7 @@ test("the hosts: only these two, through the main process, named in every privac
   for (const f of ["PRIVACY.md", "website/privacy.html", "website/es/privacy.html", "website/pt-br/privacy.html", "website/fr/privacy.html", "website/ar/privacy.html"]) {
     const t = read(f); assert.ok(t.includes("tiles.macrostrat.org") && t.includes("macrostrat.org"), f);
   }
-  const g = read("src/modules/GeophysicsModule.jsx");
+  const g = (read("src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.ok(g.includes('tr("Macrostrat geology…")') && g.includes("<MacrostratModal onClose="));
   const modal = read("src/components/MacrostratModal.jsx");
   assert.ok(modal.includes('name: "Macrostrat geology (CC BY 4.0)"') && modal.includes("credit: MACROSTRAT_CREDIT"));

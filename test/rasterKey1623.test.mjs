@@ -1,4 +1,5 @@
 // TASKS.csv #1623 — a colour picture's uniform white / black border is its background, shown transparent
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -36,6 +37,6 @@ test("wired: import sets keyColour and says so; the drape keys a copy; the card 
   const s = readFileSync(new URL("../src/lib/viewer/sceneBuilders.js", import.meta.url), "utf8");
   assert.match(s, /keyedCanvas\(img, r\.keyColour\)/);
   assert.match(s, /\|key:\$\{r\.keyColour\}/);
-  const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
+  const m = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
   assert.match(m, /updateRaster\(r\.id, \{ keyColour: null \}\)/);
 });

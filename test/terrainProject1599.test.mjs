@@ -1,4 +1,5 @@
 // TASKS.csv #1599 — terrain from the project's own elevations; the points importer reads the surface-sample spellings
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,11 +21,11 @@ test("samples and collars triangulate into a terrain", () => {
 });
 
 test("wired: the Terrain pane offers the project's samples and collars; Model from map names the offline routes", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
   assert.match(g, /const finishPointsTerrain = async \(\{ points, lines, what, name, sourceFile, reprojected(, misfitAt = null, benchNote = "")?(, leftOutNote = "", spacingFit = false)?(, reach = null)? \}\)/); // misfitAt, benchNote: #2589; leftOutNote, spacingFit: #2987 / #3036; reach: #3338
   assert.match(g, /await finishPointsTerrain\(\{ points, lines, what, name: file\.name\.replace/);
   assert.match(g, /pick\(surfaceSamples\), c = pick\(measured\)/); // #2987 — the collars whose elevation is measured (collarElevationTrust)
-  assert.match(g, /projectZPoints\.points\.length >= 3 && \(/);
+  assert.match(g, /projectZPoints\.points\.length >= 3 && <ProjectPointsCard /);
   const m = readFileSync(new URL("../src/components/MapModelPanel.jsx", import.meta.url), "utf8");
   assert.match(m, /from the project's samples and collars/);
 });

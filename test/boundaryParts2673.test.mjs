@@ -1,4 +1,5 @@
 // TASKS.csv #2673 — a boundary part's name on hover and as an optional label; #2659 — a per-hole table said, and a Depth_of_* not the hole length
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,7 +16,7 @@ test("#2673 each boundary line carries its part's name; labels on request; hover
   const v = read("../src/modules/ViewerModule.jsx");
   assert.match(v, /raycasterRef\.current\.params\.Line\.threshold = Math\.max\(0\.5, 4 \* \(metresPerPixel\(camera, camState\.current\?\.radius, mount\.clientHeight\) \|\| 1\)\);/);
   assert.match(v, /else if \(hoverHits\[0\]\?\.object\.userData\?\.boundaryTip && hoverHits\[0\]\.object\.visible !== false && hoverHits\[0\]\.object\.parent\?\.visible !== false\)/);
-  assert.match(read("../src/modules/GeophysicsModule.jsx"), /updateBoundary\(b\.id, \{ partLabels: e\.target\.checked \}\)/);
+  assert.match((read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule")), /updateBoundary\(b\.id, \{ partLabels: e\.target\.checked \}\)/);
 });
 
 test("#2659 a table of existing collars at their own positions is a per-hole join", () => {

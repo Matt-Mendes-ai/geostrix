@@ -2,6 +2,7 @@
 // collar (2.4 km at most), and said 'no ground is invented across gaps in the data': the long-edge limit is 10 x the median edge (6.3 km
 // there). The project's terrain now blanks the nodes further than a reach from every point (auto, or typed in metres), and the message says
 // how far the ground reaches from its nearest point.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -69,7 +70,7 @@ test("soil lines 200 m apart with samples every 25 m keep the ground between the
 });
 
 test("the message no longer says no ground is invented; it says the reach, and the reach is set in the Terrain pane", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule")).replace(/\r\n/g, "\n");
   assert.ok(!g.includes("so no ground is invented across gaps in the data"));
   assert.match(g, /tr\("The ground reaches up to \{max\} m from its nearest point \(median \{med\} m\): beyond the points it is the triangles' guess\."/);
   assert.match(g, /reach: Number\(reachText\) > 0 \? Number\(reachText\) : "auto"/);

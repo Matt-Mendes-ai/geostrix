@@ -1,6 +1,7 @@
 // TASKS.csv #4277 (Kendal review) — a Geosoft grid's coordinate system is in its '.grd.gi' side file (a binary compound file whose projection block
 // names the CRS), and GeoStrix never read it: the grids were taken as the project's CRS, the note said 'no readable CRS tag', and a .gi dropped with
 // its grid was left out without a word. Synthetic bytes, no contractor's file.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -47,7 +48,7 @@ test("#4277 every raster door reads it and the pickers take .gi", () => {
   }
   assert.match(src("lib/raster.js"), /\(await sideFileCrs\(im\)\)\.sideCrs\?\.epsg/);
   assert.match(src("modules/RasterModule.jsx"), /accept="[^"]*\.prj,\.gi"/);
-  assert.match(src("modules/GeophysicsModule.jsx"), /accept="\.tif,\.tiff,\.grd,\.gxf,\.ers,\.tfw,\.tifw,\.tiffw,\.wld,\.xml,\.prj,\.gi"/); // world files: #4758
+  assert.match((src("modules/GeophysicsModule.jsx") + moved("GeophysicsModule")), /accept="\.tif,\.tiff,\.grd,\.gxf,\.ers,\.tfw,\.tifw,\.tiffw,\.wld,\.xml,\.prj,\.gi"/); // world files: #4758
 });
 
 // found live: once the .gi was read, a contractor's value grid was reprojected (WGS 84 / UTM 9N into NAD83(CSRS) / UTM 9N, 1.3 m) and kept only its

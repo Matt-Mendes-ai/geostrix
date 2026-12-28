@@ -1,5 +1,6 @@
 // TASKS.csv #3721 — Google's GEM-15 as an online terrain source: the cell / group ids, finding cells from the STAC (offline, with the catalogue served from a stub),
 // the credit, the allow-list and the source choice.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -72,11 +73,11 @@ test("wiring: the allow-list is path-limited to the bucket, the source is a choi
   assert.match(m, /const RS_PATH_LIMITS = \{ "storage\.googleapis\.com": "\/climate-and-sustainability\/gem-15\/" \};/);
   assert.match(m, /!RS_HOSTS\.has\(u\.hostname\) \|\| !rsPathOk\(u\)/);
   assert.match(m, /RS_HOSTS\.has\(h\.hostname\) && rsPathOk\(h\)/, "every redirect hop too");
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /<option value="gem15">\{tr\("Google GEM-15 \(15 m, bare earth\)"\)\}<\/option>/);
-  assert.match(g, /<option value="gem15dsm">/);
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
+  assert.match(g, /\["gem15", tr\("Google GEM-15 \(15 m, bare earth\)"\)\]/);
+  assert.match(g, /\["gem15dsm", tr\(/);
   assert.match(g, /\(await import\("\.\.\/lib\/gem15Dem\.js"\)\)\.fetchGemTerrain/);
   assert.match(g, /parsed\.source\?\.gapNodes > 0/);
   assert.match(readFileSync(new URL("../src/lib/srtmFetch.js", import.meta.url), "utf8"), /gem15: 15, gem15dsm: 15/);
-  assert.match(readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), /useState\(\(\) => savedTerrainSource\(localStorage\)\)/, "GEM-15 is a choice, not the default (#3882: Copernicus GLO-30 is, test/terrainDefault3882.test.mjs)");
+  assert.match((readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule")), /useState\(\(\) => savedTerrainSource\(localStorage\)\)/, "GEM-15 is a choice, not the default (#3882: Copernicus GLO-30 is, test/terrainDefault3882.test.mjs)");
 });

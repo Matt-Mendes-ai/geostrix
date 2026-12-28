@@ -1,6 +1,7 @@
 // TASKS.csv #1985 — Harmonica / Verde / Boule in the Python engine: Euler deconvolution of a grid, equivalent-source gridding of a survey.
 // The maths is checked against closed-form fields in python-sidecar/tests/test_pfields.py (a point mass's depth and position; a
 // draped survey continued to 150 m); this pins the pins, the freeze, the job API and the app's wiring.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync as readRaw } from "node:fs";
@@ -34,11 +35,11 @@ test("the engine: a 'pfields' job, validated, run in its own process", () => {
 });
 
 test("the app: Euler in the grid filters, equivalent sources on each survey, one job helper", () => {
-  const d = read("src/lib/desktopJobs.js"), r = read("src/modules/RasterModule.jsx"), g = geophysicsSource(), box = read("src/components/EqsGridBox.jsx");
+  const d = read("src/lib/desktopJobs.js"), r = (read("src/modules/RasterModule.jsx") + moved("RasterModule")), g = geophysicsSource(), box = read("src/components/EqsGridBox.jsx");
   // #1986: one runner for the job kinds (pfields, em1d)
   assert.match(d, /export const runPfieldsJob = \(request, opts\) => runSidecarJobKind\("pfields", request, opts\);/);
   assert.match(d, /async function runSidecarJobKind\(kind, request, \{ signal = null, onProgress = null \} = \{\}\) \{\n  const stopped = [^\n]*\n  if \(signal\?\.aborted\) return stopped\(\);\n  const start = await startSidecarJob\(kind, request\);/);
-  assert.ok(r.includes('<option value="euler">'));
+  assert.ok(r.includes('["euler", tr("Euler deconvolution (source depths)")]'));
   assert.match(r, /eulerRequest\(g, k, \{ si: filt\.si, windowM: filt\.window \}\)[\s\S]*?runPfieldsJob\(request, \{/);
   assert.match(r, /placeEulerSolutions\(d, \{ levelM, groundAt: terrain \?/); // #2553: the grid's level first, the terrain for draped grids
   assert.ok(g.includes('const EqsGridBox = retryLazy(() => import("../../components/EqsGridBox.jsx"));'));
