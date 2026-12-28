@@ -19,7 +19,7 @@ import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the pane as steps
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
 import { Field } from "./toolParts.jsx";
 import { PanelFigures } from "./tileParts.jsx";
-import CutOffer from "./MapModelCut.jsx"; // TASKS.csv #3936
+import CutOffer, { CutReasons } from "./MapModelCut.jsx"; // TASKS.csv #3936; CutReasons: #5966
 import { box, Head, muted, Pair, Tick } from "../modules/viewer/panes/paneParts.jsx"; // TASKS.csv #5779
 import { suggestPileOrder, mapRoleFromLog } from "../lib/pileOrder.js"; // mapRoleFromLog: #3369
 import { roleWithCodes } from "../lib/collarSubcrop.js"; // TASKS.csv #3369 — the logs' role of a code (Modelling codes first)
@@ -266,7 +266,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   const takeCut = (thenEdit) => {
     if (!plan) return;
     const out = new Set(plan.leftOut.map((x) => x.unit));
-    setOrderByHand(false); setCut({ merge: plan.merge, out: [...out] });
+    setOrderByHand(false); setCut({ merge: plan.merge, out: [...out], plan });
     setOrder((p) => p.filter((u) => !out.has(u))); setRoles((r) => ({ ...r, ...Object.fromEntries([...out].map((u) => [u, "other"])) }));
     if (thenEdit) setTimeout(() => roleListRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
   };
@@ -314,7 +314,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
           </>) },
           { key: "order", label: tr("Order"), body: (<div ref={roleListRef} /* the cut offer's "change the roles" scrolls here (#3936) */ style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {plan && <CutOffer plan={plan} onTake={() => takeCut(false)} onChange={() => takeCut(true)} />}
-      {cut && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "6px 0 4px", lineHeight: 1.4 }}>{tr("Cut down for GemPy: {m} merged, {o} left out (listed under the order). Their roles can be changed there.", { m: Object.keys(cut.merge).length, o: cut.out.length })}{" "}<button type="button" onClick={() => { setCut(null); setOrderByHand(false); }} className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 4px" }}>{tr("Undo the cut")}</button></div>}
+      {cut && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "6px 0 4px", lineHeight: 1.4 }}>{tr("Cut down for GemPy: {m} merged, {o} left out (listed under the order). Their roles can be changed there.", { m: Object.keys(cut.merge).length, o: cut.out.length })}{" "}<button type="button" onClick={() => { setCut(null); setOrderByHand(false); }} className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 4px" }}>{tr("Undo the cut")}</button><CutReasons plan={cut.plan} /></div>}
       {suggestion?.tooLarge && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{mapTooLargeText()}</div>}
       <Head end={<span style={{ ...muted, fontWeight: 400, marginInlineStart: "auto" }}>{tr("youngest at the top")}</span>}>{tr("Order")} <span style={{ fontWeight: 400 }}>{order.length}</span></Head>
       <div data-map-order="" style={{ border: "1px solid var(--color-border)", borderRadius: 8, maxHeight: 236, overflowY: "auto" }}>

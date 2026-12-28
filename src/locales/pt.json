@@ -18712,7 +18712,6 @@
   "Block models: import, colours, cut-offs, tonnage and exports": "Modelos de blocos: importação, cores, cortes, tonelagem e exportações",
   "The holes from above": "Os furos vistos de cima",
   "{n} left out: outside the drilled area": "{n} de fora: não estão na área perfurada",
-  "{n} merged into {k}: same group or age": "{n} unidas em {k}: mesmo grupo ou idade",
   "{n} left out: least area and contact": "{n} de fora: menor área e contato",
   "Model check, the other side: the model also puts {m} of the {total} logged metres of other rock inside the modelled units. Of the {called} m it calls {unit}, {share} % were logged as {unit}.": "Verificação do modelo, o outro lado: o modelo também coloca {m} dos {total} metros descritos de outras rochas dentro das unidades modeladas. Dos {called} m que ele chama de {unit}, {share} % foram descritos como {unit}.",
   "Logged as {unit}: {m} m, {pct}% modelled as {unit}": "Descrito como {unit}: {m} m, {pct}% modelado como {unit}",
@@ -18722,5 +18721,9 @@
   "Logged as {units}: {m} m, {pct}% modelled as the same unit": "Descrito como {units}: {m} m, {pct}% modelado como a mesma unidade",
   "Modelled as {units}: {m} m, {pct}% logged as the same unit": "Modelado como {units}: {m} m, {pct}% descrito como a mesma unidade",
   "{pct}% of the metres logged as its units are modelled as them. The other direction was not kept.": "{pct}% dos metros descritos como suas unidades estão modelados como elas. O outro sentido não foi guardado.",
-  "By unit": "Por unidade"
+  "By unit": "Por unidade",
+  "{n} merged into {k}: same group": "{n} unidas em {k}: mesmo grupo",
+  "{n} merged into {k}: same age and rock": "{n} unidas em {k}: mesma idade e rocha",
+  "{n} merged into {k}: same age": "{n} unidas em {k}: mesma idade",
+  "Merged into {name}, the same mapped age ({age}) and rock next to each other in the order: {list}.": "Unidas em {name}, a mesma idade mapeada ({age}) e a mesma rocha, vizinhas na ordem: {list}."
 }

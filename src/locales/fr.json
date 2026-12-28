@@ -18712,7 +18712,6 @@
   "Block models: import, colours, cut-offs, tonnage and exports": "Modèles de blocs : import, couleurs, seuils, tonnage et exports",
   "The holes from above": "Les sondages vus de dessus",
   "{n} left out: outside the drilled area": "{n} écartées : hors de la zone forée",
-  "{n} merged into {k}: same group or age": "{n} fusionnées en {k} : même groupe ou âge",
   "{n} left out: least area and contact": "{n} écartées : surface et contact les plus faibles",
   "Model check, the other side: the model also puts {m} of the {total} logged metres of other rock inside the modelled units. Of the {called} m it calls {unit}, {share} % were logged as {unit}.": "Vérification du modèle, l'autre côté : le modèle place aussi {m} des {total} mètres décrits d'autres roches dans les unités modélisées. Des {called} m qu'il appelle {unit}, {share} % ont été décrits comme {unit}.",
   "Logged as {unit}: {m} m, {pct}% modelled as {unit}": "Décrit comme {unit} : {m} m, {pct} % modélisé comme {unit}",
@@ -18722,5 +18721,9 @@
   "Logged as {units}: {m} m, {pct}% modelled as the same unit": "Décrit comme {units} : {m} m, {pct} % modélisé comme la même unité",
   "Modelled as {units}: {m} m, {pct}% logged as the same unit": "Modélisé comme {units} : {m} m, {pct} % décrit comme la même unité",
   "{pct}% of the metres logged as its units are modelled as them. The other direction was not kept.": "{pct} % des mètres décrits comme ses unités sont modélisés comme elles. L'autre sens n'a pas été conservé.",
-  "By unit": "Par unité"
+  "By unit": "Par unité",
+  "{n} merged into {k}: same group": "{n} fusionnées en {k} : même groupe",
+  "{n} merged into {k}: same age and rock": "{n} fusionnées en {k} : même âge et même roche",
+  "{n} merged into {k}: same age": "{n} fusionnées en {k} : même âge",
+  "Merged into {name}, the same mapped age ({age}) and rock next to each other in the order: {list}.": "Fusionnées en {name}, le même âge cartographié ({age}) et la même roche, voisines dans l'ordre : {list}."
 }
