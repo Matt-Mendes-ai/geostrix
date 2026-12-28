@@ -9,6 +9,7 @@ import { terrainGroundAt } from "../../../lib/viewer/geomath.js";
 import { traceFailureWord } from "../TraceFitBlock.jsx";
 import TraceFitColumn from "./TraceFitColumn.jsx";
 import { buildVeinFromLine } from "../veinLine.js";
+import { sheetName } from "./veinSheetName.js"; // TASKS.csv #5985
 import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune fold says what differs from the usual
 import StepPane, { StepNumbers } from "../../../components/StepPane.jsx";
 import { Field } from "../../../components/toolParts.jsx"; // TASKS.csv #5779
@@ -73,7 +74,7 @@ export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, s
               needsMetres action={chosen ? { label: tr("Build the vein surface"), onClick: buildLine, disabled: !traced?.ok, icon: <Layers3 size={14} /> /* TASKS.csv #4103 — a line has no logged intervals: its own action */ }
                 : { label: veinBusy ? tr("Building…") : tr("Build vein"), onClick: () => runVeinModel(veinTarget), disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
                 title: tr("Hangingwall, footwall and closed solid") }}
-              result={{ key: vr?.key ?? null, title: vr && `Vein: ${vr.target}${vr.sheetOf ? ` · ${tr("sheet {n}", { n: vr.sheetOf.join(" / ") })}` : ""}`, body: vr && (vr.line ? <><PanelFigures tiles={[ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */
+              result={{ key: vr?.key ?? null, title: vr && `Vein: ${vr.target}${vr.sheetOf ? ` · ${sheetName(vr.sheetOf.join(" / "))}` : ""}`, body: vr && (vr.line ? <><PanelFigures tiles={[ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */
                 [tr("Points used"), num(Number(vr.line.points).toLocaleString())], dipTile, [tr("Misfit"), m(vr.rmsM), null, null, tr("Contact misfit (RMS)")],
               ]} /><StepNumbers rows={[shape]} /></> : <><VeinMiss missM={vr.missM} /><PanelFigures tiles={[
                 [tr("True thickness"), m(vr.meanM), <>{m(vr.minM)} – {m(vr.maxM)}</>, null, tr("Mean and range")],

@@ -99,6 +99,7 @@ import { arrMin, arrMax } from "../../lib/arrayStats.js"; // TASKS.csv #4624 —
 import { sheetPoints } from "../../lib/faultSheetPoints.js"; // TASKS.csv #5258
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 import { veinMissM } from "../../lib/paneSteps.js"; // TASKS.csv #5586
+import { sheetName } from "./panes/veinSheetName.js"; // TASKS.csv #5985
 import { volumeWithheld } from "../../lib/paneSteps.js"; // TASKS.csv #5540
 import { isNamed } from "../../lib/uniqueName.js"; // TASKS.csv #5974
 import { extractMapContacts } from "../../lib/mapLayers.js"; // TASKS.csv #5924
@@ -2881,7 +2882,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         } else {
           pieces = askTwo(sheetsOf(whole, used), used, model);
         }
-        const runs = pieces.map((p, k) => ({ ...p, label: pieces.length > 1 ? `${label} · ${tr("sheet {n}", { n: k + 1 })}` : label, ...(pieces.length > 1 ? { sheetOf: [k + 1, pieces.length] } : {}) }));
+        const runs = pieces.map((p, k) => ({ ...p, label: pieces.length > 1 ? `${label} · ${sheetName(k + 1)}` : label, ...(pieces.length > 1 ? { sheetOf: [k + 1, pieces.length] } : {}) }));
         for (const r of runs) if (r.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label: r.label })]);
         if (runs.length > 1 && !runs.some((r) => r.folded)) jobNotices((q) => [...q, runs.some((r) => r.byRock) ? notice("\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.", { label, n: runs.length }) : notice("\"{label}\": {n} flat sheets.", { label, n: runs.length })]);
         const landOne = async ({ model, label, used, coreWins, fitted0, two, twice, sheetOf }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
