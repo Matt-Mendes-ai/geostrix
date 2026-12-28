@@ -272,16 +272,18 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     if (res?.ok) setMsg({ info: true, text: tr("Exported {n} rows (one a station and layer).", { n: rows.toLocaleString() }) });
     else if (res && !res.cancelled && res.error) setMsg(lockedSave(saveError(res)) || describeError(runFailure(tr("The export failed."), res.error)));
   };
+  // said when it is drawn, so it follows a change of language
+  const placedText = ({ error, name, n, every, noZ }) => (error ? tr("The models cannot be placed in 3D: no elevation in the file or terrain.") : (every > 1 ? tr("Added \"{name}\": {n} points (log₁₀ mS/m) under every {k}th station, above each one's depth of investigation.", { name, n: n.toLocaleString(), k: every }) : tr("Added \"{name}\": {n} points (log₁₀ mS/m) under the stations, above each one's depth of investigation.", { name, n: n.toLocaleString() })) + (noZ ? " " + tr("{k} station(s) without a ground elevation were left out.", { k: noZ }) : ""));
   // TASKS.csv #4132 — the models in 3D as soon as a run ends (they waited for a button below the plots); a station the file gives no elevation
-  // (Maxwell writes ELEV 0.000 when the surveyor gave none) stands on the project's terrain. -> { text, error }
+  // (Maxwell writes ELEV 0.000 when the surveyor gave none) stands on the project's terrain. -> { name, n, every, noZ } or { error }
   const placeModels = (result, pick) => {
     const name = `${data.name} · TEM 1D model`;
     const z = Float64Array.from({ length: data.n }, (_, i) => (data.z && Number.isFinite(data.z[i]) ? data.z[i] : terrain ? terrainElevationAt(terrain, data.x[i], data.y[i]) : NaN));
     const { rows, noZ, every } = modelPoints({ x: data.x, y: data.y, z }, result, { pick, src: name });
-    if (!rows.length) return { error: true, text: tr("The models cannot be placed in 3D: no elevation in the file or terrain.") };
+    if (!rows.length) return { error: true };
     setLayers((l) => ({ ...l, geophys_pts: [...(l.geophys_pts || []).filter((r) => surveyKey(r) !== name), ...rows] }));
     updateGeophysSurvey(name, { method: "tem1d_cond", units: SURVEY_METHODS.tem1d_cond.units });
-    return { text: (every > 1 ? tr("Added \"{name}\": {n} points (log₁₀ mS/m) under every {k}th station, above each one's depth of investigation.", { name, n: rows.length.toLocaleString(), k: every }) : tr("Added \"{name}\": {n} points (log₁₀ mS/m) under the stations, above each one's depth of investigation.", { name, n: rows.length.toLocaleString() })) + (noZ ? " " + tr("{k} station(s) without a ground elevation were left out.", { k: noZ }) : "") };
+    return { name, n: rows.length, every, noZ };
   };
 
   const set = (patch) => save({ ...st, ...patch });
@@ -371,7 +373,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       </AdvancedFold>);
   const D = st.done || {}, figures = R && (<>
     <PanelFigures tiles={[
-      [tr("Misfit, median"), fmt(median(R.chi)), tr("1 = fits the errors")], [tr("DOI, median"), `${fmt(median(R.doi))} m`],
+      [tr("Misfit, median"), fmt(median(R.chi)), tr("1 = fits the errors")], [tr("DOI, median"), <bdi key="d" dir="ltr">{fmt(median(R.doi))} m</bdi>],
       [tr("Stations"), Number(D.n ?? 0).toLocaleString(), null, null, D.secs != null ? `${D.secs.toLocaleString()} s` : undefined],
       D.leftOut > 0 && [tr("Readings left out, at or below zero"), D.leftOut.toLocaleString()],
     ]} />
@@ -379,7 +381,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     {D.dropped > 0 && <div className="cp-note">{tr("{k} gate(s) before the front gate (or the end of the turn-off) were left out.", { k: D.dropped })}</div>}
     {D.widths?.length > 0 && <div className="cp-warn">{tr("The gate widths of {m} do not match its gates (one a gate): they were not used.", { m: D.widths.join(", ") })}</div>}
     {D.under?.length > 0 && <div className="cp-warn">{tr("{k} receiver(s) below ground left out: {names}.", { k: D.under.length.toLocaleString(), names: D.under.slice(0, 20).join(", ") + (D.under.length > 20 ? "…" : "") })}</div>}
-    {D.placed && <div role={D.placed.error ? "alert" : "status"} className={D.placed.error ? "cp-warn" : "cp-note"}>{D.placed.text}</div>}
+    {D.placed && <div role={D.placed.error ? "alert" : "status"} className={D.placed.error ? "cp-warn" : "cp-note"}>{placedText(D.placed)}</div>}
   </>);
   const range = R && lineStations.length > 0 ? sectionColourRange(R, lineStations.filter((s) => R.condMs[s.j]).map((s) => s.j)) : null, at = lineStations.findIndex((s) => s.j === sel), go = (k) => set({ sel: lineStations[k].j });
   return (<>
@@ -415,7 +417,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
               <PlotBox min={150}>{(w, h) => <Fit times={fit.times} obs={fit.obs} pred={fit.pred} noise={fit.noise} width={w} height={h} />}</PlotBox>
             </div>
             <div className="tl-card" style={{ flex: "2 1 220px" }}>
-              <PanelFigures tiles={[[tr("Misfit (chi)"), fmt(R.chi[sel])], [tr("Depth of investigation"), `${fmt(R.doi[sel])} m`]]} />
+              <PanelFigures tiles={[[tr("Misfit (chi)"), fmt(R.chi[sel])], [tr("Depth of investigation"), <bdi key="d" dir="ltr">{fmt(R.doi[sel])} m</bdi>]]} />
               {stationExtra && <div className="cp-note">{stationExtra}</div>}
               <button className="gs-btn" type="button" style={{ alignSelf: "flex-end", marginTop: "auto" }} onClick={exportCsv} title={tr("Export the models (CSV)")}>CSV</button>
             </div>

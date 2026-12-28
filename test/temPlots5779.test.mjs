@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { mkTemp } from "./helpers/mkTemp.mjs";
@@ -49,4 +49,11 @@ test("the two fades: below the depth of investigation 0.45, over the uncertainty
   assert.equal(layerAlpha({ sd: 0.4, fadeSd: 0.3, top: 10, doi: 40 }), 0.25);
   assert.equal(layerAlpha({ sd: 0.4, fadeSd: 0.3, top: 60, doi: 40 }), 0.25);
   assert.equal(layerAlpha({ sd: 0.4, fadeSd: 0, top: 60, doi: null }), 1, "no depth of investigation: nothing is faded for it");
+});
+
+test("where the models went is said when it is drawn, so it follows a change of language", () => {
+  const src = readFileSync(path.join(root, "src/components/TemInvertPanel.jsx"), "utf8"), place = src.slice(src.indexOf("const placeModels = "), src.indexOf("const set = (patch)"));
+  assert.ok(place.length > 100);
+  assert.doesNotMatch(place, /\btr\(/, "no text in what is kept");
+  assert.match(src, /\{placedText\(D\.placed\)\}/);
 });
