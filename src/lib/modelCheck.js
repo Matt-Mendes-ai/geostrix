@@ -180,3 +180,9 @@ export function modelledAsTally(block, samples, others) {
   const units = [...called].map(([unit, c]) => ({ unit, called: c, loggedAs: loggedAs.get(unit) || 0, otherIn: otherBy.get(unit) || 0 })).sort((a, b) => b.otherIn - a.otherIn);
   return { otherIn, otherTotal, units };
 }
+// TASKS.csv #5958 — both directions per modelled unit, for the Result block: the metres logged as it and how many the model puts in it (chk, checkAgainstLogs), the logged
+// metres the model puts in it and how many were logged as it (tally, modelledAsTally). names: the modelled units, so that one with no metres is there, with none.
+export function matchBothWays(chk, tally, names = []) {
+  const L = new Map(chk.units.map((u) => [u.unit, u])), C = new Map(tally.units.map((u) => [u.unit, u]));
+  return [...new Set([...names, ...L.keys(), ...C.keys()])].map((unit) => ({ unit, logged: L.get(unit)?.logged || 0, matched: L.get(unit)?.matched || 0, called: C.get(unit)?.called || 0, loggedAs: C.get(unit)?.loggedAs || 0 }));
+}

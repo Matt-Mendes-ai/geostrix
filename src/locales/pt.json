@@ -1035,7 +1035,6 @@
   "A {b}-block budget ({cost}) keeps the default {cs} m cells here.": "Um orçamento de {b} blocos ({cost}) mantém aqui as células padrão de {cs} m.",
   "Use {b} blocks": "Usar {b} blocos",
   "With no search radius, every grid cell is estimated from the whole dataset — the run can take a minute or more and the window will be unresponsive while it does. Set a real search radius unless you specifically want an unbounded first pass.": "Sem raio de busca, cada célula é estimada com o conjunto de dados inteiro — a execução pode levar um minuto ou mais e a janela não vai responder enquanto isso. Defina um raio de busca real, a não ser que queira de propósito uma primeira passada sem limite.",
-  "Last model ({title}, {when}) reproduces {pct}% of the logged metres.": "Último modelo ({title}, {when}): reproduz {pct} % dos metros descritos.",
   "Last model ({title}, {when}).": "Último modelo ({title}, {when}).",
   "Built from a lithology log that has changed since:": "Construído a partir de um registo litológico que mudou desde então:",
   "Built from a lithology log that has changed since (replaced, re-imported or edited). Run it again to model the log as it is now.": "Construído a partir de um registo litológico que mudou desde então (substituído, reimportado ou editado). Execute de novo para modelar o registo atual.",
@@ -18715,5 +18714,13 @@
   "{n} left out: outside the drilled area": "{n} de fora: não estão na área perfurada",
   "{n} merged into {k}: same group or age": "{n} unidas em {k}: mesmo grupo ou idade",
   "{n} left out: least area and contact": "{n} de fora: menor área e contato",
-  "Model check, the other side: the model also puts {m} of the {total} logged metres of other rock inside the modelled units. Of the {called} m it calls {unit}, {share} % were logged as {unit}.": "Verificação do modelo, o outro lado: o modelo também coloca {m} dos {total} metros descritos de outras rochas dentro das unidades modeladas. Dos {called} m que ele chama de {unit}, {share} % foram descritos como {unit}."
+  "Model check, the other side: the model also puts {m} of the {total} logged metres of other rock inside the modelled units. Of the {called} m it calls {unit}, {share} % were logged as {unit}.": "Verificação do modelo, o outro lado: o modelo também coloca {m} dos {total} metros descritos de outras rochas dentro das unidades modeladas. Dos {called} m que ele chama de {unit}, {share} % foram descritos como {unit}.",
+  "Logged as {unit}: {m} m, {pct}% modelled as {unit}": "Descrito como {unit}: {m} m, {pct}% modelado como {unit}",
+  "Modelled as {unit}: {m} m, {pct}% logged as {unit}": "Modelado como {unit}: {m} m, {pct}% descrito como {unit}",
+  "Logged as {unit}: no metres in the model, share not available": "Descrito como {unit}: sem metros no modelo, proporção não disponível",
+  "Modelled as {unit}: no logged metres, share not available": "Modelado como {unit}: sem metros descritos, proporção não disponível",
+  "Logged as {units}: {m} m, {pct}% modelled as the same unit": "Descrito como {units}: {m} m, {pct}% modelado como a mesma unidade",
+  "Modelled as {units}: {m} m, {pct}% logged as the same unit": "Modelado como {units}: {m} m, {pct}% descrito como a mesma unidade",
+  "{pct}% of the metres logged as its units are modelled as them. The other direction was not kept.": "{pct}% dos metros descritos como suas unidades estão modelados como elas. O outro sentido não foi guardado.",
+  "By unit": "Por unidade"
 }

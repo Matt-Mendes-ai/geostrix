@@ -1035,7 +1035,6 @@
   "A {b}-block budget ({cost}) keeps the default {cs} m cells here.": "ميزانية من {b} كتلة ({cost}) تُبقي هنا الخلايا الافتراضية بحجم {cs} م.",
   "Use {b} blocks": "استخدم {b} كتلة",
   "With no search radius, every grid cell is estimated from the whole dataset — the run can take a minute or more and the window will be unresponsive while it does. Set a real search radius unless you specifically want an unbounded first pass.": "بلا نصف قطر بحث تُقدَّر كل خلية من مجموعة البيانات كاملة — قد يستغرق التشغيل دقيقة أو أكثر ولن تستجيب النافذة خلاله. حدد نصف قطر بحث حقيقيًا ما لم تكن تريد تحديدًا تمريرة أولى بلا حدود.",
-  "Last model ({title}, {when}) reproduces {pct}% of the logged metres.": "آخر نموذج ({title}، {when}) يعيد إنتاج {pct}% من الأمتار المسجّلة.",
   "Last model ({title}, {when}).": "آخر نموذج ({title}، {when}).",
   "Built from a lithology log that has changed since:": "بُني من سجل صخري تغيّر منذ ذلك الحين:",
   "Built from a lithology log that has changed since (replaced, re-imported or edited). Run it again to model the log as it is now.": "بُني من سجل صخري تغيّر منذ ذلك الحين (استُبدل أو أعيد استيراده أو عُدّل). شغّله مجدداً لنمذجة السجل كما هو الآن.",
@@ -18715,5 +18714,13 @@
   "{n} left out: outside the drilled area": "{n} مستبعدة: خارج المنطقة المحفورة",
   "{n} merged into {k}: same group or age": "{n} دُمجت في {k}: المجموعة نفسها أو العمر نفسه",
   "{n} left out: least area and contact": "{n} مستبعدة: أصغر مساحة وأقصر تماسّ",
-  "Model check, the other side: the model also puts {m} of the {total} logged metres of other rock inside the modelled units. Of the {called} m it calls {unit}, {share} % were logged as {unit}.": "فحص النموذج، الجانب الآخر: يضع النموذج أيضًا {m} من أصل {total} مترًا مسجّلًا من صخور أخرى داخل الوحدات المنمذجة. من أصل {called} م يسمّيها {unit}، سُجّل {share} % فقط على أنها {unit}."
+  "Model check, the other side: the model also puts {m} of the {total} logged metres of other rock inside the modelled units. Of the {called} m it calls {unit}, {share} % were logged as {unit}.": "فحص النموذج، الجانب الآخر: يضع النموذج أيضًا {m} من أصل {total} مترًا مسجّلًا من صخور أخرى داخل الوحدات المنمذجة. من أصل {called} م يسمّيها {unit}، سُجّل {share} % فقط على أنها {unit}.",
+  "Logged as {unit}: {m} m, {pct}% modelled as {unit}": "مسجّل على أنه {unit}: {m} م، {pct}% منه منمذج على أنه {unit}",
+  "Modelled as {unit}: {m} m, {pct}% logged as {unit}": "منمذج على أنه {unit}: {m} م، {pct}% منه مسجّل على أنه {unit}",
+  "Logged as {unit}: no metres in the model, share not available": "مسجّل على أنه {unit}: لا أمتار داخل النموذج، النسبة غير متاحة",
+  "Modelled as {unit}: no logged metres, share not available": "منمذج على أنه {unit}: لا أمتار مسجّلة، النسبة غير متاحة",
+  "Logged as {units}: {m} m, {pct}% modelled as the same unit": "مسجّل على أنه {units}: {m} م، {pct}% منه منمذج على أنه الوحدة نفسها",
+  "Modelled as {units}: {m} m, {pct}% logged as the same unit": "منمذج على أنه {units}: {m} م، {pct}% منه مسجّل على أنه الوحدة نفسها",
+  "{pct}% of the metres logged as its units are modelled as them. The other direction was not kept.": "{pct}% من الأمتار المسجّلة على أنها وحداته منمذجة على أنها هي. لم يُحفظ الاتجاه الآخر.",
+  "By unit": "حسب الوحدة"
 }
