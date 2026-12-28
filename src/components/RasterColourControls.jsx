@@ -9,14 +9,15 @@ import { rasterUnitOf } from "../lib/rasterMethod.js"; // TASKS.csv #1858
 import { averagedInfo, averagedRangeText } from "../lib/gridMeans.js"; // TASKS.csv #2831
 import { guessRasterMethod } from "../lib/rasterMethod.js"; // TASKS.csv #2835 / #2842
 import { SURVEY_METHODS, SURVEY_METHOD_GROUPS } from "../lib/geophysSurveys.js"; // TASKS.csv #2835 / #2842
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { PickBox, UnitBox } from "./tileParts.jsx";
+import { Note, NumBox, Over, Switch } from "./tileRows.jsx"; // number boxes: TASKS.csv #3926
 import BreaksBox, { ClassColours } from "./BreaksBox.jsx"; // TASKS.csv #4846
 import { startBreaks } from "../lib/classBreaks.js"; // TASKS.csv #4846
 import { rasterClassColours, classBreaksOf } from "../lib/rasterColour.js"; // TASKS.csv #4846
 
 // TASKS.csv #1236 — ramp, stretch, typed range and inverted ramp for a raster that kept its values, and a bar with the value range
 const fmt = rangeValueText; // #2866 — 4 significant figures (was cut to 3 decimals)
-export default function RasterColourControls({ raster: r, onUpdate, inputStyle }) {
+export default function RasterColourControls({ raster: r, onUpdate }) { // #5948: in style A, on the raster's card
   const style = r.colourStyle || DEFAULT_RASTER_STYLE;
   const values = useMemo(() => b64ToF32(r.grid.values), [r.grid.values]);
   const range = r.colourRange || (() => { const { lo, hi } = rasterRange(values, style); return [lo, hi]; })();
@@ -27,8 +28,6 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
     const next = { ...style, ...patch };
     onUpdate(r.id, rasterColourFields(values, r.grid.nx, r.grid.ny, next));
   };
-  const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 5 };
-  const lbl = { color: "var(--color-text-faint)", width: 46, flexShrink: 0 };
   const commit = (key, v) => { // v: the number NumberInput has committed (TASKS.csv #3926)
     if (!Number.isFinite(v)) return;
     const min = key === "min" ? v : style.min ?? range[0], max = key === "max" ? v : style.max ?? range[1];
@@ -41,92 +40,68 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
   const unit = rasterUnitOf(r); // #1858
   const ends = clippedEnds(r, range[0], range[1]); // TASKS.csv #5594
   const [unitText, setUnitText] = useState(null);
+  const guess = !r.surveyMethod ? guessRasterMethod(r) : null, imported = !r.provenance?.survey && !r.geochem && !r.terrainDerivative;
+  const ramps = RASTER_RAMPS.map((k) => [k, paletteShortName(k)]); // #1859
+  const stretches = [
+    ["p2-98", tr("2-98% percentile clip")], ["linear", tr("Linear min-max")],
+    ["log", decades > 1 ? tr("Log (suggested: the values span {n} decades)", { n: decades.toFixed(1) }) : signed.nonPositive > LOG_NONPOSITIVE_MAX ? tr("Log (positive values only: {pct}% of the cells are not)", { pct: Math.round(signed.nonPositive * 100) }) : tr("Log (positive values)")],
+    ["equalise", tr("Histogram equalized")], ["custom", tr("Typed range")], ["classes", tr("Typed classes")] /* TASKS.csv #4846 */];
+  const setStretch = (stretch) => apply(stretch === "custom" ? { stretch, min: sig4(range[0]), max: sig4(range[1]) } : stretch === "classes" ? { stretch, breaks: classBreaksOf(style).length ? style.breaks : startBreaks(values) } /* #4846 — started from the percentile cuts */ : { stretch });
+  const typed = { value: unitText ?? unit, onChange: (e) => setUnitText(e.target.value), onBlur: () => { if (unitText != null && unitText.trim() !== unit) onUpdate(r.id, { unit: unitText.trim() }); setUnitText(null); }, onKeyDown: (e) => { if (e.key === "Enter") e.currentTarget.blur(); } };
   return (
-    <div style={{ marginTop: 7 }}>
-      {/* TASKS.csv #1858 (review #1646) — what the values are: a chargeability slice read '1.00 - 8.00' with no mV/V */}
-      <div style={row}>
-        <span style={lbl}>{tr("Values are")}</span>
-        <input type="text" value={unitText ?? unit} placeholder={tr("the unit, e.g. nT, mGal, mV/V, ohm·m, ppm")} /* mGal: #2870 */ aria-label={tr("Unit of the values of \"{name}\"", { name: r.name })}
-          onChange={(e) => setUnitText(e.target.value)} onBlur={() => { if (unitText != null && unitText.trim() !== unit) onUpdate(r.id, { unit: unitText.trim() }); setUnitText(null); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-          style={{ ...inputStyle, minWidth: 0, flex: 1 }} />
-      </div>
+    <div className="mp-part">
       {/* TASKS.csv #2835 / #2842 — an imported grid says what it is (a grid made from a survey already knows): the filters and the ternary follow it */}
-      {!r.provenance?.survey && !r.geochem && !r.terrainDerivative && (() => {
-        const guess = !r.surveyMethod ? guessRasterMethod(r) : null;
-        return (<>
-          <div style={row}>
-            <span style={lbl}>{tr("This grid is")}</span>
-            <select value={r.surveyMethod || ""} onChange={(e) => onUpdate(r.id, { surveyMethod: e.target.value || null, ...(e.target.value && SURVEY_METHODS[e.target.value] && !rasterUnitOf(r) ? { unit: SURVEY_METHODS[e.target.value].units } : {}) /* #4253 (11): the method's unit when the grid has none, as "Set it" does */ })} aria-label={tr("What \"{name}\" is", { name: r.name })} style={{ ...inputStyle, minWidth: 0, flex: 1 }}>
-              <option value="">{tr("(not set)")}</option>
-              {Object.entries(SURVEY_METHOD_GROUPS).map(([g, gl]) => <optgroup key={g} label={tr(gl)}>{Object.entries(SURVEY_METHODS).filter(([, m]) => m.group === g).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</optgroup>)}
-            </select>
-          </div>
-          {guess && <div style={{ marginTop: -2, marginBottom: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.35 }}>{tr("From its name or unit it looks like {method}.", { method: tr(SURVEY_METHODS[guess].label) })}{" "}
-            <button data-btn-own="" type="button" onClick={() => onUpdate(r.id, { surveyMethod: guess, ...(r.unit ? {} : { unit: SURVEY_METHODS[guess].units }) })} style={{ background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "inherit" }}>{tr("Set it")}</button></div>}
-        </>);
-      })()}
-      <div style={row}>
-        <span style={lbl}>{tr("Ramp")}</span>
-        <select value={style.palette} aria-label={tr("Colour ramp of \"{name}\"", { name: r.name })} onChange={(e) => apply({ palette: e.target.value })} style={{ ...inputStyle, minWidth: 0 }} title={PALETTES[style.palette] && paletteLabel(style.palette)}>
-          {RASTER_RAMPS.map((k) => <option key={k} value={k} title={paletteLabel(k)}>{paletteShortName(k)}</option>)}{/* #1859 */}
-        </select>
-        <label style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0, color: "var(--color-text-caption)" }}><input type="checkbox" checked={!!style.invert} onChange={(e) => apply({ invert: e.target.checked })} />{tr("Invert")}</label>
-      </div>
-      <div style={row}>
-        <span style={lbl}>{tr("Stretch")}</span>
-        <select value={style.stretch} aria-label={tr("Colour stretch of \"{name}\"", { name: r.name })} onChange={(e) => { const stretch = e.target.value; apply(stretch === "custom" ? { stretch, min: sig4(range[0]), max: sig4(range[1]) } : stretch === "classes" ? { stretch, breaks: classBreaksOf(style).length ? style.breaks : startBreaks(values) } /* #4846 — started from the percentile cuts */ : { stretch }); }} style={{ ...inputStyle, minWidth: 0 }} /* #1859 — its 'Log (suggested: …)' option widened the card too */>
-          <option value="p2-98">{tr("2-98% percentile clip")}</option>
-          <option value="linear">{tr("Linear min-max")}</option>
-          <option value="log">{decades > 1 ? tr("Log (suggested: the values span {n} decades)", { n: decades.toFixed(1) }) : signed.nonPositive > LOG_NONPOSITIVE_MAX ? tr("Log (positive values only: {pct}% of the cells are not)", { pct: Math.round(signed.nonPositive * 100) }) : tr("Log (positive values)")}</option>
-          <option value="equalise">{tr("Histogram equalized")}</option>
-          <option value="custom">{tr("Typed range")}</option>
-          <option value="classes">{tr("Typed classes")}</option>{/* TASKS.csv #4846 */}
-        </select>
-      </div>
-      {decades > 1 && style.stretch !== "log" && style.stretch !== "classes" /* #4846 — typed classes do not stretch */ && (
-        <div style={{ ...row, color: "var(--color-text-caption)", fontSize: "var(--font-size-xs)" }}>{/* #2851 — the suggestion the Stretch list makes, one click away */}
-          <span>{tr("The values span {n} decades: on this stretch most of the grid sits in the lowest colours.", { n: decades.toFixed(1) })}</span>
-          <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} type="button" onClick={() => apply({ stretch: "log" })}>{tr("Use a log scale")}</button>
+      {imported && <PickBox label={tr("This grid is")} name={tr("What \"{name}\" is", { name: r.name })} value={r.surveyMethod || ""} short={r.surveyMethod && SURVEY_METHODS[r.surveyMethod] ? tr(SURVEY_METHODS[r.surveyMethod].label) : tr("(not set)")}
+        onChange={(v) => onUpdate(r.id, { surveyMethod: v || null, ...(v && SURVEY_METHODS[v] && !rasterUnitOf(r) ? { unit: SURVEY_METHODS[v].units } : {}) /* #4253 (11): the method's unit when the grid has none, as "Set it" does */ })}>
+        <option value="">{tr("(not set)")}</option>
+        {Object.entries(SURVEY_METHOD_GROUPS).map(([g, gl]) => <optgroup key={g} label={tr(gl)}>{Object.entries(SURVEY_METHODS).filter(([, m]) => m.group === g).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</optgroup>)}
+      </PickBox>}
+      {imported && guess && <Note>{tr("From its name or unit it looks like {method}.", { method: tr(SURVEY_METHODS[guess].label) })}{" "}
+        <button data-btn-own="" type="button" className="mp-link" onClick={() => onUpdate(r.id, { surveyMethod: guess, ...(r.unit ? {} : { unit: SURVEY_METHODS[guess].units }) })}>{tr("Set it")}</button></Note>}
+      {/* TASKS.csv #1858 (review #1646) — what the values are: a chargeability slice read '1.00 - 8.00' with no mV/V */}
+      <Over label={tr("Values are")}><div className="tl-box"><input type="text" placeholder={tr("the unit, e.g. nT, mGal, mV/V, ohm·m, ppm")} /* mGal: #2870 */ aria-label={tr("Unit of the values of \"{name}\"", { name: r.name })} {...typed} /></div></Over>
+      <PickBox label={tr("Ramp")} name={tr("Colour ramp of \"{name}\"", { name: r.name })} title={PALETTES[style.palette] && paletteLabel(style.palette)} value={style.palette} onChange={(palette) => apply({ palette })} short={paletteShortName(style.palette)}>
+        {ramps.map(([k, text]) => <option key={k} value={k} title={paletteLabel(k)}>{text}</option>)}</PickBox>
+      {stops.length > 1 && (
+        <div>
+          <div aria-hidden="true" className="mp-ramp" style={{ background: style.stretch === "classes" ? `linear-gradient(to right, ${stops.map((s, i) => `${s.color} ${(Math.floor(i / 2) + (i % 2)) * (200 / stops.length)}%`).join(", ")})` /* #4846 — even steps, one per class */ : `linear-gradient(to right, ${stops.map((s) => s.color).join(", ")})` }} />
+          <div dir="ltr" className="mp-ends"><span>{ends.below ? "≤ " : ""}{fmt(range[0])}</span>{style.stretch === "equalise" && <span>{tr("equalized: colour does not scale with value")}</span>}{style.stretch === "log" && <span>{tr("log scale")}</span>}{unit && <span>{unit}</span>}{/* #1858 */}<span>{ends.above ? "≥ " : ""}{fmt(range[1])}</span></div>
         </div>
       )}
-      {floor && floor.share >= FLOOR_SHARE_MIN && <div style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.35 }}>{tr("{p}% of the cells equal the minimum, {v}: a floor value (no response), not a low reading. ‘Histogram equalized’ spreads the colours over the rest.", { p: Math.round(floor.share * 100), v: rangeValueText(floor.min) })}</div>}{/* #2851 */}
-      {signed.straddles && !(style.palette === "diverging" && style.stretch === "custom" && style.min === -style.max) && (
-        <div style={{ ...row, color: "var(--color-text-caption)", fontSize: "var(--font-size-xs)" }}>{/* #2555 */}
-          <span>{tr("The values run both sides of zero: a diverging ramp centred on zero shows highs and lows alike.")}</span>
-          <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} type="button" onClick={() => apply({ palette: "diverging", stretch: "custom", min: -sig4(signed.symMax), max: sig4(signed.symMax) })}>{tr("Diverging ±{m}", { m: sig4(signed.symMax) })}</button>
-        </div>
+      <Switch label={tr("Invert")} checked={!!style.invert} onChange={(e) => apply({ invert: e.target.checked })} />
+      <PickBox label={tr("Stretch")} name={tr("Colour stretch of \"{name}\"", { name: r.name })} value={style.stretch} onChange={setStretch} options={stretches} />
+      {decades > 1 && style.stretch !== "log" && style.stretch !== "classes" /* #4846 — typed classes do not stretch */ && ( /* #2851 — the suggestion the Stretch list makes, one click away */
+        <Offer action={tr("Use a log scale")} onClick={() => apply({ stretch: "log" })}>{tr("The values span {n} decades: on this stretch most of the grid sits in the lowest colours.", { n: decades.toFixed(1) })}</Offer>
+      )}
+      {floor && floor.share >= FLOOR_SHARE_MIN && <Note>{tr("{p}% of the cells equal the minimum, {v}: a floor value (no response), not a low reading. ‘Histogram equalized’ spreads the colours over the rest.", { p: Math.round(floor.share * 100), v: rangeValueText(floor.min) })}</Note>}{/* #2851 */}
+      {signed.straddles && !(style.palette === "diverging" && style.stretch === "custom" && style.min === -style.max) && ( /* #2555 */
+        <Offer action={tr("Diverging ±{m}", { m: sig4(signed.symMax) })} onClick={() => apply({ palette: "diverging", stretch: "custom", min: -sig4(signed.symMax), max: sig4(signed.symMax) })}>{tr("The values run both sides of zero: a diverging ramp centred on zero shows highs and lows alike.")}</Offer>
       )}
       {style.stretch === "custom" && (
-        <div style={row}>
-          <span style={lbl}>{tr("Range")}</span>
+        <Over label={tr("Range")} as="div"><div className="tl-two">
           {["min", "max"].map((k) => (
-            <NumberInput allowEmpty aria-label={k === "min" ? tr("Lowest value of the ramp") : tr("Highest value of the ramp")} value={style[k] ?? null} onChange={(v) => { if (v != null) commit(k, v); }} style={{ ...inputStyle, minWidth: 0 }} />
+            <NumBox key={k} allowEmpty aria-label={k === "min" ? tr("Lowest value of the ramp") : tr("Highest value of the ramp")} value={style[k] ?? null} onChange={(v) => { if (v != null) commit(k, v); }} />
           ))}
-        </div>
+        </div></Over>
       )}
       {style.stretch === "classes" && ( /* TASKS.csv #4846 — breaks in the grid's unit, a colour per class */
         <>
-          <div style={row}><BreaksBox labelStyle={lbl} breaks={classBreaksOf(style)} onCommit={(b) => apply({ breaks: b.length ? b : startBreaks(values), classColours: null })} inputStyle={{ ...inputStyle, minWidth: 0 }} /></div>
-          <div style={{ ...row, flexWrap: "wrap", gap: 4 }}>
+          <BreaksBox breaks={classBreaksOf(style)} onCommit={(b) => apply({ breaks: b.length ? b : startBreaks(values), classColours: null })} labelStyle={{ width: "100%", fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }} inputStyle={BREAKS} />
+          <div className="mp-wrap">
             <ClassColours colours={rasterClassColours(style)} onPick={(i, c) => { const next = [...(style.classColours || [])]; next[i] = c; apply({ classColours: next }); }} />
           </div>
         </>
       )}
       {/* TASKS.csv #2863 — shaded relief: the grid sun-shaded over its colours (structure in a magnetic or 1VD grid) */}
-      <div style={row}>
-        <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }}><input type="checkbox" checked={!!style.shade} onChange={(e) => apply({ shade: e.target.checked ? { ...SHADE_DEFAULT } : null })} />{tr("Shaded relief")}</label>
-        {style.shade && [["azimuthDeg", tr("Sun azimuth (°)")], ["altitudeDeg", tr("Sun altitude (°)")], ["exaggeration", tr("Relief ×")]].map(([k, lab]) => (
-          <NumberInput value={style.shade[k]} onChange={(v) => { if (v !== style.shade[k] && (k !== "exaggeration" || v > 0)) apply({ shade: { ...style.shade, [k]: v } }); }} aria-label={lab} title={lab} placeholder={lab} style={{ ...inputStyle, minWidth: 0, width: 54 }} />
-        ))}
-      </div>
-      {stops.length > 1 && (
-        <div style={{ marginTop: 6 }}>
-          <div aria-hidden="true" style={{ height: 8, borderRadius: 2, background: style.stretch === "classes" ? `linear-gradient(to right, ${stops.map((s, i) => `${s.color} ${(Math.floor(i / 2) + (i % 2)) * (200 / stops.length)}%`).join(", ")})` /* #4846 — even steps, one per class */ : `linear-gradient(to right, ${stops.map((s) => s.color).join(", ")})` }} />
-          <div dir="ltr" style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", marginTop: 2 }}><span>{ends.below ? "≤ " : ""}{fmt(range[0])}</span>{style.stretch === "equalise" && <span>{tr("equalized: colour does not scale with value")}</span>}{style.stretch === "log" && <span>{tr("log scale")}</span>}{unit && <span>{unit}</span>}{/* #1858 */}<span>{ends.above ? "≥ " : ""}{fmt(range[1])}</span></div>
-        </div>
-      )}
-      {avg && <div style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.35 }}>{averagedRangeText(avg)}</div>}{/* #2831 */}
-      {r.grid.averagedBy > 1 && r.colourStyle && <div style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.35 }}>{tr("Drawn from the kept values, where every {n} × {n} pixels were averaged, so this image is coarser than the imported one.", { n: r.grid.averagedBy })}</div>}
+      <Switch label={tr("Shaded relief")} checked={!!style.shade} onChange={(e) => apply({ shade: e.target.checked ? { ...SHADE_DEFAULT } : null })} />
+      {style.shade && <div className="tl-pair">{[["azimuthDeg", tr("Sun azimuth (°)")], ["altitudeDeg", tr("Sun altitude (°)")], ["exaggeration", tr("Relief ×")]].map(([k, lab]) => (
+        <UnitBox key={k} label={lab} title={lab} allowEmpty={false} value={style.shade[k]} onChange={(v) => { if (v !== style.shade[k] && (k !== "exaggeration" || v > 0)) apply({ shade: { ...style.shade, [k]: v } }); }} />
+      ))}</div>}
+      {avg && <Note>{averagedRangeText(avg)}</Note>}{/* #2831 */}
+      {r.grid.averagedBy > 1 && r.colourStyle && <Note>{tr("Drawn from the kept values, where every {n} × {n} pixels were averaged, so this image is coarser than the imported one.", { n: r.grid.averagedBy })}</Note>}
     </div>
   );
 }
+const BREAKS = { minHeight: 34, boxSizing: "border-box", padding: "5px 8px", border: "1px solid var(--color-border-light)", borderRadius: 8, fontSize: "var(--font-size-base)" };
+// a sentence with the button that does what it says
+const Offer = ({ children, action, onClick }) => <Note>{children} <button className="gs-btn gs-btn--sm" type="button" onClick={onClick}>{action}</button></Note>;

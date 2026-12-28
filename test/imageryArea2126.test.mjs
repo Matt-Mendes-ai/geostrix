@@ -1,5 +1,6 @@
 // TASKS.csv #2126 — the Satellite / Spectral index default area follows the traced holes (or the main group of collars), not a whole
 // district collar list; the district stays an option, and the picker says when its pixels are far coarser than the imagery's
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -36,7 +37,7 @@ test("#2126 without a trace to go by: the main group of collars; otherwise all o
 });
 
 test("#2126 the picker and the Spectral areas", () => {
-  const m = read("modules/RasterModule.jsx");
+  const m = (read("modules/RasterModule.jsx") + moved("RasterModule"));
   assert.match(m, /fetchAreaBox\(imageryAreaCollars\(collars, survey\)\.collars, surfaceSamples\)/);
   // #3954: the list is lib/fetchAreas.js's, asked for with imagery: true
   const lib = read("lib/fetchAreas.js");

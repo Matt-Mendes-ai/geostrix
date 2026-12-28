@@ -542,11 +542,58 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 
 /* generic panel */
 .ge-panel { width: 300px; flex-shrink: 0; background: var(--color-bg); border-inline-end: 1px solid var(--color-border); overflow-y: auto; } /* inline-end: #1118 */
+/* TASKS.csv #5948 — the Maps panels in style A (RasterCard.jsx, MapPanes) */
+.mp-card > .mp-head { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: var(--font-size-base); font-weight: 600; }
+.mp-head > small { flex-shrink: 0; margin-inline-start: auto; font-weight: 400; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.mp-ramp { height: 10px; border-radius: 5px; }
+.mp-ends { display: flex; justify-content: space-between; gap: 6px; margin-top: 3px; font-size: var(--font-size-xs); font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+.mp-opacity { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.mp-opacity > .tl-slider { flex: 1; min-width: 0; }
+.mp-opacity > bdi { min-width: 3.2em; text-align: end; font-variant-numeric: tabular-nums; color: var(--color-text); }
+.mp-part { display: flex; flex-direction: column; gap: 10px; }
+[data-tiles] .mp-card [data-fine-tune] > div { display: flex; flex-direction: column; gap: 10px; padding: 0; border-radius: 0; background: none; box-shadow: none; } /* a fold inside a card needs no card of its own */
+.mp-card [data-fine-tune] .sp-squares--wrap > button { flex-basis: 40%; } /* two and two */
+.mp-link { padding: 0; border: none; background: none; font: inherit; color: var(--color-link); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.mp-beside { display: flex; align-items: center; gap: 6px; }
+.mp-beside > .tl-in { flex: 1 1 5.5em; }
+.mp-beside:has(> [type="date"]) { flex-wrap: wrap; }
+.mp-beside > [type="date"] { flex-basis: 9em; }
+.mp-beside > [type="date"] + .gs-btn { flex: 1 1 auto; }
+.mp-lines { display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-base); }
+.mp-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
+.mp-pair { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-pair > .gs-btn { flex: 1 1 auto; max-width: 100%; }
+.mp-more > summary { list-style: none; }
+.mp-more > .cp-head b { white-space: normal; }
+.mp-more[open] > summary > svg { transform: rotate(90deg); }
+.mp-more[open] > .mp-part, .mp-more[open] > div { margin-top: 8px; }
+.crs-top { display: flex; justify-content: space-between; gap: 8px; }
+button.crs-box { width: 100%; font: inherit; text-align: start; cursor: pointer; }
+.crs-box > span { white-space: normal !important; padding: 4px 0; font-size: var(--font-size-sm) !important; line-height: 1.3; }
+.crs-box small { font-size: inherit; font-weight: 400; color: var(--color-text-muted); }
+.crs-search { width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid var(--color-border); border-radius: 5px; background: var(--color-bg); font: inherit; font-size: var(--font-size-base); color: var(--color-text); }
+.crs-list { margin-top: 4px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 5px; background: var(--color-bg); }
+[data-tiles] :is(.crs-search, .crs-list) { border-color: var(--color-border-light); border-radius: 8px; }
+[data-tiles] .crs-search { min-height: 34px; }
+.bm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 9px 14px; border-top: 1px solid var(--color-divider); background: var(--color-bg-subtlest); }
+.bm-bar .tl-seg { background: var(--color-divider); }
+.bm-bar .tl-seg > button { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 11px; white-space: nowrap; }
+.bm-bar > .tl-in { width: auto; max-width: 260px; }
+.bm-bar .gs-btn--primary { padding-inline: 16px; }
+.bm-choices { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; max-width: min(980px, 100%); font-size: var(--font-size-sm); color: var(--color-text-secondary); white-space: normal; }
+.bm-bar .tl-seg svg { flex-shrink: 0; }
+.bm-bar > .bm-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+.bm-choices > .tl-field + .tl-field { width: 230px; }
+.bm-choices > .tl-field { width: 330px; max-width: 100%; }
+.bm-choices > span { align-self: center; }
+.bm-choices > [data-warn] { color: var(--color-warn-text); }
+.bm-choices > [data-warn="high"] { color: var(--color-danger-fg); }
+
 .ge-section-label { font-size: var(--font-size-sm); font-weight: var(--font-weight-title); /* #3892 */ letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); margin-bottom: 8px; }
 /* TASKS.csv #5853 (Matt's pick, style A "Tiles") — a side panel: white cards on light grey (components/tileParts.jsx, StepPane's column). Any pane inside [data-tiles] gets it. */
 .ge-panel:has(> [data-tiles], :not([hidden]) > [data-tiles], .sp-model, [data-tool-page]) { background: var(--color-bg-subtle); }
 .tl-card { display: flex; flex-direction: column; gap: 10px; padding: 10px 11px; border-radius: 12px; background: var(--color-bg); box-shadow: 0 1px 2px rgba(26, 32, 40, 0.1), 0 1px 6px rgba(26, 32, 40, 0.05); }
-.tl-card[hidden] { display: none; }
+:is(.tl-card, .tl-bare)[hidden] { display: none; }
 .tl-bare { display: flex; flex-direction: column; gap: 10px; }
 [role="tabpanel"] .ge-pane-end { display: none; } /* the three tabs: nothing below the tool to part it from */
 .ge-pane-header:has(~ [data-tiles], ~ div:not([hidden]) > [data-tiles], ~ div > div > [data-tiles]) { gap: 9px; margin: -4px 0 10px; padding: 0; border: none; background: none; }

@@ -47,7 +47,7 @@ test("the raster keeps the extremes, and the card and contours say it", () => {
   const r = readFileSync(new URL("../src/lib/raster.js", import.meta.url), "utf8");
   assert.match(r, /\.\.\.\(g\.maxValues && g\.averagedBy > 1 \? \{ maxValues: f32ToB64\(g\.maxValues\), minValues: f32ToB64\(g\.minValues\), sourceRange: g\.sourceRange \} : \{\}\)/);
   const c = readFileSync(new URL("../src/components/RasterColourControls.jsx", import.meta.url), "utf8");
-  assert.match(c, /\{avg && <div [^>]*>\{averagedRangeText\(avg\)\}<\/div>\}/);
+  assert.match(c, /\{avg && <Note>\{averagedRangeText\(avg\)\}<\/Note>\}/);
   const k = readFileSync(new URL("../src/components/GridContourControls.jsx", import.meta.url), "utf8");
   assert.match(k, /if \(!res\.length\) \{ setMsg\(tr\("None of those levels crosses the grid\."\) \+ \(missed \? " " \+ missed : ""\)\); return; \}/);
 });

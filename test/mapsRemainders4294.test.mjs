@@ -1,5 +1,6 @@
 // TASKS.csv #4294 (remainder of #4290, Kendal review) — samples off the rasters' ramp, a ring closed by its own last vertex, the KMZ's assay elements counted
 // before saving, grid labels clear of panels, the Terrain pane and the satellite dialog wrapping. Synthetic rows only.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -47,7 +48,7 @@ test("wiring: grid labels step clear of the panels, the Terrain rows wrap, the s
   const g = rd("../src/modules/GeophysicsModule.jsx");
   assert.equal((g.match(/#4294 \(8\)/g) || []).length >= 3, true);
   assert.match(g, /<span style=\{\{ whiteSpace: "nowrap" \}\}>\{tr\("m from a point"\)\}<\/span>/);
-  assert.match(rd("../src/modules/RasterModule.jsx"), /flexWrap: "wrap" \/\* #4294 \(9\) \*\/[\s\S]*whiteSpace: "normal"/);
+  assert.match(moved("RasterModule"), /className="bm-choices"/); assert.match(rd("../src/styles/app.css"), /\.bm-choices \{[^}]*flex-wrap: wrap;[^}]*white-space: normal;/);
   assert.match(rd("../src/components/BasemapView.jsx"), /maxWidth: "100%" \/\* #4294 \(9\)/);
   assert.match(rd("../src/components/BasemapView.jsx"), /drops a line/);
 });

@@ -14,9 +14,9 @@ test("every palette has a short name of a few words", () => {
 
 test("the three palette selects use it; the raster card's select may shrink", () => {
   const rc = readFileSync(new URL("../src/components/RasterColourControls.jsx", import.meta.url), "utf8");
-  assert.ok((rc.match(/style=\{\{ \.\.\.inputStyle, minWidth: 0 \}\}/g) || []).length >= 2); // the Ramp and the Stretch select (and one more)
-  assert.match(rc, /style=\{\{ \.\.\.inputStyle, minWidth: 0 \}\} \/\* #1859/);
-  assert.match(rc, /\{paletteShortName\(k\)\}/);
+  assert.ok((rc.match(/<PickBox /g) || []).length >= 3); // the Ramp and the Stretch select (and one more): the shared box, which shrinks (#5948)
+  assert.match(rc, /short=\{paletteShortName\(style\.palette\)\}/);
+  assert.match(rc, /\[k, paletteShortName\(k\)\]/);
   assert.match(readFileSync(new URL("../src/components/NumericSymbologyEditor.jsx", import.meta.url), "utf8"), /\{paletteShortName\(k\)\}/);
   assert.match(readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), /\{paletteShortName\(key\)\}/);
 });

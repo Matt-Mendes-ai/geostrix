@@ -1,4 +1,5 @@
 // TASKS.csv #1988 — low-latitude reductions (amplitude-corrected RTP, RTE) and worms, checked against fields computed in space
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -74,8 +75,8 @@ test("worms: a vertical contact's edge stays put with height, a 45-degree one wa
 
 test("wired: the Raster tab offers the three and records what it used", () => {
   for (const k of ["rtpa", "rte", "worms"]) assert.ok(FILTERS[k]);
-  const s = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
-  for (const k of ["rtpa", "rte", "worms"]) assert.ok(s.includes(`<option value="${k}">`), k);
+  const s = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
+  for (const k of ["rtpa", "rte", "worms"]) assert.ok(s.includes(`["${k}", tr(`), k);
   assert.match(s, /worms\(\{ \.\.\.gm, values \}, \{ integrate: !!filt\.integrate \}\)/);
   assert.match(s, /if \(filt\.kind === "rtpa"\) params\.amplitudeInclination = out\.amplitudeInclination;/);
 });

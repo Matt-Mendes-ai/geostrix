@@ -436,11 +436,13 @@ export default function BasemapView({
         </div>
       </div>
       {mode === "draw" && (
-        <div style={bottomBarStyle}>
-          <button data-btn-own="" onClick={() => setSubMode("pan")} style={subMode === "pan" ? toolBtnActiveStyle : toolBtnStyle} title={tr("Pan the map to find the area")}>
+        <div className="bm-bar" data-tiles="">{/* #5948 — style A */}
+          <div className="tl-seg">
+          <button data-btn-own="" type="button" aria-pressed={subMode === "pan"} onClick={() => setSubMode("pan")} title={tr("Pan the map to find the area")}>
             <Move size={14} />{" "}{tr("Pan")}</button>
-          <button data-btn-own="" onClick={() => setSubMode("draw")} style={subMode === "draw" ? toolBtnActiveStyle : toolBtnStyle} title={tr("Drag on the map to draw the fetch area")}>
+          <button data-btn-own="" type="button" aria-pressed={subMode === "draw"} onClick={() => setSubMode("draw")} title={tr("Drag on the map to draw the fetch area")}>
             <Square size={14} />{" "}{tr("Draw area")}</button>
+          </div>
           {areaOptions && areaOptions.length > 0 && (
             <select
               defaultValue=""
@@ -449,27 +451,28 @@ export default function BasemapView({
                 if (opt) pickAreaFromLayer(opt.bboxLonLat);
                 e.target.value = "";
               }}
-              style={{ ...toolBtnStyle, padding: "6px 8px" }}
+              className="tl-in"
               title={tr("Use an existing boundary or raster layer's extent as the fetch area")}
             >
               <option value="" disabled>{tr("Use existing layer as area…")}</option>
               {areaOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
           )}
-          <div style={{ flex: 1 }} />
           {extraControls && <div style={{ whiteSpace: "nowrap", maxWidth: "100%" /* #4294 (9): a long note wraps inside the dialog */ }}>{extraControls(bbox, { setArea: pickAreaFromLayer /* #3251 — a smaller area at full resolution */ })}</div>}{/* #1629 — on its own, wrapping the bar, not squeezed into a column */}
+          <div className="bm-end">
           {bbox && (
-            <div style={{ fontSize: "var(--font-size-sm)", color: "#5a6472", marginRight: 10 }} title={`≈ ${(bbox[2] - bbox[0]).toFixed(3)}° × ${(bbox[3] - bbox[1]).toFixed(3)}°`}>
+            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginInlineEnd: 10 }} title={`≈ ${(bbox[2] - bbox[0]).toFixed(3)}° × ${(bbox[3] - bbox[1]).toFixed(3)}°`}>
               {areaSizeText(bbox) /* #1765 / #2469 — on the ground, as Macrostrat's dialog says it; the degrees in the tooltip */}
             </div>
           )}
-          <button className="gs-btn" onClick={onClose}>{tr("Cancel")}</button>
+          <button className="gs-btn tl-btn" onClick={onClose}>{tr("Cancel")}</button>
           <button className="gs-btn gs-btn--primary"
             onClick={() => bbox && onConfirm(bbox)}
             disabled={!bbox}
           >
             <Check size={14} /> {tr(confirmLabel)}
           </button>
+          </div>
         </div>
       )}
     </div>
@@ -478,8 +481,8 @@ export default function BasemapView({
 
 const overlayStyle = { position: "fixed", inset: 0, zIndex: 500, background: "var(--color-bg)", display: "flex", flexDirection: "column" };
 const topBarStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderBottom: "1px solid var(--color-divider)" };
-const bottomBarStyle = { display: "flex", alignItems: "center", gap: 8, rowGap: 6, flexWrap: "wrap", padding: "8px 14px", borderTop: "1px solid var(--color-divider)" }; // flexWrap: #1629
+
 const iconBtnStyle = { width: 28, height: 28, borderRadius: 6, border: "1px solid var(--color-border-light)", background: "var(--color-bg)", color: "#3a4048", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" };
 const zoomCtrlStyle = { position: "absolute", top: 10, right: 10, display: "flex", flexDirection: "column", gap: 4 };
-const toolBtnStyle = { display: "flex", alignItems: "center", gap: 5, padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-border-light)", background: "var(--color-bg)", color: "#3a4048", fontSize: "var(--font-size-base)", cursor: "pointer" };
-const toolBtnActiveStyle = { ...toolBtnStyle, background: "var(--color-primary)", borderColor: "var(--color-primary)", color: "#ffffff" };
+
+

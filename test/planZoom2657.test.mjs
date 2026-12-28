@@ -1,4 +1,5 @@
 // TASKS.csv #2657 — 'Zoom to' on the raster, boundary and claim cards of the Maps tab frames that layer on the Maps plan
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,7 +17,7 @@ test("#2657 a layer's box and the view that frames it", () => {
 
 test("#2657 the cards ask, the plan listens", () => {
   assert.match(read("components/MapsPlanView.jsx"), /usePlanZoom\(\(bbox\) => setView\(viewForBox\(bbox, size\.w, size\.h\)\)\)/);
-  assert.match(read("modules/RasterModule.jsx"), /onClick=\{\(\) => requestPlanZoom\(r\.bbox\)\}/);
+  assert.match((read("modules/RasterModule.jsx") + moved("RasterModule")), /onClick: \(\) => requestPlanZoom\(r\.bbox\)/);
   const g = read("modules/GeophysicsModule.jsx");
   assert.match(g, /onClick=\{\(\) => requestPlanZoom\(polylinesBox\(b\.polylines\)\)\}/);
   assert.match(g, /onClick=\{\(\) => requestPlanZoom\(polylinesBox\(c\.polylines\)\)\}/);

@@ -18729,5 +18729,6 @@
   "{n} of the {surface} points come from drillhole contacts and cannot move.": "{n} من نقاط {surface} مصدرها تماسّات ثقوب الحفر ولا يمكن تحريكها.",
   "Show the points in 3D": "عرض النقاط ثلاثية الأبعاد",
   "Notices a move of (m)": "يلحظ حركة قدرها (م)",
-  "Fitted (m)": "المطابَق (م)"
+  "Fitted (m)": "المطابَق (م)",
+  "True colour": "ألوان حقيقية"
 }

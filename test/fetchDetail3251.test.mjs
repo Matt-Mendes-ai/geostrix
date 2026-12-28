@@ -2,6 +2,7 @@
 // (36 tiles held a 10 km area at zoom 13, 14.7 m pixels, under a 1,025-node grid 9.8 m apart); a Full (2,049-node) detail; the picker says
 // the ground detail an area gets against the source's own pixel, its memory against this computer's, and offers the centre of the area at
 // full resolution; a fetch over a quarter of this computer's memory is refused before it starts (imagery and terrain).
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -53,7 +54,7 @@ test("wired: the Full detail, the refusals before a fetch, the picker's plan and
   assert.match(g, /terrain\.source\?\.nodeM \? ` · \$\{/);
   assert.match(readFileSync(new URL("../src/components/BasemapView.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /extraControls\(bbox, \{ setArea: pickAreaFromLayer/);
   assert.match(readFileSync(new URL("../src/lib/viewer/sceneBuilders.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /const adaptiveBudget = \(gridW, gridH\) => \(gridW \* gridH > 1100 \* 1100 \? 480000 : 160000\);/); // #3588 (8): one budget for the synchronous build and the worker's);
-  const r = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const r = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule")).replace(/\r\n/g, "\n");
   assert.match(r, /const w = satWorst\(bboxLonLat, src\); if \(!fetchFits\(w\.memoryMB, ramGB\)\)/);
   assert.match(r, /onClick=\{\(\) => setArea\(centreBox\(bbox, p\.fullSideM\)\)\}/);
   assert.match(readFileSync(new URL("../src/lib/srtmFetch.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /const zoom = pickZoom\(lonMin, latMin, lonMax, latMax, tileBudget\(gridMax\)\);/);

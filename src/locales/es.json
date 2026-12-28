@@ -18729,5 +18729,6 @@
   "{n} of the {surface} points come from drillhole contacts and cannot move.": "{n} de los puntos de {surface} vienen de contactos de sondaje y no se pueden mover.",
   "Show the points in 3D": "Mostrar los puntos en 3D",
   "Notices a move of (m)": "Nota un movimiento de (m)",
-  "Fitted (m)": "Ajustado (m)"
+  "Fitted (m)": "Ajustado (m)",
+  "True colour": "Color real"
 }

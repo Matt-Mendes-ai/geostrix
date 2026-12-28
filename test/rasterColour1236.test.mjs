@@ -1,3 +1,4 @@
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -43,7 +44,7 @@ test("the legend carries the range and the ramp, and says when colour does not s
 });
 test("a new style rebuilds the drape's texture, and an RGB ternary is not offered it", () => {
   assert.match(readFileSync("src/lib/viewer/sceneBuilders.js", "utf8"), /r\.colourStyle \? JSON\.stringify\(r\.colourStyle\)/);
-  assert.match(readFileSync("src/modules/RasterModule.jsx", "utf8"), /r\.grid && !r\.ternary && <RasterColourControls/);
+  assert.match((readFileSync("src/modules/RasterModule.jsx", "utf8") + moved("RasterModule")), /r\.grid && !r\.ternary && <RasterColourControls/);
   assert.match(readFileSync("src/lib/raster.js", "utf8"), /^    ternary: \{/m);
   assert.match(readFileSync("src/modules/ViewerModule.jsx", "utf8"), /\}, \[(mode \/\* #3046 \*\/, )?(bare \/\* #3325 \*\/, )?rasters, sampleLegendGroup,/); // the legend follows a new style; mode: #3046
 });

@@ -13,7 +13,7 @@ const DONE = [
   "src/components/EvidenceOverlayPane.jsx",
   "src/components/IsoconTool.jsx", "src/components/LayerInspector.jsx", "src/components/LayerStyleModal.jsx", "src/components/LogChannelsBox.jsx", "src/components/MineralPercentBox.jsx",
   "src/components/NumericSymbologyEditor.jsx", "src/components/OxideTotalsTab.jsx", "src/components/QAQCPanel.jsx", "src/components/SurfaceQaqcPanel.jsx",
-  "src/components/RasterColourControls.jsx", "src/components/StopValueInput.jsx", "src/components/SurfaceAnomalyControls.jsx", "src/components/SurfaceQueryModal.jsx", "src/components/UnsampledChoice.jsx", "src/components/VoxelRangeNumber.jsx",
+  "src/components/StopValueInput.jsx", "src/components/SurfaceAnomalyControls.jsx", "src/components/SurfaceQueryModal.jsx", "src/components/UnsampledChoice.jsx", "src/components/VoxelRangeNumber.jsx",
   "src/modules/GeochemModule.jsx", "src/modules/viewer/SurfaceTonnage.jsx",
 ];
 
@@ -25,10 +25,11 @@ test("#3926 G1: converted files have no <input type=\"number\"> left and import 
     assert.ok((s.match(/<NumberInput /g) || []).length >= 1, f);
   }
   const hv = src("src/components/HoleValueGridPanel.jsx"); assert.ok(!/<input[^>]*type="number"/.test(hv) && /<StepBox /.test(hv) && /<UnitBox /.test(hv), "#5779: its boxes are style A's, which hold a NumberInput");
+  const rc = src("src/components/RasterColourControls.jsx"); assert.ok(!/<input[^>]*type="number"/.test(rc) && /<NumBox /.test(rc) && /<UnitBox /.test(rc), "#5948: the same");
 });
 
 test("#3926 G1: all 31 files of the group are done (the plan's list), and none of the files held back for another side was touched", () => {
-  assert.equal(DONE.length, 31 - 1, // HoleValueGridPanel: style A's boxes (#5779), read apart above
+  assert.equal(DONE.length, 31 - 2, // HoleValueGridPanel, RasterColourControls (#5948): style A's boxes (#5779), read apart above
     "AssayStyleModal ... SurfaceTonnage");
   for (const held of ["src/modules/viewer/ModellingSidebar.jsx", "src/modules/viewer/ModellingToolPart.jsx", "src/modules/viewer/ModellingModelPart.jsx", "src/modules/ViewerModule.jsx", "src/modules/LayoutModule.jsx", "src/modules/GeophysicsModule.jsx", "src/modules/viewer/ModellingPanes.jsx"]) assert.ok(!DONE.includes(held), held);
 });

@@ -1,4 +1,5 @@
 // TASKS.csv #1474 — NAIP (contiguous USA only) was offered for Silvertip at 59.9°N 130.3°W and failed only after the network search
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ test("a coarse box around the contiguous USA, no network", () => {
 });
 
 test("the picker says so and the fetch refuses before searching", () => {
-  const s = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
+  const s = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
   assert.match(s, /if \(src === "naip" && naipCoverage\(bboxLonLat\) === "outside"\) \{ setError\(/);
   assert.match(s, /\{naip && bbox && naipCoverage\(bbox\) !== "inside" && <span/);
 });

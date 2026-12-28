@@ -1,5 +1,6 @@
 // TASKS.csv #5365 — a raster's name read "…m)" (the start it shares with its own filtered copy was dropped), and a long suffix, kept whole, spilled under the
 // opacity slider. A name that another one extends is not cut; both parts of a name can shrink; a narrow row puts its buttons on a second line.
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -38,9 +39,9 @@ test("the name never spills out of its box, and reads in its own direction", asy
 });
 
 test("both raster rows put their buttons on a second line when the name gets too narrow", () => {
-  for (const f of ["modules/viewer/RastersTerrainSection.jsx", "modules/RasterModule.jsx"]) assert.match(src(f), /data-raster-head=""/, f);
+  for (const f of ["modules/viewer/RastersTerrainSection.jsx", "components/RasterCard.jsx"]) assert.match(src(f), /data-raster-head=""/, f);
   assert.match(src("modules/viewer/RastersTerrainSection.jsx"), /data-raster-tools=""[^>]*marginInlineStart: "auto"/);
   // #5706 — the Maps card's buttons are always their own row under the name, and it wraps
-  assert.match(src("modules/RasterModule.jsx"), /data-raster-tools="" className="gs-card-tools"/);
-  assert.match(src("styles/app.css"), /\.gs-card-tools \{ display: flex; flex-wrap: wrap;/);
+  assert.match(moved("RasterModule"), /<\/div>[\s\S]*<OpacityRow [^\n]*\n\s*<Squares items=/); // #5948: the shared squares
+  assert.match(src("styles/app.css"), /\.sp-squares--wrap \{ display: flex; flex-wrap: wrap; \}/);
 });

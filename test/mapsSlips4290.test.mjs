@@ -1,4 +1,5 @@
 // TASKS.csv #4290 (Kendal review) — small slips met in Maps: the items fixed here (1, 2, 3, 5, 6, 10, 11, 13, 14, 15, 16). Synthetic values.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -37,6 +38,6 @@ test("#4290 the plan, the panes and the boxes", () => {
   assert.ok(p.includes("gradeUnitLabel(e.symbol, e.unit)"), "(3) the sample legend's unit");
   assert.ok(src("components/HoleValueGridPanel.jsx").includes('tr("{n} of {total} holes share one collar point."'), "(6)");
   assert.equal((src("modules/GeophysicsModule.jsx").match(/Math\.round\([bc]\.elevation \* 10\) \/ 10/g) || []).length, 2, "(10) 558.5 shows 558.5");
-  assert.ok(src("modules/RasterModule.jsx").includes('minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Opacity")}'), "(15)");
+  assert.match(moved("RasterModule"), /<label className="mp-opacity"><span>\{tr\("Opacity"\)\}<\/span><span className="tl-slider"/, "(15): the slider takes what the word leaves (#5948)");
   assert.ok(src("components/MineGridPanel.jsx").includes("<PictureChoice label={tr(\"Tie from\")}"), "(16): pictures in a grid, not a list that ran past the pane (#5779)");
 });

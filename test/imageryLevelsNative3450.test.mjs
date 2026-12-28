@@ -1,6 +1,7 @@
 // TASKS.csv #3450 (Matt, v0.1.117, NW BC at 56.35 N, 130.25 W, EPSG:3156: "also only standard resolution available for imagery") — the default
 // source there is Sentinel-2 (NAIP is USA only); up to ~10 km across, Standard already fetches its own 10 m pixels, so the higher levels were
 // greyed out with no word why. The picker now says so, and what gives finer detail.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,7 +24,7 @@ test("a larger area: the lowest level already at 10 m is named; at 44 km every l
 });
 
 test("the picker says why, names the level, and what gives finer detail", () => {
-  const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(m, /const n = levelsAtNative\(bbox, naip \? NAIP_FINEST_M : undefined\);/);
+  const m = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule")).replace(/\r\n/g, "\n");
+  assert.match(m, /const n = bbox \? levelsAtNative\(bbox, naip \? NAIP_FINEST_M : undefined\) : null/);
   assert.match(m, /tr\("Sentinel-2's pixels are 10 m, and \{level\} already fetches them for an area this size\. For finer detail, import an orthophoto as a GeoTIFF \(Maps > GeoTIFF \/ GXF\)\.", \{ level \}\)/);
 });

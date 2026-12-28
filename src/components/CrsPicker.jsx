@@ -43,7 +43,7 @@ export default function CrsPicker({ value, onChange, label, height = 190, hideMa
   const shown = useMemo(() => (brief ? shortList : ranked.slice(0, MAX_SHOWN)), [brief, shortList, ranked]); // #1469
   const current = value ? crsName(value) : null;
   return (
-    <div>
+    <div className="crs-picker">
       {label && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-caption)", marginBottom: 4 }}>{label}</div>}
       <div style={{ fontSize: "var(--font-size-base)", color: current ? "var(--color-text)" : "var(--color-text-muted)", marginBottom: 6 }}>
         {value ? <>{current || tr("Unrecognized CRS")} <span style={{ color: "var(--color-text-muted)" }}>{tr("· EPSG:{value}", { value })}</span></> : tr("No CRS chosen")}
@@ -51,10 +51,10 @@ export default function CrsPicker({ value, onChange, label, height = 190, hideMa
       {!brief && <input
         value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search: name, zone or EPSG code (e.g. 9N, MGA 51, Albers, 32722)")}
         aria-label={tr("Search coordinate reference systems")} autoFocus={others /* #4100 — opened from "Other CRS…": typing goes here */}
-        style={{ width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 7px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" }}
+        className="crs-search"
       />}
       {value && !hideMap && <div style={{ marginTop: 6 }}><Suspense fallback={null}><CrsWorldMap epsg={value} /></Suspense></div>}
-      <div role="listbox" aria-label={tr("Coordinate reference systems")} style={{ marginTop: 4, maxHeight: height, overflowY: "auto", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)" }}>
+      <div role="listbox" aria-label={tr("Coordinate reference systems")} className="crs-list" style={{ maxHeight: height }}>
         {shown.map((c) => {
           const sel = Number(value) === c.code;
           return (

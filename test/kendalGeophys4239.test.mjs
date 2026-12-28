@@ -1,4 +1,5 @@
 // TASKS.csv #4239 / #4243 / #4248 / #4250 / #4251 / #4252 / #4253 (the #4143 Complete GeoStrix review on Kendal, Geophysics): synthetic values and channel NAMES only (nothing from the BC ARIS cut).
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -150,7 +151,7 @@ test("#4253 (5) a table with no number in any column is not a survey; (4) a lone
 });
 
 test("#4253 (2) (3) (6) (7) (8) (10) (11) wiring: separators, the kept pane, the picker's widths, plain-number ranges, the Use-it floor, one notice for a set, the unit with the method", () => {
-  const g = read("src/modules/GeophysicsModule.jsx"), r = read("src/modules/RasterModule.jsx"), c = read("src/components/RasterColourControls.jsx"), i = read("src/components/InversionPanel.jsx");
+  const g = read("src/modules/GeophysicsModule.jsx"), r = (read("src/modules/RasterModule.jsx") + moved("RasterModule")), c = read("src/components/RasterColourControls.jsx"), i = read("src/components/InversionPanel.jsx");
   assert.match(g, /rows: rows\.length\.toLocaleString\(\) \/\* #4253 \(2\) \*\//);
   assert.match(g, /skipped: skipped\.toLocaleString\(\) \/\* #4253 \(2\) \*\//);
   assert.match(g, /useKeptState\(keptScope, "geophysics\.pane", "points"\)/);
@@ -161,7 +162,7 @@ test("#4253 (2) (3) (6) (7) (8) (10) (11) wiring: separators, the kept pane, the
   assert.match(r, /const sig3 = \(v\) => Number\(Number\(v\)\.toPrecision\(3\)\)\.toLocaleString/);
   assert.match(r, /if \(set\.images\.length > 1\) \{/);
   assert.match(r, /Imported \{n\} of \{total\} grids\./);
-  assert.match(c, /unit: SURVEY_METHODS\[e\.target\.value\]\.units/);
+  assert.match(c, /unit: SURVEY_METHODS\[v\]\.units/);
   assert.match(i, /\{tr\("Use it"\)\}/);
   assert.match(i, /aria-label=\{tr\("Max iterations"\)\}/);
   assert.match(i, /aria-label=\{tr\("Hide cells below support"\)\}/);

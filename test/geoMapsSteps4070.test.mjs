@@ -1,6 +1,7 @@
 // TASKS.csv #4070 part 2 (side 2) — the Geophysics and Maps panes the audit ranked worst, as steps (Matt's layout C): DC / IP line, Mag / gravity inversion,
 // the point survey pane (Magnetics, Gravity, Radiometrics, Point survey), Project CRS, A layer, EM and Terrain. Each is a StepPane, its main action the one gold
 // primary, and every setting and tool it had before is still in it (a step, Fine-tune or a fold), so nothing was lost in the move. Pure: reads the source.
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -114,7 +115,7 @@ test("MT / AMT (cards, #5779): the files, what to show, the depths in 3D; the ps
 });
 
 test("GeoTIFF / GXF follows the house rules: Build + what, an index or filter is Compute", () => {
-  const s = read("modules/RasterModule.jsx");
+  const s = (read("modules/RasterModule.jsx") + moved("RasterModule"));
   assert.ok(s.includes('{tr("Build the ternary image")}') && s.includes('tr("Compute the filtered grid")') && s.includes('tr("Compute the spectrum")'));
   assert.ok(!s.includes("adds a new raster"));
 });

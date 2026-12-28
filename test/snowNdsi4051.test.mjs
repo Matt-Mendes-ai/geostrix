@@ -1,4 +1,5 @@
 // TASKS.csv #4051 — the second snow test (NDSI from Sentinel-2 green and SWIR 1) beside the scene classification, and the index's scene in true colour. Made-up reflectances.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -84,8 +85,8 @@ test("wiring: the fetch runs the NDSI test beside the classification, the modal 
   assert.match(m, /snow: snowOn && source === "sentinel2" \? \{ min: snowMinN \} : false/);
   assert.match(m, /Show the scene in true colour/);
   assert.match(m, /A ratio of surface signals, not a mineral map/, "the wording stays");
-  const r = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
-  assert.match(r, /showSceneColour\(r\)/); assert.match(r, /<RasterScene raster=\{r\} \/>/); assert.match(r, /onDrape=\{placeSceneColour/);
+  const r = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
+  assert.match(r, /trueColour: showSceneColour,[\s\S]*onClick: \(\) => on\.trueColour\(r\)/); assert.match(r, /<RasterScene raster=\{r\} \/>/); assert.match(r, /onDrape=\{placeSceneColour/);
   const t = readFileSync(new URL("../src/modules/viewer/RastersTerrainSection.jsx", import.meta.url), "utf8");
   assert.match(t, /<RasterScene raster=\{r\} compact \/>/);
 });
