@@ -3,17 +3,34 @@
 // run, Model from map OFFERS a cut of the order down to the limit, each choice with its reason, in three steps, each only while the order is over:
 //  1. units mapped only OUTSIDE the drilled area (the collars' box plus a margin: a quarter of its width, at least 1 km) are left out: the model
 //     is built where the holes are;
-//  2. NEIGHBOURS in the order (so the pile keeps its sequence) are merged into one unit when they belong to the same group or formation (the name
-//     before ' Gp' / ' Group' / ' Fm' / ' Formation' / ' Suite', or before ':'), then when they carry the same mapped age (the map's age field);
+//  2. NEIGHBOURS in the order (so the pile keeps its sequence) are merged when they belong to the same group or formation (the name before ' Gp' /
+//     ' Group' / ' Fm' / ' Formation' / ' Suite', or before ':'), then when they carry the same mapped age (the map's age field) AND their names do not
+//     say different rocks (#5966): one age is not one rock, and rhyolite with andesite would lose the contact that matters. One pair at a time and no
+//     further than the limit: the same rock first, then a pair that touches on the map, then the least mapped unit into its neighbour;
 //  3. the units left are ranked by their mapped area inside the drilled area and their length of contact with other units (the evidence a model
 //     is fitted to), and the lowest are set to 'other (left out)', listed with their figures.
-// Never a deposit style or a rock type: only the map's own names, ages, areas and contacts. Pure.
+// Never a deposit style: only the map's own names (with the rock they say), descriptions, ages, areas and contacts. Pure.
 //
 // input: { layer (features with .parts / .geometry rings in metres), field (the unit field), ageField (or null), order (stratigraphic units,
 //          youngest first), units (suggestPileOrder's units: { unit }), pairs (its pairs: { a, b, lengthM }), collars ([{ x, y }]), max }
-// -> null when the order is within the limit; else { before, after, merge: { member: merged name }, merged: [{ name, members, reason, why }],
+// -> null when the order is within the limit; else { before, after, merge: { member: merged name }, merged: [{ name, members, why, key, rock }],
 //    leftOut: [{ unit, why, reason, areaKm2, contactKm }], kept: [unit], box } — why: 'outside' | 'group' | 'age' | 'rank'
 import { GEMPY_MAX_SURFACES } from "./gempyLimits.js";
+import { majorLith } from "./lithText.js";
+
+// #5966 — the kind of rock a name says, by its first rock word (English, French, Spanish, Portuguese; accents off): what makes two units of one age one unit
+const KINDS = [["felsic", /rh?yolit|riolit|rhyodacit|dacit|felsi[ct]|felsiq/], ["intermediate", /andesit|intermedi/], ["mafic", /basalt|mafi[ct]|mafiq|maficos?/], ["ultramafic", /komatiit|ultrama|peridotit|serpentin/],
+  ["sandstone", /sandstone|\bgres\b|arenis|arenit|arkos|wacke|grauvac|grauvaq/], ["mudstone", /shale|mudstone|siltstone|argil|claystone|lutit|pelit|limolit|folhelho/], ["conglomerate", /conglomer/], ["carbonate", /limestone|dolomi|dolosto|calcair|caliz|calcari|marb|marmor|marmol/],
+  ["chemical", /chert|iron formation|formation de fer|formacion de hierro|formacao ferr|\bbif\b/], ["quartzite", /quartzit|cuarcit/], ["schist", /schist|esquist|xisto|phyllit|filit/], ["gneiss", /gn[ea]is/], ["granitoid", /granit|granodiorit|tonalit|monzonit/], ["syenite", /syenit|sienit/], ["diorite", /diorit/], ["gabbro", /gabbro|gabro|diabas|dolerit/]];
+export function rockKind(...texts) {
+  for (const t of texts) {
+    const s = String(majorLith(t) ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    let kind = null, at = Infinity;
+    for (const [k, re] of KINDS) { const i = s.search(re); if (i >= 0 && i < at) { at = i; kind = k; } }
+    if (kind) return kind;
+  }
+  return null;
+}
 
 const ringArea = (r) => { let a = 0; for (let i = 0; i < r.length - 1; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return Math.abs(a) / 2; };
 // a ring clipped to a box (Sutherland-Hodgman, one edge at a time)
@@ -71,42 +88,50 @@ export function cutMapOrder({ layer, field, ageField = null, order = [], units =
   const km2 = (u) => (inside.get(u) || 0) / 1e6, ckm = (u) => (contactM.get(u) || 0) / 1000;
   const leftOut = [], merged = [], merge = {};
   let cur = order.slice();
-  // 1. only outside the drilled area
-  if (box) {
+  const membersOf = (u) => merged.find((m) => m.name === u)?.members || [u];
+  const areaOf = (u) => membersOf(u).reduce((s, x) => s + km2(x), 0), contOf = (u) => membersOf(u).reduce((s, x) => s + ckm(x), 0);
+  // how much a model is fitted to in each unit: its share of the largest mapped area plus its share of the longest contact
+  const scorer = () => { let A = 1e-9, C = 1e-9; for (const u of cur) { const a = areaOf(u), c = contOf(u); if (a > A) A = a; if (c > C) C = c; } return (u) => areaOf(u) / A + contOf(u) / C; };
+  // 1. only outside the drilled area (not when that would leave a single unit: a model needs two)
+  if (box && cur.filter((u) => inside.get(u) > 0).length >= 2) {
     for (const u of cur) if (!(inside.get(u) > 0)) leftOut.push({ unit: u, why: "outside", areaKm2: 0, contactKm: +ckm(u).toFixed(1) });
     cur = cur.filter((u) => inside.get(u) > 0);
   }
-  // 2. neighbours of one group / formation, then of one age, merged (one pass per rule, largest runs first, while over)
+  // 2. neighbours of one group / formation, then of one age, merged a pair at a time while over the limit
+  const touching = new Set((pairs || []).filter((p) => Number(p.lengthM) > 0).flatMap((p) => [`${p.a}\u0001${p.b}`, `${p.b}\u0001${p.a}`]));
+  const words = new Map(units.map((u) => [u.unit, u.description]));
   const mergeBy = (keyOf, why) => {
     if (cur.length <= max) return;
-    const runs = [];
-    for (let i = 0; i < cur.length;) { const k = keyOf(cur[i]); let j = i + 1; while (k && j < cur.length && keyOf(cur[j]) === k) j++; if (k && j - i > 1) runs.push([i, j, k]); i = j; }
-    runs.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
-    const take = new Map(); // start index -> [end, name]
-    let n = cur.length;
-    for (const [i, j] of runs) { if (n <= max) break; const members = cur.slice(i, j); const name = why === "group" ? groupLabel(members[0]) : `${age.get(members[0])} units` /* project data: English */; take.set(i, [j, name]); n -= j - i - 1; }
-    if (!take.size) return;
-    const next = [];
-    for (let i = 0; i < cur.length;) {
-      const t = take.get(i);
-      if (!t) { next.push(cur[i]); i++; continue; }
-      const [j, name0] = t, members = cur.slice(i, j);
-      const name = next.includes(name0) || cur.slice(j).includes(name0) ? `${name0} (${members.length})` : name0;
-      for (const m of members) merge[m] = name;
-      merged.push({ name, members, why, key: why === "age" ? age.get(members[0]) : groupLabel(members[0]) });
-      next.push(name); i = j;
+    const score = scorer(), total = new Map();
+    const list = cur.map((u) => { const key = keyOf(u); if (key) total.set(key, (total.get(key) || 0) + 1); return { members: [u], top: u, best: score(u), sum: score(u), key, rock: rockKind(u, words.get(u)) }; });
+    const cost = (a, b) => {
+      if (!a.key || a.key !== b.key) return null;
+      const rock = a.rock && b.rock ? (a.rock === b.rock ? 0 : 2) : 1;
+      if (why === "age" && rock === 2) return null;
+      return [rock, a.members.some((x) => b.members.some((y) => touching.has(`${x}\u0001${y}`))) ? 0 : 1, Math.min(a.sum, b.sum)];
+    };
+    while (list.length > max) {
+      let at = -1, low = null;
+      for (let i = 0; i + 1 < list.length; i++) { const c = cost(list[i], list[i + 1]); if (c && (!low || (c[0] - low[0] || c[1] - low[1] || c[2] - low[2]) < 0)) { low = c; at = i; } }
+      if (at < 0) break;
+      const [a, b] = list.splice(at, 2), main = b.best > a.best ? b : a;
+      list.splice(at, 0, { ...main, members: [...a.members, ...b.members], sum: a.sum + b.sum, rock: main.rock, mixed: a.mixed || b.mixed || !a.rock || a.rock !== b.rock });
     }
-    cur = next;
+    cur = list.map((g) => {
+      const n = g.members.length;
+      if (n < 2) return g.top;
+      const label = why === "group" ? groupLabel(g.top) : `${age.get(g.top)} units`; // project data: English
+      const name = n === total.get(g.key) && !cur.includes(label) ? label : `${g.top} (+${n - 1})`; // the whole group or age, else its best mapped unit and how many joined it
+      for (const m of g.members) merge[m] = name;
+      merged.push({ name, members: g.members, why, key: why === "age" ? age.get(g.top) : groupLabel(g.top), rock: g.mixed ? null : g.rock });
+      return name;
+    });
   };
   mergeBy((u) => groupKey(u), "group");
   if (ageField) mergeBy((u) => age.get(u) || null, "age");
   // 3. the rest ranked by mapped area inside the drilled area and contact length; the lowest left out
   if (cur.length > max) {
-    const areaOf = (u) => (merged.find((m) => m.name === u)?.members || [u]).reduce((s, x) => s + km2(x), 0);
-    const contOf = (u) => (merged.find((m) => m.name === u)?.members || [u]).reduce((s, x) => s + ckm(x), 0);
-    let A = 1e-9, C = 1e-9;
-    for (const u of cur) { const a = areaOf(u), c = contOf(u); if (a > A) A = a; if (c > C) C = c; }
-    const score = (u) => areaOf(u) / A + contOf(u) / C;
+    const score = scorer();
     const keep = new Set([...cur].sort((a, b) => score(b) - score(a)).slice(0, max));
     for (const u of cur) if (!keep.has(u)) {
       const members = merged.find((m) => m.name === u)?.members;

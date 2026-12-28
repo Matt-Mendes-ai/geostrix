@@ -19,6 +19,7 @@ import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the pane as steps
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
 import { Field } from "./toolParts.jsx";
 import { PanelFigures } from "./tileParts.jsx";
+import CutOffer, { CutReasons } from "./MapModelCut.jsx"; // TASKS.csv #3936; CutReasons: #5966
 import { box, Head, muted, Pair, Tick } from "../modules/viewer/panes/paneParts.jsx"; // TASKS.csv #5779
 import { suggestPileOrder, mapRoleFromLog } from "../lib/pileOrder.js"; // mapRoleFromLog: #3369
 import { roleWithCodes } from "../lib/collarSubcrop.js"; // TASKS.csv #3369 — the logs' role of a code (Modelling codes first)
@@ -265,7 +266,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   const takeCut = (thenEdit) => {
     if (!plan) return;
     const out = new Set(plan.leftOut.map((x) => x.unit));
-    setOrderByHand(false); setCut({ merge: plan.merge, out: [...out] });
+    setOrderByHand(false); setCut({ merge: plan.merge, out: [...out], plan });
     setOrder((p) => p.filter((u) => !out.has(u))); setRoles((r) => ({ ...r, ...Object.fromEntries([...out].map((u) => [u, "other"])) }));
     if (thenEdit) setTimeout(() => roleListRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
   };
@@ -313,7 +314,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
           </>) },
           { key: "order", label: tr("Order"), body: (<div ref={roleListRef} /* the cut offer's "change the roles" scrolls here (#3936) */ style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {plan && <CutOffer plan={plan} onTake={() => takeCut(false)} onChange={() => takeCut(true)} />}
-      {cut && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "6px 0 4px", lineHeight: 1.4 }}>{tr("Cut down for GemPy: {m} merged, {o} left out (listed under the order). Their roles can be changed there.", { m: Object.keys(cut.merge).length, o: cut.out.length })}{" "}<button type="button" onClick={() => { setCut(null); setOrderByHand(false); }} className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 4px" }}>{tr("Undo the cut")}</button></div>}
+      {cut && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "6px 0 4px", lineHeight: 1.4 }}>{tr("Cut down for GemPy: {m} merged, {o} left out (listed under the order). Their roles can be changed there.", { m: Object.keys(cut.merge).length, o: cut.out.length })}{" "}<button type="button" onClick={() => { setCut(null); setOrderByHand(false); }} className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 4px" }}>{tr("Undo the cut")}</button><CutReasons plan={cut.plan} /></div>}
       {suggestion?.tooLarge && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{mapTooLargeText()}</div>}
       <Head end={<span style={{ ...muted, fontWeight: 400, marginInlineStart: "auto" }}>{tr("youngest at the top")}</span>}>{tr("Order")} <span style={{ fontWeight: 400 }}>{order.length}</span></Head>
       <div data-map-order="" style={{ border: "1px solid var(--color-border)", borderRadius: 8, maxHeight: 236, overflowY: "auto" }}>
@@ -498,25 +499,6 @@ function FaultPickOffer({ plan, names, reason, onTake }) {
       {plan.keep.map((e) => <div key={e.ids.join(",")} style={line}>✓ {label(e)} <span style={{ color: "var(--color-text-muted)" }}>({reason(e)})</span></div>)}
       {plan.drop.map((e) => <div key={e.ids.join(",")} style={{ ...line, color: "var(--color-text-muted)" }}>– {label(e)} ({reason(e)})</div>)}
       <button type="button" onClick={onTake} className="gs-btn gs-btn--sm" style={{ marginTop: 4 }}>{tr("Pick the {max} for me", { max: GEMPY_MAX_FAULTS })}</button>
-    </div>
-  );
-}
-// TASKS.csv #3936 — the offer: what the cut would do and why, before the run
-function CutOffer({ plan, onTake, onChange }) {
-  const names = (list) => list.map((x) => plainLith(x)).join(", ");
-  const outside = plan.leftOut.filter((x) => x.why === "outside"), ranked = plan.leftOut.filter((x) => x.why === "rank");
-  const line = { margin: "3px 0", lineHeight: 1.4 };
-  return (
-    <div role="status" style={{ fontSize: "var(--font-size-xs)", border: "1px solid var(--color-warn-text)", borderRadius: 6, padding: "6px 8px", margin: "8px 0" }}>
-      <div style={{ ...line, fontWeight: 600 }}>{tr("GemPy takes at most {max} units in one model, and this order has {n}. GeoStrix can cut it down to {k}:", { max: GEMPY_MAX_SURFACES, n: plan.before, k: plan.after })}</div>
-      {outside.length > 0 && <div style={line}>{tr("Left out, mapped only outside the drilled area (the holes and {m} m round them): {list}.", { m: plan.marginM.toLocaleString(), list: names(outside.map((x) => x.unit)) })}</div>}
-      {plan.merged.map((m) => <div key={m.name} style={line}>{m.why === "group" ? tr("Merged into {name}, one group or formation next to each other in the order: {list}.", { name: plainLith(m.name), list: names(m.members) }) : tr("Merged into {name}, the same mapped age ({age}) next to each other in the order: {list}.", { name: plainLith(m.name), age: m.key, list: names(m.members) })}</div>)}
-      {ranked.length > 0 && <div style={line}>{tr("Left out, with the least mapped area in the drilled area and the shortest contacts with other units: {list}.", { list: ranked.map((x) => tr("{unit} ({a} km², {c} km of contact)", { unit: plainLith(x.unit), a: x.areaKm2 >= 0.01 ? x.areaKm2 : "< 0.01", c: x.contactKm })).join(", ") })}</div>}
-      <div style={{ ...line, color: "var(--color-text-muted)" }}>{tr("Left-out units are kept on the map as 'other (left out)'; nothing is deleted.")}</div>
-      <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-        <button type="button" onClick={onTake} className="gs-btn gs-btn--sm">{tr("Cut the order down for me")}</button>
-        <button type="button" onClick={onChange} className="gs-btn gs-btn--quiet gs-btn--sm" title={tr("Take the cut and go to the order and roles to change it")}>{tr("Change these")}</button>
-      </div>
     </div>
   );
 }
