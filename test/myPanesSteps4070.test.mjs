@@ -40,8 +40,8 @@ test("geoML models, one column (#5779): the model, its codes or element, how it 
   assert.ok(s.includes("onClick: runGrade, disabled: !ready || !element || gradeEmpty }"));
   assert.match(s, /result=\{\{ key: runs\.length \? runs\.length : null/);
   assert.deepEqual(missing(s, ["setKind", "setQuality(", "setUnit(", "setLeaveOut(", "setUnitName(", "onChange={setDeep}", "onChange={setUseHidden}", "onChange={setDenseNear}", "onChange={setHeldOut}", "setShapePick(", "setBodyPct(",
-    "blockSizes.setUnit", "setElement(", "onChange={setShellsOn}", "setCutoffText(", "onChange={setBandsOn}", "blockSizes.setGrade", "cancelRun(", "cancelJob(busyJob)", "addonUninstall()", "Update to {v}…",
-    "<GeomlRunAdvice", "<GeomlMissedIntercepts", 'tr("Not a resource estimate.")']), []);
+    "blockSizes.setUnit", "setElement(", "onChange={setShellsOn}", "setCutoffText(", "onChange={setBandsOn}", "blockSizes.setGrade", "cancelRun(", "cancelJob(busyJob)", "addonUninstall()", "<GeomlAddonCard", "<GeomlRuns", 'tr("Not a resource estimate.")']), []);
+  assert.deepEqual(missing(read("modules/viewer/PredictiveRuns.jsx") + read("modules/viewer/PredictiveAddonCard.jsx"), ["<GeomlRunAdvice", "<GeomlMissedIntercepts", "Update to {v}…", "Install geoML…", "addonInstall()", "addonCancelInstall()", "Not now"]), []); // #5949
 });
 
 test("Model from map in one column (#5779): map, order, data -> Build (still data-mcp=map-run for the AI app), then the fit card", () => {

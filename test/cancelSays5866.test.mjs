@@ -94,7 +94,7 @@ test("the add-on's download cancelled: marked as cancelled, nothing left, and it
     }
   } finally { fs.statfsSync = statfs; Object.defineProperty(process, "platform", { value: real }); fs.rmSync(userData, { recursive: true, force: true }); }
   assert.match(readFileSync(new URL("../electron/main.js", import.meta.url), "utf8"), /addons\.install\(addonId\(id\)\)[^\n]*cancelled: !!err\.cancelled/);
-  assert.equal((src("components/PredictivePanel.jsx").match(/r\.cancelled \? \{ said: tr\("Cancelled\."\) \}/g) || []).length, 2, "Install and Update");
+  assert.match(src("modules/viewer/PredictiveAddonCard.jsx"), /r\.cancelled \? \{ said: tr\("Cancelled\."\) \}/, "Install and Update: one card (#5949)");
 });
 
 test("the New project terrain, a spectral index and a database table: a cancel is not drawn as a failure", () => {

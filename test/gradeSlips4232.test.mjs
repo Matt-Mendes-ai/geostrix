@@ -67,6 +67,6 @@ test("(11) barren fill: nothing above a hole's first sample of any element; core
 
 test("(12) the geoML install button says geoML", () => {
   const p = src("components/PredictivePanel.jsx");
-  assert.match(p, /tr\("Install geoML…"\)/);
+  assert.match(src("modules/viewer/PredictiveAddonCard.jsx"), /tr\("Install geoML…"\)/); // its own file since #5949
   assert.ok(!p.includes("Install predictive modelling"));
 });

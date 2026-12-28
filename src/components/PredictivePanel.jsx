@@ -1,6 +1,8 @@
 import { tickedHoles } from "../lib/holeFilter.js"; // TASKS.csv #1315
 import { unitIntercepts, interceptCheckPoints, scoreIntercepts } from "../lib/geomlIntercepts.js"; // TASKS.csv #1318
-import GeomlMissedIntercepts, { GeomlRunAdvice, mixText } from "./GeomlMissedIntercepts.jsx"; // TASKS.csv #1318; advice: #4019
+import { mixText } from "./GeomlMissedIntercepts.jsx"; // TASKS.csv #1318; advice: #4019
+import GeomlRuns from "../modules/viewer/PredictiveRuns.jsx"; // TASKS.csv #5949 — the runs of this session
+import GeomlAddonCard from "../modules/viewer/PredictiveAddonCard.jsx"; // TASKS.csv #5949 — install / update
 import { unitMix, runAdvice } from "../lib/geomlIntercepts.js"; // TASKS.csv #4019 — why intercepts are missed, and what to change
 import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, readShellCutoffs, shellCutoffKey, shellEmptyReason, BODY_LEVEL } from "../lib/geomlBodies.js"; // TASKS.csv #4017 — closed bodies from the probability blocks
 import GeomlBlockSize, { BlockWarnings, blocksChip } from "./GeomlBlockSize.jsx"; // TASKS.csv #4054 — the Block size boxes
@@ -16,7 +18,7 @@ import { planDomain, planGrade, roughTime, INDUCING_CAP, INDUCING_LIMIT_NO_CAP, 
 import { heldOutSplit, heldOutPlan, heldOutRequest, heldOutDistance } from "../lib/geomlHoldout.js"; // TASKS.csv #5579, #5580
 import { useSetTaskProgress, useStartProjectJob } from "../lib/store.jsx"; // useStartProjectJob: TASKS.csv #3953 (stable, like the progress setter)
 import { noJob, isProjectGone } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a geoML model lands only in the project it was run for
-import { addonStatus, addonCpuCheck, addonInstall, addonCancelInstall, addonUninstall, onAddonEvent, addonReady, runJob, cancelJob, addonHas, addonWarm, addonHold, addonRelease, takeFreedNote, addonCanRange, cancelNotice } from "../lib/geomlAddon.js";
+import { addonStatus, addonCpuCheck, addonUninstall, onAddonEvent, addonReady, runJob, cancelJob, addonHas, addonWarm, addonHold, addonRelease, takeFreedNote, addonCanRange, cancelNotice } from "../lib/geomlAddon.js";
 import { cancelledError, isCancelledError } from "../lib/desktop.js"; // TASKS.csv #5866
 import { gradeStops, labStopsAt, sequentialStops } from "../lib/inversion.js";
 import { trendToGeoml } from "../lib/trend.js"; // TASKS.csv #650
@@ -52,7 +54,6 @@ const QUALITY = {
 };
 // TASKS.csv #5381 — the trend's ratios as the model uses them, when they are clearly not those asked for
 const trendLine = (R, report) => { const u = trendUsed(report); if (u) R.line(tr("Trend used: {used} (asked {asked})", u)); };
-const fmtMB = (b) => (b ? `${Math.round(b / 1e6).toLocaleString()} MB` : "—");
 const PROB_STOPS = labStopsAt([{ value: 0, color: "#f4f1de" }, { value: 0.5, color: "#f2b134" }, { value: 0.8, color: "#d9601a" }, { value: 1, color: "#8f1f3d" }]); // #702 — Lab, like the other ramps
 
 // TASKS.csv #5053 — the add-on traces every hole by minimum curvature (geoML's DrillholeData; the request carries no method), so everything a
@@ -243,7 +244,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       };
       const note = `${await onResult(res, pj, again)}${trend ? (oldAddon ? tr(" — the trend \"{name}\" was NOT applied: add-on {v} predates trends", { name: trend.name, v: health?.version || "?" }) : tr("; following the trend \"{name}\"", { name: trend.name })) : ""}${res.reused_training ? ` ${tr("Training skipped: same as the last run.")}` : takeFreedNote() ? ` ${tr("Trained again: the add-on had been freed.")}` : ""}${Object.values(getResult()?.added || {}).some(Boolean) ? "" /* #5344: added while the range ran */ : ` ${tr("Nothing is added yet: use the Result block.")}`}`; // TASKS.csv #4055 — the model kept from the last run
       const secs = Math.round((Date.now() - t0) / 1000);
-      record = { label, note, secs, at: new Date().toLocaleTimeString(), intercepts: res.intercepts || null, advice: res.advice || null, mix: res.mix || null, blockM: res.blocks?.cell ?? null, tested: res.tested }; // tested: the held-back score's point counts (#5580); advice, mix, blockM: #4019
+      record = { label, note, secs, at: new Date().toLocaleTimeString(), intercepts: res.intercepts || null, advice: res.advice || null, mix: res.mix || null, blockM: res.blocks?.cell ?? null, tested: res.tested, ...res.figures, brief: (res.figures?.cut || []).reduce((t, c) => t.replace(c, ""), note) /* #5949: the figures say the rest */ }; // tested: the held-back score's point counts (#5580); advice, mix, blockM: #4019
       setNotices((p) => [...p, notice("geoML — {label}: {note} ({secs} s).", { label, note, secs })]);
     } catch (e) {
       if (e.busyJobId) setBusyJob(e.busyJobId); // #691 — a model left running earlier: offer to cancel it
@@ -335,6 +336,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       const unseen = ho && !why ? ` ${tr("Tested on {k} of {h} held-back holes ({n} in the model): {a}% of unit points inside, {b}% of others outside.", { k: ho.holes_scored ?? ho.holes_left_out /* #5059: the holes actually scored */, h: ho.holes_left_out, n: ho.holes, a: Math.round(ho.in_unit * 100), b: Math.round(ho.other * 100) })}${ho.nearest_trained_m != null ? ` ${tr("Nearest trained hole: about {d} m.", { d: ho.nearest_trained_m })}` : ""}` : why === "failed" ? ` ${tr("Held-back score failed: {message}.", { message: ho.message || "?" })}` : why === "no_class" ? ` ${tr("No held-back score: those holes lack unit or other rock.")}` : heldOut ? ` ${tr("No held-back score: it needs 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Unseen holes usually score lower: tick the held-back score.")}`;
       const fit = res.fit ? ` ${tr("On its training points: {a}% of unit points inside, {b}% of others outside.", { a: Math.round(res.fit.in_unit * 100), b: Math.round(res.fit.other * 100) })}${res.fit.in_unit < 0.3 ? ` ${tr("That is weak. Try a higher quality, fewer holes or a merged code.")}` : ""}` : "";
       const reach = intercepts ? ` ${intercepts.missed.length ? tr("It reaches {a} of {n} logged intercepts; misses listed below.", { a: intercepts.reached, n: intercepts.logged }) : tr("It reaches all {n} logged intercepts.", { n: intercepts.logged })}${intercepts.untestable ? ` ${intercepts.untestable === 1 ? tr("{n} intercept off its trace: untested.", { n: 1 }) : tr("{n} intercepts off their traces: untested.", { n: intercepts.untestable })}` : ""}` : ""; // #5055
+      const scored = ho && !why; res.figures = { fit: res.fit || null, fitSaid: fit.trim(), held: scored ? ho : null, heldSaid: scored ? unseen.trim() : "", cut: [reach, res.fit && res.fit.in_unit < 0.3 ? "" : fit, scored ? unseen : ""].filter(Boolean) }; // #5949: PredictiveRuns.jsx
       parts.forEach((p) => R.line(p)); trendLine(R, res.range); setResult(R.done()); // TASKS.csv #4028 — pending until a button of the Result block adds it
       return `${parts.join("; ")}. ${tr("Trained on {p} points, {c} contacts.", { p: res.training_points.toLocaleString(), c: Number(res.contacts ?? 0).toLocaleString() })}${clipped}${reach}${fit}${unseen}`; // #4137
     });
@@ -445,9 +447,9 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
     }, rangeOn);
   };
 
-  const box = { background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, padding: 10, marginBottom: 10, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
   const h = { fontWeight: 600, color: "var(--color-text)", fontSize: "var(--font-size-base)", marginBottom: 6 };
   const ready = st?.installed && !job;
+  const addonCard = st && <GeomlAddonCard st={st} inst={inst} setInst={setInst} cpu={cpu} confirm={confirmInstall} setConfirm={setConfirmInstall} modelableHoles={modelableHoles} busy={!!job} refresh={refresh} />;
   const card = { display: "flex", flexDirection: "column", gap: 8 };
   const unitExtra = unitBlocks ? extraTime(bodiesExtraSeconds(unitBlocks.blocks, unitBlocks.baseBlocks)) : "", gradeExtra = gradeBlocks ? extraTime(gradeExtraSeconds(gradeBlocks.blocks, gradeBlocks.baseBlocks)) : "";
   const cs = gradePlan?.cutSuggestion, gradeUnit = (assayElements || []).find((e) => e.symbol === element)?.unit || "", badCuts = readShellCutoffs(cutoffText).bad.length > 0;
@@ -460,63 +462,9 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
 
   return (
     <div>
-      {!st ? <div style={box}>{tr("Checking the add-on…")}</div> : !st.installed ? (
-        <div style={box}>
-          <div style={h}>{tr("Install the add-on")}</div>
-          {/* TASKS.csv #688 — what you get, what it costs and what the licence means, then ONE confirm step: the button
-              used to start a 553 MB download on the click (wrong on a metered camp connection) */}
-          {modelableHoles === 0 && <div role="note" style={{ marginBottom: 6, color: "var(--color-warn-text)" }}>{tr("Load drillholes first: geoML needs a hole with a collar and a lithology log or assays.")}</div>}{/* #1845 */}
-          <div><strong>{tr("What you get:")}</strong>{" "}{tr("rock-unit and grade models with their uncertainty.")}</div>
-          <div style={{ marginTop: 4 }}><strong>{tr("What it costs:")}</strong>{" "}{tr("a download{v} from GitHub, {v2}, about 2 GB of free memory, and a processor with AVX (most since 2012).", { v: st.downloadBytes ? tr(" of about {v}", { v: fmtMB(st.downloadBytes) }) : "", v2: st.installedBytes ? tr("{v} on disk", { v: fmtMB(st.installedBytes) }) : tr("a few GB on disk") })}</div>
-          <div style={{ marginTop: 4 }}><strong>{tr("Licence:")}</strong>{" "}{tr("free to use; GPL-3.0 only matters if you redistribute it (")}<a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">{tr("licence text")}</a>{tr("). GeoStrix itself stays MIT. Remove it here at any time.")}</div>
-          {cpu?.avx === false && (
-            <div role="alert" style={{ marginTop: 8, padding: 8, borderRadius: 6, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", color: "var(--color-warn-text)" }}>{tr("This processor lacks AVX, which the add-on needs. GeoStrix's own tools work without it.")}</div>
-          )}
-          <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center" }}>
-            {confirmInstall && !inst?.phase ? (
-              <>
-                <span style={{ flex: 1 }}>{cpu?.avx === false ? tr("Download anyway?") : tr("Download{v} now?", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</span>
-                <button type="button" className="gs-btn gs-btn--primary gs-btn--sm" onClick={async () => { setConfirmInstall(false); setInst({ phase: "download", got: 0, total: st.downloadBytes || 0 }); const r = await addonInstall(); if (!r.ok) setInst(r.cancelled ? { said: tr("Cancelled.") } : { error: r.error }); refresh(); }}>{tr("Download{v}", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</button>
-                <button type="button" className="gs-btn gs-btn--sm" onClick={() => setConfirmInstall(false)}>{tr("Not now")}</button>
-              </>
-            ) : inst?.phase ? (
-              <>
-                <span style={{ flex: 1 }}>{inst.phase === "unpack" ? tr("Unpacking…") : tr("Downloading {v} of {v2}", { v: fmtMB(inst.got), v2: fmtMB(inst.total) })}</span>
-                {inst.phase === "download" && <button type="button" className="gs-btn gs-btn--sm" onClick={() => addonCancelInstall()}>{tr("Cancel")}</button>}
-              </>
-            ) : (
-              <button type="button" className={`gs-btn gs-btn--block${modelableHoles > 0 ? " gs-btn--primary" : ""}`} /* gs-primary-alt: the Install step, before its confirmation (#688); #1845: not the primary action with nothing to model */ disabled={!st.url} onClick={() => setConfirmInstall(true)}>{tr("Install geoML…")}</button>
-            )}
-          </div>
-          {!st.url && !st.browser && <div style={{ marginTop: 6 }}>{tr("The add-on isn't available here yet.")}</div>}
-          {st.browser && <div style={{ marginTop: 6 }}>{tr("Browser preview: run the add-on by hand (addons/geoml/README.md).")}</div>}
-          {(inst?.error || inst?.said) && <div role="status" style={{ marginTop: 6, color: inst.error ? "var(--color-danger-fg)" : undefined }}>{inst.error || inst.said}</div>}
-        </div>
-      ) : (
+      {!st ? <div className="tl-card" style={muted}>{tr("Checking the add-on…")}</div> : !st.installed ? addonCard : (
         <>
-          {/* TASKS.csv #4046 — an older add-on keeps running after GeoStrix updates; the update is offered, never forced */}
-          {st.update && (
-            <div style={box}>
-              <div>{tr("Add-on {v} still works; {v2} is available.", { v: st.version, v2: st.latestVersion })}</div>
-              <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center" }}>
-                {confirmInstall && !inst?.phase ? (
-                  <>
-                    <span style={{ flex: 1 }}>{tr("Download{v} now?", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</span>
-                    <button type="button" className="gs-btn gs-btn--primary gs-btn--sm" /* gs-primary-alt: the update confirmation replaces the install one */ onClick={async () => { setConfirmInstall(false); setInst({ phase: "download", got: 0, total: st.downloadBytes || 0 }); const r = await addonInstall(); if (!r.ok) setInst(r.cancelled ? { said: tr("Cancelled.") } : { error: r.error }); refresh(); }}>{tr("Download{v}", { v: st.downloadBytes ? ` ${fmtMB(st.downloadBytes)}` : "" })}</button>
-                    <button type="button" className="gs-btn gs-btn--sm" onClick={() => setConfirmInstall(false)}>{tr("Not now")}</button>
-                  </>
-                ) : inst?.phase ? (
-                  <>
-                    <span style={{ flex: 1 }}>{inst.phase === "unpack" ? tr("Unpacking…") : tr("Downloading {v} of {v2}", { v: fmtMB(inst.got), v2: fmtMB(inst.total) })}</span>
-                    {inst.phase === "download" && <button type="button" className="gs-btn gs-btn--sm" onClick={() => addonCancelInstall()}>{tr("Cancel")}</button>}
-                  </>
-                ) : (
-                  <button type="button" className="gs-btn gs-btn--sm" disabled={!!job} onClick={() => setConfirmInstall(true)}>{tr("Update to {v}…", { v: st.latestVersion })}</button>
-                )}
-              </div>
-              {(inst?.error || inst?.said) && <div role="status" style={{ marginTop: 6, color: inst.error ? "var(--color-danger-fg)" : undefined }}>{inst.error || inst.said}</div>}
-            </div>
-          )}
+          {st.update && addonCard}
           {/* TASKS.csv #5779 (Matt, 2026-12-26: yes) — one column in place of the steps (#4070): the model, its codes or element, how it is drawn; the rest in Fine-tune; what the run
               will be in chips and its limits in amber over the gold button; this session's runs under it. What geoML is: the first card's tooltip and Help. */}
           <StepPane id="geoml" label={tr("geoML models")} column
@@ -602,11 +550,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
               )) },
             ].filter((s) => s.body)}
             needsMetres action={kind === "rock" ? { icon: <Sparkles size={15} />, label: tr("Model {v}", { v: unit.size ? (unitName.trim() || [...unit].join(" + ")) : tr("the unit") }), onClick: runUnit, disabled: !ready || !unit.size || rockEmpty } : { icon: <Sparkles size={15} />, label: tr("Model {v}", { v: element || tr("a grade") }), onClick: runGrade, disabled: !ready || !element || gradeEmpty }}
-            result={{ key: runs.length ? runs.length : null, title: tr("This session"), body: runs.length > 0 && (
-            <div style={{ ...muted, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-              {runs.map((r, i) => <div key={i} style={{ marginTop: 6, overflowWrap: "anywhere" }}><strong>{r.label}</strong> · {r.secs} s · {r.at}<br /><span title={r.tested}>{r.note}</span><GeomlRunAdvice advice={r.advice} mix={r.mix} blockM={r.blockM} onFix={applyFix} /* #4019 */ /><GeomlMissedIntercepts result={r.intercepts} label={r.label} /></div>)}
-            </div>
-            ) }}
+            result={{ key: runs.length ? runs.length : null, title: runs[0]?.label, body: runs.length > 0 && <GeomlRuns runs={runs} onFix={applyFix} /> }}
             fineTune={<><AdvancedFold summary={tr("Fine-tune…")} changes={changed} note={changed.length ? "" : kind === "rock" ? tr("body level, blocks, folds, checks") : tr("range, holes")} style={{ marginBottom: 0 }} data-fine-tune="geoml">
               <div style={{ ...card, gap: 9 }}>
               {kind === "rock" && !rockEmpty && (<>

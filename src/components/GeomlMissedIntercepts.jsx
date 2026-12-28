@@ -3,42 +3,38 @@ import { missedInterceptsCsv, missReason } from "../lib/geomlIntercepts.js";
 import { roughTime } from "../lib/geomlPlan.js"; // TASKS.csv #4019 — a fix's time, as the panel says a run's
 import { saveFile, safeFileName } from "../lib/desktop.js";
 import { t as tr } from "../lib/i18n.js";
+import MoreFold from "./MoreFold.jsx";
+import { RightMark } from "./foldMarks.jsx";
+import { amberBox, muted, num } from "../modules/viewer/panes/paneParts.jsx"; // TASKS.csv #5949
 
 // TASKS.csv #1318 — the logged intercepts a finished geoML model does not reach, by hole and depth
 // TASKS.csv #4019 (Matt: "why are so many intercepts missed?") — and why, row by row: shorter than the run's block, near the 50 % line, or far from
 // the model (lib/geomlIntercepts.js missReason); result.blockM is the run's block
-const cell = { padding: "1px 3px", textAlign: "right" }; // the sidebar is narrow: headers wrap, no sideways scroll
+const row = { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, padding: "4px 6px", borderTop: "1px solid var(--color-border)", fontSize: "var(--font-size-sm)" };
 const whyText = (k) => (k === "thin" ? tr("thinner than a block") : k === "near" ? tr("near the 50 % line") : tr("far from the model"));
 export default function GeomlMissedIntercepts({ result, label }) {
   if (!result?.missed?.length) return null;
   const blockM = result.blockM;
   return (
-    <details style={{ marginTop: 4 }}>
-      <summary style={{ cursor: "pointer" }}>{tr("Missed intercepts: {m} of {n}", { m: result.missed.length, n: result.logged })}</summary>
-      <div style={{ maxHeight: 220, overflow: "auto", marginTop: 4 }}>
-        <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-xs)" }}>
-          <thead><tr>
-            <th style={{ ...cell, textAlign: "left" }}>{tr("Hole")}</th><th style={cell}>{tr("From (m)")}</th><th style={cell}>{tr("To (m)")}</th><th style={cell}>{tr("Length (m)")}</th><th style={cell} title={tr("The highest probability of the unit anywhere in the intercept. The model shows the unit from 50%.")}>{tr("Highest %")}</th>
-            <th style={{ ...cell, textAlign: "left" }} title={blockM ? tr("Thinner than a block: under {b} m. Near the 50 % line: 30-50 %. Far: under 30 %.", { b: blockM }) : undefined}>{tr("Why")}</th>
-          </tr></thead>
-          <tbody>
-            {result.missed.map((m) => (
-              <tr key={`${m.hole_id}|${m.from}`}>
-                <td style={{ ...cell, textAlign: "left" }}>{m.hole_id}</td><td style={cell}>{+m.from.toFixed(2)}</td><td style={cell}>{+m.to.toFixed(2)}</td><td style={cell}>{+(m.to - m.from).toFixed(2)}</td><td style={cell}>{Math.round(m.best * 100)}</td>
-                <td style={{ ...cell, textAlign: "left" }}>{whyText(missReason(m, blockM))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <MoreFold className="tl-more" summary={<><RightMark /><span>{tr("Missed intercepts: {m} of {n}", { m: result.missed.length, n: result.logged })}</span></>}>
+      <div style={{ maxHeight: 220, overflow: "auto" }}>
+        {/* #5949 — two lines a row (hole and depths, then length and why), the highest % at the end: six columns scrolled sideways in the side panel */}
+        <div style={{ ...row, borderTop: "none", color: "var(--color-text-muted)" }}><span>{tr("Hole")}</span><span title={tr("The highest probability of the unit anywhere in the intercept. The model shows the unit from 50%.")}>{tr("Highest %")}</span></div>
+        {result.missed.map((m) => (
+          <div key={`${m.hole_id}|${m.from}`} data-missed="" style={row}>
+            <span style={{ minWidth: 0 }}><b style={{ fontWeight: 600 }}><bdi>{m.hole_id}</bdi></b>{" "}{num(`${+m.from.toFixed(2)}–${+m.to.toFixed(2)} m`)}<br />
+              <span style={muted} title={blockM ? tr("Thinner than a block: under {b} m. Near the 50 % line: 30-50 %. Far: under 30 %.", { b: blockM }) : undefined}>{num(`${+(m.to - m.from).toFixed(2)} m`)} · {whyText(missReason(m, blockM))}</span></span>
+            <b style={{ fontWeight: 600 }}>{Math.round(m.best * 100)}</b>
+          </div>
+        ))}
       </div>
-      <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 4 }} onClick={() => saveFile({ suggestedName: `${safeFileName(`missed intercepts ${label}`)}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: missedInterceptsCsv(result.missed, blockM) })}>{tr("Save the list as CSV")}</button>
-    </details>
+      <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} onClick={() => saveFile({ suggestedName: `${safeFileName(`missed intercepts ${label}`)}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: missedInterceptsCsv(result.missed, blockM) })}>{tr("Save the list as CSV")}</button>
+    </MoreFold>
   );
 }
 
 // TASKS.csv #4019 — after a run: a weak fit said plainly with the causes this run shows, and the fixes one click away (they change the panel's
 // settings; Model runs it). advice: lib/geomlIntercepts.js runAdvice; onFix({ key, ... })
-const warn = { fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "5px 7px", marginTop: 4, lineHeight: 1.4 };
 export function GeomlRunAdvice({ advice, mix, blockM, onFix }) {
   if (!advice || (!advice.weak && !advice.causes.length)) return null;
   const c = advice.counts, causes = advice.causes.map((k) => (
@@ -48,7 +44,7 @@ export function GeomlRunAdvice({ advice, mix, blockM, onFix }) {
           : k === "fast" ? tr("A Fast run: coarse blocks and fewer iterations.")
             : tr("Its shape may be too complex (folds, changing thickness).")));
   return (
-    <div role="status" style={warn}>
+    <div role="status" style={amberBox}>
       {advice.weak && <div style={{ fontWeight: 600 }}>{tr("A weak fit to the logs.")}</div>}
       {causes.map((t, i) => <div key={i}>{t}</div>)}
       <div>

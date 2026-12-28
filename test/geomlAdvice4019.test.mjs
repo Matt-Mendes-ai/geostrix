@@ -58,10 +58,11 @@ test("#4019 after a run: weak fit and its causes, only those the run shows; the 
 
 test("#4019 wiring: the reason column, the advice under each run, the warning before a mixed run, the fixes change the settings", () => {
   const c = read("../src/components/GeomlMissedIntercepts.jsx"), p = read("../src/components/PredictivePanel.jsx");
-  assert.match(c, /<td style=\{\{ \.\.\.cell, textAlign: "left" \}\}>\{whyText\(missReason\(m, blockM\)\)\}<\/td>/);
+  assert.match(c, / · \{whyText\(missReason\(m, blockM\)\)\}<\/span>/); // a row, not a table column, since #5949
   assert.match(c, /content: missedInterceptsCsv\(result\.missed, blockM\)/);
   assert.match(p, /res\.advice = runAdvice\(\{ fit: res\.fit, intercepts, blockM: res\.blocks\?\.cell, secs: res\.seconds, quality, heldOut, mix: runMix \}\);/);
-  assert.match(p, /<GeomlRunAdvice advice=\{r\.advice\} mix=\{r\.mix\} blockM=\{r\.blockM\} onFix=\{applyFix\}/);
+  assert.match(read("../src/modules/viewer/PredictiveRuns.jsx"), /<GeomlRunAdvice advice=\{r\.advice\} mix=\{r\.mix\} blockM=\{r\.blockM\} onFix=\{onFix\}/); // #5949
+  assert.match(p, /<GeomlRuns runs=\{runs\} onFix=\{applyFix\} \/>/);
   assert.match(p, /\{mix\?\.mixed && \(/);
   assert.match(p, /params\.block_size = unitSize\.m;/, "a smaller block reaches the add-on: the fix fills the Block size box (#4054), which the run sends");
   assert.match(p, /if \(f\.key === "oneUnit" && f\.unit\) setUnit\(new Set\(\[f\.unit\]\)\);/);
