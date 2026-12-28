@@ -20,11 +20,12 @@ import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import CardPane, { Chip, FoldCard } from "./CardPane.jsx"; // TASKS.csv #5779
 import { PickBox, StepBox } from "./tileParts.jsx";
 import { useStopped } from "./StoppedWhy.jsx";
-import { text, said, jobFailed, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
+import { text, said, jobFailed, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
 import { doneText, doneNotes } from "./Dcip3dSaid.js"; // TASKS.csv #5980, #5982
 import MoreFold from "./MoreFold.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
-import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
+import { arrayReadingsOf, savedRuns } from "../lib/dcip3dReadings.js"; // TASKS.csv #5984
+import Dcip3dCard, { RESULT } from "./Dcip3dCard.jsx";
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 const fmt = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : +v.toPrecision(3));
@@ -44,7 +45,7 @@ export default function Dcip3dArrayPanel() {
   const [msg, setMsg, sayDone] = useKeptOutcome(scope, "dcip3dArray.done");
   const [job, setJob] = useState(null);
   const [made, setMade] = useKeptPane(scope, "dcip3dArray.made", null); // { resistivity: model, chargeability: model } of the last run
-  const [picture, setPicture] = useKeptPane(scope, "dcip3dArray.picture", null); // #5601
+  const [at, setAt] = useKeptPane(scope, RESULT, {}), shown = useMemo(() => (at.key && savedRuns(voxelModels).find((r) => r.key === at.key && r.tool === "array")) || null, [at.key, voxelModels]); // #5984 — as in Dcip3dPanel.jsx
   const [against, setAgainst] = useState({ resistivity: "", chargeability: "" });
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
   const running = job?.status?.state === "running";
@@ -62,7 +63,7 @@ export default function Dcip3dArrayPanel() {
 
   const read = async (f) => {
     if (!f) return;
-    setReadMsg({ ok: true, text: tr("Reading {name}…", { name: f.name }) }); setPlan(null); setMade(null); setPicture(null);
+    setReadMsg({ ok: true, text: tr("Reading {name}…", { name: f.name }) }); setPlan(null); setMade(null); setAt((a) => ({ ...a, key: null }));
     try {
       const text = await f.text();
       const p = parseElectrodeArrayText(text);
@@ -79,9 +80,9 @@ export default function Dcip3dArrayPanel() {
   const problems = () => { // to: where it is answered (#5973)
     const list = [];
     if (!sel?.idx.length) list.push({ text: tr("No reading is left to invert."), to: { card: "file", need: "deleted" } });
-    if (!(num(o.pct) > 0) && !(num(o.floor) > 0)) list.push({ text: tr("Enter the resistivity uncertainty (% and / or a floor): how far you trust each reading."), to: { card: "cells", need: "rho" } });
-    if (o.useIp && ipCount > 0 && !(num(o.ipPct) > 0) && !(num(o.ipFloor) > 0)) list.push({ text: tr("Enter the chargeability uncertainty (% and / or a floor, in {u}).", { u: ipUnitLabel }), to: { card: "cells", need: "ip" } });
-    if (!(num(o.core !== "" ? o.core : sug.core) >= 5)) list.push({ text: tr("The cell size must be at least 5 m."), to: { card: "cells", need: "mesh" } });
+    if (!(num(o.pct) > 0) && !(num(o.floor) > 0)) list.push({ text: tr("Enter the resistivity uncertainty (%, floor)."), to: { card: "cells", need: "rho" } });
+    if (o.useIp && ipCount > 0 && !(num(o.ipPct) > 0) && !(num(o.ipFloor) > 0)) list.push({ text: tr("Enter the chargeability uncertainty (%, floor {u}).", { u: ipUnitLabel }), to: { card: "cells", need: "ip" } });
+    if (!(num(o.core !== "" ? o.core : sug.core) >= 5)) list.push({ text: tr("Cell size: at least 5 m."), to: { card: "cells", need: "mesh" } });
     if (o.useIp && ipCount > 0 && o.ipUnits === "mVV" && !parsed?.mxWindowMs) list.push({ text: tr("No usable chargeability window in the file: keep ms."), to: { need: "ip-unit" } });
     return list;
   };
@@ -98,7 +99,7 @@ export default function Dcip3dArrayPanel() {
   const run = async () => {
     if (problems().length) { setMsg(null); why.stop(); return; }
     why.clear();
-    const req = request(), fellBack = plan?.fellBack;
+    const req = request(), fellBack = plan?.fellBack, from = { dc: arrayReadingsOf(parsed, sel.idx), ip: arrayReadingsOf(parsed, sel.idx, true) };
     const token = getProjectToken();
     const params = {
       tool: "3D DC resistivity / IP inversion of a 3D array from its electrode coordinates (SimPEG, octree mesh, reciprocity)", file: file.name,
@@ -118,15 +119,15 @@ export default function Dcip3dArrayPanel() {
       kind: "dcip3d", setTaskProgress, startJob: startProjectJob, // #3953 — into its own project only
       onDone: (result) => {
         const cut = supportCut(result, o.cutoff); // #5896
-        const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, ...(result.ip ? { ip: ipFitRecord(result) /* #5978, #5982 */ } : {}) },
+        const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, maxIterations: Number(o.maxIter) || 12, ...(result.ip ? { ip: ipFitRecord(result) /* #5978, #5982 */ } : {}) },
           solver: result.solver, versions: result.versions, ...supportRecord(result), ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
-        const made = voxel3dModels(result, { cut, request: req, params: runParams,
+        const made = voxel3dModels(result, { cut, request: req, params: runParams, from /* #5984 */,
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion of ${base}`], ["chargeability", "ip", `Chargeability (${ipUnitLabel})`, `Chargeability (${ipUnitLabel}) — 3D inversion of ${base}`]] });
         const models = {};
         for (const m of made) { addVoxelModelToTab(token, m.model); models[m.field] = m.model; }
         setMade({ ...models, names: made.map((m) => m.model.name) });
-        setPicture(pictureOf(made)); // #5601
-        sayDone({ ok: true, ...doneNotes(made, { unit: ipUnitLabel, ip: result.ip }) /* #5980 */, text: doneText(result, { cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
+        setAt({ key: runParams.generatedAt, tab: "3d", field: "dc", zoom: true }); // #5984
+        sayDone({ ok: true, key: runParams.generatedAt, ...doneNotes(made, { unit: ipUnitLabel, ip: result.ip }) /* #5980 */, text: doneText(result, { cells: addedText(made, cut) }), hint: aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
     });
     if (!res.ok) { setMsg(null); why.stop(startError(res, plan, { fewer })); }
@@ -148,18 +149,18 @@ export default function Dcip3dArrayPanel() {
   </>);
   const leftText = parsed && [
     parsed.damaged > 0 && tr("Damaged rows skipped: {n}.", { n: parsed.damaged.toLocaleString() }),
-    sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() }),
-    sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() }),
+    sel.leftDeleted > 0 && tr("{n} flagged deleted, left out.", { n: sel.leftDeleted.toLocaleString() }),
+    sel.leftNonPositive > 0 && tr("{n} with zero or negative resistivity, left out.", { n: sel.leftNonPositive.toLocaleString() }),
     sel.leftNoFactor > 0 && tr("No geometric factor: {n}.", { n: sel.leftNoFactor.toLocaleString() }),
     o.useIp && hasIp && ipLeft > 0 && tr("Resistivity only (no usable chargeability): {n}.", { n: ipLeft.toLocaleString() }),
   ].filter(Boolean).join(" ");
   const leftN = parsed ? parsed.damaged + sel.leftDeleted + sel.leftNonPositive + sel.leftNoFactor : 0;
   const fileCard = !parsed ? (<>
-    <div className="cp-note">{tr("Inverts a 3D array whose readings give every electrode's coordinates (C1, C2, P1, P2). Each reading keeps the contractor's geometric factor.")}</div>
+    <div className="cp-note">{tr("Each reading needs its C1, C2, P1 and P2 coordinates.")}</div>
     {pick}
   </>) : (<>
     <div className="cp-chips"><Chip>{tr("{n} readings", { n: parsed.n.toLocaleString() })}</Chip><Chip>{tr("{n} electrodes", { n: parsed.electrodes })}</Chip><Chip warn={parsed.coords !== "utm"}>{parsed.coords === "utm" ? (parsed.crsText || tr("easting / northing")) : tr("local X / Y: check they match the project")}</Chip><Chip>{tr("receiver dipole {d} m", { d: parsed.dipoleM })}</Chip></div>
-    <label className="cp-tick" data-need="deleted"><input type="checkbox" checked={o.honour} onChange={(e) => set("honour", e.target.checked)} /><span>{tr("Leave out the readings the contractor flagged as deleted")}</span></label>
+    <label className="cp-tick" data-need="deleted"><input type="checkbox" checked={o.honour} onChange={(e) => set("honour", e.target.checked)} /><span>{tr("Leave out readings flagged as deleted")}</span></label>
     <div className="cp-note"><b>{tr("{n} readings go in.", { n: sel.idx.length.toLocaleString() })}</b>{leftText && ` ${leftText}`}</div>
     <MoreFold style={{ marginBottom: 0 }}>
       {tr("Geometric factor from the file for {k} readings.", { k: parsed.gFromFile.toLocaleString() })}{" "}
@@ -170,10 +171,10 @@ export default function Dcip3dArrayPanel() {
   </>);
   const cellsCard = parsed && (<>
     <div className="tl-two" data-need="mesh">
-      <StepBox allowEmpty label={tr("Cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall); smaller costs much more.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
-      <StepBox allowEmpty label={tr("Depth (m)")} title={tr("Depth of the fine cells under the electrodes.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
+      <StepBox allowEmpty label={tr("Cell size (m)")} title={tr("At the electrodes, half as tall. Smaller is much slower.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
+      <StepBox allowEmpty label={tr("Depth (m)")} title={tr("Of the fine cells.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
     </div>
-    <PickBox label={tr("Current positions")} title={tr("Every 2nd: half the readings, about half the time, coarser model.")} value={String(o.step)} onChange={(v) => set("step", Number(v))}
+    <PickBox label={tr("Current positions")} title={tr("About half the time, coarser model.")} value={String(o.step)} onChange={(v) => set("step", Number(v))}
       options={[["1", tr("All ({n})", { n: sel.currentPairs })], ["2", tr("Every 2nd (faster)")], ["3", tr("Every 3rd")], ["4", tr("Every 4th (quick look)")]]} />
     {hasIp && <label className="cp-tick"><input type="checkbox" checked={o.useIp} onChange={(e) => set("useIp", e.target.checked)} /><span>{tr("Invert the chargeability too")}</span></label>}
     <Trust need="rho" name={tr("Resistivity ±")} unit="ohm·m" pct={[o.pct, tr("Resistivity uncertainty (%)")]} floor={[o.floor, tr("Resistivity uncertainty floor (ohm·m)")]} onPct={(v) => set("pct", v)} onFloor={(v) => set("floor", v)} />
@@ -199,14 +200,14 @@ export default function Dcip3dArrayPanel() {
     })}
   </FoldCard>);
   return (
-    <CardPane key={file?.name || ""} id="dcip3d-array" label={tr("3D survey from electrode coordinates")} message={((picture && msg?.ok && !running) || (msg?.run && job?.error) ? null : said(msg)) || said(readMsg)}
+    <CardPane key={file?.name || ""} id="dcip3d-array" label={tr("3D array")} message={((shown && msg?.key === shown.key) || (msg?.run && job?.error) ? null : said(msg)) || said(readMsg)}
       steps={[
         { key: "file", label: tr("File"), name: file?.name, head: !!parsed, open: parsed?.coords !== "utm", sum: parsed && [tr("{n} readings", { n: sel.idx.length.toLocaleString() }), leftN > 0 && tr("{n} left out", { n: leftN.toLocaleString() })].filter(Boolean).join(" · "), body: fileCard },
         parsed && { key: "cells", label: tr("Cells"), head: false, open: !plan /* folded once the estimate stands under it: the gold button stays in view */, sum: [`${o.core || cell} m`, `${o.depth || sug.depth} m`, trust(o.pct, o.floor, "ohm·m"), hasIp && o.useIp && trust(o.ipPct, o.ipFloor, ipUnitLabel)].filter(Boolean).join(" · "), body: cellsCard },
-        parsed && sizeStep({ plan, ready: !!picture, note: plan && fellBackNote(plan), estimate, running }),
+        parsed && sizeStep({ plan, ready: !!shown, note: plan && fellBackNote(plan), estimate, running }),
       ].filter(Boolean)}
       needsMetres action={parsed ? runAction({ plan, estimate, run, running }) : null}
-      result={picture ? { key: picture, body: <>{!running && outcome(msg)}<BlockPicture {...picture} />{/* #5601 */}</> } : null}
+      result={shown ? { key: shown.key, body: <Dcip3dCard run={shown} said={msg?.key === shown.key ? msg : null} onFit={(field) => setAt((a) => ({ ...a, tab: "fit", field, reading: null }))} /> } : null}
       after={<>{stopButton(running, job)}{compareCard}</>}
       fineTune={/* TASKS.csv #4089 — the settings with a filled-in answer */
       <>{parsed && <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", o.fileErr, true], ["Chargeability units", o.ipUnits, "ms"], ["Support cut-off", Number(o.cutoff), SEEN]])} note={hasIp && o.useIp ? tr("units, support") : tr("Support cut-off")}>

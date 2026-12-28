@@ -5,15 +5,12 @@ import { Play, Box as Cube } from "./icons.js";
 import { Chip } from "./CardPane.jsx";
 import { UnitBox } from "./tileParts.jsx";
 import NumberInput from "./NumberInput.jsx";
-import MoreFold from "./MoreFold.jsx";
 import { cancelInversionJob } from "../lib/inversionJobs.js";
 import { planReasons } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import { t as tr } from "../lib/i18n.js";
 
 export const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
 export const text = (v) => (v == null ? "" : String(v));
-// over a result, in its card; notes: what in the model needs a look, a line each, and more: the rest of it, behind Details (Dcip3dSaid.js, #5980)
-export const outcome = (msg) => msg?.ok && msg.text && <><div className="cp-note" role="status">{msg.text}</div>{msg.notes?.map((n) => <div key={n} className="cp-warn" role="alert">{n}</div>)}{msg.more && <MoreFold summary={tr("Details")} style={{ marginBottom: 0 }}><div className="cp-note">{msg.more}</div></MoreFold>}</>;
 // TASKS.csv #5973 — the job runner's word on a run of this tool ("lines", "array") that failed after it had started; msg.run: "Inverting…", over by then
 export const jobFailed = (job, tool) => job?.error && job.meta?.dcip3d === tool && { at: job.id, text: job.error };
 export const said = (msg) => (msg ? { text: msg.text, level: msg.ok ? "info" : "error" } : null);
@@ -21,7 +18,7 @@ export const said = (msg) => (msg ? { text: msg.text, level: msg.ok ? "info" : "
 // "±5 % + 1 ohm·m": an uncertainty on a folded card's line
 export const trust = (pct, floor, unit) => [Number(pct) > 0 && `±${pct} %`, Number(floor) > 0 && `${Number(pct) > 0 ? "+ " : "±"}${floor} ${unit}`].filter(Boolean).join(" ");
 
-const figures = (plan) => [tr("{n} readings", { n: plan.readings.toLocaleString() }), tr("{n} electrodes", { n: plan.electrodes }), tr("{n} cells", { n: plan.active.toLocaleString() }), `${(plan.peakRamBytes / 1e9).toFixed(1)} GB`, `≈ ${minutes(plan.seconds)}`];
+const figures = (plan) => [`${(plan.peakRamBytes / 1e9).toFixed(1)} GB`, `≈ ${minutes(plan.seconds)}`];
 
 // plan: the engine's estimate; note: the cell it fell back to. A chip opens the whole sentence; a refusal is always in view.
 function Size({ plan, note, estimate, running, titled }) {
@@ -32,8 +29,8 @@ function Size({ plan, note, estimate, running, titled }) {
     <div className="cp-chips" aria-live="polite">
       {figures(plan).map((f) => <Chip key={f} open={open} onClick={() => setOpen(!open)}>{f}</Chip>)}{plan.ok && <Chip>{tr("OK to run")}</Chip>}
     </div>
-    {open && <div className="cp-note" role="status">{tr("{readings} readings, {electrodes} electrodes; mesh {cells} cells ({active} below ground). Memory about {ram} GB; time about {t} on a typical laptop.", {
-      readings: plan.readings.toLocaleString(), electrodes: plan.electrodes, cells: plan.cells.toLocaleString(), active: plan.active.toLocaleString(), ram: (plan.peakRamBytes / 1e9).toFixed(1), t: minutes(plan.seconds) })}</div>}
+    {open && <div className="cp-note" role="status">{tr("{readings} readings, {electrodes} electrodes, {active} cells below ground; time for a typical laptop.", {
+      readings: plan.readings.toLocaleString(), electrodes: plan.electrodes, active: plan.active.toLocaleString() })}</div>}
     {!plan.ok && <div className="cp-note" role="alert" style={{ color: "var(--color-danger-fg)" }}>{planReasons(plan, { fewer: plan.fewer })}</div>}
     {note && <div className="cp-note">{note}</div>}
   </>);

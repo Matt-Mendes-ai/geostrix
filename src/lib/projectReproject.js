@@ -33,6 +33,7 @@ import { blocksNow, changedSince, shellAsMade } from "./shellVolume.js";
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
 import { arrMin, arrMax } from "./arrayStats.js";
 import { roundXY } from "./mapLayers.js";
+import { moveReadings } from "./dcip3dReadings.js"; // TASKS.csv #5984
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -331,7 +332,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
         const base = pts.length ? [pts[0][0], pts[0][1]] : stationData.base;
         stationData = { ...stationData, base, x: f32ToB64(pts.map((p) => p[0] - base[0])), y: f32ToB64(pts.map((p) => p[1] - base[1])) };
       }
-      return { ...m, cells, ...(params ? { params } : {}), ...(stationData ? { stationData } : {}) };
+      return { ...m, cells, ...(params ? { params } : {}), ...(stationData ? { stationData } : {}), ...(m.readings3d?.n ? { readings3d: moveReadings(m.readings3d, xy) } : {}) /* #5984 */ };
     });
     // TASKS.csv #5725 — a range shell's volume is its blocks', which have just changed unit: by what they changed, while its model is as it was (else it is the surface's)
     if (offUnit) f.generatedSurfaces = f.generatedSurfaces?.map((s, i) => {

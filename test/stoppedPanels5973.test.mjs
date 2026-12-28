@@ -56,13 +56,13 @@ const withLines = (...lines) => async (v) => { for (const l of lines) v.s.saveDc
 
 test("3D of several lines: both boxes named over Estimate, ticked as they are filled", async () => {
   const p = await pane("Lines", { before: withLines(line("L1", 5100), line("L2", 5150)) });
-  await p.type("3D cell size (m)", 2);
+  await p.type("Cell size (m)", 2);
   p.card("dcip3d").action.onClick(); await until(() => p.lines().length, "the reasons");
   assert.match(p.lines()[0], /resistivity uncertainty/); assert.match(p.lines()[1], /at least 5 m/);
   assert.equal(p.top("dcip3d"), "", "not over the cards as well"); overButton(p, "dcip3d", "Estimate");
   assert.ok(["rho", "mesh", "lines"].every((k) => p.needs().includes(k)), p.needs().join());
   await p.type("Resistivity uncertainty (%)", 5); assert.deepEqual([p.lines().length, p.lines(true).length], [1, 1]);
-  await p.type("3D cell size (m)", 25); assert.deepEqual([p.lines().length, p.lines(true).length], [0, 2]);
+  await p.type("Cell size (m)", 25); assert.deepEqual([p.lines().length, p.lines(true).length], [0, 2]);
   assert.equal(runs.length, 0);
   // the engine's own refusal of the estimate
   answer = { ok: false, error: "The engine is not installed." };

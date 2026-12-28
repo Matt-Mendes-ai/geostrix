@@ -1,19 +1,13 @@
-// TASKS.csv #5980 to #5982 — what the two 3D DC / IP tools (several lines, an electrode array) say when a run ends, in the same words: the fits, then what in the model needs a
+// TASKS.csv #5980 to #5982 — what the two 3D DC / IP tools (several lines, an electrode array) say when a run ends, in the same words: what was made, then what in the model needs a
 // look, a line each. The same goes into the models' records in English (lib/dcip3d.js voxel3dModels, lib/inversion.js ipFitRecord).
-import { ipFitOf, ipNoSignal, ipTarget } from "../lib/inversion.js";
+import { ipNoSignal } from "../lib/inversion.js";
 import { minutes } from "./Dcip3dParts.jsx";
 import { t as tr } from "../lib/i18n.js";
 
 const sig3 = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(+v.toPrecision(3)));
 
-// result: the engine's; phase: the IP is a frequency-domain phase; cells: Dcip3dPanel.jsx addedText
-export function doneText(result, { phase = false, cells }) {
-  const v = result.ip && (result.ip.phi_d / ipTarget(result)).toFixed(2); // #5978
-  const ip = !result.ip ? "" : ipFitOf(result).dcUnfitted // the #682 rule, on both tools since #5982
-    ? (phase ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v }))
-    : (phase ? tr(", IP phase {v}x", { v }) : tr(", chargeability {v}x", { v }));
-  return tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: (result.phi_d / result.target).toFixed(2), ip, cells });
-}
+// result: the engine's; cells: Dcip3dPanel.jsx addedText. Under the card's Details: the two fits are the card itself (#5984, Dcip3dCard.jsx)
+export const doneText = (result, { cells }) => tr("3D inversion done in {t}; added {cells}.", { t: minutes(result.seconds), cells });
 
 // made: voxel3dModels'; ip: the engine's -> { notes: [one line each], more: what goes under Details, or "" }
 export function doneNotes(made, { phase = false, unit = "mV/V", ip = null } = {}) {

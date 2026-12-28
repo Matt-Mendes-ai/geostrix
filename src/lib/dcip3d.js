@@ -11,6 +11,7 @@ import { percentile, arrMin, arrMax } from "./arrayStats.js";
 import { block3d, blockCells, investigationDepth } from "./dcip3dBlock.js";
 import { receiverArea, extremeAway } from "./dcip3dExtreme.js"; // TASKS.csv #5980
 import { surveyReach } from "./dcip3dReach.js";
+import { packReadings } from "./dcip3dReadings.js"; // TASKS.csv #5984
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 export function interp(pts, x) { // pts [[x, y]] sorted by x; held at the ends
@@ -73,7 +74,7 @@ export function lineIn3d(entry, terrain) {
     // TASKS.csv #969 — chain is the FILE's positions (along the ground for a slope-chained line): the contractor's flat-ground
     // K came from those nominal spacings; the horizontal ones made K 1/cos(slope) too large (13 % at 30 deg). Electrodes are
     // still placed at the horizontal positions above.
-    ok: true, readings: cut.keep.map((i) => out[i]), chain: cut.readings, rho: cut.rho, ip: cut.ip?.some((v) => v != null) ? cut.ip : null, // #4980
+    ok: true, keep: cut.keep /* #5984 */, readings: cut.keep.map((i) => out[i]), chain: cut.readings, rho: cut.rho, ip: cut.ip?.some((v) => v != null) ? cut.ip : null, // #4980
     err: cut.err, errKind: entry.opts?.errKind || null, left: cut.left, dropped: cut.dropped.length, // #929; left: #5403; dropped: #5625
     stations: st.filter((p) => [p.x, p.y, p.z].every(Number.isFinite)).map((p) => [p.x, p.y, p.z]),
     spacing: Number.isFinite(spacing) ? spacing : null, depth: suggestModelDepth(readings, [s0, s1], null),
@@ -109,13 +110,13 @@ export async function planDefaultCell({ core, coarse }, planAt) {
 
 // Keep every `step`-th current position along each line (all of its readings): the cheaper preset (#643: half the
 // current positions took the Woodjam run from ~1.7 to ~0.6 h with the same mesh class)
-function thin(line, step) {
+export function thin(line, step) { // exported: #5984
   if (!(step > 1)) return line;
   const key = (r) => `${r[0]},${r[1]},${r[2]},${r[3]},${r[4]},${r[5]}`;
   const order = [...new Set(line.readings.map(key))]; // #4983 — a Set: a list scanned per reading took a minute on 40,000
   const keep = new Set(order.filter((_, i) => i % step === 0));
   const idx = line.readings.map((r, i) => (keep.has(key(r)) ? i : -1)).filter((i) => i >= 0);
-  return { ...line, readings: idx.map((i) => line.readings[i]), chain: idx.map((i) => line.chain[i]), rho: idx.map((i) => line.rho[i]), ip: line.ip ? idx.map((i) => line.ip[i]) : null, err: line.err ? idx.map((i) => line.err[i]) : null };
+  return { ...line, ...(line.keep ? { keep: idx.map((i) => line.keep[i]) } : {}), readings: idx.map((i) => line.readings[i]), chain: idx.map((i) => line.chain[i]), rho: idx.map((i) => line.rho[i]), ip: line.ip ? idx.map((i) => line.ip[i]) : null, err: line.err ? idx.map((i) => line.err[i]) : null };
 }
 
 // TASKS.csv #929 — chargeability goes in only when every chosen line has one value per reading (the request used to drop
@@ -191,7 +192,8 @@ export function limitCounts(cells, cut) {
   return n;
 }
 const reachText = (r) => (r.side == null ? [] : [r.apart && `lines ${r.apart.map(Math.round).join(" to ")} m apart`, `data reach about ${Math.round(r.side)} m to each side and ${Math.round(r.down)} m down`]).concat(`${Math.round(100 * r.share)} % of the area is extrapolated`).filter(Boolean).join("; ");
-export function voxel3dModels(result, { cut, request, lines = null, fields, params, maxCells }) {
+// from: { dc, ip }: where each reading comes from (dcip3dReadings.js), and the readings are kept with their model (#5984)
+export function voxel3dModels(result, { cut, request, lines = null, fields, params, maxCells, from = null }) {
   const out = [], block = block3d(result, request, fields.map((f) => f[0]), { maxCells }), area = receiverArea(request.readings);
   for (const [field, method, property, name] of fields) {
     const depths = block && cut > 0 ? investigationDepth(block, cut, field) : null, cells = blockCells(block, field, depths);
@@ -201,10 +203,11 @@ export function voxel3dModels(result, { cut, request, lines = null, fields, para
     const away = (method === "dc" ? [true, false] : [false]).map((low) => ({ low, ...extremeAway(cells, area, low) })).filter((a) => a.electrodeM != null); // #5980
     const range = method === "dc" && request.rho ? outsideDataRange(all, request.rho, cells.map((c) => !c.unmeasured)) : null, n = range ? range.below + range.above : 0, p3 = (v) => +v.toPrecision(3); // #5981 — the 2D line's check (#2072): a warning, no value is changed
     const awayText = Object.fromEntries(away.map((a) => [a.low ? "lowestOutsideReceivers" : "highestOutsideReceivers", `${a.value}, ${Math.round(a.electrodeM)} m from a current electrode, outside the receivers' area; inside it the ${a.low ? "lowest" : "highest"} is ${a.inside ?? "none"}`]));
+    const r = method === "dc" ? result : result.ip, readings3d = from?.[method] && r ? packReadings({ readings: request.readings, observed: method === "dc" ? request.rho : request.chargeability, predicted: r.predicted, error: r.standardDeviation, use: method === "dc" ? null : request.ipUse, of: from[method] }) : null; // #5984
     out.push({ field, away, range: n ? range : null, model: {
       name, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
       min: lo, max: method === "dc" || hi > 0 ? hi : 1 /* #5986: zero everywhere, on the 0 to 1 its stops have */, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(all), rangeMax: arrMax(all),
-      opacity: 0.85, supportCutoff: 0, ...(some ? { unmeasured: "grey", reach } : {}),
+      opacity: 0.85, supportCutoff: 0, ...(some ? { unmeasured: "grey", reach } : {}), ...(readings3d ? { readings3d } : {}),
       ...(out.length ? { visible: false } : {}), // #5601: one property at a time, else they draw through each other
       params: { ...params, voxel: `${+block.dx.toFixed(1)} m cells, ${+block.dz.toFixed(1)} m high, filled from the mesh, down to the model depth`,
         ...(some ? { extrapolated: `${cells.length - seen.length} of ${cells.length} blocks lie below the sensitivity limit (support ${cut}, by column, smoothed over neighbouring columns): their values are the inversion's extrapolation, a prediction to test`, sensitivityLimit: `${seen.length} blocks are inside it, ${limit.below} of them with support under ${cut}; ${limit.outsideOver} below it reach ${cut}` /* #5979 */, surveyReach: reachText(reach) } : {}),

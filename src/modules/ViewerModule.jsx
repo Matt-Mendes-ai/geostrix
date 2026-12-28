@@ -266,6 +266,7 @@ import { hitsInSlice } from "../lib/viewer/sliceHits.js"; // TASKS.csv #4770
 import { makeWheelAnchors, wheelBoxes, sceneFloor } from "./viewer/wheelAnchors.js"; // TASKS.csv #3247; #3669; sceneFloor: #3927
 import { useDrillLineDefaults } from "./viewer/drillLines.js"; // #2366
 import { useSliceModelFace } from "./viewer/useSliceModelFace.js"; // #3765
+import { useElectrodes3d } from "./viewer/useElectrodes3d.js"; // #5984
 const surfaceHex = (m) => (m?.material?.color ? `#${m.material.color.getHexString()}` : null);
 import { sectionTopView, viewCentreEN } from "./viewer/sectionView.js"; // TASKS.csv #3574
 import { pBtn } from "../lib/sidebarStyles.js"; // TASKS.csv #704 // TASKS.csv #445 step 2
@@ -4444,6 +4445,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   }, [voxelModels, collars, slice3d.on, deferRound]); // slice3d.on: #793; deferRound: #1980
   const sliceFaceReduce = useSliceModelFace({ voxelMeshesRef, slicePlanesRef, originRef, activityRef: lastActivityRef, slice3d, voxelModels, refresh: [collars, deferRound] }); // #4020: a filled face, and what a thick slab shows // #3765 — a sliced block model is its back wall only
 
+  useElectrodes3d({ groupRef: voxelGroupRef, originRef, activityRef: lastActivityRef, voxelModels, refresh: [collars, deferRound] }); // #5984 — a 3D DC / IP model's electrodes
+
   // TASKS.csv #188 — planned drillholes (drillhole planning/targeting module). A planned hole has no
   // downhole survey (it hasn't been drilled yet) — just a collar plus a single design azimuth/dip/
   // length, which is EXACTLY the "no survey stations" branch desurveyHole already supports (see its
@@ -5168,6 +5171,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     setMeasureMode(plane === true ? "plane" : "distance");
   };
   useModuleAction(["measure-plane"], () => toggleMeasureOnOff(true)); // TASKS.csv #5298 — Find > Measure a plane (the hook calls the latest handler)
+  useModuleAction(["zoom-points"], (_a, p) => zoomToWorldPoints(p?.points)); // TASKS.csv #5984
   useModuleAction(["zoom-holes"], () => zoomToHoles()); // TASKS.csv #5654 — Find > Zoom to the holes
   useModuleAction(["samples"], () => setEmptyCardClosed(false)); // Find > load a sample
   const planeItem = (close) => <ContextItem label={tr("Measure a plane")} onClick={() => { toggleMeasureOnOff(true); close(null); }} />;

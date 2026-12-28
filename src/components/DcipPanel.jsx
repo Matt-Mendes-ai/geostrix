@@ -41,6 +41,8 @@ import { HATCH } from "../lib/supportHatch.js"; // TASKS.csv #535
 import { supportEnvelope } from "../lib/supportEnvelope.js"; // TASKS.csv #641
 import { SEEN, supportRecord } from "../lib/dcip3d.js"; // TASKS.csv #5876
 import DcipMoreTools from "./DcipMoreTools.jsx"; // TASKS.csv #640, #643, #1967
+import Dcip3dResult from "./Dcip3dResult.jsx"; // TASKS.csv #5984
+import { is3dResult } from "../lib/dcip3dReadings.js";
 import { percentile } from "../lib/sectionMerge.js";
 import { pseudoFrame, pseudoColourScale } from "../lib/pseudosectionPlot.js"; // TASKS.csv #2074
 import { parseStationFile, matchStationLine, fitStationLine, stationGroundProfile, linePlacement } from "../lib/dcipStations.js";
@@ -76,7 +78,7 @@ const askCurrentUnit = (needs) => {
 };
 
 export default function DcipPanel({ numInput, resultSlot = null }) {
-  const { terrain, project, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, dcipLines, saveDcipLine, removeDcipLine, attachDcipSection, projectIsEmpty, setEpsg } = useStore();
+  const { terrain, project, voxelModels, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, dcipLines, saveDcipLine, removeDcipLine, attachDcipSection, projectIsEmpty, setEpsg } = useStore();
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
   const setTaskProgress = useSetTaskProgress();
   const fileRef = useRef(null);
@@ -92,6 +94,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const [mesh3d, setMesh3d] = useState(null); // TASKS.csv #3883 (#3812) — the files of a 3D UBC mesh chosen here, for 'Import as a block model'
   const [job, setJob] = useState(null);
   const [more, setMore] = useKeptPane(keptScope, "dcip.more", {}), moreOpen = more.open ?? !file; // #5779 — the 3D and merge tools: open or not, and which
+  const tool3d = !moreOpen || more.tool === "merge" ? null : more.tool || (dcipLines.length > 1 ? "lines" : "array"); // #5984 — the saved 3D results stand in the main area while a 3D tool is open
   const showLine = () => setMore((m) => ({ ...m, open: undefined })); // TASKS.csv #5912 — a line taken: its cards, not the tools opened by hand before it
   const [last, setLast] = useKeptPane(keptScope, "dcip.last", null); // { result, geom, name, restored? } — #5476: written where the run began
   const [pick, setPick] = useKeptState(keptScope, "dcip.pick", "");
@@ -737,7 +740,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   </AdvancedFold>) : null;
   return (
     <div className="ge-dcip" data-tiles="" style={{ fontSize: "var(--font-size-sm)" }}>
-      <div hidden={!!file && moreOpen}><CardPane id="dcip" label={tr("DC / IP line")}
+      <div hidden={(!!file || !!more.tool) && moreOpen}>{/* more.tool: #5984 */}<CardPane id="dcip" label={tr("DC / IP line")}
         top={engine && !engine.available ? <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Needs GeoStrix's Python engine with SimPEG (status bar: Py).")}</div> : null}
         steps={[
           { key: "line", label: tr("Line"), sum: lineSum, head: false, body: lineCard },
@@ -765,8 +768,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         {other && <div style={{ ...small, marginTop: 6, color: "var(--color-danger-fg)" }}>{job.error}</div>}
         </> : null} /></div>
       {/* the other DC / IP tools: open before a line is read (they are ways in too), folded once one is */}
-      <div className="gs-steps cp" style={{ marginTop: file && moreOpen ? 0 : 6 }}><DcipMoreTools lines={dcipLines.length} open={moreOpen} setOpen={(on) => setMore((m) => ({ ...m, open: on }))} tool={more.tool} setTool={(tool) => setMore((m) => ({ ...m, tool }))} /></div>
-      {(ready || last) && <InResultArea slot={resultSlot} wide><LineViews parsed={ready ? parsed : null} name={lineName} file={file} last={last} large={!!resultSlot} cutoff={sectionCut(last?.result, opts)} epsg={stampEpsg(project)} onRunWithout={ready && !running && last?.obs && sameReadings(last.obs, parsed) ? run : null} /></InResultArea>}
+      <div className="gs-steps cp" style={{ marginTop: (file || more.tool) && moreOpen ? 0 : 6 }}><DcipMoreTools lines={dcipLines.length} open={moreOpen} setOpen={(on) => setMore((m) => ({ ...m, open: on }))} tool={more.tool} setTool={(tool) => setMore((m) => ({ ...m, tool }))} /></div>
+      {tool3d && (more.open || more.tool || !(ready || last)) && voxelModels.some(is3dResult) ? <Dcip3dResult slot={resultSlot} tool={tool3d} /> /* #5984 */ : (ready || last) && <InResultArea slot={resultSlot} wide><LineViews parsed={ready ? parsed : null} name={lineName} file={file} last={last} large={!!resultSlot} cutoff={sectionCut(last?.result, opts)} epsg={stampEpsg(project)} onRunWithout={ready && !running && last?.obs && sameReadings(last.obs, parsed) ? run : null} /></InResultArea>}
     </div>
   );
 }

@@ -53,9 +53,9 @@ test("#5601 a 3D DC / IP run shows one property: resistivity; chargeability is l
   assert.equal(made.length, 2);
 });
 
-test("#5601 the potential-field result uses it, the 2D lines show one property, the 3D pane draws the block", () => {
+test("#5601 the potential-field result uses it, the 2D lines show one property, the 3D pane opens its result", () => {
   const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
   assert.match(read("components/InversionPanel.jsx"), /\.\.\.openAnomaly\(vals\)/);
   assert.match(read("components/DcipPanel.jsx"), /m\.property === all\[0\]\.property \? m : \{ \.\.\.m, visible: false \}/);
-  for (const p of ["components/Dcip3dPanel.jsx", "components/Dcip3dArrayPanel.jsx"]) assert.match(read(p), /<BlockPicture \{\.\.\.picture\} \/>/);
+  for (const p of ["components/Dcip3dPanel.jsx", "components/Dcip3dArrayPanel.jsx"]) assert.match(read(p), /setAt\(\{ key: runParams\.generatedAt, tab: "3d", field: "dc", zoom: true \}\)/);
 });
