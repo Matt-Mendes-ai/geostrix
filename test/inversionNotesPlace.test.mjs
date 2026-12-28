@@ -14,7 +14,8 @@ test("what a run says sits above Fine-tune…, each refusal in its own tab", () 
     assert.equal(src.split(part).length, 2, `${part}: once`);
   }
   assert.match(src, /const fineTune = \(<>\{runNotes\}\{stepsShown && <AdvancedFold summary=\{tr\("Fine-tune…"\)\}/);
-  assert.match(src, /needsMetres action=\{action\} fineTune=\{fineTune\}/);
+  assert.match(src, /needsMetres action=\{action\} fineTune=\{contacts \? null : fineTune\}/);
+  assert.match(src, /<StructFitPanel [^\n]* fineTune=\{fineTune\}/); // #5779: Contacts has its own buttons, the notes and Fine-tune… over them
   assert.match(src, /const doPlan = async \(kind, extra = \{\}\) => \{\s*setForwardRun\(kind === "forward"\);/);
   for (const f of ["runForward = async", "runGeoForward = async", "nearestOrientation = "]) assert.match(src.slice(src.indexOf(f), src.indexOf(f) + 160), /setForwardRun\(true\)/, f);
 });

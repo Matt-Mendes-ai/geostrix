@@ -65,9 +65,9 @@ test("#2640 Stage 2 the engine: the fit job beside the sensitivity pass, validat
 
 test("#2640 Stage 2 the panel: the fit offered after a pass with seen points, on those points only, its result and the audit CSV", () => {
   const p = readFileSync(new URL("../src/components/StructFitPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(p, /const seenPoints = \(out\?\.rows \|\| \[\]\)\.filter\(\(r\) => r\.verdict === "seen"\)\.slice\(0, MAX_FIT_POINTS\);/);
+  assert.match(p, /const seenPoints = \(out\?\.rows \|\| \[\]\)\.filter\(\(r\) => r\.verdict === "seen" && ticked\.has\(r\)\)\.slice\(0, MAX_FIT_POINTS\);/); // #5779: ticked still
   assert.match(p, /movable: seenPoints\.map\(\(r\) => \(\{ surface: r\.surface, index: r\.index, maxM: r\.maxM \}\)\)/);
-  assert.match(p, /\{seenPoints\.length > 0 && !busy && \(/);
+  assert.match(p, /ready && \(busy \? \([\s\S]*?\) : \([\s\S]*?\{seenPoints\.length > 0 && <button [^\n]*onClick=\{runFit\}/); // while a run goes, Cancel stands in place of both buttons
   assert.match(p, /The result is one geometry that fits, not the answer/ /* #3899 */);
   assert.match(p, /content: fitPointsCsv\(fit\.rows\)/);
 });
