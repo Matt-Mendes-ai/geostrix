@@ -18712,5 +18712,7 @@
   "Block models: import, colours and cut-offs. The same panel as in 3D Modelling.": "نماذج الكتل: الاستيراد والألوان والحدود. اللوحة نفسها الموجودة في النمذجة ثلاثية الأبعاد.",
   "Legend, classes and palette (3D Modelling)": "مفتاح الرموز والفئات ولوحة الألوان (النمذجة ثلاثية الأبعاد)",
   "Block models: import, colours, cut-offs, tonnage and exports": "نماذج الكتل: الاستيراد والألوان والحدود والأطنان والتصدير",
-  "The holes from above": "الثقوب من الأعلى"
+  "The holes from above": "الثقوب من الأعلى",
+  "Added {n} times with the same settings: {name}.": "أُضيف {n} مرات بالإعدادات نفسها: {name}.",
+  "Each one counts.": "كل إضافة تُحتسب."
 }
