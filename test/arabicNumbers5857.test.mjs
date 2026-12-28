@@ -21,6 +21,15 @@ test("#5857 a pair, a range, a size, a location, a signed number and a date are 
   }
 });
 
+test("#5952 a location with the Arabic comma between its two halves (Project CRS) is one run too", () => {
+  const s = "31.0663°S، 122.5594°E";
+  assert.equal(ltrNumbers(`موقع المشروع: ${s}`), `موقع المشروع: ${L}${s}${E}`);
+  assert.equal(ltrNumbers("الميل 60°، ثم 45 m"), "الميل 60°، ثم 45 m", "two numbers of a sentence are not joined");
+  const ar = JSON.parse(fs.readFileSync(new URL("../src/locales/ar.json", import.meta.url), "utf8"))["Project location: {v}°{v2}, {v3}°{v4}"];
+  const line = ltrNumbers(ar.replace("{v}", "31.0663").replace("{v2}", "S").replace("{v3}", "122.5594").replace("{v4}", "E"));
+  assert.ok(line.includes(L) && line.indexOf("31.0663") > line.indexOf(L) && line.indexOf("122.5594°E") < line.indexOf(E), line);
+});
+
 test("#5857 one number, a hole id, a file name, a version, a scale and a link stay as they are; twice is the same as once", () => {
   for (const s of ["45", "84 %", "0.99 g/t", "WJ-23-45", "DDH-001", "report_2024-11.csv", "v0.245.0", "1:50 000", "https://geostrix.com/a/1-2", "PC1–PC3", ""]) assert.equal(ltrNumbers(s), s, s);
   const once = ltrNumbers("من 20–45 m و 8 / 44"); assert.equal(ltrNumbers(once), once);

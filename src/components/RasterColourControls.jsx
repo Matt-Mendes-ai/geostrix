@@ -68,7 +68,7 @@ export default function RasterColourControls({ raster: r, onUpdate }) { // #5948
           <div dir="ltr" className="mp-ends"><span>{ends.below ? "≤ " : ""}{fmt(range[0])}</span>{style.stretch === "equalise" && <span>{tr("equalized: colour does not scale with value")}</span>}{style.stretch === "log" && <span>{tr("log scale")}</span>}{unit && <span>{unit}</span>}{/* #1858 */}<span>{ends.above ? "≥ " : ""}{fmt(range[1])}</span></div>
         </div>
       )}
-      <Switch label={tr("Invert")} checked={!!style.invert} onChange={(e) => apply({ invert: e.target.checked })} />
+      <Switch label={tr("Reverse")} /* #5952: "Invert" is the geophysical one, which Arabic calls inverse modelling */ checked={!!style.invert} onChange={(e) => apply({ invert: e.target.checked })} />
       <PickBox label={tr("Stretch")} name={tr("Colour stretch of \"{name}\"", { name: r.name })} value={style.stretch} onChange={setStretch} options={stretches} />
       {decades > 1 && style.stretch !== "log" && style.stretch !== "classes" /* #4846 — typed classes do not stretch */ && ( /* #2851 — the suggestion the Stretch list makes, one click away */
         <Offer action={tr("Use a log scale")} onClick={() => apply({ stretch: "log" })}>{tr("The values span {n} decades: on this stretch most of the grid sits in the lowest colours.", { n: decades.toFixed(1) })}</Offer>

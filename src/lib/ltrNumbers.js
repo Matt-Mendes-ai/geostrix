@@ -4,7 +4,8 @@
 import { noMarks } from "./pageText.js";
 
 const NUM = "[<>≤≥≈~±]?[-−+]?\\d[\\d,.]*(?:\\s?(?:°(?: ?[NSEW])?|[%‰]|[A-Za-zµ][A-Za-z²³/]{0,5}(?![A-Za-z])))?";
-const LTR = new RegExp(`(?<![\\w.,:/°×–—→\\u2066-])(?:${NUM}(?:(?:\\s?[–—/×→]\\s?|\\s?-\\s?|(?<=°(?: ?[NSEW])?), ?)${NUM})+|[-−+]\\d[\\d,.]*(?:\\s?[°%‰])?)(?!\\w)`, "g");
+// [,،]: a location's two halves; Arabic puts its own comma there (#5952), and after a plain degree that comma parts two clauses
+const LTR = new RegExp(`(?<![\\w.,:/°×–—→\\u2066-])(?:${NUM}(?:(?:\\s?[–—/×→]\\s?|\\s?-\\s?|(?<=°(?: ?[NSEW]))[,،] ?|(?<=°), ?)${NUM})+|[-−+]\\d[\\d,.]*(?:\\s?[°%‰])?)(?!\\w)`, "g");
 
 export const ltrNumbers = (s) => markRun([s])[0];
 
