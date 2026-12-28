@@ -731,6 +731,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-ranges { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
 .tl-range { display: flex; flex-direction: column; gap: 8px; }
 .tl-range-line { position: relative; height: 18px; }
+.tl-range-bins { width: calc(100% - 14px); height: 44px; margin: 0 7px -6px; }
 .tl-range-line > span { position: absolute; inset: 4px 7px; border-radius: 5px; overflow: hidden; }
 .tl-range-line > span > i { position: absolute; top: 0; bottom: 0; background: var(--color-border-light); }
 .tl-range-line > input { appearance: none; position: absolute; inset: 0; width: 100%; height: 18px; margin: 0; background: none; pointer-events: none; }

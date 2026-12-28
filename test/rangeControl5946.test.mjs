@@ -76,3 +76,14 @@ test("compact (Geophysics' model card): the control alone, with no row round it"
   assert.equal(r.all("input").length, 4);
   assert.equal(r.button("Shell at this range"), undefined);
 });
+
+// asked for by the Block models cards (#5944)
+test("gold kept in ppm reads g/t in the boxes, as in the lists; the histogram is there only when its counts are given", async () => {
+  const estimate = model({ property: undefined, params: { element: "Au", unit: "ppm" }, stops: [{ value: 0, color: "#000000" }, { value: 10, color: "#ffffff" }] }), plain = await row(estimate);
+  assert.equal(plain.slider("hi").props["aria-valuetext"], "10 g/t");
+  assert.equal((await row({ ...estimate, params: { element: "Cu", unit: "ppm" } })).slider("hi").props["aria-valuetext"], "10 ppm");
+  assert.equal(plain.all("svg", (p) => p.className === "tl-range-bins").length, 0);
+  const r = await row({ ...estimate, threshold: 5 }, { bins: [40, 20, 0, 10] }), bars = r.all("rect").map((n) => [n.props.height, n.props.style.fill]);
+  assert.deepEqual(bars.map((b) => b[0]), [100, 50, 0, 25]);
+  assert.deepEqual(bars.map((b) => b[1] === "var(--color-border)"), [true, true, false, false], "grey outside the range");
+});
