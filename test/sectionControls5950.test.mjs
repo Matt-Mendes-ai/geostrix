@@ -15,8 +15,10 @@ const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-sc5950-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "controls.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(root, "src/components/SectionControls.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text);
+const outM = path.join(dir, "multi.mjs");
+writeFileSync(outM, buildSync({ entryPoints: [path.join(root, "src/components/MultiStripLogModal.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "../lib/svgFontEmbed.js"], logLevel: "silent", loader: { ".woff2": "empty" } }).outputFiles[0].text.replace(/from "\.\.\/lib\/svgFontEmbed\.js"/, 'from "data:text/javascript,export const embedFigureFont = 0"'));
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
-const { SectionCards, LookSwitch, PlanLine, DrawnLines } = await import(pathToFileURL(out).href);
+const { SectionCards, LookSwitch, PlanLine, DrawnLines } = await import(pathToFileURL(out).href), { default: Multi } = await import(pathToFileURL(outM).href);
 
 const calls = [];
 const fn = (name) => (...a) => { calls.push([name, ...a]); };
@@ -93,4 +95,13 @@ test("the window hands every value and action its controls read, and warnings st
   assert.ok(read.length > 70); assert.deepEqual(read.filter((k) => !given.has(k)), []);
   const head = w.slice(w.indexOf('className="sw-notes"'), w.indexOf("<LookSwitch"));
   assert.deepEqual(missing(head, ["numbersLeftOut > 0", "dxfLeftOut.length > 0", "labelsLeftOut > 0", "fitTextPx < 7", "crowdedDefault(labels, holeCount)", "noAim && !planning", "data.hiddenHoleCount > 0", "stepping &&"]), []);
+});
+
+test("strip logs side by side: the two ways to hang the holes as pictures, the elements, the list of holes, the figure", () => {
+  const holes = ["A1", "A2"], collars = holes.map((h, i) => ({ hole_id: h, x: i, y: 0, z: 100, length: 20 }));
+  const html = renderToStaticMarkup(React.createElement(Multi, { holeId: "A1", collars, layers: { litho: holes.map((h) => ({ hole_id: h, from: 0, to: 20, value: "BAS" })) }, assays: [], assayElements: Array.from({ length: 14 }, (_, i) => ({ symbol: `E${i}`, unit: "ppm" })), onAddToLayout: () => {}, onClose: () => {} }));
+  assert.deepEqual(missing(words(html), ["Hang the holes", "from their own 0 m (depth)", "from their collar elevations", "Elements (up to 3)", "E0", "E11", "Add an element… (2 more)", "Holes (1 of 2)", "A1", "A2", "Add to Layout", "Close", "Export SVG"]), []);
+  assert.match(html, /aria-pressed="true"[^>]*>(?:(?!<\/button>).)*from their own 0 m/); assert.match(html, /<option value="E13">/); assert.match(html, /aria-label="Filter holes"/);
+  assert.equal(html.match(/type="checkbox"/g).length, 2); assert.match(html, /<svg style="max-width:none"/);
+  assert.doesNotMatch(html, /one level only in vertical holes/, "said when they hang by elevation");
 });

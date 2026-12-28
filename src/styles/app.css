@@ -556,6 +556,18 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .sw-drawn > b { font-weight: 600; }
 .sw-drawn > span:not([role]) { color: var(--color-text-secondary); }
 .sw-drawn > [aria-pressed="true"].gs-card-icon { color: var(--color-warn-text); }
+/* #5950 — several strip logs side by side: the picks as cards, the figure beside them */
+.ms-picks { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; width: calc(170px + 7em); box-sizing: border-box; padding: 10px; overflow-y: auto; border-radius: 10px; background: var(--color-bg-subtle); }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ms-chips > .gs-chip { padding: 3px 10px; }
+.ms-picks .tl-pick > span { padding: 5px 0; font-size: var(--font-size-sm); font-weight: 400; line-height: 1.3; white-space: normal; }
+.ms-picks .tl-pick > select:disabled { cursor: default; }
+.ms-picks .tl-pick:has(> select:disabled) { opacity: 0.5; }
+.ms-picks > .tl-card { flex-shrink: 0; }
+.ms-picks .tl-pics span { padding: 0 3px; text-wrap: balance; }
+.ms-list { display: flex; flex-direction: column; gap: 7px; }
+.ms-figure { flex: 1; min-width: 0; overflow: auto; padding: 12px; background: #fff; }
+.ms-left-out { display: inline-block; margin-bottom: 8px; font-size: var(--font-size-sm); border-color: var(--color-warn-border); background: var(--color-warn-bg); color: var(--color-warn-text); }
 .gs-pick-row:has(input:focus-visible) { outline-offset: -2px; } /* #5779: a table row picked with a hidden radio */
 
 /* status bar */
