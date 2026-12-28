@@ -118,7 +118,7 @@ export function unitMedians(model, points) {
 // (contrast = unit property - background). Every unit needs a number; nothing is defaulted.
 // TASKS.csv #5516 — air: the units that are air (values), 0 less the background, only under the ground: groundAt(x, y), the height of the terrain. Above it air is left out
 // here, for the engine has no rock there and would call it a part of the model it lost; with no ground no air is sent. A block is above the ground when its centre is, as the
-// engine's own cells are: the slice of it below the ground comes from the steps of the blocks and is no hole (12 % of a made-up mine's contrast, 0.09 mGal). none: the value of blocks without a unit (else the background)
+// engine's own cells are: the slice of it below the ground comes from the steps of the blocks and is no hole (a made-up mine: up to 1 mGal in a 12.5 m mesh; lost in a 25 m one, and named so in red). none: the value of blocks without a unit (else the background)
 export function modelBody(model, props, background, { air = null, groundAt = null, none = NaN } = {}) {
   const units = modelUnits(model), isAir = (v) => !!air?.has(v);
   const missing = units.filter((u) => !isAir(u.value) && !Number.isFinite(props?.[u.value])).map((u) => u.label);
