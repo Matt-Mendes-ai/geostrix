@@ -1051,7 +1051,7 @@ export function createModellingRuns(ctx, mcRef) {
       if (chk.total > 0) {
         const others = evalRows.filter((q) => unitOfRow(q.row) == null).map((q) => ({ x: q.x, y: q.y, z: q.z, metres: q.row.to - q.row.from, ...("modelled" in q ? { modelled: q.modelled } : {}) }));
         const tally = modelledAsTally(res.block, samples, others), worst = tally.units[0];
-        if (worst && tally.otherIn >= 0.1 * tally.otherTotal && worst.otherIn > 0) setNotices((p) => [...p, notice("Model check, the other side: the model also puts {m} of the {total} logged metres of other rock inside the modelled units. Of the {called} m it calls {unit}, {share} % were logged as {unit}: its volume overstates the unit by as much.", { m: Math.round(tally.otherIn).toLocaleString(), total: Math.round(tally.otherTotal).toLocaleString(), called: Math.round(worst.called).toLocaleString(), unit: worst.unit, share: Math.round((100 * worst.loggedAs) / worst.called) })]);
+        if (worst && tally.otherIn >= 0.1 * tally.otherTotal && worst.otherIn > 0) setNotices((p) => [...p, notice("Model check, the other side: the model also puts {m} of the {total} logged metres of other rock inside the modelled units. Of the {called} m it calls {unit}, {share} % were logged as {unit}.", { m: Math.round(tally.otherIn).toLocaleString(), total: Math.round(tally.otherTotal).toLocaleString(), called: Math.round(worst.called).toLocaleString(), unit: worst.unit, share: Math.round((100 * worst.loggedAs) / worst.called) })]);
       }
       // TASKS.csv #758 — the predicted geological map, and how it compares with the mapped geology
       if (mapGrid && exact && addRaster) {

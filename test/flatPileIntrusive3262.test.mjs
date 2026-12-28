@@ -36,3 +36,15 @@ test("#3262 the model check's other side: the metres of other rock the model put
   assert.match(src, /const ib = pile && unitVals \? interbeds\(/);
   assert.match(src, /Model check, the other side: the model also puts \{m\} of the \{total\} logged metres of other rock inside the modelled units/);
 });
+
+test("#5959 the notice keeps the measured metres and says nothing of the volume: metres along holes cannot show it", () => {
+  const src = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), key = src.match(/"(Model check, the other side: [^"]*)"/)[1];
+  for (const k of ["{m}", "{total}", "{called}", "{unit}", "{share}"]) assert.ok(key.includes(k), k);
+  assert.doesNotMatch(key, /volume|overstat/i);
+  for (const l of ["es", "pt", "fr", "ar"]) {
+    const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
+    assert.ok(d[key], l);
+    assert.doesNotMatch(d[key], /vol[uú]m|sobre?st?im|surestim|حجم/i, l);
+    for (const k of ["{m}", "{total}", "{called}", "{unit}", "{share}"]) assert.ok(d[key].includes(k), `${l} ${k}`);
+  }
+});
