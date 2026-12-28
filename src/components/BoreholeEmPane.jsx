@@ -81,7 +81,7 @@ export function Decay({ rows, times, nch, ch, width: W, height: H }) {
     <svg width={W} height={H} role="img" aria-label={tr("Decay at the picked depth.")}>
       {decades(lo, hi, H - pt - pb).map(({ l, said }) => <g key={`y${l}`}><line x1={pl} x2={W - pr} y1={sy(l)} y2={sy(l)} stroke={GRID} />{said && <Power l={l} x={pl - 5} y={sy(l) + 4} textAnchor="end" />}</g>)}
       {decades(Math.ceil(x0), Math.floor(x1), W - pl - pr, 40).map(({ l, said }) => <g key={`x${l}`}><line x1={sx(l)} x2={sx(l)} y1={pt} y2={H - pb} stroke={GRID} />{said && <Power l={l} x={sx(l)} y={H - pb + 15} textAnchor="middle" />}</g>)}
-      <text x={(pl + W - pr) / 2} y={H - 5} fontSize={TEXT} textAnchor="middle" fill={INK}>{times ? "ms" : tr("Gates")}</text>
+      <text x={(pl + W - pr) / 2} y={H - 5} fontSize={TEXT} textAnchor="middle" fill={INK}>{times && "ms"}{!times && tr("Gates")}</text>
       {at != null && <g><line x1={at} x2={at} y1={pt} y2={H - pb} stroke="var(--color-accent)" strokeWidth={2} /><text x={at > W - 60 ? at - 5 : at + 5} y={pt + 13} fontSize={TEXT} textAnchor={at > W - 60 ? "end" : "start"} fill="var(--color-accent-dark)">{`CH${ch}`}</text></g>}
       {rows.map((r) => r.values.map((v, k) => { if (!(v === v) || v === 0 || !(xs[k] > 0)) return null; const c = COMP_COLOUR[r.comp] || "#555"; return <circle key={`${r.comp}${k}`} cx={sx(Math.log10(xs[k]))} cy={sy(Math.log10(Math.abs(v)))} r={3} fill={v > 0 ? c : "var(--color-bg)"} stroke={c} strokeWidth={1.3} />; }))}
       <rect x={pl} y={pt} width={W - pl - pr} height={H - pt - pb} fill="none" stroke={FRAME} />
@@ -206,11 +206,11 @@ export default function BoreholeEmPane({ collars, customLayers, setCustomLayers,
       {src && depths.length > 0 && <InResultArea slot={resultSlot} wide view={tr("Plots")} id="bhem" of={st.files} head={<><b><bdi>{src.id}</bdi></b>{src.matched && src.matched !== src.id && <span>{tr("project hole {h}", { h: src.matched })}</span>}</>}>
         <div className="cp-main" data-tiles="">
           <div className="em-cols">
-            <div className="tl-card" style={{ flex: "3 1 420px" }}>
+            <div className="tl-card" style={{ flex: "3 1 380px" }}>
               <div className="em-head"><b>{tr("Channels down the hole")}</b><span>{tr("signed log scale")}</span><ColourScale colours={VIR} from={times ? fmt(times[0]) : "CH1"} to={times ? fmt(times[nch - 1]) : `CH${nch}`} unit={times && "ms"} /></div>
               <PlotBox min={300}>{(w, h) => <Profiles src={src} comps={comps} depths={depths} sel={depth} ch={src.fromProject ? null : ch} onPick={toDepth} width={w} height={h} />}</PlotBox>
             </div>
-            <div className="tl-card" style={{ flex: "1 1 250px" }}>
+            <div className="tl-card" style={{ flex: "1 1 220px" }}>
               <div className="em-head"><b>{tr("Decay at")}</b><Stepper before={{ name: tr("The station above"), off: at <= 0, go: () => toDepth(depths[at - 1]) }} after={{ name: tr("The station below"), off: at >= depths.length - 1, go: () => toDepth(depths[at + 1]) }}><bdi dir="ltr">{fmt(depth)} m</bdi></Stepper>{src.units && <span><bdi>{src.units}</bdi></span>}</div>
               <div className="em-keys">{decayRows.map((r) => <Key key={r.comp} mark="dot" colour={COMP_COLOUR[r.comp] || "#555"}>{r.comp}</Key>)}<Key mark="ring">{tr("negative")}</Key></div>
               <PlotBox min={240} max={420}>{(w, h) => <Decay rows={decayRows} times={times} nch={nch} ch={src.fromProject ? null : ch} width={w} height={h} />}</PlotBox>

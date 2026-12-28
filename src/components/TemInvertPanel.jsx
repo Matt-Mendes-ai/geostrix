@@ -17,7 +17,7 @@ import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { saveFile } from "../lib/desktop.js";
 import { runTem1dJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { smallSel } from "../lib/sidebarStyles.js";
-import { arrMin, arrMax } from "../lib/arrayStats.js";
+import { arrMin, arrMax, median } from "../lib/arrayStats.js";
 import { sectionColourRange } from "../lib/emSection.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #4132 — the project terrain, for stations the file gives no elevation
 import { terrainElevationAt } from "../lib/inversion.js";
@@ -118,7 +118,6 @@ export function Fit({ times, obs, pred, noise, width: W, height: H }) {
   );
 }
 const MODEL = "#b2182b", NOISE = "#8b95a1", READING = "#333";
-const median = (a) => { const v = (a || []).filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
 
 export default function TemInvertPanel({ data, groups, timesOf, line, setLayers, updateGeophysSurvey, resultSlot = null, shown = true }) {
   // groups: the channel set(s) to invert (one, or two joined); timesOf(group) -> the file's gate times (ms) or null
@@ -224,7 +223,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       save({ ...st, result: { ...res.data, partial: false }, pick: b.pick, scale: b.scale, gates: b.request.moments.map((m) => m.gates), obs: b.request.data, noise: b.noise, fileH: b.request.heights || null, sel: null,
         done: { at: t0, n: b.pick.length - under.length, secs, dropped: b.dropped, widths: b.widthsMismatch || [], leftOut: res.data.leftOut || 0, placed,
           under: under.map((j) => b.pick[j] + 1), // #5501 — named by the station number the fit view shows
-          height: Array.isArray(res.data.heightM) ? { d: median(res.data.heightM.map((h, j) => h - (b.request.heights?.[j] ?? b.request.system.h))), s: median(res.data.heightSdM) } : null } }); // #1987 — the solved heights against the file's
+          height: Array.isArray(res.data.heightM) ? { d: median(res.data.heightM.map((h, j) => h - (b.request.heights?.[j] ?? b.request.system.h))), s: median(res.data.heightSdM || []) } : null } }); // #1987 — the solved heights against the file's
       return;
     }
     if (res.cancelled && gathered && gathered.condMs.size) {
@@ -243,7 +242,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     return st.pick.map((i, j) => ({ i, j, d: at.get(i) })).filter((s) => s.d != null).sort((a, b) => a.d - b.d);
   }, [R, st.pick, line]);
   const sel = st.sel != null ? st.sel : lineStations[0]?.j;
-  const bottomDraw = useMemo(() => { if (!R) return 300; const med = median(R.doi) ?? 200; return Math.min(R.thick.reduce((a, b) => a + b, 0), Math.max(50, Math.ceil(1.5 * med / 50) * 50)); }, [R]);
+  const bottomDraw = useMemo(() => { if (!R) return 300; const med = median(R.doi || []) || 200; return Math.min(R.thick.reduce((a, b) => a + b, 0), Math.max(50, Math.ceil(1.5 * med / 50) * 50)); }, [R]);
   // the readings the job was given (pV / (A m^4), the kept gates of each moment) against the model's response
   // TASKS.csv #1987 — the selected station's solved height and its layers' uncertainty above the depth of investigation
   const stationExtra = useMemo(() => {
@@ -373,7 +372,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       </AdvancedFold>);
   const D = st.done || {}, figures = R && (<>
     <PanelFigures tiles={[
-      [tr("Misfit, median"), fmt(median(R.chi)), tr("1 = fits the errors")], [tr("DOI, median"), <bdi key="d" dir="ltr">{fmt(median(R.doi))} m</bdi>],
+      [tr("Misfit, median"), fmt(median(R.chi || [])), tr("1 = fits the errors")], [tr("DOI, median"), <bdi key="d" dir="ltr">{fmt(median(R.doi || []))} m</bdi>],
       [tr("Stations"), Number(D.n ?? 0).toLocaleString(), null, null, D.secs != null ? `${D.secs.toLocaleString()} s` : undefined],
       D.leftOut > 0 && [tr("Readings left out, at or below zero"), D.leftOut.toLocaleString()],
     ]} />
