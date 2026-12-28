@@ -169,3 +169,24 @@ test("the folder watch: choose, what is watched and Stop, and a problem in red",
     b("Stop").props.onClick(); await until(() => b("Resume gyro"), "Resume");
   } finally { globalThis.window.desktop = had; if (page) globalThis.document = page; else delete globalThis.document; if (disk) Object.defineProperty(globalThis, "localStorage", disk); else delete globalThis.localStorage; }
 });
+
+test("As-drilled lists a surveyed hole whose collar has no azimuth and dip, and not one whose stations have no dip (#5957)", async () => {
+  const bare = ["S-1", "S-2", "S-3"].map((hole_id, i) => ({ hole_id, x: 1000 + 60 * i, y: 2000, z: 500, length: 200 }));
+  const survey = [{ hole_id: "S-1", depth: 0, azimuth: 90, dip: 60 }, { hole_id: "S-1", depth: 200, azimuth: 92, dip: 58 }, { hole_id: "S-2", depth: 100, azimuth: 90, dip: "" }];
+  const v = await mount(B); const id = v.s.addPlannedHole(near); await until(() => v.s.plannedHoles.some((x) => x.id === id), "the hole");
+  v.put((s) => React.createElement(B.PlannedHoleChecks, { plannedHoles: s.plannedHoles, collars: bare, survey, voxelModels: [], surfaces: [], desurveyMethod: "minimumCurvature", onUpdate: s.updatePlannedHole, onRemove() {} })); await wait();
+  const press = async (f) => { await v.root.findAll((n) => n.type === "button" && f(n.props))[0].props.onClick(); await wait(150); };
+  await press((p) => p.className === "sp-row-name"); await press((p) => p["data-square"] === "actual");
+  assert.deepEqual(v.root.findAll((n) => n.type === "option").map((n) => n.props.value).filter(Boolean), ["S-1"]);
+  assert.match(text(v.root), /2 collar\(s\) with no survey or direction are not listed\./);
+});
+
+test("a daughter that leaves its parent is not marked, and its card says down to where they are close; one that stays beside it is marked, both are (#5957)", async () => {
+  const away = { name: "PH-1A", parent: "PH-1", kickoffMd: 60, x: 1055, y: 2025, z: 448.04, azimuth: 90, dip: -60, length: 180, sections: [{ len: 180, dls: 3, tf: 90 }] }, far = { ...near, y: 2425 };
+  const r = await pane({ holes: [far, { ...away, y: 2425 }] });
+  assert.doesNotMatch(text(r.row("PH-1")) + text(r.row("PH-1A")), /Too close/);
+  await r.open("PH-1A"); assert.match(text(r.row("PH-1A")), /PH-1: within the 12\.5 m minimum down to 1\d\d m down this hole; \d+\.\d m apart at the toe\./);
+  const s = await pane({ holes: [far, { ...away, y: 2425, sections: undefined }] });
+  assert.match(text(s.row("PH-1")), /Too close/); assert.match(text(s.row("PH-1A")), /Too close/);
+  await s.open("PH-1A"); const said = text(s.row("PH-1A")); assert.match(said, /Nearest planned hole: PH-1 — 0\.0 m \(within the 12\.5 m minimum\)/); assert.doesNotMatch(said, /apart at the toe|apart there/, "said once");
+});

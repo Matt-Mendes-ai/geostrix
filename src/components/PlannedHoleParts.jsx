@@ -476,7 +476,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const modelsRef = useRef(voxelModels);
   modelsRef.current = voxelModels;
   const targets = useMemo(() => modelsRef.current.filter(isTargetModel).map(targetBandIndex), [targetKey]);
-  const checked = useMemo(() => planChecks(holesRef.current, drilled, targets, plannedHoleTrace, { padM: padRadius(minSpacing) /* #3824 (3) */ }), [geomKey, drilled, targets, minSpacing]);
+  const checked = useMemo(() => planChecks(holesRef.current, drilled, targets, plannedHoleTrace, { padM: padRadius(minSpacing) /* #3824 (3) */, minSpacing /* #5957 */ }), [geomKey, drilled, targets, minSpacing]);
   const results = withCurrentHoles(checked, plannedHoles); // the current names: #4912
   const totalM = plannedHoles.reduce((s, h) => s + (Number(h.length) || 0), 0);
   const byType = useMemo(() => costByType(plannedHoles, rates), [plannedHoles, rates]);
@@ -547,16 +547,20 @@ function spacingFlags({ nearestReal: nearest0, samePad = [], padProfile, nearest
 
 // one hole's checks, in its open card: what fails in red, then the distances, the metres in a band and the surfaces it crosses
 function HoleChecks({ r, minSpacing, surfaces, pierce }) {
-  const tr = trRaw, { hole, onPad, shown: nearestReal, pads, offClose, plannedClose, samePad = [], targetHits, nearestPlanned } = r, pierceInfo = new Map([[hole.id, pierce]]);
+  const tr = trRaw, { hole, onPad, shown: nearestReal, pads, offClose, plannedClose, samePad = [], targetHits, nearestPlanned, parting } = r, pierceInfo = new Map([[hole.id, pierce]]);
   const realText = nearestReal && tr("Nearest existing hole: {hole_id} — {distance} m{v}", { hole_id: nearestReal.hole_id, distance: nearestReal.distance.toFixed(1), v: offClose ? tr(" (within the {minSpacing} m minimum)", { minSpacing }) : "" }) + (nearestReal.steady ? tr(", the same all the way down") /* #2457 */ : nearestReal.md > 0 ? tr(", at {md} m down this hole", { md: Math.round(nearestReal.md) }) : "") + (nearestReal.assumed ? tr(" ({hole_id} has no survey and no azimuth / dip: taken as a vertical hole)", { hole_id: nearestReal.hole_id }) : ""); // #2097
   const plannedText = nearestPlanned && tr("Nearest planned hole: {name} — {distance} m{v}, at {md} m down this hole{pad}", { name: nearestPlanned.name || tr("Planned hole"), distance: nearestPlanned.distance.toFixed(1), v: plannedClose ? tr(" (within the {minSpacing} m minimum)", { minSpacing }) : "", md: Math.round(nearestPlanned.md), pad: nearestPlanned.samePad ? tr(" (same pad: the first {m} m of both are not compared)", { m: COLLAR_ZONE_M }) : "" }); // #3343
-  const padLines = pads.map(({ id, c }) => ({ id, bad: c.inside || !!c.target?.inside, text: (!(minSpacing > 0) || c.below === 0 ? tr("{hole}: {toe} m apart at the toe.", { hole: id, toe: c.toe.toFixed(1) }) : c.inside ? tr("{hole}: within the {min} m minimum all the way to the toe ({toe} m apart there).", { hole: id, min: minSpacing, toe: c.toe.toFixed(1) }) : tr("{hole}: within the {min} m minimum down to {md} m down this hole; {toe} m apart at the toe.", { hole: id, min: minSpacing, md: Math.round(c.below), toe: c.toe.toFixed(1) })) + (c.target ? " " + (c.target.inside ? tr("At the target ({md} m down) it is {d} m apart: within the minimum.", { md: Math.round(c.target.md), d: c.target.d.toFixed(1) }) : tr("At the target ({md} m down) it is {d} m apart.", { md: Math.round(c.target.md), d: c.target.d.toFixed(1) })) : "") })); // #3336; #3426
+  const apartText = (id, c) => (!(minSpacing > 0) || c.below === 0 ? tr("{hole}: {toe} m apart at the toe.", { hole: id, toe: c.toe.toFixed(1) }) : c.inside ? tr("{hole}: within the {min} m minimum all the way to the toe ({toe} m apart there).", { hole: id, min: minSpacing, toe: c.toe.toFixed(1) }) : tr("{hole}: within the {min} m minimum down to {md} m down this hole; {toe} m apart at the toe.", { hole: id, min: minSpacing, md: Math.round(c.below), toe: c.toe.toFixed(1) })) + (c.target ? " " + (c.target.inside ? tr("At the target ({md} m down) it is {d} m apart: within the minimum.", { md: Math.round(c.target.md), d: c.target.d.toFixed(1) }) : tr("At the target ({md} m down) it is {d} m apart.", { md: Math.round(c.target.md), d: c.target.d.toFixed(1) })) : ""); // #3336; #3426
+  const padLines = pads.map(({ id, c }) => ({ id, bad: c.inside || !!c.target?.inside, text: apartText(id, c) }));
+  // TASKS.csv #5957 — a daughter's own parent in the same words: down to which depth it is inside the minimum, and how far apart at the toe (not beside the red line that names it)
+  const from = parting && !(plannedClose && nearestPlanned.id === parting.id) && !(offClose && nearestReal.hole_id === parting.name) ? apartText(parting.name || tr("Planned hole"), { ...parting, inside: parting.below == null }) : null;
   const bad = [offClose && realText, plannedClose && plannedText, ...padLines.filter((x) => minSpacing > 0 && x.bad).map((x) => x.text)].filter(Boolean);
   const down = (md) => (md > 0 ? ` · ↓\u00a0${Math.round(md)}\u00a0m` : "");
   return (<>
     {bad.length > 0 && <div role="note" data-too-close="" className="tl-fails">{bad.map((x, i) => <div key={i}>{x}</div>)}</div>}
     {samePad.length > 0 && <Note>{onPad ? tr("Same pad as {holes}.", { holes: samePad.join(", ") }) /* #3336 */ : tr("Same pad as {holes}: the first {m} m are not compared.", { holes: samePad.join(", "), m: COLLAR_ZONE_M }) /* #1454 */}</Note>}
     {padLines.filter((x) => !(minSpacing > 0 && x.bad)).map((x) => <Note key={x.id}>{x.text}</Note>)}
+    {from && <Note><span data-parting="">{from}</span></Note>}
     {nearestReal ? (<>
       <Fact name={tr("Nearest drilled")} title={realText} warn={offClose} value={`${nearestReal.distance.toFixed(1)} m`} note={`${nearestReal.hole_id}${nearestReal.steady ? "" : down(nearestReal.md)}`} />
       {nearestReal.assumed && !offClose && <Note warn>{realText}</Note>}

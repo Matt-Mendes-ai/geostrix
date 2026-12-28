@@ -15,5 +15,5 @@ test("both pickers use it; As-drilled lists only holes with a known path", () =>
   assert.match(fs.readFileSync("src/components/PlannedHoleParts.jsx", "utf8"), /<CollarPicker ids=\{collars\.map\(\(c\) => c\.hole_id\)\} value=\{fromCollarId\}/);
   const t = fs.readFileSync("src/components/PlannedHoleTargeting.jsx", "utf8");
   assert.match(t, /<CollarPicker ids=\{traceable\.ids\}/);
-  assert.match(t, /!holeAttitudeAssumed\(c, surveyed\.has\(c\.hole_id\) \? \[1\] : \[\]\)/);
+  assert.match(t, /!holeAttitudeAssumed\(c, rows\.get\(c\.hole_id\)\)/); // each hole's own stations: #5957 (the stand-in [1] pinned here hid every surveyed hole)
 });
