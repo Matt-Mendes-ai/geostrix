@@ -385,7 +385,7 @@ export default [
     ],
     fields: [
       { name: "Import EDI files…", gist: "one survey from many .edi", what: "Reads .edi files into one survey; dropping them on the Geophysics tab does the same.", more: "A station read again replaces its earlier copy, so lines can be imported one at a time." },
-      { name: "Units", what: "SI units (ohm) or field units, (mV/km)/nT; the import message says which.", more: "Field units unless the file says otherwise." },
+      { name: "Units", what: "SI units (ohm) or field units, (mV/km)/nT; the Soundings card says which.", more: "Field units unless the file says otherwise." },
       { name: "Line", what: "Stations named alike (1100N for 1100N3550), in order along the line.", more: "Ordered along their best-fit direction; names without a line form one group." },
       { name: "Pseudosection", gist: "apparent values, not the ground", what: "Apparent resistivity or phase against period along the line: apparent values, not a section of the ground.", more: "How to choose: Determinant for one rotation-free picture. Click a column for its station's curves." },
       { name: "Station curves", what: "Apparent resistivity and phase against period: xy blue, yx red, determinant black.", more: "A uniform half-space reads 45°; above 45° the ground gets more conductive with depth." },
