@@ -176,7 +176,7 @@ export default function Dcip3dArrayPanel() {
     {hasIp && o.useIp && <Trust name={tr("Chargeability ±")} unit={ipUnitLabel} pct={[o.ipPct, tr("Chargeability uncertainty (%)")]} floor={[o.ipFloor, tr("Chargeability uncertainty floor")]} onPct={(v) => set("ipPct", v)} onFloor={(v) => set("ipFloor", v)} />}
   </>);
   const compareCard = made && Object.keys(made).length > 0 && (<FoldCard label={tr("Compare with a loaded model")}>
-    <MoreFold style={{ marginBottom: 0 }}>{tr("Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. Targeting › Voxel ranges hides either one.")}</MoreFold>{/* #4089 */}
+    <MoreFold style={{ marginBottom: 0 }}>{tr("Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. The eye on its card there hides either one.")}</MoreFold>{/* #4089 */}
     {["resistivity", "chargeability"].filter((k) => made[k]).map((field) => {
       const opts = others(field), c = compare(field), dc = field === "resistivity";
       return (<React.Fragment key={field}>

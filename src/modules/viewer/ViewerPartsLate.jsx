@@ -101,8 +101,19 @@ export function LayerQuickPanel({ rows, meta, layerKey, categoryFilter, onToggle
 // TASKS.csv #1780 (review #1646, Kodiak) — `compact` leaves out the name / eye line (the Geophysics card has its own); `onShell`
 // adds "Shell at this range" (a closed solid of the cells in the band, lib/voxelShell.js); a model imported with log colours
 // (model.logScale) gets log-stepped sliders: a linear step over 15-15,000 ohm.m put 2-3 positions in the 100-600 ohm.m range.
+// TASKS.csv #1808 (review #1646, Kodiak) — two inversions on one mesh drew a mosaic of two palettes; said on a closed row and a closed card too (#5955)
+export function SameCells({ model, others, onUpdate }) {
+  const same = others ? coincidentModels(model, others) : [];
+  return same.length > 0 && (
+    <div className="tl-caution">
+      {tr("Drawn in the same cells as {names}: show one at a time.", { names: same.map((m) => `"${m.name}${m.property ? ` (${m.property})` : ""}"`).join(", ") })}{" "}
+      <button type="button" data-btn-own="" className="sp-link" onClick={() => onUpdate(model.id, { visible: false })}>{tr("Hide this one")}</button>
+    </div>
+  );
+}
+// #1832 / #5955 — the mark of a model whose range is narrowed to a band
+export const BandBadge = () => <span className="sp-badge" style={{ cursor: "default" }} title={tr("A range filter is active on this model")}>{tr("band")}</span>;
 export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null, others = null, bins = null /* the histogram over the line: RangeControl */ }) {
-  const sameCells = others ? coincidentModels(model, others) : []; // TASKS.csv #1808 — drawn into each other
   // TASKS.csv #2073 (review #2013, Geophysics) — a model whose colour range is narrower than its cells (an inversion voxel stretched over the
   // 2nd-98th percentile) showed three maxima: the Max box 8,801 (rangeMax = the largest cell, set by addVoxelModel), the slider's end 1,385
   // and 'Range' 1,385. The boxes now show the band inside the model's range; at the ends the stored bound is the cells' own extent, so no
@@ -141,12 +152,7 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
   // TASKS.csv #5946 — the models are rows that open, as 3D Modelling's list: the first one is open, and one whose range is narrowed
   const [open, setOpen] = useState(() => compact || !others?.length || others[0].id === model.id || isBand);
   const unit = valueUnit(model), name = modelListName(model, others) /* #1839 — the property beside a shared name */, valueAt = (f) => fromS(sMin + f * (sMax - sMin)), seen = model.visible !== false;
-  const mixed = sameCells.length > 0 && ( // TASKS.csv #1808 (review #1646, Kodiak) — two inversions on one mesh drew a mosaic of two palettes; said on a closed row too
-    <div className="tl-caution">
-      {tr("Drawn in the same cells as {names}: show one at a time.", { names: sameCells.map((m) => `"${m.name}${m.property ? ` (${m.property})` : ""}"`).join(", ") })}{" "}
-      <button type="button" data-btn-own="" className="sp-link" onClick={() => onUpdate(model.id, { visible: false })}>{tr("Hide this one")}</button>
-    </div>
-  );
+  const mixed = <SameCells model={model} others={others} onUpdate={onUpdate} />;
   const control = (
     <div className="sp-stack">
       <RangeControl model={model} bins={bins} unit={unit /* #2585 / #2457 */} valueAt={valueAt} title={useLog ? tr("Log-stepped: the model's values span decades") : undefined}
@@ -175,11 +181,11 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
         </button>
         <AssayStaleBadge params={model.params} />{/* TASKS.csv #3686 */}
         <HeightsRecord params={model.params} tag />{/* #5543 */}
-        {isBand && <span className="sp-badge" style={{ cursor: "default" }} title={tr("A range filter is active on this model")}>{tr("band")}</span>}
+        {isBand && <BandBadge />}
         <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={seen} aria-label={`${seen ? tr("Hide") : tr("Show")}: ${name}`} title={seen ? tr("Hide") : tr("Show")} onClick={() => onUpdate(model.id, { visible: !seen })}>{seen ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         <span className="sp-row-more" aria-hidden="true" onClick={() => setOpen(!open)}>{open ? <DownMark /> : <span className="sp-flip" style={{ display: "flex" }}><RightMark /></span>}</span>
       </div>
-      {open ? <div className="sp-card">{control}</div> : mixed && <div style={{ marginTop: 4 }}>{mixed}</div>}
+      {open ? <div className="sp-card">{control}</div> : mixed}
     </div>
   );
 }

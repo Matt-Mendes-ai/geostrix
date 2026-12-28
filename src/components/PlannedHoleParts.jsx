@@ -501,7 +501,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
         ends={ends} tooClose={!!byHole.get(hole.id)?.tooClose} checks={byHole.has(hole.id) ? <HoleChecks r={byHole.get(hole.id)} minSpacing={minSpacing} surfaces={surfaces} pierce={pierceInfo.get(hole.id)} /> : null} />)}
     </div>
     {drilled.proposed?.length > 0 && <Note>{tr("{n} collar(s) whose status is proposed are not counted as drilled holes: {list}.", { n: drilled.proposed.length, list: drilled.proposed.slice(0, 6).join(", ") + (drilled.proposed.length > 6 ? ` (+${drilled.proposed.length - 6})` : "") })}</Note>}{/* #2097 */}
-    {voxelModels.length > 0 && !anyTargetModel && <Note>{tr("Narrow a voxel model's Min/Max range in Targeting > Voxel ranges to check planned holes against a target band.")}</Note>}
+    {voxelModels.length > 0 && !anyTargetModel && <Note>{tr("Narrow a block model's Min/Max range in 3D Modelling > Block models to check planned holes against a target band.")}</Note>}
     {!blocked && surfaces.length === 0 && <Note>{tr("Show a modelled surface (3D Modelling) to list where planned holes cross it.")}</Note>}
     <AdvancedFold summary={tr("Checks and costs")} data-fine-tune="plan-checks" style={{ marginBottom: 0 }} note={minSpacing > 0 ? <bdi dir="ltr">≥ {minSpacing} m</bdi> : ""}><div className="sp-stack">
       <div className="tl-pair">
