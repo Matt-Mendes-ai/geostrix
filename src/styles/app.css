@@ -696,6 +696,37 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 [data-tiles] .gs-btn--primary:enabled { box-shadow: 0 2px 5px rgba(138, 90, 20, 0.35); }
 .tl-card .sp-squares, .sp-squares:first-child { margin-top: 0; }
 /* TASKS.csv #5779 (group 18) — a switch on its own line, a small choice in a pill, and the atlas window's two columns */
+/* TASKS.csv #5946 — Planned holes: three boxes in a row (two where the panel is narrow or the text larger), a box or a text beside its button, notes, what fails, the crossings */
+.tl-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.8em, 1fr)); gap: 6px; font-size: var(--font-size-base); }
+.tl-trio--short { grid-template-columns: repeat(auto-fit, minmax(4.9em, 1fr)); }
+.tl-trio .tl-box { gap: 2px; padding: 0 6px; }
+.tl-with-btn { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.tl-with-btn > :first-child:not(button) { flex: 1 1 8em; min-width: 0; }
+.tl-with-btn > .gs-btn:not(.gs-btn--sm) { flex: 1 0 auto; justify-content: center; min-height: 34px; margin: 0; border-radius: 8px; }
+.tl-with-btn > .gs-btn--sm { align-self: center; margin: 0; }
+.tl-with-btn > .gs-btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-chosen-bg); font-weight: 600; }
+.tl-with-btn > .tl-seg { flex: none; }
+.tl-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-btns > .gs-btn { flex: 1; justify-content: center; margin: 0; }
+.tl-list { display: flex; flex-direction: column; gap: 6px; }
+.tl-note { font-size: var(--font-size-xs); line-height: 1.4; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.tl-note--warn { color: var(--color-warn-text); }
+.tl-fails { display: flex; flex-direction: column; gap: 4px; padding: 6px 9px; border-radius: 8px; background: var(--color-danger-bg-soft); font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-danger-fg); }
+.tl-list .sp-two small { white-space: normal; }
+.sp-two > .tl-named { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 6px; white-space: normal; overflow-wrap: anywhere; }
+.sp-badge.tl-badge-bad { font-weight: 500; border-color: var(--color-danger-fg); background: var(--color-danger-bg-soft); color: var(--color-danger-fg); cursor: default; }
+.tl-under { margin: 3px 0 2px; padding-inline-start: 31px; }
+.tl-door { width: 100%; margin: 0; padding: 0 8px; gap: 9px; border: none; font: inherit; font-size: var(--font-size-base); color: var(--color-text); text-align: start; cursor: pointer; }
+.tl-door > svg { flex-shrink: 0; color: var(--color-tile-icon); }
+.tl-door > span:nth-of-type(1) { flex: 1; }
+.tl-door > .sp-flip { display: flex; color: var(--color-text-muted); }
+.sp-stack > .sp-kv { margin-top: 0; align-items: baseline; }
+.sp-stack > .sp-kv small { font-weight: 400; color: var(--color-text-muted); }
+.tl-box textarea { width: 100%; min-width: 0; padding: 6px 0; border: none; background: none; font: inherit; font-size: var(--font-size-base); color: var(--color-text); resize: vertical; }
+.tl-crossings { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); color: var(--color-text); }
+.tl-crossings th { font-weight: 500; color: var(--color-text-muted); }
+.tl-crossings :is(th, td) { text-align: end; }
+.tl-crossings :is(th, td):first-child { text-align: start; }
 /* TASKS.csv #5946 — a model's Min / Max range (components/RangeControl.jsx): two sliders on one line in the model's colours, grey outside the range */
 .tl-ranges { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
 .tl-range { display: flex; flex-direction: column; gap: 8px; }

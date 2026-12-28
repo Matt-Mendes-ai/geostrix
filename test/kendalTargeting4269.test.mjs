@@ -75,14 +75,14 @@ test("#4271 a handed-over target opens the Direction step and says what arrived;
   assert.match(s, /requestStep\("plan", "direction"\);/);
   assert.match(s, /requestStep\("plan", "collar"\); \/\/ #4271/);
   assert.match(s, /Target: E \{x\}, N \{y\}\. Type its Elev\./);
-  assert.match(s, /\{handNote && <div role="note" data-hand-note=""/);
+  assert.match(s, /\{handNote && <Note data-hand-note=""/);
   assert.match(s, /Needs the target's E, N and Elev\./);
   assert.match(s, /Needs the target, azimuth and dip\./);
 });
 
 test("#4273 the pierce table's closed-solid heading and run cells wrap instead of ending in an ellipsis", () => {
   const s = read("src/components/PlannedHoleParts.jsx");
-  assert.match(s, /const tdWrap = \{ textAlign: "start", overflowWrap: "anywhere", verticalAlign: "top" \};/);
+  assert.match(s, /const tdWrap = \{ overflowWrap: "anywhere", verticalAlign: "top" \};/);
   assert.match(s, /<td colSpan=\{4\} style=\{tdWrap\} title=\{g\.surfaceName\}>/);
   assert.match(s, /<td style=\{\{ \.\.\.tdWrap, paddingInlineStart: 8 \}\}>\{tr\("\{a\}, \{b\} \(\{m\} m\)"/);
 });

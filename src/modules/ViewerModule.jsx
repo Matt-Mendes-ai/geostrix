@@ -1,7 +1,6 @@
 import { retryLazy } from "../lib/lazyRetry.js";
 import { scopeOf, shownScope, keptIn } from "../lib/keptState.js"; // TASKS.csv #5486, #5488
 import { stripStyleMaker } from "../lib/stripStyle.js";
-import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
 import { drawSymbolsOnTop } from "../lib/viewer/drawOrder.js"; // TASKS.csv #3844
 import { interceptsDisabledText } from "../lib/noCollars.js"; // TASKS.csv #1810, #1841 (noCollarsNotice: with the Modelled layer, viewer/sectionPayload.js, #5301)
@@ -36,7 +35,7 @@ import * as THREE from "three";
 import { setVerticalExaggeration, veOf } from "./viewer/verticalExaggeration.js"; // TASKS.csv #2628
 import ViewVeSelect from "./viewer/ViewVeSelect.jsx"; // TASKS.csv #2934
 import { useVeSuggestion } from "./viewer/useVeSuggestion.js"; // TASKS.csv #3063
-import { Info, Upload, Scissors, AlertTriangle, RotateCcw, RefreshCw, Eye, EyeOff, Trash2, Maximize2, Pencil, X, Layers3, ChevronUp, ChevronDown, Map as MapIcon, FileBarChart2, Settings2, Box, MapPin, ArrowUpRight, Shapes, Beaker, Compass } from "../components/icons.js"; // TASKS.csv #445 step 4 — memoised lucide icons // GitCompare/Check: TASKS.csv #93
+import { Info, Upload, Scissors, AlertTriangle, RotateCcw, RefreshCw, Eye, EyeOff, Trash2, Maximize2, Pencil, X, Layers3, ChevronUp, ChevronDown, Map as MapIcon, Settings2, Box, MapPin, ArrowUpRight, Shapes, Beaker, Compass } from "../components/icons.js"; // TASKS.csv #445 step 4 — memoised lucide icons // GitCompare/Check: TASKS.csv #93
 const AssayStyleModal = lazyModal(() => import("../components/AssayStyleModal.jsx")); // TASKS.csv #476
 import { seedBreaks } from "../lib/colorRamp.js"; // TASKS.csv #476
 import { repairSeededHues } from "../lib/assayHueRepair.js"; // TASKS.csv #3879
@@ -206,7 +205,7 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3159: g
 // symbology editor load the first time they are shown
 const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx"), (m) => ({ default: m[name] }));
 const NO_SURFACES = []; // TASKS.csv #5277 — the pierce surfaces while the Planned drillholes pane is closed (one array, so nothing re-renders)
-const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks"), PlannedWidthField = plannedPart("PlannedWidthField") /* #4165 */;
+const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleChecks = plannedPart("PlannedHoleChecks");
 import { ViewToolbar, SurfaceRibbon, leaveDrawing /* #5874 */, drawingName, drawingState /* #5875 */, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx";
 const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.LayerQuickPanel })); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
 const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.VoxelRangeRow })); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
@@ -6286,25 +6285,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {toolPane === "plan" && (<>
         {paneHeader("Planned drillholes", Target, "model", true /* #4070 part 3: the form is a StepPane (components/PlannedHoleParts.jsx): Collar, Direction, the holes */)}
         <PlannedHoleAddForm presetTarget={planTarget} onClose={() => setToolPane(null)} noTerrain={!terrain} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} /* #1835 */ onAdd={addPlannedHole} pickMode={pickHoleMode} onStartPick={() => setPickHoleMode((v) => !v)} pickedPoint={pickedHolePoint} surfaces={pierceSurfaces} /* #3962 */ collars={collars} epsg={project?.epsg} survey={survey}
-          resultBody={<>
-            <div style={{ marginTop: 2 }}>
-              {daughtersOrder(plannedHoles).map((hole) => (
-                <PlannedHoleRow key={hole.id} hole={hole} parent={hole.parentId ? plannedHoles.find((h) => h.id === hole.parentId) : null} onUpdate={updatePlannedHole} onRemove={removePlannedHole} collars={collars} survey={survey} />
-              ))}
-            </div>
-            {plannedHoles.length > 0 && <PlannedWidthField />}{/* #4165 */}
-            {plannedHoles.length > 0 && (<>
-              <button onClick={() => exportPlannedHoles("csv")} className="gs-btn gs-btn--block" style={{ marginTop: 8 }} title={tr("Collar and toe in project coordinates and lat/lon, azimuth against grid, true and magnetic north (today's declination)")}><FileBarChart2 size={14} />{" "}{tr(plannedHoles.length === 1 ? "Export {n} planned hole to CSV" : "Export {n} planned holes to CSV", { n: plannedHoles.length })}</button>
-              {/* TASKS.csv #397 */}
-              <div style={{ display: "flex", gap: 6 }}>
-                <button onClick={() => exportPlannedHoles("kml")} className="gs-btn gs-btn--block" style={{ flex: 1, justifyContent: "center" }} title={tr("Google Earth / phone maps: collars and collar-to-toe lines")}>{tr("KML")}</button>
-                <button onClick={() => exportPlannedHoles("gpx")} className="gs-btn gs-btn--block" style={{ flex: 1, justifyContent: "center" }} title={tr("Handheld GPS: collar waypoints")}>{tr("GPX")}</button>
-              </div>
-            </>)}
-            {plannedHoles.length > 0 && (
-              <PlannedHoleChecks plannedHoles={plannedHoles} collars={collars} survey={survey} voxelModels={voxelModels} desurveyMethod={desurveyMethod} surfaces={pierceSurfaces} onExportPierces={exportPiercePoints} />
-            )}
-          </>} />
+          resultBody={plannedHoles.length > 0 && <PlannedHoleChecks plannedHoles={plannedHoles} collars={collars} survey={survey} voxelModels={voxelModels} desurveyMethod={desurveyMethod} surfaces={pierceSurfaces} onExportPierces={exportPiercePoints} onExport={exportPlannedHoles} onUpdate={updatePlannedHole} onRemove={removePlannedHole} />} />{/* the list, its checks and its files: #5946 */}
         </>)}
         {toolPane && <div className="ge-pane-end" role="separator" />}{/* #458 */}
         </>)}

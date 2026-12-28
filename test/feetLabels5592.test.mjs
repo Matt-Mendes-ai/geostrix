@@ -42,11 +42,10 @@ test("line / grid of holes: the spacings are typed in the project's unit", async
   for (const [project, u] of [[FEET, "ft"], [METRE, "m"]]) {
     open(project);
     let r;
-    await TestRenderer.act(async () => { r = TestRenderer.create(React.createElement(L.PlannedHolePattern, { start: { x: "0", y: "0", z: "1000" }, orient: null, ground: null, onAdd() {}, btn: {} })); });
-    await TestRenderer.act(async () => { r.root.findByType("button").props.onClick(); });
-    const text = JSON.stringify(r.toJSON());
-    assert.ok(text.includes(`Spacing ${u}`), u); assert.ok(text.includes(`Line spacing ${u}`), u);
-    assert.ok(!text.includes(`Spacing ${u === "ft" ? "m" : "ft"}"`), u);
+    await TestRenderer.act(async () => { r = TestRenderer.create(React.createElement(L.PlannedHolePattern, { start: { x: "0", y: "0", z: "1000" }, orient: null, ground: null, onAdd() {}, onClose() {} })); });
+    const names = r.root.findAllByType("input").map((n) => n.props["aria-label"]); // the whole label; the unit stands in the box or in the name (#5946)
+    assert.ok(names.includes(`Spacing ${u}`), u); assert.ok(names.includes(`Line spacing ${u}`), u);
+    assert.ok(!names.includes(`Spacing ${u === "ft" ? "m" : "ft"}`), u);
     await TestRenderer.act(async () => { r.unmount(); });
   }
 });

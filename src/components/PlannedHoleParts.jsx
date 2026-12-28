@@ -4,13 +4,16 @@ import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #5860
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { ChevronDown, ChevronRight, ChevronUp, Eye, EyeOff, Target, Trash2 } from "./icons.js";
-import { activateOnKey, iconAction } from "../lib/a11y.js";
+import { Crosshair, Eye, EyeOff, FileSpreadsheet, FileText, GitCompareArrows, Globe, Grid3x3, MapPin, Pencil, Target, Trash2 } from "./icons.js";
+import { DownMark, PlusMark, RightMark } from "./foldMarks.jsx";
+import { PanelFigures, RowPick, Squares, StepBox } from "./tileParts.jsx"; // TASKS.csv #5946 — style A
+import { AimMark, BackLine, BranchMark, Fact, MoveMark, Note, NumField, TextField, VerticalMark } from "./plannedHoleFields.jsx"; // TASKS.csv #5946
+import AdvancedFold from "./AdvancedFold.jsx";
 import { t as tr, t as trRaw } from "../lib/i18n.js";
 import { groundCounted } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
 // what the hole crosses in each model; one that marks its unmeasured ground says, after its own metres, which blocks were counted (#5863)
 const inOrder = (hits, text) => hits.map((h, i) => { const g = groundCounted(h); return text(h) + (g ? `. ${g}` : i + 1 < hits.length ? ";" : ""); }).join(" ");
-import { currencyOf, withCurrency } from "../lib/currency.js"; // TASKS.csv #3877 - the project currency
+import { currencyOf, moneyText, withCurrency } from "../lib/currency.js"; // TASKS.csv #3877 - the project currency
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import { colors } from "../lib/theme.js";
 import { lazyModal } from "../lib/lazyModal.jsx";
@@ -25,6 +28,7 @@ import { collarGround, collarsLookUnderground } from "../lib/pitShell.js"; // TA
 import { coverageNote } from "../lib/drillPlanner/coverageNote.js"; // TASKS.csv #4270
 import { collarFillAt, collarFillGround, collarFillSource, distanceText, judgedCollarZ, elevKind, typedElevOf } from "../lib/collarFill.js"; // TASKS.csv #3335; judgedCollarZ: #3818; elevKind: #4311
 import { nextHoleId } from "../lib/holeSeries.js"; // TASKS.csv #3347
+import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 
 const PlannedHoleTargeting = lazyModal(() => import("./PlannedHoleTargeting.jsx")); // TASKS.csv #119
 // TASKS.csv #3962 (P1) — probable grade along the planned holes: the panel (and its worker) and the band plot load with the pane
@@ -33,9 +37,7 @@ const DecidingHolePane = lazyModal(() => import("./PlannedHoleDeciding.jsx")); /
 const ProbableGradePlot = lazyModal(() => import("./ProbableGradePlot.jsx"));
 import CollarPicker from "./CollarPicker.jsx"; // TASKS.csv #2104
 import PlannedHolePattern from "./PlannedHolePattern.jsx"; // TASKS.csv #2449 — a line / grid of holes
-import MoreFold from "./MoreFold.jsx";
-import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
-import { requestStep } from "../lib/stepRequest.js"; // TASKS.csv #4271 — the pane opens on the step that shows what was handed over
+import { requestStep, takeStep, STEP_EVENT } from "../lib/stepRequest.js"; // TASKS.csv #4271 — the pane opens on the step that shows what was handed over
 import { plannedHolesFromRows, holesToGrid, typed, typedAngles } from "../lib/plannedImport.js"; // TASKS.csv #2651
 import { localDate, shownDay } from "../lib/localDate.js"; // TASKS.csv #2702
 import { parseTableText } from "../lib/tabular.js"; // TASKS.csv #2651
@@ -43,7 +45,6 @@ import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js";
 import { drilledCollars } from "../lib/collarStatus.js"; // TASKS.csv #2976 — the minimum spacing starts from the drilling; #3820: the holes' own spacing
 import { traceSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { plannedWidthOf, PLANNED_WIDTH_MIN, PLANNED_WIDTH_MAX } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { predictionState, activeActual, fmt as fmtPred } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
@@ -296,131 +297,138 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     setDraft((p) => ({ name: "", x: "", y: "", z: "", azimuth: p.azimuth, dip: p.dip, length: p.length })); // #2450 — the next hole starts like the last one
     setFromCollarId(""); setTarget({ x: "", y: "", z: "" }); setZSource("typed"); setCollarNote(null); setPickInForm(false); setUpward(false); // #1838; upward: #2257
   };
+  // TASKS.csv #5946 — two pages under one switch, the holes and a new one: the list first when there is one, a new hole's form for a pick or a target handed over (#4271), the list again
+  // once a hole is added (#4070)
+  const count = plannedSoFar?.length || 0, [page, setPage] = useState(count ? "holes" : "new"), seen = useRef(count);
+  useEffect(() => { if (count !== seen.current) setPage(count ? "holes" : "new"); seen.current = count; }, [count]);
+  useEffect(() => {
+    const take = () => { if (takeStep("plan") != null) setPage("new"); };
+    take();
+    const on = (e) => { if (e.detail?.id === "plan") take(); };
+    window.addEventListener(STEP_EVENT, on);
+    return () => window.removeEventListener(STEP_EVENT, on);
+  }, []);
+  const [patternOpen, setPatternOpen] = useState(false);
+  // TASKS.csv #2455 (review #2325, WA uranium) — on a surface project the answer to a target is a new hole above it, not five shallow holes from
+  // the neighbouring pads: the nearest-collars list is for collars drilled from underground; elsewhere one click places a vertical hole
+  const above = (() => {
+    if (!targetReady || underground || !ground || blocked) return null; // blocked: TASKS.csv #5362
+    // TASKS.csv #3818 — the collar's Elev by the same rule as the collar boxes (#3335): judged by the site spacing, with the distance said and kept
+    const j = judgedCollarZ(groundAt, collarZ, siteSpacing, Number(target.x), Number(target.y));
+    if (!j) return null;
+    const withTargetXY = (p) => ({ ...p, x: Math.round(Number(target.x) * 10) / 10, y: Math.round(Number(target.y) * 10) / 10, azimuth: 0, dip: -90 });
+    if (j.far) return { far: true, text: tr("Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.", { d: distanceText(j.f.nearestM), lim: distanceText(j.f.farLimM) }),
+      use: () => { setDraft((p) => ({ ...withTargetXY(p), z: "", length: "" })); setZSource("typed"); setCollarNote(null); setUpward(false); setFromCollarId(""); } };
+    const zr = groundAt ? Math.round(j.z * 10) / 10 : j.z /* already judged: to the metre past one spacing */, depth = zr - Number(target.z);
+    if (!(depth > 0)) return null;
+    return { text: groundAt || j.f?.nearestM == null ? tr("A vertical hole above the target: collar at {z} m ({src}), {d} m to the target.", { z: zr, src: groundAt ? tr("the terrain") : tr("the ground interpolated between the nearest collars"), d: Math.round(depth) }) : tr("Vertical hole above the target: collar at {z} m, interpolated ground (nearest collar {n} away; collars at {a} to {b} m), {d} m to the target.", { z: zr, n: distanceText(j.f.nearestM), a: Math.round(j.f.zMin), b: Math.round(j.f.zMax), d: Math.round(depth) }),
+      use: () => { setDraft((p) => ({ ...withTargetXY(p), z: zr, length: Math.round((depth + PAST_TARGET_M) * 10) / 10 })); setZSource(groundAt ? "the terrain at the target's E / N" : j.source /* #3818 — with the nearest collar's distance */); setCollarNote(null); setUpward(false); setFromCollarId(""); } };
+  })();
   // TASKS.csv #5779, group 10 (Matt, 2026-12-26: "as drawn") — Probable grade is a page of its own, opened here and with a way back; it used to stand between the steps and the list of holes
   const [gradeOpen, setGradeOpen] = useState(false), grade = gradeOpen && !blocked, doorRef = useRef(null);
   useEffect(() => { if (pickMode || presetTarget) setGradeOpen(false); }, [pickMode, presetTarget]); // a pick or a target handed over is for the form
-  const gradeDoor = !blocked && assayElements?.length > 0 && <button type="button" ref={doorRef} data-open-grade="" data-find-door={`${tr("Probable grade")}|${tr("Drill program")}`} className="gs-btn gs-btn--block" onClick={() => setGradeOpen(true)}><Target size={14} /> <span style={{ flex: 1, textAlign: "start" }}>{tr("Probable grade")}</span><ChevronRight size={14} className="sp-flip" /></button>;
+  const needsTarget = tr("Needs the target's E, N and Elev.");
+  const gradeDoor = !blocked && assayElements?.length > 0 && <button type="button" ref={doorRef} data-open-grade="" data-find-door={`${tr("Probable grade")}|${tr("Drill program")}`} data-btn-own="" className="sp-row tl-door" onClick={() => setGradeOpen(true)}><Target size={16} /><span>{tr("Probable grade")}</span><span className="sp-flip"><RightMark /></span></button>;
   return (<>
-    {/* TASKS.csv #4070 part 3 (Matt's layout C): where the hole starts, which way it goes, + Add hole as the one gold primary, the holes (list, exports, checks) as the last step, the north reference / CSV / pattern in Fine-tune */}
     <div hidden={grade} style={grade ? undefined : { display: "contents" }}>{/* what is typed stays while the other page is open */}
-    <StepPane id="plan" label={tr("Planned drillholes")} start={plannedSoFar.length ? "result" : 0}
-      steps={[
-        { key: "collar", label: tr("Collar"), question: tr("Where does the hole start?"), body: (<>
-      <input placeholder={nameOffer ? tr("Hole name (blank: {id})", { id: nameOffer }) : tr("Hole name (optional)")} value={draft.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 5 }} />
-      {collars.length > 0 && (
-        <CollarPicker ids={collars.map((c) => c.hole_id)} value={fromCollarId} onChange={applyFromCollar} first={tr("Collar (E/N/Elev): typed below")} ariaLabel={tr("Planned hole collar")}
-          style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 5 }}
-          title={tr("Fill E/N/Elev below from an existing real collar, to design a new hole starting there")} />
-      )}
-      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
-        <NumField label="E" value={draft.x} onChange={(v) => { dropGroundElev("x", v); editCollar("x", v); }} />
-        <NumField label="N" value={draft.y} onChange={(v) => { dropGroundElev("y", v); editCollar("y", v); }} />
-        <NumField label={tr("Elev")} value={draft.z} onChange={(v) => { if (String(v) !== String(draft.z)) setZSource("typed"); editCollar("z", v); }} />{/* zSource: #1835; editCollar: #2257; leaving the box unchanged types nothing: #4311 */}
+    <div className="gs-steps" data-step-pane="plan" data-step={page} data-column="" data-tiles="" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
+      <div className="tl-seg tl-seg--page" role="group" aria-label={tr("Planned drillholes")}>
+        <button type="button" data-btn-own="" aria-pressed={page === "holes"} disabled={!count} title={count ? undefined : tr("After the first hole")} onClick={() => setPage("holes")}>{tr("Holes")}{count > 0 && <> <bdi>{count.toLocaleString()}</bdi></>}</button>
+        <button type="button" data-btn-own="" aria-pressed={page === "new"} onClick={() => setPage("new")}>{tr("New hole")}</button>
       </div>
-      {/* TASKS.csv #2451 — a typed E / N with no Elev: the ground there, offered (the terrain, else the collar surface the pick and the solver use) */}
-      {zOffer && (
-        <div role="note" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", margin: "-2px 0 5px", lineHeight: 1.4 }}>
-          <span style={{ flex: 1, ...(zOffer.far ? { color: "var(--color-warn-text)" } : {}) }}>{groundAt ? tr("Elev is blank: {z} from the terrain at this E / N.", { z: zOffer.z }) : zOffer.far ? farText(zOffer) : zOffer.nearestM != null ? tr("Elev is blank: {z} from the ground interpolated between the nearest collars (no terrain): the nearest collar is {d} away, the collars used stand at {a} to {b} m.", { z: zOffer.z, d: distanceText(zOffer.nearestM), a: Math.round(zOffer.zMin), b: Math.round(zOffer.zMax) }) : tr("Elev is blank: {z} from the ground interpolated between the nearest collars (no terrain).", { z: zOffer.z })}</span>{/* #3335 */}
-          {zOffer.z != null && <button type="button" onClick={() => { set("z", zOffer.z); setZSource(groundAt ? "the terrain at the typed E / N" : collarFillSource(zOffer)); }} className="gs-btn gs-btn--sm" style={{ flex: "none" }}>{tr("Use it")}</button>}
+      {importMsg && (importMsg.notice ? <PaneMsg msg={importMsg.notice} style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4 }} /> : importMsg.warn ? <div role="status" className="tl-caution">{importMsg.text}</div> : <Note role="status">{importMsg.text}</Note>)}
+      <div hidden={page !== "holes"} style={page === "holes" ? { display: "contents" } : undefined}>{count > 0 && gradeDoor}{resultBody}</div>{/* #5779: the button to Probable grade over the list. Not taken down with the other page: a typed minimum stays */}
+      <div hidden={page !== "new"} style={page === "new" ? { display: "contents" } : undefined}>{/* what is typed stays while the holes are shown */}
+      <div className="tl-card" data-step-body="collar" role="group" aria-label={tr("Collar")}>
+        <TextField label={tr("Name")} placeholder={nameOffer || undefined} title={nameOffer ? tr("Hole name (blank: {id})", { id: nameOffer }) : tr("Hole name (optional)")} value={draft.name} onChange={(e) => set("name", e.target.value)} />
+        <div className="tl-with-btn">
+          {collars.length > 0 && (
+            <CollarPicker ids={collars.map((c) => c.hole_id)} value={fromCollarId} onChange={applyFromCollar} first={tr("Typed below")} label={tr("Collar")} ariaLabel={tr("Planned hole collar")}
+              title={tr("Fill E/N/Elev below from an existing real collar, to design a new hole starting there")} />
+          )}
+          <button type="button" className="gs-btn" aria-pressed={pickMode} onClick={onStartPick} title={tr("Click, then click anywhere in the 3D view to place a hole there")}><Crosshair size={15} />{pickMode ? tr("Click on the view…") : tr("Pick on view")}</button>
         </div>
-      )}
-      {!groundAt && !underground && (zOffer || /collars/.test(zSource)) && <CollarLevelsNote collars={collars} survey={survey} />}{/* #2584; survey: #3634 */}
-      <div style={{ display: "flex", gap: 5 }}>
-        <button
-          onClick={onStartPick}
-          data-btn-own="" style={{ flex: 1, background: pickMode ? "var(--color-primary)" : miniBtn.background, border: pickMode ? "1px solid var(--color-primary)" : miniBtn.border, color: pickMode ? "var(--color-bg)" : miniBtn.color }}
-          title={tr("Click, then click anywhere in the 3D view to place a hole there")}
-        >
-          {pickMode ? tr("Click on the view…") : tr("Pick on view")}
-        </button>
-      </div>
-      {/* TASKS.csv #1182 — with no terrain a click on empty space gets its Elev from a flat plane at the data's origin, and that value reached the rig sheet's CSV and GPX unmarked */}
-      {noTerrain && pickedPoint && pickInForm && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 4, lineHeight: 1.4 }}>{pickedPoint.fromModel && pickedPoint.onCollarSurface && !underground ? tr("Clicked a {model} over the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.", { model: tr(pickedPoint.fromModel) }) /* TASKS.csv #3697 */ : pickedPoint.fromHole && pickedPoint.onCollarSurface && !underground ? tr("Clicked hole {id}, under the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.", { id: pickedPoint.fromHole }) /* TASKS.csv #3652 */ : pickedPoint.onRaster && pickedPoint.onCollarSurface && !underground ? tr("No terrain: E / N are the map cell you clicked; Elev is the ground interpolated between the nearest collars. Check it, or load a terrain.") /* #2447 */ : pickedPoint.onCollarSurface && !underground ? tr("No terrain: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.") /* #2574 */ : zSource.startsWith("the ground interpolated") ? tr(underground ? "No terrain, underground collars: Elev is on a drill level, not the ground (a flat plane gives {p} m). Type its RL, or load a terrain." /* #2253 */ : "No terrain: Elev is the ground interpolated between the nearest collars (a flat plane gives {p} m). Check it, or load a terrain.", { p: Math.round(pickedPoint.z) }) : tr("No terrain: the picked Elev is whatever the click hit. Check it, or load a terrain.")}</div>}{/* #2100 */}
-        </>) },
-        { key: "direction", label: tr("Direction"), question: tr("Which way does it go?"), body: (<>
-      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
-        <NumField label={tr("Az°")} value={draft.azimuth} onChange={(v) => set("azimuth", v)} limit={wrapAz} />
-        <NumField label={tr("Dip°")} value={draft.dip} onChange={(v) => set("dip", v)} limit={limitDip} />
-        <NumField label={tr("Length m")} value={draft.length} onChange={(v) => set("length", v)} />
-      </div>
-      {seed && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-2px 0 5px", lineHeight: 1.4 }}>{seed.azN > 0 ? tr("Dip / Length start from the {n} drilled holes (median), Az from the mean direction of the {m} inclined ones{spread}; each hole added is kept for the next.", { n: seed.n, m: seed.azN, spread: seed.azR != null && seed.azR < 0.7 ? tr(" (they point many ways: check it)") : "" }) : tr("Az / Dip / Length start from the {n} drilled holes (median); each hole added is kept for the next.", { n: seed.n })}{/* #3348 (4) */}</div>}{/* #2450 */}
-      {Number(draft.dip) > 0 && Number(draft.dip) <= 90 && ( /* TASKS.csv #3600 — a positive dip is an up-hole here: 'Dip 60' from a ground collar gave a toe 130 m in the air, with no word (the rig CSV import asks) */
-        <div role="note" style={{ fontSize: "var(--font-size-xs)", color: underground ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{underground ? tr("A positive dip points UP (negative = down): normal from an underground collar.") : tr("A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.", { d: Number(draft.dip) })}</div>
-      )}
-      {shallow && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{tr("Dip {d}° is shallow (under about {s}°): hard to set up, and the hole wanders.", { d: draft.dip, s: -SHALLOW_DIP_DEG })}</div>}{/* #1835 */}
-      <MoreFold summary={tr("Aim at a target…")} data-fine-tune="plan-aim" open={aimOpen}>
-      <div style={{ borderTop: "1px solid var(--color-border)", marginTop: 7, paddingTop: 7 }}>
-        {handNote && <div role="note" data-hand-note="" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text)", marginBottom: 4, lineHeight: 1.4 }}>{handNote}</div>}
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Solve azimuth/dip/length to hit a target from the E/N/Elev above ({m} m past it; kept on the hole)", { m: PAST_TARGET_M })}</div>
-        <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
-          <NumField label={tr("Target E")} value={target.x} onChange={(v) => setTarget((p) => ({ ...p, x: v }))} />
-          <NumField label={tr("Target N")} value={target.y} onChange={(v) => setTarget((p) => ({ ...p, y: v }))} />
-          <NumField label={tr("Target Elev")} value={target.z} onChange={(v) => setTarget((p) => ({ ...p, z: v }))} />
+        <div className="tl-trio">
+          <NumField label="E" value={draft.x} onChange={(v) => { dropGroundElev("x", v); editCollar("x", v); }} />
+          <NumField label="N" value={draft.y} onChange={(v) => { dropGroundElev("y", v); editCollar("y", v); }} />
+          <NumField label={tr("Elev")} value={draft.z} onChange={(v) => { if (String(v) !== String(draft.z)) setZSource("typed"); editCollar("z", v); }} />{/* zSource: #1835; editCollar: #2257; leaving the box unchanged types nothing: #4311 */}
         </div>
-        {upward && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: underground ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 4, lineHeight: 1.4 }}>{underground ? tr("The target is above the collar, so the hole is an uphole: normal from underground development, not drillable from a surface collar.") /* #2251 */ : tr("The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.")}</div>}
-        {blocked && <MetresNote />}
-        <button onClick={solveTarget} disabled={!!blocked || !targetReady || !fromReady} title={!targetReady ? tr("Needs the target's E, N and Elev.") : !fromReady ? tr("Needs the collar's E, N and Elev (step 1).") : undefined} /* #4271 — a greyed button says why */ className="gs-btn gs-btn--sm" style={{ width: "100%", background: targetReady && fromReady ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", borderColor: targetReady && fromReady ? "var(--color-selected-border)" : "var(--color-border-light)", opacity: targetReady && fromReady ? 1 : 0.5 }}>{tr("Solve az/dip/length to target")}</button>
-        <button onClick={solveCollar} disabled={!!blocked || !collarReady} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4, opacity: collarReady ? 1 : 0.5 }} title={collarReady ? tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)") : tr("Needs the target, azimuth and dip.")}>{tr("Solve collar for this dip/azimuth")}</button>{/* #1835 */}
-        {/* TASKS.csv #2455 (review #2325, WA uranium) — on a surface project the answer to a target is a new hole above it, not five shallow holes from
-            the neighbouring pads: the nearest-collars list is for collars drilled from underground; elsewhere one click places a vertical hole */}
-        {targetReady && !underground && ground && (() => {
-          if (blocked) return null; // TASKS.csv #5362
-          // TASKS.csv #3818 — the collar's Elev by the same rule as the collar boxes (#3335): judged by the site spacing, with the distance said and kept
-          const j = judgedCollarZ(groundAt, collarZ, siteSpacing, Number(target.x), Number(target.y));
-          if (!j) return null;
-          const withTargetXY = (p) => ({ ...p, x: Math.round(Number(target.x) * 10) / 10, y: Math.round(Number(target.y) * 10) / 10, azimuth: 0, dip: -90 });
-          if (j.far) return (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", marginTop: 6 }}>
-              <span style={{ flex: 1, color: "var(--color-warn-text)" }}>{tr("Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.", { d: distanceText(j.f.nearestM), lim: distanceText(j.f.farLimM) })}</span>
-              <button onClick={() => { setDraft((p) => ({ ...withTargetXY(p), z: "", length: "" })); setZSource("typed"); setCollarNote(null); setUpward(false); setFromCollarId(""); }} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }} title={tr("Fills the E, N, azimuth and dip; the Elev and the length are left blank for you")}>{tr("Use")}</button>
-            </div>
-          );
-          const zr = groundAt ? Math.round(j.z * 10) / 10 : j.z /* already judged: to the metre past one spacing */, depth = zr - Number(target.z);
-          return depth > 0 ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", marginTop: 6 }}>
-              <span style={{ flex: 1 }}>{groundAt || j.f?.nearestM == null ? tr("A vertical hole above the target: collar at {z} m ({src}), {d} m to the target.", { z: zr, src: groundAt ? tr("the terrain") : tr("the ground interpolated between the nearest collars"), d: Math.round(depth) }) : tr("Vertical hole above the target: collar at {z} m, interpolated ground (nearest collar {n} away; collars at {a} to {b} m), {d} m to the target.", { z: zr, n: distanceText(j.f.nearestM), a: Math.round(j.f.zMin), b: Math.round(j.f.zMax), d: Math.round(depth) })}</span>
-              <button onClick={() => { setDraft((p) => ({ ...withTargetXY(p), z: zr, length: Math.round((depth + PAST_TARGET_M) * 10) / 10 })); setZSource(groundAt ? "the terrain at the target's E / N" : j.source /* #3818 — with the nearest collar's distance */); setCollarNote(null); setUpward(false); setFromCollarId(""); }} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }}>{tr("Use")}</button>
-            </div>
-          ) : null;
-        })()}
-        {nearest.length > 0 && collars.length > 1 && underground && (
-          <div style={{ marginTop: 6 }}>{/* TASKS.csv #2250 */}
-            <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 3 }}>{tr("From the nearest existing collars (the hole each needs to reach the target):")}</div>
-            {nearest.map((n) => (
-              <div key={n.hole_id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", marginBottom: 2 }}>
-                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: n.dip < 0 && isShallowDip(n.dip) ? "var(--color-warn-text)" : undefined }} title={n.dip < 0 && isShallowDip(n.dip) ? tr("Shallow: flatter than about {s}°.", { s: -SHALLOW_DIP_DEG }) : undefined}>{tr("{id}: az {az}°, dip {dip}°, {len} m", { id: n.hole_id, az: Math.round(n.azimuth), dip: dipPrinted(n.dip) /* TASKS.csv #3878 */, len: Math.round(n.length) })}</span>
-                <button onClick={() => planFromNearest(n)} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }} aria-label={tr("Plan from {id}", { id: n.hole_id })}>{tr("Use")}</button>
-              </div>
-            ))}
+        {/* TASKS.csv #2451 — a typed E / N with no Elev: the ground there, offered (the terrain, else the collar surface the pick and the solver use) */}
+        {zOffer && (
+          <div role="note" className="tl-with-btn">
+            <span className={zOffer.far ? "tl-note tl-note--warn" : "tl-note"}>{groundAt ? tr("Elev is blank: {z} from the terrain at this E / N.", { z: zOffer.z }) : zOffer.far ? farText(zOffer) : zOffer.nearestM != null ? tr("Elev is blank: {z} from the ground interpolated between the nearest collars (no terrain): the nearest collar is {d} away, the collars used stand at {a} to {b} m.", { z: zOffer.z, d: distanceText(zOffer.nearestM), a: Math.round(zOffer.zMin), b: Math.round(zOffer.zMax) }) : tr("Elev is blank: {z} from the ground interpolated between the nearest collars (no terrain).", { z: zOffer.z })}</span>{/* #3335 */}
+            {zOffer.z != null && <button type="button" onClick={() => { set("z", zOffer.z); setZSource(groundAt ? "the terrain at the typed E / N" : collarFillSource(zOffer)); }} className="gs-btn gs-btn--sm">{tr("Use it")}</button>}
           </div>
         )}
-        {collarNote && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: collarNote.warn ? "var(--color-warn-text)" : "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{collarNote.text}</div>}
+        {!groundAt && !underground && (zOffer || /collars/.test(zSource)) && <CollarLevelsNote collars={collars} survey={survey} style={{ marginTop: 0 }} />}{/* #2584; survey: #3634 */}
+        {/* TASKS.csv #1182 — with no terrain a click on empty space gets its Elev from a flat plane at the data's origin, and that value reached the rig sheet's CSV and GPX unmarked */}
+        {noTerrain && pickedPoint && pickInForm && <Note warn>{pickedPoint.fromModel && pickedPoint.onCollarSurface && !underground ? tr("Clicked a {model} over the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.", { model: tr(pickedPoint.fromModel) }) /* TASKS.csv #3697 */ : pickedPoint.fromHole && pickedPoint.onCollarSurface && !underground ? tr("Clicked hole {id}, under the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.", { id: pickedPoint.fromHole }) /* TASKS.csv #3652 */ : pickedPoint.onRaster && pickedPoint.onCollarSurface && !underground ? tr("No terrain: E / N are the map cell you clicked; Elev is the ground interpolated between the nearest collars. Check it, or load a terrain.") /* #2447 */ : pickedPoint.onCollarSurface && !underground ? tr("No terrain: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.") /* #2574 */ : zSource.startsWith("the ground interpolated") ? tr(underground ? "No terrain, underground collars: Elev is on a drill level, not the ground (a flat plane gives {p} m). Type its RL, or load a terrain." /* #2253 */ : "No terrain: Elev is the ground interpolated between the nearest collars (a flat plane gives {p} m). Check it, or load a terrain.", { p: Math.round(pickedPoint.z) }) : tr("No terrain: the picked Elev is whatever the click hit. Check it, or load a terrain.")}</Note>}{/* #2100 */}
+        {collarNote && <Note warn={collarNote.warn}>{collarNote.text}</Note>}
       </div>
-      </MoreFold>
-        </>) },
-      ]}
-      action={{ label: tr("Add hole"), onClick: submit, disabled: !canAdd, title: canAdd ? undefined : tr("+ Add hole needs E, N, Elev, Az, Dip and length above 0.") }}
-      result={{ key: plannedSoFar.length || null, label: tr("Holes"), offTitle: tr("After the first hole"), body: <>{gradeDoor}{resultBody}</> }}
-      fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="plan">
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 5, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{/* #1729 */}
-        <label>{tr("Azimuth from")} <select value={azRef} onChange={(e) => setAzRef(e.target.value)} aria-label={tr("North reference of the azimuth")} style={{ fontSize: "var(--font-size-xs)" }}>
+      <div className="tl-card" data-step-body="direction" role="group" aria-label={tr("Direction")}>
+        <div className="tl-seg" role="group" aria-label={tr("Direction")}>
+          <button type="button" data-btn-own="" aria-pressed={!aimOpen} onClick={() => setAimOpen(false)}>{tr("Angles")}</button>
+          <button type="button" data-btn-own="" aria-pressed={aimOpen} title={tr("Aim at a target…")} onClick={() => setAimOpen(true)}>{tr("To a target")}</button>
+        </div>
+        {aimOpen && (<>
+          {handNote && <Note data-hand-note="">{handNote}</Note>}
+          <div className="tl-trio">
+            <NumField label={tr("Target E")} value={target.x} onChange={(v) => setTarget((p) => ({ ...p, x: v }))} />
+            <NumField label={tr("Target N")} value={target.y} onChange={(v) => setTarget((p) => ({ ...p, y: v }))} />
+            <NumField label={tr("Target Elev")} value={target.z} onChange={(v) => setTarget((p) => ({ ...p, z: v }))} />
+          </div>
+          {blocked && <MetresNote />}
+          <Squares items={[
+            { id: "aim", Icon: AimMark, label: tr("Aim"), onClick: solveTarget, disabled: !!blocked || !targetReady || !fromReady, title: targetReady && fromReady ? tr("Solve azimuth/dip/length to hit a target from the E/N/Elev above ({m} m past it; kept on the hole)", { m: PAST_TARGET_M }) : !targetReady ? needsTarget : tr("Needs the collar's E, N and Elev.") /* #4271 — a greyed button says why */ },
+            { id: "move", Icon: MoveMark, label: tr("Move"), onClick: solveCollar, disabled: !!blocked || !collarReady, title: collarReady ? tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)") : tr("Needs the target, azimuth and dip.") /* #1835 */ },
+            !underground && { id: "vertical", Icon: VerticalMark, label: tr("Vertical"), onClick: () => above?.use(), disabled: !above, title: above ? above.text : needsTarget },
+          ]} />
+          {above?.far && <Note warn>{above.text}</Note>}
+          {upward && <Note warn={!underground}>{underground ? tr("The target is above the collar, so the hole is an uphole: normal from underground development, not drillable from a surface collar.") /* #2251 */ : tr("The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.")}</Note>}
+          {nearest.length > 0 && collars.length > 1 && underground && (
+            <div className="tl-list">{/* TASKS.csv #2250 */}
+              <Note>{tr("From the nearest existing collars (the hole each needs to reach the target):")}</Note>
+              {nearest.map((n) => (
+                <div key={n.hole_id} className="tl-with-btn">
+                  <span className={n.dip < 0 && isShallowDip(n.dip) ? "tl-note tl-note--warn" : "tl-note"} title={n.dip < 0 && isShallowDip(n.dip) ? tr("Shallow: flatter than about {s}°.", { s: -SHALLOW_DIP_DEG }) : undefined}>{tr("{id}: az {az}°, dip {dip}°, {len} m", { id: n.hole_id, az: Math.round(n.azimuth), dip: dipPrinted(n.dip) /* TASKS.csv #3878 */, len: Math.round(n.length) })}</span>
+                  <button type="button" onClick={() => planFromNearest(n)} className="gs-btn gs-btn--sm" aria-label={tr("Plan from {id}", { id: n.hole_id })}>{tr("Use")}</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </>)}
+        <div className="tl-trio tl-trio--short">
+          <NumField label={tr("Az°")} value={draft.azimuth} onChange={(v) => set("azimuth", v)} limit={wrapAz} />
+          <NumField label={tr("Dip°")} value={draft.dip} onChange={(v) => set("dip", v)} limit={limitDip} />
+          <NumField label={tr("Length m")} value={draft.length} onChange={(v) => set("length", v)} />
+        </div>
+        {seed && !aimOpen && <Note>{seed.azN > 0 ? tr("Dip / Length start from the {n} drilled holes (median), Az from the mean direction of the {m} inclined ones{spread}; each hole added is kept for the next.", { n: seed.n, m: seed.azN, spread: seed.azR != null && seed.azR < 0.7 ? tr(" (they point many ways: check it)") : "" }) : tr("Az / Dip / Length start from the {n} drilled holes (median); each hole added is kept for the next.", { n: seed.n })}{/* #3348 (4) */}</Note>}{/* #2450 */}
+        {Number(draft.dip) > 0 && Number(draft.dip) <= 90 && ( /* TASKS.csv #3600 — a positive dip is an up-hole here: 'Dip 60' from a ground collar gave a toe 130 m in the air, with no word (the rig CSV import asks) */
+          <Note warn={!underground}>{underground ? tr("A positive dip points UP (negative = down): normal from an underground collar.") : tr("A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.", { d: Number(draft.dip) })}</Note>
+        )}
+        {shallow && <Note warn>{tr("Dip {d}° is shallow (under about {s}°): hard to set up, and the hole wanders.", { d: draft.dip, s: -SHALLOW_DIP_DEG })}</Note>}{/* #1835 */}
+      </div>
+      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="plan" style={{ marginBottom: 0 }} note={azRef === "grid" ? tr("grid north") : azRef === "true" ? tr("true north") : tr("magnetic north (today)")}><div className="sp-stack">{/* #1729 */}
+        <label className="tl-field"><span>{tr("Azimuth from")}</span><RowPick value={azRef} onChange={(e) => setAzRef(e.target.value)} aria-label={tr("North reference of the azimuth")}>
           <option value="grid">{tr("grid north")}</option><option value="true">{tr("true north")}</option><option value="magnetic">{tr("magnetic north (today)")}</option>
-        </select></label>
-        {azRef !== "grid" && (azOffset && gridAz != null ? <span>{tr("= {g}° grid at this collar", { g: gridAz })}{Number.isFinite(azOffset.declination) ? tr(" (declination {d}° {ew}, IGRF, {date})", { d: Math.abs(Math.round(azOffset.declination * 100) / 100), ew: azOffset.declination >= 0 ? "E" : "W", date: today }) : ""}{/* #3348 (5) */}</span> : <span style={{ color: "var(--color-warn-text)" }}>{tr("Enter the collar and a project CRS to convert it.")}</span>)}
+        </RowPick></label>
+        {azRef !== "grid" && azOffset && gridAz != null && <Note>{tr("= {g}° grid at this collar", { g: gridAz })}{Number.isFinite(azOffset.declination) ? tr(" (declination {d}° {ew}, IGRF, {date})", { d: Math.abs(Math.round(azOffset.declination * 100) / 100), ew: azOffset.declination >= 0 ? "E" : "W", date: today }) : ""}{/* #3348 (5) */}</Note>}
+      </div></AdvancedFold>
+      {azRef !== "grid" && !(azOffset && gridAz != null) && <Note warn>{tr("Enter the collar and a project CRS to convert it.")}</Note>}
+      <button type="button" className="gs-btn gs-btn--primary gs-btn--block" onClick={submit} disabled={!canAdd} {...{ title: canAdd ? undefined : tr("+ Add hole needs E, N, Elev, Az, Dip and length above 0.") }} style={{ marginBottom: 0, justifyContent: "center" }}><PlusMark />{tr("Add hole")}</button>
+      <input ref={importRef} type="file" accept=".csv,.txt,.tsv" style={{ display: "none" }} onChange={(e) => { importCsv(e.target.files?.[0]); e.target.value = ""; }} />{/* #2651 */}
+      <Squares items={[
+        { id: "pattern", Icon: Grid3x3, label: tr("Line or grid"), title: tr("Line / grid of holes…"), on: patternOpen, onClick: () => setPatternOpen((v) => !v) },
+        { id: "import", Icon: FileSpreadsheet, label: tr("Import CSV"), onClick: () => importRef.current?.click() }]} />
+      {/* TASKS.csv #2449 — a line or grid of holes from the E / N above, with the Az / Dip / Length above; hidden, not taken down: what is typed in it stays */}
+      <div hidden={!patternOpen}><PlannedHolePattern start={{ x: draft.x, y: draft.y, z: elevKind(zSource) === "ground" ? "" : draft.z }} startSource={elevKind(zSource) === "collar" ? `${zSource} (the pattern's start Elev)` : undefined} orient={!isNaN(Number(draft.azimuth)) && draft.azimuth !== "" && !isNaN(Number(draft.dip)) && draft.dip !== "" && Number(draft.length) > 0 && azOffset && gridAz != null ? { azimuth: azRef === "grid" ? Number(draft.azimuth) : gridAz, dip: Number(draft.dip), length: Number(draft.length) } : null}
+        ground={underground ? null : groundFill} groundLabel={groundAt ? "the terrain under the hole" : (x, y) => collarFillSource(fillAt(x, y))} onAdd={onAdd} onClose={() => setPatternOpen(false)} /></div>{/* #3335 — the collar ground as judged; each hole's own words */}
+      {!blocked && decidable && <DecidingHolePane collars={collars} />}{/* #5303: here, not in the checks, so its results stay when the first hole is added from them */}
+      {/* TASKS.csv #3962 — with no planned hole yet there is no list, where the door otherwise stands: the drill program must be reachable
+          on a project with none (live, P3), so it is here until the first hole is added, with the visible surfaces as targets */}
+      {count === 0 && gradeDoor}
       </div>
-      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>{/* #2651 */}
-        <input ref={importRef} type="file" accept=".csv,.txt,.tsv" style={{ display: "none" }} onChange={(e) => { importCsv(e.target.files?.[0]); e.target.value = ""; }} />
-        <button type="button" onClick={() => importRef.current?.click()} className="gs-btn gs-btn--sm" style={{ flex: 1 }} title={tr("Planned holes from a CSV: E, N, Elev, azimuth (grid), dip and length; name, type, notes, target and lift / drift are read if present.")}>{tr("Import CSV…")}</button>
-      </div>
-      {importMsg && (importMsg.notice ? <PaneMsg msg={importMsg.notice} style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginBottom: 5 }} /> : <div role="status" style={{ fontSize: "var(--font-size-xs)", color: importMsg.warn ? "var(--color-warn-text)" : "var(--color-text-secondary)", lineHeight: 1.4, marginBottom: 5 }}>{importMsg.text}</div>)}
-      {/* TASKS.csv #2449 — a line or grid of holes from the E / N above, with the Az / Dip / Length above */}
-      <PlannedHolePattern start={{ x: draft.x, y: draft.y, z: elevKind(zSource) === "ground" ? "" : draft.z }} startSource={elevKind(zSource) === "collar" ? `${zSource} (the pattern's start Elev)` : undefined} orient={!isNaN(Number(draft.azimuth)) && draft.azimuth !== "" && !isNaN(Number(draft.dip)) && draft.dip !== "" && Number(draft.length) > 0 && azOffset && gridAz != null ? { azimuth: azRef === "grid" ? Number(draft.azimuth) : gridAz, dip: Number(draft.dip), length: Number(draft.length) } : null}
-        ground={underground ? null : groundFill} groundLabel={groundAt ? "the terrain under the hole" : (x, y) => collarFillSource(fillAt(x, y))} onAdd={onAdd} btn={miniBtn} />{/* #3335 — the collar ground as judged; each hole's own words */}
-      </MoreFold>} />
-    {/* TASKS.csv #3962 — with no planned hole yet the pane shows no checks, where the panel otherwise sits: the drill program must be reachable
-        on a project with none (live, P3), so it is here until the first hole is added, with the visible surfaces as targets */}
-    {!blocked && decidable && <DecidingHolePane collars={collars} />}{/* #5303: here, not in the checks, so its results stay when the first hole is added from them */}
-    {(plannedSoFar || []).length === 0 && gradeDoor}
+    </div>
     </div>
     {grade && <ProbableGradePanel plannedHoles={plannedSoFar || []} collars={collars} survey={survey || []} voxelModels={storeModels || []} desurveyMethod={storeDesurvey} surfaces={surfaces} onBack={() => { setGradeOpen(false); setTimeout(() => doorRef.current?.focus()); }} onClose={onClose} />}
   </>
@@ -429,29 +437,20 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
 // TASKS.csv #3824 (1) (Scottie Gold review) — Az 400 and Dip -91 were accepted and stored as typed (the row read 'Az 40° / Dip -91°', the rig CSV carried 400 and -91): an azimuth is
 // wrapped to 0-360 and a dip held to -90..90 when the field is left (not while typing: '4' on the way to '40' stays '4')
 const wrapAz = (v) => Math.round((((v % 360) + 360) % 360) * 1e6) / 1e6 /* TASKS.csv #4287 (1): 289.7 came back as 289.70000000000005 */, limitDip = (v) => Math.max(-90, Math.min(90, v));
-function NumField({ label, value, onChange, placeholder, limit, disabled = false }) {
-  return (
-    <label style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-faint)" }}>
-      {label}
-      {/* #3926 — '0,05' read as 0.05; the value arrives when the box commits (blur / Enter), with the azimuth wrapped / the dip held then (#3824) */}
-      <NumberInput allowEmpty value={value === "" ? null : value} placeholder={placeholder} onChange={(v) => onChange(v == null ? "" : limit && limit(v) !== v ? Math.round(limit(v) * 1000) / 1000 : v)} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 5px", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }} disabled={disabled} />
-    </label>
-  );
-}
-
 // TASKS.csv #170 — user request: "when you get to the #170/#188 overlap, just fill in the gaps like
 // you suggested." #170 was originally scoped as a full drillhole-planning module; #188 (Targeting,
 // above) already covers planning against the 3D model, visualizing planned traces, and CSV export.
 // The gaps identified against #170's original wishlist were: automated intersection/target-proximity
 // checking, collision/spacing checks against existing holes, and cost/meterage estimation. All three
-// land here as one "Planned hole checks" panel, computed fresh from React state (collars/survey/
+// land here, on the pane's Holes page (#5946), computed fresh from React state (collars/survey/
 // voxelModels) rather than read from the three.js scene refs, so it can't be stale relative to the
 // last render and always agrees with what's actually drawn.
 // (the sums live in lib/plannedHoleChecks.js since TASKS.csv #1039)
 const cellsVersions = new WeakMap();
 let cellsVersionSeq = 0;
 function cellsVersion(cells) { if (!cells) return 0; let v = cellsVersions.get(cells); if (!v) { v = ++cellsVersionSeq; cellsVersions.set(cells, v); } return v; }
-export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, desurveyMethod, surfaces = [], onExportPierces }) { // #135; surfaces: #1009
+// TASKS.csv #5946 — the Holes page: the program's figures, a row per hole with its own checks inside (red when one fails), the spacing and the rates in a fold, the files
+export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, desurveyMethod, surfaces = [], onExportPierces, onExport = null, onUpdate, onRemove }) { // #135; surfaces: #1009
   // TASKS.csv #2976 (review #2876, WA iron) — the minimum started at a fixed 25 m: on a 23 m pattern most infill holes read 'within the
   // minimum'. It starts at a quarter of the drilled holes' site spacing (a twin or a collar on the same pad, not an infill hole), said
   // under the field; blank where the drilling gives none. A typed value is kept while the pane is open.
@@ -490,103 +489,119 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const setRate = (type, v) => setDrillRates((prev) => ({ ...prev, [type]: v === "" ? undefined : v })); // from the latest rates: two quick edits kept only one
   const anyTargetModel = voxelModels.some(isTargetModel);
 
+  const byHole = new Map(blocked ? [] : results.map((r) => [r.hole.id, { ...r, ...spacingFlags(r, minSpacing) }]));
+  const failing = [...byHole.values()].filter((r) => r.tooClose).length;
+  const program = byType.totalCost != null ? byType.totalCost + (fixed.fixed || 0) : null;
   return (<>
-    <div style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-      <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", fontWeight: 600, marginBottom: 6 }}>{tr("Planned hole checks")}</div>
-      <div style={{ display: "flex", gap: 4, marginBottom: 7 }}>
-        <NumField label={acrossLabel(tr("Min. spacing (m)"))} disabled={!!blocked} value={minField} placeholder={tr("none")} onChange={(v) => setTypedMin(v === "" ? "" : Math.max(0, v))} />
-        {!typed && <NumField label={tr("Cost ($/m)")} value={rates[""] ?? ""} placeholder={tr("enter your rate")} onChange={(v) => setRate("", v)} />}
-      </div>
-      <div style={{ display: "flex", gap: 4, marginBottom: 7 }}>{/* #3347 */}
-        <NumField label={tr("Per hole ($)")} value={rates[FIXED_KEYS.perHole] ?? ""} placeholder={tr("optional")} onChange={(v) => setRate(FIXED_KEYS.perHole, v)} />
-        <NumField label={tr("Per new pad ($)")} value={rates[FIXED_KEYS.perPad] ?? ""} placeholder={tr("optional")} onChange={(v) => setRate(FIXED_KEYS.perPad, v)} />
-      </div>
-      {!blocked /* #5592: the field is off, its default has nothing to explain */ && typedMin == null && autoMin != null && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: -3, marginBottom: 7, lineHeight: 1.4 }}>{(holeSp > 0 && holeSp < 0.9 * siteSpacing ? tr("Min. spacing: a quarter of the drilled holes' site spacing ({s} m); the holes themselves are {h} m apart (nearest other hole, 3D). Type your own.", { s: Math.round(siteSpacing).toLocaleString(), h: Math.round(holeSp) }) /* #3820 */ : tr("Min. spacing: a quarter of the drilled holes' site spacing ({s} m). Type your own.", { s: Math.round(siteSpacing).toLocaleString() }))}</div>}{/* #2976 */}
-      {!blocked && typedMin != null && autoMin != null && Number(typedMin) !== autoMin && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: -3, marginBottom: 7 }}>{/* TASKS.csv #3824 (9) — a cleared or typed minimum had no way back to the suggested value short of reopening the pane */}<button data-btn-own="" type="button" onClick={() => setTypedMin(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--color-link)", cursor: "pointer", textDecoration: "underline", fontSize: "inherit" }}>{tr("Use the suggested {m} m", { m: autoMin })}</button></div>}
-      {typed && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 7 }}>{byType.rows.map((r) => <div key={r.type} style={{ flex: "1 1 30%" }}><NumField label={tr("{type} ($/m)", { type: r.type || tr("(no type)") })} value={rates[r.type] ?? ""} placeholder={r.fallback ? String(r.rate) : tr("enter your rate")} onChange={(v) => setRate(r.type, v)} /></div>)}</div>}{/* #2581 */}
-      <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 7 }}>
-        {tr("{plannedHoles} {v}, {totalM} m total{v2}", { plannedHoles: plannedHoles.length, v: tr(plannedHoles.length === 1 ? "hole" : "holes"), totalM: totalM.toLocaleString(), v2: totalCost != null ? tr(" — est. ${totalCost} at ${rate}/m", { totalCost: totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 }), rate }) : "" })}
-        {typed && <div style={{ marginTop: 3 }}>{/* #2581 — metres and cost by hole type */}{byType.rows.map((r) => tr("{type}: {n} hole(s), {m} m{v}", { type: r.type || tr("(no type)"), n: r.n, m: Math.round(r.m).toLocaleString(), v: r.cost != null ? tr(", est. ${c}", { c: r.cost.toLocaleString(undefined, { maximumFractionDigits: 0 }) }) + (r.fallback ? tr(" (untyped rate)") : "") : "" })).join("; ")}{". "}{byType.totalCost != null ? tr("Total est. ${c}.", { c: byType.totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : tr("Enter a rate for {list} to total the cost.", { list: byType.missing.map((t) => t || tr("(no type)")).join(", ") })}</div>}
-        {fixed.fixed != null && <div style={{ marginTop: 3 }}>{/* #3347 */}{tr("Fixed: {n} hole(s) × ${h} + {p} new pad(s) × ${c} = ${f}{t}", { n: fixed.holes, h: (fixed.perHole || 0).toLocaleString(), p: fixed.newPads, c: (fixed.perPad || 0).toLocaleString(), f: fixed.fixed.toLocaleString(undefined, { maximumFractionDigits: 0 }), t: totalCost != null ? tr("; program est. ${t}", { t: (totalCost + fixed.fixed).toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : typed && byType.totalCost != null ? tr("; program est. ${t}", { t: (byType.totalCost + fixed.fixed).toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : "" })}</div>}
-      </div>
-      {voxelModels.length > 0 && !anyTargetModel && (
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 7, lineHeight: 1.4 }}>{tr("Narrow a voxel model's Min/Max range in Targeting > Voxel ranges to check planned holes against a target band.")}</div>
-      )}
-      {drilled.proposed?.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 7, lineHeight: 1.4 }}>{tr("{n} collar(s) whose status is proposed are not counted as drilled holes: {list}.", { n: drilled.proposed.length, list: drilled.proposed.slice(0, 6).join(", ") + (drilled.proposed.length > 6 ? ` (+${drilled.proposed.length - 6})` : "") })}</div>}{/* #2097 */}
-      {blocked && <MetresNote />}
-      {!blocked && results.map(({ hole, nearestReal: nearest0, samePad = [], targetHits, padProfile, nearestOff, nearestPlanned }) => {
-        // TASKS.csv #3336 — on a shared pad the spacing check is against the holes off the pad; the pad's own holes are said by depth and at the
-        // toe, and flag only when still inside the minimum at the toe
-        const onPad = samePad.length > 0 && !!padProfile;
-        const nearestReal = onPad ? nearestOff : nearest0;
-        const pads = onPad ? padProfile.map((pp) => ({ id: pp.hole_id, c: padClearance(pp, minSpacing) })).filter((x) => x.c) : [];
-        const padTooClose = minSpacing > 0 && pads.some((x) => x.c.inside || x.c.target?.inside); // the toe, and the target depth (#3426)
-        const offClose = minSpacing > 0 && !!nearestReal && nearestReal.distance < minSpacing; // none: no flag (#2976)
-        const plannedClose = minSpacing > 0 && !!nearestPlanned && nearestPlanned.distance < minSpacing; // #3343
-        const tooClose = offClose || padTooClose || plannedClose;
-        return (
-          <div key={hole.id} style={{ padding: "6px 8px", marginBottom: 5, borderRadius: 5, background: tooClose ? "var(--color-danger-bg-soft)" : "var(--color-bg-subtle)", border: `1px solid ${tooClose ? "var(--color-danger-fg)" : "var(--color-border)"}`, fontSize: "var(--font-size-sm)" }}>
-            <div style={{ color: "var(--color-text)", marginBottom: 2 }}>{hole.name || tr("Planned hole")}</div>
-            {samePad.length > 0 && !onPad && <div style={{ color: "var(--color-text-caption)" }}>{tr("Same pad as {holes}: the first {m} m are not compared.", { holes: samePad.join(", "), m: COLLAR_ZONE_M })}</div>}{/* #1454 */}
-            {onPad && <div style={{ color: "var(--color-text-caption)" }}>{tr("Same pad as {holes}.", { holes: samePad.join(", ") })}</div>}{/* #3336 */}
-            {pads.map(({ id, c }) => <div key={id} style={{ color: c.inside ? "var(--color-danger-fg)" : "var(--color-text-caption)" }}>{!(minSpacing > 0) || c.below === 0 ? tr("{hole}: {toe} m apart at the toe.", { hole: id, toe: c.toe.toFixed(1) }) : c.inside ? tr("{hole}: within the {min} m minimum all the way to the toe ({toe} m apart there).", { hole: id, min: minSpacing, toe: c.toe.toFixed(1) }) : tr("{hole}: within the {min} m minimum down to {md} m down this hole; {toe} m apart at the toe.", { hole: id, min: minSpacing, md: Math.round(c.below), toe: c.toe.toFixed(1) })}{c.target ? " " + (c.target.inside ? tr("At the target ({md} m down) it is {d} m apart: within the minimum.", { md: Math.round(c.target.md), d: c.target.d.toFixed(1) }) : tr("At the target ({md} m down) it is {d} m apart.", { md: Math.round(c.target.md), d: c.target.d.toFixed(1) })) : ""}{/* #3426 */}</div>)}{/* #3336 */}
-            {nearestReal ? (
-              <>
-              <div style={{ color: offClose ? "var(--color-danger-fg)" : "var(--color-text-caption)" }}>{tr("Nearest existing hole: {hole_id} — {distance} m{v}", { hole_id: nearestReal.hole_id, distance: nearestReal.distance.toFixed(1), v: offClose ? tr(" (within the {minSpacing} m minimum)", { minSpacing }) : "" })}{nearestReal.steady ? tr(", the same all the way down") /* #2457 */ : nearestReal.md > 0 ? tr(", at {md} m down this hole", { md: Math.round(nearestReal.md) }) : ""}{nearestReal.assumed ? tr(" ({hole_id} has no survey and no azimuth / dip: taken as a vertical hole)", { hole_id: nearestReal.hole_id }) : ""}{/* #2097 */}
-              </div>
-              {nearestReal.also?.length > 0 && <div style={{ color: "var(--color-text-caption)" }}>{tr("Then: {list}", { list: nearestReal.also.map((h) => `${h.hole_id} — ${h.distance.toFixed(1)} m`).join("; ") })}</div>}{/* TASKS.csv #3612 (8) */}
-              </>
-            ) : onPad ? null /* #3336 — only the pad's own holes: said above */ : nearestPlanned ? null /* #3343 — said below */ : (
-              <div style={{ color: "var(--color-text-muted)" }}>{tr("No existing drilled holes to compare against.")}</div>
-            )}
-            {nearestPlanned && <div style={{ color: plannedClose ? "var(--color-danger-fg)" : "var(--color-text-caption)" }}>{tr("Nearest planned hole: {name} — {distance} m{v}, at {md} m down this hole{pad}", { name: nearestPlanned.name || tr("Planned hole"), distance: nearestPlanned.distance.toFixed(1), v: plannedClose ? tr(" (within the {minSpacing} m minimum)", { minSpacing }) : "", md: Math.round(nearestPlanned.md), pad: nearestPlanned.samePad ? tr(" (same pad: the first {m} m of both are not compared)", { m: COLLAR_ZONE_M }) : "" })}</div>}{/* #3343 */}
-            {targetHits.length > 0 && (
-              <div style={{ color: "var(--color-link)", marginTop: 2 }}>
-                {inOrder(targetHits, (h) => tr("{m} m in the {band} band of \"{model}\"", { m: h.metres.toFixed(h.metres > 0 && h.metres < 10 ? 1 : 0) /* #4901 */, band: h.band || tr("target"), model: h.modelName }) + (h.estimate ? " " + (h.metres > 0 && (h.oneHoleM > 0 || h.extrapM > 0) ? tr("(blocks of an estimate, not an intercept: {a} m in blocks informed by one hole, {b} m extrapolated)", { a: Math.round(h.oneHoleM), b: Math.round(h.extrapM) }) : tr("(blocks of an estimate, not an intercept)")) : ""))}{/* #1832 — the band's range and property; #3821 — every band, 0 m too, with its unit and what the blocks rest on */}
-              </div>
-            )}
-            {/* TASKS.csv #1009 — pierce points */}
-            {surfaces.length > 0 && (() => {
-              if (!(pierceInfo.get(hole.id)?.groups.length)) return <div style={{ color: "var(--color-text-muted)", marginTop: 3 }}>{tr("Crosses none of the visible modelled surfaces.")}</div>;
-              return (
-                <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
-                  <thead><tr style={{ color: "var(--color-text-muted)", textAlign: "right" }}>
-                    <th style={{ textAlign: "start", fontWeight: 500 }}>{tr("Surface")}</th>
-                    <th style={{ fontWeight: 500 }} title={tr("Downhole depth along the planned trace (lift and drift included)")}>{tr("Depth (m)")}</th>
-                    <th style={{ fontWeight: 500 }} title={tr("Vertical depth below the collar")}>{tr("Vert. (m)")}</th>
-                    <th style={{ fontWeight: 500 }} title={tr("Angle between the hole and the surface where they meet: 90° is square on; a low angle gives a long, oblique intercept")}>{tr("Angle (°)")}</th>
-                  </tr></thead>
-                  <tbody>{(pierceInfo.get(hole.id)?.groups || []).flatMap((g) => {
-                    // TASKS.csv #3823 — one block per surface; a closed solid's crossings are paired into runs (in, out, metres) with the total, the angle on the entry row
-                    const tdName = { textAlign: "start", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 140 };
-                    const tdWrap = { textAlign: "start", overflowWrap: "anywhere", verticalAlign: "top" }; // TASKS.csv #4273 — a closed solid's heading and its runs wrap: the metres inside and the out depth were behind an ellipsis
-                    const tip = (p) => `E ${p.x.toFixed(1)}  N ${p.y.toFixed(1)}  ${tr("elevation")} ${p.z.toFixed(1)}`;
-                    if (!g.closed) return g.rows.map((p, i) => (
-                      <tr key={`${g.surfaceId}:${i}`} style={{ textAlign: "right", color: "var(--color-text)" }} title={tip(p)}>
-                        <td style={tdName}>{p.surfaceName}</td>
-                        <td>{p.md.toFixed(1)}</td><td>{p.verticalDepth.toFixed(1)}</td><td>{p.angle == null ? "—" : p.angle.toFixed(0)}</td>
-                      </tr>));
-                    const head = <tr key={`${g.surfaceId}:h`} style={{ textAlign: "start", color: "var(--color-text)", fontWeight: 600 }}>
-                      <td colSpan={4} style={tdWrap} title={g.surfaceName}>{g.runs.length ? (g.runs.length === 1 ? tr("{name}: {m} m inside, in one run", { name: g.surfaceName, m: g.insideM.toFixed(1) }) : tr("{name}: {m} m inside, in {n} runs", { name: g.surfaceName, m: g.insideM.toFixed(1), n: g.runs.length })) : tr("{name}: touches the hole, 0 m inside", { name: g.surfaceName })}</td>
-                    </tr>;
-                    return [head, ...g.runs.map((r, i) => (
-                      <tr key={`${g.surfaceId}:r${i}`} style={{ textAlign: "right", color: "var(--color-text)" }} title={r.entry ? tip(r.entry) : undefined}>
-                        <td style={{ ...tdWrap, paddingInlineStart: 8 }}>{tr("{a}, {b} ({m} m)", { a: r.atCollar ? tr("inside from the collar") : tr("in at {a} m", { a: r.fromMd.toFixed(1) }), b: r.atEnd ? tr("still inside at the end") : tr("out at {b} m", { b: r.toMd.toFixed(1) }), m: r.metres.toFixed(1) })}</td>
-                        <td>{r.fromMd.toFixed(1)}</td><td>{r.entry ? r.entry.verticalDepth.toFixed(1) : "—"}</td><td>{r.entry?.angle == null ? "—" : r.entry.angle.toFixed(0)}</td>
-                      </tr>))];
-                  })}</tbody>
-                </table>
-              );
-            })()}
-          </div>
-        );
-      })}
-      {!blocked && surfaces.length > 0 && onExportPierces && (
-        <button onClick={onExportPierces} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4 }}
-          title={tr("Every planned hole's crossings of the visible modelled surfaces: hole, surface, downhole and vertical depth, easting, northing, elevation and angle")}>{tr("Export pierce points (CSV)")}</button>
-      )}
-      {!blocked && surfaces.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Show a modelled surface (3D Modelling) to list where planned holes cross it.")}</div>}
+    <div className="tl-card" data-plan-figures="">
+      <PanelFigures tiles={[[tr("Total length"), <bdi dir="ltr">{totalM.toLocaleString()} m</bdi>], program != null && [tr("Estimated cost"), <bdi dir="ltr">{moneyText(cur, program.toLocaleString(undefined, { maximumFractionDigits: 0 }))}</bdi>], failing > 0 && [tr("Too close"), failing.toLocaleString(), null, "high"]]} />
     </div>
+    {blocked && <MetresNote />}
+    <div className="tl-list" role="list" aria-label={tr("Planned drillholes")}>
+      {daughtersOrder(plannedHoles).map((hole) => <PlannedHoleRow key={hole.id} hole={hole} parent={hole.parentId ? plannedHoles.find((h) => h.id === hole.parentId) : null} onUpdate={onUpdate} onRemove={onRemove} collars={collars} survey={survey}
+        tooClose={!!byHole.get(hole.id)?.tooClose} checks={byHole.has(hole.id) ? <HoleChecks r={byHole.get(hole.id)} minSpacing={minSpacing} surfaces={surfaces} pierce={pierceInfo.get(hole.id)} /> : null} />)}
+    </div>
+    {drilled.proposed?.length > 0 && <Note>{tr("{n} collar(s) whose status is proposed are not counted as drilled holes: {list}.", { n: drilled.proposed.length, list: drilled.proposed.slice(0, 6).join(", ") + (drilled.proposed.length > 6 ? ` (+${drilled.proposed.length - 6})` : "") })}</Note>}{/* #2097 */}
+    {voxelModels.length > 0 && !anyTargetModel && <Note>{tr("Narrow a voxel model's Min/Max range in Targeting > Voxel ranges to check planned holes against a target band.")}</Note>}
+    {!blocked && surfaces.length === 0 && <Note>{tr("Show a modelled surface (3D Modelling) to list where planned holes cross it.")}</Note>}
+    <AdvancedFold summary={tr("Checks and costs")} data-fine-tune="plan-checks" style={{ marginBottom: 0 }} note={minSpacing > 0 ? <bdi dir="ltr">≥ {minSpacing} m</bdi> : ""}><div className="sp-stack">
+      <div className="tl-pair">
+        <NumField label={acrossLabel(tr("Min. spacing (m)"))} disabled={!!blocked} value={minField} placeholder={tr("none")} onChange={(v) => setTypedMin(v === "" ? "" : Math.max(0, v))} />
+        {!typed && <NumField label={tr("Cost ($/m)")} value={rates[""] ?? ""} placeholder="—" onChange={(v) => setRate("", v)} />}
+      </div>
+      {!blocked /* #5592: the field is off, its default has nothing to explain */ && typedMin == null && autoMin != null && <Note>{(holeSp > 0 && holeSp < 0.9 * siteSpacing ? tr("Min. spacing: a quarter of the drilled holes' site spacing ({s} m); the holes themselves are {h} m apart (nearest other hole, 3D). Type your own.", { s: Math.round(siteSpacing).toLocaleString(), h: Math.round(holeSp) }) /* #3820 */ : tr("Min. spacing: a quarter of the drilled holes' site spacing ({s} m). Type your own.", { s: Math.round(siteSpacing).toLocaleString() }))}</Note>}{/* #2976 */}
+      {!blocked && typedMin != null && autoMin != null && Number(typedMin) !== autoMin && <button data-btn-own="" type="button" className="sp-link" onClick={() => setTypedMin(null)}>{/* TASKS.csv #3824 (9) — a cleared or typed minimum had no way back to the suggested value short of reopening the pane */tr("Use the suggested {m} m", { m: autoMin })}</button>}
+      {typed && <div className="tl-pair">{byType.rows.map((r) => <NumField key={r.type} label={tr("{type} ($/m)", { type: r.type || tr("(no type)") })} value={rates[r.type] ?? ""} placeholder={r.fallback ? String(r.rate) : "—"} onChange={(v) => setRate(r.type, v)} />)}</div>}{/* #2581 */}
+      <div className="tl-pair">{/* #3347 */}
+        <NumField label={tr("Per hole ($)")} value={rates[FIXED_KEYS.perHole] ?? ""} placeholder="—" onChange={(v) => setRate(FIXED_KEYS.perHole, v)} />
+        <NumField label={tr("Per new pad ($)")} value={rates[FIXED_KEYS.perPad] ?? ""} placeholder="—" onChange={(v) => setRate(FIXED_KEYS.perPad, v)} />
+      </div>
+      <Note data-plan-totals="">
+        {tr("{plannedHoles} {v}, {totalM} m total{v2}", { plannedHoles: plannedHoles.length, v: tr(plannedHoles.length === 1 ? "hole" : "holes"), totalM: totalM.toLocaleString(), v2: totalCost != null ? tr(" — est. ${totalCost} at ${rate}/m", { totalCost: totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 }), rate }) : "" })}
+        {typed && <div>{/* #2581 — metres and cost by hole type */}{byType.rows.map((r) => tr("{type}: {n} hole(s), {m} m{v}", { type: r.type || tr("(no type)"), n: r.n, m: Math.round(r.m).toLocaleString(), v: r.cost != null ? tr(", est. ${c}", { c: r.cost.toLocaleString(undefined, { maximumFractionDigits: 0 }) }) + (r.fallback ? tr(" (untyped rate)") : "") : "" })).join("; ")}{". "}{byType.totalCost != null ? tr("Total est. ${c}.", { c: byType.totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : tr("Enter a rate for {list} to total the cost.", { list: byType.missing.map((t) => t || tr("(no type)")).join(", ") })}</div>}
+        {fixed.fixed != null && <div>{/* #3347 */}{tr("Fixed: {n} hole(s) × ${h} + {p} new pad(s) × ${c} = ${f}{t}", { n: fixed.holes, h: (fixed.perHole || 0).toLocaleString(), p: fixed.newPads, c: (fixed.perPad || 0).toLocaleString(), f: fixed.fixed.toLocaleString(undefined, { maximumFractionDigits: 0 }), t: totalCost != null ? tr("; program est. ${t}", { t: (totalCost + fixed.fixed).toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : typed && byType.totalCost != null ? tr("; program est. ${t}", { t: (byType.totalCost + fixed.fixed).toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : "" })}</div>}
+      </Note>
+      <PlannedWidthField />{/* #4165 */}
+    </div></AdvancedFold>
+    <div className="tl-card"><div className="tl-field"><span>{tr("Export")}</span></div>
+      <Squares items={[
+        onExport && { id: "csv", Icon: FileSpreadsheet, label: tr("CSV"), onClick: () => onExport("csv"), title: tr("Collar and toe in project coordinates and lat/lon, azimuth against grid, true and magnetic north (today's declination)") },
+        onExport && { id: "kml", Icon: Globe, label: tr("KML"), onClick: () => onExport("kml"), title: tr("Google Earth / phone maps: collars and collar-to-toe lines") }, // TASKS.csv #397
+        onExport && { id: "gpx", Icon: MapPin, label: tr("GPX"), onClick: () => onExport("gpx"), title: tr("Handheld GPS: collar waypoints") },
+        !blocked && surfaces.length > 0 && onExportPierces && { id: "crossings", Icon: FileText, label: tr("Crossings"), onClick: onExportPierces, title: tr("Export pierce points (CSV)") }]} />
+    </div>
+  </>);
+}
+
+// which of a hole's spacing checks fail; the holes of a shared pad are judged by depth, at the toe and at the target
+function spacingFlags({ nearestReal: nearest0, samePad = [], padProfile, nearestOff, nearestPlanned }, minSpacing) {
+  // TASKS.csv #3336 — on a shared pad the spacing check is against the holes off the pad; the pad's own holes are said by depth and at the
+  // toe, and flag only when still inside the minimum at the toe
+  const onPad = samePad.length > 0 && !!padProfile;
+  const nearestReal = onPad ? nearestOff : nearest0;
+  const pads = onPad ? padProfile.map((pp) => ({ id: pp.hole_id, c: padClearance(pp, minSpacing) })).filter((x) => x.c) : [];
+  const padTooClose = minSpacing > 0 && pads.some((x) => x.c.inside || x.c.target?.inside); // the toe, and the target depth (#3426)
+  const offClose = minSpacing > 0 && !!nearestReal && nearestReal.distance < minSpacing; // none: no flag (#2976)
+  const plannedClose = minSpacing > 0 && !!nearestPlanned && nearestPlanned.distance < minSpacing; // #3343
+  return { onPad, shown: nearestReal, pads, offClose, plannedClose, tooClose: offClose || padTooClose || plannedClose };
+}
+
+// one hole's checks, in its open card: what fails in red, then the distances, the metres in a band and the surfaces it crosses
+function HoleChecks({ r, minSpacing, surfaces, pierce }) {
+  const tr = trRaw, { hole, onPad, shown: nearestReal, pads, offClose, plannedClose, samePad = [], targetHits, nearestPlanned } = r, pierceInfo = new Map([[hole.id, pierce]]);
+  const realText = nearestReal && tr("Nearest existing hole: {hole_id} — {distance} m{v}", { hole_id: nearestReal.hole_id, distance: nearestReal.distance.toFixed(1), v: offClose ? tr(" (within the {minSpacing} m minimum)", { minSpacing }) : "" }) + (nearestReal.steady ? tr(", the same all the way down") /* #2457 */ : nearestReal.md > 0 ? tr(", at {md} m down this hole", { md: Math.round(nearestReal.md) }) : "") + (nearestReal.assumed ? tr(" ({hole_id} has no survey and no azimuth / dip: taken as a vertical hole)", { hole_id: nearestReal.hole_id }) : ""); // #2097
+  const plannedText = nearestPlanned && tr("Nearest planned hole: {name} — {distance} m{v}, at {md} m down this hole{pad}", { name: nearestPlanned.name || tr("Planned hole"), distance: nearestPlanned.distance.toFixed(1), v: plannedClose ? tr(" (within the {minSpacing} m minimum)", { minSpacing }) : "", md: Math.round(nearestPlanned.md), pad: nearestPlanned.samePad ? tr(" (same pad: the first {m} m of both are not compared)", { m: COLLAR_ZONE_M }) : "" }); // #3343
+  const padLines = pads.map(({ id, c }) => ({ id, bad: c.inside || !!c.target?.inside, text: (!(minSpacing > 0) || c.below === 0 ? tr("{hole}: {toe} m apart at the toe.", { hole: id, toe: c.toe.toFixed(1) }) : c.inside ? tr("{hole}: within the {min} m minimum all the way to the toe ({toe} m apart there).", { hole: id, min: minSpacing, toe: c.toe.toFixed(1) }) : tr("{hole}: within the {min} m minimum down to {md} m down this hole; {toe} m apart at the toe.", { hole: id, min: minSpacing, md: Math.round(c.below), toe: c.toe.toFixed(1) })) + (c.target ? " " + (c.target.inside ? tr("At the target ({md} m down) it is {d} m apart: within the minimum.", { md: Math.round(c.target.md), d: c.target.d.toFixed(1) }) : tr("At the target ({md} m down) it is {d} m apart.", { md: Math.round(c.target.md), d: c.target.d.toFixed(1) })) : "") })); // #3336; #3426
+  const bad = [offClose && realText, plannedClose && plannedText, ...padLines.filter((x) => minSpacing > 0 && x.bad).map((x) => x.text)].filter(Boolean);
+  const down = (md) => (md > 0 ? ` · ↓\u00a0${Math.round(md)}\u00a0m` : "");
+  return (<>
+    {bad.length > 0 && <div role="note" data-too-close="" className="tl-fails">{bad.map((x, i) => <div key={i}>{x}</div>)}</div>}
+    {samePad.length > 0 && <Note>{onPad ? tr("Same pad as {holes}.", { holes: samePad.join(", ") }) /* #3336 */ : tr("Same pad as {holes}: the first {m} m are not compared.", { holes: samePad.join(", "), m: COLLAR_ZONE_M }) /* #1454 */}</Note>}
+    {padLines.filter((x) => !(minSpacing > 0 && x.bad)).map((x) => <Note key={x.id}>{x.text}</Note>)}
+    {nearestReal ? (<>
+      <Fact name={tr("Nearest drilled")} title={realText} warn={offClose} value={`${nearestReal.distance.toFixed(1)} m`} note={`${nearestReal.hole_id}${nearestReal.steady ? "" : down(nearestReal.md)}`} />
+      {nearestReal.assumed && !offClose && <Note warn>{realText}</Note>}
+      {nearestReal.also?.length > 0 && <Note>{tr("Then: {list}", { list: nearestReal.also.map((h) => `${h.hole_id} — ${h.distance.toFixed(1)} m`).join("; ") })}</Note>}{/* TASKS.csv #3612 (8) */}
+    </>) : onPad ? null /* #3336 — only the pad's own holes: said above */ : nearestPlanned ? null /* #3343 — said below */ : <Note>{tr("No existing drilled holes to compare against.")}</Note>}
+    {nearestPlanned && <Fact name={tr("Nearest planned")} title={plannedText} warn={plannedClose} value={`${nearestPlanned.distance.toFixed(1)} m`} note={`${nearestPlanned.name || tr("Planned hole")}${down(nearestPlanned.md)}`} />}
+    {targetHits.length > 0 && (
+      <Note>
+        {inOrder(targetHits, (h) => tr("{m} m in the {band} band of \"{model}\"", { m: h.metres.toFixed(h.metres > 0 && h.metres < 10 ? 1 : 0) /* #4901 */, band: h.band || tr("target"), model: h.modelName }) + (h.estimate ? " " + (h.metres > 0 && (h.oneHoleM > 0 || h.extrapM > 0) ? tr("(blocks of an estimate, not an intercept: {a} m in blocks informed by one hole, {b} m extrapolated)", { a: Math.round(h.oneHoleM), b: Math.round(h.extrapM) }) : tr("(blocks of an estimate, not an intercept)")) : ""))}{/* #1832 — the band's range and property; #3821 — every band, 0 m too, with its unit and what the blocks rest on */}
+      </Note>
+    )}
+    {/* TASKS.csv #1009 — pierce points */}
+    {surfaces.length > 0 && (() => {
+      if (!(pierceInfo.get(hole.id)?.groups.length)) return <Note>{tr("Crosses none of the visible modelled surfaces.")}</Note>;
+      return (
+        <table className="tl-crossings">
+          <thead><tr>
+            <th>{tr("Surface")}</th>
+            <th title={tr("Downhole depth along the planned trace (lift and drift included)")}>{tr("Depth (m)")}</th>
+            <th title={tr("Vertical depth below the collar")}>{tr("Vert. (m)")}</th>
+            <th title={tr("Angle between the hole and the surface where they meet: 90° is square on; a low angle gives a long, oblique intercept")}>{tr("Angle (°)")}</th>
+          </tr></thead>
+          <tbody>{(pierceInfo.get(hole.id)?.groups || []).flatMap((g) => {
+            // TASKS.csv #3823 — one block per surface; a closed solid's crossings are paired into runs (in, out, metres) with the total, the angle on the entry row
+            const tdName = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 140 };
+            const tdWrap = { overflowWrap: "anywhere", verticalAlign: "top" }; // TASKS.csv #4273 — a closed solid's heading and its runs wrap: the metres inside and the out depth were behind an ellipsis
+            const tip = (p) => `E ${p.x.toFixed(1)}  N ${p.y.toFixed(1)}  ${tr("elevation")} ${p.z.toFixed(1)}`;
+            if (!g.closed) return g.rows.map((p, i) => (
+              <tr key={`${g.surfaceId}:${i}`} title={tip(p)}>
+                <td style={tdName}>{p.surfaceName}</td>
+                <td>{p.md.toFixed(1)}</td><td>{p.verticalDepth.toFixed(1)}</td><td>{p.angle == null ? "—" : p.angle.toFixed(0)}</td>
+              </tr>));
+            const head = <tr key={`${g.surfaceId}:h`} style={{ fontWeight: 600 }}>
+              <td colSpan={4} style={tdWrap} title={g.surfaceName}>{g.runs.length ? (g.runs.length === 1 ? tr("{name}: {m} m inside, in one run", { name: g.surfaceName, m: g.insideM.toFixed(1) }) : tr("{name}: {m} m inside, in {n} runs", { name: g.surfaceName, m: g.insideM.toFixed(1), n: g.runs.length })) : tr("{name}: touches the hole, 0 m inside", { name: g.surfaceName })}</td>
+            </tr>;
+            return [head, ...g.runs.map((r, i) => (
+              <tr key={`${g.surfaceId}:r${i}`} title={r.entry ? tip(r.entry) : undefined}>
+                <td style={{ ...tdWrap, paddingInlineStart: 8 }}>{tr("{a}, {b} ({m} m)", { a: r.atCollar ? tr("inside from the collar") : tr("in at {a} m", { a: r.fromMd.toFixed(1) }), b: r.atEnd ? tr("still inside at the end") : tr("out at {b} m", { b: r.toMd.toFixed(1) }), m: r.metres.toFixed(1) })}</td>
+                <td>{r.fromMd.toFixed(1)}</td><td>{r.entry ? r.entry.verticalDepth.toFixed(1) : "—"}</td><td>{r.entry?.angle == null ? "—" : r.entry.angle.toFixed(0)}</td>
+              </tr>))];
+          })}</tbody>
+        </table>
+      );
+    })()}
   </>);
 }
 
@@ -596,7 +611,7 @@ function PredictionLine({ hole }) {
   const p = hole.prediction, state = predictionState(hole);
   if (!p) return null;
   const unit = p.unit ? gradeUnitLabel(p.element, p.unit) : ""; // #5860
-  const st = { marginTop: 3, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 };
+  const st = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 };
   const after = state === "moved" ? <div style={{ ...st, color: "var(--color-warn-text)" }}>{tr("Moved since: predict again.")}</div>
     : state === "kept" ? <div style={st}>{tr("Drilled: kept as made ({date}).", { date: shownDay(p.date) })}</div> : null;
   if (p.beyond) return <div data-prediction="" style={st}>{tr("Beyond the drilling: no prediction.")}{after}</div>;
@@ -625,59 +640,64 @@ function PredictionLine({ hole }) {
 // The section window's own "Hole width" words and range (#1131); no tooltip (less text).
 export function PlannedWidthField() {
   const { project, setProjectPlannedHoleWidth } = useStore();
-  return (
-    <label data-planned-width="" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-      {tr("Hole width")}
-      <NumberInput min={PLANNED_WIDTH_MIN} max={PLANNED_WIDTH_MAX} step={1} value={plannedWidthOf(project)} onChange={(v) => setProjectPlannedHoleWidth(v)} style={{ width: 44, fontSize: "var(--font-size-sm)" }} /* labelled by its <label> */ />
-    </label>
-  );
+  return <div className="tl-pair" data-planned-width=""><StepBox label={`${tr("Hole width")} (px)`} name={tr("Hole width")} min={PLANNED_WIDTH_MIN} max={PLANNED_WIDTH_MAX} value={plannedWidthOf(project)} onChange={(v) => setProjectPlannedHoleWidth(v)} /></div>;
 }
 
-export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, survey }) { // #119 - collars/survey for the as-drilled comparison
-  const [expanded, setExpanded] = useState(false);
+// checks: what the Holes page found for it (HoleChecks); tooClose: one of them fails
+export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, survey, checks = null, tooClose = false }) { // #119 - collars/survey for the as-drilled comparison
+  const [expanded, setExpanded] = useState(false), [part, setPart] = useState(null); // part: "edit" | "target" | "actual" | "branch", opened in the card in place of what it says
+  const box = useRef(null);
   const raw = plannedHoleTrace(hole);
   const toe = raw.length ? raw[raw.length - 1] : null;
   const blocked = metresBlock(); // TASKS.csv #5362
+  const name = hole.name || tr("Planned hole"), seen = hole.visible !== false, toggle = () => { setExpanded((v) => !v); setPart(null); };
+  const parts = { edit: tr("Edit"), target: tr("Target"), actual: tr("As-drilled"), branch: tr("Branch off") };
+  const open = (id, Icon) => ({ id, Icon, label: parts[id], onClick: () => setPart(id) });
+  const remove = async () => { if (await askConfirm(tr("Remove planned hole \"{v}\"?", { v: hole.name || hole.id }))) onRemove(hole.id); };
   return (
-    <div style={{ marginBottom: 6, marginLeft: hole.parentId ? 14 : 0 /* #5232: a daughter sits under its parent */, padding: "7px 9px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onUpdate(hole.id, { visible: hole.visible === false })} style={{ cursor: "pointer", color: hole.visible !== false ? colors.planned : "var(--color-text-disabled)", flexShrink: 0 }} title={hole.visible !== false ? tr("Hide") : tr("Show")}>
-          {hole.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-        </div>
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setExpanded((v) => !v)} style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer" }}>{hole.name || tr("Planned hole")}</div>
-        {expanded ? <ChevronUp size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} {...iconAction(() => setExpanded(false), tr("Collapse this planned hole"))} /> : <ChevronDown size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} {...iconAction(() => setExpanded(true), tr("Expand this planned hole"))} />}
-        <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(async () => { if (await askConfirm(tr("Remove planned hole \"{v}\"?", { v: hole.name || hole.id }))) onRemove(hole.id); }, tr("Remove planned hole \"{v}\"", { v: hole.name || hole.id }))} />
+    <div ref={box} role="listitem" data-planned-hole={hole.id} style={hole.parentId ? { marginInlineStart: 14 } : undefined /* #5232: a daughter sits under its parent */}>
+      <div className={expanded ? "sp-row sp-row--open" : "sp-row"}>
+        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={expanded} onClick={toggle}>
+          <i className="sp-swatch" aria-hidden="true" style={{ background: colors.planned, opacity: seen ? 1 : 0.35 }} />
+          <span className="sp-two"><span className="tl-named"><span>{name}</span>{tooClose && !expanded && <b className="sp-badge tl-badge-bad">{tr("Too close")}</b>}</span>
+            <small title={tr("Az {v}° / Dip {v2}° / {v3} m{v4}", { v: Math.round(wrap360(Number(hole.azimuth))) % 360 /* #2257 — 359.6 is 0°, not 360° */, v2: dipPrinted(hole.dip) /* TASKS.csv #3878 - one sign, one decimal */, v3: Math.round(hole.length), v4: toe ? tr(" — toe E {x} N {y} Elev {z}", blocked ? { x: "—", y: "—", z: "—" } : { x: toe.x.toFixed(0), y: toe.y.toFixed(0), z: toe.z.toFixed(0) }) : "" })}><bdi dir="ltr">{`${Math.round(wrap360(Number(hole.azimuth))) % 360}° / ${dipPrinted(hole.dip)}° / ${Math.round(hole.length)} m`}</bdi></small>
+            {hole.parentId && <small>{tr("Kick-off {md} m on {parent}", { md: Math.round(hole.kickoffMd * 10) / 10, parent: parent?.name || "?" })}</small>}</span>
+        </button>
+        <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={seen} aria-label={`${seen ? tr("Hide") : tr("Show")}: ${name}`} title={seen ? tr("Hide") : tr("Show")} onClick={() => onUpdate(hole.id, { visible: !seen })}>{seen ? <Eye size={15} /> : <EyeOff size={15} />}</button>
+        <span className="sp-row-more" aria-hidden="true" onClick={toggle}>{expanded ? <DownMark /> : <span className="sp-flip" style={{ display: "flex" }}><RightMark /></span>}</span>
       </div>
-      <div style={{ marginTop: 3, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Az {v}° / Dip {v2}° / {v3} m{v4}", { v: Math.round(wrap360(Number(hole.azimuth))) % 360 /* #2257 — 359.6 is 0°, not 360° */, v2: dipPrinted(hole.dip) /* TASKS.csv #3878 - one sign, one decimal */, v3: Math.round(hole.length), v4: toe ? tr(" — toe E {x} N {y} Elev {z}", blocked ? { x: "—", y: "—", z: "—" } : { x: toe.x.toFixed(0), y: toe.y.toFixed(0), z: toe.z.toFixed(0) }) : "" })}
-      </div>
-      {hole.parentId && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Kick-off {md} m on {parent}", { md: Math.round(hole.kickoffMd * 10) / 10, parent: parent?.name || "?" })}</div>}
-      <PredictionLine hole={hole} />
-      {expanded && (
-        <div style={{ marginTop: 6, borderTop: "1px solid var(--color-divider)", paddingTop: 6 }}>
+      {!expanded && hole.prediction && <div className="tl-under"><PredictionLine hole={hole} /></div>}
+      {expanded && <div className="sp-card"><div className="sp-stack">
+        {part && <BackLine back={tr("Back")} onBack={() => { const from = box.current; setPart(null); setTimeout(() => from?.querySelector(`[data-square="${part}"]`)?.focus()); }}>{parts[part]}</BackLine>}
+        {!part && (<>
+          <PredictionLine hole={hole} />
           {hole.prediction && !hole.prediction.beyond && <ProbableGradePlot prediction={hole.prediction} actual={activeActual(hole)?.values || null} />}
-          <input placeholder={tr("Name")} value={hole.name || ""} onChange={(e) => onUpdate(hole.id, { name: e.target.value })} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 5 }} />
-          <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
+          {checks}
+          {toe && !blocked && <Fact name={tr("Toe")} value={`${toe.x.toFixed(0)} E, ${toe.y.toFixed(0)} N, ${toe.z.toFixed(0)} m`} />}
+          <Squares items={[open("edit", Pencil), open("target", Crosshair), open("actual", GitCompareArrows), open("branch", BranchMark), { id: "remove", Icon: Trash2, label: tr("Remove"), title: tr("Remove planned hole \"{v}\"", { v: hole.name || hole.id }), onClick: remove }]} />
+        </>)}
+        {part === "edit" && (<>
+          <TextField label={tr("Name")} value={hole.name || ""} onChange={(e) => onUpdate(hole.id, { name: e.target.value })} />
+          <div className="tl-trio">
             <NumField label="E" value={hole.x} onChange={(v) => onUpdate(hole.id, { x: v })} />
             <NumField label="N" value={hole.y} onChange={(v) => onUpdate(hole.id, { y: v })} />
             <NumField label={tr("Elev")} value={hole.z} onChange={(v) => onUpdate(hole.id, { z: v })} />
           </div>
-          <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
+          <div className="tl-trio tl-trio--short">
             <NumField label={tr("Az° grid")} value={hole.azimuth} onChange={(v) => onUpdate(hole.id, { azimuth: v, azimuthEntered: undefined })} limit={wrapAz} />{/* #1729 — stored grid; an edit here is grid */}
             <NumField label={tr("Dip°")} value={hole.dip} onChange={(v) => onUpdate(hole.id, { dip: v })} limit={limitDip} />
             <NumField label={tr("Length m")} value={hole.length} onChange={(v) => onUpdate(hole.id, { length: v })} />
           </div>
-          {hole.azimuthEntered && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Entered as {v}° {ref} ({date}).", { v: hole.azimuthEntered.value, ref: tr(hole.azimuthEntered.ref === "true" ? "true north" : "magnetic north"), date: hole.azimuthEntered.date })}</div>}
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 5, fontSize: "var(--font-size-xs)", color: "var(--color-text-faint)" }}>{tr("Hole type")}{/* #2581 */}
-            <input list={`htypes-${hole.id}`} value={hole.type || ""} placeholder={tr("e.g. as the collars: AC, RC, DD")} onChange={(e) => onUpdate(hole.id, { type: e.target.value })} aria-label={tr("Hole type")} style={{ flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "3px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />
-            <datalist id={`htypes-${hole.id}`}>{collarHoleTypes(collars).map((t) => <option key={t} value={t} />)}</datalist></label>
-          <textarea placeholder={tr("Notes")} value={hole.notes || ""} onChange={(e) => onUpdate(hole.id, { notes: e.target.value })} rows={2} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", resize: "vertical" }} />
-          {/* TASKS.csv #119 - drill-to-target solver and planned-vs-as-drilled comparison. `raw` is
-              this row's already-built trace, so the panel never desurveys the planned hole again. */}
-          <PlannedHoleTargeting hole={hole} onUpdate={onUpdate} plannedPts={raw} collars={collars} survey={survey} />
-        </div>
-      )}
+          {hole.azimuthEntered && <Note>{tr("Entered as {v}° {ref} ({date}).", { v: hole.azimuthEntered.value, ref: tr(hole.azimuthEntered.ref === "true" ? "true north" : "magnetic north"), date: hole.azimuthEntered.date })}</Note>}
+          <TextField label={tr("Hole type")} /* #2581 */ list={`htypes-${hole.id}`} value={hole.type || ""} placeholder={tr("e.g. as the collars: AC, RC, DD")} onChange={(e) => onUpdate(hole.id, { type: e.target.value })}>
+            <datalist id={`htypes-${hole.id}`}>{collarHoleTypes(collars).map((t) => <option key={t} value={t} />)}</datalist></TextField>
+          <TextField label={tr("Notes")} rows={2} value={hole.notes || ""} onChange={(e) => onUpdate(hole.id, { notes: e.target.value })} />
+          {tooClose && checks}
+        </>)}
+        {/* TASKS.csv #119 - drill-to-target solver and planned-vs-as-drilled comparison. `raw` is
+            this row's already-built trace, so the panel never desurveys the planned hole again. */}
+        {part && part !== "edit" && <PlannedHoleTargeting tab={part} hole={hole} onUpdate={onUpdate} plannedPts={raw} collars={collars} survey={survey} />}
+      </div></div>}
     </div>
   );
 }
-
-const miniBtn = { width: 60, padding: "5px 0", borderRadius: 6, fontSize: "var(--font-size-sm)", cursor: "pointer", border: "1px solid var(--color-border-light)", background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)" };

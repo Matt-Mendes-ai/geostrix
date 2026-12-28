@@ -111,3 +111,23 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | English | Arabic | Where |
 | --- | --- | --- |
 | `My holes` | ثقوبي | beside "Show all", after a hole was opened from Best intercepts |
+
+## Planned holes and Voxel ranges (#5946)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `Shell at this range` | غلاف عند هذا النطاق | Voxel ranges |
+| `New hole` | حفرة جديدة | the page switch |
+| `Typed below` | مكتوب أدناه | New hole, the Collar list |
+| `Angles` | الزوايا | New hole, beside To a target |
+| `Aim` | توجيه | New hole, To a target |
+| `Needs the collar's E, N and Elev.` | يحتاج إلى E وN وارتفاع الفوهة. | tooltip of Aim |
+| `Line or grid` | خط أو شبكة | New hole |
+| `Total length` | الطول الكلي | Holes, the figures |
+| `Estimated cost` | التكلفة التقديرية | Holes, the figures |
+| `Checks and costs` | الفحوص والتكاليف | Holes, the fold |
+| `Crossings` | التقاطعات | Holes, Export |
+| `Nearest drilled` | أقرب ثقب محفور | a hole's card |
+| `Nearest planned` | أقرب ثقب مخطط | a hole's card |
+| `Toe` | القاع | a hole's card |
+| `Lift and drift` | الرفع والانجراف | a hole's card, Target |

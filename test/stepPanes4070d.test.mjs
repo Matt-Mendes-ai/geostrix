@@ -42,18 +42,17 @@ test("Evidence overlay: three steps (the area, what counts as evidence, the know
     "<EndInOreList", "<PAPlot", "<TopPlaces", "result.wofe.rows.map", "result.auc", "result.blockers", "result.topShare", "drillOnly", "Hide those {n}", "Plan view: each evidence is one value per map cell"], "Evidence overlay");
 });
 
-test("Planned holes: Collar, Direction, + Add hole as the action, the holes (list, exports, checks) as the last step, opened first when holes exist; the north reference, CSV and pattern in Fine-tune, aiming in its own fold", () => {
+// Planned holes: two pages, the list and a new hole, since #5946 (what it does is in test/plannedHoles5946.test.mjs)
+test("Planned holes: the list and a new hole under one switch, one gold button, the north reference in Fine-tune, every control still reachable", () => {
   const p = read("src/components/PlannedHoleParts.jsx"), v = read("src/modules/ViewerModule.jsx"), st = read("src/components/StepPane.jsx");
-  assert.match(p, /<StepPane id="plan" label=\{tr\("Planned drillholes"\)\} start=\{plannedSoFar\.length \? "result" : 0\}/);
-  for (const k of ['key: "collar"', 'key: "direction"']) assert.ok(p.includes(k), k);
-  assert.match(p, /action=\{\{ label: tr\("Add hole"\), onClick: submit, disabled: !canAdd,/);
-  assert.match(p, /result=\{\{ key: plannedSoFar\.length \|\| null, label: tr\("Holes"\), offTitle: tr\("After the first hole"\), body: <>\{gradeDoor\}\{resultBody\}<\/> \}\}/ /* #5779: the button to Probable grade over the list */);
-  assert.match(p, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="plan">/);
-  assert.match(p, /<MoreFold summary=\{tr\("Aim at a target…"\)\} data-fine-tune="plan-aim" open=\{aimOpen\}>/);
-  assert.match(p, /setAimOpen\(true\)/, "a target handed over from Undrilled zones opens the aim fold");
-  reachable(p, ["onStartPick", "solveTarget", "solveCollar", "planFromNearest(", "importCsv(", "<PlannedHolePattern", "setAzRef(", "<CollarPicker", "<ProbableGradePanel", "setTarget(", "setFromCollarId("], "Planned holes form");
+  assert.ok(!p.includes("<StepPane") && p.includes('data-step-pane="plan"'));
+  assert.match(p, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="plan"/);
+  assert.equal(p.match(/gs-btn--primary/g).length, 1);
+  assert.match(p, /setAimOpen\(true\)/, "a target handed over from Undrilled zones opens the target's boxes");
+  reachable(p, ["onStartPick", "solveTarget", "solveCollar", "above?.use()", "planFromNearest(", "importCsv(", "<PlannedHolePattern", "setAzRef(", "<CollarPicker", "<ProbableGradePanel", "<DecidingHolePane", "setTarget(", "setFromCollarId(",
+    'onExport("csv")', 'onExport("kml")', 'onExport("gpx")', "onExportPierces", "onRemove(hole.id)", "<PlannedHoleTargeting", "<PredictionLine", "<ProbableGradePlot", "<PlannedWidthField"], "Planned holes");
   assert.match(v, /paneHeader\("Planned drillholes", Target, "model", true/);
-  reachable(v, ["resultBody={<>", "<PlannedHoleRow", "exportPlannedHoles(\"csv\")", "exportPlannedHoles(\"kml\")", "exportPlannedHoles(\"gpx\")", "<PlannedHoleChecks", "exportPiercePoints"], "Planned holes list");
+  reachable(v, ["<PlannedHoleChecks", "onExport={exportPlannedHoles}", "onExportPierces={exportPiercePoints}", "onUpdate={updatePlannedHole}", "onRemove={removePlannedHole}"], "Planned holes list");
   // the shared pane: a pane can open on its Result, name that step, and grey it with its own words
   for (const k of ['start === "result"', "result?.label", "result.offTitle"]) assert.ok(st.includes(k), k);
 });
@@ -136,7 +135,7 @@ test("a pane's StepPane action is a handler, not a function that returns one (fo
 });
 
 test("the seven panes' new strings are in every language", () => {
-  const keys = [...["What kind of line?","After the first line","Which map file?","After the first layer","Where are the measurements?","Check the columns","Choose a file first.","Sets","After the first set","Polygons","After the first polygon"], "Cells scored","Occurrence cells","Posterior / known","ROC-AUC","Occurrences","Details","Factors","Which revenue factors?","Which benches?","Which block model and price?","Costs","What do mining and processing cost?","Where does the hole start?","Which way does it go?","Aim at a target…","After the first hole","Which model and cut-off?","Levels","How are the levels and stopes cut?","An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).","Covered","Not covered","Holes counted","{drilled} drilled, {planned} planned","Notes on this run","{v} in 1 zone","{v} in {n} zones"];
+  const keys = [...["What kind of line?","After the first line","Which map file?","After the first layer","Where are the measurements?","Check the columns","Choose a file first.","Sets","After the first set","Polygons","After the first polygon"], "Cells scored","Occurrence cells","Posterior / known","ROC-AUC","Occurrences","Details","Factors","Which revenue factors?","Which benches?","Which block model and price?","Costs","What do mining and processing cost?","Aim at a target…","After the first hole","Which model and cut-off?","Levels","How are the levels and stopes cut?","An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).","Covered","Not covered","Holes counted","{drilled} drilled, {planned} planned","Notes on this run","{v} in 1 zone","{v} in {n} zones"];
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     for (const k of keys) assert.ok(d[k], `${lang}: ${k}`);

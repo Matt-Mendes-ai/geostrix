@@ -9,7 +9,7 @@ test("run labels: a model-making primary says Build + what (Implicit: Build surf
   const i = read("src/modules/viewer/panes/ImplicitPane.jsx"), st = read("src/modules/viewer/panes/StructuralPane.jsx");
   assert.match(i, /label: implicitBusy \? tr\("Building surfaces…"\) : tr\("Build surfaces"\)/);
   assert.match(st, /label: implicitBusy \? tr\("Building structures…"\) : tr\("Build structures"\)/);
-  assert.match(read("src/components/PlannedHoleParts.jsx"), /label: tr\("Add hole"\), onClick: submit/);
+  assert.match(read("src/components/PlannedHoleParts.jsx"), /onClick=\{submit\}[^\n]*\{tr\("Add hole"\)\}<\/button>/);
   assert.match(read("src/modules/viewer/panes/LithoGroupsPane.jsx"), /label: tr\("New group"\)/);
   assert.doesNotMatch(i + st + read("src/components/PlannedHoleParts.jsx") + read("src/modules/viewer/panes/LithoGroupsPane.jsx"), /tr\("\+ (Add hole|New group)"\)|tr\("Run"\)/);
 });

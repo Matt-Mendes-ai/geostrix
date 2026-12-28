@@ -22,7 +22,8 @@ const out = path.join(dir, "plan.mjs");
 fs.writeFileSync(out, (await build({ stdin: { contents: entry, resolveDir: root, loader: "js" }, bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", plugins: [stubStore],
   external: ["react", "react-dom", "three", "lucide-react", "@phosphor-icons/react", "papaparse", "proj4", "xlsx"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" })).outputFiles[0].text);
 const L = await import(pathToFileURL(out).href);
-const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
+const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server"), TestRenderer = (await import("react-test-renderer")).default;
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 L.installEpsgRegistry(JSON.parse(fs.readFileSync(path.join(root, "src/lib/epsgRegistry.json"), "utf8")));
 
 const REASON = "Needs a CRS in metres.";
@@ -82,16 +83,19 @@ test("the planned-hole pane says why; typing a hole stays, solving and the check
     globalThis.__store5362 = { project, plannedHoles: [hole], voxelModels: [] };
     const form = renderToStaticMarkup(React.createElement(L.PlannedHoleAddForm, { onAdd() {}, onStartPick() {}, collars: [] }));
     const checks = renderToStaticMarkup(React.createElement(L.PlannedHoleChecks, { plannedHoles: [hole], collars: [], survey: [], voxelModels: [], surfaces: [] }));
-    return { form, checks };
+    let r; TestRenderer.act(() => { r = TestRenderer.create(React.createElement(L.PlannedHoleChecks, { plannedHoles: [hole], collars: [], survey: [], voxelModels: [], surfaces: [] })); });
+    TestRenderer.act(() => { r.root.findAll((n) => n.type === "button" && n.props["aria-expanded"] === false && n.props.className === "sp-row-name")[0].props.onClick(); }); // #5946: a hole's checks are in its own card
+    const card = JSON.stringify(r.toJSON()); TestRenderer.act(() => r.unmount());
+    return { form, checks, card };
   };
   const feet = show(FEET);
   assert.ok(feet.checks.includes(REASON));
   assert.match(feet.checks, /<input[^>]*disabled=""[^>]*>/); // Min. spacing
-  assert.ok(!feet.checks.includes("No existing drilled holes"));
+  assert.ok(!feet.card.includes("No existing drilled holes"));
   for (const [name, project] of Object.entries(OTHERS)) {
     const s = show(project);
     assert.ok(!s.checks.includes(REASON) && !s.form.includes(REASON), name);
-    assert.ok(s.checks.includes("No existing drilled holes"), name);
+    assert.ok(s.card.includes("No existing drilled holes"), name);
     assert.ok(!/<input[^>]*disabled=""/.test(s.checks), name);
   }
 });
