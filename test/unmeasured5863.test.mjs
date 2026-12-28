@@ -93,14 +93,14 @@ test("a figure names what it counts: its name, its record and what is said", asy
     return out;
   };
   const [g, h, c] = [await made("grey"), await made("hide"), await made("colour")], text = (o) => o.said.map((n) => n.text ?? n).join(" ");
-  for (const o of [g, h]) { assert.match(o.solid.name, /shell \(measured blocks\)$/); assert.equal(o.solid.params.blocksCounted, "measured blocks only"); assert.match(text(o), /Measured blocks only\./); }
-  assert.match(c.solid.name, /shell \(unmeasured included\)$/); assert.match(c.solid.params.blocksCounted, /unmeasured ground included/); assert.match(text(c), /Includes unmeasured ground/);
-  assert.equal(g.solid.volumeM3, h.solid.volumeM3); assert.ok(c.solid.volumeM3 > g.solid.volumeM3 && c.solid.params.unmeasuredCellsInRange > 0);
+  for (const o of [g, h]) { assert.match(o.solid.name, /shell \(inside the limit\)$/); assert.equal(o.solid.params.blocksCounted, "blocks inside the sensitivity limit only"); assert.match(text(o), /Inside the sensitivity limit only\./); }
+  assert.match(c.solid.name, /shell \(extrapolated included\)$/); assert.match(c.solid.params.blocksCounted, /extrapolated ground included/); assert.match(text(c), /Includes extrapolated ground/);
+  assert.equal(g.solid.volumeM3, h.solid.volumeM3); assert.ok(c.solid.volumeM3 > g.solid.volumeM3 && c.solid.params.extrapolatedCellsInRange > 0);
   const plain = { name: "imported", cells: [] };
   assert.deepEqual([blocksCounted(plain), countedTag(plain)], ["", ""]);
   const line = (unmeasured) => blockModelParamLines(writtenModel({ ...model, unmeasured })).find((l) => /^blocksInFile/.test(l)), n = model.cells.filter((q) => !q.unmeasured).length;
-  assert.equal(line("grey"), `blocksInFile: all ${model.cells.length}, ${n} of them measured`);
-  assert.equal(line("hide"), `blocksInFile: ${n} measured of ${model.cells.length}; the unmeasured ones are left out`);
+  assert.equal(line("grey"), `blocksInFile: all ${model.cells.length}, ${n} of them inside the sensitivity limit`);
+  assert.equal(line("hide"), `blocksInFile: ${n} of ${model.cells.length}, inside the sensitivity limit; the extrapolated ones are left out`);
 });
 
 test("a file holds every block with its support, except Hidden", () => {
@@ -114,13 +114,13 @@ test("a file holds every block with its support, except Hidden", () => {
 
 test("the legend has a swatch for the grey only where a grey block is drawn", () => {
   const [{ model }] = make(survey(TWO)), rows = (m) => legendGroupsToItems(voxelLegendGroups([m])).map((r) => r[0]);
-  assert.ok(rows(model).includes("Not measured"));
-  for (const unmeasured of ["hide", "colour"]) assert.ok(!rows({ ...model, unmeasured }).includes("Not measured"));
-  assert.ok(!rows({ ...model, rangeMax: 101 }).includes("Not measured")); // none in the range
+  assert.ok(rows(model).includes("Extrapolated"));
+  for (const unmeasured of ["hide", "colour"]) assert.ok(!rows({ ...model, unmeasured }).includes("Extrapolated"));
+  assert.ok(!rows({ ...model, rangeMax: 101 }).includes("Extrapolated")); // none in the range
   const g = voxelLegendGroups([model])[0];
   assert.deepEqual(sectionModelLegend([], [{ name: "r", legend: g }]).at(-1).slice(1), [UNMEASURED_GREY]);
   const classes = { ...model, colorMode: "discrete", stops: [{ value: 100, color: "#ff0000" }, { value: 150, color: "#0000ff" }] };
-  assert.deepEqual(voxelLegendGroups([classes])[0].items.at(-1), ["Not measured", UNMEASURED_GREY]);
+  assert.deepEqual(voxelLegendGroups([classes])[0].items.at(-1), ["Extrapolated", UNMEASURED_GREY]);
 });
 
 test("a thick slice averages the measured blocks and is grey only where it crosses none", () => {

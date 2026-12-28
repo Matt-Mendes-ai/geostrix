@@ -84,7 +84,7 @@ export function countedRange(model) {
 // the model a figure reads: its measured cells, or every one "In colour"; and the model a file holds: every cell but the hidden ones
 const without = (m) => ({ ...m, cells: m.cells.filter((c) => !c.unmeasured) });
 export const measuredModel = (m) => (m?.unmeasured === "grey" || m?.unmeasured === "hide" ? without(m) : m);
-const FILE_HOLDS = { hide: (n, of) => `${n} measured of ${of}; the unmeasured ones are left out`, grey: (n, of) => `all ${of}, ${n} of them measured` };
+const FILE_HOLDS = { hide: (n, of) => `${n} of ${of}, inside the sensitivity limit; the extrapolated ones are left out`, grey: (n, of) => `all ${of}, ${n} of them inside the sensitivity limit` };
 export function writtenModel(m) {
   if (!m?.unmeasured) return m;
   const n = without(m).cells.length, w = m.unmeasured === "hide" ? without(m) : m;
@@ -92,9 +92,10 @@ export function writtenModel(m) {
 }
 // what a figure made from the model counts, for its record (params.blocksCounted) and, in brackets, its name: "" for a model with no such ground.
 // Project data and files: English. On screen: lib/unmeasuredText.js groundCounted
-export const MEASURED_ONLY = "measured blocks only";
-export const blocksCounted = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? "all blocks, unmeasured ground included" : MEASURED_ONLY);
-export const countedTag = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? " (unmeasured included)" : " (measured blocks)");
+export const INSIDE_ONLY = "blocks inside the sensitivity limit only"; // #5979: an inverted value is not a measured one
+export const insideOnly = (counted) => counted === INSIDE_ONLY || counted === "measured blocks only"; // as a record made before says it
+export const blocksCounted = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? "all blocks, extrapolated ground included" : INSIDE_ONLY);
+export const countedTag = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? " (extrapolated included)" : " (inside the limit)");
 
 export function sampleTerrainElevation(terrain, x, y) {
   const [xmin, ymin, xmax, ymax] = terrain.bbox;

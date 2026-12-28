@@ -10,7 +10,7 @@ import { planBuildNow } from "../src/modules/viewer/levelPlanBuild.js";
 import { colorForVoxelValue } from "../src/lib/layers.js";
 import { voxelCellShown } from "../src/lib/viewer/geomath.js";
 
-const SAYS = "Includes unmeasured ground (extrapolated).";
+const SAYS = "Includes extrapolated ground.";
 // measured blocks at N 50, an unmeasured one at N 150; and one measured under it
 const at = (y, z, value, o = {}) => ({ x: 100, y, z, dx: 10, dy: 10, dz: 10, value, ...o });
 const model = { id: "v", name: "Resistivity (ohm·m) — 3D", method: "dc-3d", unmeasured: "colour", cells: [at(50, 10, 100), at(50, 0, 200), at(150, 10, 400, { unmeasured: true }), at(150, 0, 300)], min: 100, max: 300, colorMode: "continuous", stops: [{ value: 100, color: "#ff0000" }, { value: 300, color: "#0000ff" }] };
@@ -37,7 +37,7 @@ test("a section says it where it cuts such a block, in the window, the export an
     assert.equal(says(key(m, 50)), 0); // measured ground only
     assert.equal(sectionKeyFurniture(key(m, 150)).keys[0].items.at(-1).label, SAYS);
   }
-  const grey = (n) => key({ ...model, unmeasured: "grey" }, n).filter((r) => r[0] === "Not measured").length;
+  const grey = (n) => key({ ...model, unmeasured: "grey" }, n).filter((r) => r[0] === "Extrapolated").length;
   assert.deepEqual([grey(150), grey(50)], [1, 0]); // as before
 });
 

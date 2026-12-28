@@ -106,9 +106,9 @@ test("#5395 the block is the same wherever the survey is, and a fine cell is coa
 
 test("#5395 the model's own note says how much lies below the depth of investigation, or nothing when no cut-off was set", () => {
   const [r] = make(octree(), 0.05), n = r.model.cells.filter((c) => c.unmeasured).length;
-  assert.ok(n > 0 && r.model.params.unmeasured.startsWith(`${n} of ${r.model.cells.length} blocks lie below the depth of investigation (support 0.05`));
+  assert.ok(n > 0 && r.model.params.extrapolated.startsWith(`${n} of ${r.model.cells.length} blocks lie below the sensitivity limit (support 0.05`));
   const [all] = make(octree(), 0);
-  assert.ok(!("unmeasured" in all.model) && !("unmeasured" in all.model.params) && all.model.cells.every((c) => !("unmeasured" in c)));
+  assert.ok(!("unmeasured" in all.model) && !("extrapolated" in all.model.params) && all.model.cells.every((c) => !("unmeasured" in c)));
 });
 
 test("#5395 the merged-lines model opens with every block shown, and its panel no longer says otherwise", () => {

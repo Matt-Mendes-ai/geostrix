@@ -18,7 +18,7 @@ const cells = [...measured.map((value) => ({ value })), ...beyond.map((value) =>
 const lo = percentile(measured, 0.02), hi = percentile(measured, 0.98);
 const model = { id: "m", name: "Resistivity (ohm·m) — 3D", property: "Resistivity (ohm·m)", source: "simpeg", method: "dc-3d", cells, min: lo, max: hi, stops: conductiveHotStops(lo, hi), colorMode: "continuous", threshold: 10, rangeMax: 4000, supportCutoff: 0, unmeasured: "grey" };
 const classed = (m, n = 5) => { const breaks = classifyBreaks([...sortedShownValues(m)], n), col = paletteColorsHex("viridis", breaks.length); return { ...m, colorMode: "discrete", stops: breaks.map((value, i) => ({ value, color: col[i] })) }; };
-const group = (m) => voxelLegendGroups([m])[0], swatches = (m) => group(m).items.filter(([l]) => l !== "Not measured");
+const group = (m) => voxelLegendGroups([m])[0], swatches = (m) => group(m).items.filter(([l]) => l !== "Extrapolated");
 
 test("five classes: the legend has all five, from the lowest block to the highest, and every measured block's colour is in it", () => {
   assert.ok(lo > 40 && hi < 2300);

@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
-import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, SEEN, supportCut, supportRecord, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
+import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, SEEN, supportCut, supportRecord, limitCounts, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob } from "../lib/inversionJobs.js";
@@ -33,8 +33,8 @@ const Names = ({ names }) => <span title={names.length > 6 ? names.join(", ") : 
 
 export function addedText(made, cut, phase = false) { // phase: TASKS.csv #4059 — the IP model is of a frequency-domain phase
   return made.map(({ field, model }) => {
-    const seen = model.cells.reduce((n, c) => n + (c.unmeasured ? 0 : 1), 0), what = field === "resistivity" ? tr("resistivity") : phase ? tr("IP phase") : tr("chargeability");
-    return tr("{n} {what} blocks, {m} measured (support ≥ {cut})", { n: model.cells.length.toLocaleString(), what, m: seen.toLocaleString(), cut });
+    const { inside, below } = limitCounts(model.cells, cut), what = field === "resistivity" ? tr("resistivity") : phase ? tr("IP phase") : tr("chargeability");
+    return `${tr("{n} {what} blocks, {m} inside the sensitivity limit", { n: model.cells.length.toLocaleString(), what, m: inside.toLocaleString() })} ${below ? tr("({k} with support ≥ {cut})", { k: (inside - below).toLocaleString(), cut }) : tr("(support ≥ {cut})", { cut })}`; // #5979: the limit is smoothed, so some blocks above it do not reach the cut-off
   }).join(" + ");
 }
 export function aboveTargetHint(result, core, half, refused) { // TASKS.csv #5395

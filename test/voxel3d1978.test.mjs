@@ -26,7 +26,7 @@ test("voxel3dModels: one model per property, whole to its depth, with the ground
   // a per-cell cut-off in the view would punch holes into it (#5395)
   assert.equal(model.supportCutoff, 0); assert.equal(model.params.supportCutoff, 0.02);
   assert.ok(model.params.interpretation.startsWith(params.interpretation));
-  assert.match(model.params.unmeasured, /extrapolation, a prediction to test, not a measurement/);
+  assert.match(model.params.extrapolated, /extrapolation, a prediction to test/);
 });
 
 test("the 3D panels no longer ask for the two entries; the 2D lines still do", () => {

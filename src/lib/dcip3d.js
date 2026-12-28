@@ -183,21 +183,27 @@ export const SEEN = 0.5;
 export const supportCut = (result, cutoff) => { const cut = Number(cutoff) || 0; return result.supportReference ? cut : Math.min(cut, 0.02); };
 // what a model's record says of its support: a model made before this has no supportMeasure
 export const supportRecord = (result, per = "volume") => (result.supportReference ? { supportMeasure: `r / (1 + r), r = the cell's sensitivity per ${per} over that at ${result.supportReference.depthM} m under the electrodes, the depth the deepest tenth of the readings sense (half their signal from above it)` } : {});
-const reachText = (r) => (r.side == null ? [] : [r.apart && `lines ${r.apart.map(Math.round).join(" to ")} m apart`, `data reach about ${Math.round(r.side)} m to each side and ${Math.round(r.down)} m down`]).concat(`${Math.round(100 * r.share)} % of the area is not measured`).filter(Boolean).join("; ");
+// TASKS.csv #5979 — the sensitivity limit is a smoothed depth per column: how many blocks are inside it, how many of those do not reach the cut-off themselves, and how many below it do
+export function limitCounts(cells, cut) {
+  const n = { inside: 0, below: 0, outsideOver: 0 };
+  for (const c of cells) { const over = c.support >= cut; if (!c.unmeasured) { n.inside++; if (!over) n.below++; } else if (over) n.outsideOver++; }
+  return n;
+}
+const reachText = (r) => (r.side == null ? [] : [r.apart && `lines ${r.apart.map(Math.round).join(" to ")} m apart`, `data reach about ${Math.round(r.side)} m to each side and ${Math.round(r.down)} m down`]).concat(`${Math.round(100 * r.share)} % of the area is extrapolated`).filter(Boolean).join("; ");
 export function voxel3dModels(result, { cut, request, lines = null, fields, params, maxCells }) {
   const out = [], block = block3d(result, request, fields.map((f) => f[0]), { maxCells });
   for (const [field, method, property, name] of fields) {
     const depths = block && cut > 0 ? investigationDepth(block, cut, field) : null, cells = blockCells(block, field, depths);
     if (!cells.length) continue;
     const seen = cells.filter((c) => !c.unmeasured), some = seen.length < cells.length, all = cells.map((c) => c.value), v = seen.length ? seen.map((c) => c.value) : all;
-    const lo = percentile(v, 0.02), hi = percentile(v, 0.98), reach = some ? surveyReach(block, depths, lines) : null;
+    const lo = percentile(v, 0.02), hi = percentile(v, 0.98), reach = some ? surveyReach(block, depths, lines) : null, limit = limitCounts(cells, cut);
     out.push({ field, model: {
       name, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
       min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(all), rangeMax: arrMax(all),
       opacity: 0.85, supportCutoff: 0, ...(some ? { unmeasured: "grey", reach } : {}),
       ...(out.length ? { visible: false } : {}), // #5601: one property at a time, else they draw through each other
       params: { ...params, voxel: `${+block.dx.toFixed(1)} m cells, ${+block.dz.toFixed(1)} m high, filled from the mesh, down to the model depth`,
-        ...(some ? { unmeasured: `${cells.length - seen.length} of ${cells.length} blocks lie below the depth of investigation (support ${cut}, by column, smoothed over neighbouring columns): their values are the inversion's extrapolation, a prediction to test, not a measurement`, surveyReach: reachText(reach) } : {}),
+        ...(some ? { extrapolated: `${cells.length - seen.length} of ${cells.length} blocks lie below the sensitivity limit (support ${cut}, by column, smoothed over neighbouring columns): their values are the inversion's extrapolation, a prediction to test`, sensitivityLimit: `${seen.length} blocks are inside it, ${limit.below} of them with support under ${cut}; ${limit.outsideOver} below it reach ${cut}` /* #5979 */, surveyReach: reachText(reach) } : {}),
         interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() },
     } });
   }

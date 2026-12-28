@@ -113,28 +113,28 @@ test("#5910 a start refused for two reasons says both; an older engine, which se
 const block = (unmeasured = "grey") => ({ name: "rho", property: "Resistivity (ohm·m)", source: "simpeg", method: "dc-3d", unmeasured, colorMode: "continuous", min: 100, max: 200, params: {},
   cells: Array.from({ length: 48 }, (_, i) => { const a = Math.floor(i / 12), b = Math.floor((i % 12) / 3), k = i % 3; return { x: 500010 + 20 * a, y: 6000010 + 20 * b, z: 90 - 20 * k, dx: 20, dy: 20, dz: 20, value: 100 + 50 * k + a, support: 0.9 - 0.3 * k, ...(k === 2 ? { unmeasured: true } : {}) }; }) });
 
-test("#5906 every export says which blocks are measured", async () => {
-  const csv = blockModelCsvTextSync(writtenModel(block())).split("\r\n").map((l) => l.split(",")), at = csv[0].indexOf("MEASURED");
+test("#5906 every export says which blocks are inside the sensitivity limit", async () => {
+  const csv = blockModelCsvTextSync(writtenModel(block())).split("\r\n").map((l) => l.split(",")), at = csv[0].indexOf("INSIDE_LIMIT");
   assert.ok(at > 0, csv[0].join());
   for (const r of csv.slice(1)) assert.equal(r[at], Number(r[2]) === 50 ? "0" : "1");
-  const m = block(), rows = blockModelRows(m); assert.deepEqual(Object.keys(rows[0]), csv[0]); assert.deepEqual(rows.map((r) => String(r.MEASURED)), csv.slice(1).map((r) => r[at]));
-  assert.ok(blockModelParamLines(m).some((l) => /^MEASURED: 1 = measured, 0 = /.test(l)));
-  const { element } = volumeElementFromModel(m), flag = element.data.find((d) => d.name === "measured").values; // w (z, from the bottom) fastest
-  assert.deepEqual([...flag.slice(0, 3)], [0, 1, 1]); assert.match(element.description, /measured: 1 = measured/);
-  assert.match(Buffer.from(blockModelToVtk(m).bytes).toString("latin1"), /SCALARS MEASURED float 1/);
-  assert.ok(isBlockField("measured")); // a file read back does not open on the flag
+  const m = block(), rows = blockModelRows(m); assert.deepEqual(Object.keys(rows[0]), csv[0]); assert.deepEqual(rows.map((r) => String(r.INSIDE_LIMIT)), csv.slice(1).map((r) => r[at]));
+  assert.ok(blockModelParamLines(m).some((l) => /^INSIDE_LIMIT: 1 = inside the sensitivity limit, 0 = /.test(l)));
+  const { element } = volumeElementFromModel(m), flag = element.data.find((d) => d.name === "inside_limit").values; // w (z, from the bottom) fastest
+  assert.deepEqual([...flag.slice(0, 3)], [0, 1, 1]); assert.match(element.description, /inside_limit: 1 = inside/);
+  assert.match(Buffer.from(blockModelToVtk(m).bytes).toString("latin1"), /SCALARS INSIDE_LIMIT float 1/);
+  assert.ok(isBlockField("inside_limit")); // a file read back does not open on the flag
   // none where every block in the file is measured, and none in any other model
-  for (const other of [writtenModel(block("hide")), { ...block(), cells: block().cells.map(({ unmeasured, ...c }) => c) }]) { assert.ok(!blockModelCsvTextSync(other).includes("MEASURED")); assert.ok(!volumeElementFromModel(other).element.data.some((d) => d.name === "measured")); }
+  for (const other of [writtenModel(block("hide")), { ...block(), cells: block().cells.map(({ unmeasured, ...c }) => c) }]) { assert.ok(!blockModelCsvTextSync(other).includes("INSIDE_LIMIT")); assert.ok(!volumeElementFromModel(other).element.data.some((d) => d.name === "inside_limit")); }
 });
 
-test("#5906 the export package: a measured file beside the values, and no value in the depth slices where a block is grey", async () => {
+test("#5906 the export package: a file of the limit beside the values, and no value in the depth slices where a block is grey", async () => {
   const slices = async (mode) => { const r = await buildModelExportZip(writtenModel(block(mode)), 32609); return { files: r.files, z: await readZipEntries(r.zip, /./) }; };
   const { files, z } = await slices("grey"), txt = (n) => new TextDecoder().decode(z[n]);
-  assert.deepEqual(txt("rho_measured.mod").trim().split("\n").slice(0, 3), ["1", "1", "0"]); // z from the top down
-  assert.match(txt("provenance.txt"), /Measured ground \(_measured\.mod/); assert.match(txt("provenance.txt"), /but the blocks that are not measured are no-data/);
+  assert.deepEqual(txt("rho_inside_limit.mod").trim().split("\n").slice(0, 3), ["1", "1", "0"]); // z from the top down
+  assert.match(txt("provenance.txt"), /Sensitivity limit \(_inside_limit\.mod/); assert.match(txt("provenance.txt"), /but the extrapolated blocks are no-data/);
   assert.deepEqual(files.filter((f) => /\.tif$/.test(f)).length, 2); // the lowest level holds none
   const colour = await slices("colour"); assert.equal(colour.files.filter((f) => /\.tif$/.test(f)).length, 3); // shown in colour, counted as everywhere else
-  assert.ok(colour.files.includes("rho_measured.mod")); assert.ok(!(await slices("hide")).files.includes("rho_measured.mod"));
+  assert.ok(colour.files.includes("rho_inside_limit.mod")); assert.ok(!(await slices("hide")).files.includes("rho_inside_limit.mod"));
 });
 
 test("#5907 two models made here are compared over the blocks measured in both", () => {

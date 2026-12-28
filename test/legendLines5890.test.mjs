@@ -76,7 +76,7 @@ test("the section's picture: <= and >= only where a cell drawn in colour lies be
 });
 
 test("the legend picture in a KMZ carries the note, under the ramp or the classes, and room for it", () => {
-  const g = (o) => ({ label: "Resistivity", items: [], ...o }), ramp = { colors: ["#f00", "#00f"], minLabel: "≤ 1", maxLabel: "≥ 9" }, note = "Includes unmeasured ground (extrapolated).";
+  const g = (o) => ({ label: "Resistivity", items: [], ...o }), ramp = { colors: ["#f00", "#00f"], minLabel: "≤ 1", maxLabel: "≥ 9" }, note = "Includes extrapolated ground.";
   for (const o of [{ ramp }, { items: [["1 – 2", "#f00"], ["≥ 2", "#00f"]] }]) {
     const plain = onCanvas(() => legendCanvasPng(g(o))), noted = onCanvas(() => legendCanvasPng(g({ ...o, note })));
     assert.equal(plain.texts.some((t) => t[0] === note), false);

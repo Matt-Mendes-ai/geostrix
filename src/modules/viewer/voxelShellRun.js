@@ -24,7 +24,7 @@ export async function makeVoxelShellWith({ setNotices, addUndrilledSolid }, whol
   const name = `${model.name} ${rangeText}${model.property ? ` ${model.property}` : ""} shell${kept ? " (largest body)" : ""}${countedTag(whole)}`;
   const closure = r.closingVertices > 0 ? "artificial" : "natural";
   const { volumeM3, params } = shellRecord(model, { lo, hi }, r, kept), included = model.cells.filter((c) => c.unmeasured && c.value >= lo && c.value <= hi).length;
-  if (counts) Object.assign(params, { blocksCounted: counts, ...(included ? { unmeasuredCellsInRange: included } : {}) });
+  if (counts) Object.assign(params, { blocksCounted: counts, ...(included ? { extrapolatedCellsInRange: included } : {}) });
   const cells = (kept ? r.keptCells : r.cellsInside).toLocaleString(), vol = fig(Math.round(volumeM3).toLocaleString()); // TASKS.csv #5725 — its blocks' volume
   addUndrilledSolid({ name, positions: r.positions, indices: r.indices, volumeM3, type: "geophysical_shell", closure, color: "#7b3fa0", tag: "voxelshell", params, tip: `${name}\n${cells} cells in the range\n${vol} m³` });
   setNotices((p) => [...p, notice("Added \"{name}\": {cells} cell(s) in the range, {vol} m³ → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces{v2}. A property's shell is a target outline, not a geological contact.", { name, cells, vol, nx: r.nodes[0], ny: r.nodes[1], nz: r.nodes[2], dx: +r.spacing[0].toFixed(1), v: r.coarsened ? tr(" (coarser than the blocks: approximate shape)") : "", faces: (r.indices.length / 3).toLocaleString(), v2: r.closingVertices ? tr("; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly", { n: r.closingVertices.toLocaleString() }) : "" })]);

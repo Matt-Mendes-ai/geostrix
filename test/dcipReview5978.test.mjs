@@ -110,3 +110,29 @@ test("#5978 a 3D array says the same", async () => {
   const { ip } = paramsOf(o, "ip-3d").fit;
   assert.deepEqual([ip.target, ip.readingsLeftOut], [232, 116]);
 });
+
+// ---- #5979: the limit is a depth averaged with the neighbouring columns, so some blocks above it do not reach the cut-off, and some below it do
+const stepped = made({ d: 25, support: [0.9, (x) => (Math.floor(x / 25) % 2 ? 0.7 : 0.6), (x) => (Math.floor(x / 75) % 2 ? 0.7 : 0.3), 0.2] });
+test("#5979 the message counts the blocks inside the sensitivity limit, and apart those that reach the cut-off", async () => {
+  const o = await runLines(stepped), m = o.models.find((q) => q.method === "dc-3d"), inside = m.cells.filter((c) => !c.unmeasured), strict = inside.filter((c) => c.support >= 0.5).length, beyond = m.cells.filter((c) => c.unmeasured && c.support >= 0.5).length;
+  assert.ok(strict < inside.length && beyond > 0, `${strict} of ${inside.length}, ${beyond}`);
+  assert.ok(o.said.includes(`${m.cells.length.toLocaleString()} resistivity blocks, ${inside.length.toLocaleString()} inside the sensitivity limit (${strict.toLocaleString()} with support ≥ 0.5)`), o.said);
+  assert.doesNotMatch(o.said, /measured/i);
+  assert.equal(m.params.sensitivityLimit, `${inside.length} blocks are inside it, ${inside.length - strict} of them with support under 0.5; ${beyond} below it reach 0.5`);
+  assert.doesNotMatch(JSON.stringify(m.params), /measured/i);
+});
+test("#5979 where every block inside the limit reaches the cut-off, there is one count", async () => {
+  const o = await runLines(made());
+  assert.match(o.said, /inside the sensitivity limit \(support ≥ 0\.5\)/);
+});
+test("#5979 no inverted value is called measured: the legend, the records, the exports, and what a shell says it counts", async () => {
+  const { voxelLegendGroups } = await import("../src/lib/legendGroups.js"), { blocksCounted, countedTag, writtenModel } = await import("../src/lib/viewer/geomath.js"), { groundCounted, groundLeftOut } = await import("../src/lib/unmeasuredText.js");
+  const { blockModelCsvTextSync, blockModelParamLines } = await import("../src/lib/blockModelExport.js"), { volumeElementFromModel } = await import("../src/lib/omfWriter.js"), { isBlockField } = await import("../src/lib/blockFields.js"), { shellCells } = await import("../src/lib/shellVolume.js");
+  const m = (await runLines(stepped)).models.find((q) => q.method === "dc-3d"), { element } = volumeElementFromModel(m), csv = blockModelCsvTextSync(m).split("\r\n");
+  const words = [JSON.stringify(voxelLegendGroups([m])), groundCounted(m), groundLeftOut(3), blocksCounted(m), countedTag(m), csv[0], element.description, ...element.data.map((d) => d.name), ...["grey", "hide"].flatMap((unmeasured) => blockModelParamLines(writtenModel({ ...m, unmeasured })))];
+  for (const w of words) assert.doesNotMatch(w, /measured/i);
+  assert.ok(csv[0].includes("INSIDE_LIMIT") && element.data.some((d) => d.name === "inside_limit"));
+  for (const k of ["INSIDE_LIMIT", "MEASURED"]) assert.ok(isBlockField(k)); // a file from the version before still opens on its values
+  const inside = m.cells.filter((c) => !c.unmeasured).length;
+  for (const counted of ["measured blocks only" /* a shell made before */, blocksCounted(m)]) assert.equal(shellCells({ blocksCounted: counted }, m).length, inside);
+});
