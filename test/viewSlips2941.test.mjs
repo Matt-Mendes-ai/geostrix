@@ -4,13 +4,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const read = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8");
 
 test("the Hole labels row wraps instead of cutting 'Hole ID + total depth'", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /marginBottom: 10, flexWrap: "wrap" \/\* #2941 \*\/ \}\}>\r?\n\s+<span[^\n]*\{tr\("Hole labels"\)\}/);
-  assert.match(v, /style=\{\{ flex: "1 0 auto", minWidth: 0, \/\* #2941/);
+  const v = viewerSource();
+  assert.match(v, /<label className="bm-line"><span>\{tr\("Hole labels"\)\}<\/span>/); // #5945: a line of the Collars card
+  assert.match(read("../src/styles/app.css"), /\.bm-line \{[^}]*flex-wrap: wrap/);
 });
 
 test("the filter box's examples are this project's first two ids", () => {
@@ -21,7 +22,7 @@ test("the filter box's examples are this project's first two ids", () => {
 
 test("the default-classes line goes once a class is edited; the chips grey out and the count says why", () => {
   assert.match(read("../src/components/AssayStyleModal.jsx"), /\{\(major \|\| logLims \|\| basisText\) && !local\.breaks\.some\(\(b\) => b\.seeded === false\)/);
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerSource();
   assert.match(v, /!assayVisible \? tr\("\{n\} chosen, all hidden \(the eye\)", \{ n: assayDisplayElements\.length \}\)/);
   assert.match(v, /opacity: assayVisible \? 1 : 0\.45/);
 });

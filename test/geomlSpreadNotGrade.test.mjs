@@ -7,6 +7,7 @@ import { offersGradeTonnage } from "../src/lib/gradeTonnage.js";
 import { readFileSync } from "node:fs";
 import { valueColumnName, valueUnit } from "../src/lib/blockModelExport.js";
 import { calcVarFor } from "../src/lib/blockCalc.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const cells = [{ x: 0, y: 0, z: 0, dx: 50, dy: 50, dz: 50, value: 1 }];
 const params = { tool: "geoML grade model", element: "Cu", unit: "%" };
@@ -44,6 +45,6 @@ test("with several grades it opens on the last one, whatever was added after it,
 test("the block calculator and the model's card do not call the spread by its element alone", () => {
   assert.equal(calcVarFor(grade), "Cu");
   assert.equal(calcVarFor(spread), "P90_P10_Cu");
-  const card = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const card = geophysicsSource();
   assert.equal((card.match(/from the estimate", \{ el: isGeomlSpread\(model\) \? `\$\{model\.params\.element\} P90 − P10` : model\.params\.element/g) || []).length, 2);
 });

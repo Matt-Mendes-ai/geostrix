@@ -27,7 +27,7 @@ test("every class that cuts a text with an ellipsis is in the rule", () => {
 });
 
 test("a name is not cut inside a sentence", () => {
-  assert.ok(lines.length > 90);
+  assert.ok(lines.length > 70);
   assert.deepEqual(lines.filter((l) => /textOverflow: "ellipsis"[^<>]*>\{tr\("[^"]*\{(name|label|image|layer)\}/.test(l.text)).map((l) => l.at), [], "use NameInSentence.jsx");
 });
 

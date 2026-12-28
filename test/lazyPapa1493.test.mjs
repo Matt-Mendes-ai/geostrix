@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const resolveImport = (from, spec) => {
@@ -41,7 +42,7 @@ test("no static import path from the app entry reaches papaparse or lib/tabular.
 });
 
 test("the 3D View writes its CSVs through the lazily loaded writer; the import helpers read tables the same way", () => {
-  const v = readFileSync(resolve(ROOT, "src/modules/ViewerModule.jsx"), "utf8");
+  const v = viewerSource();
   assert.match(v, /const toExportCsv = async \(rows, opts\) => \(await import\("\.\.\/lib\/tabular\.js"\)\)\.toExportCsv\(rows, opts\);/);
   assert.equal((v.match(/content: await toExportCsv\(/g) || []).length, 4);
   assert.match(v, /import \{ crsCell \} from "\.\.\/lib\/crsCell\.js"/);

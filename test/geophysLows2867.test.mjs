@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { grs67FreeAir, grs67Normal } from "../src/lib/gravityReduction.js";
 import { guessSurveyMethod } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { geophysLegendGroups } from "../src/lib/legendGroups.js";
-import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5944, #5947
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 

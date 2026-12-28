@@ -2,12 +2,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 test("#1188 the dropdowns the review found unnamed have names", () => {
   assert.match(read("src/App.jsx"), /<select aria-label=\{tr\("Desurvey method"\)\}/);
-  assert.match(read("src/modules/ViewerModule.jsx"), /<select aria-label=\{tr\("Hole labels"\)\}/);
+  assert.match(viewerSource(), /<RowPick aria-label=\{tr\("Hole labels"\)\}/);
   assert.match(read("src/modules/GeochemModule.jsx"), /<select aria-label=\{tr\("Diagram"\)\}/);
   assert.match(read("src/components/ImportMappingModal.jsx"), /<select data-need=\{f\.key\} aria-label=\{tr\(f\.label\)/);
 });
@@ -23,5 +24,5 @@ test("#1193 a line for the logged unit does not feed the surface of that name, a
 
 test("#1182 a picked elevation with no terrain is flagged", () => {
   assert.match(read("src/components/PlannedHoleParts.jsx"), /noTerrain && pickedPoint/);
-  assert.match(read("src/modules/ViewerModule.jsx"), /noTerrain=\{!terrain\}/);
+  assert.match(viewerSource(), /noTerrain=\{!terrain\}/);
 });

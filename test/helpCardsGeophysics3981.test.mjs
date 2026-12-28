@@ -7,11 +7,12 @@ import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
 
 const { pageById, PAGES } = await import("../src/help/content.js");
 const GEO = ["downhole-logs", "mt-soundings", "fdem-1d", "block-models", "mag-grav-inversion", "dcip", "terrain", "cell-budget", "omf", "magnetics", "gravity", "radiometrics", "em-surveys", "tem-lines"];
+const MOVED = new Set(["block-models", "cell-budget", "omf"]); // TASKS.csv #5944: their group is in 3D Modelling
 const cautions = (id) => (pageById(id).cautions || []).join(" | ").toLowerCase();
 
 test("every Geophysics page is a card (with the pilot, Point survey), each with a strip of 3-4 short steps (none on the own-file pages); the full walk-through stays folded", () => {
   const OWN_FILE = new Set(["radiometrics", "fdem-1d", "mt-soundings", "block-models", "cell-budget", "omf"]); // Main: their steps only say "load your own file"; the figure carries them
-  for (const id of [...GEO, "point-survey"]) { const p = pageById(id); assert.ok(p.line, `${id} is a card page`); assert.equal(p.area, id === "terrain" ? "Maps" : "Geophysics", id); } // #4419: Terrain opens from Maps
+  for (const id of [...GEO, "point-survey"]) { const p = pageById(id); assert.ok(p.line, `${id} is a card page`); assert.equal(p.area, id === "terrain" ? "Maps" : MOVED.has(id) ? "3D Modelling" : "Geophysics", id); } // #4419: Terrain opens from Maps
   for (const id of GEO) {
     const p = pageById(id);
     if (OWN_FILE.has(id)) assert.equal(p.strip, undefined, `${id}: no strip on an own-file page`);
@@ -21,9 +22,9 @@ test("every Geophysics page is a card (with the pilot, Point survey), each with 
   assert.equal(PAGES.filter((p) => p.area === "Geophysics" && !p.line).length, 0);
 });
 
-test("#4419 the area in the ribbon's order: Surveys, then Models, then Drillholes", () => {
+test("#4419 the area in the ribbon's order: Surveys, then Drillholes (#5944: the models are in 3D Modelling)", () => {
   assert.deepEqual(PAGES.filter((p) => p.area === "Geophysics").map((p) => p.id), ["point-survey", "magnetics", "gravity", "radiometrics", "dcip", "em-surveys", "tem-lines", "borehole-em",
-    "fdem-1d", "mt-soundings", "mag-grav-inversion", "block-models", "cell-budget", "omf", "downhole-logs"]);
+    "fdem-1d", "mt-soundings", "mag-grav-inversion", "downhole-logs"]);
 });
 
 test("#4404 a walk-through whose button Basic tools hides starts with All tools; none says Advanced mode", () => {

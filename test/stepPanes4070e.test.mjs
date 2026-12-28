@@ -5,20 +5,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
 const reachable = (src, list, who) => assert.deepEqual(list.filter((k) => !src.includes(k)), [], who);
 
 test("Fence series: the azimuth, width and area as the question, Generate as the action, the explanation in Fine-tune; Section by coordinates: four numbers, Open section as the action", () => {
-  const v = read("src/modules/ViewerModule.jsx");
-  assert.match(v, /<StepPane id="fence" label=\{tr\("Fence series \(parallel sections\)"\)\}/);
-  assert.match(v, /<StepPane id="sectionCoords" label=\{tr\("Section by coordinates"\)\}/);
+  const v = viewerSource();
+  assert.match(v, /<StepPane column id="fence" label=\{tr\("Fence series \(parallel sections\)"\)\}/);
+  assert.match(v, /<StepPane column id="sectionCoords" label=\{tr\("Section by coordinates"\)\}/);
   assert.ok(v.includes('key: "fence"') && v.includes('key: "section"'));
-  assert.match(v, /label: tr\("Generate"\), onClick: generateSliceSeries/);
+  assert.match(v, /label: tr\("Generate"\), onClick: generate,/); assert.match(v, /generate=\{generateSliceSeries\}/);
   assert.match(v, /label: tr\("Open section"\), onClick: openTypedSection/);
   assert.match(v, /data-fine-tune="fence"/);
   assert.match(v, /data-fine-tune="sectionCoords"/);
-  reachable(v, ["setSliceSeriesAzimuth(", "setSliceSeriesWidth(", "<FenceOptions", "setTypedSection(", "Cut the drilling into equal-width parallel sections", "Buffer {sectionCorridor} m (set on the section tool)"], "section panes");
+  reachable(v, ["setAzimuth={setSliceSeriesAzimuth}", "setWidth={setSliceSeriesWidth}", "<FenceOptions", "setTypedSection(", "Cut the drilling into equal-width parallel sections", "Buffer {sectionCorridor} m (set on the section tool)"], "section panes");
 });
 
 test("Best intercepts: the element, unit, cut-off, dilution and length first; the higher cut-off, top cut, weighting, metal equivalent, extra elements, true width, host unit and QC samples in one closed fold", () => {
@@ -48,7 +49,7 @@ test("Recent messages: a long notice is two lines, its full text in the tooltip 
 });
 
 test("the layer menu: the six exports are one closed Export group, Inspect / edit table and the group items stay in the menu", () => {
-  const v = read("src/modules/ViewerModule.jsx"), g = read("src/modules/viewer/ContextGroup.jsx");
+  const v = viewerSource(), g = read("src/modules/viewer/ContextGroup.jsx");
   const a = v.indexOf('<ContextGroup label={tr("Export")}>'), z = v.indexOf("</ContextGroup>", a);
   assert.ok(a > 0 && z > a);
   const body = v.slice(a, z);

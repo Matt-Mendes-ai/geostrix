@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PALETTES, paletteShortName } from "../src/lib/layers.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("every palette has a short name of a few words", () => {
   assert.equal(paletteShortName("resistivity"), "Resistivity / IP");
@@ -18,5 +19,5 @@ test("the three palette selects use it; the raster card's select may shrink", ()
   assert.match(rc, /short=\{paletteShortName\(style\.palette\)\}/);
   assert.match(rc, /\[k, paletteShortName\(k\)\]/);
   assert.match(readFileSync(new URL("../src/components/NumericSymbologyEditor.jsx", import.meta.url), "utf8"), /\{paletteShortName\(k\)\}/);
-  assert.match(readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), /\{paletteShortName\(key\)\}/);
+  assert.match(geophysicsSource(), /\{paletteShortName\(key\)\}/);
 });

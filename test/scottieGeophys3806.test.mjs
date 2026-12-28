@@ -8,7 +8,7 @@ import { guessSurveyMethod } from "../src/lib/geophysSurveyTools.js";
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
 import { LOG_SCALE_METHODS } from "../src/lib/surveyLegendDefault.js";
 import { surveyGridDefaults } from "../src/lib/surveyGridDefaults.js";
-import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5944, #5947
 
 const geo = geophysicsSource();
 

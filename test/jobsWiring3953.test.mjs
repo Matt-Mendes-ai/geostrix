@@ -93,12 +93,12 @@ test("terrain and imagery fetches, an imported solid, the mine design panes: lan
   assert.match(read("modules/viewer/importSolid.js").replace(/\r\n/g, "\n"), /\} finally \{ job\?\.end\(\); \}\n\}\n(\n|$)/); // #3996: the function's last statement (addUnitVolumes follows it, #5488)
   landsBefore("pit shell", read("components/PitShellPane.jsx"), { start: "const pj = startProjectJob ? startProjectJob({ label: trRaw(\"Pit shell\")", land: "if (!(await landed(pj))) return;", deliver: "const pitId = onAdd({" });
   // every other long job's file: a job started and as many landings as its deliveries (the review of #3953 lists them)
-  const files = { "modules/GeophysicsModule.jsx": 10, "modules/RasterModule.jsx": 7, "components/StartDialogs.jsx": 2, "components/AddWebLayerModal.jsx": 2, "components/MacrostratModal.jsx": 2,
+  const files = { "modules/GeophysicsModule.jsx": 9, "components/blockModelActions.js": 5, "modules/geophysics/surveyGridRun.js": 1 /* #5944, #5947: 15 in the module before */, "modules/RasterModule.jsx": 7, "components/StartDialogs.jsx": 2, "components/AddWebLayerModal.jsx": 2, "components/MacrostratModal.jsx": 2,
     "components/SpectralIndexModal.jsx": 1, "components/HyperspectralTab.jsx": 2, "components/EqsGridBox.jsx": 1, "components/GravityReductionBox.jsx": 1, "components/NestedPitsPane.jsx": 1,
     "components/PitDesignPane.jsx": 1, "components/StopesPane.jsx": 1, "components/PredictivePanel.jsx": 2, "components/SampleGridPanel.jsx": 1, "components/ExplicitSurfacePanel.jsx": 1 };
   for (const [f, n] of Object.entries(files)) {
     const s = read(f);
-    assert.match(s, /from "\.\.\/lib\/projectJobs\.js"/, f);
+    assert.match(s, /from "(\.\.\/)+lib\/projectJobs\.js"/, f);
     assert.ok((s.match(/landed\(|\.landing\(\)/g) || []).length >= n, `${f}: ${n} landing(s)`);
   }
   // the panes that had no store take only the stable starter: no re-render on every store write (#438)

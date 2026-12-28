@@ -4,10 +4,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 const parts = read("../src/modules/viewer/ViewerParts.jsx");
-const viewer = read("../src/modules/ViewerModule.jsx");
+const viewer = viewerSource();
 const icons = read("../src/components/ribbonIcons.jsx");
 
 const TIP = "Place a section figure in 3D: load it, click labelled points, place.";
@@ -24,7 +25,7 @@ test("the Sections group has a Section image button with its own icon and a tool
 
 test("it opens the sidebar row's dialog, and the sidebar row stays", () => {
   assert.match(viewer, /onSectionImage=\{\(\) => setSectionGeorefOpen\(true\)\}/);
-  assert.match(viewer, /onClick=\{\(\) => setSectionGeorefOpen\(true\)\}[^\r\n]*\{tr\("\+ Georeference a section image…"\)\}/);
+  assert.match(viewer, /title: tr\("\+ Georeference a section image…"\), onClick: \(\) => setSectionGeorefOpen\(true\)/);
 });
 
 test("the dialog does not need holes or saved sections: it asks for the line itself", () => {

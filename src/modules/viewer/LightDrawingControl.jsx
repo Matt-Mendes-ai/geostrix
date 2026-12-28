@@ -4,17 +4,17 @@ import React, { useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { lightPref, applyLightPref, isLight } from "../../lib/viewer/lightDrawing.js";
 
-export default function LightDrawingControl({ onChange }) {
+export default function LightDrawingControl({ onChange, row: Pick }) {
   const [pref, setPref] = useState(lightPref);
   const choose = (v) => { setPref(v); applyLightPref(v); onChange?.(); };
   return (
-    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", marginBottom: 8 }} title={tr("Fewer triangles (assays along the hole, simpler solids, big interval layers as ribbons, coarser detail from afar), for a computer without a working graphics driver. Auto turns it on for a software renderer.")}>
-      {tr("Drawing")}
-      <select aria-label={tr("Drawing")} value={pref} onChange={(e) => choose(e.target.value)} style={{ fontSize: "var(--font-size-sm)" }}>
+    <label className="bm-line" title={tr("Fewer triangles (assays along the hole, simpler solids, big interval layers as ribbons, coarser detail from afar), for a computer without a working graphics driver. Auto turns it on for a software renderer.")}>
+      <span>{tr("Drawing")}</span>
+      <Pick aria-label={tr("Drawing")} value={pref} onChange={(e) => choose(e.target.value)}>
         <option value="auto">{isLight() && pref === "auto" ? tr("Auto (light: software renderer)") : tr("Auto")}</option>
         <option value="on">{tr("Light")}</option>
         <option value="off">{tr("Full")}</option>
-      </select>
+      </Pick>
     </label>
   );
 }

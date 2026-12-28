@@ -8,6 +8,7 @@ import { PALETTES } from "../src/lib/layers.js";
 import { trendFromDirections, directionSpreadDeg, TREND_MIN_SPREAD_DEG } from "../src/lib/trend.js";
 import { directionVector } from "../src/lib/variogram.js";
 import { memberMetalColumns } from "../src/lib/setLimits.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -60,7 +61,7 @@ test("#3825 (#3788): a member mostly on the detection floor gets no contained me
 });
 
 test("wiring: the drop notice leaves with its pane; Values are from a UBC file's name; Spatial analysis counts; Surface query offers stepped estimates", () => {
-  const geo = read("../src/modules/GeophysicsModule.jsx");
+  const geo = geophysicsSource();
   assert.match(geo, /useEffect\(\(\) => \{ setRasterError\(\(e\) => \(e\?\.dropPane && e\.dropPane !== geoPane \? null : e\)\); \}, \[geoPane\]\);/);
   assert.match(geo, /dropPane: edis\.length \? "mt" : geoPane/);
   assert.match(geo, /const guessed = guessVoxelProperty\(modelFile\.name\);/);

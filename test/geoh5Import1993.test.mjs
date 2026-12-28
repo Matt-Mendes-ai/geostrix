@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { geoh5FixtureBytes } from "./helpers/geoh5Fixture.mjs";
 import { parseGeoh5, guidKey, GEOH5_TYPES } from "../src/lib/geoh5.js";
 import { geoh5ToProjectObjects } from "../src/lib/geoh5Import.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const buf = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
@@ -66,7 +67,7 @@ test("another HDF5 file is refused with a reason", async () => {
 test("h5wasm only on demand: the reader imports it dynamically, nothing in the startup path names it", () => {
   const g = fs.readFileSync(new URL("../src/lib/geoh5.js", import.meta.url), "utf8");
   assert.match(g, /import\("h5wasm"\)/); assert.doesNotMatch(g, /^import .* from "h5wasm"/m);
-  const gm = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const gm = geophysicsSource();
   assert.match(gm, /await import\("\.\.\/lib\/geoh5Import\.js"\)/);
   assert.doesNotMatch(gm, /^import .*geoh5/m);
   const v = fs.readFileSync(new URL("../vite.config.js", import.meta.url), "utf8");

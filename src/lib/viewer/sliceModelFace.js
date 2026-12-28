@@ -44,9 +44,14 @@ function modelCells(model) {
   if (!e) { const cells = (model?.cells || []).filter((c) => voxelCellShown(model, c)); e = { cells, lookup: buildVoxelLookup(cells) }; sampled.set(model, e); }
   return e;
 }
+// TASKS.csv #5942 — the face leaves with its model: when the view takes the model's mesh out of its group (another project, deleted, built again for
+// a cut-off, colours or the slice going off), three's "removed" event drops it at once. The rebuild knows nothing of the face, and applySliceFace only
+// walks the meshes there are: the face of a mesh already gone stayed in the view, over the next project's holes
+const onRemoved = (e) => dropFace(e.target);
 function dropFace(mesh) {
   const f = mesh.userData.sliceFaceMesh;
   if (!f) return;
+  mesh.removeEventListener("removed", onRemoved);
   f.parent?.remove(f); f.geometry.dispose(); f.material.map?.dispose(); f.material.dispose();
   delete mesh.userData.sliceFaceMesh;
 }
@@ -94,6 +99,7 @@ export function applySliceFace({ voxelMeshesRef, slicePlanesRef, voxelModels, on
     const face = faceMesh(img, model, slicePlanesRef);
     mesh.parent?.add(face);
     mesh.userData.sliceFaceMesh = face;
+    mesh.addEventListener("removed", onRemoved); // #5942
     if (model?.visible !== false) out.push({ id, reduce: img.reduce });
   }
   return out;

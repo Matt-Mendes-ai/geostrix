@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { FIELDS, UNDO_KEYS, payloadFromFields, projectParts, fieldsFromPayload, emptyFields, PROJECT_VERSION } from "../src/lib/projectFields.js";
 import { reprojectProject } from "../src/lib/projectReproject.js";
 import { reprojectXY } from "../src/lib/reproject.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const bent = { id: "b1", name: "Road", vertices: [{ x: 500000, y: 6000000 }, { x: 500100, y: 6000000 }, { x: 500180, y: 6000060 }], ax: 500000, ay: 6000000, bx: 500180, by: 6000060, corridor: 25 };
 const live = (bentSections) => ({ ...emptyFields(), project: { name: "p", epsg: 32610 }, bentSections });
@@ -38,6 +39,7 @@ test("Reproject all data moves every vertex, and the ends with them", () => {
 // the named exports must reach lazyPart as `default` (a second argument it does not take left React.lazy with nothing and closed the 3D view)
 test("the viewer's two bent-line parts are loaded by name", async () => {
   const { readFileSync } = await import("node:fs");
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  for (const name of ["BentSectionList", "BentLineButtons"]) assert.ok(v.includes(`import("./viewer/BentSections.jsx").then((m) => ({ default: m.${name} })))`), name);
+  const v = viewerSource();
+  assert.match(v, /import \{ BentSectionList \} from "\.\/BentSections\.jsx";/); // #5945: the layer list, itself loaded on use, takes the list by name
+  for (const name of ["BentLineButtons"]) assert.ok(v.includes(`import("./viewer/BentSections.jsx").then((m) => ({ default: m.${name} })))`), name);
 });

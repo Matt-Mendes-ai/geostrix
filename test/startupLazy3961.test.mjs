@@ -16,9 +16,10 @@ test("no static import of the moved modules on the startup path", () => {
   const store = read("../src/lib/store.jsx"), viewer = viewerWithSidebar(), app = read("../src/App.jsx");
   for (const m of ["layoutGeometry", "layoutLinks", "layoutPlace", "estimationMeta"]) assert.doesNotMatch(store, new RegExp(`^import [^\\n]* from "\\./${m}\\.js"`, "m"), `store: ${m}`);
   for (const m of ["layoutGeometry", "estimationMeta"]) assert.doesNotMatch(viewer, new RegExp(`^import [^\\n]* from "\\.\\./lib/${m}\\.js"`, "m"), `ViewerModule: ${m}`);
-  for (const [name, path] of [["ModeRibbons", "./viewer/ModeRibbons.jsx"], ["StopeRunRows", "./StopeRunRows.jsx"], ["PromptModal", "../components/PromptModal.jsx"], ["ClosureNote", "./ClosureNote.jsx"], ["FenceOptions", "./viewer/FenceOptions.jsx"]]) {
+  for (const [name, path] of [["ModeRibbons", "./viewer/ModeRibbons.jsx"], ["StopeRunRows", "./StopeRunRows.jsx"], ["PromptModal", "../components/PromptModal.jsx"], ["ClosureNote", "./ClosureNote.jsx"]]) {
     assert.ok(viewer.includes(`const ${name} = lazyPart(() => import("${path}"));`), name);
   }
+  assert.doesNotMatch(read("../src/modules/ViewerModule.jsx"), /^import [^\n]*(FenceOptions|SectionTools|LayersPanel)\.jsx"/m); // #5945: FenceOptions comes with SectionTools.jsx, loaded on use
   assert.ok(app.includes('const SaveRecoveredModal = lazyPart(() => import("./components/SaveRecoveredModal.jsx"));'));
   // the capture effect stops before changing anything until Layout's helpers are in, then runs again
   assert.match(store, /if \(!layoutKit\) \{ loadLayoutKit\(\)\.then\(\(\) => setLayoutKitLoads\(\(n\) => n \+ 1\)\); return; \}/);

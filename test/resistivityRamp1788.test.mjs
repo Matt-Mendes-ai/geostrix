@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { propertyRamp } from "../src/lib/voxelProperty.js";
 import { PALETTES } from "../src/lib/layers.js";
 import { logStops } from "../src/lib/inversion.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("the ramp a new model opens with, by property", () => {
   const r = propertyRamp("Resistivity (ohm·m)");
@@ -28,7 +29,7 @@ test("log stops on that ramp: the lowest stop is red, not cream", () => {
 });
 
 test("the imports use it and the editor shows the palette in use", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), copy = readFileSync(new URL("../src/lib/reciprocalModel.js", import.meta.url), "utf8"); // the 1 / x copy: #5909
+  const src = geophysicsSource(), copy = readFileSync(new URL("../src/lib/reciprocalModel.js", import.meta.url), "utf8"); // the 1 / x copy: #5909
   assert.equal(((src + copy).match(/logStops\(min, max, ramp\?\.anchors \|\| SEQUENTIAL_ANCHORS\)/g) || []).length, 4); // UBC, CSV, the 1 / x copy (#3809) and Res3DInv (#4078)
   assert.match(src, /useState\(\(\) => \(model\.palette && PALETTES\[model\.palette\] \? model\.palette : \(model\.stops \|\| \[\]\)\.length \? "__own" : "viridis"\)\)/);
   assert.match(src, /tr\("The model's own colours"\)/);

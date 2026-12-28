@@ -79,6 +79,21 @@ test("readings averaged per metre of path; a new line or a jump starts a new str
   assert.deepEqual(alongLine(r.stations).map((v) => +v.toFixed(2)), [0, 1.05, 0]);
 });
 
+test("a CSV's line names: letters are kept as names, whole numbers stay numbers, and a blank is one name (they were all read as numbers)", () => {
+  const csv = (names) => ["Line,X,Y,H1mS_m,P1mS_m", ...names.map((l, k) => `${l},${500000 + k},6500000,4,3`)].join("\n");
+  const lines = (names) => fdemFromCsv(csv(names)).readings.line;
+  assert.deepEqual(lines(["A", " A ", '"B"', "B"]), ["A", "A", "B", "B"]);
+  assert.deepEqual(lines(["10", "10", "20.0", " 20"]), [10, 10, 20, 20]);
+  assert.deepEqual(lines(["1E2", "1E3", "10W"]), ["1E2", "1E3", "10W"], "one name among them: none is read as a number");
+  assert.deepEqual(lines(["", "", "5"]), ["", "", "5"]);
+  const { readings: r, data } = fdemFromCsv(csv(["A", "A", "A", "B", "B", "B"]));
+  const s = resampleAlongPath(r.x.map((x, k) => [x, r.y[k]]), null, r.line, data, { spacing: 1 });
+  assert.deepEqual(s.stations.line, ["A", "A", "A", "B", "B", "B"]);
+  assert.deepEqual(alongLine(s.stations), [0, 1, 2, 0, 1, 2], "the distance runs along each line");
+  const blank = fdemFromCsv(csv(["", "", ""]));
+  assert.deepEqual(alongLine(resampleAlongPath(blank.readings.x.map((x) => [x, 0]), null, blank.readings.line, blank.data, { spacing: 1 }).stations), [0, 1, 2]);
+});
+
 test("the job request: the coils in use, GEM-2 in-phase only where ticked, every Nth sounding", () => {
   const s = fdemFromWorkbenchDat(parseWorkbenchXyz(DUALEM_DAT));
   s.coils[0].use = false;

@@ -14,6 +14,7 @@ import { volumeElementFromModel, writeOMF } from "../src/lib/omfWriter.js";
 import { omfToProjectObjects } from "../src/lib/omfImport.js";
 import { readZipEntries } from "../src/lib/shapefile.js";
 import { SUPPORT_CODES } from "../src/lib/estimation.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const near = (a, b, m, rel = 1e-3) => assert.ok(Math.abs(a - b) <= rel * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const CUTS = [0, 2, 4, 6, 8], RHO = 2.5;
@@ -157,6 +158,6 @@ test("the export says what COVERAGE is, and the dialog and the import use it", (
   assert.ok(blockModelParamLines(model()).some((l) => /^COVERAGE: the share of each block/.test(l) && !/imported model/.test(l)));
   const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
   assert.match(read("../src/components/BlockModelMappingModal.jsx"), /partialColumns\(/);
-  const geo = read("../src/modules/GeophysicsModule.jsx");
+  const geo = geophysicsSource();
   for (const s of ["part?.partial", "part?.bad", "part?.clash) { clash = true;", "stamped: isStamped(head)", "info: !refused && !clash"]) assert.ok(geo.includes(s), s);
 });

@@ -5,6 +5,7 @@ import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #53
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 // heldBigLayerGone is exported from store.jsx (JSX): read it from the source with its two helpers
 async function load() {
@@ -47,7 +48,7 @@ test("#2873 a raster or block model removed while hidden releases the hold; edit
 test("#2783 the shell line names the restricting solid and the Model area; the estimate's tooltip its trend and grid", () => {
   const v = viewerWithSidebar();
   assert.match(v, /\{s\.params\.domain \? tr\(" · inside \\"\{solid\}\\"", \{ solid: s\.params\.domain \}\) : ""\}\{s\.params\.modelArea \? tr\(" · model area: \{area\}", \{ area: s\.params\.modelArea \}\) : ""\}/);
-  const g = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /\$\{p\.searchTrend\?\.name \? `, trend "\$\{p\.searchTrend\.name\}"/);
   assert.match(g, /\$\{p\.gridFrom \? `, grid: \$\{p\.gridFrom\}` : ""\}/);
 });

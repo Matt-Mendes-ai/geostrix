@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { voxelShell, latticeBodies } from "../src/lib/voxelShell.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 // 16 x 10 x 10 blocks of 10 m: a big "high" (radius 25 m around x 50) and a small one (radius 12 m around x 130), value 100 inside
 function twoHighs() {
@@ -48,7 +49,7 @@ test("#1840 the range row offers Largest body only and both routes pass it to th
   const parts = (readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/modules/viewer/ViewerPartsLate.jsx", import.meta.url), "utf8"));
   assert.ok(parts.includes("onClick={() => onShell(model, { largestOnly })}"));
   assert.ok(parts.includes('{tr("Largest body only")}')); // worded since #5946
-  const geo = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const geo = geophysicsSource();
   assert.ok(geo.includes("largestOnly: !!opts.largestOnly"));
   const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.ok(readFileSync(new URL("../src/modules/viewer/voxelShellRun.js", import.meta.url), "utf8").includes("voxelShell(model, { lo, hi, largestOnly })")); // its own file since #5725

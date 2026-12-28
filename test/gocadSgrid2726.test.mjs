@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { parseSgridHeader, readSgridPoints, sgridSamples, sgridLattice, resampleSgrid, readSgridValues } from "../src/lib/gocadSgrid.js";
 import { voxetToUbc } from "../src/lib/gocadVoxet.js";
 import { ubcMeshToCells } from "../src/lib/voxel.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const NU = 6, NV = 5, NW = 4;
 // a curvilinear grid: 10 m steps, the u lines sheared 3 m north per u step, the layers folded (z up and down along u), z as depth
@@ -89,9 +90,9 @@ test("cell-aligned properties sit on the cell centres; no-data stays empty", () 
   assert.ok(Number.isNaN(v[0]) && v[1] === Math.fround(2.7));
 });
 
-test("Geophysics > Block models reads an SGrid with its side files", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+test("3D Modelling > Block models reads an SGrid with its side files", () => {
+  const src = geophysicsSource();
   assert.match(src, /const importSgrid = async \(fileList\) => \{/);
-  assert.match(src, /tr\("Import GOCAD SGrid \(\.sg \+ its side files\)…"\)/);
-  assert.match(src, /ref=\{sgridInput\}\s+type="file"\s+multiple/); // no accept list: the side files have no extension (name__points@@)
+  assert.match(src, /label: "GOCAD SGrid", title: tr\("A GOCAD stratigraphic grid: select the \.sg file together with its points file/);
+  assert.match(src, /\{file\(sgridInput, \{ multiple: true \}, a\.importSgrid\)\}/); // no accept list: the side files have no extension (name__points@@)
 });

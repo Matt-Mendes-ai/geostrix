@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { distinctShellName } from "../src/modules/viewer/modellingRuns.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("a shell name already in use takes its cell size, then a number", () => {
   const l = "Fe > 55 % shell (trend 10:10:1, 228 checked holes)";
@@ -18,5 +19,5 @@ test("wiring: levelCollars, the stale-result signature, the search shape in the 
   assert.match(g, /resultSig !== settingsSig/);
   assert.match(g, /setResultSig\(runSig\.current\)/);
   assert.match(g, /Tick the box above, or \{shape\} still searches across contacts and faults/); // #3899: the action first; #5287: shorter
-  assert.match(src("../src/modules/GeophysicsModule.jsx"), /samples from the \$\{p\.samplesFrom\}/);
+  assert.match(geophysicsSource(), /samples from the \$\{p\.samplesFrom\}/);
 });

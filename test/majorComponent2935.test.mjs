@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { majorComponentSteps, isMajorComponent, seedBreaks } from "../src/lib/colorRamp.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const fe = { min: 0, max: 68.51, p50: 35.39, p90: 57.33, p975: 62.13, unit: "%" };
 
@@ -28,7 +29,7 @@ test("trace elements keep the percentile classes: ppm, or a % element with a low
 });
 
 test("wiring: the range carries the unit; Reset seeds; the chip's 'customized' ignores seeded classes; the dialog says round steps", () => {
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerSource();
   assert.match(v, /return \(c\.by\[symbol\] = r && \{ \.\.\.r, unit: assayElements\.find\(\(e\) => e\.symbol === symbol\)\?\.unit \}\);/);
   assert.match(v, /style\.breaks\?\.some\(\(b\) => !b\.seeded\) \|\| style\.shape/);
   const m = fs.readFileSync(new URL("../src/components/AssayStyleModal.jsx", import.meta.url), "utf8");

@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assayValueCounts, orderAssayChips } from "../src/lib/viewer/assayChipOrder.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const rows = [
   { values: { U: 5, Co: 1, Ag: null } }, { values: { U: 3, Sc: 2 } }, { values: { U: 1, Sc: NaN } }, { values: { Fe: 2, U: 0 } }, {},
@@ -22,7 +23,7 @@ test("most values first, ties alphabetical, the shown elements ahead in their ow
 });
 
 test("the 3D View's chip row uses it", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerSource();
   assert.match(v, /\{filterAssayChips\(orderAssayChips\(assayElements, assayDisplayElements, assayChipCounts\), chipQ, assayDisplayElements\)\.map\(\(e\) => \{/); // filter: #2785
   assert.match(v, /const assayChipCounts = useMemo\(\(\) => assayValueCounts\(assays\), \[assays\]\);/);
 });

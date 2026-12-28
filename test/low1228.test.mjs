@@ -50,6 +50,6 @@ test("#1200 Top is north up; #1221 the button says what it does; #1258, #1220 wr
   const v = viewerWithSidebar();
   assert.match(v, /camState\.current\.theta = 0; camState\.current\.phi = 0\.02;/);
   assert.match(readFileSync("src/components/Ribbon.jsx", "utf8"), /t\("Show all"\)/);
-  assert.match(v, /flexWrap: "wrap", gap: 6, marginBottom: 8 \}\}>\{\/\* #1258/);
+  assert.match(readFileSync("src/components/tileParts.jsx", "utf8"), /narrow \? "sp-squares sp-squares--wrap"/); // #1258: the add buttons are squares since #5945, two a row where a word is long
   assert.match(v, /flex: "1 0 40%", minWidth: 0 \}\} aria-label=\{tr\(ph\)\}/);
 });

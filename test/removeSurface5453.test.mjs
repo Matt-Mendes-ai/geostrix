@@ -22,10 +22,10 @@ test("Cancel keeps the imported surface; OK removes it, after the answer", async
   for (const yes of [false, true]) {
     const removed = [];
     let answer;
-    const [row] = Rows({ surfaces: [{ id: "s1", type: "imported", name: "shell" }], meshesRef: { current: {} }, toggle() {}, zoom() {},
+    const [row] = Rows({ surfaces: [{ id: "s1", type: "imported", name: "shell" }], meshesRef: { current: {} }, toggle() {}, zoom() {}, isOpen: () => true, flip: () => () => {},
       remove: (id) => removed.push(id), confirmRemove: () => new Promise((ok) => { answer = ok; }) });
-    const bin = [row.props.children].flat().find((c) => /^Remove surface/.test(c?.props?.["aria-label"] || ""));
-    bin.props.onClick({ stopPropagation() {}, preventDefault() {} });
+    const bin = [row.props.children].flat().flatMap((c) => c?.props?.items || []).find((c) => /^Remove surface/.test(c.title || "")); // #5945: a button of the row's card
+    bin.onClick();
     assert.deepEqual(removed, [], "nothing is removed while the question is up");
     answer(yes);
     await new Promise((r) => setTimeout(r, 0));

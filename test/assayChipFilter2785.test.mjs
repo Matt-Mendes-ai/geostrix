@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { filterAssayChips, CHIP_FILTER_MIN } from "../src/lib/viewer/assayChipOrder.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const chips = ["U", "Th", "Au", "Cu", "Cs", "Ce", "Sc", "V"].map((symbol) => ({ symbol }));
 
@@ -19,7 +20,7 @@ test("a shown element stays whatever is typed (so it can be switched off), in th
 
 test("wiring: the box shows past 20 elements and filters the ordered chips", () => {
   assert.equal(CHIP_FILTER_MIN, 20);
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerSource();
   assert.match(v, /\{assayElements\.length > CHIP_FILTER_MIN && <input type="search" value=\{chipQ\} onChange=\{\(e\) => setChipQ\(e\.target\.value\)\} placeholder=\{tr\("Filter elements"\)\}/);
   assert.match(v, /filterAssayChips\(orderAssayChips\(assayElements, assayDisplayElements, assayChipCounts\), chipQ, assayDisplayElements\)\.map/);
 });

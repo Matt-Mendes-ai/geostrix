@@ -90,8 +90,8 @@ const ubc = () => [new File(["2 2 2\n0 0 0\n10 10\n10 10\n10 10\n"], "mesh.msh")
 
 for (const [what, files, tab, action, named] of [
   ["a lidar file", () => [lidar()], "maps", "maps-lidar", /cloud\.laz: waiting until this import is done/],
-  ["a Res3DInv .inv", () => [inversion()], "geophysics", "geophysics-ubc", /line\.inv: waiting until this import is done/],
-  ["a UBC mesh and its model", ubc, "geophysics", "geophysics-ubc", /mesh\.msh, model\.den: waiting until this import is done/],
+  ["a Res3DInv .inv", () => [inversion()], "modelling", "open-pane", /line\.inv: waiting until this import is done/],
+  ["a UBC mesh and its model", ubc, "modelling", "open-pane", /mesh\.msh, model\.den: waiting until this import is done/],
 ]) {
   test(`${what} waits while the table's window is open`, async () => {
     const { seen, pipeline } = viewer();
@@ -135,7 +135,7 @@ test("two kinds and no table: one takes the screen, the other is asked for again
   await pipeline.handleDrop(drop([inversion(), lidar(), lidar("second.laz"), xyz()]));
   assert.deepEqual(seen.tabs, ["geophysics"]);
   assert.deepEqual(sent, ["geophysics-drop"]);
-  assert.ok(said(seen, /line\.inv: drop again in Geophysics > Block models/), seen.notices.map((n) => n.text || n).join(" | "));
+  assert.ok(said(seen, /line\.inv: drop again in 3D Modelling > Block models/), seen.notices.map((n) => n.text || n).join(" | "));
   assert.ok(said(seen, /cloud\.laz, second\.laz: drop again in Maps > Terrain/));
   assert.ok(said(seen, /line\.xyz: XYZ point files are read on the Geophysics tab/), "the one that opened says so");
   assert.ok(!said(seen, /inversion, opened|point clouds?, |unrecognized/), "nothing else says it is open, or skipped");

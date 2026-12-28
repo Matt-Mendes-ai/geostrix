@@ -26,7 +26,7 @@ test("#1974 no English-only strings left at the listed places", () => {
   assert.doesNotMatch(read("lib/omf.js"), /coarsenNote = `Coarsened/);
   assert.doesNotMatch(read("lib/boundaryImport.js"), /note = T \? `|`it states no CRS/);
   assert.match(read("components/PlannedHoleParts.jsx"), /tr\("As-drilled"\)/);
-  assert.match(viewerWithSidebar(), /tr\("slab"\)/);
+  assert.match(viewerWithSidebar(), /label=\{tr\("Thickness \(m\)"\)\} name=\{tr\("Slice thickness"\)\}/); // #5945: "slab" before
   assert.doesNotMatch(viewerWithSidebar(), /`Vertical slab \$\{/);
   assert.match(read("components/PredictivePanel.jsx"), /\{tr\(q\.label\)\}/);
   assert.doesNotMatch(read("modules/viewer/modellingRuns.js"), /`Vein: \$\{veinValue\}`/);

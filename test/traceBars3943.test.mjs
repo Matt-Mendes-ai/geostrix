@@ -11,6 +11,7 @@ import { cleanLayerStyle } from "../src/lib/layerStyle.js";
 import { withTotalSulphides, TOTAL_SULPHIDES_FIELD } from "../src/lib/totalSulphides.js";
 import { categoryLegendGroups, assayLegendGroups } from "../src/lib/legendGroups.js";
 import { CATEGORICAL_SAFE_COLORS } from "../src/lib/layers.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const R = (hole_id, from, to, value, extra) => ({ hole_id, from, to, value, extra });
 const rows = [R("DH-23-001", 0, 2, "Py", 2), R("DH-23-001", 0, 2, "Cpy", 4), R("DH-23-001", 2, 4, "Py", 8), R("DH-23-001", 2, 4, "Mt", 20)];
@@ -73,7 +74,7 @@ test("#3943 wiring: the Mineralization panel, the Assays section, the hook, the 
   const hook = fs.readFileSync(new URL("../src/lib/viewer/useTraceBars.js", import.meta.url), "utf8");
   assert.match(hook, /import\("\.\/traceBars\.js"\)/); // the mesh loads with the first bar
   assert.doesNotMatch(hook, /^import .*traceBars\.js/m);
-  const vm = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerSource();
   assert.match(vm, /<AssayBarsToggle style=\{layerStyles\.assay\}/);
   assert.match(vm, /useTraceBars\(\{ groupsRef: layerGroupsRef, tracesRef, tracesSeq,/);
   assert.match(vm, /!collars\.length \|\| layerStyles\.assay\?\.bars \/\* #3943 \*\/\) \{ clearGroup\(g\);/);

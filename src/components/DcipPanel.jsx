@@ -110,7 +110,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       });
       if (!meshText) { // TASKS.csv #3812 — a 3D UBC mesh (nx ny nz, then the origin) is a block model, not a line: said where it goes
         const k = texts.findIndex((t) => isUBCMeshText(t));
-        if (k >= 0) { const [nx, ny, nz] = texts[k].trim().split(/\s+/, 3).map(Number); setMesh3d(files); throw new Error(tr("\"{name}\" is a 3D UBC mesh ({nx} × {ny} × {nz} cells): import it under Geophysics › Block models › Import UBC mesh + model. This reads one 2D line.", { name: files[k].name, nx, ny, nz })); }
+        if (k >= 0) { const [nx, ny, nz] = texts[k].trim().split(/\s+/, 3).map(Number); setMesh3d(files); throw new Error(tr("\"{name}\" is a 3D UBC mesh ({nx} × {ny} × {nz} cells): import it under 3D Modelling › Block models › Import. This reads one 2D line.", { name: files[k].name, nx, ny, nz })); }
       }
       if (!meshText) throw new Error(tr("Select the DCIP2D mesh (dcinv2d.msh) with its model file(s): the conductivity (.con) and / or chargeability (.chg) model."));
       const mesh = parseDcip2dMesh(meshText);

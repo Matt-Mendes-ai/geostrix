@@ -68,7 +68,7 @@ export function Squares({ items }) {
   });
   return (
     <div ref={box} className={narrow ? "sp-squares sp-squares--wrap" : "sp-squares"}>
-      {all.map(({ id, Icon, label, title = label, name = title, onClick, on, pressed, disabled, options, onPick }) => options ? <label key={id} data-square={id} title={title} data-off={disabled || undefined}><Icon size={20} strokeWidth={1.8} /><span>{label}</span><select value="" disabled={disabled} aria-label={title} onChange={(e) => e.target.value && onPick(e.target.value)}><option value="">{title}</option>{options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label> : <button key={id} type="button" data-btn-own="" data-square={id} title={title} aria-label={name} aria-expanded={on} aria-pressed={pressed} disabled={disabled} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
+      {all.map(({ id, Icon, label, title = label, name = title, onClick, on, pressed, disabled, options, onPick, dropAs }) => options ? <label key={id} data-square={id} title={title} data-off={disabled || undefined}><Icon size={20} strokeWidth={1.8} /><span>{label}</span><select value="" disabled={disabled} aria-label={title} onChange={(e) => e.target.value && onPick(e.target.value)}><option value="">{title}</option>{options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label> : <button key={id} type="button" data-btn-own="" data-square={id} data-drop-as={dropAs} title={title} aria-label={name} aria-expanded={on} aria-pressed={pressed} disabled={disabled} onClick={onClick}><Icon size={20} strokeWidth={1.8} /><span>{label}</span></button>)}
     </div>
   );
 }

@@ -15,7 +15,7 @@ test("#2195 the stamp's CRS line", () => {
 });
 
 test("#2195 every project-CRS stamp goes through stampEpsg", () => {
-  for (const f of ["src/components/BestIntercepts.jsx", "src/components/CompositingModal.jsx", "src/components/DataQCModal.jsx", "src/components/GradeStatistics.jsx", "src/components/QAQCPanel.jsx", "src/modules/GeophysicsModule.jsx", "src/components/DcipPanel.jsx", "src/components/GradeTonnageLauncher.jsx", "src/components/GradeEstimationModal.jsx"]) {
+  for (const f of ["src/components/BestIntercepts.jsx", "src/components/CompositingModal.jsx", "src/components/DataQCModal.jsx", "src/components/GradeStatistics.jsx", "src/components/QAQCPanel.jsx", "src/modules/geophysics/SurveyCards.jsx", "src/components/BlockModelOne.jsx" /* both left GeophysicsModule.jsx: #5947, #5944 */, "src/components/DcipPanel.jsx", "src/components/GradeTonnageLauncher.jsx", "src/components/GradeEstimationModal.jsx"]) {
     const s = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
     assert.match(s, /stampEpsg\(project\)/, f);
     assert.doesNotMatch(s, /stampLines\(\{[^}]*epsg: project\?\.epsg/, f);

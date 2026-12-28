@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { runImport } from "./helpers/importPipeline.mjs";
 import { buildZip } from "../src/lib/shapefile.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 globalThis.window ||= {}; // one file dropped: the pipeline asks whether it is a watched survey file
 const COLLARS = [{ hole_id: "SYN-1", x: 500000, y: 6200000, z: 1000, azimuth: 0, dip: 90, length: 100 }];
@@ -47,6 +48,6 @@ test("#5799 dropped anywhere else, the files are detected as before", async () =
 
 test("#5799 the button is marked, and the drop says where it was let go", () => {
   const src = (f) => fs.readFileSync(new URL(`../src/modules/${f}`, import.meta.url), "utf8");
-  assert.match(src("ViewerModule.jsx"), /data-drop-as="custom"[^\n]*\{tr\("\+ Add CSV layer"\)\}/);
+  assert.match(viewerSource(), /dropAs: "custom"[^\n]*title: tr\("\+ Add CSV layer"\)/);
   assert.match(src("viewer/useImportPipeline.js"), /const \{ target \} = e;[^\n]*p\.handleDrop\(\{ preventDefault\(\) \{\}, target, dataTransfer/);
 });

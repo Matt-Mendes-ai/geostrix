@@ -8,6 +8,7 @@ import { importBlockModelAttrs, blockModelCellsFromRows, coarsenBlockCells, gues
 import { wantsLogMean } from "../src/lib/voxel.js";
 import { guessVoxelProperty } from "../src/lib/voxelProperty.js";
 import { xlsxToCsvFiles, xlsxToCsvFilesAsync } from "../src/lib/xlsx.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -39,7 +40,7 @@ test("a workbook without a worker reads the same as before", async () => {
 });
 
 test("wired: the workers and their fallbacks", () => {
-  const g = read("src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.ok(g.includes('new Worker(new URL("../lib/blockModelCsv.worker.js", import.meta.url), { type: "module" })') && g.includes("return out || here();"));
   assert.ok(g.includes("setBmPending({ file, fileName: file.name"));
   assert.ok(read("src/lib/blockModelCsv.worker.js").includes("importBlockModelAttrs(parseTableText(text).rows, base, mapping, attrs, maxCells)"));

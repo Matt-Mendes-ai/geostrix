@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { rangeText } from "../src/lib/layers.js";
-import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5944, #5947
 
 test("at least the units of the larger end; small values keep their figures", () => {
   assert.equal(rangeText(57392.27, 57571.35), "57,392 to 57,571");

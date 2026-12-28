@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5944, #5947
 
 const rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // desktop.js reads window.desktop once, when it is first imported: one bridge object, its functions set by each test

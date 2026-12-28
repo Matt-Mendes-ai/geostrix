@@ -14,6 +14,6 @@ test("the score sheet's height reads as an elevation", () => {
 test("the ranges pane is not only geophysics, and its empty state names both routes", () => {
   const v = read("../src/modules/ViewerModule.jsx");
   assert.ok(v.includes('paneHeader("Voxel value ranges"') && !v.includes('tr("Geophysical voxel ranges")'));
-  assert.ok(v.includes("estimate one from the assays (3D Modelling > Estimation) or import one (Geophysics > Block models)"));
+  assert.ok(v.includes("estimate one from the assays (3D Modelling > Estimation) or import one (3D Modelling > Block models)"));
   assert.ok(read("../src/help/pages/targeting.js").includes("estimate one from the assays (3D Modelling > Estimation)"));
 });

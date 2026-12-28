@@ -961,7 +961,7 @@ export default [
       { name: "Grade-tonnage and Block calculator", what: "In the Estimation pane, once there is a block model (Grade-tonnage… also beside the result): both read the block model you added." },
       { name: "Run estimation", what: "Shows the swath plot, the figures and the strongest cautions; then Add as block model asks its name (Add the set with other elements). A changed setting greys the result until you run again.", more: "The ⋯ menu adds the Data Support Index or the kriging variance as a model of its own. The Hole-out check's variogram is the run's, fitted with the left-out hole in it, unless Per-hole refit is ticked (slow). Data support per block adds about 80 % to the run; keep it on. The block budget caps the grid." },
       { name: "Unsampled metres inside a sampled hole", what: "How unassayed core in a sampled hole is read; by default barren, at half the lowest grade.", choose: "See Unsampled metres inside a sampled hole." },
-      { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
+      { name: "Export", what: "3D Modelling > Block models: the model's card has CSV, VTK and a zip with OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
     ],
     warnings: [
       { says: "340 blocks (12 %) were informed by one hole only.", means: "Many blocks rely on one hole.", do: "Raise Min holes, or report them separately." },

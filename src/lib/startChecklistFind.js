@@ -40,7 +40,7 @@ export const INNER_COMMANDS = [
 export const innerName = (c, T = tr) => (c.parts ? `${T(c.parts[0])} › ${T(c.parts[1])}` : T(c.name)); // the row's name in the language on screen
 export function allCommands() {
   const tasks = TASKS.map((t) => ({ id: `task:${t.id}`, name: t.label, kind: "task", tab: null, taskId: t.id, adv: false }));
-  const tools = RIBBON_COMMANDS.filter(([n, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(n)).map(([name, tab, f]) => ({ id: `${tab}:${name}`, name, kind: "tool", tab, adv: f === "a" }));
+  const tools = RIBBON_COMMANDS.filter(([n, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(n) && !(n === "Block models" && tab === "geophysics") /* #5944: a shortcut, listed once */).map(([name, tab, f]) => ({ id: `${tab}:${name}`, name, kind: "tool", tab, adv: f === "a" }));
   const guides = LEARN_PATHS.map((p) => ({ id: `learn:${p.id}`, name: p.title, kind: "guide", tab: null, learnId: p.id, adv: false })); // TASKS.csv #5215 — the guided examples
   const actions = ACTION_COMMANDS.filter(([, tab]) => !HIDDEN_TABS.includes(tab)).map(([name, tab, action, panel]) => ({ id: `${tab}:${name}`, name, kind: "action", tab, action, adv: false, ...(panel ? { panel } : null) })); // #5298; panel: #5689
   const adv = new Map(RIBBON_COMMANDS.map(([n, t, f]) => [`${t}:${n}`, f === "a"]));

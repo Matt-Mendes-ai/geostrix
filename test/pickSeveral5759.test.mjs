@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { runImport } from "./helpers/importPipeline.mjs";
 import { buildZip } from "../src/lib/shapefile.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const COLLARS = [{ hole_id: "SYN-1", x: 500000, y: 6200000, z: 1000, azimuth: 0, dip: 90, length: 100 }];
 const log = (v) => `hole_id,from,to,value\nSYN-1,0,10,${v}\nSYN-1,10,20,${v}\n`;
@@ -52,7 +53,7 @@ test("#5759 a .zip holding several tables, picked for a layer: each goes where a
 
 test("#5759 every layer button hands all the files on", () => {
   const src = (f) => fs.readFileSync(new URL(`../src/modules/${f}`, import.meta.url), "utf8");
-  assert.doesNotMatch(src("ViewerModule.jsx"), /\.files\[0\]; if \(f\) openImportModal/);
-  assert.equal(src("ViewerModule.jsx").match(/importPicked\(e, /g)?.length, 5);
+  assert.doesNotMatch(viewerSource(), /\.files\[0\]; if \(f\) openImportModal/);
+  assert.match(viewerSource(), /\[\["collar", "collars"\], \["survey", "survey"\], \.\.\.ALL_LAYER_KEYS[^\n]*\["customCsv", "custom"\]\]\.map\(\(\[key, as\]\) => <input [^\n]*type="file" multiple [^\n]*importPicked\(e, as\)/); // #5945: one input a layer, written once
   assert.match(src("viewer/useImportPipeline.js"), /e\.target\.value = ""; return run\(\(p\) => p\.importPicked\(files, as\)\);/);
 });

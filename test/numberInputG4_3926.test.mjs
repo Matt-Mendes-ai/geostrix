@@ -5,11 +5,11 @@ import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5944, #5947
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // files whose number boxes are all G4 (none left as <input type="number">)
-const DONE = ["components/InversionPanel.jsx", "modules/GeophysicsModule.jsx",
+const DONE = ["components/InversionPanel.jsx",
   "components/DcipPanel.jsx", "components/Dcip3dParts.jsx",
   "components/FdemPane.jsx", "components/TemPane.jsx", "components/LevellingPanel.jsx"];
 const imp = (f) => (f.startsWith("modules/") ? /import NumberInput from "\.\.\/components\/NumberInput\.jsx";/ : /import NumberInput from "\.\/NumberInput\.jsx";/);
@@ -21,6 +21,7 @@ test("#3926 G4 every number box in these files is a NumberInput", () => {
     assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
     assert.match(s, /<NumberInput\s/, f);
   }
+  assert.doesNotMatch(geophysicsSource(), /<input[^>]*type="number"/, "the Geophysics module and the panes that left it (#5944, #5947, #5948)");
 });
 
 test("#3926 G4 the raster panel's boxes are the shared ones, each a NumberInput (#5948)", () => {
@@ -52,7 +53,7 @@ test("#3926 G4 GeophysicsModule: silent clamps are min / max with the plain line
   assert.match(g, /<UnitBox [^\n]*allowEmpty=\{false\} min=\{1\} max=\{90\} value=\{hillshadeAltitude\}/);
   assert.match(g, /onChange=\{\(v\) => setHillshadeAzimuth\(\(v % 360 \+ 360\) % 360\)/);
   assert.match(g, /<StepBox label=\{tr\("drop under"\)\}[^\n]* min=\{0\} max=\{99\} value=\{p\.minQuality \?\? 50\}/);
-  assert.match(g, /allowEmpty min=\{MIN_CELL_BUDGET\} max=\{MAX_BLOCK_MODEL_BUDGET\} step=\{10000\}\n\s+value=\{voxelCellBudget \?\? MAX_CELLS\}\n\s+onChange=\{\(v\) => setVoxelCellBudget\(v\)\}/, "empty: the default, as before");
+  assert.match(g, /allowEmpty min=\{MIN_CELL_BUDGET\} max=\{MAX_BLOCK_MODEL_BUDGET\} value=\{voxelCellBudget \?\? MAX_CELLS\} onChange=\{\(v\) => setVoxelCellBudget\(v\)\}/, "empty: the default, as before");
   assert.match(g, /const effectiveMaxCells = clampCellBudget\(voxelCellBudget\) \|\| MAX_CELLS;/, "still clamped on use");
   assert.match(g, /<NumberInput min=\{2\} max=\{64\} step=\{1\} value=\{classCount\} onChange=\{\(v\) => setClassCount\(Math\.round\(v\)\)\}/);
 });

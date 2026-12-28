@@ -106,7 +106,7 @@ test("wiring: the scene groups a Table layer by index and its tooltips keep the 
   const vm = viewerWithSidebar();
   const view = readFileSync(new URL("../src/modules/viewer/customLayerSync.js", import.meta.url), "utf8");
   assert.match(view, /layerWith\(l, \{ group: g \}\)/);
-  assert.match(vm, /\(\{layerRowCount\(l\) \/\* #3424 \*\/\}\)<\/span>/);
+  assert.match(vm, /<Count>\{fmtNum\(layerRowCount\(l\)\) \/\* #3424 \*\/\}<\/Count>/);
   assert.doesNotMatch(view, /\{ \.\.\.l, group/);
 });
 

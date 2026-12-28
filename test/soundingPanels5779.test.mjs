@@ -111,6 +111,17 @@ test("FDEM 1D: a run stopped or failed says so and leaves the cards; a poor fit 
   names[0].props.onChange({ target: { value: "20" } }); await wait(); assert.equal(host(d.f.v, (p, n) => n.type === "select" && words(n) === "1020")[0].props.value, 20);
 });
 
+test("FDEM 1D: lines named with letters are drawn after a run and stepped through (nothing was drawn)", async () => {
+  const rows = CSV.trim().split(/\r?\n/), named = [`${rows[0]},Line`, ...rows.slice(1).map((r, k) => `${r},${k < 40 ? "A" : "B"}`)].join("\n");
+  const { f, run, end } = await inverted(named); await end();
+  assert.deepEqual([...new Set(run.request.line)], ["A", "B"]);
+  const image = () => f.plots("fdem")[1].findAll((q) => q.type === "image").length;
+  const list = () => host(f.v, (p, n) => n.type === "select" && words(n) === "AB")[0];
+  assert.equal(list()?.props.value, "A"); assert.equal(image(), 1); assert.match(words(f.plots("fdem")), /‹Sounding 1›/);
+  list().props.onChange({ target: { value: "B" } }); await wait();
+  assert.equal(list().props.value, "B"); assert.equal(image(), 1); assert.match(words(f.plots("fdem")), /‹Sounding \d+›/);
+});
+
 test("FDEM 1D: Aarhus Workbench models alone are drawn with no run offered; no elevation and no height are said", async () => {
   const head = ["/INFO", "/Aarhus Workbench export file. File created: 01-01-2026 10:00:00.", "/WB VERSION", "/6.7.1.0", "/DUMMY", "/9999", "/COORDINATE SYSTEM", "/WGS 84 UTM zone 51S (epsg:32751)", "/NUMBER OF LAYERS", "/3",
     "/ LINE_NO UTMX UTMY RECORD ELEVATION NUMDATA RESDATA RESTOTAL RHO_1 RHO_2 RHO_3 DEP_TOP_1 DEP_TOP_2 DEP_TOP_3 DEP_BOT_1 DEP_BOT_2 DOI_CONSERVATIVE DOI_STANDARD"];

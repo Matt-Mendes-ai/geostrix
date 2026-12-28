@@ -47,8 +47,8 @@ test("#4004 wiring: the plan sends the box to the 3D View, which keeps, shares a
   assert.match(v, /setModelArea\("all"\); setHoleFilter\(""\); setFenceArea\(null\);/, "a new project starts with no box");
   assert.doesNotMatch(v, /^import [^\n]* from "\.\.\/lib\/fenceBox\.js"/m, "still not at startup");
   assert.match(v, /topView=\{\(\) => sectionTopView\(camState\.current, cameraRef\.current, null\)/, "Draw a box... turns the view without the Draw section notice");
-  assert.match(f, /area\?\.kind === "boundary" && \(/);
-  assert.match(f, /<NumberInput value=\{area\.margin \|\| 0\} min=\{0\} step=\{50\} onChange=\{\(m\) => setArea\?\.\(\{ \.\.\.area, margin: Math\.max\(0, Number\(m\) \|\| 0\) \}\)\}/);
+  assert.match(f, /area\?\.kind === "boundary" && <StepBox label=\{acrossLabel\(tr\("Margin \(m\)"\)\)\}/);
+  assert.match(f, /value=\{area\.margin \|\| 0\} onChange=\{\(m\) => setArea\?\.\(\{ \.\.\.area, margin: Math\.max\(0, Number\(m\) \|\| 0\) \}\)\}/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const loc = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     for (const k of ["Fence box", "Fence series box, {l} × {w} m at {a}°: drag a corner to change it.", "Drag on the plan to draw the fence series' box, turned to its azimuth ({a}°).",

@@ -1,11 +1,11 @@
 // TASKS.csv #1084 — the 3D View's toolbar and sidebar rows, moved out of ViewerModule.jsx when it reached its size cap
-// (test/viewerModuleSize1084.test.mjs). Unchanged code: ViewToolbar, ContextItem, HoleRow, LayerRow, LayerQuickPanel,
+// (test/viewerModuleSize1084.test.mjs). Unchanged code: ViewToolbar, ContextItem, HoleRow, LayerQuickPanel,
 // VoxelRangeRow, distToSegment and the shared sidebar styles, plus the two lazy modals only they use.
 import { planInDegrees } from "../../lib/planFrame.js"; // TASKS.csv #5623
 import { openDataTable } from "../../lib/dataTableRequests.js"; // TASKS.csv #3563
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { windowRange } from "../../lib/listWindow.js"; // TASKS.csv #3893
-import { Bookmark, BookmarkPlus, Camera, ChevronDown, ChevronUp, Database, Download, RefreshCw, Eye, EyeOff, FileBarChart2, ListFilter, Maximize2, Milestone, PenTool, Pencil, Scissors, ShieldAlert, TerminalSquare, Trash2, Upload, X, Rows3, Crosshair, Compass, Target, Mountain, Shapes, Palette, Highlighter } from "../../components/icons.js";
+import { Bookmark, BookmarkPlus, Camera, Database, Download, RefreshCw, Eye, EyeOff, FileBarChart2, Maximize2, Milestone, PenTool, Pencil, Scissors, ShieldAlert, TerminalSquare, X, Rows3, Crosshair, Compass, Target, Mountain, Shapes, Palette, Highlighter } from "../../components/icons.js";
 import { Ribbon, RibbonGroup, RibbonButton, RIBBON_TONES, ribbonWords } from "../../components/Ribbon.jsx";
 import { AddDataIcon, ModelIcon, GridIcon, FigureIcon, ThemesIcon, Slice3dIcon, DrawSectionIcon, FenceIcon, SectionImageIcon, LevelPlanIcon, IdentifyIcon, MeasureIcon, BestInterceptsIcon, GeologyIcon, SnapshotIcon } from "../../components/ribbonIcons.jsx"; // TASKS.csv #3958
 import HoverToolInfo from "../../components/HoverToolInfo.jsx";
@@ -346,7 +346,6 @@ export function ContextItem({ label, onClick, disabled, title }) {
 // TASKS.csv #222 (audit: 38 ms per hole-visibility toggle at 200 holes) — React.memo, with toggleHole / onOpenStripLog useCallback-stable:
 // toggling one hole's eye re-renders that row only. Not windowed: the Holes list shares the sidebar's one scroll container with the
 // other sections, so windowing it needs a layout change; memoization fixes the measured toggle cost.
-export const typedSectionInput = { width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }; // #393
 // TASKS.csv #1809 (review #1646, Kodiak) — holes known only from their logs and assays (no collar): listed with a strip-log button, as
 // the strip log needs only depths. With 0 collars, Kodiak's 33 holes (904 lithology, 782 alteration, 6,239 assay intervals) had no
 // downhole view anywhere. The ids are those of the interval layers and assays that match no collar.
@@ -355,7 +354,7 @@ export function OrphanHoles({ layers, assays, collars, onOpenStripLog }) {
   if (!ids.length) return null;
   return (
     <>
-      <div className="ge-section-label" style={{ marginTop: 16 }} title={tr("No collar: not drawn in 3D; strip logs still open.")}>{tr("Holes without collars ({n})", { n: ids.length })}</div>
+      <div className="sp-group" title={tr("No collar: not drawn in 3D; strip logs still open.")}>{tr("Holes without collars ({n})", { n: ids.length })}</div>
       {ids.map((id) => (
         <div key={id} role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onOpenStripLog(id)} title={tr("Strip log — {hole_id}", { hole_id: id })}
           style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 5, cursor: "pointer", fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>
@@ -412,7 +411,7 @@ export function HoleRowList({ holes: given, filterKey, visibleHoles, onToggle, o
   const onScroll = (e) => { const t = e.currentTarget.scrollTop; setView((v) => (Math.floor(v.top / rowH) === Math.floor(t / rowH) ? v : { ...v, top: t })); };
   const { start, end, padTop, padBottom } = windowRange(view.top, rowH, view.h, holes.length, HOLE_LIST_OVERSCAN);
   return (
-    <div ref={boxRef} className={fill ? "sp-holes" : undefined} role="list" aria-label={tr("Holes list")} tabIndex={0} onScroll={onScroll}
+    <div ref={boxRef} className={fill ? "sp-holes" : "lr-holerows"} role="list" aria-label={tr("Holes list")} tabIndex={0} onScroll={onScroll}
       style={{ maxHeight: fill && tall ? tall : `min(40vh, ${HOLE_LIST_ROWS * rowH}px)`, overflowY: "auto", overscrollBehavior: "contain", scrollbarGutter: "stable" }}>
       {padTop > 0 && <div aria-hidden="true" style={{ height: padTop }} />}
       {holes.slice(start, end).map((c) => (
@@ -474,36 +473,6 @@ export const HoleRow = React.memo(function HoleRow({ rowH = HOLE_ROW_H, hole_id,
   );
 });
 
-// shown (TASKS.csv #3295): the rows the layer's code filter leaves shown, when it hides some (null otherwise)
-export function LayerRow({ label, count, shown = null, visible, onToggle, onUpload, onInspect, onZoom, onClear, onContextMenu, input, expanded, onToggleExpand, children }) {
-  return (
-    <div style={{ background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }} onContextMenu={onContextMenu}>
-      {/* #386 — gap 9 (was 6): the zoom / filter / clear icons sat exactly on the WCAG 2.5.8 24 px spacing limit */}
-      <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 10px" }}>
-        {/* TASKS.csv #66 — inline expand (category chips + sources) without opening the full
-            LayerInspector modal. Only offered once there's something to expand. */}
-        {count > 0 && onToggleExpand ? (
-          <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onToggleExpand} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} title={expanded ? tr("Collapse") : tr("Expand")} aria-label={`${expanded ? tr("Collapse") : tr("Expand")} ${label}`} aria-expanded={!!expanded}>{/* #596 */}
-            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </div>
-        ) : <div style={{ width: 13, flexShrink: 0 }} />}
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onToggle} style={{ cursor: "pointer", color: visible ? "var(--color-accent)" : "var(--color-text-disabled)" }} title={visible ? tr("Hide layer") : tr("Show layer")} aria-label={`${visible ? tr("Hide") : tr("Show")} ${label}`}>{visible ? <Eye size={14} /> : <EyeOff size={14} />}</div>
-        <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: visible ? "var(--color-text)" : "var(--color-text-faint)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={typeof label === "string" ? label : undefined /* TASKS.csv #3694 — the full name and unit when the row is too narrow */}>{label}</div>
-        {count > 0 && <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(onZoom, tr("Zoom to the {label} layer", { label }))} />}
-        {count > 0 && <ListFilter size={14} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(onInspect, tr("Colours / filter / legend / sources for the {label} layer", { label }))} />}
-        {/* TASKS.csv #63 — "unload" this layer's data entirely. Separate from the per-source removal
-            inside the inspector (ListFilter above) — this is the "I don't want this tab's data at all
-            anymore" case, the inspector handles "just pull out one of several CSVs I merged in". */}
-        {count > 0 && onClear && <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(onClear, tr("Remove all data from the {label} layer", { label }))} />}
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onUpload} style={{ cursor: "pointer", fontSize: "var(--font-size-sm)", color: count ? "var(--color-accent-dark)" : "var(--color-text-muted)", flexShrink: 0 }} title={tr("Import CSV")} aria-label={count ? tr("Import CSV into {label} ({count} rows)", { label, count }) : tr("Import CSV into {label}", { label })}>{count ? (shown != null && shown < count ? <span title={tr("{hidden} of {count} intervals hidden by the code filter (Filter / legend)", { hidden: fmtNum((count - shown)), count: fmtNum(count) })}>{tr("{shown} of {count}", { shown, count })}</span> /* #3295 — filtered to some codes: said on the row */ : `${count}`) : <Upload size={12} />}</div>
-        {input}
-      </div>
-      {expanded && children && (
-        <div style={{ padding: "0 10px 9px 32px", borderTop: "1px solid var(--color-divider)" }}>{children}</div>
-      )}
-    </div>
-  );
-}
 export function distToSegment(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
   if (l2 === 0) return Math.hypot(px - ax, py - ay);
@@ -515,19 +484,3 @@ export function distToSegment(px, py, ax, ay, bx, by) {
 export const miniBtn = { width: 60, padding: "5px 0", borderRadius: 6, fontSize: "var(--font-size-sm)", cursor: "pointer", border: "1px solid var(--color-border-light)", background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)" };
 export const iconBtn = { width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, color: "var(--color-text)", cursor: "pointer" };
 export const miniField = { flex: 1, display: "flex", flexDirection: "column", gap: 3, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
-
-// TASKS.csv #4101 — the 3D View sidebar's "More display options": the hole labels, the collar size, the drawing style and the assay element picker in one fold, after the
-// layer rows (which stay first). Folded, not hidden: one click opens it. It starts open while no assay element is chosen (the chips are how the first one is picked);
-// whether the user left it open or closed is remembered per computer (localStorage, as the sidebar width is), never saved in the project.
-export const MORE_DISPLAY_KEY = "geostrix.viewer.moreDisplayOpen";
-const rememberedMoreDisplay = () => { try { const v = localStorage.getItem(MORE_DISPLAY_KEY); return v === "1" ? true : v === "0" ? false : null; } catch { return null; } };
-export function MoreDisplayFold({ children, openFirst = false }) {
-  const [open, setOpen] = useState(() => rememberedMoreDisplay() ?? !!openFirst);
-  return (
-    <details data-more-fold="" data-more-display="" open={open} style={{ marginTop: 12, marginBottom: 8 }}
-      onToggle={(e) => { const o = e.currentTarget.open; if (o === open) return; setOpen(o); try { localStorage.setItem(MORE_DISPLAY_KEY, o ? "1" : "0"); } catch { /* private window: it just is not remembered */ } }}>
-      <summary style={{ cursor: "pointer", color: "var(--color-link)", fontSize: "var(--font-size-sm)" }}>{tr("More display options")}</summary>
-      <div style={{ marginTop: 6 }}>{children}</div>
-    </details>
-  );
-}

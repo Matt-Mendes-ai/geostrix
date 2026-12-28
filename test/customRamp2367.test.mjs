@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { customColour, customLegendGroups, customScale, customScaleDefault } from "../src/lib/customColour.js";
 import { cleanLayerStyle } from "../src/lib/layerStyle.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 // a log: 1..100 ppm in 99 rows, one 7,464 ppm spike
 const rows = Array.from({ length: 99 }, (_, i) => ({ hole_id: "H", from: i, to: i + 1, value: i + 1 }));
@@ -40,6 +41,6 @@ test("the Style dialog edits them (kept by the style cleaner); the custom layer 
   assert.match(m, /onChange=\{numIn\("rampMin"\)\}/);
   assert.match(m, /onChange=\{\(e\) => onChange\(\{ rampScale: e\.target\.value \|\| null \}\)\}/);
   assert.match(m, /onChange=\{numIn\("classes"\)\}/);
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(v, /<Settings2 size=\{12\} style=\{\{ cursor: "pointer", flexShrink: 0 \}\} \{\.\.\.iconAction\(\(\) => openCustomStyle\(l\), tr\("Style"\)\)\} \/>/);
+  const v = viewerSource();
+  assert.match(v, /styleSq\(\(\) => openCustomStyle\(l\)\)/);
 });

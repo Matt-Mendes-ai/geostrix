@@ -23,6 +23,7 @@ test("#1088 the raster and boundary trash icons confirm", () => {
   const v = viewerWithSidebar();
   const rs = src("modules/viewer/RastersTerrainSection.jsx"); // the raster rows: #3891
   assert.ok(!/iconAction\(\(\) => removeRaster\(r\.id\)/.test(v) && !/iconAction\(\(\) => removeRaster\(r\.id\)/.test(rs));
+  assert.ok(!/onClick: \(\) => removeRaster/.test(rs) && !/removeSq\(\(\) => remove(?!Voxel\(v\))/.test(v) && /const removeVoxel = async \(v\) => \{ if \(await confirmDestructive\(/.test(v), "#5945: no button of a card removes without asking");
   assert.ok(!/iconAction\(\(\) => removeBoundary\(b\.id\)/.test(v));
-  assert.match(rs, /iconAction\(async \(\) => \{ if \(await confirmDestructive\(tr\("Remove raster/);
+  assert.match(rs, /const ask = async \(r\) => \{ if \(await confirmDestructive\(tr\("Remove raster/);
 });

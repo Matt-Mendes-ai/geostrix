@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { slabPosThrough, slabAxis } from "../src/lib/viewer/slicePlace.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 // the slice extent in scene coordinates (x east, y up, z = -north) from the origin (1000 E, 5000 N, 300 RL)
 const ext = { x0: -500, x1: 500, y0: -200, y1: 300, z0: -400, z1: 400 };
@@ -33,9 +34,9 @@ test("horizontal: an RL; nothing to place by gives null", () => {
 });
 
 test("wiring: the row is lazy and sits under the slider; keys", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n"); // CRLF checkout
-  assert.match(v, /const SlicePlaceRow = retryLazy\(\(\) => import\("\.\.\/components\/SlicePlaceRow\.jsx"\)\);/);
-  assert.match(v, /aria-label=\{tr\("Slice position"\)\} \/>\n\s*<Suspense fallback=\{null\}><SlicePlaceRow slice3d=\{slice3d\} setSlice3d=\{setSlice3d\} ext=\{sliceExtent\} origin=\{originRef\.current\} collars=\{collars\} \/><\/Suspense>/);
+  const v = viewerSource().replace(/\r\n/g, "\n"); // CRLF checkout
+  assert.match(v, /const CoordsTool = lazyPart\(sectionTools[^\n]*SliceTool = lazyPart\(sectionTools/ /* #5945: with the tool, loaded on use */);
+  assert.match(v, /aria-label=\{tr\("Slice position"\)\}[\s\S]{0,400}<SlicePlaceRow slice3d=\{slice3d\} setSlice3d=\{setSlice3d\} ext=\{sliceExtent\} origin=\{origin\} collars=\{collars\} \/>/);
   const c = readFileSync(new URL("../src/components/SlicePlaceRow.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const keys = [...c.matchAll(/tr\("([^"]+)"/g)].map((m) => m[1]);
   assert.ok(keys.length >= 10);

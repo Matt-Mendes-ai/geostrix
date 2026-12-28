@@ -3,10 +3,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 test("each slip has its own wording now", () => {
-  const g = read("src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /model\.id === "geophys_pts" [^\n]*tr\("Generates \{classCount\} classes from this survey's point values/);
   assert.match(g, /pts \? tr\("2–98 % of the points \(\{lo\} to \{hi\}\)"/);
   assert.match(read("src/components/SpatialAnalysis.jsx"), /const metric = isMetricProjectedEpsg\(project\?\.epsg\);\r?\n[^\n]*metric && a >= 1e4 \? tr\("\{a\} km²"[^\n]*\+ \(metric \? " m²" : ""\)\)/);

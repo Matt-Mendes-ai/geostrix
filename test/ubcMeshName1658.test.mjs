@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isUBCMeshText } from "../src/lib/voxel.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("SJ Geophysics' 3dmesh_utm.txt head is a mesh; a model file is not", () => {
   assert.equal(isUBCMeshText("65 75 78\r\n683360.000 5510070.000 1750.000\r\n40.000 63*30.000 40.000\r\n"), true);
@@ -12,9 +13,9 @@ test("SJ Geophysics' 3dmesh_utm.txt head is a mesh; a model file is not", () => 
 });
 
 test("the importer takes every model with the mesh, named after each model file", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const src = geophysicsSource();
   assert.ok(src.includes("const modelFiles = files.filter((f) => !meshFiles.includes(f));")); // #3806: every mesh chosen
   assert.ok(src.includes("for (const modelFile of modelFiles) {"));
   assert.ok(src.includes("addVoxelModel({ name: modelName, source: \"ubc\","));
-  assert.ok(src.includes('accept=".msh,.mesh,.mod,.con,.den,.sus,.res,.chg,.sen,.inv,.txt"')); // .mesh / .inv: #4078
+  assert.ok(src.includes('accept: ".msh,.mesh,.mod,.con,.den,.sus,.res,.chg,.sen,.inv,.txt"')); // .mesh / .inv: #4078
 });

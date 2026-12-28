@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { writeOMF } from "../src/lib/omfWriter.js";
 import { omfToProjectObjects } from "../src/lib/omfImport.js";
 import { importOmfFile, OMF_MAX_MB } from "../src/modules/viewer/omfImport.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const E0 = 500000, N0 = 6500000;
 async function syntheticOmf() {
@@ -71,10 +72,10 @@ test("wired: the 3D view's drop reads .omf, counts it as handled, and the drop n
 
 test("StrixViewer's list: an OMF object's colour and opacity are set in its row; the scene draws the opacity; Help says so", () => {
   const rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const vm = rd("src/modules/ViewerModule.jsx");
+  const vm = viewerSource();
   assert.match(vm, /\{omfObjects\.map\(\(o\) => <OmfObjectRow key=\{o\.id\} o=\{o\} update=\{updateOmfObject\} remove=\{removeOmfObject\}/);
   const row = rd("src/modules/viewer/OmfObjectRow.jsx");
-  assert.match(row, /<input type="color" value=\{colour\} onChange=\{\(e\) => update\(o\.id, \{ color: e\.target\.value \}\)\}/);
+  assert.match(row, /<input type="color" className="bm-colour" value=\{colour\} onChange=\{\(e\) => update\(o\.id, \{ color: e\.target\.value \}\)\}/);
   assert.match(row, /update\(o\.id, \{ opacity: Number\(e\.target\.value\) \}\)/);
   assert.match(row, /confirmDestructive\(tr\("Remove OMF object/);
   assert.match(rd("src/lib/viewer/sceneBuilders.js"), /if \(Number\.isFinite\(o\.opacity\) && o\.opacity < 1\) \{ obj\.material\.transparent = true; obj\.material\.opacity = o\.opacity;/);

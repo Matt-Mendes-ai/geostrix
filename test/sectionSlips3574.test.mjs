@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sectionTopView, viewCentreEN } from "../src/modules/viewer/sectionView.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 test("(1) an oblique or bottom view turns to Top, north up, with a notice; a plan view is left alone", () => {
   let updated = 0, notes = [];
@@ -26,11 +27,11 @@ test("(4) the view's centre in eastings / northings (scene x east, z south of th
 });
 
 test("the wiring", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerSource();
   assert.match(v, /if \(!sectionMode\) sectionTopView\(camState\.current, cameraRef\.current, setNotices\); \/\* #3574 \*\/ setSectionMode\(\(s\) => !s\);/);
   assert.match(v, /vc = viewCentreEN\(camState\.current, originRef\.current\)/);
   assert.match(v, /e = vc\?\.e \?\? lineCentre\?\.x \?\?/);
-  assert.equal((v.match(/placeholder=\{tr\("view centre"\) \/\* #3574 \*\/\}/g) || []).length, 2);
+  assert.equal((v.match(/placeholder=\{tr\("view centre"\)/g) || []).length, 2);
   const m = readFileSync(new URL("../electron/main.js", import.meta.url), "utf8");
   assert.match(m, /\.\.\.sectionWindowSize\(\), \/\/ #3574/);
   assert.match(m, /Math\.min\(1700, Math\.round\(wa\.width \* 0\.9\)\)/);
