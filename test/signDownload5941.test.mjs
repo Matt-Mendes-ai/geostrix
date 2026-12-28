@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const repo = fileURLToPath(new URL("..", import.meta.url)), win = { timeout: CHILD_TEST_MS, skip: process.platform !== "win32" && "needs Windows PowerShell and curl.exe" };
 const script = fs.readFileSync(path.join(repo, "scripts/sign-release.ps1"), "utf8").replace(/\r\n/g, "\n");
 
-async function run({ size, serve, minutes = 1, before, stale }) {
+async function run({ size, serve, minutes = 1, before, stale, utf8 }) {
   const dir = mkTemp(path.join(os.tmpdir(), "gs-sign-5941-")), data = crypto.randomBytes(size), seen = { links: [], ranges: [], args: [] };
   let key = "key-1"; const setKey = (k) => { key = k; fs.writeFileSync(path.join(dir, "key.txt"), k); };
   fs.mkdirSync(path.join(dir, "bin")); fs.writeFileSync(path.join(dir, "bin", "gh.cmd"), `@echo off\r\ntype "${path.join(dir, "key.txt")}"\r\n`); setKey(key); if (stale) key = "key-2"; // the server wants another key than the one gh gives
@@ -31,7 +31,7 @@ async function run({ size, serve, minutes = 1, before, stale }) {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   try {
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== "PSMODULEPATH")); // as in linuxBuild4092
-    const p = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(repo, "test/helpers/artifactZip5941.ps1"), "-Repo", repo, "-Dir", dir, "-Api", `http://127.0.0.1:${server.address().port}`, "-Size", String(size), "-Minutes", String(minutes)], { env });
+    const p = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(repo, "test/helpers/artifactZip5941.ps1"), "-Repo", repo, "-Dir", dir, "-Api", `http://127.0.0.1:${server.address().port}`, "-Size", String(size), "-Minutes", String(minutes), ...(utf8 ? ["-Utf8"] : [])], { env });
     let out = ""; p.stdout.on("data", (d) => { out += d; }); p.stderr.on("data", (d) => { out += d; });
     const stop = setTimeout(() => p.kill(), 90000); await new Promise((ok) => p.on("close", ok)); clearTimeout(stop);
     const file = path.join(dir, "out.zip");
@@ -69,6 +69,11 @@ test("a server that ignores the range adds nothing wrong; past the time limit th
   assert.match(t.out, /try 1: 0 of 40[,.\s]000/); assert.match(t.out, /RESULT True/); assert.ok(t.same);
   const late = await run({ size: 40_000, minutes: 0, serve: () => {} });
   assert.match(late.out, /RESULT False/, "it does not stop the script"); assert.equal(late.seen.links.length, 0);
+});
+
+test("in a UTF-8 console, as on GitHub's runner, the key still reaches curl (a byte order mark before it did not: no answer, every time)", win, async () => {
+  const t = await run({ size: 40_000, utf8: true, serve: ({ r, a, b, data }) => r.end(part(r, a, b, data)) });
+  assert.match(t.out, /RESULT True/); assert.ok(t.same); assert.deepEqual(t.seen.links, [true]);
 });
 
 test("parts left by a stopped run are used again", win, async () => {

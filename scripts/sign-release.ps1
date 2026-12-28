@@ -92,7 +92,9 @@ function Get-ArtifactLink([string]$url) {
   $token = ((Probe { gh auth token }).out | Out-String).Trim()
   if (-not $token) { return @{ link = $null; why = "the GitHub CLI gave no sign-in key (gh auth login)" } }
   $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-  try { $head = ('header = "Authorization: Bearer {0}"' -f $token) | & curl.exe -s -o NUL -D - --connect-timeout 30 --max-time 60 -K - -H "Accept: application/vnd.github+json" $url 2>$null } finally { $ErrorActionPreference = $old; $token = $null }
+  # In a UTF-8 console (GitHub's runner has one) Windows PowerShell puts a byte order mark before what it pipes, and curl then does not know the "header" line
+  $in = $null; try { $in = [Console]::InputEncoding; if ($in.GetPreamble().Length) { [Console]::InputEncoding = New-Object Text.UTF8Encoding $false } else { $in = $null } } catch { $in = $null }
+  try { $head = ('header = "Authorization: Bearer {0}"' -f $token) | & curl.exe -s -o NUL -D - --connect-timeout 30 --max-time 60 -K - -H "Accept: application/vnd.github+json" $url 2>$null } finally { $ErrorActionPreference = $old; $token = $null; if ($in) { [Console]::InputEncoding = $in } }
   # TASKS.csv #1133 - an empty or redirect-less reply (a dropped connection) is one failed try, not a crash
   $m = $head | Select-String -Pattern '(?i)^location:\s*(\S+)' | Select-Object -First 1
   if ($m) { return @{ link = $m.Matches[0].Groups[1].Value; why = "" } }
