@@ -1,7 +1,8 @@
 // TASKS.csv #5779 (group 8, Matt's yes of 2026-12-27) — a Geophysics side panel as cards, in place of numbered steps: a card per part of the job, Fine-tune, the action and
 // what stands under it, on one screen. A result folds the cards to one line each, what they hold in it, and stands under them in figures; a folded card opens on its line.
 //   steps: [{ key, label, sum (the one line, folded), body, open (before a result; default true; "always": after one too), head (false: no line of its own while open, before a result),
-//     info (beside the open card's name), under (a card of its own under it, while it is open), name (its name folded: a file's), before (over the card: a tab strip) }]
+//     info (beside the open card's name), under (a card of its own under it, while it is open), name (its name folded: a file's), before (over the card: a tab strip),
+//     plain (its body is cards of its own: none round them while it is open) }]
 //   action: beside — a ⋯ menu at its end
 //   one: opening a card folds the others; tabs: the choice over the cards; after: what stands under the action
 // Every card stays mounted, folded or not: a part that sets a value when it mounts does so either way (as StepPane's steps).
@@ -36,9 +37,9 @@ export default function CardPane({ id, label, top, message = null, tabs, steps, 
       {top}
       {message != null && message !== false && message !== "" && <StepMessage message={message} />}
       {tabs}
-      {steps.map((s) => { const on = isOpen(s), head = ready || !on || s.head !== false; return (<React.Fragment key={s.key}>
+      {steps.map((s) => { const on = isOpen(s), plain = on && s.plain, head = !plain && (ready || !on || s.head !== false); return (<React.Fragment key={s.key}>
         {s.before}
-        <div data-step-body={s.key} className="tl-card" role="group" aria-label={s.label}>
+        <div data-step-body={s.key} className={plain ? undefined : "tl-card"} role="group" aria-label={s.label}>
           {head && <CardHead label={on ? s.label : s.name || s.label} sum={s.sum} info={s.info} open={on} onClick={() => show(s.key, !on)} />}
           <div className="cp-body" hidden={!on}>{s.body}</div>
         </div>

@@ -89,7 +89,7 @@ test("TEM line data: a File card, then the tabs Decays (Map the decay constant g
   assert.match(s, /<CardPane [^\n]*id="tem" label=\{tr\("TEM line data"\)\} one\n\s+message=\{msg \?/);
   for (const k of ['key: "data"', 'key: "decays"', '["invert", tr("1D inversion")]']) assert.ok(s.includes(k), k);
   assert.match(s, /action=\{data && tab === "decays" \? \{ label: tr\("Map the decay constant"\), onClick: mapTau/); // CardPane draws the action gold
-  assert.match(read("components/TemInvertPanel.jsx"), /className="gs-btn gs-btn--primary gs-btn--block"[^>]*disabled=\{!ready\} onClick=\{run\}/);
+  assert.match(read("components/TemInvertPanel.jsx"), /action=\{busy \? null : \{ label: tr\("Invert"\), onClick: run, disabled: !ready/);
   assert.deepEqual(missing(s, ["open(f)", "timesText: e.target.value", "floor: (v == null", "useStd: e.target.checked", "maxUnc: (v == null", "stdKind: e.target.value", "line: lines.find(",
     "sel: i", "gate: e.target.value", "addGate(st.gate)", "<TemGridTie", "<TemInvertPanel", "<Profiles", "<Decay "]), []);
 });
@@ -121,6 +121,6 @@ test("GeoTIFF / GXF follows the house rules: Build + what, an index or filter is
 
 test("Borehole EM: not crowded (97 words, 1.5 screens with the DHEM fixture), so no steps; Add as layers is its one gold primary", () => {
   const s = read("components/BoreholeEmPane.jsx");
-  assert.equal((s.match(/gs-btn--primary/g) || []).length, 1);
-  assert.match(s, /onClick=\{\(\) => addLayers\(src\)\} className="gs-btn gs-btn--primary gs-btn--block"/);
+  assert.equal((s.match(/gs-btn--primary/g) || []).length, 0); // #5779: CardPane draws the one action, gold, at the panel's foot
+  assert.match(s, /action=\{src && !src\.fromProject \? \{ label: tr\("Add as layers"\), onClick: \(\) => addLayers\(src\) \} : null\}/);
 });

@@ -278,6 +278,16 @@ input, select { font-family: inherit; }
 .ge-geo-empty { display: contents; }
 .ge-main:has(> .ge-geo-results > *) { align-items: stretch !important; justify-content: flex-start !important; overflow: auto; padding-top: 12px; }
 .ge-main:has(> .ge-geo-results > *) > .ge-geo-empty { display: none; }
+/* TASKS.csv #5779 (group 14) — "Plots | 3D view" over the main area (components/InResultArea.jsx). On 3D view the results stay mounted, hidden, and the area shrinks to the strip that holds the switch, over the live scene */
+.ge-view { flex: 1 0 auto; display: flex; flex-direction: column; gap: 9px; }
+.ge-view-bar { flex-shrink: 0; min-height: 32px; }
+.ge-view-bar.cp-bar > b { flex: 0 1 auto; }
+.ge-view-plots { flex: 1 0 auto; display: flex; flex-direction: column; }
+.ge-view-plots > .cp-main { flex: 1 0 auto; }
+.ge-geo-results:not([data-scene]) .ge-view-switch, .ge-geo-results[data-scene][data-view="3d"] .ge-view-plots { display: none; }
+.ge-main.ge-main--strip { position: absolute; z-index: 4; top: 0; inset-inline-end: 0; height: 48px; padding-top: 8px; overflow: hidden; background: var(--color-bg-subtle); }
+.ge-body:has(> .ge-body > .ge-main--strip) { position: relative; }
+.ge-body:has(> .ge-body > .ge-main--strip) > :first-child { box-sizing: border-box; padding-top: 48px; }
 .ge-toolbar.ge-toolbar-snug { gap: 2px; padding: 0 6px; }
 .ge-toolbar-snug .ge-tool-btn { padding: 0 8px; gap: 5px; }
 .ge-toolbar-snug .ge-tool-sep { margin: 0 3px; }
@@ -911,6 +921,33 @@ div[style]:has(> .cp-pick) { flex-wrap: wrap; }
 .cp-maps figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-bottom: 4px; }
 .cp-maps figcaption b { color: var(--color-text); }
 .cp-maps canvas { display: block; width: 100%; max-width: clamp(200px, calc(100vh - 475px), 440px); margin: 0 auto; }
+.cp-files { display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-sm); }
+.cp-files > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; color: var(--color-text-secondary); }
+.cp-files b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--color-text); }
+.cp > div:not(.tl-card) > .cp-body > .tl-card, .cp details > .cp-body > .cp-fold { gap: 7px; padding-block: 8px; }
+.cp details > .cp-body > .cp-fold:not([open]) { gap: 0; padding-block: 6px; }
+.em-more { font-size: var(--font-size-sm); }
+.em-more > summary { color: var(--color-link); cursor: pointer; list-style: none; }
+.em-more > summary::-webkit-details-marker { display: none; }
+.em-more > .cp-body { margin-top: 6px; }
+.cp-body > .cp-fold > .cp-head b { white-space: normal; }
+.em-whole { white-space: nowrap; }
+.em-pick { display: inline-flex; align-items: center; gap: 8px; }
+.em-cols { flex: 1 0 auto; display: flex; flex-wrap: wrap; gap: 9px; }
+.em-cols > .tl-card { min-width: 0; box-sizing: border-box; }
+.em-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.em-head > b { flex: 1 0 auto; font-size: var(--font-size-base); font-weight: 600; color: var(--color-text); }
+.em-head > b:has(+ .em-step) { flex: none; }
+.em-plot { position: relative; flex: 1 1 auto; }
+.em-plot > * { position: absolute; inset: 0; display: block; }
+.em-scale { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.em-scale > i { width: 110px; height: 9px; border-radius: 2px; }
+.em-step { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--color-text); }
+.em-step > button { padding: 4px 6px; }
+.em-step > button:first-child > svg, [dir="rtl"] .em-step > button:last-child > svg { transform: rotate(180deg); }
+[dir="rtl"] .em-step > button:first-child > svg { transform: none; }
+.em-keys { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+.em-key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cp-plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px 16px; }
 .cp-plots svg, .cp-side > :first-child svg { display: block; width: 100%; height: auto; }
 /* TASKS.csv #5689 — the three-tab side panel's Model tab (viewer/SidePanelModel.jsx, a trial): rows, a surface's card with its square buttons, Add and Check at the foot. */

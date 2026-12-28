@@ -29,10 +29,10 @@ test("bare: no ribbon, no sidebar, no drop import; the viewport sits after the G
 
 test("Geophysics: the 3D view unless a pane put results in the area, or nothing is loaded; never when embedded in Maps", () => {
   const g = read("../src/modules/GeophysicsModule.jsx");
-  assert.match(g, /const show3d = !embedded && !!onMain3d && !hasResults && \(collars\.length > 0 \|\| rows\.length > 0/);
+  assert.match(g, /const scene = !embedded && !!onMain3d && \(collars\.length > 0 \|\| rows\.length > 0.*, show3d = scene && results !== "plots", strip = show3d && results === "3d";/); // #5779: a pane's plots cover the scene until its switch says "3D view"
   assert.match(g, /new MutationObserver\(check\)/);
   assert.match(g, /useEffect\(\(\) => \{ onMain3d\?\.\(show3d\); \}, \[onMain3d, show3d\]\);/);
   assert.match(g, /useEffect\(\(\) => \(\) => onMain3d\?\.\(false\), \[onMain3d\]\);/);
-  assert.match(g, /style=\{\{ display: show3d \? "none" : "flex",/); // the results slot stays mounted, hidden, so panes can still fill it
+  assert.match(g, /display: show3d && !strip \? "none" : "flex",/); // the results slot stays mounted, hidden, so panes can still fill it
   assert.match(g, /style=\{embedded \|\| show3d \? \{ flex: "0 0 auto", minWidth: 0 \} : \{ width: "100%" \}\}/);
 });
