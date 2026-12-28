@@ -29,7 +29,7 @@ test("#4292 (4) (8) (9) (10) (11) the words and the room", () => {
     assert.ok(m.includes(`need: "${need}"`), need);
     for (const lg of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lg}.json`))[need], `${lg}: ${need}`);
   }
-  assert.match(read("../src/components/LayoutStartCard.jsx"), /\{s\.disabled && s\.need && <span[^>]*>\{tr\(s\.need\)\}<\/span>\}/);
+  assert.match(read("../src/components/LayoutStartCard.jsx"), /\{\(s\.disabled \? s\.need : s\.note\) && <span[^>]*>\{s\.disabled \? tr\(s\.need\) : s\.note/);
   assert.match(read("../src/modules/ViewerModule.jsx"), /`Section \$\{\+g\.azimuth\.toFixed\(1\)\}° at /);
   assert.match(read("../src/lib/mcpActions.js"), /`Section \$\{\+g\.azimuth\.toFixed\(1\)\}° at /);
   assert.equal(`${+(267.5).toFixed(1)}°`, "267.5°");

@@ -18711,5 +18711,7 @@
   "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Apenas {n} banda(s) entre {lo} e {hi} nm: esta feição não pode ser mapeada.",
   "Export the {n} pages as one PDF, each at its own paper size and orientation": "Exportar as {n} páginas em um só PDF, cada uma com seu tamanho de papel e orientação",
   "Export the page as a PDF": "Exportar a página como PDF",
-  "Exports the {n} Layout pages (switches there first if needed)": "Exporta as {n} páginas da prancha (abre a prancha antes, se preciso)"
+  "Exports the {n} Layout pages (switches there first if needed)": "Exporta as {n} páginas da prancha (abre a prancha antes, se preciso)",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer.": "Uma página nova com uma planta de sondagem dos {n} de {m} furos marcados no StrixViewer.",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer and every planned hole.": "Uma página nova com uma planta de sondagem dos {n} de {m} furos marcados no StrixViewer e de todos os furos planejados."
 }

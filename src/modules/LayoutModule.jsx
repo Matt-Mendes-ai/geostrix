@@ -59,6 +59,7 @@ import { viewportHoleVisibility, fitHoleSet } from "../lib/viewportHoles.js"; //
 import { cropStripLogSlices, patternsAsVectors } from "../lib/svgCrop.js"; // TASKS.csv #3867; patternsAsVectors: #3875
 import { splitStripLog, stripLogSliceElements, wholeStripLog, pageWidthDenom, sliceLabelPt, CAPTION_CLEAR_PX /* #3856 */, redrawAdvice /* #3861 */ } from "../lib/stripLogPages.js"; // TASKS.csv #3372
 import { untouchedStarter } from "../lib/starterPage.js"; // TASKS.csv #5934
+import { planMapSays } from "../lib/layoutPlanSays.js"; // TASKS.csv #5939
 import { PAGE_FORMATS, pageFormatOf, pagePx, pageMm, pageCssName, addPagesOnPaper, snapshotPagePaper } from "../lib/pageFormats.js"; // TASKS.csv #398; mm / named pages: #908; on their paper: #3370
 import { azimuthToGridOffset, setIgrfModule } from "../lib/azimuthRef.js"; // TASKS.csv #399 — GN/TN/MN diagram
 import { localDate, collarDrillDate, schematicAngles, rayTip, yearLater, keepOnSheet, DIAGRAM_W, DIAGRAM_H, ORIGIN } from "../lib/northDiagram.js"; // TASKS.csv #1773 / #2137 / #2310 / #2478 / #2613
@@ -1363,7 +1364,7 @@ export default function LayoutModule() {
     setElementsQuietly((prev) => refitStarterOf(prev || [], f, f, credits, ""), { derived: true }); // TASKS.csv #3960 — not an undo step: it sat on top of a page delete, so Ctrl+Z undid it and not the delete
   }, [credits, activeLayoutPageId]);
   // TASKS.csv #1483 — a collar with no azimuth / dip of its own (Silvertip's) takes its shallowest survey station's, marked so
-  useHoleVisibility(); // TASKS.csv #3605 — a plan that follows the checked holes redraws when they change
+  const planSays = planMapSays(collars, useHoleVisibility(), plannedHoles); // TASKS.csv #5939; #3605 — a plan that follows the checked holes redraws when they change
   const tableCollars = useMemo(() => collarsWithSurveyAttitude(collars, survey), [collars, survey]); // #1483 / #1771 / #2133 (lib/collarTable.js)
   const sectionSource = useMemo(() => planSectionSource(sections, bentSections), [sections, bentSections]); // #5705 — the section lines a framed plan shows
   const pageContext = (els, page) => ({ ...textContextFor(els, project, page, activePageIndex, layoutPages.length, tableCollars, credits), mapLayers, boundaries /* #5247 */, assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, sectionSource /* #5705 */ }); // #5779: also the atlas window's picture of a page
@@ -1626,7 +1627,7 @@ export default function LayoutModule() {
         <Ribbon label="Layout tools">
           {/* TASKS.csv #3912 (redesign P9) — one-click sheets: each a new page laid out from what the project holds (lib/layoutSheets.js) */}
           <RibbonGroup label="Sheets">
-            <RibbonButton icon={MapPinned} label="Plan map" tone="output" disabled={!collars.length && !(plannedHoles || []).length} disabledReason="Import collars or plan a hole first" title="A new page with a drill plan of every hole at a round scale, plus key, north arrow, scale bar, title and data credit." onClick={() => makeSheet("plan")} />
+            <RibbonButton icon={MapPinned} label="Plan map" tone="output" disabled={!collars.length && !(plannedHoles || []).length} disabledReason="Import collars or plan a hole first" title={planSays.title} onClick={() => makeSheet("plan")} />
             <RibbonButton icon={Scissors} label="Cross-section" tone="output" disabled={!sheetSrc.section} disabledReason="Send a section to Layout first (Snapshot in the section window)" title="A new page with the newest section sent to Layout at a round scale, plus legend, north arrow, scale bar, title and data credit." onClick={() => makeSheet("section")} />
             <RibbonButton icon={Rows3} label="Hole log" tone="output" disabled={!sheetSrc.log} disabledReason="Send a strip log to Layout first (Add to Layout in the strip log)" title="A new portrait page: the newest strip log sent to Layout at the page's height, with its legend, a title and the data credit" onClick={() => makeSheet("log")} />
             <RibbonButton icon={Sheet} label="Intercepts table" tone="output" disabled={!sheetSrc.intercepts} disabledReason="Put a Best intercepts table on a page first (Best intercepts in StrixViewer)" title="A new page: the newest Best intercepts table, with a title and the data credit" onClick={() => makeSheet("intercepts")} />
@@ -2252,7 +2253,7 @@ export default function LayoutModule() {
           <div style={{ position: "sticky", top: 0, left: 0, height: 0, zIndex: 6, display: "flex", justifyContent: "center", alignItems: "flex-start", pointerEvents: "none" }}>{/* flex-start: a zero-height row must not squash the card */}
             <div dir="auto" style={{ marginTop: 110, display: "flex", justifyContent: "center", alignItems: "flex-start", width: "100%" }}>
               <LayoutStartCard onClose={() => setStartCardClosed(true)} onMake={(k) => makeSheet(k)} onCurrentView={() => startViewportRender(null, "new")} sheets={[ // the ribbon's Sheets group, same conditions and words
-                { kind: "plan", label: "Plan map", disabled: !collars.length && !(plannedHoles || []).length, reason: "Import collars or plan a hole first", title: "A new page with a drill plan of every hole at a round scale, plus key, north arrow, scale bar, title and data credit.", need: "Needs collars" /* #4292 (11) — said under a disabled tile */ },
+                { kind: "plan", label: "Plan map", disabled: !collars.length && !(plannedHoles || []).length, reason: "Import collars or plan a hole first", title: planSays.title, note: planSays.note, need: "Needs collars" /* #4292 (11) — said under a disabled tile */ },
                 { kind: "section", label: "Cross-section", disabled: !sheetSrc.section, reason: "Send a section to Layout first (Snapshot in the section window)", title: "A new page with the newest section sent to Layout at a round scale, plus legend, north arrow, scale bar, title and data credit.", need: "Needs a section" },
                 { kind: "log", label: "Hole log", disabled: !sheetSrc.log, reason: "Send a strip log to Layout first (Add to Layout in the strip log)", title: "A new portrait page: the newest strip log sent to Layout at the page's height, with its legend, a title and the data credit", need: "Needs a strip log" },
                 { kind: "intercepts", label: "Intercepts table", disabled: !sheetSrc.intercepts, reason: "Put a Best intercepts table on a page first (Best intercepts in StrixViewer)", title: "A new page: the newest Best intercepts table, with a title and the data credit", need: "Needs a table" },

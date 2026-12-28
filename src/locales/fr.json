@@ -18711,5 +18711,7 @@
   "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Seulement {n} bande(s) entre {lo} et {hi} nm : cette bande d'absorption ne peut pas être cartographiée.",
   "Export the {n} pages as one PDF, each at its own paper size and orientation": "Exporter les {n} pages en un seul PDF, chacune à son format de papier et son orientation",
   "Export the page as a PDF": "Exporter la page en PDF",
-  "Exports the {n} Layout pages (switches there first if needed)": "Exporte les {n} pages de mise en page (y bascule d'abord si nécessaire)"
+  "Exports the {n} Layout pages (switches there first if needed)": "Exporte les {n} pages de mise en page (y bascule d'abord si nécessaire)",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer.": "Une nouvelle page avec un plan de forage des {n} sondages sur {m} cochés dans StrixViewer.",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer and every planned hole.": "Une nouvelle page avec un plan de forage des {n} sondages sur {m} cochés dans StrixViewer et de tous les sondages planifiés."
 }

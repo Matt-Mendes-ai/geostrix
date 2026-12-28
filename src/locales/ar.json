@@ -18711,5 +18711,7 @@
   "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "{n} نطاق فقط بين {lo} و{hi} نانومتر: لا يمكن رسم خريطة لهذه السمة.",
   "Export the {n} pages as one PDF, each at its own paper size and orientation": "صدّر الصفحات الـ {n} في ملف PDF واحد، كل صفحة بحجم ورقها واتجاهها",
   "Export the page as a PDF": "صدّر الصفحة كملف PDF",
-  "Exports the {n} Layout pages (switches there first if needed)": "يصدّر صفحات التخطيط الـ {n} (ينتقل إليها أولًا عند الحاجة)"
+  "Exports the {n} Layout pages (switches there first if needed)": "يصدّر صفحات التخطيط الـ {n} (ينتقل إليها أولًا عند الحاجة)",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer.": "صفحة جديدة بمخطط حفر للثقوب المحددة في StrixViewer ({n} من {m}).",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer and every planned hole.": "صفحة جديدة بمخطط حفر للثقوب المحددة في StrixViewer ({n} من {m}) ولكل الثقوب المخططة."
 }

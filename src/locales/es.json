@@ -18711,5 +18711,7 @@
   "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Solo {n} banda(s) entre {lo} y {hi} nm: este rasgo no se puede cartografiar.",
   "Export the {n} pages as one PDF, each at its own paper size and orientation": "Exportar las {n} páginas en un solo PDF, cada una con su tamaño de papel y orientación",
   "Export the page as a PDF": "Exportar la página como PDF",
-  "Exports the {n} Layout pages (switches there first if needed)": "Exporta las {n} páginas de la lámina (cambia a ella primero si hace falta)"
+  "Exports the {n} Layout pages (switches there first if needed)": "Exporta las {n} páginas de la lámina (cambia a ella primero si hace falta)",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer.": "Una página nueva con un plano de perforación de los {n} de {m} sondajes marcados en StrixViewer.",
+  "A new page with a drill plan of the {n} of {m} holes checked in StrixViewer and every planned hole.": "Una página nueva con un plano de perforación de los {n} de {m} sondajes marcados en StrixViewer y de todos los sondajes planificados."
 }
