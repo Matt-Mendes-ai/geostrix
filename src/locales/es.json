@@ -18731,5 +18731,8 @@
   "Drillhole log layer": "Capa de registro de sondaje",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Promediado por bloques de {rawTotal} a {coarseTotal} celdas ({fx}×{fy}×{fz} en una) para caber en el presupuesto de {effectiveMaxCells} celdas. Para más detalle, súbalo (Modelos de bloques > Ajuste fino) y vuelva a importar.",
   "Added {n} times with the same settings: {name}.": "Agregada {n} veces con los mismos ajustes: {name}.",
-  "Each one counts.": "Cada una cuenta."
+  "Each one counts.": "Cada una cuenta.",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "\"{label}\": la mayoría de los sondajes la cortan más de una vez con otra roca en medio: {n} láminas planas.",
+  "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "\"{label}\": una sola lámina, pero {n} de {of} sondaje(s) la cortan dos veces con otra roca en medio. ¿Dos vetas? Dé a cada una su propio código.",
+  "Holes cutting it twice": "Sondajes que la cortan dos veces"
 }

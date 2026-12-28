@@ -18731,5 +18731,8 @@
   "Drillhole log layer": "Couche de log de sondage",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Moyenné par blocs de {rawTotal} à {coarseTotal} cellules ({fx}×{fy}×{fz} en une) pour tenir dans le budget de {effectiveMaxCells} cellules. Pour plus de détail, augmentez-le (Modèles de blocs > Réglage fin) et réimportez.",
   "Added {n} times with the same settings: {name}.": "Ajouté {n} fois avec les mêmes réglages : {name}.",
-  "Each one counts.": "Chaque ajout compte."
+  "Each one counts.": "Chaque ajout compte.",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "« {label} » : la plupart des sondages la recoupent plus d'une fois, avec une autre roche entre les deux : {n} feuillets plans.",
+  "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "« {label} » : un seul feuillet, mais {n} sondage(s) sur {of} le recoupent deux fois avec une autre roche entre les deux. Deux filons ? Donnez à chacun son code.",
+  "Holes cutting it twice": "Sondages qui le recoupent deux fois"
 }

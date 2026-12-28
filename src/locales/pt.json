@@ -18731,5 +18731,8 @@
   "Drillhole log layer": "Camada de log de furo",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Reduzida por média em blocos de {rawTotal} para {coarseTotal} células ({fx}×{fy}×{fz} em uma) para caber no orçamento de {effectiveMaxCells} células. Para mais detalhe, aumente-o (Modelos de blocos > Ajuste fino) e importe de novo.",
   "Added {n} times with the same settings: {name}.": "Adicionada {n} vezes com as mesmas configurações: {name}.",
-  "Each one counts.": "Cada uma conta."
+  "Each one counts.": "Cada uma conta.",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "\"{label}\": a maioria dos furos o corta mais de uma vez, com outra rocha no meio: {n} lâminas planas.",
+  "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "\"{label}\": uma só lâmina, mas {n} de {of} furo(s) a cortam duas vezes com outra rocha no meio. Dois veios? Dê a cada um o seu código.",
+  "Holes cutting it twice": "Furos que o cortam duas vezes"
 }

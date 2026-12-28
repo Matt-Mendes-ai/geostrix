@@ -2836,25 +2836,26 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         };
 
         // TASKS.csv #4014 (Matt: "same thing for dykes and veins unless they are folded") — flat walls unless the intercept midpoints read as
-        // folded (lib/sheetedPlanes.js foldTest); parallel sheets of the set (a hole cuts each once) are each their own flat vein, on the
-        // attitude the whole set was fitted with. A folded vein keeps the curved midplane, as before.
-        const { sheetedPlanes, foldTest, normalOf } = await import("../../lib/sheetedPlanes.js");
+        // folded (lib/sheetedPlanes.js foldTest); parallel sheets of the set (a hole cuts each once) are each their own flat vein, on one
+        // attitude. A folded vein keeps the curved midplane, as before. Which intercepts are which sheet: lib/veinSheets.js (#5985)
+        const { foldTest, normalOf, attitudeOf } = await import("../../lib/sheetedPlanes.js"), { veinSheets, holesTwice, rockBetween } = await import("../../lib/veinSheets.js");
         const midOf = (i) => ({ x: (i.hw.x + i.fw.x) / 2, y: (i.hw.y + i.fw.y) / 2, z: (i.hw.z + i.fw.z) / 2 });
-        const usualM = model.grid.usualSearch; // TASKS.csv #5616 — of the whole vein: its flat sheets are rebuilt with this Search given, and say no usual one
+        const wholeUsualM = model.grid.usualSearch; // TASKS.csv #5616 — of the whole vein: its flat sheets are rebuilt with this Search given, and say no usual one
+        const isRock = rockBetween({ litho: layers.litho, rows: layers[veinLayer], ofVein, listed: veinLayer === "vein" });
         const sheetsOf = ({ model, coreWins, fitted0 }, list) => {
           const setN = normalOf(model.plane.dip, model.plane.dipDir);
-          if (foldTest(list.map(midOf), setN).folded) return [{ model, used: list, coreWins, fitted0, folded: true }];
-          const flat = (u, plane) => { const m = buildVeinModel(u, { cellSize: model.grid.cellSize, searchRadius: model.grid.searchRadius, dip: model.plane.dip, dipDir: model.plane.dipDir, attitudeSource: model.plane.attitudeSource, planar: true }); Object.assign(m.plane, plane); return m; };
-          const gapM = Math.max(15, 4 * (model.thickness.trueMean || 0)); // sheets closer than this along the pole are one
-          const sh = sheetedPlanes(list.map(midOf), { normal: setN, gapM, minPoints: 1 });
-          const sheets = sh.ok ? sh.sets[0].sheets : [];
-          if (sheets.length > 1) return sheets.map((s) => { const u = s.ids.map((i) => list[i]); return { model: flat(u, { rmsOffPlane: s.rms, planarity: null }), used: u, coreWins, fitted0 }; });
-          return [{ model: flat(list, { rmsOffPlane: model.plane.rmsOffPlane, planarity: model.plane.planarity }), used: list, coreWins, fitted0 }];
+          if (foldTest(list.map(midOf), setN).folded) return [{ model, used: list, coreWins, fitted0, folded: true, twice: holesTwice(list, setN, isRock) }];
+          const flat = (u, plane, { dip, dipDir } = model.plane, { cellSize, searchRadius } = model.grid) => { const m = buildVeinModel(u, { cellSize, searchRadius, dip, dipDir, attitudeSource: model.plane.attitudeSource, planar: true }); Object.assign(m.plane, plane); return m; };
+          const own = !coreWins && model.plane.attitudeSource === "fitted to intercept midpoints";
+          const { sheets, byRock, normal } = veinSheets(list, { normal: setN, thick: model.thickness.trueMean || 0, isRock, refit: own }), at = byRock && own ? attitudeOf(normal) : model.plane;
+          if (sheets.length > 1) return sheets.map((s) => { const u = s.ids.map((i) => list[i]); return { model: flat(u, { rmsOffPlane: s.rms, planarity: null }, at, byRock ? { cellSize: veinCellSize, searchRadius: veinSearchRadius } /* its own Search: two cuts in one hole stand a few metres apart */ : model.grid), used: u, coreWins, fitted0, byRock, twice: s.twice }; });
+          return [{ model: flat(list, { rmsOffPlane: model.plane.rmsOffPlane, planarity: model.plane.planarity }), used: list, coreWins, fitted0, twice: sheets[0].twice }];
         };
         // TASKS.csv #5587 — do the code's intercepts lie on two crossing planes? Asked of the whole set (of each side's, when a fault cuts it), said on each
         // sheet that is made; nothing is split
         const { twoVeins } = await import("../../lib/twoVeins.js");
-        const twoOf = (list, m) => twoVeins(list.map((i) => ({ ...midOf(i), holeId: i.holeId })), { meanThickness: m.thickness.trueMean, normal: normalOf(m.plane.dip, m.plane.dipDir) });
+        const twoOf = (list, m, sheetRms) => twoVeins(list.map((i) => ({ ...midOf(i), holeId: i.holeId })), { meanThickness: m.thickness.trueMean, normal: normalOf(m.plane.dip, m.plane.dipDir), sheetRms });
+        const askTwo = (parts, list, m) => { const two = twoOf(list, m, parts[0].byRock ? Math.sqrt(parts.reduce((s, p) => s + p.model.plane.rmsOffPlane ** 2 * p.used.length, 0) / list.length) : null); return parts.map((p) => ({ ...p, two })); }; // #5985
         // TASKS.csv #5586 — built faults that cut this vein: each side is a vein of its own, ended on the fault (lib/veinFaults.js)
         const surfaces = implicitSurfacesRef?.current || [];
         const faults = surfaces.filter((s) => s.type === "fault" && !surfaces.some((x) => x.supersedes === s.id) && implicitMeshesRef.current[s.id]?.geometry);
@@ -2874,18 +2875,16 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           pieces = cut.flatMap((b) => {
             const list = b.ids.map((i) => used[i]), own = fitOf(list, { cellSize: model.grid.cellSize, searchRadius: model.grid.searchRadius }, lead || model.plane);
             lead = lead || own.model.plane;
-            const two = twoOf(list, own.model);
-            return sheetsOf(own, list).map((p) => ({ ...p, two, model: veinFaults.cutVein(p.model, b.keep, b.by) }));
+            return askTwo(sheetsOf(own, list), list, own.model).map((p) => ({ ...p, model: veinFaults.cutVein(p.model, b.keep, b.by) }));
           });
         } else {
-          const two = twoOf(used, model);
-          pieces = sheetsOf(whole, used).map((p) => ({ ...p, two }));
+          pieces = askTwo(sheetsOf(whole, used), used, model);
         }
         const runs = pieces.map((p, k) => ({ ...p, label: pieces.length > 1 ? `${label} · ${tr("sheet {n}", { n: k + 1 })}` : label }));
         for (const r of runs) if (r.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label: r.label })]);
-        if (runs.length > 1 && !runs.some((r) => r.folded)) jobNotices((q) => [...q, notice("\"{label}\": {n} flat sheets.", { label, n: runs.length })]);
-        const landOne = async ({ model, label, used, coreWins, fitted0, two }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
-        const th = model.thickness, ck = model.checks, pl = model.plane;
+        if (runs.length > 1 && !runs.some((r) => r.folded)) jobNotices((q) => [...q, runs.some((r) => r.byRock) ? notice("\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.", { label, n: runs.length }) : notice("\"{label}\": {n} flat sheets.", { label, n: runs.length })]);
+        const landOne = async ({ model, label, used, coreWins, fitted0, two, twice }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
+        const th = model.thickness, ck = model.checks, pl = model.plane, usualM = model.grid.usualSearch ?? wholeUsualM;
         const { coreAngleThickness } = await import("../../lib/veinCoreAngle.js"); // #1739
         const tca = coreAngleThickness(used, veinValue, [{ name: tr("Vein / dyke"), rows: layers.vein }, ...(customLayers || []).map((c) => ({ name: c.name, rows: c.rows }))]);
         // TASKS.csv #5585 — the solid's volume between the holes and past them, and the holes that go through it and logged no vein there
@@ -2897,7 +2896,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const patchy = patchyHoles(veinPlaneHoles(model, worldTraces, { ...holeRows, used })); // TASKS.csv #5621 — each sheet judged on its own (the study pooled a unit's sheets)
         const vg = groundPastEdge(modelGround(terrainForClipRef.current, collars, survey).ground), above = veinAboveGround(model, vg); // TASKS.csv #5591 — said, not cut
         const base = {
-          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}), ...(model.endedOnFaults?.length ? { endedOnFaults: model.endedOnFaults } : {}), ...(two ? { twoVeins: two.planes.map((p) => [Math.round(p.dip), Math.round(p.dipDir) % 360, p.holes]) } : {}), // #5587
+          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}), ...(twice?.length ? { holesCutTwice: twice } : {}) /* #5985 */, ...(model.endedOnFaults?.length ? { endedOnFaults: model.endedOnFaults } : {}), ...(two ? { twoVeins: two.planes.map((p) => [Math.round(p.dip), Math.round(p.dipDir) % 360, p.holes]) } : {}), // #5587
           ...(above ? { aboveGroundPercent: Math.round(above.percent), aboveGroundUpToM: Math.round(above.upToM), aboveGroundOf: vg.kind === "collars" ? "collars" : vg.name } : {}),
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
@@ -2961,6 +2960,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         if (above) setNotices((p) => [...p, vg.kind === "collars" ? notice("\"{label}\": about {v} % of it is above the ground between the collars, by up to {m} m. It is not cut there.", { label, v: Math.round(above.percent), m: Math.round(above.upToM) })
           : notice("\"{label}\": {v} % of it is above the terrain, by up to {m} m. It is not cut there.", { label, v: Math.round(above.percent), m: Math.round(above.upToM) })]);
         { const miss = veinMissM(base); if (miss != null) setNotices((p) => [...p, asFailure(notice("\"{label}\": its walls miss the logged vein by {m} m, more than its thickness.", { label, m: fmt(miss, 1) }))]); } // #5586
+        if (twice?.length) setNotices((p) => { const of = new Set(used.map((i) => i.holeId)).size, q = { ...notice("\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.", { label, n: twice.length, of }), more: twice.join(", ") }; return [...p, twice.length > of / 2 ? asFailure(q) : q]; }); // TASKS.csv #5985
         // TASKS.csv #2534 — intercepts open at the collar or at the end of the hole: their thickness is a minimum, their wall there no contact
         {
           const { openIntercepts } = await import("../../lib/vein.js");

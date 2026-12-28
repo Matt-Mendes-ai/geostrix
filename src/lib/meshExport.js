@@ -161,6 +161,7 @@ export function provenanceLines(name, provenance, extra = {}) {
       if (q.searchUsualM > 0) out.push(`The automatic search is 1/20 of the unit's length; 1.5 times the median spacing of the intercepts would be ${q.searchUsualM} m`); // TASKS.csv #5616
       if (q.endedOnFaults?.length) out.push(`Ended on the built fault(s): ${q.endedOnFaults.join(", ")}`); // #5586
       if (q.barrenHoles?.length) out.push(`Holes that go through the modelled vein and logged none there: ${q.barrenHoles.length} (${q.barrenHoles.join(", ")})`);
+      if (q.holesCutTwice?.length) out.push(`Holes that cut the vein twice with other rock between, where this is one sheet: ${q.holesCutTwice.length} (${q.holesCutTwice.join(", ")})`); // TASKS.csv #5985
       if (veinMissM(q) != null) out.push(`WARNING: the walls miss the logged contacts by more than the vein's mean true thickness: a fault offset, more than one vein, or a vein that rolls`); // #5586
       if (q.nominalHwFwLabels) out.push(`This structure is near-vertical, so "hangingwall" and "footwall" are nominal labels.`);
       out.push(`Away from the drillholes this vein's shape, thickness and extent are the interpolation's, not the data's — it is an interpretation, not a measurement.`);
@@ -229,7 +230,7 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "midplaneLooRmsM", "midplaneLooMaxM", "incoherentSheet", "nominalHwFwLabels", "relation", "resolution", "gempyRange", "gempyRangeDefault",
   "gempyRangeMultiplier", "gempyCO", "method", "cellSizeCoarsened", "holeSpacingM", "anisotropy", "searchEllipsoid", "domain", "clippedToDomain", "extent", "extentOrigin",
   "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "reachCutBetween", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
-  "blockVolumeM3", "surfaceVolumeM3", "savedEarlier", "modelId" /* #5725: in the volume's line */, "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "volumeWithheld" /* #5720: false says nothing; true, the reason has its own line */, "barrenHoles", "patchyUnit", "twoVeins", "endedOnFaults", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
+  "blockVolumeM3", "surfaceVolumeM3", "savedEarlier", "modelId" /* #5725: in the volume's line */, "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "volumeWithheld" /* #5720: false says nothing; true, the reason has its own line */, "barrenHoles", "holesCutTwice", "patchyUnit", "twoVeins", "endedOnFaults", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
 // TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved
 // before says nothing. Each part only when it is there.

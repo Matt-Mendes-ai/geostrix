@@ -62,8 +62,9 @@ function sheetMisfit(points, normal, meanThickness) {
 /**
  * -> null | { planes: [{ dip, dipDir, intercepts, holes }, …], angle, share, rms, sheetRms }
  * normal: the attitude the vein run takes for the unit (the plane through every midpoint when not given)
+ * sheetRms: the misfit of the sheets the run made, when it did not part them by distance alone (#5985)
  */
-export function twoVeins(points, { meanThickness = 0, normal = null } = {}) {
+export function twoVeins(points, { meanThickness = 0, normal = null, sheetRms: made = null } = {}) {
   if (!points || points.length < MIN_INTERCEPTS) return null;
   const setN = normal || planeOf(points)?.normal;
   if (!setN || foldTest(points, setN).folded) return null;
@@ -73,7 +74,7 @@ export function twoVeins(points, { meanThickness = 0, normal = null } = {}) {
   if (two.groups.some((g, i) => g.length < PLANE_MIN || holes[i] < PLANE_HOLES)) return null;
   const share = points.filter((p) => two.planes.some((pl) => dist(pl, p) <= tol)).length / points.length;
   const angle = planeAngle(two.planes[0].normal, two.planes[1].normal);
-  const sheetRms = sheetMisfit(points, setN, meanThickness || 0);
+  const sheetRms = made ?? sheetMisfit(points, setN, meanThickness || 0);
   if (share < INLIER_SHARE || angle < MIN_ANGLE || sheetRms == null || !(two.rms < MISFIT_SHARE * sheetRms)) return null;
   return { planes: two.planes.map((pl, i) => ({ ...attitudeOf(pl.normal), intercepts: two.groups[i].length, holes: holes[i] })), angle, share, rms: two.rms, sheetRms };
 }
