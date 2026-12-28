@@ -117,6 +117,7 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | English | Arabic | Where |
 | --- | --- | --- |
 | `Shell at this range` | غلاف عند هذا النطاق | Voxel ranges |
+| `Collar Elev` | ارتفاع الفوهة | Planned holes, New hole (#5965) |
 | `New hole` | حفرة جديدة | the page switch |
 | `Typed below` | مكتوب أدناه | New hole, the Collar list |
 | `Angles` | الزوايا | New hole, beside To a target |

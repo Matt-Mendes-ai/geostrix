@@ -18709,5 +18709,6 @@
   "An open mesh has no inside to search. Make a closed shell on a block model's card (3D Modelling > Block models).": "Uma malha aberta não tem interior para pesquisar. Faça uma casca fechada no cartão de um modelo de blocos (Modelagem 3D > Modelos de blocos).",
   "Narrow a block model's Min/Max range in 3D Modelling > Block models to check planned holes against a target band.": "Restrinja a faixa Mín/Máx de um modelo de blocos em Modelagem 3D > Modelos de blocos para verificar os furos planejados contra uma faixa alvo.",
   "Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. The eye on its card there hides either one.": "Carregue o modelo do empreiteiro em Modelos de blocos (malha UBC com .con / .res e .chg) e escolha-o aqui. O olho no cartão dele oculta um ou outro.",
-  "Block model range": "Faixa de um modelo de blocos"
+  "Block model range": "Faixa de um modelo de blocos",
+  "Collar Elev": "Boca Elev"
 }

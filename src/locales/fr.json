@@ -18709,5 +18709,6 @@
   "An open mesh has no inside to search. Make a closed shell on a block model's card (3D Modelling > Block models).": "Un maillage ouvert n'a pas d'intérieur à explorer. Faites une coque fermée sur la fiche d'un modèle de blocs (Modélisation 3D > Modèles de blocs).",
   "Narrow a block model's Min/Max range in 3D Modelling > Block models to check planned holes against a target band.": "Resserrez la plage Min/Max d'un modèle de blocs dans Modélisation 3D > Modèles de blocs pour vérifier les sondages prévus par rapport à une bande cible.",
   "Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. The eye on its card there hides either one.": "Chargez le modèle de l'entrepreneur dans Modèles de blocs (maillage UBC avec .con / .res et .chg), puis choisissez-le ici. L'œil de sa fiche masque l'un ou l'autre.",
-  "Block model range": "Plage d'un modèle de blocs"
+  "Block model range": "Plage d'un modèle de blocs",
+  "Collar Elev": "Élév. collet"
 }

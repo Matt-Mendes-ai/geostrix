@@ -25,7 +25,7 @@ export default [
     fields: [
       { name: "Name", what: "The name used in the list, the checks and the exports." },
       { name: "Collar", what: "Fills E, N and Elev from a drilled collar.", more: "Collars within 10 m of a drilled one count as the same pad, and the checks then skip that hole's first 50 m. It starts a new hole from the same place: choose the pad you would drill from." },
-      { name: "E / N / Elev", what: "The collar position in project coordinates.", more: "With no terrain loaded, a picked Elev is whatever the click hit, and the form says so. Use surveyed or terrain elevations." },
+      { name: "E / N / Collar Elev", what: "The collar position in project coordinates.", more: "With no terrain loaded, a picked Elev is whatever the click hit, and the form says so. Use surveyed or terrain elevations." },
       { name: "Az / Dip / Length", gist: "dip negative downward", what: "The hole's direction and length; dip is negative downward.", choose: "A dip the rig can set up that crosses the target nearly square.", more: "A square intercept is short and near true width, an oblique one is long. Flat holes are hard to collar and wander more; the form warns when the dip is flatter than about 40°. Azimuth is from the north chosen under Azimuth from." },
       { name: "Azimuth from (under Fine-tune…)", what: "Which north the typed azimuth is from: grid, true or magnetic (today).", choose: "The north your design was drawn in.", more: "Holes are stored in grid north; a true or magnetic entry is converted at the collar and kept beside it. Magnetic uses today's declination, so it needs a project CRS and the collar." },
       { name: "Pick on view (or Pick collar on the ribbon)", what: "The next click in the 3D view places the collar.", more: "Pick in a top view on the terrain, then check the Elev." },
@@ -50,7 +50,7 @@ export default [
     ],
     warnings: [
       { says: "Dip 25° is shallow: flatter than about 40° a rig is hard to set up and the hole wanders. Use a dip you can drill, and solve the collar for it below.", do: "Type a steeper dip, or keep it if the rig can drill it.", more: "Move takes the collar to where this dip reaches the target." },
-      { says: "The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.", do: "Check Target Elev and the collar Elev.", more: "From underground collars the message instead says it is an uphole, normal from development." },
+      { says: "The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.", do: "Check Target Elev and Collar Elev.", more: "From underground collars the message instead says it is an uphole, normal from development." },
       { says: "No terrain: a picked Elev is whatever the click hit, or a flat plane through the data. Check it, or load a terrain.", do: "Type the surveyed elevation, or load a terrain.", more: "Then pick again." },
       { says: "No collar: a line through the target at this dip does not reach the terrain.", do: "Change the dip or azimuth, or check the target's elevation." },
       { says: "No terrain: the collar is placed at the typed Elev 1,480 m, 62 m from the target in plan. Check it against the ground.", do: "Check the new collar's elevation, or load a terrain.", more: "Then solve again." },

@@ -18709,5 +18709,6 @@
   "An open mesh has no inside to search. Make a closed shell on a block model's card (3D Modelling > Block models).": "الشبكة المفتوحة ليس لها داخل يمكن البحث فيه. أنشئ غلافًا مغلقًا من بطاقة نموذج كتل (النمذجة ثلاثية الأبعاد > نماذج الكتل).",
   "Narrow a block model's Min/Max range in 3D Modelling > Block models to check planned holes against a target band.": "ضيّق نطاق الأدنى/الأقصى لنموذج كتل في النمذجة ثلاثية الأبعاد > نماذج الكتل لفحص الثقوب المخططة مقابل نطاق هدف.",
   "Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. The eye on its card there hides either one.": "حمّل نموذج المقاول ضمن نماذج الكتل (شبكة UBC مع .con / .res و.chg) ثم اختره هنا. العين في بطاقته هناك تخفي أحدهما.",
-  "Block model range": "نطاق نموذج الكتل"
+  "Block model range": "نطاق نموذج الكتل",
+  "Collar Elev": "ارتفاع الفوهة"
 }

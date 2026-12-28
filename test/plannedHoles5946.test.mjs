@@ -32,7 +32,7 @@ test("no hole yet: the New hole page, the list greyed; Add hole takes the median
   const r = await pane(); await until(() => r.box("Az°"), "the form");
   assert.equal(r.at(), "new"); assert.equal(r.button("Holes").props.disabled, true); assert.equal(r.button("Add hole").props.disabled, true);
   assert.deepEqual([r.value("Az°"), r.value("Dip°"), r.value("Length m")].map(Number), [90, -60, 200]);
-  await r.type("E", 1100); await r.type("N", 2300); await r.type("Elev", 512);
+  await r.type("E", 1100); await r.type("N", 2300); await r.type("Collar Elev", 512);
   await r.press(r.button("Add hole")); await until(() => r.list().length && r.at() === "holes", "the list");
   const [h] = r.list();
   assert.deepEqual([h.name, h.x, h.y, h.z, h.azimuth, h.dip, h.length], ["DH-025", 1100, 2300, 512, 90, -60, 200]);
@@ -91,9 +91,9 @@ test("the ways to a target: Aim turns the hole, Move moves the collar, Vertical 
   assert.match(r.square("aim").props.title, /Needs the target's E, N and Elev\./);
   await r.type("Target E", 1100); await r.type("Target N", 2050); await r.type("Target Elev", 400);
   await r.press(r.square("vertical"));
-  assert.deepEqual([num("E"), num("N"), num("Elev"), num("Az°"), num("Dip°"), num("Length m")], [1100, 2050, 500, 0, -90, 130]);
-  await r.type("E", 1000); assert.equal(r.value("Elev"), "", "an Elev read off the ground goes with its place (#4311)");
-  await r.type("Elev", 500); await r.press(r.square("aim"));
+  assert.deepEqual([num("E"), num("N"), num("Collar Elev"), num("Az°"), num("Dip°"), num("Length m")], [1100, 2050, 500, 0, -90, 130]);
+  await r.type("E", 1000); assert.equal(r.value("Collar Elev"), "", "an Elev read off the ground goes with its place (#4311)");
+  await r.type("Collar Elev", 500); await r.press(r.square("aim"));
   assert.deepEqual([num("Az°"), num("Dip°"), num("Length m")], [90, -45, 171.4]);
   await r.type("Dip°", -60); await r.press(r.square("move"));
   assert.equal(num("E"), 1042.3); assert.equal(num("Dip°"), -60);
@@ -114,7 +114,7 @@ test("a target handed over, or a pick, opens the New hole page; the holes' CSV, 
 
 test("a pick far from every collar, with no terrain: E and N are filled, Elev waits, and the reason is said once", async () => {
   const r = await pane({ props: { pickedPoint: { x: 1600, y: 2900, z: 512, on: null } } }); await until(() => r.value("E") !== "", "the pick");
-  assert.deepEqual([r.at(), r.value("E"), r.value("N"), r.value("Elev")].map(String), ["new", "1600", "2900", ""]);
+  assert.deepEqual([r.at(), r.value("E"), r.value("N"), r.value("Collar Elev")].map(String), ["new", "1600", "2900", ""]);
   assert.equal(text(r.v.root).split("No Elev offered").length - 1, 1);
 });
 
@@ -189,4 +189,41 @@ test("a daughter that leaves its parent is not marked, and its card says down to
   const s = await pane({ holes: [far, { ...away, y: 2425, sections: undefined }] });
   assert.match(text(s.row("PH-1")), /Too close/); assert.match(text(s.row("PH-1A")), /Too close/);
   await s.open("PH-1A"); const said = text(s.row("PH-1A")); assert.match(said, /Nearest planned hole: PH-1 — 0\.0 m \(within the 12\.5 m minimum\)/); assert.doesNotMatch(said, /apart at the toe|apart there/, "said once");
+});
+
+// TASKS.csv #5965 (Codex's second review, finding 8) — a place handed over from the Evidence overlay: what to do next is said while it is still to be done, and no longer
+test("a target with no elevation: 0 counts as entered, the instruction goes once it is followed and comes back when it is undone; the collar is asked for by a link that leads to its box, and goes when a collar is chosen", async () => {
+  const at = { x: 1100, y: 2050, z: null }, r = await pane({ holes: [near], props: { presetTarget: at } }); await until(() => r.box("Target E"), "the target");
+  const arrived = () => r.all("div", (p) => p["data-hand-note"] === "").map(text).join(), asks = () => r.all("button", (p) => p["data-need-collar"] === "")[0];
+  assert.match(arrived(), /Target: E 1,100, N 2,050\. Type its Elev\./); assert.equal(asks(), undefined, "one thing at a time: the target first");
+  for (const z of [0, 15]) { await r.type("Target Elev", z); assert.equal(arrived(), "", `${z} is an elevation`); assert.equal(r.square("aim").props.disabled, true); assert.match(text(asks()), /Needs the collar's E, N and Elev\./); }
+  await r.type("Target Elev", ""); assert.match(arrived(), /Type its Elev/); assert.equal(asks(), undefined); await r.type("Target Elev", 0);
+  await r.press(asks()); 
+  const pick = r.all("select", (p) => p["aria-label"] === "Planned hole collar")[0]; pick.props.onChange({ target: { value: "DH-001" } }); await wait(150);
+  assert.equal(asks(), undefined); assert.equal(r.square("aim").props.disabled, false); assert.deepEqual([r.box("Elev"), Number(r.value("Collar Elev"))], [undefined, 500], "the two elevations have their own names");
+  await r.press(r.square("aim")); assert.equal(Number(r.value("Dip°")), Math.round(-Math.atan2(500, Math.hypot(100, 50)) * 1800 / Math.PI) / 10, "aimed at 0 m");
+  assert.equal(arrived(), "");
+});
+
+test("the target that arrived is no longer named once it is changed, or its hole is added", async () => {
+  const r = await pane({ props: { presetTarget: { x: 1100, y: 2050, z: 400 } } }); await until(() => r.box("Target E"), "the target");
+  const arrived = () => r.all("div", (p) => p["data-hand-note"] === "").length;
+  assert.equal(arrived(), 1); await r.type("Target E", 1120); assert.equal(arrived(), 0); await r.type("Target E", 1100); assert.equal(arrived(), 1);
+  await r.press(r.square("vertical")); await r.press(r.button("Add hole")); await r.press(r.button("New hole")); assert.equal(arrived(), 0);
+});
+
+test("a warning about the last try goes when what it is about is changed; the shallow-angle warning stays while the dip is shallow", async () => {
+  const r = await pane({ props: { presetTarget: { x: 1100, y: 2050, z: 650 } } }); await until(() => r.box("Target E"), "the target");
+  await r.press(r.square("move")); assert.match(text(r.v.root), /No collar: /);
+  await r.type("Target Elev", 400); assert.doesNotMatch(text(r.v.root), /No collar: /);
+  await r.type("Dip°", -10); assert.match(text(r.v.root), /Dip -10° is shallow/); await r.type("Target Elev", 390); assert.match(text(r.v.root), /Dip -10° is shallow/);
+});
+
+test("the notes that send you to 3D Modelling lead there", async () => {
+  const heard = [], sent = window.dispatchEvent; window.dispatchEvent = (e) => { if (e.type === "geostrix-module-action") heard.push([e.detail.action, e.detail.payload.pane]); return sent?.call(window, e); };
+  const model = { id: "m", name: "M", cells: [{ x: 0, y: 0, z: 0, dx: 1, dy: 1, dz: 1, value: 1 }, { x: 1, y: 0, z: 0, dx: 1, dy: 1, dz: 1, value: 2 }], min: 1, max: 2, threshold: 1, rangeMax: 2 };
+  const r = await pane({ holes: [near], checks: { voxelModels: [model] } }), link = (re) => r.all("button", (p, n) => re.test(text(n)))[0];
+  await r.press(link(/^Show a modelled surface/)); assert.equal(r.v.s.requestedModule, "modelling"); assert.deepEqual(heard, []);
+  await r.press(link(/^Narrow a block model's/)); assert.deepEqual(heard, [["open-pane", "blocks"]]);
+  window.dispatchEvent = sent;
 });
