@@ -14,6 +14,7 @@ import { coincidentModels } from "../../lib/voxelOverlap.js"; // TASKS.csv #1808
 import { isTargetModel } from "../../lib/targetModel.js"; // TASKS.csv #1832
 import { modelListName } from "../../lib/modelListName.js"; // TASKS.csv #1839
 import { distinctValues } from "../../lib/layers.js";
+import { gradeUnitLabel } from "../../lib/geochemColumns.js";
 import { chipLook } from "../../lib/viewer/modelHelpers.js";
 import { pickColour } from "../../lib/pickColour.js"; // TASKS.csv #5636
 import { lazyModal } from "../../lib/lazyModal.jsx";
@@ -25,7 +26,8 @@ const NumericSymbologyEditor = lazyModal(() => import("../../components/NumericS
 const FieldColourPanel = lazyModal(() => import("../../components/FieldColourPanel.jsx")); // TASKS.csv #3553
 // TASKS.csv #2585 — the unit beside Min / Max: the estimate's unit, else the "(unit)" of the property (blockModelExport.valueUnit would pull the
 // CSV library into the startup chunk)
-const valueUnit = (m) => (m?.params?.unit && m.params.unit !== "index" ? m.params.unit : /\(([^)]*)\)\s*$/.exec(String(m?.property || ""))?.[1] || null);
+// TASKS.csv #5946 — said as the legend and the lists say it: g/t for gold kept in ppm (the numbers are the same)
+const valueUnit = (m) => (m?.params?.unit && m.params.unit !== "index" ? (m.params.element ? gradeUnitLabel(m.params.element, m.params.unit) : m.params.unit) : /\(([^)]*)\)\s*$/.exec(String(m?.property || ""))?.[1] || null);
 
 // TASKS.csv #66 — the inline-expand content: category chips (click to toggle, shift-click to
 // isolate) for non-numeric layers, plus a compact sources list, both reusing the same
@@ -99,7 +101,7 @@ export function LayerQuickPanel({ rows, meta, layerKey, categoryFilter, onToggle
 // TASKS.csv #1780 (review #1646, Kodiak) — `compact` leaves out the name / eye line (the Geophysics card has its own); `onShell`
 // adds "Shell at this range" (a closed solid of the cells in the band, lib/voxelShell.js); a model imported with log colours
 // (model.logScale) gets log-stepped sliders: a linear step over 15-15,000 ohm.m put 2-3 positions in the 100-600 ohm.m range.
-export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null, others = null }) {
+export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null, others = null, bins = null /* the histogram over the line: RangeControl */ }) {
   const sameCells = others ? coincidentModels(model, others) : []; // TASKS.csv #1808 — drawn into each other
   // TASKS.csv #2073 (review #2013, Geophysics) — a model whose colour range is narrower than its cells (an inversion voxel stretched over the
   // 2nd-98th percentile) showed three maxima: the Max box 8,801 (rangeMax = the largest cell, set by addVoxelModel), the slider's end 1,385
@@ -147,7 +149,7 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
   );
   const control = (
     <div className="sp-stack">
-      <RangeControl model={model} unit={unit /* #2585 / #2457 */} valueAt={valueAt} title={useLog ? tr("Log-stepped: the model's values span decades") : undefined}
+      <RangeControl model={model} bins={bins} unit={unit /* #2585 / #2457 */} valueAt={valueAt} title={useLog ? tr("Log-stepped: the model's values span decades") : undefined}
         sliders={{ min: sMin, max: sMax, step: sStep }} lo={toS(dispMin)} hi={toS(dispMax)} values={{ lo: dispMin, hi: dispMax }}
         names={{ lo: tr("Lowest value shown of \"{name}\"", { name: model.name }), hi: tr("Highest value shown of \"{name}\"", { name: model.name }) }}
         onLoSlide={(s) => onMinInput(Math.min(fromSlider(s), dispMax))} onHiSlide={(s) => onMaxInput(Math.max(fromSlider(s), dispMin))}
