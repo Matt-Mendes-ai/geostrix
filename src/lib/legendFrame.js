@@ -4,6 +4,7 @@
 // a vertex is inside, a segment crosses the frame, or (a polygon) the frame's centre is inside it. Pure: no DOM, no React.
 import { utmGridReady, capturedSize, worldToVp } from "./layoutGeometry.js";
 import { layerCategoryValue, pointInRings } from "./mapLayers.js";
+import { holeAttitudeAssumed } from "./desurvey.js";
 
 // a frame's test in its own page px: { inside(E, N), segment(a, b), centre: [E, N] } — or null when the frame is not such a capture
 export function frameTest(el) {
@@ -62,4 +63,12 @@ export function mapLayersInFrame(test, mapLayers) {
     out.push({ ...l, features, categories });
   }
   return out;
+}
+
+// How many of the frame's holes are drawn as assumed vertical ones (#2014): no usable station and no collar azimuth / dip. TASKS.csv #5970 — each
+// hole's own stations decide, as in As-drilled (#5957): a stand-in station has no attitude, so a surveyed hole with a bare collar was counted
+export function assumedInFrame(frameHoles, collars, survey) {
+  const rows = new Map();
+  for (const s of survey || []) if (frameHoles.has(s.hole_id)) (rows.get(s.hole_id) || rows.set(s.hole_id, []).get(s.hole_id)).push(s);
+  return (collars || []).filter((c) => frameHoles.has(c.hole_id) && holeAttitudeAssumed(c, rows.get(c.hole_id))).length;
 }

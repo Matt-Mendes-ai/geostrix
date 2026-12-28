@@ -87,13 +87,12 @@ import { firstLegendGroups, rankLegendGroups, legendGroupCount } from "../lib/le
 import { numericLayerLegendGroups } from "../lib/legendGroups.js"; // TASKS.csv #1482 — the RQD / recovery / SG / mag susc ramps
 import { geophysLegendGroups } from "../lib/legendGroups.js"; // TASKS.csv #2878
 import { rastersOfView } from "../lib/shownRasters.js"; // TASKS.csv #4304 — the rasters a viewport drew
-import { frameTest, samplesInFrame, mapLayersInFrame } from "../lib/legendFrame.js"; // TASKS.csv #2134
+import { frameTest, samplesInFrame, mapLayersInFrame, assumedInFrame } from "../lib/legendFrame.js"; // TASKS.csv #2134
 import { LAYOUT_FONT_TYPES, LAYOUT_DEFAULT_FONT, layoutFontStack, pageFont, withPageFont } from "../lib/layoutFonts.js"; // TASKS.csv #2144
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
 import { toggleColumnBreak, clearColumnBreaks, hasColumnBreaks, startsColumn, carryColumnBreaks, legendGroupsOf, keepGroups, splitLegendByGroup, joinLegends, moveLegendRow } from "../lib/legendColumns.js"; // TASKS.csv #3959 (split / join: part B)
 import { legendFit, legendRowH, legendLabelW, legendBoxSize, legendBoxFit, isLegendBox, rowChunks } from "../lib/legendFit.js"; // rowChunks: #4303; // TASKS.csv #2134; row rules and box: #2869; a sized box: #3395
 import { scoreRasterLegendGroups, isScoreRaster } from "../lib/viewer/scoreRasterLegend.js"; // TASKS.csv #2794
-import { holeAttitudeAssumed } from "../lib/desurvey.js"; // TASKS.csv #2134 — the notice counts the assumed-vertical holes
 import { turnsPortrait /* #5228 */, freeSpot, spotIsFree, growInPlace /* #3865 */, starterBand, spotInBand /* #3857 */, placeCollarTable, elementBox, copyOffset, followResize /* #2483 */ } from "../lib/layoutPlace.js"; // copyOffset: #2715 // elementBox: #1870 // TASKS.csv #1484 — new items into free space; #2135 the collar table
 import { roundScale, roundScaleSize, FIT_SCALES, readableTextFactor, refitDrawnAgain /* #5228 */, sectionFitsPage /* #3874 */ } from "../lib/layoutGeometry.js"; // TASKS.csv #1486
 import { numericClips, numericLayerColorFn } from "../lib/numericClip.js"; // TASKS.csv #1482
@@ -1501,8 +1500,7 @@ export default function LayoutModule() {
       + (frameHoles ? tr(" Categories from the {h} of {all} holes inside the frame.", { h: frameHoles.size, all: collars.length }) : "")
       + (() => { // #2134 — the collars with no survey or attitude are drawn as assumed vertical holes (#2014): say how many of those counted
         if (!frameHoles?.size) return "";
-        const surveyed = new Set((survey || []).map((s) => s.hole_id));
-        const a = collars.filter((c) => frameHoles.has(c.hole_id) && holeAttitudeAssumed(c, surveyed.has(c.hole_id) ? [{}] : [])).length;
+        const a = assumedInFrame(frameHoles, collars, survey); // #5970
         return a ? tr(a === 1 ? " {a} of them has no survey or attitude and is drawn as an assumed vertical hole." : " {a} of them have no survey or attitude and are drawn as assumed vertical holes.", { a }) : "";
       })());
   };
