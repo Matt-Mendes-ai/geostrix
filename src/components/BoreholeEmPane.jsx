@@ -172,21 +172,22 @@ export default function BoreholeEmPane({ collars, customLayers, setCustomLayers,
   const cautions = st.files.map((f) => [...f.warnings, f.times ? "" : f.timesNote || tr("No gate times.")].filter(Boolean).map((w) => `${f.name}: ${w.replace(/\.$/, "")}.`)).flat();
   const caution = cautions.map((w) => <span key={w} className="cp-warn" style={{ display: "block" }}>{w}</span>);
   const openAll = tr("Open borehole EM files…"), ask = () => fileRef.current?.click(), unmatched = src && !src.fromProject && !src.matched;
+  const noMatch = tr("No project hole matches: choose one."), holeWord = tr("Hole"), gatesOf = (n) => tr("{n} gates", { n }), stationCount = (n) => tr("{n} stations", { n: n.toLocaleString() });
   const filesCard = (<>
     <input ref={fileRef} type="file" multiple accept=".tem,.pem,.stp,.chn,.txt,.dat" style={{ display: "none" }} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; open(f); }} aria-label={tr("Borehole EM files")} />
     {!st.files.length ? <button type="button" disabled={busy} onClick={ask} className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }}><Upload size={14} />{" "}{openAll}</button> : (<>
-      <div className="cp-files">{st.files.map((f) => <div key={f.name}><b>{f.name}</b><span>{tr("{n} gates", { n: f.nch })}{f.times?.centres && <> · <bdi dir="ltr">{timesSpan(f.times.centres)}</bdi></>}</span></div>)}</div>
+      <div className="cp-files">{st.files.map((f) => <div key={f.name}><b>{f.name}</b><span>{gatesOf(f.nch)}{f.times?.centres && <> · <bdi dir="ltr">{timesSpan(f.times.centres)}</bdi></>}</span></div>)}</div>
       {caution}
       <div className="cp-note">{[...new Set(st.files.map((f) => f.format))].join(", ")}</div>
       <Squares items={[{ id: "open", Icon: Upload, label: tr("Open…"), title: openAll, disabled: busy, onClick: ask }]} />
     </>)}
   </>);
   const holeCard = src && (<>
-    <PickBox label={tr("Hole")} value={src.key} onChange={(v) => save({ ...st, key: v, depth: null })} short={src.id} options={sources.map((s) => [s.key, `${s.id}${s.matched && s.matched !== s.id ? ` → ${s.matched}` : ""}${s.matched ? "" : ` (${tr("no project hole")})`}`])} />
+    <PickBox label={holeWord} value={src.key} onChange={(v) => save({ ...st, key: v, depth: null })} short={src.id} options={sources.map((s) => [s.key, `${s.id}${s.matched && s.matched !== s.id ? ` → ${s.matched}` : ""}${s.matched ? "" : ` (${tr("no project hole")})`}`])} />
     {src.fromProject ? <div className="cp-note">{tr("From a project layer.")}</div>
       : <PickBox label={tr("Project hole")} value={src.matched || ""} onChange={(v) => save({ ...st, assign: { ...st.assign, [src.key]: v } })} options={[["", tr("— none")], ...holeIds.map((h) => [h, h])]} />}
-    {unmatched && <div className="cp-warn">{tr("No project hole matches: choose one.")}</div>}
-    <div className="cp-chips"><Chip>{tr("{n} stations", { n: stationsOf(src).toLocaleString() })}</Chip><Chip>{span(fmt(depths[0]), fmt(depths[depths.length - 1]), "m")}</Chip><Chip>{tr("{n} gates", { n: nch })}</Chip>{times && <Chip><bdi dir="ltr">{timesSpan(times)}</bdi></Chip>}</div>
+    {unmatched && <div className="cp-warn">{noMatch}</div>}
+    <div className="cp-chips"><Chip>{stationCount(stationsOf(src))}</Chip><Chip>{span(fmt(depths[0]), fmt(depths[depths.length - 1]), "m")}</Chip><Chip>{gatesOf(nch)}</Chip>{times && <Chip><bdi dir="ltr">{timesSpan(times)}</bdi></Chip>}</div>
   </>);
   return (
     <div>
@@ -194,8 +195,8 @@ export default function BoreholeEmPane({ collars, customLayers, setCustomLayers,
       <CardPane id="bhem" label={tr("Borehole EM")} one message={msg && { text: msg.text, level: msg.info ? "info" : "warn" }}
         steps={[
           { key: "files", label: st.files.length === 1 ? tr("1 file") : tr("{n} files", { n: st.files.length }), head: !!st.files.length, open: !st.files.length, body: filesCard,
-            sum: st.files.length > 0 && <>{tr("{m} / {n} holes matched", { m: fileHoles.filter((s) => s.matched).length, n: fileHoles.length })} · {tr("{n} stations", { n: fileHoles.reduce((n, s) => n + stationsOf(s), 0).toLocaleString() })}{caution}</> },
-          src && { key: "hole", label: tr("Hole"), head: false, body: holeCard, sum: <><bdi dir="ltr">{src.id}{src.matched && src.matched !== src.id ? ` → ${src.matched}` : ""}</bdi>{unmatched && <span className="cp-warn" style={{ display: "block" }}>{tr("No project hole matches: choose one.")}</span>}</> },
+            sum: st.files.length > 0 && <>{tr("{m} / {n} holes matched", { m: fileHoles.filter((s) => s.matched).length, n: fileHoles.length })} · {stationCount(fileHoles.reduce((n, s) => n + stationsOf(s), 0))}{caution}</> },
+          src && { key: "hole", label: holeWord, head: false, body: holeCard, sum: <><bdi dir="ltr">{src.id}{src.matched && src.matched !== src.id ? ` → ${src.matched}` : ""}</bdi>{unmatched && <span className="cp-warn" style={{ display: "block" }}>{noMatch}</span>}</> },
         ].filter(Boolean)}
         fineTune={src && !src.fromProject && (
           <div className="tl-card">
