@@ -2052,7 +2052,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           />
         )}
         <TaskPaneHeader title="Web layers (WMS / WFS)" icon={RGlobe} tone="data" />
-        <WebLayersPane no={webLayersNo} onMacrostrat={openMacrostrat /* #3287 — shared with the Maps ribbon's button */} onAdd={async () => {
+        <WebLayersPane onMacrostrat={openMacrostrat /* #3287 — shared with the Maps ribbon's button */} no={webLayersNo} onAdd={async () => {
           // #615 — a web map is fetched for wherever the project CRS puts the data: choose it first when it never was
           if (project?.crsSet === false) { if (await webCrsFirst()) setWebLayerModalOpen(true); return; }
           setWebLayerDefaultBbox(await defaultSrtmBboxLonLat()); setWebAreaOptions(await buildFetchAreas()); setWebLayerModalOpen(true); // #3954

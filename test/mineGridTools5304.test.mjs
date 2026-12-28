@@ -21,7 +21,7 @@ test("the sentence names the CRS to use; a project in a CRS, on a grid with no t
 
 test("web layers, Macrostrat, IGRF and a magnetic run say it in place of asking for a CRS", () => {
   const src = (f) => fs.readFileSync(`src/${f}.jsx`, "utf8"), g = src("modules/GeophysicsModule"), w = src("components/MapLayersPane"), i = src("components/InversionPanel");
-  assert.match(g, /<WebLayersPane no=\{webLayersNo\}/); assert.match(g, /if \(webLayersNo\) return;[^\n]*\n\s*if \(project\?\.crsSet === false\)/);
+  assert.match(g, /<WebLayersPane [^\n]* no=\{webLayersNo\}/); assert.match(g, /if \(webLayersNo\) return;[^\n]*\n\s*if \(project\?\.crsSet === false\)/);
   const pane = w.slice(w.indexOf("export function WebLayersPane")); assert.equal(pane.split("disabled={!!no}").length, 3, "both buttons"); assert.match(pane, /\{no && <div id="web-layers-no"/);
   assert.match(i, /problems: \[noCrs \|\| tr\("Set the project CRS/); assert.match(i, /\{igrfNo && <div className="cp-warn">\{igrfNo\}<\/div>\}/);
 });
