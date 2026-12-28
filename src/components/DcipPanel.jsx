@@ -18,6 +18,8 @@ import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.j
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { chooseRows, flagRecord, withKeptChoice } from "../lib/ipFlag.js"; // TASKS.csv #5960 — the contractor's flag column
 import IpFlagRows, { flagText } from "./IpFlagRows.jsx";
+import StoppedWhy, { focusNeed } from "./StoppedWhy.jsx"; // TASKS.csv #5962
+import { requestStep } from "../lib/stepRequest.js";
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
 import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, oldSupport, sectionCut, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { askChoice } from "../lib/confirmDialog.js";
@@ -439,16 +441,21 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     } catch (e) { setMsg({ ok: false, text: e.message }); }
   };
 
-  // at: the readings to leave out (#5598)
-  const run = async (at = leftOut) => {
+  // TASKS.csv #5962 — why Invert did not start, beside it: { at } the readings above are checked again as the boxes are filled; { text } the engine's own refusal
+  const [stopped, setStopped] = useState(null), paneRef = useRef(null);
+  useEffect(() => setStopped(null), [file?.name]);
+  const lead = (to) => { requestStep("dcip", to.part ? "line" : "fit"); if (to.part) setPart(to.part); setTimeout(() => focusNeed(paneRef.current, to)); };
+
+  // what a run needs: { problems: [{ text, to: { part (the Line card's open form), need, n } }], topo, groundNote, readingsH, lineGeom }
+  const prepare = () => {
     const problems = [];
-    if (!parsed || !parsed.readings.length) problems.push(tr("Import a line with A, M and apparent-resistivity columns."));
-    if (!geom) problems.push(tr("Place the line: load its GPS / station file, or type two points on it (position and x / y)."));
-    if (!(num(opts.cell) > 0) || !(num(opts.depth) > num(opts.cell))) problems.push(tr("Enter the cell size and model depth."));
-    if (!(num(opts.pct) > 0) && !(num(opts.floor) > 0)) problems.push(tr("Enter the resistivity uncertainty (% and / or a floor): how far you trust each reading."));
-    if (parsed?.ip && !(num(opts.ipPct) > 0) && !(num(opts.ipFloor) > 0)) problems.push(parsed.ipKind === "phase" ? tr("Enter the IP phase uncertainty (%, floor mrad).") : tr("Enter the chargeability uncertainty (% and / or a floor in mV/V)."));
+    if (!parsed || !parsed.readings.length) problems.push({ text: tr("Import a line with A, M and apparent-resistivity columns."), to: { part: "columns", need: "columns", n: !mapping.a ? 0 : !mapping.m ? 2 : 4 } });
+    if (!geom) problems.push({ text: tr("Place the line: load its GPS / station file, or type two points on it (position and x / y)."), to: { part: "place", need: "points", n: Math.max(0, ["s1", "x1", "y1", "s2", "x2", "y2"].findIndex((k) => String(shownPts[k] ?? "") === "")) } });
+    if (!(num(opts.cell) > 0) || !(num(opts.depth) > num(opts.cell))) problems.push({ text: tr("Enter the cell size and model depth."), to: { need: "mesh", n: num(opts.cell) > 0 ? 1 : 0 } });
+    if (!(num(opts.pct) > 0) && !(num(opts.floor) > 0)) problems.push({ text: tr("Enter the resistivity uncertainty (% and / or a floor): how far you trust each reading."), to: { need: "errors", n: 0 } });
+    if (parsed?.ip && !(num(opts.ipPct) > 0) && !(num(opts.ipFloor) > 0)) problems.push({ text: parsed.ipKind === "phase" ? tr("Enter the IP phase uncertainty (%, floor mrad).") : tr("Enter the chargeability uncertainty (% and / or a floor in mV/V)."), to: { need: "errors", n: 2 } });
     // TASKS.csv #564 — a percent of 0 mV/V is 0: that reading would get zero uncertainty (infinite weight)
-    else if (parsed?.ip && !(num(opts.ipFloor) > 0) && parsed.ip.some((v) => v != null && !(Math.abs(v) > 0))) { const nz = parsed.ip.filter((v) => v != null && !(Math.abs(v) > 0)).length; problems.push(parsed.ipKind === "phase" ? tr("{n} IP phase reading(s) are 0 mrad: enter a floor too.", { n: nz }) : tr("{n} chargeability reading(s) are 0 mV/V: a percent alone gives them no uncertainty. Enter a floor in mV/V as well.", { n: nz })); } // v != null: a missing one is not used (#2704)
+    else if (parsed?.ip && !(num(opts.ipFloor) > 0) && parsed.ip.some((v) => v != null && !(Math.abs(v) > 0))) { const nz = parsed.ip.filter((v) => v != null && !(Math.abs(v) > 0)).length; problems.push({ text: parsed.ipKind === "phase" ? tr("{n} IP phase reading(s) are 0 mrad: enter a floor too.", { n: nz }) : tr("{n} chargeability reading(s) are 0 mV/V: a percent alone gives them no uncertainty. Enter a floor in mV/V as well.", { n: nz }), to: { need: "errors", n: 3 } }); } // v != null: a missing one is not used (#2704)
     let topo = null, groundNote = "", readingsH = parsed?.readings, posNote = "", lineGeom = geom;
     if (parsed && geom) {
       const st = line.stations?.list || [];
@@ -465,7 +472,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           const prof = terrainProfile(terrain, lineGeom, a, b, 400);
           if (prof) { f = slopeToHorizontalFromProfile(prof); posNote = tr("slope distances converted to horizontal along the terrain"); }
         }
-        if (!f) problems.push(tr("Positions chained along the ground need its shape: load the line stations (with coordinates) or a terrain."));
+        if (!f) problems.push({ text: tr("Positions chained along the ground need its shape: load the line stations (with coordinates) or a terrain."), to: { part: "place", need: "stations" } });
         else { const c = readingsToHorizontal(parsed.readings, f); readingsH = c.readings; posNote += tr(" (largest shift {maxShift} m)", { maxShift: c.maxShift.toFixed(1) }); }
       }
       const flatH = readingsH.flat().filter((v) => v != null);
@@ -484,12 +491,18 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       } else if (Number.isFinite(num(line.ground))) {
         topo = [[spanH[0] - pad, num(line.ground)], [spanH[1] + pad, num(line.ground)]];
         groundNote = tr("flat ground at {v} m (entered)", { v: num(line.ground) });
-      } else problems.push(terrain ? tr("The line leaves the terrain surface — enter a flat ground elevation instead.") : tr("Load a terrain (Maps > Terrain), the line stations, or enter a flat ground elevation for the line."));
+      } else problems.push({ text: terrain ? tr("The line leaves the terrain surface — enter a flat ground elevation instead.") : tr("Load a terrain (Maps > Terrain), the line stations, or enter a flat ground elevation for the line."), to: { part: "place", need: "ground" } });
       if (posNote) groundNote += `; ${posNote}`;
     }
-    if (problems.length) { setMsg({ ok: false, text: problems.join(" ") }); return; }
+    return { problems, topo, groundNote, readingsH, lineGeom };
+  };
+  // at: the readings to leave out (#5598)
+  const run = async (at = leftOut) => {
+    const made = prepare(), { problems, topo, groundNote, lineGeom } = made; let { readingsH } = made;
+    if (problems.length) { setMsg(null); setStopped({ at: Date.now() }); return; }
+    setStopped(null);
     const cut = leaveOutNoFactor(parsed, at), out = cut.dropped; // #5403; out: #5598
-    if (!cut.keep.length) { setMsg({ ok: false, text: tr("Import a line with A, M and apparent-resistivity columns.") }); return; }
+    if (!cut.keep.length) { setStopped({ at: Date.now(), text: tr("Import a line with A, M and apparent-resistivity columns.") }); return; }
     setLeftOut(out);
     if (cut.keep.length < parsed.readings.length) readingsH = cut.keep.map((i) => readingsH[i]);
     const request = {
@@ -534,7 +547,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         else sayDone({ ok: true, text: Number.isFinite(result?.seconds) ? `${tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: cut.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote })}${leftOut}` : `${tr("Inverted {readings} readings ({groundNote}).", { readings: cut.readings.length, groundNote })}${leftOut}` });
       },
     });
-    if (!res.ok) setMsg({ ok: false, text: res.error });
+    if (!res.ok) { setMsg(null); setStopped({ at: Date.now(), text: res.error }); } // #5962
     else setMsg({ ok: true, text: `${tr("Inverting {readings} readings ({groundNote})…", { readings: cut.readings.length, groundNote })}${leftOut}` });
   };
 
@@ -574,7 +587,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         </div>
       )}
   </>);
-  const columnsForm = file && (<>
+  const columnsForm = file && (<><div data-need="columns" style={{ display: "contents" }}>
           {FIELDS.map(([k, label0]) => { const label = k === "ip" && ipKindOfColumn(mapping.ip) === "phase" ? "IP phase (mrad, optional)" : label0; return ( // #4059
             <div key={k} style={row}>
               <span style={lbl}>{tr(label)}</span>
@@ -584,6 +597,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
               </RowPick>
             </div>
           ); })}
+          </div>
           {file.plot && ( // TASKS.csv #4082 — a plot-point table: where was the current pole?
             <div style={row}>
               <span style={lbl}>{tr("Pole at the")}</span>
@@ -607,7 +621,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           )}
   </>);
   const placeForm = (<>
-          <button className="gs-btn gs-btn--block" onClick={() => stationRef.current?.click()} title={tr("GPS waypoints named '<line> <station>' ('8575E 750N'), or a table (station, X, Y, optional elevation): places line and ground profile")}><Upload size={14} />{" "}{tr("Load the line stations (GPS / station file)…")}</button>
+          <div data-need="stations" style={{ display: "contents" }}><button className="gs-btn gs-btn--block" onClick={() => stationRef.current?.click()} title={tr("GPS waypoints named '<line> <station>' ('8575E 750N'), or a table (station, X, Y, optional elevation): places line and ground profile")}><Upload size={14} />{" "}{tr("Load the line stations (GPS / station file)…")}</button></div>
           <input ref={stationRef} type="file" accept=".txt,.csv,.dat,.gpx,.wpt,.xyz,.stn" style={{ display: "none" }} onChange={(e) => { onStationFile(e.target.files[0]); e.target.value = ""; }} />
           {stationFile && (
             <div style={row}>
@@ -625,7 +639,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
             </div>
           )}
           <div className="cp-note">{tr("Or two points: distance along the line, then x / y{v}.", { v: project?.epsg && project?.crsSet !== false /* #2242 */ ? ` (EPSG:${project.epsg})` : "" })}</div>
-          {[["1", "s1", "x1", "y1", span && Number(shownPts.s1) === span[0] ? tr("first electrode") : ""], ["2", "s2", "x2", "y2", span && Number(shownPts.s2) === span[1] ? tr("last electrode") : ""]].map(([n, sk, xk, yk, tag]) => (
+          <div data-need="points" style={{ display: "contents" }}>{[["1", "s1", "x1", "y1", span && Number(shownPts.s1) === span[0] ? tr("first electrode") : ""], ["2", "s2", "x2", "y2", span && Number(shownPts.s2) === span[1] ? tr("last electrode") : ""]].map(([n, sk, xk, yk, tag]) => (
             <div key={n} className="tl-field" title={tr("Point {n}: distance along the line as in the file, and project coordinates.", { n })}>
               <span>{tr("Point {n}", { n })}{tag ? ` (${tag})` : null}</span>
               <div className="cp-three" dir="ltr">
@@ -634,9 +648,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
                 <Box><NumberInput allowEmpty value={shownPts[yk]} onChange={(v) => setPt(yk, text(v))} aria-label={tr("Point {n} y", { n })} placeholder="y" /></Box>
               </div>
             </div>
-          ))}
+          ))}</div>
           {geom && <div className="cp-note">{placedText}</div>}
-          <UnitBox label={tr("Flat ground (m)")} /* #4070 part 2: needed when there is no terrain or station elevations, so here, not in Fine-tune */ title={tr("Used without station elevations or terrain under the line.")} value={line.ground} onChange={(v) => setLine((l) => ({ ...l, ground: (v == null ? "" : String(v)) }))} />
+          <div data-need="ground" style={{ display: "contents" }}><UnitBox label={tr("Flat ground (m)")} /* #4070 part 2: needed when there is no terrain or station elevations, so here, not in Fine-tune */ title={tr("Used without station elevations or terrain under the line.")} value={line.ground} onChange={(v) => setLine((l) => ({ ...l, ground: (v == null ? "" : String(v)) }))} /></div>
           <div className="cp-note">{stationsZ ? tr("not used — station elevations") : terrain ? tr("only if the line leaves the terrain") : tr("no terrain loaded")}</div>
   </>);
   const removeSaved = async () => { if (!await confirmDestructive(tr("Remove the saved line \"{name}\"{inv} from the project?", { name: cur?.name || "", inv: cur?.section ? tr(" and its inversion result") : "" }), { recover: cur?.section ? tr("re-import the line file and run the inversion again.") : tr("re-import the line file.") })) return; removeDcipLine(cur.id); setPick(""); }; /* confirm: #322 */
@@ -669,12 +683,12 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const deep = ready ? deepestPseudoDepth(parsed.readings) : 0; // #683 follow-up — a deeper model on request: down to the deepest pseudo-depth of the data
   const ipName = phase ? tr("IP phase ±") : tr("Chargeability ±");
   const fitCard = (<>
-          <div className="tl-two" title={tr("Start with half the smallest electrode spacing; depth 0.3 × the widest array, at most a quarter of the line.")}>
+          <div className="tl-two" data-need="mesh" title={tr("Start with half the smallest electrode spacing; depth 0.3 × the widest array, at most a quarter of the line.")}>
             <StepBox allowEmpty label={tr("Cell (m)")} value={opts.cell} onChange={(v) => setOpts((o) => ({ ...o, cell: (v == null ? "" : String(v)) }))} />
             <StepBox allowEmpty label={tr("Depth (m)")} value={opts.depth} onChange={(v) => setOpts((o) => ({ ...o, depth: (v == null ? "" : String(v)) }))} />
           </div>
           {/* TASKS.csv #775 — what SimPEG's own tutorials use, as hints only (nothing is filled in) */}
-          <div className="cp-err" title={`${tr("No default: too small invents detail, too large smooths real bodies away.")} ${tr("SimPEG's DC tutorials: 2–10% plus a small floor{v}; repeat or reciprocal readings guide better.", { v: parsed?.ip && !phase ? tr("; chargeability floor about 5 mV/V") : "" })}`}>
+          <div className="cp-err" data-need="errors" title={`${tr("No default: too small invents detail, too large smooths real bodies away.")} ${tr("SimPEG's DC tutorials: 2–10% plus a small floor{v}; repeat or reciprocal readings guide better.", { v: parsed?.ip && !phase ? tr("; chargeability floor about 5 mV/V") : "" })}`}>
             <span>{tr("Resistivity ±")}</span>
             <Box unit="%"><NumberInput allowEmpty value={opts.pct} onChange={(v) => setOpts((o) => ({ ...o, pct: (v == null ? "" : String(v)) }))} aria-label={tr("Resistivity uncertainty percent")} /></Box>
             <Box unit="ohm·m"><NumberInput allowEmpty value={opts.floor} onChange={(v) => setOpts((o) => ({ ...o, floor: (v == null ? "" : String(v)) }))} aria-label={tr("Resistivity uncertainty floor")} placeholder={tr("floor")} /></Box>
@@ -720,8 +734,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
             </div>
           </div>
   </AdvancedFold>) : null;
+  const why = !stopped || running ? [] : stopped.text ? [{ text: stopped.text }] : prepare().problems; // #5962 — a reason is ticked as soon as it is answered
   return (
-    <div className="ge-dcip" data-tiles="" style={{ fontSize: "var(--font-size-sm)" }}>
+    <div className="ge-dcip" ref={paneRef} data-tiles="" style={{ fontSize: "var(--font-size-sm)" }}>
       <div hidden={!!file && moreOpen}><CardPane id="dcip" label={tr("DC / IP line")}
         top={engine && !engine.available ? <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Needs GeoStrix's Python engine with SimPEG (status bar: Py).")}</div> : null}
         steps={[
@@ -738,7 +753,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
             reachM != null ? [tr("Data reach (median)"), `${reachM} m`] : null,
           ]} />
         </>) } : null}
-        fineTune={fineTune}
+        fineTune={<>{fineTune}{stopped && !running && <StoppedWhy reasons={why} at={stopped.at} lead={lead} />}</>}
         after={<>
           {running && <button className="gs-btn gs-btn--block" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
         </>}

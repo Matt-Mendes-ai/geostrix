@@ -34,7 +34,7 @@ test("in a panel that is narrow for its text size the name goes above its boxes"
   // em is the panel's own small text (11 / 13 / 15 px): 198 / 234 / 270 px, so at the usual 256 px only Larger text moves it
   const em = Number(css.match(/@container \(max-width: ([\d.]+)em\) \{ \.cp-err \{ grid-template-columns: 1fr 1fr; \} \.cp-err > span \{ grid-column: 1 \/ -1; \} \}/)?.[1]);
   assert.ok(em * 13 < 256 && em * 15 > 256, String(em));
-  assert.match(readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8"), /<div className="ge-dcip" data-tiles="" style=\{\{ fontSize: "var\(--font-size-sm\)" \}\}>/);
+  assert.match(readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8"), /<div className="ge-dcip" ref=\{paneRef\} data-tiles="" style=\{\{ fontSize: "var\(--font-size-sm\)" \}\}>/);
 });
 
 test("the line's name over a result keeps to one line: the tabs go below it when both do not fit", () => {

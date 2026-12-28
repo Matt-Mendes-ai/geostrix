@@ -1061,6 +1061,12 @@ button.cp-chip { cursor: pointer; }
 div[style]:has(> .cp-pick) { flex-wrap: wrap; }
 .cp-pick { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: min-content; max-width: 100%; box-sizing: border-box; padding: 3px 6px; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-bg); color: var(--color-text); }
 .cp-pick > span { flex: 1; min-width: 0; white-space: normal; overflow-wrap: break-word; font-size: var(--font-size-sm); font-weight: 400; line-height: 1.3; }
+.cp-stop { display: grid; gap: 5px; } /* why the action did not start (#5962) */
+.cp-stop > :is(div, .sp-link) { position: relative; display: block; padding-inline-start: 1.3em; }
+.cp-stop > *::before { content: "•"; position: absolute; inset-inline-start: .2em; } /* the mark has its own room: a tick must not wrap the line and move the button */
+.cp-stop > .sp-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.cp-stop > [data-done] { text-decoration: none; opacity: .65; }
+.cp-stop > [data-done]::before { content: "✓"; inset-inline-start: 0; }
 .cp-go { display: flex; gap: 6px; }
 .cp-go > .gs-btn { flex: 1; min-width: 0; }
 .cp-go > details > summary { height: 100%; box-sizing: border-box; display: grid; place-items: center; min-width: 42px; font-weight: 700; }
