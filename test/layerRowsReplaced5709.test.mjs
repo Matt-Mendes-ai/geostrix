@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { customView } from "./helpers/customView.mjs";
 import { viewLayerWrite } from "../src/modules/viewer/customLayerSync.js";
 import { emLayerId } from "../src/lib/customLayerId.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const src = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 // the project's list and what the 3D view shows of it
@@ -21,7 +22,7 @@ const shown = (a, id) => a.local.find((l) => l.id === id), kept = (a, id) => a.s
 const another = (p) => [...p, { id: "other", name: "Another layer", rows: [] }];
 
 test("#5709 'On holes' run again for a model: the 3D view shows the new values, and its next change keeps them in the project", () => {
-  const line = /setCustomLayers\((\(p\) => \(p\.some\(\(l\) => l\.id === id\).*)\);\r?\n/.exec(src("modules/GeophysicsModule.jsx"))[1];
+  const line = /setCustomLayers\((\(p\) => \(p\.some\(\(l\) => l\.id === id\).*)\);\r?\n/.exec(geophysicsSource())[1];
   const update = new Function("id", "model", "out", "scale", "onHoles", `return ${line};`);
   const rows = (v) => [{ hole_id: "DH-23-001", from: 0, to: 5, value: v, modelled: true }], model = { id: "m1", name: "Model A", property: "SI" }, a = app();
   a.set(update("custom_1", model, rows(1), "linear", "On holes: Model A"));

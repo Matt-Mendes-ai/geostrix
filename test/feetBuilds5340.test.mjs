@@ -197,7 +197,7 @@ const ACROSS = {
   "modules/viewer/ViewerParts.jsx": ["Grid size (m)", "Buffer (m)"],
   "modules/ViewerModule.jsx": ["Width (m)"],
   "modules/LayoutModule.jsx": ["Grid spacing (m)"],
-  "modules/GeophysicsModule.jsx": ["Crop buffer around the drillholes (m)", "Blank > (m)"],
+  "modules/GeophysicsModule.jsx": ["Blank > (m)"], "components/OmfPane.jsx": ["Crop buffer around the drillholes (m)"], // OmfPane: #5944
   "modules/viewer/FenceOptions.jsx": ["Margin (m)"],
   "components/FdemPane.jsx": ["One sounding per (m of path)", "Sounding spacing (m)"],
   "components/GeoreferencerModal.jsx": ["Error (m)"],
@@ -269,6 +269,6 @@ test("the surface query reads along the hole's path, so it waits for metres; mod
   assert.ok(open(FEET).includes(REASON));
   assert.ok(!open(FEET).includes("Sweep"));
   for (const [name, project] of Object.entries(OTHERS)) { assert.ok(!open(project).includes(REASON), name); assert.ok(open(project).includes("Sweep"), name); }
-  const geo = fs.readFileSync(path.join(root, "src/modules/GeophysicsModule.jsx"), "utf8").replace(/\r\n/g, "\n");
+  const geo = fs.readFileSync(path.join(root, "src/components/blockModelActions.js"), "utf8").replace(/\r\n/g, "\n");
   assert.match(geo, /const evaluateOnHoles = async \(model\) => \{\n\s*if \(evaluatingRef\.current\) return;\n\s*if \(metresBlock\(\)\)/);
 });

@@ -63,8 +63,8 @@ test("#4006 / #4070 the pane: the builder as steps; the tools the ribbon has are
   assert.match(mp, /\{toolPane === "faults" && \(<>[^\n]*\n\s*\{paneHeader\("Faults", SquareSplitVertical, "model", true[^\n]*\n\s*<Suspense fallback=\{null\}><FaultsPanel \{\.\.\.props\} pBtn=\{pBtn\} \/><\/Suspense>/);
   const vm = viewerWithSidebar();
   assert.doesNotMatch(vm, /FaultsPanel/);
-  assert.match(vm, /const MODELLING_PANES = new Set\(\[[^\n]*"faults" \/\* #4006 \*\/\]\);/);
-  assert.match(vm, /useModuleAction\(\["open-geoml", "open-pane"\], \(a, p\) => setToolPane\(a === "open-pane" \? \(MODELLING_PANES\.has\(p\?\.pane\) \? p\.pane : null\) : "geoml"\)\);/);
+  assert.match(vm, /const MODELLING_PANES = new Set\(\[[^\n]*"faults" \/\* #4006 \*\/, "blocks", "omf", "budget" \/\* #5944 \*\/\]\);/);
+  assert.match(vm, /useModuleAction\(\["open-geoml", "open-pane"\], \(a, p\) => \{[^\n]*const id = a === "open-pane" \? \(MODELLING_PANES\.has\(p\?\.pane\) \? p\.pane : null\) : "geoml";[^\n]*setToolPane\(id\); \}\);/);
 });
 
 test("#4006 a Help search for a fault lands on the Faults page first; the pane's ? opens it", () => {

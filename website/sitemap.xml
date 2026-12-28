@@ -262,6 +262,9 @@
   <url><loc>https://geostrix.com/help/geological-mapping/unit-polygons.html</loc></url>
   <url><loc>https://geostrix.com/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/help/3d-modelling.html</loc></url>
+  <url><loc>https://geostrix.com/help/3d-modelling/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/help/3d-modelling/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/help/3d-modelling/omf.html</loc></url>
   <url><loc>https://geostrix.com/help/3d-modelling/guided-model.html</loc></url>
   <url><loc>https://geostrix.com/help/3d-modelling/model-settings.html</loc></url>
   <url><loc>https://geostrix.com/help/3d-modelling/contact-picks.html</loc></url>
@@ -311,9 +314,6 @@
   <url><loc>https://geostrix.com/help/geophysics/fdem-1d.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/mt-soundings.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/help/targeting/planned-drillholes.html</loc></url>
@@ -370,6 +370,9 @@
   <url><loc>https://geostrix.com/es/help/geological-mapping/unit-polygons.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/es/help/3d-modelling.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/3d-modelling/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/3d-modelling/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/3d-modelling/omf.html</loc></url>
   <url><loc>https://geostrix.com/es/help/3d-modelling/guided-model.html</loc></url>
   <url><loc>https://geostrix.com/es/help/3d-modelling/model-settings.html</loc></url>
   <url><loc>https://geostrix.com/es/help/3d-modelling/contact-picks.html</loc></url>
@@ -419,9 +422,6 @@
   <url><loc>https://geostrix.com/es/help/geophysics/fdem-1d.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/mt-soundings.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/es/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/es/help/targeting/planned-drillholes.html</loc></url>
@@ -478,6 +478,9 @@
   <url><loc>https://geostrix.com/pt-br/help/geological-mapping/unit-polygons.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/3d-modelling.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/3d-modelling/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/3d-modelling/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/3d-modelling/omf.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/3d-modelling/guided-model.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/3d-modelling/model-settings.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/3d-modelling/contact-picks.html</loc></url>
@@ -527,9 +530,6 @@
   <url><loc>https://geostrix.com/pt-br/help/geophysics/fdem-1d.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/mt-soundings.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/targeting/planned-drillholes.html</loc></url>
@@ -586,6 +586,9 @@
   <url><loc>https://geostrix.com/fr/help/geological-mapping/unit-polygons.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/3d-modelling.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/3d-modelling/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/3d-modelling/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/3d-modelling/omf.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/3d-modelling/guided-model.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/3d-modelling/model-settings.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/3d-modelling/contact-picks.html</loc></url>
@@ -635,9 +638,6 @@
   <url><loc>https://geostrix.com/fr/help/geophysics/fdem-1d.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/mt-soundings.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/targeting/planned-drillholes.html</loc></url>
@@ -694,6 +694,9 @@
   <url><loc>https://geostrix.com/ar/help/geological-mapping/unit-polygons.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/3d-modelling.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/3d-modelling/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/3d-modelling/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/3d-modelling/omf.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/3d-modelling/guided-model.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/3d-modelling/model-settings.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/3d-modelling/contact-picks.html</loc></url>
@@ -743,9 +746,6 @@
   <url><loc>https://geostrix.com/ar/help/geophysics/fdem-1d.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/mt-soundings.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/targeting/planned-drillholes.html</loc></url>

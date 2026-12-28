@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { geoh5FixtureBytes } from "./helpers/geoh5Fixture.mjs";
 import { parseGeoh5 } from "../src/lib/geoh5.js";
 import { geoh5ToProjectObjects, drillholeTables } from "../src/lib/geoh5Import.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 const buf = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const rows = (text) => text.trim().split(/\r\n/).map((l) => l.split(","));
 
@@ -39,7 +40,7 @@ test("a cell with a comma or a quote is quoted; a hole with no data is still a c
 });
 
 test("wired: the Geophysics import hands the tables to the 3D View's import queue", () => {
-  const g = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /requestModuleAction\("import-dropped-files", \{ files: res\.drillholeTables\.map/);
 });
 

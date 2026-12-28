@@ -74,7 +74,7 @@ export default function SectionEditModal({ sections, data, voxelModels, onSave, 
         {!one && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", paddingBottom: 7 }}>{tr("Blank: each keeps its own.")}</span>}
       </div>
       {group(tr("Layers"), 3, listed.map((k) => [k, nameOf(k)]), ticked, setTicked)}
-      {group(tr("Voxel / block models"), 2, models.map((m) => [m.id, m.name]), voxelModelIds, setVoxelModelIds)}
+      {group(tr("Block models"), 2, models.map((m) => [m.id, m.name]), voxelModelIds, setVoxelModelIds)}
     </div>
   ) }];
   return <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint width="min(640px, 95vw)" help={<DialogHelpCard lines={[

@@ -437,7 +437,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
             </select></div>
           )}
           <button onClick={() => { setBodyMsg(null); Promise.resolve(onBuildBodies?.({ layer, field: unitField, units: bodyUnits, depthM: Number(bodyDepth), wallDip: bodyShape === "sheet" ? 90 : bodyDip, flare: bodyFlare, sheet: bodyShape === "sheet" ? { dip: Number(sheetDip), dipDir: Number(sheetDipDir) } : null /* #2642 */, logs: lithoRows?.length ? { codeUnit, litho: lithoRows } : null /* #2663; plugs and stocks too: #2819 */ })).then((r) => r && setBodyMsg(r)).catch(() => {}); }}
-            disabled={!groundAt || !bodyUnits.length || !(Number(bodyDepth) >= 10) || !sheetOk || !!metresBlock()} title={groundAt ? "" : tr("Needs a terrain: the top of each body is the ground. Offline, Geophysics > Block models > Terrain from the model's top makes one.")}
+            disabled={!groundAt || !bodyUnits.length || !(Number(bodyDepth) >= 10) || !sheetOk || !!metresBlock()} title={groundAt ? "" : tr("Needs a terrain: the top of each body is the ground. Offline, 3D Modelling > Block models > Terrain from the model's top makes one.")}
             className="gs-btn gs-btn--block" style={{ justifyContent: "center" }}>
             {tr("Build intrusion bodies")}
           </button>

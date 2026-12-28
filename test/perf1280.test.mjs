@@ -3,12 +3,13 @@ import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #53
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n"); // CRLF on the CI checkout (autocrlf)
 
 test("#1280 both OMF imports go through the worker, with a fallback and their language", () => {
   assert.match(read("src/lib/sampleWoodjam.js"), /omfToProjectObjectsAsync\(/);
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /omfToProjectObjectsAsync\(buf/);
+  assert.match(geophysicsSource(), /omfToProjectObjectsAsync\(buf/);
   const s = read("src/lib/omfImport.js");
   assert.match(s, /new Worker\(new URL\("\.\/omfImport\.worker\.js"/);
   assert.match(s, /catch \{ omfToProjectObjects\(/);

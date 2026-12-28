@@ -22,5 +22,5 @@ test("log-normal: five distinct classes on an MVI-like positive skewed model; 'n
 test("log-normal with zeros falls back to the normal method; both editors offer it", () => {
   const withZero = [0, ...skewed];
   assert.deepEqual(classifyBreaks(withZero, 5, "lognormal"), classifyBreaks(withZero, 5, "normal"));
-  for (const f of ["src/components/NumericSymbologyEditor.jsx", "src/modules/GeophysicsModule.jsx"]) assert.match(fs.readFileSync(f, "utf8"), /<option value="lognormal">/);
+  for (const f of ["src/components/NumericSymbologyEditor.jsx", "src/components/VoxelLegendEditor.jsx"]) assert.match(fs.readFileSync(f, "utf8"), /<option value="lognormal">/);
 });

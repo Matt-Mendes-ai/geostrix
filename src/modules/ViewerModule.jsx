@@ -25,7 +25,7 @@ import ContextGroup from "./viewer/ContextGroup.jsx";
 import MoreFold from "../components/MoreFold.jsx";
 import { useDataGeneration, generationTables, useCallbackGen as useCallback, useMemoGen as useMemo } from "./viewer/dataGeneration.js"; // TASKS.csv #3483 — the memos made again when a big table is replaced (a leak of every earlier generation)
 import { takeHandedStructureFiles, onStructureHandoff } from "../lib/structureHandoff.js"; // TASKS.csv #4128
-import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565; requestModuleAction: #1417
+import { askBlockModels } from "../lib/blockModelLinks.js"; import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565; requestModuleAction: #1417
 import { shareFenceAzimuth } from "../lib/fenceShare.js"; // TASKS.csv #4004
 import { requestCollarZFromTerrain } from "../lib/collarTerrainRequests.js"; // TASKS.csv #3955
 import { isPxrfRow } from "../lib/qaqcCore.js"; // TASKS.csv #1695; #3159: qaqcCore, not qaqc.js (the QAQC charts' code, not needed at startup)
@@ -195,7 +195,7 @@ import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUD
 import { rectilinearGrid, buildExposedFaces, voxelBands, FACE_BUDGET_BYTES } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
 // TASKS.csv #693 — the 3D Modelling tool panes, loaded the first time one of them is opened
 const SurfaceMappingPanel = retryLazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
-const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */]);
+const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */, "blocks", "omf", "budget" /* #5944 */]);
 // TASKS.csv #4121 (#4107 sweep) — the unit model's Result block showed under every pane (Alteration, Veins, Faults, geoML, Estimation...), and under
 // geoML it stacked with geoML's own: each now shows in the panes that make its kind of result, and with no pane open
 // TASKS.csv #793 — a model's rectilinear grid (or null) depends only on its cell list: built once per list
@@ -1428,7 +1428,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const setInputRef = (key) => (el) => { fileInputs.current[key] = el; };
   // TASKS.csv #565 — File > Import CSV (Ctrl+I) opens the collar import here; View > Cross-section (Ctrl+Shift+C)
   // starts drawing a section (it used to only switch to this tab)
-  useModuleAction(["open-geoml", "open-pane"], (a, p) => setToolPane(a === "open-pane" ? (MODELLING_PANES.has(p?.pane) ? p.pane : null) : "geoml")); // TASKS.csv #750 — links / menus that named the Predictive tab; open-pane: #4006, the Faults pane's rows
+  useModuleAction(["open-geoml", "open-pane"], (a, p) => { if (p?.ask) askBlockModels(...p.ask); const id = a === "open-pane" ? (MODELLING_PANES.has(p?.pane) ? p.pane : null) : "geoml"; if (mode !== "modelling") pendingPaneRef.current = id; /* #5944 — asked before the tab has changed: changing it shut the pane again */ setToolPane(id); }); // TASKS.csv #750 — links / menus that named the Predictive tab; open-pane: #4006, the Faults pane's rows
   const [guided, setGuided] = useState(null); useModuleAction(["guided-open"], (a, p) => setGuided(p?.tool || "start")); // TASKS.csv #3908 — the Model menu
   useModuleAction(["open-data-qc"], () => setQcModalOpen(true)); // TASKS.csv #4178 — the start card's 'Check my data' line opens it (Data QC is not on the Basic ribbon)
   // TASKS.csv #5209 (figure standard, pilot: Draw a section) — "Draw my first section": the data check, the arming, and the card (viewer/ViewerPartsSectionGuide.jsx)
@@ -3600,7 +3600,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // TASKS.csv #885 — an explicit surface is rebuilt from its picks, which go with it and come back with Ctrl+Z
   // TASKS.csv #5453 — every removed surface comes back with Ctrl+Z (#3494), so no question says it cannot be undone
   const removeVoxel = async (v) => { if (await confirmDestructive(tr("Remove block/voxel model \"{name}\"?", { name: v.name }), { recover: tr("it would have to be re-imported or re-run.") })) removeVoxelModel(v.id); };
-  const voxelLegend = Object.assign((v) => { goToModule("geophysics"); requestModuleAction("edit-block-model", { id: v.id }); }, { title: () => tr("Legend, classes and palette — Geophysics tab") }); // also the side panel's (#5689)
+  const voxelLegend = Object.assign((v) => { goToModule("modelling"); requestModuleAction("open-pane", { pane: "blocks", ask: ["legend", v.id] }); }, { title: () => tr("Legend, classes and palette (3D Modelling)") }); // also the side panel's (#5689)
   const confirmRemoveSurface = (s) => confirmDestructive(s.type === "explicit_surface"
     ? tr("Remove the explicit surface \"{name}\" with its picks and lines?", { name: s.name }) : tr("Remove surface \"{name}\"?", { name: s.name }), { undoable: true });
   const removeImplicitSurface = useCallback((id) => {
@@ -5865,7 +5865,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                   style={{ width: 46, flexShrink: 0 }} title={(v.cells?.length || 0) > TRANSPARENT_BOX_LIMIT ? tr("Opacity. Over {n} blocks a see-through model is drawn as its outer skin (and unit contacts) to stay fast; use the cut-off or a 3D slice to look inside.", { n: TRANSPARENT_BOX_LIMIT.toLocaleString() }) : tr("Opacity")} /* #904 */
                 />
                 <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToObject(voxelMeshesRef.current[v.id]), tr("Zoom to \"{name}\"", { name: v.name }))} />{/* #2080 */}
-                <ArrowUpRight size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => { goToModule("geophysics"); requestModuleAction("edit-block-model", { id: v.id }); }, tr("Edit legend / classify / palette for this model in the Geophysics tab"))} />
+                <ArrowUpRight size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => voxelLegend(v), voxelLegend.title())} />
                 <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => removeVoxel(v), tr("Remove block/voxel model \"{name}\"", { name: v.name }))} />
               </div>
               <DrawnWrongNote of={v} />{/* #5393 */}</React.Fragment>
@@ -6270,7 +6270,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {paneHeader("Voxel value ranges", Box, "view")}
         <div className="ge-section-label">{tr("Voxel / block model ranges")}</div>
         {voxelModels.length === 0 ? (
-          <div style={{ padding: "8px 10px", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-muted)", marginBottom: 12 }}>{tr("No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (Geophysics > Block models), then isolate a value range here.")}</div>
+          <div style={{ padding: "8px 10px", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-muted)", marginBottom: 12 }}>{tr("No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (3D Modelling > Block models), then isolate a value range here.")}</div>
         ) : (
           <div style={{ marginBottom: 12 }}>
             {voxelModels.map((model) => <VoxelRangeRow key={model.id} model={model} onUpdate={updateVoxelModel} onShell={makeVoxelShell} others={voxelModels} />)}{/* onShell: #1780 */}

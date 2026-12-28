@@ -1009,6 +1009,16 @@ button.sp-group { cursor: pointer; }
 [data-evidence-card] .sp-two > span, [data-map-card] .sp-two > span { white-space: normal; overflow-wrap: anywhere; } /* TASKS.csv #5779: the whole name: in a narrow sidebar two rows both read "Samples…", then "Sediment-hosted Zn–Pb (SEDE…" */
 .sp-two bdi { display: inline-block; }
 .sp-card .tl-field { flex-wrap: nowrap; }
+/* TASKS.csv #5944 — the Block models panel's cards: a name with its control on one line, the control below the name when both do not fit */
+.bm-card { font-size: var(--font-size-sm); }
+.bm-card > .sp-row { margin: -4px -7px; }
+.bm-card > .sp-row--open { margin-bottom: 0; }
+.bm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--font-size-sm); }
+.bm-line > span:first-child { flex: 0 1 auto; min-width: 5em; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.bm-line > .cp-pick, .bm-line > .tl-slider { flex: 1 1 9em; min-width: 0; }
+.bm-line > .tl-slider { flex-basis: 5em; }
+.bm-line > b { font-weight: 600; }
+.bm-colour { flex-shrink: 0; width: 24px; height: 24px; margin-inline-start: 7px; padding: 0; border: 1px solid var(--color-border); border-radius: 6px; background: none; cursor: pointer; }
 .sp-stack { display: flex; flex-direction: column; gap: 9px; padding-top: 2px; }
 .sp-stack .sp-squares { margin-top: 0; }
 .sp-line > b { font-weight: 600; }

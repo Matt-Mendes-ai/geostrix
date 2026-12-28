@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { boundaryAreaHectares } from "../src/lib/geoprocessing.js";
 import { vectorToBoundaryPolylines, claimsFromVector, isoDateOf } from "../src/lib/boundaryImport.js";
 import { readCellBudget, saveCellBudget, CELL_BUDGET_KEY } from "../src/lib/estimationMeta.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 const sq = (x, y, s) => [{ x, y }, { x: x + s, y }, { x: x + s, y: y + s }, { x, y: y + s }];
 
@@ -46,7 +47,7 @@ test("#1970 the cell budget is remembered, clamped, and cleared by Reset", () =>
 });
 
 test("#1970 GeophysicsModule: every GeoPackage table, no dead pane, OMF choices, texts", () => {
-  const g = read("modules/GeophysicsModule.jsx"), w = read("components/AddWebLayerModal.jsx");
+  const g = geophysicsSource(), w = read("components/AddWebLayerModal.jsx");
   assert.match(g, /for \(const layer of layers\) \{/);
   assert.doesNotMatch(g, /layers\.find\(\(l\) => l\.features\.length\)/);
   assert.doesNotMatch(g, /geoPane === "maps"/);
@@ -63,7 +64,7 @@ test("#1970 GeophysicsModule: every GeoPackage table, no dead pane, OMF choices,
 });
 
 test("#1970 the Claims pane shows its own import message", () => {
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   const a = g.indexOf("const importClaims = async"), b = g.indexOf("\n  };", a);
   assert.doesNotMatch(g.slice(a, b), /setBoundaryError\(/);
   assert.match(g, /\{claimMsg && \(/);

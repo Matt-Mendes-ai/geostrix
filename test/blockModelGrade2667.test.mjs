@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseGradeLabel } from "../src/lib/voxelProperty.js";
 import { offersGradeTonnage } from "../src/lib/gradeTonnage.js";
-const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
+const g = geophysicsSource();
 
 test("#2667 an element and unit as typed", () => {
   assert.deepEqual(parseGradeLabel("Cu ppm"), { element: "Cu", unit: "ppm" });

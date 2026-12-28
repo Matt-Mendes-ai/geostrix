@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { grs67FreeAir, grs67Normal } from "../src/lib/gravityReduction.js";
 import { guessSurveyMethod } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { geophysLegendGroups } from "../src/lib/legendGroups.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -39,7 +40,7 @@ test("#2870 gravity wording: the spectrum's depths below the observation level, 
 });
 
 test("#2871 small things: the Source CRS kept, Clear clears the notices, no '-0 m', 'no data', no 'undefined', real buttons", () => {
-  const g = read("../src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /useKeptState\(shownScope\(\), "geophys\.sourceEpsg", ""\)/);
   assert.match(g, /setGeophysSourceEpsg\(v\);/);
   assert.match(g, /replaceLayer\("geophys_pts", \[\]\); setError\(null\); setXyzError\(null\);/);

@@ -8,6 +8,7 @@ import { fitPlannedSpacing, generatePlannedStations, DEFAULT_PLANNED } from "../
 import { crsCodesForCollars } from "../src/lib/crsForCollars.js";
 import { reprojectXY } from "../src/lib/reproject.js";
 import { readableValues, rangeText } from "../src/lib/layers.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
@@ -49,11 +50,11 @@ test("the Range boxes read at the Stretch's precision; the ordinal is gone; the 
   assert.deepEqual(readableValues([min, max]), [53000, 53200]);
   assert.deepEqual(readableValues([min, max], Math.max(3, Math.floor(Math.log10(m)) + 1)), [52986, 53168]);
   assert.deepEqual(rangeText(min, max, true), ["52,986", "53,168"]);
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /return readableValues\(\[model\.min, model\.max\], Math\.max\(3, m >= 1 \? Math\.floor\(Math\.log10\(m\)\) \+ 1 : 3\)\);/);
-  assert.match(g, /aria-label=\{tr\("Show or hide \{name\}", \{ name: model\.name \}\)\} aria-pressed=\{model\.visible !== false\}/);
-  assert.match(g, /title=\{tr\("Edit colour legend \/ range \/ classification"\)\} aria-label=\{tr\("Edit colour legend \/ range \/ classification"\)\}/);
-  assert.match(g, /tr\("A model of \{cells\} cells takes about \{gb\} GB while open\./);
+  assert.match(g, /aria-pressed=\{shown\} aria-label=\{tr\("Show or hide \{name\}", \{ name: model\.name \}\)\}/);
+  assert.match(g, /label: tr\("Legend"\), title: tr\("Edit colour legend \/ range \/ classification"\)/); // #5944: a word under the icon
+  assert.match(g, /tr\("Memory while open"\), `\$\{\(cells \* 0\.4e-6\)\.toFixed\(2\)\} GB`/); // #5944: a figure
   const d = read("components/DownholeLogsPane.jsx");
   assert.match(d, /pairs drawn \(one in every \{s\}, and the extremes\)/);
   assert.doesNotMatch(d, /every \{s\}th/);

@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // files whose number boxes are all G4 (none left as <input type="number">)
@@ -39,13 +40,13 @@ test("#3926 G4 text kept in state stays text, an empty box stays empty (the [k, 
 });
 
 test("#3926 G4 GeophysicsModule: silent clamps are min / max with the plain line; the azimuth still wraps; the contour interval still says its raise", () => {
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /<NumberInput min=\{0\.5\} step=\{0\.5\} value=\{idwPower\} onChange=\{\(v\) => setIdwPower\(v\)\}/, "Number(x) || 2 -> v, with a min that blocks 0");
   assert.match(g, /<NumberInput min=\{0\} max=\{1\} step=\{0\.05\} value=\{idwTension\}/);
   assert.match(g, /<NumberInput min=\{1\} max=\{90\} value=\{hillshadeAltitude\}/);
   assert.match(g, /onChange=\{\(v\) => setHillshadeAzimuth\(\(v % 360 \+ 360\) % 360\)/);
   assert.match(g, /<NumberInput min=\{0\} max=\{99\} step=\{1\} value=\{xyzPending\.minQuality \?\? 50\}/);
-  assert.match(g, /allowEmpty min=\{MIN_CELL_BUDGET\} max=\{MAX_BLOCK_MODEL_BUDGET\} step=\{10000\}\n\s+value=\{voxelCellBudget \?\? MAX_CELLS\}\n\s+onChange=\{\(v\) => setVoxelCellBudget\(v\)\}/, "empty: the default, as before");
+  assert.match(g, /allowEmpty min=\{MIN_CELL_BUDGET\} max=\{MAX_BLOCK_MODEL_BUDGET\} value=\{voxelCellBudget \?\? MAX_CELLS\} onChange=\{\(v\) => setVoxelCellBudget\(v\)\}/, "empty: the default, as before");
   assert.match(g, /const effectiveMaxCells = clampCellBudget\(voxelCellBudget\) \|\| MAX_CELLS;/, "still clamped on use");
   assert.match(g, /<NumberInput min=\{2\} max=\{64\} step=\{1\} value=\{classCount\} onChange=\{\(v\) => setClassCount\(Math\.round\(v\)\)\}/);
 });
@@ -57,7 +58,7 @@ test("#3926 G4 the last files: Number(x) || d became v only behind a min that bl
 });
 
 test("#3926 G4 a handler whose updater names its own `v` takes the typed value under another name (the level set's step, from and to)", () => {
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   for (const k of ["step", "lo", "hi"]) assert.ok(g.includes(`onChange={(t) => setLevelSet((v) => ({ ...v, ${k}: (t == null ? "" : String(t)) }))}`), k);
   assert.ok(!/onChange=\{\(v\) => set[A-Za-z]+\(\(v\) =>/.test(g), "no handler parameter shadowed by its updater's");
 });

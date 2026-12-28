@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { guessVoxelProperty } from "../src/lib/voxelProperty.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("#1786 whole name tokens: chg, res, con, sus, den; nothing else", () => {
   assert.equal(guessVoxelProperty("MPD-2023_ipinv3d_r3i04_chg", "value"), "Chargeability (mV/V)");
@@ -17,10 +18,10 @@ test("#1786 whole name tokens: chg, res, con, sus, den; nothing else", () => {
 });
 
 test("#1842 / #1786 the card: unit models labelled and without Grade-tonnage; 'Values are' for every values model", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.ok(g.includes('categorical && (model.source === "surfaces" || model.source === "gempy") ? tr("Modelled units")'));
   assert.ok(g.includes('offersGradeTonnage(model, { categorical, geophysProperty: (p) => VOXEL_PROPERTIES.includes(p) })')); // #1592 — the rule moved to lib/gradeTonnage.js offersGradeTonnage (geophysical properties, SimPEG, categorical, indices, variances, unstated OMF / UBC)
-  assert.ok(g.includes("{!categorical && ( // #1786"));
+  assert.ok(g.includes('{!categorical && <div className="bm-line"><span>{tr("Values are")}</span>'));
   assert.ok(g.includes("...(guessed ? { property: guessed } : {})"));
 });
 

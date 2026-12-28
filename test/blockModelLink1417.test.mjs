@@ -3,23 +3,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-const geo = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+const geo = geophysicsSource();
 
 test("the row's link and its menu item ask for that model's card", () => {
-  assert.equal(vm.split('requestModuleAction("edit-block-model", { id: v.id })').length - 1, 2);
+  assert.match(vm, /requestModuleAction\("open-pane", \{ pane: "blocks", ask: \["legend", v\.id\] \}\)/); // #5944: the panel is in 3D Modelling; one function for the row and its menu
   assert.match(vm, /<span title=\{v\.name\}/);
 });
 
-test("Geophysics opens Block models and scrolls to the visible card of that id", () => {
-  assert.match(geo, /useModuleAction\(\["edit-block-model"\], \(_a, p\) => \{\s*setGeoPane\("voxel"\);/);
+test("the panel's card of that id opens, with its legend, and scrolls into view", () => {
+  assert.match(geo, /takeAsked\("legend", \(id\) => String\(id\) === String\(model\.id\)\)/);
   assert.match(geo, /data-voxel-id=\{model\.id\}/);
-  assert.match(geo, /\.find\(\(e\) => e\.offsetParent\)/);
+  assert.match(geo, /scrollIntoView/);
 });
 
 test("the cutoff and opacity sliders can shrink", () => {
   // TASKS.csv #1780 — the card's cutoff is now the Min / Max range row (ViewerParts VoxelRangeRow); its sliders shrink the same way
   assert.match((readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/modules/viewer/ViewerPartsLate.jsx", import.meta.url), "utf8")), /fromSlider\(Number\(e\.target\.value\)\), dispMax\)\)\} style=\{\{ flex: 1, minWidth: 0 \}\}/);
-  assert.match(geo, /onOpacityInput\(Number\(e\.target\.value\)\)\} style=\{\{ flex: 1, minWidth: 0 \}\}/);
+  assert.match(geo, /<span className="tl-slider"><input type="range" min=\{0\.1\} max=\{1\} step=\{0\.05\} value=\{displayOpacity\}/); // #5944: the panels' own slider, which shrinks by its class
 });

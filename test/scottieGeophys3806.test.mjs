@@ -8,8 +8,9 @@ import { guessSurveyMethod } from "../src/lib/geophysSurveyTools.js";
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
 import { LOG_SCALE_METHODS } from "../src/lib/surveyLegendDefault.js";
 import { surveyGridDefaults } from "../src/lib/surveyGridDefaults.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
-const geo = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+const geo = geophysicsSource();
 
 test("#3806: every file that reads as a mesh is a mesh; a model takes the mesh of its own name; failures are named, the rest import", () => {
   assert.match(geo, /const meshFiles = \[\];/);

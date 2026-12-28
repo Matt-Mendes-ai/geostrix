@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { notice, noticeLevel } from "../src/lib/notices.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("the wording rule alone would have called these errors; an explicit level wins", () => {
   const added = notice("Added block model \"{name}\" ({cells} cells).", { name: "Zn estimate — kriging variance (data layout, not a grade error)", cells: "47,480" });
@@ -12,8 +13,8 @@ test("the wording rule alone would have called these errors; an explicit level w
 });
 
 test("the card names kriging variance and geoML; both notices pass an info level", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /model\.source === "kriging-variance" \? tr\("Kriging variance"\) : model\.source === "geoml" \? "geoML" : model\.source === "calc" \? tr\("Calculated"\) \/\* #3596 \*\/ : "CSV"/);
+  const g = geophysicsSource();
+  assert.match(g, /model\.source === "kriging-variance" \? tr\("Kriging variance"\) : model\.source === "geoml" \? "geoML" : model\.source === "gempy-ensemble" \? tr\("Realizations"\)[^\n]*: model\.source === "calc" \? tr\("Calculated"\) \/\* #3596 \*\/ : "CSV"/);
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /\{ \.\.\.notice\("Added block model \\"\{name\}\\" \(\{cells\} cells\)\.", \{[^}]*\}\), level: "info"/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");

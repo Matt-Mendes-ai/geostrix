@@ -33,6 +33,7 @@ test("ranking: exact, then prefix, then every word, then synonym, then area, the
   const pos = (q, n) => names(q).indexOf(n);
   assert.ok(pos("kriging", "Estimation") >= 0 && pos("kriging", "Estimation") < 3, "a geological synonym finds the tool: kriging -> Estimation");
   assert.ok(pos("semivariogram", "Variogram") === 0);
+  assert.deepEqual(rank("block models", ALL).filter((c) => c.name === "Block models").map((c) => c.tab), ["modelling"], "#5944: once, in the tab it is in; the Geophysics button is a shortcut");
   assert.ok(pos("lab results", "Assays") >= 0);
   assert.ok(pos("dem", "Terrain") >= 0 && pos("projection", "Project CRS") >= 0 && pos("tmi", "Magnetics") >= 0);
   assert.ok(pos("fence", "Fence series") === 0 || pos("fence", "Fence diagram") >= 0);

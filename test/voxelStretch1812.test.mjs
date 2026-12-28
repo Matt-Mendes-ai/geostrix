@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { voxelStretch, sortedShownValues } from "../src/lib/voxelStretch.js";
 import { colorForVoxelValue, makeVoxelColorResolverRGB, magColor } from "../src/lib/layers.js";
 import { legendScale } from "../src/lib/legendScale.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 // 1,000 rock cells 0..9.99 plus 5 outliers to 23.1 and 200 air cells at -1 (a DCIP3D chargeability saved before air masking)
 function model() {
@@ -49,7 +50,7 @@ test("#1812 the legend bar spans the stretch and its ends say they clip", () => 
 });
 
 test("#1781 Classify uses the shown cells (air and the Min / Max range left out), positive ones for log, a sample for Jenks", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.ok(g.includes("const breaks = classifyBreaks(shownValues(), classCount, method);"));
   assert.ok(g.includes('let v = Array.from(s).filter((x) => x >= lo && x <= hi && (method !== "log" || x > 0));'));
   assert.ok(g.includes('if (method === "jenks" && v.length > 50000)'));

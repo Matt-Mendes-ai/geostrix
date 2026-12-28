@@ -32,7 +32,7 @@ export default [
       { name: "Inside the solid / Count", what: "Counts only the blocks inside a closed solid, by centre or by share." },
       { name: "By bench / Bench height (m) / Datum (m) / at cut-off", what: "Splits the figures into benches, for one cut-off." },
       { name: "Export CSV", what: "Saves the table as shown, with the cut-offs, the density used and the notes." },
-      { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
+      { name: "Export", what: "3D Modelling > Block models: the model's card has CSV, VTK and a zip with OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
     ],
     warnings: [
       { says: "required for tonnes", means: "Enter a density to get tonnes: no default is assumed.", do: "Type a density, or press Use the SG of this model's holes." },
@@ -76,7 +76,7 @@ export default [
       { name: "Name / Unit", gist: "unit required", what: "Under the figures, after Calculate: the name is the formula until you type another; the unit is not guessed." },
       { name: "Calculate / Add block model", what: "Calculate shows the blocks calculated, the mean and range, and the blocks left out; Add block model keeps it.", choose: "Check them against what you expect before adding." },
       { name: "Colour as …", what: "Gives the new model the first input's ramp and range, to compare by eye." },
-      { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "See Export: what goes where." },
+      { name: "Export", what: "3D Modelling > Block models: the model's card has CSV, VTK and a zip with OMF.", choose: "See Export: what goes where." },
     ],
     warnings: [
       { says: "Added \"name\". It is a snapshot: it does not change when its inputs do.", do: "Run the calculator again if you re-estimate an input." },

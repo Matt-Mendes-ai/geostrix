@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { numericTrackSources } from "../src/lib/fenceTrack.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -22,7 +23,7 @@ test("(3) gold, silver and palladium in g/t in the Block models list (and the Fe
   if (au) assert.equal(au.label, "Au (g/t)", "#3586: g/t in every tool");
   if (cu) assert.equal(cu.label, "Cu (ppm)");
   assert.ok(au || cu, JSON.stringify(tracks.map((t) => t.key)));
-  assert.match(src("modules/GeophysicsModule.jsx"), /unit: gradeUnitLabel\(model\.params\.element, model\.params\.unit\) \/\* #3286 \(3\) \*\//);
+  assert.match(geophysicsSource(), /unit: gradeUnitLabel\(model\.params\.element, model\.params\.unit\) \/\* #3286 \(3\) \*\//);
 });
 
 test("(2) the shell's spacing is Estimation's; (4) gold's metal named for it; (7) coverage in %", () => {
