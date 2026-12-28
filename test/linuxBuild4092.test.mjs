@@ -210,8 +210,7 @@ test("sign-release.ps1: the Linux files download resumably first (v0.2.25 and v0
   const p = read("scripts/sign-release.ps1").replace(/\r\n/g, "\n");
   const save = p.slice(p.indexOf("function Save-ArtifactResumable("), p.indexOf("function Get-LinuxBeta("));
   assert.ok(save.length > 200, "the resumable helper sits before Get-LinuxBeta");
-  assert.match(save, /curl\.exe -s -f -C - /, "curl resumes from the bytes it has");
-  assert.match(save, /actions\/artifacts\/\$\(\$a\.id\)\/zip/); assert.match(save, /Remove-Item \$hdrFile/, "the token's header file is deleted");
+  assert.match(save, /Save-ArtifactZip \$a \$zipPath/, "in parts that resume (#5941, test/signDownload5941.test.mjs)");
   assert.match(save, /digest/, "the zip is checked against GitHub's digest when there is one");
   assert.doesNotMatch(save, /\bFail\b/, "it returns $false, it never stops the script");
   const fn = p.slice(p.indexOf("function Get-LinuxBeta("), p.indexOf("# ---- the certificate"));

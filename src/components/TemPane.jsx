@@ -102,7 +102,7 @@ function Decay({ times, vals, fit }) {
   );
 }
 
-export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, addBoundary, rasters, project, setEpsg, projectIsEmpty, onClose }) {
+export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, addBoundary, rasters, project, setEpsg, projectIsEmpty, resultSlot = null, onClose }) {
   const { getProjectToken } = useStore();
   const [st, save] = useKeptPane(scopeOf(getProjectToken()), "tem.pane", null); // between visits, per project (#5477)
   const [msg, setMsg] = useState(null);
@@ -284,13 +284,13 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
         steps={[
           { key: "data", label: tr("File"), name: data?.name, head: !!data, open: !data || !times || needsTie || typed, sum: data && [tr("{n} stations", { n: data.n.toLocaleString() }), group.prefix, span].filter(Boolean).join(" · "), body: fileCard },
-          data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`].filter(Boolean).join(" · ") : null,
+          data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, plain: tab === "invert" && !stepResp, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`].filter(Boolean).join(" · ") : null,
             before: canInvert && <Segmented again /* #5915 */ label={null} name={tr("TEM line data")} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
             body: (<>
               <div className="cp-body" hidden={tab !== "decays"}>{decaysCard}</div>
               {canInvert && <div className="cp-body" hidden={tab !== "invert"}>{stepResp ? <div role="note" style={note}>{STEP_REASON()}</div> : (<>
           <TemInvertPanel /* TASKS.csv #3501 — keyed by the file and its channel set: switching from one moment to both joined remounts the
-              panel (its state holds a waveform per moment; reused for two moments it read the second's as undefined and closed the tab) */ key={`${data.name}|${isJoin ? `${joinable.ga.prefix}+${joinable.gb.prefix}` : group.prefix}`} data={data} groups={isJoin ? [joinable.ga, joinable.gb] : [group]} timesOf={(g) => (isJoin ? (g === joinable.ga ? joinable.ta : joinable.tb) : times)} line={line} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} />
+              panel (its state holds a waveform per moment; reused for two moments it read the second's as undefined and closed the tab) */ key={`${data.name}|${isJoin ? `${joinable.ga.prefix}+${joinable.gb.prefix}` : group.prefix}`} data={data} groups={isJoin ? [joinable.ga, joinable.gb] : [group]} timesOf={(g) => (isJoin ? (g === joinable.ga ? joinable.ta : joinable.tb) : times)} line={line} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} resultSlot={resultSlot} shown={tab === "invert"} />
           </>)}</div>}
             </>) },
         ].filter(Boolean)}

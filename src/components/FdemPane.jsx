@@ -4,29 +4,30 @@
 // An Aarhus Workbench *_inv.xyz is read as a result (no inversion); read beside its *_dat.xyz it is drawn against GeoStrix's own.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
-import { Layers, Upload } from "./icons.js";
+import { Layers, Play, Upload } from "./icons.js";
 import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints, layersOf, valueAxis } from "../lib/fdem.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
 import { xyOntoGrid, untiedPlace } from "../lib/gridImport.js"; // TASKS.csv #5304 — a local mine grid: through its tie
 import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { runEm1dJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
-import { smallSel } from "../lib/sidebarStyles.js";
-import { percentile } from "../lib/arrayStats.js";
+import { arrMax, arrMin, percentile } from "../lib/arrayStats.js";
 import { sectionColourRange } from "../lib/emSection.js";
 import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
 import PaneMsg from "./PaneMsg.jsx";
-import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the soundings as steps
+import CardPane, { Chip, titleAndSub } from "./CardPane.jsx"; // TASKS.csv #5779 — cards in place of #4070's steps
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import MoreFold from "./MoreFold.jsx";
+import { PanelFigures, PickBox, Squares, UnitBox, splitUnit } from "./tileParts.jsx";
+import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199 — the section in the main area
+import { ColourScale, Frame, Gap, GRID, KeyMark, Plot, PlotHead, Stepper, TICK, ticks, useRoom, useWidth } from "./soundingParts.jsx";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
-import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
+import { across, acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 import { useStore } from "../lib/store.jsx";
 import { useKeptPane, keptRef, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477, #5476
 import { noJob, landed } from "../lib/projectJobs.js"; // TASKS.csv #5477
 
-const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
-const num = { ...smallSel, width: 64 };
 // conductive red, resistive blue (the way conductivity sections are read)
 const RAMP = ["#2166ac", "#67a9cf", "#d1e5f0", "#fddbc7", "#ef8a62", "#b2182b"];
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -39,116 +40,111 @@ const fmt = (v) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 10
 const TIES = [{ v: 0, label: "None: each sounding alone" }, { v: 0.3, label: "Weak" }, { v: 1, label: "Medium" }, { v: 3, label: "Strong" }];
 // the pane's state between visits (the tab unmounts it) is kept per project (#5477): a run is not lost by looking elsewhere
 const NONE = { survey: null, reference: null, raw: null, result: null, pick: null, settings: null };
+const topsOf = (thick) => { const t = [0]; for (const d of thick) t.push(t[t.length - 1] + d); return t; };
 
-// TASKS.csv #3900 T2 — the 10 px floor: the section (canvas) and the sounding (SVG) are drawn in the side panel at about 0.85 of 300 units, so their
-// text is 12 units (10.2 px). The sounding is re-laid for it: taller, two conductivity ticks (the ends), the readings' caption wrapped in its column.
-const CAP = 12;
-function capLines(text, maxW) {
-  const lines = [];
-  for (const w of String(text).split(" ")) { const cur = lines[lines.length - 1]; if (cur != null && (cur + " " + w).length * CAP * 0.55 <= maxW) lines[lines.length - 1] = cur + " " + w; else lines.push(w); }
-  if (lines.length > 1 && lines[lines.length - 1].length <= 1) lines[lines.length - 2] += " " + lines.pop(); // a symbol (the model's "|") stays with its words
-  return lines.length > 2 ? [lines[0], lines.slice(1).join(" ")] : lines;
+// TASKS.csv #5779 (group 14) — the ground's colours as a picture: painted on a canvas that is never on the page, then shown as an image, so thousands of soundings stay one element. The
+// canvas on the page this replaces came out empty in one tall picture of side 1's (its box was there); three runs in the app did not show it again, so the cause is not known. An image
+// does not depend on what a canvas on the page still holds.
+function sectionPicture(w, h, paint) {
+  if (typeof document === "undefined" || !document.createElement) return null;
+  const c = document.createElement("canvas"), dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1)), g = c.getContext?.("2d");
+  if (!g) return null;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); g.scale(dpr, dpr);
+  paint(g);
+  return c.toDataURL();
 }
-function Section({ dist, ks, result, range, selected, onPick }) {
-  const ref = useRef(null);
-  const W = 300, H = 170, pl = 40, pb = 18, pt = 4;
-  const topsOf = (j) => { const t = [0]; for (const d of layersOf(result, j)) t.push(t[t.length - 1] + d); return t; };
-  const tops = useMemo(() => topsOf(-1), [result.thick]); // the deepest grid: the axis
+
+function Section({ dist, ks, result, range, selected, onPick, h }) {
+  const [box, w] = useWidth(960), pl = 48, pr = 6, pt = 6, pb = 24, iw = w - pl - pr, ih = h - pt - pb;
+  const tops = useMemo(() => topsOf(layersOf(result, -1)), [result.thick]); // the deepest grid: the axis
   const maxD = tops[tops.length - 1] * 1.08;
   const d0 = dist[ks[0]] ?? 0, d1 = Math.max(d0 + 1, dist[ks[ks.length - 1]] ?? 1);
-  const sx = (d) => pl + ((d - d0) / (d1 - d0)) * (W - pl - 2), sy = (z) => pt + (z / maxD) * (H - pt - pb);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const dpr = window.devicePixelRatio || 1;
-    c.width = W * dpr; c.height = H * dpr;
-    const g = c.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
-    const { lo, hi } = range;
-    const src = result;
-    for (let n = 0; n < ks.length; n++) {
-      const j = ks[n], x0 = sx(dist[j]), x1 = n + 1 < ks.length ? sx(dist[ks[n + 1]]) : x0 + 1.5;
-      const cond = src.condMs[j];
-      if (!cond) continue;
-      const doi = src.doi?.[j], own = topsOf(j); // #4951
-      for (let i = 0; i < cond.length; i++) {
-        const v = cond[i];
-        if (v == null || !(v > 0)) continue;
-        const y0 = sy(own[i]), y1 = i + 1 < own.length ? sy(own[i + 1]) : sy(maxD);
-        const [r, gg, b] = rampRgb((Math.log10(v) - lo) / (hi - lo || 1));
-        g.fillStyle = `rgb(${r},${gg},${b})`;
-        g.fillRect(x0, y0, Math.max(1, x1 - x0 + 0.5), y1 - y0 + 0.5);
-        if (Number.isFinite(doi) && own[i] >= doi) { g.fillStyle = "rgba(255,255,255,0.55)"; g.fillRect(x0, y0, Math.max(1, x1 - x0 + 0.5), y1 - y0 + 0.5); }
-      }
-    }
-    g.strokeStyle = "#111"; g.lineWidth = 1; g.beginPath();
-    let on = false;
-    for (const j of ks) { const v = src.doi?.[j]; if (!Number.isFinite(v)) { on = false; continue; } const x = sx(dist[j]), y = sy(v); if (on) g.lineTo(x, y); else g.moveTo(x, y); on = true; }
-    g.stroke();
-    g.strokeStyle = "#94a1b0"; g.strokeRect(pl, pt, W - pl - 2, H - pt - pb);
-    g.fillStyle = "#55606e"; g.font = `${CAP}px sans-serif`; g.textAlign = "right";
-    for (const z of [0, tops[tops.length - 1] / 2, tops[tops.length - 1]]) g.fillText(`${fmt(z)} m`, pl - 2, sy(z) + 4);
-    g.textAlign = "left"; g.fillText(`0 m`, pl, H - 4); g.textAlign = "right"; g.fillText(`${fmt(d1 - d0)} m`, W - 2, H - 4);
-    if (selected != null && dist[selected] != null) { g.strokeStyle = "#000"; g.setLineDash([3, 2]); g.beginPath(); g.moveTo(sx(dist[selected]), pt); g.lineTo(sx(dist[selected]), H - pb); g.stroke(); g.setLineDash([]); }
-  }, [result, ks, dist, range, selected, tops]);
+  const sx = (d) => ((d - d0) / (d1 - d0)) * iw, sy = (z) => (z / maxD) * ih;
+  const picture = useMemo(() => sectionPicture(iw, ih, (g) => {
+    ks.forEach((j, n) => { // a sounding's column reaches halfway to its neighbours
+      const cond = result.condMs[j]; if (!cond) return;
+      const x0 = n ? (sx(dist[ks[n - 1]]) + sx(dist[j])) / 2 : 0, x1 = n + 1 < ks.length ? (sx(dist[j]) + sx(dist[ks[n + 1]])) / 2 : iw;
+      const doi = result.doi?.[j], own = topsOf(layersOf(result, j)); // #4951
+      cond.forEach((v, i) => {
+        if (v == null || !(v > 0)) return;
+        const y0 = sy(own[i]), y1 = i + 1 < own.length ? sy(own[i + 1]) : ih, part = [x0, y0, Math.max(1, x1 - x0 + 0.5), y1 - y0 + 0.5];
+        const c = rampRgb((Math.log10(v) - range.lo) / (range.hi - range.lo || 1)), pale = Number.isFinite(doi) && own[i] >= doi; // mixed with white, not laid over: no seams between cells
+        g.fillStyle = `rgb(${(pale ? c.map((q) => Math.round(q * 0.45 + 255 * 0.55)) : c).join(",")})`; g.fillRect(...part);
+      });
+    });
+  }), [result, ks, dist, range, iw, ih]);
+  const doi = []; // the depth of investigation, in one line for each run of soundings that have one
+  let on = false; for (const j of ks) { const v = result.doi?.[j]; if (!Number.isFinite(v)) { on = false; continue; } doi.push(`${on ? "L" : "M"}${(pl + sx(dist[j])).toFixed(1)} ${(pt + Math.min(ih, sy(v))).toFixed(1)}`); on = true; }
   const pick = (e) => {
-    const r = e.currentTarget.getBoundingClientRect(), d = d0 + ((e.clientX - r.left) * (W / r.width) - pl) / (W - pl - 2) * (d1 - d0);
+    const r = e.currentTarget.getBoundingClientRect(), d = d0 + (((e.clientX - r.left) * (w / r.width) - pl) / iw) * (d1 - d0);
     let best = ks[0], bd = Infinity; for (const j of ks) { const q = Math.abs(dist[j] - d); if (q < bd) { bd = q; best = j; } }
     onPick(best);
   };
-  return <canvas ref={ref} onClick={pick} style={{ width: "100%", height: "auto", aspectRatio: `${W} / ${H}`, display: "block", border: "1px solid var(--color-border)", borderRadius: 4, cursor: "crosshair" }} role="img" aria-label={tr("Conductivity against depth along the line; the black line is the depth of investigation, the paler ground below it is what the data hardly constrain")} />;
+  const at = selected != null && dist[selected] != null ? pl + sx(dist[selected]) : null;
+  return (
+    <Plot boxRef={box} w={w} h={h} onClick={pick} cursor="crosshair" label={tr("Conductivity against depth along the line; black: the depth of investigation, paler below it")}>
+      {picture && <image href={picture} x={pl} y={pt} width={iw} height={ih} preserveAspectRatio="none" />}
+      <path d={doi.join("")} fill="none" stroke="#111" strokeWidth="1.5" />
+      <Frame x={pl} y={pt} w={iw} h={ih} />
+      {ticks(0, maxD, Math.max(2, ih / 45)).map((z) => <g key={z}><line x1={pl - 4} x2={pl} y1={pt + sy(z)} y2={pt + sy(z)} stroke={TICK} /><text x={pl - 6} y={pt + sy(z) + 4} textAnchor="end">{fmt(z)}</text></g>)}
+      <text x={12} y={pt + ih / 2 + 4} textAnchor="middle">m</text>
+      <text x={pl} y={h - 7}>0</text><text x={w - pr} y={h - 7} textAnchor="end">{across(fmt(d1 - d0))}</text>
+      {at != null && <line x1={at} x2={at} y1={pt} y2={pt + ih} stroke="#000" strokeDasharray="3 2" />}
+    </Plot>
+  );
 }
 
-function SoundingView({ result, reference, j, k, survey, used }) {
-  const w = 300, h = 200, pl = 46, pt = 6, pb = 34, mid = 150; // #3900: 12-unit text
-  const topsOf = (thick) => { const t = [0]; for (const d of thick) t.push(t[t.length - 1] + d); return t; };
-  const other = reference && reference !== result ? reference : null; // the reference is indexed by sounding
+// a sounding's model against depth; the Aarhus Workbench one, when there is one, in grey dashes
+function ModelPlot({ result, other, j, k, h }) {
+  const [box, w] = useWidth(376), pl = 48, pr = 8, pt = 6, pb = 36;
   const tops = topsOf(layersOf(result, j)), refTops = other ? topsOf(layersOf(other, k)) : null; // #4951
   const maxD = Math.max(tops[tops.length - 1], refTops ? refTops[refTops.length - 1] : 0) * 1.08;
   const prof = (c, t) => (c || []).map((v, i) => (v > 0 ? [Math.log10(v), t[i], i + 1 < t.length ? t[i + 1] : maxD] : null)).filter(Boolean);
   const a = prof(result.condMs?.[j], tops), b = other ? prof(other.condMs?.[k], refTops) : [];
   const all = [...a, ...b].map((p) => p[0]);
-  if (!all.length) return <div style={note}>{tr("No model for this sounding (no usable readings).")}</div>;
+  if (!all.length) return <div className="cp-note">{tr("No model for this sounding (no usable readings).")}</div>;
   const lo = Math.floor(Math.min(...all) * 2) / 2, hi = Math.max(lo + 0.5, Math.ceil(Math.max(...all) * 2) / 2);
-  const sx = (v) => pl + ((v - lo) / (hi - lo)) * (mid - pl - 6), sy = (z) => pt + (z / maxD) * (h - pt - pb);
+  const sx = (v) => pl + ((v - lo) / (hi - lo)) * (w - pl - pr), sy = (z) => pt + (z / maxD) * (h - pt - pb);
   const steps = (p) => p.map(([v, z0, z1]) => `${sx(v)},${sy(z0)} ${sx(v)},${sy(z1)}`).join(" ");
-  // data against the model's prediction, per coil in use
-  const obs = survey?.data?.[k] || [], pred = result.pred?.[j] || [];
-  const pairs = [];
-  used.forEach((u, n) => {
-    if (survey.kind === "eca") pairs.push({ label: `${u.c.geom} ${u.c.sep} m`, o: obs[u.i], p: pred[n] });
-    else pairs.push({ label: `${Math.round(u.c.freq / 100) / 10} kHz Q`, o: obs[2 * u.i + 1], p: pred[2 * n + 1] });
-  });
-  const vals = pairs.flatMap((q) => [q.o, q.p]).filter((v) => v != null && Number.isFinite(v));
-  const axis = valueAxis(vals, mid + 74, w - 8), bx = axis.at; // #5502
-  const doi = result.doi?.[j];
+  const doi = result.doi?.[j], y = Number.isFinite(doi) ? sy(Math.min(doi, maxD)) : null, near = a.filter(([, z0, z1]) => z0 <= doi + maxD * 0.03 && z1 >= doi - maxD * 0.2), left = near.length > 0 && near.reduce((q, p) => q + p[0], 0) / near.length > (lo + hi) / 2; // its name on the side the curve leaves free
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={tr("Conductivity against depth at the sounding, and its readings against the model's")} style={{ display: "block", background: "#fff", border: "1px solid var(--color-border)", borderRadius: 4 }}>
-      <line x1={pl} x2={pl} y1={pt} y2={h - pb} stroke="#94a1b0" />
-      {[lo, hi].map((v, i) => <text key={v} x={sx(v)} y={h - 18} fontSize={CAP} fill="#55606e" textAnchor={i ? "end" : "start"}>{fmt(10 ** v)}</text>)}
-      <text x={(pl + mid) / 2} y={h - 4} fontSize={CAP} fill="#55606e" textAnchor="middle">{tr("mS/m (log scale)")}</text>
-      {[0, tops[tops.length - 1]].map((z) => <text key={z} x={pl - 2} y={sy(z) + 4} fontSize={CAP} fill="#55606e" textAnchor="end">{fmt(z)} m</text>)}
-      {Number.isFinite(doi) && <g><line x1={pl} x2={mid - 6} y1={sy(doi)} y2={sy(doi)} stroke="#111" strokeDasharray="3 2" /><text x={mid - 6} y={sy(doi) - 2} fontSize={CAP} fill="#111" textAnchor="end">DOI</text></g>}
-      {b.length > 0 && <polyline points={steps(b)} fill="none" stroke="#7a8794" strokeWidth="1.2" strokeDasharray="4 2" />}
-      <polyline points={steps(a)} fill="none" stroke="#b2182b" strokeWidth="1.6" />
-      {axis.zero != null && <line x1={axis.zero} x2={axis.zero} y1={pt} y2={h - pb} stroke="#94a1b0" strokeDasharray="2 2" />}
-      {pairs.map((q, n) => {
-        const y = pt + 8 + n * Math.min(18, (h - pt - pb - 8) / Math.max(1, pairs.length));
-        return (
-          <g key={n}>
-            <text x={mid + 70} y={y + 4} fontSize={CAP} fill="#55606e" textAnchor="end">{q.label}</text>
-            {q.o != null && Number.isFinite(q.o) && <circle cx={bx(q.o)} cy={y} r="2.6" fill="#222" />}
-            {q.p != null && Number.isFinite(q.p) && <line x1={bx(q.p)} x2={bx(q.p)} y1={y - 4} y2={y + 4} stroke="#b2182b" strokeWidth="1.6" />}
-          </g>
-        );
-      })}
-      {capLines(survey.kind === "eca" ? tr("mS/m: reading ● model |") : tr("ppm: reading ● model |"), w - mid - 2).map((l, i) => <text key={i} x={w - 2} y={h - 18 + i * (CAP + 2)} fontSize={CAP} fill="#55606e" textAnchor="end">{l}</text>)}{/* #3900: beside the ticks, right-aligned */}
-    </svg>
+    <Plot boxRef={box} w={w} h={h} label={tr("Conductivity against depth at the sounding, and its readings against the model's")}>
+      {ticks(0, maxD, Math.max(2, (h - pt - pb) / 22)).map((z) => <g key={z}><line x1={pl} x2={w - pr} y1={sy(z)} y2={sy(z)} stroke={GRID} /><text x={pl - 5} y={sy(z) + 4} textAnchor="end">{fmt(z)}</text></g>)}
+      <text x={12} y={(pt + h - pb) / 2 + 4} textAnchor="middle">m</text>
+      {[lo, (lo + hi) / 2, hi].map((v, i) => <text key={v} x={sx(v)} y={h - pb + 15} textAnchor={["start", "middle", "end"][i]}>{fmt(10 ** v)}</text>)}
+      <text x={(pl + w - pr) / 2} y={h - 4} textAnchor="middle">mS/m</text>
+      {b.length > 0 && <polyline points={steps(b)} fill="none" stroke={REF} strokeWidth="1.6" strokeDasharray="4 2" />}
+      <polyline points={steps(a)} fill="none" stroke={MODEL} strokeWidth="2" />
+      {y != null && <g><line x1={pl} x2={w - pr} y1={y} y2={y} stroke="#111" strokeDasharray="4 3" /><text x={left ? pl + 4 : w - pr - 4} y={y < pt + 16 ? y + 14 : y - 5} fill="#111" textAnchor={left ? "start" : "end"}>{`DOI ${fmt(doi)} m`}</text></g>}
+      <Frame x={pl} y={pt} w={w - pl - pr} h={h - pt - pb} />
+    </Plot>
+  );
+}
+const MODEL = "#b2182b", REF = "#7a8794";
+
+// each coil's reading against what the model gives for it
+function ReadingsPlot({ result, j, k, survey, used, h }) {
+  const [box, w] = useWidth(560), pr = 12, pt = 6, pb = 36;
+  const obs = survey?.data?.[k] || [], pred = result.pred?.[j] || [], eca = survey.kind === "eca";
+  const pairs = used.map((u, n) => (eca ? { label: `${u.c.geom} ${u.c.sep} m`, o: obs[u.i], p: pred[n] } : { label: `${Math.round(u.c.freq / 100) / 10} kHz Q`, o: obs[2 * u.i + 1], p: pred[2 * n + 1] }));
+  const vals = pairs.flatMap((q) => [q.o, q.p]).filter((v) => v != null && Number.isFinite(v)), pl = 14 + Math.max(4, ...pairs.map((q) => q.label.length)) * 7;
+  const axis = valueAxis(vals, pl + 6, w - pr - 14), bx = axis.at, lo = arrMin([0, ...vals]), hi = arrMax([0, ...vals]); // #5502
+  const tall = Math.max(h, pt + pb + 14 * pairs.length), step = (tall - pt - pb) / Math.max(1, pairs.length);
+  return (
+    <Plot boxRef={box} w={w} h={tall} label={tr("Conductivity against depth at the sounding, and its readings against the model's")}>
+      {ticks(lo, hi, Math.max(2, (w - pl) / 70)).map((v) => <g key={v}><line x1={bx(v)} x2={bx(v)} y1={pt} y2={tall - pb} stroke={GRID} /><text x={bx(v)} y={tall - pb + 15} textAnchor="middle">{fmt(v)}</text></g>)}
+      {axis.zero != null && <line x1={axis.zero} x2={axis.zero} y1={pt} y2={tall - pb} stroke={TICK} strokeDasharray="2 2" />}
+      <text x={(pl + w - pr) / 2} y={tall - 4} textAnchor="middle">{eca ? "mS/m" : "ppm"}</text>
+      {pairs.map((q, n) => { const y = pt + (n + 0.5) * step, r = Math.min(9, step / 2 - 1); return (
+        <g key={n}><text x={pl - 8} y={y + 4} textAnchor="end">{q.label}</text>
+          {q.o != null && Number.isFinite(q.o) && <circle cx={bx(q.o)} cy={y} r={Math.min(4.5, r)} fill="#222" />}
+          {q.p != null && Number.isFinite(q.p) && <line x1={bx(q.p)} x2={bx(q.p)} y1={y - r} y2={y + r} stroke={MODEL} strokeWidth="2.5" />}</g>); })}
+      <Frame x={pl} y={pt} w={w - pl - pr} h={tall - pt - pb} />
+    </Plot>
   );
 }
 
-export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeophysSurvey, project, setEpsg, projectIsEmpty, pendingFiles = null, onPendingDone = null, onClose }) {
+export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeophysSurvey, project, setEpsg, projectIsEmpty, pendingFiles = null, onPendingDone = null, onClose, resultSlot = null }) {
   const { getProjectToken, startProjectJob } = useStore();
   const [st, setSt] = useKeptPane(scopeOf(getProjectToken()), "fdem.pane", NONE);
   const { survey, result, pick } = st;
@@ -179,7 +175,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
     let reading = files[0].name; // the file being read, named when one cannot be
     await new Promise((r) => setTimeout(r, 0));
     try {
-      let sv = null, inv = null, raw = null, notes = [];
+      let sv = null, inv = null, raw = null, notes = [], /* their text is a function: said in the language on screen */ heed = (text) => notes.push({ text, heed: true });
       for (const f of files) {
         reading = f.name;
         const text = await f.text();
@@ -208,27 +204,21 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
         if (onto) gridNote = onto.note.trim();
         raw.xy = onto ? onto.xy : r.lat && r.lon ? place(r.lon, r.lat, 4326, target) : r.x ? r.x.map((x, k) => [x, r.y[k]]) : null;
         if (!raw.xy) throw new Error(tr("{name} has no positions (latitude / longitude or X / Y columns).", { name: raw.name }));
-        if (!onto) notes.push(r.lat ? tr("Positions from the file's latitude and longitude (WGS 84), in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: "X", y: "Y" }) /* #4966 — names no CRS: the project may have none */);
-        if (r.zFrom) notes.push(tr("Ground elevation from the column {col}.", { col: r.zFrom }) + (/alt/i.test(r.zFrom) ? " " + tr("Check this GPS height against the terrain before trusting 3D depths: heights above the ellipsoid can differ from sea level by tens of metres.") : ""));
-        else notes.push(tr("The file has no elevation column: the models can be drawn here, but not placed in 3D."));
+        if (!onto) notes.push({ text: () => r.lat ? tr("Positions from the file's latitude and longitude (WGS 84), in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: "X", y: "Y" }) /* #4966 — names no CRS: the project may have none */ });
+        if (r.zFrom) { notes.unshift({ text: () => tr("Ground elevation from the column {col}.", { col: r.zFrom }) }); if (/alt/i.test(r.zFrom)) heed(() => tr("Check this GPS height against the terrain before trusting 3D depths: heights above the ellipsoid can differ from sea level by tens of metres.")); }
+        else heed(() => tr("The file has no elevation column: the models can be drawn here, but not placed in 3D."));
       }
-      if (gridNote) notes.push(gridNote);
-      const base = sv || inv;
+      if (gridNote) notes.push({ text: () => gridNote });
       const settings = defaults(sv || { coils: [{ sep: 4 }], kind: "eca" });
       const next = { survey: sv, reference: inv?.result || null, refStations: inv?.stations || null, raw, result: !sv && inv ? inv.result : null, pick: null, settings };
       if (raw) Object.assign(next, resampled(raw, next.survey, settings.spacing));
-      if (sv && inv && next.survey.data.length !== inv.result.condMs.length) { next.reference = null; notes.push(tr("The models' file holds {a} soundings and the data's {b}: not drawn together.", { a: inv.result.condMs.length, b: next.survey.data.length })); }
+      if (sv && inv && next.survey.data.length !== inv.result.condMs.length) { next.reference = null; const b = next.survey.data.length; heed(() => tr("The models' file holds {a} soundings and the data's {b}: not drawn together.", { a: inv.result.condMs.length, b })); }
       if (!sv && inv) next.survey = { name: inv.name, kind: "eca", coils: [], stations: inv.stations, data: [], source: inv.source };
-      setSt(next); setLineKey(null); setSel(null);
-      const s0 = next.survey;
-      setMsg({ info: true, text: [
-        sv ? tr("{name}: {src}, {n} soundings, {c} coil pair(s) ({kind}).", { name: base.name, src: sv.source, n: (s0.data?.length || 0).toLocaleString(), c: sv.coils.length, kind: sv.kind === "eca" ? tr("apparent conductivity, mS/m") : tr("in-phase and quadrature, ppm") }) : "",
-        raw ? tr("{r} readings averaged into {n} soundings, one per {m} m of path.", { r: raw.readings.n.toLocaleString(), n: s0.data.length.toLocaleString(), m: settings.spacing }) : "",
-        inv ? tr("{name}: Aarhus Workbench models, {n} soundings of {l} layers.", { name: inv.name, n: inv.result.condMs.length.toLocaleString(), l: inv.result.thick.length + 1 }) : "",
-        inv?.badDepths ? tr("No layer depths: {n}.", { n: inv.badDepths.toLocaleString() }) : "",
-        sv?.instrument === "GEM-2" || (sv && sv.kind === "ppm") ? tr("Quadrature only by default: the in-phase carries instrument offsets and the response to magnetic minerals. Tick it per frequency if the data were levelled.") : "",
-        ...notes,
-      ].filter(Boolean).join(" ") });
+      setLineKey(null); setSel(null);
+      if (inv) notes.push({ text: () => tr("{name}: Aarhus Workbench models, {n} soundings of {l} layers.", { name: inv.name, n: inv.result.condMs.length.toLocaleString(), l: inv.result.thick.length + 1 }) });
+      if (inv?.badDepths) heed(() => tr("No layer depths: {n}.", { n: inv.badDepths.toLocaleString() }));
+      if (sv && (sv.instrument === "GEM-2" || sv.kind === "ppm")) heed(() => tr("Quadrature only by default: the in-phase carries instrument offsets and the response to magnetic minerals. Tick it per frequency if the data were levelled."));
+      setSt({ ...next, notes }); setMsg(null); // TASKS.csv #5779 — on the Soundings card
     } catch (err) {
       setMsg(describeError(runFailure(tr("Couldn't read {f}.", { f: reading }), err)));
     } finally { setBusy(false); }
@@ -260,6 +250,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
   const run = async () => {
     if (!(Number(s.height) >= 0) || s.height === "") { setMsg({ info: false, text: tr("Enter the height the instrument was carried at, above the ground (m): the readings depend on it.") }); return; }
     if (!used.length) { setMsg({ info: false, text: tr("Tick at least one coil pair.") }); return; }
+    setMsg(null); // what the last try asked for
     const { pick: pk, request } = em1dRequest(survey, { height: s.height, errRel: Number(s.errRel) / 100, errAbs: Number(s.errAbs), layers: { n: Number(s.n), first: Number(s.first), bottom: Number(s.bottom) }, lateral: Number(s.lateral), every: Number(s.every) });
     const dropped = survey.kind === "eca" ? request.data.flat().filter((v) => v != null && v <= 0).length : 0;
     setBusy(true); setProgress({ message: tr("Starting the Python engine…") });
@@ -274,14 +265,9 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
     setBusy(false); setProgress(null);
     if (!here) return;
     if (!res.ok) { setMsg(res.cancelled ? { info: true, text: tr("Cancelled.") } : describeError(runFailure(tr("The inversion failed."), res.error))); return; }
-    const r = { ...res.data, from: "geostrix" };
+    const r = { ...res.data, from: "geostrix", dropped, seconds: Math.round((Date.now() - t0) / 1000) };
     setSt((o) => ({ ...o, result: r, pick: pk }));
-    const chi = r.chi.filter((v) => v != null);
-    setMsg({ info: true, text: [
-      tr("Inverted {n} soundings in {s} s.", { n: chi.length.toLocaleString(), s: Math.round((Date.now() - t0) / 1000) }),
-      chi.length ? tr("Misfit (error-weighted RMS; 1 = fitted to the errors): median {m}; {a}% of the soundings at 1 or less, {b}% at 2 or less.", { m: fmt(percentile(chi, 0.5)), a: Math.round((100 * chi.filter((v) => v <= 1).length) / chi.length), b: Math.round((100 * chi.filter((v) => v <= 2).length) / chi.length) }) : "",
-      dropped ? tr("{n} reading(s) at or below 0 mS/m were left out: apparent conductivity is fitted in log terms.", { n: dropped.toLocaleString() }) : "",
-    ].filter(Boolean).join(" ") });
+    setMsg(null); // its figures are on the result card
   };
 
   const addTo3d = () => {
@@ -294,54 +280,98 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
   };
   const inThreeD = (layers?.geophys_pts || []).some((r) => /\(1D models\)$/.test(surveyKey(r)));
 
+  const room = useRoom(423, 300, 8), ksSection = useMemo(() => ksLine.map((o) => o.k), [ksLine]), here = ksLine.findIndex((o) => o.j === selJ);
+  const data = survey?.data?.length > 0, eca = survey?.kind === "eca", unit = eca ? "mS/m" : "ppm", base = data ? defaults(survey) : null;
+  const long = ksLine.length ? dist[ksSection[ksSection.length - 1]] - dist[ksSection[0]] : 0, other = st.reference && st.reference !== result ? st.reference : null; // the reference is indexed by sounding
+  const freqs = [...new Set((survey?.coils || []).map((c) => c.freq))], khz = (f) => `${+(f / 1000).toFixed(2)} kHz`;
+  const chi = (result?.chi || []).filter(Number.isFinite), doi = (result?.doi || []).filter(Number.isFinite), ltr = (x) => <bdi dir="ltr">{x}</bdi>, under = (v) => ltr(`${Math.round((100 * chi.filter((c) => c <= v).length) / chi.length)} %`), fit = chi.length ? percentile(chi, 0.5) : null;
+  const notes = st.notes || [], plain = [...notes.filter((n) => !n.heed), ...(st.raw ? [{ text: () => tr("{r} readings averaged into {n} soundings, one per {m} m of path.", { r: st.raw.readings.n.toLocaleString(), n: (survey.data?.length || 0).toLocaleString(), m: s.spacing }) }] : [])], howMany = tr("{n} soundings", { n: (survey?.stations?.x?.length || 0).toLocaleString() });
+  const setCoil = (i, patch) => setSt((o) => ({ ...o, survey: { ...o.survey, coils: o.survey.coils.map((q, k) => (k === i ? { ...q, ...patch } : q)) } }));
+  const plus = eca ? tr("plus (mS/m)") : tr("plus (ppm)"), perPath = acrossLabel(tr("One sounding per (m of path)")), openText = tr("Open soundings (CSV or Workbench .xyz)…"), [, pathUnit] = splitUnit(acrossLabel(tr("Sounding spacing (m)")));
+  const dataCard = <>
+    {survey && <div className="cp-chips"><Chip>{howMany}</Chip><Chip>{survey.source}</Chip>{data && <Chip title={eca ? tr("apparent conductivity, mS/m") : tr("in-phase and quadrature, ppm")}>{unit}</Chip>}</div>}
+    {data && <div aria-label={tr("FDEM inversion settings")} role="group" className="cp-body">
+      <div className="tl-field"><span>{tr("Coil pairs")}{freqs.length === 1 && <> · <bdi dir="ltr">{khz(freqs[0])}</bdi></>}</span>
+        <div style={{ display: "grid", gridTemplateColumns: eca && freqs.length === 1 ? "1fr 1fr" : "1fr", gap: "5px 8px" }}>
+          {survey.coils.map((c, i) => (
+            <div key={i} style={{ display: "flex", flexWrap: "wrap", gap: "3px 10px" }}>
+              <label className="cp-tick" style={{ flex: 1 }}><input type="checkbox" checked={!!c.use} onChange={(e) => setCoil(i, { use: e.target.checked })} /><bdi dir="ltr">{`${c.geom} ${c.sep} m${freqs.length > 1 ? `, ${khz(c.freq)}` : ""}`}</bdi></label>
+              {!eca && <label className="cp-tick" title={tr("Use the in-phase too (only if the data were levelled)")}><input type="checkbox" checked={!!c.inphase} onChange={(e) => setCoil(i, { inphase: e.target.checked })} />{tr("in-phase")}</label>}
+            </div>))}
+        </div>
+      </div>
+      <div className="tl-pair">
+        <UnitBox label={tr("Sensor height (m)")} title={tr("Sensor height above the ground (m)")} min={0} step={0.05} value={s.height} placeholder={tr("required")} onChange={(v) => { set({ height: (v == null ? "" : String(v)) }); if (msg && !msg.level && !msg.info) setMsg(null); }} />
+        {st.raw && <label className="tl-field" title={perPath}><span>{splitUnit(perPath)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty min={0.1} step={0.5} value={s.spacing} aria-label={acrossLabel(tr("Sounding spacing (m)"))} onChange={(t) => { const v = (t == null ? "" : String(t)); setSt((o) => ({ ...o, ...resampled(o.raw, o.survey, v), settings: { ...o.settings, spacing: v }, result: null, pick: null })); }} /><i>{pathUnit}</i></div></label>}
+      </div>
+    </div>}
+    {notes.filter((n) => n.heed).map((n, i) => <div key={i} className="cp-warn">{n.text()}</div>)}
+    {plain.length > 0 && <div className="cp-note">{plain[0].text()}{plain.length > 1 && <MoreFold style={{ marginBottom: 0, lineHeight: 1.2 }}>{plain.slice(1).map((n, i) => <div key={i}>{n.text()}</div>)}</MoreFold>}</div>}
+    <Squares items={[{ id: "open", Icon: Upload, label: survey ? tr("Open…") : openText, title: openText, disabled: busy, onClick: () => fileRef.current?.click() }]} />
+    <input ref={fileRef} type="file" accept=".csv,.xyz,.txt" multiple style={{ display: "none" }} onChange={(e) => { openFiles(e.target.files); e.target.value = ""; }} />
+  </>;
+  const small = (label, box) => <div className="tl-box"><NumberInput allowEmpty aria-label={label} title={label} {...box} /></div>;
+  const { title, sub } = titleAndSub(tr("FDEM 1D (DUALEM, GEM-2)"));
+
+  // TASKS.csv #5779 (group 14) — cards in place of the three steps: the soundings and the errors, which close to one line after a run; the run's figures and the points for the
+  // 3D view under them; the section over the picked sounding in the main area.
   return (
     <>
-      <TaskPaneHeader title={tr("FDEM 1D (DUALEM, GEM-2)")} helpId="fdem-1d" icon={Layers} tone="model" onClose={onClose} />
-      {/* TASKS.csv #4070 (side 2, Matt's layout C) — the soundings as steps: 1 Data (coils, height, spacing), 2 Fit (errors, layers, tie) -> Invert, the
-          gold primary; the Result step (the section, a sounding, Add to 3D) opens when a run lands. The import note in the message slot. */}
-      <StepPane id="fdem" label={tr("FDEM 1D")}
+      <TaskPaneHeader title={title} sub={sub} helpId="fdem-1d" icon={Layers} tone="model" onClose={onClose} />
+      <CardPane id="fdem" label={tr("FDEM 1D")}
         message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "error" }) : null}
         steps={[
-          { key: "data", label: tr("Data"), question: tr("Which soundings and coils?"), body: (<>
-      <button className="gs-btn gs-btn--block" type="button" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={14} />{tr("Open soundings (CSV or Workbench .xyz)…")}</button>
-      <input ref={fileRef} type="file" accept=".csv,.xyz,.txt" multiple style={{ display: "none" }} onChange={(e) => { openFiles(e.target.files); e.target.value = ""; }} />
-      {survey?.data?.length > 0 && (
-        <div aria-label={tr("FDEM inversion settings")}>
-          <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "6px 0" }}>{tr("Coil pairs")}</div>
-          {survey.coils.map((c, i) => (
-            <label key={i} style={{ ...row, justifyContent: "flex-start" }}>
-              <input type="checkbox" checked={!!c.use} onChange={(e) => setSt((o) => ({ ...o, survey: { ...o.survey, coils: o.survey.coils.map((q, k) => (k === i ? { ...q, use: e.target.checked } : q)) } }))} />
-              <span style={{ flex: 1 }}>{tr("{geom} {sep} m, {f} kHz", { geom: c.geom, sep: c.sep, f: +(c.freq / 1000).toFixed(2) })}</span>
-              {survey.kind === "ppm" && <span title={tr("Use the in-phase too (only if the data were levelled)")} style={{ display: "flex", alignItems: "center", gap: 3 }}><input type="checkbox" checked={!!c.inphase} onChange={(e) => setSt((o) => ({ ...o, survey: { ...o.survey, coils: o.survey.coils.map((q, k) => (k === i ? { ...q, inphase: e.target.checked } : q)) } }))} />{tr("in-phase")}</span>}
-            </label>
-          ))}
-          <label style={row}>{tr("Sensor height above the ground (m)")}<NumberInput allowEmpty style={num} min={0} step={0.05} value={s.height} placeholder={tr("required")} aria-label={tr("Sensor height (m)")} onChange={(v) => set({ height: (v == null ? "" : String(v)) })} /></label>
-          {st.raw && <label style={row}>{acrossLabel(tr("One sounding per (m of path)"))}<NumberInput allowEmpty style={num} min={0.1} step={0.5} value={s.spacing} aria-label={acrossLabel(tr("Sounding spacing (m)"))} onChange={(t) => { const v = (t == null ? "" : String(t)); setSt((o) => ({ ...o, ...resampled(o.raw, o.survey, v), settings: { ...o.settings, spacing: v }, result: null, pick: null })); }} /></label>}
-        </div>
-      )}
-          </>) },
-          ...(survey?.data?.length > 0 ? [{ key: "fit", label: tr("Fit"), question: tr("How far do you trust each reading?"), body: (<>
-          <label style={row}>{tr("Errors: % of the reading")}<NumberInput allowEmpty style={num} min={0} max={100} step={1} value={s.errRel} aria-label={tr("Relative error (%)")} onChange={(v) => set({ errRel: (v == null ? "" : String(v)) })} /></label>
-          <label style={row}>{survey.kind === "eca" ? tr("plus (mS/m)") : tr("plus (ppm)")}<NumberInput allowEmpty style={num} min={0} value={s.errAbs} aria-label={tr("Absolute error")} onChange={(v) => set({ errAbs: (v == null ? "" : String(v)) })} /></label>
-          <label style={row}>{tr("Layers / first thickness (m) / to depth (m)")}<span style={{ display: "flex", gap: 3 }}><NumberInput allowEmpty style={{ ...num, width: 40 }} min={2} max={40} value={s.n} aria-label={tr("Number of layers")} onChange={(v) => set({ n: (v == null ? "" : String(v)) })} /><NumberInput allowEmpty style={{ ...num, width: 46 }} min={0.01} step={0.05} value={s.first} aria-label={tr("First layer thickness (m)")} onChange={(v) => set({ first: (v == null ? "" : String(v)) })} /><NumberInput allowEmpty style={{ ...num, width: 46 }} min={0.5} step={0.5} value={s.bottom} aria-label={tr("Depth of the last layer (m)")} onChange={(v) => set({ bottom: (v == null ? "" : String(v)) })} /></span></label>
-          <label style={row}>{tr("Tie to the neighbouring soundings")}<select style={smallSel} value={s.lateral} aria-label={tr("Tie to the neighbouring soundings")} onChange={(e) => set({ lateral: Number(e.target.value) })}>{TIES.map((t) => <option key={t.v} value={t.v}>{tr(t.label)}</option>)}</select></label>
-          <label style={row}>{tr("Invert every Nth sounding")}<NumberInput style={num} min={1} step={1} value={s.every} aria-label={tr("Invert every Nth sounding")} onChange={(v) => set({ every: Math.round(v) })} /></label>
-          <div style={{ ...note, marginBottom: 6 }}>{tr("{n} soundings to invert.", { n: Math.ceil(survey.data.length / Math.max(1, s.every || 1)).toLocaleString() })}</div>
-          {busy && <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}><div style={{ ...note, flex: 1 }}>{progress?.message || tr("Working…")}{progress?.etaS != null ? " " + tr("About {s} s left.", { s: progress.etaS }) : ""}</div><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
-          </>) }] : []),
+          { key: "data", label: tr("Soundings"), name: survey?.name, body: dataCard, sum: survey && <>{howMany}{data && <> · {tr("{n} coil pairs", { n: used.length })} · <bdi dir="ltr">{fmt(Number(s.height))} m</bdi></>}</> },
+          ...(data ? [{ key: "fit", label: tr("Errors"), sum: <bdi dir="ltr">{`±${s.errRel || 0} % + ${s.errAbs || 0} ${unit}`}</bdi>, body: (<div className="tl-pair">
+            <UnitBox label={tr("Of the reading (%)")} title={tr("Errors: % of the reading")} min={0} max={100} step={1} value={s.errRel} onChange={(v) => set({ errRel: (v == null ? "" : String(v)) })} />
+            <label className="tl-field" title={tr("Absolute error")}><span>{splitUnit(plus)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty aria-label={plus} min={0} value={s.errAbs} onChange={(v) => set({ errAbs: (v == null ? "" : String(v)) })} /><i>{unit}</i></div></label>
+          </div>) }] : []),
         ]}
-        action={survey?.data?.length > 0 ? { label: tr("Invert"), onClick: run, disabled: busy, icon: <Layers size={14} /> } : null}
+        action={data ? { label: tr("Invert"), onClick: run, disabled: busy, icon: <Play size={14} /> } : null}
         result={result && ksLine.length > 0 ? { key: result, body: (<>
-          {lines.length > 1 && <label style={row}>{tr("Line")}<select style={smallSel} value={line} aria-label={tr("FDEM line")} onChange={(e) => { setLineKey(lines.find((l) => String(l) === e.target.value)); setSel(null); }}>{lines.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>}
-          <div style={{ ...note, marginBottom: 4 }}>{result.from === "workbench" ? tr("Aarhus Workbench's models.") : tr("GeoStrix's models.")} {tr("Log colour scale {lo} to {hi} mS/m, conductive red.", { lo: (range.below ? "≤ " : "") + fmt(10 ** range.lo), hi: (range.above ? "≥ " : "") + fmt(10 ** range.hi) })}</div>
-          <Section dist={dist} ks={ksLine.map((o) => o.k)} result={sectionResult} range={range} selected={idx[selJ]} onPick={(k) => setSel(idx.indexOf(k))} />
-          <div style={{ ...note, margin: "4px 0 8px" }}>{tr("Depth down, distance along the line across. Black: the depth of investigation; paler below it. Click for a sounding.")}</div>
-          {selJ != null && <SoundingView result={result} reference={st.reference} j={selJ} k={idx[selJ]} survey={survey} used={used} />}
-          {selJ != null && <div style={{ ...note, marginTop: 4 }}>{tr("Sounding {k}: misfit {chi}, depth of investigation {doi} m, ground {z} m.", { k: idx[selJ] + 1, chi: fmt(result.chi?.[selJ]), doi: fmt(result.doi?.[selJ]), z: fmt(resultStations?.z?.[idx[selJ]]) })}{st.reference && result.from !== "workbench" ? " " + tr("Grey dashes: Aarhus Workbench's model.") : ""}</div>}
-          <label style={{ ...row, justifyContent: "flex-start", marginTop: 8 }}><input type="checkbox" checked={aboveDoi} onChange={(e) => setAboveDoi(e.target.checked)} />{tr("Only above the depth of investigation")}</label>
-          <button className="gs-btn gs-btn--block" type="button" onClick={addTo3d}>{inThreeD ? tr("Replace the models in 3D") : tr("Add the models to 3D")}</button>
-          <div style={note}>{tr("The depth of investigation is the depth above which 80% of the data's sensitivity lies: an approximation, not Aarhus Workbench's calibrated DOI.")}</div>
-        </>) } : null} />
+          {result.from === "workbench" && <div>{tr("Aarhus Workbench's models.")}</div>}
+          <PanelFigures tiles={[fit != null && [tr("Misfit, median"), fmt(fit), tr("1 = fits the errors"), fit > 2 ? "high" : fit > 1.05 ? "some" : null, [tr("Error-weighted RMS"), result.seconds != null && tr("Inverted {n} soundings in {s} s.", { n: chi.length.toLocaleString(), s: result.seconds })].filter(Boolean).join(". ")], doi.length > 0 && [tr("DOI, median"), ltr(`${fmt(percentile(doi, 0.5))} m`), null, null, tr("Depth of investigation")],
+            fit != null && [tr("Soundings at 2 or less"), under(2)], fit != null && [tr("Soundings at 1 or less"), under(1)]]} />
+          {result.dropped > 0 && <div className="cp-warn">{tr("{n} reading(s) at or below 0 mS/m were left out: apparent conductivity is fitted in log terms.", { n: result.dropped.toLocaleString() })}</div>}
+        </>) } : null}
+        fineTune={<>
+          {result && ksLine.length > 0 && <div className="tl-card">
+            <label className="cp-tick"><input type="checkbox" checked={aboveDoi} onChange={(e) => setAboveDoi(e.target.checked)} />{tr("Only above the depth of investigation")}</label>
+            <button className="gs-btn gs-btn--block" type="button" onClick={addTo3d} style={{ justifyContent: "center", marginBottom: 0 }}>{inThreeD ? tr("Replace the models in 3D") : tr("Add the models to 3D")}</button>
+            <div className="cp-note">{tr("The depth of investigation is the depth above which 80% of the data's sensitivity lies: an approximation, not Aarhus Workbench's calibrated DOI.")}</div>
+          </div>}
+          {data && <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="fdem" note={tr("layers, tie, every Nth")} changes={changedOf([["Number of layers", Number(s.n), base.n], ["First layer thickness (m)", Number(s.first), base.first], ["Depth of the last layer (m)", Number(s.bottom), base.bottom], ["Tie to the neighbouring soundings", s.lateral, base.lateral], ["Invert every Nth sounding", s.every, base.every]])}><div className="cp-body">
+            <div className="tl-field"><span>{tr("Layers / first thickness (m) / to depth (m)")}</span><div className="cp-three">
+              {small(tr("Number of layers"), { min: 2, max: 40, value: s.n, onChange: (v) => set({ n: (v == null ? "" : String(v)) }) })}
+              {small(tr("First layer thickness (m)"), { min: 0.01, step: 0.05, value: s.first, onChange: (v) => set({ first: (v == null ? "" : String(v)) }) })}
+              {small(tr("Depth of the last layer (m)"), { min: 0.5, step: 0.5, value: s.bottom, onChange: (v) => set({ bottom: (v == null ? "" : String(v)) }) })}
+            </div></div>
+            <PickBox label={tr("Tie to the neighbouring soundings")} value={s.lateral} onChange={(v) => set({ lateral: Number(v) })} options={TIES.map((t) => [t.v, tr(t.label)])} />
+            <label className="tl-field"><span>{tr("Invert every Nth sounding")}</span><div className="tl-box" dir="ltr"><NumberInput min={1} step={1} value={s.every} aria-label={tr("Invert every Nth sounding")} onChange={(v) => set({ every: Math.round(v) })} /></div></label>
+            <div className="cp-note">{tr("{n} soundings to invert.", { n: Math.ceil(survey.data.length / Math.max(1, s.every || 1)).toLocaleString() })}</div>
+          </div></AdvancedFold>}
+          {busy && progress && <div style={{ display: "flex", gap: 6, alignItems: "center" }}><div className="cp-note" role="status" style={{ flex: 1 }}>{progress?.message || tr("Working…")}{progress?.etaS != null ? " " + tr("About {s} s left.", { s: progress.etaS }) : ""}</div><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
+        </>} />
+      {result && ksLine.length > 0 && <InResultArea slot={resultSlot} wide view={tr("Plots")} id="fdem" of={result}
+        head={<><b>{tr("Section")}</b>
+          {lines.length > 1 && <Stepper text={`${tr("Line")} ${line}`} name={tr("FDEM line")} value={line} options={lines.map((l) => [l, l])} onPick={(v) => { setLineKey(lines.find((l) => String(l) === v)); setSel(null); }} before={lines.indexOf(line) > 0} after={lines.indexOf(line) < lines.length - 1} onStep={(d) => { setLineKey(lines[lines.indexOf(line) + d]); setSel(null); }} prev={tr("Previous")} next={tr("Next")} />}
+          <span>{tr("{n} soundings", { n: ksLine.length.toLocaleString() })} · <bdi dir="ltr">{across(fmt(long))}</bdi></span></>}><div className="cp-main" data-tiles="" data-fdem-plots="">
+        <div className="tl-card">
+          <PlotHead title={tr("Conductivity")}><Gap /><ColourScale ramp={RAMP} lo={(range.below ? "≤ " : "") + fmt(10 ** range.lo)} hi={`${(range.above ? "≥ " : "") + fmt(10 ** range.hi)} mS/m`} /></PlotHead>
+          <Section dist={dist} ks={ksSection} result={sectionResult} range={range} selected={idx[selJ]} onPick={(k) => setSel(idx.indexOf(k))} h={Math.round(room * 0.58)} />
+          <div>{tr("Black: the depth of investigation; paler below it. Click for a sounding.")}</div>
+        </div>
+        {selJ != null && <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          <div className="tl-card" style={{ flex: "2 1 250px", minWidth: 0 }}>
+            <PlotHead title={<Stepper text={tr("Sounding {n}", { n: idx[selJ] + 1 })} before={here > 0} after={here < ksLine.length - 1} onStep={(d) => setSel(ksLine[here + d].j)} prev={tr("Previous")} next={tr("Next")} />}><span>{tr("misfit {c}", { c: fmt(result.chi?.[selJ]) })} · {tr("ground {z} m", { z: fmt(resultStations?.z?.[idx[selJ]]) })}{!Number.isFinite(result.doi?.[selJ]) && " · DOI –"}</span>{other && <KeyMark color={REF} dashed>Aarhus Workbench</KeyMark>}</PlotHead>
+            <ModelPlot result={result} other={other} j={selJ} k={idx[selJ]} h={Math.round(room * 0.42)} />
+          </div>
+          {data && <div className="tl-card" style={{ flex: "3 1 330px", minWidth: 0 }}>
+            <PlotHead title={tr("Readings and model")}><Gap /><KeyMark color="#222" dot>{tr("reading")}</KeyMark><KeyMark color={MODEL}>{tr("model")}</KeyMark></PlotHead>
+            <ReadingsPlot result={result} j={selJ} k={idx[selJ]} survey={survey} used={used} h={Math.round(room * 0.42)} />
+          </div>}
+        </div>}
+      </div></InResultArea>}
     </>
   );
 }
