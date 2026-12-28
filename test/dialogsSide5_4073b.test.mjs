@@ -18,7 +18,7 @@ const D = {
       "{wmsPlan && <span", "wmsPlan.requests", "setClipToArea(e.target.checked)", "setWfsAs(e.target.value)", "onClick: doImport", "result.text", "<BasemapView", "area.setDrawn(bbox)", "if (e.target === e.currentTarget) onClose();"],
     seen: ["Nothing goes online until you press Fetch layers.", "Licence: {v}. Credit the publisher in figures you share.", "Use services whose terms allow saving their images."] },
   MacrostratModal: { steps: ["area"], fragment: true,
-    reach: ["onClick: addUnits", "onClick: addLayer", "onClick={addLayer}", "onClick={listUnits}", "<AreaChooser options={options} area={area} disabled={!!busy} onDraw={() => setPicking(true)} />", '<DropPicture picture="units" />',
+    reach: ["onClick: addUnits", "onClick: addLayer", "onClick={addLayer}", "onClick={listUnits}", "<AreaChooser options={options} area={area} disabled={!!busy} onDraw={() => setPicking(true)} stacked />", '<DropPicture picture="units"',
       'className="spin" />{busy}', "msg.text", "units.map(", "<BasemapView", "area.setDrawn(b)", 'data-macrostrat-card=""', "if (e.target === e.currentTarget) onClose();", "credit: MACROSTRAT_CREDIT"],
     seen: ["Regional geology (1:250,000 to 1:1,000,000), not property-scale mapping.", "CC BY 4.0: credit Macrostrat."] },
   SectionImageVerticalModal: { steps: ["points", "fit"],

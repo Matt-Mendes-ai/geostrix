@@ -1009,6 +1009,19 @@ div[style]:has(> .cp-pick) { flex-wrap: wrap; }
 .em-key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cp-plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px 16px; }
 .cp-plots svg, .cp-side > :first-child svg { display: block; width: 100%; height: auto; }
+/* TASKS.csv #5952 (style A) — the Macrostrat geology window: the picture beside its scale and licence, the units at the centre as one list, each with its map colour down its side */
+.mac-card { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.mac-top { display: flex; align-items: center; gap: 14px; }
+.mac-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mac-area { align-items: flex-end; }
+.mac-area > .ge-stat { margin-bottom: 3px; }
+.mac-units { border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden; font-size: var(--font-size-sm); line-height: 1.45; color: var(--color-text-secondary); }
+.mac-units > div { padding: 8px 11px; border-inline-start: 6px solid var(--color-border-light); overflow-wrap: anywhere; }
+.mac-units > div + div { border-top: 1px solid var(--color-border); }
+.mac-units b { font-size: var(--font-size-base); color: var(--color-text); }
+.mac-units > div > span { color: var(--color-text-muted); }
+.mac-units small { display: block; margin-top: 2px; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+
 /* TASKS.csv #5779 (group 14) — Contacts: which contacts the survey can see (components/StructFitPanel.jsx) */
 .cp .tl-two span { overflow-wrap: anywhere; } /* the narrowest panel with the largest text */
 .sf-caution { display: flex; align-items: flex-start; gap: 6px; }
