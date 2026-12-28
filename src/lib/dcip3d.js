@@ -9,6 +9,7 @@ import { stationGroundProfile } from "./dcipStations.js";
 import { terrainElevationAt, conductiveHotStops, spectrumStops } from "./inversion.js";
 import { percentile, arrMin, arrMax } from "./arrayStats.js";
 import { block3d, blockCells, investigationDepth } from "./dcip3dBlock.js";
+import { receiverArea, extremeAway } from "./dcip3dExtreme.js"; // TASKS.csv #5980
 import { surveyReach } from "./dcip3dReach.js";
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
@@ -161,7 +162,7 @@ export function build3dRequest(lines, terrain, { core, depth, step = 1, pct, flo
 // dcip3dBlock.js). The blocks below the depth of investigation are marked `unmeasured`: their values are the regularization's, not data. How they show
 // is on the model's card (model.unmeasured: "grey" as it opens, "hide", "colour"; lib/viewer/geomath.js). One colour scale for the three, from the
 // measured blocks. No block is cut off by the Min / Max range on opening, and supportCutoff stays 0: a cut-off per block would punch holes in the
-// shallow ground. lines: dcip3dReach.js lineElectrodes, null for an array. fields: [[field, method ("dc" | "ip"), property, name]]. -> [{ field, model }]
+// shallow ground. lines: dcip3dReach.js lineElectrodes, null for an array. fields: [[field, method ("dc" | "ip"), property, name]]. -> [{ field, model, away: its strongest values that lie beside a far current electrode (#5980) }]
 // TASKS.csv #5395 — a run that ends above its target says so and names the finer cell (on Edinburgh Park 100 m cells
 // stopped at 1.70x the target, 50 m reached it). -> null when both fits reached it, else { m }: the cell to try, or null.
 // TASKS.csv #5432 — never a cell finer than `half`, half the electrode spacing (a quarter gave a larger model error and alternating
@@ -191,20 +192,22 @@ export function limitCounts(cells, cut) {
 }
 const reachText = (r) => (r.side == null ? [] : [r.apart && `lines ${r.apart.map(Math.round).join(" to ")} m apart`, `data reach about ${Math.round(r.side)} m to each side and ${Math.round(r.down)} m down`]).concat(`${Math.round(100 * r.share)} % of the area is extrapolated`).filter(Boolean).join("; ");
 export function voxel3dModels(result, { cut, request, lines = null, fields, params, maxCells }) {
-  const out = [], block = block3d(result, request, fields.map((f) => f[0]), { maxCells });
+  const out = [], block = block3d(result, request, fields.map((f) => f[0]), { maxCells }), area = receiverArea(request.readings);
   for (const [field, method, property, name] of fields) {
     const depths = block && cut > 0 ? investigationDepth(block, cut, field) : null, cells = blockCells(block, field, depths);
     if (!cells.length) continue;
     const seen = cells.filter((c) => !c.unmeasured), some = seen.length < cells.length, all = cells.map((c) => c.value), v = seen.length ? seen.map((c) => c.value) : all;
     const lo = percentile(v, 0.02), hi = percentile(v, 0.98), reach = some ? surveyReach(block, depths, lines) : null, limit = limitCounts(cells, cut);
-    out.push({ field, model: {
+    const away = (method === "dc" ? [true, false] : [false]).map((low) => ({ low, ...extremeAway(cells, area, low) })).filter((a) => a.electrodeM != null); // #5980
+    const awayText = Object.fromEntries(away.map((a) => [a.low ? "lowestOutsideReceivers" : "highestOutsideReceivers", `${a.value}, ${Math.round(a.electrodeM)} m from a current electrode, outside the receivers' area; inside it the ${a.low ? "lowest" : "highest"} is ${a.inside ?? "none"}`]));
+    out.push({ field, away, model: {
       name, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
       min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(all), rangeMax: arrMax(all),
       opacity: 0.85, supportCutoff: 0, ...(some ? { unmeasured: "grey", reach } : {}),
       ...(out.length ? { visible: false } : {}), // #5601: one property at a time, else they draw through each other
       params: { ...params, voxel: `${+block.dx.toFixed(1)} m cells, ${+block.dz.toFixed(1)} m high, filled from the mesh, down to the model depth`,
         ...(some ? { extrapolated: `${cells.length - seen.length} of ${cells.length} blocks lie below the sensitivity limit (support ${cut}, by column, smoothed over neighbouring columns): their values are the inversion's extrapolation, a prediction to test`, sensitivityLimit: `${seen.length} blocks are inside it, ${limit.below} of them with support under ${cut}; ${limit.outsideOver} below it reach ${cut}` /* #5979 */, surveyReach: reachText(reach) } : {}),
-        interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() },
+        ...awayText, interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() },
     } });
   }
   return out;

@@ -19,6 +19,7 @@ import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import CardPane, { Chip } from "./CardPane.jsx"; // TASKS.csv #5779
 import { PickBox, StepBox } from "./tileParts.jsx";
 import { minutes, text, said, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
+import { doneNotes } from "./Dcip3dSaid.js"; // TASKS.csv #5980
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
@@ -131,7 +132,7 @@ export default function Dcip3dPanel() {
         made.forEach((m) => addVoxelModelToTab(token, m.model));
         setPicture(pictureOf(made)); // #5601
         const fit = result.phi_d / result.target, ipFit = result.ip && (result.ip.phi_d / ipTarget(result)).toFixed(2); // #5978
-        sayDone({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: ipFit }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: ipFit })) : (phaseIp ? tr(", IP phase {v}x", { v: ipFit }) : tr(", chargeability {v}x", { v: ipFit }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
+        sayDone({ ok: true, ...doneNotes(made, { phase: phaseIp, unit: phaseIp ? "mrad" : "mV/V" }) /* #5980 */, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: ipFit }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: ipFit })) : (phaseIp ? tr(", IP phase {v}x", { v: ipFit }) : tr(", chargeability {v}x", { v: ipFit }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
       },
     });
     if (!res.ok) setMsg({ ok: false, text: startError(res, plan, { fewer }) });

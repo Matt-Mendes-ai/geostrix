@@ -18734,5 +18734,10 @@
   "The updated surface is not closed: these volumes count whole cells.": "السطح المُحدَّث غير مغلق: هذه الأحجام تحسب خلايا كاملة.",
   "whole cells": "خلايا كاملة",
   "({k} with support ≥ {cut})": "({k} بدعم ≥ {cut})",
-  "(support ≥ {cut})": "(الدعم ≥ {cut})"
+  "(support ≥ {cut})": "(الدعم ≥ {cut})",
+  "{what} {v}: {d} m from a current electrode, outside the receivers. Inside them: {w}.": "{what} {v}: على بُعد {d} m من قطب تيار، خارج المستقبلات. داخلها: {w}.",
+  "Lowest resistivity": "أدنى مقاومة نوعية",
+  "Highest resistivity": "أعلى مقاومة نوعية",
+  "Highest chargeability": "أعلى شحنية",
+  "Highest IP phase": "أعلى طور IP"
 }

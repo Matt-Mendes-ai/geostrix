@@ -24,7 +24,7 @@ export function outline(points) {
   return p.length < 3 ? p : [...half(p), ...half([...p].reverse())];
 }
 
-function distanceToOutline(x, y, hull) {
+export function distanceToOutline(x, y, hull) {
   let inside = hull.length > 2, d = Infinity;
   for (let i = 0; i < hull.length; i++) {
     const a = hull[i], b = hull[(i + 1) % hull.length], vx = b[0] - a[0], vy = b[1] - a[1];

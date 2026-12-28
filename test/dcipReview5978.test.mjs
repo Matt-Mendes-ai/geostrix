@@ -136,3 +136,39 @@ test("#5979 no inverted value is called measured: the legend, the records, the e
   const inside = m.cells.filter((c) => !c.unmeasured).length;
   for (const counted of ["measured blocks only" /* a shell made before */, blocksCounted(m)]) assert.equal(shellCells({ blocksCounted: counted }, m).length, inside);
 });
+
+// ---- #5980: a made-up array with a real return electrode 1.6 km east of its receivers (FAR), spacing 100 m
+const near = (x, y, [a, b], d) => Math.hypot(x - a, y - b) < d;
+test("#5980 a strongest value beside a far current electrode is said, with the strongest inside the receivers' area", async () => {
+  const o = await runArray(made({ d: 50, ip: (x, y, k) => (near(x, y, FAR, 80) ? 22 : near(x, y, [200, 200], 80) ? 16 : 5), rho: (x, y) => (near(x, y, FAR, 80) ? 40 : 110) }));
+  assert.match(o.said, /Highest chargeability 22 ms: \d+ m from a current electrode, outside the receivers\. Inside them: 16 ms\./);
+  assert.match(o.said, /Lowest resistivity 40 ohm·m: \d+ m from a current electrode, outside the receivers\. Inside them: 110 ohm·m\./);
+  assert.doesNotMatch(o.said, /Highest resistivity|false|artefact/i);
+  assert.match(paramsOf(o, "ip-3d").highestOutsideReceivers, /^22, \d+ m from a current electrode, outside the receivers' area; inside it the highest is 16$/);
+  assert.match(paramsOf(o, "dc-3d").lowestOutsideReceivers, /^40, .*the lowest is 110$/);
+  assert.ok(o.models.find((m) => m.method === "ip-3d").cells.some((c) => c.value === 22 && !c.unmeasured)); // the value stays in the model
+});
+test("#5980 nothing is said of a strongest value inside the receivers' area, nor of one far from every electrode", async () => {
+  for (const at of [[200, 200], [50, 50] /* at a current electrode among the receivers */, [1000, 200] /* outside, between the return and the receivers */]) {
+    const o = await runArray(made({ d: 50, ip: (x, y) => (near(x, y, at, 80) ? 22 : 5) }));
+    assert.doesNotMatch(o.said, /current electrode, outside/, String(at));
+    assert.ok(!("highestOutsideReceivers" in paramsOf(o, "ip-3d")));
+  }
+});
+test("#5980 the rule goes by the survey's own spacing: more than half of it beyond the receivers, within one of a current electrode", async () => {
+  const { receiverArea, extremeAway } = await import("../src/lib/dcip3dExtreme.js");
+  for (const s of [10, 100, 250]) {
+    const readings = [0, 1, 2, 3].flatMap((i) => [0, 1, 2, 3].map((j) => [6 * s, 0, 0, null, null, null, i * s, j * s, 0, (i + 1) * s, j * s, 0])), area = receiverArea(readings);
+    assert.equal(area.spacing, s);
+    const cell = (x, y, z, value) => ({ x: x * s, y: y * s, z: z * s, dx: s / 2, dy: s / 2, dz: s / 4, value }), at = (x, y, z) => extremeAway([cell(1, 1, 0, 5), cell(x, y, z, 9)], area);
+    assert.deepEqual(at(5.5, 0, 0), { value: 9, electrodeM: s / 2, inside: 5 });
+    assert.equal(at(4.4, 0, 0), null); // under half a spacing out
+    assert.equal(at(4.6, 0, 0), null); // out, but 1.4 spacings from the electrode
+    assert.equal(at(6, 0, -2), null); // deep under it
+    assert.equal(extremeAway([cell(1, 1, 0, 5), { ...cell(6, 0, 0, 9), unmeasured: true }], area), null); // extrapolated: no part
+  }
+});
+test("#5980 3D lines say it in the survey's units", async () => {
+  const o = await runLines(made({ d: 12.5, ip: (x) => (x < 1010 ? 30 : 6) }));
+  assert.match(o.said, /Highest chargeability 30 mV\/V: \d+ m from a current electrode, outside the receivers\. Inside them: 6 mV\/V\./);
+});

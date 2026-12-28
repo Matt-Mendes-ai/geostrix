@@ -5,13 +5,15 @@ import { Play, Box as Cube } from "./icons.js";
 import { Chip } from "./CardPane.jsx";
 import { UnitBox } from "./tileParts.jsx";
 import NumberInput from "./NumberInput.jsx";
+import MoreFold from "./MoreFold.jsx";
 import { cancelInversionJob } from "../lib/inversionJobs.js";
 import { planReasons } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import { t as tr } from "../lib/i18n.js";
 
 export const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
 export const text = (v) => (v == null ? "" : String(v));
-export const outcome = (msg) => msg?.ok && msg.text && <div className="cp-note" role="status">{msg.text}</div>; // over a result, in its card
+// over a result, in its card; notes: what in the model needs a look, a line each, and more: the rest of it, behind Details (Dcip3dSaid.js, #5980)
+export const outcome = (msg) => msg?.ok && msg.text && <><div className="cp-note" role="status">{msg.text}</div>{msg.notes?.map((n) => <div key={n} className="cp-warn" role="alert">{n}</div>)}{msg.more && <MoreFold summary={tr("Details")} style={{ marginBottom: 0 }}><div className="cp-note">{msg.more}</div></MoreFold>}</>;
 export const said = (msg) => (msg ? { text: msg.text, level: msg.ok ? "info" : "error" } : null);
 
 // "±5 % + 1 ohm·m": an uncertainty on a folded card's line

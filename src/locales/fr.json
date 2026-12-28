@@ -18734,5 +18734,10 @@
   "The updated surface is not closed: these volumes count whole cells.": "La surface mise à jour n'est pas fermée : ces volumes comptent des cellules entières.",
   "whole cells": "cellules entières",
   "({k} with support ≥ {cut})": "({k} avec un support ≥ {cut})",
-  "(support ≥ {cut})": "(support d'au moins {cut})"
+  "(support ≥ {cut})": "(support d'au moins {cut})",
+  "{what} {v}: {d} m from a current electrode, outside the receivers. Inside them: {w}.": "{what} {v} : à {d} m d'une électrode de courant, hors des récepteurs. À l'intérieur : {w}.",
+  "Lowest resistivity": "Résistivité minimale",
+  "Highest resistivity": "Résistivité maximale",
+  "Highest chargeability": "Chargeabilité maximale",
+  "Highest IP phase": "Phase IP maximale"
 }
