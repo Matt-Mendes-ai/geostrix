@@ -64,7 +64,7 @@ function SurveyPoints({ sv, g, open, onOpen }) {
   const eqs = eqsApplies(meta.method), gravity = ["grav", "grav_fa"].includes(meta.method) || (Number.isFinite(sv.min) && sv.min > 900000); // #1985: or values that look like absolute gravity
   return (
     <div className="tl-card" data-survey-points={key} data-open={open || undefined} style={open ? undefined : { gap: 3, paddingBlock: 6 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <div className="gs-survey-row">
         {renaming
           ? <input autoFocus defaultValue={key} aria-label={tr("New name for \"{key}\"", { key })} style={{ flex: 1, minWidth: 0 }} onBlur={(e) => rename(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === "Enter") rename(e.currentTarget.value); if (e.key === "Escape") setRenaming(false); }} />
           : <button type="button" data-btn-own="" className="cp-head" style={{ flex: 1, minWidth: 0 }} aria-expanded={open} title={key} onClick={() => onOpen(!open)}><span><b>{key}</b></span><RightMark /></button>}

@@ -241,3 +241,12 @@ export function domainPlaneSearch(positions, radiusM, { maxPoints = 5000, minRat
   const s = shellPlaneSearch(pts, radiusM, { minHoles: 1 });
   return s?.trend && s.trend.ratios.max >= minRatio ? s : null;
 }
+
+// TASKS.csv #5968 — the update's cell: `cell` m across and `height` m high (none: a cube), as asked, or grown in that shape to fit the block budget (estimationMeta.js cellToFit's steps)
+export function cellInBudget(b, budget, cell, height = null) {
+  const flat = (height > 0 ? height : cell) / cell, n = (a, z, d) => Math.max(1, Math.round((z - a) / Math.max(0.01, d)));
+  const blocks = (c) => n(b.xmin, b.xmax, c) * n(b.ymin, b.ymax, c) * n(b.zmin, b.zmax, c * flat);
+  let c = cell;
+  while (blocks(c) > budget && c < 1e5) c = Math.ceil(c * 1.02 * 2) / 2;
+  return { cell: c, height: flat === 1 ? c : Math.round(c * flat * 100) / 100, grown: c > cell };
+}

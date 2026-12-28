@@ -1039,6 +1039,10 @@ select.tl-in { font-weight: 600; cursor: pointer; }
 button.cp-chip { cursor: pointer; }
 .cp-chip b { color: var(--color-text); }
 .cp-chip--warn { border-color: var(--color-warn-border); background: var(--color-warn-bg); color: var(--color-warn-text); }
+.gs-survey-row { display: flex; align-items: flex-start; gap: 6px; } /* #5967: a long name wraps, whole; the arrow, the eye and the menu stay on its first line */
+.gs-survey-row > .cp-head { align-items: flex-start; }
+.gs-survey-row > .cp-head b { padding-top: max(0px, (24px - 1lh) / 2); white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.gs-survey-row > .cp-head > svg { height: 24px; }
 .gs-survey-tool { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--color-border-light); } /* #5947: a tool open in its survey's card */
 .cp-err { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, calc(var(--font-size-base) * 2 + 24px)) minmax(0, calc(var(--font-size-base) * 4.8 + 14px)); gap: 5px; align-items: center; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
 .cp-err .tl-box { gap: 2px; padding: 0 5px; } /* wide enough for 12.5 % and 0.05 ohm·m at every text size */

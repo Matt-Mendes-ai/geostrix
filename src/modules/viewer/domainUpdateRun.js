@@ -13,10 +13,10 @@ import { samplePointsFromIntervals } from "../../lib/estimation.js";
 import { runEstimation } from "../../lib/estimationClient.js";
 import { sampleSpacing } from "../../lib/sampleSpacing.js";
 import { computeMeshVolume } from "../../lib/volumetrics.js";
-import { MAX_BLOCKS, gridBlockCount, cellToFit } from "../../lib/estimationMeta.js";
+import { MAX_BLOCKS } from "../../lib/estimationMeta.js";
 import { indicatorPoints, ENVELOPE_TARGET_TRIANGLES } from "../../lib/viewer/shellEnvelope.js";
 import { meshOfPost } from "../../lib/viewer/shellPost.js";
-import { holeYear, newHoleIds, domainPlaneSearch } from "../../lib/viewer/domainUpdate.js"; // domainPlaneSearch: #3876 (#3674)
+import { holeYear, newHoleIds, domainPlaneSearch, cellInBudget } from "../../lib/viewer/domainUpdate.js"; // domainPlaneSearch: #3876 (#3674)
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 
 // how many holes, and which, were drilled from `firstYear` on (for the pane's line)
@@ -27,7 +27,8 @@ export function holesFromYear(collars, firstYear) {
 }
 
 // ctx: the pane's (implicitSurfaces, implicitMeshesRef, implicitGroupRef, originRef, setImplicitSurfaces, setNotices, assays, assayElements, collars,
-// survey, desurveyMethod, numericIncludeQAQC, numericCompositeLength, numericMinCoverage, numericCellSize, numericMaxBlocks);
+// survey, desurveyMethod, numericIncludeQAQC, numericCompositeLength, numericMinCoverage, numericCellSize, numericMaxBlocks; plannedCell: with no cell typed, a function
+// giving the { cell, height } the shell is built at (useShellCell.js plannedShellCell, #5968; null: none to give, numericCellSize runs));
 // opts: { surfaceId, firstYear, symbol, cutoff, iso, onProgress, signal } -> the new surface's id, or null
 // TASKS.csv #3674 — opts.select: { mode: "year" | "list" | "date", ... } (lib/viewer/domainUpdate.js newHoleIds) in place of firstYear; opts.priorWidthM and opts.newReachM (m) set the
 // prior's width and the new data's reach (blank: half a sample spacing and one spacing, as before)
@@ -60,8 +61,8 @@ export async function runDomainUpdate(ctx, { surfaceId, firstYear, select = null
   if (!newNear.length) { say(sel.mode === "year" ? notice("None of the {n} hole(s) drilled from {year} on has {symbol} composites within {d} m of \"{name}\": nothing to update.", { n: newHoles.length, year: firstYear, symbol, d: Math.round(pad), name: surf.name }) : notice("None of the {n} chosen hole(s) has {symbol} composites within {d} m of \"{name}\": nothing to update.", { n: newHoles.length, symbol, d: Math.round(pad), name: surf.name })); return null; }
   // the cell: the Grade shell pane's, within its block budget
   const budget = Number(ctx.numericMaxBlocks) || MAX_BLOCKS;
-  let cell = Math.max(1, Number(ctx.numericCellSize) || 10);
-  if (gridBlockCount(bounds, cell) > budget) cell = cellToFit(bounds, budget, cell);
+  const planned = await ctx.plannedCell?.(), asked = planned?.cell ?? Math.max(1, Number(ctx.numericCellSize) || 10);
+  const { cell, height, grown } = cellInBudget(bounds, budget, asked, planned?.height);
   const xyz = (q) => ({ x: q.x, y: q.y, z: q.z }), full = (q) => ({ x: q.x, y: q.y, z: q.z, value: q.value, length: q.length, hole_id: q.hole_id });
   const atCut = [...newNear, ...oldNear].filter((q) => q.value >= cutoff).map((q) => ({ ...xyz(q), hole_id: q.hole_id }));
   // TASKS.csv #3876 (#3674) — the new holes' indicator searched along the domain's own plane (an ellipsoid of the 2-spacing sphere's volume), or the
@@ -71,7 +72,7 @@ export async function runDomainUpdate(ctx, { surfaceId, firstYear, select = null
   let g;
   try {
     g = await runEstimation("dense", indicatorPoints(newNear, cutoff), {
-      bounds, cellSize: { dx: cell, dy: cell, dz: cell }, method: "idw2", searchRadius: plane ? plane.majorM : 2 * S, minSamples: 1, maxSamples: 16, minHoles: 1, maxBlocks: budget,
+      bounds, cellSize: { dx: cell, dy: cell, dz: height }, method: "idw2", searchRadius: plane ? plane.majorM : 2 * S, minSamples: 1, maxSamples: 16, minHoles: 1, maxBlocks: budget,
       ...(plane ? { trend: { basis: plane.basis, scales: plane.scales } } : {}), // #3876 (#3674)
       post: {
         iso, closeOutside: true, ground: null, inShellPoints: [], farPoints: null,
@@ -103,7 +104,7 @@ export async function runDomainUpdate(ctx, { surfaceId, firstYear, select = null
     tool: "domain update", from: surf.name, element: symbol, unit, cutoff, probability: iso, ...(sel.mode === "year" ? { holesFromYear: firstYear } : sel.mode === "date" ? { holesFromDate: sel.date, dateField: sel.field } : { holesFromList: newHoles }),
     newHoles: newHoles.length, newHolesNear: newHolesNear.size, newComposites: newNear.length, olderComposites: oldNear.length,
     indicatorSearch: plane ? { along: "the domain's own plane", dip: plane.trend.dip, dipAzimuth: plane.trend.dipAzimuth, axesM: plane.axesM } : { sphereM: Math.round(2 * S) }, // #3876 (#3674)
-    sampleSpacingM: Math.round(S * 10) / 10, priorWidthM: Math.round((priorWidthM > 0 ? priorWidthM : S / 2) * 10) / 10, newDataInfluenceM: Math.round((newReachM > 0 ? newReachM : S) * 10) / 10, cellSizeM: cell,
+    sampleSpacingM: Math.round(S * 10) / 10, priorWidthM: Math.round((priorWidthM > 0 ? priorWidthM : S / 2) * 10) / 10, newDataInfluenceM: Math.round((newReachM > 0 ? newReachM : S) * 10) / 10, cellSizeM: cell, ...(height !== cell ? { cellM: [cell, cell, height] } : {}),
     reference: rep.reference, holes: holes.map((h) => ({ hole_id: h.hole_id, status: h.status, insideShare: h.insideShare, outsideShare: h.outsideShare, composites: h.n })),
     atCutOutside: rep.atCutOutside, belowInside: rep.belowInside,
     volumeM3: { old: Math.round(rep.oldM3), new: Math.round(rep.newM3), added: Math.round(rep.addedM3), removed: Math.round(rep.removedM3), mesh: vol.watertight ? Math.round(vol.volumeM3) : null },
@@ -117,6 +118,7 @@ export async function runDomainUpdate(ctx, { surfaceId, firstYear, select = null
     name: surf.name, n: newHoles.length, year: firstYear, near: newHolesNear.size, agree: count("agrees"), outside: count("grade outside"), weaker: count("weaker inside"), dis: count("disagrees"),
     a: rep.atCutOutside.n, am: Math.round(rep.atCutOutside.m), b: rep.belowInside.n, bm: Math.round(rep.belowInside.m), cutoff, unit: unitL,
     old: fig((rep.oldM3 / 1e6).toFixed(1)), new: fig((rep.newM3 / 1e6).toFixed(1)), add: fig((rep.addedM3 / 1e6).toFixed(2)), rem: fig((rep.removedM3 / 1e6).toFixed(2)), ri: pct(rep.reference.insideShare), ro: pct(rep.reference.outsideShare) }));
+  if (grown) say(notice("The block budget ({budget}) makes {cell} m cells over this domain, not the {asked} m asked: raise the budget above for a finer update.", { budget: budget.toLocaleString(), cell, asked })); // #5968
   if (plane) say(notice("The new holes' grade was spread along \"{name}\"'s own plane (dip {dip}° towards {az}°): {a} x {b} x {c} m, the volume of a {r} m sphere.", { name: surf.name, dip: Math.round(plane.trend.dip), az: Math.round(plane.trend.dipAzimuth), a: Math.round(plane.axesM[0]), b: Math.round(plane.axesM[1]), c: Math.round(plane.axesM[2]), r: Math.round(2 * S) })); // #3876 (#3674)
   if (holes.length) say(notice("The holes against \"{name}\": {list}.", { name: surf.name, list: holes.slice(0, 12).map((h) => tr("{hole} {status} (inside {i} %, just outside {o} %)", { hole: h.hole_id, status: tr(h.status), i: pct(h.insideShare), o: pct(h.outsideShare) })).join("; ") + (holes.length > 12 ? "; …" : "") }));
   return id;

@@ -2,8 +2,7 @@
 // the new drilling; the pane's element, cut-off and probability are used. The run is ./domainUpdateRun.js (loaded on use).
 import React, { useMemo, useRef, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
-import { holeYear, collarDateFields, newHoleIds, parseIdList } from "../../lib/viewer/domainUpdate.js";
-import { gridBlockCount, cellToFit } from "../../lib/estimationMeta.js"; // TASKS.csv #3674 — the cell the pane's budget leaves
+import { holeYear, collarDateFields, newHoleIds, parseIdList, cellInBudget } from "../../lib/viewer/domainUpdate.js";
 import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #3926
 import { useStore } from "../../lib/store.jsx"; // TASKS.csv #3953
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
@@ -34,15 +33,15 @@ export default function DomainUpdateSection({ ctx, symbol, cutoff, iso, isAssay,
   const nNew = mode === "date" && !select.date ? 0 : newHoleIds(ctx.collars, select).length;
   const can = isAssay && !busy && Number.isFinite(cutoff) && (mode === "year" ? Number.isFinite(fy) : true) && nNew > 0;
   // the cell the block budget leaves over this domain (the pane's cell grown to fit), said when it is coarser than the pane's cell
-  const noteKey = `${sid}|${ctx.numericMaxBlocks}|${ctx.numericCellSize}`;
+  const noteKey = `${sid}|${ctx.numericMaxBlocks}|${ctx.numericCellSize}|${ctx.cellHeight}`;
   const budgetNote = noteCache.current.key === noteKey ? noteCache.current.value : (() => {
     const mesh = ctx.implicitMeshesRef?.current?.[sid], pos = mesh?.geometry?.getAttribute?.("position")?.array;
     if (!pos?.length) return null;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let i = 0; i < pos.length; i += 3) { if (pos[i] < x0) x0 = pos[i]; if (pos[i] > x1) x1 = pos[i]; if (pos[i + 1] < y0) y0 = pos[i + 1]; if (pos[i + 1] > y1) y1 = pos[i + 1]; if (pos[i + 2] < z0) z0 = pos[i + 2]; if (pos[i + 2] > z1) z1 = pos[i + 2]; }
     const b = { xmin: x0, xmax: x1, ymin: -z1, ymax: -z0, zmin: y0, zmax: y1 }, budget = Number(ctx.numericMaxBlocks) || 200000, c0 = Math.max(1, Number(ctx.numericCellSize) || 10);
-    if (!(gridBlockCount(b, c0) > budget)) return null;
-    return { budget, cell: Math.round(cellToFit(b, budget, c0)), asked: c0 };
+    const fit = cellInBudget(b, budget, c0, ctx.cellHeight); // #3674 — the cell the pane's budget leaves
+    return fit.grown ? { budget, cell: Math.round(fit.cell), asked: c0 } : null;
   })();
   noteCache.current = { key: noteKey, value: budgetNote };
   const run = async () => {
