@@ -99,7 +99,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
     <div ref={box} className="tl-card bm-card" data-voxel-id={model.id} /* #1417 */>
       {promptEl}
       <div className={open ? "sp-row sp-row--open" : "sp-row"}>
-        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => onOpen(!open)}><span className="sp-two"><span dir="auto">{name}</span><small title={paramsTitle}>{sourceLabel} · {tr("{n} blocks", { n: model.cells.length.toLocaleString() })}</small></span></button>{extra}<HeightsRecord params={model.params} tag />{isTargetModel(model) && <BandBadge />}{/* #5955 — as a row of Targeting's old Voxel ranges said */}
+        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => onOpen(!open)}><span className="sp-two"><span dir="auto">{name}</span><small title={paramsTitle}>{sourceLabel} · {tr("{n} blocks", { n: model.cells.length.toLocaleString() })}{isTargetModel(model) && <>{" "}<BandBadge /></>}{/* #5955 — as a row of Targeting's old Voxel ranges said; under the name, which it cut short beside it */}</small></span></button>{extra}<HeightsRecord params={model.params} tag />
         <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={shown} aria-label={tr("Show or hide {name}", { name: model.name })} title={tr("Show or hide {name}", { name: model.name })} onClick={() => onUpdate(model.id, { visible: !shown })}>{shown ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
