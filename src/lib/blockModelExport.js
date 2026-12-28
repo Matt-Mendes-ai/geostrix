@@ -4,6 +4,7 @@
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5742
 import { SUPPORT_CODES, perHoleCap } from "./estimation.js"; // perHoleCap: #1049
 import { capAuditText } from "./geochem.js"; // TASKS.csv #674
+import { holeOutLine } from "./crossValRows.js"; // TASKS.csv #5987
 import { FORMULA_LEAD } from "./tabular.js"; // TASKS.csv #1041
 import { budgetPause, nextTask } from "./compactTable.js"; // TASKS.csv #5438
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
@@ -285,6 +286,7 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   if (t) lines.push(`searchTrend: "${t.name}" dip ${t.dip} towards ${t.dipAzimuth}, pitch ${t.pitch}, ratios ${t.ratios?.max} : ${t.ratios?.int} : ${t.ratios?.min}${t.ellipsoidM ? `; search ellipsoid ${t.ellipsoidM.join(" x ")} m` : ""}`);
   const hf = p.heightsFrom; // TASKS.csv #5543 — an object param
   if (hf) lines.push(`heightsFrom: "${hf.name}": the search measured up and down from it; ${hf.samplesLeftOut} of ${hf.samples} sample(s) without a height left out${hf.samplesUnderAFold ? ` (${hf.samplesUnderAFold} where it folds over itself)` : ""}; ${hf.blocksWithoutHeight} block(s) in reach without a height not estimated${hf.blocksWithoutHeight ? ` (${(100 * hf.blocksWithoutHeight / hf.blocksInReach).toFixed(1)} % of those in reach: the volume is too small by that much)` : ""}`);
+  if (p.holeOutCheck) lines.push(holeOutLine(p.holeOutCheck)); // TASKS.csv #5987 — an object param
   if (p.capAudit) lines.push(`capAudit: ${capAuditText(p.capAudit, p.unit || "")}`);
   if (p.mlsBlocks) lines.push(`mlsBlocks: ${Object.entries(p.mlsBlocks).map(([k, v]) => `${k} ${v}`).join(", ")}`);
   // TASKS.csv #3164 — a block-calculator model: its formula and what each name in it was (an object param, so not in the loop above)

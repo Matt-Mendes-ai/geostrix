@@ -11,6 +11,7 @@ import { t as tr } from "../lib/i18n.js";
 import { parseGradeLabel } from "../lib/voxelProperty.js";
 import { BandBadge, SameCells, VoxelRangeRow } from "../modules/viewer/ViewerPartsLate.jsx";
 import HeightsRecord from "./GradeEstimationHeightsRecord.jsx";
+import CheckRecord from "./GradeEstimationCheckRecord.jsx"; // TASKS.csv #5987
 import { isTargetModel } from "../lib/targetModel.js";
 import { writtenModel } from "../lib/viewer/geomath.js";
 import UnmeasuredChoice from "./UnmeasuredChoice.jsx";
@@ -131,6 +132,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
         <UnmeasuredChoice model={model} onUpdate={onUpdate} />{/* #5863 */}
         <VoxelRangeRow bins={bins} model={model} onUpdate={onUpdate} onShell={onShell} others={others} />{/* #1780; others: #1808 */}
         <small>{tr("Range {min} to {max}", { min: sigFigs(model.min), max: sigFigs(model.max) })}</small>
+        <CheckRecord params={model.params} />{/* #5987 */}
         <label className="bm-line"><span>{tr("Opacity")}</span><span className="tl-slider"><input type="range" min={0.1} max={1} step={0.05} value={displayOpacity} style={{ "--at": `${(displayOpacity - 0.1) / 0.009}%` }} onChange={(e) => onOpacityInput(Number(e.target.value))} /></span><b dir="ltr">{Math.round(100 * displayOpacity)} %</b></label>
         <Squares items={[
           onZoom && { id: "zoom", Icon: ZoomIn, label: tr("Zoom"), onClick: () => onZoom(model) },

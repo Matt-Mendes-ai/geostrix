@@ -12,11 +12,48 @@ export function crossValStats(actual, estimate) {
   return { n, meanError: me / n, rmse: Math.sqrt(se / n), mae: sa / n, correlation: n >= 3 && saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : null };
 }
 
-export function crossValRows(r, { symbol = "value" } = {}) {
-  const rows = [];
+export const sigText = (v) => (v == null || !Number.isFinite(v) ? "—" : (Math.abs(v) < 5e-4 ? 0 : Number(v.toPrecision(3))).toLocaleString()); // < 5e-4: shown as 0 (a tiny negative mean error read "-0")
+
+// TASKS.csv #5987 — what stays with the block model made from the run (params.holeOutCheck): the figures, never the pairs, with their own element and unit (a
+// model can be told another later). run: { opts } as the check took them; r: its result with the statistics, in data units; null when nothing was scored.
+export const FIT_ALL = "fitted once on every hole", FIT_EACH = "fitted again without each left-out hole", FIT_TYPED = "entered";
+export function holeOutRecord(run, r, { element = null, unit = null } = {}) {
+  if (!(r?.n > 0)) return null;
+  const o = run?.opts || {}, v = o.method === "ok" ? o.variogram : null, each = !!(v?.fitted && o.refitVariogram);
+  return { element, unit, method: o.method, holesScored: r.holesScored, holes: r.totalHoles, compositesScored: r.n, composites: r.totalPoints, rmse: r.rmse, averageRmse: r.averageRmse, correlation: r.correlation,
+    ...(v ? { variogram: each ? FIT_EACH : v.fitted ? FIT_ALL : FIT_TYPED } : {}), ...(each ? { holesKeptFullFit: r.keptFit || 0 } : {}) };
+}
+// the window's mark: the estimate does no better than the plain average of the other holes
+export const noBetter = (r) => r.rmse >= r.averageRmse;
+export function holeOutLine(k) { // the exports' line, to four figures (the screen's 0.0004 is a 0)
+  const f = (v) => (Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "not known");
+  return `Hole-out check (${[k.element, k.method].filter(Boolean).join(", ")}): ${k.holesScored} of ${k.holes} holes and ${k.compositesScored} of ${k.composites} composites scored, each hole from the others | RMSE ${f(k.rmse)}${k.unit ? ` ${k.unit}` : ""} (the plain average of the other holes: ${f(k.averageRmse)}${noBetter(k) ? "; the estimate is no better than it" : ""}) | correlation ${f(k.correlation)}`
+    + (k.variogram ? ` | variogram ${k.variogram}${k.holesKeptFullFit > 0 ? `; ${k.holesKeptFullFit} hole(s) kept the full fit` : ""}` : "");
+}
+
+// TASKS.csv #5988 — the errors by hole, worst first by share: the hole's part (0-1) of the total squared error of the composites scored. -> [{ hole, n, rmse,
+// averageRmse (the plain average's, on the same composites), share }]. A composite with no hole is one of its own, as crossValidate takes it.
+export function errorsByHole(r) {
+  const by = new Map(); let total = 0;
   for (let k = 0; k < (r?.n || 0); k++) {
+    const hole = r.holeIds[k] ?? null, key = hole ?? k, e = (r.estimate[k] - r.actual[k]) ** 2, a = (r.average[k] - r.actual[k]) ** 2;
+    let h = by.get(key); if (!h) by.set(key, (h = { hole, n: 0, e: 0, a: 0 }));
+    h.n++; h.e += e; h.a += a; total += e;
+  }
+  return [...by.values()].sort((x, y) => y.e - x.e || String(x.hole).localeCompare(String(y.hole), "en", { numeric: true }))
+    .map(({ hole, n, e, a }) => ({ hole, n, rmse: Math.sqrt(e / n), averageRmse: Math.sqrt(a / n), share: total > 0 ? e / total : 0 }));
+}
+
+export function crossValRows(r, { symbol = "value" } = {}) {
+  const rows = [], byHole = errorsByHole(r), of = new Map(byHole.map((h) => [h.hole, h])), total = byHole.reduce((t, h) => t + h.n * h.rmse ** 2, 0); // #5988
+  const own = (k) => { // the row's hole; with no hole, the composite itself
+    const h = r.holeIds[k] != null ? of.get(r.holeIds[k]) : null, e = Math.abs(r.estimate[k] - r.actual[k]);
+    return h || { n: 1, rmse: e, averageRmse: Math.abs(r.average[k] - r.actual[k]), share: total > 0 ? e * e / total : 0 };
+  };
+  for (let k = 0; k < (r?.n || 0); k++) {
+    const h = own(k);
     rows.push({ hole_id: r.holeIds[k] ?? "", x: r.xyz[3 * k], y: r.xyz[3 * k + 1], z: r.xyz[3 * k + 2], [`${symbol}_actual`]: r.actual[k], [`${symbol}_estimate`]: r.estimate[k], error: r.estimate[k] - r.actual[k],
-      [`${symbol}_other_holes_average`]: r.average[k], ...(r.domains ? { domain_logged: r.domains.logged[k] ?? "", domain_used: r.domains.used[k] ?? "" } : {}) }); // #5481
+      [`${symbol}_other_holes_average`]: r.average[k], hole_composites: h.n, hole_rmse: h.rmse, hole_average_rmse: h.averageRmse, hole_squared_error_pct: 100 * h.share, ...(r.domains ? { domain_logged: r.domains.logged[k] ?? "", domain_used: r.domains.used[k] ?? "" } : {}) }); // #5481
   }
   return rows;
 }

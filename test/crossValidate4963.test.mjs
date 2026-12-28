@@ -77,7 +77,7 @@ test("the CSV rows and the stats a log run is re-scored with, and the dialog sho
   const r = crossValidate(holes(3, 3, (x) => x / 10), base);
   const rows = crossValRows(r, { symbol: "Au" });
   assert.equal(rows.length, r.n);
-  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "x", "y", "z", "Au_actual", "Au_estimate", "error", "Au_other_holes_average"]);
+  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "x", "y", "z", "Au_actual", "Au_estimate", "error", "Au_other_holes_average", "hole_composites", "hole_rmse", "hole_average_rmse", "hole_squared_error_pct"]);
   assert.equal(rows[0].error, rows[0].Au_estimate - rows[0].Au_actual);
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const cvRun = \{ points: estPts, opts: \{ \.\.\.baseOpts,/);
@@ -86,10 +86,10 @@ test("the CSV rows and the stats a log run is re-scored with, and the dialog sho
   assert.match(c, /runEstimation\("crossval", run\.points, canRefit && refit \? \{ \.\.\.run\.opts, refitVariogram: true \} : run\.opts/);
 });
 
-test("the line never reads -0, and the CSV header's unit goes through gradeUnitLabel", () => {
+test("the line never reads -0, and the CSV header's unit goes through gradeUnitLabel", async () => {
+  const { sigText: sig } = await import("../src/lib/crossValRows.js");
   const c = readFileSync(new URL("../src/components/GradeEstimationCrossVal.jsx", import.meta.url), "utf8");
-  const sigSrc = c.match(/const sig = (\(v\) => .*?);/)[1];
-  const sig = (0, eval)(sigSrc);
+  assert.match(c, /sigText as sig \} from "\.\.\/lib\/crossValRows\.js"/); // #5987: shared with the line kept on the model
   assert.equal(sig(-1e-9), "0");
   assert.equal(sig(-0.0123), (-0.0123).toLocaleString());
   assert.match(c, /Element: \$\{symbol\} \(\$\{gradeUnitLabel\(symbol, unit\)\}\)/);

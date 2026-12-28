@@ -22,7 +22,7 @@ test("#5481 a hole with no estimate at any composite is not counted as scored", 
 
 test("#5481 both RMSEs come back from the CSV's rows, a log10 run's in data units", () => {
   const r = crossValidate(pts, opts), rows = crossValRows(r, { symbol: "Au" });
-  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "x", "y", "z", "Au_actual", "Au_estimate", "error", "Au_other_holes_average"]);
+  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "x", "y", "z", "Au_actual", "Au_estimate", "error", "Au_other_holes_average", "hole_composites", "hole_rmse", "hole_average_rmse", "hole_squared_error_pct"]);
   assert.ok(Math.abs(rmse(rows, "Au_estimate") - r.rmse) < 1e-12);
   assert.ok(Math.abs(rmse(rows, "Au_other_holes_average") - crossValStats(r.actual, r.average).rmse) < 1e-12);
   assert.equal(rows.find((q) => q.hole_id === "DH-23-002").Au_other_holes_average, (1 + 3 + 9 + 40 + 44) / 5);

@@ -22,6 +22,8 @@ import { saveFile } from "../lib/desktop.js";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3597
 import AssayStaleBadge from "./AssayStaleBadge.jsx"; // TASKS.csv #3686
 import HeightsRecord from "./GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
+import CheckRecord from "./GradeEstimationCheckRecord.jsx"; // TASKS.csv #5987
+import { holeOutLine } from "../lib/crossValRows.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp, NOT_A_RESOURCE } from "../lib/provenance.js";
 import { valueUnit, valueColumnName } from "../lib/blockModelExport.js";
@@ -268,6 +270,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
       ...(logKnown ? [`from_log_metal_pct: about the share of the metal from the readings of the log "${model.params.unsampledLog}" x ${model.params.unsampledLogFactor} that filled the unsampled metres (picked by the user)`] : []), // #2721
       ...(beyondKnown ? [`beyond_samples_metal_pct: share of the metal in blocks wholly above or below every sample informing them | unsampled metres: ${model.params?.unsampledMetres || "not known (left out)"}`] : []), // #2417
       ...(model.params?.closedAtSearch ? ["The grade shell these blocks come from is partly closed at its search or reach limit: the volume depends on it"] : []), // #5540
+      ...(model.params?.holeOutCheck ? [holeOutLine(model.params.holeOutCheck)] : []), // #5987
       EXPLORATION_TARGET_CAUTION,
     ] });
     const benchOut = byBench && benchRows.length ? gradeTonnageRows(benchRows.map((r) => ({ ...r, cutoff: benchCut })), { vname, density: tonnesOn ? (rho || "per block") : null, metal, columns: mcols }) : null; // #1957; the table's own rows and columns: #4629
@@ -395,6 +398,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         {(anyVolumeOnly || partMeans || merged || needDens) && <div style={line}>{[anyVolumeOnly && tr("No density: weighted by volume, no tonnes."), partMeans && tr("* mean over the blocks with a value."), merged && tr("Partial blocks: filled share only."), needDens && tr("Blocks with none need a Density.")].filter(Boolean).join(" ")}</div>}{/* #3270; #4629; #5779: whole sentences in "In full" */}
         {solid && inside && <div style={line}>{insideMode === "share" ? tr("Inside \"{name}\": {a} wholly, {b} by their share, {c} outside.", { name: solid.name, a: inside.inside, b: inside.partial, c: inside.outside }) : tr("Inside \"{name}\": {a} by centre, {c} outside.", { name: solid.name, a: inside.inside, c: inside.outside })}{closureNote(solid)}</div>}
         <HeightsRecord params={model.params} />{/* #5543 */}
+        <CheckRecord params={model.params} />{/* #5987 */}
         {tonnesOn && own && (fromSg || !own.from.typed || own.from.over) && <div data-density-used="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>{fromSg ? tr("Density {d} t/m³: SG mean.", { d: rho }) : blockDensityText(own.from)}</div>}{/* TASKS.csv #4214 */}
         {byBench && benchRows.length > 0 && (
           <div style={{ overflowX: "auto" }}>

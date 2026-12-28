@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { frameTest, samplesInFrame, mapLayersInFrame } from "../src/lib/legendFrame.js";
+import { frameTest, samplesInFrame, mapLayersInFrame, assumedInFrame } from "../src/lib/legendFrame.js";
 import { legendFit } from "../src/lib/legendFit.js";
 import { mapLayerLegendGroups } from "../src/lib/legendGroups.js";
 const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -49,10 +49,21 @@ test("legendFit holds the columns to the room on the right and counts the rows l
   assert.equal(right.cols, 1);
   assert.ok(right.left > 0 && right.shown + right.left === 81 && right.shown * 17 <= 794 - 80 - 30 - 40, JSON.stringify(right));
 });
+// TASKS.csv #5970 — each hole's own stations decide: a stand-in station had no attitude, so a surveyed hole whose collar has none was counted as assumed vertical
+test("the note counts the holes in the frame that are drawn as assumed vertical, not the surveyed ones", () => {
+  const bare = (hole_id) => ({ hole_id, x: 0, y: 0, z: 0, length: 100, azimuth: null, dip: null });
+  const collars = [bare("SURVEYED"), bare("NOTHING"), bare("BLANK-ROWS"), { ...bare("ANGLES"), azimuth: 90, dip: -60 }, { ...bare("ANGLES-BLANK-ROWS"), azimuth: 90, dip: -60 }, bare("OUTSIDE")];
+  const survey = [{ hole_id: "SURVEYED", depth: 0, azimuth: 45, dip: -70 }, { hole_id: "SURVEYED", depth: 50, azimuth: 47, dip: -68 }, { hole_id: "BLANK-ROWS", depth: 0, azimuth: null, dip: null }, { hole_id: "ANGLES-BLANK-ROWS", depth: 0, azimuth: null, dip: null }];
+  const inFrame = new Set(collars.map((c) => c.hole_id).filter((h) => h !== "OUTSIDE"));
+  assert.equal(assumedInFrame(inFrame, collars, survey), 2); // NOTHING and BLANK-ROWS
+  assert.equal(assumedInFrame(new Set(["SURVEYED"]), collars, survey), 0);
+  assert.equal(assumedInFrame(new Set(["SURVEYED"]), collars, []), 1, "without its survey it is one");
+  assert.equal(assumedInFrame(inFrame, collars, null), 3);
+});
 test("wired: both legend paths pass the frame; the notice counts the assumed holes; the legend renders the fitted rows", () => {
   assert.equal((m.match(/frame: (only\.length === 1 \? frameTest\(only\[0\]\) : null|frameTest\(vp\))/g) || []).length, 2);
   assert.match(m, /\.\.\.mapLayerLegendGroups\(shownMapLayers\)/);
-  assert.match(m, /holeAttitudeAssumed\(c, surveyed\.has\(c\.hole_id\) \? \[\{\}\] : \[\]\)/);
+  assert.match(m, /const a = assumedInFrame\(frameHoles, collars, survey\);/);
   assert.match(m, /const legendRow = \(\[name, color, opt\], i\) =>/); // #3395: the rows grouped (a heading with its first row)
   assert.match(m, /pageW: pagePx\(pageFormatOf\(page\)\)\.w/);
   assert.match(m, /assayLegendGroups\(\{ (withNote: true \/\* #3588 \(2\) \*\/, )?assays: inFrame\(assays\)/);

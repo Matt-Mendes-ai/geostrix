@@ -34,6 +34,20 @@ test("the translated phrases", () => {
   }
 });
 
+// TASKS.csv #5955 — Targeting's Voxel ranges is gone: its name, in each language, leads to the panel that has the range now
+test("the old name Voxel ranges, whole or in part, leads to Block models in five languages", () => {
+  for (const [lang, qs] of Object.entries({
+    en: ["voxel", "vox", "voxels", "voxel ra", "voxel range", "Voxel ranges", "Voxel value ranges", "voxel model"], es: ["voxel", "vóxeles", "Rangos de vóxeles", "Rangos de valores de vóxeles"], pt: ["voxel", "voxels", "Intervalos de voxels", "Faixas de valores de voxels"],
+    fr: ["voxel", "voxels", "Plages de voxels", "Plages de valeurs des voxels"], ar: ["voxel", "فوكسل", "الفوكسل", "نطاقات الفوكسل", "نطاقات قيم الفوكسل"] })) for (const q of qs) {
+    const c = rank(q, ALL, { lang, tr: lang === "en" ? undefined : es(lang) })[0];
+    assert.equal(c && `${c.tab}: ${c.name}`, "modelling: Block models", `${lang} ${q}`);
+  }
+});
+test("a range alone is still the variogram's, and an interval an intercept's", () => {
+  assert.deepEqual(top("range"), ["Variogram"]); assert.deepEqual(top("ranges"), ["Variogram"]);
+  assert.equal(top("intervalos", "pt", es("pt"))[0], "Best intercepts"); assert.ok(!top("valeurs", "fr", es("fr")).includes("Block models"));
+});
+
 test("a project command sends the File menu's own action and needs nothing", async () => {
   const sent = [];
   globalThis.window = { dispatchEvent: (e) => sent.push(e.detail) };

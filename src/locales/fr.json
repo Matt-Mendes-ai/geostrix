@@ -18734,5 +18734,10 @@
   "{n} of {total} rows used. Left out: {list}.": "{n} lignes sur {total} utilisées. Exclues : {list}.",
   "All {n} rows used, whatever their {column}.": "Les {n} lignes utilisées, quel que soit {column}.",
   "Use other rows? The inverted section is removed.": "Utiliser d'autres lignes ? La section inversée est supprimée.",
-  "With a flag column, all rows used: {names}. Choose on each line.": "Avec une colonne de contrôle, toutes les lignes utilisées : {names}. Choisissez pour chaque ligne."
+  "With a flag column, all rows used: {names}. Choose on each line.": "Avec une colonne de contrôle, toutes les lignes utilisées : {names}. Choisissez pour chaque ligne.",
+  "Variogram fitted with the tested hole too: the error can read low.": "Variogramme ajusté avec le sondage testé aussi : l'erreur peut sembler faible.",
+  "Errors by hole": "Erreurs par sondage",
+  "Plain average": "Moyenne simple",
+  "Error share": "Part de l'erreur",
+  "Its part of the total squared error": "Sa part de l'erreur quadratique totale"
 }
