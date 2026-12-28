@@ -51,7 +51,6 @@ test("#4264 ViewerModule loads each where it is used", () => {
   assert.match(v, /const GeomlResultBlock = lazyPart\(\(\) => import\("(\.\.\/)+components\/GeomlResultBlock\.jsx"\)\)/);
   assert.match(v, /const LayersPanel = lazyPart\(\(\) => import\("\.\/viewer\/LayersPanel\.jsx"\)\)/); // #5945: OmfObjectRow and LayerQuickPanel come with it
   assert.doesNotMatch(read("../src/modules/ViewerModule.jsx"), /^import .*(LayerQuickPanel|ViewerPartsLate)/m);
-  assert.match(v, /const VoxelRangeRow = lazyPart\(\(\) => import\("\.\/viewer\/ViewerPartsLate\.jsx"\), \(m\) => \(\{ default: m\.VoxelRangeRow \}\)\)/);
   assert.match(v, /\(await import\("\.\/viewer\/drillholeExport\.js"\)\)\.exportDrillholeTablesWith\(/);
   assert.match(v, /\(await import\("\.\.\/lib\/modelCheck\.js"\)\)\.blockToCells\(lb\.block, lb\.origin\)/);
   assert.match(read("../src/modules/viewer/sectionPayload.js"), /\(await import\("\.\.\/\.\.\/lib\/modelCheck\.js"\)\)\.modelledIntervals\(lb\.block, samples\)/); // #5301: the Modelled layer moved there, as it was

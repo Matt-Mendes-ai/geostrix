@@ -16,6 +16,5 @@ test("the pane, its help page and the four locales lead to the model's card", ()
     assert.equal(keys.length, 2, lang);
     for (const k of keys) assert.match(d[k], { es: /Modelado 3D > Modelos de bloques/, pt: /Modelagem 3D > Modelos de blocos/, fr: /Modélisation 3D > Modèles de blocs/, ar: /النمذجة ثلاثية الأبعاد > نماذج الكتل/ }[lang], lang);
   }
-  // the button itself is still Advanced-only (making it Simple is ViewerModule.jsx's ribbon, left to the main session)
-  assert.match(fs.readFileSync("src/modules/viewer/ModeRibbons.jsx", "utf8"), /<RibbonButton advanced icon=\{Box\} label="Voxel ranges"/); // the ribbons: #3904
+  assert.doesNotMatch(fs.readFileSync("src/modules/viewer/ModeRibbons.jsx", "utf8"), /Voxel ranges/); // the button is gone (#5955)
 });

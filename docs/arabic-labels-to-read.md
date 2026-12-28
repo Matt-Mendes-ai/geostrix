@@ -112,11 +112,11 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | --- | --- | --- |
 | `My holes` | ثقوبي | beside "Show all", after a hole was opened from Best intercepts |
 
-## Planned holes and Voxel ranges (#5946)
+## Planned holes and a block model's range (#5946)
 
 | English | Arabic | Where |
 | --- | --- | --- |
-| `Shell at this range` | غلاف عند هذا النطاق | Voxel ranges |
+| `Shell at this range` | غلاف عند هذا النطاق | 3D Modelling > Block models, a model's card |
 | `Collar Elev` | ارتفاع الفوهة | Planned holes, New hole (#5965) |
 | `New hole` | حفرة جديدة | the page switch |
 | `Typed below` | مكتوب أدناه | New hole, the Collar list |

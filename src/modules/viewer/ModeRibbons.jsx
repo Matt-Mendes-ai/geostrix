@@ -80,7 +80,6 @@ export default function ModeRibbons({ mode, show, paneProps, simpleTools, planne
     {mode === "targeting" && (
       <Ribbon show={show} label="Targeting tools">
         <RibbonGroup label="Targets">
-          <RibbonButton advanced icon={Box} label="Voxel ranges" tone="view" title="Isolate a value band of a geophysical / block model" {...paneProps("ranges")} />
           <RibbonButton icon={Layers} label="Evidence overlay" tone="model" title="Where the evidence agrees: fuzzy overlay of rasters, map-layer distances and geochemistry; weights of evidence against known occurrences" {...paneProps("overlay")} />{/* TASKS.csv #851 */}
           <RibbonButton icon={Crosshair} label="Undrilled zones" tone="model" title="The parts of a modelled unit farther than a chosen distance from every drillhole" {...paneProps("undrilled")} />
           <RibbonButton icon={Target} label="Planned holes" tone="model" title="Design planned drillholes and check them" {...paneProps("plan")} />

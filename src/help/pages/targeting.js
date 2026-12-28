@@ -164,7 +164,6 @@ export default [
       { name: "Hide this one", what: "Hides this model where two fill the same cells.", choose: "One model at a time where they overlap." },
     ],
     warnings: [
-      { says: "No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (3D Modelling > Block models), then isolate a value range here.", do: "Estimate or import one, then come back." },
       { says: "Drawn in the same cells as Zn (%) and Pb (%): the two colour each other's blocks.", do: "Press Hide this one, or hide the other model." },
       { says: "No shell for \"Zn (%)\" at 2 to 5: no cell in that range, or the model is not on a rectilinear grid.", do: "Widen the range.", more: "A sub-blocked or rotated model cannot be shelled here." },
       { says: "Added \"Zn (%) 2 to 5\": 1,420 cell(s) in the range … A property's shell is a target outline, not a geological contact.", do: "Use the shell to target and section, not as a rock unit.", more: "The notice gives the cells, their volume and the lattice used. It outlines a property value." },

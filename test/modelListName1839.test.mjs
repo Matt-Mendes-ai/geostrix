@@ -14,7 +14,7 @@ test("the property joins the name only when another model shares it", () => {
   assert.equal(modelListName(a, [a]), "3dmesh_utm");
 });
 
-test("the evidence list and the Voxel ranges rows use it", () => {
+test("the evidence list and the block model card use it", () => {
   assert.equal((fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8").match(/name: modelListName\(m, voxelModels\)/g) || []).length, 4); // #3822: the target-elevation columns carry the name too
-  assert.match((fs.readFileSync("src/modules/viewer/ViewerParts.jsx", "utf8") + fs.readFileSync("src/modules/viewer/ViewerPartsLate.jsx", "utf8")), /name = modelListName\(model, others\)/);
+  assert.match(fs.readFileSync("src/components/BlockModelCard.jsx", "utf8"), /name = modelListName\(model, others\)/);
 });

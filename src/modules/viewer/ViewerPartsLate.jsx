@@ -3,16 +3,11 @@
 // them with lazyPart; GeophysicsModule imports VoxelRangeRow from here. The code is unchanged.
 import { retryLazy } from "../../lib/lazyRetry.js";
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { Box, Eye, EyeOff, Trash2 } from "../../components/icons.js";
-import RangeControl, { rampOf } from "../../components/RangeControl.jsx"; // TASKS.csv #5946
-import { DownMark, RightMark } from "../../components/foldMarks.jsx";
-import AssayStaleBadge from "../../components/AssayStaleBadge.jsx"; // TASKS.csv #3686
-import HeightsRecord from "../../components/GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
+import { Box, Trash2 } from "../../components/icons.js";
+import RangeControl from "../../components/RangeControl.jsx"; // TASKS.csv #5946
 import { iconAction, activateOnKey } from "../../lib/a11y.js";
 import { voxelCellCounted } from "../../lib/viewer/geomath.js";
 import { coincidentModels } from "../../lib/voxelOverlap.js"; // TASKS.csv #1808
-import { isTargetModel } from "../../lib/targetModel.js"; // TASKS.csv #1832
-import { modelListName } from "../../lib/modelListName.js"; // TASKS.csv #1839
 import { distinctValues } from "../../lib/layers.js";
 import { gradeUnitLabel } from "../../lib/geochemColumns.js";
 import { chipLook } from "../../lib/viewer/modelHelpers.js";
@@ -98,7 +93,7 @@ export function LayerQuickPanel({ rows, meta, layerKey, categoryFilter, onToggle
 // tens of thousands of instances on every pixel of movement. `threshold` is the pre-existing lower
 // bound (GeophysicsModule's Cutoff); `rangeMax` is the new upper bound this task added — together
 // they isolate a BAND (e.g. "just my IP high", "just my mag low"), not just a single cutoff.
-// TASKS.csv #1780 (review #1646, Kodiak) — `compact` leaves out the name / eye line (the Geophysics card has its own); `onShell`
+// TASKS.csv #5955 — drawn on the model's card alone; Targeting's own panel of rows is gone. TASKS.csv #1780 (review #1646, Kodiak) — `onShell`
 // adds "Shell at this range" (a closed solid of the cells in the band, lib/voxelShell.js); a model imported with log colours
 // (model.logScale) gets log-stepped sliders: a linear step over 15-15,000 ohm.m put 2-3 positions in the 100-600 ohm.m range.
 // TASKS.csv #1808 (review #1646, Kodiak) — two inversions on one mesh drew a mosaic of two palettes; said on a closed row and a closed card too (#5955)
@@ -113,7 +108,7 @@ export function SameCells({ model, others, onUpdate }) {
 }
 // #1832 / #5955 — the mark of a model whose range is narrowed to a band
 export const BandBadge = () => <span className="sp-badge" style={{ cursor: "default" }} title={tr("A range filter is active on this model")}>{tr("band")}</span>;
-export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null, others = null, bins = null /* the histogram over the line: RangeControl */ }) {
+export function VoxelRangeRow({ model, onUpdate, onShell = null, others = null, bins = null /* the histogram over the line: RangeControl */ }) {
   // TASKS.csv #2073 (review #2013, Geophysics) — a model whose colour range is narrower than its cells (an inversion voxel stretched over the
   // 2nd-98th percentile) showed three maxima: the Max box 8,801 (rangeMax = the largest cell, set by addVoxelModel), the slider's end 1,385
   // and 'Range' 1,385. The boxes now show the band inside the model's range; at the ends the stored bound is the cells' own extent, so no
@@ -147,11 +142,8 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
   const visibleCount = model.cells.filter((c) => c.value >= bandLo && c.value <= bandHi && voxelCellCounted(model, c)).length;
   const measured = model.unmeasured === "grey" || model.unmeasured === "hide" ? model.cells.reduce((n, c) => n + (c.unmeasured ? 0 : 1), 0) : null; // #5863
   const isFiltered = dispMin > model.min || dispMax < model.max;
-  const isBand = isFiltered && isTargetModel({ ...model, threshold: bandLo, rangeMax: bandHi }); // #1832 — a cutoff that only hides air is no band
   const [largestOnly, setLargestOnly] = useState(false); // TASKS.csv #1840 — one target body, not every speck in the range
-  // TASKS.csv #5946 — the models are rows that open, as 3D Modelling's list: the first one is open, and one whose range is narrowed
-  const [open, setOpen] = useState(() => compact || !others?.length || others[0].id === model.id || isBand);
-  const unit = valueUnit(model), name = modelListName(model, others) /* #1839 — the property beside a shared name */, valueAt = (f) => fromS(sMin + f * (sMax - sMin)), seen = model.visible !== false;
+  const unit = valueUnit(model), valueAt = (f) => fromS(sMin + f * (sMax - sMin)), seen = model.visible !== false;
   const mixed = <SameCells model={model} others={others} onUpdate={onUpdate} />;
   const control = (
     <div className="sp-stack">
@@ -172,22 +164,5 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
       </>)}
     </div>
   );
-  if (compact) return <div data-range-model={model.id} style={{ marginTop: 6 }}>{control}</div>;
-  return (
-    <div data-range-model={model.id}>
-      <div className={open ? "sp-row sp-row--open" : "sp-row"}>
-        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => setOpen(!open)}>
-          <i className="sp-swatch" aria-hidden="true" style={{ background: `linear-gradient(90deg, ${rampOf(model, valueAt)})` }} /><span>{name}</span>
-        </button>
-        <AssayStaleBadge params={model.params} />{/* TASKS.csv #3686 */}
-        <HeightsRecord params={model.params} tag />{/* #5543 */}
-        {isBand && <BandBadge />}
-        <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={seen} aria-label={`${seen ? tr("Hide") : tr("Show")}: ${name}`} title={seen ? tr("Hide") : tr("Show")} onClick={() => onUpdate(model.id, { visible: !seen })}>{seen ? <Eye size={15} /> : <EyeOff size={15} />}</button>
-        <span className="sp-row-more" aria-hidden="true" onClick={() => setOpen(!open)}>{open ? <DownMark /> : <span className="sp-flip" style={{ display: "flex" }}><RightMark /></span>}</span>
-      </div>
-      {open ? <div className="sp-card">{control}</div> : mixed}
-    </div>
-  );
+  return <div data-range-model={model.id} style={{ marginTop: 6 }}>{control}</div>;
 }
-
-

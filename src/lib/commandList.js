@@ -100,7 +100,6 @@ export const RIBBON_COMMANDS = [
   ["Drifts and ramps", "minedesign", "a"],
   ["Stope outlines", "minedesign"],
   ["Strings", "minedesign"],
-  ["Voxel ranges", "targeting", "a"],
   ["Evidence overlay", "targeting"],
   ["Undrilled zones", "targeting"],
   ["Planned holes", "targeting"],

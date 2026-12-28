@@ -858,7 +858,6 @@ button.crs-box { width: 100%; font: inherit; text-align: start; cursor: pointer;
 .tl-crossings :is(th, td) { text-align: end; }
 .tl-crossings :is(th, td):first-child { text-align: start; }
 /* TASKS.csv #5946 — a model's Min / Max range (components/RangeControl.jsx): two sliders on one line in the model's colours, grey outside the range */
-.tl-ranges { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
 .tl-range { display: flex; flex-direction: column; gap: 8px; }
 .tl-range-line { position: relative; height: 18px; }
 .tl-range-bins { width: calc(100% - 14px); height: 44px; margin: 0 7px -6px; }

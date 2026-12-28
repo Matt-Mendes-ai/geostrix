@@ -34,7 +34,7 @@ import * as THREE from "three";
 import { setVerticalExaggeration, veOf } from "./viewer/verticalExaggeration.js"; // TASKS.csv #2628
 import ViewVeSelect from "./viewer/ViewVeSelect.jsx"; // TASKS.csv #2934
 import { useVeSuggestion } from "./viewer/useVeSuggestion.js"; // TASKS.csv #3063
-import { AlertTriangle, RotateCcw, RefreshCw, Eye, EyeOff, X, Map as MapIcon, Box, Compass } from "../components/icons.js"; // TASKS.csv #445 step 4 — memoised lucide icons // GitCompare/Check: TASKS.csv #93
+import { AlertTriangle, RotateCcw, RefreshCw, Eye, EyeOff, X, Map as MapIcon, Compass } from "../components/icons.js"; // TASKS.csv #445 step 4 — memoised lucide icons // GitCompare/Check: TASKS.csv #93
 const AssayStyleModal = lazyModal(() => import("../components/AssayStyleModal.jsx")); // TASKS.csv #476
 import { seedBreaks } from "../lib/colorRamp.js"; // TASKS.csv #476
 import { repairSeededHues } from "../lib/assayHueRepair.js"; // TASKS.csv #3879
@@ -202,7 +202,6 @@ const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleP
 const NO_SURFACES = []; // TASKS.csv #5277 — the pierce surfaces while the Planned drillholes pane is closed (one array, so nothing re-renders)
 const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleChecks = plannedPart("PlannedHoleChecks");
 import { ViewToolbar, SurfaceRibbon, leaveDrawing /* #5874 */, drawingName, drawingState /* #5875 */, ContextItem, HoleRowList, OrphanHoles, miniBtn, iconBtn } from "./viewer/ViewerParts.jsx";
-const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.VoxelRangeRow })); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, thinLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
@@ -5654,17 +5653,6 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {sidebarTab === "minedesign" && toolPane === "stopes" && <Suspense fallback={null}><StopesPane key={scopeOf(getProjectToken())} onAdd={addUndrilledSolid} onRemove={removeImplicitSurface} /* #1887 */ stopes={stopeSurfaces} onShow={showSurfaces} onRemoveMany={removeSurfaces} /* #1968 */ surfaces={implicitSurfaces} meshOf={worldMeshOfSurface} /* #1964 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1879 */}
         {sidebarTab === "minedesign" && toolPane === "lines" && <Suspense fallback={null}><DesignLinesPane key={shownScope()} view={{ scene: sceneRef, camera: activeCameraRef /* #4262 */, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef, worldPointAt: worldPointAtClient /* #1878 */, zoomTo: zoomToWorldPoints /* #1892 */ }} onAdd={addUndrilledSolid} surfaces={implicitSurfaces} /* #1954 */ onClose={() => setToolPane(null)} /></Suspense>}
         {sidebarTab === "targeting" && (<>
-        {toolPane === "ranges" && (<>
-        {paneHeader("Voxel value ranges", Box, "view")}
-        {voxelModels.length === 0 ? (
-          <div data-tiles="" className="tl-card" style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", marginBottom: 12 }}>{tr("No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (3D Modelling > Block models), then isolate a value range here.")}</div>
-        ) : (
-          <div data-tiles="" className="tl-ranges">{/* #5946 */}
-            {voxelModels.map((model) => <VoxelRangeRow key={model.id} model={model} onUpdate={updateVoxelModel} onShell={makeVoxelShell} others={voxelModels} />)}{/* onShell: #1780 */}
-          </div>
-        )}
-
-        </>)}
         {toolPane === "overlay" && ( // TASKS.csv #851
           <Suspense fallback={null}><EvidenceOverlayPane solids={implicitSurfaces} solidMesh={(id) => sceneVertsToWorldFlat(implicitMeshesRef.current[id]?.geometry, originRef.current)} /* #1567 */ onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ key={viewerUiStateSeq} /* #5311 */ checkedHoleIds={checkedHoleIds} /* #3344 */ /></Suspense>
         )}
