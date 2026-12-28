@@ -210,7 +210,9 @@ export function linesOf(data) {
 
 // The late-time decay constant: ln V = a - t / tau fitted by least squares to the positive readings of the later half of the decay
 // (the gates at or after the median time of the positive ones, at least `min` of them). tau in the units of `times` (ms).
-// -> { tau, a, from, to, n, r2 } (from / to: the first and last gate index used), or null (too few readings, or no decay)
+// -> { tau, a, from, to, n, r2, unc } (from / to: the first and last gate index used), or null (too few readings, or no decay)
+// unc (TASKS.csv #5884): the least-squares uncertainty of tau from the scatter about the line, a fraction of tau. It ranks the fits; it is not how
+// close tau is: where noise bends the whole line the true error is far larger.
 export function decayTau(times, values, { min = 3 } = {}) {
   const pos = [];
   for (let k = 0; k < Math.min(times.length, values.length); k++) if (values[k] > 0 && Number.isFinite(values[k]) && Number.isFinite(times[k])) pos.push(k);
@@ -226,20 +228,48 @@ export function decayTau(times, values, { min = 3 } = {}) {
   const b = (N * sxy - sx * sy) / den, a = (sy - b * sx) / N;
   if (!(b < 0)) return null;
   const ssTot = syy - (sy * sy) / N, ssRes = syy - a * sy - b * sxy;
-  return { tau: -1 / b, a, from: use[0], to: use[N - 1], n: N, r2: ssTot > 0 ? Math.max(0, 1 - ssRes / ssTot) : 1 };
+  let ss = 0, sdx = 0; const mx = sx / N; // from the residuals themselves: the sums above lose their last digits
+  for (const k of use) { ss += (Math.log(values[k]) - a - b * times[k]) ** 2; sdx += (times[k] - mx) ** 2; }
+  return { tau: -1 / b, a, from: use[0], to: use[N - 1], n: N, r2: ssTot > 0 ? Math.max(0, 1 - ssRes / ssTot) : 1, unc: N > 2 ? Math.sqrt(ss / (N - 2) / sdx) / -b : NaN };
 }
 
-// tau at every station -> { tau: Float64Array (NaN where no decay could be fitted), fitted }
+// TASKS.csv #5884 — a poor fit: tau uncertain by more than 10 %. Side 1's study on 25,400 made-up decays: about 1 good fit in 10 flagged and 1 bad one
+// in 15 to 20 missed with 10 to 33 gates, where r2 under 0.9 missed a third of the bad ones with 10 gates.
+const POOR_FIT = 0.1;
+export const poorFit = (fit) => !!fit && !(fit.unc <= POOR_FIT);
+
+// tau at every station -> { tau: Float64Array (NaN where no decay could be fitted), fitted, poor: Uint8Array (1 = a poor fit), poorCount }
 export function tauAll(mat, times, opts) {
   const tau = new Float64Array(mat.n).fill(NaN);
-  let fitted = 0;
+  const poor = new Uint8Array(mat.n);
+  let fitted = 0, poorCount = 0;
   const row = new Float64Array(mat.m);
   for (let i = 0; i < mat.n; i++) {
     for (let k = 0; k < mat.m; k++) row[k] = mat.v[i * mat.m + k];
     const r = decayTau(times, opts?.prepare ? opts.prepare(i, row) : row, opts); // prepare: #3441 — the readings in the noise left out
-    if (r && Number.isFinite(r.tau)) { tau[i] = r.tau; fitted++; }
+    if (r && Number.isFinite(r.tau)) { tau[i] = r.tau; fitted++; if (poorFit(r)) { poor[i] = 1; poorCount++; } }
   }
-  return { tau, fitted };
+  return { tau, fitted, poor, poorCount };
+}
+
+// TASKS.csv #5884 — a noise floor to offer (never set by itself), from the readings as they are in the file. Per station: the last fifth of its gates, five at
+// least; where they change sign or are all negative, 3 x their rms; all positive, none (a decay still above the noise, a slow conductor and a small
+// constant level look the same there). For the file: the median, when a fifth of the stations and three at least have one.
+// -> { floor | null, noisy: how many stations end in noise, of: the stations, few: true when no station has gates enough to tell }
+export function suggestFloor(mat) {
+  const own = [];
+  let few = true;
+  for (let i = 0; i < mat.n; i++) {
+    const ok = mat.v.subarray(i * mat.m, i * mat.m + mat.m).filter(Number.isFinite), n = Math.max(5, Math.round(ok.length * 0.2));
+    if (ok.length < n + 3) continue;
+    few = false;
+    const last = ok.subarray(ok.length - n);
+    if (last.every((v) => v > 0)) continue;
+    const level = 3 * Math.sqrt(last.reduce((s, v) => s + v * v, 0) / n);
+    if (level > 0) own.push(level);
+  }
+  own.sort((a, b) => a - b);
+  return { floor: own.length >= Math.max(3, mat.n * 0.2) ? own[own.length >> 1] : null, noisy: own.length, of: mat.n, few };
 }
 
 // the channel number in a group's prefix ('DBDT_CH2GT' -> 2, 'Z_HM_ch05_' -> 5), else null
