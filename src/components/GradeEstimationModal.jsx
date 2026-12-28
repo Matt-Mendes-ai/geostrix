@@ -1029,6 +1029,14 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   useEffect(() => { if (rerun) run(); }, [rerun]); // #3273 — a choice in the weak-fit question runs again with it (run reads the new method)
   const [added, setAdded] = useState(false);
   const [gtOpen, setGtOpen] = useState(false); // TASKS.csv #1577
+  // TASKS.csv #5987 — the hole-out check's figures stay with the block model made from the run it checked: with it when added, or put on it when the check comes after
+  const [check, setCheck] = useState(null), [addedAs, setAddedAs] = useState(null); // { run, record }; { run, id }
+  const withCheck = (params) => (check?.record && check.run === result?.cvRun ? { ...params, holeOutCheck: check.record } : params);
+  useEffect(() => {
+    if (!check?.record || addedAs?.run !== check.run || isSameProject?.(resultProject.current) === false) return;
+    const m = voxelModels.find((x) => x.id === addedAs.id);
+    if (m && m.params?.holeOutCheck !== check.record) updateVoxelModel?.(m.id, { params: { ...m.params, holeOutCheck: check.record } });
+  }, [check, addedAs, voxelModels]);
   const [addedSupport, setAddedSupport] = useState(false); // TASKS.csv #92
   // TASKS.csv #92 — same cells, `value` swapped for the 0–1 Data Support Index. Named explicitly so it
   // can never be mistaken for a grade model or for a statistical confidence surface once it is sitting
@@ -1085,7 +1093,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     const p0 = result.params?.element || symbol, typed = !!own.trim();
     // TASKS.csv #3596 — one model of a grid shown at a time: the others on the same blocks are hidden (a density or calculated model drew over Zn)
     for (const m of visibleOnLattice(voxelModels, result.cells, { latticeOf: blockModelLattice, sameLattice })) updateVoxelModel?.(m.id, { visible: false });
-    onAddModel({ name: set ? memberName(name, p0, p0, set, typed) : name, source: `estimate-${method}`, cells: result.cells, ...drawn(result.cells, sourceKey === "assay" ? p0 : null, result.params), params: result.params }); // params: TASKS.csv #404
+    const id = onAddModel({ name: set ? memberName(name, p0, p0, set, typed) : name, source: `estimate-${method}`, cells: result.cells, ...drawn(result.cells, sourceKey === "assay" ? p0 : null, result.params), params: withCheck(result.params) }); // params: TASKS.csv #404
+    setAddedAs({ run: result.cvRun, id }); // #5987
     // TASKS.csv #3286 (5) — the set's other elements are added hidden: all shown, they share the blocks and each row warned 'the two colour each other's blocks'
     if (set) for (const m of result.members || []) if (m.cells.length) onAddModel({ name: ((nm, mine, prim) => (mine && prim && mine !== prim ? nm.split(prim).join(mine) : nm))(memberName(name, p0, m.element, set, typed, m.method, result.params?.method), m.params?.restrictedToVolumeName, result.params?.restrictedToVolumeName) /* #3164; #3802 — the member's own shell named, not the primary's */, source: `estimate-${m.method || method}` /* #3164 */, cells: m.cells, ...drawn(m.cells, sourceKey === "assay" ? m.element : null, m.params) /* #3596 */, params: m.params, visible: false });
     setAdded(true);
@@ -1583,7 +1592,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
       {seen && <div style={{ display: "flex", gap: "12px 18px", flexWrap: "wrap", alignItems: "flex-start" }}>
         <div style={{ flex: "1 1 520px", minWidth: 0 }}>
           {!holeOut && (seen.nn ? <EstimateCheck lead={checkChoice || null} disabled={stale} cells={seen.cells} nnCells={seen.nn} points={seen.points} unit={seen.unit /* #2218: display only */} symbol={seen.el} method={seen.method /* #3164: the member's own method */} epsg={stampEpsg(project)} composited={composited} /> : checkChoice)}{/* TASKS.csv #1051, #3384 */}
-          {!one && result.cvRun && <GradeEstimationCrossVal shown={holeOut} disabled={stale} run={result.cvRun} params={result.params} symbol={symbol} unit={unit} method={result.params.method} epsg={stampEpsg(project)} />}{/* #4963 */}
+          {!one && result.cvRun && <GradeEstimationCrossVal shown={holeOut} disabled={stale} run={result.cvRun} params={result.params} symbol={symbol} unit={unit} method={result.params.method} epsg={stampEpsg(project)} onCheck={setCheck} />}{/* #4963; #5987 */}
         </div>
         <div style={{ flex: "0 1 330px", minWidth: 260, display: "flex", flexDirection: "column", gap: 8 }}>
           <Figures tight tiles={tiles} />
@@ -1630,7 +1639,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   }];
   return <>
     <StepDialog title={tr("Grade estimation")} width="min(1120px, 95vw)" onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} help={helpCard} />
-    {gtOpen && result && <GradeTonnageModal model={{ name: resultName(), source: `estimate-${result.params?.method || method}`, cells: result.cells, params: result.params }} setModels={result.params?.set ? (result.members || []).filter((m) => m.cells.length).map((m) => ({ name: `${m.element} estimate`, cells: m.cells, params: m.params })) : null /* #3014 part b — the set before it is added */} epsg={stampEpsg(project)} onClose={() => setGtOpen(false)} />}{/* #1577 */}
+    {gtOpen && result && <GradeTonnageModal model={{ name: resultName(), source: `estimate-${result.params?.method || method}`, cells: result.cells, params: withCheck(result.params) }} setModels={result.params?.set ? (result.members || []).filter((m) => m.cells.length).map((m) => ({ name: `${m.element} estimate`, cells: m.cells, params: m.params })) : null /* #3014 part b — the set before it is added */} epsg={stampEpsg(project)} onClose={() => setGtOpen(false)} />}{/* #1577 */}
     {namePrompt}
   </>;
 }

@@ -12,6 +12,25 @@ export function crossValStats(actual, estimate) {
   return { n, meanError: me / n, rmse: Math.sqrt(se / n), mae: sa / n, correlation: n >= 3 && saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : null };
 }
 
+export const sigText = (v) => (v == null || !Number.isFinite(v) ? "—" : (Math.abs(v) < 5e-4 ? 0 : Number(v.toPrecision(3))).toLocaleString()); // < 5e-4: shown as 0 (a tiny negative mean error read "-0")
+
+// TASKS.csv #5987 — what stays with the block model made from the run (params.holeOutCheck): the figures, never the pairs, with their own element and unit (a
+// model can be told another later). run: { opts } as the check took them; r: its result with the statistics, in data units; null when nothing was scored.
+export const FIT_ALL = "fitted once on every hole", FIT_EACH = "fitted again without each left-out hole", FIT_TYPED = "entered";
+export function holeOutRecord(run, r, { element = null, unit = null } = {}) {
+  if (!(r?.n > 0)) return null;
+  const o = run?.opts || {}, v = o.method === "ok" ? o.variogram : null, each = !!(v?.fitted && o.refitVariogram);
+  return { element, unit, method: o.method, holesScored: r.holesScored, holes: r.totalHoles, compositesScored: r.n, composites: r.totalPoints, rmse: r.rmse, averageRmse: r.averageRmse, correlation: r.correlation,
+    ...(v ? { variogram: each ? FIT_EACH : v.fitted ? FIT_ALL : FIT_TYPED } : {}), ...(each ? { holesKeptFullFit: r.keptFit || 0 } : {}) };
+}
+// the window's mark: the estimate does no better than the plain average of the other holes
+export const noBetter = (r) => r.rmse >= r.averageRmse;
+export function holeOutLine(k) { // the exports' line, to four figures (the screen's 0.0004 is a 0)
+  const f = (v) => (Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "not known");
+  return `Hole-out check (${[k.element, k.method].filter(Boolean).join(", ")}): ${k.holesScored} of ${k.holes} holes and ${k.compositesScored} of ${k.composites} composites scored, each hole from the others | RMSE ${f(k.rmse)}${k.unit ? ` ${k.unit}` : ""} (the plain average of the other holes: ${f(k.averageRmse)}${noBetter(k) ? "; the estimate is no better than it" : ""}) | correlation ${f(k.correlation)}`
+    + (k.variogram ? ` | variogram ${k.variogram}${k.holesKeptFullFit > 0 ? `; ${k.holesKeptFullFit} hole(s) kept the full fit` : ""}` : "");
+}
+
 export function crossValRows(r, { symbol = "value" } = {}) {
   const rows = [];
   for (let k = 0; k < (r?.n || 0); k++) {

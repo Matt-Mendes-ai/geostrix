@@ -9,16 +9,14 @@ import { runEstimation } from "../lib/estimationClient.js";
 import { saveFile } from "../lib/desktop.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp } from "../lib/provenance.js";
-import { crossValRows, crossValSettings, crossValStats } from "../lib/crossValRows.js";
+import { crossValRows, crossValSettings, crossValStats, holeOutRecord, noBetter, sigText as sig } from "../lib/crossValRows.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287
 import ErrorDetails from "./ErrorDetails.jsx";
 import { Figures } from "./toolParts.jsx";
 import { version as APP_VERSION } from "../../package.json";
 
-const sig = (v) => (v == null || !Number.isFinite(v) ? "—" : (Math.abs(v) < 5e-4 ? 0 : Number(v.toPrecision(3))).toLocaleString()); // < 5e-4: shown as 0 (a tiny negative mean error read "-0")
-
-export default function GradeEstimationCrossVal({ run, params, symbol, unit, method, epsg = null, shown = true, disabled = false }) {
+export default function GradeEstimationCrossVal({ run, params, symbol, unit, method, epsg = null, shown = true, disabled = false, onCheck }) {
   const [state, setState] = useState(null); // null | { progress } | { result } | { error }
   const ac = useRef(null);
   const [refit, setRefit] = useState(false); // TASKS.csv #5554 — off: one fit per hole is slow
@@ -34,7 +32,9 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
     try {
       const r = await runEstimation("crossval", run.points, canRefit && refit ? { ...run.opts, refitVariogram: true } : run.opts, { onProgress: (f) => setState({ progress: f }), signal: c.signal });
       if (run.back) for (const a of [r.actual, r.estimate]) for (let i = 0; i < a.length; i++) a[i] = run.back(a[i]); // #1741 — a log10 run, back in data units
-      setState({ refitted: canRefit && refit, result: { ...r, ...crossValStats(r.actual, r.estimate), averageRmse: crossValStats(r.actual, r.average).rmse } }); // #5382: the average is in data units already
+      const result = { ...r, ...crossValStats(r.actual, r.estimate), averageRmse: crossValStats(r.actual, r.average).rmse }, refitted = canRefit && refit; // #5382: the average is in data units already
+      setState({ refitted, result });
+      onCheck?.({ run, record: holeOutRecord(refitted ? { opts: { ...run.opts, refitVariogram: true } } : run, result, { element: params?.element ?? symbol, unit: params?.unit ?? unit }) }); // #5987
     } catch (e) {
       if (!e.cancelled) setState({ error: describeError(runFailure(tr("Hole-out check failed."), e)) });
     }
@@ -91,7 +91,7 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
           <Figures tight data-hole-out-line="" tiles={[
             [tr("Composites"), s2(`${r.n.toLocaleString()} / ${r.totalPoints.toLocaleString()}`), tr("{n} holes", { n: r.holesScored })],
             [tr("Correlation (r)"), s2(sig(r.correlation))],
-            [tr("Typical error (RMSE)"), s2(withU(sig(r.rmse))), tr("plain average: {v}", { v: withU(sig(r.averageRmse)) }), r.rmse >= r.averageRmse ? "some" : null, tr("As good as the mean of the other holes, or worse, when it is not under the plain average.")],
+            [tr("Typical error (RMSE)"), s2(withU(sig(r.rmse))), tr("plain average: {v}", { v: withU(sig(r.averageRmse)) }), noBetter(r) ? "some" : null, tr("As good as the mean of the other holes, or worse, when it is not under the plain average.")],
             [tr("Mean error"), s2(withU(sig(r.meanError)))],
             r.keptFit > 0 && [tr("Full fit kept"), s2(r.keptFit), tr("holes")],
             r.holesNoEstimate > 0 && [tr("Holes with no estimate"), s2(r.holesNoEstimate), null, "some"], // #5481

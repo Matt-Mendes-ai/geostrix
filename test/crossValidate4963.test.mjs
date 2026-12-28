@@ -86,10 +86,10 @@ test("the CSV rows and the stats a log run is re-scored with, and the dialog sho
   assert.match(c, /runEstimation\("crossval", run\.points, canRefit && refit \? \{ \.\.\.run\.opts, refitVariogram: true \} : run\.opts/);
 });
 
-test("the line never reads -0, and the CSV header's unit goes through gradeUnitLabel", () => {
+test("the line never reads -0, and the CSV header's unit goes through gradeUnitLabel", async () => {
+  const { sigText: sig } = await import("../src/lib/crossValRows.js");
   const c = readFileSync(new URL("../src/components/GradeEstimationCrossVal.jsx", import.meta.url), "utf8");
-  const sigSrc = c.match(/const sig = (\(v\) => .*?);/)[1];
-  const sig = (0, eval)(sigSrc);
+  assert.match(c, /sigText as sig \} from "\.\.\/lib\/crossValRows\.js"/); // #5987: shared with the line kept on the model
   assert.equal(sig(-1e-9), "0");
   assert.equal(sig(-0.0123), (-0.0123).toLocaleString());
   assert.match(c, /Element: \$\{symbol\} \(\$\{gradeUnitLabel\(symbol, unit\)\}\)/);
