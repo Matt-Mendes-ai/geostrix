@@ -8,6 +8,7 @@ import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import CardPane, { FoldCard } from "./CardPane.jsx"; // TASKS.csv #5779 (group 14, Matt's yes of 2026-12-27) — cards in the panel, the section and the fit in the main area
 import { PickBox, UnitBox, PanelFigures } from "./tileParts.jsx";
 import InResultArea from "./InResultArea.jsx";
+import { Play } from "./icons.js";
 import { PlotBox, Power, ColourScale, Stepper, Key, decades, niceTicks, fmt, INK, GRID, FRAME, TEXT } from "./emPlots.jsx";
 import { acrossLabel } from "../lib/metreUnits.js";
 import { channelMatrix, noiseGroupFor, stdKindGuess } from "../lib/temLines.js";
@@ -389,7 +390,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       steps={[{ key: "system", label: tr("System and pulse"), head: false, plain: !R, sum, body: system }]}
       result={R ? { key: D.at ?? 1, body: figures } : null}
       fineTune={fine}
-      action={busy ? null : { label: tr("Invert"), onClick: run, disabled: !ready, title: ready ? undefined : tr("Type the gate times first") }}
+      action={busy ? null : { label: tr("Invert"), onClick: run, disabled: !ready, title: ready ? undefined : tr("Type the gate times first"), icon: <Play size={14} /> }}
       after={busy && (
         <div role="status" className="cp-note" style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ flex: 1 }}>{busy.text}{Number.isFinite(busy.eta) ? " " + tr("About {m} min left.", { m: Math.max(1, Math.round(busy.eta / 60)) }) : ""}</span>
