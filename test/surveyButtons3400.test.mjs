@@ -58,10 +58,10 @@ test("each method's pane has its help page; the EM chooser offers FDEM 1D and TE
     assert.ok(src.includes(id === "em-surveys" ? `<TaskPaneHeader title="${title}"` : `helpId="${id}"`), title); // #5706: a method pane is headed by its name alone
   }
   assert.match(src, /methodHint === "mag" \? <TaskPaneHeader title="Magnetics" helpId="magnetics"/);
-  assert.match(src, /\{geoPane === "em" && \(<>/);
-  assert.match(src, /go: \(\) => setGeoPane\("fdem"\), help: "fdem-1d"/);
-  assert.match(src, /go: \(\) => \{ setMethodHint\("tem"\); setGeoPane\("points"\); \}, help: "point-survey"/);
-  assert.match(src, /onClick=\{\(\) => openHelp\(o\.help\)\}/);
+  assert.match(src, /\{geoPane === "em" && \(<Suspense fallback=\{null\}><EmList /);
+  assert.match(src, /\["fdem", [^\n]*, "fdem-1d"\]/);
+  assert.match(src, /if \(kind === "points"\) setMethodHint\("tem"\); setGeoPane\(kind\);[^]*\["points", [^\n]*, "point-survey"\]/);
+  assert.match(src, /onClick=\{\(\) => openHelp\(help\)\}/);
 });
 
 test("the three import paths take the method from the button", () => {

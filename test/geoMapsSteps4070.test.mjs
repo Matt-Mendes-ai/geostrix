@@ -72,8 +72,8 @@ test("Project CRS and A layer: one question each, the picker first, the change t
 
 test("EM: the four kinds as cards, each with its Help page (#5947)", () => {
   const s = geophysicsSource();
-  assert.match(s, /<StepPane id="em" label=\{tr\("EM"\)\} steps=\{\[\{ key: "kind", label: tr\("EM"\), question: tr\("Which kind of EM survey\?"\)/);
-  assert.deepEqual(missing(s, ['setGeoPane("tem")', 'setGeoPane("bhem")', 'setGeoPane("fdem")', 'setMethodHint("tem"); setGeoPane("points")', "openHelp(o.help)"]), []);
+  assert.match(s, /data-step-pane="em" role="group" aria-label=\{tr\("Which kind of EM survey\?"\)\}/);
+  assert.deepEqual(missing(s, ['["tem", ', '["bhem", ', '["fdem", ', '["points", ', 'if (kind === "points") setMethodHint("tem"); setGeoPane(kind);', "onClick={() => open(kind)}", "openHelp(help)"]), []);
 });
 
 test("Terrain: one question, Fetch the gold primary; the source CRS, crop, online source and detail in Fine-tune", () => {

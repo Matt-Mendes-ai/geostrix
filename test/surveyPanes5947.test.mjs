@@ -14,7 +14,7 @@ const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-sv5947-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const load = async (rel, name, main = true) => { const out = path.join(dir, name); writeFileSync(out, buildSync({ stdin: { contents: `export * from "./${rel}"; ${main ? `export { default } from "./${rel}";` : ""} export { setUnitsProject } from "./src/lib/metreUnits.js"; export { installEpsgRegistry } from "./src/lib/crsDefs.js";`, resolveDir: root }, bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].contents); return import(pathToFileURL(out).href); };
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
-const { default: Pane, setUnitsProject, installEpsgRegistry } = await load("src/modules/geophysics/SurveyPane.jsx", "pane.mjs"), { runSurveyGrid } = await load("src/modules/geophysics/surveyGridRun.js", "run.mjs", false);
+const { default: Pane, setUnitsProject, installEpsgRegistry } = await load("src/modules/geophysics/SurveyPane.jsx", "pane.mjs"), { default: EmList } = await load("src/modules/geophysics/EmList.jsx", "em.mjs"), { runSurveyGrid } = await load("src/modules/geophysics/surveyGridRun.js", "run.mjs", false);
 installEpsgRegistry(JSON.parse(readFileSync(path.join(root, "src/lib/epsgRegistry.json"), "utf8")));
 
 const off = () => {}, ref = () => ({ current: null });
@@ -76,6 +76,11 @@ test("a refused run says why, for its own card", async () => {
   assert.equal(raster, null); assert.equal(said.at, "grid"); assert.ok(said.text, "one row of cells: refused under its button");
 });
 
+test("the EM list: four kinds, each a card with its Help", () => {
+  const html = renderToStaticMarkup(React.createElement(EmList, { open: off, onClose: off }));
+  assert.deepEqual([...html.matchAll(/data-em-kind="(\w+)"/g)].map((m) => m[1]), ["tem", "bhem", "fdem", "points"]);
+  assert.equal([...html.matchAll(/aria-label="Help: [^"]+…"/g)].length, 4);
+});
 
 test("a project in feet: the notes under the boxes say ft, as the boxes do, and the area is a real one", () => {
   setUnitsProject({ epsg: 2285, crsSet: true });

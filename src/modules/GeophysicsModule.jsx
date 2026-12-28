@@ -109,8 +109,8 @@ const MtSoundingsPane = retryLazy(() => import("../components/MtSoundingsPane.js
 const FdemPane = retryLazy(() => import("../components/FdemPane.jsx")); // TASKS.csv #1986
 const TemPane = retryLazy(() => import("../components/TemPane.jsx")); // TASKS.csv #1986 step 1 — TEM line data
 const BoreholeEmPane = retryLazy(() => import("../components/BoreholeEmPane.jsx")); // TASKS.csv #4064 — downhole EM
-import { openHelp } from "../lib/help.js";
 const SurveyPane = retryLazy(() => import("./geophysics/SurveyPane.jsx")); // TASKS.csv #5947 — Magnetics, Gravity, Radiometrics, Point survey
+const EmList = retryLazy(() => import("./geophysics/EmList.jsx")); // #5947
 import { Layers as RLayers /* #1986 */, Waves as RWaves /* #1989 */, Zap as RZap, Radar as RRadar, Magnet as RMagnet, Mountain as RMountain, Shapes as RShapes, Globe as RGlobe, Flag as RFlag, Settings2 as RSettings2, Package as RPackage, Box as RBox } from "../components/icons.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); median: #2239
@@ -3034,24 +3034,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             below (both already accepted a maxCells parameter, just previously always the same
             hardcoded default). */}
         </>)}
-        {geoPane === "em" && (<>{/* TASKS.csv #3400 — EM: which kind of EM survey, each with its help page */}
-          <TaskPaneHeader title="Electromagnetic surveys (EM)" icon={Radio} tone="data" onClose={() => setGeoPane(null)} />
-          {/* TASKS.csv #4070 part 2 (side 2) — one question; the intro and each kind's line cut short (the ? beside each opens its Help page) */}
-          <StepPane id="em" label={tr("EM")} steps={[{ key: "kind", label: tr("EM"), question: tr("Which kind of EM survey?"), body: [
-            { label: tr("TEM line data: channels, decays, decay constant…"), text: tr("Along lines (SkyTEM, Workbench, .xyz, CSV): decays and decay constant."), go: () => setGeoPane("tem"), help: "tem-lines" }, // #1986 step 1
-            { label: tr("Borehole EM…"), text: tr("Channels down a hole and the decay at a depth."), go: () => setGeoPane("bhem"), help: "borehole-em" }, // #4064
-            { label: tr("FDEM 1D: ground loop-loop (DUALEM, GEM-2)…"), text: tr("Conductivity with depth under each sounding (1D)."), go: () => setGeoPane("fdem"), help: "fdem-1d" },
-            { label: tr("TEM: one channel as points…"), text: tr("One channel in a table, as a point survey."), go: () => { setMethodHint("tem"); setGeoPane("points"); }, help: "point-survey" },
-          ].map((o) => (
-            <div key={o.help} style={{ padding: "8px 10px", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 8, background: "var(--color-bg)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <button className="gs-btn gs-btn--block" style={{ flex: 1, minWidth: 0, marginBottom: 0 }} type="button" onClick={o.go}>{o.label}</button>
-                <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp(o.help)} aria-label={tr("Help: {name}", { name: o.label })} title={tr("Help for this tool (F1, works offline)")}>?</button>
-              </div>
-              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 5 }}>{o.text}</div>
-            </div>
-          ))}]} />
-        </>)}
+        {geoPane === "em" && (<Suspense fallback={null}><EmList open={(kind) => { if (kind === "points") setMethodHint("tem"); setGeoPane(kind); }} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #3400, #5947 */}
         {geoPane === "mt" && (<Suspense fallback={null}><MtSoundingsPane layers={layers} setLayers={setLayers} geophysSurveys={geophysSurveys} updateGeophysSurvey={updateGeophysSurvey} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} pendingFiles={mtDrop} onPendingDone={() => setMtDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1989 */}
         {geoPane === "tem" && (<Suspense fallback={null}><TemPane setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} addRaster={addRaster} addBoundary={addBoundary} rasters={rasters} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1986 step 1 */}
         {geoPane === "bhem" && (<Suspense fallback={null}><BoreholeEmPane collars={collars} customLayers={customLayers} setCustomLayers={setCustomLayers} pendingFiles={bhemDrop} onPendingDone={() => setBhemDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #4064 */}
