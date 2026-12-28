@@ -54,7 +54,7 @@ test("the structure pass keeps its progress and Cancel across a remount, and say
   t.v.s.setLastImplicitRequest({ tool: "syn", surfaces: [] });
   await wait();
   await t.open();
-  const find = () => buttons(t.v, "Find which contacts the survey can see");
+  const find = () => buttons(t.v, "Test the points").concat(buttons(t.v, "Test again")) /* #5779 */;
   find()[0].props.onClick();
   await wait();
   assert.equal(runs.length, 1, said(t.v) || "the run started");

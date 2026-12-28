@@ -23,5 +23,5 @@ test("#5502 readings above zero keep the axis they had, from zero", () => {
 test("#5502 the sounding view uses it", () => {
   const src = fs.readFileSync(new URL("../src/components/FdemPane.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(src, /Math\.max\(0, v\) \/ \(vmax/);
-  assert.match(src, /valueAxis\(vals, mid \+ 74, w - 8\)/);
+  assert.match(src, /valueAxis\(vals, pl \+ 6, w - pr - 14\)/);
 });
