@@ -20,7 +20,7 @@ test("DC / IP line (cards since #5779): the line and its place, the fit -> Inver
   const m = read("components/DcipMoreTools.jsx");
   assert.match(m, /<FoldCard label=\{tr\("Merge lines, 3D arrays"\)\} [^\n]*data-more-dcip="" open=\{open\} onOpen=\{setOpen\}>/);
   assert.deepEqual(missing(m, ["<DcipMergePanel", "<Dcip3dPanel", "<Dcip3dArrayPanel"]), []);
-  assert.deepEqual(missing(s, ["onFiles(e.target.files)", "onUbcFiles(e.target.files)", "loadSaved(v)", "removeDcipLine(cur.id)", "setMapping((m)", "errKind: e.target.value", "keepLine()",
+  assert.deepEqual(missing(s, ["onFiles(e.target.files)", "onUbcFiles(e.target.files)", "loadSaved(v)", "removeDcipLine(cur.id)", "setMapping(m)", "errKind: e.target.value", "keepLine()",
     "onStationFile(e.target.files[0])", "applyStations(stationFile", "setPt(sk", "setPt(xk", "setPt(yk", "positions: e.target.value", "scale: (v == null", "ground: (v == null", "cell: (v == null",
     "depth: (v == null", "pct: (v == null", "floor: (v == null", "ipPct: (v == null", "ipFloor: (v == null", "geomFactor: e.target.value", "[cutKey]: (v == null", "doi: e.target.checked",
     "voxObserved: e.target.checked", "voxExtrapolated: e.target.checked", "cancelInversionJob()", "addUbcSection", "<DcipMoreTools", "<SectionResult", "<Pseudosection",

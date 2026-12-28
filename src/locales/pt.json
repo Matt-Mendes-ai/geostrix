@@ -18701,8 +18701,6 @@
   "Ask the contractor what {column} means, then untick the rejected rows.": "Pergunte à contratada o que {column} significa e desmarque as linhas rejeitadas.",
   "{n} of {total} rows averaged. Left out: {list}.": "{n} de {total} linhas na média. Excluídas: {list}.",
   "All {n} rows averaged, whatever their {column}.": "Todas as {n} linhas na média, seja qual for {column}.",
-  "Average other rows? The inverted section is removed.": "Calcular a média de outras linhas? A seção invertida é removida.",
-  "With a flag column, all rows averaged: {names}. Choose on each line.": "Com coluna de controle, todas as linhas na média: {names}. Escolha em cada linha.",
   "{column} blank": "{column} vazio",
   "{n} left out: outside the drilled area": "{n} de fora: não estão na área perfurada",
   "{n} left out: least area and contact": "{n} de fora: menor área e contato",
@@ -18731,5 +18729,10 @@
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Reduzida por média em blocos de {rawTotal} para {coarseTotal} células ({fx}×{fy}×{fz} em uma) para caber no orçamento de {effectiveMaxCells} células. Para mais detalhe, aumente-o (Modelos de blocos > Ajuste fino) e importe de novo.",
   "Added {n} times with the same settings: {name}.": "Adicionada {n} vezes com as mesmas configurações: {name}.",
   "Each one counts.": "Cada uma conta.",
-  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "\"{name}\" foi adicionado aos rasters: {n} células, nós de {cell} m, de {lo} a {hi}{unit}. As cores são as do próprio modelo."
+  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "\"{name}\" foi adicionado aos rasters: {n} células, nós de {cell} m, de {lo} a {hi}{unit}. As cores são as do próprio modelo.",
+  "Rows used, by {column}": "Linhas usadas, por {column}",
+  "{n} of {total} rows used. Left out: {list}.": "{n} de {total} linhas usadas. Excluídas: {list}.",
+  "All {n} rows used, whatever their {column}.": "Todas as {n} linhas usadas, seja qual for {column}.",
+  "Use other rows? The inverted section is removed.": "Usar outras linhas? A seção invertida é removida.",
+  "With a flag column, all rows used: {names}. Choose on each line.": "Com coluna de controle, todas as linhas usadas: {names}. Escolha em cada linha."
 }

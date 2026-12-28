@@ -18701,8 +18701,6 @@
   "Ask the contractor what {column} means, then untick the rejected rows.": "Pregunte al contratista qué significa {column} y desmarque las filas rechazadas.",
   "{n} of {total} rows averaged. Left out: {list}.": "{n} de {total} filas promediadas. Excluidas: {list}.",
   "All {n} rows averaged, whatever their {column}.": "Las {n} filas promediadas, sin importar {column}.",
-  "Average other rows? The inverted section is removed.": "¿Promediar otras filas? Se elimina la sección invertida.",
-  "With a flag column, all rows averaged: {names}. Choose on each line.": "Con columna de control, todas las filas promediadas: {names}. Elija en cada línea.",
   "{column} blank": "{column} vacío",
   "{n} left out: outside the drilled area": "{n} fuera: no están en el área perforada",
   "{n} left out: least area and contact": "{n} fuera: menor área y contacto",
@@ -18731,5 +18729,10 @@
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Block models > Fine-tune) and re-import.": " Promediado por bloques de {rawTotal} a {coarseTotal} celdas ({fx}×{fy}×{fz} en una) para caber en el presupuesto de {effectiveMaxCells} celdas. Para más detalle, súbalo (Modelos de bloques > Ajuste fino) y vuelva a importar.",
   "Added {n} times with the same settings: {name}.": "Agregada {n} veces con los mismos ajustes: {name}.",
   "Each one counts.": "Cada una cuenta.",
-  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "Se agregó \"{name}\" a los rásteres: {n} celdas, nodos de {cell} m, de {lo} a {hi}{unit}. Los colores son los del propio modelo."
+  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "Se agregó \"{name}\" a los rásteres: {n} celdas, nodos de {cell} m, de {lo} a {hi}{unit}. Los colores son los del propio modelo.",
+  "Rows used, by {column}": "Filas usadas, según {column}",
+  "{n} of {total} rows used. Left out: {list}.": "{n} de {total} filas usadas. Excluidas: {list}.",
+  "All {n} rows used, whatever their {column}.": "Las {n} filas usadas, sin importar {column}.",
+  "Use other rows? The inverted section is removed.": "¿Usar otras filas? Se elimina la sección invertida.",
+  "With a flag column, all rows used: {names}. Choose on each line.": "Con columna de control, todas las filas usadas: {names}. Elija en cada línea."
 }

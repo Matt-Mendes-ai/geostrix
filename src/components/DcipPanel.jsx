@@ -16,12 +16,12 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
 import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
-import { chooseRows, flagRecord, withKeptChoice } from "../lib/ipFlag.js"; // TASKS.csv #5960 — the contractor's flag column
+import { chooseRows, flagRecord, withKeptChoice, flagEach, flagEachKept, savedFlagFile } from "../lib/ipFlag.js"; // TASKS.csv #5960 — the contractor's flag column; the last three: #5975
 import IpFlagRows, { flagText } from "./IpFlagRows.jsx";
 import { useStopped } from "./StoppedWhy.jsx"; // TASKS.csv #5962
 import { requestStep } from "../lib/stepRequest.js";
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
-import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, oldSupport, sectionCut, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
+import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, oldSupport, sectionCut, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { askChoice } from "../lib/confirmDialog.js";
 import { sameReadings } from "../lib/dcipBind.js"; // TASKS.csv #4973
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
@@ -235,6 +235,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       const opened = { name: f.name, headers: t.headers, rows: t.rows, ...(flag ? { flag } : {}), ...(plotSide ? { plot: { poleSide: plotSide } } : {}), ...(currentUnit ? { currentUnit } : {}) };
       setMapping(m); setPart("columns");
       { const pl = placedPts ? placementOf(placedPts) : null; if (pl) setLine((l) => ({ ...l, ...pl })); } // #4065
+      const byRow = flag ? null : flagEachKept({ headers: t.headers, rows: t.rows }, m, dcipLines); // #5975 — each row a reading of its own
+      if (byRow?.flag) { Object.assign(opened, byRow); t = { ...t, rows: byRow.rows }; flag = byRow.flag; }
       const p = m.a && m.m && m.rho ? parseDcipRows(t.rows, m) : null;
       if (p?.spacing) setOpts((o) => ({ ...o, cell: o.cell || String(+(p.spacing / 2).toFixed(2)), depth: o.depth || String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) })); // #680
       // TASKS.csv #2026 (review #2013, Woodjam) — one line file was read into the pane but not kept, while several files at once were: the
@@ -281,10 +283,11 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       if (r) { t = r; plotSide = r.poleSide || null; currentUnit = r.currentUnit || null; } } // #1660
     const el = electrodeFile(text, f.name, t, { lineTag: lineTagOf(text) }); // TASKS.csv #4065 — returns the file's lines
     if (el?.error) throw new Error(el.error);
-    if (el?.lines) return el.lines.map((L0) => { const L = withKeptChoice(L0, dcipLines); return { ...parseDcipRows(L.rows, guessDcipColumns(L.headers)), lineTag: null, name: L.name, pts: L.pts, currentUnit, flag: L.flag || null }; }); // flag: #5960
+    if (el?.lines) return el.lines.map((L0) => { const g = guessDcipColumns(L0.headers), L = L0.flag ? withKeptChoice(L0, dcipLines) : { ...L0, ...flagEachKept({ headers: L0.headers, rows: L0.rows }, g, dcipLines) /* #5975 */ }; return { ...parseDcipRows(L.rows, g), lineTag: null, name: L.name, pts: L.pts, currentUnit, flag: L.flag || null }; }); // flag: #5960
     const m = guessDcipColumns(t.headers);
     if (!m.a || !m.m || !m.rho) throw new Error(tr("no electrode and apparent-resistivity columns found."));
-    return [{ ...parseDcipRows(t.rows, m), lineTag: lineTagOf(text), currentUnit, ...(plotSide ? { poleSide: plotSide } : {}) }]; // lineTag: #2020
+    const by = flagEachKept({ headers: t.headers, rows: t.rows }, m, dcipLines); // #5975
+    return [{ ...parseDcipRows(by.rows, m), flag: by.flag || null, lineTag: lineTagOf(text), currentUnit, ...(plotSide ? { poleSide: plotSide } : {}) }]; // lineTag: #2020
   };
   const onFiles = async (fileList) => {
     const all = Array.from(fileList || []);
@@ -345,7 +348,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       unplaced.length ? tr("No stations found for: {names}. Place those lines before inverting.", { names: unplaced.join(", ") }) : "",
       unplaced.length && files.length ? tr("The station file(s) name these lines: {lines}.", { lines: [...new Set(files.flatMap((x) => Object.keys(x.lines || {}).filter(Boolean)))].slice(0, 12).join(", ") || "—" }) : "", // #2020 — what could be matched
       needs.length ? computedRhoNote(unit) : "",
-      flagged.length ? tr("With a flag column, all rows averaged: {names}. Choose on each line.", { names: flagged.join(", ") }) : "",
+      flagged.length ? tr("With a flag column, all rows used: {names}. Choose on each line.", { names: flagged.join(", ") }) : "",
       problems.length ? tr("Problems: {failed}", { failed: problems.join("; ") }) : "",
     ].filter(Boolean).join(" ") });
   };
@@ -357,18 +360,19 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     if (!file?.plot || side === file.plot.poleSide) return;
     const saved = (dcipLines || []).find((l) => l.name === lineName);
     if (saved?.section && !await confirmDestructive(tr("Move the pole? Its inverted section is removed."), { recover: tr("invert the line again.") })) return;
-    setFile({ ...file, rows: flipPoleRows(file.rows, mapping), plot: { poleSide: side } });
-    if (saved) saveDcipLine({ name: lineName, poleSide: side, readings: flipPoleReadings(saved.readings), section: null });
+    const other = { ...file, plot: { poleSide: side } }, now = file.all ? flagEach({ ...other, all: flipPoleRows(file.all, mapping) }, mapping) /* #5975 */ : { ...other, rows: flipPoleRows(file.rows, mapping) };
+    setFile(now);
+    if (saved) saveDcipLine({ name: lineName, poleSide: side, readings: flipPoleReadings(saved.readings), ...(now.all && now.flag ? { flag: now.flag } : {}), section: null });
     setLast((l) => (l?.name === lineName ? null : l));
     setMsg({ ok: true, text: tr("Pole: {end}.", { name: lineName, end: side === "high" ? tr("higher-coordinate end") : tr("lower-coordinate end") }) });
   };
   // TASKS.csv #5960 — other rows of the table into the averages: new readings, so the line in the project follows and an inverted section of the old ones is dropped
   const chooseFlag = async (use) => {
     const saved = (dcipLines || []).find((l) => l.name === lineName);
-    if (saved?.section && !await confirmDestructive(tr("Average other rows? The inverted section is removed."), { recover: tr("invert the line again.") })) return;
-    const { flag, rows } = chooseRows(file.flag, use, file.headers), p = parseDcipRows(rows, mapping);
-    setFile({ ...file, rows, flag }); setMsg(null);
-    if (saved) saveDcipLine({ name: lineName, readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, flag, ...(file.currentUnit ? { currentUnit: file.currentUnit } : {}), section: null });
+    if (saved?.section && !await confirmDestructive(tr("Use other rows? The inverted section is removed."), { recover: tr("invert the line again.") })) return;
+    const now = file.flag.each ? flagEach(file, mapping, use) /* #5975 */ : { ...file, ...chooseRows(file.flag, use, file.headers) }, p = parseDcipRows(now.rows, mapping);
+    setFile(now); setMsg(null);
+    if (saved) saveDcipLine({ name: lineName, readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, ...(p.err ? { err: p.err } : {}), ...(file.plot ? { poleSide: file.plot.poleSide } : {}), flag: now.flag, ...(file.currentUnit ? { currentUnit: file.currentUnit } : {}), section: null });
     setLast((l) => (l?.name === lineName ? null : l));
   };
   // #5323 — a file whose columns were chosen by hand is not yet bound to a line: named as at import, so Keep and Invert never take another line's place
@@ -387,10 +391,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const loadSaved = (id) => {
     const e = dcipLines.find((l) => l.id === id);
     if (!e) return;
-    const { file: f, mapping: m } = savedLineToFile(e);
+    const { file: f, mapping: m } = savedFlagFile(e); // #5960, #5975
     f.lineAs = e.name; // #5323 — the line keeps its saved name
     if (e.currentUnit) f.currentUnit = e.currentUnit; // #5499
-    if (e.flag) f.flag = e.flag; // #5960
     setPart(null);
     showLine(); setFile(e.poleSide ? { ...f, plot: { poleSide: e.poleSide } } : f); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
     setLeftOutOf(e.leftOut?.length ? { revision: dcipRevision(parseDcipRows(f.rows, m)), at: e.leftOut } : null); // #5598
@@ -589,7 +592,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           {FIELDS.map(([k, label0]) => { const label = k === "ip" && ipKindOfColumn(mapping.ip) === "phase" ? "IP phase (mrad, optional)" : label0; return ( // #4059
             <div key={k} style={row}>
               <span style={lbl}>{tr(label)}</span>
-              <RowPick value={mapping[k] || ""} onChange={(e) => setMapping((m) => ({ ...m, [k]: e.target.value || undefined }))} aria-label={tr(label)}>
+              <RowPick value={mapping[k] || ""} onChange={(e) => { const m = { ...mapping, [k]: e.target.value || undefined }; setMapping(m); if (!file.flag || file.all) setFile((f) => flagEach(f, m)); /* #5975 */ }} aria-label={tr(label)}>
                 <option value="">{k === "b" || k === "n" ? tr("(none — pole)") : k === "ip" ? tr("(none)") : tr("(choose)")}</option>
                 {file.headers.map((h) => <option key={h} value={h}>{h}</option>)}
               </RowPick>
@@ -1031,7 +1034,7 @@ function exportCsv(last, epsg, cutoff) {
     `Fit: resistivity misfit ${(r.phi_d / r.target).toFixed(2)}x the target${r.ip ? `, ${r.ipKind === "phase" ? "IP phase" : "chargeability"} ${(r.ip.phi_d / (r.ip.target ?? r.target)).toFixed(2)}x` : ""}`,
     ...(r.electrodes.length ? ["Cells between the first and last electrode used; the mesh beyond them is left off"] : []), // #5696
     ...(last.obs?.leftOut?.length ? [`Left out by the user: ${last.obs.leftOut.length} of ${last.obs.readings.length} readings (${readingNumbers(last.obs.leftOut)})`] : []), // #5598
-    ...(last.obs?.flag ? [`Repeats: ${flagRecord(last.obs.flag)}`] : []), // #5960
+    ...(last.obs?.flag ? [`${last.obs.flag.each ? "Rows" : "Repeats"}: ${flagRecord(last.obs.flag)}`] : []), // #5960
     `support = ${supportRecord(r, "area").supportMeasure || "sensitivity over that of the best-seen cell"}; low-support cells are poorly constrained`,
     `envelope_support = the largest support at or below the cell in its column; shown = envelope_support >= the cutoff (${cutoff}): cells below the deepest well-seen cell of their column are hidden`,
     ...(r.cells.doi ? [`doi_index = Oldenburg & Li (1999) depth-of-investigation index from resistivity inversions with reference models ${(r.doiMethod?.referenceFactors || [0.1, 10]).join(" and ")}x the median: ≈ 0 = data-controlled, ≈ 1 = reference-controlled (threshold ${r.doiMethod?.threshold ?? 0.2}); single-cell values depend on how closely the two runs fit (${(r.doiMethod?.misfitOfEachRun || []).map((v) => `${v}x`).join(" / ")}) - read the depth per column, not one cell`] : []), // #772
