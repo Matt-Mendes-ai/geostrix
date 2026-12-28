@@ -704,6 +704,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .tl-with-btn > :first-child:not(button) { flex: 1 1 8em; min-width: 0; }
 .tl-with-btn > .gs-btn:not(.gs-btn--sm) { flex: 1 0 auto; justify-content: center; min-height: 34px; margin: 0; border-radius: 8px; }
 .tl-with-btn > span:first-child { align-self: center; font-size: var(--font-size-sm); }
+[data-survey-watch] .tl-with-btn > span:first-child { flex-basis: auto; max-width: 100%; } /* the folder's name takes a line of its own before it is cut */
 .tl-with-btn > .gs-btn--sm { align-self: center; margin: 0; }
 .tl-with-btn > .gs-btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-chosen-bg); font-weight: 600; }
 .tl-with-btn > .tl-seg { flex: none; }

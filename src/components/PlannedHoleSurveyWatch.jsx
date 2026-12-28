@@ -22,7 +22,7 @@ export default function SurveyWatch() {
       <div className={s.running ? "tl-with-btn" : "tl-btns"}>
         {s.running ? (
           <>
-            <NameInSentence text={tr("Watching {name}", { name: NAME_HERE })} name={s.name} />
+            <NameInSentence text={tr("Watching {name}", { name: NAME_HERE })} name={s.name} title={s.name} />
             <button type="button" className="gs-btn gs-btn--sm" onClick={() => W.stop()}>{tr("Stop")}</button>
           </>
         ) : (
