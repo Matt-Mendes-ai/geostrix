@@ -1709,7 +1709,7 @@ export function StoreProvider({ children }) {
     if (!(await leaveProjectWindows()) || !(await sectionWindowsMayClose())) return stopped; // asked first: no file that is then not opened
     await rendered(); // #5577
     if (!isSameProject(tok)) return stopped;
-    const live = liveRef.current, { fields, name } = await make(live), all = { ...live, ...fields };
+    const live = liveRef.current, { fields, name } = await make(live), all = { ...live, ...fields, project: { ...(fields.project || live.project), name } };
     await step(3);
     const content = joinParts(await projectPartsSliced({ ...all, project: withProjectTitle(all.project, titleToKeep(live.project) || all.project.title) })); // #3611 — the sheets keep their title
     await step(3);

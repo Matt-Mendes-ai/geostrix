@@ -7,5 +7,5 @@ import { t as tr } from "./i18n.js";
 
 export function needsCrsText(project) {
   const epsg = onLocalGrid(project) ? tieOf(project)?.epsg : null;
-  return epsg ? tr("This works in a CRS, not on a mine grid: use the project in {crs}.", { crs: crsName(epsg) || `EPSG:${epsg}` }) : null;
+  return epsg ? tr("This needs the project in {crs}, not on a mine grid.", { crs: crsName(epsg) || `EPSG:${epsg}` }) : null;
 }

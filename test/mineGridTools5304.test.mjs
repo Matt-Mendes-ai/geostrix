@@ -15,7 +15,7 @@ const tie = tieFromOrigin({ lx: 10000, ly: 20000, wx: 648000, wy: 5349000, rotat
 const onGrid = (more) => ({ crsSet: false, epsg: 26917, localGrid: { name: "Main", tie, ...more } });
 
 test("the sentence names the CRS to use; a project in a CRS, on a grid with no tie or with nothing chosen gets none", () => {
-  assert.equal(needsCrsText(onGrid()), "This works in a CRS, not on a mine grid: use the project in NAD83 / UTM zone 17N.");
+  assert.equal(needsCrsText(onGrid()), "This needs the project in NAD83 / UTM zone 17N, not on a mine grid.");
   for (const p of [{ crsSet: true, epsg: 26917, mineGrid: { name: "Main", tie } }, onGrid({ tie: null }), { crsSet: false, epsg: 3156 }, null]) assert.equal(needsCrsText(p), null);
 });
 

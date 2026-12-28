@@ -68,7 +68,9 @@ function movedFigures(s, moved, dropped) {
 // one), at ([x, y] where a bearing without a place turns), terrain(t) and values(g): each redrawn on the grid, null when nothing lands there }. Coordinates are
 // then kept to a tenth of a millimetre, so that the way back closes, and a block model that turns is marked (turnedDeg: lib/turnedBlocks.js).
 export const unbuildable = (fromEpsg, toEpsg) => new Error(tr("Can't reproject from EPSG:{fromEpsg} to EPSG:{toEpsg} — one of them isn't a CRS GeoStrix can build.", { fromEpsg, toEpsg }));
-export const offGrid = (name, grid) => new Error(tr("{name} has no place on {grid}.", { name, grid }));
+// said: a reason that is the tie's own and reads by itself (the copy's window shows it as it is, with "Check the tie")
+export const saidError = (text) => Object.assign(new Error(text), { said: true });
+export const offGrid = (name, grid) => saidError(tr("{name} has no place on {grid}.", { name, grid }));
 const round4 = (x, y) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4];
 export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   const G = opts.grid || null, gridName = G?.name || "", tidy = G ? round4 : roundXY;
@@ -366,7 +368,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   // ---- terrain (node grid) and raster value grids ----
   if (G && live.terrain?.elevations?.length && Array.isArray(live.terrain.bbox)) {
     f.terrain = G.terrain(live.terrain);
-    if (!f.terrain) throw new Error(tr("The terrain would be empty on {grid}.", { grid: gridName }));
+    if (!f.terrain) throw saidError(tr("The terrain would be empty on {grid}.", { grid: gridName }));
     count("terrain", 1);
   } else if (live.terrain?.elevations?.length && Array.isArray(live.terrain.bbox)) {
     const t = live.terrain, [xmin, ymin, xmax, ymax] = t.bbox;

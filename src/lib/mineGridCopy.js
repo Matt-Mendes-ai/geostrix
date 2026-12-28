@@ -1,10 +1,10 @@
 // TASKS.csv #5304 (Matt's yes, 2026-12-28) — "Work on the mine grid": a COPY of a project with a CRS and a mine grid beside it (lib/mineGrid.js), moved onto that
 // grid. Every field is made beside the live project (projectReproject.js, through the tie), so stopping at any step leaves nothing behind; the store writes the
 // file and opens it (saveCopy). The copy has no CRS: it is a local grid with the same tie, so files in the old CRS still come in and go out. Loaded on use.
-import { offGrid, reprojectProject, unbuildable } from "./projectReproject.js";
+import { offGrid, reprojectProject, saidError, unbuildable } from "./projectReproject.js";
 import { mineGridOf, projectToMine } from "./mineGrid.js";
 import { localToWorld } from "./localGridTie.js";
-import { tieGridToLocal, tieReaches } from "./rasterTie.js";
+import { localBoxOf, tieGridToLocal, tieReaches } from "./rasterTie.js";
 import { tieTerrainToLocal } from "./terrainTie.js";
 import { bearingTurn, reprojectXY, turnGridBearing } from "./reproject.js";
 import { metresPerUnit } from "./metreUnits.js";
@@ -16,10 +16,10 @@ const fin = Number.isFinite;
 // a turned grid's frame is wider: up to 1.41 times the nodes keep the spacing
 const room = (a, b) => Math.max(512, Math.ceil(1.45 * Math.max(a, b)));
 
-// the grid's turn (degrees, 0-360: what is added to a bearing), its scale (grid metres per CRS metre) and its points; mg: mineGridOf(project)
+// the grid's turn (degrees, 0-360: what is added to a bearing) and its scale as the tie's card shows it (CRS metres per grid metre); mg: mineGridOf(project)
 export function gridFacts(mg, epsg, at = null) {
   const T = projectToMine(mg, epsg), p = at || [mg.tie.tx, mg.tie.ty];
-  return { turn: ((bearingTurn(0, turnGridBearing(T, p[0], p[1], 0)) % 360) + 360) % 360, scale: 1 / mg.tie.scale };
+  return { turn: ((bearingTurn(0, turnGridBearing(T, p[0], p[1], 0)) % 360) + 360) % 360, scale: mg.tie.scale };
 }
 
 // why this mine grid (mineGridOf) cannot carry the project: a sentence, or null. Depths, heights and volumes are in metres, so the grid has to be
@@ -27,6 +27,12 @@ export function gridRefusal(mg, epsg) {
   if (!tieReaches(mg.tie, epsg)) return unbuildable(epsg, mg.tie.epsg).message;
   const m = metresPerUnit(mg.tie.epsg) * mg.tie.scale; // metres on the ground per grid unit
   return Math.abs(m - 1) < 0.02 ? null : tr("The mine grid is not in metres.");
+}
+
+// the nodes a grid of values has once redrawn north-up on the mine grid: its box there at the spacing it had. bbox: its outer nodes
+export function nodesOnGrid(mg, epsg, bbox, nx, ny) {
+  const b = localBoxOf(mg.tie, epsg, bbox), d = Math.sqrt(((bbox[2] - bbox[0]) / Math.max(1, nx - 1)) * ((bbox[3] - bbox[1]) / Math.max(1, ny - 1))) / mg.tie.scale;
+  return b && d > 0 ? [Math.round((b[2] - b[0]) / d) + 1, Math.round((b[3] - b[1]) / d) + 1] : null;
 }
 
 export const gridNameOf = (mg) => mg?.name || tr("Mine grid");
@@ -55,7 +61,7 @@ function anyPlace(live, mg, epsg) {
 // place to draw and to stop (it throws). -> { fields, notes, turned (block models that turn) }; throws with the reason when anything cannot be moved
 export async function mineGridFields(live, { rlOffset = null, picture = null, step = async () => {} } = {}) {
   const mg = mineGridOf(live.project), epsg = Number(live.project?.epsg), no = gridRefusal(mg, epsg);
-  if (no) throw new Error(no);
+  if (no) throw saidError(no);
   const { tie } = mg, name = gridNameOf(mg);
   const grid = {
     name, at: anyPlace(live, mg, epsg), localGrid: { name: mg.name, tie, ...datumPatch({ rlOffset }) },
