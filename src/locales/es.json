@@ -6885,7 +6885,6 @@
   "{pct}% of the triangles are flat (all corners on one contour): terraces on hilltops and valley floors, where contours don't say how the ground continues.": "El {pct}% de los triángulos son planos (todos sus vértices en una misma curva): terrazas en cimas y fondos de valle, donde las curvas no dicen cómo sigue el terreno.",
   "{pct}% of the grid ({n} cells) is outside the points and left out of the surface: modelling, inversions and collar checks read no ground there.": "{pct}% de la grilla ({n} celdas) queda fuera de los puntos y se deja fuera de la superficie: el modelamiento, las inversiones y los controles de collares no leen terreno allí.",
   "Exported {n} page(s) to {path}.": "Se exportaron {n} página(s) a {path}.",
-  "Export every page as a PDF, each at its own paper size and orientation": "Exportar todas las páginas como PDF, cada una con su tamaño de papel y orientación",
   "Drag the tip to aim and lengthen the arrow": "Arrastre la punta para orientar y alargar la flecha",
   "Position and size on the paper, in millimetres (the rulers' unit). Drag an element's handles to resize it; Shift keeps its shape.": "Posición y tamaño en el papel, en milímetros (la unidad de las reglas). Arrastre los tiradores de un elemento para cambiar su tamaño; Mayús conserva su forma.",
   "X (mm)": "X (mm)",
@@ -18709,5 +18708,8 @@
   "Results that changed… ({n})": "Resultados que cambiaron… ({n})",
   "Measured from {a} of {an} vertices on A and {b} of {bn} on B: the maximum is a lower bound.": "Medido desde {a} de {an} vértices en A y {b} de {bn} en B: el máximo es una cota inferior.",
   "Search planes": "Planos de búsqueda",
-  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Solo {n} banda(s) entre {lo} y {hi} nm: este rasgo no se puede cartografiar."
+  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Solo {n} banda(s) entre {lo} y {hi} nm: este rasgo no se puede cartografiar.",
+  "Export the {n} pages as one PDF, each at its own paper size and orientation": "Exportar las {n} páginas en un solo PDF, cada una con su tamaño de papel y orientación",
+  "Export the page as a PDF": "Exportar la página como PDF",
+  "Exports the {n} Layout pages (switches there first if needed)": "Exporta las {n} páginas de la lámina (cambia a ella primero si hace falta)"
 }

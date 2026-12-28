@@ -6885,7 +6885,6 @@
   "{pct}% of the triangles are flat (all corners on one contour): terraces on hilltops and valley floors, where contours don't say how the ground continues.": "{pct}% من المثلثات مستوية (كل رؤوسها على خط كنتور واحد): مصاطب على القمم وفي قيعان الأودية، حيث لا تبيّن خطوط الكنتور كيف تستمر الأرض.",
   "{pct}% of the grid ({n} cells) is outside the points and left out of the surface: modelling, inversions and collar checks read no ground there.": "{pct}% من الشبكة ({n} خلية) تقع خارج النقاط وتُستبعد من السطح: لا تقرأ النمذجة وعمليات القلب وفحوص الفوهات أي سطح أرض هناك.",
   "Exported {n} page(s) to {path}.": "صُدّرت {n} صفحة إلى {path}.",
-  "Export every page as a PDF, each at its own paper size and orientation": "صدّر كل الصفحات كملف PDF، كل صفحة بحجم ورقها واتجاهها",
   "Drag the tip to aim and lengthen the arrow": "اسحب الرأس لتوجيه السهم وإطالته",
   "Position and size on the paper, in millimetres (the rulers' unit). Drag an element's handles to resize it; Shift keeps its shape.": "الموضع والحجم على الورقة بالمليمتر (وحدة المساطر). اسحب مقابض العنصر لتغيير حجمه؛ Shift يحافظ على شكله.",
   "X (mm)": "X (مم)",
@@ -18709,5 +18708,8 @@
   "Results that changed… ({n})": "النتائج التي تغيرت… ({n})",
   "Measured from {a} of {an} vertices on A and {b} of {bn} on B: the maximum is a lower bound.": "قيس من {a} من أصل {an} رأسًا على A و{b} من أصل {bn} على B: القيمة العظمى حد أدنى.",
   "Search planes": "مستويات البحث",
-  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "{n} نطاق فقط بين {lo} و{hi} نانومتر: لا يمكن رسم خريطة لهذه السمة."
+  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "{n} نطاق فقط بين {lo} و{hi} نانومتر: لا يمكن رسم خريطة لهذه السمة.",
+  "Export the {n} pages as one PDF, each at its own paper size and orientation": "صدّر الصفحات الـ {n} في ملف PDF واحد، كل صفحة بحجم ورقها واتجاهها",
+  "Export the page as a PDF": "صدّر الصفحة كملف PDF",
+  "Exports the {n} Layout pages (switches there first if needed)": "يصدّر صفحات التخطيط الـ {n} (ينتقل إليها أولًا عند الحاجة)"
 }

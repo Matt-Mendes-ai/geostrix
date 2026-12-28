@@ -39,6 +39,7 @@ import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay, unit
 import { BULK_COMMODITIES } from "../lib/preferredElement.js"; // TASKS.csv #2923 — no metal equivalent for a bulk commodity
 import { payableSymbols } from "../lib/payableElements.js"; // TASKS.csv #3754 (7) / #5152 — the elements an equivalent is made of: one list for the form, the check and the calculation
 import { elementOptionLabel } from "../lib/geochem.js"; // TASKS.csv #2923 — 'Si as SiO2' in the price rows; isLoiHeader: #2924 // TASKS.csv #2200 / #2479; columnFormat: #3019
+import { untouchedStarter } from "../lib/starterPage.js"; // TASKS.csv #5934
 import { pagePx, pageFormatOf, addPagesOnPaper } from "../lib/pageFormats.js"; // TASKS.csv #2479; addPagesOnPaper: #3370
 import { creditsElement } from "../lib/layoutCredits.js"; // TASKS.csv #3854
 import { projectCredits } from "../lib/credits.js"; // TASKS.csv #3854
@@ -73,7 +74,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   useFocusTrap(); // TASKS.csv #238
   const { desurveyMethod, project, getProjectToken, setLayoutElements, addLayoutPages: addPagesRaw, setLayoutPageFormat, switchLayoutPage, setDisplayUnit, layoutElements = [], layoutPages = [], activeLayoutPageId, goToModule, keepIntercepts, geochemThresholds = [], terrain = null, rasters = [] } = useStore(); // addLayoutPages: #3019 // layoutElements / pages: #2479 // TASKS.csv #135 — true-width needs the project's own trace; layout: #911; geochemThresholds: #2347
   // TASKS.csv #3370 — its own page and continuation pages are laid out for the active page's paper, so they are made on it
-  const addLayoutPages = typeof addPagesRaw === "function" ? (pgs) => addPagesOnPaper(addPagesRaw, setLayoutPageFormat, pgs, layoutPages.find((pg) => pg.id === activeLayoutPageId)?.format) : undefined;
+  const addLayoutPages = typeof addPagesRaw === "function" ? (pgs, over) => addPagesOnPaper(addPagesRaw, setLayoutPageFormat, pgs, layoutPages.find((pg) => pg.id === activeLayoutPageId)?.format, over) : undefined;
   const elementUnits = useMemo(() => Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), [assayElements]);
   const symbols = assayElements.map((e) => e.symbol);
   const lead = useLeadCommodity();
@@ -380,7 +381,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     const ranges = cont ? continuationRanges(plan.shown, results.length, pageSize, { w: tableW, elements: newPage /* #3854 */ }) : [];
     const contPages = ranges.map(([a, b], k) => ({ name: tr("Best intercepts ({n})", { n: k + 2 }), batch: `intercepts_${stamp}`,
       elements: [{ ...table, id: `table_${stamp}_${k + 1}`, continues: table.id /* #4268 — a sheet lays out the first piece */, x: 40, y: 40, note: "", title: tr("Best intercepts, continued: {from}", { from }), rows: [...allRows.slice(a, b), ...(b < results.length ? [carriesOn] : [])] }] }));
-    if (ownPage) addLayoutPages([{ name: tr("Best intercepts"), elements: [table], ...(cont ? { batch: `intercepts_${stamp}` } : {}) }, ...contPages]); // #3019 — the active page had no clear spot for it
+    if (ownPage) addLayoutPages([{ name: tr("Best intercepts"), elements: [table], ...(cont ? { batch: `intercepts_${stamp}` } : {}) }, ...contPages], untouchedStarter(layoutPages.find((pg) => pg.id === activeLayoutPageId), credit) ? activeLayoutPageId : null); // #3019 — the active page had no clear spot for it
     else {
       setLayoutElements((els) => dropIdleStarterMapFurniture([...els, table]).els); // TASKS.csv #3863 — a table is not a map: the starter page's bar and arrow go (Undo brings them back)
       if (contPages.length) { addLayoutPages(contPages); switchLayoutPage?.(activeLayoutPageId); } // #2708 — back to the page the table starts on

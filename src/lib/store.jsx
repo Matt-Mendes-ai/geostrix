@@ -5,13 +5,13 @@ import { defaultDrapeElevation } from "./drapeDefault.js"; // TASKS.csv #1823
 import { t as tr } from "./i18n.js"; // TASKS.csv #1285
 import React, { createContext, useContext, useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from "react"; // useMemo: #1679
 import { changedKeys } from "./undoLabels.js"; // TASKS.csv #1087
-import { pagePx, pageFormatOf } from "./pageFormats.js"; // TASKS.csv #2740 — already in startup (desktop.js)
+import { pagePx, pageFormatOf, withPagesAdded } from "./pageFormats.js"; // TASKS.csv #2740 — already in startup (desktop.js)
 // TASKS.csv #3961 (startup size) — Layout's page helpers (capturedFrameFields #906 / #961, tieStarterFurniture / sendElementWithFurniture #1320 /
 // #1634, freeSpot / viewportFrameOnPaper / spotIsFree #1484 / #3418 / #3451) are only needed once a 3D view is sent to a page or an element moved
 // between pages: loaded then (~30 kB of startup JavaScript, with collarTable / legendFit / northDiagram behind them), as Layout itself is.
 let layoutKit = null;
 const loadLayoutKit = () => (layoutKit ? Promise.resolve(layoutKit)
-  : Promise.all([import("./layoutGeometry.js"), import("./layoutLinks.js"), import("./layoutPlace.js")]).then(([g, l, p]) => (layoutKit = { ...g, ...l, ...p })));
+  : Promise.all([import("./layoutGeometry.js"), import("./layoutLinks.js"), import("./layoutPlace.js"), import("./starterPage.js") /* #5934 */]).then(([g, l, p, s]) => (layoutKit = { ...g, ...l, ...p, ...s })));
 import { setKnownHoleIds, setQcByName, freshOnQcChange } from "./qaqcCore.js"; // TASKS.csv #400; qaqcCore: #1345
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
@@ -1018,9 +1018,10 @@ export function StoreProvider({ children }) {
       // TASKS.csv #3451 — with nothing free on this page's paper the frame goes on a new page of the same paper, clear of everything, instead of over what is there
       const here = freeSpot(layoutElements, w, h, paper);
       if (layoutElements.length > 0 && !spotIsFree(layoutElements, here, w, h)) {
-        const pageId = `page_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, fmt = layoutPages.find((p) => p.id === activeLayoutPageId)?.format;
+        const pageId = `page_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, open = layoutPages.find((p) => p.id === activeLayoutPageId), fmt = open?.format;
+        const st = creditStateRef.current, over = layoutKit.untouchedStarter(open, creditModRef.current?.projectCredits(st.terrain, st.rasters, st.dataCredit) || "") ? open.id : null; // #5934
         const bare = { name: "", elements: addViewportToPage([], mkView(freeSpot([], w, h, paper))), ...(fmt ? { format: fmt } : {}) }, pg = creditedNow([bare])?.[0]; // #3854 — with the data credit
-        setLayoutPages((pages) => [...pages, { ...(pg || bare), id: pageId, name: `Page ${pages.length + 1}` }]);
+        setLayoutPages((pages) => withPagesAdded(pages, [{ ...(pg || bare), id: pageId, name: over ? open.name : `Page ${pages.length + 1}` }], over));
         if (!pg) creditLater([pageId]);
         setActiveLayoutPageId(pageId);
       } else setLayoutElements((els) => addViewportToPage(els, mkView(freeSpot(els, w, h, paper))));
@@ -2345,13 +2346,13 @@ export function StoreProvider({ children }) {
   // TASKS.csv #3854 — the data credit goes on HERE, so every route that adds pages (Layout's own, Best intercepts from the 3D View, an Atlas, a split, a
   // table's continuation) gives each page the {credits} line when the project has a credit and the page does not print one; it was only Layout's own wrapper (#3591)
   creditStateRef.current = { terrain, rasters, dataCredit: project?.dataCredit || "" };
-  const addLayoutPages = useLatestCallback((rawPages) => {
+  const addLayoutPages = useLatestCallback((rawPages, inPlaceOf = null) => { // inPlaceOf: #5934 — the untouched starter page they stand in for
     if (!rawPages || !rawPages.length) return [];
     const credited = creditedNow(rawPages), pages = credited || rawPages;
     // TASKS.csv #1636 — batch: the run that generated the page (an atlas, a collar table's continuation), removable in one action
     const withIds = pages.map((pg, i) => ({ id: `page_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`, name: pg.name, elements: pg.elements, ...(pg.sheet ? { sheet: pg.sheet } : {}) /* TASKS.csv #4305 — a one-click sheet's kind and stamp, for a refit to new paper */, ...(pg.batch ? { batch: pg.batch } : {}), ...(pg.format ? { format: pg.format } : {}) /* #3404 — its paper, so callers need not set it afterwards */ }));
     pageStep(); // #3935
-    setLayoutPages((p) => [...p, ...withIds]);
+    setLayoutPages((p) => withPagesAdded(p, withIds, inPlaceOf));
     setActiveLayoutPageId(withIds[0].id);
     if (!credited) creditLater(withIds.map((p) => p.id)); // #3854 — added before the credit's code arrived
     return withIds.map((p) => p.id);

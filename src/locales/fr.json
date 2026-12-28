@@ -6885,7 +6885,6 @@
   "{pct}% of the triangles are flat (all corners on one contour): terraces on hilltops and valley floors, where contours don't say how the ground continues.": "{pct} % des triangles sont plats (tous leurs sommets sur une même courbe) : des terrasses sur les sommets et les fonds de vallée, où les courbes ne disent pas comment le terrain continue.",
   "{pct}% of the grid ({n} cells) is outside the points and left out of the surface: modelling, inversions and collar checks read no ground there.": "{pct} % de la grille ({n} cellules) se trouve hors des points et est exclue de la surface : la modélisation, les inversions et les contrôles de collets n’y lisent aucun sol.",
   "Exported {n} page(s) to {path}.": "{n} page(s) exportée(s) vers {path}.",
-  "Export every page as a PDF, each at its own paper size and orientation": "Exporter toutes les pages en PDF, chacune à son format de papier et son orientation",
   "Drag the tip to aim and lengthen the arrow": "Faites glisser la pointe pour orienter et allonger la flèche",
   "Position and size on the paper, in millimetres (the rulers' unit). Drag an element's handles to resize it; Shift keeps its shape.": "Position et taille sur le papier, en millimètres (l'unité des règles). Faites glisser les poignées d'un élément pour le redimensionner ; Maj conserve sa forme.",
   "X (mm)": "X (mm)",
@@ -18709,5 +18708,8 @@
   "Results that changed… ({n})": "Résultats qui ont changé… ({n})",
   "Measured from {a} of {an} vertices on A and {b} of {bn} on B: the maximum is a lower bound.": "Mesuré depuis {a} des {an} sommets de A et {b} des {bn} de B : le maximum est une borne inférieure.",
   "Search planes": "Plans de recherche",
-  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Seulement {n} bande(s) entre {lo} et {hi} nm : cette bande d'absorption ne peut pas être cartographiée."
+  "Only {n} band(s) between {lo} and {hi} nm: this feature cannot be mapped.": "Seulement {n} bande(s) entre {lo} et {hi} nm : cette bande d'absorption ne peut pas être cartographiée.",
+  "Export the {n} pages as one PDF, each at its own paper size and orientation": "Exporter les {n} pages en un seul PDF, chacune à son format de papier et son orientation",
+  "Export the page as a PDF": "Exporter la page en PDF",
+  "Exports the {n} Layout pages (switches there first if needed)": "Exporte les {n} pages de mise en page (y bascule d'abord si nécessaire)"
 }
