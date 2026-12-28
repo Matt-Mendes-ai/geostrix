@@ -61,3 +61,8 @@ test("rock between: what the lithology log says; 'not logged', a hole not logged
   const rows = [row("E", 12, 19, "QV"), row("F", 10, 20, "unknown")], ask = (listed) => rockBetween({ litho, rows, ofVein: (r) => r.value === "QV", listed });
   assert.deepEqual("ABCDEFG".split("").map((h) => ask(true)(h, 10, 20)), [true, false, false, false, false, false, true]); assert.equal(ask(false)("G", 10, 20), false);
 });
+
+test("1,600 holes that all cut both take well under a few seconds (the nearest holes are found once, not for every level tried: that took over a minute)", () => {
+  const list = drill((a, b) => { const r = Math.sin(a / 90) + Math.cos(b / 70); return [[r - 10, 2], [r + 10, 2]]; }, { n: 40 }), t0 = performance.now();
+  assert.equal(veinSheets(list, { normal: [0, 0, 1], thick: 2, refit: true }).sheets.length, 2); assert.ok(performance.now() - t0 < 15000, `${performance.now() - t0} ms`);
+});

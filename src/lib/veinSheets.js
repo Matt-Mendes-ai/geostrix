@@ -35,13 +35,18 @@ function holesOf(cuts, thick, isRock) {
   });
 }
 
-// the level at each hole from the other holes near by that have rock there (null when there are none)
-function levelAt(h, marks) {
-  const near = marks.filter((m) => m.h !== h).map((m) => ({ m, r: Math.hypot(m.h.u - h.u, m.h.v - h.v) })).sort((a, b) => a.r - b.r || (a.m.h.id < b.m.h.id ? -1 : 1)).slice(0, NEAREST);
-  if (!near.length) return null;
-  let s = 0, w = 0; for (const { m, r } of near) { const k = 1 / Math.max(r, 1) ** 2; s += k * m.g.mid; w += k; }
-  return s / w;
+// the nearest few of the holes in `others` to hole h, each with its weight
+function nearest(h, others) {
+  const best = [];
+  for (const o of others) {
+    if (o === h) continue;
+    const r = Math.hypot(o.u - h.u, o.v - h.v), before = (q) => r < q.r || (r === q.r && o.id < q.o.id); if (best.length === NEAREST && !before(best.at(-1))) continue;
+    let k = best.length; while (k > 0 && before(best[k - 1])) k--; best.splice(k, 0, { o, r }); if (best.length > NEAREST) best.pop();
+  }
+  return best.map(({ o, r }) => ({ o, w: 1 / Math.max(r, 1) ** 2 }));
 }
+// the level between the two, read at a hole from those near by; at: hole -> the rock taken there
+function levelFrom(near, at) { let s = 0, w = 0; for (const q of near) { s += q.w * at.get(q.o).mid; w += q.w; } return s / w; }
 
 // a plane through z over (u, v), or the mean when the holes stand on a line
 function trend(pts) {
@@ -55,30 +60,30 @@ function trend(pts) {
 // where one group splits -> { low: [cut], high: [cut] } | null
 function splitAt(cuts, thick, isRock) {
   const holes = holesOf(cuts, thick, isRock), need = Math.max(MIN_HOLES, Math.floor(MOST * holes.length) + 1);
-  if (holes.filter((h) => h.gaps.length).length < need) return null;
+  const both = holes.filter((h) => h.gaps.length); if (both.length < need) return null; // the holes with such rock, 3 or more: each has others near by
+  const near = new Map(holes.map((h) => [h, nearest(h, both)])); // the same for every level tried
   let best = null;
-  const starts = [...new Set(holes.flatMap((h) => h.gaps.map((g) => g.mid)))].sort((a, b) => a - b);
+  const starts = [...new Set(both.flatMap((h) => h.gaps.map((g) => g.mid)))].sort((a, b) => a - b);
   for (const start of starts.length > 60 ? starts.filter((_, i) => i % Math.ceil(starts.length / 60) === 0) : starts) {
-    const pick = (level) => holes.flatMap((h) => { const l = level(h); if (l == null || !h.gaps.length) return []; const g = h.gaps.reduce((a, b) => (Math.abs(b.mid - l) < Math.abs(a.mid - l) ? b : a)); return [{ h, g }]; });
+    const pick = (level) => new Map(both.map((h) => { const l = level(h); return [h, h.gaps.reduce((a, b) => (Math.abs(b.mid - l) < Math.abs(a.mid - l) ? b : a))]; }));
     let marks = pick(() => start);
-    for (let it = 0; it < 4; it++) { const was = marks; marks = pick((h) => levelAt(h, was)); if (marks.length === was.length && marks.every((m, i) => m.g === was[i].g)) break; }
-    let between = 0, inVein = 0; const agree = [];
+    for (let it = 0; it < 4; it++) { const was = marks; marks = pick((h) => levelFrom(near.get(h), was)); if (both.every((h) => marks.get(h) === was.get(h))) break; }
+    let between = 0, inVein = 0; const agree = new Map();
     for (const h of holes) {
-      const l = levelAt(h, marks); if (l == null) continue;
-      const m = marks.find((x) => x.h === h);
-      if (m && l > m.g.lo - thick / 2 && l < m.g.hi + thick / 2) { between++; agree.push(m); } else if (h.own.some((c) => Math.abs(l - c.d) < c.t / 2)) inVein++;
+      const l = levelFrom(near.get(h), marks), g = marks.get(h);
+      if (g && l > g.lo - thick / 2 && l < g.hi + thick / 2) { between++; agree.set(h, g); } else if (h.own.some((c) => Math.abs(l - c.d) < c.t / 2)) inVein++;
     }
     if (between < need || inVein > MAX_IN_VEIN * holes.length) continue;
-    const apart = marks.map((m) => ({ u: m.h.u, v: m.h.v, z: m.g.apart })), at = trend(apart), usual = mean(apart.map((p) => p.z));
+    const apart = both.map((h) => ({ u: h.u, v: h.v, z: marks.get(h).apart })), at = trend(apart), usual = mean(apart.map((p) => p.z));
     if (Math.sqrt(mean(apart.map((p) => (p.z - at(p)) ** 2))) > MAX_SPREAD * usual) continue;
     const wide = holes.map(at), least = wide.reduce((a, b) => Math.min(a, b)), most = wide.reduce((a, b) => Math.max(a, b));
     if (least < MEETS * most || least < thick) continue; // they close on each other
-    if (!best || between - inVein > best.score) best = { score: between - inVein, marks: agree };
+    if (!best || between - inVein > best.score) best = { score: between - inVein, agree };
   }
   if (!best) return null;
-  const low = [], high = [];
+  const low = [], high = [], sure = [...best.agree.keys()];
   for (const h of holes) {
-    const own = best.marks.find((m) => m.h === h), l = own ? own.g.mid : levelAt(h, best.marks);
+    const l = best.agree.get(h)?.mid ?? levelFrom(nearest(h, sure), best.agree);
     for (const c of h.own) (c.d < l ? low : high).push(c);
   }
   return low.length && high.length ? { low, high } : null;
