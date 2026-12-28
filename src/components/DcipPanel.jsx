@@ -30,7 +30,7 @@ import { isTqipdbPlot, isZongeGdd, flipPoleRows, flipPoleReadings } from "../lib
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #322 — a saved line (and its inversion) is not in Undo
 import { stampLines, withStamp, stampEpsg } from "../lib/provenance.js";
 import { version as APP_VERSION } from "../../package.json";
-import { conductiveHotStops, spectrumStops, divergingStops, fitVerdict, ipFitOf, ipFitRecord, ipTarget, outsideDataRange } from "../lib/inversion.js"; // ipFitOf: #970, shared with the 3D panel; outsideDataRange: #2072
+import { conductiveHotStops, spectrumStops, divergingStops, fitVerdict, ipFitOf, ipFitRecord, ipNoSignal, ipTarget, outsideDataRange } from "../lib/inversion.js"; // ipFitOf: #970, shared with the 3D panel; outsideDataRange: #2072
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { pythonHealth, ensureSidecarUp, saveFile, safeFileName } from "../lib/desktop.js"; // safeFileName: #1114
 import { colorForVoxelValue } from "../lib/layers.js";
@@ -896,7 +896,7 @@ function SectionResult({ last, field, cutoff, epsg, large = false, offerFit = nu
       {last.obs?.flag && <div data-rows-by-flag="">{flagText(last.obs.flag)}</div>}
       {!imported && outside > 0 && <div role="alert" className="cp-warn">{tr("{k} of {n} resistivity cells the data see lie below 1/{f} or above {f}× the apparent range ({a}–{b} ohm·m; model {lo}–{hi}): artefacts, not resolved bodies.", { k: outside.toLocaleString(), n: rangeCheck.n.toLocaleString(), f: rangeCheck.factor, a: sig3(rangeCheck.dataMin), b: sig3(rangeCheck.dataMax), lo: sig3(rangeCheck.lo), hi: sig3(rangeCheck.hi) })}</div>}{/* #2072 */}
       {/* TASKS.csv #581 — chargeability judged on its own, in its own colour (a good DC fit used to paint a failed IP fit as fine) */}
-      {result.ip && !imported && (() => { const iv = ipFitOf(result); return <div role="status" style={{ color: iv.level === "ok" ? undefined : "var(--color-danger-fg)" }}>{ipPhase ? tr("IP phase: {verdict}", { verdict: iv.shown }) : tr("Chargeability: {verdict}", { verdict: iv.shown })}</div>; })()}
+      {result.ip && !imported && (() => { const iv = ipFitOf(result); return <div role="status" style={{ color: iv.level === "ok" || iv.level === "not-needed" ? undefined : "var(--color-danger-fg)" }}>{ipPhase ? tr("IP phase: {verdict}", { verdict: iv.shown }) : tr("Chargeability: {verdict}", { verdict: iv.shown })}</div>; })()}
       {reach && <div>{tr("Dashed line = DOI index {doiT} (Oldenburg & Li): below it the resistivity follows the reference, not the data. Median reach {median} m by DOI, {median2} m by support ({cutoff}).{v}", { doiT, median: reach.doi.median.toFixed(0), median2: reach.sup.median.toFixed(0), cutoff, v: doiFits ? tr(" The two reference runs fit {v} the target{v2}.", { v: doiFits.map((v) => `${v.toFixed(2)}×`).join(" and "), v2: doiFits.some((v) => v < 0.5) ? tr(" — unequal fits inflate the index, so read the line as approximate") : "" }) : "" })}</div>}
       {doiFailed && <div role="alert" style={{ color: "var(--color-danger-fg)" }}>{tr("No depth-of-investigation check: a reference run missed the target fit ({v}), so the index would measure that failure, not the data's reach.", { v: doiFits.map((v) => `${v.toFixed(2)}×`).join(" and ") })}</div>}
       <div>
@@ -1008,7 +1008,7 @@ function lineVoxelModels(result, geom, { name, thick, cut, params, kinds, dataRh
       const stops = method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, kind === "observed" ? percentile(vals, 0.98) : hi); // p98: a few spikes do not wash the line out
       const ipFit = method === "ip" && result.ip ? { ip: ipFitRecord(result) /* #5978 */ } : {};
       out.push({
-        source: "simpeg", colorMode: "continuous", method, property, cells, min: lo, max: hi, stops,
+        source: "simpeg", colorMode: "continuous", method, property, cells, min: lo, max: method === "dc" || hi > 0 ? hi : 1 /* #5986: zero everywhere, on the 0 to 1 its stops have */, stops,
         // TASKS.csv #1093 — the cells are axis-aligned boxes around rotated section cells: the line's direction and the
         // width across it let the exports recover each cell's true size (blockModelExport.sectionTrueSize)
         section: { line: name, azimuthDeg: +Number(geom.azimuth).toFixed(3), u: [geom.u[0], geom.u[1]], widthM: thick },
@@ -1032,6 +1032,7 @@ function exportCsv(last, epsg, cutoff) {
   const stamp = stampLines({ tool: "2D DC resistivity / IP inversion (SimPEG) — section cells", version: APP_VERSION, epsg, params: [
     `Line: ${last.name}; azimuth ${last.geom.azimuth.toFixed(2)} deg (grid); distance 0 at the line start`,
     `Fit: resistivity misfit ${(r.phi_d / r.target).toFixed(2)}x the target${r.ip ? `, ${r.ipKind === "phase" ? "IP phase" : "chargeability"} ${(r.ip.phi_d / ipTarget(r)).toFixed(2)}x` : ""}`,
+    ...(ipNoSignal(r.ip) ? [ipNoSignal(r.ip).text] : []), // #5986
     ...(r.electrodes.length ? ["Cells between the first and last electrode used; the mesh beyond them is left off"] : []), // #5696
     ...(last.obs?.leftOut?.length ? [`Left out by the user: ${last.obs.leftOut.length} of ${last.obs.readings.length} readings (${readingNumbers(last.obs.leftOut)})`] : []), // #5598
     ...(last.obs?.flag ? [`${last.obs.flag.each ? "Rows" : "Repeats"}: ${flagRecord(last.obs.flag)}`] : []), // #5960

@@ -26,5 +26,6 @@ export function extremeAway(cells, area, low = false) {
   const electrodeM = currents.reduce((d, p) => Math.min(d, Math.hypot(p[0] - top.x, p[1] - top.y, p[2] - top.z)), Infinity);
   if (electrodeM > spacing + top.dx / 2) return null;
   const inside = most(seen.filter((c) => !out(c)));
+  if (inside && inside.value === top.value) return null; // as strong inside: a model that is zero everywhere (#5986)
   return { value: top.value, electrodeM, inside: inside ? inside.value : null };
 }

@@ -178,13 +178,24 @@ export function outsideDataRange(values, dataValues, shown = null, factor = 3) {
 // TASKS.csv #5978 — judged on the readings the IP model used (ip.target): where some have no chargeability, the resistivity's count made the fit look better than it is.
 // A result without that count (an older engine, a record made before) keeps the resistivity's
 export const ipTarget = (result) => result.ip.target ?? result.target;
+// TASKS.csv #5986 — IP readings without a signal, as the engine found them (ip.zeroModel): all zero, so the model is zero, or so weak that a model of zero fits them within
+// their uncertainty, so what is drawn is the solver's and no finding. null: the readings need a chargeable body (or the engine is older and does not say)
+export function ipNoSignal(ip) {
+  if (!ip?.zeroModel) return null;
+  return ip.zeroModel.readingsZero ? say("Every IP reading used is zero, so the IP model is zero everywhere.")
+    : say("The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).", { x: (ip.zeroModel.phi_d / ip.target).toFixed(2) });
+}
 export function ipFitOf(result) {
+  const none = ipNoSignal(result.ip);
+  if (none && result.ip.zeroModel.readingsZero) return { level: "ok", chi: 0, reachedTarget: true, verdict: none.text, shown: none.shown }; // whatever the resistivity's fit
   const v = fitVerdict({ phi_d: result.ip.phi_d, target: ipTarget(result), reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations ?? result.ip.history?.length ?? 0, fitChoice: result.ip.fitChoice });
   const dc = fitVerdict(result);
   if (dc.level === "under" || dc.level === "close") { // not "over": an over-fitted resistivity model still explains the data
     const m = say("computed on a resistivity model that did not fit the data, so treat it as unfinished as well (its own misfit: {x}x the target).", { x: v.chi.toFixed(2) });
-    return { level: "dc-unfitted", chi: +v.chi.toFixed(3), reachedTarget: false, dcUnfitted: true, verdict: m.text, shown: m.shown };
+    const all = none ? join(none, { text: `IP: ${m.text}`, shown: `IP: ${m.shown}` }) : m;
+    return { level: "dc-unfitted", chi: +v.chi.toFixed(3), reachedTarget: false, dcUnfitted: true, verdict: all.text, shown: all.shown };
   }
+  if (none) return { level: "not-needed", chi: +v.chi.toFixed(3), reachedTarget: v.level === "ok", verdict: none.text, shown: none.shown };
   return { level: v.level, chi: +v.chi.toFixed(3), reachedTarget: v.level === "ok", verdict: v.text, shown: v.shown };
 }
 
@@ -192,7 +203,7 @@ export function ipFitOf(result) {
 export function ipFitStored(result) { const f = ipFitOf(result); delete f.shown; return f; }
 // #5978 — what a record keeps of an IP fit: also the readings it was judged on and how many had no chargeability to use
 const ipFitCount = (result) => { const target = ipTarget(result), left = Math.round(result.target - target); return { target, ...(left > 0 ? { readingsLeftOut: left } : {}) }; };
-export const ipFitRecord = (result) => ({ phiD: result.ip.phi_d, ...ipFitCount(result), iterations: result.ip.iterations, ...ipFitStored(result) });
+export const ipFitRecord = (result) => ({ phiD: result.ip.phi_d, ...ipFitCount(result), iterations: result.ip.iterations, ...(result.ip.zeroModel ? { zeroModel: { phiD: result.ip.zeroModel.phi_d, readingsZero: result.ip.zeroModel.readingsZero } } : {}), ...ipFitStored(result) }); // zeroModel: #5986
 
 // TASKS.csv #775 — SimPEG's magnetic tutorials: "a constant floor of 2 % of the maximum |TMI|, percent uncertainties
 // avoided". Shown as a HINT beside the field, never filled in (#564: nothing physical is defaulted). The anomaly is

@@ -1,6 +1,6 @@
 // TASKS.csv #5980 to #5982 — what the two 3D DC / IP tools (several lines, an electrode array) say when a run ends, in the same words: the fits, then what in the model needs a
 // look, a line each. The same goes into the models' records in English (lib/dcip3d.js voxel3dModels, lib/inversion.js ipFitRecord).
-import { ipFitOf, ipTarget } from "../lib/inversion.js";
+import { ipFitOf, ipNoSignal, ipTarget } from "../lib/inversion.js";
 import { minutes } from "./Dcip3dParts.jsx";
 import { t as tr } from "../lib/i18n.js";
 
@@ -15,9 +15,9 @@ export function doneText(result, { phase = false, cells }) {
   return tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: (result.phi_d / result.target).toFixed(2), ip, cells });
 }
 
-// made: voxel3dModels' -> { notes: [one line each], more: what goes under Details, or "" }
-export function doneNotes(made, { phase = false, unit = "mV/V" } = {}) {
-  const notes = [];
+// made: voxel3dModels'; ip: the engine's -> { notes: [one line each], more: what goes under Details, or "" }
+export function doneNotes(made, { phase = false, unit = "mV/V", ip = null } = {}) {
+  const none = ipNoSignal(ip), notes = none ? [none.shown] : []; // #5986
   let more = "";
   for (const { field, away, range } of made) {
     const dc = field === "resistivity", u = dc ? "ohm·m" : unit;

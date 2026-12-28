@@ -126,7 +126,7 @@ export default function Dcip3dArrayPanel() {
         for (const m of made) { addVoxelModelToTab(token, m.model); models[m.field] = m.model; }
         setMade({ ...models, names: made.map((m) => m.model.name) });
         setPicture(pictureOf(made)); // #5601
-        sayDone({ ok: true, ...doneNotes(made, { unit: ipUnitLabel }) /* #5980 */, text: doneText(result, { cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
+        sayDone({ ok: true, ...doneNotes(made, { unit: ipUnitLabel, ip: result.ip }) /* #5980 */, text: doneText(result, { cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
     });
     if (!res.ok) { setMsg(null); why.stop(startError(res, plan, { fewer })); }

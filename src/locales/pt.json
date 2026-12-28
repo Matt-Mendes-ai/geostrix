@@ -18752,5 +18752,7 @@
   "Highest 2 %": "Os 2 % mais altos",
   "Lowest 2 %": "Os 2 % mais baixos",
   "{what}: {d} m apart in plan, {v} m in elevation.": "{what}: a {d} m em planta, {v} m em elevação.",
-  "Groups: {a} here, {b} there; a centre can lie between them.": "Grupos: {a} aqui, {b} lá; um centro pode ficar entre eles."
+  "Groups: {a} here, {b} there; a centre can lie between them.": "Grupos: {a} aqui, {b} lá; um centro pode ficar entre eles.",
+  "Every IP reading used is zero, so the IP model is zero everywhere.": "Todas as leituras de IP usadas são zero, portanto o modelo de IP é zero em toda parte.",
+  "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "As leituras de IP não exigem um corpo carregável: um modelo de zero também as ajusta (desajuste {x}x o alvo)."
 }

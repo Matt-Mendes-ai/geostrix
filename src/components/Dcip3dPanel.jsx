@@ -135,7 +135,7 @@ export default function Dcip3dPanel() {
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion (${names.length} lines)`], ["chargeability", "ip", phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)", `${phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)"} — 3D inversion (${names.length} lines)`]] });
         made.forEach((m) => addVoxelModelToTab(token, m.model));
         setPicture(pictureOf(made)); // #5601
-        sayDone({ ok: true, ...doneNotes(made, { phase: phaseIp, unit: phaseIp ? "mrad" : "mV/V" }) /* #5980 */, text: doneText(result, { phase: phaseIp, cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
+        sayDone({ ok: true, ...doneNotes(made, { phase: phaseIp, unit: phaseIp ? "mrad" : "mV/V", ip: result.ip }) /* #5980 */, text: doneText(result, { phase: phaseIp, cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
       },
     });
     if (!res.ok) { setMsg(null); stopped.stop(startError(res, plan, { fewer })); }

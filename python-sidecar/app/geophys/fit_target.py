@@ -101,6 +101,15 @@ def choose(track, refine=None, max_tries=3, stalled=None):
     return {**base, "model": last[3], "phi": last[1], "how": "last", "overshot": overshot, "iteration": last[0]}
 
 
+def zero_model(obs, std):
+    """TASKS.csv #5986 - does a model of zero already explain these IP readings? An IP run starts at 1 mV/V everywhere, so data without a signal
+    gave that start, one step on, as a chargeability model. obs, std: the readings the IP model uses, never one that is missing or left out.
+    -> {"phi_d": the misfit of a model of zero, "readingsZero": every reading is exactly zero, so zero IS the model} or None: the data need an
+    anomaly (over the same 1.05 x the target that counts as reached)."""
+    phi = float(np.sum((np.asarray(obs) / np.asarray(std)) ** 2))
+    return {"phi_d": phi, "readingsZero": not np.any(obs)} if len(obs) and phi <= BAND[1] * len(obs) else None
+
+
 def fit_report(choice):
     """The part of the result the app reads (no model arrays)."""
     if not choice:

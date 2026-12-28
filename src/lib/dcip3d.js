@@ -203,7 +203,7 @@ export function voxel3dModels(result, { cut, request, lines = null, fields, para
     const awayText = Object.fromEntries(away.map((a) => [a.low ? "lowestOutsideReceivers" : "highestOutsideReceivers", `${a.value}, ${Math.round(a.electrodeM)} m from a current electrode, outside the receivers' area; inside it the ${a.low ? "lowest" : "highest"} is ${a.inside ?? "none"}`]));
     out.push({ field, away, range: n ? range : null, model: {
       name, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
-      min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(all), rangeMax: arrMax(all),
+      min: lo, max: method === "dc" || hi > 0 ? hi : 1 /* #5986: zero everywhere, on the 0 to 1 its stops have */, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(all), rangeMax: arrMax(all),
       opacity: 0.85, supportCutoff: 0, ...(some ? { unmeasured: "grey", reach } : {}),
       ...(out.length ? { visible: false } : {}), // #5601: one property at a time, else they draw through each other
       params: { ...params, voxel: `${+block.dx.toFixed(1)} m cells, ${+block.dz.toFixed(1)} m high, filled from the mesh, down to the model depth`,
