@@ -18712,5 +18712,8 @@
   "Most since 2012": "معظمها منذ 2012",
   "Units, oxide names": "الوحدات، أسماء الأكاسيد",
   "Precursor: the least-altered rock. Each group is averaged in ppm.": "السلف: الصخر الأقل تحوّلًا. يُحسب متوسط كل مجموعة بوحدة ppm.",
-  "Side panel": "اللوحة الجانبية"
+  "Side panel": "اللوحة الجانبية",
+  "{n} left out: outside the drilled area": "{n} مستبعدة: خارج المنطقة المحفورة",
+  "{n} merged into {k}: same group or age": "{n} دُمجت في {k}: المجموعة نفسها أو العمر نفسه",
+  "{n} left out: least area and contact": "{n} مستبعدة: أصغر مساحة وأقصر تماسّ"
 }

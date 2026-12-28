@@ -18712,5 +18712,8 @@
   "Most since 2012": "La mayoría desde 2012",
   "Units, oxide names": "Unidades, nombres de óxidos",
   "Precursor: the least-altered rock. Each group is averaged in ppm.": "Precursor: la roca menos alterada. Cada grupo se promedia en ppm.",
-  "Side panel": "Panel lateral"
+  "Side panel": "Panel lateral",
+  "{n} left out: outside the drilled area": "{n} fuera: no están en el área perforada",
+  "{n} merged into {k}: same group or age": "{n} unidas en {k}: mismo grupo o edad",
+  "{n} left out: least area and contact": "{n} fuera: menor área y contacto"
 }
