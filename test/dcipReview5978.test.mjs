@@ -172,3 +172,21 @@ test("#5980 3D lines say it in the survey's units", async () => {
   const o = await runLines(made({ d: 12.5, ip: (x) => (x < 1010 ? 30 : 6) }));
   assert.match(o.said, /Highest chargeability 30 mV\/V: \d+ m from a current electrode, outside the receivers\. Inside them: 6 mV\/V\./);
 });
+
+// ---- #5981: the readings of the made-up array run from 100 to 130 ohm·m, those of the lines from 100 to 120
+const farOff = (x, y, k) => (near(x, y, [150, 150], 60) ? 12 : near(x, y, [250, 250], 60) ? 900 : 110);
+test("#5981 both 3D tools warn of blocks far outside the readings' range, and change none", async () => {
+  for (const [run, o, range] of [["array", await runArray(made({ d: 50, rho: farOff })), "100–130"], ["lines", await runLines(made({ d: 12.5, rho: (x) => (x < 1030 ? 12 : x > 1090 ? 900 : 110) })), "100–120"]]) {
+    const cells = o.models.find((m) => m.method === "dc-3d").cells.filter((c) => !c.unmeasured), hi = +range.split("–")[1], k = cells.filter((c) => c.value < 100 / 3 || c.value > 3 * hi).length;
+    assert.ok(k > 0, run);
+    assert.ok(o.said.includes(`${k} of ${cells.length.toLocaleString()} resistivity blocks lie far outside the readings (${range} ohm·m).`), `${run}: ${k} of ${cells.length} | ${o.said}`);
+    assert.match(o.said, /Check electrode positions, the return electrode and poorly fitted readings\./);
+    assert.equal(Math.max(...cells.map((c) => c.value)), 900); assert.equal(Math.min(...cells.map((c) => c.value)), 12); // no clamp
+    assert.match(paramsOf(o, "dc-3d").outsideDataRange, new RegExp(`^${k} of ${cells.length} blocks inside the sensitivity limit are below 1/3 or above 3x`));
+    assert.ok(!("outsideDataRange" in paramsOf(o, "ip-3d")));
+  }
+});
+test("#5981 nothing is said where the model stays near the readings", async () => {
+  const o = await runArray(made({ d: 50 }));
+  assert.doesNotMatch(o.said, /far outside/); assert.ok(!("outsideDataRange" in paramsOf(o, "dc-3d")));
+});

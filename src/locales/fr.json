@@ -18739,5 +18739,7 @@
   "Lowest resistivity": "Résistivité minimale",
   "Highest resistivity": "Résistivité maximale",
   "Highest chargeability": "Chargeabilité maximale",
-  "Highest IP phase": "Phase IP maximale"
+  "Highest IP phase": "Phase IP maximale",
+  "{k} of {n} resistivity blocks lie far outside the readings ({a}–{b} ohm·m).": "{k} des {n} blocs de résistivité sont très en dehors des lectures ({a}–{b} ohm·m).",
+  "Below 1/{f} or above {f}× the readings; the model runs {lo}–{hi}. Check electrode positions, the return electrode and poorly fitted readings.": "Sous 1/{f} ou au-dessus de {f}× les lectures ; le modèle va de {lo} à {hi}. Vérifiez les positions des électrodes, l'électrode de retour et les lectures mal ajustées."
 }

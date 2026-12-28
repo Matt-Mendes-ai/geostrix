@@ -18739,5 +18739,7 @@
   "Lowest resistivity": "أدنى مقاومة نوعية",
   "Highest resistivity": "أعلى مقاومة نوعية",
   "Highest chargeability": "أعلى شحنية",
-  "Highest IP phase": "أعلى طور IP"
+  "Highest IP phase": "أعلى طور IP",
+  "{k} of {n} resistivity blocks lie far outside the readings ({a}–{b} ohm·m).": "{k} من {n} من كتل المقاومة النوعية بعيدة عن نطاق القراءات ({a}–{b} ohm·m).",
+  "Below 1/{f} or above {f}× the readings; the model runs {lo}–{hi}. Check electrode positions, the return electrode and poorly fitted readings.": "أقل من 1/{f} أو أعلى من {f}× القراءات؛ يمتد النموذج من {lo} إلى {hi}. تحقق من مواقع الأقطاب وقطب العودة والقراءات ضعيفة التطابق."
 }

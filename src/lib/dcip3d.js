@@ -6,7 +6,7 @@
 // Pure: no React.
 import { lineGeometry, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, suggestModelDepth, ipRequest, leaveOutNoFactor } from "./dcip.js"; // ipRequest: #2704
 import { stationGroundProfile } from "./dcipStations.js";
-import { terrainElevationAt, conductiveHotStops, spectrumStops } from "./inversion.js";
+import { terrainElevationAt, conductiveHotStops, spectrumStops, outsideDataRange } from "./inversion.js";
 import { percentile, arrMin, arrMax } from "./arrayStats.js";
 import { block3d, blockCells, investigationDepth } from "./dcip3dBlock.js";
 import { receiverArea, extremeAway } from "./dcip3dExtreme.js"; // TASKS.csv #5980
@@ -162,7 +162,7 @@ export function build3dRequest(lines, terrain, { core, depth, step = 1, pct, flo
 // dcip3dBlock.js). The blocks below the depth of investigation are marked `unmeasured`: their values are the regularization's, not data. How they show
 // is on the model's card (model.unmeasured: "grey" as it opens, "hide", "colour"; lib/viewer/geomath.js). One colour scale for the three, from the
 // measured blocks. No block is cut off by the Min / Max range on opening, and supportCutoff stays 0: a cut-off per block would punch holes in the
-// shallow ground. lines: dcip3dReach.js lineElectrodes, null for an array. fields: [[field, method ("dc" | "ip"), property, name]]. -> [{ field, model, away: its strongest values that lie beside a far current electrode (#5980) }]
+// shallow ground. lines: dcip3dReach.js lineElectrodes, null for an array. fields: [[field, method ("dc" | "ip"), property, name]]. -> [{ field, model, away: its strongest values that lie beside a far current electrode (#5980), range: outsideDataRange, null where no block is outside it (#5981) }]
 // TASKS.csv #5395 — a run that ends above its target says so and names the finer cell (on Edinburgh Park 100 m cells
 // stopped at 1.70x the target, 50 m reached it). -> null when both fits reached it, else { m }: the cell to try, or null.
 // TASKS.csv #5432 — never a cell finer than `half`, half the electrode spacing (a quarter gave a larger model error and alternating
@@ -199,15 +199,17 @@ export function voxel3dModels(result, { cut, request, lines = null, fields, para
     const seen = cells.filter((c) => !c.unmeasured), some = seen.length < cells.length, all = cells.map((c) => c.value), v = seen.length ? seen.map((c) => c.value) : all;
     const lo = percentile(v, 0.02), hi = percentile(v, 0.98), reach = some ? surveyReach(block, depths, lines) : null, limit = limitCounts(cells, cut);
     const away = (method === "dc" ? [true, false] : [false]).map((low) => ({ low, ...extremeAway(cells, area, low) })).filter((a) => a.electrodeM != null); // #5980
+    const range = method === "dc" && request.rho ? outsideDataRange(all, request.rho, cells.map((c) => !c.unmeasured)) : null, n = range ? range.below + range.above : 0, p3 = (v) => +v.toPrecision(3); // #5981 — the 2D line's check (#2072): a warning, no value is changed
     const awayText = Object.fromEntries(away.map((a) => [a.low ? "lowestOutsideReceivers" : "highestOutsideReceivers", `${a.value}, ${Math.round(a.electrodeM)} m from a current electrode, outside the receivers' area; inside it the ${a.low ? "lowest" : "highest"} is ${a.inside ?? "none"}`]));
-    out.push({ field, away, model: {
+    out.push({ field, away, range: n ? range : null, model: {
       name, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
       min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(all), rangeMax: arrMax(all),
       opacity: 0.85, supportCutoff: 0, ...(some ? { unmeasured: "grey", reach } : {}),
       ...(out.length ? { visible: false } : {}), // #5601: one property at a time, else they draw through each other
       params: { ...params, voxel: `${+block.dx.toFixed(1)} m cells, ${+block.dz.toFixed(1)} m high, filled from the mesh, down to the model depth`,
         ...(some ? { extrapolated: `${cells.length - seen.length} of ${cells.length} blocks lie below the sensitivity limit (support ${cut}, by column, smoothed over neighbouring columns): their values are the inversion's extrapolation, a prediction to test`, sensitivityLimit: `${seen.length} blocks are inside it, ${limit.below} of them with support under ${cut}; ${limit.outsideOver} below it reach ${cut}` /* #5979 */, surveyReach: reachText(reach) } : {}),
-        ...awayText, interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() },
+        ...awayText, ...(n ? { outsideDataRange: `${n} of ${range.n} blocks inside the sensitivity limit are below 1/${range.factor} or above ${range.factor}x the apparent-resistivity range ${p3(range.dataMin)}-${p3(range.dataMax)} ohm·m (model ${p3(range.lo)}-${p3(range.hi)}): check the electrode positions, the return electrode and the readings that fit poorly` } : {}),
+        interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() },
     } });
   }
   return out;
