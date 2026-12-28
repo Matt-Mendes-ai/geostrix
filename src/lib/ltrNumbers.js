@@ -4,8 +4,8 @@
 import { noMarks } from "./pageText.js";
 
 const NUM = "[<>≤≥≈~±]?[-−+]?\\d[\\d,.]*(?:\\s?(?:°(?: ?[NSEW])?|[%‰]|[A-Za-zµ][A-Za-z²³/]{0,5}(?![A-Za-z])))?";
-// [,،]: a location's two halves; Arabic puts its own comma there (#5952), and after a plain degree that comma parts two clauses
-const LTR = new RegExp(`(?<![\\w.,:/°×–—→\\u2066-])(?:${NUM}(?:(?:\\s?[–—/×→]\\s?|\\s?-\\s?|(?<=°(?: ?[NSEW]))[,،] ?|(?<=°), ?)${NUM})+|[-−+]\\d[\\d,.]*(?:\\s?[°%‰])?)(?!\\w)`, "g");
+// #5952: Arabic parts a location's two halves (N or S, then E or W) with its own comma; anywhere else that comma parts two clauses. A lone "10.4°S" after an Arabic word turned round too.
+const LTR = new RegExp(`(?<![\\w.,:/°×–—→\\u2066-])(?:${NUM}(?:(?:\\s?[–—/×→]\\s?|\\s?-\\s?|(?<=°(?: ?[NSEW])?), ?|(?<=° ?[NS])، ?(?=\\d[\\d.,]*° ?[EW]))${NUM})+|[-−+]\\d[\\d,.]*(?:\\s?[°%‰])?|\\d[\\d,.]*° ?[NSEW])(?!\\w)`, "g");
 
 export const ltrNumbers = (s) => markRun([s])[0];
 
