@@ -9,7 +9,7 @@ const loc = Object.fromEntries(["es", "pt", "fr", "ar"].map((l) => [l, JSON.pars
 const stepKeys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: tr\("([^"]+)"\)/g)].map((m) => [m[1], m[2]]);
 
 const PANES = {
-  "ThresholdToolkit.jsx": [["data", "Data"], ["rules", "Rules"], ["plots", "Plots"]],
+  "ThresholdToolkit.jsx": [] /* one page (#5949) */,
   "McdAnomalyPanel.jsx": [], // one screen (#5779)
   "DomainsPanel.jsx": [], // one screen (#5779)
   "CatchmentsPanel.jsx": [["terrain", "Terrain"], ["ranking", "Ranking"]], // one screen (#5779), and the small one without terrain
@@ -30,11 +30,10 @@ test("#4070 the four Geochem panes are StepDialogs with noun steps", () => {
 
 test("#4070 each step names the next one, and the last does the job", () => {
   const t = read("ThresholdToolkit.jsx");
-  assert.match(t, /\{ key: "data", label: tr\("Data"\), primary: \{ label: tr\("Next: rules"\), disabled: !pops\.length \}, hint: noPops/);
-  assert.match(t, /\{ key: "rules", label: tr\("Rules"\), primary: \{ label: tr\("Next: plots"\)/);
-  assert.match(t, /\{ key: "plots", label: tr\("Plots"\), primary: saveStep/);
+  assert.match(t, /key: "thresholds", label: tr\("Rules"\), primary: saveStep, hint: noPops, hintIn: true,/, "one page (#5949): Save is its gold button");
+  assert.match(t, /<MoreMenu title=\{tr\("More"\)\}>[\s\S]*onClick=\{menuItem\(exportCsv\)\}[\s\S]*onClick=\{menuItem\(clear\)\}/, "the file and Remove saved rule stand in the ⋯ menu");
   assert.match(t, /tr\("Save \{rule\} for \{symbol\}", \{ rule: ruleLabel, symbol \}\)/);
-  assert.match(t, /\{pops\.length > 1 && <label style=\{ctl\}>\{tr\("Population"\)\}<select value=\{view\?\.key \?\? ""\} onChange=\{\(e\) => setViewKey\(e\.target\.value\)\}/, "the Plots step picks its population");
+  assert.match(t, /\{pops\.length > 1 && <select value=\{view\?\.key \?\? ""\} onChange=\{\(e\) => setViewKey\(e\.target\.value\)\} aria-label=\{tr\("Population"\)\}/, "the plots pick their population");
   const m = read("McdAnomalyPanel.jsx");
   assert.match(m, /const again = \{ label: busy \? tr\("Scoring…"\) : tr\("Score"\), onClick: run, disabled: busy \|\| chosen\.length < 3 \};/);
   assert.match(m, /primary: shown \? \{ label: tr\("Write the score"\), onClick: write, disabled: !res \|\| !validName \} : again,\r?\n\s*secondary: shown \? again : undefined,/, "#5779: Score is gold until there is a score, then Write is");
@@ -56,7 +55,7 @@ test("#4070 the explanations moved, not lost", () => {
 });
 
 test("#4070 the panes' new words are in every language", () => {
-  const keys = ["Next: plots", "Plots", "Values in {unit}; click a column to pick its rule.", "Robust rules need at least {a} samples, the probability-plot break {b}.",
+  const keys = ["The rules", "Values in {unit}; click a column to pick its rule.", "Robust rules need at least {a} samples, the probability-plot break {b}.",
     "Elements (at least three)", "Ticked first: elements with a value on 90 % of the samples, few below detection or on the floor.",
     "Find domains", "Choose at least two elements.", "Elements ({n} of {m})", "Ticked first: the elements with a value in 90 % of the samples.",
     "Sites", "Ranking", "Couldn't rank the sites.", "Catchments need terrain: load or fetch one on the Maps tab.",

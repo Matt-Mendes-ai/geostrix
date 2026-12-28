@@ -18,7 +18,7 @@ import { attributeDomainOptions, attributeDomainLabel, customDomainOptions } fro
 import { LAYER_META } from "../lib/layers.js"; // TASKS.csv #3108 — the built-in logs' names for their extra fields
 import { useStore } from "../lib/store.jsx"; // #2504 — the collars
 import { saveFile } from "../lib/desktop.js";
-import { backdropProps, sel, th, td, label } from "../lib/modalStyles.js";
+import { backdropProps, sel } from "../lib/modalStyles.js";
 import { fontSizes } from "../lib/theme.js";
 import { t as tr } from "../lib/i18n.js";
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
@@ -27,6 +27,8 @@ import { drillThresholdEligible, drillThresholdSegments, DRILL_POPULATION } from
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
 import ValueSource from "./ValueSource.jsx"; // TASKS.csv #5216 — Default / Suggested / Yours
+import { Field, MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5949
+import { Head, amber, amberBox, menuItem, muted } from "../modules/viewer/panes/paneParts.jsx";
 
 // Okabe & Ito (2008) colour-blind-safe palette, one colour per method (SVG presentation, so plain hex)
 const METHOD_COLOURS = { p90: "#999999", p95: "#56B4E9", p98: "#0072B2", mean2sd: "#E69F00", median2mad: "#009E73", tukey: "#CC79A7", probbreak: "#D55E00" };
@@ -126,10 +128,9 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
     saveFile({ suggestedName: `${symbol}_${drill ? "drill_" : ""}thresholds.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(rows) });
   };
 
-  // TASKS.csv #4070 (Geochem panes) — on the shared step shell (StepDialog): Data (the source, element, unit and populations, with the saved rule), Rules (the
-  // candidates side by side; a column or a rule picks one, a row the population to plot) and Plots (the histogram and the probability plot of one population;
-  // Save, the gold primary). How each source is weighted, how to read the table and that the rule is a decision moved into the Help card.
-  const [at, setAt] = useState(0);
+  // TASKS.csv #5949 (style A; steps before, #4070) — one page: the source, element, unit and populations in a row, the rules and their table under it, and the two plots of the population
+  // in view, which fill the rest. Save is the one gold button; "⋯" beside it holds the file and Remove saved rule. How each source is weighted, how to read the table and that the rule is a
+  // decision stand in the Help card.
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{tr("Anomaly thresholds")}</summary>
@@ -143,46 +144,57 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
   const ruleLabel = method ? tr(THRESHOLD_METHODS.find((m) => m.id === method)?.label || "") : "";
   const saveStep = { label: method ? tr("Save {rule} for {symbol}", { rule: ruleLabel, symbol }) : tr("Choose a rule (click its column)"), onClick: save, disabled: !pops.length || chosenUnusable /* #2507 */ };
   const noPops = !pops.length ? (drill ? tr("No positive {symbol} values in the drill assays.", { symbol }) : tr("No positive {symbol} values in the surface samples.", { symbol })) : "";
-  const steps = [
-    { key: "data", label: tr("Data"), primary: { label: tr("Next: rules"), disabled: !pops.length }, hint: noPops, render: () => (
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+  const steps = [{
+    key: "thresholds", label: tr("Rules"), primary: saveStep, hint: noPops, hintIn: true,
+    footer: <MoreMenu title={tr("More")}>
+      <button className="gs-btn" type="button" onClick={menuItem(exportCsv)} disabled={!pops.length}><Download size={14} />{tr("Samples with z-scores (CSV)")}</button>
+      {saved && <button className="gs-btn" type="button" onClick={menuItem(clear)}>{tr("Remove saved rule")}</button>}
+    </MoreMenu>,
+    render: () => (
+      <div data-thresholds="" style={{ flex: 1, minWidth: 0, minHeight: 0, height: "100%", display: "flex", flexDirection: "column", gap: 10, overflowY: "auto" }}>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
           {surfaceElements.length > 0 && drillAssays.length > 0 && assayElements.length > 0 && ( // #2196
-            <label style={ctl}>{tr("Source")}<select value={source} onChange={(e) => switchSource(e.target.value)} aria-label={tr("Threshold source")} style={{ ...sel, display: "block", marginTop: 4 }}>
+            <Field label={tr("Source")}><select value={source} onChange={(e) => switchSource(e.target.value)} aria-label={tr("Threshold source")} style={{ ...sel }}>
               <option value="surface">{tr("Surface samples")}</option>
               <option value="drill">{tr("Drill assays (length-weighted)")}</option>
-            </select></label>
+            </select></Field>
           )}
-          <label style={ctl}>{tr("Element")}<select value={symbol} onChange={(e) => { setSymbol(e.target.value); setViewKey(null); }} style={{ ...sel, display: "block", marginTop: 4 }}>
+          <Field label={tr("Element")}><select value={symbol} onChange={(e) => { setSymbol(e.target.value); setViewKey(null); }} style={{ ...sel }}>
             {elements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol} ({gradeUnitLabel(e.symbol, e.unit)})</option>)}
-          </select></label>
-          {isPlainUnit(unit) && typeof setDisplayUnit === "function" && <label style={ctl} title={tr("The unit {symbol} is shown in here and in Best intercepts and Grade stats. Display only: the rules are worked in the stored unit.", { symbol })}>{tr("Show in")}
-            <select value={project?.displayUnits?.[symbol] && project.displayUnits[symbol] !== unit && project.displayUnits[symbol] !== storedLabel ? project.displayUnits[symbol] : ""} onChange={(e) => setDisplayUnit(symbol, e.target.value || null)} style={{ ...sel, display: "block", marginTop: 4 }} aria-label={tr("Show in")}>
+          </select></Field>
+          {isPlainUnit(unit) && typeof setDisplayUnit === "function" && <Field label={tr("Show in")} title={tr("The unit {symbol} is shown in here and in Best intercepts and Grade stats. Display only: the rules are worked in the stored unit.", { symbol })}>
+            <select value={project?.displayUnits?.[symbol] && project.displayUnits[symbol] !== unit && project.displayUnits[symbol] !== storedLabel ? project.displayUnits[symbol] : ""} onChange={(e) => setDisplayUnit(symbol, e.target.value || null)} style={{ ...sel }} aria-label={tr("Show in")}>
               <option value="">{tr("As stored ({unit})", { unit: storedLabel })}</option>
               {DISPLAY_UNITS.filter((u) => u !== unit && u !== storedLabel).map((u) => <option key={u} value={u}>{u}</option>)}
-            </select></label>}{/* #3236 / #3290 */}
-          <label style={ctl}>{tr("Populations")}<select value={groupBy} onChange={(e) => { setGroupBy(e.target.value); setViewKey(null); }} style={{ ...sel, display: "block", marginTop: 4, maxWidth: 320 }}>
+            </select></Field>}{/* #3236 / #3290 */}
+          <Field label={tr("Populations")}><select value={groupBy} onChange={(e) => { setGroupBy(e.target.value); setViewKey(null); }} style={{ ...sel, maxWidth: 320 }}>
             {gOpts.map((o) => <option key={o.value} value={o.value}>{o.kind === "column" ? tr("Column: {v}", { v: o.label }) : o.kind === "labmeta" ? tr("Lab column: {v}", { v: o.label }) /* #1828 */ : o.kind === "map" ? tr("Map: {v}", { v: o.label }) : o.kind === "attribute" ? attributeDomainLabel(o.d, tr) : tr(o.label)}</option>)}
-          </select></label>
+          </select></Field>
+          <div data-threshold-rule="" style={{ ...note, flex: "1 1 180px", minWidth: 0, paddingBottom: 7, color: "var(--color-text)" }}>{saved ? (
+            <><ValueSource source="yours" />{tr("Saved for {symbol}: {rule}, populations by {groups}, decided {date}.", { symbol, rule: tr(saved.methodLabel), groups: saved.groupLabel, date: saved.decided })}</>
+          ) : method && <><ValueSource source={mine ? "yours" : "default"} />{tr(THRESHOLD_METHODS.find((m) => m.id === method)?.label || "")}</>}</div>
         </div>
-        {mixedSources && <div style={{ ...note, color: groupBy === "medium_source" || groupBy === "attr:source" ? undefined : "var(--color-warn-text)" }}>{tr("Public survey samples and your own are judged apart by default, as labs, methods and decades differ. GeoStrix does not level one survey to another.")}</div>}
-        {saved ? (
-          <div style={{ ...note, color: "var(--color-text)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px" }}>
-            <ValueSource source="yours" />{tr("Saved for {symbol}: {rule}, populations by {groups}, decided {date}.", { symbol, rule: tr(saved.methodLabel), groups: saved.groupLabel, date: saved.decided })}
-          </div>
-        ) : method && <div style={{ ...note, color: "var(--color-text)" }}><ValueSource source={mine ? "yours" : "default"} />{tr(THRESHOLD_METHODS.find((m) => m.id === method)?.label || "")}</div>}
-      </div>
-    ) },
-    { key: "rules", label: tr("Rules"), primary: { label: tr("Next: plots"), disabled: !pops.length }, render: () => (
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ overflowX: "auto", flexShrink: 0 }}>{/* #1384: in the column body an overflow box shrank to a 25 px header strip */}
+        {mixedSources && <div style={{ ...muted, color: groupBy === "medium_source" || groupBy === "attr:source" ? undefined : "var(--color-warn-text)" }}>{tr("Public survey samples and your own are judged apart by default, as labs, methods and decades differ. GeoStrix does not level one survey to another.")}</div>}
+        {noPops ? <div id="step-hint-0" role="status" style={{ ...muted, fontSize: "var(--font-size-sm)", margin: "auto" }}>{noPops}</div> : <>
+        <div data-threshold-rules="" role="group" aria-labelledby="threshold-rules-head" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "5px 14px", fontSize: "var(--font-size-sm)" }}>
+          <Head><span id="threshold-rules-head">{tr("The rules")}</span></Head>
+          {shownMethods.map((m) => (
+            <label key={m.id} title={`${m.ref ? `${m.ref}. ` : ""}${tr(m.assumption)}`} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", whiteSpace: "nowrap" }}>
+              <input type="radio" name="th-method" checked={method === m.id} onChange={() => pick(m.id)} />
+              <span style={{ display: "inline-block", width: 10, height: 3, background: METHOD_COLOURS[m.id] }} />{tr(m.label)}
+            </label>
+          ))}
+          <span style={{ flex: 1 }} />
+          <label style={{ ...note, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={logOn} onChange={(e) => setLogChoice({ key: scaleKey, on: e.target.checked })} />{tr("Log scale and the log rules")}</label>{/* #3070 */}
+        </div>
+        <div style={{ overflow: "auto", ...(pops.length > 3 ? { flexShrink: 1, minHeight: 136 } : { flexShrink: 0 }), maxHeight: "34vh", border: "1px solid var(--color-border)", borderRadius: 8 }}>{/* many populations: the table gives way to the plots, never to its header strip (#1384) */}
           <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
             <thead>
               <tr>
                 <th style={{ ...th, textAlign: "start" }}>{tr("Population")}</th><th style={th}>n</th><th style={th} title={floorOnly ? tr("No result is flagged '<': this is the share on the column's lowest value, read as half a substituted limit (a guess).") : tr("Share of values reported below the detection limit (stored at half the limit)")}>{tr("On the floor %")}</th>{/* #3243 */}
                 {shownMethods.map((m) => (
-                  <th key={m.id} style={{ ...th, cursor: "pointer", background: method === m.id ? "var(--color-selected-bg)" : undefined }} title={`${tr(m.label)}${m.ref ? ` (${m.ref})` : ""}: ${tr(m.assumption)}`} onClick={() => pick(m.id)}>
-                    <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: METHOD_COLOURS[m.id], marginRight: 4 }} />{tr(m.label)}
+                  <th key={m.id} style={{ ...th, cursor: "pointer", ...(method === m.id ? { background: "var(--color-selected-bg)", color: "var(--color-text)" } : null) }} title={`${tr(m.label)}${m.ref ? ` (${m.ref})` : ""}: ${tr(m.assumption)}`} onClick={() => pick(m.id)}>
+                    <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: METHOD_COLOURS[m.id], marginInlineEnd: 5 }} />{tr(m.label)}
                   </th>
                 ))}
                 <th style={th} title={isLowRule(method) ? tr("Samples at or below the chosen threshold") : tr("Samples at or above the chosen threshold")}>{isLowRule(method) ? tr("Below") : tr("Above")}</th>
@@ -191,7 +203,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
             <tbody>
               {pops.map((p) => (
                 <tr key={p.key} onClick={() => setViewKey(p.key)} style={{ cursor: "pointer", background: view?.key === p.key ? "var(--color-bg-subtle)" : undefined }}>
-                  <td style={{ ...td, textAlign: "start" }}>{groupLabel(p.key)}</td>
+                  <td style={{ ...td, textAlign: "start" }}><bdi>{groupLabel(p.key)}</bdi></td>
                   <td style={td}>{p.summary.n}</td>
                   <td style={{ ...td, color: p.summary.censoredPct > 30 || p.zero ? "var(--color-warn-text)" : undefined }} title={p.zero ? tr("{n} more reported as 0 by the source (below detection or not analysed: the layer does not say), not in n or these statistics", { n: p.zero }) : undefined}>{p.zero ? tr("{pct} (+{n} at 0)", { pct: Math.round(p.summary.censoredPct), n: p.zero }) : Math.round(p.summary.censoredPct)}</td>
                   {shownMethods.map((m) => { const off = thresholdUnreachable(p.cand.values[m.id], p.summary, unit, !!m.low); /* #2507 */ return <td key={m.id} title={off ? tr("Above every sample of this population (its highest is {max} {unit}): no anomaly by this rule", { max: fmt(sh(p.summary.max)), unit: dispUnit }) : undefined} style={{ ...td, fontWeight: method === m.id ? 600 : 400, background: method === m.id ? "var(--color-selected-bg)" : undefined, color: off ? "var(--color-text-disabled)" : undefined, textDecoration: off ? "line-through" : undefined }}>{fmt(sh(p.cand.values[m.id]))}</td>; })}
@@ -201,54 +213,40 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
             </tbody>
           </table>
         </div>
-        <div style={note}>{tr("Values in {unit}; click a column to pick its rule.", { unit: dispUnit })}</div>
-        <label style={{ ...note, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={logOn} onChange={(e) => setLogChoice({ key: scaleKey, on: e.target.checked })} />{tr("Log scale and the log rules")}</label>{/* #3070 */}
-        {!logOn && autoScale !== "linear" && <div style={note}>{tr("Arithmetic scale: the log rules are not offered.")}</div>}
-        {unusableRules.length > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Struck through: {rules} land above every sample (or over 100 %) and find no anomaly here, often a sign of two populations. Separate them with the Populations selector; these rules cannot be saved.", { rules: unusableRules.map((m) => tr(m.label)).join(", ") })}</div>}{/* #2507 */}
-        {view && view.zero > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{zero} {symbol} result(s) in \"{pop}\" are 0 in the source (below detection or not analyzed: the layer does not say) and are left out of n and every threshold. If below detection, the thresholds read high.", { zero: view.zero, symbol, pop: groupLabel(view.key) })}</div>}
-        {floor && <div style={note}>{tr("{pct} % of the {el} values sit on {floor} {unit}, probably half the detection limit {dl} substituted before import: counted as <DL.", { pct: Math.round(floor.share * 100), el: symbol, floor: formatLimit(sh(floor.floor)), unit: dispUnit, dl: formatLimit(sh(floor.dl)) })}</div>}{/* #1520 */}
-        {step && <div style={note}>{tr("{el} is reported to {step} {unit}, with {n} results of 0 below it: {step} is the reporting step, not half a limit, so it is not counted as <DL.", { el: symbol, step: formatLimit(sh(step.step)), unit: dispUnit, n: step.zeros.toLocaleString() })}</div>}{/* #2913 */}
-        {view && view.summary.censoredPct > 30 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{pct}% of {symbol} in \"{pop}\" is below detection: its statistics are mostly about the detection limit.", { pct: Math.round(view.summary.censoredPct), symbol, pop: groupLabel(view.key) })}</div>}
-        <div>
-          <div style={label}>{tr("The rules")}</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: "var(--font-size-sm)" }}>
-            {shownMethods.map((m) => (
-              <label key={m.id} title={`${m.ref ? `${m.ref}. ` : ""}${tr(m.assumption)}`} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", whiteSpace: "nowrap" }}>
-                <input type="radio" name="th-method" checked={method === m.id} onChange={() => pick(m.id)} />
-                <span style={{ display: "inline-block", width: 10, height: 3, background: METHOD_COLOURS[m.id] }} />{tr(m.label)}
-              </label>
-            ))}
-          </div>
-        </div>
-      </div>
-    ) },
-    { key: "plots", label: tr("Plots"), primary: saveStep, render: () => (
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
-          {pops.length > 1 && <label style={ctl}>{tr("Population")}<select value={view?.key ?? ""} onChange={(e) => setViewKey(e.target.value)} style={{ ...sel, display: "block", marginTop: 4, maxWidth: 320 }}>
-            {pops.map((p) => <option key={p.key} value={p.key}>{groupLabel(p.key)}</option>)}
-          </select></label>}
-          <span style={{ flex: 1 }} />
-          {saved && <button className="gs-btn" type="button" onClick={clear}>{tr("Remove saved rule")}</button>}
-          <button className="gs-btn" type="button" onClick={exportCsv} disabled={!pops.length}><Download size={14} />{tr("Samples with z-scores (CSV)")}</button>
-        </div>
+        <div style={muted}>{tr("Values in {unit}; click a column to pick its rule.", { unit: dispUnit })}{!logOn && autoScale !== "linear" && <> {tr("Arithmetic scale: the log rules are not offered.")}</>}</div>
+        {unusableRules.length > 0 && <div style={amberBox}>{tr("Struck through: {rules} land above every sample (or over 100 %) and find no anomaly here, often a sign of two populations. Separate them with the Populations selector; these rules cannot be saved.", { rules: unusableRules.map((m) => tr(m.label)).join(", ") })}</div>}{/* #2507 */}
+        {view && view.zero > 0 && <div style={amber}>{tr("{zero} {symbol} result(s) in \"{pop}\" are 0 in the source (below detection or not analyzed: the layer does not say) and are left out of n and every threshold. If below detection, the thresholds read high.", { zero: view.zero, symbol, pop: groupLabel(view.key) })}</div>}
+        {floor && <div style={muted}>{tr("{pct} % of the {el} values sit on {floor} {unit}, probably half the detection limit {dl} substituted before import: counted as <DL.", { pct: Math.round(floor.share * 100), el: symbol, floor: formatLimit(sh(floor.floor)), unit: dispUnit, dl: formatLimit(sh(floor.dl)) })}</div>}{/* #1520 */}
+        {step && <div style={muted}>{tr("{el} is reported to {step} {unit}, with {n} results of 0 below it: {step} is the reporting step, not half a limit, so it is not counted as <DL.", { el: symbol, step: formatLimit(sh(step.step)), unit: dispUnit, n: step.zeros.toLocaleString() })}</div>}{/* #2913 */}
+        {view && view.summary.censoredPct > 30 && <div style={amber}>{tr("{pct}% of {symbol} in \"{pop}\" is below detection: its statistics are mostly about the detection limit.", { pct: Math.round(view.summary.censoredPct), symbol, pop: groupLabel(view.key) })}</div>}
         {view && (
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <div style={{ flex: "1 1 360px", minWidth: 0 }}>
-              <div style={label}>{logOn ? tr("Histogram — {pop}, log₁₀ {symbol}", { pop: groupLabel(view.key), symbol }) : tr("Histogram — {pop}, {symbol}", { pop: groupLabel(view.key), symbol })}</div>
+          <div data-threshold-plots="" style={{ flex: "1 0 210px", minHeight: 210, display: "flex", gap: 16 }}>
+            <Plot title={logOn ? tr("Histogram — {pop}, log₁₀ {symbol}", { pop: groupLabel(view.key), symbol }) : tr("Histogram — {pop}, {symbol}", { pop: groupLabel(view.key), symbol })}>
               <LogHistogram summary={view.summary} values={pickValues(view.cand.values, shownMethods)} method={method} unit={dispUnit} k={dk} log={logOn} />
-            </div>
-            <div style={{ flex: "1 1 360px", minWidth: 0 }}>
-              <div style={label}>{tr("Probability plot — {pop}", { pop: groupLabel(view.key) })}</div>
+            </Plot>
+            <Plot title={tr("Probability plot — {pop}", { pop: groupLabel(view.key) })} end={pops.length > 1 && <select value={view?.key ?? ""} onChange={(e) => setViewKey(e.target.value)} aria-label={tr("Population")} style={{ ...sel, padding: "3px 6px", fontSize: "var(--font-size-sm)", maxWidth: 200 }}>
+              {pops.map((p) => <option key={p.key} value={p.key}>{groupLabel(p.key)}</option>)}
+            </select>}>
               <ProbabilityPlot prob={view.cand.prob} values={pickValues(view.cand.values, shownMethods)} method={method} unit={dispUnit} k={dk} log={logOn} />
-            </div>
+            </Plot>
           </div>
         )}
+        </>}
       </div>
-    ) },
-  ];
+    ),
+  }];
   const heading = tr("Anomaly thresholds"); // the dialog's name, seen (not a tooltip)
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(1100px, 96vw)" overlayProps={backdropProps(onClose)} />;
+  return <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} help={help} width="min(1120px, 95vw)" panelStyle={{ height: "min(90vh, 900px)" }} overlayProps={backdropProps(onClose)} />;
+}
+
+// a plot under its heading, as tall as the window leaves it; end: what stands beside the heading
+function Plot({ title, end = null, children }) {
+  return (
+    <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 27 }}><Head>{title}</Head>{end}</div>
+      <div style={{ flex: "1 1 0", minHeight: 0 }}>{children}</div>
+    </div>
+  );
 }
 
 // TASKS.csv #3070 — the candidates of the rules shown only (a hidden log rule draws no line)
@@ -266,7 +264,7 @@ function LogHistogram({ summary, values, method, unit, k = 1, log = true }) { //
   const maxC = arrMax(bins), X = (v) => pl + ((v - x0) / (x1 - x0)) * (w - pl - pr), Y = (c) => h - pb - (c / maxC) * (h - pb - pt);
   const ticks = ax.ticks(x0, x1);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={log ? tr("Histogram of log values with the candidate thresholds") : tr("Histogram of the values with the candidate thresholds")} style={{ display: "block" }}>
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="xMidYMin meet" role="img" aria-label={log ? tr("Histogram of log values with the candidate thresholds") : tr("Histogram of the values with the candidate thresholds")} style={{ display: "block" }}>
       {bins.map((c, i) => <rect key={i} x={X(x0 + (i * (x1 - x0)) / nb) + 0.5} y={Y(c)} width={Math.max(0.5, (w - pl - pr) / nb - 1)} height={h - pb - Y(c)} style={{ fill: "var(--color-border-light)" }} />)}
       <line x1={pl} x2={w - pr} y1={h - pb} y2={h - pb} style={{ stroke: "var(--color-border)" }} />
       {ticks.map((d) => <text key={d} x={X(d)} y={h - pb + 13} textAnchor="middle" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{fmt(ax.inv(d) * k)}</text>)}
@@ -290,7 +288,7 @@ function ProbabilityPlot({ prob, values, method, unit, k = 1, log = true }) {
   const pctTicks = [0.01, 0.1, 0.5, 0.9, 0.99].map((q) => [q, normalQuantile(q)]).filter(([, z]) => z >= x0 && z <= x1);
   const yTicks = ax.ticks(y0, y1);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={tr("Probability plot with the candidate thresholds")} style={{ display: "block" }}>
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="xMidYMin meet" role="img" aria-label={tr("Probability plot with the candidate thresholds")} style={{ display: "block" }}>
       <line x1={pl} x2={pl} y1={pt} y2={h - pb} style={{ stroke: "var(--color-border)" }} />
       <line x1={pl} x2={w - pr} y1={h - pb} y2={h - pb} style={{ stroke: "var(--color-border)" }} />
       {yTicks.map((d) => <text key={d} x={pl - 4} y={Y(d) + 3} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{fmt(ax.inv(d) * k)}</text>)}
@@ -303,5 +301,6 @@ function ProbabilityPlot({ prob, values, method, unit, k = 1, log = true }) {
     </svg>
   );
 }
-const ctl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
+const th = { padding: "5px 8px", fontWeight: 600, textAlign: "end", color: "var(--color-text-secondary)", borderBottom: "1px solid var(--color-border)", background: "var(--color-bg)", position: "sticky", top: 0 };
+const td = { padding: "4px 8px", textAlign: "end", borderBottom: "1px solid var(--color-border-subtle)" };
