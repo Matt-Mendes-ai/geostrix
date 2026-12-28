@@ -8597,7 +8597,6 @@
   " ({k} outside: logged intervals the body does not reach)": " ({k} fuera: intervalos registrados que el cuerpo no alcanza)",
   "Log-stepped: the model's values span decades": "Pasos logarítmicos: los valores del modelo abarcan décadas",
   "A closed solid around the cells in this range (marching cubes on the model's grid), added to the generated surfaces: the chargeability high or the resistivity low as a body to section, query and target.": "Un sólido cerrado alrededor de las celdas en este rango (marching cubes sobre la grilla del modelo), añadido a las superficies generadas: el alto de cargabilidad o el bajo de resistividad como cuerpo para seccionar, consultar y apuntar.",
-  "Shell at this range → generated surfaces": "Envolvente en este rango → superficies generadas",
   "Range {min} to {max}": "Rango {min} a {max}",
   "No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).": "Sin envolvente para «{name}» de {lo} a {hi}: ninguna celda en ese rango, o el modelo no está en una grilla rectilínea (sub-bloqueado o rotado).",
   "Added \"{name}\": {cells} cell(s) in the range, {vol} m³ → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces{v2}. A property's shell is a target outline, not a geological contact.": "Añadida «{name}»: {cells} celda(s) en el rango, {vol} m³ → una malla de {nx}×{ny}×{nz} nodos a {dx} m{v} → {faces} caras{v2}. La envolvente de una propiedad es un contorno de blanco, no un contacto geológico.",
@@ -9435,7 +9434,6 @@
   "{unit} ({v})": "{unit} ({v})",
   "The assay intervals in the intercept at or above the cut-off": "Los intervalos de ensaye del intercepto iguales o superiores a la ley de corte",
   "Samples ≥ cut-off": "Muestras ≥ corte",
-  "Voxel / block model ranges": "Rangos de vóxeles / modelos de bloques",
   "No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (Geophysics > Block models), then isolate a value range here.": "Aún no hay modelo de bloques: estime uno a partir de los ensayes (Modelado 3D > Estimación) o importe uno (Geofísica > Modelos de bloques) y luego aísle aquí un rango de valores.",
   "Fault / shear": "Falla / cizalla",
   "Bedding": "Estratificación",
@@ -11075,7 +11073,6 @@
   "A vertical hole above the target: collar at {z} m ({src}), {d} m to the target.": "Un sondaje vertical sobre el objetivo: collar a {z} m ({src}), {d} m hasta el objetivo.",
   "Shallow: flatter than about {s}°.": "Tendido: más plano que unos {s}°.",
   ", the same all the way down": ", la misma en todo el largo",
-  "Largest body only (in the shell)": "Solo el cuerpo mayor (en el cascarón)",
   "Designing bench {k} of about {n}: cancel": "Diseñando el banco {k} de unos {n}: cancelar",
   "Designing bench {k}: cancel": "Diseñando el banco {k}: cancelar",
   "Pit area": "Área del rajo",
@@ -18726,5 +18723,6 @@
   "Fitted (m)": "Ajustado (m)",
   "Component": "Componente",
   "— no hole intersects this surface, which is usually worth a second look at the modelling inputs.": "— ningún sondaje intersecta esta superficie, lo que suele merecer una segunda mirada a los datos de modelado.",
-  "My holes": "Mis sondajes"
+  "My holes": "Mis sondajes",
+  "Shell at this range": "Envolvente en este rango"
 }

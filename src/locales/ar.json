@@ -8597,7 +8597,6 @@
   " ({k} outside: logged intervals the body does not reach)": " ({k} خارجه: فترات مسجلة لا يبلغها الجسم)",
   "Log-stepped: the model's values span decades": "خطوات لوغاريتمية: تمتد قيم النموذج على عقود",
   "A closed solid around the cells in this range (marching cubes on the model's grid), added to the generated surfaces: the chargeability high or the resistivity low as a body to section, query and target.": "مجسم مغلق حول الخلايا في هذا النطاق (مكعبات متحركة على شبكة النموذج)، يُضاف إلى الأسطح المولدة: قمة قابلية الشحن أو منخفض المقاومية كجسم للتقطيع والاستعلام والاستهداف.",
-  "Shell at this range → generated surfaces": "غلاف عند هذا النطاق ← الأسطح المولدة",
   "Range {min} to {max}": "النطاق من {min} إلى {max}",
   "No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).": "لا غلاف لـ \"{name}\" من {lo} إلى {hi}: لا خلية في ذلك النطاق، أو النموذج ليس على شبكة مستقيمة (مجزأ أو مُدار).",
   "Added \"{name}\": {cells} cell(s) in the range, {vol} m³ → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces{v2}. A property's shell is a target outline, not a geological contact.": "أُضيف \"{name}\": {cells} خلية في النطاق، {vol} م³ ← شبكة من {nx}×{ny}×{nz} عقدة عند {dx} م{v} ← {faces} وجهًا{v2}. غلاف خاصية هو مخطط هدف، لا تماس جيولوجي.",
@@ -9435,7 +9434,6 @@
   "{unit} ({v})": "{unit} ({v})",
   "The assay intervals in the intercept at or above the cut-off": "فترات التحليل في المقطع عند حد القطع أو فوقه",
   "Samples ≥ cut-off": "عينات ≥ حد القطع",
-  "Voxel / block model ranges": "نطاقات الفوكسل / نماذج الكتل",
   "No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (Geophysics > Block models), then isolate a value range here.": "لا يوجد نموذج كتل بعد: قدّر واحدًا من التحاليل (النمذجة ثلاثية الأبعاد > التقدير) أو استورد واحدًا (الجيوفيزياء > نماذج الكتل)، ثم اعزل هنا نطاق قيم.",
   "Fault / shear": "صدع / قص",
   "Bedding": "تطبق",
@@ -11075,7 +11073,6 @@
   "A vertical hole above the target: collar at {z} m ({src}), {d} m to the target.": "ثقب رأسي فوق الهدف: الفوهة عند {z} م ({src})، و{d} م حتى الهدف.",
   "Shallow: flatter than about {s}°.": "ضحل: أقل ميلًا من نحو {s}°.",
   ", the same all the way down": "، وهي نفسها على طول الثقب",
-  "Largest body only (in the shell)": "أكبر جسم فقط (في الغلاف)",
   "Designing bench {k} of about {n}: cancel": "تصميم المصطبة {k} من نحو {n}: إلغاء",
   "Designing bench {k}: cancel": "تصميم المصطبة {k}: إلغاء",
   "Pit area": "منطقة الحفرة",
@@ -18726,5 +18723,6 @@
   "Fitted (m)": "المطابَق (م)",
   "Component": "المركّبة",
   "— no hole intersects this surface, which is usually worth a second look at the modelling inputs.": "— لا ثقب يقطع هذا السطح إطلاقًا، وهو ما يستحق عادة نظرة ثانية على مدخلات النمذجة.",
-  "My holes": "ثقوبي"
+  "My holes": "ثقوبي",
+  "Shell at this range": "غلاف عند هذا النطاق"
 }

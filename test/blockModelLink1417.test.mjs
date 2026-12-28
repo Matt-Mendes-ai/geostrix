@@ -20,6 +20,6 @@ test("Geophysics opens Block models and scrolls to the visible card of that id",
 
 test("the cutoff and opacity sliders can shrink", () => {
   // TASKS.csv #1780 — the card's cutoff is now the Min / Max range row (ViewerParts VoxelRangeRow); its sliders shrink the same way
-  assert.match((readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/modules/viewer/ViewerPartsLate.jsx", import.meta.url), "utf8")), /fromSlider\(Number\(e\.target\.value\)\), dispMax\)\)\} style=\{\{ flex: 1, minWidth: 0 \}\}/);
+  assert.match(readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8"), /\.tl-range-line > input \{[^}]*width: 100%;/); // one line for both since #5946
   assert.match(geo, /onOpacityInput\(Number\(e\.target\.value\)\)\} style=\{\{ flex: 1, minWidth: 0 \}\}/);
 });

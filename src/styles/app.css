@@ -696,6 +696,17 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 [data-tiles] .gs-btn--primary:enabled { box-shadow: 0 2px 5px rgba(138, 90, 20, 0.35); }
 .tl-card .sp-squares, .sp-squares:first-child { margin-top: 0; }
 /* TASKS.csv #5779 (group 18) — a switch on its own line, a small choice in a pill, and the atlas window's two columns */
+/* TASKS.csv #5946 — a model's Min / Max range (components/RangeControl.jsx): two sliders on one line in the model's colours, grey outside the range */
+.tl-ranges { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
+.tl-range { display: flex; flex-direction: column; gap: 8px; }
+.tl-range-line { position: relative; height: 18px; }
+.tl-range-line > span { position: absolute; inset: 4px 7px; border-radius: 5px; overflow: hidden; }
+.tl-range-line > span > i { position: absolute; top: 0; bottom: 0; background: var(--color-border-light); }
+.tl-range-line > input { appearance: none; position: absolute; inset: 0; width: 100%; height: 18px; margin: 0; background: none; pointer-events: none; }
+.tl-range-line > input::-webkit-slider-runnable-track { appearance: none; height: 18px; background: none; }
+.tl-range-line > input::-webkit-slider-thumb { appearance: none; width: 14px; height: 18px; box-sizing: border-box; border: 2px solid var(--color-text); border-radius: 5px; background: var(--color-bg); pointer-events: auto; cursor: ew-resize; }
+.tl-range-line[data-top="lo"] > input[data-end="lo"] { z-index: 1; }
+.tl-range-line > input:focus-visible::-webkit-slider-thumb { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary); }
 .tl-switch { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--font-size-base); color: var(--color-text); cursor: pointer; }
 .tl-switch > span { flex: 1; min-width: 0; }
 .tl-switch > input { appearance: none; position: relative; flex-shrink: 0; width: 34px; height: 19px; margin: 0; border-radius: 10px; background: var(--color-text-disabled); cursor: pointer; }
