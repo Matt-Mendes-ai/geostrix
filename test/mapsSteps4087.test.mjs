@@ -26,15 +26,15 @@ const withStore = (entry, name) => {
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
 const h = React.createElement;
 
-test("#4087 the raster panel: Import, Rasters, Filter and the Result a run opens; one gold primary; every control kept", () => {
+test("#4087, #5976 the raster panel: Import, Filter, the rasters and the result of a run as cards; every control kept", () => {
   const src = (read("src/modules/RasterModule.jsx") + moved("RasterModule"));
-  assert.ok(src.includes('<StepPane id="rasters" label={tr("GeoTIFF / GXF")} tiles'), "on StepPane, in style A (#5948)");
+  assert.ok(src.includes('<CardPane id="rasters" label={tr("GeoTIFF / GXF")} one'), "on CardPane, no step bar (#5976)");
   assert.ok(src.includes('<TaskPaneHeader title="GeoTIFF / GXF" icon={Image} tone="data" helpId="geotiff-gxf" />'), "its Help behind its head's ?");
   for (const k of ['key: "import"', 'key: "rasters"', 'key: "filter"']) assert.ok(src.includes(k), k);
-  assert.ok(src.includes("result={{ key: ranAt,"), "a run that lands opens the Result step");
-  assert.equal((src.match(/gs-btn--primary/g) || []).length, 1, "the Import step's gold button; Compute is the pane's action");
-  assert.ok(/action=\{fr \? \{ label: filtering \? tr\("Filtering…"\)/.test(src), "Compute is StepPane's action, on the Filter step");
-  assert.ok(src.includes('filter: (x) => { setFilterFor(x.id); requestStep("rasters", "filter"); }') && src.includes("onClick: () => on.filter(r)"), "a card's filter icon opens the Filter step on that grid");
+  assert.ok(src.includes("result={{ key: ranAt,"), "a run that lands opens the Result card");
+  assert.equal((src.match(/gs-btn--primary/g) || []).length, 2, "Import's and Compute, one card open at a time");
+  assert.ok(/onClick=\{\(\) => runFilter\(fr\)\}>\{filtering \? tr\("Filtering…"\)/.test(src), "Compute stands under the filter");
+  assert.ok(src.includes('filter: (x) => { setFilterFor(x.id); requestStep("rasters", "filter"); }') && src.includes("onClick: () => on.filter(r)"), "a card's filter icon opens the Filter card on that grid");
   assert.ok(!src.includes("<InfoButton"), "the panel's info pop-up went to its Help page");
   assert.deepEqual(missingFrom(src, [
     "<SourceCrsField", "Keep full detail (up to 4096 px)", "Import a grid…", // Import
@@ -54,12 +54,12 @@ test("#4087 the raster panel: Import, Rasters, Filter and the Result a run opens
   assert.ok(says.includes("Spector & Grant 1970") && says.includes("Reid et al. 1990") && says.includes("Hornby et al. 1999"));
 });
 
-test("#4087 the raster panel renders with the store: the Import step with its gold button", async () => {
+test("#4087 the raster panel renders with the store: Import with its gold button", async () => {
   const { StoreProvider, M } = await import(withStore("src/modules/RasterModule.jsx", "raster.mjs"));
   const html = renderToStaticMarkup(h(StoreProvider, null, h(M, { embedded: true })));
   assert.match(html, /data-step-pane="rasters"/);
   assert.match(html, /class="gs-btn gs-btn--primary gs-btn--block"[^>]*>Import a grid…</);
-  assert.match(html, /No rasters imported yet\./, "the Rasters step (mounted, hidden) says so");
+  assert.match(html, /No rasters imported yet\./, "the rasters' card says so");
   assert.match(html, /No grid to filter yet\./);
 });
 

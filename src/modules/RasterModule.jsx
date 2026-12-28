@@ -16,7 +16,7 @@ import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out o
 import { terrainElevationAt } from "../lib/inversion.js"; // TASKS.csv #1985 — Euler solutions under the terrain
 import React, { useEffect, useMemo, useRef, useState } from "react"; // useEffect: #2865
 import { useKeptState, shownScope } from "../lib/keptState.js"; // TASKS.csv #5488
-import { Image, Upload, Check, Loader2, Satellite, MapPinned, SlidersHorizontal, Rainbow } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
+import { Image, Loader2, Satellite, MapPinned, Rainbow } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
 import SpectralIndexModal from "../components/SpectralIndexModal.jsx"; // TASKS.csv #783
 import { sceneOfRaster } from "../lib/sceneInfo.js"; // TASKS.csv #4051 — the scene an index was made from
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #3976
@@ -31,7 +31,8 @@ import { gridToGeoTIFF, saveGeoTIFF, safeFileName, rasterExportNote, imageToGeoT
 import { toLonLat, crsName } from "../lib/reproject.js";
 import { getProj4Def } from "../lib/crsDefs.js"; // TASKS.csv #5352
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
-import StepPane, { requestStep } from "../components/StepPane.jsx"; // TASKS.csv #4087 — the panel as steps
+import { requestStep } from "../components/StepPane.jsx";
+import CardPane from "../components/CardPane.jsx"; // TASKS.csv #5976 — cards, no step bar
 import BasemapView from "../components/BasemapView.jsx";
 import GeoreferencerModal from "../components/GeoreferencerModal.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
@@ -116,7 +117,7 @@ export default function RasterModule({ embedded = false } = {}) {
   // any earlier points made from the same grid, so doing it twice does not double the survey.
   // TASKS.csv #373 — potential-field filters on a grid's kept values; each result is a new raster
   const [filterFor, setFilterFor] = useState(null); // raster id the Filter step works on (#4087; null: the first that can be filtered)
-  // TASKS.csv #4087 — a run that lands opens the Result step with what it added (StepPane's result.key); other notes stay under the step bar
+  // TASKS.csv #4087 — a run that lands opens the Result card with what it added (CardPane's result.key); other notes stay over the cards
   const [ranAt, setRanAt] = useState(null);
   const done = (text, info = true) => { setError({ info, text, run: true }); setRanAt(Date.now()); };
   // TASKS.csv #2835 / #2842 — a grid of unknown method (an imported one, 'This grid is' not set): the field filters say what they assume and
@@ -707,13 +708,13 @@ export default function RasterModule({ embedded = false } = {}) {
             <RibbonButton icon={Rainbow} label="Spectral index" tone="data" title="Quartz / carbonate / mafic indices from ASTER emissivity, iron-oxide and clay ratios from Sentinel-2 or Landsat, or your own band arithmetic on a multiband GeoTIFF." onClick={openSpectral} />
           </RibbonGroup>
         </Ribbon>
-        {/* TASKS.csv #4087 — the panel as steps (#4070's StepPane, Matt's layout C): Import (the file's CRS and the import), Rasters (a compact card each: shown,
-            drape, elevation, opacity; its colours, contours, statistics and legend under Fine-tune…), Filter (a grid, a filter, its values: Compute) and the Result a
-            run opens. Each filter's explanation is behind its More; the panel's is on Help (the "?" at the end of the step bar). */}
-        <StepPane id="rasters" label={tr("GeoTIFF / GXF")} tiles start={rasters.length ? 1 : 0}
+        {/* TASKS.csv #5976 — cards, where it was steps with a bar, Next and Back (#4087): Import (the file's CRS and the import), Filter (a grid, a filter, its values: Compute; the ternary
+            image) and the rasters (a compact card each). One is open at a time, the other two stay one line each at the top, so all three are one click away however many rasters there are;
+            a run folds them and shows its result. Each filter's explanation is behind its More; the panel's is on Help (the "?" of its head). */}
+        <CardPane id="rasters" label={tr("GeoTIFF / GXF")} one
           message={error && !error.run ? noteOf(error) : null}
           steps={[
-            { key: "import", bare: true, icon: Upload, label: tr("Import"), body: (<><div className="tl-card">
+            { key: "import", open: !rasters.length, label: tr("Import"), sum: isMineSource(sourceEpsg) ? tr("Mine grid") : sourceEpsg ? `EPSG:${sourceEpsg}` : null, body: (<>
               {/* TASKS.csv #287 — Source CRS override. Sits ABOVE the import button (and applies to
                   drag-dropped files too) because it has to be set before the file is read, not after. */}
               <SourceCrsField tile
@@ -723,22 +724,23 @@ export default function RasterModule({ embedded = false } = {}) {
               />
               <Switch label={tr("Keep full detail (up to 4096 px)")} checked={keepDetail} onChange={(e) => setKeepDetail(e.target.checked)}
                 title={tr("For drone or contractor orthophotos: keeps 4096 px on the long side, not 2048, at four times the graphics memory and a larger project file. Import again after changing this.")} />
-              </div>
               <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} disabled={busy} onClick={() => fileInput.current.click()}>{busy ? tr("Reading…") : tr("Import a grid…")}</button>
             </>) },
-            { key: "rasters", bare: true, icon: Image, label: tr("Rasters"), body: (<>
-              {rasters.length === 0 && <div className="tl-card"><Note>{tr("No rasters imported yet.")}</Note></div>}
+            { key: "filter", open: false, plain: !!fr, label: tr("Filter"), sum: fr?.name, body: (<>
+              <FilterCard {...{ fr, filterable, rasters, geophysSurveys, setFilterFor, filt, setFilt, fillIgrf, assumeField, setAssumeField }} />
+              {fr && <button type="button" className="gs-btn gs-btn--primary gs-btn--block" /* gs-primary-alt: one card is open at a time */ style={{ justifyContent: "center", marginBottom: 0 }} disabled={filtering || !!filterBlockedBy(filt.kind, rasterMethodOf(fr, geophysSurveys)) || unknownNeedsTick(fr) /* #2835 */} onClick={() => runFilter(fr)}>{filtering ? tr("Filtering…") : filt.kind === "spectrum" ? tr("Compute the spectrum") : tr("Compute the filtered grid")}</button>}
+              {gridRasters.length >= 3 && <TernaryCard {...{ gridRasters, geophysSurveys, tern, setTern }} onOpen={openTernary} onBuild={makeTernary} />}
+            </>) },
+            { key: "rasters", plain: rasters.length > 0, label: tr("Rasters"), sum: rasters.length || null, body: (<>
+              {rasters.length === 0 && <Note>{tr("No rasters imported yet.")}</Note>}
               <LodCacheLine hasLod={rasters.some((r) => r.lod)} rasters={rasters} />{/* TASKS.csv #3252 */}
               {rasters.length > 1 && <Note>{tr("The Maps plan draws these in order, the last on top; the arrows on a card move it.")}</Note>}{/* #2853 */}
               {rasters.map((r) => <RasterCard key={r.id} raster={r} count={rasters.length} filtered={fr?.id === r.id} head={rasterHeads.get(String(r.name ?? "")) || ""} sceneBusy={sceneColourBusy}
                 {...{ project, terrain, collars, boundaries, updateRaster, removeRaster, moveRaster }}
                 on={{ exportGrid, exportPicture, points: gridAsSurvey, pca: savePcaTable, trueColour: showSceneColour, clip: clipRasterTo, filter: (x) => { setFilterFor(x.id); requestStep("rasters", "filter"); } }} />)}
             </>) },
-            { key: "filter", bare: true, icon: SlidersHorizontal, label: tr("Filter"), body: <FilterCard {...{ fr, filterable, rasters, geophysSurveys, setFilterFor, filt, setFilt, fillIgrf, assumeField, setAssumeField }} />,
-              after: gridRasters.length >= 3 ? <TernaryCard {...{ gridRasters, geophysSurveys, tern, setTern }} onOpen={openTernary} onBuild={makeTernary} /> : null },
           ]}
-          action={fr ? { label: filtering ? tr("Filtering…") : filt.kind === "spectrum" ? tr("Compute the spectrum") : tr("Compute the filtered grid"), onClick: () => runFilter(fr), disabled: filtering || !!filterBlockedBy(filt.kind, rasterMethodOf(fr, geophysSurveys)) || unknownNeedsTick(fr) /* #2835 */ } : null}
-          result={{ key: ranAt, icon: Check, body: (<>
+          result={{ key: ranAt, body: (<>
             {error?.run && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: error.info ? "var(--color-text-secondary)" : "var(--color-warn-text)", lineHeight: 1.45 }}>{error.text}</div>}
             {/* TASKS.csv #808 — the spectrum, its fitted depths and the matched-filter split */}
             {filt.kind === "spectrum" && spectrum && <SpectrumPanel spectrum={spectrum} onSplit={(which) => { const src = rasters.find((x) => x.id === spectrum.rasterId); if (src) splitByDepth(src, which); }} />}

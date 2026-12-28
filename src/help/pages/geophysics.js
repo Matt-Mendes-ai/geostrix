@@ -149,7 +149,7 @@ export default [
         "Geophysics > Radiometrics > Import survey .xyz (one or many)…, and pick your file.",
         "Tick K, eTh and eU (leave out the raw count windows), then Import.", // TASKS.csv #4606: four steps, ending on the ternary image, walked in the app; #4619: no Value to pick
         "In Grid, pick each of K, eTh and eU under Survey and press Generate raster.",
-        "Maps > GeoTIFF / GXF, step 3, Filter: open Radiometric ternary image (K-eTh-eU)…, check the three grids and press Build the ternary image.",
+        "Maps > GeoTIFF / GXF > Filter: open Radiometric ternary image (K-eTh-eU)…, check the three grids and press Build the ternary image.",
       ],
     },
     related: ["point-survey", "gravity", "geotiff-gxf"], // TASKS.csv #4571, #4606: it ends in Maps; #4568: Gravity has the methods table

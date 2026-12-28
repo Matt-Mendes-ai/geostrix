@@ -1,4 +1,4 @@
-// TASKS.csv #5948 (style A) — the Filter step of Maps › GeoTIFF / GXF (#4087): the grid, one of eleven filters and its own values, and the radiometric ternary image. RasterModule runs them.
+// TASKS.csv #5948 (style A) — the Filter card of Maps › GeoTIFF / GXF (#4087, #5976): the grid, one of eleven filters and its own values, and the radiometric ternary image. RasterModule runs them.
 import React from "react";
 import { t as tr } from "../lib/i18n.js";
 import { madeByIdw } from "../lib/eulerPlace.js"; // TASKS.csv #5602
@@ -24,7 +24,7 @@ const explain = () => ({ rtp: tr("For total-field magnetics, assuming induced ma
 
 // fr: the grid chosen; filterable: the ones to choose from; filt / setFilt: the filter and its values; fillIgrf(fr): the field from IGRF-14; assume: "It is a magnetic or gravity field", ticked per raster
 export function FilterCard({ fr, filterable, rasters, geophysSurveys, setFilterFor, filt, setFilt, fillIgrf, assumeField, setAssumeField }) {
-  if (!fr) return <div className="tl-card"><Note>{tr("No grid to filter yet.")}</Note></div>;
+  if (!fr) return <Note>{tr("No grid to filter yet.")}</Note>;
   const put = (patch) => setFilt((p) => ({ ...p, ...patch })), method = rasterMethodOf(fr, geophysSurveys), why = filterBlockedBy(filt.kind, method); /* #2557 */
   const pole = filt.kind === "rtp" || filt.kind === "rtpa" || filt.kind === "rte";
   return (
