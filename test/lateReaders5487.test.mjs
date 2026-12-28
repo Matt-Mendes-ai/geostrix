@@ -161,7 +161,7 @@ for (const [name, reader] of Object.entries(READERS)) {
     await wait(700);
     assert.equal(reader.found(v.s, "alpha"), false, "not in the shown project");
     if (reader.closed) assert.ok(v.notes().some((t) => reader.closed.test(t)), v.notes().join(" | "));
-    else assert.ok(v.notes().includes("Not added: the project it was for is no longer open."), v.notes().join(" | "));
+    else assert.ok(v.notes().includes("Not added: its project is no longer open."), v.notes().join(" | "));
   });
 
   test(`${name}: two at once from two projects`, async () => {

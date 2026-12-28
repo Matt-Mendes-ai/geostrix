@@ -90,7 +90,7 @@ export default [
     when: "When a map needs relief: shaded ground under the geology, or elevations for holes and samples that have none.",
     needs: "A DEM file, an internet connection to fetch one, or survey points or contour lines. The Rouyn-Noranda sample brings its own 30 m Canadian terrain.",
     result: "One terrain for the project: map layers drape on it and its hillshade shows in the 3D view.",
-    more: "The terrain is fetched online for an area you draw, read from DEM GeoTIFF tiles, or triangulated from survey points or contour lines. It also places samples that have no elevation, and makes hillshade, slope, aspect, curvature and contours. It opens from the Maps tab. With no internet connection: import a DEM file, triangulate points or contours, or use Voxel / block models > Terrain from the model's top.",
+    more: "The terrain is fetched online for an area you draw, read from DEM GeoTIFF tiles, or triangulated from survey points or contour lines. It also places samples that have no elevation, and makes hillshade, slope, aspect, curvature and contours. It opens from the Maps tab. With no internet connection: import a DEM file, triangulate points or contours, or use Block models > Terrain from the model's top.",
     notFor: [
       "A new fetch or import replaces the terrain, after asking.",
       "DEM files: GeoTIFF, .grd, .gxf or .ers grids, not .hgt.", // TASKS.csv #4562

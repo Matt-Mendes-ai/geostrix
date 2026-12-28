@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { sulphideName, layerMineralCodes, defaultSulphideTicks, totalSulphides, withTotalSulphides, mineralCodesOf, wideMineralFields, fieldStyler, TOTAL_SULPHIDES_FIELD } from "../src/lib/totalSulphides.js";
 import { cleanLayerStyle } from "../src/lib/layerStyle.js";
 import { categoryLegendGroups } from "../src/lib/legendGroups.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const R = (hole_id, from, to, value, extra) => ({ hole_id, from, to, value, extra });
 
@@ -74,7 +75,7 @@ test("#3941 wiring: the box in the Mineralization panel, the scene's styler, the
   const scene = fs.readFileSync(new URL("../src/modules/viewer/drillholeScene.js", import.meta.url), "utf8");
   assert.match(scene, /rb\?\.colourOf \? rb\.colourOf\(row\)/);
   assert.match(scene, /\(!rb \|\| rb\.shown\(r\)\)/);
-  const vm = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerSource();
   assert.match(vm, /styles: layerStyles, hidden: categoryFilter/);
-  assert.match(vm, /onStyle=\{\(p\) => setLayerStyle\(key, styleKindFor\(key\) \|\| "point", p\)\}/); // the layer's own kind: #3987
+  assert.match(vm, /onStyle=\{\(s\) => setLayerStyle\(key, styleKindFor\(key\) \|\| "point", s\)\}/); // the layer's own kind: #3987
 });

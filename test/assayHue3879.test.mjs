@@ -7,6 +7,7 @@ import { assayHueIndex, assayHue, ASSAY_ELEMENT_COLORS, assayLegendGroups } from
 import { seedBreaks } from "../src/lib/colorRamp.js";
 import { repairSeededHues } from "../src/lib/assayHueRepair.js";
 import { elementClasses } from "../src/lib/viewer/modelLegendOnAdd.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const els = ["Zn", "Au", "Ag", "Pb", "Cu"].map((symbol) => ({ symbol, unit: "ppm" }));
 const range = { min: 0, max: 100, p50: 2, p90: 20 };
@@ -63,7 +64,7 @@ test("never a colour or a class the user set", () => {
 });
 
 test("wiring: the chips, the tubes, the legend, the sections and the modal take the element's own hue", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerSource();
   assert.match(v, /const baseColor = s\[symbol\]\?\.color \|\| ASSAY_ELEMENT_COLORS\[assayHueIndex\(symbol, assayElements\) % ASSAY_ELEMENT_COLORS\.length\];/);
   assert.match(v, /const defaultHue = ASSAY_ELEMENT_COLORS\[assayHueIndex\(e\.symbol, assayElements\) % ASSAY_ELEMENT_COLORS\.length\];/);
   assert.match(v, /const \{ hue: idx \} = specs\.find/); assert.match(v, /const \{ hue: idx, offX, offZ \} = specs\.find/);

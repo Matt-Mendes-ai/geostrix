@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { levelSlices, inLevel } from "../src/lib/surveyGridDefaults.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("#3420 the windows tile the range: every z falls in exactly one, the top included", () => {
   const w = levelSlices(0, 100, 25);
@@ -21,9 +22,9 @@ test("#3420 a bad range or step gives null; the set is capped", () => {
 });
 
 test("#3420 the pane offers it for a 3D cloud with IDW and adds one raster per level", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(g, /const makeLevelGrids = \(\) => \{/);
-  assert.match(g, /\{idwShape\?\.is3D && idwMethod === "idw" && \( \/\/ TASKS\.csv #3420/);
+  const g = geophysicsSource();
+  assert.match(g, /export function runLevelGrids\(g\) \{/);
+  assert.match(g, /\{idwShape\?\.is3D && idwMethod === "idw" && <Levels g=\{g\} \/>\}/);
   assert.match(g, /tool: "IDW gridding \(level set\)"/);
   assert.match(g, /if \(pts\.length < 3 \|\| pointsAlongOneLine\(pts, idwCellSize\)\) \{ skipped\+\+; continue; \}/);
 });

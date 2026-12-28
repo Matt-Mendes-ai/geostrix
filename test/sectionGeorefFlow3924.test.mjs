@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sectionLine, imageLine, imagesOnLine, moveSectionImage, planFrame } from "../src/lib/sectionGeoref.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const L1 = sectionLine({ x: 1000, y: 5000 }, { x: 2000, y: 5000 }), L2 = sectionLine({ x: 1000, y: 5200 }, { x: 2000, y: 5200 });
 const placed = { id: "a", name: "Figure A", line: { a: { x: 1000, y: 5000 }, b: { x: 2000, y: 5000 } },
@@ -55,7 +56,7 @@ test("wired: the dialog asks for the line first with nothing preselected, warns 
   assert.match(m, /const m = moveSectionImage\(moveImage, line\); onMove\?\.\(m\.patch/);
   assert.match(m, /primary: \{ label: tr\("Move"\), onClick: doMove, disabled: !lineOk \}/); // no move without a line (#4071)
   assert.match(m, /primary: \{ label: busy \? tr\("Placing…"\) : tr\("Place in 3D"\), onClick: doImport, disabled: !fit \|\| !!hint \|\| busy \}/); // no placing without a fit, or with a value missing (#4071 / #4073 / #5779)
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerSource();
   assert.match(vm, /\{ label: tr\("Move to another line…"\), onClick: \(\) => setSectionGeorefOpen\(\{ moveId: im\.id \}\) \}/);
   assert.match(vm, /collars=\{collars\} images=\{sectionImages\}/);
   const plan = readFileSync(new URL("../src/components/SectionLinePlan.jsx", import.meta.url), "utf8");

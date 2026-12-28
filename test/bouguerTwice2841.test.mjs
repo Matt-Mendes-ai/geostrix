@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { alreadyBouguer } from "../src/lib/gravityReduction.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("a survey labelled Bouguer with anomaly values is already reduced; observed gravity or a free-air survey is not", () => {
   assert.equal(alreadyBouguer("grav", -48.2), true); // Blake River BOUGUER
@@ -16,6 +17,6 @@ test("the box blocks Reduce behind a tick when the plate would come off twice", 
   assert.match(src, /const twice = alreadyBouguer\(method, median\) && input === "freeair" && correction !== "none";/);
   assert.match(src, /if \(twice && !anyway\) return;/);
   assert.match(src, /disabled=\{\(twice && !anyway\) \|\| \(askBelow && !belowSea\) \|\| \(correction === "topo" && !!metresBlock\(\)\)\}/);
-  const geo = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(geo, /<GravityReductionBox survey=\{sv\.key\} method=\{meta\.method \|\| null\}/);
+  const geo = geophysicsSource();
+  assert.match(geo, /<GravityReductionBox survey=\{key\} method=\{meta\.method \|\| null\}/);
 });

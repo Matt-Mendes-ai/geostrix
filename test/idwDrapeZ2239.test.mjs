@@ -3,8 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { median } from "../src/lib/arrayStats.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
-const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const g = geophysicsSource();
 
 test("the raster's elevation and the notice come from the gridded points when they have z", () => {
   assert.ok(g.includes("const ptsZs = pts.map((r) => r.z).filter(Number.isFinite), ptsZ = ptsZs.length ? median(ptsZs) : null;"));

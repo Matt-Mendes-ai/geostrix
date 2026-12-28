@@ -4,9 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const g = read("../src/modules/GeophysicsModule.jsx");
+const g = geophysicsSource();
 
 test("the measured lists are the survey list and the rows without the positions-only surveys", () => {
   assert.match(g, /const measuredList = useMemo\(\(\) => surveyList\.filter\(\(s\) => !geophysSurveys\[s\.key\]\?\.positionsOnly\), \[surveyList, geophysSurveys\]\);/);
@@ -19,16 +20,16 @@ test("the legend editor, the gridding survey, sampling along the holes and the s
   assert.match(g, /const legendKey = measuredList\.some\(\(s\) => s\.key === legendSurvey\) \? legendSurvey : measuredList\[0\]\?\.key \|\| "";/);
   assert.match(g, /: measuredRows\), \[manySurveys, rows, measuredRows, legendKey\]\);/, "the legend's rows with one survey: the measured ones");
   assert.match(g, /const idwKey = measuredList\.some\(\(s\) => s\.key === idwSurvey\) \? idwSurvey : measuredList\[0\]\?\.key \|\| "";/);
-  assert.match(g, /\{measuredList\.length > 1 && \(\n\s+<div style=\{\{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 \}\}>/, "the gridding's survey select");
-  assert.match(g, /\{measuredList\.map\(\(s\) => <option key=\{s\.key\} value=\{s\.key\}>\{s\.key\} \(\{s\.count\.toLocaleString\(\)\}\)<\/option>\)\}/);
+  assert.match(g, /\{measuredList\.length > 1 && <PickBox label=\{tr\("Survey"\)\} name=\{tr\("Survey to grid"\)\}/, "the gridding's survey select");
+  assert.match(g, /options=\{measuredList\.map\(\(s\) => \[s\.key, `\$\{s\.key\} \(\$\{s\.count\.toLocaleString\(\)\}\)`\]\)\}/);
   assert.match(g, /<SpatialAnalysis points=\{measuredRows\} surveys=\{measuredList\.map\(/);
 });
 
 test("a positions-only survey's card keeps its name, show / hide, rename, export, remove and z meaning, and drops the value-based controls", () => {
-  assert.match(g, /const meta = geophysSurveys\[sv\.key\] \|\| \{\}, noValue = !!meta\.positionsOnly;/);
-  assert.match(g, /\{!noValue && <div style=\{\{ display: "flex", gap: 6, marginTop: 5 \}\}>\n\s+<select value=\{meta\.method \|\| ""\}/, "the method / units row");
-  assert.match(g, /placeholder=\{tr\("units"\)\}[^\n]*\n\s+<\/div>\}/);
-  assert.match(g, /\{!noValue && <>\n\s+\{\(eqsApplies\(meta\.method\) === "ok"[\s\S]*?GravityReductionBox[^\n]*\n\s+<\/>\}/, "equivalent sources and gravity reduction (on the card since #4135)");
+  assert.match(g, /meta = geophysSurveys\[key\] \|\| \{\}, noValue = !!meta\.positionsOnly;/);
+  assert.match(g, /\{!noValue && <>\n\s+<PickBox label=\{tr\("Method"\)\}/, "the method / units row");
+  assert.match(g, /placeholder=\{tr\("units"\)\}[^\n]*\n\s+<\/>\}/);
+  assert.match(g, /\{!noValue && \(eqs === "ok"[^\n]*chip\("eqs"[^]*\{!noValue && gravity && chip\("gravity"[^]*\{!noValue && tool && <Suspense/, "equivalent sources and gravity reduction (on the card since #4135)");
   assert.match(g, /\{\/\* TASKS\.csv #1152 — interpretation lines over this survey/, "drawing interpretation lines over the electrodes stays");
 });
 

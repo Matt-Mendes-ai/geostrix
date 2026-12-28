@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { unitsForMethod } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -23,7 +24,7 @@ test("#1175 no message sends anyone to a pane that moved", () => {
 });
 
 test("#1177 the legend shows the range the colours use", () => {
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /geophysPtsMin \?\? drawnRange\.min/);
+  assert.match(geophysicsSource(), /geophysPtsMin \?\? drawnRange\.min/);
 });
 
 test("#1185 box plots share the histogram's log axis", async () => {

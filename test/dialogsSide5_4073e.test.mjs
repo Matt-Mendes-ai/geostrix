@@ -40,7 +40,7 @@ const D = {
       "onClick: () => onRun(ticked), disabled: !n", "onClose={onCancel}", "zIndex={1000}", "overlayProps={backdropProps(onCancel)}"],
     seen: { codes: ["{label} names volcanic rocks only: samples under an unticked code stay unclassified.", "No code is ticked, so nothing would be classified."] } },
   MultiStripLogModal: { steps: ["logs"], help: true,
-    reach: ["setAlign(e.target.value)", 'value="depth"', 'value="rl"', "onClick={() => toggleSym(e.symbol)}", "if (e.target.value) toggleSym(e.target.value);", "disabled={syms.length >= 3}",
+    reach: ["onChange={setAlign}", '["depth", tr("from their own 0 m (depth)")', '["rl", tr("from their collar elevations")', "onClick={() => toggleSym(e.symbol)}", "if (e.target.value) toggleSym(e.target.value);", "disabled={syms.length >= 3}",
       "setFilter(e.target.value)", "onChange={() => toggle(h)}", "shown.slice(0, 300)", "onClick: exportSvg, disabled: !composed", "onClick={toLayout} disabled={!composed}", "extra={extra}",
       "dangerouslySetInnerHTML", 'tr("Tick holes to draw their logs.")', "Nothing to draw for: {list}.", 'cancelLabel={tr("Close")}', "overlayProps={backdropProps(onClose)}"],
     seen: { logs: ['align === "rl" && <div', "By collar elevation, a line across is one level only in vertical holes."] } },

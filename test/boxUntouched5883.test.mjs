@@ -109,7 +109,7 @@ test("#5883 the share under which an interval is MIXED: left, the default goes o
 const src = (f) => readFileSync(path.join(root, "src", f), "utf8").replace(/\r\n/g, "\n");
 test("#5883 every box with a suggested number says so", () => {
   const SUGGESTED = { "modules/viewer/ViewerParts.jsx": 3, "components/BestIntercepts.jsx": 1, "components/GradeEstimationModal.jsx": 4, "components/GradeTonnageModal.jsx": 1, "components/SampleGridPanel.jsx": 2, "components/HoleValueGridPanel.jsx": 2, "components/DrillProgramSection.jsx": 1,
-    "components/QAQCPanel.jsx": 1, "components/MineralPercentBox.jsx": 1, "modules/viewer/AddAllUnits.jsx": 1, "components/CollarElevationChoice.jsx": 1, "components/SurveyPlannerPanel.jsx": 1, "modules/viewer/TrendHelper.jsx": 2, "modules/viewer/panes/GradeShellPane.jsx": 1, "modules/LayoutModule.jsx": 1,
+    "components/QAQCPanel.jsx": 1, "components/MineralPercentBox.jsx": 1, "modules/viewer/AddAllUnits.jsx": 1, "components/CollarElevationChoice.jsx": 1, "components/SurveyPlannerPanel.jsx": 1, "modules/viewer/TrendHelper.jsx": 2, "modules/viewer/panes/GradeShellPane.jsx": 2 /* the cell: #5932 */, "modules/LayoutModule.jsx": 1,
     "components/UnsampledChoice.jsx": 1, "modules/viewer/panes/UnsampledColumn.jsx": 1, "components/MapModelPanel.jsx": 1, "components/CoreOrientationCalculator.jsx": 1 };
   for (const [f, n] of Object.entries(SUGGESTED)) assert.equal((src(f).match(/<(?:NumberInput|StepBox|UnitBox|NumBox)\b(?:(?!<NumberInput|<StepBox)[\s\S]){0,900}? suggested(?:=\{| value=)/g) || []).length, n, f);
   for (const f of ["components/VariogramModal.jsx", "components/PredictivePanel.jsx"]) assert.match(src(f), /<Segmented[^\n]*\bagain\b/, f);

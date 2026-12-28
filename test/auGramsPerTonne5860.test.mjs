@@ -78,7 +78,7 @@ test("after a run gold reads g/t in the panel and under each hole; what is calcu
   const cut = (t) => /at a cut-off of ([\d.,]+) (\S+?)\./.exec(t).slice(1);
   assert.deepEqual(cut(cuText)[1], "ppm"); assert.deepEqual(cut(auText), [cut(cuText)[0], "g/t"]);
   const a = await line(au.saved.p0.prediction), c = await line(cu.saved.p0.prediction);
-  assert.match(c, / ppm: a /); assert.equal(a, c.replaceAll(" ppm", " g/t")); assert.ok(!a.includes("ppm"), a);
+  assert.match(c, /Cu ≥ [\d.]+ ppm/); assert.equal(a, c.replaceAll(" ppm", " g/t").replace("Cu ≥", "Au ≥")); /* #5946: figures and a bar */ assert.ok(!a.includes("ppm"), a);
 });
 
 // ---- the drill program's CSV ----

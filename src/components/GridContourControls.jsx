@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { rasterUnitOf } from "../lib/rasterMethod.js"; // TASKS.csv #1858
 import { useStore } from "../lib/store.jsx";
+import { Note, Over } from "./tileRows.jsx";
 import { t as tr } from "../lib/i18n.js";
 import { b64ToF32 } from "../lib/inversion.js";
 import { gridContours, suggestedContourLevels } from "../lib/sampleGrid.js";
@@ -10,7 +11,7 @@ import { parseBreaks } from "../lib/mapGraduated.js";
 import { averagedInfo, missedLevelsText } from "../lib/gridMeans.js"; // TASKS.csv #2831
 import { fieldContourLevels, levelsEvery, everyInterval, p2p98 } from "../lib/gridContourLevels.js"; // TASKS.csv #2836 / #2844
 
-export default function GridContourControls({ raster, inputStyle }) {
+export default function GridContourControls({ raster }) { // #5948: in style A, on the raster's card
   const { addBoundary, terrain } = useStore();
   const [text, setText] = useState("");
   const [msg, setMsg] = useState(null);
@@ -24,7 +25,7 @@ export default function GridContourControls({ raster, inputStyle }) {
   const field = useMemo(() => (values && !geochemRule ? fieldContourLevels(values) : null), [values, geochemRule]);
   const suggested = useMemo(() => (values ? (field ? field.levels : suggestedContourLevels(values)) : []), [values, field]);
   if (!raster.grid?.values) return null;
-  if (!open) return <button className="gs-btn gs-btn--sm" style={{ marginTop: 7 }} type="button" onClick={() => setOpen(true)}>{tr("Contours…")}</button>;
+  if (!open) return <button className="gs-btn gs-btn--block tl-btn" type="button" onClick={() => setOpen(true)}>{tr("Contours…")}</button>;
   if (!values) return null;
   const unit = rasterUnitOf(raster); // #1858 — the unit typed on the raster first
   const add = () => {
@@ -46,15 +47,14 @@ export default function GridContourControls({ raster, inputStyle }) {
     setMsg(tr("Added {n} contour line(s) at {levels} {unit} to Maps > Boundaries{d}.", { n: lines.length, levels: res.map((l) => l.level).join(", "), unit, d: terrain ? tr(", draped on the terrain") : "" }) + (text.trim() && missed ? " " + missed : "")); // missed: #2831 (typed levels only)
   };
   return (
-    <div style={{ marginTop: 7 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Contours")}</span>
-        <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={field ? tr("every {d}", { d: field.interval }) : suggested.join(", ")} aria-label={tr("Contour levels")} title={field /* #2836 / #2844 */
+    <div className="mp-part">
+      <Over label={tr("Contours")} as="div"><div className="mp-beside">
+        <input type="text" className="tl-in" value={text} onChange={(e) => setText(e.target.value)} placeholder={field ? tr("every {d}", { d: field.interval }) : suggested.join(", ")} aria-label={tr("Contour levels")} title={field /* #2836 / #2844 */
           ? tr("Levels in {unit}, lowest first, or 'every 5'; blank: every {d}{du} across the grid's 2–98 % range ({lo} to {hi}){z}", { unit: unit || tr("the grid's unit"), d: field.interval, du: unit ? " " + unit : "", lo: +field.range[0].toPrecision(3), hi: +field.range[1].toPrecision(3), z: field.range[0] < 0 && field.range[1] > 0 ? tr(", with the zero line") : "" })
-          : tr("Levels in {unit}, lowest first; blank: the 75th, 90th, 95th and 98th percentiles of the grid's positive values", { unit: unit || tr("the grid's unit") })} style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
-        <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} onClick={add}>{tr("Add")}</button>
-      </div>
-      {msg && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{msg}</div>}
+          : tr("Levels in {unit}, lowest first; blank: the 75th, 90th, 95th and 98th percentiles of the grid's positive values", { unit: unit || tr("the grid's unit") })} />
+        <button className="gs-btn tl-btn" type="button" onClick={add}>{tr("Add")}</button>
+      </div></Over>
+      {msg && <Note>{msg}</Note>}
     </div>
   );
 }

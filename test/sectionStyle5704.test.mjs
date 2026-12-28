@@ -65,8 +65,8 @@ test("the title block goes where the choice says, and the figure grows to hold i
 });
 
 test("exports add no second key to the Report figure, and each place keeps its own drag", () => {
-  const w = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+  const w = (readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/components/SectionControls.jsx", import.meta.url), "utf8"));
   assert.match(w, /const exportOpts = \(\) => \(showKey && !report /);
-  assert.match(w, /onChange=\{\(e\) => changeLabels\(\{ block: e\.target\.value \}\)\}/);
+  assert.match(w, /onChange=\{\(v\) => changeLabels\(\{ block: v \}\)\}/);
   assert.match(src, /const blockKey = onSection \? "titleblock" : `titleblock-\$\{where\}`;/);
 });

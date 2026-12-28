@@ -12,7 +12,7 @@ test("no window.prompt( call left in src (comments aside)", () => {
 });
 
 test("the three former callers use usePrompt and render its modal", () => {
-  for (const f of ["src/modules/GeophysicsModule.jsx", "src/components/LevelPlanWindow.jsx", "src/components/BoundaryInterceptsModal.jsx"]) {
+  for (const f of ["src/components/BlockModelCard.jsx", "src/components/LevelPlanWindow.jsx", "src/components/BoundaryInterceptsModal.jsx"]) {
     const s = readFileSync(f, "utf8");
     assert.ok(s.includes("const [askPrompt, promptEl] = usePrompt();") && s.includes("{promptEl}"), f);
   }

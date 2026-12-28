@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { suggestIdwCell, uniqueName } from "../src/lib/idw.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("#2562 the default cell: a quarter to a half of the spacing, a round number", () => {
   assert.equal(suggestIdwCell(100), 25); // the review's gravity stations
@@ -21,9 +22,9 @@ test("#2562 a repeated raster name gets a suffix", () => {
 });
 
 test("#2562 the pane's two survey selects move together, and the cell box defaults from the spacing", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /onChange=\{\(e\) => \{ setLegendSurvey\(e\.target\.value\); setIdwSurvey\(e\.target\.value\);/);
-  assert.match(g, /onChange=\{\(e\) => \{ setIdwSurvey\(e\.target\.value\); setLegendSurvey\(e\.target\.value\);/);
+  const g = geophysicsSource();
+  assert.match(g, /onChange=\{\(v\) => \{ g\.setLegendSurvey\(v\); g\.setIdwSurvey\(v\);/);
+  assert.match(g, /onChange=\{\(v\) => \{ g\.setIdwSurvey\(v\); g\.setLegendSurvey\(v\);/);
   assert.match(g, /const idwAutoCell = idwSuggest\?\.cell \|\| 25;/); // #3322: surveyGridDefaults, never over the cell limit
   assert.match(g, /const gName = uniqueName\(`\$\{label\}\$\{sliceTag\} \$\{tag\} \$\{across\(idwCellSize\)\}/); // #2846: the method's tag (IDW, min. curvature, spline)
 });

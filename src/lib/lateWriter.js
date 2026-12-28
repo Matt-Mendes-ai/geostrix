@@ -6,6 +6,7 @@ import { publishedLayers } from "./tableFields.js";
 import { rowsOf } from "./rowTable.js";
 import { UNDO_KEYS, fieldsFromPayload, payloadFromFields } from "./projectFields.js";
 import { t as tr } from "./i18n.js";
+import { tabLabel, payloadTab } from "./tabLabel.js"; // TASKS.csv #5935
 
 // writers that are not simply run against their own project's fields
 export const LATE = {
@@ -29,7 +30,7 @@ export const INTO = new Set((
   "setProjectAzimuthNorth setProjectQcLinks setProjectCorePhotos setProjectSpectra setProjectPlannedHoleWidth setProjectQcByName setProjectDensityRange setProjectQcChecked " +
   "setDrillRates setLogValidRange setDrillPrograms setDisplayUnit keepIntercepts setDesurveyMethod setStructureCodeClasses setStructureSymbolByType setCollars setSurvey " +
   "setLayers mergeLayer replaceLayer renameHole deleteHole setAssays setAssayElements setSurfaceSamples setSurfaceElements setGeochemThresholds " +
-  "setSurfaceQc setEvidenceOverlay setDbImports setCodeDictionary fillCodeDictionary setCodeDictionaryEntry setElementBasis recordImportLeftOut " +
+  "setSurfaceQc setEvidenceOverlay setDbImports setCodeDictionary fillCodeDictionary setCodeDictionaryEntry setElementBasis recordImportLeftOut noteFirstFile " +
   "setDesignLines setDesignStrings setCustomLayers setExcludedIntercepts toggleExcludedIntercept setInterceptSets setSoftIntercepts toggleSoftIntercept " +
   "addInterceptSet renameInterceptSet deleteInterceptSet toggleInterceptInSet setInterceptsInSet setSections upsertSection renameSection deleteSection " +
   "setSectionContacts setSectionLabels updateSections renameSectionsBulk addSectionGroup deleteSectionGroup deleteAllSections setBentSections " +
@@ -72,7 +73,7 @@ export function createInto(fields) {
 }
 
 // also what a refused section message says (lib/sectionRefused.js, #5723)
-export const refusedWords = (tab) => (tab ? tr("Not done for \"{project}\": another project was opened meanwhile.", { project: tab.name }) : tr("Not added: the project it was for is no longer open."));
+export const refusedWords = (tab) => (tab ? tr("Not done for \"{project}\": another project was opened meanwhile.", { project: tabLabel(payloadTab(tab)) }) : tr("Not added: its project is no longer open."));
 
 // the env write() works with, from what the store hands over (store.jsx's `ports`, fresh on every call)
 function envOf(s) {
@@ -101,8 +102,8 @@ function envOf(s) {
     },
     // one slot, session only: a late "none" never clears another project's request
     own: (how, key, write, a) => (how === "request" ? s.request((p) => (a[0] ? { ...a[0], projectToken: { key } } : p && p.projectToken?.key !== key ? p : null)) : s.own(how, key, write, a)),
-    say: (kind, tab) => s.note(kind === "added" ? tr("Finished for \"{project}\", which is open in another tab.", { project: tab.name })
-      : kind === "newer" ? tr("Not added to \"{project}\": it changed in the meantime.", { project: tab.name })
+    say: (kind, tab) => s.note(kind === "added" ? tr("Finished for \"{project}\", which is open in another tab.", { project: tabLabel(payloadTab(tab)) })
+      : kind === "newer" ? tr("Not added to \"{project}\": it changed in the meantime.", { project: tabLabel(payloadTab(tab)) })
       : refusedWords(kind === "refused" ? tab : null), kind === "added" ? "info" : "warning"),
   };
 }

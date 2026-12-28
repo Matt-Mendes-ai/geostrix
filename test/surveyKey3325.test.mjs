@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { geophysLegendGroups } from "../src/lib/legendGroups.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const pts = [];
 for (let i = 0; i < 50; i++) pts.push({ x: i, y: 0, z: 100, value: 1 + i, _src: "IP.xyz" }, { x: i, y: 0, z: 100, value: 10 * (1 + i), _src: "Resistivity.xyz" });
@@ -30,7 +31,7 @@ test("#3325 beside the Geophysics sidebar the survey ramps lead the legend; a ca
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(v, /if \(bare\) groups\.unshift\(\.\.\.geo\); else groups\.push\(\.\.\.geo\);/);
   assert.match(v, /\}, \[mode \/\* #3046 \*\/, bare \/\* #3325 \*\/,/);
-  const m = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(m, /onClick=\{\(\) => updateGeophysSurvey\(sv\.key, \{ hidden: !meta\.hidden \}\)\}/);
+  const m = geophysicsSource();
+  assert.match(m, /onClick=\{\(\) => updateGeophysSurvey\(key, \{ hidden: !meta\.hidden \}\)\}/);
   assert.match(m, /aria-pressed=\{!meta\.hidden\}/);
 });

@@ -1,5 +1,6 @@
 // TASKS.csv #2589 — a terrain from the collars of an operating pit: benches drilled on one spot at different RLs went into one surface
 // (83 bench holes more than 5 m off it, up to 15.6 m) and the notice said nothing
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -54,7 +55,7 @@ test("the surface is measured against its own collars: median, worst with its ho
 });
 
 test("the Terrain pane wires the choice, the bench note and the misfit", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const src = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
   assert.match(src, /const picked = pickBenchGround\(collarPts, benches\.n \? benchMode : "all"\);/);
   assert.match(src, /misfitAt: picked\.points, benchNote(, leftOutNote: \[collarsOutNote\(projectZPoints\.collarsOut\), [^\n]*? \/\* #3551 \*\/, spacingFit: true(, reach: [^}]*)?)? \}\);/); // #3551: the underground collars said beside them // #2987 / #3036 — and the collars left out, the grid fitted to the spacing
   assert.match(src, /const m = surfaceMisfit\(misfitAt, built, BENCH_DZ_M\);/);

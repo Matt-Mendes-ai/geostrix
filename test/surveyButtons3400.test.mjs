@@ -8,6 +8,7 @@ import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
 import { methodWithHint, METHOD_HINTS } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { PANE_HELP } from "../src/lib/help.js";
 import { pageById } from "../src/help/content.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("the method a button opened the importer with: the column's own product of that kind, else the kind's usual method", () => {
   assert.equal(methodWithHint("mag_rtp", "mag"), "mag_rtp"); // a reduced-to-pole column stays reduced to pole
@@ -25,7 +26,7 @@ test("the method a button opened the importer with: the column's own product of 
   for (const m of Object.values(METHOD_HINTS)) assert.ok(SURVEY_METHODS[m], m);
 });
 
-const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const src = geophysicsSource();
 const ribbon = src.slice(src.indexOf('<RibbonGroup label="Surveys">'), src.indexOf('<RibbonGroup label="Models">'));
 
 test("the Surveys group: a button per method, every one in Simple mode, each with a tooltip saying what it measures", () => {
@@ -57,10 +58,10 @@ test("each method's pane has its help page; the EM chooser offers FDEM 1D and TE
     assert.ok(src.includes(id === "em-surveys" ? `<TaskPaneHeader title="${title}"` : `helpId="${id}"`), title); // #5706: a method pane is headed by its name alone
   }
   assert.match(src, /methodHint === "mag" \? <TaskPaneHeader title="Magnetics" helpId="magnetics"/);
-  assert.match(src, /\{geoPane === "em" && \(<>/);
-  assert.match(src, /go: \(\) => setGeoPane\("fdem"\), help: "fdem-1d"/);
-  assert.match(src, /go: \(\) => \{ setMethodHint\("tem"\); setGeoPane\("points"\); \}, help: "point-survey"/);
-  assert.match(src, /onClick=\{\(\) => openHelp\(o\.help\)\}/);
+  assert.match(src, /\{geoPane === "em" && \(<Suspense fallback=\{null\}><EmList /);
+  assert.match(src, /\["fdem", [^\n]*, "fdem-1d"\]/);
+  assert.match(src, /if \(kind === "points"\) setMethodHint\("tem"\); setGeoPane\(kind\);[^]*\["points", [^\n]*, "point-survey"\]/);
+  assert.match(src, /onClick=\{\(\) => openHelp\(help\)\}/);
 });
 
 test("the three import paths take the method from the button", () => {

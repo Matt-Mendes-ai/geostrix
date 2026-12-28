@@ -1,37 +1,26 @@
 import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"; // Suspense: TASKS.csv #1425
-import SurveyCard from "../components/SurveyCard.jsx"; // TASKS.csv #5706
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
-import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3286 (3)
-import { ensureProjectCrs, ensureExportCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615; export: #1021
+import { ensureProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615; export: #1021
 import { exportCrs, terrainToWorld, tiedExportNote } from "../lib/tiedExport.js"; // TASKS.csv #2322 — a tied local grid's exports through its tie
 import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js";
-import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #565; requestModuleAction: #1152
+import { useMachineMemoryGB, fetchFits, fetchBudgetMB } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #565; requestModuleAction: #1152
 import { askAdoptCrs, projectEpsgChooser, medianLonLat, placeIn /* #5334 */, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; medianLonLat: #2833; unsetProjectCrs: #4160
-import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile, batchSourceOf /* #4931 */ } from "../lib/xyzBatch.js"; // TASKS.csv #1329
+import { gemHeaderEpsg, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile, batchSourceOf /* #4931 */ } from "../lib/xyzBatch.js"; // TASKS.csv #1329
 const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over this many readings offers thinning
-import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
-import { blockAt } from "../lib/repeatedBlocks.js"; // TASKS.csv #5549
-import { guessBlockModelMapping, numericColumns, importBlockModelAttrs, isStamped } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
-import { parseTableFile, toExportCsv, skipPreamble } from "../lib/tabular.js"; // TASKS.csv #444; toExportCsv: #1094; skipPreamble: #1666
+import { parseTableFile, skipPreamble } from "../lib/tabular.js"; // TASKS.csv #444; toExportCsv: #1094; skipPreamble: #1666
 import { guessGeophysColumns, guessXyColumns, rowsToGeophysPoints, isGpsAltitudeName } from "../lib/geophysColumns.js"; // TASKS.csv #484; guessXyColumns: #4233; isGpsAltitudeName: #4239
-import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import Papa from "papaparse";
 import { zeroMeansMissing } from "../lib/missingElevation.js"; // TASKS.csv #1436
 import { suspectElevationIds, elevationTrust } from "../lib/collarElevationTrust.js"; // TASKS.csv #2987 (the shared rule, #3004)
 import { logReadingCounts } from "../lib/inversionLogSources.js"; // TASKS.csv #2950
 import { mainClusters } from "../lib/dataClusters.js"; // TASKS.csv #1461
-import { fetchAreaBox, modelGapKm } from "../lib/dataExtent.js"; // #1461; modelGapKm: #1427
-import { Pencil /* #3319 */, Radio, Upload, Trash2, ArrowRight, Eye, EyeOff, Loader2, Mountain, Triangle, Box, MapPin, Waypoints, Plus, Palette, Download, Flag, Globe, ArrowDownToLine, PackageOpen, Scale, Crosshair } from "../components/icons.js"; // Crosshair: #2657
-import { requestPlanZoom, polylinesBox } from "../lib/planZoom.js"; // TASKS.csv #2657 // Scale: #1052
-import { lazyModal } from "../lib/lazyModal.jsx";
-import { withSetColumns } from "../lib/estimateSet.js"; // TASKS.csv #3014 part c — a set member exported with its siblings' columns
-import { sampleModelOnHoles } from "../lib/voxelSample.js"; // TASKS.csv #323
-import { logStops, SEQUENTIAL_ANCHORS, b64ToF32 } from "../lib/inversion.js"; // TASKS.csv #481; b64ToF32: #2846
+import { Radio } from "../components/icons.js";
+import { fetchAreaBox } from "../lib/dataExtent.js"; // #1461; modelGapKm: #1427
 import { NO_VALUE, withPositionsValue } from "../lib/positionsOnly.js"; // TASKS.csv #3447
-import { SURVEY_METHODS, robustRange, SURVEY_METHOD_GROUPS, surveyKey } from "../lib/geophysSurveys.js";
-import { unitsForMethod, guessSurveyMethodFrom, diurnalApplies /* #1586 */, doorMismatch /* #4248 */, Z_MEANINGS, surveyStats, aglToElevation, surveyNameClashes, uniqueSurveyKey, renameSurvey, soleValueColumn /* #3319 */, eqsApplies /* #3321 */, methodWithHint /* #3400 */, replaceSurveyPoints, surveyExportRows } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590 // surveyExportRows: #1094 // TASKS.csv #451; replaceSurveyPoints #600
-import { radiometricChannels, otherMeasurementColumns, isMultiRadiometric, channelKey, withValueChannel, tickedChannels, ratioJobs, ratioOf, valueColOrChannel } from "../lib/radiometricChannels.js"; // TASKS.csv #2395
+import { SURVEY_METHODS, robustRange, surveyKey } from "../lib/geophysSurveys.js";
+import { guessSurveyMethodFrom, diurnalApplies /* #1586 */, doorMismatch /* #4248 */, surveyStats, surveyNameClashes, uniqueSurveyKey, soleValueColumn /* #3319 */, methodWithHint /* #3400 */, replaceSurveyPoints } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590 // surveyExportRows: #1094 // TASKS.csv #451; replaceSurveyPoints #600
+import { radiometricChannels, otherMeasurementColumns, isMultiRadiometric, channelKey, tickedChannels, ratioJobs, ratioOf, valueColOrChannel } from "../lib/radiometricChannels.js"; // TASKS.csv #2395
 import { terrainElevationAt } from "../lib/inversion.js";
 import { downholeLikeness } from "../lib/downholeLikeness.js"; // TASKS.csv #1709
 import AddWebLayerModal from "../components/AddWebLayerModal.jsx";
@@ -39,38 +28,26 @@ const MacrostratModal = retryLazy(() => import("../components/MacrostratModal.js
 import { useStore } from "../lib/store.jsx";
 import { useKeptState, useKeptPane, keptRef, scopeOf, shownScope } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
-import { classifyBreaks, PALETTES, paletteLabel, paletteShortName /* #1859 */, paletteColorsHex , colorForVoxelValue, readableValues /* #1422 */, rangeText /* #2402 */, classCountNote /* #1430 */ } from "../lib/layers.js";
-import StopValueInput from "../components/StopValueInput.jsx"; // TASKS.csv #1422
+import { rangeText /* #2402 */ } from "../lib/layers.js";
 import { parseDEMFiles, buildRasterImport, terrainToGeoTIFFArrayBuffer, parseWorldFile } from "../lib/raster.js"; // parseWorldFile: #2901
 import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster
 import { sideFileCrs } from "../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
-import { boundaryAreaHectares } from "../lib/geoprocessing.js";
-import { closedPartsOf } from "../lib/areaBoundary.js"; // TASKS.csv #3827
-import { groundArea } from "../lib/groundArea.js"; // TASKS.csv #3468 — areas on the ground, not on the grid
 import { saveFile, safeFileName, isCancelledError } from "../lib/desktop.js"; // isCancelledError: #3976 // safeFileName: #1114; runPfieldsJob: #2846 (the spline)
-import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
-import NarrowRangeNote from "../components/NarrowRangeNote.jsx"; // TASKS.csv #5344
-import { blockModelCsvText, blockModelParamLines, isGeomlSpread } from "../lib/blockModelExport.js"; // TASKS.csv #411; #1041
-import { stampLines, withStamp, stampBeside, stampPlacement, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #404/#411
-import { version as APP_VERSION } from "../../package.json"; // TASKS.csv #529
+import VoxelLegendEditor from "../components/VoxelLegendEditor.jsx";
+import { askBlockModels } from "../lib/blockModelLinks.js"; // TASKS.csv #5944
 import InfoButton from "../components/InfoButton.jsx";
 import { fetchSRTMTerrain, collarGroundMisfit, findBetterUtmZone, planTerrainFetch, MISFIT_ZONE_M } from "../lib/srtmFetch.js"; // planTerrainFetch: #3251; MISFIT_ZONE_M: #3918 (shared with the start dialog)
 import { fetchCopernicusTerrain } from "../lib/copernicusDem.js"; // TASKS.csv #814
-import { terrainColour } from "../lib/terrainColour.js"; // TASKS.csv #3947
-import { savedTerrainSource, TERRAIN_SOURCE_KEY, DEFAULT_TERRAIN_SOURCE } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
+import { savedTerrainSource, TERRAIN_SOURCE_KEY } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
 import { toLonLat, reprojectXY, crsName, pointTransform, getProj4Def, isMetricProjectedEpsg } from "../lib/reproject.js";
 import { geosoftHeaderEpsg } from "../lib/stationDegrees.js"; // TASKS.csv #2832
 import { degreesState } from "../lib/degreeCoords.js"; // TASKS.csv #5611
-import DegreesLine, { degreesAsked } from "../components/DegreesLine.jsx";
-import { omfToProjectObjectsAsync } from "../lib/omfImport.js"; // TASKS.csv #637; #1280
-import { isDcip2dMeshText } from "../lib/ubc2d.js"; // TASKS.csv #1348
-import { parseUBCMesh, isUBCMeshText, parseUBCModelStream, maskAirCells, ubcMeshToCells, cellValueRange, MAX_CELLS, planCoarsenFactors, coarsenUBCModel, coarsenRecord, wantsLogMean, MEAN_RULE } from "../lib/voxel.js"; // coarsenRecord: #1095
+import { degreesAsked } from "../components/DegreesLine.jsx";
 import { parsePLYBoundary, parseXYZ, guessXyzChannels, onlyValueLeft /* #3208 */ } from "../lib/geosoft.js";
-import { gridPairs, stationPlacer, nearestStationZ, looksLikeLocalGrid } from "../lib/gridFromStations.js"; // TASKS.csv #1326
+import { gridPairs, stationPlacer, nearestStationZ } from "../lib/gridFromStations.js"; // TASKS.csv #1326
 import { parseStationFile } from "../lib/dcipStations.js";
-import { gemHeaderInfo, parseBaseStation, batchDiurnalPlan, roverDate /* #4938: the day, in place of fileNameDate */ } from "../lib/diurnal.js"; // TASKS.csv #1585
+import { gemHeaderInfo, parseBaseStation, roverDate /* #4938: the day, in place of fileNameDate */ } from "../lib/diurnal.js"; // TASKS.csv #1585
 import { correctBatchRows } from "../lib/batchDiurnal.js"; // TASKS.csv #4930
-import DiurnalCorrectionBox from "../components/DiurnalCorrectionBox.jsx";
 import { parseDXF, dxfToBoundaries, dxfSkippedText } from "../lib/dxf.js";
 import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
 import { dxfUnitNote } from "../lib/dxfUnits.js"; // TASKS.csv #5685
@@ -79,17 +56,9 @@ import { damagedSaid } from "../lib/damagedParts.js"; // TASKS.csv #5418, #5425
 import { parseShapefileZip, parseShapefileParts } from "../lib/shapefile.js";
 import { groupShapefileParts } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2121 — a loose .shp with its .prj / .dbf / .cpg
 import { parseGeoPackage } from "../lib/gpkg.js";
-import { idwGridToRasterInput, gridValuesToRasterInput, snappedGridExtent, uniqueName } from "../lib/idw.js"; // uniqueName: #2562; gridValuesToRasterInput, snappedGridExtent: #2846, #2872
-import { surveySplineRequest, splineFinish, gridMethodTag } from "../lib/surveyGrid.js"; // TASKS.csv #2846
+import { uniqueName } from "../lib/idw.js"; // uniqueName: #2562; gridValuesToRasterInput, snappedGridExtent: #2846, #2872
 import { useMcpGrid } from "../components/useMcpGrid.js"; // TASKS.csv #4093 (batch 5) — grid_survey
-import { gridSurveyAsync } from "../lib/surveyGridClient.js"; // #2846 — minimum curvature in a worker
-import { lineLevelNote } from "../lib/geophysLineLevels.js"; // TASKS.csv #5606
-import { idwGridAsync } from "../lib/idwGridClient.js"; // TASKS.csv #3444 — IDW in a worker, with progress and Cancel
-import { MINCURV_MAX_CELLS, SPLINE_MAX_CELLS } from "../lib/sampleGrid.js"; // #2846
-import { hillshadeToRasterInput, terrainDerivativeToRasterInput, autoZFactor, earlierDerivatives } from "../lib/hillshade.js"; // derivatives: TASKS.csv #797; autoZFactor: #2460; earlierDerivatives: #1764
-import { contourTerrain } from "../lib/contours.js";
 import SpatialAnalysis from "../components/SpatialAnalysis.jsx";
-import BasemapView from "../components/BasemapView.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309
@@ -97,14 +66,14 @@ import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import { readFailure, withFailures } from "../lib/importErrors.js"; // TASKS.csv #5285 / #5214 — one shared path for a file that could not be read
-import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TASKS.csv #5214
 // a notice-shaped error's details behind More (describeError / readFailure)
 // #5289 — a tool's failure in the standard shape (lib/failedNotice.js): one sentence per kind, the raw message behind More
 const FAILED = { raster: () => tr("Couldn't import the raster."), terrain: () => tr("Couldn't import the terrain."), build: () => tr("Couldn't build the terrain."), fetch: () => tr("Couldn't fetch the terrain."), export: () => tr("Couldn't export the terrain."), omf: () => tr("Couldn't import the OMF."), sgrid: () => tr("Couldn't read the GOCAD SGrid."), model: () => tr("Couldn't import the model."), idw: () => tr("Gridding failed.") };
 const failNote = (kind, err) => ({ info: false, ...failedNotice(FAILED[kind](), err) });
 // the failed files of a drop (a list of { file, error }) as a notice: the names in a sentence, each raw message behind More; none: the message as it is
 const Detail = ({ n }) => (n?.more ? <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold> : null);
-import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2 — the survey, EM and terrain panes as steps
+import TerrainPane from "../components/TerrainPane.jsx"; // TASKS.csv #5948
+import { BoundariesPane, ClaimsPane, WebLayersPane } from "../components/MapLayersPane.jsx";
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #3939
 import InversionPanel from "../components/InversionPanel.jsx"; // TASKS.csv #321 — SimPEG
 import DcipPanel from "../components/DcipPanel.jsx"; // TASKS.csv #322 — 2D DC resistivity / IP
@@ -112,42 +81,26 @@ import { titleAndSub } from "../components/CardPane.jsx"; // TASKS.csv #5779
 import { Ribbon, RibbonGroup, RibbonButton, TaskPaneHeader } from "../components/Ribbon.jsx"; // TASKS.csv #458
 import { Activity as RActivity } from "../components/icons.js"; // TASKS.csv #1425
 import { Gauge as RRadiation, ArrowDownToLine as RWeight } from "../components/icons.js"; // TASKS.csv #3400 — icons already in the app: a new lucide icon would add to the startup vendor chunk
-import { openHelp } from "../lib/help.js";
+const BlockModelsPane = retryLazy(() => import("../components/BlockModelsPane.jsx")); // TASKS.csv #5944
 const DownholeLogsPane = retryLazy(() => import("../components/DownholeLogsPane.jsx")); // TASKS.csv #1425
 const MtSoundingsPane = retryLazy(() => import("../components/MtSoundingsPane.jsx")); // TASKS.csv #1989
 const FdemPane = retryLazy(() => import("../components/FdemPane.jsx")); // TASKS.csv #1986
 const TemPane = retryLazy(() => import("../components/TemPane.jsx")); // TASKS.csv #1986 step 1 — TEM line data
 const BoreholeEmPane = retryLazy(() => import("../components/BoreholeEmPane.jsx")); // TASKS.csv #4064 — downhole EM
-const EqsGridBox = retryLazy(() => import("../components/EqsGridBox.jsx")); // TASKS.csv #1985
-const GravityReductionBox = retryLazy(() => import("../components/GravityReductionBox.jsx")); // TASKS.csv #1985
-const LineProfileBox = retryLazy(() => import("../components/LineProfileBox.jsx")); // TASKS.csv #4252 — a flight line as value against distance
-import { Layers as RLayers /* #1986 */, Waves as RWaves /* #1989 */, Zap as RZap, Radar as RRadar, Magnet as RMagnet, Mountain as RMountain, Shapes as RShapes, Globe as RGlobe, Flag as RFlag, Settings2 as RSettings2, Package as RPackage, Box as RBox } from "../components/icons.js";
-import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
-import { arrMin, arrMax, median } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); median: #2239
+const SurveyPane = retryLazy(() => import("./geophysics/SurveyPane.jsx")); // TASKS.csv #5947 — Magnetics, Gravity, Radiometrics, Point survey
+const EmList = retryLazy(() => import("./geophysics/EmList.jsx")); // #5947
+import { Layers as RLayers /* #1986 */, Waves as RWaves /* #1989 */, Zap as RZap, Radar as RRadar, Magnet as RMagnet, Mountain as RMountain, Shapes as RShapes, Globe as RGlobe, Flag as RFlag, Box as RBox } from "../components/icons.js";
+import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); median: #2239
 import { unreadableFormatAdvice, textTableRefusal } from "../lib/unreadableFormats.js"; // TASKS.csv #603; textTableRefusal: #2847
 import { headerlessTable } from "../lib/headerlessTable.js"; // TASKS.csv #3805
-import { onHolesRoutes } from "../lib/downholeLogs.js"; // TASKS.csv #3813
 import { tableRefusal } from "../lib/tableRefusal.js"; // TASKS.csv #3320 — a table the picker cannot use (one column, a DC / IP reading file)
 import { t as tr } from "../lib/i18n.js";
-import { greyAfter, groundCounted, groundLeftOut } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
-import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
-import { decadesBetween, isLogSpaced, logViridisStops } from "../lib/pointSurveyScale.js"; // TASKS.csv #1787
 import { surveyMetaFor } from "../lib/surveyLegendDefault.js"; // TASKS.csv #3323
 import { sampleSurveyOnHoles } from "../lib/surveyOnHoles.js"; // TASKS.csv #3324
 import { pointDefaultsFor, surveyChecksKey } from "../lib/surveyChecksClient.js"; // TASKS.csv #3883 (#3803) — the Point survey defaults in the worker
-import { defaultModelLegend } from "../lib/modelDefaultStops.js"; // TASKS.csv #2400
-import { reciprocalModel } from "../lib/reciprocalModel.js"; // TASKS.csv #5909
-import { guessVoxelProperty, isLogProperty, propertyRamp, parseGradeLabel } from "../lib/voxelProperty.js"; // TASKS.csv #1786; propertyRamp: #1788; parseGradeLabel: #2667
-import { isRes3dinvText, parseRes3dinvModel, res3dinvTensor, res3dinvIpProperty } from "../lib/res3dinv.js"; // TASKS.csv #4078 — a Res3DInv .inv as block models
-import { UBC_MESH_NAME, isGeosoftControlText } from "../lib/ubcFiles.js"; // TASKS.csv #4078 — a .mesh is a mesh; a Geosoft .con is not a model
-import { blankForCell, levelSlices, inLevel } from "../lib/surveyGridDefaults.js"; // TASKS.csv #3322; levelSlices: #3420
+import { blankForCell } from "../lib/surveyGridDefaults.js"; // TASKS.csv #3322; levelSlices: #3420
 import { defaultDrapeElevation, rasterDrapeElevation, planElevation, rasterPlacedNote } from "../lib/drapeElevation.js"; // rasterPlacedNote: #4278 // planElevation: #2294; // TASKS.csv #1856; rasterDrapeElevation: #1505
 import { collarTerrainOffset, collarClusterAbove, collarClusterNote } from "../lib/terrainCheck.js"; // TASKS.csv #1620; cluster: #3882 follow-up
-import { voxelStretch, sortedShownValues } from "../lib/voxelStretch.js"; // TASKS.csv #1812 / #1781
-import { VoxelRangeRow } from "./viewer/ViewerPartsLate.jsx"; // TASKS.csv #1780
-import { terrainFromBlockModel } from "../lib/terrainFromModel.js"; // TASKS.csv #1806
-import { countedRange /* #5882 */, countedTag, writtenModel } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
-import UnmeasuredChoice from "../components/UnmeasuredChoice.jsx"; // TASKS.csv #5863
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import { guessQualityColumn, filterSignalQuality, despikeAlongLines } from "../lib/surveyClean.js"; // TASKS.csv #1583 // TASKS.csv #786
 import { mineGridOf, mineSourceOf, isMineSource, mineRowsToProject } from "../lib/mineGrid.js"; // TASKS.csv #2586; the mine-grid Source CRS: #2684
@@ -156,13 +109,11 @@ import { tieOf, fileToLocal, localToWorld } from "../lib/localGridTie.js"; // TA
 import { tieTerrainToLocal } from "../lib/terrainTie.js"; // TASKS.csv #2648
 import { fetchAreaChoices, optionForBox, clipTerrainToOutline, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { collarCentreLonLat } from "../lib/projectCrs.js"; // TASKS.csv #2465
-import { niceContourInterval, terrainRange, MIN_CONTOUR_INTERVAL } from "../lib/contourInterval.js"; // TASKS.csv #2462
-import { vectorToBoundaryPolylines, boundaryCrsTransform, boundaryTarget /* #5417 */, claimsFromVector, closedFeaturesOnly, isAreaBoundary, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
-import { clampCellBudget, MIN_CELL_BUDGET, MAX_BLOCK_MODEL_BUDGET } from "../lib/estimationMeta.js"; // TASKS.csv #1074
+import { vectorToBoundaryPolylines, boundaryCrsTransform, boundaryTarget /* #5417 */, claimsFromVector, closedFeaturesOnly, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
 import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { sniffTable, estimateRows, streamTableRows, streamXyzRows, headText } from "../lib/streamTable.js"; // TASKS.csv #1351
 import { parseDfn, parseGdfText, streamGdfRows } from "../lib/asegGdf.js"; // TASKS.csv #1990 — ASEG-GDF2
-import { surveyDoors, queuePick, nextPick, waitingNames, readEach } from "../lib/surveyPicks.js"; // TASKS.csv #5665, #5666
+import { surveyDoors, queuePick, nextPick, readEach } from "../lib/surveyPicks.js"; // TASKS.csv #5665, #5666
 import { useSetTaskProgress } from "../lib/store.jsx"; // TASKS.csv #1351
 // TASKS.csv #1351 — a point-survey CSV over this size is streamed and thinned on the way in instead of read whole
 const STREAM_FROM_BYTES = 150e6;
@@ -170,35 +121,21 @@ const STREAM_FROM_BYTES = 150e6;
 // before the picker showed; parseXYZ keeps every one of its 37 channels). Over this size it is streamed: its header and a sample choose the
 // columns, and Import reads the kept columns in 1 MB slices with the status bar's progress (streamXyzRows).
 const XYZ_STREAM_FROM_BYTES = 8e6;
-import { usePrompt } from "../components/usePrompt.jsx"; // TASKS.csv #1779
-import LidarImportBox from "../components/LidarImportBox.jsx"; // TASKS.csv #1994
-import PlyImportBox from "../components/PlyImportBox.jsx"; // TASKS.csv #5298 — a PLY point cloud (a phone scan)
 import { plyCentre } from "../lib/ply.js"; // TASKS.csv #5298
 import { viewCentre } from "../lib/viewCentreShare.js"; // TASKS.csv #5298 — set while the 3D view has been open
 import { lidarResultToProject, CLASS_NAMES } from "../lib/lidar.js"; // TASKS.csv #1994 — small, and the box imports it anyway
 import { fillNoData } from "../lib/demFill.js"; // TASKS.csv #1994
-import { offersGradeTonnage } from "../lib/gradeTonnage.js"; // TASKS.csv #1592
 import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2263
 import { undergroundCollars } from "../lib/collarGround.js"; // TASKS.csv #3551
 import { undergroundCollarsText } from "../lib/collarLevelsText.js"; // TASKS.csv #3551
 import { collarBenches, pickBenchGround, surfaceMisfit, BENCH_DZ_M, BENCH_R_M } from "../lib/collarBenches.js"; // TASKS.csv #2589
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
-import { pointsAlongOneLine, surveyLabel } from "../lib/rasterMethod.js"; // TASKS.csv #2557; surveyLabel: #2559
-import { collarTerrainOffsets, collarTerrainSide } from "../lib/dataQC.js"; // TASKS.csv #3807
-import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
-import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 — the model's own scale for its on-hole layer
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
-import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
-import FeetGridNote from "../components/FeetGridNote.jsx"; // TASKS.csv #5352
-import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
-import { fig, acrossLabel, mapUnit, across, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5334
-import { metresOnlyDialog } from "../lib/metresOnlyLazy.js";
+import { acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
-import { MetresNote } from "../components/MetresOnly.jsx";
 import { newCustomLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 const APPARENT_METHODS = new Set(["ip_app", "res_app"]); // TASKS.csv #3808 — a DC / IP survey's apparent values at pseudo-depths
-const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx"), metresOnlyDialog(() => tr("Grade-tonnage"))); // TASKS.csv #1052 — loaded when opened
 
 // TASKS.csv #309 — the format reference that USED to be this tab's entire empty state: a twelve-line
 // centre-aligned block of ~10px grey prose that the design review flagged as reference material
@@ -275,20 +212,17 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [mtDrop, setMtDrop] = useState(null); // TASKS.csv #1989 — .edi files dropped on the tab, for the MT pane
   const [bhemDrop, setBhemDrop] = useState(null); // TASKS.csv #4064 — downhole EM files dropped on the tab, for the Borehole EM pane
   const [fdemDrop, setFdemDrop] = useState(null); // TASKS.csv #1986 — Aarhus Workbench .xyz exports dropped on the tab, for the FDEM pane
-  const [eqsFor, setEqsFor] = useState(null); // TASKS.csv #1985 — the survey whose equivalent-source box is open
-  const [profFor, setProfFor] = useState(null); // TASKS.csv #4252 — the survey whose line profile is open
-  const [gravFor, setGravFor] = useState(null); // TASKS.csv #1985 — the survey whose gravity-reduction box is open
   const {
     layers, replaceLayer, goToModule, collars, rasters, addRaster, updateRaster /* #1764 */, removeRaster, project, surfaceSamples, viewerUiState /* #5298 */, // #845 — the terrain picker over a samples-only project
     terrain, addTerrain, updateTerrain, removeTerrain,
     geophysPtsStops, setGeophysPtsStops, geophysPtsColorMode, setGeophysPtsColorMode,
     geophysPtsMin, setGeophysPtsMin, geophysPtsMax, setGeophysPtsMax,
-    voxelModels, addVoxelModel, updateVoxelModel, removeVoxelModel, dcipLines, // dcipLines: #1176
-    voxelCellBudget, setVoxelCellBudget,
+    voxelModels, dcipLines, // dcipLines: #1176
+    
     survey, desurveyMethod, setCustomLayers, // TASKS.csv #323 — evaluate a model onto the drillholes
     geophysSurveys, updateGeophysSurvey, setLayers, setGeophysSurveys /* #3319 — a survey renamed */, // TASKS.csv #451
     boundaries, addBoundary, updateBoundary, removeBoundary,
-    omfObjects, addOmfObject, updateOmfObject, removeOmfObject,
+    
     projectIsEmpty, setEpsg, // TASKS.csv #607
     addMapLayer, // TASKS.csv #544 — WFS polygons/lines with their attributes
     mapLayers, // TASKS.csv #815 — the fetch area of a project without drillholes
@@ -297,59 +231,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     startBatch, // #5436
   } = useStore();
   const beginJob = (label, cancel) => (startProjectJob ? startProjectJob({ label, cancel }) : noJob(label)); // TASKS.csv #3953
-  // TASKS.csv #323 — a block model's value along each hole, as a downhole layer ("On holes: <model>"). Numeric
-  // models show as a bar track in the strip log beside the logs; discrete ones (a GemPy unit block) as units.
-  // TASKS.csv #328 — the export package (module loaded on first use: it brings the GeoTIFF writer)
-  const exportModelPackage = async (model) => {
-    const epsg = await ensureExportCrs(project); if (!epsg) return; // #1021
-    const { buildModelExportZip } = await import("../lib/modelExport.js");
-    const r = await buildModelExportZip(writtenModel(bmWithSet ? withSetColumns(model, voxelModels) : model), epsg); // #3014 part c — the OMF carries the set's arrays
-    if (r.error) { setVoxelError({ text: tr("Could not export \"{name}\": {error}", { name: model.name, error: r.error }) }); return; }
-    const res = await saveFile({ quiet: "success", suggestedName: `${r.base}_export.zip`, threeD: true, filters: [{ name: "Zip", extensions: ["zip"] }], content: r.zip /* #1040 bytes */ });
-    if (res?.ok) setVoxelError({ info: true, text: tr("Exported \"{name}\": {files} files ({n} depth slices).{v}", { name: model.name, files: r.files.length, n: r.files.filter((f) => f.endsWith(".tif")).length, v: r.warnings.length ? " " + r.warnings.join(" ") : "" }) });
-  };
-  // TASKS.csv #2248 (review #2174) — 'Evaluate onto the drillholes' showed nothing while it ran (31 s under load on a 36,267-cell
-  // estimate and 245 holes; 0.6 s for 36,000 cells and 245 surveyed holes here): a busy line first, the time it took after, and no second
-  // run while one is going
-  const evaluatingRef = useRef(false);
-  const evaluateOnHoles = async (model) => {
-    if (evaluatingRef.current) return;
-    if (metresBlock()) { setVoxelError({ text: metresBlock() }); return; } // TASKS.csv #5340: the value is looked up where the hole runs
-    // TASKS.csv #1791 (review #1646, Kodiak) — with no collars no hole can be placed: 'No drillhole passes through' read as if holes had missed it
-    if (!(collars || []).some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z))) { setVoxelError({ text: tr("No drillholes can be placed: the project has no collar coordinates. Import the collars to evaluate \"{name}\" along the holes.", { name: model.name }) }); return; }
-    evaluatingRef.current = true;
-    const nHoles = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z)).length;
-    setVoxelError({ info: true, text: tr("Evaluating \"{name}\" ({cells} cells) along {holes} hole(s)…", { name: model.name, cells: (model.cells?.length || 0).toLocaleString(), holes: nHoles.toLocaleString() }) });
-    await new Promise((r) => setTimeout(r, 30)); // let the line paint before the work holds the window
-    const t0 = performance.now();
-    let rows, holes, beyond; // beyond: blocks, not intervals (#5908)
-    try { ({ rows, holes, unmeasured: beyond } = sampleModelOnHoles({ model, collars, survey, desurveyMethod })); } finally { evaluatingRef.current = false; }
-    // TASKS.csv #5863 — a hole reads measured blocks only, unless the model shows the others in colour; either way the message says so
-    let ground = model.unmeasured ? " " + groundCounted(model) : "";
-    const onHoles = `On holes: ${model.name}${countedTag(model)}`;
-    if (beyond && model.unmeasured !== "colour") { rows = rows.filter((r) => !r.unmeasured); holes = new Set(rows.map((r) => r.hole_id)).size; ground += " " + groundLeftOut(beyond); }
-    const secs = (performance.now() - t0) / 1000;
-    if (!rows.length) { setVoxelError({ text: tr("No drillhole passes through \"{name}\".", { name: model.name }) + ground }); return; }
-    const discrete = model.colorMode === "discrete";
-    const labelOf = (v) => (model.valueLabels && model.valueLabels[v]) || v;
-    const out = rows.map(({ unmeasured: _u, ...r }) => ({ ...r, value: discrete ? labelOf(r.value) : r.value, modelled: true, ...(discrete ? {} : { numeric: true }), modelColor: colorForVoxelValue(model, r.value) }));
-    // TASKS.csv #3813 — a second evaluation of the same model replaces its layer (same id: its style and the axis lists keep it) instead of adding a second layer of the same name
-    // and, by its name, the layer of a model removed and imported again (a new id)
-    const prevLayer = (customLayers || []).find((l) => l.sourceModel === model.id && /^On holes: /.test(String(l.name))) || (customLayers || []).find((l) => l.sourceModel != null && String(l.name) === onHoles);
-    // TASKS.csv #3813 (Matt's decision, 2026-11-21) — the layer starts on the model's own scale: log when its colours are log-spaced, else linear (switchable in the layer's Style)
-    const scale = discrete ? undefined : stopsAreLogSpaced(model.stops) ? "log" : "linear";
-    const id = prevLayer?.id || newCustomLayerId();
-    setCustomLayers((p) => (p.some((l) => l.id === id) ? p.map((l) => (l.id === id ? { ...l, rev: (l.rev || 0) + 1 /* #5709 — the 3D view takes the new rows */, name: onHoles, rows: out, sourceModel: model.id, unit: model.property || model.unitLabel || null, defaultRampScale: scale } : l)) : [...p, { id, name: onHoles, rows: out, sourceModel: model.id, unit: model.property || model.unitLabel || null, defaultRampScale: scale }]));
-    const said = { name: model.name + countedTag(model), routes: onHolesRoutes(assays, layers), rows: rows.length.toLocaleString(), holes };
-    setVoxelError({ info: true, text: (prevLayer ? tr("Updated \"On holes: {name}\" (same layer, style kept): {rows} cell crossing(s) along {holes} hole(s).{routes}", said) : tr("Added \"On holes: {name}\" — the model's value in {rows} cell crossing(s) along {holes} hole(s). Open a hole's strip log to compare it with the logs.{routes}", said)) + ground + " " + tr("({s} s)", { s: secs < 10 ? secs.toFixed(1) : Math.round(secs) }) });
-  };
-  // User question after the MAX_CELLS coarsening budget was lowered (perf investigation done in this
-  // sandbox, which has no real GPU — see voxel.js's MAX_CELLS comment): "do you think we can increase
-  // the 100,000 3d budget? Is it gonna make GeoStrix crash?" Rather than hand-picking a new number for
-  // everyone based on this sandbox's own software-rendered measurements (which may not reflect Matt's
-  // actual hardware at all), this is now an adjustable per-session setting — see the "3D view cell
-  // budget" control near the UBC/OMF import buttons below — defaulting to voxel.js's own MAX_CELLS.
-  const effectiveMaxCells = clampCellBudget(voxelCellBudget) || MAX_CELLS; // clamped on use too: #1074
   const [error, setError] = useState(null);
   const [rasterError, setRasterError] = useState(null);
   // TASKS.csv #3817 (#3815 (1)) — a drop's line ('Not imported from this drop: ...') stayed at the top of every pane opened afterwards: it belongs to the pane it was given on
@@ -366,15 +247,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [terrainDetail, setTerrainDetailState] = useState(() => { try { return Number(localStorage.getItem("geostrix.terrainDetail")) || 200; } catch { return 200; } });
   const setTerrainDetail = (v) => { setTerrainDetailState(v); try { localStorage.setItem("geostrix.terrainDetail", String(v)); } catch { /* private window */ } };
   const ramGB = useMachineMemoryGB(); // #3251 — what a Full fetch may take on this computer
-  // TASKS.csv #979 — the block-model CSV's column names, a per-computer preference like the one above
-  const [bmNames, setBmNamesState] = useState(() => { try { return localStorage.getItem("geostrix.blockCsvNames") === "micromine" ? "micromine" : "datamine"; } catch { return "datamine"; } });
-  const setBmNames = (v) => { setBmNamesState(v); try { localStorage.setItem("geostrix.blockCsvNames", v); } catch { /* private window */ } };
-  // TASKS.csv #1061 — where the provenance notes go: "auto" (beside for Micromine names), "inline" (# lines) or "beside" (.zip)
-  const [bmStamp, setBmStampState] = useState(() => { try { return localStorage.getItem("geostrix.blockCsvStamp") || "auto"; } catch { return "auto"; } });
-  const setBmStamp = (v) => { setBmStampState(v); try { localStorage.setItem("geostrix.blockCsvStamp", v); } catch { /* private window */ } };
-  // TASKS.csv #3014 part c — exports of a set member carry the set's other elements as columns (CSV) / arrays (VTK, OMF); off by default, so a CSV keeps its shape
-  const [bmWithSet, setBmWithSetState] = useState(() => { try { return localStorage.getItem("geostrix.blockExportWithSet") === "1"; } catch { return false; } });
-  const setBmWithSet = (v) => { setBmWithSetState(v); try { localStorage.setItem("geostrix.blockExportWithSet", v ? "1" : "0"); } catch { /* private window */ } };
   // TASKS.csv #814 — which online elevation model the terrain fetch reads (a per-computer preference, like the detail)
   // TASKS.csv #3882 — GLO-30 unless another was chosen (and remembered) before; the saved terrain of a project keeps the service it came from
   const [terrainSource, setTerrainSourceState] = useState(() => savedTerrainSource(localStorage));
@@ -392,20 +264,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [webLayerModalOpen, setWebLayerModalOpen] = useState(false);
   const [macrostratOpen, setMacrostratOpen] = useState(false); // TASKS.csv #2005
   const [webLayerDefaultBbox, setWebLayerDefaultBbox] = useState(null); // [lonMin,latMin,lonMax,latMax] | null — TASKS.csv #127
-  const [voxelError, setVoxelError] = useState(null);
-  const [bmPending, setBmPending] = useState(null); // TASKS.csv #410 — a parsed block-model CSV awaiting column confirmation
-  useProjectDraft(null, () => setBmPending(null)); // TASKS.csv #5436 — a block model waiting for its columns (the dialog names itself once one was changed)
-  const [voxelBusy, setVoxelBusy] = useState(false);
-  const [voxelProgress, setVoxelProgress] = useState(null);
   const [boundaryError, setBoundaryError] = useState(null);
   const [claimMsg, setClaimMsg] = useState(null); // TASKS.csv #1970 — the Claims pane's own import message (it showed only under Boundaries)
   const [boundarySource, setBoundarySource] = useState(""); // TASKS.csv #2684 — the Boundaries / Claims panes' Source CRS: "" (the file's own), an EPSG code or "mine"
-  const [omfError, setOmfError] = useState(null);
-  const [omfBusy, setOmfBusy] = useState(false);
-  const [omfChoices, setOmfChoices] = useState(null); // TASKS.csv #1970 — { file, choices: [{ volume, shown, attributes }] }
-  const [omfPick, setOmfPick] = useState({});
-  const omfInput = useRef(null);
-  const geoh5Input = useRef(null); // TASKS.csv #1993
   // TASKS.csv #3324 — the pane's survey sampled along the drillholes, as a downhole layer
   const [holeOpen, setHoleOpen] = useState(false);
   const [holeOpts, setHoleOpts] = useState({ dist: "", step: "", mode: "nearest" });
@@ -452,25 +313,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const fileInput = useRef(null);
   useModuleAction(["import-points"], () => fileInput.current?.click()); // TASKS.csv #565 — File > Import CSV here
-  // TASKS.csv #1417 (review #1352) — a 3D View block-model row's palette link opened the Point survey pane: it now opens Block
-  // models and brings that model's card into view (and outlines it briefly)
-  useModuleAction(["edit-block-model"], (_a, p) => {
-    setGeoPane("voxel");
-    // TASKS.csv #1593 (review #1497, Lawyers) — 'Edit legend / classify / palette' landed on the cards with no legend open: the card opens
-    // its legend editor (a card that mounts after this, on the pane switch, reads the request when it mounts)
-    if (p?.id != null) { pendingLegend = { id: String(p.id), at: Date.now() }; window.dispatchEvent(new CustomEvent(OPEN_LEGEND_EVENT, { detail: { id: String(p.id) } })); }
-    setTimeout(() => {
-      const el = p?.id ? [...document.querySelectorAll(`[data-voxel-id="${CSS.escape(String(p.id))}"]`)].find((e) => e.offsetParent) : null; // the visible copy (the Maps tab can embed this module too)
-      if (!el) return;
-      el.scrollIntoView({ block: "start", behavior: "smooth" });
-      el.style.outline = "2px solid var(--color-accent)";
-      setTimeout(() => { el.style.outline = ""; }, 1800);
-    }, 120);
-  });
   const terrainInput = useRef(null);
-  const ubcInput = useRef(null);
-  const blockModelInput = useRef(null);
-  const sgridInput = useRef(null); // TASKS.csv #2726 — a GOCAD SGrid with its side files
   const boundaryInput = useRef(null);
   const claimInput = useRef(null);
   const xyzInput = useRef(null);
@@ -507,17 +350,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       note += tr(" Kept beside the loaded \"{key}\" as \"{name}\" (rename it on its card).", { key: c.key, name: nk });
     }
     return { rows: out, note, renamed };
-  };
-  // TASKS.csv #3319 — rename a survey on its card: its points and its method / units / legend move to the new name
-  const [renamingSurvey, setRenamingSurvey] = useState(null);
-  const commitSurveyRename = (from, to) => {
-    setRenamingSurvey(null);
-    const name = String(to || "").trim();
-    if (!name || name === from) return;
-    if (surveyList.some((sv) => sv.key === name)) { setXyzError({ info: false, text: tr("A survey named \"{name}\" is already loaded: choose another name.", { name }) }); return; }
-    const out = renameSurvey(rows, geophysSurveys, from, name);
-    setLayers((l) => ({ ...l, geophys_pts: renameSurvey(l.geophys_pts, {}, from, name).rows }));
-    setGeophysSurveys(out.surveys);
   };
   // TASKS.csv #1587 (review #1497, Lawyers) — with several surveys the legend below edits ONE survey's own legend
   // (geophysSurveys[key].legend, read by makeSurveyColorer); the global stops / mode / range were ignored in 3D then, and the
@@ -571,16 +403,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if ("colorMode" in patch) setGeophysPtsColorMode(patch.colorMode);
     if ("stops" in patch) setGeophysPtsStops(patch.stops);
   };
-  // TASKS.csv #1094 — one survey's points as CSV (x, y, z, the value as "<method>_<unit>", line / fiducial / label), stamped
-  const exportSurvey = (key) => {
-    const meta = geophysSurveys[key] || {}, pts = rows.filter((r) => surveyKey(r) === key);
-    const { rows: out, valueName } = surveyExportRows(pts, meta);
-    const stamp = stampLines({ tool: "Geophysics survey points", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [
-      `Survey: ${key} | ${pts.length} point(s) | method: ${meta.method ? SURVEY_METHODS[meta.method]?.label || meta.method : "not set"} | units: ${meta.units || "not set"}${meta.unitsGuessed ? " (assumed from the column name; the file states none)" : ""}`,
-      `${valueName ? `${valueName}: the value as stored in GeoStrix (after any diurnal correction or levelling applied at import)` : "no value column: positions only"} | z: ${Z_MEANINGS[meta.zMeaning] || "as imported"}${pts.some((r) => Number.isFinite(r.zAgl)) ? " | height_agl: the radar-altimeter height the elevation was computed from" : ""}`,
-    ] });
-    saveFile({ suggestedName: `${String(key).replace(/\.[^.]+$/, "").replace(/[^a-z0-9_-]+/gi, "_")}_points.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(out), stamp) });
-  };
   // TASKS.csv #538 — gridding used EVERY imported survey at once (a mag survey in nT blended with a gravity or
   // radiometric one) and filled the whole bounding box. Now one survey, blanked beyond a distance from the data.
   const idwKey = measuredList.some((s) => s.key === idwSurvey) ? idwSurvey : measuredList[0]?.key || ""; // #3511 — a positions-only survey is not gridded
@@ -606,42 +428,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const idwAutoCell = idwSuggest?.cell || 25; // #2562 — a quarter to a half of the spacing; #3322 — never over the cell limit
   const idwCellSize = idwCellText === "" ? idwAutoCell : Math.max(0.1, Number(idwCellText) || idwAutoCell);
   const idwAutoBlank = idwSuggest ? blankForCell(idwSuggest.distance, idwCellSize) : null; // #3322 — a typed cell carries the blanking: at least 1.5 cells
-  // TASKS.csv #3420 (review #3195) — 'every N m between … and …': one IDW grid per level of a 3D cloud in one go, all at the pane's cell and blanking
-  // so the levels compare; named by their z range, each drawn at its points' median elevation. (IDW only: minimum curvature or a spline for a dozen levels is slow.)
+  // TASKS.csv #3420 (review #3195) — 'every N m between … and …': one IDW grid per level of a 3D cloud (surveyGridRun.js)
   const levelStepAuto = idwSliceProp ? (idwSliceProp.layered ? idwSliceProp.gap : idwSliceProp.thickness) : null;
-  const makeLevelGrids = () => {
-    const rows3 = idwRows.filter((r) => Number.isFinite(r.z));
-    const lo = levelSet.lo === "" ? idwShape.zMin : Number(levelSet.lo), hi = levelSet.hi === "" ? idwShape.zMax : Number(levelSet.hi);
-    const step = levelSet.step === "" ? levelStepAuto : Number(levelSet.step);
-    const wins = levelSlices(lo, hi, step);
-    if (!wins) { setError(tr("Give a step above zero and a range with the top above the bottom.")); return; }
-    const taken = rasters.map((x) => x.name), label = surveyLabel(idwKey), blank = idwBlank === "" ? idwAutoBlank ?? Infinity : Number(idwBlank) > 0 ? Number(idwBlank) : Infinity;
-    let made = 0, skipped = 0, tooBig = false;
-    // TASKS.csv #3883 (#3810) — one colour stretch for every level, taken from the cloud's values over the whole range: each level used to be stretched over
-    // its own values, so the same colour meant a different value from one level to the next and the levels could not be compared
-    const shared = Float64Array.from(rows3.filter((r) => r.z >= wins[0].lo && r.z <= wins[wins.length - 1].hi && Number.isFinite(r.value)).map((r) => r.value));
-    for (const w of wins) {
-      const pts = rows3.filter((r) => inLevel(r.z, w));
-      if (pts.length < 3 || pointsAlongOneLine(pts, idwCellSize)) { skipped++; continue; }
-      const xs = pts.map((r) => r.x), ys = pts.map((r) => r.y);
-      const box = snappedGridExtent({ xmin: arrMin(xs), xmax: arrMax(xs), ymin: arrMin(ys), ymax: arrMax(ys) }, idwCellSize);
-      if (Math.round((box.xmax - box.xmin) / idwCellSize) * Math.round((box.ymax - box.ymin) / idwCellSize) > 4_000_000) { tooBig = true; break; }
-      const name = uniqueName(`${label} z ${+w.lo.toFixed(2)}–${+w.hi.toFixed(2)} m IDW ${across(idwCellSize)}${Number.isFinite(blank) ? `, blanked > ${across(Math.round(blank))}` : ""}`, taken); taken.push(name);
-      const raster = idwGridToRasterInput(pts, { ...box, cellSize: idwCellSize, power: idwPower, stretch: idwStretch, maxDistance: blank, name, stretchFrom: shared });
-      const zs = pts.map((r) => r.z);
-      addRaster({ ...raster, elevation: median(zs), provenance: { tool: "IDW gridding (level set)", survey: idwKey, points: pts.length, cellM: idwCellSize, power: idwPower, blankingM: Number.isFinite(blank) ? Math.round(blank) : null, levelM: [w.lo, w.hi] }, surveyMethod: geophysSurveys?.[idwKey]?.method || undefined, units: geophysSurveys?.[idwKey]?.units || undefined });
-      made++;
-    }
-    if (tooBig) { setError(tr("That cell size would make a level grid over 4 million cells. Use a bigger cell size.")); return; }
-    setError({ info: made > 0, text: made ? tr("Added {k} level grid(s) from {lo} to {hi} m, every {step} m (IDW {c}, blanked > {b}).{v}", { k: made, lo: +lo.toFixed(2), hi: +hi.toFixed(2), step: +step.toFixed(2), c: across(idwCellSize), b: across(Number.isFinite(blank) ? Math.round(blank) : 0), v: skipped ? " " + tr("{n} level(s) with fewer than 3 points were skipped.", { n: skipped }) : "" }) : tr("No level had enough points to grid.") });
-  };
-  // #451 — radar-altimeter heights -> elevations on the loaded terrain
-  const convertAgl = (key) => {
-    if (!terrain) return;
-    const { rows: out, done, outside } = aglToElevation(layers.geophys_pts || [], key, (x, y) => terrainElevationAt(terrain, x, y));
-    setLayers((l) => ({ ...l, geophys_pts: out }));
-    setError({ info: true, text: tr("\"{key}\": {done} point(s) now at terrain + their height above ground{v}. The original heights are kept on each point.", { key, done: done.toLocaleString(), v: outside ? tr("; {outside} outside the terrain have no elevation (not drawn)", { outside }) : "" }) });
-  };
 
   const importFile = async (file) => {
     if (!file) return;
@@ -656,7 +444,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const cols = firstLine.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
     const blocky = (cols.includes("i") && cols.includes("j") && cols.includes("k")) || /centroid|xinc|yinc|zinc|\bdx\b|block/.test(firstLine);
     if (blocky) {
-      setError(tr("\"{name}\" looks like a BLOCK MODEL (cell indices / centres{v}), not a point survey. Import it under Geophysics → Block models: UBC, OMF or \"Block model CSV\".", { name: file.name, v: file.size > 50e6 ? tr(", {v} MB", { v: (file.size / 1e6).toFixed(0) }) : "" }));
+      setError(tr("\"{name}\" looks like a BLOCK MODEL (cell indices / centres{v}), not a point survey. Import it under 3D Modelling → Block models → Import → CSV.", { name: file.name, v: file.size > 50e6 ? tr(", {v} MB", { v: (file.size / 1e6).toFixed(0) }) : "" }));
       return;
     }
     if (file.size > STREAM_FROM_BYTES) { await openStreamedCsv(file, head); return; } // #1351 — was refused above 150 MB
@@ -1237,7 +1025,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #845 — the surface samples' extent with a margin (10 %, at least 1 km: a stream site's catchment reaches well
   // beyond the sites), in project coordinates, or null
   // TASKS.csv #1427 — a model far from the drilling (another property, or a neighbouring UTM zone) is said, not drawn off-screen
-  const farNote = (cells) => { const km = modelGapKm(cells, collars, terrain?.bbox); return km != null && km > 20 ? ` ${tr("It lies {km} km from the drillholes: check its coordinate system (a neighbouring UTM zone?).", { km: Math.round(km).toLocaleString() })} ` : ""; };
   const surfaceSampleBox = () => {
     const { keep } = mainClusters(surfaceSamples || []); // #1461 — not the 5 rocks 45 km south (a 42 x 67 km area on Silvertip)
     const pts = (surfaceSamples || []).filter((p, i) => keep[i] && Number.isFinite(p.x) && Number.isFinite(p.y));
@@ -1653,72 +1440,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     let msg = imported ? tr("Imported {imported} claim(s) ({v} total).", { imported, v: claims.length + imported }) : "";
     if (notes.length) msg += ` ${notes.join(" ")}.`; // #1035
     if (msg || failed.length) setClaimMsg(withFailures(msg, failed, !!imported, batch.more));
-  };
-
-  // TASKS.csv — Open Mining Format (OMF) import. User request: "let's build a tool to import OMF
-  // files. I can export that from geosoft software" — see src/lib/omf.js's header comment for the
-  // format details. A single .omf project can mix point/line/surface/volume elements together, so this
-  // is one button that routes each parsed element to wherever it belongs: points/lines/triangulated
-  // surfaces become generic omfObjects (rendered by ViewerModule, visibility/color list below, same
-  // pattern as boundaries above); volume elements (tensor-grid block models) convert straight into the
-  // existing voxel cell shape and go through addVoxelModel, reusing that renderer rather than a new one.
-  // TASKS.csv #1596 — crop a block model to the drilled area (+ a buffer) before it is coarsened
-  const [omfCrop, setOmfCrop] = useState({ on: false, buffer: "500" });
-  const omfCropBox = () => {
-    if (!omfCrop.on) return null;
-    const b = Math.max(0, Number(omfCrop.buffer) || 0), pts = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y));
-    if (!pts.length) return null;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const c of pts) { if (c.x < x0) x0 = c.x; if (c.x > x1) x1 = c.x; if (c.y < y0) y0 = c.y; if (c.y > y1) y1 = c.y; }
-    return { x0: x0 - b, x1: x1 + b, y0: y0 - b, y1: y1 + b };
-  };
-  const importOmf = async (file, opts = {}) => { // opts: { attribute, volume, volumesOnly } — another attribute of one volume (#1970)
-    if (!file) return;
-    { const crop = omfCropBox(); if (crop) opts = { ...opts, crop }; } // #1596
-    setOmfError(null);
-    setOmfBusy(true);
-    const job = beginJob(file.name); // TASKS.csv #3953
-    try {
-      const buf = await file.arrayBuffer();
-      // TASKS.csv #637 — the element conversion lives in lib/omfImport.js (shared with the Woodjam sample project)
-      // TASKS.csv #1993 — a Geoscience ANALYST .geoh5 is read (h5wasm, on demand) into the same objects; drillholes are a later step
-      const res = /\.geoh5$/i.test(file.name) ? await (await import("../lib/geoh5Import.js")).geoh5ToProjectObjects(buf, effectiveMaxCells, { ...opts, baseName: file.name.replace(/\.geoh5$/i, "") }) : await omfToProjectObjectsAsync(buf, effectiveMaxCells, opts);
-      if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
-      // TASKS.csv #1202 — pillar 3: a budget the geologist raised once should not fill a modest laptop unasked (about 0.4 GB per million blocks, as the budget's own tooltip says)
-      const blocks = res.voxelModels.reduce((n, m) => n + (m.cells?.length || 0), 0);
-      if (blocks > 500000 && !await askConfirm(tr("\"{name}\" holds {n} blocks, about {gb} GB of memory while open, which can slow a laptop. Import it? (A lower cell budget coarsens it.)", { name: file.name, n: blocks.toLocaleString(), gb: (blocks * 0.4e-6).toFixed(1) }))) { setOmfError({ info: true, text: tr("\"{name}\" was not imported.", { name: file.name }) }); return; }
-      const pointsCount = res.omfObjects.filter((o) => o.kind === "points").length, linesCount = res.omfObjects.filter((o) => o.kind === "lines").length;
-      const surfacesCount = res.omfObjects.filter((o) => o.kind === "surface").length, volumesCount = res.voxelModels.length;
-      res.omfObjects.forEach((o) => addOmfObject(o));
-      res.voxelModels.forEach((m) => addVoxelModel(m));
-      const skipped = res.skipped, coarsenNotes = res.notes;
-      const parts = [];
-      if (pointsCount) parts.push(tr("{pointsCount} point set(s)", { pointsCount }));
-      if (linesCount) parts.push(tr("{linesCount} line set(s)", { linesCount }));
-      if (surfacesCount) parts.push(tr("{surfacesCount} surface(s)", { surfacesCount }));
-      if (volumesCount) parts.push(tr("{volumesCount} block model(s)", { volumesCount }));
-      if (res.drillholes) parts.push(tr("{n} drillhole(s), handed to StrixViewer's import", { n: res.drillholes })); // #1993 step 1b
-      let msg = parts.length ? tr("Imported \"{name}\" — {parts}.", { name: file.name, parts: parts.join(", ") }) : tr("\"{name}\" parsed but nothing usable was found.", { name: file.name });
-      if (coarsenNotes.length) msg += ` ${coarsenNotes.join(" ")}`;
-      if (!opts.volume) { // #1970 — a volume's other numeric attributes (two inversion iterations, conductivity and chargeability)
-        setOmfChoices(res.choices?.length ? { file, choices: res.choices } : null); setOmfPick({});
-        (res.choices || []).forEach((c) => { msg += tr(" \"{volume}\" shows {shown}; the file also holds {others}: pick another below to add it as a block model.", { volume: c.volume, shown: c.shown, others: c.attributes.filter((a) => a !== c.shown).join(", ") }); });
-      }
-      if (skipped.length) msg += tr(" Skipped: {skipped}.", { skipped: skipped.join("; ") });
-      msg += farNote(res.voxelModels.flatMap((m) => m.cells || [])); // #1427
-      setOmfError({ info: parts.length > 0, text: msg });
-      // TASKS.csv #1993 step 1b — the drillholes as plain tables (collars, surveys, intervals, points) through the 3D View's own import: its queue imports what it
-      // is sure of and opens the mapping dialog for the rest (assays to Geochem, logs to their layer); the dip sign is its own check's (#2886)
-      if (res.drillholeTables?.length) {
-        goToModule?.("viewer");
-        requestModuleAction("import-dropped-files", { files: res.drillholeTables.map((d) => new File([d.text], d.name, { type: "text/csv" })), origin: "geophysics", notes: [tr("{name}: {n} drillhole(s) with {s} survey station(s), read as {tables}. Dips are negative down, as geoh5 writes them.", { name: file.name, n: res.drillholes, s: res.surveyStations ?? 0, tables: res.drillholeTables.map((d) => d.name).join(", ") })] }); // counts and the dip convention said: Main's ask, so a user can check them against ANALYST
-      }
-    } catch (err) {
-      setOmfError(failNote("omf", err));
-    } finally {
-      setOmfBusy(false);
-      job.end(); // TASKS.csv #3953
-    }
   };
 
   // Geosoft .xyz line/profile import — unlike every other importer here, the column layout isn't
@@ -2152,289 +1873,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if (xyzPending.source === "csv") setError(null);
   };
 
-  // TASKS.csv #28 — UBC-GIF tensor mesh (.msh) + model (.mod/.con/.den) import. Both files are picked
-  // in one multi-file dialog and matched by extension (.msh is the mesh, whichever other file was
-  // picked is the model) rather than a two-step wizard — a UBC mesh/model pair is always distributed
-  // as exactly two files together, so this is the same click either way with less UI.
-  // TASKS.csv #1806 — the top of a block model's non-air cells as a terrain (lib/terrainFromModel.js)
-  // TASKS.csv #3809 (Scottie Gold) — a conductivity model seen as resistivity (or back): a copy at 1 / x, with its own log colours; blocks at 0 or below are left out
-  const reciprocalCopy = (model) => {
-    const { prop, dropped, model: made, min, max } = reciprocalModel(model); // #5909
-    if (!made) { setVoxelError({ info: false, text: tr("\"{name}\" has no value above 0 to turn into {prop}.", { name: model.name, prop }) }); return; }
-    const name = tr("{name} as {prop} (1 / x)", { name: model.name, prop: /^Res/.test(prop) ? tr("resistivity") : tr("conductivity") });
-    addVoxelModel({ ...made, name });
-    setVoxelError({ info: true, text: tr("Added \"{name}\": every value of \"{from}\" at 1 / x, {min} to {max}.{v}", { name, from: model.name, min: sigFigs(min), max: sigFigs(max), v: dropped ? tr(" {n} block(s) at 0 or below have no reciprocal and were left out.", { n: dropped.toLocaleString() }) : "" }) });
-  };
-  // TASKS.csv #3807 — the collars inside the new terrain's footprint, signed: every collar sat below the model's top by a steady offset, which the notice did not say
-  const collarsUnderNote = (t) => {
-    const sd = collarTerrainSide(collarTerrainOffsets(collars, { bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask }));
-    return sd?.side ? " " + tr(sd.side === "below" ? "{k} of the {n} collars inside it are {lo} to {hi} m below this ground (median {m} m): the holes start inside the model." : "{k} of the {n} collars inside it are {lo} to {hi} m above this ground (median {m} m): the model's top and the collar elevations disagree.", { k: sd.side === "below" ? sd.below : sd.above, n: sd.n, lo: sd.lo.toFixed(1), hi: sd.hi.toFixed(1), m: sd.med.toFixed(1) }) : "";
-  };
-  const terrainFromModelTop = async (model) => {
-    const t = terrainFromBlockModel(model.cells);
-    if (!t) { setVoxelError({ info: false, text: tr("\"{name}\" gives no terrain: fewer than 2 × 2 columns with a value.", { name: model.name }) }); return; }
-    const name = tr("Top of {name} (block model)", { name: model.name });
-    if (!(await confirmReplaceTerrain(terrain, name))) return; // #2554 — it replaced the loaded terrain, said only after the fact
-    const replaced = replacedTerrainNote(terrain);
-    addTerrain({ name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask, source: { kind: "top of a block model", model: model.name, columns: t.stats.columns, nodeM: t.stats.nodeM.map((v) => Math.round(v * 10) / 10) } });
-    setVoxelError({ info: true, text: replaced + tr("Added the terrain \"{name}\": {w} × {h} nodes at {dx} × {dy} m from the mesh's top cells, {zmin} to {zmax} m{v}, only where the mesh is{v2}.", { name, w: t.gridW, h: t.gridH, dx: Math.round(t.stats.nodeM[0] * 10) / 10, dy: Math.round(t.stats.nodeM[1] * 10) / 10, cols: t.stats.columns.toLocaleString(), zmin: Math.round(t.stats.relief[0]), zmax: Math.round(t.stats.relief[1]), v: t.stats.empty ? tr(", {n} node(s) with no column marked as no ground", { n: t.stats.empty.toLocaleString() }) : "", v2: "" /* #2554: said by "Replaced the terrain" first */ }) + collarsUnderNote(t) });
-  };
-  // TASKS.csv #2726 — a GOCAD SGrid (.sg) chosen with its side files (points, properties): one block model per property it can read, its
-  // nodes or cell centres resampled onto an east / north / up lattice (lib/gocadSgrid.js), then the Voxet path (#2632: voxetToUbc, the cell
-  // budget's block-averaging, ubcMeshToCells)
-  const importSgrid = async (fileList) => {
-    const files = Array.from(fileList || []);
-    const sg = files.find((f) => /\.sg$/i.test(f.name));
-    if (!sg) { setVoxelError({ info: false, text: tr("Choose the .sg file together with the files it names (its points file and a file per property).") }); return; }
-    setVoxelError(null); setVoxelBusy(true);
-    const job = beginJob("GOCAD SGrid"); // TASKS.csv #3963 (a format name: not translated) — each model lands in the project the import started in
-    try {
-      const [sgl, vx, gu] = await Promise.all([import("../lib/gocadSgrid.js"), import("../lib/gocadVoxet.js"), import("../lib/gocadUnits.js")]);
-      const h = sgl.parseSgridHeader(await sg.text());
-      const pf = vx.findPropFile({ file: h.pointsFile }, files);
-      if (!pf) throw new Error(tr("its points file ({file}) was not chosen with it.", { file: h.pointsFile }));
-      const smp = sgl.sgridSamples(h, sgl.readSgridPoints(new Uint8Array(await pf.arrayBuffer()), h));
-      const L = sgl.sgridLattice(smp);
-      const made = [], missing = [], failed = [];
-      let coarse = null;
-      for (const prop of h.props) {
-        const f = vx.findPropFile(prop, files);
-        if (!f) { missing.push(`${prop.name} (${prop.file || "?"})`); continue; }
-        try {
-          const vals = sgl.readSgridValues(new Uint8Array(await f.arrayBuffer()), prop, smp.count);
-          let { mesh, values } = vx.voxetToUbc(L.header, sgl.resampleSgrid(L, vals));
-          const { fx, fy, fz } = planCoarsenFactors(mesh.nx, mesh.ny, mesh.nz, effectiveMaxCells);
-          if (fx > 1 || fy > 1 || fz > 1) { ({ mesh, values } = coarsenUBCModel(mesh, values, fx, fy, fz, { log: wantsLogMean(values, prop.name) })); coarse = { fx, fy, fz }; }
-          const cells = ubcMeshToCells(mesh, Array.from(values));
-          if (!cells.length) { failed.push({ file: { name: prop.name }, error: tr("No value other than no-data.") }); continue; }
-          const { min, max } = cellValueRange(cells);
-          if (!(await landed(job))) { setVoxelError(null); return; } // TASKS.csv #3963 — each model into the project it started in (a cut-off import is said by the banner)
-          addVoxelModel({ name: `${h.name || sg.name.replace(/\.sg$/i, "")} — ${prop.name}${prop.unit ? ` (${prop.unit})` : ""}`, source: "gocad", cells, min, max, property: prop.name, ...(prop.unit ? { unit: prop.unit } : {}),
-            params: { tool: "GOCAD SGrid import", file: sg.name, sgridNodes: h.n, alignment: h.align, lattice: L.header.n, blockM: L.step.map((s) => +s.toFixed(3)), reachM: +L.reach.toFixed(3), ...(coarse ? { coarsened: [coarse.fx, coarse.fy, coarse.fz] } : {}) } });
-          made.push(`${prop.name} (${cells.length.toLocaleString()} blocks)`);
-        } catch (err) { failed.push({ file: sg, error: err }); }
-      }
-      const [nx, ny, nz] = L.header.n, [dx, dy, dz] = L.step.map((s) => +s.toFixed(1));
-      const parts = [made.length ? tr("Imported the GOCAD SGrid \"{name}\" as {n} block model(s): {list}, {nx} × {ny} × {nz} blocks of {dx} × {dy} × {dz} m (from {nu} × {nv} × {nw} nodes, {on}; {what} within {reach} m).", { name: h.name || sg.name, n: made.length, list: made.join(", "), nu: h.n[0], nv: h.n[1], nw: h.n[2], on: h.align === "CELLS" ? tr("values on the cells") : tr("values on the nodes"), nx, ny, nz, dx, dy, dz, what: h.align === "CELLS" ? tr("cell centre") : tr("node"), reach: +L.reach.toFixed(1) }) : "",
-        ...(made.length ? gu.gocadUnitNotes([h]) : []), // TASKS.csv #5684
-        coarse ? tr("Averaged {fx} × {fy} × {fz} nodes into each block to stay within the block budget.", coarse) : "",
-        missing.length ? tr("Not chosen with it, so not read: {list}. Choose the .sg together with the files its PROP_FILE lines name.", { list: missing.join(", ") }) : "",
-      ].filter(Boolean).join(" ");
-      setVoxelError(withFailures(made.length ? parts : tr("{name}: no block model made. {why}", { name: sg.name, why: parts || tr("The SGrid names no property.") }), failed, made.length > 0));
-    } catch (err) {
-      if (job.gone) { setVoxelError(null); return; } // #3963 — its project is gone and the banner said so
-      setVoxelError(failNote("sgrid", err));
-    } finally { setVoxelBusy(false); job.end(); } // job: #3963
-  };
-  // TASKS.csv #4078 (SARIG Hillside) — a Res3DInv .inv: the last iteration's resistivity and its IP model as two block models on the file's own blocks
-  // (lib/res3dinv.js), averaged to the cell budget as a UBC model is; -> the note, or null when its project is gone
-  const importRes3dinv = async (file, job) => {
-    const parsed = parseRes3dinvModel(await file.text());
-    const t = res3dinvTensor(parsed);
-    if (!t) throw new Error(tr("its layers' blocks differ in plan: not read yet"));
-    const base = file.name.replace(/\.inv$/i, ""), made = [];
-    for (const [key, vals, property] of [["res", t.resistivity, "Resistivity (ohm·m)"], ["ip", t.ip, res3dinvIpProperty(parsed.ipQuantity, parsed.ipUnit)]]) {
-      if (!vals) continue;
-      let mesh = t.mesh, values = vals, coarsenedFrom = null, coarse = "";
-      if (mesh.nx * mesh.ny * mesh.nz > effectiveMaxCells) {
-        const { fx, fy, fz } = planCoarsenFactors(mesh.nx, mesh.ny, mesh.nz, effectiveMaxCells);
-        const log = wantsLogMean(values, property), c = coarsenUBCModel(mesh, values, fx, fy, fz, { log });
-        coarsenedFrom = coarsenRecord({ shape: [mesh.nx, mesh.ny, mesh.nz], factors: [fx, fy, fz], cellsTo: c.mesh.nx * c.mesh.ny * c.mesh.nz, values, rule: log ? MEAN_RULE.log : MEAN_RULE.arithmetic });
-        coarse = tr(" {fx} × {fy} × {fz} blocks averaged into one (cell budget).", { fx, fy, fz });
-        mesh = c.mesh; values = c.values;
-      }
-      const cells = ubcMeshToCells(mesh, values);
-      if (!cells.length) continue;
-      const { min, max } = cellValueRange(cells), logColours = isLogProperty(property, min, max), ramp = propertyRamp(property);
-      const name = `${base} (${key})`;
-      if (!(await landed(job))) return null;
-      addVoxelModel({ name, source: "res3dinv", cells, min, max, ...(property ? { property } : {}), ...(coarsenedFrom ? { params: { coarsenedFrom } } : {}), ...(logColours ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}) });
-      made.push(tr("\"{name}\" ({unit}, {cells} blocks){coarse}", { name, unit: key === "res" ? "ohm·m" : parsed.ipUnit || tr("unit not stated"), cells: cells.length.toLocaleString(), coarse }));
-      if (made.length === 1) made.push(farNote(cells).trim());
-    }
-    return tr("Res3DInv, the last of {n} saved models: {list}; depths from a 0 m top, {m} m deep.{swap}", { n: parsed.iterations, list: made.filter(Boolean).join("; "), m: Math.round(t.depth).toLocaleString(), swap: t.swapped ? tr(" X and Y swapped (X held the northing).") : "" });
-  };
-  const importUBC = async (fileList) => {
-    const files = Array.from(fileList || []);
-    if (!files.length) return;
-    setVoxelError(null);
-    setVoxelBusy(true);
-    setVoxelProgress(null);
-    const job = beginJob(tr("Block model")); // TASKS.csv #3953
-    try {
-      // TASKS.csv #4078 — a Res3DInv .inv carries its own blocks and model: read first, the rest paired as UBC mesh + models below
-      const invFiles = [], invNotes = [], invFailed = [];
-      for (const f of files) { if (/\.inv$/i.test(f.name)) { try { if (isRes3dinvText(await f.slice(0, 4096).text())) invFiles.push(f); } catch { /* unreadable: left to the pairing */ } } }
-      for (const f of invFiles) { try { const n = await importRes3dinv(f, job); if (n === null) return; invNotes.push(n); } catch (e) { invFailed.push({ file: f, error: e }); } }
-      if (invFiles.length && invFiles.length === files.length) {
-        setVoxelError(withFailures(invNotes.join(" "), invFailed, true));
-        return;
-      }
-      if (invFiles.length) files.splice(0, files.length, ...files.filter((f) => !invFiles.includes(f)));
-      // TASKS.csv #1658 (review #1646, Kodiak) — the mesh by its content, not its name: SJ Geophysics delivered "3dmesh_utm.txt" (nx ny nz,
-      // then the origin), which a .msh-only test refused. A .msh name still wins; every other file is a model on that mesh (#1669: each
-      // imported, named after its own file, so the resistivity and chargeability of one mesh are no longer both "3dmesh_utm").
-      const looksLikeMesh = async (f) => { try { return isUBCMeshText(await f.slice(0, 2048).text()); } catch { return false; } };
-      // TASKS.csv #3806 (Scottie Gold) — the contractor's folder chosen whole (Fine_Chg.msh, Fine_Chg.chg, Fine_Con.msh, Fine_Con.con) imported one model: the
-      // second .msh was read as a model on the first ('Model file has 335 value(s)...'), no file was named, and the .con never came in. Every file that reads as a
-      // mesh is a mesh; a model takes the mesh of its own name, else the only mesh (or meshes that are the same file); one file's failure is named and the
-      // others still import.
-      const meshFiles = [];
-      for (const f of files) { if (UBC_MESH_NAME.test(f.name) || (f.size < 5e6 && await looksLikeMesh(f))) meshFiles.push(f); } // .mesh: #4078 (GSV's "3dip.mesh")
-      const modelFiles = files.filter((f) => !meshFiles.includes(f));
-      if (!meshFiles.length || !modelFiles.length) {
-        throw new Error(tr("Choose the mesh (.msh, .mesh or mesh.txt) and its model files together."));
-      }
-      const meshTexts = new Map();
-      for (const f of meshFiles) meshTexts.set(f, await f.text());
-      const distinctMeshes = [...new Set(meshTexts.values())];
-      const baseOf = (n) => String(n).replace(/\.[a-z0-9]+$/i, "").toLowerCase();
-      const meshFor = (mf) => meshFiles.find((m) => baseOf(m.name) === baseOf(mf.name)) || (distinctMeshes.length === 1 ? meshFiles[0] : null);
-      const infoNotes = [...invNotes], failed = [...invFailed]; // #4078 — the .inv models read above
-      for (const modelFile of modelFiles) {
-      try { // #3806 — one model's failure is named and the rest still import
-      const meshFile = meshFor(modelFile);
-      if (modelFile.size < 2e6 && isGeosoftControlText(await modelFile.slice(0, 4096).text())) throw new Error(tr("a Geosoft map-control file, not a model")); // #4078 (GEUS)
-      if (!meshFile) throw new Error(tr("no mesh of the same name among {list}; choose it with its own mesh", { list: meshFiles.map((m) => m.name).join(", ") }));
-      const meshText = meshTexts.get(meshFile);
-      // TASKS.csv #1348 — a DCIP2D mesh (11 of ARIS 42641Z's lines) is not a 3D mesh: say where it goes
-      if (isDcip2dMeshText(meshText)) throw new Error(tr("This is a UBC DCIP2D mesh: import it with DC / IP > Import a UBC DCIP2D inversion (mesh + model), with its model, topography and station files."));
-      let mesh = parseUBCMesh(meshText);
-      const oneCellY = mesh.ny === 1; // TASKS.csv #4078 / #4065 — a 2D inversion filed as a 3D mesh one cell thick: DC / IP reads it as a section too
-      const modelName = modelFile.name.replace(/\.([a-z0-9]+)$/i, " ($1)"); // "MPD-2023_dcinv3d_r2i10 (res)" 
-      // Read the model file as a stream rather than meshFile.text()-style whole-file-into-one-string —
-      // a real UBC-GIF inversion model can be 500MB+ of plain-text numbers, and streaming avoids ever
-      // holding the full text AND a full tokenized array in memory at once. See voxel.js's
-      // parseUBCModelStream header comment for the OneDrive-placeholder investigation this came out of.
-      let values = await parseUBCModelStream(modelFile, mesh, (n) => setVoxelProgress(n));
-      setVoxelProgress(null);
-      // TASKS.csv #481 — SimPEG / UBC air cells (1e-8) are no-data, before any block-averaging
-      const air = maskAirCells(values);
-      // User report: a real UBC-GIF inversion mesh (41,841,072 cells) used to hard-fail the import
-      // outright. Instead of rejecting it, block-average it down to GeoStrix's MAX_CELLS budget (see
-      // voxel.js's coarsenUBCModel) — the mesh still imports and renders, just at reduced resolution,
-      // with the reduction reported below rather than silently applied.
-      const rawTotal = mesh.nx * mesh.ny * mesh.nz;
-      let coarsenNote = "", coarsenedFrom = null, coarsenMeanNote = ""; // coarsenMeanNote: #1785
-      if (rawTotal > effectiveMaxCells) {
-        const { fx, fy, fz } = planCoarsenFactors(mesh.nx, mesh.ny, mesh.nz, effectiveMaxCells);
-        const shape = [mesh.nx, mesh.ny, mesh.nz], fine = values; // #1095 — before averaging
-        const log = wantsLogMean(values, guessVoxelProperty(modelFile.name)); // #1785 — resistivity / conductivity on their logs; .chg not (#1786)
-        const coarsened = coarsenUBCModel(mesh, values, fx, fy, fz, { log });
-        coarsenedFrom = coarsenRecord({ shape, factors: [fx, fy, fz], cellsTo: coarsened.mesh.nx * coarsened.mesh.ny * coarsened.mesh.nz, values: fine, valid: (v) => Number.isFinite(v) && v > -99999, rule: log ? MEAN_RULE.log : MEAN_RULE.arithmetic });
-        if (log) coarsenMeanNote = tr(" Merged on the logs (geometric means).");
-        mesh = coarsened.mesh; values = coarsened.values;
-        const coarseTotal = mesh.nx * mesh.ny * mesh.nz;
-        coarsenNote = tr(" Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Advanced ribbon, Cell budget) and re-import.", { rawTotal: rawTotal.toLocaleString(), effectiveMaxCells: effectiveMaxCells.toLocaleString(), fx, fy, fz, coarseTotal: coarseTotal.toLocaleString() });
-        coarsenNote += coarsenMeanNote; // #1785
-      }
-      const cells = ubcMeshToCells(mesh, values);
-      if (!cells.length) throw new Error(tr("Every cell is no-data."));
-      const { min, max } = cellValueRange(cells);
-      // #481 — a positive model spanning 2+ decades (conductivity, resistivity) gets log-spaced colours;
-      // on a linear ramp almost every cell of a ZTEM conductivity model (1e-5 .. 0.1 S/m) was one colour.
-      // TASKS.csv #3817 (#3815 (10)) — the name that chose the log colours (.con, .chg, .res, .den, .sus) also fills 'Values are', as the CSV route does (#1786): it stayed 'Not stated'
-      const guessed = guessVoxelProperty(modelFile.name);
-      const logColours = isLogProperty(guessed, min, max); // #1786 — a .chg is not log-normal
-      const ramp = propertyRamp(guessed); // #1788 — resistivity low = red
-      if (!(await landed(job))) return; // TASKS.csv #3953 — each model into the project it started in (the finally clears the busy state)
-      addVoxelModel({ name: modelName, source: "ubc", cells, min, max, ...(guessed ? { property: guessed } : {}), ...(coarsenedFrom ? { params: { coarsenedFrom } } : {}) /* #1095 */, ...(logColours ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true /* #1780: log-stepped range sliders */, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}) });
-      infoNotes.push(farNote(cells) + (guessed ? tr("Read as {p} from the file name.", { p: tr(guessed) }) + " " : "") + tr("Imported \"{name}\" — {nx}×{ny}×{nz} mesh, {cells} cell(s) with data.{v}{v2}{coarsenNote}", { name: modelName, nx: mesh.nx, ny: mesh.ny, nz: mesh.nz, cells: cells.length.toLocaleString(), v: air.count ? tr(" {count} cells at {v} (the value this model uses for air above the ground) were treated as air (no data).", { count: air.count.toLocaleString(), v: Number(air.value).toPrecision(3) }) : "", v2: logColours ? tr(" Log colours: {min} to {max}.", { min: min.toPrecision(2), max: max.toPrecision(2), v: Math.round(Math.log10(max / min)) }) : "", coarsenNote }) + (oneCellY ? " " + tr("One cell thick: DC / IP reads it as a section too.") : ""));
-      } catch (e) { failed.push({ file: modelFile, error: e }); setVoxelProgress(null); }
-      }
-      // #3806 — the models that came in and, by name, the ones that did not
-      setVoxelError(withFailures(infoNotes.join(" "), failed, true));
-    } catch (err) {
-      setVoxelError(failNote("model", err));
-    } finally {
-      setVoxelBusy(false);
-      setVoxelProgress(null);
-      job.end(); // TASKS.csv #3953
-    }
-  };
-
-  // TASKS.csv #27 — block-model CSV import, the pragmatic substitute for a Geosoft voxel binary
-  // reader (no public spec to implement against — see src/lib/voxel.js's header comment). Shares the
-  // same voxel renderer/store slot as UBC mesh imports above.
-  // TASKS.csv #190/#191 briefly also added shapefile/.gpkg import for block models here (a block
-  // model is naturally a point cloud, so the same parseBlockModelCSV could run on flattened shapefile/
-  // GeoPackage rows) — removed again per user feedback ("I don't think there's a voxel in shp or
-  // gpkg so we can delete those 2 buttons"): real block-model exports in practice are CSV or a UBC
-  // mesh, not a point shapefile/GeoPackage, so the two extra import paths were more confusing (an
-  // unlikely-to-be-used option next to the two that are) than useful. (#410: the CSV path now goes through
-  // BlockModelMappingModal + lib/blockModelCsv.js; finishBlockModelImport / parseBlockModelCSV are no longer used here.)
-  // stays — the plain CSV path (importBlockModelCSV, below) still uses it, unchanged.
-  const importBlockModelCSV = (file) => {
-    if (!file) return;
-    setVoxelError(null);
-    // TASKS.csv #482 — this reader holds the whole file (and every row as an object) in memory; a 320 MB
-    // inversion-mesh CSV would freeze the app the way #481's point import did. Large models have streamed routes.
-    if (file.size > 150e6) {
-      setVoxelError({ info: false, text: tr("\"{name}\" is {v} MB, too large for the block-model CSV reader. Import it as UBC (.msh + .mod) or OMF, which are streamed and reduced.", { name: file.name, v: (file.size / 1e6).toFixed(0) }) });
-      return;
-    }
-    Promise.all([parseTableFile(file), file.slice(0, 1000).text()]) // TASKS.csv #444 — comma decimals (Datamine/Micromine exports on a European locale) + encoding fallback; the head: #5643 (our own stamp)
-      .then(([t, head]) => {
-        // TASKS.csv #410 — confirm the columns first (BlockModelMappingModal) instead of fixed synonyms.
-        if (!t.rows.length) { setVoxelError({ info: false, text: tr("{name}: no rows.", { name: file.name }) }); return; }
-        setBmPending({ file, fileName: file.name, rows: t.rows, headers: t.headers, numeric: numericColumns(t.headers, t.rows), guess: guessBlockModelMapping(t.headers, t.rows, { stamped: isStamped(head) }), note: t.note });
-      })
-      .catch((err) => setVoxelError({ info: false, ...readFailure([{ file: file, error: err }]) }));
-  };
-  // TASKS.csv #410 — one block model per chosen attribute; over the cell budget, volume-weighted merge.
-  // TASKS.csv #1671 (review #1646, Kodiak) — the cells are built and merged in a worker (lib/blockModelCsv.worker.js reads the file again):
-  // Kodiak's 380,250-row model froze the window 2.05 s on Import. The same function runs here if no worker starts.
-  const blockModelAttrsAsync = async (p, base, mapping, attrs) => {
-    const here = () => importBlockModelAttrs(p.rows, base, mapping, attrs, effectiveMaxCells);
-    if (typeof Worker === "undefined" || !p.file) return here();
-    const buf = await p.file.arrayBuffer();
-    const out = await new Promise((resolve) => {
-      let w;
-      try { w = new Worker(new URL("../lib/blockModelCsv.worker.js", import.meta.url), { type: "module" }); } catch { resolve(null); return; }
-      w.onmessage = (e) => { w.terminate(); resolve(e.data.failed ? null : e.data.out); };
-      w.onerror = (e) => { e.preventDefault?.(); w.terminate(); resolve(null); };
-      w.postMessage({ buf, base, mapping, attrs, maxCells: effectiveMaxCells }, [buf]);
-    });
-    return out || here();
-  };
-  const importMappedBlockModel = async (mapping, attrs) => {
-    const p = bmPending; setBmPending(null);
-    if (!p) return;
-    const base = p.fileName.replace(/\.csv$/i, "");
-    const msgs = [];
-    setVoxelError({ info: true, text: tr("Importing \"{fileName}\"…", { fileName: p.fileName }) });
-    const job = beginJob(p.fileName); // TASKS.csv #3953
-    const results = await blockModelAttrsAsync(p, base, mapping, attrs).catch((e) => { job.end(); throw e; });
-    if (!(await landed(job))) { setVoxelError(null); return; } // TASKS.csv #3953 — into the project it started in
-    job.end();
-    let refused = false, clash = false; // #5549; #5643
-    results.forEach(({ attr, empty, repeats, raw: rawCount, badRows, part, inferred, air, guessed, logMean, cells, factors, sourceM3, mergedM3 }) => {
-      if (empty) { msgs.push(tr("{attr}: no usable rows (x/y/z and {attr} all need numbers).", { attr })); return; }
-      if (repeats?.differ) { refused = true; msgs.push(tr("{attr} not loaded: {n} block(s) listed twice with different values (first at {p}).", { attr, n: repeats.differ.toLocaleString(), p: blockAt(repeats.at) })); return; } // TASKS.csv #5549
-      const { min, max } = cellValueRange(cells);
-      // TASKS.csv #1662 — the UBC rule (#481): a positive property spanning two decades or more gets log-spaced colours and log-stepped sliders
-      const logColours = isLogProperty(guessed, min, max); // #1786
-      const ramp = propertyRamp(guessed); // #1788 — resistivity low = red
-      addVoxelModel({ name: `${base} (${attr})`, source: "csv", cells, min, max, ...(guessed ? { property: guessed } : {}), ...(logColours ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}) });
-      let m = farNote(cells) + tr("{attr}: {n} block(s)", { attr, n: cells.length.toLocaleString() }); // far: #1427
-      // TASKS.csv #5643 — the partial blocks read, those that could not be, and two columns that disagree
-      if (part?.partial) m += tr(", {n} partial", { n: part.partial.toLocaleString() });
-      if (part?.bad) m += tr(", {n} counted whole (no usable {column})", { n: part.bad.toLocaleString(), column: part.column });
-      if (part?.clash) { clash = true; m += tr(", COVERAGE and VOLUME_M3 differ in {n} ({column} used)", { n: part.clash.toLocaleString(), column: part.column }); }
-      if (air) m += tr(", {n} block(s) at {v} (the value this model uses for air above the ground) left out", { n: air.count.toLocaleString(), v: Number(air.value).toExponential(2) }); // #1662
-      if (logColours) m += tr(", log-spaced colours (the values span {d} decades)", { d: Math.log10(max / min).toFixed(1) });
-      if (guessed) m += tr(", values read as {p} from the name (change it under Values are)", { p: tr(guessed) }); // #1786
-      if (factors) m += tr(" ({raw} merged {fx}×{fy}×{fz} to fit the {budget}-cell budget: values averaged, so figures above a cut-off change)", { raw: rawCount.toLocaleString(), fx: factors.fx, fy: factors.fy, fz: factors.fz, budget: effectiveMaxCells.toLocaleString() });
-      if (factors && logMean) m += tr(", merged on the logs (geometric means: a log-normal property)"); // #1785
-      // TASKS.csv #943 — merged blocks are full cells: where the model did not fill them, they are larger than it
-      if (factors && mergedM3 > sourceM3 * 1.005) m += tr(". Blocks {pct}% larger than the model ({src} m³): each keeps its share (COVERAGE)", { pct: (((mergedM3 - sourceM3) / sourceM3) * 100).toFixed(0), src: fig(Math.round(sourceM3).toLocaleString()) });
-      if (badRows) m += tr(", {n} row(s) without numbers skipped", { n: badRows.toLocaleString() });
-      if (repeats) m += tr(", {n} repeated row(s) counted once", { n: repeats.same.toLocaleString() }); // #5549
-      msgs.push(m + ".");
-      if (inferred && msgs.length === 1) msgs.push(tr("Block size inferred from centroid spacing: {v} — check it matches the model.", { v: ["dx", "dy", "dz"].map((k) => (inferred[k] != null ? (inferred[k].variable ? `${k} ${+inferred[k].min.toFixed(3)}–${+inferred[k].max.toFixed(3)} (${tr("variable")})` : `${k} ${+inferred[k].min.toFixed(3)}`) : null)).filter(Boolean).join(", ") })); // variable widths: #1662
-    });
-    setVoxelError({ info: !refused && !clash, text: tr("Imported \"{fileName}\": {msgs}{v}", { fileName: p.fileName, msgs: msgs.join(" "), v: p.note ? ` ${p.note.trim()}` : "" }) });
-  };
   // Plain loop, not Math.min(...vals)/Math.max(...vals) — a large geophysics point cloud (real
   // airborne survey exports easily run into hundreds of thousands of points) can exceed the JS
   // engine's argument-spread limit and crash with "Maximum call stack size exceeded" (found and
@@ -2513,7 +1951,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (points.length) importXYZFiles(points, pick); // #1329, #5666: one picker at a time, the others wait behind it
   });
   useModuleAction(["geophysics-drop"], (_a, p) => { if (p?.files?.length) dropFiles(p.files); }); // #2848
-  useModuleAction(["geophysics-ubc"], (_a, p) => { if (p?.files?.length) { setGeoPane("voxel"); importUBC(p.files); } }); // TASKS.csv #3756 (2) — a UBC mesh and its model dropped on the 3D View: Block models reads them together
+  useModuleAction(["geophysics-ubc"], (_a, p) => { if (p?.files?.length) { askBlockModels("files", p.files); setGeoPane("voxel"); } }); // TASKS.csv #3756 (2), #3883 — a UBC mesh and its model from the DC / IP panel: Block models reads them together
   const scene = !embedded && !!onMain3d && (collars.length > 0 || rows.length > 0 || rasters.length > 0 || !!terrain || boundaries.length > 0 || voxelModels.length > 0 || dcipLines.length > 0 || (surfaceSamples || []).length > 0), show3d = scene && results !== "plots", strip = show3d && results === "3d"; // #1979
   useEffect(() => { onMain3d?.(show3d); }, [onMain3d, show3d]);
   useEffect(() => () => onMain3d?.(false), [onMain3d]); // leaving the tab: the viewport goes back to the 3D View
@@ -2543,9 +1981,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           </RibbonGroup>
           {/* #749 — Terrain, map layers, web layers, boundaries and claims moved to the Maps tab */}
           <RibbonGroup label="Models">
-            <RibbonButton icon={RBox} label="Block models" tone="data" title="Voxel / block models (UBC mesh, block model CSV), colours and cut-offs" {...geoBtn("voxel")} />
-            <RibbonButton advanced icon={RPackage} label="OMF" tone="data" title="Import an Open Mining Format (.omf) file" {...geoBtn("omf")} />
-            <RibbonButton advanced icon={RSettings2} label="Cell budget" tone="view" title="How many voxel cells the 3D view may draw" {...geoBtn("budget")} />
+            <RibbonButton icon={RBox} label="Block models" tone="data" title="Block models: import, colours and cut-offs. The same panel as in 3D Modelling." {...geoBtn("voxel")} />{/* TASKS.csv #5944 — a shortcut: the group is in 3D Modelling, after Grade */}
           </RibbonGroup>
           <RibbonGroup label="Drillholes">{/* TASKS.csv #1425 */}
             <RibbonButton icon={RActivity} label="Downhole logs" tone="analyse" title="Mag susc, SG, RQD, recovery or a numeric custom field by lithology / alteration code (box plot) and against an assay element (Spearman)" {...geoBtn("logs")} />
@@ -2568,518 +2004,12 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           style={{ display: "none" }}
           onChange={(e) => { const f = e.target.files[0]; pickNow.current = {}; importFile(f); e.target.value = ""; }}
         />
-        {geoPane === "points" && (() => { const methodLoaded = paneRasters.length > 0;
-          const projectCrs = project?.crsSet === false ? tr("not chosen yet") /* #2242 */ : crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}`;
-          // #5706: line — under "Add survey", one short line that does not promise the project CRS for a file carrying its own
-          const crsField = (line) => <SourceCrsField line={line}
-            value={geophysSourceEpsg} onChange={(c) => { const v = c === "" ? "" : String(c); setGeophysSourceEpsg(v); } /* #2871 */} mineGrid={mineSourceOf(project) /* #2684 */}
-            defaultText={project?.crsSet === false ? tr("The project CRS — not chosen yet") /* #2242: never the placeholder as the project's */ : tr("Same as project — {crs} (longitude/latitude columns: WGS 84)", { crs: crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}` })}
-            {...(line ? { defaultText: tr("from the file, else {crs}", { crs: projectCrs }) } : null)}
-            title={tr("The CRS these points' x/y are in. They are reprojected into the project CRS on import.")}
-          />;
-          return (<>
-        {/* TASKS.csv #3400 — the pane opened by a method button says so, with that method's help page */}
-        {methodHint === "mag" ? <TaskPaneHeader title="Magnetics" helpId="magnetics" />
-          : methodHint === "grav" ? <TaskPaneHeader title="Gravity" helpId="gravity" />
-            : methodHint === "rad" ? <TaskPaneHeader title="Radiometrics" helpId="radiometrics" />
-              : <TaskPaneHeader title="Point survey (CSV / XYZ)" icon={RRadar} tone="data" />}
-        {paneRasters.map((r) => <SurveyCard key={r.id} raster={r} surveys={geophysSurveys} terrain={terrain} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} />)}
-        {methodHint && !paneRasters.length /* #5706: said until that survey is in */ && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
-          {methodHint === "mag" ? tr("Imported as magnetics (total field), or as its columns say.")
-            : methodHint === "grav" ? tr("Imported as gravity (Bouguer anomaly), or as its column says.")
-              : methodHint === "rad" ? tr("Imported as radiometrics: each K, eTh, eU or total-count column its own survey.")
-                : tr("Imported as a TEM channel (dB/dt), or what its column names.")}
-          {" "}<button data-btn-own="" type="button" onClick={() => setMethodHint(null)} style={{ border: "none", background: "none", padding: 0, color: "var(--color-link)", cursor: "pointer", fontSize: "inherit", textDecoration: "underline" }}>{tr("Import without a method")}</button>
-        </div>}
-        {/* TASKS.csv #4070 part 2 (side 2, Matt's layout C) — the survey pane as steps: 1 Survey (import, and the loaded surveys with their tools), 2 Colours
-            (legend and scale), 3 Grid (to a raster; Generate raster the one gold primary). Spatial analysis and sampling along the holes are in a fold below. */}
-        <StepPane id="points" label={tr("Point survey")}
-          message={xyzError || error ? <>{/* #4070: under the step bar, so a long import or grid note does not push the steps down */}
-        {xyzError && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: xyzError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${xyzError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: xyzError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5, overflowWrap: "anywhere" /* #4253 (6) */ }}>
-            {xyzError.text}<Detail n={xyzError} />
-          </div>
-        )}
-
-        {error && (() => {
-          // #484 — {info, text} renders neutral (success / "pick the columns"); a plain string is an error
-          const info = typeof error === "object" && error.info;
-          return (
-            <div style={{ marginTop: 8, padding: "8px 10px", background: info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-              {typeof error === "object" ? error.text : error}{typeof error === "object" && <Detail n={error} />}
-            </div>
-          );
-        })()}
-          </> : null}
-          steps={[
-            { key: "survey", label: tr("Survey"), question: methodLoaded && !addOpen ? undefined : tr("Which survey?"), body: (<>
-        {methodLoaded && !addOpen ? <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center" }} data-add-survey="" /* gs-primary-alt: the survey step shows this, the Grid step its own */ onClick={() => setAddOpen(true)}>
-          <Upload size={14} />{" "}{tr("Add survey (CSV, XYZ)")}</button> : null}
-        {methodLoaded && !addOpen ? crsField(true) : <>
-        {crsField(false)}
-
-        <button className="gs-btn gs-btn--block" onClick={() => fileInput.current.click()}>
-          <Upload size={14} />{" "}{tr("Import CSV…")}</button>
-
-        {/* Geosoft .xyz line/profile import — its column layout isn't fixed like the CSV importer
-            above (a real airborne survey export carries a dozen+ geophysics channels), so this is a
-            picker rather than a name-guessed single button — see importXYZFile/confirmImportXYZ. */}
-        <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => xyzInput.current.click()}>
-          <MapPin size={14} />{" "}{tr("Import survey .xyz (one or many)…")}</button>
-        </>}
-        <input
-          ref={xyzInput}
-          type="file"
-          accept=".xyz,.fld,.bse,.txt,.gpx,.wpt,.dfn,.dat,.vs"
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { importXYZFiles(e.target.files); e.target.value = ""; }}
-        />
-        {/* TASKS.csv #451 / #327 — the loaded surveys, each with what it is */}
-        {surveyList.length > 0 && (
-          <div style={{ marginTop: 10 }}>
-            <div className="ge-section-label" style={{ marginBottom: 6 }}>{tr("Surveys loaded")}</div>
-            {inMethodPane && !paneSurveys.length && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 6 }}>{methodHint === "mag" ? tr("No magnetic survey yet.") : methodHint === "grav" ? tr("No gravity survey yet.") : tr("No radiometric survey yet.")}</div>}{/* TASKS.csv #3814 */}
-            {paneSurveys.map((sv) => {
-              const meta = geophysSurveys[sv.key] || {}, noValue = !!meta.positionsOnly; // noValue: TASKS.csv #3511 — no method, units, equivalent sources or gravity reduction for a survey with no measured value
-              return (
-                <div key={sv.key} style={{ marginBottom: 8, padding: "8px 9px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-sm)" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    {renamingSurvey === sv.key /* TASKS.csv #3319 — rename on the card */
-                      ? <input autoFocus defaultValue={sv.key} aria-label={tr("New name for \"{key}\"", { key: sv.key })} style={{ ...numInput, flex: 1, minWidth: 0 }}
-                          onBlur={(e) => commitSurveyRename(sv.key, e.currentTarget.value)} onKeyDown={(e) => { if (e.key === "Enter") commitSurveyRename(sv.key, e.currentTarget.value); if (e.key === "Escape") setRenamingSurvey(null); }} />
-                      : <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--color-text)" }} title={sv.key}>{sv.key}</span>}
-                    {/* TASKS.csv #3325 — show / hide this survey in the 3D view and its legend (two clouds on the same points shared one mass) */}
-                    <button className="gs-btn gs-btn--icon gs-btn--sm" style={{ opacity: meta.hidden ? 0.55 : 1 }} type="button" aria-pressed={!meta.hidden} aria-label={meta.hidden ? tr("Show survey \"{key}\" in the 3D view", { key: sv.key }) : tr("Hide survey \"{key}\" in the 3D view", { key: sv.key })} title={meta.hidden ? tr("Show survey \"{key}\" in the 3D view", { key: sv.key }) : tr("Hide survey \"{key}\" in the 3D view", { key: sv.key })} onClick={() => updateGeophysSurvey(sv.key, { hidden: !meta.hidden })}>{meta.hidden ? <EyeOff size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />}</button>
-                    <button className="gs-btn gs-btn--icon gs-btn--sm" type="button" aria-label={tr("Rename survey \"{key}\"", { key: sv.key })} title={tr("Rename survey \"{key}\"", { key: sv.key })} onClick={() => setRenamingSurvey(sv.key)}><Pencil size={12} aria-hidden="true" /></button>
-                    {/* TASKS.csv #2871 — buttons, not bare svg elements */}
-                    <button className="gs-btn gs-btn--icon gs-btn--sm" type="button" aria-label={tr("Export the points of \"{key}\" (CSV)", { key: sv.key })} title={tr("Export the points of \"{key}\" (CSV)", { key: sv.key })} onClick={() => exportSurvey(sv.key)}><Download size={12} aria-hidden="true" /></button>{/* #1094 */}
-                    <button className="gs-btn gs-btn--icon gs-btn--sm" type="button" aria-label={tr("Remove survey \"{key}\"", { key: sv.key })} title={tr("Remove survey \"{key}\"", { key: sv.key })}
-                      onClick={async () => { if (await askConfirm(tr("Remove the {count} points of \"{key}\"?", { count: sv.count.toLocaleString(), key: sv.key }))) { setLayers((l) => ({ ...l, geophys_pts: (l.geophys_pts || []).filter((r) => surveyKey(r) !== sv.key) })); setGeophysSurveys((m) => { const { [sv.key]: _gone, ...rest } = m || {}; return rest; }); const about = (e) => (e && typeof e === "object" && String(e.text || "").includes(`"${sv.key}"`) ? null : e); setXyzError(about); setError(about); /* #3442 (3) — 'Imported … from "x"' goes with x */ /* TASKS.csv #3330 (2) — its Method, units and legend go with its last point: a later import under that name inherited them */ } }}><Trash2 size={12} aria-hidden="true" /></button>
-                  </div>
-                  <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>
-                    {meta.positionsOnly ? tr("{count} points{v}, {withZ} with elevation · positions only, no measured value", { count: sv.count.toLocaleString(), v: sv.lines ? (sv.ties ? tr(", {n} traverse and {m} tie lines", { n: sv.lines - sv.ties, m: sv.ties }) /* #4237 */ : ", " + tr("{n} line(s)", { n: sv.lines })) : "", withZ: sv.withZ.toLocaleString() }) /* TASKS.csv #3447 */ : tr("{count} points{v}, {withZ} with elevation · values {v2}{v3}", { count: sv.count.toLocaleString(), v: sv.lines ? (sv.ties ? tr(", {n} traverse and {m} tie lines", { n: sv.lines - sv.ties, m: sv.ties }) /* #4237 */ : ", " + tr("{n} line(s)", { n: sv.lines })) : "", withZ: sv.withZ.toLocaleString(), v2: Number.isFinite(sv.min) ? tr("{a} to {b}", (([a, b]) => ({ a, b }))(rangeText(sv.min, sv.max, true))) /* #2402 — 57,392 to 57,571, not 5.739e+4 */ : "—", v3: meta.units ? ` ${meta.units}` : "" })}
-                  </div>
-                  <FeetGridNote of={meta} project={project} />{/* #5352 */}
-                  {/* TASKS.csv #1152 — interpretation lines over this survey, drawn in the 3D view */}
-                  <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => { goToModule("viewer"); requestModuleAction("interpret-lines", { survey: sv.key }); }} title={tr("Draw faults, contacts and lineaments over this survey in the 3D view; they become a map layer")}>{tr("Draw interpretation lines…")}</button>
-                  {/* TASKS.csv #4135 — on the card, not behind its Fine-tune fold (#4102 had put them there, out of sight): a gravity or magnetic survey's next steps */}
-                  {!noValue && <>
-                  {(eqsApplies(meta.method) === "ok" || eqsApplies(meta.method) === "assume") /* derived points at depth (Euler, Niblett-Bostick, lidar, FDEM models): no button, as before */ && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setEqsFor(eqsFor === sv.key ? null : sv.key)}>{tr("Grid with equivalent sources…")}</button>}
-                  {eqsFor === sv.key && <Suspense fallback={null}><EqsGridBox survey={sv.key} rows={rows} units={meta.units || ""} method={meta.method || null} /* #2639 */ addRaster={addRaster} defaultElevation={defaultElevation} numInput={numInput} /></Suspense>}
-                  {sv.lines > 0 && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setProfFor(profFor === sv.key ? null : sv.key)}>{tr("Profile of a line…")}</button> /* TASKS.csv #4252 */}
-                  {profFor === sv.key && <Suspense fallback={null}><LineProfileBox survey={sv.key} rows={rows} units={meta.units || ""} /></Suspense>}
-                  {/* TASKS.csv #1985 — free-air and Bouguer anomalies of a gravity survey (or of values that look like absolute gravity) */}
-                  {(["grav", "grav_fa"].includes(meta.method) || (Number.isFinite(sv.min) && sv.min > 900000)) && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setGravFor(gravFor === sv.key ? null : sv.key)}><Scale size={14} />{tr("Gravity reductions…")}</button>}
-                  {gravFor === sv.key && <Suspense fallback={null}><GravityReductionBox survey={sv.key} method={meta.method || null} /* #2841 */ zMeaning={meta.zMeaning || null} /* #4932 */ units={meta.units || ""} /* #4933 */ rows={rows} epsg={project?.epsg} terrain={terrain} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} numInput={numInput} /></Suspense>}
-                  </>}
-                  <MoreFold summary={!noValue && !meta.method ? tr("Fine-tune: method not set…") : tr("Fine-tune…")} data-fine-tune="survey" style={{ marginTop: 5, marginBottom: 0 }}>{/* TASKS.csv #4102 — the method, units, z meaning and heights: one fold on the card (#4135: equivalent sources and gravity reduction above it) */}
-                  {!noValue && <div style={{ display: "flex", gap: 6, marginTop: 5 }}>
-                    <select value={meta.method || ""} aria-label={tr("Method of \"{key}\"", { key: sv.key })} style={{ ...numInput, width: "auto", flex: 1, minWidth: 0 }}
-                      onChange={(e) => updateGeophysSurvey(sv.key, { method: e.target.value, unitsGuessed: false /* #3739 — the geologist chose */, ...unitsForMethod(meta, e.target.value) })}>
-                      <option value="">{tr("Method…")}</option>
-                      {Object.entries(SURVEY_METHOD_GROUPS).map(([g, gl]) => <optgroup key={g} label={tr(gl)}>{Object.entries(SURVEY_METHODS).filter(([, m]) => m.group === g).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</optgroup>)}{/* #1151 */}
-                    </select>
-                    <input value={meta.units || ""} placeholder={tr("units")} aria-label={tr("Units of \"{key}\"", { key: sv.key })} onChange={(e) => updateGeophysSurvey(sv.key, { units: e.target.value, unitsGuessed: false })} title={meta.unitsGuessed ? tr("Assumed from the column name: the file states no unit. Check it, or type the right one.") : undefined} style={{ ...numInput, width: 58, flex: "none", border: meta.unitsGuessed ? "1px dashed var(--color-border)" : "1px solid var(--color-border)" /* #4965: one shorthand, no longhand coming and going (React warned) */ }} />
-                  </div>}
-                  {APPARENT_METHODS.has(meta.method) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{meta.depthOf === "signal" ? tr("Apparent values at the depth each reading senses (half of its signal comes from above, in uniform ground), not rock properties there: compare them with an inversion, not with the core.") : tr("Apparent values at plotting points (pseudo-depths), not rock properties at those elevations: compare them with an inversion, not with the core.")}</div>}{/* TASKS.csv #3808 */}
-                  <select value={meta.zMeaning || (sv.withZ ? "elevation" : "none")} aria-label={tr("What z means in \"{key}\"", { key: sv.key })} style={{ ...numInput, width: "100%", marginTop: 5 }}
-                    onChange={(e) => updateGeophysSurvey(sv.key, { zMeaning: e.target.value })}>
-                    {Object.entries(Z_MEANINGS).map(([k, label]) => <option key={k} value={k}>{tr(label)}</option>)}{/* #1974 */}
-                  </select>
-                  {!noValue && <>
-                  {/* TASKS.csv #1985 — gridded on one level with equivalent sources (Harmonica, in the Python engine) */}
-                  {/* TASKS.csv #3321 — not for a survey that is not a potential field (IP, resistivity, EM, radiometrics ...): said in one line */}
-                  {eqsApplies(meta.method) === "no" && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 5, lineHeight: 1.4 }}>{tr("Equivalent sources: for magnetic and gravity surveys only (a field measured on or above the ground); this survey is {label}.", { label: tr(SURVEY_METHODS[meta.method]?.label || meta.method) })}</div>}
-                  </>}
-                  {(meta.zMeaning === "agl") && (
-                    <button className="gs-btn gs-btn--block" style={{ marginTop: 5 }} type="button" disabled={!terrain} onClick={() => convertAgl(sv.key)}
-                      title={terrain ? tr("elevation = terrain + the height in z (the heights are kept, so this can be redone after loading a better terrain)") : tr("Load a terrain first")}>
-                      {sv.withAgl ? tr("Recompute elevations from the terrain") : tr("Convert heights to elevations (terrain + height)")}
-                    </button>
-                  )}
-                  {meta.zMeaning === "agl" && !terrain && ( /* TASKS.csv #2244 — the disabled button said why only on hover */
-                    <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3 }}>{tr("Needs a terrain: load or build one under Maps > Terrain (a DEM, a fetch, or the project's own collars).")}</div>
-                  )}
-                  </MoreFold>
-                </div>
-              );
-            })}
-            {otherSurveys.length > 0 && <details style={{ marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}><summary style={{ cursor: "pointer" }}>{tr("Other surveys in the project ({n})", { n: otherSurveys.length })}</summary><div style={{ marginTop: 4, lineHeight: 1.5 }}>{otherSurveys.map((sv) => sv.key).join(", ")}. {tr("Their method, rename and export are under Point survey.")}</div></details>}{/* #3814 */}
-          </div>
-        )}
-        {xyzPending && (
-          <div style={{ marginTop: 8, padding: "10px 12px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)", overflowWrap: "anywhere" /* #4253 (6): a long file name wraps */ }}>
-            <div style={{ color: "var(--color-text)", marginBottom: 8 }}>{xyzPending.stream /* #1351 */ ? tr("\"{fileName}\" — about {rows} readings, {columns} column(s), read in pieces (the first {n} rows are shown). Pick which columns to import as points:", { fileName: xyzPending.fileName, rows: xyzPending.stream.estimate.toLocaleString(), columns: xyzPending.columns.length, n: xyzPending.rows.length.toLocaleString() }) : tr("\"{fileName}\" — {rows} row(s), {columns} column(s). Pick which columns to import as points:", { fileName: xyzPending.fileName, rows: xyzPending.rows.length.toLocaleString(), columns: xyzPending.columns.length })}</div>
-            {xyzPending.waiting && <div style={{ color: "var(--color-text-muted)" }}>{tr("Next: {names}", { names: waitingNames(xyzPending).join(", ") })}</div>}{/* #5666 */}
-            {[
-              ["X", "xCol"], ["Y", "yCol"], [tr("Value"), "valueCol"], [tr("Z / elevation (optional)"), "zCol"],
-            ].map(([label, key]) => (
-              <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5, flexWrap: "wrap" /* #4253 (6): the select drops under its label when the pane is narrow, not 60 px wide */ }}>
-                <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{label}</span>
-                <select
-                  value={xyzPending[key]}
-                  onChange={(e) => setXyzPending((p) => ({ ...p, [key]: e.target.value, ...(key === "valueCol" && p.channels ? withValueChannel(p.channels, p.channelPick, e.target.value) : {}) }))} /* #2840 */
-                  style={{ ...numInput, width: "auto", flex: "1 1 160px", minWidth: 0, maxWidth: "100%" }}
-                >
-                  <option value="">{key === "zCol" ? tr("(none — elevation not recorded)") : tr("(choose a column)")}</option>
-                  {xyzPending.columns.map((c) => <option key={c} value={c}>{xyzRanges?.[c] ? `${c} (${xyzRanges[c]})` : c}</option>) /* #4247 */}
-                  {key === "valueCol" && !xyzPending.batch && !xyzPending.stream && <option value={NO_VALUE}>{tr("(none: positions only)")}</option> /* TASKS.csv #3447 — an electrode or station list */}
-                </select>
-              </div>
-            ))}
-            {xyzPending.channels && ( /* TASKS.csv #2395 — each ticked channel its own survey; the ratios from the same stations */
-              <div style={{ marginTop: 8 }}>
-                <div style={{ color: "var(--color-text-faint)", marginBottom: 4 }}>{tr("Import each ticked channel as its own survey:")}</div>
-                <div style={{ color: "var(--color-text-faint)", fontSize: "var(--font-size-xs)", marginBottom: 4 }}>{tr("Choose another column under Value to add it here (observed gravity, for example).")}</div>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  {xyzPending.channels.map((c) => (
-                    <label key={c} style={{ display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" checked={(xyzPending.channelPick || []).includes(c)} onChange={(e) => setXyzPending((p) => ({ ...p, channelPick: e.target.checked ? [...(p.channelPick || []), c] : (p.channelPick || []).filter((x) => x !== c) }))} aria-label={tr("Import channel {c}", { c })} />{c}</label>
-                  ))}
-                </div>
-                {ratioJobs(radiometricChannels(xyzPending.channels)).length > 0 && (
-                  <label style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 4 }}><input type="checkbox" checked={!!xyzPending.channelRatios} onChange={(e) => setXyzPending((p) => ({ ...p, channelRatios: e.target.checked }))} />{tr("Also make the {list} ratio survey(s) from the same stations", { list: ratioJobs(radiometricChannels(xyzPending.channels)).map((r) => r.label).join(" and ") })}</label>
-                )}
-              </div>
-            )}
-            {/* TASKS.csv #1583 — a signal-quality floor (a GEM sq column) and an along-line despike */}
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }} title={tr("Leaves out GEM readings under this signal quality (0-99): dropouts or spikes. The base-station reader already drops those under 50.")}>
-              <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{tr("Signal quality")}</span>
-              <select value={xyzPending.sqCol || ""} aria-label={tr("Signal quality column")} onChange={(e) => setXyzPending((p) => ({ ...p, sqCol: e.target.value, minQuality: e.target.value ? (p.minQuality || 50) : 0 }))} style={{ ...numInput, width: "auto", flex: 1, minWidth: 0 }}>
-                <option value="">{tr("(no quality column)")}</option>
-                {xyzPending.columns.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              {xyzPending.sqCol && <label style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>{tr("drop under")}<NumberInput min={0} max={99} step={1} value={xyzPending.minQuality ?? 50} aria-label={tr("Drop readings with signal quality under")} onChange={(v) => setXyzPending((p) => ({ ...p, minQuality: v }))} style={{ ...numInput, width: 56 }} /></label>}
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5, cursor: "pointer", flexWrap: "wrap" /* #4253 (6) */ }} title={tr("Drops readings over 6 MAD from the median of their 11 line neighbours.")}>
-              <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{tr("Despike")}</span>
-              <input type="checkbox" checked={!!xyzPending.despike} onChange={(e) => setXyzPending((p) => ({ ...p, despike: e.target.checked }))} />
-              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flex: "1 1 160px", minWidth: 0 }}>{tr("drop readings over 6 MAD from their line's running median")}</span>
-            </label>
-            {xyzPending.thin && !xyzPending.stream && ( /* TASKS.csv #3208 — a big file read whole: how many readings to keep */
-              <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "var(--font-size-sm)" }} title={tr("Thins the readings: hundreds of thousands slow the 3D view and swell the project. The survey's map stays; a short anomaly can be lost.")}>
-                <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{tr("Keep")}</span>
-                <select value={xyzPending.thin.keepEvery} aria-label={tr("How many readings to keep")} onChange={(e) => setXyzPending((p) => ({ ...p, thin: { ...p.thin, keepEvery: Number(e.target.value) } }))} style={{ flex: 1, minWidth: 0 }}>
-                  {KEEP_CHOICES.map((n) => <option key={n} value={n}>{n === 1 ? tr("Every reading (about {rows} points)", { rows: (xyzPending.thin.total * surveysOf(xyzPending)).toLocaleString() }) : tr("1 in {n} (about {rows} points)", { n, rows: (Math.round(xyzPending.thin.total / n) * surveysOf(xyzPending)).toLocaleString() }) /* #4238: x the surveys */}</option>)}
-                </select>
-              </label>
-            )}
-            {xyzPending.stream && ( /* TASKS.csv #1351 — how many readings of the big file to keep */
-              <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "var(--font-size-sm)" }} title={tr("Thins the readings: hundreds of thousands slow the 3D view and swell the project. The survey's map stays; a short anomaly between them is lost.")}>
-                <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{tr("Keep")}</span>
-                <select value={xyzPending.stream.keepEvery} aria-label={tr("How many readings to keep")} onChange={(e) => setXyzPending((p) => ({ ...p, stream: { ...p.stream, keepEvery: Number(e.target.value) } }))} style={{ flex: 1, minWidth: 0 }}>
-                  {KEEP_CHOICES.map((n) => <option key={n} value={n}>{n === 1 ? tr("Every reading (about {rows} points)", { rows: xyzPending.stream.estimate.toLocaleString() }) : tr("1 in {n} (about {rows} points)", { n, rows: Math.round(xyzPending.stream.estimate / n).toLocaleString() })}</option>)}
-                </select>
-              </label>
-            )}
-            {xyzPending.batch && (
-              <div style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-                <div>{tr("{n} files, about {rows} readings. These columns apply to all of them; the first file is shown.", { n: xyzPending.batch.files.length, rows: xyzPending.batch.estimate.toLocaleString() })}{xyzPending.batch.gpsFiles.length ? ` ${tr("{n} GPS file(s) are used for the surveys named like them.", { n: xyzPending.batch.gpsFiles.length })}` : ""}</div>
-                <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }} title={tr("Thins the readings: hundreds of thousands slow the 3D view and swell the project. The survey's map stays; a short anomaly between them is lost.")}>
-                  <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{tr("Keep")}</span>
-                  <select value={xyzPending.batch.keepEvery} aria-label={tr("How many readings to keep")} onChange={(e) => setXyzPending((p) => ({ ...p, batch: { ...p.batch, keepEvery: Number(e.target.value) } }))} style={{ flex: 1, minWidth: 0 }}>
-                    {KEEP_CHOICES.map((n) => <option key={n} value={n}>{n === 1 ? tr("Every reading (about {rows} points)", { rows: xyzPending.batch.estimate.toLocaleString() }) : tr("1 in {n} (about {rows} points)", { n, rows: Math.round(xyzPending.batch.estimate / n).toLocaleString() })}</option>)}
-                  </select>
-                </label>
-                {xyzPending.batch.timeCol && xyzPending.source !== "csv" && diurnalApplies(xyzPending.valueCol, { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }) /* #1586 */ && (() => { // #1585 — base stations for every day of the batch
-                  const plan = batchDiurnalPlan(xyzPending.batch.files.map((f) => f.name), xyzPending.batch.bases, xyzPending.batch.dates); // dates: #4938
-                  return (
-                    <div style={{ marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--color-border)" }}>
-                      <div style={{ color: "var(--color-text)", fontWeight: 600, marginBottom: 2 }}>{tr("Diurnal correction (base station)")}</div>
-                      <div style={{ color: "var(--color-text-faint)", lineHeight: 1.4 }}>{tr("Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its day's base.")}</div>
-                      {xyzPending.batch.bases.length > 0 && <div style={{ marginTop: 4 }}>{tr("{n} base file(s) for {days} day(s): {v}", { n: xyzPending.batch.bases.length, days: plan.days.length, v: plan.days.join(", ") })}{plan.basesWithoutDay.length ? ` ${tr("No day could be read from {v}; they are not used.", { v: plan.basesWithoutDay.join(", ") })}` : ""}</div>}
-                      {xyzPending.batch.bases.length > 0 && <div style={{ marginTop: 2, color: plan.withoutBase.length ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{plan.withoutBase.length ? tr("No base for {n} of {total} survey files: {v} — they will be imported raw.", { n: plan.withoutBase.length, total: plan.files.length, v: plan.withoutBase.map((f) => (f.date ? f.name : `${f.name} (${tr("day unknown")})`)).join(", ") /* #4938 — no day read, not a missing base */ }) : tr("Every survey file has a base for its day.")}</div>}
-                      {xyzPending.batch.bases.length > 0 && plan.conflicts.length > 0 && <div style={{ marginTop: 2, color: "var(--color-warn-text)" }}>{plan.conflicts.map((f) => tr("{name}: the header says {date} but the file name says {nameDate}", { name: f.name, date: f.date, nameDate: f.nameDate })).join("; ")}</div>}{/* #4938 — the header's day is used */}
-                      <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={() => batchBaseInput.current?.click()}>{xyzPending.batch.bases.length ? tr("Add more base files…") : tr("Load base-station files…")}</button>
-                      <input ref={batchBaseInput} type="file" multiple accept=".tbl,.b,.txt,.dat,.csv" style={{ display: "none" }} onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ""; addBatchBases(fs); }} />
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
-            <DegreesLine state={pickerDegreesState()} epsg={4326} onDegrees={() => { setXyzError(null); setXyzPending((p) => ({ ...p, degrees: "wgs84" })); }} onMetres={() => { setXyzError(null); setXyzPending((p) => ({ ...p, degrees: "metres" })); }} />{/* TASKS.csv #2832, asked: #5611 */}
-            {xyzPending.headerEpsg && !geophysSourceEpsg && ( /* TASKS.csv #2832 — said before Import, not only after */
-              <div style={{ marginTop: 8, color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{tr("The file's header names {crs} (EPSG:{epsg}): its X / Y are read in it.", { crs: crsName(xyzPending.headerEpsg) || `EPSG:${xyzPending.headerEpsg}`, epsg: xyzPending.headerEpsg })}</div>
-            )}
-            {!xyzPending.batch?.gpsFiles.length && !xyzPending.grid && looksLikeLocalGrid(xyzPending.rows, xyzPending.xCol, xyzPending.yCol) && (
-              <div style={{ marginTop: 8, padding: "6px 8px", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, color: "var(--color-warn-text)", fontSize: "var(--font-size-sm)" }}>
-                {tr("Local grid coordinates: unplaced, they land far from your other data. Place them with the survey's GPS file (stations named like \"9000N 4650E\").")}
-                <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={() => gridGpsInput.current?.click()}>{tr("Load the GPS file…")}</button>
-                <input ref={gridGpsInput} type="file" accept=".txt,.csv,.dat,.gpx,.wpt" style={{ display: "none" }} onChange={(e) => { placeLocalGrid(e.target.files[0]); e.target.value = ""; }} />
-              </div>
-            )}
-            {xyzPending.source !== "csv" && !xyzPending.batch && diurnalApplies(xyzPending.valueCol, { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }) /* #1586 — a magnetics step */ && <DiurnalCorrectionBox key={xyzPending.fileName} pending={xyzPending} setPending={setXyzPending} numInput={numInput} />}
-            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <button className="gs-btn" style={{ flex: 1 }} onClick={() => confirmImportXYZ()} disabled={!!xyzPending.streaming}>
-                {xyzPending.streaming ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}{" "}{xyzPending.streaming ? tr("Reading…") : tr("Import")}</button>
-              <button className="gs-btn" style={{ width: 90 }} onClick={() => { setXyzPending(nextPick); setXyzError(null); setError(null); /* TASKS.csv #3442 (3) — a cancelled picker's message goes with it, not under the next file's picker */ }}>{tr("Cancel")}</button>
-            </div>
-          </div>
-        )}
-            </>) },
-            ...(rows.length > 0 ? [
-            { key: "colours", label: tr("Colours"), question: tr("How is it coloured?"), body: (<>
-            <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr("{rows} {v} loaded", { rows: rows.length.toLocaleString() /* #4253 (2) */, v: tr(rows.length === 1 ? "point" : "points") })}</div>
-            {manySurveys && ( // #1587 — which survey the legend below edits
-              <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, marginBottom: 4, fontSize: "var(--font-size-sm)" }}>
-                <span style={{ color: "var(--color-text-faint)", flexShrink: 0 }}>{tr("Survey")}</span>
-                <select value={legendKey} onChange={(e) => { setLegendSurvey(e.target.value); setIdwSurvey(e.target.value); /* #2562 — one choice for the pane */ }} aria-label={tr("Survey whose legend to edit")} style={{ ...numInput, flex: 1, minWidth: 0 }}>
-                  {measuredList.map((s) => <option key={s.key} value={s.key}>{s.key} ({s.count.toLocaleString()}{geophysSurveys[s.key]?.units ? `, ${geophysSurveys[s.key].units}${geophysSurveys[s.key].unitsGuessed ? `, ${tr("assumed")}` : ""}` : ""})</option>)}
-                </select>
-              </div>
-            )}
-            {manySurveys && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", marginBottom: 4, lineHeight: 1.4 }}>{tr("Each survey is coloured on its own 2–98 percentile range until its legend below is edited.")}</div>}
-            {(manySurveys ? legendRange.min : min) !== null && (
-              <div style={{ color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{tr("Value range: {min} – {max}", { min: (manySurveys ? legendRange.min : min).toLocaleString(), max: (manySurveys ? legendRange.max : max).toLocaleString() })}{manySurveys && geophysSurveys[legendKey]?.units ? ` ${geophysSurveys[legendKey].units}` : ""}</div>
-            )}
-            {min !== null && (ownLegend ? legendMeta?.min == null && legendMeta?.max == null : geophysPtsMin == null && geophysPtsMax == null) && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", marginTop: 2, lineHeight: 1.4 }}>{tr("Colours span the 2–98 percentile, so a few extreme readings don't wash out the map. Edit a limit to change it.")}</div>/* #1177 */}
-            {/* TASKS.csv #122 — same graduated/classed symbology (user-defined class breaks, adjustable
-                palette) voxel models already have, reused directly: geophysPtsModel below is shaped
-                exactly like a real voxel model ({min,max,colorMode,stops,cells}) so VoxelLegendEditor
-                — built generically against that shape, not tied to actual voxel-model objects — works
-                unchanged. geophysPtsOnUpdate routes its onUpdate(id, patch) calls to the store fields
-                instead of a per-model update, since geophys_pts is one flat layer, not a list. */}
-            {min !== null && (() => { // TASKS.csv #1787 — Linear / Log colour scale for a positive survey (log: viridis on log-spaced stops)
-              const cur = ownLegend ? { min: legendMeta?.min ?? legendDrawn.min, max: legendMeta?.max ?? legendDrawn.max, stops: legendMeta?.stops || [] } : { min: geophysPtsMin ?? drawnRange.min, max: geophysPtsMax ?? drawnRange.max, stops: geophysPtsStops };
-              if (!((manySurveys ? legendRange.min : min) > 0) || !(cur.min > 0 && cur.max > cur.min)) return null;
-              const isLog = isLogSpaced(cur.stops), dec = decadesBetween(cur.min, cur.max);
-              return (
-                <div style={{ marginTop: 6, fontSize: "var(--font-size-sm)" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 62, flexShrink: 0 }}>{tr("Colour scale")}</span>
-                    <select value={isLog ? "log" : "linear"} aria-label={tr("Colour scale of the point survey")} style={{ ...numInput, flex: 1, minWidth: 0 }}
-                      onChange={(e) => ptsLegendUpdate("geophys_pts", e.target.value === "log" ? { stops: logViridisStops(cur.min, cur.max), colorMode: "continuous" } : { stops: [] })}>
-                      <option value="linear">{tr("Linear")}</option>
-                      <option value="log">{tr("Log (each decade the same share of the colours)")}</option>
-                    </select>
-                  </div>
-                  {!isLog && dec >= 2 && <div style={{ color: "var(--color-warn-text)", fontSize: "var(--font-size-xs)", marginTop: 3, lineHeight: 1.4 }}>{tr("These values span {d} decades: on a linear scale most points share the lowest colours. A log scale spreads them.", { d: dec.toFixed(1) })}</div>}
-                </div>
-              );
-            })()}
-            {min !== null && (
-              <VoxelLegendEditor
-                key={manySurveys ? legendKey : "all"}
-                model={manySurveys
-                  ? { id: "geophys_pts", min: legendMeta?.min ?? legendDrawn.min, max: legendMeta?.max ?? legendDrawn.max, colorMode: legendMeta?.colorMode || "continuous", stops: legendMeta?.stops || [], cells: legendRows } // #1587 — this survey's own legend (#3323: also as the only survey)
-                  : { id: "geophys_pts", min: geophysPtsMin ?? drawnRange.min, max: geophysPtsMax ?? drawnRange.max, colorMode: geophysPtsColorMode, stops: geophysPtsStops, cells: rows }}
-                onUpdate={ptsLegendUpdate} /* #1787 — the same routing, shared with the colour-scale choice */
-              />
-            )}
-            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <button className="gs-btn" style={{ flex: 1 }} onClick={() => goToModule("viewer")}>{tr("View in 3D")}{" "}<ArrowRight size={14} />
-              </button>
-              <button className="gs-btn gs-btn--danger" style={{ width: 90 }}
-                onClick={async () => { if (await askConfirm(tr("Clear all {rows} geophysics point(s)?", { rows: rows.length }))) { replaceLayer("geophys_pts", []); setError(null); setXyzError(null); /* #2871 — no 'Imported 7809 point(s)' left on screen */ } }}
-              >
-                <Trash2 size={14} />{" "}{tr("Clear")}</button>
-            </div>
-            </>) },
-            { key: "grid", label: tr("Grid"), question: tr("Grid it to a raster?"), body: (<>
-              <div style={{ marginTop: 8, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>{/* TASKS.csv #2846 */}
-                  <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{tr("Method")}</span>
-                  <select value={idwMethod} onChange={(e) => setIdwMethod(e.target.value)} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Gridding method")}>
-                    <option value="idw">{tr("IDW")}</option><option value="mincurv">{tr("Minimum curvature")}</option><option value="spline">{tr("Spline (Python engine)")}</option>
-                  </select>
-                </div>
-                <div style={{ color: "var(--color-text-secondary)", marginBottom: 8, lineHeight: 1.5 }}>{idwMethod === "mincurv" ? tr("Tensioned minimum curvature, the usual gridder for gravity and magnetic stations: smooth between them, so derivatives show geology, not station pattern. Tension 0.25 is usual.") : idwMethod === "spline" ? tr("Verde's biharmonic spline on block medians, damping chosen by cross-validation, in the Python engine: smooth, slower than minimum curvature on a large survey.") : tr("Inverse-distance grid over the cloud's extent: a quick look at trend and coverage, not a geostatistical grid (no kriging) and not for resource estimation.")}</div>
-                {idwShape?.is3D && ( // #1783
-                  <div style={{ marginBottom: 8 }}>
-                    <div style={{ color: "var(--color-warn-text)", fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 4 }}>{tr("A 3D point cloud: {n} points from {lo} to {hi} m (spread {k}× the cell). A raster flattens depth, so grid one depth slice at a time.", { n: idwShape.n.toLocaleString(), lo: Math.round(idwShape.zMin).toLocaleString(), hi: Math.round(idwShape.zMax).toLocaleString(), k: idwShape.spread.toFixed(0) })}</div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{tr("Slice z (m)")}</span>
-                      <NumberInput allowEmpty value={idwZ.lo} placeholder={String(idwZAuto ? idwSliceProp.lo : Math.round(idwShape.zMin))} onChange={(v) => setIdwZ((z) => ({ ...z, lo: (v == null ? "" : String(v)) }))} style={{ ...numInput, width: 80 }} aria-label={tr("Lowest elevation of the slice")} />
-                      <span style={{ color: "var(--color-text-muted)" }}>{tr("to")}</span>
-                      <NumberInput allowEmpty value={idwZ.hi} placeholder={String(idwZAuto ? idwSliceProp.hi : Math.round(idwShape.zMax))} onChange={(v) => setIdwZ((z) => ({ ...z, hi: (v == null ? "" : String(v)) }))} style={{ ...numInput, width: 80 }} aria-label={tr("Highest elevation of the slice")} />
-                      <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" }}>{tr("{n} points in the slice", { n: idwSlice.length.toLocaleString() })}</span>
-                    </div>
-                    {idwZAuto && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginTop: 4 }}>{/* #3322 */}{idwSliceProp.layered ? tr("Proposed: the level at {z} m, the one with the most points ({n}); the levels are {g} m apart. Type other elevations to grid another slice.", { z: idwSliceProp.z.toLocaleString(), n: idwSliceProp.n.toLocaleString(), g: +idwSliceProp.gap.toFixed(2) }) : tr("Proposed: the {t} m band with the most points. Type other elevations to grid another slice.", { t: idwSliceProp.thickness.toLocaleString() })}</div>}
-                  </div>
-                )}
-                <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{tr("Cell size")}</span>
-                  <NumberInput allowEmpty min={0.1} value={idwCellText} placeholder={String(idwAutoCell)} onChange={(v) => setIdwCellText((v == null ? "" : String(v)))} style={numInput} aria-label={tr("Cell size")} />
-                </div>
-                {idwSuggest && idwCellText === "" && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{idwSuggest.capped ? tr("Cell {c} m by default: the smallest round cell under 4 million cells ({s} m, a quarter of the median spacing, would be too many).", { c: idwAutoCell, s: idwSuggest.spacingCell }) /* #3322 */ : idwSuggest.basis === "plan density" ? tr("Cell {c} m by default: about the slice's spacing in plan, {s} m ({n} points over {a} km²). The points are stacked in depth, so neighbours don't give it.", { c: idwAutoCell, s: idwSuggest.spacing.toFixed(1), n: idwSuggest.n.toLocaleString(), a: +(idwSuggest.areaM2 / 1e6).toPrecision(2) }) /* #3810 */ : tr("Cell {c} m by default: a quarter to a half of the median spacing ({s} m).", { c: idwAutoCell, s: idwSuggest.spacing.toFixed(1) })}</div>}{/* #2562 */}
-                {idwMethod === "idw" && <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }} title={tr("How sharply influence falls off with distance — higher means nearer points dominate more.")}>{tr("Power")}</span>
-                  <NumberInput min={0.5} step={0.5} value={idwPower} onChange={(v) => setIdwPower(v)} style={numInput} />
-                </div>}
-                {idwMethod === "mincurv" && <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>{/* #2846 */}
-                  <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }} title={tr("0 is pure minimum curvature (smoothest; overshoots most between stations), 1 a membrane (no overshoot, tent-shaped between stations).")}>{tr("Tension")}</span>
-                  <NumberInput min={0} max={1} step={0.05} value={idwTension} onChange={(v) => setIdwTension(v)} style={numInput} aria-label={tr("Tension")} />
-                </div>}
-                {/* TASKS.csv #538 — which survey, and how far from the data a cell may be */}
-                {measuredList.length > 1 && (
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{tr("Survey")}</span>
-                    <select value={idwKey} onChange={(e) => { setIdwSurvey(e.target.value); setLegendSurvey(e.target.value); /* #2562 */ }} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Survey to grid")}>
-                      {measuredList.map((s) => <option key={s.key} value={s.key}>{s.key} ({s.count.toLocaleString()})</option>)}
-                    </select>
-                  </div>
-                )}
-                <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }} title={tr("Cells farther than this from every point stay empty, not extrapolated. Default: 1.5× the line spacing (2× station spacing if scattered). 0 = fill all.")}>
-                  <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{acrossLabel(tr("Blank > (m)"))}</span>
-                  <NumberInput allowEmpty min={0} value={idwBlank} placeholder={idwSuggest ? String(Math.round(idwAutoBlank)) : "none"} onChange={(v) => setIdwBlank((v == null ? "" : String(v)))} style={numInput} aria-label={tr("Blanking distance")} />
-                </div>
-                {idwSuggest && idwBlank === "" && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{acrossLabel(idwAutoBlank > idwSuggest.distance + 1e-9 ? tr("Default {v} m: 1.5 cells of {c} m (the spacing alone would give {d} m, which leaves most cells empty at this cell size).", { v: Math.round(idwAutoBlank), c: idwCellSize, d: Math.round(idwSuggest.distance) }) /* #3322 */ : idwSuggest.linesEstimated ? tr("Default {v} m: 1.5 × the line spacing, about {spacing} m (estimated from stations {along} m apart: the file has no line column).", { v: Math.round(idwAutoBlank), spacing: Math.round(idwSuggest.spacing), along: +idwSuggest.alongSpacing.toFixed(1) }) /* #3322 */ : idwSuggest.basis === "plan density" ? tr("Default {v} m: twice the slice's spacing in plan, {spacing} m.", { v: Math.round(idwAutoBlank), spacing: idwSuggest.spacing.toFixed(1) }) /* #3810 */ : idwSuggest.basis === "line spacing" ? tr("Default {v} m: 1.5 times the median line spacing, {spacing} m.", { v: Math.round(idwAutoBlank), spacing: idwSuggest.spacing.toFixed(1) }) : tr("Default {v} m: twice the median station spacing, {spacing} m.", { v: Math.round(idwAutoBlank), spacing: idwSuggest.spacing.toFixed(1) }))}</div>}
-                {/* TASKS.csv #372 — colour stretch */}
-                <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }} title={tr("Percentile clip (default): 2nd-98th percentile, extremes saturate. Equalize: each colour covers as many cells (texture, not value). Linear: min to max.")}>
-                  <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{tr("Colours")}</span>
-                  <select value={idwStretch} onChange={(e) => setIdwStretch(e.target.value)} style={{ ...numInput, flex: 1 }} aria-label={tr("Colour stretch")}>
-                    <option value="p2-98">{tr("2-98% percentile clip")}</option>
-                    <option value="equalise">{tr("Histogram equalized")}</option>
-                    <option value="linear">{tr("Linear min-max")}</option>
-                  </select>
-                </div>
-                {idwBusy && <div role="status" style={{ display: "flex", gap: 6, alignItems: "center", color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginBottom: 6 }}><span style={{ flex: 1 }}>{idwBusy}</span>{idwMethod !== "spline" && <button className="gs-btn" type="button" onClick={() => idwCancel.current?.()}>{tr("Cancel")}</button>}</div>}
-                <button className="gs-btn gs-btn--primary gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }} /* #4070 part 2: the Grid step's one gold primary */
-                  disabled={!!idwBusy} data-mcp="grid-run"
-                  onClick={async () => {
-                    const pts = idwSlice; // #1783 — a 3D cloud: the chosen depth slice
-                    if (!pts.length) { setError(tr("No points in that elevation slice.")); return; }
-                    // TASKS.csv #2557 — a single traverse became an 80 x 1 'grid' that RTP then filtered as a map
-                    if (pointsAlongOneLine(pts, idwCellSize)) { setError(tr("Plot these {n} points as a profile: they lie on one line, and the map filters (RTP, derivatives…) would treat a one-row grid as a map.", { n: pts.length.toLocaleString() })); return; }
-                    const sliceTag = idwShape?.is3D ? ` z ${Number.isFinite(idwZLo) ? +idwZLo.toFixed(2) : Math.round(idwShape.zMin)}–${Number.isFinite(idwZHi) ? +idwZHi.toFixed(2) : Math.round(idwShape.zMax)} m` : ""; // #3322 — the proposed slice too
-                    const xs = pts.map((r) => r.x), ys = pts.map((r) => r.y);
-                    const { xmin, xmax, ymin, ymax } = snappedGridExtent({ xmin: arrMin(xs), xmax: arrMax(xs), ymin: arrMin(ys), ymax: arrMax(ys) }, idwCellSize); // #2872 — nodes on multiples of the cell, every station inside
-                    const gridW = Math.round((xmax - xmin) / idwCellSize), gridH = Math.round((ymax - ymin) / idwCellSize);
-                    if (gridW * gridH > 4_000_000) { setError(tr("That cell size would produce a {gridW}×{gridH} grid — too large. Use a bigger cell size.", { gridW, gridH })); return; }
-                    // (TASKS.csv #3363 measured IDW: its time follows the CELLS, about 10 microseconds each, 11.5 s at 1.2 million. #3444: it now runs in a worker, with progress and Cancel, so no gate)
-                    const blank = idwBlank === "" ? idwAutoBlank ?? Infinity : Number(idwBlank) > 0 ? Number(idwBlank) : Infinity; // #538; #3322 — at least 1.5 cells
-                    const label = surveyLabel(idwKey); // #2559 — 'file.csv · K_pct' kept its channel ('[^.]+$' took '.csv · K_pct' off)
-                    const tag = gridMethodTag(idwMethod, idwTension); // #2846
-                    const gName = uniqueName(`${label}${sliceTag} ${tag} ${across(idwCellSize)}${Number.isFinite(blank) ? `, blanked > ${across(Math.round(blank))}` : ""}`, rasters.map((x) => x.name)); // sliceTag: #1783; uniqueName: #2562
-                    const pj = beginJob(tr("Grid to raster"), () => idwCancel.current?.()); // TASKS.csv #3953 — closing its project stops the worker
-                    try {
-                    let raster, how = {};
-                    if (idwMethod === "idw") { // TASKS.csv #3444 — in a worker: the window keeps drawing, the rows done are shown, Cancel stops it
-                      setIdwBusy(tr("Gridding {n} points by inverse distance…", { n: pts.length.toLocaleString() }));
-                      let lastPct = -1;
-                      const job = idwGridAsync(pts, { xmin, ymin, xmax, ymax, cellSize: idwCellSize, power: idwPower, maxDistance: blank }, { onProgress: (f) => { const pct = Math.floor(f * 100); if (pct !== lastPct) { lastPct = pct; setIdwBusy(tr("Gridding {n} points by inverse distance: {pct} %", { n: pts.length.toLocaleString(), pct })); } } });
-                      idwCancel.current = job.cancel;
-                      let res;
-                      try { res = await job.promise; } catch (err) { setIdwBusy(null); idwCancel.current = null; setError(failNote("idw", err)); return; }
-                      setIdwBusy(null); idwCancel.current = null;
-                      if (res.cancelled) { if (!pj.gone) setError({ info: true, text: tr("Cancelled.") }); return; } // TASKS.csv #3963 — said once: the banner says it when the project's close stopped the job
-                      raster = gridValuesToRasterInput(res.values, res.gridW, res.gridH, { xmin, ymax, cellSize: idwCellSize, name: gName, stretch: idwStretch });
-                    }
-                    else { // TASKS.csv #2846 — minimum curvature (here, in JS) or the spline (the Python engine), through Geochem's gridder
-                      const gOpts = { cell: idwCellSize, blank, method: idwMethod, tension: idwTension };
-                      let res;
-                      if (idwMethod === "spline") {
-                        const sp = surveySplineRequest(pts, gOpts);
-                        if (sp.error) res = sp;
-                        else {
-                          setIdwBusy(tr("Starting the Python engine…"));
-                          const job = await runPfieldsJob(sp.request, { onProgress: (q) => setIdwBusy(q.message || tr("Working…")) });
-                          setIdwBusy(null);
-                          if (!job.ok) { setError(tr("The spline failed: {message}", { message: job.error })); return; }
-                          res = splineFinish(sp.plan, b64ToF32(job.data.values), job.data);
-                        }
-                      } else {
-                        setIdwBusy(tr("Gridding {n} stations by minimum curvature…", { n: pts.length.toLocaleString() }));
-                        const job = gridSurveyAsync(pts, gOpts); // a worker: tens of seconds on a large survey
-                        idwCancel.current = job.cancel;
-                        try { res = await job.promise; } catch (err) { setIdwBusy(null); idwCancel.current = null; setError(failNote("idw", err)); return; }
-                        setIdwBusy(null); idwCancel.current = null;
-                        if (res.cancelled) { if (!pj.gone) setError({ info: true, text: tr("Cancelled.") }); return; } // TASKS.csv #3963 — said once: the banner says it when the project's close stopped the job
-                      }
-                      if (res.error === "mincurvCells") { setError(tr("Minimum curvature takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size, or IDW.", { max: MINCURV_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny })); return; }
-                      if (res.error === "splineCells") { setError(tr("The spline takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size.", { max: SPLINE_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny })); return; }
-                      if (res.error === "cells") { setError(tr("That cell size would produce a {gridW}×{gridH} grid — too large. Use a bigger cell size.", { gridW: res.nx, gridH: res.ny })); return; }
-                      if (res.error) { setError(tr("Too few points to grid ({n}): at least 3 with a value are needed.", { n: res.n ?? 0 })); return; }
-                      raster = gridValuesToRasterInput(res.grid.values, res.grid.nx, res.grid.ny, { xmin: res.bbox[0], ymax: res.bbox[3], cellSize: res.cellM, name: gName, stretch: idwStretch });
-                      how = idwMethod === "mincurv" ? { tension: idwTension, iterations: res.iterations } : { damping: res.damping, cvR2: res.cvScore, splinePoints: res.splinePoints, blockM: res.blockM };
-                    }
-                    // TASKS.csv #2239 (review #2174) — stations with elevations are drawn at THEIR median elevation: a ground-mag grid at z 400 went to the
-                    // collars' median (192.55 m, an underground mine level), 207 m under the survey and through the holes. The collar median only when
-                    // the points have no z.
-                    if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in
-                    const ptsZs = pts.map((r) => r.z).filter(Number.isFinite), ptsZ = ptsZs.length ? median(ptsZs) : null;
-                    const gridElev = ptsZ != null ? ptsZ : defaultElevation;
-                    addRaster({ ...raster, elevation: gridElev, provenance: { tool: idwMethod === "mincurv" ? "Point survey gridding (minimum curvature with tension)" : idwMethod === "spline" ? "Point survey gridding (Verde biharmonic spline on block medians, damping by blocked cross-validation)" : "IDW gridding", survey: idwKey, points: pts.length, cellM: idwCellSize, ...(idwMethod === "idw" ? { power: idwPower } : how) /* #2846 */, blankingM: Number.isFinite(blank) ? Math.round(blank) : null, blankingBasis: idwBlank === "" && idwSuggest ? (idwAutoBlank > idwSuggest.distance + 1e-9 ? `1.5 cells (${idwCellSize} m)` : `1.5x / 2x the median ${idwSuggest.basis} (${idwSuggest.spacing.toFixed(1)} m)`) : "entered" }, surveyMethod: geophysSurveys?.[idwKey]?.method || undefined, units: geophysSurveys?.[idwKey]?.units || undefined /* #2557 */ });
-                    const cells = raster.grid.nx * raster.grid.ny;
-                    // TASKS.csv #2075 (review #2013, Geophysics) — where the raster is drawn: Woodjam's n = 1 grid went flat at 965 m (the collars' median,
-                    // 10 km away) while its ground is 1,062-1,116 m, and nothing said so
-                    const where = terrain ? tr(" Draped on the terrain.") : ptsZ != null ? tr(" Drawn flat at {z} m, the stations' median elevation (there is no terrain to drape it on).", { z: Math.round(ptsZ).toLocaleString() }) : tr(" Drawn flat at {z} m ({basis}), not on the ground: there is no terrain. Add one (Maps > Terrain), or set its elevation on its card.", { z: Math.round(defaultElevation).toLocaleString(), basis: drapeAt.source === "collars" ? tr("the collars' median elevation") : drapeAt.source === "model" ? tr("the top of {model}", { model: drapeAt.model }) : drapeAt.source === "samples" ? tr("the surface samples' median elevation") : tr("no elevation known") });
-                    const idwArgs = { idwKey, pts: pts.length.toLocaleString(), idwCellSize, valid: raster.grid.valid.toLocaleString(), cells: cells.toLocaleString(), v: Number.isFinite(blank) ? acrossLabel(tr("; cells more than {v} m from any point are left empty", { v: Math.round(blank) })) : "" };
-                    // TASKS.csv #2557 — the map filters are for magnetic and gravity grids; a radiometric / EM grid is not told they work on it
-                    const group = SURVEY_METHODS[geophysSurveys?.[idwKey]?.method]?.group;
-                    const potential = ["mag", "grav"].includes(group) || !geophysSurveys?.[idwKey]?.method;
-                    // TASKS.csv #2870 — a gravity grid is not offered RTP (filterBlockedBy): the line names the filters that do work on it
-                    const kept = !potential ? acrossFilled(tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The map filters are for magnetic and gravity grids."), idwArgs)
-                      : group === "grav" ? acrossFilled(tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The grid's values are kept, so the raster filters (derivatives, continuation…) work on it."), idwArgs)
-                      : acrossFilled(tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The grid's values are kept, so the raster filters (RTP, derivatives…) work on it."), idwArgs);
-                    // TASKS.csv #2846 — what the method was, and (IDW) what its derivatives show
-                    const howText = idwMethod === "mincurv" ? tr(" Minimum curvature, tension {t} ({it} iterations).", { t: idwTension, it: (how.iterations ?? 0).toLocaleString() })
-                      : idwMethod === "spline" ? tr(" Spline: fitted to {pts} block median(s) {b} m across; damping {d} chosen by cross-validation, R² {r} on the held-out blocks.", { pts: (how.splinePoints ?? 0).toLocaleString(), b: Math.round(how.blockM ?? idwCellSize), d: how.damping == null ? tr("none") : String(how.damping), r: Number.isFinite(how.cvR2) ? how.cvR2.toFixed(2) : "–" })
-                      : potential ? tr(" Derivatives of an IDW grid show the station pattern (a bull's-eye at each station): grid with minimum curvature for derivatives.") : "";
-                    setError({ info: true, text: kept + howText + where + (potential ? lineLevelNote(pts, geophysSurveys?.[idwKey]?.units) : "") }); // where: #2075; lines: #5606
-                    } finally { pj.end(); } // TASKS.csv #3953
-                  }}
-                >{tr("Generate raster")}</button>
-                {idwShape?.is3D && idwMethod === "idw" && ( // TASKS.csv #3420
-                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--color-border)" }}>
-                    <div style={{ color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{tr("Or a grid for every level of the cloud: one IDW grid per window, at this cell size and blanking.")}</div>
-                    <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6, flexWrap: "wrap" }}>
-                      <span style={{ color: "var(--color-text-faint)" }}>{tr("Every")}</span>
-                      <NumberInput allowEmpty min={0.1} value={levelSet.step} placeholder={levelStepAuto != null ? String(+levelStepAuto.toFixed(2)) : ""} onChange={(t) => setLevelSet((v) => ({ ...v, step: (t == null ? "" : String(t)) }))} style={{ ...numInput, width: 64 }} aria-label={tr("Level thickness")} />
-                      <span style={{ color: "var(--color-text-faint)" }}>{tr("m, from")}</span>
-                      <NumberInput allowEmpty value={levelSet.lo} placeholder={String(Math.round(idwShape.zMin))} onChange={(t) => setLevelSet((v) => ({ ...v, lo: (t == null ? "" : String(t)) }))} style={{ ...numInput, width: 70 }} aria-label={tr("Lowest elevation of the levels")} />
-                      <span style={{ color: "var(--color-text-faint)" }}>{tr("to")}</span>
-                      <NumberInput allowEmpty value={levelSet.hi} placeholder={String(Math.round(idwShape.zMax))} onChange={(t) => setLevelSet((v) => ({ ...v, hi: (t == null ? "" : String(t)) }))} style={{ ...numInput, width: 70 }} aria-label={tr("Highest elevation of the levels")} />
-                    </div>
-                    <button className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }} type="button" disabled={!!idwBusy} onClick={makeLevelGrids}>{tr("Generate a grid per level")}</button>
-                  </div>
-                )}
-              </div>
-            </>) },
-            ] : []),
-          ]} />
-        {rows.length > 0 && (
-          <MoreFold summary={tr("Spatial analysis, values along the holes…")} data-more-points="">
-            {/* TASKS.csv #51 — Voronoi/Delaunay tessellation + polygonal declustering, over whatever
-                point cloud is currently loaded. Needs >=3 points to be meaningful (see SpatialAnalysis's
-                own guard), so only shown once points exist rather than as a separately-gated button. */}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 0, justifyContent: "center" }} onClick={() => setSpatialOpen(true)}>
-              <Triangle size={14} />{" "}{tr("Spatial analysis (Voronoi / declustering)…")}</button>
-            {/* TASKS.csv #3324 — the survey's value along the holes, as a downhole layer */}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 0, justifyContent: "center", background: holeOpen ? "var(--color-selected-bg)" : undefined }} onClick={() => setHoleOpen((v) => !v)} title={tr("The survey's value along each drillhole (nearest point or inverse-distance mean, within a distance), as a downhole layer for Downhole logs and strip logs.")}>
-              <Waypoints size={14} />{" "}{tr("Sample along the drillholes…")}</button>
-            {holeOpen && (
-              <div style={{ marginTop: 8, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-                {!holeShape?.is3D ? <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", lineHeight: 1.5 }}>{tr("\"{key}\" is a surface survey: only a hole's top passes near it. Sampling along holes is for 3D clouds (inversion models, pseudo-sections as points).", { key: legendKey })}</div> : <>
-                  <div style={{ color: "var(--color-text-secondary)", marginBottom: 8, lineHeight: 1.5 }}>{tr("\"{key}\" along each hole: at every step, the nearest point's value within the distance (or the inverse-distance mean). Steps beyond every point stay empty.", { key: legendKey })}</div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{tr("Distance (m)")}</span>
-                    <NumberInput allowEmpty min={0.1} value={holeOpts.dist} placeholder={holeSuggest ? String(holeSuggest.maxDist) : "25"} onChange={(v) => setHoleOpts((o) => ({ ...o, dist: (v == null ? "" : String(v)) }))} style={numInput} aria-label={tr("Search distance from the hole")} />
-                  </div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{tr("Step (m)")}</span>
-                    <NumberInput allowEmpty min={0.1} value={holeOpts.step} placeholder={holeSuggest ? String(holeSuggest.step) : "5"} onChange={(v) => setHoleOpts((o) => ({ ...o, step: (v == null ? "" : String(v)) }))} style={numInput} aria-label={tr("Step down the hole")} />
-                  </div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 70, flexShrink: 0 }}>{tr("Value")}</span>
-                    <select value={holeOpts.mode} onChange={(e) => setHoleOpts((o) => ({ ...o, mode: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Value taken at each step")}>
-                      <option value="nearest">{tr("Nearest point")}</option><option value="idw">{tr("Inverse-distance mean")}</option>
-                    </select>
-                  </div>
-                  {holeSuggest && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{holeSuggest.sectionSpacing ? tr("Defaults from the cloud: sections about {l} m apart, so the distance is three quarters of that; the step, a quarter of the {s} m spacing.", { l: Math.round(holeSuggest.sectionSpacing), s: +holeSuggest.spacing.toFixed(1) }) : tr("Defaults from the cloud's spacing ({s} m): a distance of 1.5 spacings and a step of a quarter spacing.", { s: +holeSuggest.spacing.toFixed(1) })}</div>}
-                  {metresBlock() && <MetresNote />}
-                  <button className="gs-btn gs-btn--block" style={{ marginTop: 4, marginBottom: 0, justifyContent: "center" }} disabled={holeBusy || !!metresBlock()} onClick={() => sampleSurveyAlongHoles(legendKey)}>{holeBusy ? tr("Sampling…") : tr("Add as a downhole layer")}</button>
-                </>}
-              </div>
-            )}
-          </MoreFold>
-        )}
-
-        {/* TASKS.csv #321 — SimPEG magnetics/gravity forward modelling and inversion, fed by the survey
-            points above (and the terrain below); results land in Voxel / block models.
-            TASKS.csv #457 — moved up here, directly under the survey it works on: below Boundaries, as a
-            collapsed grey caption, the user could not find it at all. */}
-        </>); })()}
+        {geoPane === "points" && (<Suspense fallback={null}><SurveyPane g={{ methodHint, setMethodHint, paneRasters, paneSurveys, otherSurveys, inMethodPane, surveyList, measuredList, rows, project, terrain, rasters, addRaster, updateRaster, removeRaster, replaceLayer, goToModule, defaultElevation, drapeAt, beginJob, failNote,
+          geophysSurveys, updateGeophysSurvey, setGeophysSurveys, setLayers, setLegendSurvey, apparentMethods: APPARENT_METHODS, geophysSourceEpsg, setGeophysSourceEpsg, addOpen, setAddOpen, error, setError, xyzError, setXyzError, // the surveys (TASKS.csv #5947: src/modules/geophysics/)
+          fileInput, xyzInput, importXYZFiles, xyzPending, setXyzPending, xyzRanges, confirmImportXYZ, surveysOf, pickerDegreesState, addBatchBases, batchBaseInput, gridGpsInput, placeLocalGrid, // the import picker
+          manySurveys, legendKey, legendRows, legendRange, legendMeta, legendDrawn, drawnRange, ownLegend, min, max, geophysPtsMin, geophysPtsMax, geophysPtsStops, geophysPtsColorMode, ptsLegendUpdate, VoxelLegendEditor, // Colours
+          idwKey, setIdwSurvey, idwMethod, setIdwMethod, idwRows, idwShape, idwSliceProp, idwZ, setIdwZ, idwZAuto, idwZLo, idwZHi, idwSlice, idwCellText, setIdwCellText, idwAutoCell, idwCellSize, idwSuggest, idwPower, setIdwPower, idwTension, setIdwTension, idwBlank, setIdwBlank, idwAutoBlank, idwStretch, setIdwStretch, idwBusy, setIdwBusy, idwCancel, levelSet, setLevelSet, levelStepAuto, // Grid
+          setSpatialOpen, holeOpen, setHoleOpen, holeShape, holeOpts, setHoleOpts, holeSuggest, holeBusy, sampleSurveyAlongHoles }} /></Suspense>)}
         {geoPane === "inversion" && (<>
         <TaskPaneHeader {...titleAndSub(tr("Mag / gravity inversion (SimPEG)"))} icon={RMagnet} tone="model" />
         <InversionPanel numInput={numInput} inPane resultSlot={resultSlot} />
@@ -3091,405 +2021,18 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         </>)}
         {geoPane === "terrain" && (<>
         <TaskPaneHeader title="Terrain (SRTM / DEM)" icon={RMountain} tone="data" />
-        {/* TASKS.csv #4070 part 2 (side 2) — one question; Fetch is the gold primary. The source CRS, crop, online source and detail shape the next fetch or
-            import, so they sit in Fine-tune; the long explanations are on the Terrain Help page. */}
-        <StepPane id="terrain" label={tr("Terrain")} steps={[{ key: "terrain", label: tr("Terrain"), question: tr("Where does the ground come from?"), body: (<>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{/* #5217 B3: the two buttons stack when the pane is narrow */}
-          <button className="gs-btn" style={{ flex: "1 1 120px" }} onClick={() => terrainInput.current.click()} disabled={terrainBusy}>
-            {terrainBusy && !srtmProgress ? <Loader2 size={14} className="spin" /> : <Mountain size={14} />} {terrainBusy && !srtmProgress ? tr("Reading…") : terrain ? tr("Replace terrain…") : tr("Import SRTM/DEM…")}
-          </button>
-          <button className="gs-btn gs-btn--primary" style={{ flex: "1 1 120px" }} /* #4070 part 2: the Terrain pane's gold primary; gs-primary-alt: shown instead of the survey pane */
-            onClick={openSrtmPicker}
-            disabled={terrainBusy}
-            title={tr("Pick an area on a map and fetch elevation for it — no manual download needed")}
-          >
-            {srtmProgress ? <Loader2 size={14} className="spin" /> : <Radio size={14} />} {srtmProgress ? tr("Fetching {done}/{total}…", { done: srtmProgress.done, total: srtmProgress.total }) : tr("Fetch terrain for this area")}
-          </button>
-        </div>
-        <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => pointsTerrainInput.current.click()} disabled={terrainBusy}
-          title={tr("Survey points (CSV, TXT or XYZ: X, Y, elevation) or DXF contours and spot heights, triangulated into a terrain where there is no elevation model")}>
-          <Triangle size={14} /> {tr("Terrain from points or contours…")}
-        </button>{/* TASKS.csv #894 */}
-        <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => lidarInput.current.click()} disabled={terrainBusy || lidarBusy}
-          title={tr("Lidar (LAS, LAZ, COPC) or a scan (PLY): a thinned cloud in StrixViewer; from lidar, a terrain")}>
-          <Mountain size={14} /> {tr("Point cloud (LAS / LAZ / PLY)…")}
-        </button>{/* TASKS.csv #1994 */}
-        <input ref={lidarInput} type="file" accept=".las,.laz,.ply" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) openLidar(f); e.target.value = ""; }} />
-        {lidarPending?.info.kind === "PLY" && <PlyImportBox key={lidarPending.file.name + lidarPending.file.size} pending={lidarPending} busy={lidarBusy} onImport={confirmPly} onCancel={() => setLidarPending(null)} />}
-        {lidarPending && lidarPending.info.kind !== "PLY" && <LidarImportBox key={lidarPending.file.name + lidarPending.file.size} pending={lidarPending} projectEpsg={lidarPending.epsg} busy={lidarBusy} onImport={confirmLidar} onCancel={() => setLidarPending(null)} btn={pBtn} />}
-        {projectZPoints.points.length >= 3 && (
-          <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={terrainFromProject} disabled={terrainBusy || zCount < 3}
-            title={tr("Triangulates the elevations of the project's surface samples and collars, offline. Only as good as those elevations (GPS heights are rough).")}>
-            <Triangle size={14} /> {tr("Terrain from this project's samples and collars ({n})", { n: zCount.toLocaleString() })}
-          </button>
-        )}{/* TASKS.csv #1599 */}
-        {projectZPoints.points.length >= 3 && ( /* TASKS.csv #3095 — the points inside a drawn area only */
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flexWrap: "wrap" }}>
-            <button className="gs-btn gs-btn--sm" style={{ flex: "0 0 auto" }} type="button" onClick={() => openProjArea()} title={tr("Build the terrain from the samples and collars inside an area you draw: for a field wider than one grid can resolve")}>{tr("Limit to a drawn area…")}</button>
-            {projArea && <span>{tr("Inside {w} × {h} km", { w: ((projArea[2] - projArea[0]) * 111.32 * Math.cos(((projArea[1] + projArea[3]) / 2) * Math.PI / 180)).toFixed(1), h: ((projArea[3] - projArea[1]) * 110.57).toFixed(1) })} <button data-btn-own="" type="button" onClick={() => setProjArea(null)} style={{ background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0, fontSize: "var(--font-size-sm)" }}>{tr("Clear")}</button></span>}
-          </div>
-        )}
-        {projAreaPicker && (
-          <BasemapView mode="draw" title={tr("Draw the area to build the terrain over")} lon={srtmSeedLonLat?.lon} lat={srtmSeedLonLat?.lat} initialBboxLonLat={srtmSeedBbox} areaOptions={srtmAreaOptions}
-            confirmLabel="Use this area" onClose={() => setProjAreaPicker(false)} onConfirm={(bbox) => { setProjArea(bbox); setProjAreaPicker(false); }} />
-        )}
-        {projectZPoints.points.length >= 3 && zBoth && ( /* TASKS.csv #3381 */
-          <label style={{ display: "flex", flexWrap: "wrap" /* #4294 (8) */, alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("From")}
-            <select value={zSource} onChange={(e) => setZSource(e.target.value)} aria-label={tr("Elevations the terrain is built from")} style={{ flex: "1 1 200px", minWidth: 0 }}>
-              <option value="both">{tr("Samples and collars ({s} + {c})", { s: projectZPoints.samples.toLocaleString(), c: projectZPoints.collars.toLocaleString() })}</option>
-              <option value="collars">{tr("Collars only ({c}): surveyed, usually", { c: projectZPoints.collars.toLocaleString() })}</option>
-              <option value="samples">{tr("Samples only ({s}): GPS heights are rough", { s: projectZPoints.samples.toLocaleString() })}</option>
-            </select>
-          </label>
-        )}
-        {projectZPoints.points.length >= 3 && ( /* TASKS.csv #3338 */
-          <label style={{ display: "flex", flexWrap: "wrap" /* #4294 (8): 'm from a point' kept with its box, not a word a line */, alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}
-            title={tr("Grid cells further than this from every sample or collar are left without ground. Blank: five times their typical spacing, and at least 500 m.")}>
-            {tr("Ground reaches at most")}
-            <NumberInput allowEmpty min={0} step={50} value={reachText} placeholder={tr("auto")} onChange={(v) => setReachText((v == null ? "" : String(v)))} aria-label={tr("Ground reaches at most (m from a sample or collar)")} wrapStyle={{ flex: "0 0 80px", minWidth: 0 /* #4294 (8): on the wrapper; on the input it made the box 80 px tall */ }} style={{ ...numInput, flex: "0 0 auto" }} />
-            <span style={{ whiteSpace: "nowrap" }}>{tr("m from a point")}</span>
-          </label>
-        )}
-        {projectZPoints.collarsOut.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{collarsOutNote(projectZPoints.collarsOut)}</div>}{/* TASKS.csv #2987 */}
-        {projectZPoints.points.length >= 3 && ugCollars.ids.size > 0 && ( /* TASKS.csv #3551 */
-          <label style={{ display: "block", marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}
-            title={undergroundCollarsText(ugCollars)}>
-            {tr("Underground collars ({n}: by hole type, starting upward, or far under a collar nearby)", { n: ugCollars.ids.size.toLocaleString() })}
-            <select value={ugMode} onChange={(e) => setUgMode(e.target.value)} style={{ ...numInput, width: "100%", marginTop: 3 }}>
-              <option value="out">{tr("Leave them out of the ground")}</option>
-              <option value="keep">{tr("Keep them all")}</option>
-            </select>
-          </label>
-        )}
-        {projectZPoints.points.length >= 3 && benches.n > 0 && ( /* TASKS.csv #2589 */
-          <label style={{ display: "block", marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
-            {tr("Where collars stack ({n} collars share a spot with one {dz} m or more higher or lower, up to {max} m)", { n: benches.n.toLocaleString(), dz: BENCH_DZ_M, max: benches.maxDz.toFixed(1) })}
-            {/* TASKS.csv #3654 (2) — the choices name no pit (Macpass's stacked collars are mine levels and a hillside); why, in the tooltip */}
-            <select value={benchMode} onChange={(e) => setBenchMode(e.target.value)} style={{ ...numInput, width: "100%", marginTop: 3 }} title={tr("Where collars stack, the lowest is the latest pit floor, the highest nearest the original ground. Keep all for mine levels or steep hillsides.")}>
-              <option value="all">{tr("Keep them all")}</option>
-              <option value="lowest">{tr("Keep the lowest")}</option>
-              <option value="highest">{tr("Keep the highest")}</option>
-            </select>
-          </label>
-        )}
-        <input ref={pointsTerrainInput} type="file" accept=".csv,.txt,.xyz,.dxf" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) importPointsTerrain(f); e.target.value = ""; }} />
-        {srtmPickerOpen && (
-          <BasemapView
-            mode="draw"
-            title={tr("Draw the area to fetch terrain for")} // #815
-            lon={srtmSeedLonLat?.lon}
-            lat={srtmSeedLonLat?.lat}
-            initialBboxLonLat={srtmSeedBbox}
-            areaOptions={srtmAreaOptions}
-            onClose={() => setSrtmPickerOpen(false)}
-            onConfirm={runSrtmFetch}
-            extraControls={(bbox, { setArea }) => { // TASKS.csv #3251 — the spacing this area gets against the source's own pixel, before the fetch
-              if (!bbox) return null;
-              const p = planTerrainFetch(bbox, terrainDetail, terrainSource), fits = fetchFits(p.memoryMB, ramGB);
-              const coarse = p.effectiveM > 1.5 * p.nativeM;
-              const outlined = !!optionForBox(srtmAreaOptions, bbox)?.outline?.length; // #3954
-              return (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, marginRight: 10, fontSize: "var(--font-size-sm)", color: "#5a6472" }}>
-                  {outlined && <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={clipTerrain} onChange={(e) => setClipTerrain(e.target.checked)} />{tr("Clip to the outline")}</label>}
-                  <span title={tr("Nodes {n} m apart; the source's pixels here {s} m (its finest {f} m){tiles}", { n: p.nodeM.toFixed(1), s: p.sourcePixelM.toFixed(1), f: p.nativeM.toFixed(1), tiles: p.tiles ? tr(", {t} tiles, about {mb} MB to download", { t: p.tiles, mb: p.downloadMB }) : "" })}>
-                    {tr("≈ {m} m ground detail · {mem} MB", { m: p.effectiveM < 10 ? p.effectiveM.toFixed(1) : Math.round(p.effectiveM), mem: p.memoryMB.toLocaleString() })}</span>
-                  {/* TASKS.csv #3504 — the spacing of the grid's nodes at the chosen Terrain detail, beside the area's size: '~44 km × 23 km, nodes ~220 m apart at Standard' */}
-                  <span>{tr("nodes ≈ {n} m apart at {level}", { n: p.nodeM < 10 ? p.nodeM.toFixed(1) : Math.round(p.nodeM).toLocaleString(), level: tr(TERRAIN_DETAIL_NAMES[terrainDetail] || "Standard") })}</span>
-                  {!fits && <span style={{ color: "var(--color-warn-text)" }}>{tr("over this computer's {max} MB", { max: fetchBudgetMB(ramGB).toLocaleString() })}</span>}
-                  {coarse && p.fullSideKm * 1000 < Math.max((bbox[2] - bbox[0]) * 111320 * Math.cos(((bbox[1] + bbox[3]) / 2) * Math.PI / 180), (bbox[3] - bbox[1]) * 110574) && (
-                    <button className="gs-btn gs-btn--sm" type="button" onClick={() => setArea(centreBox(bbox, p.fullSideKm * 1000))}
-                      title={tr("The source's own {f} m detail at this Terrain detail covers about {km} km across: keep the centre of the drawn area", { f: p.nativeM.toFixed(1), km: p.fullSideKm.toFixed(1) })}>{tr("Full resolution: centre {km} km", { km: p.fullSideKm.toFixed(1) })}</button>
-                  )}
-                </span>
-              );
-            }}
-          />
-        )}
-        <input
-          ref={terrainInput}
-          type="file"
-          accept=".tif,.tiff,.grd,.gxf,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj,.gi" /* grids: TASKS.csv #4151; .gi: #4277; world files: #4758 */
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { const files = e.target.files; importTerrain(files); e.target.value = ""; }}
-        />
-        {terrainError && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: terrainError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${terrainError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: terrainError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {terrainError.text}<Detail n={terrainError} />{/* TASKS.csv #5214 — a notice-shaped error: its details behind More */}
-          </div>
-        )}
-        {terrain && (
-          <div style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateTerrain({ visible: terrain.visible === false })} style={{ cursor: "pointer", color: terrain.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-                {terrain.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <div style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{terrain.name}</div>
-              <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }} title={terrain.source?.nodeM ? tr("Nodes {n} m apart; the source's pixels {s} m", { n: terrain.source.nodeM.toFixed(1), s: Number(terrain.source.sourcePixelM || 0).toFixed(1) }) : undefined}>{terrain.gridW}×{terrain.gridH}{terrain.source?.nodeM ? ` · ${terrain.source.nodeM < 10 ? terrain.source.nodeM.toFixed(1) : Math.round(terrain.source.nodeM)} m` : ""}</span>{/* · m: #3251 */}
-              <Trash2 aria-label={tr("Remove terrain \"{name}\"", { name: terrain.name })} title={tr("Remove terrain \"{name}\"", { name: terrain.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove the terrain surface \"{name}\"? Any rasters draped on it will fall back to a flat elevation.", { name: terrain.name }))) removeTerrain(); }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Colour")}</span>
-              <input type="color" value={terrainColour(terrain)} onChange={(e) => updateTerrain({ color: e.target.value })} style={{ width: 26, height: 22, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent" }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Opacity")}</span>
-              <input type="range" min={0.1} max={1} step={0.05} value={terrain.opacity ?? 1} onChange={(e) => updateTerrain({ opacity: Number(e.target.value) })} style={{ flex: 1 }} />
-            </div>
-            {/GEM-15/.test(String(terrain.source?.service || "")) && ( /* TASKS.csv #3950 — for a GEM-15 terrain already fetched; Undo restores the heights (this session) */
-              gemOriginal.current.has(terrain.id)
-                ? <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 0 }} data-gem-smooth-undo="" onClick={() => { const orig = gemOriginal.current.get(terrain.id); gemOriginal.current.delete(terrain.id); const { stepSmooth: _drop, ...src } = terrain.source || {}; updateTerrain({ elevations: orig, source: src }); setTerrainError({ info: true, text: tr("Smoothing undone.") }); }}>{tr("Undo smoothing")}</button>
-                : !terrain.source?.stepSmooth && <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 0 }} data-gem-smooth-run="" onClick={async () => {
-                    const { smoothSteps } = await import("../lib/stepSmooth.js");
-                    const r = smoothSteps(terrain.elevations, terrain.gridW, terrain.gridH, { nodeM: terrain.source?.nodeM || 15 });
-                    if (!r.changed) { setTerrainError({ info: true, text: tr("No steps found: nothing changed.") }); return; }
-                    const sm = { changed: r.changed, maxM: +r.maxM.toFixed(2), medianM: +r.medianM.toFixed(2), steps: r.steps };
-                    gemOriginal.current.set(terrain.id, terrain.elevations);
-                    updateTerrain({ elevations: r.out, source: { ...terrain.source, stepSmooth: sm } });
-                    setTerrainError({ info: true, text: stepSmoothNote(sm).trim() });
-                  }} title={tr("Feathers straight steps on flat ground. Slopes, ridges and cliffs stay.")}>{tr("Smooth its steps")}</button>
-            )}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 8, marginBottom: 0 }} onClick={exportTerrainGeoTIFF} title={tr("Export the merged/processed terrain's elevation grid as a single-band GeoTIFF")}>
-              <Download size={14} />{" "}{tr("Export to GeoTIFF…")}</button>
-            {/* TASKS.csv #4042 — stream-sediment sites from this DEM: the Survey planner's Stream sites (in Geochem) */}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={() => { goToModule?.("geochem"); requestModuleAction("plan-stream-sites", { tab: "streams" }); }}><MapPin size={14} />{" "}{tr("Plan stream sites…")}</button>
-            {/* TASKS.csv #237 — raster derivative: hillshade from the terrain's own elevation grid,
-                standard Horn-method slope/aspect shading (same algorithm GDAL/QGIS's own hillshade tools
-                use). Lands as an ordinary raster drape, same pipeline as every other raster source. */}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0, background: hillshadeOpen ? "var(--color-selected-bg)" : undefined }} onClick={() => setHillshadeOpen((v) => !v)}>
-              <Mountain size={14} />{" "}{tr("Hillshade, slope, aspect…")}</button>
-            {hillshadeOpen && (
-              <div style={{ marginTop: 6, padding: "8px 9px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                {/* TASKS.csv #797 — which terrain derivative */}
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Product")}</span>
-                  <select value={derivKind} onChange={(e) => setDerivKind(e.target.value)} style={{ ...numInput, width: "auto", flex: 1 }} aria-label={tr("Terrain derivative")}>
-                    <option value="hillshade">{tr("Hillshade (one sun)")}</option>
-                    <option value="multi">{tr("Multidirectional hillshade")}</option>
-                    <option value="slope">{tr("Slope (degrees)")}</option>
-                    <option value="aspect">{tr("Aspect (direction the slope faces)")}</option>
-                    <option value="curvature">{tr("Curvature (ridges / hollows)")}</option>
-                  </select>
-                </div>
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr({
-                  hillshade: "Lit by one sun: structures parallel to the light direction disappear.",
-                  multi: "Lit from 225°, 270°, 315° and 360°, each weighted by the slope's facing (GDAL's multidirectional method): structures at every strike show, useful for lineaments.",
-                  slope: "Steepness from the terrain grid: white flat, dark steep (the darkest grey is the 98th percentile).",
-                  aspect: "The compass direction each slope faces, as a colour wheel: north red, east yellow-green, south cyan, west blue; flat ground grey.",
-                  curvature: "Convex (ridges, spurs) red, concave (hollows, gullies) blue, planar white - from the terrain grid's own spacing, so it sees landforms that size and larger.",
-                }[derivKind])}</div>
-                {derivKind === "hillshade" && <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }} title={tr("Compass direction the light comes FROM (0=N, 90=E, 180=S, 270=W).")}>{tr("Sun azimuth")}</span>
-                  <NumberInput value={hillshadeAzimuth} onChange={(v) => setHillshadeAzimuth((v % 360 + 360) % 360) /* #3926 — wrapped to 0-359 as before, not refused */} style={numInput} />
-                </div>}
-                {(derivKind === "hillshade" || derivKind === "multi") && <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }} title={tr("Height of the sun above the horizon, in degrees.")}>{tr("Sun altitude")}</span>
-                  <NumberInput min={1} max={90} value={hillshadeAltitude} onChange={(v) => setHillshadeAltitude(v)} style={numInput} />
-                </div>}
-                <button className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }}
-                  onClick={() => {
-                    // TASKS.csv #2460 — a hillshade exaggerated by the terrain's own slopes (1x on rugged ground), the factor in its name and message
-                    const shade = derivKind === "hillshade" || derivKind === "multi";
-                    const zf = shade ? autoZFactor(terrain) : 1, zTag = zf > 1 ? `_x${zf}` : "";
-                    const raster = derivKind === "hillshade"
-                      ? hillshadeToRasterInput(terrain, { azimuthDeg: hillshadeAzimuth, altitudeDeg: hillshadeAltitude, zFactor: zf, name: `hillshade${zTag}_${terrain.name}` })
-                      : terrainDerivativeToRasterInput(terrain, derivKind, { altitudeDeg: hillshadeAltitude, zFactor: zf, name: `${derivKind === "multi" ? "hillshade_multi" : derivKind}${zTag}_${terrain.name}` });
-                    const { scale, ...r } = raster;
-                    // #1626 — which terrain it was made from, so a replaced terrain can say this one is stale; its unit for the value grid
-                    const unit = derivKind === "slope" ? "degrees" : derivKind === "aspect" ? "degrees from grid north" : derivKind === "curvature" ? "1/100 m" : null;
-                    const earlier = earlierDerivatives(rasters, terrain); // #1764 — the new one is the one shown
-                    earlier.forEach((x) => updateRaster(x.id, { visible: false }));
-                    addRaster({ ...r, elevation: defaultElevation, drapeMode: "terrain", terrainDerivative: { kind: derivKind, terrainId: terrain.id ?? null, terrainName: terrain.name || "", unit } });
-                    const hid = earlier.length ? " " + tr("{n} earlier derivative(s) of this terrain were hidden so this one shows: {names}. Tick them in the GeoTIFF / GXF list to show them again.", { n: earlier.length, names: earlier.map((x) => x.name).join(", ") }) : "";
-                    if (shade && zf > 1) setTerrainError({ info: true, text: tr("Hillshade at {z}× vertical exaggeration, set from this terrain's slopes (its steepest 2 % near 30°): on low relief a true-scale hillshade is flat grey.", { z: zf }) }); // #2460
-                    else if (scale) setTerrainError({ info: true, text: derivKind === "slope" ? tr("Slope draped on the terrain: white {min}° or flatter, darkest grey {max}° or steeper (this terrain's 2-98 % range).", { min: +scale.min.toPrecision(2), max: +scale.max.toPrecision(2) }) /* #2460 */ : tr("Curvature draped on the terrain: red convex, blue concave, saturated at ±{max} (1/100 m).", { max: +scale.max.toPrecision(2) }) + (r.grid ? " " + tr("Its values are kept: export them, restyle them, or use them as targeting evidence from the raster's card.") : "") });
-                    else setTerrainError(derivKind === "aspect" ? { info: true, text: tr("Aspect on the terrain: the direction each slope faces, clockwise from grid north (red north, yellow-green east, cyan south, blue-magenta west; grey flat).") } : null); // #1626 — the previous product's message was left showing
-                    if (hid) setTerrainError((prev) => ({ info: true, text: (prev?.text ? prev.text + " " : "") + hid.trim() })); // #1764
-                    setHillshadeOpen(false);
-                  }}
-                >{tr("Generate")}</button>
-              </div>
-            )}
-
-            {/* TASKS.csv #237 sub-item (2) — the other half of the original "no raster derivatives
-                (contours, hillshade)" finding. Marching squares over the same terrain grid; output
-                lands as ordinary BOUNDARY polylines (not a raster) since contours are genuinely
-                vector data, and that pipeline already gives them colour, opacity and drape-on-terrain
-                for free. One boundary per contour level so individual levels can be styled/hidden. */}
-            <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0, background: contourOpen ? "var(--color-selected-bg)" : undefined }} onClick={() => { if (!contourOpen && !contourTyped) { const r = terrainRange(terrain); if (r) setContourInterval(niceContourInterval(r[0], r[1])); } setContourOpen((v) => !v); }}>{/* #2462 — the interval from the relief */}
-              <Waypoints size={14} />{" "}{tr("Generate contours…")}</button>
-            {contourMsg && ( /* #1759 */
-              <div style={{ marginTop: 6, padding: "6px 8px", fontSize: "var(--font-size-sm)", borderRadius: 6, background: typeof contourMsg === "object" && contourMsg.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", color: typeof contourMsg === "object" && contourMsg.info ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{typeof contourMsg === "object" ? contourMsg.text : contourMsg}</div>
-            )}
-            {contourOpen && (
-              <div style={{ marginTop: 6, padding: "8px 9px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }} title={tr("Vertical spacing between contour lines, in the DEM's own elevation units (metres).")}>{tr("Interval (m)")}</span>
-                  <NumberInput value={contourInterval} onChange={(v) => { setContourTyped(true); setContourClamped(v < MIN_CONTOUR_INTERVAL ? v : null); setContourInterval(Math.max(MIN_CONTOUR_INTERVAL, v)); } /* #3926 — still raised to the smallest interval, with its note (#2462) */} style={numInput} />
-                </div>
-                {contourClamped != null && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", margin: "-2px 0 6px" }}>{tr("{v} m was raised to {min} m, the smallest interval.", { v: contourClamped, min: MIN_CONTOUR_INTERVAL })}</div>}{/* #2462 */}
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                  <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }} title={tr("Colour of the contour lines (all levels are one boundary).")}>{tr("Colour")}</span>
-                  <input type="color" value={contourColor} onChange={(e) => setContourColor(e.target.value)} style={{ width: 30, height: 20, padding: 0, border: "1px solid var(--color-border-light)", borderRadius: 3, background: "none", cursor: "pointer" }} />
-                </div>
-                <button className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }}
-                  onClick={() => {
-                    setContourMsg(null);
-                    const { levels, truncated, min, max } = contourTerrain(terrain, { interval: contourInterval });
-                    if (!levels.length) {
-                      setContourMsg(tr("No contours generated — the terrain spans {v}–{v2} m, so an interval of {contourInterval} m doesn't cross it anywhere. Try a smaller interval.", { v: Number.isFinite(min) ? min.toFixed(1) : "?", v2: Number.isFinite(max) ? max.toFixed(1) : "?", contourInterval }));
-                      return;
-                    }
-                    // TASKS.csv #1466 (review #1352) — one boundary holding every level (each line at its own height), not one per level: 28
-                    // entries for the Silvertip soil terrain flooded the Boundaries list and every area picker. A line that does not close on
-                    // itself is flagged open, so area pickers leave it out.
-                    const lines = [], closed = [], lineLevels = [];
-                    levels.forEach(({ level, polylines }) => polylines.forEach((pl) => {
-                      lines.push(pl.map((p) => ({ ...p, z: level })));
-                      const a = pl[0], b = pl[pl.length - 1];
-                      closed.push(pl.length > 3 && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6);
-                      lineLevels.push(level);
-                    }));
-                    // TASKS.csv #2462 — the same terrain at the same interval again replaces its contours (each repeat added an identical boundary)
-                    const same = (boundaries || []).filter((b) => b.contourInterval === contourInterval && b.contourTerrain === terrain.name);
-                    same.forEach((b) => removeBoundary(b.id));
-                    addBoundary({ contourTerrain: terrain.name, name: tr("{terrain} contours ({interval} m)", { terrain: terrain.name, interval: contourInterval }), polylines: lines, closedFlags: closed, contourLevels: lineLevels, contourInterval: contourInterval, useVertexZ: true, color: contourColor, drapeMode: "flat" }); // contourInterval: #1466, its index contours
-                    setContourMsg({ info: true, text: tr(levels.length === 1 ? "Generated {levels} contour level ({contourInterval} m interval) as one boundary.{v2}" : "Generated {levels} contour levels ({contourInterval} m interval) as one boundary.{v2}", { levels: levels.length, contourInterval, v2: truncated ? tr(" Stopped at the 200-level cap — use a larger interval for full coverage.") : "" }) + (same.length ? tr(" It replaces the earlier contours of this terrain at this interval.") : "") }); // #2462
-                    setContourOpen(false);
-                  }}
-                >{tr("Generate")}</button>
-              </div>
-            )}
-          </div>
-        )}
-        </>) }]}
-          fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="terrain" changes={changedOf([["DEM source CRS", demSourceEpsg, ""], ["Crop to the drillholes +", `${demCrop}|${demCropBuffer}`, "true|2000"], ["Online source", terrainSource, DEFAULT_TERRAIN_SOURCE], ["Smooth GEM-15's steps on flat ground", gemSmooth, false], ["Terrain detail", terrainDetail, 200]])}>
-        {/* TASKS.csv #419 — for a DEM with no CRS tag or a wrong one */}
-        <SourceCrsField
-          label={tr("DEM source CRS")} value={demSourceEpsg} onChange={(c) => setDemSourceEpsg(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project) /* #2684 */}
-          defaultText={tr("From the file's own CRS tag")}
-          title={tr("Leave it on the file's tag; change it for a DEM with none or a wrong one (BC TRIM: BC Albers; CDEM: NAD83(CSRS) lon/lat).")}
-        />
-        {(collars || []).length > 0 && (
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }} title={tr("Reads only each DEM tile's part around the drillholes, at the terrain grid's resolution: less memory, finer cells. Untick to import whole tiles.")}>
-            <input type="checkbox" checked={demCrop} onChange={(e) => setDemCrop(e.target.checked)} />{" "}{tr("Crop to the drillholes +")}<NumberInput allowEmpty min={1000} step={500} value={demCropBuffer} onChange={(v) => setDemCropBuffer((v == null ? "" : String(v)))} style={{ ...numInput, width: 70, flex: "none" }} aria-label={tr("Crop buffer in metres")} /> m
-          </label>
-        )}
-        {/* TASKS.csv #814 — online elevation model */}
-        <div style={{ display: "flex", flexWrap: "wrap" /* #4294 (8) */, alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-          <span style={{ flexShrink: 0 }}>{tr("Online source")}</span>
-          <select value={terrainSource} onChange={(e) => setTerrainSource(e.target.value)} style={{ ...numInput, width: "auto", flex: "1 1 200px" }} aria-label={tr("Online source")}
-            title={tr("Copernicus GLO-30 (default): global ≈ 30 m, with forest. AWS Terrain Tiles: to ≈ 5 m, checked for cones. NRCan MRDEM-30: bare earth; HRDEM: 1 m lidar.")}>
-            <option value="copernicus">{tr("Copernicus GLO-30 (≈ 30 m)")}</option>{/* TASKS.csv #3882 — the default, so first */}
-            <option value="aws">{tr("AWS Terrain Tiles (SRTM / CDEM blend)")}</option>
-            <option value="mrdem" disabled={outsideCanada && terrainSource !== "mrdem"}>{tr("NRCan MRDEM-30 (Canada, bare earth)")}</option>{/* TASKS.csv #815; disabled outside Canada: #2465 */}
-            <option value="hrdem" disabled={outsideCanada && terrainSource !== "hrdem"}>{tr("NRCan HRDEM lidar (Canada, where flown)")}</option>
-            <option value="gem15">{tr("Google GEM-15 (15 m, bare earth)")}</option>{/* TASKS.csv #3721 — experimental; gaps filled from GLO-30 and said */}
-            <option value="gem15dsm">{tr("Google GEM-15 surface (15 m, trees and buildings)")}</option>
-          </select>
-        </div>
-        {terrainSource === "gem15dsm" && <div data-gem-surface-note="" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-2px 0 6px", lineHeight: 1.4 }}>{tr("Trees, buildings, cut blocks and flat snow or ice show as steps. GEM-15 bare earth has the same 15 m.")}</div>}{/* TASKS.csv #3946 */}
-        {(terrainSource === "gem15" || terrainSource === "gem15dsm") && ( /* TASKS.csv #3950 — off by default */
-          <label data-gem-smooth="" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("Feathers straight steps on flat ground. Slopes, ridges and cliffs stay.")}>
-            <input type="checkbox" checked={gemSmooth} onChange={(e) => setGemSmooth(e.target.checked)} />{tr("Smooth GEM-15's steps on flat ground")}
-          </label>
-        )}
-        {/* TASKS.csv #796 — terrain detail */}
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-          <span style={{ flexShrink: 0 }}>{tr("Terrain detail")}</span>
-          <select value={terrainDetail} onChange={(e) => setTerrainDetail(Number(e.target.value))} style={{ ...numInput, width: "auto", flex: 1 }} aria-label={tr("Terrain detail")}
-            title={tr("Nodes along the terrain's longer side, for the next fetch or import. High and Very high are adaptive: more triangles where the ground is rough.")}>
-            <option value={200}>{tr("Standard (200 nodes)")}</option>
-            <option value={513}>{tr("High (513 nodes)")}</option>
-            <option value={1025}>{tr("Very high (1,025 nodes)")}</option>
-            <option value={2049}>{tr("Full (2,049 nodes)")}</option>{/* TASKS.csv #3251 — the fetch reads tiles to match (srtmFetch tileBudget) */}
-          </select>
-        </div>
-        {terrainDetail > 200 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("Finer ground for the next fetch or import: about {mb} MB in memory, {mb2} MB in the project file, up to a second to build.", { mb: terrainDetail > 1500 ? 40 : terrainDetail > 600 ? 9 : 2, mb2: terrainDetail > 1500 ? 22 : terrainDetail > 600 ? 6 : 1.5 })}</div>}
-          </AdvancedFold>} />
+        <TerrainPane /* TASKS.csv #5948 — in a file of its own */ {...{
+          project, collars, boundaries, rasters, terrain, updateTerrain, removeTerrain, addBoundary, removeBoundary, addRaster, updateRaster, goToModule, defaultElevation, terrainError, setTerrainError, terrainBusy, srtmProgress,
+          terrainInput, importTerrain, pointsTerrainInput, importPointsTerrain, lidarInput, openLidar, lidarPending, setLidarPending, lidarBusy, confirmPly, confirmLidar, openSrtmPicker, srtmPickerOpen, setSrtmPickerOpen, srtmSeedLonLat, srtmSeedBbox, srtmAreaOptions, runSrtmFetch, clipTerrain, setClipTerrain, ramGB, detailNames: TERRAIN_DETAIL_NAMES,
+          projectZPoints, zCount, zBoth, zSource, setZSource, terrainFromProject, openProjArea, projAreaPicker, setProjAreaPicker, projArea, setProjArea, reachText, setReachText, collarsOutNote, ugCollars, ugMode, setUgMode, benches, benchMode, setBenchMode,
+          exportTerrainGeoTIFF, gemOriginal, stepSmoothNote, hillshadeOpen, setHillshadeOpen, derivKind, setDerivKind, hillshadeAzimuth, setHillshadeAzimuth, hillshadeAltitude, setHillshadeAltitude,
+          contourOpen, setContourOpen, contourMsg, setContourMsg, contourInterval, setContourInterval, contourTyped, setContourTyped, contourClamped, setContourClamped, contourColor, setContourColor,
+          demSourceEpsg, setDemSourceEpsg, demCrop, setDemCrop, demCropBuffer, setDemCropBuffer, terrainSource, setTerrainSource, outsideCanada, gemSmooth, setGemSmooth, terrainDetail, setTerrainDetail }} />
 
         </>)}
         {geoPane === "boundaries" && (<>
         <TaskPaneHeader title="Boundaries" icon={RShapes} tone="data" />
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Boundaries (.ply / DXF / shapefile / GeoPackage)")}<InfoButton title={tr("Boundaries")} text={tr("Import boundaries (property lines, claims, grid extents) as 3D polylines: .ply, DXF, shapefile, GeoPackage, KML/KMZ, GPX, GeoJSON. A stated CRS is reprojected to the project's ({v}); none (or .ply, DXF) is taken as the project's: check where it lies.", { v: project?.crsSet === false ? tr("not chosen yet") : project?.epsg ?? "?" } /* #2289 */)} />
-        </div>
-        <SourceCrsField /* TASKS.csv #2684 — over the file's own CRS (.prj / GeoPackage); places a .ply / .dxf, which states none */
-          value={boundarySource} onChange={(c) => setBoundarySource(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project)}
-          defaultText={tr("From the file (.prj / GeoPackage), else the project CRS")}
-          title={tr("Change it only for a missing or wrong .prj, or a .ply / .dxf on a mine grid. KML, GPX and GeoJSON are lon/lat.")}
-        />
-        <button className="gs-btn gs-btn--block" onClick={() => boundaryInput.current.click()}>
-          <Waypoints size={14} />{" "}{tr("Import boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…")}</button>
-        <input
-          ref={boundaryInput}
-          type="file"
-          accept=".ply,.dxf,.zip,.shp,.prj,.dbf,.shx,.cpg,.gpkg,.kml,.kmz,.gpx,.geojson,.json" /* .prj .dbf .shx .cpg: #2121 */
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { importBoundaries(e.target.files); e.target.value = ""; }}
-        />
-        {boundaryError && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: boundaryError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${boundaryError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: boundaryError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {boundaryError.text}<Detail n={boundaryError} />
-          </div>
-        )}
-        {nonClaimBoundaries.map((b) => (
-          <div key={b.id} style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateBoundary(b.id, { visible: b.visible === false })} style={{ cursor: "pointer", color: b.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-                {b.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <div style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</div>
-              <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }} title={b.partNames?.some(Boolean) ? b.partNames.filter(Boolean).join(", ") : undefined}>{tr("{v} part(s)", { v: b.polylines?.length || 0 })}</span>
-              {polylinesBox(b.polylines) && <Crosshair role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Zoom the plan to \"{name}\"", { name: b.name })} title={tr("Zoom the plan to \"{name}\"", { name: b.name })} onClick={() => requestPlanZoom(polylinesBox(b.polylines))} />}{/* TASKS.csv #2657 */}
-              <Trash2 aria-label={tr("Remove boundary \"{name}\"", { name: b.name })} title={tr("Remove boundary \"{name}\"", { name: b.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: b.name }))) removeBoundary(b.id); }} />
-            </div>
-            {b.attributes?.length > 0 && ( /* TASKS.csv #3478 — the source's attributes, as a claim keeps them: the columns, and the first feature's values */
-              <div style={{ marginTop: 4, color: "var(--color-text-faint)", fontSize: "var(--font-size-sm)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                title={b.attributes.slice(0, 12).map((a, i) => `${i + 1}: ${Object.entries(a || {}).slice(0, 12).map(([k, v]) => `${k}=${v}`).join(", ")}`).join("\n")}>
-                {tr("{n} feature(s); attributes: {cols}", { n: b.attributes.length.toLocaleString(), cols: [...new Set(b.attributes.flatMap((a) => Object.keys(a || {})))].slice(0, 6).join(", ") })}
-              </div>
-            )}
-            {isAreaBoundary(b) && (() => { // TASKS.csv #3469 — a closed boundary has an area too, as a claim does (on the ground where the grid's scale factor matters, #3468)
-              const cp = closedPartsOf(b), ga = groundArea(boundaryAreaHectares(cp.polylines), cp.polylines, project?.crsSet !== false ? project?.epsg : null), f = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 }); // #3827 — only the parts the file closed are areas
-              return <div style={{ marginTop: 4, color: "var(--color-text-faint)", fontSize: "var(--font-size-sm)" }}>{ga.groundHa != null && f(ga.groundHa) !== f(ga.gridHa) /* TASKS.csv #3837 (5) — one figure when the two agree at this precision */ ? tr("Area {v} ha on the ground ({g} ha on the map grid)", { v: f(ga.groundHa), g: f(ga.gridHa) }) : tr("Area {v} ha", { v: f(ga.gridHa) })}{cp.open > 0 ? " · " + tr("{n} open line(s) not counted", { n: cp.open }) : ""}</div>;
-            })()}
-            {b.partNames?.some(Boolean) && ( /* TASKS.csv #2673 — the parts' names as labels in the 3D view (hovering a part names it anyway) */
-              <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5, cursor: "pointer", color: "var(--color-text-caption)", fontSize: "var(--font-size-sm)" }}>
-                <input type="checkbox" checked={!!b.partLabels} onChange={(e) => updateBoundary(b.id, { partLabels: e.target.checked })} />{tr("Label the parts (3D view and Maps plan)")}
-              </label>
-            )}
-            {b.partNames?.some(Boolean) && ( /* TASKS.csv #1767 — the parts' own names, from the file */
-              <div style={{ marginTop: 5, color: "var(--color-text-caption)", fontSize: "var(--font-size-sm)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={[...new Set(b.partNames.filter(Boolean))].join(", ")}>{tr("Parts: {names}", { names: [...new Set(b.partNames.filter(Boolean))].join(", ") })}</div>
-            )}
-            {b.useVertexZ ? ( /* TASKS.csv #1630 — a contour set is drawn at its own levels: 'Drape' and 'Elev. 0' did nothing */
-              <div style={{ marginTop: 7, color: "var(--color-text-caption)" }}>{tr("Drawn at its own levels (each contour at its elevation).")}</div>
-            ) : (<>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, cursor: terrain ? "pointer" : "default", opacity: terrain ? 1 : 0.45 }}>
-              <input type="checkbox" checked={b.drapeMode === "terrain"} disabled={!terrain}
-                onChange={(e) => updateBoundary(b.id, { drapeMode: e.target.checked ? "terrain" : "flat" })} />
-              <span style={{ color: "var(--color-text-caption)" }}>{tr("Drape on terrain{v}", { v: !terrain ? tr(" (import a DEM in Terrain first)") : "" })}</span>
-            </label>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: b.drapeMode === "terrain" ? 0.4 : 1 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Elev.")}</span>
-              <NumberInput value={Math.round(b.elevation * 10) / 10 /* #4290 (10): 558.5 showed 559 */} disabled={b.drapeMode === "terrain"} onChange={(v) => updateBoundary(b.id, { elevation: v })} style={numInput} />
-            </div>
-            </>)}
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Colour")}</span>
-              <input type="color" value={b.color || "#e2a63c"} onChange={(e) => updateBoundary(b.id, { color: e.target.value })} style={{ width: 26, height: 22, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent" }} />
-            </div>
-            <LineWidthSelect value={b.lineWidth} onChange={(lineWidth) => updateBoundary(b.id, { lineWidth })} />{/* #5230 */}
-            {(b.contourLevels || []).length > 0 && ( /* TASKS.csv #1466 / #1622 — a contour layer's labels in the 3D View */
-              <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, cursor: "pointer" }}
-                title={tr("Labels the index contours in StrixViewer and on the Maps plan (every fifth of a regular series, every chosen level); the others are drawn fainter.")}>
-                <input type="checkbox" checked={b.contourLabels !== false} onChange={(e) => updateBoundary(b.id, { contourLabels: e.target.checked })} />
-                <span style={{ color: "var(--color-text-caption)" }}>{tr("Label index contours")}</span>
-              </label>
-            )}
-          </div>
-        ))}
-
+        <BoundariesPane /* TASKS.csv #5948 — the three panes in a file of their own */ {...{ project, terrain, boundarySource, setBoundarySource, updateBoundary, removeBoundary, importBoundaries }} list={nonClaimBoundaries} input={boundaryInput} notice={boundaryError} />
         </>)}
         {geoPane === "web" && (<>
         {/* TASKS.csv #543 — this dialog sat inside the Terrain pane, so "Add web layer" in this pane never showed it */}
@@ -3505,296 +2048,27 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           />
         )}
         <TaskPaneHeader title="Web layers (WMS / WFS)" icon={RGlobe} tone="data" />
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Web layers (WMS / WFS)")}<InfoButton title={tr("Web layers")} text={tr("Add a layer from an OGC service URL, as in QGIS: a WMS layer (bedrock geology, airborne mag) as a raster drape, a WFS layer (claims) as a Map layer or boundary lines.")} />
-        </div>
-        <button className="gs-btn gs-btn--block" onClick={async () => {
+        <WebLayersPane onMacrostrat={openMacrostrat /* #3287 — shared with the Maps ribbon's button */} onAdd={async () => {
           // #615 — a web map is fetched for wherever the project CRS puts the data: choose it first when it never was
           if (project?.crsSet === false) { if (await ensureProjectCrs(project, tr("Web map layers are downloaded for the place your coordinates point to, so the project needs its coordinate system first."))) setWebLayerModalOpen(true); return; }
           setWebLayerDefaultBbox(await defaultSrtmBboxLonLat()); setWebAreaOptions(await buildFetchAreas()); setWebLayerModalOpen(true); // #3954
-        }}>
-          <Globe size={14} />{" "}{tr("Add web layer (WMS / WFS)…")}</button>
-        {/* TASKS.csv #2005 — Macrostrat's world geologic map (CC BY 4.0) for the project area, and the units at its centre */}
-        <button className="gs-btn gs-btn--block" onClick={openMacrostrat /* #3287 — shared with the Maps ribbon's button */} title={tr("Macrostrat's compilation of geologic maps (CC BY 4.0) for the project area, and the map units at its centre with their original maps")}>
-          <Globe size={14} />{" "}{tr("Macrostrat geology…")}</button>
+        }} />
         {macrostratOpen && <React.Suspense fallback={null}><MacrostratModal onClose={() => setMacrostratOpen(false)} addRaster={addRaster} addMapLayer={addMapLayer} /* #2012 */ projectEpsg={project?.epsg} bboxLonLat={webLayerDefaultBbox} areaOptions={webAreaOptions} /* #3954 */ /></React.Suspense>}
 
         </>)}
         {geoPane === "claims" && (<>
         <TaskPaneHeader title="Mineral claims / tenure" icon={RFlag} tone="data" />
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Mineral claims / tenure")}<InfoButton title={tr("Mineral claims / tenure")} text={tr("Import claims (.ply, DXF, shapefile, GeoPackage, KML/KMZ, GPX, GeoJSON), one per feature: tenure number, status, expiry, area; status sets the colour. A stated CRS is reprojected; none (or .ply, DXF) is taken as the project's: check where it lies.")} />
-        </div>
-        <SourceCrsField /* TASKS.csv #2684 — over the file's own CRS (.prj / GeoPackage); places a .ply / .dxf, which states none */
-          value={boundarySource} onChange={(c) => setBoundarySource(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project)}
-          defaultText={tr("From the file (.prj / GeoPackage), else the project CRS")}
-          title={tr("Change it only for a missing or wrong .prj, or a .ply / .dxf on a mine grid. KML, GPX and GeoJSON are lon/lat.")}
-        />
-        <button className="gs-btn gs-btn--block" onClick={() => claimInput.current.click()}>
-          <Flag size={14} />{" "}{tr("Import claim boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…")}</button>
-        <input
-          ref={claimInput}
-          type="file"
-          accept=".ply,.dxf,.zip,.shp,.prj,.dbf,.shx,.cpg,.gpkg,.kml,.kmz,.gpx,.geojson,.json" /* .prj .dbf .shx .cpg: #2121 */
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { importClaims(e.target.files); e.target.value = ""; }}
-        />
-        {claimMsg && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: claimMsg.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${claimMsg.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: claimMsg.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {claimMsg.text}<Detail n={claimMsg} />
-          </div>
-        )}
-        {claims.length === 0 && (
-          <div style={{ marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No claims imported yet.")}</div>
-        )}
-        {claims.map((c) => (
-          <div key={c.id} style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateBoundary(c.id, { visible: c.visible === false })} style={{ cursor: "pointer", color: c.visible !== false ? (c.color || "#3ca65e") : "var(--color-text-disabled)", flexShrink: 0 }}>
-                {c.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <input
-                value={c.name} onChange={(e) => updateBoundary(c.id, { name: e.target.value })}
-                style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", color: "var(--color-text)", fontSize: "var(--font-size-base)", padding: 0 }}
-              />
-              {polylinesBox(c.polylines) && <Crosshair role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Zoom the plan to \"{name}\"", { name: c.name })} title={tr("Zoom the plan to \"{name}\"", { name: c.name })} onClick={() => requestPlanZoom(polylinesBox(c.polylines))} />}{/* TASKS.csv #2657 */}
-              <Trash2 aria-label={tr("Remove claim \"{name}\"", { name: c.name })} title={tr("Remove claim \"{name}\"", { name: c.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove claim \"{name}\"?", { name: c.name }))) removeBoundary(c.id); }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Tenure #")}</span>
-              <input value={c.tenureNumber || ""} placeholder={tr("e.g. the tenure or tenement number")} /* #2465 — not a BC-style number everywhere */ onChange={(e) => updateBoundary(c.id, { tenureNumber: e.target.value })} style={{ ...numInput, flex: 1 }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Status")}</span>
-              <select
-                value={c.status || "active"}
-                onChange={(e) => updateBoundary(c.id, { status: e.target.value, color: claimStatusColor(e.target.value) })}
-                style={{ ...numInput, flex: 1 }}
-              >
-                <option value="active">{tr("Active")}</option>
-                <option value="pending">{tr("Pending")}</option>
-                <option value="expired">{tr("Expired")}</option>
-              </select>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Expiry")}</span>
-              <input type="date" value={c.expiryDate || ""} onChange={(e) => updateBoundary(c.id, { expiryDate: e.target.value })} style={{ ...numInput, flex: 1 }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, fontSize: "var(--font-size-sm)", color: "var(--color-text-faint)" }}>
-              <span style={{ width: 60, flexShrink: 0 }}>{tr("Area")}</span>
-              <span>{(() => { // #3468 — the grid area, and the ground area where the scale factor makes them differ
-                const cp = closedPartsOf(c), ga = groundArea(boundaryAreaHectares(cp.polylines), cp.polylines, project?.crsSet !== false ? project?.epsg : null), f = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
-                return ga.groundHa != null && f(ga.groundHa) !== f(ga.gridHa) /* #3837 (5) */ ? tr("{v} ha on the ground ({g} ha on the map grid)", { v: f(ga.groundHa), g: f(ga.gridHa) }) : tr("{v} ha", { v: f(ga.gridHa) });
-              })()}</span>
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, cursor: terrain ? "pointer" : "default", opacity: terrain ? 1 : 0.45 }}>
-              <input type="checkbox" checked={c.drapeMode === "terrain"} disabled={!terrain}
-                onChange={(e) => updateBoundary(c.id, { drapeMode: e.target.checked ? "terrain" : "flat" })} />
-              <span style={{ color: "var(--color-text-caption)" }}>{tr("Drape on terrain{v}", { v: !terrain ? tr(" (import a DEM in Terrain first)") : "" })}</span>
-            </label>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: c.drapeMode === "terrain" ? 0.4 : 1 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Elev.")}</span>
-              <NumberInput value={Math.round(c.elevation * 10) / 10 /* #4290 (10) */} disabled={c.drapeMode === "terrain"} onChange={(v) => updateBoundary(c.id, { elevation: v })} style={{ ...numInput, flex: 1 }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Colour")}</span>
-              <input type="color" value={c.color || claimStatusColor(c.status)} onChange={(e) => updateBoundary(c.id, { color: e.target.value })} style={{ width: 26, height: 22, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent" }} />
-            </div>
-          </div>
-        ))}
-
-        {/* User question: "do you think we can increase the 100,000 3d budget? Is it gonna make GeoStrix
-            crash?" — this budget (voxel.js's MAX_CELLS) was picked from THIS DEV SANDBOX's own render
-            timing (no real GPU here, so it's a conservative guess, not a hard technical ceiling on
-            Matt's actual machine) — see voxel.js's header comment. #1074: it CAN run out of memory
-            (~0.4 GB per million cells, #661), so it stops at MAX_BLOCK_MODEL_BUDGET (2 million).
-            Made adjustable here so Matt can raise
-            it and see how his own hardware handles it, applies to both the OMF and UBC import sections
-            below (both already accepted a maxCells parameter, just previously always the same
-            hardcoded default). */}
+        <ClaimsPane {...{ project, terrain, boundarySource, setBoundarySource, updateBoundary, removeBoundary, importClaims, claimStatusColor }} list={claims} input={claimInput} notice={claimMsg} />
         </>)}
-        {geoPane === "em" && (<>{/* TASKS.csv #3400 — EM: which kind of EM survey, each with its help page */}
-          <TaskPaneHeader title="Electromagnetic surveys (EM)" icon={Radio} tone="data" onClose={() => setGeoPane(null)} />
-          {/* TASKS.csv #4070 part 2 (side 2) — one question; the intro and each kind's line cut short (the ? beside each opens its Help page) */}
-          <StepPane id="em" label={tr("EM")} steps={[{ key: "kind", label: tr("EM"), question: tr("Which kind of EM survey?"), body: [
-            { label: tr("TEM line data: channels, decays, decay constant…"), text: tr("Along lines (SkyTEM, Workbench, .xyz, CSV): decays and decay constant."), go: () => setGeoPane("tem"), help: "tem-lines" }, // #1986 step 1
-            { label: tr("Borehole EM…"), text: tr("Channels down a hole and the decay at a depth."), go: () => setGeoPane("bhem"), help: "borehole-em" }, // #4064
-            { label: tr("FDEM 1D: ground loop-loop (DUALEM, GEM-2)…"), text: tr("Conductivity with depth under each sounding (1D)."), go: () => setGeoPane("fdem"), help: "fdem-1d" },
-            { label: tr("TEM: one channel as points…"), text: tr("One channel in a table, as a point survey."), go: () => { setMethodHint("tem"); setGeoPane("points"); }, help: "point-survey" },
-          ].map((o) => (
-            <div key={o.help} style={{ padding: "8px 10px", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 8, background: "var(--color-bg)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <button className="gs-btn gs-btn--block" style={{ flex: 1, minWidth: 0, marginBottom: 0 }} type="button" onClick={o.go}>{o.label}</button>
-                <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp(o.help)} aria-label={tr("Help: {name}", { name: o.label })} title={tr("Help for this tool (F1, works offline)")}>?</button>
-              </div>
-              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 5 }}>{o.text}</div>
-            </div>
-          ))}]} />
-        </>)}
+        {geoPane === "em" && (<Suspense fallback={null}><EmList open={(kind) => { if (kind === "points") setMethodHint("tem"); setGeoPane(kind); }} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #3400, #5947 */}
         {geoPane === "mt" && (<Suspense fallback={null}><MtSoundingsPane layers={layers} setLayers={setLayers} geophysSurveys={geophysSurveys} updateGeophysSurvey={updateGeophysSurvey} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} pendingFiles={mtDrop} onPendingDone={() => setMtDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1989 */}
         {geoPane === "tem" && (<Suspense fallback={null}><TemPane setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} addRaster={addRaster} addBoundary={addBoundary} rasters={rasters} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1986 step 1 */}
         {geoPane === "bhem" && (<Suspense fallback={null}><BoreholeEmPane collars={collars} customLayers={customLayers} setCustomLayers={setCustomLayers} pendingFiles={bhemDrop} onPendingDone={() => setBhemDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #4064 */}
         {geoPane === "fdem" && (<Suspense fallback={null}><FdemPane layers={layers} setLayers={setLayers} geophysSurveys={geophysSurveys} updateGeophysSurvey={updateGeophysSurvey} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} pendingFiles={fdemDrop} onPendingDone={() => setFdemDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1986 */}
         {geoPane === "logs" && (<Suspense fallback={null}><DownholeLogsPane layers={layers} customLayers={customLayers} assays={assays} assayElements={assayElements} onClose={() => setGeoPane(null)} onEstimate={() => goToModule("modelling")} /></Suspense>)}{/* TASKS.csv #1425 */}
-        {geoPane === "budget" && (<>
-        <TaskPaneHeader title="3D view cell budget" icon={RSettings2} tone="view" />
-        <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginTop: 10 }}>{tr("This limits block models only (OMF and UBC imports). Point surveys and rasters are not cut down by it.")}</div>{/* TASKS.csv #3442 (7) */}
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 8 }}>{tr("3D view cell budget")}<InfoButton title={tr("3D view cell budget")} text={tr("A large OMF / UBC block model is averaged down to this many cells for the 3D view. Higher: more detail, slower, about 0.4 GB per million cells (up to {max}). New imports only; kept on this computer.", { max: MAX_BLOCK_MODEL_BUDGET.toLocaleString() })} />
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
-          <NumberInput
-            allowEmpty min={MIN_CELL_BUDGET} max={MAX_BLOCK_MODEL_BUDGET} step={10000}
-            value={voxelCellBudget ?? MAX_CELLS}
-            onChange={(v) => setVoxelCellBudget(v)} // #3926 — empty: the default, as before; outside the limits: refused with a plain line (was clamped silently on leaving the box, #1074)
-            style={{ ...numInput, width: 100 }}
-          />
-          <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" }}>{tr("cells (default {MAX_CELLS})", { MAX_CELLS: MAX_CELLS.toLocaleString() })}</span>
-          {voxelCellBudget != null && (
-            <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setVoxelCellBudget(null)} style={{ cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)", marginLeft: "auto" }}>{tr("Reset to default")}</span>
-          )}
-        </div>
-        {/* TASKS.csv #2969 — what the number costs and what it does, where it is set (the pane said only 'cells (default 100,000)') */}
-        <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", lineHeight: 1.45, marginBottom: 12 }}>{tr("A model of {cells} cells takes about {gb} GB while open. Larger models are merged into bigger blocks on import; the message says how much.", { cells: clampCellBudget(voxelCellBudget ?? MAX_CELLS).toLocaleString(), gb: (clampCellBudget(voxelCellBudget ?? MAX_CELLS) * 0.4e-6).toFixed(2) })}</div>
-
-        </>)}
-        {geoPane === "omf" && (<>
-        <TaskPaneHeader title="Open Mining Format (.omf)" icon={RPackage} tone="data" />
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Open Mining Format (.omf)")}<InfoButton title={tr("Open Mining Format (.omf)")} text={tr("Import an .omf project (Geosoft, Leapfrog and others): point sets, line sets, surfaces and block models, each shown its own way. OMF v1 only; v2 files are reported.")} />
-        </div>
-        {/* TASKS.csv #1596 — keep the native cells where the holes are instead of coarsening the whole district */}
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6, flexWrap: "wrap", color: collars.length ? "var(--color-text)" : "var(--color-text-muted)" }}
-          title={tr("A block model over the cell budget is coarsened to fit. Cropping it to the drilled area first keeps its own cell size there.")}>
-          <input type="checkbox" checked={omfCrop.on && collars.length > 0} disabled={!collars.length} onChange={(e) => setOmfCrop((p) => ({ ...p, on: e.target.checked }))} />
-          {tr("Crop block models to the drillholes +")}
-          <NumberInput allowEmpty min={0} step={100} value={omfCrop.buffer} onChange={(v) => setOmfCrop((p) => ({ ...p, buffer: (v == null ? "" : String(v)) }))} style={{ width: 64 }} aria-label={acrossLabel(tr("Crop buffer around the drillholes (m)"))} disabled={!collars.length} /> {mapUnit()}
-        </label>
-        <button className="gs-btn gs-btn--block" onClick={() => omfInput.current.click()} disabled={omfBusy}>
-          {omfBusy ? <Loader2 size={14} className="spin" /> : <Box size={14} />} {omfBusy ? tr("Reading…") : tr("Import OMF (.omf)…")}
-        </button>
-        <input
-          ref={omfInput}
-          type="file"
-          accept=".omf"
-          style={{ display: "none" }}
-          onChange={(e) => { importOmf(e.target.files[0]); e.target.value = ""; }}
-        />
-        {/* TASKS.csv #1993 — Geoscience ANALYST: points, curves, surfaces, block models and 2D grids (read only); drillholes later */}
-        <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => geoh5Input.current.click()} disabled={omfBusy} title={tr("A Geoscience ANALYST workspace: its points, curves, surfaces, block models and 2D grids are read. Drillholes and other objects are listed as not read.")}>
-          {omfBusy ? <Loader2 size={14} className="spin" /> : <Box size={14} />} {omfBusy ? tr("Reading…") : tr("Import Geoscience ANALYST (.geoh5)…")}
-        </button>
-        <input ref={geoh5Input} type="file" accept=".geoh5" style={{ display: "none" }} onChange={(e) => { importOmf(e.target.files[0]); e.target.value = ""; }} />
-        {omfError && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: omfError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${omfError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: omfError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {omfError.text}<Detail n={omfError} />
-          </div>
-        )}
-        {omfChoices?.choices.map((c) => {
-          const others = c.attributes.filter((a) => a !== c.shown), pick = omfPick[c.volume] ?? others[0];
-          return (
-            <div key={c.volume} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}>
-              <select value={pick} onChange={(e) => setOmfPick((p) => ({ ...p, [c.volume]: e.target.value }))} aria-label={tr("Another attribute of \"{volume}\"", { volume: c.volume })} title={c.volume} style={{ ...numInput, flex: 1, minWidth: 0 }}>
-                {others.map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
-              <button className="gs-btn" style={{ flexShrink: 0 }} onClick={() => importOmf(omfChoices.file, { attribute: pick, volume: c.volume, volumesOnly: true })} disabled={omfBusy}>{tr("Add as a block model")}</button>
-            </div>
-          );
-        })}
-        {omfObjects.map((o) => (
-          <div key={o.id} style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateOmfObject(o.id, { visible: o.visible === false })} style={{ cursor: "pointer", color: o.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-                {o.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <div style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.name}</div>
-              <span style={{ color: "var(--color-text-muted)", flexShrink: 0, textTransform: "capitalize" }}>{o.kind}</span>
-              <Trash2 aria-label={tr("Remove \"{name}\"", { name: o.name })} title={tr("Remove \"{name}\"", { name: o.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: o.name }))) removeOmfObject(o.id); }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-              <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Colour")}</span>
-              <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(o.color) ? o.color : "#5a9bd4"} onChange={(e) => updateOmfObject(o.id, { color: e.target.value })} style={{ width: 26, height: 22, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent" }} />
-            </div>
-          </div>
-        ))}
-
-        </>)}
-        {geoPane === "voxel" && (<>
-        <TaskPaneHeader title="Voxel / block models" icon={RBox} tone="data" />
-        <div className="ge-section-label" style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>{tr("Block models")}<InfoButton title={tr("Voxel / block models")} text={tr("Import a UBC-GIF tensor mesh (the .msh with its .mod / .con / .den, together) or a block-model CSV (centroid, cell size, value: Datamine, Micromine, Surpac, Vulcan, Leapfrog). Shown as coloured blocks with a cut-off.")} />
-        </div>
-        <button className="gs-btn gs-btn--block" onClick={() => ubcInput.current.click()} disabled={voxelBusy}>
-          {voxelBusy ? <Loader2 size={14} className="spin" /> : <Box size={14} />} {voxelBusy ? (voxelProgress ? tr("Reading… {voxelProgress} values", { voxelProgress: voxelProgress.toLocaleString() }) : tr("Reading…")) : tr("Import UBC mesh + model…")}
-        </button>
-        <input
-          ref={ubcInput}
-          type="file"
-          accept=".msh,.mesh,.mod,.con,.den,.sus,.res,.chg,.sen,.inv,.txt" /* .mesh / .inv: #4078 */
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { importUBC(e.target.files); e.target.value = ""; }}
-        />
-        <button className="gs-btn gs-btn--block" onClick={() => blockModelInput.current.click()}>
-          <Upload size={14} />{" "}{tr("Import block model CSV…")}</button>
-        <input
-          ref={blockModelInput}
-          type="file"
-          accept=".csv"
-          style={{ display: "none" }}
-          onChange={(e) => { const f = e.target.files[0]; importBlockModelCSV(f); e.target.value = ""; }}
-        />
-        <button className="gs-btn gs-btn--block" onClick={() => sgridInput.current.click()} disabled={voxelBusy} /* TASKS.csv #2726 */
-          title={tr("A GOCAD stratigraphic grid: select the .sg file together with its points file and its property files (names like model__points@@, model__Density@@).")}>
-          <Box size={14} />{" "}{tr("Import GOCAD SGrid (.sg + its side files)…")}</button>
-        <input
-          ref={sgridInput}
-          type="file"
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => { importSgrid(e.target.files); e.target.value = ""; }}
-        />
-        {voxelError && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: voxelError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${voxelError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: voxelError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {voxelError.text}<Detail n={voxelError} />
-          </div>
-        )}
-        {voxelModels.length > 0 && (
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("The column names the CSV export writes for the block centres and sizes")}>
-            {tr("CSV column names")}
-            <select value={bmNames} onChange={(e) => setBmNames(e.target.value)} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }} aria-label={tr("Block-model CSV column names")}>
-              <option value="datamine">{tr("XC, YC, ZC, XINC… (Datamine, Vulcan, Surpac, Leapfrog)")}</option>
-              <option value="micromine">{tr("EAST, NORTH, RL, _EAST… (Micromine)")}</option>
-            </select>
-          </label>
-        )}
-        {voxelModels.length > 0 && (
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("The export's parameters and not-a-resource statement, as # lines above the CSV header or a text file in a .zip (Micromine, Datamine, Vulcan don't skip # lines).")}>
-            {tr("Provenance notes")}
-            <select value={bmStamp} onChange={(e) => setBmStamp(e.target.value)} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }} aria-label={tr("Provenance notes")}>
-              <option value="auto">{tr("automatic (beside the CSV for Micromine names)")}</option>
-              <option value="inline">{tr("in the CSV (# lines above the header)")}</option>
-              <option value="beside">{tr("beside the CSV (.zip with a _provenance.txt)")}</option>
-            </select>
-          </label>
-        )}
-        {voxelModels.some((m) => m.params?.set) && (
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("A model estimated with other elements in one run exports their values as extra columns on the same blocks (CSV columns, VTK and OMF arrays)")}>{/* #3014 part c */}
-            <input type="checkbox" checked={bmWithSet} onChange={(e) => setBmWithSet(e.target.checked)} />{tr("Exports carry the other elements of a model's set")}
-          </label>
-        )}
-        {voxelModels.map((v) => (
-          <React.Fragment key={v.id}><DrawnWrongNote of={v} />{/* #5393 */}<VoxelModelRow withSet={bmWithSet} /* #3014 part c */ epsg={stampEpsg(project)} /* #1052 */ others={voxelModels} /* #1808 */ model={v} onUpdate={updateVoxelModel} onRemove={removeVoxelModel} onEvaluate={evaluateOnHoles} onExportPackage={exportModelPackage} onShell={(m, opts = {}) => { goToModule("viewer"); requestModuleAction("voxel-shell", { id: m.id, model: m, largestOnly: !!opts.largestOnly }); }} /* #1780; largestOnly: #1840 */ onTerrain={terrainFromModelTop} /* #1806 */ onReciprocal={reciprocalCopy} /* #3809 */ getEpsg={() => ensureExportCrs(project)} /* #1021 */ csvNames={bmNames} stampChoice={bmStamp} /></React.Fragment>
-        ))}
-
-        <div style={{ marginTop: 16, fontSize: "var(--font-size-base)", color: "var(--color-text-caption)", lineHeight: 1.6 }}>
-          {/* #1434 — the .grd bullet went: Geosoft and Surfer .grd grids are read since v0.1.99 (Raster tab) */}
-          <div style={{ color: "var(--color-text)", marginBottom: 6 }}>{tr("Not read yet:")}</div>
-          <div>{tr("• Geosoft voxel (.geosoft_voxel): proprietary, no public spec. Export it from Oasis montaj as a CSV and use \"Import block model CSV…\" above.")}</div>
-        </div>
-        </>)}
+        {geoPane === "voxel" && (<Suspense fallback={null}><BlockModelsPane onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #5944 — 3D Modelling's own panel, opened here too */}
       </div>
 
-      {bmPending && (
-        <BlockModelMappingModal fileName={bmPending.fileName} headers={bmPending.headers} rows={bmPending.rows} numeric={bmPending.numeric} rowCount={bmPending.rows.length}
-          guess={bmPending.guess} maxCells={effectiveMaxCells} onImport={importMappedBlockModel} onClose={() => setBmPending(null)} />
-      )}
       <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />
 
       {!embedded && (<div
@@ -3852,315 +2126,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   );
 }
 
-// TASKS.csv #27/#28 — one row per loaded voxel/block model. The threshold slider is debounced locally
-// (a plain useState for the displayed value, only pushed to the store — which triggers ViewerModule's
-// full InstancedMesh rebuild, real work for a model with tens of thousands of cells — after 150ms of
-// no further dragging) rather than updating the store on every native `input` event a range slider
-// fires continuously during a drag, which would otherwise rebuild the whole 3D mesh on every pixel of
-// movement.
-// TASKS.csv #411 — see blockModelExport.js
-async function exportBlockModelCSV(whole, epsg, names = "datamine", stampChoice = "auto") {
-  const model = writtenModel(whole); // #5863
-  const csv = await blockModelCsvText(model, names); // names: #979; #1041 — written straight from the cells, in chunks
-  const stamp = stampLines({ tool: "Block model export", version: APP_VERSION, epsg, params: blockModelParamLines(model, names) }); // #529 — version + CRS; names: the value column as the CSV names it (#4677)
-  const base = safeFileName(model.name || "block_model", "block_model").slice(0, 80); // TASKS.csv #1214 — "45.5m" read 455m
-  if (stampPlacement(stampChoice, names) === "beside") { // #1061 — a clean CSV and its notes, in one .zip
-    const { buildZip } = await import("../lib/shapefile.js");
-    const enc = new TextEncoder();
-    const zip = buildZip(stampBeside(csv, stamp, base).map((f) => ({ name: f.name, data: enc.encode(f.text) })));
-    saveFile({ suggestedName: `${base}.zip`, threeD: false, filters: [{ name: "Zip (CSV + provenance)", extensions: ["zip"] }], content: zip });
-    return;
-  }
-  saveFile({ suggestedName: `${base}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(csv, stamp), encoding: "text" });
-}
-// TASKS.csv #798 — the block model as a VTK file for ParaView / PyVista (lib/vtkExport.js)
-async function exportBlockModelVTK(model, epsg) {
-  const { blockModelToVtk } = await import("../lib/vtkExport.js");
-  const { bytes } = blockModelToVtk(writtenModel(model), `v${APP_VERSION} | EPSG:${epsg ?? "?"}${model.property ? `, ${model.property}` : ""}${model.params?.coarsenedFrom ? ` | block-averaged ${model.params.coarsenedFrom.factors.join("x")} on import` : ""}`); // #1095
-  saveFile({ suggestedName: `${String(model.name || "block_model").replace(/[^\w\- ]/g, "").slice(0, 80)}.vtk`, threeD: true, filters: [{ name: "VTK (legacy)", extensions: ["vtk"] }], content: bytes /* #1040 bytes */ });
-}
-// TASKS.csv #711 — what an imported volume's values can be (the units the rest of the app uses)
-// TASKS.csv #1779 (review #1646, Kodiak) — chargeability in both conventions: the integral Mx in ms (SJ Geophysics and many contractors:
-// "Mx (in ms): calculated apparent chargeability") beside mV/V; the legend, the section key and the exports carry whichever is chosen
-const VOXEL_PROPERTIES = ["Conductivity (S/m)", "Resistivity (ohm·m)", "Chargeability (mV/V)", "Chargeability (ms)", "Susceptibility (SI)", "Susceptibility (×10⁻³ SI)" /* #2667 — KT-10 / KT-20 / SM-30 logs */, "Density (g/cc)", "Density contrast (g/cc)"];
-// TASKS.csv #1178 — a conductivity cutoff read "0" with 5,765 cells hidden: three significant figures, whatever the size
-export const sigFigs = (v) => (Number.isFinite(v) ? (v === 0 ? "0" : Number(v.toPrecision(3)).toLocaleString(undefined, { maximumSignificantDigits: 3 })) : "—");
-// #1593 — the 3D View's palette link opens one card's legend
-const OPEN_LEGEND_EVENT = "geostrix-open-voxel-legend";
-let pendingLegend = null; // { id, at }
-// TASKS.csv #2871 (GSC review B23) — the Point survey Source CRS, for the app session: the tab remounts when it is left (changing the project CRS
-// from another tab, say) and the box was back on 'Same as project', so the next longitude / latitude import went in as degrees again
-function useOpenLegendRequest(model, open) {
-  useEffect(() => {
-    const id = String(model.id);
-    if (pendingLegend && pendingLegend.id === id && Date.now() - pendingLegend.at < 5000) { pendingLegend = null; open(); }
-    const on = (e) => { if (e.detail?.id === id) { pendingLegend = null; open(); } };
-    window.addEventListener(OPEN_LEGEND_EVENT, on);
-    return () => window.removeEventListener(OPEN_LEGEND_EVENT, on);
-  }, [model.id]);
-}
-function VoxelModelRow({ withSet = false /* #3014 part c */, others = null, model, onUpdate, onRemove, onEvaluate, onExportPackage, getEpsg, csvNames = "datamine", stampChoice = "auto", epsg = null, onShell = null, onTerrain = null, onReciprocal = null /* #3809 */ }) {
-  const [askPrompt, promptEl] = usePrompt(); // TASKS.csv #1779 — window.prompt throws in Electron
-  const [gtOpen, setGtOpen] = useState(false); // TASKS.csv #1052
-  const [displayOpacity, setDisplayOpacity] = useState(model.opacity ?? 0.85);
-  const [legendOpen, setLegendOpen] = useState(false);
-  useOpenLegendRequest(model, () => setLegendOpen(true)); // #1593
-  const opacityDebounceRef = useRef(null);
-  // Opacity is debounced the same way as threshold — ViewerModule's voxel effect rebuilds the whole
-  // InstancedMesh on ANY model field change (same brute-force-rebuild approach the raster/terrain
-  // effects already use), so a bare onChange here would rebuild a model that could be tens of
-  // thousands of instances on every pixel of a drag.
-  const onOpacityInput = (v) => {
-    setDisplayOpacity(v);
-    if (opacityDebounceRef.current) clearTimeout(opacityDebounceRef.current);
-    opacityDebounceRef.current = setTimeout(() => onUpdate(model.id, { opacity: v }), 150);
-  };
-  // TASKS.csv #404 — estimated / support-index models were labelled "CSV"; they now say what they are,
-  // and hovering the label shows the parameters that produced them.
-  // #1842 — a model of named units (solids from surfaces, a GemPy block) is not a CSV and its codes are not grades
-  const categorical = !!model.valueLabels;
-  const sourceLabel = categorical && (model.source === "surfaces" || model.source === "gempy") ? tr("Modelled units") : model.source === "ubc" ? "UBC" : model.source === "omf" ? "OMF" : model.source === "simpeg" ? "SimPEG" : model.source === "res3dinv" ? "Res3DInv" /* #4078 */
-    : String(model.source || "").startsWith("estimate-") ? tr("Estimate") : String(model.source || "").startsWith("support-index-") ? tr("Support index")
-    : model.source === "kriging-variance" ? tr("Kriging variance") : model.source === "geoml" ? "geoML" : model.source === "calc" ? tr("Calculated") /* #3596 */ : "CSV"; // #1418 — kriging variance / geoML were "CSV"
-  const p = model.params;
-  const paramsTitle = p && p.tool === "Grade estimation"
-    ? `${p.tool}: ${p.element}, ${p.method}, ${p.cellSizeM} m cells, search ${p.searchRadiusM} m${p.searchRadiusWasUnlimited ? " (unlimited)" : ""}, ${p.minSamples}-${p.maxSamples} samples, min ${p.minHoles} holes, ${p.composited ? `${p.compositeLengthM} m composites (min coverage ${Math.round((p.minCoverage || 0) * 100)}%)` : "raw intervals"}, cap ${p.capValue ?? "none"}, QAQC ${p.includeQAQC ? "included" : "excluded"}${p.domain ? `, domain ${p.domain}${p.restrictToDomain ? " (restricted)" : ""}` : ""}${p.searchTrend?.name ? `, trend "${p.searchTrend.name}"${p.searchTrend.ellipsoidM ? ` (ellipsoid ${p.searchTrend.ellipsoidM.map((v) => +Number(v).toFixed(2)).join(" : ")})` : ""}` : ""}${p.samplesFrom && p.samplesFrom !== "every hole" ? `, samples from the ${p.samplesFrom}` : ""}${p.gridFrom ? `, grid: ${p.gridFrom}` : ""}, desurvey ${p.desurveyMethod}, ${p.samplePoints} sample points, ${p.generatedAt}${p.value ? `. Values: ${p.value}` : ""}. Not a Mineral Resource estimate.`
-    : undefined;
-  return (
-    <div data-voxel-id={model.id} /* #1417 — the 3D View's link scrolls here */ style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
-      {promptEl}
-      <div style={{ color: "var(--color-text)", overflowWrap: "anywhere", lineHeight: 1.3, marginBottom: 3 }}>{model.name}</div>{/* #1178: seven icons squeezed it to one letter */}<NarrowRangeNote of={model} />
-      <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onUpdate(model.id, { visible: model.visible === false })} aria-label={tr("Show or hide {name}", { name: model.name })} aria-pressed={model.visible !== false} title={tr("Show or hide {name}", { name: model.name })} /* #2969 */ style={{ cursor: "pointer", color: model.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-          {model.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-        </div>
-        <div style={{ flex: 1 }} />
-        <span title={paramsTitle} style={{ color: "var(--color-text-muted)", flexShrink: 0, cursor: paramsTitle ? "help" : undefined }}>{sourceLabel} · {model.cells.length.toLocaleString()}</span>
-        <Palette role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: legendOpen ? "var(--color-info)" : "var(--color-text-secondary)", flexShrink: 0 }} onClick={() => setLegendOpen((v) => !v)} title={tr("Edit colour legend / range / classification")} aria-label={tr("Edit colour legend / range / classification")} aria-expanded={legendOpen} /* #2969 */ />
-        {/* TASKS.csv #323 — the model's value along every drillhole, as a downhole layer (strip log, 3D, CSV) */}
-        {onEvaluate && <ArrowDownToLine role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Evaluate block model \"{name}\" onto the drillholes", { name: model.name })} title={tr("Evaluate onto drillholes: the model's value in every cell each hole crosses, as a downhole layer to compare with the logs")} onClick={() => onEvaluate(model)} />}
-        {/* TASKS.csv #328 — UBC mesh/model, .obs data, GeoTIFF depth slices and provenance.txt in one zip */}
-        {onExportPackage && <PackageOpen role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Export block model \"{name}\" for other software", { name: model.name })} title={tr("Export for other software (zip): UBC mesh + model, .omf (Leapfrog, Micromine, Datamine), .obs observed / predicted data, GeoTIFF depth slices, provenance.txt")} onClick={() => onExportPackage(model)} />}
-        {/* TASKS.csv #1052 — grade-tonnage table / curve at cutoffs and an entered density */}
-        {/* #1201 — a tonnage of conductivity is not a resource figure: not offered on a physical-property model */}
-        {offersGradeTonnage(model, { categorical, geophysProperty: (p) => VOXEL_PROPERTIES.includes(p) }) /* #1577, #1592 — lib/gradeTonnage.js */ && <Scale role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Grade-tonnage table for \"{name}\"", { name: model.name })} title={tr("Grade-tonnage table for \"{name}\"", { name: model.name })} onClick={() => setGtOpen(true)} />}
-        {/* TASKS.csv #411 — block model out for estimation/mine-planning software */}
-        <Download role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Export block model \"{name}\" as CSV", { name: model.name })} title={csvNames === "micromine" ? tr("Export as block-model CSV (EAST, NORTH, RL, _EAST, _NORTH, _RL, value: Micromine names)") : tr("Export as block-model CSV (XC, YC, ZC, XINC, YINC, ZINC, value)")} onClick={async () => { const e = await getEpsg(); if (e) exportBlockModelCSV(withSet ? withSetColumns(model, others) : model, e, csvNames, stampChoice); }} />
-        <Box role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Export block model \"{name}\" as VTK", { name: model.name })} title={tr("Export as VTK for ParaView / PyVista (empty blocks are NaN)")} onClick={async () => { const e = await getEpsg(); if (e) exportBlockModelVTK(withSet ? withSetColumns(model, others) : model, e); }} />{/* TASKS.csv #798 */}
-        <Trash2 aria-label={tr("Remove block model \"{name}\"", { name: model.name })} title={tr("Remove block model \"{name}\"", { name: model.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: model.name }) + " " + tr("Undo does not bring a block model back."))) onRemove(model.id); }} />
-      </div>
-      {/* TASKS.csv #711 — an OMF / UBC volume names no property or unit, so the legend, inspector and exports could only
-          show the attribute name: the user says what the values are (stored as model.property). */}
-      {!categorical && ( // #1786 — every block model of values (a CSV import too), not only OMF / UBC
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-          <span style={{ color: "var(--color-text-faint)", width: 62, flexShrink: 0 }}>{tr("Values are")}</span>
-          <select value={model.params?.declaredGrade && !model.property ? "__grade" /* #2667 */ : VOXEL_PROPERTIES.includes(model.property) ? model.property : model.property ? "__other" : ""} aria-label={tr("What the values of \"{name}\" are", { name: model.name })}
-            onChange={async (e) => { const v = e.target.value;
-              // TASKS.csv #2667 — a grade: its element and unit (Grade-tonnage then offered on a CSV model); a property chosen after one drops it
-              if (v === "__grade") { askPrompt(tr("Which element and unit are the values? (e.g. Cu ppm, Au g/t, Fe %)"), model.params?.declaredGrade ? `${model.params.element} ${model.params.unit}` : "", (txt) => { const g = parseGradeLabel(txt); if (g) onUpdate(model.id, { property: null, propertyChosen: true, params: { ...(model.params || {}), element: g.element, unit: g.unit, declaredGrade: true } }); }); return; }
-              if (model.params?.declaredGrade) { const { element: _e, unit: _u, declaredGrade: _d, ...rest } = model.params; onUpdate(model.id, { params: rest }); }
-              if (v === "__other") { askPrompt(tr("What are the values (property and unit)?"), model.property || "", (other) => { if (other && other.trim()) onUpdate(model.id, { property: other.trim(), propertyChosen: true }); }); return; }
-              // TASKS.csv #3809 (Scottie Gold) — 'Resistivity' on a conductivity model (a .con, 0.0000086 to 11.1 S/m) only renamed it: asked first, with the 1 / x copy named
-              const flip = (/^Conductivity/.test(model.property || "") && /^Resistivity/.test(v)) || (/^Resistivity/.test(model.property || "") && /^Conductivity/.test(v));
-              if (flip && !await askConfirm(tr("These values are {from}; choosing {to} only renames them. To convert, use 'As {to2} (1 / x)' beside this list, which makes a copy. Rename anyway?", { from: model.property, to: v, to2: /^Resistivity/.test(v) ? tr("resistivity") : tr("conductivity") }))) return;
-              onUpdate(model.id, { property: v || null, propertyChosen: true }); }}
-            style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)", padding: "2px 4px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, color: "var(--color-text)" }}>
-            {/* TASKS.csv #2067 (review #2013) — an estimate knows its element and unit (params): said here, not set as property, which would
-                rename its export column (lib/blockModelExport.js) */}
-            <option value="">{!model.property && model.params?.element && !model.params?.declaredGrade ? (model.params.unit ? tr("{el} ({unit}), from the estimate", { el: isGeomlSpread(model) ? `${model.params.element} P90 − P10` : model.params.element, unit: gradeUnitLabel(model.params.element, model.params.unit) /* #3286 (3) */ }) : tr("{el}, from the estimate", { el: isGeomlSpread(model) ? `${model.params.element} P90 − P10` : model.params.element })) : tr("Not stated (the file names no unit)")}</option>
-            {VOXEL_PROPERTIES.map((v) => <option key={v} value={v}>{tr(v)}</option>)}
-            <option value="__grade">{model.params?.declaredGrade ? tr("{el} ({unit}), a grade", { el: model.params.element, unit: model.params.unit }) : tr("A grade (element, unit)…")}</option>{/* #2667 */}
-            <option value="__other">{model.property && !VOXEL_PROPERTIES.includes(model.property) ? model.property : tr("Other…")}</option>
-          </select>
-          {onReciprocal && /^(Conductivity|Resistivity)/.test(model.property || "") && <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} type="button" onClick={() => onReciprocal(model)} title={tr("Adds a copy of this model at 1 / x (S/m conductivity to ohm·m resistivity, and back); the model itself is unchanged.")}>{/^Conductivity/.test(model.property) ? tr("As resistivity (1 / x)") : tr("As conductivity (1 / x)")}</button>}{/* TASKS.csv #3809 */}
-        </div>
-      )}
-      {/* TASKS.csv #1780 (review #1646, Kodiak) — the one-sided "value >= cutoff" slider could only hide the conductors on a resistivity
-          model: the same Min / Max range the Targeting sidebar has (typed values, log steps on a model whose values span decades),
-          and the range as a closed solid */}
-      <UnmeasuredChoice model={model} onUpdate={onUpdate} />{/* #5863 */}
-      <VoxelRangeRow compact model={model} onUpdate={onUpdate} onShell={onShell} others={others} />{/* others: #1808 */}
-      <div style={{ marginTop: 2, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Range {min} to {max}", { min: sigFigs(model.min), max: sigFigs(model.max) })}</div>
-      {/* TASKS.csv #1806 (review #1646, Kodiak) — an inversion mesh carries the topography as its air / ground boundary: a terrain from it,
-          offline, for the samples with no elevation, the sections' profile and the clip at topography */}
-      {onTerrain && (model.source === "ubc" || model.source === "omf" || model.source === "simpeg") && (
-        <button className="gs-btn gs-btn--block gs-btn--sm" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={() => onTerrain(model)} title={tr("Uses each column's top cell as a terrain, as fine as the mesh: samples without elevation sit on it and sections follow it.")}>{tr("Terrain from the model's top (offline)")}</button>
-      )}
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-        <span style={{ color: "var(--color-text-faint)", width: 62, flexShrink: 0 }}>{tr("Opacity")}</span>
-        <input type="range" min={0.1} max={1} step={0.05} value={displayOpacity} onChange={(e) => onOpacityInput(Number(e.target.value))} style={{ flex: 1, minWidth: 0 }} />
-      </div>
-      {legendOpen && <VoxelLegendEditor model={model} onUpdate={onUpdate} />}
-      {gtOpen && <GradeTonnageModal model={model} epsg={epsg} onClose={() => setGtOpen(false)} />}
-    </div>
-  );
-}
-
-// User request (after seeing a real OMF block-model import): "Can we also import the colour legend.
-// And we will need it on the layers panel. There we should be able to edit the colours, ranges,
-// classify, etc." — this is the layers-panel legend editor. It works on model.stops (an ordered
-// {value,color} list — imported straight from the OMF file's own ScalarColormap when present, see
-// omf.js's convertColormap / GeophysicsModule's importOmf) plus model.colorMode ("continuous", the
-// default, interpolates between bracketing stops the same way the source OMF gradient would;
-// "discrete" steps to the nearest lower stop's color, i.e. classic classified/choropleth symbology).
-// A model with no stops yet (a fresh UBC/CSV import, or an OMF file with no embedded legend) falls
-// back to the original 2-color magColor gradient in the 3D view (see layers.js's colorForVoxelValue)
-// until the user either classifies it here or the next OMF import brings its own legend in.
-function VoxelLegendEditor({ model, onUpdate }) {
-  const [method, setMethod] = useState("equal");
-  const [classCount, setClassCount] = useState(5);
-  const [classNote, setClassNote] = useState(""); // #1430
-  // User request: "Can we have some gradient colour pallets options for the voxels legends? Get some
-  // that are typically used in geophysics and name them with the suggested geophysical survey type
-  // use." — see layers.js's PALETTES for the actual named ramps (Geosoft-style spectrum, rainbow,
-  // resistivity/IP, viridis, diverging blue-white-red for residual/anomaly grids, grayscale). This
-  // picker drives both the Classify action below (colors its generated stops) and the standalone
-  // "Recolor with this palette" button (re-themes the model's EXISTING stop values/positions, e.g. an
-  // OMF-imported legend, without re-running classification).
-  // TASKS.csv #1788 — the palette the model's colours came from (model.palette), else 'The model's own colours' when it has stops: the
-  // dropdown read 'Viridis' over a cream-to-plum legend
-  const [palette, setPalette] = useState(() => (model.palette && PALETTES[model.palette] ? model.palette : (model.stops || []).length ? "__own" : "viridis")); // #382 — was the isoluminant blue-red
-  const stops = model.stops || [];
-  const top = (model.colorMode === "discrete" && countedRange(model)?.[1]) || model.max; // TASKS.csv #5882 — where the last class ends
-  const shown = useMemo(() => readableValues([...stops.map((s) => s.value), top]), [stops, top]); // #1422 — the stops (and the max) as read
-  // #1790; TASKS.csv #2969 — at layers.js rangeText's precision (the units of the larger end, #2402), as the Stretch beside it reads: the
-  // boxes said 53000 / 53200 beside '2–98 % of the points (52,986 to 53,168)'
-  const rangeShown = useMemo(() => { const m = Math.max(Math.abs(model.min), Math.abs(model.max)); return readableValues([model.min, model.max], Math.max(3, m >= 1 ? Math.floor(Math.log10(m)) + 1 : 3)); }, [model.min, model.max]);
-
-  const recolour = (patch) => onUpdate(model.id, greyAfter(model, patch)); // #5863
-  const setStops = (next, extra = {}) => recolour({ stops: next, ...extra });
-
-  const updateStop = (i, patch) => {
-    const next = stops.map((s, idx) => (idx === i ? { ...s, ...patch } : s));
-    setStops(next);
-  };
-  const removeStop = (i) => setStops(stops.filter((_, idx) => idx !== i));
-  const addStop = () => {
-    const mid = stops.length ? stops[stops.length - 1].value : model.max;
-    setStops([...stops, { value: mid, color: "#5a9bd4" }].sort((a, b) => a.value - b.value));
-  };
-  const recolorWithPalette = () => {
-    if (!stops.length) return;
-    if (!PALETTES[palette]) return; // #1788 — 'the model's own colours' is not a palette to recolour with
-    const colors = paletteColorsHex(palette, stops.length);
-    setStops(stops.map((s, i) => ({ ...s, color: colors[i] })), { palette }); // #1788 — remembered for the dropdown
-  };
-  // TASKS.csv #1781 (review #1646, Kodiak) — classes from the cells SHOWN: air and the cells outside the Min / Max range left out (a
-  // quantile class 1 was 'to -1', the air slab; with a cutoff of 8 every visible cell fell in the top class). Log needs positive
-  // values; Jenks on more than 50,000 values runs on an even sample (2.8 s on 380,250 cells froze the window).
-  const shownValues = () => {
-    const s = sortedShownValues(model) || [];
-    const lo = Number.isFinite(model.threshold) ? model.threshold : -Infinity, hi = Number.isFinite(model.rangeMax) ? model.rangeMax : Infinity;
-    let v = Array.from(s).filter((x) => x >= lo && x <= hi && (method !== "log" || x > 0));
-    if (method === "jenks" && v.length > 50000) { const k = v.length / 50000; v = Array.from({ length: 50000 }, (_, i) => v[Math.floor(i * k)]); }
-    return v;
-  };
-  const applyClassify = () => {
-    const breaks = classifyBreaks(shownValues(), classCount, method);
-    setClassNote(classCountNote(breaks, classCount, method));
-    if (!breaks.length) return;
-    const own = stops.map((s) => s.color); // #1788 — classes in the model's own colours when no palette is chosen
-    const colors = PALETTES[palette] || !own.length ? paletteColorsHex(PALETTES[palette] ? palette : "viridis", breaks.length) : breaks.map((_, i) => own[Math.round((i * (own.length - 1)) / Math.max(1, breaks.length - 1))]);
-    setStops(breaks.map((v, i) => ({ value: v, color: colors[i] })), { colorMode: "discrete" });
-  };
-  const resetToDefault = () => { const d = defaultModelLegend(model); setStops(d.stops, { colorMode: d.colorMode }); }; // #2400 — continuous again, and a log model's own log ramp
-
-  return (
-    <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--color-border)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ color: "var(--color-text-faint)", width: 62, flexShrink: 0 }}>{tr("Range")}</span>
-        {/* TASKS.csv #1790 (review #1646, Kodiak) — read as '14.9', not '14.915215962069169' (stored values kept until edited, #1422) */}
-        <StopValueInput value={model.min} shown={rangeShown[0]} onCommit={(v) => onUpdate(model.id, { min: v, stretch: "minmax" })} style={{ ...numInput, width: 70 }} ariaLabel={tr("Range minimum of \"{name}\"", { name: model.name ?? tr("Geophysics points") /* #2871 */ })} />
-        <span style={{ color: "var(--color-text-muted)" }}>{tr("to")}</span>
-        <StopValueInput value={model.max} shown={rangeShown[1]} onCommit={(v) => onUpdate(model.id, { max: v, stretch: "minmax" })} style={{ ...numInput, width: 70 }} ariaLabel={tr("Range maximum of \"{name}\"", { name: model.name ?? tr("Geophysics points") })} />
-      </div>
-      {!stops.length && ( // TASKS.csv #1812 — the default gradient's stretch
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-          <span style={{ color: "var(--color-text-faint)", width: 62, flexShrink: 0 }}>{tr("Stretch")}</span>
-          <select value={model.stretch === "minmax" ? "minmax" : "p2-98"} onChange={(e) => onUpdate(model.id, { stretch: e.target.value === "minmax" ? "minmax" : null })} style={{ ...numInput, flex: 1 }} aria-label={tr("Colour stretch of \"{name}\"", { name: model.name ?? tr("Geophysics points") })}>
-            <option value="p2-98">{(() => { const r = voxelStretch({ ...model, stretch: null }); const pts = model.id === "geophys_pts"; /* #2247 */ const lim = r ? rangeText(r[0], r[1], true) : null; /* #2402 — the limits at the Range boxes' precision ('57400 to 57500' for 57,407 to 57,530) */ return r ? (pts ? tr("2–98 % of the points ({lo} to {hi})", { lo: lim[0], hi: lim[1] }) : tr("2–98 % of the cells ({lo} to {hi})", { lo: lim[0], hi: lim[1] })) : pts ? tr("2–98 % of the points") : tr("2–98 % of the cells"); })()}</option>
-            <option value="minmax">{tr("The range above (min to max)")}</option>
-          </select>
-        </div>
-      )}
-
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
-        <span style={{ color: "var(--color-text-faint)", width: 62, flexShrink: 0 }}>{tr("Style")}</span>
-        <select value={model.colorMode || "continuous"} onChange={(e) => recolour({ colorMode: e.target.value })} style={{ ...numInput, flex: 1 }}>
-          <option value="continuous">{tr("Continuous gradient")}</option>
-          <option value="discrete">{tr("Classified (stepped)")}</option>
-        </select>
-      </div>
-
-      <div style={{ marginTop: 8 }}>
-        <div style={{ color: "var(--color-text-faint)", marginBottom: 4 }}>{tr("Colour legend {v}", { v: stops.length ? tr(stops.length === 1 ? "({n} stop)" : "({n} stops)", { n: stops.length }) /* #1116 */ : tr("(default gradient — no custom stops yet)") })}
-        </div>
-        {stops.map((s, i) => (
-          <div key={i} style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 3 }}>
-            <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color : "#5a9bd4"} onChange={(e) => updateStop(i, { color: e.target.value })} style={{ width: 24, height: 20, padding: 0, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent", flexShrink: 0 }} />
-            <StopValueInput value={s.value} shown={shown[i]} onCommit={(v) => updateStop(i, { value: v })} style={{ ...numInput, flex: 1 }} ariaLabel={tr("Value of colour stop {n}", { n: i + 1 })} />
-            {model.colorMode === "discrete" && (
-              <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", width: 60, flexShrink: 0 }}>
-                {i < stops.length - 1 ? tr("to {v}", { v: shown[i + 1] }) : tr("to {max} (max)", { max: shown[stops.length] })}
-              </span>
-            )}
-            <Trash2 aria-label={tr("Remove this colour stop")} title={tr("Remove this colour stop")} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-muted)", flexShrink: 0 }} onClick={() => removeStop(i)} />
-          </div>
-        ))}
-        {/* User report: "the values never got to the max value" — each stop's own number IS its class's
-            LOWER bound (standard equal-interval/quantile convention), so the topmost stop's number is
-            naturally short of the true max by one class-width — that's correct, not a bug, but it reads
-            as broken with nothing showing the top class actually still reaches the real max. The "to …"
-            captions above make each row's actual covered range explicit instead of a bare number. */}
-        <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-          <button className="gs-btn" style={{ flex: 1 }} onClick={addStop}><Plus size={12} />{" "}{tr("Add stop")}</button>
-          {stops.length > 0 && (
-            <button className="gs-btn" style={{ flex: 1 }} onClick={resetToDefault}>{tr("Reset to default")}</button>
-          )}
-        </div>
-      </div>
-
-      <div style={{ marginTop: 10 }}>
-        <div style={{ color: "var(--color-text-faint)", marginBottom: 4 }}>{tr("Colour palette")}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-          <select value={palette} onChange={(e) => setPalette(e.target.value)} style={{ ...numInput, flex: 1 }} title={PALETTES[palette] && paletteLabel(palette)}>
-            {/* #1433 — the short name in the list (the full description widened the sidebar to 488 px); the full text on hover */}
-            {palette === "__own" && <option value="__own">{tr("The model's own colours")}</option>}{/* #1788 */}
-            {Object.keys(PALETTES).map((key) => <option key={key} value={key} title={paletteLabel(key)}>{paletteShortName(key)}</option>)}
-          </select>
-          {stops.length > 0 && PALETTES[palette] && (
-            <button className="gs-btn" onClick={recolorWithPalette} title={tr("Re-colour the existing stops with this palette, keeping their current values")}>{tr("Recolour")}</button>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 2, marginTop: 4, height: 10, borderRadius: 3, overflow: "hidden" }}>
-          {(PALETTES[palette] ? paletteColorsHex(palette, 24) : stops.map((s) => s.color)).map((c, i) => <div key={i} style={{ flex: 1, background: c }} />)}
-        </div>
-      </div>
-
-      <div style={{ marginTop: 10 }}>
-        <div style={{ color: "var(--color-text-faint)", marginBottom: 4 }}>{tr("Classify")}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-          <select value={method} onChange={(e) => setMethod(e.target.value)} style={{ ...numInput, flex: 1 }}>
-            <option value="equal">{tr("Linear (equal interval)")}</option>
-            <option value="log">{tr("Log-linear")}</option>
-            <option value="quantile">{tr("Histogram equalization (quantile)")}</option>
-            <option value="normal">{tr("Normal distribution")}</option>
-            <option value="lognormal">{tr("Log-normal distribution (positive values)")}</option>{/* #1594 */}
-            {/* TASKS.csv #291 — QGIS parity: natural breaks minimizes within-class variance, the
-                right default for the clustered background + anomalous tail real survey data has. */}
-            <option value="jenks">{tr("Natural breaks (Jenks)")}</option>
-          </select>
-          <NumberInput min={2} max={64} step={1} value={classCount} onChange={(v) => setClassCount(Math.round(v))} style={{ ...numInput, width: 44, flex: "none" }} /* #1433 */ />
-          <button className="gs-btn" onClick={applyClassify}>{tr("Apply")}</button>
-        </div>
-        {classNote && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 3 }}>{classNote}</div>} {/* #1430 */}
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3, lineHeight: 1.4 }}>{(model.id === "geophys_pts" /* #2247 — the editor is shared with point surveys */ ? tr("Generates {classCount} classes from this survey's point values and switches to classified (stepped) styling.", { classCount }) : tr("Generates {classCount} classes from this model's actual cell values and switches to classified (stepped) styling.", { classCount }))}</div>
-      </div>
-    </div>
-  );
-}
-
-const pBtn ={ display: "flex", alignItems: "center", gap: 7, width: "100%", padding: "8px 10px", marginBottom: 6, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, color: "var(--color-text)", fontSize: "var(--font-size-base)", cursor: "pointer" };
 // TASKS.csv #3095 — a lon / lat box as a box in the project CRS (the corners' extent), or null with no area / no CRS
 function projAreaBox(area, epsg) {
   if (!area || !epsg) return null;

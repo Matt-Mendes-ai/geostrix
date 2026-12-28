@@ -29,5 +29,5 @@ test("GeochemModule gives the element colour a rank", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.match(g, /fn\.rank = colorMode === "element" && colorEl \?/);
   assert.match(g, /const colorBy = useMemo\(\(\) => \{ const fn = \(sample\) => \{/, "one colour function per colour choice");
-  assert.match(g, /const plottedCount = useMemo\(/, "the plotted count is not re-projected every render");
+  assert.match(g, /const drawnRows = useMemo\([\s\S]*const plottedCount = drawnRows\.length/, "the plotted count is not re-projected every render");
 });

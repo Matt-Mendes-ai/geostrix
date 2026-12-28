@@ -27,15 +27,15 @@ const Table = ({ cols, rows, note }) => (
 );
 const small = { display: "block", fontWeight: 400, fontSize: "var(--fig-note-size)", color: "var(--fig-context)" };
 
-// #4554, #4555 — which file opens with which button on Voxel / block models (the two file kinds the panel read and the page did not say: .inv and GOCAD SGrid)
+// #4554, #4555 — which file opens with which button on Block models (the two file kinds the panel read and the page did not say: .inv and GOCAD SGrid)
 function ModelFiles() {
   const f = (name, ext) => <>{name}<span style={small}>{ext}</span></>;
   return <Table cols={[tr("You have"), tr("Open it with")]} rows={[
-    [f(tr("UBC mesh and model"), ".msh + .con .res .chg .sus .den .mod"), tr("Import UBC mesh + model…")],
-    [f(tr("Res3DInv result"), ".inv"), tr("Import UBC mesh + model…")],
-    [f(tr("Block model table"), ".csv: X, Y, Z, value"), tr("Import block model CSV…")],
-    [f(tr("GOCAD SGrid"), ".sg + side files"), tr("Import GOCAD SGrid (.sg + its side files)…")],
-    [f(tr("OMF or Geoscience ANALYST"), ".omf .geoh5"), tr("Import OMF (.omf)…")],
+    [f(tr("UBC mesh and model"), ".msh + .con .res .chg .sus .den .mod"), tr("UBC mesh")],
+    [f(tr("Res3DInv result"), ".inv"), tr("UBC mesh")],
+    [f(tr("Block model table"), ".csv: X, Y, Z, value"), "CSV"],
+    [f(tr("GOCAD SGrid"), ".sg + side files"), "GOCAD SGrid"],
+    [f(tr("OMF or Geoscience ANALYST"), ".omf .geoh5"), "OMF"],
   ]} />;
 }
 

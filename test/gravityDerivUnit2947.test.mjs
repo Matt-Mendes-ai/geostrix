@@ -1,4 +1,5 @@
 // TASKS.csv #2947 (split from #2843) — a gravity derivative's unit is the user's choice: per km (default, as published), per metre, or Eötvös
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,7 +14,7 @@ test("mGal and µGal: per km (default), per m, Eötvös; a magnetic derivative i
   assert.equal(0.01 * 1000, 10); assert.equal(0.01 * filterOutputUnits("vd1", "mGal", "E").scale, 100);
 });
 test("the filter form offers it for a gravity grid and passes it on", () => {
-  const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const m = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule")).replace(/\r\n/g, "\n");
   assert.match(m, /filterOutputUnits\(filt\.kind, rasterUnitOf\(r\), filt\.gravPer \|\| "km"\)/);
-  assert.match(m, /aria-label=\{tr\("Unit of the gravity derivative"\)\}/);
+  assert.match(m, /name=\{tr\("Unit of the gravity derivative"\)\} value=\{filt\.gravPer \|\| "km"\}/);
 });

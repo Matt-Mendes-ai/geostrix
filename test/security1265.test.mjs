@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { profilesFromFile } from "../src/lib/dbProfiles.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const { refusedSwitches } = createRequire(import.meta.url)("../electron/launchGuard.js");
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -53,5 +54,5 @@ test("#1229 an open sheet shows no volume", () => {
 });
 
 test("#1214 a block model's file name keeps its decimal point", () => {
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /const base = safeFileName\(model\.name/);
+  assert.match(geophysicsSource(), /const base = safeFileName\(model\.name/);
 });

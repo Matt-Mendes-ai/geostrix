@@ -7,6 +7,7 @@ import { unsurveyedTailStart, TAIL_MIN_M } from "../src/lib/viewer/unsurveyedTai
 import { dropFarLabels } from "../src/lib/viewer/holeLabels.js";
 import { azimuthNorthText } from "../src/lib/azimuthNorthText.js";
 import { WA_SAMPLES } from "../src/lib/sampleWa.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -37,7 +38,7 @@ test("(6) the north a survey was read from is kept on the project and read back;
   assert.match(azimuthNorthText({ azimuthNorth: { survey: { ref: "grid" } } }), /grid north \(no conversion\)/);
   assert.match(read("../src/lib/store.jsx"), /const setProjectAzimuthNorth = useCallback\(\(target, ref, date\) => setProject\(/);
   assert.match(read("../src/modules/viewer/importPipelineImpl.js"), /importStateRef\.current\.setAzimuthNorth\?\.\(target, azimuthRef, azimuthDate\)/);
-  assert.match(read("../src/modules/ViewerModule.jsx"), /azimuthNorthText\(store\.project\)/);
+  assert.match(viewerSource(), /azimuthNorthText\(project\)/);
 });
 
 test("(1) the Macpass sample turns Zn on once its assays have landed", () => {

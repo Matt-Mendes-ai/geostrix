@@ -367,6 +367,7 @@ function gradeSamples(ctx, sym, placed = false, scope = gradeRunScope(ctx.collar
 // the Grade shell pane's Shell choice, as the run reads it (modellingRuns.js shellModePref): the grid round the grades is a Tight shell's
 const tightShell = () => { try { const m = localStorage.getItem("geostrix.shellMode"); return m !== "envelope" && m !== "auto"; } catch { return true; } };
 // shown as the shell names it: a precious metal stored in ppm reads g/t (#2218)
+const ownCell = (c) => (c > 0 && c !== NUMERIC_CELL_DEFAULT ? c : ""); // TASKS.csv #5932 — the standard cell is the pane's untouched one (""), as it was when it was told by its 50 m: the run refines or refits it
 const elementUnit = (ctx, sym) => gradeUnitLabel(sym, ctx.assayElements.find((e) => e.symbol === sym)?.unit || "");
 export const GRADE = {
   id: "grade",
@@ -420,7 +421,7 @@ export const GRADE = {
     else if (saved?.mode === "barren" && saved.value != null && saved.value !== "") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).", { v: saved.value, unit }) });
     else if (saved?.mode !== "log") { const d = barrenDefault(scope.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.") }); }
     // the grade shell's own settings, in the order api.numeric lists them: metal, cut-off, cell across, cell height, search radius, holes
-    return { ok: true, values: { list: [sym, gs.values.cutoff, gs.values.cellSize ?? NUMERIC_CELL_DEFAULT, gs.values.cellHeight ?? "" /* #5521 */, gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
+    return { ok: true, values: { list: [sym, gs.values.cutoff, ownCell(gs.values.cellSize), gs.values.cellHeight ?? "" /* #5521 */, gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
   },
   prepare(api, v) {
     v.list.forEach((x, i) => api.numeric.set[i](x));
@@ -463,7 +464,7 @@ export const GRADE = {
     return out;
   },
   actions: [{ label: "Set a trend", run: (api) => api.openPane("settings") }],
-  run: (api, value, ctx, values) => api.runNumericModel(values?.fromData ? { cellFromData: values.list[2] } : undefined), // #3922: a refit at the data's cell is said
+  run: (api, value, ctx, values) => api.runNumericModel(values?.fromData && values.list[2] ? { cellFromData: values.list[2] } : undefined), // #3922: a refit at the data's cell is said
   prefill: () => {}, // Build or not, the grade shell pane holds what was chosen (set before the run)
 };
 

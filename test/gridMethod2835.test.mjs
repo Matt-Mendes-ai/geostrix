@@ -1,6 +1,7 @@
 // TASKS.csv #2835 / #2842 (GSC geophysics review) — an imported grid had no method and nowhere to state one: RTP ran on EM conductance, a TEM
 // decay constant, eU and a Bouguer grid. The card now has 'This grid is' (raster.surveyMethod, so #2557's blocking applies), a guess from the
 // name / unit is offered, and the field filters wait for the method or a tick on a grid of unknown method.
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,10 +32,10 @@ test("once set, #2557's rules apply to an imported grid", () => {
 
 test("the card offers 'This grid is' and the guess; the filter form waits for the method or a tick", () => {
   const c = readFileSync(new URL("../src/components/RasterColourControls.jsx", import.meta.url), "utf8");
-  assert.match(c, /\{!r\.provenance\?\.survey && !r\.geochem && !r\.terrainDerivative && \(\(\) => \{/);
-  assert.match(c, /onChange=\{\(e\) => onUpdate\(r\.id, \{ surveyMethod: e\.target\.value \|\| null, \.\.\.\(e\.target\.value && SURVEY_METHODS\[e\.target\.value\] && !rasterUnitOf\(r\) \? \{ unit: SURVEY_METHODS\[e\.target\.value\]\.units \} : \{\}\)/); // #4253 (11): the method's unit when the grid has none
+  assert.match(c, /imported = !r\.provenance\?\.survey && !r\.geochem && !r\.terrainDerivative;[\s\S]*\{imported && <PickBox label=\{tr\("This grid is"\)\}/);
+  assert.match(c, /onChange=\{\(v\) => onUpdate\(r\.id, \{ surveyMethod: v \|\| null, \.\.\.\(v && SURVEY_METHODS\[v\] && !rasterUnitOf\(r\) \? \{ unit: SURVEY_METHODS\[v\]\.units \} : \{\}\)/); // #4253 (11): the method's unit when the grid has none
   assert.match(c, /tr\("From its name or unit it looks like \{method\}\."/);
-  const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
+  const m = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
   assert.match(m, /const unknownNeedsTick = \(r\) => !rasterMethodOf\(r, geophysSurveys\) && fieldFilterNeedsMethod\(filt\.kind\) && !assumeField\[r\.id\];/);
   assert.match(m, /disabled: filtering \|\| !!filterBlockedBy\(filt\.kind, rasterMethodOf\(fr, geophysSurveys\)\) \|\| unknownNeedsTick\(fr\) \/\* #2835 \*\/ \}/); // #4087 — the Filter step's Compute
   assert.match(m, /if \((!ov && )?unknownNeedsTick\(r\)\) return;/); // #4093 — the AI app call (ov) is checked by filterPlan instead

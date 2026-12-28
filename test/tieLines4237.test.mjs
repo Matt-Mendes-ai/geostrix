@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { parseXYZ } from "../src/lib/geosoft.js";
 import { streamXyzRows } from "../src/lib/streamTable.js";
 import { surveyStats } from "../src/lib/geophysSurveyTools.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 const text = ["/ X Y TMI", "Line 10040", "500000 6000000 57001", "500010 6000000 57002", "Line 500.2", "500000 6000100 57003",
@@ -26,6 +27,6 @@ test("#4237 the card counts traverse and tie lines apart", () => {
   const pts = parseXYZ(text).rows.map((r) => ({ _src: "mag", x: r.X, y: r.Y, value: r.TMI, line: r._line }));
   const [s] = surveyStats(pts);
   assert.deepEqual([s.lines, s.ties], [4, 2]);
-  const g = read("../src/modules/GeophysicsModule.jsx");
-  assert.equal((g.match(/sv\.ties \? tr\(", \{n\} traverse and \{m\} tie lines", \{ n: sv\.lines - sv\.ties, m: sv\.ties \}\)/g) || []).length, 2);
+  const g = geophysicsSource();
+  assert.equal((g.match(/sv\.ties \? tr\(", \{n\} traverse and \{m\} tie lines", \{ n: sv\.lines - sv\.ties, m: sv\.ties \}\)/g) || []).length, 1); // #5947: one line for a survey with and without values
 });

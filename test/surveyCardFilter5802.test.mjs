@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { mkTemp } from "./helpers/mkTemp.mjs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -25,5 +26,5 @@ test("#5802 the card's Filter… is on magnetic, gravity and unnamed grids, not 
   assert.equal(canFilter({ grid, provenance: { survey: "k" } }, surveys), false);
   assert.equal(canFilter({ grid, provenance: { survey: "m" } }, surveys), true);
   assert.equal(canFilter({ grid, geochem: {} }, surveys), false);
-  assert.match((await import("node:fs")).readFileSync(path.join(root, "src", "modules", "GeophysicsModule.jsx"), "utf8"), /<SurveyCard [^>]*surveys=\{geophysSurveys\}/);
+  assert.match(geophysicsSource(), /<SurveyCard [^>]*surveys=\{geophysSurveys\}/);
 });

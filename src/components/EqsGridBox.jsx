@@ -13,7 +13,8 @@ import { cloudShape } from "../lib/cloudShape.js"; // TASKS.csv #3321 — a 3D c
 import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
 import PaneMsg from "./PaneMsg.jsx";
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { StepBox, UnitBox } from "./tileParts.jsx"; // TASKS.csv #5947 — the boxes show the numbers the run takes
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the standing notes behind More
 import ShortNote from "./ShortNote.jsx"; // TASKS.csv #4089 — a run's long note as its first sentence
 import { useStartProjectJob } from "../lib/store.jsx"; // TASKS.csv #3953 — the stable starter only (no re-render on store writes)
@@ -22,9 +23,10 @@ import { MetresNote } from "./MetresOnly.jsx";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const failed = (e) => ({ failure: describeError(runFailure(tr("Gridding failed."), e)) }); // #5351
-const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 4 };
+const said = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
+const typed = (set) => (v) => set(v == null ? "" : String(v)); // an emptied box goes back to the suggested number
 
-export default function EqsGridBox({ survey, rows, units = "", method = null /* TASKS.csv #2639 */, addRaster, defaultElevation = 0, numInput }) {
+export default function EqsGridBox({ survey, rows, units = "", method = null /* TASKS.csv #2639 */, addRaster, defaultElevation = 0 }) {
   const startProjectJob = useStartProjectJob(); // TASKS.csv #3953
   const pts = useMemo(() => rows.filter((r) => surveyKey(r) === survey && Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value)), [rows, survey]);
   const withZ = pts.filter((r) => Number.isFinite(r.z)).length;
@@ -108,32 +110,34 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
     } catch (err) { setMsg(failed(err)); }
   };
   if (shape?.is3D) return ( // #3321
-    <div style={{ marginTop: 6, padding: "7px 8px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", fontSize: "var(--font-size-sm)" }} role="status">
+    <div className="tl-caution" role="status">
       {tr("A 3D point cloud (elevations {lo} to {hi} m), not one measured surface: equivalent sources only continue a field measured on or above the ground.", { lo: Math.round(shape.zMin).toLocaleString(), hi: Math.round(shape.zMax).toLocaleString() })}
     </div>
   );
   return (
-    <div style={{ marginTop: 6, padding: "7px 8px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", fontSize: "var(--font-size-sm)" }}>
-      {!method && <div style={{ ...note, marginTop: 0, marginBottom: 6 }}>{tr("This survey has no method: equivalent sources assume a magnetic or gravity field.")}</div>}{/* #3321 */}
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 6px", alignItems: "center" }}>
-        <span>{tr("Cell (m)")}</span><NumberInput allowEmpty min={0} value={cell} placeholder={String(cellM)} aria-label={tr("Equivalent-source cell size")} onChange={(v) => setCell((v == null ? "" : String(v)))} style={numInput} />
-        <span>{tr("Grid at elevation (m)")}</span><NumberInput allowEmpty value={elev} placeholder={draped ? tr("the readings' surface") : Number.isFinite(elevM) ? String(elevM) : ""} aria-label={tr("Elevation to grid at")} onChange={(v) => setElev((v == null ? "" : String(v)))} style={numInput} />
-        {noZ && <><span>{tr("Readings taken at (m)")}</span><NumberInput allowEmpty value={flatZ} aria-label={tr("Elevation of the readings")} onChange={(v) => setFlatZ((v == null ? "" : String(v)))} style={numInput} /></>}
-        <span>{tr("Source depth (m)")}</span><NumberInput allowEmpty min={0} value={depth} placeholder={String(depthDefault)} aria-label={tr("Equivalent-source depth below the readings")} title={tr("How far below the readings the sources sit: shallower fits short anomalies, deeper smooths. Blank: 1.2 × the station spacing ({s} m), or the cell if larger.", { s: sug?.spacingM != null ? Math.round(sug.spacingM) : "?" })} onChange={(v) => setDepth((v == null ? "" : String(v)))} style={numInput} />
-        <span>{tr("Blank beyond (m)")}</span><NumberInput allowEmpty min={0} value={blank} placeholder={String(sug?.blankM ?? 3 * cellM)} aria-label={tr("Equivalent-source blanking distance")} onChange={(v) => setBlank((v == null ? "" : String(v)))} style={numInput} />
-      </div>
+    <div className="gs-survey-tool">
+      {!method && <div className="cp-note">{tr("This survey has no method: equivalent sources assume a magnetic or gravity field.")}</div>}{/* #3321 */}
+      <StepBox label={tr("Cell (m)")} name={tr("Equivalent-source cell size")} allowEmpty suggested={cell === ""} note={cell === "" ? tr("suggested") : null} value={cell === "" ? cellM : cell} onChange={typed(setCell)} />
+      <UnitBox label={tr("Grid at elevation (m)")} aria-label={tr("Elevation to grid at")} value={elev} placeholder={draped ? tr("the readings' surface") : Number.isFinite(elevM) ? String(elevM) : ""} onChange={typed(setElev)} />
+      {noZ && <UnitBox label={tr("Readings taken at (m)")} aria-label={tr("Elevation of the readings")} value={flatZ} onChange={typed(setFlatZ)} />}
       {/* #4089 — the caution (no elevations) stays seen; the standing note on the grid's elevation is behind More */}
-      {noZ ? <div style={note}>{tr("{n} reading(s) have no elevation: all are taken at one height.", { n: (pts.length - withZ).toLocaleString() })}</div>
-        : <MoreFold style={{ ...note, marginBottom: 0 }}>{tr("Blank: the grid follows the readings' surface. A level above {z} m is smoother.", { z: Number.isFinite(zMax) ? Math.ceil(zMax) : "?" })}</MoreFold>}
+      {noZ ? <div className="cp-warn">{tr("{n} reading(s) have no elevation: all are taken at one height.", { n: (pts.length - withZ).toLocaleString() })}</div>
+        : <MoreFold style={{ marginBottom: 0 }}><div className="cp-note">{tr("Blank: the grid follows the readings' surface. A level above {z} m is smoother.", { z: Number.isFinite(zMax) ? Math.ceil(zMax) : "?" })}</div></MoreFold>}
+      <AdvancedFold summary={tr("Fine-tune…")} note="" style={{ marginBottom: 0 }} data-fine-tune="eqs" changes={changedOf([["Source depth (m)", depth, ""], ["Blank beyond (m)", blank, ""]])}>
+        <div className="tl-pair" style={{ alignItems: "end" }}>
+          <StepBox label={tr("Source depth (m)")} name={tr("Equivalent-source depth below the readings")} title={tr("How far below the readings the sources sit: shallower fits short anomalies, deeper smooths. Blank: 1.2 × the station spacing ({s} m), or the cell if larger.", { s: sug?.spacingM != null ? Math.round(sug.spacingM) : "?" })} allowEmpty suggested={depth === ""} value={depth === "" ? depthDefault : depth} onChange={typed(setDepth)} />
+          <StepBox label={tr("Blank beyond (m)")} name={tr("Equivalent-source blanking distance")} allowEmpty suggested={blank === ""} value={blank === "" ? sug?.blankM ?? 3 * cellM : blank} onChange={typed(setBlank)} />
+        </div>
+      </AdvancedFold>
       {busy ? (
-        <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}><span style={{ flex: 1 }}>{busy}</span><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>
+        <div role="status" className="cp-note" style={{ display: "flex", gap: 6, alignItems: "center" }}><span style={{ flex: 1 }}>{busy}</span><button className="gs-btn gs-btn--sm" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>
       ) : (
         <>{metresBlock() && <MetresNote />}
-        <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" disabled={!!metresBlock()} onClick={run}>{tr("Grid with equivalent sources")}</button></>
+        <button className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }} type="button" disabled={!!metresBlock()} onClick={run}>{tr("Grid with equivalent sources")}</button></>
       )}
-      {msg && (msg.failure ? <PaneMsg msg={msg.failure} style={note} /> : msg.info ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
-        : <div role="status" style={{ ...note, color: "var(--color-danger-fg)" }}>{msg.text}</div>)}
-      {msg?.level != null && <button className="gs-btn" type="button" style={{ marginTop: 4 }} onClick={() => { setElev(String(msg.level)); setMsg(null); }}>{tr("Use {z} m", { z: msg.level })}</button>}
+      {msg && (msg.failure ? <PaneMsg msg={msg.failure} style={said} /> : msg.info ? <ShortNote text={msg.text} style={said} /> /* #4089 — a run's long note: its first sentence */
+        : <div role="status" style={{ ...said, color: "var(--color-danger-fg)" }}>{msg.text}</div>)}
+      {msg?.level != null && <button className="gs-btn" type="button" style={{ alignSelf: "flex-start" }} onClick={() => { setElev(String(msg.level)); setMsg(null); }}>{tr("Use {z} m", { z: msg.level })}</button>}
     </div>
   );
 }

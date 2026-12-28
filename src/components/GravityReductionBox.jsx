@@ -9,7 +9,7 @@ import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir, statio
 import { surveyKey } from "../lib/geophysSurveys.js";
 import { replaceSurveyPoints } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { t as tr } from "../lib/i18n.js";
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
+import { PickBox, StepBox } from "./tileParts.jsx"; // TASKS.csv #5947
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the standing notes behind More
 import ShortNote from "./ShortNote.jsx"; // TASKS.csv #4089 — a run's long note as its first sentence
 import { useStartProjectJob } from "../lib/store.jsx"; // TASKS.csv #3953 — the stable starter only (no re-render on store writes)
@@ -17,12 +17,11 @@ import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — th
 import { MetresNote } from "./MetresOnly.jsx";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
-const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 4 };
-const lbl = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: "var(--font-size-sm)", marginTop: 5 };
+const said = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
 
 // zMeaning (#4932): the survey's z meaning ("elevation" | "agl" | "none" | null): a height above ground is no elevation until converted
 // units (#4933): the survey's units; its values are scaled to mGal (µGal / 1,000) before they are classified and reduced, unknown units refused
-export default function GravityReductionBox({ survey, rows, epsg, terrain, setLayers, updateGeophysSurvey, numInput, method = null, zMeaning = null, units = "" }) {
+export default function GravityReductionBox({ survey, rows, epsg, terrain, setLayers, updateGeophysSurvey, method = null, zMeaning = null, units = "" }) {
   const startProjectJob = useStartProjectJob(); // TASKS.csv #3953
   const pts = useMemo(() => rows.filter((r) => surveyKey(r) === survey && Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value)), [rows, survey]);
   const withZ = useMemo(() => gravityStations(pts, zMeaning), [pts, zMeaning]); // #4932 — the survey's z meaning, not every finite z
@@ -108,40 +107,30 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
     ].filter(Boolean).join(" ") });
   };
   return (
-    <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: 7, marginTop: 6 }} aria-label={tr("Gravity reductions")}>
-      <label style={lbl}>{tr("The readings are")}
-        <select value={input} onChange={(e) => setInput(e.target.value)} style={{ ...numInput, width: "auto" }} aria-label={tr("The readings are")}>
-          <option value="observed">{tr("observed gravity (absolute, mGal)")}</option>
-          <option value="freeair">{tr("a free-air anomaly (mGal)")}</option>
-        </select></label>
-      {input === "observed" && <label style={lbl}>{tr("Normal gravity")}
-        <select value={normal} onChange={(e) => setNormal(e.target.value)} style={{ ...numInput, width: "auto" }} aria-label={tr("Normal gravity")}>
-          <option value="wgs84">{tr("WGS84, at each station's height")}</option>
-          <option value="grs67">{tr("GRS67 and 0.3086 mGal/m (Canadian gravity database)")}</option>
-        </select></label>}
-      {input === "observed" && <MoreFold style={{ ...note, marginBottom: 0 }}>{tr("Match a public survey's convention before comparing or merging: the Geological Survey of Canada uses GRS67 and 0.3086 mGal/m, 0.8-0.9 mGal above WGS84.")}</MoreFold>}{/* #4089 */}
-      {input === "observed" && !looksAbsolute && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("These values (median {m}) do not look like absolute gravity, which is about 978,000-983,000 mGal.", { m: Math.round(median).toLocaleString() })}</div>}
-      <label style={lbl}>{tr("Bouguer correction")}
-        <select value={correction} onChange={(e) => setCorrection(e.target.value)} style={{ ...numInput, width: "auto" }} aria-label={tr("Bouguer correction")}>
-          <option value="none">{tr("none (free air only)")}</option>
-          <option value="plate">{tr("Bouguer plate")}</option>
-          <option value="topo" disabled={!terrain}>{tr("the terrain's prisms (complete)")}</option>
-        </select></label>
-      {correction !== "none" && <label style={lbl}>{tr("Density (kg/m³)")}<NumberInput allowEmpty min={1000} max={4000} step={10} value={density} onChange={(v) => setDensity((v == null ? "" : String(v)))} style={{ ...numInput, width: 70 }} aria-label={tr("Density (kg/m³)")} /></label>}
-      {correction !== "none" && <MoreFold style={{ ...note, marginBottom: 0 }}>{tr("2,670 kg/m³ is the conventional crustal density; use the rocks' own where known.")}</MoreFold>}{/* #4089 */}
-      {askBelow && <label style={lbl}>{tr("Below sea level")}
-        <select value={belowSea} onChange={(e) => setBelow(e.target.value)} style={{ ...numInput, width: "auto" }} aria-label={tr("Below sea level")}>
-          {!belowSea && <option value="">{tr("Choose…")}</option>}
-          {belowChoices.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-        </select></label>}
-      {twice && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Labelled a Bouguer anomaly: a Bouguer correction would remove the plate twice. If it is free-air, change the survey's method above, or tick below.")}</div>}
-      {twice && <label style={{ ...lbl, justifyContent: "flex-start" }}><input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} />{tr("These readings are a free-air anomaly: reduce them")}</label>}
+    <div className="gs-survey-tool" role="group" aria-label={tr("Gravity reductions")}>
+      <PickBox label={tr("The readings are")} value={input} onChange={setInput} options={[["observed", tr("observed gravity (absolute, mGal)")], ["freeair", tr("a free-air anomaly (mGal)")]]} />
+      {input === "observed" && <PickBox label={tr("Normal gravity")} value={normal} onChange={setNormal} options={[["wgs84", tr("WGS84, at each station's height")], ["grs67", tr("GRS67 and 0.3086 mGal/m (Canadian gravity database)")]]} />}
+      {input === "observed" && <MoreFold style={{ marginBottom: 0 }}><div className="cp-note">{tr("Match a public survey's convention before comparing or merging: the Geological Survey of Canada uses GRS67 and 0.3086 mGal/m, 0.8-0.9 mGal above WGS84.")}</div></MoreFold>}{/* #4089 */}
+      {input === "observed" && !looksAbsolute && <div className="cp-warn">{tr("These values (median {m}) do not look like absolute gravity, which is about 978,000-983,000 mGal.", { m: Math.round(median).toLocaleString() })}</div>}
+      <PickBox label={tr("Bouguer correction")} value={correction} short={{ none: tr("none (free air only)"), plate: tr("Bouguer plate"), topo: tr("the terrain's prisms (complete)") }[correction]} onChange={setCorrection}>
+        <option value="none">{tr("none (free air only)")}</option>
+        <option value="plate">{tr("Bouguer plate")}</option>
+        <option value="topo" disabled={!terrain}>{tr("the terrain's prisms (complete)")}</option>
+      </PickBox>
+      {correction !== "none" && <StepBox label={tr("Density (kg/m³)")} name={tr("Density (kg/m³)")} min={1000} max={4000} allowEmpty value={density === "" ? 2670 : density} onChange={(v) => setDensity((v == null ? "" : String(v)))} />}
+      {correction !== "none" && <MoreFold style={{ marginBottom: 0 }}><div className="cp-note">{tr("2,670 kg/m³ is the conventional crustal density; use the rocks' own where known.")}</div></MoreFold>}{/* #4089 */}
+      {askBelow && <PickBox label={tr("Below sea level")} value={belowSea} short={belowChoices.find(([v]) => v === belowSea)?.[1] ?? tr("Choose…")} onChange={setBelow}>
+        {!belowSea && <option value="">{tr("Choose…")}</option>}
+        {belowChoices.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      </PickBox>}
+      {twice && <div className="tl-caution">{tr("Labelled a Bouguer anomaly: a Bouguer correction would remove the plate twice. If it is free-air, change the survey's method above, or tick below.")}</div>}
+      {twice && <label className="cp-tick"><input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} />{tr("These readings are a free-air anomaly: reduce them")}</label>}
       {correction === "topo" && metresBlock() && <MetresNote />}
-      {!busy ? <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={run} disabled={(twice && !anyway) || (askBelow && !belowSea) || (correction === "topo" && !!metresBlock())}>{tr("Reduce")}</button>
-        : <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}><span style={{ ...note, marginTop: 0, flex: 1 }}>{busy}</span><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
-      {msg && (msg.ok ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
-        : <div role="status" style={{ ...note, color: "var(--color-danger-fg)" }}>{msg.text}</div>)}
-      {msg?.warn && <div role="status" style={{ ...note, color: "var(--color-warn-text)" }}>{msg.warn}</div>}
+      {!busy ? <button className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }} type="button" onClick={run} disabled={(twice && !anyway) || (askBelow && !belowSea) || (correction === "topo" && !!metresBlock())}>{tr("Reduce")}</button>
+        : <div role="status" className="cp-note" style={{ display: "flex", gap: 6, alignItems: "center" }}><span style={{ flex: 1 }}>{busy}</span><button className="gs-btn gs-btn--sm" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
+      {msg && (msg.ok ? <ShortNote text={msg.text} style={said} /> /* #4089 — a run's long note: its first sentence */
+        : <div role="status" style={{ ...said, color: "var(--color-danger-fg)" }}>{msg.text}</div>)}
+      {msg?.warn && <div role="status" className="tl-caution">{msg.warn}</div>}
     </div>
   );
 }

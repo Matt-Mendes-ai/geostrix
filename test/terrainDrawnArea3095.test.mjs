@@ -1,8 +1,9 @@
 // TASKS.csv #3095 (Matt's pick B) — Terrain from samples and collars limited to a drawn area, so a wide field's grid follows the points inside it
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule")).replace(/\r\n/g, "\n");
 test("the picker, the filter in project coordinates, and the chip with Clear are wired", () => {
   assert.match(g, /const \[projArea, setProjArea\] = useState\(null\);/);
   assert.match(g, /const areaBox = projAreaBox\(projArea, project\?\.epsg\);/);

@@ -1,4 +1,5 @@
 // TASKS.csv #1860 — a picture raster (an RGB plan map georeferenced in the app, a scan) exported as an RGBA GeoTIFF in the project CRS
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,8 +24,8 @@ test("#1860 the picture is written as 8-bit RGB + alpha on its box, and reads ba
 });
 
 test("#1860 the picture card has the export icon", () => {
-  const m = read("modules/RasterModule.jsx");
-  assert.match(m, /\{!r\.grid && r\.dataUrl && <StripButton icon=\{Download\} [^>]*name=\{tr\("Export the picture \\"\{name\}\\" as a GeoTIFF"/);
+  const m = (read("modules/RasterModule.jsx") + moved("RasterModule"));
+  assert.match(m, /save = r\.grid \? [^\n]*: tr\("Export the picture \\"\{name\}\\" as a GeoTIFF"[^\n]*\n[\s\S]*\(r\.grid \|\| r\.dataUrl\) && \{ id: "export", Icon: Download, [^\n]*title: save, onClick: \(\) => \(r\.grid \? on\.exportGrid\(r\) : on\.exportPicture\(r\)\)/);
   // #2322 — the picture goes through imageToWorld (unchanged without a tie) and exportCrs (ensureExportCrs's answer, or a tied grid's CRS)
   assert.match(m, /const out = imageToWorld\(\{ \.\.\.px, bbox: r\.bbox \}, ex\.tie\);/);
   assert.match(m, /imageToGeoTIFF\(\{ \.\.\.out, epsg: epsgX \}\)/);

@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { linesStandingOff, lineLevelNote } from "../src/lib/geophysLineLevels.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 // 13 east-west lines 100 m apart: a regional slope, an anomaly crossing lines 5-8, a little noise; `shift` moves whole lines
 const survey = (shift = {}) => {
@@ -35,7 +36,7 @@ test("#5606 the sentence; rows without lines say nothing", () => {
   assert.match(lineLevelNote(survey({ 4: 35 }), "nT"), /^ L4 \+3\d nT: off the neighbouring lines\. Levelling error unless/);
   assert.match(lineLevelNote(survey({ 4: 35, 9: -35 }), "nT"), /L4 \+3\d nT, L9 −3\d nT: off the neighbouring lines\. Levelling errors unless/);
   assert.equal(lineLevelNote(survey().map(({ line, ...r }) => r), "nT"), "");
-  assert.match(readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), /potential \? lineLevelNote\(pts, /);
+  assert.match(geophysicsSource(), /potential \? lineLevelNote\(pts, /);
 });
 
 test("#5606 a shifted line over an anomaly is named, not its neighbours", () => {

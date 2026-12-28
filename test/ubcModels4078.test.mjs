@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { isRes3dinvText, parseRes3dinvModel, res3dinvTensor, res3dinvIpProperty, looksNorthingFirst } from "../src/lib/res3dinv.js";
 import { UBC_MESH_NAME, UBC_MODEL_NAME, looksLikeUbcModelText, isGeosoftControlText, ubcLoneAdvice } from "../src/lib/ubcFiles.js";
 import { ubcMeshToCells, isUBCMeshText, parseUBCMesh, parseUBCModel } from "../src/lib/voxel.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 // a Res3DInv .inv as Res3DInv writes it after an inversion: head, two readings, layers and blocks, then MODEL / IP MODEL per iteration
 function makeInv({ xs, ys, depths, value, iterations = 2, ip = true, model = true }) {
@@ -107,7 +108,7 @@ test("#4078 a .mesh is a mesh, a .res a model; a lone model and a Geosoft .con a
 });
 
 test("#4078 Block models' import and the 3D View drop use them", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /for \(const f of files\) \{ if \(UBC_MESH_NAME\.test\(f\.name\) \|\| \(f\.size < 5e6 && await looksLikeMesh\(f\)\)\) meshFiles\.push\(f\); \}/);
   assert.match(g, /if \(\/\\\.inv\$\/i\.test\(f\.name\)\) \{ try \{ if \(isRes3dinvText\(await f\.slice\(0, 4096\)\.text\(\)\)\) invFiles\.push\(f\);/);
   assert.match(g, /const infoNotes = \[\.\.\.invNotes\], failed = \[\.\.\.invFailed\];/);
@@ -130,7 +131,7 @@ test("#4078 its words are in every language", () => {
     "{name}: a UBC model. Drop it with its mesh (.msh).",
     "a Geosoft map-control file, not a model", "One cell thick: DC / IP reads it as a section too.",
     "{name}: a 2D UBC mesh. Open it with its model in DC / IP.",
-    "{names}: a Res3DInv inversion, opened in Geophysics › Block models.",
+    "{names}: a Res3DInv inversion, opened in 3D Modelling › Block models.",
     "Res3DInv, the last of {n} saved models: {list}; depths from a 0 m top, {m} m deep.{swap}",
     " X and Y swapped (X held the northing).", "its layers' blocks differ in plan: not read yet",
     "Choose the mesh (.msh, .mesh or mesh.txt) and its model files together."];

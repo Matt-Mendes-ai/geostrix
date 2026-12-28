@@ -21,5 +21,6 @@ export function defaultSectionVE(lengthM, heightM, aspect = null) {
   return Math.min(MAX_SECTION_VE, Math.max(1, Math.round(L / (10 * H))));
 }
 
-// the window's plot area as height / width (the toolbar and the frame's margins taken off), kept between a strip and a square
-export const plotAspect = (winW, winH, toolbarH = 190) => (winW > 0 && winH > 0 ? Math.min(1.2, Math.max(0.15, (winH - (toolbarH || 190) - 150) / winW)) : null); // 150: the labels row under the toolbar, the title, subtitle and frame
+// the window's plot area as height / width (the controls and the frame's margins taken off), kept between a strip and a square. TASKS.csv #5950: the labels row (41 px) is among the measured
+// controls now, no longer one of the 150 px taken off below them, so a section opens at the exaggeration it had
+export const plotAspect = (winW, winH, controlsH = 221) => (winW > 0 && winH > 0 ? Math.min(1.2, Math.max(0.15, (winH - (controlsH || 221) - 119) / winW)) : null); // 119: the title, subtitle and frame

@@ -1,5 +1,6 @@
 // TASKS.csv #5602 — the Euler note said every depth was "good to 15 %": that is only the cut on each solution's formal error. On a synthetic
 // gravity sphere at 150 m, gridded at 20 m by IDW, none of the 27 solutions near it came within 15 % (200 m windows, median 104 m).
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -26,7 +27,7 @@ test("two rasters that name each other do not loop", () => {
 });
 
 test("the note claims no accuracy, and the form warns before an IDW grid is used", () => {
-  const src = read("src/modules/RasterModule.jsx");
+  const src = (read("src/modules/RasterModule.jsx") + moved("RasterModule"));
   assert.doesNotMatch(src, /good to 15/);
-  assert.match(src, /filt\.kind === "euler" && madeByIdw\(fr, rasters\) && /);
+  assert.match(src, /filt\.kind === "euler" && \(<>(?:(?!<\/>)[\s\S])*\{madeByIdw\(fr, rasters\) && <Note warn>/);
 });

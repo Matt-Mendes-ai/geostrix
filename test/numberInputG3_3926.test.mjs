@@ -46,7 +46,7 @@ test("ModellingPanes: empty keeps 'auto' / 'fit' / 'none' / 'cubic'; the clamps 
   // a silent clamp is now the box's min / max
   assert.match(p, /<NumberInput min=\{5\} max=\{500\} step=\{5\} allowEmpty placeholder=\{tr\("off"\)\} value=\{thinPicks \? thinWindowM : null\} onChange=\{\(v\) => \{ setThinPicks\(v != null\); if \(v != null\) setThinWindowM\(v\); \}\}/);
   assert.match(p, /<NumberInput \{\.\.\.more\} value=\{searchEllipsoid\[k\]\} onChange=\{\(v\) => setSearchEllipsoid\(\(p\) => \(\{ \.\.\.p, \[k\]: k === "minSamples" \? Math\.round\(v\) : v \}\)\)\}/);
-  assert.match(p, /<StepBox [^\n]*min="0\.5" value=\{numericCellSize\} onChange=\{\(v\) => \{ setNumericCellSize\(v\); setNumericBudgetHint\(null\); \}\}/);
+  assert.match(p, /min="0\.5" allowEmpty=\{!cellAuto[^}]*\} suggested=\{cellAuto\} value=\{cellRuns\} onChange=\{\(v\) => \{ setNumericCellSize\(v \?\? ""\); setNumericBudgetHint\(null\); \}\}/); // #5932: a cleared box = none typed
   assert.match(p, /onChange=\{\(v\) => setNumericMinCoverage\(v \/ 100\)\}/);
   // text state stays text, empty stays empty
   assert.match(p, /allowEmpty value=\{sensN === "" \|\| sensN == null \? null : sensN\} onChange=\{\(v\) => setSensN\(v == null \? "" : String\(v\)\)\}/);
@@ -56,7 +56,7 @@ test("ModellingPanes: empty keeps 'auto' / 'fit' / 'none' / 'cubic'; the clamps 
   assert.match(p, /allowEmpty min=\{numSrc \? null : 0[^}]*\} value=\{Number\.isFinite\(numericCutoff\) \? numericCutoff : null\} onChange=\{\(v\) => setNumericCutoff\(v == null \? NaN : v\)\}/);
   assert.match(p, /allowEmpty value=\{Number\.isFinite\(numericCapValue\) \? numericCapValue : null\} onChange=\{\(v\) => setNumericCapValue\(v == null \? NaN : v\)\}/);
   // the cell height: empty = cubic; 0 is refused by the min (it was cubic silently)
-  assert.match(p, /allowEmpty value=\{gt \|\| numericCellHeight === "" \|\| numericCellHeight == null \? null : numericCellHeight\} disabled=\{!!gt\} placeholder=\{gt \? tr\("trend"\) : tr\("cubic"\)\} onChange=\{\(v\) => \{ setNumericCellHeight\(v == null \? "" : v\); setNumericBudgetHint\(null\); \}\}/);
+  assert.match(p, /allowEmpty value=\{gt \|\| numericCellHeight === "" \|\| numericCellHeight == null \? null : numericCellHeight\} disabled=\{!!gt\} placeholder=\{gt \? tr\("trend"\) : heightRuns && heightRuns !== cellRuns \? String\(heightRuns\) : tr\("cubic"\)\} onChange=\{\(v\) => \{ setNumericCellHeight\(v == null \? "" : v\); setNumericBudgetHint\(null\); \}\}/);
 });
 
 test("Grade estimation and the variogram: the clamps are min / max; empty keeps none / fit / cubic / sphere; text state stays text", () => {

@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { customScale, customLegendGroups } from "../src/lib/customColour.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 // chargeability-like values spanning two decades: the auto rule alone draws them on a log ramp
@@ -37,7 +38,7 @@ test("#3813 the legend says 'log scale' when the ramp is log", () => {
 });
 
 test("#3813 wiring: the evaluation stores the model's scale; the Style shows it as its default; the strip log's bar follows it", () => {
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /const scale = discrete \? undefined : stopsAreLogSpaced\(model\.stops\) \? "log" : "linear";/);
   assert.equal((g.match(/defaultRampScale: scale/g) || []).length, 2, "a new layer and a replaced one");
   assert.match(read("components/LayerStyleModal.jsx"), /customLayer\?\.defaultRampScale \? tr\("as the model: \{scale\}"/);

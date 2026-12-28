@@ -12,6 +12,7 @@ import path from "node:path";
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
@@ -67,14 +68,14 @@ test("#4102 Number: past twelve codes the ones with the most runs are in view, a
 });
 
 test("#4102 the survey card: the details are one Fine-tune fold; the name, hide, rename, export, remove, the count and 'Draw interpretation lines…' stay out", () => {
-  const g = read("src/modules/GeophysicsModule.jsx");
-  const at = g.indexOf('data-fine-tune="survey"'), end = g.indexOf("</MoreFold>", at), card = g.slice(g.lastIndexOf("paneSurveys.map((sv) => {"), at), fold = g.slice(at, end);
+  const g = geophysicsSource();
+  const at = g.indexOf('data-fine-tune="survey"'), end = g.indexOf("</AdvancedFold>", at), card = g.slice(g.lastIndexOf("function SurveyPoints(", at), at), fold = g.slice(at, end);
   assert.ok(at > 0 && end > at);
-  for (const k of ["setRenamingSurvey(sv.key)", "exportSurvey(sv.key)", "Remove survey", "meta.hidden", 'tr("Draw interpretation lines…")']) assert.ok(card.includes(k), `in view: ${k}`);
+  for (const k of ["setRenaming(true)", "exportSurvey(key, g)", "Remove survey", "meta.hidden", 'tr("Draw interpretation lines…")']) assert.ok(card.includes(k), `in view: ${k}`);
   assert.ok(!fold.includes('tr("Draw interpretation lines…")'));
-  for (const k of ["updateGeophysSurvey(sv.key, { method: e.target.value", "updateGeophysSurvey(sv.key, { units: e.target.value", "updateGeophysSurvey(sv.key, { zMeaning: e.target.value }", "convertAgl(sv.key)"]) assert.ok(fold.includes(k), `in the fold: ${k}`);
+  for (const k of ["updateGeophysSurvey(key, { method: v", "updateGeophysSurvey(key, { units: e.target.value", "updateGeophysSurvey(key, { zMeaning: v }", "convertAgl(key, g)"]) assert.ok(fold.includes(k), `in the fold: ${k}`);
   // TASKS.csv #4135 — equivalent sources and gravity reduction moved out of the fold, onto the card
-  for (const k of ["setEqsFor(eqsFor === sv.key ? null : sv.key)", "setGravFor(gravFor === sv.key ? null : sv.key)", "<EqsGridBox", "<GravityReductionBox"]) assert.ok(card.includes(k) && !fold.includes(k), `on the card: ${k}`);
+  for (const k of ['chip("eqs", ', 'chip("gravity", ', "<EqsGridBox", "<GravityReductionBox"]) assert.ok(card.includes(k) && !fold.includes(k), `on the card: ${k}`);
   assert.ok(g.includes('!noValue && !meta.method ? tr("Fine-tune: method not set…") : tr("Fine-tune…")'), "a survey with no method says so on the closed fold");
   for (const l of LOCALES) assert.ok(dict(l)["Fine-tune: method not set…"], l);
 });
@@ -106,11 +107,29 @@ test("#4102 SQL workspace: the table names stay in view, each opens to its colum
 });
 
 test("#4102 a notice's own More reaches the sidebar's Recent messages (it was dropped there): NoticeLine shows it behind a closed More", async () => {
-  const n = read("src/modules/viewer/NoticeLine.jsx"), v = read("src/modules/ViewerModule.jsx");
+  const n = read("src/modules/viewer/NoticeLine.jsx"); // the list is in it too (#5952)
   assert.ok(n.includes("more = null") && n.includes('{more && <details data-more-fold=""'), "NoticeLine takes `more`");
-  assert.ok(v.includes('<NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />'), "the list passes it"); // action: #5253
+  assert.ok(n.includes('<NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />'), "the list passes it"); // action: #5253
   const { default: NL } = await import(bundle("src/modules/viewer/NoticeLine.jsx", "nl.mjs"));
   const withMore = renderToStaticMarkup(h(NL, { text: "Loaded the sample.", more: "See README.md for the source and the licence." }));
   assert.ok(withMore.includes("<details") && withMore.includes(">More<") && withMore.includes("See README.md for the source and the licence."));
   assert.ok(!renderToStaticMarkup(h(NL, { text: "Loaded the sample." })).includes("<details"), "no fold without details");
+});
+
+test("#5952 Recent messages as a card: the last 6 of 7 with Show all and Copy as real buttons, up to 6 without; an error has its sign, its More and its colour, Undo stays a button", async () => {
+  const { RecentMessages } = await import(bundle("src/modules/viewer/NoticeLine.jsx", "rm.mjs"));
+  const list = [...Array.from({ length: 5 }, (_, i) => `Line ${i + 1}.`), { text: "Hid 3 surfaces.", level: "info", action: { label: "Undo", run() {} } }, { text: "It failed.", level: "error", more: "Message: made up" }];
+  const draw = (notices, all = false) => renderToStaticMarkup(h(RecentMessages, { notices, all, onAll() {} }));
+  const some = draw(list), every = draw(list, true), few = draw(list.slice(0, 6));
+  assert.match(some, /^<div role="region" aria-label="Recent messages" class="msg-card">/);
+  assert.equal(some.match(/class="msg-row/g).length, 6); assert.ok(!some.includes("Line 1.") && some.includes("Line 2."));
+  assert.match(some, /<button type="button"[^>]*>Show all 7<\/button><button type="button"[^>]*>Copy<\/button>/);
+  assert.equal(every.match(/class="msg-row/g).length, 7); assert.match(every, />Show the last 6</);
+  assert.ok(!/Show all|>Copy</.test(few), "six fit: nothing to show or copy, as before");
+  assert.match(some, /class="msg-row msg-row--error"><svg/); assert.ok(some.includes("Message: made up")); assert.match(some, /<button[^>]*>Undo<\/button>/);
+  const css = read("src/styles/app.css");
+  // on 3D Modelling's tabs the list alone scrolls: a 40vh box round a 360 px list drew two scroll bars on a low screen
+  assert.ok(!/\.msg-line > div \{[^}]*overflow/.test(css), "the fold itself does not scroll");
+  assert.match(css, /\.msg-line \.msg-card\[data-all\] \{ max-height: min\(360px, 40vh\); \}/);
+  for (const k of ["msg-card", "msg-bar", "msg-row", "msg-row--error", "msg-act", "msg-more", "msg-line"]) assert.ok(css.includes(`.${k} `) , k);
 });

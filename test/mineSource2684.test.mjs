@@ -1,5 +1,6 @@
 // TASKS.csv #2684 (#2275 / #2586's open part) — 'Local mine grid (no CRS)' as an explicit Source CRS answer (value "mine"), for the point
 // survey, boundary / claim, raster / DEM / georeferencer and Surface Geology importers. SYNTHETIC grid: rotated 30 degrees, tied to MGA.
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -8,6 +9,7 @@ import { mineGridOf, mineSourceOf, mineSourceToProject, projectToMine, mineChoic
 import { mineImageToProject, mineGridToProject, mineBoxOf } from "../src/lib/rasterTie.js";
 import { vectorToBoundaryPolylines, boundaryCrsTransform } from "../src/lib/boundaryImport.js";
 import { buildLayer } from "../src/lib/mapLayerBuild.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const tie = tieFromOrigin({ lx: 10000, ly: 20000, wx: 413000, wy: 6251000, rotationDeg: 30, scale: 1, epsg: 28350 });
 const project = { epsg: 28350, crsSet: true, mineGrid: { name: "SYN", tie } };
@@ -117,17 +119,18 @@ test("Surface Geology map layers: read on the mine grid, the note kept in Englis
 test("the picker offers the answer only where it is passed, and every importer of side session 2 passes it", () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
   const field = read("components/SourceCrsField.jsx");
-  assert.match(field, /export default function SourceCrsField\(\{[^}]*mineGrid = null \}\)/);
+  assert.match(field, /export default function SourceCrsField\(\{[^}]*mineGrid = null[^}]*\}\)/);
   assert.match(field, /\{mineGrid && \(/);
   assert.match(field, /onChange\(MINE_SOURCE\)/);
   assert.match(field, /disabled=\{mineGrid\.kind === "none"\}/);
-  const geo = read("modules/GeophysicsModule.jsx");
-  assert.equal((geo.match(/mineGrid=\{mineSourceOf\(project\)/g) || []).length, 4); // points, the DEM, Boundaries, Claims
+  const geo = geophysicsSource();
+  assert.equal((geo.match(/mineGrid=\{mineSourceOf\(project\)/g) || []).length, 3); // points, the DEM, the import card of Boundaries and Claims (#5948)
+  assert.equal((geo.match(/<ImportCard \{\.\.\.\{ project, boundarySource, setBoundarySource, input \}\}/g) || []).length, 2);
   assert.match(geo, /const mineSrc = isMineSource\(geophysSourceEpsg\); \/\/ #2684/);
   assert.match(geo, /mineSource: mineSourceOf\(project\) \/\* #2684 \*\/, chooseProjectEpsg/); // the DEM
   assert.equal((geo.match(/source: boundarySource, mineSource: mineSourceOf\(project\)/g) || []).length, 3); // shapefile, GeoPackage and the .dxf / .ply transform
   assert.equal((geo.match(/await plainSourceTransform\(batch\)/g) || []).length, 5); // .dxf and .ply boundaries, .dxf / .ply claims, and a GeoJSON in metres (#3341) or naming an unknown CRS (#4799)
-  const ras = read("modules/RasterModule.jsx");
+  const ras = (read("modules/RasterModule.jsx") + moved("RasterModule"));
   assert.match(ras, /mineGrid=\{mineSourceOf\(project\)/);
   assert.match(ras, /mineSource: mineSourceOf\(project\), sideCrs \}\)/); // sideCrs: #2830
   assert.match(ras, /sourceEpsg=\{isMineSource\(sourceEpsg\) \? "" : sourceEpsg/);

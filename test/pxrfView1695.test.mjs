@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runDataQC } from "../src/lib/dataQC.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const collars = [{ hole_id: "H1", x: 0, y: 0, z: 100, azimuth: 0, dip: -90, length: 50 }];
 const lab = [{ hole_id: "H1", from: 0, to: 2, values: { Cu: 120 } }, { hole_id: "H1", from: 2, to: 4, values: { Cu: 161 } }];
@@ -21,7 +22,7 @@ test("#1695 pXRF rows raise no zero-length or overlap warnings and are said once
 });
 
 test("#1695 the 3D view keeps a source choice, draws a pXRF reading as a cube that says pXRF, and the strip log gives pXRF its own dots", () => {
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerSource();
   assert.match(vm, /const \[assaySource, setAssaySource\] = useState\("lab"\)/);
   assert.match(vm, /shape = assayShapeFor\(style, drawnAssays, px\)/); // #2932 — the pXRF cube is decided in lib/viewer/assayShape.js (test/assayAlongHole2932)
   assert.match(vm, /\$\{px \? " \(pXRF\)" : ""\}/);

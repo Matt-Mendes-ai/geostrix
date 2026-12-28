@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 test("Recent messages: the last 6, or all of them, and Copy", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), n = readFileSync(new URL("../src/modules/viewer/NoticeLine.jsx", import.meta.url), "utf8"); // the list is NoticeLine.jsx's since #5952
   assert.match(v, /const \[allNotices, setAllNotices\] = useState\(false\);/);
-  assert.match(v, /notices\.slice\(allNotices \? -500 : -6\)/);
-  assert.match(v, /copyText\(notices\.map\(noticeText\)\.join\(/);
+  assert.match(v, /notices\.length > 0 && <RecentMessages notices=\{notices\} all=\{allNotices\} onAll=\{\(\) => setAllNotices\(\(a\) => !a\)\} \/>/);
+  assert.match(n, /notices\.slice\(all \? -500 : -6\)/);
+  assert.match(n, /copyText\(notices\.map\(noticeText\)\.join\(/);
 });
 
 test("the pane notice can list every message since the pane opened", () => {

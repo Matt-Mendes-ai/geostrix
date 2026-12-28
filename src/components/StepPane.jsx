@@ -29,6 +29,7 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // TASKS.csv #5779 — column: everything in one column, with no step bar: the choices, Fine-tune, the action, then the result under it (result.title: its heading);
 // fold: the choices in one line; with it, a result folds everything above it to that line
 // a step's `bare`: no card round it, it draws its own (#5779 group 17: Lithology groups)
+// a step's `after`: what stands under the action, while its step is open (#5948)
 // a step's `named`: its card is a group with the step's name (Find and a screen reader know it by it)
 // TASKS.csv #5853 (style A, "Tiles") — a column is white cards on light grey: a card per step, one for the result (result.after: what stands under that card); a pane of steps asks for it with `tiles`
 export default function StepPane(props) { return props.column ? <ColumnPane {...props} /> : <Steps {...props} />; }
@@ -143,13 +144,14 @@ function Steps({ id, label, steps, action, result, fineTune, top, start = 0, mes
       {/* every step stays mounted, only the shown one visible: a step's parts that set a value when they mount (the Grade shell's automatic cap,
           ShellCapNote) do so whichever step is open, as they did in the one long pane */}
       {all.map((s, i) => (
-        <div key={s.key} data-step-body={s.key} hidden={i !== at} className={cards ? "tl-card" : undefined}>
+        <div key={s.key} data-step-body={s.key} hidden={i !== at} className={cards ? (s.bare ? "tl-bare" : "tl-card") : undefined}>
           {s.question && <div style={{ fontWeight: 600, marginBottom: 6 }} title={s.hint || undefined}>{s.question}</div>}
           {s.body}
         </div>
       ))}
       {blocked && action && at === actionAt && <MetresLine style={{ marginTop: 8 }}>{blocked}</MetresLine>}
       {action && at === actionAt && <PrimaryAction action={action} blocked={blocked} style={{ marginTop: 8, marginBottom: undefined }} />}
+      {all.map((s, i) => s.after && <div key={s.key} hidden={i !== at} style={{ marginTop: 10 }}>{s.after}</div>)}
       {!one && (
         <div style={{ display: "flex", justifyContent: "space-between", gap: 6, margin: "8px 0" }}>
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(onResult ? 0 : at - 1)} disabled={at === 0} style={at === 0 ? { visibility: "hidden" } : undefined}>

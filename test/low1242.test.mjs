@@ -51,7 +51,7 @@ test("#1245, #1249, #1208, #1260, #1223, #1204 in place", () => {
   assert.match(read("src/lib/projectReproject.js"), /Imported as \$\{l\.crsNote\}; /);
   assert.match(read("src/modules/GeophysicsModule.jsx"), /Source cell ≈ \{src\} m, mesh spacing ≈ \{v2\} m/); // #4104: ≈
   const v = viewerWithSidebar() + (read("src/modules/viewer/ViewerParts.jsx") + read("src/modules/viewer/ViewerPartsLate.jsx")); // VoxelRangeRow moved to ViewerParts at the size cap (#1084)
-  assert.match(v, /<VoxelRangeNumber value=\{dispMin\}/); assert.match(v, /<VoxelRangeNumber value=\{dispMax\}/);
+  assert.match(v, /values=\{\{ lo: dispMin, hi: dispMax \}\}/); assert.match(read("src/components/RangeControl.jsx"), /<VoxelRangeNumber value=\{values\[which\]\}/); // the boxes: RangeControl since #5946
   assert.match(v, /setStyleTarget\(null\); setInspectLayer\(styleTarget\.colourKey\)/);
   assert.ok(!v.includes("Imported via the Raster module"));
   assert.match(read("src/modules/GeochemModule.jsx"), /noticeText\(n\) !== noticeText\(a\[i - 1\]\)/);

@@ -14,7 +14,7 @@ test("#2851 a floor value", () => {
   assert.ok(floorShare(Array.from({ length: 100 }, (_, i) => i)).share < FLOOR_SHARE_MIN);
   assert.equal(floorShare([NaN]), null);
   const c = read("components/RasterColourControls.jsx");
-  assert.ok(c.includes('decades > 1 && style.stretch !== "log"') && c.includes('onClick={() => apply({ stretch: "log" })}>{tr("Use a log scale")}'));
+  assert.ok(c.includes('decades > 1 && style.stretch !== "log"') && c.includes('<Offer action={tr("Use a log scale")} onClick={() => apply({ stretch: "log" })}>'));
   assert.ok(c.includes("floor && floor.share >= FLOOR_SHARE_MIN"));
 });
 

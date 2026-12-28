@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { AlertTriangle } from "../../components/icons.js";
 import { activateOnKey } from "../../lib/a11y.js";
+import { copyText } from "../../lib/desktop.js";
+import { noticeLevel, noticeText } from "../../lib/notices.js";
 import { t as tr } from "../../lib/i18n.js";
 
 const clamp = { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" };
@@ -14,11 +16,24 @@ export default function NoticeLine({ text, error = false, more = null, action = 
   const toggle = long ? { role: "button", tabIndex: 0, onKeyDown: activateOnKey, onClick: () => setOpen((o) => !o), "aria-expanded": open, style: { cursor: "pointer", ...(open ? null : clamp) }, title: open ? undefined : String(text) } : null;
   return (
     // #5217 B4 — an error is two columns (icon, then everything else): in one row an open More with a long path squeezed the words to a narrow strip
-    <div style={{ marginBottom: 4, ...(error ? { color: "var(--color-danger-fg)", display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: 5, alignItems: "start" } : null) }}>
-      {error && <AlertTriangle size={12} aria-hidden="true" style={{ marginTop: 2 }} />}
+    <div className={error ? "msg-row msg-row--error" : "msg-row"}>
+      {error && <AlertTriangle size={12} aria-hidden="true" />}
       <span {...(toggle || {})}>{text}</span>
-      {action && <> <span style={{ gridColumn: 2 }}><button type="button" className="gs-btn gs-btn--sm" onClick={action.run}>{action.label}</button></span></>}{/* TASKS.csv #5253 — a notice's one action (Undo) */}
-      {more && <details data-more-fold="" style={{ marginTop: 2, gridColumn: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{more}</div></details>}
+      {action && <> <span className="msg-act"><button type="button" className="gs-btn gs-btn--sm" onClick={action.run}>{action.label}</button></span></>}{/* TASKS.csv #5253 — a notice's one action (Undo) */}
+      {more && <details data-more-fold="" className="msg-more"><summary>{tr("More")}</summary><div>{more}</div></details>}
+    </div>
+  );
+}
+
+// TASKS.csv #5952 (style A) — the messages at the foot of a side panel: the last 6, or all of them with Copy (#1542). all: the whole list is shown
+export function RecentMessages({ notices, all, onAll }) {
+  return (
+    <div role="region" aria-label={tr("Recent messages")} className="msg-card" data-all={all || undefined}>
+      {notices.length > 6 && <div className="msg-bar">
+        <button type="button" data-btn-own="" className="mp-link" onClick={onAll}>{all ? tr("Show the last 6") : tr("Show all {n}", { n: notices.length })}</button>
+        <button type="button" data-btn-own="" className="mp-link" onClick={() => copyText(notices.map(noticeText).join("\n"))}>{tr("Copy")}</button>
+      </div>}
+      {notices.slice(all ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
     </div>
   );
 }

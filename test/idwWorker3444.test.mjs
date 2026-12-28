@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { idwGrid } from "../src/lib/idw.js";
 import { idwGridAsync } from "../src/lib/idwGridClient.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const pts = Array.from({ length: 3000 }, (_, i) => ({ x: (i * 37) % 1000, y: (i * 91) % 1000, value: (i % 17) + 1 }));
 const box = { xmin: 0, ymin: 0, xmax: 1000, ymax: 1000, cellSize: 10, power: 2, maxDistance: 80 };
@@ -25,10 +26,10 @@ test("#3444 with no Worker (Node) the client runs the same code and resolves the
 });
 
 test("#3444 the Generate button uses the worker, shows the rows done and has a Cancel; the level set stays synchronous", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = geophysicsSource();
   assert.match(g, /const job = idwGridAsync\(pts, \{ xmin, ymin, xmax, ymax, cellSize: idwCellSize, power: idwPower, maxDistance: blank \}/);
   assert.match(g, /raster = gridValuesToRasterInput\(res\.values, res\.gridW, res\.gridH, \{ xmin, ymax, cellSize: idwCellSize, name: gName, stretch: idwStretch \}\);/);
-  assert.match(g, /\{idwMethod !== "spline" && <button className="gs-btn" type="button" onClick=\{\(\) => idwCancel\.current\?\.\(\)\}/);
+  assert.match(g, /\{idwMethod !== "spline" && <button className="gs-btn gs-btn--sm" type="button" onClick=\{\(\) => g\.idwCancel\.current\?\.\(\)\}/);
   assert.doesNotMatch(g, /This grid has \{cells\} cells\. IDW runs in this window/);
   const w = readFileSync(new URL("../src/lib/idwGrid.worker.js", import.meta.url), "utf8");
   assert.match(w, /self\.postMessage\(r, \[r\.values\.buffer\]\)/);

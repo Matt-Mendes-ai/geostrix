@@ -6,6 +6,7 @@ import React from "react";
 import { colors } from "../lib/theme.js";
 import { t as tr } from "../lib/i18n.js";
 import { fmt } from "../lib/drillPlanner/predictionInputs.js";
+import { gradeUnitLabel } from "../lib/geochemColumns.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // #3031 — no spread over a long array
 
 const W = 240, PAD_L = 34, PAD_R = 8, PAD_T = 6, PAD_B = 22;
@@ -28,13 +29,13 @@ export default function ProbableGradePlot({ prediction: p, actual = null }) { //
   const decades = logX ? Array.from({ length: Math.floor(Math.log10(gMax)) - Math.ceil(Math.log10(gMin)) + 1 }, (_, i) => 10 ** (Math.ceil(Math.log10(gMin)) + i)).slice(-4)
     : null;
   const ticks = decades?.length ? decades : (logX ? [gMin, gMax / 1.05] : [0, gMax / 2, gMax / 1.05]).map((g) => Number(g.toPrecision(2)));
-  const unit = p.unit || "";
+  const unit = p.unit ? gradeUnitLabel(p.element, p.unit) : ""; // TASKS.csv #5946: g/t for gold kept in ppm, as the lines above it say (#5860)
   // the axis title is HTML above the figure, so an Arabic title reads in the page's direction (the figure itself is drawn left to right)
   return (<div>
-    <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 2 }}>{tr(logX ? "{element} ({unit}, log scale); depth down the hole (m)" : "{element} ({unit}); depth down the hole (m)", { element: p.element, unit })}</div>
+    <div className="tl-note">{tr(logX ? "{element} ({unit}, log scale); depth down the hole (m)" : "{element} ({unit}); depth down the hole (m)", { element: p.element, unit })}</div>
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" data-probable-plot=""
       aria-label={tr("Probable {element} down the hole (P10 to P90, P50, cut-off)", { element: p.element })}>
-      <rect x={PAD_L} y={PAD_T} width={W - PAD_L - PAD_R} height={H - PAD_T - PAD_B} fill="none" stroke={colors.border} />
+      <rect x={PAD_L} y={PAD_T} width={W - PAD_L - PAD_R} height={H - PAD_T - PAD_B} rx="4" fill={colors.bg} stroke={colors.borderLight} />
       {runs.map((r, k) => (
         <g key={k}>
           <polygon points={[...r.map((i) => `${x(p10[i])},${y(md[i])}`), ...r.slice().reverse().map((i) => `${x(p90[i])},${y(md[i])}`)].join(" ")} fill={colors.planned} fillOpacity="0.25" stroke="none" />

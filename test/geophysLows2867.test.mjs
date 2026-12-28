@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { grs67FreeAir, grs67Normal } from "../src/lib/gravityReduction.js";
 import { guessSurveyMethod } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { geophysLegendGroups } from "../src/lib/legendGroups.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5944, #5947
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -26,7 +27,7 @@ test("#2867 an observed-gravity column is not labelled a Bouguer anomaly", () =>
 
 test("#2867 wiring: the reductions box offers GRS67 and computes its free-air anomaly before the engine", () => {
   const b = read("../src/components/GravityReductionBox.jsx");
-  assert.match(b, /<option value="grs67">/);
+  assert.match(b, /\["grs67", tr\(/);
   assert.match(b, /input: grs \? "freeair" : input/);
   assert.match(b, /g: grs \? withZ\.map\(\(r, i\) => grs67FreeAir\(mg\(r\), ll\[i\]\?\.y \?\? 0, askBelow && belowSea === "ship" \? Math\.max\(0, r\.z\) : r\.z\)\)/); // mg: the value in mGal (#4933)
 });
@@ -39,12 +40,12 @@ test("#2870 gravity wording: the spectrum's depths below the observation level, 
 });
 
 test("#2871 small things: the Source CRS kept, Clear clears the notices, no '-0 m', 'no data', no 'undefined', real buttons", () => {
-  const g = read("../src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /useKeptState\(shownScope\(\), "geophys\.sourceEpsg", ""\)/);
-  assert.match(g, /setGeophysSourceEpsg\(v\);/);
-  assert.match(g, /replaceLayer\("geophys_pts", \[\]\); setError\(null\); setXyzError\(null\);/);
+  assert.match(g, /onChange=\{\(c\) => g\.setGeophysSourceEpsg\(c === "" \? "" : String\(c\)\)/);
+  assert.match(g, /g\.replaceLayer\("geophys_pts", \[\]\); g\.setError\(null\); g\.setXyzError\(null\);/);
   assert.match(g, /aria-label=\{tr\("Colour stretch of \\"\{name\}\\"", \{ name: model\.name \?\? tr\("Geophysics points"\) \}\)\}/);
-  assert.match(g, /<button className="gs-btn gs-btn--icon gs-btn--sm" type="button" aria-label=\{tr\("Remove survey \\"\{key\}\\"", \{ key: sv\.key \}\)\}/);
+  assert.match(g, /<button className="gs-btn" type="button" style=\{item\} aria-label=\{tr\("Remove survey \\"\{key\}\\"", \{ key \}\)\}/);
   assert.match(read("../src/components/IdentifyPanel.jsx"), /z: \(Math\.round\(it\.world\.z\) \|\| 0\)\.toLocaleString\(\)/);
   assert.equal((Math.round(-0.3) || 0).toLocaleString(), "0");
   assert.match(read("../src/lib/viewer/identify.js"), /else fields\.push\(\[tr\("Value"\), tr\("No data at this point"\)\]\);/);

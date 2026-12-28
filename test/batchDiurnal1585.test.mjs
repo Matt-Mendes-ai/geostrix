@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { batchDiurnalPlan, parseBaseStation, diurnalCorrect } from "../src/lib/diurnal.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const baseText = (idLine, level) => [idLine, "/datum 54000", ...Array.from({ length: 200 }, (_, i) => { const t = 8 * 3600 + i * 120, h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.0  ${(level + 5 * Math.sin(i / 7)).toFixed(2)} 99`; })].join("\n");
 
@@ -34,13 +35,13 @@ test("a day's correction is the single-file correction: two bases on one day ave
 });
 
 test("the import path: every survey file is matched to its day's bases, the notice says corrected / raw / not corrected", () => {
-  const s = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const s = geophysicsSource();
   assert.match(s, /const day = \(batch\.dates\?\.\[f\.name\] \|\| roverDate\(text, f\.name\)\)\.date;/); // the header's day, else the name's (#4938)
   assert.match(s, /bases\.filter\(\(b\) => b\.date === day\)/);
   assert.match(s, /correctBatchRows\(cleaned\.rows, \{ vCol, timeCol, columns, dayBases, roverUtcOffsetH: hdr\.utcOffsetH/); // lib/batchDiurnal.js: #4929, #4930
   assert.match(s, /Diurnal-corrected \{files\} of \{n\} files against their day's base/);
   assert.match(s, /No base for \{v\}: imported raw\./);
   assert.match(s, /Not diurnal-corrected: no base-station files were loaded\./);
-  assert.match(s, /batchDiurnalPlan\(xyzPending\.batch\.files\.map\(\(f\) => f\.name\), xyzPending\.batch\.bases, xyzPending\.batch\.dates\)/); // dates: #4938
+  assert.match(s, /batchDiurnalPlan\(batch\.files\.map\(\(f\) => f\.name\), batch\.bases, batch\.dates\)/); // dates: #4938
   assert.match(s, /timeCol: columns\.find\(\(c\) => \/\^time\$\/i\.test\(c\)\)/);
 });

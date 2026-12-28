@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { geophysTipText } from "../src/lib/viewer/geophysPts.js";
 import { surveyExportRows } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -23,7 +24,7 @@ test("#3512 CSV export: no value column for a positions-only survey, the usual o
   assert.deepEqual(Object.keys(a.rows[0]), ["x", "y", "z"]);
   const b = surveyExportRows([{ x: 1, y: 2, z: 3, value: 7 }], { method: "mag_tmi", units: "nT" });
   assert.deepEqual(Object.keys(b.rows[0]), ["x", "y", "z", "mag_tmi_nT"]);
-  assert.match(read("../src/modules/GeophysicsModule.jsx"), /valueName \? `\$\{valueName\}: the value as stored in GeoStrix[^\n]*: "no value column: positions only"/);
+  assert.match(geophysicsSource(), /valueName \? `\$\{valueName\}: the value as stored in GeoStrix[^\n]*: "no value column: positions only"/);
 });
 
 test("#3512 project KMZ: the surveys' records reach the writer, which writes positions-only points as their own grey placemark", () => {

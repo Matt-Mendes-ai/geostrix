@@ -93,7 +93,7 @@ test("the typed classes reach the legend and survive a save (the settings are JS
 test("the panels offer them: Custom in the samples' Classes, Typed classes in a raster's Stretch", () => {
   const read = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8");
   assert.match(read("../src/components/SurfaceAnomalyControls.jsx"), /<option value="custom">\{tr\("Custom"\)\}<\/option>/);
-  assert.match(read("../src/components/RasterColourControls.jsx"), /<option value="classes">\{tr\("Typed classes"\)\}<\/option>/);
+  assert.match(read("../src/components/RasterColourControls.jsx"), /\["classes", tr\("Typed classes"\)\]/);
   assert.match(read("../src/components/RasterColourControls.jsx"), /decades > 1 && style\.stretch !== "log" && style\.stretch !== "classes"/); // no log-scale hint under typed classes
 });
 

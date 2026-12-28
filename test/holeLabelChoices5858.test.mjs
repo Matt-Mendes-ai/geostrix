@@ -124,7 +124,7 @@ test("#5858: a Cross-section sheet has its names over the collars until told oth
 });
 
 test("#5858: the list writes the Report's own choice, and shows it", () => {
-  const src = readFileSync(path.join(root, "src/components/SectionWindow.jsx"), "utf8");
+  const src = (readFileSync(path.join(root, "src/components/SectionWindow.jsx"), "utf8") + readFileSync(path.join(root, "src/components/SectionControls.jsx"), "utf8"));
   assert.match(src, /value=\{report \? labels\.names \|\| "along" : labels\.mode\}/);
-  assert.match(src, /\[report \? "names" [^\]]*: "mode"\]: e\.target\.value/);
+  assert.match(src, /\[report \? "names" [^\]]*: "mode"\]: v \}/);
 });

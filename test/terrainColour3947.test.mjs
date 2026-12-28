@@ -1,6 +1,7 @@
 // TASKS.csv #3947 (Matt's first-time test) — the terrain's default colour in the 3D View is the grey of the Maps hillshade, not the brown khaki
 // #8a7f68; a colour the user picked and the drapes stay as they are; a saved project that holds the old default (the store wrote it into every
 // terrain) turns grey too. Synthetic grids only.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -47,7 +48,7 @@ test("wired: the 3D meshes, the colour picker, the sidebar icon, the section gro
   const sb = read("../src/lib/viewer/sceneBuilders.js"), lt = read("../src/lib/viewer/lodTerrain.js");
   assert.equal((sb.match(/color: terrainColour\(terrain\), side: THREE\.FrontSide/g) || []).length, 2);
   assert.match(lt, /color: terrainColour\(terrain\), side: THREE\.FrontSide/);
-  assert.match(read("../src/modules/GeophysicsModule.jsx"), /<input type="color" value=\{terrainColour\(terrain\)\} onChange=\{\(e\) => updateTerrain\(\{ color: e\.target\.value \}\)\}/);
+  assert.match((read("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule")), /<Swatch value=\{terrainColour\(terrain\)\} label=\{tr\("Colour"\)\} onChange=\{\(color\) => updateTerrain\(\{ color \}\)\}/);
   assert.match(read("../src/modules/viewer/TerrainCard.jsx"), /color: terrainColour\(terrain\) === TERRAIN_GREY \? "var\(--color-terrain-line\)" : terrainColour\(terrain\)/);
   const sw = read("../src/components/SectionWindow.jsx");
   assert.doesNotMatch(sw, /fillOpacity="0\.55"/); // #3949: the ground is a line only (no fill); its line keeps #3947's colour

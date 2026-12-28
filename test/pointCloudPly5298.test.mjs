@@ -2,6 +2,7 @@
 // through the lidar path's worker and budget, placed from the scan's local frame (Y or Z up, a centre, a heading to true north) into the project, and a
 // plane measured on an outcrop face by clicking 3+ points (least squares: dip / dip direction, the residual, the count), saved as an outcrop structure.
 // Synthetic files and points only.
+import { moved } from "./helpers/panelSource.mjs";
 import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -180,7 +181,7 @@ test("#5298 a PLY goes through the lidar worker and the Maps > Terrain point-clo
   assert.match(w, /opts\?\.kind === "ply"/); assert.match(w, /readPly\(src, await inspectPly\(src\)/);
   const li = read("src/lib/lidarImport.js");
   assert.match(li, /head\[0\] === 0x70 && head\[1\] === 0x6c && head\[2\] === 0x79/, "a PLY is told by its signature");
-  const g = read("src/modules/GeophysicsModule.jsx");
+  const g = (read("src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(g, /accept="\.las,\.laz,\.ply"/);
   assert.match(g, /info\.kind === "PLY"/); assert.match(g, /<PlyImportBox /);
   assert.match(g, /readLidarAsync\(file, \{ kind: "ply", target \}/);
@@ -202,7 +203,7 @@ test("#5298 Measure's Plane: the open card puts the cloud snap and its markers o
   assert.match(v, /useModuleAction\(\["measure-plane"\], \(\) => toggleMeasureOnOff\(true\)\);/);
   assert.doesNotMatch(v, /cloudPointOf|planeMarkers/, "the plane tool's own code stays out of startup");
   assert.match(v, /viewCentre\.at = \(\) => \{ const t = camState\.current\?\.target, o = originRef\.current; return t && \{ x: t\.x \+ o\.x, y: o\.y - t\.z, z: t\.y \+ o\.z \}; \};/);
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /centre: viewCentre\.at\?\.\(\) \|\| plyCentre\(viewerUiState\?\.camera\?\.target, collars, terrain\)/, "the live view's centre first");
+  assert.match((read("src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule")), /centre: viewCentre\.at\?\.\(\) \|\| plyCentre\(viewerUiState\?\.camera\?\.target, collars, terrain\)/, "the live view's centre first");
   assert.match(v, /setMeasureMode\(plane === true \? "plane" : "distance"\)/);
   assert.equal((v.match(/planeItem\(set(Layer)?ContextMenu\)/g) || []).length, 2, "the right-click on a cloud and the point-survey row's menu");
   const m = read("src/components/MeasureResults.jsx");

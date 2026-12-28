@@ -8,6 +8,7 @@ import { sectionBarSets } from "../src/lib/sectionBars.js";
 import { barLegendGroup } from "../src/lib/traceBarsData.js";
 import { cleanLayerStyle } from "../src/lib/layerStyle.js";
 import { CATEGORICAL_SAFE_COLORS } from "../src/lib/layers.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 // a point layer: one row per sample depth, `value` the first flag, the others beside it, plus a grade column that is NOT a flag
 const swir = {
@@ -89,7 +90,7 @@ test("wiring: the Style dialog row and the chooser are lazy, the 3D hook and the
   assert.match(read("src/components/LayerStyleModal.jsx"), /\(target\.bars \|\| customLayer\) && <CustomBarRow/);
   assert.match(read("src/lib/viewer/useTraceBars.js"), /cb\.barLanes\(/);
   assert.match(read("src/modules/viewer/sectionPayload.js"), /barLanes\(customLayers, customVisible, layerStyles\)/);
-  const vm = read("src/modules/ViewerModule.jsx");
+  const vm = viewerSource();
   assert.match(vm, /\.\.\.customBarLegend,/); assert.match(vm, /onLegend: setCustomBarLegend/); assert.match(vm, /setFields: \(id, barFields, kind\)/);
   assert.doesNotMatch(read("src/lib/viewer/useTraceBars.js"), /^import .*customBars/m, "customBars.js stays a dynamic import (startup size)");
 });

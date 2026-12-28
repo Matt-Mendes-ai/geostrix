@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -29,7 +30,7 @@ test("the Surface Geology empty card has its own body; the tab name is translate
   const b = read("../src/modules/viewer/EmptyViewerBody.jsx");
   assert.match(b, /const surface = mode === "surface";/);
   assert.match(b, /surface \? tr\("Drop your geology map here"\) : tr\("Drop files here"\)/);
-  assert.ok(read("../src/modules/ViewerModule.jsx").includes("<EmptyViewerBody mode={mode} />"));
-  assert.ok(read("../src/modules/ViewerModule.jsx").includes("({featureCountText(l.features.length, l.geomType)})"));
-  assert.match(read("../src/App.jsx"), /const label = !rawLabel \|\| rawLabel === "Untitled project" \? tr\("Untitled project"\) : rawLabel;/);
+  assert.ok(viewerSource().includes("<EmptyViewerBody mode={mode} />"));
+  assert.ok(viewerSource().includes("<Count>{featureCountText(l.features.length, l.geomType)}</Count>"));
+  assert.match(read("../src/App.jsx"), /const label = names\[i\];/);
 });

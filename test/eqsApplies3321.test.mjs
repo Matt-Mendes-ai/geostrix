@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
 import { eqsApplies } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { cloudShape } from "../src/lib/cloudShape.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("which surveys get equivalent sources", () => {
   for (const m of ["mag", "mag_rtp", "mag_vg", "grav", "grav_fa", "grav_gzz"]) assert.equal(eqsApplies(m), "ok", m);
@@ -26,9 +27,9 @@ test("an IP cloud 445 m below sea level is a 3D cloud; a draped ground survey is
 });
 
 test("wired: the card's line and button, the box's refusal and its assumption line", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(g, /\{eqsApplies\(meta\.method\) === "no" && <div [^>]*>\{tr\("Equivalent sources: for magnetic and gravity surveys only/);
-  assert.match(g, /\{\(eqsApplies\(meta\.method\) === "ok" \|\| eqsApplies\(meta\.method\) === "assume"\)/);
+  const g = geophysicsSource();
+  assert.match(g, /\{!noValue && eqs === "no" && <div [^>]*>\{tr\("Equivalent sources: for magnetic and gravity surveys only/);
+  assert.match(g, /eqs = eqsApplies\(meta\.method\)[^]*\(eqs === "ok" \|\| eqs === "assume"\)[^\n]*chip\("eqs"/);
   const b = readFileSync(new URL("../src/components/EqsGridBox.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(b, /const shape = useMemo\(\(\) => cloudShape\(pts\), \[pts\]\);/);
   assert.match(b, /if \(shape\?\.is3D\) return \(/);

@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sliceReadoutText } from "../src/lib/sliceReadout.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
 test("#1974 the slice readout says what it said, now through tr()", () => {
@@ -21,11 +22,11 @@ test("#1974 the slice readout says what it said, now through tr()", () => {
 test("#1974 no English-only strings left at the listed places", () => {
   assert.doesNotMatch(read("components/AddWebLayerModal.jsx"), /text: `Imported \$\{/);
   assert.doesNotMatch(read("components/DcipPanel.jsx"), /readings \(\$\{p\.array\}\)|text: "Map the A, M/);
-  assert.match(read("modules/GeophysicsModule.jsx"), /<option key=\{k\} value=\{k\}>\{tr\(label\)\}<\/option>/);
+  assert.match(geophysicsSource(), /options=\{Object\.entries\(Z_MEANINGS\)\.map\(\(\[k, label\]\) => \[k, tr\(label\)\]\)\}/);
   assert.doesNotMatch(read("lib/omf.js"), /coarsenNote = `Coarsened/);
   assert.doesNotMatch(read("lib/boundaryImport.js"), /note = T \? `|`it states no CRS/);
-  assert.match(read("components/PlannedHoleTargeting.jsx"), /tr\("As-drilled"\)/);
-  assert.match(viewerWithSidebar(), /tr\("slab"\)/);
+  assert.match(read("components/PlannedHoleParts.jsx"), /tr\("As-drilled"\)/);
+  assert.match(viewerWithSidebar(), /label=\{tr\("Thickness \(m\)"\)\} name=\{tr\("Slice thickness"\)\}/); // #5945: "slab" before
   assert.doesNotMatch(viewerWithSidebar(), /`Vertical slab \$\{/);
   assert.match(read("components/PredictivePanel.jsx"), /\{tr\(q\.label\)\}/);
   assert.doesNotMatch(read("modules/viewer/modellingRuns.js"), /`Vein: \$\{veinValue\}`/);

@@ -1,5 +1,6 @@
 // TASKS.csv #4758 — a plain TIFF DEM was refused with 'select its world file', and the terrain reader never read one (the Maps picker did not
 // even let it be selected). Made-up TIFFs with no georeferencing of their own.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -63,7 +64,7 @@ test("#4758 a .prj beside the world file names the CRS", async () => {
 
 test("#4758 every way in can bring the world file: the Maps picker, the Geophysics drop, the start dialog", () => {
   const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
-  const geo = src("modules/GeophysicsModule.jsx");
+  const geo = (src("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(geo, /ref=\{terrainInput\}[\s\S]{0,200}accept="[^"]*\.tfw,\.tifw,\.tiffw,\.wld/);
   assert.match(geo, /importTerrain\(\[\.\.\.demTifs, \.\.\./);
   assert.match(src("components/StartDialogs.jsx"), /DropArea busy=\{busy\} accept="[^"]*\.tfw,\.tifw,\.tiffw,\.wld[\s\S]{0,200}onFiles=\{onGroundFiles\}/);

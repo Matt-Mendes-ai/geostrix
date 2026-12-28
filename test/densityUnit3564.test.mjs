@@ -12,7 +12,7 @@ test("the density layer has one unit in the numeric-source list and in the layer
   for (const f of ["../src/lib/numericSources.js", "../src/components/GradeStatistics.jsx", "../src/modules/GeochemModule.jsx", "../src/components/GradeEstimationModal.jsx"]) assert.doesNotMatch(read(f), /Specific gravity[^\n]{0,30}g\/cc/, f);
 });
 test("the sidebar row's name carries a tooltip and the Data table's column follows its heading", () => {
-  assert.match(read("../src/modules/viewer/ViewerParts.jsx"), /title=\{typeof label === "string" \? label : undefined/);
+  assert.match(read("../src/components/listParts.jsx"), /whole = title \|\| \(typeof name === "string" \? name : undefined\)[\s\S]*title=\{whole\}/); // #5945
   const d = read("../src/components/DrillTableModal.jsx");
   assert.match(d, /const colWidth = \(c\) => Math\.max\(COL_W, Math\.min\(260, Math\.ceil\(String\(c\?\.label \|\| ""\)\.length \* 7 \+ 34\)\)\);/);
   assert.match(d, /\.\.\.cell, width: widths\[ci\]/);

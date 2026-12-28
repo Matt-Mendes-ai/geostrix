@@ -3,11 +3,12 @@
 import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { settleBentCrs } from "../../lib/bentCrs.js";
-import { X, Pencil, Scissors } from "../../components/icons.js";
+import { Pencil, Scissors, Trash2 } from "../../components/icons.js";
+import { ListRow } from "../../components/listParts.jsx";
+import { Squares } from "../../components/tileParts.jsx";
 import { useStore } from "../../lib/store.jsx";
 import { openSectionWindow } from "../../lib/desktop.js";
 import { bentSectionFrom } from "../../lib/sectionPath.js";
-import { activateOnKey } from "../../lib/a11y.js";
 import { notice } from "../../lib/notices.js";
 import { t as tr } from "../../lib/i18n.js";
 
@@ -26,7 +27,7 @@ export async function openBentSection(s, ctx, { unitM, rlOffset, store, quiet = 
 // the list under Cross-sections; it also answers the open windows (buffer, numbers, Refresh) and sends them what Undo or a reprojection changed
 const bentLine = () => tr("Bent line");
 
-export function BentSectionList({ ctx, unitM, rlOffset, askConfirm, askPrompt }) {
+export function BentSectionList({ ctx, unitM, rlOffset, askConfirm, askPrompt, isOpen, flip }) {
   const store = useStore(), { bentSections, setBentSections, project } = store;
   // a line in another CRS than the project's (lib/bentCrs.js): moved or marked; one marked is not drawn, it would be in the wrong place
   const open = (s, quiet) => (s.crsOff || s.crsCheck ? null : openBentSection(s, ctx, { unitM: unitM(), rlOffset, store, quiet }));
@@ -54,16 +55,13 @@ export function BentSectionList({ ctx, unitM, rlOffset, askConfirm, askPrompt })
     for (const s of bentSections) if (before.current !== bentSections && before.current.find((x) => x.id === s.id) !== s) open(s, true);
     before.current = bentSections;
   }, [bentSections]);
-  const icon = (act, label) => ({ role: "button", tabIndex: 0, "aria-label": label, title: label, onClick: act, onKeyDown: activateOnKey });
-  return bentSections.map((s) => { const del = tr("Delete section \"{name}\"", { name: s.name }); return (
-    <div key={s.id} data-bent-row="" style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-      <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => open(s)} style={{ cursor: "pointer", flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)" }}>
-        <Scissors size={12} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span>
-        {s.crsOff && <span style={{ color: "var(--color-warn-text)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>{tr("other CRS")}</span>}
-      </div>
-      <Pencil size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...icon(() => askPrompt("Section name?", s.name, (name) => { if (name?.trim()) change(s, { name: name.trim() }); }), tr("Rename section \"{name}\"", { name: s.name }))} />
-      <X size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...icon(async () => { if (await askConfirm(del)) setBentSections((p) => p.filter((x) => x.id !== s.id)); }, del)} />
-    </div>
+  return bentSections.map((s) => { const del = tr("Delete section \"{name}\"", { name: s.name }), key = `bent:${s.id}`; return (
+    <ListRow key={s.id} id={key} name={s.name} mark={<Scissors size={14} className="sp-mark" />} onName={() => open(s)} open={isOpen(key)} onOpen={flip(key)} extra={s.crsOff ? <small className="lr-count" style={{ color: "var(--color-warn-text)" }}>{tr("other CRS")}</small> : null}>
+      <Squares items={[
+        { id: "rename", Icon: Pencil, label: tr("Rename"), title: tr("Rename section \"{name}\"", { name: s.name }), onClick: () => askPrompt("Section name?", s.name, (name) => { if (name?.trim()) change(s, { name: name.trim() }); }) },
+        { id: "remove", Icon: Trash2, label: tr("Remove"), title: del, onClick: async () => { if (await askConfirm(del)) setBentSections((p) => p.filter((x) => x.id !== s.id)); } },
+      ]} />
+    </ListRow>
   ); });
 }
 

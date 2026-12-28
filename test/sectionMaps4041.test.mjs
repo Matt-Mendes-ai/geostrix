@@ -90,7 +90,7 @@ test("#4041 the bands follow the ground; units named where wide enough; ticks wi
 });
 
 test("#4041 wiring: built with each section, drawn in the figure, keyed, chosen in the Labels menu and saved with the section, on the overview", () => {
-  const vm = read("../src/modules/ViewerModule.jsx"), sw = read("../src/components/SectionWindow.jsx"), b = read("../src/lib/sectionMapsBuild.js");
+  const vm = read("../src/modules/ViewerModule.jsx"), sw = (read("../src/components/SectionWindow.jsx") + read("../src/components/SectionControls.jsx")), b = read("../src/lib/sectionMapsBuild.js");
   assert.match(vm, /payload\.maps = await \(await import\("\.\.\/lib\/sectionMapsBuild\.js"\)\)\.buildSectionMaps\(\{ section: sent\.section, profile: sent\.elevationProfile, overview: payload\.overview, mapLayers, rasters \}\);/);
   assert.match(vm, /geophysPtsMax \/\* #1807 \*\/, mapLayers, rasters \/\* #4041 \*\/\]\);/, "a layer added later reaches the section");
   assert.match(sw, /\{data\.maps && <SectionMapBands layers=\{shownMapLayers\(data\.maps, chosenMapIds\(labels, data\.maps\)\)\} profile=\{elevationProfile\}/);

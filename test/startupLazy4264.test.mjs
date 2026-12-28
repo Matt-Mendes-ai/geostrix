@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { build } from "esbuild";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const stubQuery = { name: "stub-query", setup(b) { b.onResolve({ filter: /\?(url|worker|raw|inline)/ }, (a) => ({ path: a.path, namespace: "stub" })); b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export default ''", loader: "js" })); } };
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -48,8 +49,8 @@ test("#4264 ViewerModule loads each where it is used", () => {
   const v = viewerWithSidebar();
   assert.match(v, /const ModelResultBlock = lazyPart\(\(\) => import\("(\.\.\/)+components\/ModelResultBlock\.jsx"\)\)/);
   assert.match(v, /const GeomlResultBlock = lazyPart\(\(\) => import\("(\.\.\/)+components\/GeomlResultBlock\.jsx"\)\)/);
-  assert.match(v, /const OmfObjectRow = lazyPart\(\(\) => import\("\.\/viewer\/OmfObjectRow\.jsx"\)\)/);
-  assert.match(v, /const LayerQuickPanel = lazyPart\(\(\) => import\("\.\/viewer\/ViewerPartsLate\.jsx"\), \(m\) => \(\{ default: m\.LayerQuickPanel \}\)\)/);
+  assert.match(v, /const LayersPanel = lazyPart\(\(\) => import\("\.\/viewer\/LayersPanel\.jsx"\)\)/); // #5945: OmfObjectRow and LayerQuickPanel come with it
+  assert.doesNotMatch(read("../src/modules/ViewerModule.jsx"), /^import .*(LayerQuickPanel|ViewerPartsLate)/m);
   assert.match(v, /const VoxelRangeRow = lazyPart\(\(\) => import\("\.\/viewer\/ViewerPartsLate\.jsx"\), \(m\) => \(\{ default: m\.VoxelRangeRow \}\)\)/);
   assert.match(v, /\(await import\("\.\/viewer\/drillholeExport\.js"\)\)\.exportDrillholeTablesWith\(/);
   assert.match(v, /\(await import\("\.\.\/lib\/modelCheck\.js"\)\)\.blockToCells\(lb\.block, lb\.origin\)/);
@@ -62,12 +63,12 @@ test("#4264 ViewerModule loads each where it is used", () => {
   assert.ok(!/from "three"/.test(h), "the hook holds no three.js work");
 });
 
-test("#4264 the moved code is the same code: the sidebar parts keep their exports, GeophysicsModule reads VoxelRangeRow from the new file", () => {
+test("#4264 the moved code is the same code: the sidebar parts keep their exports, the block model card reads VoxelRangeRow from the new file", () => {
   const late = read("../src/modules/viewer/ViewerPartsLate.jsx"), parts = read("../src/modules/viewer/ViewerParts.jsx");
   assert.match(late, /export function LayerQuickPanel\(/);
   assert.match(late, /export function VoxelRangeRow\(/);
   assert.ok(!/function LayerQuickPanel\(|function VoxelRangeRow\(/.test(parts));
-  assert.match(read("../src/modules/GeophysicsModule.jsx"), /import \{ VoxelRangeRow \} from "\.\/viewer\/ViewerPartsLate\.jsx"/);
+  assert.match(geophysicsSource(), /import \{ VoxelRangeRow \} from "\.\.\/modules\/viewer\/ViewerPartsLate\.jsx"/);
   const run = read("../src/modules/viewer/surfaceChecksRun.js");
   assert.match(run, /export async function topologyCheckRun\(/);
   assert.match(run, /export async function crossCutRun\(/);

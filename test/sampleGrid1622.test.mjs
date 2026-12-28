@@ -1,4 +1,5 @@
 // TASKS.csv #1622 — surface samples gridded: one element and medium, log10 for trace elements, blanked, back in the unit
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -55,8 +56,8 @@ test("wired: Geochem has the panel; a geochemistry raster gets no magnetic filte
   const p = readFileSync(new URL("../src/components/SampleGridPanel.jsx", import.meta.url), "utf8");
   assert.match(p, /stretch: log \? "log" : "p2-98"/);
   assert.match(p, /geochem: \{ symbol: el\.symbol, unit: el\.unit, log/);
-  const r = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
-  assert.match(r, /r\.grid && !r\.geochem [^\n]*<SlidersHorizontal/);
+  const r = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
+  assert.match(r, /r\.grid && !r\.geochem [^\n]*Icon: SlidersHorizontal/);
   assert.match(r, /const filterable = rasters\.filter\(\(r\) => r\.grid && !r\.geochem && !r\.terrainDerivative\);/); // #4087 — the Filter step lists only these
 });
 
@@ -76,7 +77,7 @@ test("contours of the grid: a ring round the hot sample, stopping at blank nodes
 });
 
 test("wired: a geochemistry raster card has contour controls; lines become one draped boundary", () => {
-  const r = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
+  const r = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
   assert.match(r, /r\.grid && (r\.geochem && )?<GridContourControls raster=\{r\}/); // #2398: every gridded raster
   const c = readFileSync(new URL("../src/components/GridContourControls.jsx", import.meta.url), "utf8");
   assert.match(c, /drapeMode: terrain \? "terrain" : "flat", elevation: raster\.elevation/);

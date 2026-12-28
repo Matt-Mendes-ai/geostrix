@@ -9,6 +9,7 @@ import { densityNote, densityUnitDoubt } from "../src/lib/densityNote.js";
 import { LAYER_META } from "../src/lib/layers.js";
 import { numericLayerLegendGroups } from "../src/lib/legendGroups.js";
 import { describeHits } from "../src/lib/viewer/identify.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -79,7 +80,7 @@ test("wired: the notice, the dialog's check, the layer's panel and Identify's ke
 });
 
 test("the unit reaches the sidebar row, the Layout legend and the section legend's ramp heading", async () => {
-  assert.ok(read("../src/modules/ViewerModule.jsx").includes("label={tr(meta.label) + (meta.unit ? ` (${meta.unit})` : \"\") /* TASKS.csv #3529 */}"));
+  assert.ok(viewerSource().includes("label = tr(meta.label) + (meta.unit ? ` (${meta.unit})` : \"\") /* #3529 */"));
   assert.ok(read("../src/modules/LayoutModule.jsx").includes("{name}{opt.ramp.unit ? ` (${opt.ramp.unit})` : \"\""));
   const { legendGroupsToItems } = await import("../src/lib/legendGroups.js");
   const { sectionNumericLegendItems, groupSectionLegend } = await import("../src/lib/sectionLegend.js");

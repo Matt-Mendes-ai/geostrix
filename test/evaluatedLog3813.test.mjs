@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { withEvaluatedLogs, orderLogSources, onHolesRoutes, logScaleFor } from "../src/lib/downholeLogs.js";
 import { numericSourceChoices } from "../src/lib/numericSources.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 const rowsOf = (n, f) => Array.from({ length: n }, (_, i) => ({ hole_id: "DH-23-001", from: i, to: i + 1, ...f(i) }));
@@ -52,7 +53,7 @@ test("#3813 wiring: the pane lists it, keeps the model's scale, never pairs it w
   assert.match(p, /const onHolesVs = useMemo\(\(\) => onHoles\.filter\(\(l\) => String\(l\.id\) !== String\(source\?\.layerId\)\)/);
   assert.match(p, /const modelLayer = onHolesVs\.find/);
   assert.match(p, /source\?\.evaluated && <div style=\{note\}>\{tr\("\\"\{name\}\\" is a block model evaluated onto the holes/);
-  const g = read("modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /String\(l\.name\) === onHoles/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const loc = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));

@@ -43,10 +43,10 @@ test("each label the collision pass places has its kind", () => {
 });
 
 test("wired in the section window: the menu, the note, the drawing and the left-out count", () => {
-  const w = read("../src/components/SectionWindow.jsx");
-  assert.match(w, /<details data-section-labels="" /);
+  const w = (read("../src/components/SectionWindow.jsx") + read("../src/components/SectionControls.jsx"));
+  assert.match(w, /<SectionToolbarGroup id="labels" data-section-labels="" /);
   assert.match(w, /LABEL_KINDS\.map\(\(\[k, name\]\) => <label key=\{k\}/);
-  assert.match(w, /onClick=\{\(\) => changeLabels\(\{ \.\.\.labelsPatchAll\(labels, true\), /); // #5844: in the Report, All also turns the boxes' offset line on
+  assert.match(w, /changeLabels\(\{ \.\.\.labelsPatchAll\(labels, on\), /); // #5844: in the Report, All also turns the boxes' offset line on
   assert.match(w, /crowdedDefault\(labels, holeCount\) && <span[^>]*>\{tr\("\{n\} holes: offsets and depth ticks off\.", \{ n: holeCount \}\)\}/);
   assert.match(w, /const show = labelShow\(labels, \(data\.holes \|\| \[\]\)\.length\);/);
   assert.match(w, /for \(let md = 50; show\.ticks && md < eoh - 5; md \+= 50\)/);

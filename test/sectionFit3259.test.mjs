@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const w = fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+const w = (fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/components/SectionControls.jsx", import.meta.url), "utf8"));
 
 test("the fit: a class on the scroll area and a screen-only cap on the drawing's height", () => {
   assert.match(w, /className=\{`ge-section-body\$\{fitWhole \? " ge-section-fit" : ""\}`\}/);
@@ -14,5 +14,5 @@ test("the fit: a class on the scroll area and a screen-only cap on the drawing's
 
 test("the toggle: on to start with, remembered on this computer", () => {
   assert.match(w, /useState\(\(\) => \{ try \{ return localStorage\.getItem\("geostrix\.sectionFit"\) !== "0"; \} catch \{ return true; \} \}\)/);
-  assert.match(w, /<input type="checkbox" checked=\{fitWhole\} onChange=\{\(e\) => setFitWhole\(e\.target\.checked\)\} \/>\{tr\("Fit to window"\)\}/);
+  assert.match(w, /<Tick checked=\{fitWhole\} onChange=\{\(e\) => setFitWhole\(e\.target\.checked\)\}[^\n]*>\{tr\("Fit to window"\)\}/);
 });

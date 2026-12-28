@@ -2,10 +2,12 @@
 // panes promised where there is none, NR / OVB offered as unit names, a flat bed turned to a dip direction of 20.29, the Rock chips hint
 // pointing only at the Geochem tab, and the offline terrain taking the samples' GPS heights beside the collars without asking.
 // (The sample notice's three rules for one number: #3368.) SYNTHETIC readings.
+import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { bearingsToGrid } from "../src/lib/azimuthRef.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -28,7 +30,7 @@ test("(1) one direction for an offline terrain; (2) the export where it is; (6) 
   assert.equal(rd("../src/help/pages/view.js").split("export it from its right-click menu in StrixViewer's layer list").length - 1, 2);
   assert.ok(rd("../src/modules/viewer/ViewerParts.jsx").includes('disabledReason="No surface samples yet: drop a rock-chip or soil file on the 3D view, or import it on the Geochem tab"'));
   // the 3D View's Map layers rows do carry the export (the panes now point there)
-  assert.match(rd("../src/modules/ViewerModule.jsx"), /overlayExportItems\(l\.name, async \(\) => \(await overlayLib\(\)\)\.mapLayerFeatures\(l\)/);
+  assert.match(viewerSource(), /overlayExportItems\(l\.name, async \(\) => \(await overlayLib\(\)\)\.mapLayerFeatures\(l\)/);
 });
 
 test("(3) cover and no-recovery codes are not offered as unit names to draw", () => {
@@ -38,9 +40,9 @@ test("(3) cover and no-recovery codes are not offered as unit names to draw", ()
 });
 
 test("(7) the offline terrain asks which elevations: samples and collars, collars only, samples only", () => {
-  const g = rd("../src/modules/GeophysicsModule.jsx");
+  const g = (rd("../src/modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(g, /const \[zSource, setZSource\] = useState\("both"\);/);
   assert.match(g, /const samplePts = zUse === "collars" \? \[\] : allSamplePts(\.filter\(inArea\))?, collarPts = zUse === "samples" \? \[\] : allCollarPts/);
-  assert.ok(g.includes('<option value="collars">{tr("Collars only ({c}): surveyed, usually"'));
+  assert.ok(g.includes('["collars", tr("Collars only ({c}): surveyed, usually"'));
   assert.match(g, /disabled=\{terrainBusy \|\| zCount < 3\}/);
 });

@@ -1,4 +1,5 @@
 // TASKS.csv #1466 / #1622 — contour labels and index contours: which levels, where along the lines, and the 3D build.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -74,7 +75,7 @@ test("syncBoundaries draws in-between contours faint and labels the index ones, 
 });
 
 test("terrain contours keep their interval; the boundary row has the toggle", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
   assert.match(g, /contourLevels: lineLevels, contourInterval: contourInterval/);
   assert.match(g, /updateBoundary\(b\.id, \{ contourLabels: e\.target\.checked \}\)/);
 });

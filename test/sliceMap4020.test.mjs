@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sliceImage, planeAxes, MAX_SAMPLES } from "../src/lib/viewer/sliceMap.js";
 import { buildVoxelLookup } from "../src/lib/voxelSample.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 // 20 x 20 x 6 cells of 50 m; value = 100 i + j + k / 10 (so a texel's colour names its cell)
@@ -57,7 +58,7 @@ test("#4020 a big model is drawn at a coarser step, never more than maxTex texel
 });
 
 test("#4020 wiring: the boxes hidden in a slab, the face drawn from the model's own colours, the pane says what a thick slab shows", () => {
-  const f = read("../src/lib/viewer/sliceModelFace.js"), v = read("../src/modules/ViewerModule.jsx"), h = read("../src/modules/viewer/useSliceModelFace.js");
+  const f = read("../src/lib/viewer/sliceModelFace.js"), v = viewerSource(), h = read("../src/modules/viewer/useSliceModelFace.js");
   assert.match(f, /rgb: makeVoxelColorResolverRGB\(model\), discrete: model\?\.colorMode === "discrete"/, "the voxel's own ramp or classes: the legend's");
   assert.match(f, /\(model\?\.cells \|\| \[\]\)\.filter\(\(c\) => voxelCellShown\(model, c\)\)/, "the cells the model shows (its cut-offs)");
   assert.match(f, /tex\.magFilter = THREE\.NearestFilter/);

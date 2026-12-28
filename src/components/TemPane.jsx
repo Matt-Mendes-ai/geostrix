@@ -218,6 +218,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
   const plain = data?.groups.every((g) => !g.aux && (!g.role || g.role === "data") && g.prefix.length < 9) && data.groups.length > 1 && data.groups.length < 4 && !joinable; // short names, all of them decays: buttons
   const pickGroup = (v) => save(v === "join" ? { ...st, g: "join" } : switchGateGroup(st, data, Number(v)));
   const gatesOf = (g) => tr("{name} ({m} gates)", { name: g.prefix, m: g.cols.length });
+  const paneName = tr("TEM line data");
   const openButton = <button className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} type="button" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={14} />{" "}{tr("Open TEM line data…")}</button>;
   const drawLoop = () => addBoundary({ name: tr("Loop: {name}", { name: data.name }), polylines: [data.loop.map((p) => ({ x: p.x, y: p.y }))], closedFlags: [true], elevation: Math.round(data.loop.reduce((s, p) => s + p.z, 0) / data.loop.length) }); // TASKS.csv #4079 — a surface PEM file's transmitter loop as a boundary line in 3D
 
@@ -280,12 +281,12 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       <TaskPaneHeader {...titleAndSub(tr("TEM line data (multi-channel)"))} helpId="tem-lines" icon={Radio} tone="data" onClose={onClose} />
       {/* TASKS.csv #5779 (group 8, Matt's yes of 2026-12-27) — cards: the file (its channels, gate times and noise; folded once the decays can be drawn), then two
           tabs: Decays (a line's profiles, a station's decay; Map the decay constant the gold primary) and the 1D inversion (its own run gold). */}
-      <CardPane key={data ? data.name : ""} id="tem" label={tr("TEM line data")} one
+      <CardPane key={data ? data.name : ""} id="tem" label={paneName} one
         message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
         steps={[
           { key: "data", label: tr("File"), name: data?.name, head: !!data, open: !data || !times || needsTie || typed, sum: data && [tr("{n} stations", { n: data.n.toLocaleString() }), group.prefix, span].filter(Boolean).join(" · "), body: fileCard },
           data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, plain: tab === "invert" && !stepResp, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`].filter(Boolean).join(" · ") : null,
-            before: canInvert && <Segmented again /* #5915 */ label={null} name={tr("TEM line data")} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
+            before: canInvert && <Segmented again /* #5915 */ label={null} name={paneName} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
             body: (<>
               <div className="cp-body" hidden={tab !== "decays"}>{decaysCard}</div>
               {canInvert && <div className="cp-body" hidden={tab !== "invert"}>{stepResp ? <div role="note" style={note}>{STEP_REASON()}</div> : (<>

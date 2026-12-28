@@ -8,12 +8,12 @@ import { readFileSync } from "node:fs";
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 // files whose number boxes are all G2 (none left as <input type="number">)
 const DONE = [
-  "components/PlannedHolePattern.jsx", "components/ModelAreaRange.jsx", "components/LocalGridPanel.jsx", "components/SectionImageVerticalModal.jsx",
-  "components/SlicePlaceRow.jsx", "components/LevelPlanWindow.jsx", "components/ProjectCrsModal.jsx", "components/GeoreferencerModal.jsx",
-  "components/tileParts.jsx" /* InterpretPane's boxes, #5853 */, "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
-  "components/PlanModelsList.jsx", "components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/SectionEditModal.jsx",
+  "components/plannedHoleFields.jsx" /* Planned holes' boxes, #5946 */, "components/ModelAreaRange.jsx", "components/LocalGridPanel.jsx", "components/SectionImageVerticalModal.jsx",
+  "components/LevelPlanWindow.jsx", "components/ProjectCrsModal.jsx", "components/GeoreferencerModal.jsx",
+  "components/tileParts.jsx" /* InterpretPane's boxes, #5853; SlicePlaceRow's, #5945 */, "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
+  "components/PlanModelsList.jsx", "components/SectionEditModal.jsx",
   "components/StereonetModal.jsx", "components/StripLog.jsx", "components/SurfaceGeologyProjection.jsx",
-  "components/MapModelPanel.jsx", "components/SectionWindow.jsx",
+  "components/MapModelPanel.jsx", "components/SectionControls.jsx" /* the Section window's, #5950 */,
   "components/CoreOrientationCalculator.jsx", "components/SectionGeorefModal.jsx", "components/SurfaceMappingPanel.jsx", "components/SurveyPlannerPanel.jsx",
 ];
 
@@ -28,7 +28,7 @@ test("every G2 box in these files is a NumberInput", () => {
 
 test("the wrapper and the rules: text state stays text, empty stays 'not set', min / max kept", () => {
   const p = read("components/PlannedHolePattern.jsx");
-  assert.match(p, /type === "number"[\s\S]{0,120}\? <NumberInput allowEmpty value=\{value === "" \? null : value\} placeholder=\{placeholder\} onChange=\{\(v\) => onChange\(v == null \? "" : String\(v\)\)\}/);
+  assert.match(p, /<NumField value=\{value\} onChange=\{\(v\) => onChange\(v === "" \? "" : String\(v\)\)/);
   const g = read("components/LocalGridPanel.jsx");
   assert.match(g, /value=\{rl === "" \? null : rl\} onChange=\{\(v\) => \{ const s = v == null \? "" : String\(v\); setRl\(s\); setLocalGridDatum\(\{ rlOffset: s \}\); \}\}/);
   const a = read("components/AlterationBoxModal.jsx");
@@ -38,15 +38,17 @@ test("the wrapper and the rules: text state stays text, empty stays 'not set', m
 });
 
 test("the planned hole's fields: the azimuth wrapped and the dip held when the box commits (#3824), as on blur before", () => {
-  const h = read("components/PlannedHoleParts.jsx");
-  assert.match(h, /<NumberInput allowEmpty value=\{value === "" \? null : value\} placeholder=\{placeholder\} onChange=\{\(v\) => onChange\(v == null \? "" : limit && limit\(v\) !== v \? Math\.round\(limit\(v\) \* 1000\) \/ 1000 : v\)\}/);
+  const h = read("components/plannedHoleFields.jsx");
+  for (const f of ["PlannedHoleParts", "PlannedHoleTargeting", "PlannedHolePattern"]) assert.doesNotMatch(read(`components/${f}.jsx`), /<input[^>]*type="number"|<NumberInput/, f);
+  assert.match(h, /<NumberInput allowEmpty aria-label=\{label\} value=\{value === "" \? null : value\} placeholder=\{placeholder\} onChange=\{\(v\) => onChange\(v == null \? "" : limit && limit\(v\) !== v \? Math\.round\(limit\(v\) \* 1000\) \/ 1000 : v\)\}/);
   assert.match(read("components/PlannedHoleTargeting.jsx"), /allowEmpty value=\{value \?\? null\} placeholder="—"/);
   assert.match(read("components/StereonetModal.jsx"), /<NumberInput min=\{0\} max=\{89\} step=\{5\} value=\{roseMinDip\}/);
 });
 
 test("the section window's buffer sends the corridor when the box commits, as its Enter / blur did", () => {
-  const w = read("components/SectionWindow.jsx");
-  assert.match(w, /<NumberInput min=\{1\} step=\{5\} value=\{data\.section\?\.corridor \?\? null\}\s+onChange=\{\(v\) => \{ if \(v > 0 && v !== data\.section\?\.corridor\) sendSectionContacts\(\{ id: data\.id, corridor: v \}\); \}\}/);
+  const w = (read("components/SectionWindow.jsx") + read("components/SectionControls.jsx"));
+  assert.match(w, /<NumberInput min=\{1\} step=\{5\} value=\{data\.section\?\.corridor \?\? null\} onChange=\{sendBuffer\}/);
+  assert.match(w, /const sendBuffer = \(v\) => \{ if \(v > 0 && v !== data\.section\?\.corridor\) sendSectionContacts\(\{ id: data\.id, corridor: v \}\); \};/);
   assert.doesNotMatch(w, /bufferDraft/);
 });
 
@@ -58,16 +60,16 @@ test("a box that filled its row still does (wrapStyle), and the survey grid's az
   assert.match(sp, /<NumberInput min=\{5\} value=\{grid\.lineSpacing\}/);
 });
 
-test("StrixViewer: the grid, the section buffer and ViewerModule's seven boxes (section, slice, series, offset)", () => {
+test("StrixViewer: the grid and the section buffer; the section, slice, series and offset boxes are tile boxes (#5945)", () => {
   const vp = read("modules/viewer/ViewerParts.jsx"), vm = viewerWithSidebar();
   assert.match(vp, /import NumberInput from "\.\.\/\.\.\/components\/NumberInput\.jsx";/);
-  assert.match(vm, /import NumberInput from "\.\.\/components\/NumberInput\.jsx";/);
   for (const [f, s] of [["ViewerParts", vp], ["ViewerModule", vm]]) assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
   assert.equal((vp.match(/<NumberInput /g) || []).length, 3);
-  assert.equal((vm.match(/<NumberInput /g) || []).length, 7);
+  assert.equal((vm.match(/<NumberInput /g) || []).length, 1); // a model card's
+  assert.equal((read("modules/viewer/SectionTools.jsx").match(/<(?:StepBox|UnitBox) /g) || []).length, 8); // StepBox and UnitBox are NumberInput with their unit inside
   // the slice and series azimuths still wrap (no min / max to refuse 200 or 400)
-  assert.match(vm, /<NumberInput value=\{slice3d\.azimuth\} onChange=\{\(v\) => setSlice3d\(\(s\) => \(\{ \.\.\.s, azimuth: \(\(v % 180\) \+ 180\) % 180 \}\)\)\}/);
-  assert.match(vm, /<NumberInput step=\{1\} value=\{sliceSeriesAzimuth\} onChange=\{\(v\) => setSliceSeriesAzimuth\(\(v % 360 \+ 360\) % 360\)\}/);
+  assert.match(vm, /min=\{-360\} max=\{360\} value=\{slice3d\.azimuth\} onChange=\{\(v\) => set\(\{ azimuth: \(\(v % 180\) \+ 180\) % 180 \}\)\}/);
+  assert.match(vm, /min=\{-360\} max=\{720\} value=\{azimuth\} onChange=\{\(v\) => setAzimuth\(\(\(v % 360\) \+ 360\) % 360\)\}/);
 });
 
 test("NumberInput takes a wrapper style (a box that fills a row), and nothing else changes", () => {

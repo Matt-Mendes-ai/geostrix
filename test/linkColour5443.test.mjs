@@ -20,10 +20,9 @@ test("#5443 the text colours reach 4.5:1 on the surfaces they sit on", () => {
 // How many `color:` uses of the pale pair each file has, all of them on an icon (an eye, a pencil, a grid button). Words never: use the text tokens.
 const ICONS = {
   "components/LayerInspector.jsx": 1, "components/TrendsPanel.jsx": 1,
-  "modules/GeophysicsModule.jsx": 5, "modules/RasterModule.jsx": 1, "modules/ViewerModule.jsx": 9,
-  "modules/viewer/DumpRunList.jsx": 1, "modules/viewer/ImportedSurfaceRows.jsx": 1, "modules/viewer/ModellingModelPart.jsx": 1, "modules/viewer/OmfObjectRow.jsx": 1,
-  "modules/viewer/RastersTerrainSection.jsx": 1, "modules/viewer/StopeRunRows.jsx": 1, "modules/viewer/TerrainCard.jsx": 1, "modules/viewer/ViewerParts.jsx": 3,
-  "modules/viewer/ViewerPartsLate.jsx": 1,
+  "modules/ViewerModule.jsx": 3,
+  "modules/viewer/DumpRunList.jsx": 1, "modules/viewer/LayersPanel.jsx": 1 /* a styled element's gear */, "modules/viewer/ModellingModelPart.jsx": 1,
+  "modules/viewer/StopeRunRows.jsx": 1, "modules/viewer/ViewerParts.jsx": 2,
 };
 test("#5443 no words are drawn in the pale blue or gold", () => {
   const found = {};

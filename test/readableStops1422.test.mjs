@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readableValues, classifyBreaks } from "../src/lib/layers.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -31,7 +32,7 @@ test("both legend editors show the stops rounded and keep what is typed (StopVal
   const c = read("../src/components/StopValueInput.jsx");
   // TASKS.csv #3926 — the box is a NumberInput (it keeps what is typed until the box is left); the stored stop is rounded only by an edit
   assert.match(c, /<NumberInput value=\{shown \?\? value\} onChange=\{\(v\) => \{ if \(v != null && v !== value && !\(shown != null && v === Number\(shown\)\)\) onCommit\(v\); \}\}/);
-  const g = read("../src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /const shown = useMemo\(\(\) => readableValues\(\[\.\.\.stops\.map\(\(s\) => s\.value\), top\]\), \[stops, top\]\);/);
   assert.match(g, /<StopValueInput value=\{s\.value\} shown=\{shown\[i\]\} onCommit=\{\(v\) => updateStop\(i, \{ value: v \}\)\}/);
   assert.match(g, /tr\("to \{v\}", \{ v: shown\[i \+ 1\] \}\) : tr\("to \{max\} \(max\)", \{ max: shown\[stops\.length\] \}\)/);
@@ -41,7 +42,7 @@ test("both legend editors show the stops rounded and keep what is typed (StopVal
 });
 
 test("#1433 the palette list shows short names, inputs may shrink, inversion steps fit", () => {
-  const g = read("../src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.match(g, /<option key=\{key\} value=\{key\} title=\{paletteLabel\(key\)\}>\{paletteShortName\(key\)\}<\/option>/); // #1859 — the short name now cut at ' (' too
   assert.match(g, /const numInput = \{ flex: 1, minWidth: 0 \/\* #1433 \*\//);
   assert.match(read("../src/components/InversionPanel.jsx"), /<CardPane [^\n]*id="inversion"/); // #5779: cards; the boxes shrink with them

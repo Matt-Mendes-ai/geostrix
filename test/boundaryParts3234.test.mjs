@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { partChoices, boundaryPart } from "../src/lib/boundaryParts.js";
 import { pointInBoundary } from "../src/lib/pointInPolygon.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const sq = (x0, y0, s) => [{ x: x0, y: y0 }, { x: x0 + s, y: y0 }, { x: x0 + s, y: y0 + s }, { x: x0, y: y0 + s }];
 const b = { id: "b", name: "claims", polylines: [sq(0, 0, 100), sq(200, 0, 100), sq(20, 20, 10)], partNames: ["North", "South", "North"] };
@@ -23,7 +24,7 @@ test("#3234 the parts offered, and one part's rings (a block keeps its hole)", (
 });
 
 test("#3234 wiring: the part select, the selection through it, the Maps plan labels", () => {
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerSource();
   assert.match(v, /const boundary = boundaryPart\(boundaries\.find\(\(b\) => b\.id === selectByLocationBoundaryId\), selectByLocationPart\);/);
   assert.match(v, /aria-label=\{tr\("Part of the boundary"\)\}/);
   assert.match(v, /setSelectByLocationBoundaryId\(e\.target\.value\); setSelectByLocationPart\(""\);/);

@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isDcip2dMeshText, looksLikeDcip2dModel, parseDcip2dMesh, parseDcip2dModel, parseDcip2dTopo, dcip2dSection, meshCore } from "../src/lib/ubc2d.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const MESH = "  3\n  -100.00  0.00  1\n  200.00  2\n  400.00  1\n\n  2\n  0.00  20.00  2\n  60.00  1\n";
 const CON = "  4  3\n 1.0E-10 1.0E-10 0.01 0.02\n 0.001 0.002\n 0.004 0.005\n 0.0005 0.0005 0.0005 0.0005\n";
@@ -53,7 +54,7 @@ test("the panel imports it and the 3D mesh reader points a 2D mesh here", () => 
   assert.match(p, /section: \{ result: slimDcipResult\(result\), line: placement, opts: \{ cell: String\(thick\), imported: "UBC-GIF DCIP2D" \}/);
   assert.match(p, /const imported = result\.imported \|\| result\.mesh\?\.imported \|\| null;/); // no "misfit NaN" verdict, no data-fit pane for an import
   assert.match(p, /last\?\.obs && !imported && \["fit", tr\("Data fit"\)\]/);
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /isDcip2dMeshText\(meshText\)/);
   assert.match(g, /This is a UBC DCIP2D mesh: import it with DC \/ IP > Import a UBC DCIP2D inversion/);
   const st = readFileSync(new URL("../src/lib/dcipStations.js", import.meta.url), "utf8");

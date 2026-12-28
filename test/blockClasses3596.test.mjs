@@ -8,6 +8,7 @@ import { classStops, visibleOnLattice, elementClasses } from "../src/lib/viewer/
 import { blockModelLattice } from "../src/lib/estimationMeta.js";
 import { sameLattice } from "../src/lib/densityFromModel.js";
 import { colorForVoxelValue } from "../src/lib/layers.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("classStops: the holes' classes as a stepped legend; a block takes its class's colour", () => {
   const breaks = [{ max: 0.3, color: "#f5ecd7" }, { max: 1, color: "#e8c98a" }, { max: 3, color: "#d39b46" }, { max: 10, color: "#a5651f" }, { max: Infinity, color: "#5c3410" }];
@@ -37,7 +38,7 @@ test("wiring: the estimate's colours from the classes, the others on the grid hi
   assert.match(c, /for \(const m of visibleOnLattice\(voxelModels, rec\.cells, \{ latticeOf: blockModelLattice, sameLattice \}\)\) updateVoxelModel\?\.\(m\.id, \{ visible: false \}\);/);
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /<GradeEstimationModal\r?\n\s+assayStyle=\{assayStyle\} \/\/ #3596/);
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /model\.source === "calc" \? tr\("Calculated"\)/);
 });
 

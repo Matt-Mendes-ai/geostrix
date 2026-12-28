@@ -12,12 +12,13 @@ import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { PAGES, pageById } = await import("../src/help/content.js");
 const MODELLING = ["grade-exercise" /* #5215 B4 */, "side-panel" /* #5689 */, "model-settings", "lithology-groups", "modelling-codes", "implicit-surface", "stratigraphic-stack", "explicit-surface", "structural-modelling", "faults" /* #4006 */, "stereonet", "variogram" /* #4506 */, "cover-weathering", "domains", "contact-picks" /* #4611 */, "vein-dyke", "alteration-modelling", "grade-shell", "grade-estimation", "grade-thickness", "geoml", "section-correlation", "model-from-map", "guided-model" /* #4036 */];
+const BLOCKS = ["block-models", "cell-budget", "omf"]; // TASKS.csv #5944: moved from Geophysics; helpCardsGeophysics3981 pins what is on them
 const TONNAGE = ["grade-tonnage", "block-calculator", "unsampled-metres"];
 const cautions = (id) => pageById(id).cautions.join(" | ").toLowerCase();
 
 test("every page of the Modelling and Tonnage groups is a card, with a picture from the existing kit", () => {
   const inGroup = PAGES.filter((p) => p.area === "3D Modelling").map((p) => p.id).sort();
-  assert.deepEqual(inGroup, [...MODELLING, ...TONNAGE].sort(), "the group has exactly these pages: a new one needs its card too");
+  assert.deepEqual(inGroup, [...MODELLING, ...BLOCKS, ...TONNAGE].sort(), "the group has exactly these pages: a new one needs its card too");
   const drops = [...readFileSync(path.join(here, "..", "src", "components", "DropDiagram.jsx"), "utf8").matchAll(/^  ([a-z]+): \(id\) =>/gm)].map((m) => m[1]);
   assert.ok(drops.includes("holes") && drops.includes("grid"));
   const DIAGRAMS = Object.fromEntries([...readFileSync(path.join(here, "..", "src", "help", "diagrams", "index.jsx"), "utf8").match(/export const DIAGRAMS = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => [m[1], 1])); // #4611: and the three figures of ./modellingB.jsx

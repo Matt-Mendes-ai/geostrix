@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { autoCutoffs, metalColumns, metalOf, gradeTonnageRows, isGradeTonnageModel } from "../src/lib/gradeTonnage.js";
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TASKS.csv #4070 — the panes in their own files
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const cells = (vals) => vals.map((value) => ({ value, dx: 10, dy: 10, dz: 10 }));
 
@@ -38,7 +39,7 @@ test("no table on a support index or a kriging variance; reachable from the resu
   assert.equal(isGradeTonnageModel({ source: "support-index-ok" }), false);
   assert.equal(isGradeTonnageModel({ source: "kriging-variance" }), false);
   assert.equal(isGradeTonnageModel({ source: "estimate-ok" }), true);
-  assert.match(fs.readFileSync("src/modules/GeophysicsModule.jsx", "utf8"), /offersGradeTonnage\(model, \{ categorical, geophysProperty/);
+  assert.match(geophysicsSource(), /offersGradeTonnage\(model, \{ categorical, geophysProperty/);
   assert.match(fs.readFileSync("src/components/GradeEstimationModal.jsx", "utf8"), /onClick=\{\(\) => setGtOpen\(true\)\}/);
   assert.match(modellingPanesSource(), /<GradeTonnageLauncher \/>/);
 });

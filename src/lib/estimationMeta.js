@@ -45,6 +45,7 @@ export const gradeShellBudgetMB = (b) => Math.ceil((b * SHELL_BYTES_PER_BLOCK) /
 // the budgets offered on a computer: up to 5 million always (as before #3581), the larger ones where fits(MB) says this computer's memory can
 // take them (lib/fetchMemory.js fetchFits with its total memory: a quarter of it)
 export const shellBudgetsFor = (fits) => BLOCK_BUDGETS.filter((b) => b <= 5000000 || fits(gradeShellBudgetMB(b)));
+export const shellBudgetIn = (allowed, asked) => Math.min([...allowed].at(-1), Math.max(MAX_BLOCKS, Number(asked) || MAX_BLOCKS)); // the run's and the pane's (#5932); allowed: shellBudgetsFor's, a list or a Set
 // the grid a box needs at a cell size (the same rounding as estimation.js's gridDims), and the smallest cell (to
 // 0.5 m) that keeps a box within a budget
 export function gridBlockCount(bounds, cell) {

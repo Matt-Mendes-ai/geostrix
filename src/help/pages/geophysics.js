@@ -9,7 +9,7 @@ export default [
     line: "Imports values measured at points and draws them in 3D.",
     // TASKS.csv #4407 — the first page of the area: which button opens which file, in place of the redirections every page repeated
     picture: { diagram: "geoWhichButton", alt: "A table: the kind of file you have, and the Geophysics button that opens it." },
-    shot: [{ src: "geophysics/point-survey-card.webp", alt: "Point survey step 1 on Blake River: 1, the survey's method, Gravity (Bouguer); 2, its units, mGal; 3, what z is." }, { src: "geophysics/point-survey-stations.webp", alt: "The Blake River gravity stations in StrixViewer, seen from above: one coloured dot per station." }, { src: "geophysics/point-survey-grid.webp", alt: "Point survey step 3, Grid: 1, Cell size; 2, Blank > (m); 3, Generate raster." }], // TASKS.csv #4414 — captured from a test Electron on the bundled sample
+    shot: [{ src: "geophysics/point-survey-card.webp", alt: "The Blake River survey's card with Fine-tune open: 1, its method, Gravity (Bouguer); 2, its units, mGal; 3, what z is." }, { src: "geophysics/point-survey-stations.webp", alt: "The Blake River gravity stations in StrixViewer, seen from above: one coloured dot per station." }, { src: "geophysics/point-survey-grid.webp", alt: "The Grid card with Fine-tune open: 1, Cell size; 2, Blank >; 3, Generate raster." }], // TASKS.csv #4414 — captured from a test Electron on the bundled sample
     figure: { help: "lands", alt: "In the right coordinate system a layer lands on the holes; in the wrong UTM zone it lands far away." }, // N3, beside Source CRS: TASKS.csv #3978
     cautions: ["Inverse distance (IDW): quick look, not for resource estimation."],
     instead: [{ text: "Block model", to: "Block models", page: "block-models" }, { text: "IP lines", to: "DC / IP", page: "dcip" }], // #4407: the table holds the rest
@@ -18,7 +18,7 @@ export default [
     summary: "Imports magnetics, gravity, radiometrics, EM, IP or any value measured at points, from CSV or .xyz files, and draws it as coloured points in 3D.",
     when: "When readings measured at points need to be seen in 3D or gridded.", // TASKS.csv #5217 — the gravity lesson: when to use it, what it needs, what you get
     needs: "A CSV or .xyz file with x, y and a value. The Blake River sample has 7,810 gravity stations, a published Bouguer grid and no drillholes.",
-    result: "Coloured points and, from step 3, Grid, a raster. With Blake River, compare your grid with the published one in 3D: they won't match exactly, because the method and settings differ.",
+    result: "Coloured points and, from Grid, a raster. With Blake River, compare your grid with the published one in 3D: they won't match exactly, because the method and settings differ.",
     more: "Each file becomes its own survey with a method, units and a meaning for z. From here a survey can be diurnally corrected on import, gridded to a raster, declustered (Voronoi), reduced (gravity) and handed to Mag / gravity inversion. A file with cell indices or cell-centre columns is a block model. IP or resistivity line readings with electrode positions go to DC resistivity / IP line. GeoStrix warns when most points sit well below the ground.",
     notFor: [ // TASKS.csv #4546: what the cautions and Use instead say is not said again here
       "Gridded data goes to Maps > GeoTIFF / GXF.",
@@ -38,7 +38,7 @@ export default [
       { name: "Gravity reductions…", what: "Free-air and Bouguer anomalies from observed gravity, in the Python engine.", more: "How to choose: Terrain prisms when the terrain reaches past the stations. Every reading needs its elevation; 2,670 kg/m³ is the convention, the rocks' own density where known.\n\nOffered on a gravity survey, or on readings above 900,000 mGal. The free-air anomaly is the reading less normal gravity at the station's height; the Bouguer anomaly then takes off a flat plate or the loaded terrain. Each result is a new survey beside the readings. Heights above the ellipsoid make the free-air result the gravity disturbance." }, // #4413: no library names
     ],
     warnings: [
-      { says: "\"grid_export.csv\" looks like a BLOCK MODEL (cell indices / centres), not a point survey. …", more: "… Import it under Geophysics → Block models: UBC, OMF or \"Block model CSV\".", means: "Often a contractor's inversion, cell by cell." },
+      { says: "\"grid_export.csv\" looks like a BLOCK MODEL (cell indices / centres), not a point survey. …", more: "… Import it under 3D Modelling → Block models → Import → CSV.", means: "Often a contractor's inversion, cell by cell." },
       { says: "\"big_survey.csv\" is 310 MB, about 4,100,000 readings: too big to read whole. …", more: "… Choose the columns and readings to keep below, then Import: it is read in pieces.", do: "Keep the suggested share of readings." },
       { says: "\"mag.csv\": couldn't tell which column is northing from the headers (Line, Lon, Lat, TMI). …", more: "… Pick the columns below, then Import.", means: "The headers did not name x, y or the value." },
       { says: "These look like downhole readings, not stations (82% over 10 m below the terrain, typically 45 m, up to 180 m): import them with the drillholes as a constraint.", means: "Most points sit well below the ground." },
@@ -51,7 +51,7 @@ export default [
         "File > Open Sample Project > Osborne magnetics.",
         "Geophysics > Point survey.",
         "Check the survey: Magnetics, nT.",
-        "Step 3, Grid: press Generate raster.",
+        "In Grid, press Generate raster.",
         "Find the raster in Maps > GeoTIFF / GXF.",
       ],
     },
@@ -117,7 +117,7 @@ export default [
       steps: [
         "File > Open Sample Project > Blake River gravity.",
         "Geophysics > Gravity: the stations are a survey.",
-        "Step 3, Grid: press Generate raster.",
+        "In Grid, press Generate raster.",
         "In Maps > GeoTIFF / GXF, compare it with the published grid.",
       ],
     },
@@ -148,7 +148,7 @@ export default [
       steps: [
         "Geophysics > Radiometrics > Import survey .xyz (one or many)…, and pick your file.",
         "Tick K, eTh and eU (leave out the raw count windows), then Import.", // TASKS.csv #4606: four steps, ending on the ternary image, walked in the app; #4619: no Value to pick
-        "Step 3, Grid: pick each of K, eTh and eU under Survey and press Generate raster.",
+        "In Grid, pick each of K, eTh and eU under Survey and press Generate raster.",
         "Maps > GeoTIFF / GXF, step 3, Filter: open Radiometric ternary image (K-eTh-eU)…, check the three grids and press Build the ternary image.",
       ],
     },
@@ -424,7 +424,7 @@ export default [
     keys: ["Station heights", "Uncertainty floor / + percent of value", "Core cell", "Estimate size and memory / Invert"],
     strip: ["Press All tools", "Open Blake River", "Set heights and floor", "Estimate, then Invert"], // TASKS.csv #4403, #4404
     summary: "Inverts one magnetic or gravity point survey to a 3D model of susceptibility or density contrast, or tests a body you describe. The result is one model of many that fit.",
-    more: "SimPEG, an open-source inversion library, runs in GeoStrix's Python engine. Every physical input is typed in by you: nothing is assumed. The model is added to Voxel / block models with a report of how well it fits. A test body is a dipping plate, or the units of a geology block model, compared with the same data. For a raw total field, choose Best-fit plane (regional tilt) or Subtract the IGRF field under Remove base level, or remove the regional field in your processing software. Radiometrics and EM are never inverted here; IP and resistivity readings go to DC resistivity / IP line. The panel also plans a survey and tests which contacts of a geology model a survey can see.",
+    more: "SimPEG, an open-source inversion library, runs in GeoStrix's Python engine. Every physical input is typed in by you: nothing is assumed. The model is added to Block models with a report of how well it fits. A test body is a dipping plate, or the units of a geology block model, compared with the same data. For a raw total field, choose Best-fit plane (regional tilt) or Subtract the IGRF field under Remove base level, or remove the regional field in your processing software. Radiometrics and EM are never inverted here; IP and resistivity readings go to DC resistivity / IP line. The panel also plans a survey and tests which contacts of a geology model a survey can see.",
     notFor: [],
     fields: [
       { name: "Survey to model / Magnetics (TMI) / Gravity (gz)", what: "The survey (never mixed with another), its data type (total magnetic intensity or gravity), and a box confirming the values are an anomaly.", choose: "Tens of thousands of nT is the raw total field, not an anomaly.", more: "The data type follows the survey's Method set in Point survey. Magnetics expects the total-field anomaly in nT with the IGRF or regional field removed; gravity expects Bouguer or residual gravity in mGal, positive over dense rock. Tick the box only when it is true of your file." },
@@ -475,34 +475,34 @@ export default [
   // Models
   {
     id: "block-models",
-    area: "Geophysics",
-    title: "Voxel / block models",
+    area: "3D Modelling",
+    title: "Block models",
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Loads a 3D model made elsewhere to view, section, isolate and evaluate.",
     // #4554 — the file table first, the three things to do with a model, the colours and exports folded; #4555 — GOCAD SGrid and .inv; #4546 / #4547 — a statement once, no "card" / "pane"
     picture: { diagram: "geoModelFiles", alt: "A table: the file you have (a UBC mesh and model, a Res3DInv result, a block-model table, a GOCAD SGrid, an OMF or Geoscience ANALYST file) and the button that opens it." },
-    shot: [{ src: "geophysics/block-model-entry.webp", alt: "A block model's entry, from a gravity inversion of Blake River: 1, the import buttons; 2, show or hide; 3, colours and range; 4, evaluate onto drillholes; 5, the exports; 6, Values are; 7, Opacity." }, { src: "geophysics/block-model-3d.webp", alt: "The same model in StrixViewer, seen from above: the recovered density contrast as blocks." }], // TASKS.csv #4408 — captured from a test Electron on the bundled sample
+    shot: [{ src: "geophysics/block-model-entry.webp", alt: "A block model's card, an estimate of the WA lode gold sample: 1, show or hide; 2, Values are; 3, colours and range; 4, Opacity; 5, the legend; 6, evaluate onto drillholes; 7, the exports; 8, Import." }, { src: "geophysics/block-model-3d.webp", alt: "An inversion's model in StrixViewer, seen from above: the recovered density contrast as blocks." }], // TASKS.csv #4408 — captured from a test Electron on the bundled sample
     cautions: ["An inversion is one model of many that fit."],
     instead: [{ text: "Raw readings", to: "Point survey", page: "point-survey" }, { text: "Inverting", to: "Mag / gravity inversion", page: "mag-grav-inversion" }, { text: "OMF", to: "OMF", page: "omf" }],
-    keys: ["Import UBC mesh + model…", "Import block model CSV…", "Evaluate onto drillholes"],
+    keys: ["Import > UBC mesh", "Import > CSV", "On holes"],
     summary: "Loads a 3D model made elsewhere (an inversion or a mining-software block model) to view, section, isolate and evaluate.",
-    more: "Inversions from UBC-GIF (the University of British Columbia's Geophysical Inversion Facility) and contractors, and block models exported from Datamine, Micromine, Surpac, Vulcan or Leapfrog, load here. Each loaded model gets an entry in the list with its colours, range, opacity and exports; Targeting > Voxel ranges isolates value ranges, and a model can be evaluated onto the drillholes and reported. Raw station or electrode readings go to Point survey or DC / IP.",
+    more: "Inversions from UBC-GIF (the University of British Columbia's Geophysical Inversion Facility) and contractors, and block models exported from Datamine, Micromine, Surpac, Vulcan or Leapfrog, load here. The panel is in 3D Modelling, and Geophysics opens the same one. Each model has a card with its range, opacity, colours and exports; press its name to open it. Targeting > Voxel ranges isolates value ranges, and a model can be evaluated onto the drillholes and reported. Raw station or electrode readings go to Point survey or DC / IP.",
     notFor: [
       "Geosoft voxels (.geosoft_voxel) are not read: export a CSV from Oasis montaj. A VTK model is not read either: save it as a UBC mesh and model, or a block-model CSV.",
     ],
     fields: [
-      { name: "Import UBC mesh + model…", gist: "mesh and model files together", what: "Reads a UBC-GIF mesh (.msh or text) and its model files (.con, .res, .chg, .sus, .den, .mod, .sen), picked together; or a Res3DInv .inv.", more: "Pick the mesh and every model file of one inversion at once; each model file becomes its own block model on that mesh. The mesh is the small text file listing the cell widths; the model files are long single-column lists of values. A Res3DInv .inv gives the last iteration's resistivity and its IP model as two block models." },
-      { name: "Import block model CSV…", gist: "one row per block", what: "Reads one row per block: the centre, usually the size, and value columns.", more: "Check the x / y / z and size columns in the dialog before importing. Each chosen value column becomes a model. Without size columns the size is worked out from the spacing of the centres, and the import says so. A file GeoStrix wrote keeps its partial blocks, hole and sample counts, support and domains, and so does its OMF or .geoh5; for another program's file, pick the column that holds the volume inside the model under Filled volume." },
-      { name: "Import GOCAD SGrid (.sg + its side files)…", gist: "an SGrid and its property files", what: "Reads a GOCAD stratigraphic grid: the .sg file together with its points file and its property files.", more: "The side files have names like model__points@@ and model__Density@@; select them all with the .sg file." },
+      { name: "Import > UBC mesh", gist: "mesh and model files together", what: "Reads a UBC-GIF mesh (.msh or text) and its model files (.con, .res, .chg, .sus, .den, .mod, .sen), picked together; or a Res3DInv .inv.", more: "Pick the mesh and every model file of one inversion at once; each model file becomes its own block model on that mesh. The mesh is the small text file listing the cell widths; the model files are long single-column lists of values. A Res3DInv .inv gives the last iteration's resistivity and its IP model as two block models." },
+      { name: "Import > CSV", gist: "one row per block", what: "Reads one row per block: the centre, usually the size, and value columns.", more: "Check the x / y / z and size columns in the dialog before importing. Each chosen value column becomes a model. Without size columns the size is worked out from the spacing of the centres, and the import says so. A file GeoStrix wrote keeps its partial blocks, hole and sample counts, support and domains, and so does its OMF or .geoh5; for another program's file, pick the column that holds the volume inside the model under Filled volume." },
+      { name: "Import > GOCAD SGrid", gist: "an SGrid and its property files", what: "Reads a GOCAD stratigraphic grid: the .sg file together with its points file and its property files.", more: "The side files have names like model__points@@ and model__Density@@; select them all with the .sg file." },
       { name: "Values are", what: "What the numbers are, guessed from the file name.", more: "How to choose: Set it right: it sets units, log colours and merging. Chargeability, resistivity, conductivity, susceptibility, density, a grade or other; the guess reads chg, res, con, sus, den in the name. It decides how cells are averaged if the model is merged to fit the cell budget." },
       { name: "Range / Stretch", what: "The values the colours span; by default 2–98 % of the cells.", more: "The 2–98 % stretch stops one extreme cell washing the model out; values outside take the end colours. A typed range colours two models, or two dates, the same way." },
       { name: "Style: Continuous gradient / Classified (stepped)", what: "A smooth ramp, or classes with sharp edges.", more: "How to choose: Classes to read a cut-off; the ramp for shape." },
       { name: "Classify", what: "Classes from the model's own values (equal interval, quantile, Jenks…).", more: "How to choose: Quantile or Jenks for most inversions; log-linear for resistivity. Also log-linear, normal and log-normal distribution. Inversion values bunch at the low end; resistivity and conductivity span several decades. Air cells and cells outside the range are left out." },
       { name: "Opacity", what: "How see-through the blocks are.", more: "Lower it to see the drillholes inside; Targeting > Voxel ranges hides whole value ranges instead." },
-      { name: "Evaluate onto drillholes", gist: "model values down each hole", what: "An icon on the model's entry (an arrow down to a line): the model's value in every cell each hole crosses, as a downhole layer to compare with the logs.", choose: "Check an anomaly against the holes before trusting it." },
+      { name: "On holes", gist: "model values down each hole", what: "The model's value in every cell each hole crosses, as a downhole layer to compare with the logs.", choose: "Check an anomaly against the holes before trusting it." },
       { name: "Terrain from the model's top (offline)", what: "Uses each column's top cell as a terrain, as fine as the mesh: samples without elevation sit on it and sections follow it.", more: "For no internet and no DEM; the model's air cells must be marked as no-data." },
-      { name: "Exports (CSV, VTK, package)", what: "An icon on the model's entry: a block-model CSV, VTK for ParaView, or a zip for other software.", more: "The CSV takes Datamine-style or Micromine-style column names: pick the ones your other software reads. In VTK, empty blocks are NaN. The zip holds the UBC mesh + model, .omf, .obs observed / predicted data, GeoTIFF depth slices and provenance.txt, so how the model was made stays beside it." },
-      { name: "3D view cell budget", what: "A model over the cell budget (default 100,000 cells) is merged into bigger blocks on import.", more: "See 3D view cell budget: the import message says how much was merged. For an OMF model, Crop block models to the drillholes + comes first." },
+      { name: "CSV, VTK, Zip", what: "The exports: a block-model CSV, VTK for ParaView, or a zip for other software.", more: "The CSV takes Datamine-style or Micromine-style column names, under Fine-tune: pick the ones your other software reads. In VTK, empty blocks are NaN. The zip holds the UBC mesh + model, .omf, .obs observed / predicted data, GeoTIFF depth slices and provenance.txt, so how the model was made stays beside it." },
+      { name: "3D view cell budget", what: "A model over the cell budget (default 100,000 cells) is merged into bigger blocks on import.", more: "See 3D view cell budget: the import message says how much was merged. For an OMF model, Crop block models to the drillholes comes first." },
     ],
     warnings: [
       { says: "18,240 cells at -99999 (the value this model uses for air above the ground) were treated as air (no data).", do: "Nothing, if the count matches the mesh above ground.", more: "Cells above the topography are flagged: not rock. The flag is often -1, -100 or 1e-8. If real rock values were dropped, check the model's no-data value in its own software." },
@@ -512,40 +512,40 @@ export default [
     howto: { folded: true,
       sample: "your own contractor's model (no sample has one)", // TASKS.csv #4403, #4545
       steps: [
-        "Geophysics > Block models > Import UBC mesh + model…",
+        "3D Modelling > Block models > Import > UBC mesh.",
         "Select the mesh and every model file of the inversion together, then Open.",
         "Read the import message.",
-        "On the model's entry, check Values are.",
-        "The model shows in StrixViewer; press its Evaluate onto drillholes icon (the arrow down to a line) to put its values on the holes.",
+        "On the model's card, check Values are.",
+        "The model shows in StrixViewer; press On holes on its card to put its values on the holes.",
       ],
     },
     related: ["cell-budget", "omf", "mag-grav-inversion", "point-survey"],
   },
   {
     id: "cell-budget",
-    area: "Geophysics",
+    area: "3D Modelling",
     title: "3D view cell budget",
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Under All tools: the most cells drawn per imported block model.",
     picture: { diagram: "geoCellMerge", alt: "A model as in the file, many small cells, merged two by two by two into bigger cells for the 3D view: the same volume." }, // TASKS.csv #4564
     // #4563 — the default stated, one message and its other wordings folded; #4571 — the caution is a caution, not a "Use instead"
     cautions: ["Applies when a model is read: import it again."],
-    keys: ["cells (default 100,000)", "Reset to default"],
+    keys: ["Cells in one block model", "Reset to default"],
     summary: "Sets the most cells the 3D view draws for one imported block model; a larger one is merged into bigger blocks on import.",
     more: "It covers UBC meshes, block-model CSVs and OMF volumes, and protects a modest computer from a model too large to draw or to hold in memory. The import message says how much a model was merged. Point surveys, rasters and the models GeoStrix makes itself (Mag / gravity and DC / IP inversions) are not merged by it, and grade estimation has its own block-count choice. It is kept on this computer, not in the project: a project opened on another computer uses that computer's budget.",
     notFor: [],
     fields: [
-      { name: "cells (default 100,000)", gist: "larger models are merged into bigger blocks", what: "A large OMF / UBC block model is averaged down to this many cells for the 3D view.", more: "How to choose: Raise it on a computer with plenty of memory; lower it if the view slows. Between 10,000 and 2,000,000 cells. Each million cells takes about 0.4 GB of memory while the model is open, and drawing gets slower, most on older or integrated graphics." },
+      { name: "Cells in one block model", gist: "larger models are merged into bigger blocks", what: "A large OMF / UBC block model is averaged down to this many cells for the 3D view. The default is 100,000.", more: "How to choose: Raise it on a computer with plenty of memory; lower it if the view slows. Between 10,000 and 2,000,000 cells. Each million cells takes about 0.4 GB of memory while the model is open, and drawing gets slower, most on older or integrated graphics." },
       { name: "Reset to default", gist: "back to 100,000 cells", what: "Goes back to the default budget.", more: "How to choose: After a large import, so later ones do not fill memory." },
     ],
     warnings: [
-      { says: "Block-averaged from 2,400,000 to 600,000 cells (2×2×1 into one) to fit the 1,000,000-cell budget. …", more: "… For finer detail, raise it (Advanced ribbon, Cell budget) and re-import. An OMF volume says \"Coarsened from … cells (merged 2×2×1 blocks)\" and a block-model CSV says \"(… merged 2×2×1 to fit the … budget: …)\". The merged value is the volume-weighted mean, so total tonnes and metal hold, but blocks above and below a cut-off are averaged and the figures above it change. For a CSV, take volumes from the exported COVERAGE and VOLUME_M3 columns, since merged blocks can cover more volume than the originals.", means: "A model was merged to fit the budget." },
+      { says: "Block-averaged from 2,400,000 to 600,000 cells (2×2×1 into one) to fit the 1,000,000-cell budget. …", more: "… For finer detail, raise it (3D Modelling > Cell budget) and re-import. An OMF volume says \"Coarsened from … cells (merged 2×2×1 blocks)\" and a block-model CSV says \"(… merged 2×2×1 to fit the … budget: …)\". The merged value is the volume-weighted mean, so total tonnes and metal hold, but blocks above and below a cut-off are averaged and the figures above it change. For a CSV, take volumes from the exported COVERAGE and VOLUME_M3 columns, since merged blocks can cover more volume than the originals.", means: "A model was merged to fit the budget." },
     ],
     howto: { folded: true,
       sample: "your own large model",
       steps: [
         "Press All tools (top right of the ribbon).",
-        "Geophysics > Cell budget: type a number, about 0.4 GB per million cells.",
+        "3D Modelling > Cell budget: type a number, about 0.4 GB per million cells.",
         "Import the model again.",
       ],
     },
@@ -553,7 +553,7 @@ export default [
   },
   {
     id: "omf",
-    area: "Geophysics",
+    area: "3D Modelling",
     title: "Open Mining Format (.omf)",
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Under All tools: reads OMF v1 points, lines, surfaces and volumes.",
@@ -562,20 +562,20 @@ export default [
     // #4565 — what comes in, the v1 limit, the buttons and where each object goes; #4555 — .geoh5 and the crop; #4546 — a statement once
     cautions: ["OMF v2 files are not read: export again as v1."],
     instead: [{ text: "UBC meshes, block CSV", to: "Block models", page: "block-models" }],
-    keys: ["Import OMF (.omf)…", "Import Geoscience ANALYST (.geoh5)…", "Crop block models to the drillholes +"],
-    summary: "Imports an Open Mining Format v1 file or a Geoscience ANALYST file: points, lines and surfaces to the 3D view, volumes to Voxel / block models.",
+    keys: ["OMF", "ANALYST", "Crop block models to the drillholes"],
+    summary: "Imports an Open Mining Format v1 file or a Geoscience ANALYST file: points, lines and surfaces to the 3D view, volumes to Block models.",
     more: "OMF files are written by Leapfrog, Oasis montaj / Geosoft and other programs. Large volumes are merged to the 3D view cell budget. The same file can be dropped on StrixViewer or picked with Add data: its points, lines and surfaces join the Boundaries and models list there, with their colour and opacity, and a project with no coordinate system yet is asked for one once.",
     notFor: [
       "Grid-based surfaces are skipped; OMF points are an object, not a Point survey: they cannot be gridded or inverted.",
     ],
     fields: [
-      { name: "Import OMF (.omf)…", gist: "what came in", what: "Reads one .omf file; the message says what was imported, merged and skipped." },
-      { name: "Import Geoscience ANALYST (.geoh5)…", gist: "also read", what: "Reads a Geoscience ANALYST file: its points, curves, surfaces, block models and 2D grids.", more: "The message says what was read. Like OMF, it carries no coordinate system: open the project in the file's." },
-      { name: "Crop block models to the drillholes +", gist: "for a model too big", what: "Tick it and type a buffer in metres: a block model is cut to the drilled area plus the buffer before it is merged.", more: "How to choose: The first answer to a model that is too large, before raising the cell budget: the cells keep their own size where the holes are. It needs drillholes in the project." },
+      { name: "OMF", gist: "what came in", what: "Reads one .omf file; the message says what was imported, merged and skipped." },
+      { name: "ANALYST", gist: "also read", what: "Reads a Geoscience ANALYST file (.geoh5): its points, curves, surfaces, block models and 2D grids.", more: "The message says what was read. Like OMF, it carries no coordinate system: open the project in the file's." },
+      { name: "Crop block models to the drillholes", gist: "for a model too big", what: "Switch it on and type a buffer in metres: a block model is cut to the drilled area plus the buffer before it is merged.", more: "How to choose: The first answer to a model that is too large, before raising the cell budget: the cells keep their own size where the holes are. It needs drillholes in the project." },
       { name: "Object list (show / hide, kind, remove)", what: "One entry per point set, line set or surface: show, hide or remove it.", more: "How to choose: Hide large surfaces: they cost drawing time." },
       { name: "Colour", what: "The object's colour, from the file when it has one." },
       { name: "Another attribute of a volume / Add as a block model", what: "Shown when a volume holds more attributes: pick one, press Add as a block model.", more: "How to choose: Add the final iteration; the source program's notes say which. Two inversion iterations, or resistivity and chargeability: the first was imported. Only that volume is read again, as its own entry." },
-      { name: "Block models from the file", what: "Each volume becomes an entry in Voxel / block models; air cells are no data.", more: "How to choose: Check Values are, the range and the units there. Each is coloured by the file's own colour map, or on log-spaced colours when its values span two decades or more." },
+      { name: "Block models from the file", what: "Each volume becomes a card in Block models; air cells are no data.", more: "How to choose: Check Values are, the range and the units there. Each is coloured by the file's own colour map, or on log-spaced colours when its values span two decades or more." },
     ],
     warnings: [
       { says: "This is an OMF v2 file (ZIP-based container) — GeoStrix only supports OMF v1 so far (the format most exporters, including Oasis montaj/Leapfrog, still actually produce). …", more: "… Re-export as OMF v1 if your source tool offers a choice.", do: "Export it again as OMF v1." },
@@ -590,9 +590,9 @@ export default [
       steps: [
         "Press All tools (top right of the ribbon).",
         "Open the project in the OMF file's coordinate system.",
-        "Geophysics > OMF > Import OMF (.omf)… and pick the file.",
+        "3D Modelling > OMF > OMF, and pick the file.",
         "Read the message: merging, air cells, other attributes.",
-        "The volumes are in Voxel / block models; the points, lines and surfaces are in StrixViewer.",
+        "The volumes are in Block models; the points, lines and surfaces are in StrixViewer.",
       ],
     },
     related: ["block-models", "cell-budget"],

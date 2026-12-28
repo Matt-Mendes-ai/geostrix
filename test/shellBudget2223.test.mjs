@@ -28,8 +28,9 @@ test("no advice without a refit, or when most of the box is reachable; none of t
 
 test("the run remembers the default cell's blocks before the refit and says the advice after the result", () => {
   const s = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(s, /neededAtDefault = blocksNeeded; \/\/ #2223\s+cs = fit; blocksNeeded = blocksOf\(cs\); cellRefit = true;/);
-  assert.match(s, /shellBudgetAdvice\(\{ refit: cellRefit, neededAtDefault, estimated: gridSum\.estimated, skipped: gridSum\.skipped, budget: blockBudget, budgets: shellBudgets /);
+  const c = readFileSync(new URL("../src/lib/viewer/shellCell.js", import.meta.url), "utf8"); // #5932: the run's choice of cell, moved there
+  assert.ok(c.indexOf("wantCell = cs, neededAtWant = blocks;") > 0 && c.indexOf("wantCell = cs, neededAtWant = blocks;") < c.indexOf("cs = fit;"));
+  assert.match(s, /shellBudgetAdvice\(\{ refit: cellRefit, neededAtDefault: cellRefit \? neededAtWant : null, estimated: gridSum\.estimated, skipped: gridSum\.skipped, budget: blockBudget, budgets: shellBudgets /);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     assert.ok(Object.keys(d).filter((k) => k.startsWith("Only {p}% of the grid lies within the search radius")).length === 2, l);

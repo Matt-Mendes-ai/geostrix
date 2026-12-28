@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { layerImportKey, importSiblings, pickClick, pickedIn, middleCut, displayNames } from "../src/lib/viewer/customLayerBulk.js";
 import { tableFromRows } from "../src/lib/rowTableBuild.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const layer = (id, name, src, n = 2) => ({ id, name, rows: Array.from({ length: n }, (_, i) => ({ hole_id: "H" + i, from: i, to: i + 1, value: i, ...(src ? { _src: src } : {}) })) });
@@ -62,14 +63,14 @@ test("#4007 long names: the start and the end both show; a name that fits is unt
 });
 
 test("#4007 the wiring: Delete all in the heading, the pick bar, Ctrl / Shift on the row, the row menu entry, one change for Undo, the full name in the tooltip", () => {
-  const v = read("src/modules/ViewerModule.jsx");
+  const v = viewerSource();
   assert.match(v, /import \{ useCustomLayerPicks \} from "\.\/viewer\/useCustomLayerPicks\.js";/);
   assert.match(v, /const customPicks = useCustomLayerPicks\(\{ customLayers, setCustomLayers, layerGroupsRef \}\);/);
-  assert.match(v, /customLayers\.length > 1 && <span role="button"[^\n]*onClick=\{customPicks\.deleteAll\}[^\n]*\{tr\("Delete all"\)\}/);
+  assert.match(v, /customLayers\.length > 1 && <span className="lr-acts">[\s\S]*?onClick=\{customPicks\.deleteAll\}[^\n]*\{tr\("Delete all"\)\}/);
   assert.match(v, /customPicks\.pickedIds\.length > 0/); assert.match(v, /onClick=\{customPicks\.deletePicked\}/); assert.match(v, /onClick=\{customPicks\.clearPicks\}/);
-  assert.match(v, /if \(!customPicks\.clickRow\(e, l\.id\)\) toggleCustom\(l\.id\)/);
+  assert.match(v, /if \(!customPicks\.clickRow\(e, l\.id\)\) flip\(key\)\(\)/);
   assert.match(v, /customPicks\.hasSiblings\(l\) && \{ label: tr\("Delete this import's layers…"\), onClick: \(\) => customPicks\.deleteImport\(l\) \}/);
-  assert.match(v, /title=\{l\.notes \? `\$\{l\.name\}\\n\$\{l\.notes\}` : l\.name\}>\{customPicks\.names\.get\(l\.id\) \?\? l\.name/);
+  assert.match(v, /label=\{customPicks\.names\.get\(l\.id\) \?\? l\.name[^\n]*title=\{l\.notes \? `\$\{l\.name\}\\n\$\{l\.notes\}` : l\.name\}/);
   const h = read("src/modules/viewer/useCustomLayerPicks.js");
   assert.equal((h.match(/setCustomLayers\(/g) || []).length, 1, "one setCustomLayers for any number of layers: one Undo step");
   assert.match(h, /confirmDestructive\(question, \{ undoable: true \}\)/);

@@ -1,4 +1,5 @@
 // TASKS.csv #2002 — zonal statistics of a raster over a polygon, by cell-centre sampling
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,6 +34,6 @@ test("a polygon off the grid has no cells; a boundary with nothing, none", () =>
 });
 
 test("the raster card offers it for any gridded raster", () => {
-  const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(m, /\{r\.grid && <ZonalStatsBox raster=\{r\} boundaries=\{boundaries\}( onClip=\{\(b\) => clipRasterTo\(r, b\)\})? \/>\}/);
+  const m = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule")).replace(/\r\n/g, "\n");
+  assert.match(m, /\{r\.grid && <ZonalStatsBox raster=\{r\} boundaries=\{boundaries\}( onClip=\{\(b\) => on\.clip\(r, b\)\})? \/>\}/);
 });

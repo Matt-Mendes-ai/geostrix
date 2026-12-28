@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isAreaBoundary } from "../src/lib/boundaryImport.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 const sq = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
 
@@ -22,5 +23,5 @@ test("the terrain and imagery area lists and Select by location use it", () => {
   // #3954: the terrain and imagery lists are one list now (lib/fetchAreas.js), which both modules use
   assert.match(read("../src/lib/fetchAreas.js"), /if \(!isAreaBoundary\(b\)\) continue;/);
   for (const p of ["../src/modules/GeophysicsModule.jsx", "../src/modules/RasterModule.jsx"]) assert.match(read(p), /fetchAreasFor\(project, tieOf\(project\), fetchAreaChoices\(/, p); // through fetchAreasFor since #4166
-  assert.match(read("../src/modules/ViewerModule.jsx"), /\{boundaries\.filter\(isAreaBoundary\)\.map\(\(b\) => <option key=\{b\.id\} value=\{b\.id\}>/);
+  assert.match(viewerSource(), /const areas = boundaries\.filter\(isAreaBoundary\);[\s\S]*\.\.\.areas\.map\(\(b\) => \[b\.id,/);
 });

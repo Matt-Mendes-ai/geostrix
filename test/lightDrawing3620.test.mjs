@@ -61,7 +61,7 @@ test("#3620 the draw counts of the registered renderer are readable (window.__ge
 });
 
 test("#3620 wiring: the view decides before it makes the renderer, registers it, says so, and the problem report carries the counts", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerSource();
   assert.match(v, /const light = decideLight\(\);[^\n]*\n    const renderer = new THREE\.WebGLRenderer\(\{ antialias: !light, stencil: true \}\);/);
   assert.match(v, /renderer\.setPixelRatio\(light \? 1 : Math\.min\(window\.devicePixelRatio, 2\)\);/);
   assert.match(v, /registerRenderer\(renderer\); \{ const ln = lightDrawingNotice\(\); if \(ln\) setNotices\(\(p\) => \[\.\.\.p, ln\]\); \}/);
@@ -71,6 +71,7 @@ test("#3620 wiring: the view decides before it makes the renderer, registers it,
 
 import { PROTO_CROSS, PROTO_PRISM_4 as PRISM, PROTO_CYLINDER as CYL } from "../src/lib/viewer/protos.js";
 import { LIGHT_LINES_MIN, lightPref, applyLightPref } from "../src/lib/viewer/lightDrawing.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // #5945: with the layer list
 
 test("#3620 a big interval layer is crossed ribbons in light drawing (4 triangles), a small one a prism; full drawing is unchanged", () => {
   setLight(true);
@@ -94,7 +95,7 @@ test("#3620 the choice: auto follows the GPU, on and off decide; applying it dec
 });
 
 test("#3620 wiring: the sidebar control rebuilds the scene, the big layers take the ribbons with both sides drawn", () => {
-  assert.match(read("../src/modules/ViewerModule.jsx"), /<LightDrawingControl onChange=\{\(\) => setRebuildSeq\(\(n\) => n \+ 1\)\} \/>/);
+  assert.match(viewerSource(), /<LightDrawingControl row=\{RowPick\} onChange=\{\(\) => setRebuildSeq\(\(n\) => n \+ 1\)\} \/>/);
   const d = read("../src/modules/viewer/drillholeScene.js");
   assert.match(d, /geo = intervalProto\(st\.shape, \(layers\?\.\[groupKey\] \|\| \[\]\)\.length\);/);
   assert.match(d, /side: geo === PROTO_CROSS \? THREE\.DoubleSide : THREE\.FrontSide/);

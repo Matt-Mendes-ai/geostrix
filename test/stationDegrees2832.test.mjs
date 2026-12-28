@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { geosoftHeaderEpsg, xyLookLikeDegrees } from "../src/lib/stationDegrees.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("a Geosoft header names the CRS", () => {
   assert.equal(geosoftHeaderEpsg('/ ----\r\n/ Projection:"WGS 84"\r\n/ Unit:dega,1\r\nX,Y,BOUGUER\r\n-79.5,48.1,-25'), 4326);
@@ -26,7 +27,7 @@ test("X / Y that can only be degrees", () => {
 });
 
 test("both import routes use them, and say so", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   // the CSV route
   assert.match(g, /const hdrEpsg = !mineSrc && !geophysSourceEpsg && !cols\.geographic \? geosoftHeaderEpsg\(head\) : null;/);
   assert.match(g, /const srcEpsg = mineSrc \? "" : geophysSourceEpsg \|\| \(cols\.geographic \? "4326" : ""\) \|\| \(hdrEpsg \? String\(hdrEpsg\) : ""\);/);

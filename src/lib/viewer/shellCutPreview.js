@@ -26,7 +26,7 @@ export function previewFieldOpts(points, { cellSize = 10, searchRadius = 0, padd
   const pad = Math.max(Number(padding) || 0, Math.min(radius, 50));
   const b = { xmin: xmin - pad, xmax: xmax + pad, ymin: ymin - pad, ymax: ymax + pad, zmin: zmin - pad, zmax: zmax + pad };
   const vol = (b.xmax - b.xmin) * (b.ymax - b.ymin) * (b.zmax - b.zmin);
-  const asked = Number(cellSize) || 10, c = Math.max(asked === NUMERIC_CELL_DEFAULT ? defaultCellFor(asked, spacingM) : asked, Math.cbrt(vol / maxNodes));
+  const c = Math.max(Number(cellSize) > 0 ? Number(cellSize) : defaultCellFor(NUMERIC_CELL_DEFAULT, spacingM) /* none typed (#5932) */, Math.cbrt(vol / maxNodes));
   const idw = /^idw\d?$/.test(method) ? method : "idw2"; // kriging's fit and weights are the run's: the preview interpolates with IDW
   return { bounds: b, cellSize: { dx: c, dy: c, dz: c }, method: idw, searchRadius: radius, minSamples: 1, maxSamples: 16, minHoles: Math.max(1, Number(minHoles) || 1), maxBlocks: Math.max(maxNodes * 1.5, 1) };
 }

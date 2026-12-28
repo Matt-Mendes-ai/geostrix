@@ -7,6 +7,7 @@ import { holeNamesAsText } from "./holeNameText.js";
 import { t as tr } from "./i18n.js";
 import { checkProjectFile } from "./projectFileCheck.js";
 import { withoutBadCounts } from "./storedCounts.js";
+import { tabLabels, numberTabs, payloadTab } from "./tabLabel.js"; // TASKS.csv #5935
 import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
 // The two desktop calls only the reading needs (desktop.js has the others), each with its browser fallback.
@@ -95,13 +96,14 @@ async function offerFrom(res, unread) {
     const keep = checked.damaged.length ? await autosaveQuarantine({ keep: true, ...(res.from ? { from: res.from } : {}) }) : null;
     if (keep?.error) return unread(keep.error); // no copy of it as it is: nothing may be restored over it yet
     const kept = keep?.unreadable || null;
-    const bgNames = (data.backgroundTabs || []).map((t) => t.name);
+    // TASKS.csv #5935 — the labels the tabs had, and have again once restored
+    const [projectName, ...bgNames] = tabLabels(numberTabs([{ name: data.project?.name, no: data.tabNo, project: data.project, collars: data.collars }, ...(data.backgroundTabs || []).map(payloadTab)]));
     // TASKS.csv #686 — say when the copy was written by a NEWER GeoStrix (the banner shows it, and restore marks the tabs so Save
     // asks first, as opening a newer file does). #4804 — and when a tab in it holds work from a newer file
     const newer = chk.newer || [data, ...(data.backgroundTabs || [])].reduce((top, t) => Math.max(top, Number(t.newerFormat) || 0), 0);
     const autosavedAt = data.autosavedAt || res.mtime || null, savedNewer = await savedAfter(data, autosavedAt);
     if (data.activeDirty === false && savedNewer.includes(data.activeFilePath)) data = { ...data, activeDirty: true }; // #5632 — not what its file holds: not shown as saved
-    return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt, ...(savedNewer.length ? { savedNewer } : {}), ...(newer > PROJECT_VERSION ? { newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
+    return { data, projectName, otherTabs: bgNames, autosavedAt, ...(savedNewer.length ? { savedNewer } : {}), ...(newer > PROJECT_VERSION ? { newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
   } catch (_) {
     return null;
   }

@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { placeSurfaceSamples, surfacePlacementCounts, samePlacement, structureGroundCounts, surfaceFlatElevation } from "../src/lib/viewer/surfacePlacement.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 // a 100 x 100 m terrain at 0..100; ground is NaN in the west half's "void" (x < 50) and outside the box
 const groundAt = (t, x, y) => (x < 0 || x > 100 || y < 0 || y > 100 || x < 50 ? NaN : 200 + x / 10);
@@ -59,7 +60,7 @@ test("#2264 the flat elevation: the highest collar underground, else the median 
 });
 
 test("#2485 (1) the notices render on the 3D View sidebar and the Surface Geology tab; the TIN sentence gives no terrain advice", () => {
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerSource();
   assert.equal((vm.match(/<SurfacePlacementNotices /g) || []).length, 2);
   const n = readFileSync(new URL("../src/modules/viewer/SurfacePlacementNotices.jsx", import.meta.url), "utf8");
   const tin = n.split(/\r?\n/).find((l) => l.includes("gaps of the terrain triangulated from points"));

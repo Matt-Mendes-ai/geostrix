@@ -3,13 +3,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
-const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+const g = geophysicsSource();
 
 test("no planned .grd reader; the voxel note names the import that exists", () => {
   assert.ok(!g.includes("Surfer 6 / 7 binary grids (.grd) — read as a raster drape"));
   assert.ok(!g.includes('tr("Also planned:")'));
-  assert.match(g, /Export it from Oasis montaj as a CSV and use \\"Import block model CSV…\\" above\./);
+  assert.match(g, /\(\.geosoft_voxel\) is not read: export it from Oasis montaj as a CSV\./);
 });
 
 test("the empty state matches the pane: no point importer on DC / IP", () => {

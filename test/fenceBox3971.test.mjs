@@ -55,8 +55,8 @@ test("a boundary or claim gives the box round it at the azimuth; a boundary that
 
 test("wired: the pane's Area, the box on the view, the series clipped, the choice saved with the project", () => {
   const f = read("../src/modules/viewer/FenceOptions.jsx"), v = viewerWithSidebar();
-  assert.match(f, /<option value="all">\{tr\("All the drilling"\)\}<\/option>/);
-  assert.match(f, /<option value="draw">\{tr\("Draw a box…"\)\}<\/option>/);
+  assert.match(f, /\["all", tr\("All the drilling"\)\]/);
+  assert.match(f, /\["draw", tr\("Draw a box…"\)\]/);
   assert.match(f, /fetchAreaChoices\(\{ boundaries \}, \{ marginM: 0 \}\)\.filter\(\(c\) => c\.kind === "boundary" \|\| c\.kind === "claim"\)/);
   assert.match(f, /const r = useMemo\(\(\) => fenceLinesInBox\(pts, azimuth, width, traces, box\)/, "the live count is the box's");
   assert.match(f, /if \(done\) \{ if \(draftRef\.current\) setArea\?\.\(\{ kind: "box", box: draftRef\.current \}\);/, "one change saved per drag");

@@ -95,35 +95,37 @@ export default function MacrostratModal({ onClose, addRaster, addMapLayer = null
     </details>
   );
   const steps = [
-    { key: "area", label: heading,
+    { key: "area", label: heading, bodyStyle: { minHeight: 0 },
       primary: addMapLayer ? { label: tr("Add the units as a map layer"), onClick: addUnits, disabled: !bboxLonLat || !!busy } /* #2012 */
         : { label: tr("Add as an image only"), onClick: addLayer, disabled: !bboxLonLat || !!busy } /* the image is the main button only when the units cannot be added */,
       render: () => (
-        <div data-macrostrat-card="" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-          <DropPicture picture="units" />
-          <div style={note}>{tr("Regional geology (1:250,000 to 1:1,000,000), not property-scale mapping.")}</div>
-          {/* the licence stays seen (shared figures must credit it), in one line */}
-          <div style={{ ...note, fontSize: "var(--font-size-xs)" }}>{tr("CC BY 4.0: credit Macrostrat.")}</div>
+        <div data-macrostrat-card="" className="mac-card">
+          <div className="mac-top">
+            <DropPicture picture="units" style={{ width: 168, flexShrink: 0 }} />
+            <div style={note}>{tr("Regional geology (1:250,000 to 1:1,000,000), not property-scale mapping.")}
+              {/* the licence stays seen (shared figures must credit it), in one line */}
+              <div style={{ fontSize: "var(--font-size-xs)", marginTop: 4 }}>{tr("CC BY 4.0: credit Macrostrat.")}</div></div>
+          </div>
           {/* #2314 / #3954 — which area the buttons fetch */}
-          <AreaChooser options={options} area={area} disabled={!!busy} onDraw={() => setPicking(true)} />
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div className="mac-acts mac-area">
+            <AreaChooser options={options} area={area} disabled={!!busy} onDraw={() => setPicking(true)} stacked />
+            {bboxLonLat && <span className="ge-stat" style={{ ...note, whiteSpace: "nowrap" }}>{tr("Area")} <b><bdi dir="ltr" data-area-size="">{areaSizeText(bboxLonLat)}</bdi></b></span>}
+          </div>
+          <div className="mac-acts">
             {addMapLayer && <button className="gs-btn" type="button" disabled={!bboxLonLat || !!busy} onClick={addLayer} title={tr("A picture only, with no names.")}>{tr("Add as an image only")}</button>}
             <button className="gs-btn" type="button" disabled={!centre || !!busy} onClick={listUnits}>{unitsLabel}</button>
           </div>
           {busy && <div role="status" style={{ ...note, display: "flex", alignItems: "center", gap: 6 }}><Loader2 size={14} className="spin" />{busy}</div>}
           {msg && !msg.notice && <div role="status" style={{ ...note, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
           {units && (units.length ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }} aria-label={unitsLabel}>
+            <div className="mac-units" aria-label={unitsLabel}>
               {units.map((u, i) => (
-                <div key={i} style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", ...note }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: "var(--color-text)" }}>
-                    {u.color && <span style={{ width: 12, height: 12, background: u.color, border: "1px solid #999", flexShrink: 0 }} />}{u.name || u.strat || tr("(unnamed unit)")}
-                    {u.scale && <span style={{ fontWeight: 400, color: "var(--color-text-muted)" }}>{tr("{scale} scale", { scale: u.scale })}</span>}
-                  </div>
+                <div key={i} style={{ borderInlineStartColor: u.color || undefined }}>
+                  <b>{u.name || u.strat || tr("(unnamed unit)")}</b>{u.scale && <span> {tr("{scale} scale", { scale: u.scale })}</span>}
                   {u.age && <div>{u.age}{u.ma ? ` (${u.ma[0]}–${u.ma[1]} Ma)` : ""}</div>}
                   {(u.lith || u.descrip) && <div>{u.lith || u.descrip}</div>}
-                  {u.source ? <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Map: {source}", { source: u.source })}</div>
-                    : u.sourceId != null && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Map: Macrostrat source {id}, which Macrostrat does not describe.", { id: u.sourceId })}</div>}
+                  {u.source ? <small>{tr("Map: {source}", { source: u.source })}</small>
+                    : u.sourceId != null && <small>{tr("Map: Macrostrat source {id}, which Macrostrat does not describe.", { id: u.sourceId })}</small>}
                 </div>
               ))}
             </div>
@@ -134,7 +136,7 @@ export default function MacrostratModal({ onClose, addRaster, addMapLayer = null
   return (
     <>
       {/* a click on the dimmed map around it closes it, as before */}
-      <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} help={help} error={msg?.notice ? <PaneMsg msg={msg.notice} /> : null} width="min(520px, 94vw)" overlayProps={{ onMouseDown: (e) => { if (e.target === e.currentTarget) onClose(); } }} />
+      <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} help={help} error={msg?.notice ? <PaneMsg msg={msg.notice} /> : null} inlineHint fit width="min(640px, 94vw)" overlayProps={{ onMouseDown: (e) => { if (e.target === e.currentTarget) onClose(); } }} />
       {picking && (
         <BasemapView
           mode="draw"

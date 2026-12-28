@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const s = fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+const s = (fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/components/SectionControls.jsx", import.meta.url), "utf8"));
 
 test("the Draw button's tip, per kind: what is missing, then what will be drawn", () => {
   const i = s.indexOf("const drawTip = (kind, pick, name, explicit) => {");

@@ -13,18 +13,19 @@ const viewer = viewerWithSidebar();
 
 test("the default cell size is the shared constant", () => {
   assert.equal(NUMERIC_CELL_DEFAULT, 50); // Matt, 2026-11-20 (was 10)
-  assert.match(viewer, /useState\(NUMERIC_CELL_DEFAULT\)/);
+  assert.match(viewer, /\[numericCellSize, setNumericCellSize\] = useState\(""\)/); // #5932: none typed
 });
 
-test("only the untouched default is resized, and the over-budget failure is kept for a chosen size", () => {
-  const i = runs.indexOf("(numericCellSize === NUMERIC_CELL_DEFAULT ||"); // #5852: the hole spacing's cell is read before it
-  assert.ok(i > 0);
-  const tail = runs.slice(i, i + 2600); // #3922: the refit also rebuilds the grade boxes and names the data's cell
-  assert.match(tail, /fitOf\(blockBudget, cs\)/); // #3062: cellToFit per axis (the same steps for a cubic cell)
-  // #3651 — the run uses the fitted cell but leaves the box at the default, and says the cell beside it (numericBudgetHint.ranAt)
-  assert.doesNotMatch(tail, /setNumericCellSize\?\.\(fit\)/);
-  assert.match(runs, /\.\.\.\(cellRefit && !cellBySpacing \/\* #5852[^*]*\*\/ \? \{ ranAt: cs, ranBudget: blockBudget \} : \{\}\)/);
-  assert.match(tail, /if \(blocksNeeded > blockBudget\)/); // the existing failure still follows
+test("only the untouched default is resized, and the over-budget failure is kept for a chosen size", async () => {
+  // #5932 — the choice is chooseShellCell's (lib/viewer/shellCell.js), which the pane asks as well
+  const { chooseShellCell } = await import("../src/lib/viewer/shellCell.js"), points = [];
+  for (let h = 0; h < 9; h++) for (let i = 0; i < 40; i++) points.push({ x: (h % 3) * 400, y: Math.floor(h / 3) * 400, z: -i * 10, v: i % 5, hole_id: `H${h}` });
+  const at = (cell) => chooseShellCell({ points, gridPoints: points, cutoff: 2, cell, searchM: 200, padM: 200, budget: 5000, envelope: true });
+  const free = at(null), typed = at(NUMERIC_CELL_DEFAULT);
+  assert.equal(free.by, "budget"); assert.ok(free.blocks <= 5000 && free.cs > 50);
+  assert.equal(typed.cs, 50); assert.ok(typed.blocks > 5000); // the run stops on it with the hint
+  assert.doesNotMatch(runs, /setNumericCellSize\?\.\(fit\)/); // #3651: the box is left alone
+  assert.match(runs, /if \(blocksNeeded > blockBudget\)/);
 });
 
 test("Silvertip-like extent: the fitted cell is within budget", () => {
@@ -46,8 +47,6 @@ test("both budget menus give memory (the grade shell time too) in one form", () 
   assert.doesNotMatch(panes, /~2 min, ~70 MB/);
 });
 
-test("the notice is built before cs is reassigned (the updater runs later)", () => {
-  const i = runs.indexOf("const fitNotice = ");
-  assert.ok(i > 0 && i < runs.indexOf("cs = fit;", i));
-  assert.match(runs, /(setNotices|jobNotices)\(\(p\) => \[\.\.\.p, fitNotice\]\)/); // jobNotices: #3963 — to the project the run started in
+test("the refit is said, in the project the run started in", () => {
+  assert.match(runs, /if \(cellRefit\) jobNotices\(\(p\) => \[\.\.\.p, /); // jobNotices: #3963
 });

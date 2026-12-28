@@ -30,15 +30,16 @@ test("a flat search's warp: the search reaches R across and the reach up and dow
 test("wiring: the run's flat search, per-axis cell and budget; the pane's fields; ViewerModule's state", () => {
   const r = fs.readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /const flatT = !shellTrend\.enabled \? flatSearchTrend\(numericSearchRadius, numericFlatReach, tr\("flat search"\)\) : null;/);
-  assert.match(r, /const cellOf = \(c\) => \(anisotropy\.flat \? \{ dx: c \* gsScl\.major, dy: c \* gsScl\.major, dz: \(cz \?\? c\) \* gsScl\.minor \} : \{ dx: c, dy: c, dz: anisotropy\.enabled \? c : cz \?\? c \}\);/);
+  const c = fs.readFileSync(new URL("../src/lib/viewer/shellCell.js", import.meta.url), "utf8"); // #5932: the run's choice of cell, moved there
+  assert.match(c, /const cellOf = \(c\) => \(anisotropy\.flat \? \{ dx: c \* scl\.major, dy: c \* scl\.major, dz: \(cz \?\? c\) \* scl\.minor \} : \{ dx: c, dy: c, dz: anisotropy\.enabled \? c : cz \?\? c \}\);/);
   assert.match(r, /bounds, cellSize: cellOf\(cs\), method: numericMethod,/);
-  assert.match(r, /let blocksNeeded = blocksOf\(cs\);/);
-  assert.ok(!/gridBlockCount\(bounds, cs\)|cellToFit\(bounds, /.test(r), "the budget counts per axis");
+  assert.match(c, /let blocks = blocksOf\(cs\)/);
+  assert.ok(!/gridBlockCount\(bounds, cs\)|cellToFit\(bounds, /.test(r + c), "the budget counts per axis");
   assert.match(r, /cellM: \[cs, cs, cz \?\? cs\]/);
   const p = modellingPanesSource();
   assert.match(p, /<Field label=\{tr\("Cell height \(m\)"\)\}[^\n]*?<NumberInput min="0\.25" allowEmpty value=\{gt \|\| numericCellHeight === "" \|\| numericCellHeight == null \? null : numericCellHeight\} disabled=\{!!gt\}/); // #3926: '0,05' reads
   assert.match(p, /<Field label=\{tr\("Vertical reach \(m\)"\)\}[^\n]*?<NumberInput min="0" allowEmpty value=\{gt \|\| numericFlatReach === "" \|\| numericFlatReach == null \? null : numericFlatReach\} disabled=\{!!gt\}/);
-  assert.match(p, /numericCellHeight > 0 && !gt \? tr\("Cell E × N \(m\)"\) : tr\("Cell \(m\)"\)/);
+  assert.match(p, /heightRuns && \(heightRuns !== cellRuns \|\| !cellAuto\) \? tr\("Cell E × N \(m\)"\) : tr\("Cell \(m\)"\)/);
   const v = viewerWithSidebar();
   assert.match(v, /const \[numericCellHeight, setNumericCellHeight\] = useState\(""\), \[numericFlatReach, setNumericFlatReach\] = useState\(""\);/);
   assert.match(v, /numericCellHeight, setNumericCellHeight, numericFlatReach, setNumericFlatReach, \/\* #3062 \*\//);

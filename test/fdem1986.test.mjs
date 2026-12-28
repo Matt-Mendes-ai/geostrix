@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, isFdemCsv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints } from "../src/lib/fdem.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 // the layout of the USGS Indiana release's Workbench exports (Terry et al. 2024), values made up
 const HEAD = (extra) => ["/INFO", "/Aarhus Workbench export file. File created: 09-08-2023 21:49:23.", "/WB VERSION", "/6.7.1.0", "/DUMMY", "/9999",
@@ -78,6 +79,21 @@ test("readings averaged per metre of path; a new line or a jump starts a new str
   assert.deepEqual(alongLine(r.stations).map((v) => +v.toFixed(2)), [0, 1.05, 0]);
 });
 
+test("a CSV's line names: letters are kept as names, whole numbers stay numbers, and a blank is one name (they were all read as numbers)", () => {
+  const csv = (names) => ["Line,X,Y,H1mS_m,P1mS_m", ...names.map((l, k) => `${l},${500000 + k},6500000,4,3`)].join("\n");
+  const lines = (names) => fdemFromCsv(csv(names)).readings.line;
+  assert.deepEqual(lines(["A", " A ", '"B"', "B"]), ["A", "A", "B", "B"]);
+  assert.deepEqual(lines(["10", "10", "20.0", " 20"]), [10, 10, 20, 20]);
+  assert.deepEqual(lines(["1E2", "1E3", "10W"]), ["1E2", "1E3", "10W"], "one name among them: none is read as a number");
+  assert.deepEqual(lines(["", "", "5"]), ["", "", "5"]);
+  const { readings: r, data } = fdemFromCsv(csv(["A", "A", "A", "B", "B", "B"]));
+  const s = resampleAlongPath(r.x.map((x, k) => [x, r.y[k]]), null, r.line, data, { spacing: 1 });
+  assert.deepEqual(s.stations.line, ["A", "A", "A", "B", "B", "B"]);
+  assert.deepEqual(alongLine(s.stations), [0, 1, 2, 0, 1, 2], "the distance runs along each line");
+  const blank = fdemFromCsv(csv(["", "", ""]));
+  assert.deepEqual(alongLine(resampleAlongPath(blank.readings.x.map((x) => [x, 0]), null, blank.readings.line, blank.data, { spacing: 1 }).stations), [0, 1, 2]);
+});
+
 test("the job request: the coils in use, GEM-2 in-phase only where ticked, every Nth sounding", () => {
   const s = fdemFromWorkbenchDat(parseWorkbenchXyz(DUALEM_DAT));
   s.coils[0].use = false;
@@ -106,9 +122,9 @@ test("the models as points at depth: each layer's middle below the ground, cut a
 });
 
 test("wired: the pane, the ribbon, a Workbench .xyz dropped on the tab, the job, the help page; the engine's job and pins", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /const FdemPane = retryLazy\(\(\) => import\("\.\.\/components\/FdemPane\.jsx"\)\)/);
-  assert.match(g, /label: tr\("FDEM 1D: ground loop-loop \(DUALEM, GEM-2\)…"\)[^\n]*go: \(\) => setGeoPane\("fdem"\), help: "fdem-1d"/); // #3400 — under the EM button's chooser
+  assert.match(g, /\["fdem", tr\("FDEM 1D: ground loop-loop \(DUALEM, GEM-2\)…"\), [^\n]*, "fdem-1d"\]/); // #3400 — under the EM button's chooser
   assert.match(g, /if \(wbs\.length\) \{ setFdemDrop\(wbs\); setGeoPane\("fdem"\); \}/);
   assert.match(readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8"), /export const runEm1dJob = \(request, opts\) => runSidecarJobKind\("em1d", request, opts\);/);
   assert.match(readFileSync(new URL("../src/lib/help.js", import.meta.url), "utf8"), /"FDEM 1D \(DUALEM, GEM-2\)": "fdem-1d"/);

@@ -1,5 +1,6 @@
 // TASKS.csv #1764 — five terrain derivatives made one after another were all visible drapes on the same terrain, and the 3D View showed
 // the aspect, not the curvature just made. A new derivative now hides the earlier visible ones of the same terrain, and says so.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,7 +19,7 @@ test("the visible derivatives of this terrain, and only those", () => {
 });
 
 test("Generate hides them and says which", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const src = (readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8") + moved("GeophysicsModule"));
   assert.match(src, /const earlier = earlierDerivatives\(rasters, terrain\);[^\n]*\r?\n\s*earlier\.forEach\(\(x\) => updateRaster\(x\.id, \{ visible: false \}\)\);/);
   assert.match(src, /if \(hid\) setTerrainError\(\(prev\) =>/);
 });

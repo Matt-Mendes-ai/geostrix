@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { parseGocad, gocadCrsText } from "../src/lib/gocad.js";
 import { parseSolidFile, parseSolidFileStream } from "../src/lib/solidImport.js";
 import { SOLID_IMPORT_EXTENSIONS } from "../src/lib/solidImportMeta.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 const TS = `GOCAD TSurf 1
@@ -115,7 +116,7 @@ test("#1992 routes: .pl as boundaries, .ts / .gp as solids and .vs to Geophysics
   assert.match(imp, /addBoundary\(\{ name: o\.name, polylines: o\.lines, closedFlags: o\.lines\.map\(\(\) => false\), useVertexZ: true/);
   assert.match(imp, /if \(\/\\\.\(obj\|ts\|gp\)\$\/i\.test\(f\.name\)\) importSolidFile\(f\)/);
   assert.match(imp, /GOCAD point sets are read as point surveys/);
-  const geo = read("src/modules/GeophysicsModule.jsx");
+  const geo = geophysicsSource();
   assert.match(geo, /accept="\.xyz,\.fld,\.bse,\.txt,\.gpx,\.wpt,\.dfn,\.dat,\.vs"/);
   assert.match(geo, /const columns = \["X", "Y", "Z", \.\.\.props/);
   // #1990 / #1992: files this drop read are not also listed as 'Not imported'

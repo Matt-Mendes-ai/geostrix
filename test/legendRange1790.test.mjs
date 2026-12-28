@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readableValues } from "../src/lib/layers.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("the review's floats read with the fewest figures that keep them apart", () => {
   assert.deepEqual(readableValues([14.915215962069169, 5224.333]), [14.9, 5220]);
@@ -12,7 +13,7 @@ test("the review's floats read with the fewest figures that keep them apart", ()
 });
 
 test("the Range inputs use StopValueInput with the rounded values", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const src = geophysicsSource();
   assert.match(src, /const rangeShown = useMemo\(\(\) => \{ const m = Math\.max\(Math\.abs\(model\.min\), Math\.abs\(model\.max\)\); return readableValues\(\[model\.min, model\.max\], /); // #2969 — at rangeText's precision (the Stretch beside it)
   assert.match(src, /<StopValueInput value=\{model\.min\} shown=\{rangeShown\[0\]\}/);
   assert.match(src, /<StopValueInput value=\{model\.max\} shown=\{rangeShown\[1\]\}/);

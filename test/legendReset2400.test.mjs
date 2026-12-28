@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { defaultModelLegend } from "../src/lib/modelDefaultStops.js";
 import { isLogSpaced } from "../src/lib/pointSurveyScale.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("a log estimate goes back to its log grade ramp, continuous", () => {
   const d = defaultModelLegend({ min: 0.33, max: 632.5, logScale: true, colorMode: "discrete" });
@@ -22,6 +23,6 @@ test("a log resistivity model goes back to its red-to-blue ramp; a linear model 
 });
 
 test("the editor's Reset uses it", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const src = geophysicsSource();
   assert.match(src, /const resetToDefault = \(\) => \{ const d = defaultModelLegend\(model\); setStops\(d\.stops, \{ colorMode: d\.colorMode \}\); \};/);
 });

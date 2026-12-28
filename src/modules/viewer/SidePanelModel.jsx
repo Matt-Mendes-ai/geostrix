@@ -2,8 +2,9 @@
 // five buttons), and everything else is one press further, in place of the card. Add and Check stay at the foot. The parts are those of the old panel too (ModelCardParts.jsx).
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Box, ChevronDown, ChevronRight, Combine, Download, Ellipsis, Eye, EyeOff, GitFork, ListFilter, Palette, Plus, ShieldCheck, Trash2, X, ZoomIn } from "../../components/icons.js";
+import { ChevronDown, ChevronRight, Combine, Download, Ellipsis, Eye, EyeOff, GitFork, ListFilter, Palette, Plus, ShieldCheck, X, ZoomIn } from "../../components/icons.js";
 import AssayStaleBadge from "../../components/AssayStaleBadge.jsx";
+import BlockModelOne from "../../components/BlockModelOne.jsx"; // TASKS.csv #5944
 import DrawnWrongNote from "../../components/DrawnWrongNote.jsx";
 import { Squares } from "../../components/tileParts.jsx"; // TASKS.csv #5853
 import { confirmDestructive } from "../../lib/confirmDestructive.js";
@@ -23,7 +24,6 @@ import { ClipToBoundary, CrossCutting, DomainBody, DomainIntro, ExportMesh, Impo
 const ClosureNote = lazyPart(() => import("./ClosureNote.jsx"));
 const NarrowRangeNote = lazyPart(() => import("../../components/NarrowRangeNote.jsx"));
 const StopeRunRows = lazyPart(() => import("./StopeRunRows.jsx"));
-const UnmeasuredChoice = lazyPart(() => import("../../components/UnmeasuredChoice.jsx"));
 const SurfaceTonnage = lazyModal(() => import("./SurfaceTonnage.jsx"));
 const own = () => ({ more: tr("More"), remove: tr("Remove"), hide: tr("Hide"), show: tr("Show"), versions: tr("Versions"), zoom: tr("Zoom"), exp: tr("Export"), clip: tr("Clip"), models: tr("Block models"), none: tr("None yet"), clear: tr("Clear selection"), filter: tr("Filter"), add: tr("Add"), picked: (n) => tr("{n} selected", { n }) });
 const FILTER_FROM = 15, FOLD_FROM = 8; // rows: a filter box, and groups that fold
@@ -79,7 +79,7 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
   useEffect(() => {
     const w = opened.current, ids = { surface: expandedSurfaceId, model: openModel, domain: expandedDomainId }, kind = Object.keys(ids).find((k) => ids[k] !== (w[k] ?? null)) || (name !== w.name && "surface");
     opened.current = { ...ids, name };
-    const row = kind && ids[kind] != null && list.current?.querySelector(`[data-card="${kind}"]`)?.parentElement; if (!row) return undefined;
+    const row = kind && ids[kind] != null && list.current?.querySelector(kind === "model" ? ".bm-card > .sp-row--open" : `[data-card="${kind}"]`)?.parentElement; if (!row) return undefined;
     const into = () => row.scrollIntoView({ block: "nearest" }), ro = new ResizeObserver(into), stop = () => ro.disconnect(), own = ["wheel", "pointerdown", "keydown"];
     into(); ro.observe(row); const t = setTimeout(stop, 3000); own.forEach((k) => window.addEventListener(k, stop, { once: true, capture: true }));
     return () => { stop(); clearTimeout(t); own.forEach((k) => window.removeEventListener(k, stop, { capture: true })); };
@@ -170,25 +170,12 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
   };
 
   const models = voxelModels.filter((m) => hit(m.name) || m.id === openModel);
-  const modelRow = (m) => {
-    const on = openModel === m.id, eye = () => updateVoxelModel(m.id, { visible: m.visible === false });
+  const modelRow = (m) => { // the card of the Block models panel (#5944)
+    const on = openModel === m.id, eye = () => updateVoxelModel(m.id, { visible: m.visible === false }), zoom = () => zoomToObject(voxelMeshesRef.current[m.id]);
     return (
-      <div key={m.id} data-model-row={m.id}>
-        <Row mark={<Box size={14} className="sp-mark" />} name={m.name} title={m.name} open={on} onOpen={() => setOpenModel(on ? null : m.id)} eye={<EyeButton on={m.visible !== false} name={m.name} onClick={eye} />}
-          onMenu={(e) => openRowMenu(e, m.name, [{ label: m.visible === false ? "Show" : "Hide", onClick: eye }, { label: said().zoomTo, onClick: () => zoomToObject(voxelMeshesRef.current[m.id]) }, "-",
-            { label: voxelLegend.title(), onClick: () => voxelLegend(m) }, { label: words.removeIt, onClick: () => removeVoxel(m) }])}
-          extra={<AssayStaleBadge params={m.params} />} />
-        <DrawnWrongNote of={m} />
-        {on && <div className="sp-card" data-card="model">
-          <div className="sp-kv"><span>{tr("Blocks")}</span><b>{(m.cells?.length || 0).toLocaleString()}</b></div>
-          <label className="sp-kv"><span>{tr("Opacity")}</span><input type="range" min={0.1} max={1} step={0.05} value={m.opacity ?? 1} onChange={(e) => updateVoxelModel(m.id, { opacity: Number(e.target.value) })} style={{ width: 110 }} /></label>
-          <UnmeasuredChoice model={m} onUpdate={updateVoxelModel} />{/* TASKS.csv #5863 */}
-          <Squares items={[
-            { id: "zoom", Icon: ZoomIn, label: own().zoom, title: said().zoomTo, onClick: () => zoomToObject(voxelMeshesRef.current[m.id]) },
-            { id: "legend", Icon: Palette, label: tr("Legend"), title: voxelLegend.title(), onClick: () => voxelLegend(m) },
-            { id: "remove", Icon: Trash2, label: own().remove, title: words.removeIt, onClick: () => removeVoxel(m) }]} />
-        </div>}
-      </div>
+      <BlockModelOne key={m.id} model={m} open={on} onOpen={(o) => setOpenModel(o ? m.id : null)} onZoom={zoom} says linked={false} extra={<AssayStaleBadge params={m.params} />}
+        onMenu={(e) => e.target.closest(".sp-row") && openRowMenu(e, m.name, [{ label: m.visible === false ? "Show" : "Hide", onClick: eye }, { label: said().zoomTo, onClick: zoom }, "-",
+          { label: voxelLegend.title(), onClick: () => voxelLegend(m) }, { label: words.removeIt, onClick: () => removeVoxel(m) }])} />
     );
   };
   const domainRow = (d) => (

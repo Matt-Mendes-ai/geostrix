@@ -1,7 +1,6 @@
 import { retryLazy } from "../lib/lazyRetry.js";
 import { scopeOf, shownScope, keptIn } from "../lib/keptState.js"; // TASKS.csv #5486, #5488
 import { stripStyleMaker } from "../lib/stripStyle.js";
-import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
 import { drawSymbolsOnTop } from "../lib/viewer/drawOrder.js"; // TASKS.csv #3844
 import { interceptsDisabledText } from "../lib/noCollars.js"; // TASKS.csv #1810, #1841 (noCollarsNotice: with the Modelled layer, viewer/sectionPayload.js, #5301)
@@ -16,16 +15,15 @@ import { useSurfaceChecks } from "./viewer/useSurfaceChecks.js"; import { useMcp
 import { holesForFilter, holeSetsOf, fenceTracesOf } from "../lib/holeFilter.js"; // #1504; #1703; #3554; #3561
 import { holesWithoutField } from "../lib/viewer/holeFieldPicks.js"; // #3074
 import { holeColourScheme, applyHoleColours, holeColourLegendGroup } from "../lib/viewer/holeColours.js"; // #1504
-const FenceOptions = lazyPart(() => import("./viewer/FenceOptions.jsx")); // TASKS.csv #3961: lazy (the slice-series pane)
+const LayersPanel = lazyPart(() => import("./viewer/LayersPanel.jsx")), sectionTools = () => import("./viewer/SectionTools.jsx"); // TASKS.csv #5945 — StrixViewer's layer list, and its section tools
+const CoordsTool = lazyPart(sectionTools, (m) => ({ default: m.CoordsTool })), SliceTool = lazyPart(sectionTools, (m) => ({ default: m.SliceTool })), FenceTool = lazyPart(sectionTools, (m) => ({ default: m.FenceTool }));
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js";
 import React, { useRef, useEffect, useState, Suspense } from "react";
-const StepPane = lazyPart(() => import("../components/StepPane.jsx")); // TASKS.csv #4070 part 5; #4075 — startup size: the step panes draw it only once opened (preloaded when idle, see below)
-import NoticeLine from "./viewer/NoticeLine.jsx";
+import { RecentMessages } from "./viewer/NoticeLine.jsx";
 import ContextGroup from "./viewer/ContextGroup.jsx";
-import MoreFold from "../components/MoreFold.jsx";
 import { useDataGeneration, generationTables, useCallbackGen as useCallback, useMemoGen as useMemo } from "./viewer/dataGeneration.js"; // TASKS.csv #3483 — the memos made again when a big table is replaced (a leak of every earlier generation)
 import { takeHandedStructureFiles, onStructureHandoff } from "../lib/structureHandoff.js"; // TASKS.csv #4128
-import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565; requestModuleAction: #1417
+import { askBlockModels } from "../lib/blockModelLinks.js"; import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565; requestModuleAction: #1417
 import { shareFenceAzimuth } from "../lib/fenceShare.js"; // TASKS.csv #4004
 import { requestCollarZFromTerrain } from "../lib/collarTerrainRequests.js"; // TASKS.csv #3955
 import { isPxrfRow } from "../lib/qaqcCore.js"; // TASKS.csv #1695; #3159: qaqcCore, not qaqc.js (the QAQC charts' code, not needed at startup)
@@ -36,20 +34,19 @@ import * as THREE from "three";
 import { setVerticalExaggeration, veOf } from "./viewer/verticalExaggeration.js"; // TASKS.csv #2628
 import ViewVeSelect from "./viewer/ViewVeSelect.jsx"; // TASKS.csv #2934
 import { useVeSuggestion } from "./viewer/useVeSuggestion.js"; // TASKS.csv #3063
-import { Info, Upload, Scissors, AlertTriangle, RotateCcw, RefreshCw, Eye, EyeOff, Trash2, Maximize2, Pencil, X, Layers3, ChevronUp, ChevronDown, Map as MapIcon, FileBarChart2, Settings2, Box, MapPin, ArrowUpRight, Shapes, Beaker, Compass } from "../components/icons.js"; // TASKS.csv #445 step 4 — memoised lucide icons // GitCompare/Check: TASKS.csv #93
+import { AlertTriangle, RotateCcw, RefreshCw, Eye, EyeOff, X, Map as MapIcon, Box, Compass } from "../components/icons.js"; // TASKS.csv #445 step 4 — memoised lucide icons // GitCompare/Check: TASKS.csv #93
 const AssayStyleModal = lazyModal(() => import("../components/AssayStyleModal.jsx")); // TASKS.csv #476
 import { seedBreaks } from "../lib/colorRamp.js"; // TASKS.csv #476
 import { repairSeededHues } from "../lib/assayHueRepair.js"; // TASKS.csv #3879
 const GroupMineralsModal = lazyModal(() => import("../components/GroupMineralsModal.jsx")); // TASKS.csv #4012
 const GradeEstimationModal = lazyModal(() => import("../components/GradeEstimationModal.jsx"));  // TASKS.csv #301
 const VariogramModal = lazyModal(() => import("../components/VariogramModal.jsx")); // TASKS.csv #147  // TASKS.csv #301
-const BentSectionList = lazyPart(() => import("./viewer/BentSections.jsx").then((m) => ({ default: m.BentSectionList }))), BentLineButtons = lazyPart(() => import("./viewer/BentSections.jsx").then((m) => ({ default: m.BentLineButtons }))); // TASKS.csv #3678
+const BentLineButtons = lazyPart(() => import("./viewer/BentSections.jsx").then((m) => ({ default: m.BentLineButtons }))); // TASKS.csv #3678
 const LocatorMap = lazyPart(() => import("../components/LocatorMap.jsx")); // startup size: shown on request
 const BasemapView = lazyModal(() => import("../components/BasemapView.jsx"));  // TASKS.csv #301
 const PromptModal = lazyPart(() => import("../components/PromptModal.jsx")); // TASKS.csv #3961: lazy (drawn only while a question is open)
 import { toLonLat } from "../lib/reprojectLazy.js"; // (loaded on first use: the same toLonLat)
 import { syncViewLayers, viewLayerWrite, sameList } from "./viewer/customLayerSync.js"; // #2361; #5718
-import { layerRowCount } from "../lib/tableFields.js"; // #3424
 import { toastBoxStyle } from "../lib/viewer/toastBox.js"; // #3537 — a copy that keeps a log's rows unbuilt
 import { rlOffsetOf } from "../lib/localGridDatum.js"; // TASKS.csv #2809 — the grid RL in Identify and the section
 import { relinkDraft } from "../lib/projectFields.js"; // TASKS.csv #5343
@@ -89,11 +86,10 @@ import { applyViewDirection } from "../lib/viewer/viewDirections.js"; import { u
 import { t as tr } from "../lib/i18n.js";
 import { nothingToShow } from "./viewer/nothingToShow.js"; // TASKS.csv #5368
 import EmptyViewerBody from "./viewer/EmptyViewerBody.jsx"; // TASKS.csv #1448
-import { featureCountText } from "../lib/featureCount.js"; // #1448 — "77 polygons", translated
 import { buildGridGroup, gridPlacement } from "../lib/viewer/gridGroup.js"; // #1405; moved out, placed and labelled: #2211
 import { disposeThreeGroup } from "../lib/viewer/disposeGroup.js"; // TASKS.csv #4779
 import { visibleSceneBox } from "../lib/viewer/fitAll.js"; // #1407
-import { iconAction, activateOnKey } from "../lib/a11y.js"; // TASKS.csv #296 — keyboard-reachable icon-only controls
+import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #296 — keyboard-reachable icon-only controls
 const AttributeTableModal = lazyModal(() => import("../components/AttributeTableModal.jsx"));  // TASKS.csv #301
 import { createCompassRose } from "../components/CompassRose.js";
 import { createAxisGizmo } from "../components/AxisGizmo.js";
@@ -104,7 +100,6 @@ import { fixedScaleHalfHeight, captureLongPx, scaleForHalfHeight } from "../lib/
 import { worldHeightAtTargetM, fovForWorldHeight } from "../lib/figureScale.js"; // #311: one metres-per-px derivation (Layout's scale bar too); #3965
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
-const OmfObjectRow = lazyPart(() => import("./viewer/OmfObjectRow.jsx")); // TASKS.csv #3895; on use (#4264)
 import BrowserDock from "./viewer/BrowserDock.jsx"; // TASKS.csv #3906 — the Browser panel, closed by default
 const GuidedTool = retryLazy(() => import("./viewer/guided/GuidedTool.jsx")); // TASKS.csv #3908 — the guided tools, on first use
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3906
@@ -144,7 +139,6 @@ import { outcropLegendGroup /* TASKS.csv #1437 */, ASSAY_ELEMENT_COLORS, assayCo
 // TASKS.csv #843 — the anomaly map (lib/anomalyMap.js + lib/thresholds.js) and its controls load only when used: off the startup bundle
 const SurfaceAnomalyControls = retryLazy(() => import("../components/SurfaceAnomalyControls.jsx"));
 const EvidenceOverlayPane = retryLazy(() => import("../components/EvidenceOverlayPane.jsx"));
-const SlicePlaceRow = retryLazy(() => import("../components/SlicePlaceRow.jsx")); // TASKS.csv #3431
 const PitShellPane = retryLazy(() => import("../components/PitShellPane.jsx"), metresOnly); // TASKS.csv #1341
 const DesignLinesPane = retryLazy(() => import("../components/DesignLinesPane.jsx"), metresOnly); // TASKS.csv #1342
 const PitDesignPane = retryLazy(() => import("../components/PitDesignPane.jsx"), metresOnly); // TASKS.csv #1874
@@ -173,7 +167,7 @@ import { localDate } from "../lib/localDate.js"; // TASKS.csv #2703
 import { rightDragTracker } from "./viewer/rightDrag.js"; // TASKS.csv #2213
 import { holeZoomPhi } from "./viewer/zoomHole.js"; // TASKS.csv #2375
 import { makeVoxelResorter } from "../lib/viewer/voxelSort.js"; // TASKS.csv #434; faces: #3354; #4776
-import { assayValueCounts, orderAssayChips, filterAssayChips, CHIP_FILTER_MIN } from "../lib/viewer/assayChipOrder.js"; // TASKS.csv #2374; filter: #2785
+import { assayValueCounts } from "../lib/viewer/assayChipOrder.js"; // TASKS.csv #2374; filter: #2785
 import { scoreRasterLegendGroups } from "../lib/viewer/scoreRasterLegend.js"; // TASKS.csv #2670
 import { makeStereonetLocate } from "../lib/viewer/stereonetLocate.js"; // TASKS.csv #3843
 const snapInterpretClick = async (...a) => (await import("../lib/viewer/interpretSnap.js")).snapInterpretClick(...a); // TASKS.csv #2630; #4075 — startup size: loaded by the first interpretation click
@@ -191,11 +185,11 @@ import { NOWHERE, anchorOnBodies, cornerNormals, drawnCorners, placeCorners, reb
 import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
-import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
+import { GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
 import { rectilinearGrid, buildExposedFaces, voxelBands, FACE_BUDGET_BYTES } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
 // TASKS.csv #693 — the 3D Modelling tool panes, loaded the first time one of them is opened
 const SurfaceMappingPanel = retryLazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
-const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */]);
+const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */, "blocks", "omf", "budget" /* #5944 */]);
 // TASKS.csv #4121 (#4107 sweep) — the unit model's Result block showed under every pane (Alteration, Veins, Faults, geoML, Estimation...), and under
 // geoML it stacked with geoML's own: each now shows in the panes that make its kind of result, and with no pane open
 // TASKS.csv #793 — a model's rectilinear grid (or null) depends only on its cell list: built once per list
@@ -206,9 +200,8 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3159: g
 // symbology editor load the first time they are shown
 const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx"), (m) => ({ default: m[name] }));
 const NO_SURFACES = []; // TASKS.csv #5277 — the pierce surfaces while the Planned drillholes pane is closed (one array, so nothing re-renders)
-const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks"), PlannedWidthField = plannedPart("PlannedWidthField") /* #4165 */;
-import { ViewToolbar, SurfaceRibbon, leaveDrawing /* #5874 */, drawingName, drawingState /* #5875 */, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx";
-const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.LayerQuickPanel })); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
+const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleChecks = plannedPart("PlannedHoleChecks");
+import { ViewToolbar, SurfaceRibbon, leaveDrawing /* #5874 */, drawingName, drawingState /* #5875 */, ContextItem, HoleRowList, OrphanHoles, miniBtn, iconBtn } from "./viewer/ViewerParts.jsx";
 const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.VoxelRangeRow })); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
@@ -253,16 +246,15 @@ const SectionGuideCard = lazyPart(() => import("./viewer/ViewerPartsSectionGuide
 import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/sectionGuide.js";
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
-import { fig, mapUnitMetres, acrossLabel } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
+import { fig, mapUnitMetres } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
 import { metresOnly } from "../lib/metresOnlyLazy.js";
 import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
 import { useLodTiles } from "./viewer/useLodTiles.js"; // TASKS.csv #3252
-const RastersTerrainSection = lazyPart(() => import("./viewer/RastersTerrainSection.jsx")); // TASKS.csv #3891; #4075 — startup size: only a project with a raster or a terrain draws it
 import { preloadWhenIdle } from "../lib/idlePreload.js"; // TASKS.csv #4075 — the parts above, fetched once the window is idle
-preloadWhenIdle([() => import("../components/StepPane.jsx"), loadModellingSidebar, () => import("./viewer/HoleFilterBar.jsx"), () => import("./viewer/RastersTerrainSection.jsx")]);
+preloadWhenIdle([() => import("../components/StepPane.jsx"), sectionTools, loadModellingSidebar, () => import("./viewer/HoleFilterBar.jsx")]);
 import { useSurfaceUndo, stashSurface } from "./viewer/surfaceUndo.js"; // TASKS.csv #3494 — Undo / Redo for the model surfaces
 import { useModelling } from "./viewer/useModelling.js";
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
@@ -275,15 +267,12 @@ import { hitsInSlice } from "../lib/viewer/sliceHits.js"; // TASKS.csv #4770
 import { makeWheelAnchors, wheelBoxes, sceneFloor } from "./viewer/wheelAnchors.js"; // TASKS.csv #3247; #3669; sceneFloor: #3927
 import { useDrillLineDefaults } from "./viewer/drillLines.js"; // #2366
 import { useSliceModelFace } from "./viewer/useSliceModelFace.js"; // #3765
-const ImportedSurfaceRows = retryLazy(() => import("./viewer/ImportedSurfaceRows.jsx")); // TASKS.csv #3762 — loads when a surface has been imported
-const isImportedSurface = (s) => s?.type === "imported", surfaceHex = (m) => (m?.material?.color ? `#${m.material.color.getHexString()}` : null);
+const surfaceHex = (m) => (m?.material?.color ? `#${m.material.color.getHexString()}` : null);
 import { sectionTopView, viewCentreEN } from "./viewer/sectionView.js"; // TASKS.csv #3574
-import { pBtn, smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704 // TASKS.csv #445 step 2
+import { pBtn } from "../lib/sidebarStyles.js"; // TASKS.csv #704 // TASKS.csv #445 step 2
 import { isMarkedQcRow } from "../lib/qaqcCore.js"; // TASKS.csv #601; qaqcCore: #1345
 import { useTraceBars } from "../lib/viewer/useTraceBars.js"; // TASKS.csv #3943
-import AssayBarsToggle from "../components/AssayBarsToggle.jsx"; // TASKS.csv #3943
 import { mineralBarColour } from "../lib/traceBarsData.js"; // TASKS.csv #3943
-import { isAreaBoundary } from "../lib/areaBoundary.js"; // TASKS.csv #1466; #3159: not boundaryImport.js (the vector / CRS import code)
 import { groupShapefileParts, codeList } from "../lib/viewer/importHelpersCore.js"; // TASKS.csv #445 step 3; groupShapefileParts #600; codeList #1650
 import { useImportPipeline } from "./viewer/useImportPipeline.js"; // TASKS.csv #445 step 3
 import { usePerProject } from "./viewer/usePerProject.js"; // TASKS.csv #5540
@@ -293,25 +282,20 @@ import { useIdentify } from "./viewer/useIdentify.js"; // TASKS.csv #1324
 import { useMeshSelect } from "./viewer/useMeshSelect.jsx"; // TASKS.csv #3991
 import { useCollarMarkerSize } from "./viewer/useCollarMarkerSize.js"; // TASKS.csv #2823
 import { useModellingSimple } from "./viewer/useModellingSimple.js"; // TASKS.csv #2390 / #2773
-import LightDrawingControl from "./viewer/LightDrawingControl.jsx"; // #3620 — Auto / Light / Full
-import CollarSizeControl from "./viewer/CollarSizeControl.jsx"; // #2823 — Matt: the size beside the Collars switch
 import { useBuildDefer } from "../lib/viewer/buildDefer.js"; // #1500
 import { lazyTip } from "../lib/viewer/lazyTip.js"; // #1500
 import { useSavedCamera, applySavedCamera } from "./viewer/savedCamera.js"; // #3624
 import { decideLight, registerRenderer, lightDrawingNotice } from "../lib/viewer/lightDrawing.js"; // #3620
-import { partChoices, boundaryPart } from "../lib/boundaryParts.js"; // TASKS.csv #3234
+import { boundaryPart } from "../lib/boundaryParts.js"; // TASKS.csv #3234
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
-import NumberInput from "../components/NumberInput.jsx"; // #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
 import { metresBlock, feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5362; feetHolesNote: #5753
-import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { inputsElsewhere } from "../lib/oldInputs.js"; // TASKS.csv #5401
 import { noMarks } from "../lib/pageText.js"; // TASKS.csv #5857
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 const IdentifyPanel = retryLazy(() => import("../components/IdentifyPanel.jsx"));
 const UnitPolygonPane = retryLazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
-const SurfaceElementBasis = retryLazy(() => import("./viewer/SurfaceElementBasis.jsx")); // TASKS.csv #2627 / #2641
 
 const toRad = (d) => (d * Math.PI) / 180;
 
@@ -624,7 +608,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const lastFrameAtRef = useRef(0);
 
   const [layerVisible, setLayerVisible] = useState({ ...DEFAULT_LAYER_VISIBLE });
-  // TASKS.csv #66 — which sidebar LayerRows are expanded inline (category chips + sources), a
+  // TASKS.csv #66 — which of the sidebar's layer rows are expanded inline (category chips + sources), a
   // lighter-weight alternative to opening the full LayerInspector modal for quick "toggle just this
   // one category" or "which files fed this layer" checks. Purely local UI state, not persisted —
   // like categoryFilter etc. below it, this is view-state, not project data.
@@ -1161,7 +1145,6 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // sections — see this row's own notes — so opting IN to rendering that many DOM rows, rather than
   // it happening automatically on generation, matters for real sidebar responsiveness). Pure UI
   // convenience state, deliberately not persisted — same category as openPopover right above.
-  const [expandedSectionGroups, setExpandedSectionGroups] = useState({});
   // TASKS.csv #240 follow-up — user request: "edit a single section but also bulk edit a bunch of
   // sections and also bulk rename them." selectedSectionIds drives both bulk actions below; single-
   // section edit reuses the exact same modal/flow with a one-element selection rather than a
@@ -1177,7 +1160,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // compositing mirrors GradeEstimationModal's useComposites/compositeLength pattern exactly.
   const [numericSymbol, setNumericSymbol] = useState("");
   const [numericCutoff, setNumericCutoff] = useState(1);
-  const [numericCellSize, setNumericCellSize] = useState(NUMERIC_CELL_DEFAULT); // #1416
+  const [numericCellSize, setNumericCellSize] = useState(""); // #1416; "": none typed (#5932), a typed 50 m is the user's
   const [numericCellHeight, setNumericCellHeight] = useState(""), [numericFlatReach, setNumericFlatReach] = useState(""); // #3062 — blank: cubic / a sphere
   // TASKS.csv #625 — the grade shell's block budget (a per-computer preference: what this machine can afford), and the
   // hint left by an over-budget run ({ needed, budget, cell, fit, fitMax })
@@ -1202,7 +1185,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [numericMinHoles, setNumericMinHoles] = useState(2);   // TASKS.csv #258 - min distinct holes
   const [numericIncludeQAQC, setNumericIncludeQAQC] = useState(false); // TASKS.csv #266
   const [numericPadding, setNumericPadding] = useState(25);
-  usePerProject(viewerUiStateSeq, store.activeTabId, [[numericCellSize, setNumericCellSize, NUMERIC_CELL_DEFAULT], [numericCellHeight, setNumericCellHeight, ""], [numericFlatReach, setNumericFlatReach, ""], [numericSearchRadius, setNumericSearchRadius, GRADE_SHELL_SEARCH_DEFAULT],
+  usePerProject(viewerUiStateSeq, store.activeTabId, [[numericCellSize, setNumericCellSize, ""], [numericCellHeight, setNumericCellHeight, ""], [numericFlatReach, setNumericFlatReach, ""], [numericSearchRadius, setNumericSearchRadius, GRADE_SHELL_SEARCH_DEFAULT],
     [numericCloseShell, setNumericCloseShell, false], [numericPadding, setNumericPadding, 25], [numericCapValue, setNumericCapValue, NaN], [numericVariogram, setNumericVariogram, { model: "spherical", nugget: "", sill: "", range: "" }]]); // TASKS.csv #5540
   const [numericBusy, setNumericBusy] = useState(false);
   // Bug-hunt pass: bumped once by the three.js init effect right after sceneRef.current is set, purely
@@ -1428,7 +1411,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const setInputRef = (key) => (el) => { fileInputs.current[key] = el; };
   // TASKS.csv #565 — File > Import CSV (Ctrl+I) opens the collar import here; View > Cross-section (Ctrl+Shift+C)
   // starts drawing a section (it used to only switch to this tab)
-  useModuleAction(["open-geoml", "open-pane"], (a, p) => setToolPane(a === "open-pane" ? (MODELLING_PANES.has(p?.pane) ? p.pane : null) : "geoml")); // TASKS.csv #750 — links / menus that named the Predictive tab; open-pane: #4006, the Faults pane's rows
+  useModuleAction(["open-geoml", "open-pane"], (a, p) => { if (p?.ask) askBlockModels(...p.ask); const id = a === "open-pane" ? (MODELLING_PANES.has(p?.pane) ? p.pane : null) : "geoml"; if (mode !== "modelling") pendingPaneRef.current = id; /* #5944 — asked before the tab has changed: changing it shut the pane again */ setToolPane(id); }); // TASKS.csv #750 — links / menus that named the Predictive tab; open-pane: #4006, the Faults pane's rows
   const [guided, setGuided] = useState(null); useModuleAction(["guided-open"], (a, p) => setGuided(p?.tool || "start")); // TASKS.csv #3908 — the Model menu
   useModuleAction(["open-data-qc"], () => setQcModalOpen(true)); // TASKS.csv #4178 — the start card's 'Check my data' line opens it (Data QC is not on the Basic ribbon)
   // TASKS.csv #5209 (figure standard, pilot: Draw a section) — "Draw my first section": the data check, the arming, and the card (viewer/ViewerPartsSectionGuide.jsx)
@@ -3600,7 +3583,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // TASKS.csv #885 — an explicit surface is rebuilt from its picks, which go with it and come back with Ctrl+Z
   // TASKS.csv #5453 — every removed surface comes back with Ctrl+Z (#3494), so no question says it cannot be undone
   const removeVoxel = async (v) => { if (await confirmDestructive(tr("Remove block/voxel model \"{name}\"?", { name: v.name }), { recover: tr("it would have to be re-imported or re-run.") })) removeVoxelModel(v.id); };
-  const voxelLegend = Object.assign((v) => { goToModule("geophysics"); requestModuleAction("edit-block-model", { id: v.id }); }, { title: () => tr("Legend, classes and palette — Geophysics tab") }); // also the side panel's (#5689)
+  const voxelLegend = Object.assign((v) => { goToModule("modelling"); requestModuleAction("open-pane", { pane: "blocks", ask: ["legend", v.id] }); }, { title: () => tr("Legend, classes and palette (3D Modelling)") }); // also the side panel's (#5689)
   const confirmRemoveSurface = (s) => confirmDestructive(s.type === "explicit_surface"
     ? tr("Remove the explicit surface \"{name}\" with its picks and lines?", { name: s.name }) : tr("Remove surface \"{name}\"?", { name: s.name }), { undoable: true });
   const removeImplicitSurface = useCallback((id) => {
@@ -4924,32 +4907,6 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // unloaded layer type never looks like it was already imported.
   const hasLayerData = (key) => (layers[key] || []).length > 0;
   const emptyLayerKeys = ALL_LAYER_KEYS.filter((key) => !hasLayerData(key));
-  // TASKS.csv #76 — one shared row renderer for every sidebar layer key, grouped or not (used both
-  // inside a group's body and for the ungrouped tail below it). geophys_pts (#25) is the one
-  // exception baked in here: its rows are raw x/y/z with no hole_id, so "upload" hops to the
-  // Geophysics module instead of opening the generic hole-relative ImportMappingModal file picker,
-  // and it has no fileInputs ref (nothing to click).
-  const renderLayerRow = (key) => {
-    const meta = LAYER_META[key];
-    const shown = filteredShown[key] ?? null; // #3295
-    const isGeophys = key === "geophys_pts";
-    return (
-      <LayerRow key={key} label={tr(meta.label) + (meta.unit ? ` (${meta.unit})` : "") /* TASKS.csv #3529 */} count={(layers[key] || []).length} shown={shown} visible={layerVisible[key]}
-        onToggle={() => toggleLayer(key)}
-        onUpload={isGeophys ? () => goToModule("geophysics") : () => fileInputs.current[key].click()}
-        onInspect={() => setInspectLayer(key)} onZoom={() => zoomToLayer(key)} onClear={() => clearLayer(key)}
-        onContextMenu={(e) => { e.preventDefault(); setLayerContextMenu({ key, label: meta.label, x: e.clientX, y: e.clientY }); }}
-        expanded={!!expandedLayers[key]} onToggleExpand={() => setExpandedLayers((p) => ({ ...p, [key]: !p[key] }))}
-        input={isGeophys ? null : <input ref={setInputRef(key)} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, key)} />}
-      >
-        <LayerQuickPanel rows={layers[key] || []} meta={meta} layerKey={key} categoryFilter={categoryFilter[key] || new Set()} colorOf={effectiveColor} labelOf={effectiveLabel}
-          onToggleCategory={(v) => toggleCategory(key, v)} onColor={(v, c) => setLegendColor(key, v, c)} onIsolate={(v) => isolateCategory(key, v)} onRemoveSource={(src) => removeLayerSource(key, src)}
-          numericSym={numericSymbology[key]} style={layerStyles[key]} onStyle={(p) => setLayerStyle(key, styleKindFor(key) || "point", p)}
-          customBars={key === "mnlgy" ? { layers: customLayers, styles: layerStyles, set: (id, bar) => setLayerStyle(`custom:${id}`, "interval", { bar: bar || null }), setFields: (id, barFields, kind) => setLayerStyle(`custom:${id}`, kind || "point", { barFields }) } : null} /* #4008; #4196 */
-          onNumericSymChange={(next) => setNumericSymbology((p) => { const n = { ...p }; if (next) n[key] = next; else delete n[key]; return n; })} />
-      </LayerRow>
-    );
-  };
   // TASKS.csv #63 — unload collars/survey too, not just the layer rows. Collars are the one that
   // matters most to warn clearly about: every layer (litho/alt/.../geophys) stays in the project
   // untouched, but nothing renders without a matching collar to desurvey against, so this can look
@@ -5578,7 +5535,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       <>
         {collars.length > 0 && (
           <>
-            {!ownHoles && <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: holeCount(collars) })}</div>}
+            {!ownHoles && <div className="sp-group">{tr("Holes ({n})", { n: holeCount(collars) })}</div>}
             {/* TASKS.csv #222 — a filter box, the other half of the audit's "no virtualization/filter"
                 finding; finding one hole by ID in a 200+ hole project by eye alone was the real
                 usability gap, not just the render cost (fixed separately via HoleRow's memoization). */}
@@ -5594,12 +5551,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // each new notice, and a second live region over the same message would make a screen reader
   // read every message twice. This is the persistent record of the same messages, so it just
   // gets a name so it can be found by landmark/region navigation.
-  const messagesPart = notices.length > 0 && (
-          <div role="region" aria-label={tr("Recent messages")} style={{ marginTop: 14, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: allNotices ? 360 : 140, overflowY: "auto" }}>
-            {notices.length > 6 && <div style={{ display: "flex", gap: 10, marginBottom: 4 }}><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllNotices((a) => !a)} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{allNotices ? tr("Show the last 6") : tr("Show all {n}", { n: notices.length })}</span><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => copyText(notices.map(noticeText).join("\n"))} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{tr("Copy")}</span></div>}{/* #1542 */}
-            {notices.slice(allNotices ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
-          </div>
-  );
+  const messagesPart = notices.length > 0 && <RecentMessages notices={notices} all={allNotices} onAll={() => setAllNotices((a) => !a)} />;
   return (
     <div style={{ display: visible ? "flex" : "none", flexDirection: "column", flex: 1, minHeight: 0, width: "100%", order: bare ? 1 : 0 }}>
       {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} setNotices={setNotices} />}
@@ -5641,579 +5593,15 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {interpretPane}{/* on the 3D View's and the Surface Geology sidebar (#1439), one place: a tab switch keeps what is typed in it (#5875) */}
         {sidebarTab === "home" && (<>
         {/* TASKS.csv #458 — tool panes opened from the ribbon, above the data */}
-        {toolPane === "sectionCoords" && (<>
-        {paneHeader("Section by coordinates", Crosshair, "section", true /* #4070 part 5 */)}
-        {/* TASKS.csv #393 — a section typed as numbers (blank centre = centre of the drilling); #4070 part 5: one question, Open section as the one gold primary, the buffer note in Fine-tune */}
-        <StepPane id="sectionCoords" label={tr("Section by coordinates")}
-          steps={[{ key: "section", label: tr("Section"), question: tr("Where is the section?"), body: (
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)" }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Centre E")}<input value={typedSection.e} placeholder={tr("view centre") /* #3574 */} onChange={(e) => setTypedSection((s) => ({ ...s, e: e.target.value.replace(/[^0-9.\-]/g, "") }))} style={typedSectionInput} aria-label={tr("Section centre easting")} /></label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Centre N")}<input value={typedSection.n} placeholder={tr("view centre") /* #3574 */} onChange={(e) => setTypedSection((s) => ({ ...s, n: e.target.value.replace(/[^0-9.\-]/g, "") }))} style={typedSectionInput} aria-label={tr("Section centre northing")} /></label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Azimuth (°)")}<NumberInput allowEmpty min={0} max={360} value={typedSection.azimuth === "" ? null : typedSection.azimuth} onChange={(v) => setTypedSection((s) => ({ ...s, azimuth: v == null ? "" : String(v) }))} style={typedSectionInput} aria-label={tr("Section azimuth")} /></label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Length (m)")}<NumberInput allowEmpty min={10} step={50} value={typedSection.length === "" ? null : typedSection.length} onChange={(v) => setTypedSection((s) => ({ ...s, length: v == null ? "" : String(v) }))} style={typedSectionInput} aria-label={tr("Section length")} /></label>
-        </div>
-          ) }]}
-          action={{ label: tr("Open section"), onClick: openTypedSection, icon: <Scissors size={14} />, title: acrossLabel(tr("Open a vertical section along the azimuth, centred on the point, with the section Buffer ({sectionCorridor} m).", { sectionCorridor })) }}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="sectionCoords">
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 12 }}>{acrossLabel(tr("Buffer {sectionCorridor} m (set on the section tool). Scissors in the Holes list: a section through that hole.", { sectionCorridor }))}</div>
-          </MoreFold>} />
-        </>)}
-        {toolPane === "slice3d" && (<>
-        {paneHeader("3D slice", SquareSplitVertical, "section")}
-        {/* TASKS.csv #453 — live 3D slice through everything in the view */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, fontSize: "var(--font-size-base)" }}>
-          <span>{tr("Slice the view")}</span>
-          <label style={{ display: "flex", alignItems: "center", gap: 4, textTransform: "none", letterSpacing: 0, fontSize: "var(--font-size-sm)", cursor: "pointer" }}>
-            <input type="checkbox" checked={slice3d.on} onChange={(e) => setSlice3d((s) => ({ ...s, on: e.target.checked }))} aria-label={tr("3D slice on")} />{" "}{tr("On")}</label>
-        </div>
-        {slice3d.on && (
-          <div style={{ marginBottom: 12, fontSize: "var(--font-size-sm)", display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ display: "flex", gap: 6 }}>
-              <select value={slice3d.mode} onChange={(e) => setSlice3d((s) => ({ ...s, mode: e.target.value }))} style={{ flex: 1 }} aria-label={tr("Slice orientation")}>
-                <option value="vertical">{tr("Vertical slab")}</option>
-                <option value="horizontal">{tr("Horizontal (level plan)")}</option>
-              </select>
-              {slice3d.mode === "vertical" && (
-                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Az")}{" "}<NumberInput value={slice3d.azimuth} onChange={(v) => setSlice3d((s) => ({ ...s, azimuth: ((v % 180) + 180) % 180 }))} style={{ width: 56 }} aria-label={tr("Slice azimuth")} />°</label>
-              )}
-            </div>
-            <input type="range" min="0" max="1" step="0.002" value={slice3d.pos} onChange={(e) => setSlice3d((s) => ({ ...s, pos: Number(e.target.value) }))} aria-label={tr("Slice position")} />
-            <Suspense fallback={null}><SlicePlaceRow slice3d={slice3d} setSlice3d={setSlice3d} ext={sliceExtent} origin={originRef.current} collars={collars} /></Suspense>{/* #3431 — by a hole or a coordinate */}
-            <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Thickness")}{" "}<NumberInput min={0} step={5} value={slice3d.thickness} onChange={(v) => setSlice3d((s) => ({ ...s, thickness: v }))} style={{ width: 64 }} aria-label={tr("Slice thickness")} /> m
-              <span style={{ color: "var(--color-text-muted)" }}>{slice3d.thickness > 0 ? tr("slab") : tr("0 = everything beyond the cut")}</span>
-            </label>
-            <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{sliceReadout}</div>
-            {sliceFaceReduce && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{sliceFaceReduce === "mean" ? tr("Block models: each point the mean of the cells across the slab, on its far side.") : tr("Block models: the cells at the slab's middle, on its far side.")}</div>}{/* TASKS.csv #4020 */}
-          </div>
-        )}
-
-        </>)}
-        {toolPane === "fence" && (<>
-        {paneHeader("Fence series (parallel sections)", Rows3, "section", true /* #4070 part 5 */)}{lineNote && <div style={miniField}>{lineNote}</div>}
-        {/* #4070 part 5 (Matt's layout C): the azimuth, the width and the area as the one question, Generate as the one gold primary, the explanation in Fine-tune */}
-        <StepPane id="fence" label={tr("Fence series (parallel sections)")}
-          steps={[{ key: "fence", label: tr("Sections"), question: tr("Which sections?"), body: (<>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>{/* #1258 */}
-          <label style={{ ...miniField, flex: 1 }}>{tr("Azimuth (°)")}<NumberInput step={1} value={sliceSeriesAzimuth} onChange={(v) => setSliceSeriesAzimuth((v % 360 + 360) % 360)} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />
-          </label>
-          <label style={{ ...miniField, flex: 1 }}>{acrossLabel(tr("Width (m)"))}<NumberInput min={1} step={10} value={sliceSeriesWidth} onChange={(v) => setSliceSeriesWidth(v)} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />
-          </label>
-        </div>
-        <FenceOptions {...{ voxelModels, tracesRef, tracesSeq, visibleHoles }} azimuth={sliceSeriesAzimuth} width={sliceSeriesWidth} cover={fenceCoverModels} setCover={setFenceCoverModels} labelStyle={{ ...miniField, flexDirection: "row" } /* #4070 part 5: Area and the cover tick on one line each */} area={fenceArea} setArea={setFenceArea} boundaries={boundaries} topView={() => sectionTopView(camState.current, cameraRef.current, null) /* #4004: not "Draw section: click the two ends"; the pane says drag */} view={{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef }} /* #3971 */ />
-          </>) }]}
-          action={{ label: tr("Generate"), onClick: generateSliceSeries, icon: <Scissors size={14} />, title: tr("Generate the slice series") }}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="fence">
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 }}>{tr("Cut the drilling into equal-width parallel sections at a fixed azimuth, each added to the list below (the visible block models too when \"Also cover the visible block models\" is ticked, or when there are no drillholes).")}</div>
-          </MoreFold>} />
-        </>)}
+        {toolPane === "sectionCoords" && <>{paneHeader("Section by coordinates", Crosshair, "section", true /* #4070 part 5 */)}<CoordsTool {...{ typedSection, setTypedSection, openTypedSection, sectionCorridor }} traces={tracesRef.current} viewCentre={() => viewCentreEN(camState.current, originRef.current)} /></>}{/* TASKS.csv #393 */}
+        {toolPane === "slice3d" && <>{paneHeader("3D slice", SquareSplitVertical, "section")}<SliceTool {...{ slice3d, setSlice3d, sliceExtent, sliceReadout, sliceFaceReduce, collars }} origin={originRef.current} traces={tracesRef.current} /></>}{/* TASKS.csv #453 */}
+        {toolPane === "fence" && <>{paneHeader("Fence series (parallel sections)", Rows3, "section", true /* #4070 part 5 */)}<FenceTool azimuth={sliceSeriesAzimuth} setAzimuth={setSliceSeriesAzimuth} width={sliceSeriesWidth} setWidth={setSliceSeriesWidth} generate={generateSliceSeries} lineNote={lineNote} {...{ voxelModels, tracesRef, tracesSeq, visibleHoles, boundaries }} cover={fenceCoverModels} setCover={setFenceCoverModels} area={fenceArea} setArea={setFenceArea} topView={() => sectionTopView(camState.current, cameraRef.current, null) /* #4004: not "Draw section: click the two ends"; the pane says drag */} view={{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef }} /* #3971 */ /></>}{/* #1180 */}
         {toolPane && <div className="ge-pane-end" role="separator" />}{/* #458 */}
-        {(rasters.length > 0 || terrain) && <RastersTerrainSection {...{ rasters, terrain, updateTerrain, updateRaster, removeRaster, openRowMenu, zoomToObject, terrainMeshRef, rasterMeshesRef, goToModule, lodTiles }} />}{/* #3891: first */}
-        <div className="ge-section-label" style={rasters.length || terrain ? { marginTop: 16 } : null}>{tr("Geometry")}</div>
-        <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-          <button onClick={() => fileInputs.current.collar.click()} onContextMenu={(e) => { if (!collars.length) return; e.preventDefault(); setLayerContextMenu({ key: "__collars__", label: tr("Collars"), x: e.clientX, y: e.clientY }); }} className="gs-btn gs-btn--block" style={{ marginBottom: 0, flex: 1 }} title={tr("Import collars — CSV, shapefile (.zip/.shp), or GeoPackage (.gpkg) — right-click for export/inspect")}><Upload size={14} />{" "}{tr("Collars {v}", { v: collars.length ? `(${collars.length})` : "" })}</button>
-          {collars.length > 0 && <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={clearCollars} style={iconBtn} title={tr("Remove all collars")}><Trash2 size={14} /></div>}
-        </div>
-        <input ref={setInputRef("collar")} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, "collars")} />
-        <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-          <button onClick={() => fileInputs.current.survey.click()} onContextMenu={(e) => { if (!survey.length) return; e.preventDefault(); setLayerContextMenu({ key: "__survey__", label: tr("Survey"), x: e.clientX, y: e.clientY }); }} className="gs-btn gs-btn--block" style={{ marginBottom: 0, flex: 1 }} title={tr("Import survey — CSV, shapefile (.zip/.shp), or GeoPackage (.gpkg) — right-click for export/inspect") + azimuthNorthText(store.project) /* #3588 (6) */}><Upload size={14} />{" "}{tr("Survey {v}", { v: survey.length ? `(${survey.length})` : "" })}</button>
-          {survey.length > 0 && <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={clearSurvey} style={iconBtn} title={tr("Remove all survey stations")}><Trash2 size={14} /></div>}
-        </div>
-        <input ref={setInputRef("survey")} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, "survey")} />
-
-
-        {/* TASKS.csv #155 — Connect database / Run data QC / Boundary intercepts moved to the toolbar
-            above (they're tools/dialogs, not data) — see the ge-subtoolbar block near the top of this
-            return. */}
-
-        {/* TASKS.csv #124 — select by location: only shown once there's both something to select
-            (collars) and something to select against (a boundary or claim — both the same store
-            collection, see #126). */}
-        {collars.length > 0 && boundaries.length > 0 && (
-          <div style={{ marginTop: 10, marginBottom: 4 }}>
-            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
-              <MapPin size={12} />{" "}{tr("Select by location")}</div>
-            <select value={selectByLocationBoundaryId} onChange={(e) => { setSelectByLocationBoundaryId(e.target.value); setSelectByLocationPart(""); /* #3234 */ }} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", marginBottom: 5 }}>
-              <option value="">{tr("— pick a boundary/claim —")}</option>
-              {boundaries.filter(isAreaBoundary).map((b) => <option key={b.id} value={b.id}>{b.name}{b.kind === "claim" ? tr(" (claim)") : ""}</option>)}{/* #1466 — not contours / open lines */}
-            </select>
-            {(() => { const parts = partChoices(boundaries.find((b) => b.id === selectByLocationBoundaryId)); return parts.length > 0 && ( /* TASKS.csv #3234 */
-              <select value={selectByLocationPart} onChange={(e) => setSelectByLocationPart(e.target.value)} aria-label={tr("Part of the boundary")} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", marginBottom: 6 }}>
-                <option value="">{tr("Every part")}</option>
-                {parts.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>); })()}
-            <div style={{ display: "flex", gap: 6 }}>
-              <button onClick={() => selectByLocation("isolate")} disabled={!selectByLocationBoundaryId} className="gs-btn gs-btn--block" style={{ flex: 1, marginBottom: 0, opacity: selectByLocationBoundaryId ? 1 : 0.5, cursor: selectByLocationBoundaryId ? "pointer" : "not-allowed" }} title={tr("Show only collars inside this boundary, hide every other hole")}>{tr("Isolate inside")}</button>
-              <button onClick={() => selectByLocation("hide")} disabled={!selectByLocationBoundaryId} className="gs-btn gs-btn--block" style={{ flex: 1, marginBottom: 0, opacity: selectByLocationBoundaryId ? 1 : 0.5, cursor: selectByLocationBoundaryId ? "pointer" : "not-allowed" }} title={tr("Hide collars inside this boundary, leave every other hole as-is")}>{tr("Hide inside")}</button>
-            </div>
-          </div>
-        )}
-
-        <div className="ge-section-label" style={{ marginTop: 16, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span>{tr("Layers")}</span>
-          {/* TASKS.csv #76 — create a new named group; layers get sorted into it via the right-click
-              menu below ("Add to group…"), a lighter-weight interaction than drag-to-group. */}
-          <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => askPrompt("New group name:", "", (name) => { if (name && name.trim()) addLayerGroup(name.trim()); })}
-            style={{ cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-xs)", textTransform: "none", letterSpacing: 0 }} title={tr("New layer group")}>{tr("+ Group")}</span>
-        </div>
-        {/* TASKS.csv #76 — groups render first (each a collapsible header wrapping its member
-            LayerRows), then any ungrouped keys below in their original order — same renderLayerRow
-            helper either way so a layer's row looks identical whether it's grouped or not. Both loops
-            below only render a row for a key that actually HAS data — see hasLayerData/emptyLayerKeys'
-            comment right below this block for why, and the "+ Add layer" control right after this list
-            for how a not-yet-loaded layer type is still reachable to import. */}
-        {layerGroups.map((g) => {
-          const populatedKeys = g.keys.filter((key) => hasLayerData(key));
-          return (
-          <div key={g.id} style={{ marginBottom: 8, border: "1px solid var(--color-divider)", borderRadius: 7, overflow: "hidden" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", background: "#151b23" }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => toggleLayerGroupCollapsed(g.id)} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} title={g.collapsed ? tr("Expand group") : tr("Collapse group")}>
-                {g.collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-              </div>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", fontWeight: 600, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer" }}
-                onClick={() => askPrompt("Rename group:", g.name, (name) => { if (name && name.trim()) renameLayerGroup(g.id, name.trim()); })} title={tr("Click to rename")}>
-                {g.name} <span style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>({populatedKeys.length})</span>
-              </div>
-              {/* Bulk show/hide every layer currently in this group — "on" if ANY member is visible,
-                  clicking turns them all off; clicking again (all off) turns them all on. */}
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => { const anyOn = g.keys.some((k) => layerVisible[k]); g.keys.forEach((k) => { if (anyOn ? layerVisible[k] : !layerVisible[k]) toggleLayer(k); }); }}
-                style={{ cursor: "pointer", color: g.keys.some((k) => layerVisible[k]) ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }} title={tr("Toggle all layers in this group")}>
-                {g.keys.some((k) => layerVisible[k]) ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(async () => { if (await askConfirm(tr("Delete group \"{name}\"? Its layers stay — they just go back to being ungrouped.", { name: g.name }))) deleteLayerGroup(g.id); }, tr("Delete group \"{name}\" (its layers stay, just ungrouped)", { name: g.name }))} />
-            </div>
-            {!g.collapsed && (
-              <div style={{ padding: "6px 6px 2px" }}>
-                {populatedKeys.length === 0
-                  ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", padding: "2px 4px 6px" }}>{g.keys.length === 0 ? tr("Empty — right-click a layer below and \"Add to group…\"") : tr("Every layer in this group is currently empty (no data loaded).")}</div>
-                  : populatedKeys.map((key) => renderLayerRow(key))}
-              </div>
-            )}
-          </div>
-          );
-        })}
-        {ALL_LAYER_KEYS.filter((key) => !layerGroups.some((g) => g.keys.includes(key)) && hasLayerData(key)).map((key) => renderLayerRow(key))}
-
-        {/* User report: "if layers are not loaded they should not be displayed on the side bar. It
-            will give the idea there were loaded if we leave them there." Every ALL_LAYER_KEYS row used
-            to render unconditionally (just visually muted when empty) — now a key only gets a row once
-            it actually has data (hasLayerData below). A layer type with no data yet is still reachable
-            to import via this "+ Add layer" picker rather than disappearing from the app entirely —
-            same idea as the "+ Add CSV layer" affordance for custom layers, and the "+ Group" control
-            right above this whole section. Its own hidden file input is rendered in the block right
-            after this picker (a not-yet-loaded layer's row, and the input that used to live inside it,
-            doesn't exist yet — see that block's comment for why a SEPARATE persistent input is needed
-            here rather than reusing renderLayerRow's). */}
-        {emptyLayerKeys.length > 0 && (
-          <select aria-label={tr("Add layer")}
-            value=""
-            onChange={(e) => { const key = e.target.value; if (!key) return; if (key === "geophys_pts") goToModule("geophysics"); else fileInputs.current[key]?.click(); }}
-            style={{ width: "100%", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, padding: "7px 8px", color: "var(--color-text-secondary)", fontSize: "var(--font-size-base)", marginBottom: 4 }}
-          >
-            <option value="">{tr("+ Add layer…")}</option>
-            {emptyLayerKeys.map((key) => <option key={key} value={key}>{tr(LAYER_META[key].label)}</option>)}
-          </select>
-        )}
-        {emptyLayerKeys.filter((key) => key !== "geophys_pts").map((key) => (
-          <input key={key} ref={setInputRef(key)} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, key)} />
-        ))}
-
-        {/* User request (QGIS-style unified layers panel): "I want something similar to qgis. All
-            layers have to be in there, including rasters, SRTM, dem, geophysics." Rasters/DEM/terrain
-            already showed up above (the "Rasters & terrain" section, first in the sidebar: #3891) — this
-            adds the remaining geophysics-derived layer types (boundary polylines, OMF point/line/
-            surface objects, and UBC/OMF/CSV voxel block models) as the same kind of toggleable row,
-            instead of them only being visible/editable from inside the separate Geophysics tab. Each
-            row still opens its full editor (legend/classify/palette for voxels, etc.) via the
-            ArrowUpRight jump icon rather than duplicating that whole UI here — this panel's job is
-            visibility + a quick opacity nudge + delete, exactly like the raster rows above it. */}
-        {(boundaries.length > 0 || omfObjects.length > 0 || voxelModels.length > 0 || implicitSurfaces.some(isImportedSurface)) && (
-          <>
-            <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Boundaries and models")}</div>
-            <Suspense fallback={null}><ImportedSurfaceRows surfaces={implicitSurfaces} meshesRef={implicitMeshesRef} labels={surfaceLabels} toggle={toggleImplicitSurface} zoom={zoomToImplicitSurface} remove={removeImplicitSurface} confirmRemove={confirmRemoveSurface} /></Suspense>{/* #3762 */}
-            {boundaries.map((b) => (
-              <div key={b.id} onContextMenu={(e) => openRowMenu(e, b.name, [
-                  { label: b.visible === false ? "Show" : "Hide", onClick: () => updateBoundary(b.id, { visible: b.visible === false }) },
-                  { label: tr("Zoom to"), onClick: () => zoomToObject(boundaryLinesRef.current[b.id]) },
-                  "-", ...overlayExportItems(b.name, async () => (await overlayLib()).boundaryFeatures(b), { kml: { colorOf: () => b.color, nameOf: () => b.name } }), // #1025
-                  "-", { label: tr("Colour and style — Maps tab"), onClick: () => goToModule("maps") },
-                  { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove boundary \"{name}\"?", { name: b.name }))) removeBoundary(b.id); } }])} style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-                <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateBoundary(b.id, { visible: b.visible === false })} style={{ cursor: "pointer", color: b.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-                  {b.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-                </div>
-                <Shapes size={14} style={{ color: b.color || "var(--color-text-secondary)", flexShrink: 0 }} />
-                <span style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</span>
-                <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>{tr("boundary")}</span>
-                <ArrowUpRight size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => goToModule("maps"), tr("Edit boundary \"{name}\" in the Maps tab", { name: b.name }))} />
-                <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmDestructive(tr("Remove boundary \"{name}\"?", { name: b.name }))) removeBoundary(b.id); }, tr("Remove boundary \"{name}\"", { name: b.name }))} />
-              </div>
-            ))}
-            {omfObjects.map((o) => <OmfObjectRow key={o.id} o={o} update={updateOmfObject} remove={removeOmfObject} zoom={() => zoomToObject(omfMeshesRef.current[o.id])} openRowMenu={openRowMenu} />)}{/* TASKS.csv #3895 */}
-            {voxelModels.map((v) => (
-              <React.Fragment key={v.id}><div onContextMenu={(e) => openRowMenu(e, v.name, [
-                  { label: v.visible === false ? "Show" : "Hide", onClick: () => updateVoxelModel(v.id, { visible: v.visible === false }) },
-                  { label: tr("Zoom to"), onClick: () => zoomToObject(voxelMeshesRef.current[v.id]) },
-                  "-", { label: voxelLegend.title(), onClick: () => voxelLegend(v) }, // #1417 — its own card
-                  { label: tr("Remove…"), onClick: () => removeVoxel(v) }])} style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-                <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateVoxelModel(v.id, { visible: v.visible === false })} style={{ cursor: "pointer", color: v.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-                  {v.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-                </div>
-                <Box size={14} style={{ color: "var(--color-text-secondary)", flexShrink: 0 }} />
-                <span title={v.name} /* #1417 — three "Zn estimate (..." rows looked identical */ style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>
-                <input
-                  type="range" min={0.1} max={1} step={0.05} value={v.opacity ?? 1}
-                  onChange={(e) => updateVoxelModel(v.id, { opacity: Number(e.target.value) })}
-                  style={{ width: 46, flexShrink: 0 }} title={(v.cells?.length || 0) > TRANSPARENT_BOX_LIMIT ? tr("Opacity. Over {n} blocks a see-through model is drawn as its outer skin (and unit contacts) to stay fast; use the cut-off or a 3D slice to look inside.", { n: TRANSPARENT_BOX_LIMIT.toLocaleString() }) : tr("Opacity")} /* #904 */
-                />
-                <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToObject(voxelMeshesRef.current[v.id]), tr("Zoom to \"{name}\"", { name: v.name }))} />{/* #2080 */}
-                <ArrowUpRight size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => { goToModule("geophysics"); requestModuleAction("edit-block-model", { id: v.id }); }, tr("Edit legend / classify / palette for this model in the Geophysics tab"))} />
-                <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => removeVoxel(v), tr("Remove block/voxel model \"{name}\"", { name: v.name }))} />
-              </div>
-              <DrawnWrongNote of={v} />{/* #5393 */}</React.Fragment>
-            ))}
-          </>
-        )}
-
-        {/* TASKS.csv #228 — surface samples: one row for the whole collection, the medium legend inline; edits are on Geochem */}
-        {surfaceSamples.length > 0 && (
-          <>
-            <div onContextMenu={(e) => openRowMenu(e, `${surfaceSamples.length} surface samples`, [
-              { label: layerVisible.surface_samples ? "Hide" : "Show", onClick: () => setLayerVisible((p) => ({ ...p, surface_samples: !p.surface_samples })) },
-              { label: tr("Zoom to"), onClick: () => zoomToObject(layerGroupsRef.current.surface_samples) },
-              { label: tr("Style (colour, size, shape)…"), onClick: () => openLayerStyle("surface_samples", "Surface samples") },
-              // #1025 — every element with its unit, the detection flags, the sample's own columns and its anomaly class
-              "-", ...overlayExportItems("surface_samples", async () => (await overlayLib()).surfaceSampleFeatures(surfaceSamples, surfaceElements, surfaceAnomaly ? { result: surfaceAnomaly, drawn: surfaceSamples /* #1819 — classes per sample */ } : null), {
-                kml: { nameOf: (f) => f.attributes.sample_id, colorOf: (f) => (f.attributes.anomalous ? "#d7301f" : "#7a7a7a") },
-                csvRows: async () => (await overlayLib()).surfaceSampleRows(surfaceSamples, surfaceElements, surfaceAnomaly ? { result: surfaceAnomaly, drawn: surfaceSamples } : null) }),
-              "-", { label: tr("Import or edit samples — Geochem tab"), onClick: () => goToModule("geochem") }])}>{/* #1492 — the row too, not only the heading */}<div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Surface samples")}</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 4 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setLayerVisible((p) => ({ ...p, surface_samples: !p.surface_samples }))} style={{ cursor: "pointer", color: layerVisible.surface_samples ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
-                {layerVisible.surface_samples ? <Eye size={14} /> : <EyeOff size={14} />}
-              </div>
-              <Beaker size={14} style={{ color: "var(--color-text-secondary)", flexShrink: 0 }} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(surfaceSamples.length === 1 ? "{n} sample" : "{n} samples", { n: surfaceSamples.length })}</span>
-              <ArrowUpRight size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => goToModule("geochem"), tr("Import more assays, or edit them, in the Geochem tab"))} />
-            </div></div>
-            <SurfacePlacementNotices counts={placementCounts} z={surfaceFlatZ} />{/* #1818 / #1806 / #606 / #2571 */}
-            {anomalyControls}{/* TASKS.csv #843 / #854 */}
-            <Suspense fallback={null}><SurfaceElementBasis elements={surfaceElements} onNotice={(n) => setNotices((p) => [...p, n])} /></Suspense>{/* #2627: Li % <-> % Li2O */}
-            {!surfaceAnomaly && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", padding: "2px 2px 8px" }}>
-              {Array.from(new Set(surfaceSamples.map((s) => s.medium))).map((m) => (
-                <div key={m} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
-                  <div style={{ width: 8, height: 8, borderRadius: "50%", background: colorForMedium(m), flexShrink: 0 }} />
-                  {m}
-                </div>
-              ))}
-            </div>}
-          </>
-        )}
-
-        {/* TASKS.csv #155 — Grid and Themes moved off the sidebar into toolbar popovers (Grid3x3 /
-            Bookmark icons in the ge-subtoolbar above) — sidebar space is for DATA now, these are
-            display settings / saved-view management, i.e. tools. */}
-
-        {assayElements.length > 0 && (
-          <>
-            <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Assays")}</div>
-            <AssayBarsToggle style={layerStyles.assay} onStyle={(p) => setLayerStyle("assay", "point", p)} count={assayDisplayElements.length} />{/* TASKS.csv #3943 */}
-            <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "7px 10px 4px" }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAssayVisible((v) => !v)} title={assayVisible ? tr("Hide all assay elements") : tr("Show assay elements")} style={{ cursor: "pointer", color: assayVisible ? "var(--color-accent)" : "var(--color-text-disabled)" }}>{assayVisible ? <Eye size={14} /> : <EyeOff size={14} />}</div>
-              <div style={{ flex: 1, fontSize: "var(--font-size-sm)", color: "var(--color-text-caption)" }}>
-                {assayDisplayElements.length === 0 ? tr("No elements selected") : !assayVisible ? tr("{n} chosen, all hidden (the eye)", { n: assayDisplayElements.length }) /* #2941 */ : tr(assayDisplayElements.length > 1 ? "{n} elements shown" : "{n} element shown", { n: assayDisplayElements.length })}{assayVisible && assayDisplayElements.length > 0 && <span style={{ color: "var(--color-text-muted)" }}> · {assayDisplayElements.slice(0, 6).join(", ")}{assayDisplayElements.length > 6 ? "…" : ""}</span> /* #4101 — which, with the picker folded */}
-              </div>
-              {assayDisplayElements.length > 0 && (
-                <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAssayDisplayElements([])} style={{ cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{tr("Clear")}</span>
-              )}
-            </div>
-            {hasPxrf && ( /* TASKS.csv #1695 — lab assays by default; the pXRF readings on request, as cubes that say pXRF */
-              <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 10px 4px", fontSize: "var(--font-size-sm)" }} title={tr("pXRF readings sit beside the lab assays: as screening numbers, the markers, sizes and default classes come from the lab assays unless you choose them. A pXRF marker is a cube.")}>
-                <span style={{ color: "var(--color-text-caption)" }}>{tr("Source")}</span>
-                <select value={assaySource} onChange={(e) => setAssaySource(e.target.value)} aria-label={tr("Assay source")} style={{ ...smallSel, flex: 1, minWidth: 0 }}>
-                  <option value="lab">{tr("Lab assays")}</option>
-                  <option value="pxrf">{tr("pXRF readings (screening)")}</option>
-                  <option value="both">{tr("Lab + pXRF")}</option>
-                </select>
-              </div>
-            )}
-            <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, padding: "0 10px" }}>{tr("{assays} intervals loaded", { assays: assays.length })}</div>
-          </>
-        )}
-
-        {/* TASKS.csv #4101 — the 3D View's Layers sidebar was 3.1 screens on wa_uranium: the hole labels, the collar size, the drawing style and the assay element picker are one fold, "More display options",
-            after the layer rows (which stay first, in view). Folded, not hidden: one click opens it, and it opens by itself while no assay element is chosen. Open or closed is remembered per computer. */}
-        {(collars.length > 0 || assayElements.length > 0) && (
-          <MoreDisplayFold key={assayElements.length > 0 ? "assays" : "none"} openFirst={assayElements.length > 0 && assayDisplayElements.length === 0}>
-        {/* TASKS.csv #131 — hole labels (a fixed set of contents, see holeLabelMode), once there are holes; #2823 — the collar markers' switch */}
-        {collars.length > 0 && (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10, flexWrap: "wrap" /* #2941 */ }}>
-            <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flexShrink: 0 }}>{tr("Hole labels")}</span>
-            <select aria-label={tr("Hole labels")}
-              value={holeLabelMode}
-              onChange={(e) => setHoleLabelMode(e.target.value)}
-              style={{ flex: "1 0 auto", minWidth: 0, /* #2941 — not narrower than 'Hole ID + total depth'; the Collars tick wraps */ background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }}
-            >
-              <option value="none">{tr("Off")}</option>
-              <option value="hole_id">{tr("Hole ID")}</option>
-              <option value="hole_id_z">{tr("Hole ID + elevation")}</option>
-              <option value="hole_id_depth">{tr("Hole ID + total depth")}</option>
-              <option value="hole_id_toe">{tr("Hole ID at the toe")}</option><option value="hole_id_both">{tr("Hole ID at both ends")}</option>
-            </select>
-            <label style={{ display: "flex", alignItems: "center", gap: 3, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flexShrink: 0, cursor: "pointer" }} title={tr("Show or hide the collar markers. The holes, their labels and picking on them stay.")}>
-              <input type="checkbox" checked={!figureOverlay.collarsOff} onChange={(e) => setFigureOverlay((f) => ({ ...f, collarsOff: !e.target.checked }))} />{tr("Collars")}</label>
-          </div>
-        )}
-        {collars.length > 0 && !figureOverlay.collarsOff && <CollarSizeControl figureOverlay={figureOverlay} setFigureOverlay={setFigureOverlay} label={tr("Collar size")} />}
-        {collars.length > 0 && <LightDrawingControl onChange={() => setRebuildSeq((n) => n + 1)} />}{/* #3620 */}
-            {assayElements.length > 0 && (
-              <>
-            {/* User request: several elements at once, each toggled by its chip; the swatch is its marker colour (the chips are the legend);
-                the gear opens the style editor (colour, size, classes, cutoff). #2785: a filter past 20 elements */}
-            {assayElements.length > CHIP_FILTER_MIN && <input type="search" value={chipQ} onChange={(e) => setChipQ(e.target.value)} placeholder={tr("Filter elements")} aria-label={tr("Filter elements")} style={{ margin: "0 10px 6px", width: "calc(100% - 20px)", fontSize: "var(--font-size-sm)", padding: "3px 6px" }} />}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 5, padding: "0 10px 6px", opacity: assayVisible ? 1 : 0.45 /* #2941 — greyed while the eye hides them */ }}>
-              {filterAssayChips(orderAssayChips(assayElements, assayDisplayElements, assayChipCounts), chipQ, assayDisplayElements).map((e) => { /* #2374 — shown first, then most values */
-                const idx = assayDisplayElements.indexOf(e.symbol);
-                const on = idx !== -1;
-                const style = assayStyle[e.symbol];
-                // Chip swatch: a styled single color, the middle grade-break's color if recategorized
-                // (a representative sample rather than any one specific value), or the default hue.
-                const defaultHue = ASSAY_ELEMENT_COLORS[assayHueIndex(e.symbol, assayElements) % ASSAY_ELEMENT_COLORS.length]; // #3879 — the element's own hue, whatever else is on
-                const color = on ? (style?.breaks?.length ? style.breaks[Math.floor(style.breaks.length / 2)].color : style?.color || defaultHue) : null;
-                const styled = !!(style && ((style.color && style.color !== defaultHue) || (style.sizeMult != null && style.sizeMult !== 1) || style.minCutoff != null || style.breaks?.some((b) => !b.seeded) || style.shape || style.opacity != null)); // #649 shape / opacity
-                return (
-                  <div
-                    key={e.symbol}
-                    title={on ? tr("Hide {symbol} — right-click for more", { symbol: e.symbol }) : tr("Show {symbol}", { symbol: e.symbol })}
-                    onContextMenu={(ev) => openRowMenu(ev, `${e.symbol}${e.unit ? ` (${gradeUnitLabel(e.symbol, e.unit)})` : ""}`, [ // TASKS.csv #649; #3749 — g/t — like the other layers (#635)
-                      { label: on ? tr("Hide {name}", { name: e.symbol }) : tr("Show {symbol}", { symbol: e.symbol }), onClick: () => toggleAssayElement(e.symbol) },
-                      on && { label: tr("Style (colour, shape, size, classes)…"), onClick: () => setAssayStyleModalSymbol(e.symbol) },
-                      on && assayDisplayElements.length > 1 && { label: tr("Show only {name}", { name: e.symbol }), onClick: () => setAssayDisplayElements([e.symbol]) },
-                      "-", { label: tr("Import or edit assays — Geochem tab"), onClick: () => goToModule("geochem") }])}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 5, padding: "4px 6px 4px 9px", borderRadius: 12, cursor: "pointer", fontSize: "var(--font-size-base)",
-                      // TASKS.csv #306 — the chip BORDER now carries the element's own identity hue
-                      // (ASSAY_ELEMENT_COLORS, now colourblind-safe) while the swatch keeps carrying the
-                      // grade ramp. Since #247 seeds every newly-toggled element with the same 3-class
-                      // ramp, every chip's swatch is the same colour once two or more elements are on,
-                      // so the chip row had stopped working as the per-element legend its comment above
-                      // claims it is. Border-vs-fill gives both back in the same chip: which element
-                      // (border) and what its markers look like (fill).
-                      background: on ? "var(--color-bg-subtle)" : "var(--color-bg)", border: `1px solid ${on ? defaultHue : "var(--color-border)"}`, color: on ? "var(--color-text)" : "var(--color-text-caption)",
-                    }}
-                  >
-                    <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => toggleAssayElement(e.symbol)} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                      {on && <span style={{ width: 8, height: 8, borderRadius: "50%", background: color, flexShrink: 0 }} />}
-                      {e.symbol}
-                    </span>
-                    {on && (
-                      <Settings2
-                        size={12}
-                        style={{ color: styled ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}
-                        {...iconAction((ev) => { ev.stopPropagation(); setAssayStyleModalSymbol(e.symbol); }, tr(styled ? "Style {el} (customized)" : "Style {el}", { el: e.symbol }))}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-              </>
-            )}
-          </MoreDisplayFold>
-        )}
-
-        {(!basicTools || customLayers.length > 0) && (<>{/* TASKS.csv #3906 — with Basic tools, an empty section waits for All tools */}
-        <div className="ge-section-label" style={{ marginTop: 16, display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between" }}>{/* TASKS.csv #4007 — Delete all, as Cross-sections has */}
-          <span>{tr("Custom layers")}</span>
-          <span style={{ display: "flex", gap: 10, whiteSpace: "nowrap" }}>
-          {customLayers.length > 1 && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setGroupOpen(true)} style={{ cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-xs)", textTransform: "none", letterSpacing: 0 }} title={tr("Combine per-mineral layers into one Mineralization layer")}>{tr("Group as Mineralization…")}</span>}
-          {customLayers.length > 1 && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={customPicks.deleteAll} style={{ cursor: "pointer", color: "var(--color-danger-icon)", fontSize: "var(--font-size-xs)", textTransform: "none", letterSpacing: 0 }} title={tr("Delete all custom layers. Ctrl or Shift + click rows to pick several.")}>{tr("Delete all")}</span>}
-          </span>
-        </div>
-        {customPicks.pickedIds.length > 0 && (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 8px", marginBottom: 6, background: "var(--color-selected-bg)", border: "1px solid var(--color-selected-border)", borderRadius: 6, fontSize: "var(--font-size-xs)" }}>
-            <span style={{ flex: 1, color: "var(--color-text)" }}>{tr("{n} picked", { n: customPicks.pickedIds.length })}</span>
-            {customPicks.pickedIds.length > 1 && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setGroupOpen(customPicks.pickedIds)} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Group as Mineralization…")}</span>}
-            <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={customPicks.deletePicked} style={{ cursor: "pointer", color: "var(--color-danger-icon)" }}>{tr("Delete")}</span>
-            <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={customPicks.clearPicks} style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("Clear")}</span>
-          </div>
-        )}
-        {groupOpen && <GroupMineralsModal customLayers={customLayers} mnlgy={layers.mnlgy} ids={Array.isArray(groupOpen) ? groupOpen : null} ctx={{ setLayers, setLayerVisible, setCustomVisible, removeCustomLayer, setNotices, undoCheckpoint }} onClose={() => setGroupOpen(false)} />}
-        {customLayers.map((l) => (
-          <div key={l.id} onContextMenu={(e) => openRowMenu(e, l.name, [
-            { label: customVisible[l.id] === false ? "Show" : "Hide", onClick: () => toggleCustom(l.id) },
-            { label: tr("Zoom to"), onClick: () => zoomToCustom(l.id) },
-            { label: tr("Style (colour, size, shape)…"), onClick: () => openCustomStyle(l) },
-            "-", { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove the custom layer \"{name}\"?", { name: l.name }), { undoable: true })) removeCustomLayer(l.id); } },
-            customPicks.hasSiblings(l) && { label: tr("Delete this import's layers…"), onClick: () => customPicks.deleteImport(l) } /* #4007 */])} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", background: customPicks.picked.has(l.id) ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", border: customPicks.picked.has(l.id) ? "1px solid var(--color-selected-border)" : "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-            <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={(e) => { if (!customPicks.clickRow(e, l.id)) toggleCustom(l.id); /* #4007 — Ctrl / Shift + click picks the row */ }} style={{ cursor: "pointer", flex: 1, fontSize: "var(--font-size-base)", color: customVisible[l.id] === false ? "var(--color-text-disabled)" : "var(--color-text)", display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-              {customVisible[l.id] === false ? <EyeOff size={14} /> : <Eye size={14} />} <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={l.notes ? `${l.name}\n${l.notes}` : l.name}>{customPicks.names.get(l.id) ?? l.name /* #4007 — a long db name keeps its distinguishing end */}</span> <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>({layerRowCount(l) /* #3424 */})</span>{l.notes && <span title={l.notes} style={{ display: "inline-flex", flexShrink: 0, color: "var(--color-text-muted)" }}><Info size={12} aria-label={tr("Layer notes: {v}", { v: l.notes })} /></span>}{stripsOver.includes(l.id) && <span role="img" aria-label={tr("Hidden in the rock: the strips beside the hole are full.")} title={tr("Hidden in the rock: the strips beside the hole are full.")} style={{ color: "var(--color-warn-text)" }}>⚠</span>}{/* #2432 — what the import left out or assumed */}
-            </div>
-            <Settings2 size={12} style={{ cursor: "pointer", flexShrink: 0 }} {...iconAction(() => openCustomStyle(l), tr("Style"))} /><Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToCustom(l.id), tr("Zoom to custom layer \"{name}\"", { name: l.name }))} />
-            <Trash2 size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmDestructive(tr("Remove the custom layer \"{name}\"?", { name: l.name }), { undoable: true })) removeCustomLayer(l.id); } /* #2338 — asks, as the menu does */, tr("Remove custom layer \"{name}\"", { name: l.name }))} />
-          </div>
-        ))}
-        <div role="button" data-drop-as="custom" tabIndex={0} onKeyDown={activateOnKey} onClick={() => fileInputs.current.customCsv.click()} style={{ cursor: "pointer", padding: "8px 10px", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", textAlign: "center" }}>{tr("+ Add CSV layer")}</div>
-        <input ref={setInputRef("customCsv")} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, "custom")} />
-        </>)}
-
-        {/* TASKS.csv #628 — Matt: "I'm importing shp files but there is no way to delete them … I wanna be able to see
-            them as layers, just like in qgis". Line / polygon shapefiles and GeoPackage tables go to the project's map
-            layers (#609), which were only listed under Geophysics -> Map layers; this lists them here too, QGIS-style:
-            show/hide, zoom to, remove. Styling stays in the Geophysics panel (one place for it). */}
-        {(!basicTools || mapLayers.length > 0) && (<>
-        <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Map layers{v}", { v: mapLayers.length ? ` (${mapLayers.length})` : "" })}</div>
-        {mapLayers.map((l) => (
-          <div key={l.id} onContextMenu={(e) => openRowMenu(e, l.name, [
-            { label: l.visible === false ? "Show" : "Hide", onClick: () => updateMapLayer(l.id, { visible: l.visible === false }) },
-            { label: tr("Zoom to"), onClick: () => zoomToObject(mapLayerMeshesRef.current[l.id]) },
-            "-", ...overlayExportItems(l.name, async () => (await overlayLib()).mapLayerFeatures(l), { kml: async () => ({ colorOf: (await overlayLib()).mapLayerColorOf(l), nameOf: (f) => String(f.attributes?.[l.styleField] ?? l.name) }) }), // #1025
-            "-", { label: tr("Colours, labels and draping — Geological Mapping tab"), onClick: () => goToModule("surface") },
-            { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove the map layer \"{name}\" from the project?", { name: l.name }), { undoable: true })) removeMapLayer(l.id); } }])} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-            <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateMapLayer(l.id, { visible: l.visible === false })} title={`${l.visible === false ? tr("Show") : tr("Hide")} "${l.name}"${l.crsNote ? `\n${l.crsNote}` : ""}`} style={{ cursor: "pointer", flex: 1, fontSize: "var(--font-size-base)", color: l.visible === false ? "var(--color-text-disabled)" : "var(--color-text)", display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-              {l.visible === false ? <EyeOff size={14} /> : <Eye size={14} />} <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</span> <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>({featureCountText(l.features.length, l.geomType)})</span>
-            </div>
-            <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => { const m = mapLayerMeshesRef.current[l.id]; if (m) fitBox(new THREE.Box3().setFromObject(m)); }, tr("Zoom to map layer \"{name}\"", { name: l.name }))} />
-            <Trash2 size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmDestructive(tr("Remove the map layer \"{name}\" from the project?", { name: l.name }), { undoable: true })) removeMapLayer(l.id); }, tr("Remove map layer \"{name}\"", { name: l.name }))} />
-          </div>
-        ))}
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => fileInputs.current.mapLayer.click()} style={{ cursor: "pointer", padding: "8px 10px", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", textAlign: "center" }}>{tr("+ Add map layer (.shp / .zip / .gpkg)")}</div>
+        {/* the hidden file inputs stay here, whatever the panel shows: the menus and the empty state use them too */}
+        {[["collar", "collars"], ["survey", "survey"], ...ALL_LAYER_KEYS.filter((k) => k !== "geophys_pts").map((k) => [k, k]), ["customCsv", "custom"]].map(([key, as]) => <input key={key} ref={setInputRef(key)} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, as)} />)}
         <input ref={setInputRef("mapLayer")} type="file" multiple accept=".zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx" style={{ display: "none" }} onChange={(e) => { groupShapefileParts(Array.from(e.target.files)).files.forEach((f) => openImportModal(f)); e.target.value = ""; }} />
-        {mapLayers.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "2px 2px 0" }}>{tr("Colours, labels and draping: Maps → Map layers.")}</div>}
-        </>)}
-
-        {/* TASKS.csv #630 — georeferenced cross-section images standing in the 3D view */}
-        {(!basicTools || sectionImages.length > 0) && (<>
-        <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Section images{v}", { v: sectionImages.length ? ` (${sectionImages.length})` : "" })}</div>
-        {sectionImages.map((im) => (
-          <div key={im.id} onContextMenu={(e) => openRowMenu(e, im.name, [
-            { label: im.visible === false ? "Show" : "Hide", onClick: () => updateSectionImage(im.id, { visible: im.visible === false }) },
-            { label: tr("Zoom to"), onClick: () => zoomToObject(sectionImageMeshesRef.current[im.id]) },
-            { label: tr("Match to terrain…"), onClick: () => setSectionVerticalId(im.id) }, // TASKS.csv #3880
-            { label: tr("Move to another line…"), onClick: () => setSectionGeorefOpen({ moveId: im.id }) }, // TASKS.csv #3924
-            { label: tr("Opaque"), onClick: () => updateSectionImage(im.id, { opacity: 1 }) },
-            { label: tr("Half transparent"), onClick: () => updateSectionImage(im.id, { opacity: 0.5 }) },
-            "-", { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove the section image \"{name}\" from the project?", { name: im.name }))) removeSectionImage(im.id); } }])} style={{ padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateSectionImage(im.id, { visible: im.visible === false })} title={`${im.visible === false ? tr("Show") : tr("Hide")} "${im.name}"${im.rmse != null ? tr(" (fit error {rmse} m)", { rmse: im.rmse.toFixed(1) }) : ""}`} style={{ cursor: "pointer", flex: 1, fontSize: "var(--font-size-base)", color: im.visible === false ? "var(--color-text-disabled)" : "var(--color-text)", display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                {im.visible === false ? <EyeOff size={14} /> : <Eye size={14} />} <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{im.name}</span>
-              </div>
-              <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => { const m = sectionImageMeshesRef.current[im.id]; if (m) fitBox(new THREE.Box3().setFromObject(m)); }, tr("Zoom to section image \"{name}\"", { name: im.name }))} />
-              <Trash2 size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmDestructive(tr("Remove the section image \"{name}\" from the project?", { name: im.name }))) removeSectionImage(im.id); }, tr("Remove section image \"{name}\"", { name: im.name }))} />
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4 }}>{tr("Opacity")}{" "}<input type="range" min={0.1} max={1} step={0.05} value={im.opacity ?? 1} onChange={(e) => updateSectionImage(im.id, { opacity: Number(e.target.value) })} style={{ flex: 1 }} aria-label={tr("Opacity of \"{name}\"", { name: im.name })} />
-            </label>
-            <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setSectionVerticalId(im.id)} title={tr("Click along the image's drawn topography line and fit its heights to the terrain, or type a vertical offset and scale.")} style={{ cursor: "pointer", marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-link)", textDecoration: "underline" }}>{tr("Match to terrain…")}{im.verticalAdjust?.warp ? tr(" (fitted at {n} points)", { n: im.verticalAdjust.warp.points }) : im.verticalAdjust ? tr(" (adjusted {offset} m)", { offset: im.verticalAdjust.offset }) : ""}</div>{/* TASKS.csv #3880 */}
-          </div>
-        ))}
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setSectionGeorefOpen(true)} style={{ cursor: "pointer", padding: "8px 10px", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", textAlign: "center" }}>{tr("+ Georeference a section image…")}</div>
-        </>)}
-
-        {/* TASKS.csv #155 — Snapshot to Layout / Draw cross-section (+ its buffer setting) moved to
-            the toolbar above (Camera / Scissors icons) — same reasoning as Grid/Themes above. The
-            saved-sections list right below stays here: it's project DATA (like a layer), not a tool. */}
-
-        {/* TASKS.csv — slice series / fence-section generator ("slice the voxel in equal parts on a
-            specified azi and width"). Generates N parallel sections tiling the visible voxel model(s)'
-            and/or drilling's extent, added to the same saved-sections list below rather than opened all
-            at once. */}
-        {bentSections.length > 0 && <BentSectionList ctx={sectionCtx} unitM={mapUnitMetres} rlOffset={rlOffsetOf(project)} askConfirm={askConfirm} askPrompt={askPrompt} />}{/* TASKS.csv #3678 */}
-        {sections.length > 0 && (() => {
-          // TASKS.csv #240 — user report: a single fence-series run against a large voxel model
-          // produced 3144 individual sections with no easy way to manage or clear them as a unit.
-          // Grouped sections (groupId set — every fence-series run tags its own output, see
-          // generateSliceSeries above) render as one collapsed row per run instead of one row per
-          // section; ungrouped sections (hand-drawn via "Draw cross-section") keep rendering
-          // individually exactly as before.
-          const grouped = new Map();
-          const ungrouped = [];
-          sections.forEach((s) => {
-            if (s.groupId) { if (!grouped.has(s.groupId)) grouped.set(s.groupId, []); grouped.get(s.groupId).push(s); }
-            else ungrouped.push(s);
-          });
-          const toggleSelected = (id) => setSelectedSectionIds((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
-          const sectionRow = (s) => (
-            <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-              <input type="checkbox" checked={selectedSectionIds.has(s.id)} onChange={() => toggleSelected(s.id)} style={{ flexShrink: 0 }} title={tr("Select for bulk edit/rename")} />
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => reopenSection(s)} title={tr("Reopen this section")} style={{ cursor: "pointer", flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", display: "flex", alignItems: "center", gap: 6, overflow: "hidden" }}>
-                <Scissors size={12} style={{ flexShrink: 0, color: "var(--color-text-secondary)" }} />
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span>
-                {s.contacts?.length > 0 && <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>({tr(s.contacts.length === 1 ? "{n} contact" : "{n} contacts", { n: s.contacts.length })})</span>}
-              </div>
-              <Layers3 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => { setSelectedSectionIds(new Set([s.id])); setSectionEditOpen(true); }, tr("Edit what section \"{name}\" shows", { name: s.name }))} />
-              <Pencil size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => askPrompt("Section name?", s.name, (name) => { if (name && name.trim()) renameSection(s.id, name.trim()); }), tr("Rename section \"{name}\"", { name: s.name }))} />
-              <X size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await askConfirm(tr("Delete \"{name}\" and any contacts drawn on it?", { name: s.name }))) deleteSection(s.id); }, tr("Delete section \"{name}\"", { name: s.name }))} />
-            </div>
-          );
-          return (
-            <>
-              <div className="ge-section-label" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span>{tr("Cross-sections ({n})", { n: sections.length })}</span>
-                {sections.length > 0 && ( /* TASKS.csv #1011 */
-                  <label style={{ display: "flex", alignItems: "center", gap: 3, textTransform: "none", letterSpacing: 0, fontSize: "var(--font-size-xs)", fontWeight: 400 }} title={tr("Draw each saved section's line in the 3D view as a thick line, visible from above")}>
-                    <input type="checkbox" checked={showSectionLines} onChange={(e) => setShowSectionLines(e.target.checked)} />{" "}{tr("lines in 3D")}</label>
-                )}
-                {sections.some((s) => (s.contacts || []).length) && (
-                  <label style={{ display: "flex", alignItems: "center", gap: 3, textTransform: "none", letterSpacing: 0, fontSize: "var(--font-size-xs)", fontWeight: 400 }} title={tr("Draw the saved section strings (contacts, faults, strings) as 3D lines in the view")}>
-                    <input type="checkbox" checked={showSectionStrings} onChange={(e) => setShowSectionStrings(e.target.checked)} />{" "}{tr("in 3D")}</label>
-                )}
-                {/* TASKS.csv #409 — digitised contacts/faults/strings out as 3D CSV and DXF */}
-                {sections.some((s) => (s.contacts || []).length) && (
-                  <span style={{ display: "flex", gap: 8, textTransform: "none", letterSpacing: 0, fontSize: "var(--font-size-xs)" }}>
-                    <span role="button" tabIndex={0} onKeyDown={activateOnKey} style={{ cursor: "pointer", color: "var(--color-link)" }} title={tr("Every drawn contact, fault, string and outline: one row per vertex with real x, y, z")}
-                      onClick={async () => { const { sectionStringsToRows } = await import("../lib/sectionExport.js"); /* #409; on demand #552 */ const rows = sectionStringsToRows(sections).map((r) => ({ ...r, crs: crsCell(project) })) /* #1053 — the CRS of x / y, as a column (#1064) */; const res = await saveFile({ quiet: "success", suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}_section_strings.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: await toExportCsv(rows), encoding: "text" }); if (res.ok) setNotices((p) => [...p, notice("Exported {rows} vertices of section strings to CSV.", { rows: rows.length })]); }}>{tr("Strings CSV")}</span>
-                    <span role="button" tabIndex={0} onKeyDown={activateOnKey} style={{ cursor: "pointer", color: "var(--color-link)" }} title={tr("Every drawn contact, fault, string and outline as a 3D polyline (layer = section_kind_name; outlines closed) — opens in Vulcan, Datamine, Leapfrog, Micromine, QGIS")}
-                      onClick={async () => { const { sectionStringsToDXF } = await import("../lib/sectionExport.js"); /* #552 */ const { dxf, count } = sectionStringsToDXF(sections); const res = await saveFile({ quiet: "success", suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}_section_strings.dxf`, threeD: true, filters: [{ name: "DXF", extensions: ["dxf"] }], content: `999\nGeoStrix section strings | Project CRS: ${crsCell(project)}\n${dxf}` /* #1053 — DXF comment record */, encoding: "text" }); if (res.ok) setNotices((p) => [...p, notice("Exported {count} section string(s) to 3D DXF.", { count })]); }}>{tr("DXF")}</span>
-                  </span>
-                )}
-                <span role="button" tabIndex={0} onKeyDown={activateOnKey}
-                  onClick={async () => { if (await confirmDestructive(tr("Delete all {sections} section(s) and any contacts drawn on them?", { sections: sections.length }), { undoable: true })) deleteAllSections(); }}
-                  style={{ cursor: "pointer", color: "var(--color-danger-icon)", fontSize: "var(--font-size-xs)", textTransform: "none", letterSpacing: 0 }}
-                  title={tr("Delete every section and section group")}
-                >{tr("Delete all")}</span>
-              </div>
-              {/* TASKS.csv #240 follow-up — user request: "edit a single section but also bulk edit a
-                  bunch of sections and also bulk rename them." Bar only appears once at least one
-                  section is checked (individually or via a group's own select-all checkbox below). */}
-              {selectedSectionIds.size > 0 && (
-                <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", background: "var(--color-selected-bg)", border: "1px solid var(--color-selected-border)", borderRadius: 6, marginBottom: 6, fontSize: "var(--font-size-sm)" }}>
-                  <span style={{ flex: 1, color: "var(--color-text)" }}>{tr("{size} selected", { size: selectedSectionIds.size })}</span>
-                  <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setSectionEditOpen(true)} style={{ cursor: "pointer", color: "var(--color-primary)" }}>{tr("Edit")}</span>
-                  <span role="button" tabIndex={0} onKeyDown={activateOnKey}
-                    onClick={() => askPrompt("Base name for the selected sections? (numbered automatically)", "", (base) => { if (base && base.trim()) renameSectionsBulk(Array.from(selectedSectionIds), base.trim()); })}
-                    style={{ cursor: "pointer", color: "var(--color-primary)" }}
-                  >{tr("Rename")}</span>
-                  <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setSelectedSectionIds(new Set())} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Clear")}</span>
-                </div>
-              )}
-              {sectionGroups.filter((g) => grouped.has(g.id)).map((g) => {
-                const members = grouped.get(g.id);
-                const expanded = !!expandedSectionGroups[g.id];
-                const allSelected = members.every((s) => selectedSectionIds.has(s.id));
-                return (
-                  <div key={g.id} style={{ marginBottom: 6 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", background: "var(--color-hover-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                      <input
-                        type="checkbox" checked={allSelected}
-                        onChange={() => setSelectedSectionIds((p) => {
-                          const n = new Set(p);
-                          members.forEach((s) => allSelected ? n.delete(s.id) : n.add(s.id));
-                          return n;
-                        })}
-                        title={tr("Select every section in this group for bulk edit/rename")} style={{ flexShrink: 0 }}
-                      />
-                      <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setExpandedSectionGroups((p) => ({ ...p, [g.id]: !p[g.id] }))} title={expanded ? tr("Collapse") : tr("Expand to show individual sections")} style={{ cursor: "pointer", flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", display: "flex", alignItems: "center", gap: 6, overflow: "hidden" }}>
-                        {expanded ? <ChevronUp size={12} style={{ flexShrink: 0, color: "var(--color-text-secondary)" }} /> : <ChevronDown size={12} style={{ flexShrink: 0, color: "var(--color-text-secondary)" }} />}
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</span>
-                        <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>({members.length})</span>
-                      </div>
-                      <X size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await askConfirm(tr("Delete \"{name}\" — all {members} section(s) in this group and any contacts drawn on them?", { name: g.name, members: members.length }))) deleteSectionGroup(g.id); }, tr("Delete section group \"{name}\" and all {members} section(s) in it", { name: g.name, members: members.length }))} />
-                    </div>
-                    {expanded && <div style={{ paddingLeft: 10, marginTop: 6 }}>{members.map(sectionRow)}</div>}
-                  </div>
-                );
-              })}
-              {ungrouped.map(sectionRow)}
-            </>
-          );
-        })()}
+        <LayersPanel p={{ addLayerGroup, ALL_LAYER_KEYS, anomalyControls, askConfirm, askPrompt, assayChipCounts, assayDisplayElements, assayElements, assays, assaySource, assayStyle, assayVisible, basicTools, bentSections, boundaries, boundaryLinesRef, categoryFilter, chipQ, clearCollars, clearLayer, clearSurvey, collars, confirmRemoveSurface, customLayers, customPicks, customVisible, deleteLayerGroup, effectiveColor, effectiveLabel, emptyLayerKeys, expandedLayers, figureOverlay, fileInputs, filteredShown, fitBox, goToModule, hasLayerData, hasPxrf, holeLabelMode, implicitMeshesRef, implicitSurfaces, isolateCategory, layerGroups, layerGroupsRef, layerStyles, layerVisible, layers, lodTiles, mapLayerMeshesRef, mapLayers, northText: azimuthNorthText(project), numericSymbology, omfMeshesRef, omfObjects, openCustomStyle, openLayerStyle, openRowMenu, overlayExportItems, overlayLib, placementCounts, rasterMeshesRef, rasters, removeBoundary, removeCustomLayer, removeImplicitSurface, removeLayerSource, removeMapLayer, removeOmfObject, removeRaster, removeSectionImage, removeVoxel, renameLayerGroup, sectionImageMeshesRef, sectionImages, sections, selectByLocation, selectByLocationBoundaryId, selectByLocationPart, setAssayDisplayElements, setAssaySource, setAssayStyleModalSymbol, setAssayVisible, setChipQ, setExpandedLayers, setFigureOverlay, setGroupOpen, setHoleLabelMode, setInspectLayer, setLayerContextMenu, setLayerStyle, setLayerVisible, setLegendColor, setNotices, setNumericSymbology, setRebuildSeq, setSectionGeorefOpen, setSectionVerticalId, setSelectByLocationBoundaryId, setSelectByLocationPart, stripsOver, styleKindFor, surfaceAnomaly, surfaceElements, surfaceFlatZ, surfaceLabels, surfaceSamples, survey, terrain, terrainMeshRef, toggleAssayElement, toggleCategory, toggleCustom, toggleImplicitSurface, toggleLayer, toggleLayerGroupCollapsed, transparentLimit: TRANSPARENT_BOX_LIMIT, updateBoundary, updateMapLayer, updateOmfObject, updateRaster, updateSectionImage, updateTerrain, updateVoxelModel, voxelLegend, voxelMeshesRef, voxelModels, zoomToCustom, zoomToImplicitSurface, zoomToLayer, zoomToObject, deleteAllSections, deleteSection, deleteSectionGroup, mapUnitMetres, project, renameSection, renameSectionsBulk, reopenSection, sectionCtx, sectionGroups, selectedSectionIds, setSectionEditOpen, setSelectedSectionIds, setShowSectionLines, setShowSectionStrings, showSectionLines, showSectionStrings }} />{/* TASKS.csv #5945 */}
+        {groupOpen && <GroupMineralsModal customLayers={customLayers} mnlgy={layers.mnlgy} ids={Array.isArray(groupOpen) ? groupOpen : null} ctx={{ setLayers, setLayerVisible, setCustomVisible, removeCustomLayer, setNotices, undoCheckpoint }} onClose={() => setGroupOpen(false)} />}
         </>)}
 
         {sidebarTab === "modelling" && (<ModellingSidebar {...{ unitColour: effectiveColor, /* #5779 */ paneGateRef, setOwnHoles, panelScrollRef, holesPart, messagesPart, notices, generatedSurfaces, voxelMeshesRef, zoomToObject, removeVoxel, voxelLegend, /* #5689 */ alterationReachLimit, setAlterationReachLimit, MODELLING_PANES, RELATION_TYPES, acceptSurfaceVersion, activeInterceptSet, activeInterceptSetId, addDomain, addDomainConstraint, addLithBlockModel, addLithoGroup, addModelledLayer, addStackUnit, addSurfaceRelationship, addUnitVolumes, addVoxelModel, addWorldMeshSurface, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, askPrompt, assayElements, assays, basicTools, boundaries, buildVeinSolid, camState, cameraRef, clipIn, clipToDomainBoundary, clipToTopo, collars, confirmRemoveSurface, contactReachM, countCollarsInDomain, crossCutBusy, cutterDraft, deleteDomain, desurveyMethod, domainConstraintDraft, domains, emptyPaneHint, expandedDomainId, expandedLithoGroupId, expandedSurfaceId, expandedSurfaceVolume, explicitClickRef, explicitOverlayRef, explicitPickFor, explicitSnap, explicitSurfaces, explicitTrend, exportImplicitSurface, faultCandidates, flipDomainConstraint, goToModule, implicitBusy, implicitGroupRef, implicitMeshesRef, implicitSurfaces, implicitTarget, importSolidFile, importSolidRef, includeSectionContacts, interceptSets, isLithoGroupKey, isMcodeKey, lastActivityRef, lastLithBlock, layerGroupsRef, layers, limitToContacts, linkWireframe, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, lithoNow, litho_units, lodSeq, makeClippedSurface, makeOffsetSurface, mapConstraint, mapLayers, mcConnectFrom, mcGroupOf, mcPickMode, mcSelected, mcodeDefaultRole, modelArea, modelDomainId, modelResolution, modellingCodeList, modellingCodes, moveStackUnit, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSymbol, numericUseComposites, numericVariogram, offsetIn, openRowMenu, orientTypes, orientTypesSel, orientationReachM, originRef, outlineNames, paneHeader, project, projectMapContact, rangeMultiplier, relationDraft, removeDomainConstraint, removeImplicitSurface, removeLithoGroup, removeStackUnit, removeSurfaceRelationship, removeVoxelModel, rendererRef, resolveLithoTarget, runAlterationModel, runCrossCut, runImplicitModel, runMapModel, runNumericModel, runStackModel, runStructuralModel, runTopologyCheck, runVeinModel, sceneRef, sculpt, searchEllipsoid, sectionImages, sections, sensBudget, sensN, sensSigmaDeg, sensSigmaPos, setActiveInterceptSetId, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, setClipIn, setClipToDomainBoundary, setClipToTopo, setCompareVersionsFor, setContactReachM, setCoreOrientOpen, setCutterDraft, setDigitizeImageId, setDomainConstraintDraft, setExpandedDomainId, setExpandedLithoGroupId, setExpandedSurfaceId, setExplicitPickFor, setExplicitSnap, setExplicitSurfaces, setFenceOpen, setGradeEstOpen, setHoleFilter, setImplicitSurfaces, setImplicitTarget, setIncludeSectionContacts, setLimitToContacts, setMapConstraint, setMcConnectFrom, setMcPickMode, setMcSelected, setModelArea, setModelDomainId, setModelResolution, setModellingCodes, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setOffsetIn, setOrientTypesSel, setOrientationReachM, setRangeMultiplier, setRelationDraft, setSearchEllipsoid, setSensBudget, setSensN, setSensSigmaDeg, setSensSigmaPos, setSmoothClusters, setSolidToolsFor, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackRelation, setStackUnits, setStereonetOpen, setStructuralTarget, setStructuralTrends, setStyleTarget, setSurfaceDensity, setSurfaceDetail, setSurfaceQueryOpen, setSurfaceSolidsOpen, setSurfaceSupersedes, setSurfaceType, setTadpoleOpen, setThinPicks, setThinWindowM, setToolPane, setTrendPreviewId, setUnitField, setVariogramOpen, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinFw, setVeinHw, setVeinSearchRadius, setVeinTarget, setVisibleHoles, setWireframeEnds, setWireframeName, showSurfaces, smoothClusters, stackAdd, stackBreaks, stackFaultOffsets, stackFaults, stackRelation, stackUnits, staleSurfaces, stopeSurfaces, struct_types, structuralTarget, structuralTrends, structurePicksWithHoleAttitude, structureTypes, surfaceDetail, surfaceLabels, surfaceLineageInfo, surfaceSolidsBuilt, surfaceSolidsOpen, surfaceStructures, surfaceWorldMesh, survey, terrain, thinPicks, thinWindowM, toggleImplicitSurface, toggleSurfaceSupportColors, toolPane, topologyBusy, tracesRef, tracesSeq, trendFor, trendPreviewId, unitField, unitFields, unitLayersP, updateLithoGroup, veinBusy, veinCellSize, veinDip, veinDipDir, veinFw, veinHw, veinSearchRadius, veinTarget, vein_units, viewDragHookRef, visibleHoles, wireframeEnds, wireframeName, worldPointFromHits, zoomToImplicitSurface }} />)}
@@ -6268,11 +5656,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {sidebarTab === "targeting" && (<>
         {toolPane === "ranges" && (<>
         {paneHeader("Voxel value ranges", Box, "view")}
-        <div className="ge-section-label">{tr("Voxel / block model ranges")}</div>
         {voxelModels.length === 0 ? (
-          <div style={{ padding: "8px 10px", background: "var(--color-bg-subtle)", border: "1px dashed var(--color-border-light)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-muted)", marginBottom: 12 }}>{tr("No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (Geophysics > Block models), then isolate a value range here.")}</div>
+          <div data-tiles="" className="tl-card" style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", marginBottom: 12 }}>{tr("No block model yet: estimate one from the assays (3D Modelling > Estimation) or import one (3D Modelling > Block models), then isolate a value range here.")}</div>
         ) : (
-          <div style={{ marginBottom: 12 }}>
+          <div data-tiles="" className="tl-ranges">{/* #5946 */}
             {voxelModels.map((model) => <VoxelRangeRow key={model.id} model={model} onUpdate={updateVoxelModel} onShell={makeVoxelShell} others={voxelModels} />)}{/* onShell: #1780 */}
           </div>
         )}
@@ -6287,30 +5674,12 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {toolPane === "plan" && (<>
         {paneHeader("Planned drillholes", Target, "model", true /* #4070 part 3: the form is a StepPane (components/PlannedHoleParts.jsx): Collar, Direction, the holes */)}
         <PlannedHoleAddForm presetTarget={planTarget} onClose={() => setToolPane(null)} noTerrain={!terrain} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} /* #1835 */ onAdd={addPlannedHole} pickMode={pickHoleMode} onStartPick={() => setPickHoleMode((v) => !v)} pickedPoint={pickedHolePoint} surfaces={pierceSurfaces} /* #3962 */ collars={collars} epsg={project?.epsg} survey={survey}
-          resultBody={<>
-            <div style={{ marginTop: 2 }}>
-              {daughtersOrder(plannedHoles).map((hole) => (
-                <PlannedHoleRow key={hole.id} hole={hole} parent={hole.parentId ? plannedHoles.find((h) => h.id === hole.parentId) : null} onUpdate={updatePlannedHole} onRemove={removePlannedHole} collars={collars} survey={survey} />
-              ))}
-            </div>
-            {plannedHoles.length > 0 && <PlannedWidthField />}{/* #4165 */}
-            {plannedHoles.length > 0 && (<>
-              <button onClick={() => exportPlannedHoles("csv")} className="gs-btn gs-btn--block" style={{ marginTop: 8 }} title={tr("Collar and toe in project coordinates and lat/lon, azimuth against grid, true and magnetic north (today's declination)")}><FileBarChart2 size={14} />{" "}{tr(plannedHoles.length === 1 ? "Export {n} planned hole to CSV" : "Export {n} planned holes to CSV", { n: plannedHoles.length })}</button>
-              {/* TASKS.csv #397 */}
-              <div style={{ display: "flex", gap: 6 }}>
-                <button onClick={() => exportPlannedHoles("kml")} className="gs-btn gs-btn--block" style={{ flex: 1, justifyContent: "center" }} title={tr("Google Earth / phone maps: collars and collar-to-toe lines")}>{tr("KML")}</button>
-                <button onClick={() => exportPlannedHoles("gpx")} className="gs-btn gs-btn--block" style={{ flex: 1, justifyContent: "center" }} title={tr("Handheld GPS: collar waypoints")}>{tr("GPX")}</button>
-              </div>
-            </>)}
-            {plannedHoles.length > 0 && (
-              <PlannedHoleChecks plannedHoles={plannedHoles} collars={collars} survey={survey} voxelModels={voxelModels} desurveyMethod={desurveyMethod} surfaces={pierceSurfaces} onExportPierces={exportPiercePoints} />
-            )}
-          </>} />
+          resultBody={plannedHoles.length > 0 && <PlannedHoleChecks plannedHoles={plannedHoles} collars={collars} survey={survey} voxelModels={voxelModels} desurveyMethod={desurveyMethod} surfaces={pierceSurfaces} onExportPierces={exportPiercePoints} onExport={exportPlannedHoles} onUpdate={updatePlannedHole} onRemove={removePlannedHole} />} />{/* the list, its checks and its files: #5946 */}
         </>)}
         {toolPane && <div className="ge-pane-end" role="separator" />}{/* #458 */}
         </>)}
 
-        {!ownHoles && holesPart}
+        {!ownHoles && (sidebarTab === "home" ? <div className="sp-holes-tab lr-holes" data-tiles="">{holesPart}</div> /* #5945 */ : holesPart)}
 
         {!ownHoles && messagesPart}
       </div>
@@ -6412,7 +5781,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             replaced by axisGizmo (created above, rendered every frame via the same viewport/scissor
             technique CompassRose uses), a real camera-synced N/E/Z arrow-triad drawn directly onto
             the canvas at this same bottom-left corner — no DOM element needed for it anymore. */}
-        <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} />{/* #3555 */}
+        <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} zoomToHole={zoomToHole} frameShown={() => { framePendingRef.current = true; } /* #5937 */} />{/* #3555 */}
         {hl.highlighted.length > 0 && <Suspense fallback={null}><HighlightChip count={hl.highlighted.length} dimOthers={hl.dimOthers} setDimOthers={hl.setDimOthers} onZoom={zoomToHighlighted} onAdd={pasteHighlight} onClear={() => hl.setHighlighted([])} /></Suspense>}{/* #4319 */}
         {sectionGuide && sectionGuide.phase !== "drawing" && !sectionMode && <SectionGuideCard phase={sectionGuide.phase} check={sectionGuideCheck({ collars, traces: tracesRef.current, visibleHoles })} sent={!!sectionGuide.sent} onAct={guideAct} onClose={() => { setGuidePending(false); setSectionGuide(null); }} />}{/* TASKS.csv #5209 */}
         {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */

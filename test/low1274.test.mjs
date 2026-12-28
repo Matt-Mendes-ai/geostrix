@@ -5,6 +5,7 @@ import { timeAgo } from "../src/lib/timeAgo.js";
 import { sampleProjectName } from "../src/lib/sampleProjectName.js";
 import { guessSurveyMethodFrom } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { surfaceStructureRows, surfaceStructureFeatures, featuresToKml } from "../src/lib/overlayExport.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 test("#1274 the recovery time is elapsed, not a clock time that depends on the zone", () => {
   const now = Date.UTC(2026, 10, 1, 12);
@@ -45,7 +46,7 @@ test("#1251 KML coordinates to 8 decimals", () => {
 });
 test("#1248, #1196, #1201, #1205 in place", () => {
   const panel = readFileSync("src/components/SurfaceMappingPanel.jsx", "utf8"), inv = readFileSync("src/components/InversionPanel.jsx", "utf8");
-  const geo = readFileSync("src/modules/GeophysicsModule.jsx", "utf8"), sec = readFileSync("src/components/SectionWindow.jsx", "utf8");
+  const geo = geophysicsSource(), sec = readFileSync("src/components/SectionWindow.jsx", "utf8");
   assert.match(panel, /not a format this importer reads/);
   assert.match(inv, /Math\.abs\(mean\) > 10000/);
   assert.ok(geo.includes('offersGradeTonnage(model, { categorical, geophysProperty: (p) => VOXEL_PROPERTIES.includes(p) })')); // #1592 — the rule moved to lib/gradeTonnage.js offersGradeTonnage (geophysical properties, SimPEG, categorical, indices, variances, unstated OMF / UBC)

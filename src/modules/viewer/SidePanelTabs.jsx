@@ -9,7 +9,8 @@ import { SURFACE_ROW_EVENT, TABS, holesCount, keptFor, newIds, shortCount, tabBy
 import ModellingToolPart from "./ModellingToolPart.jsx";
 import SidePanelModel from "./SidePanelModel.jsx";
 import { LinkOutlines, said, VeinSolid } from "./ModelCardParts.jsx";
-import { X } from "../../components/icons.js";
+import { AlertTriangle, X } from "../../components/icons.js";
+import { DownMark } from "../../components/foldMarks.jsx";
 
 const AMBER = "var(--color-warn-text)";
 
@@ -107,9 +108,9 @@ export default function SidePanelTabs(props) {
     {panel("model", <SidePanelModel key={key} p={props} active={tab === "model"} foot={bars.model} onForm={onForm} />, modelRef)}
     {panel("holes", <div className="sp-holes-tab">{holesPart}</div>)}
     {createPortal(last != null && (
-      <details onToggle={(e) => { const list = e.currentTarget.querySelector("[role=region]"); if (list) list.scrollTop = list.scrollHeight; } /* the message pressed is the list's last */} style={{ borderTop: "1px solid var(--color-border)", background: "var(--color-bg)", fontSize: "var(--font-size-xs)" }}>
-        <summary style={{ padding: "6px 14px", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: failed ? "var(--color-danger-fg)" : "var(--color-text-secondary)" }}>{noticeText(last)}</summary>
-        <div style={{ maxHeight: "40vh", overflowY: "auto", padding: "0 14px 10px" }}>{messagesPart}</div>
+      <details onToggle={(e) => { const list = e.currentTarget.querySelector("[role=region]"); if (list) list.scrollTop = list.scrollHeight; } /* the message pressed is the list's last */} className="msg-line">
+        <summary data-error={failed || undefined}>{failed ? <AlertTriangle size={13} aria-hidden="true" /> : <i aria-hidden="true" />}<span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{noticeText(last)}</span><DownMark /></summary>
+        <div>{messagesPart}</div>
       </details>), bars.foot)}
   </>;
 }

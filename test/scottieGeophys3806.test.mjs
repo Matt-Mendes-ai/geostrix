@@ -8,8 +8,9 @@ import { guessSurveyMethod } from "../src/lib/geophysSurveyTools.js";
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
 import { LOG_SCALE_METHODS } from "../src/lib/surveyLegendDefault.js";
 import { surveyGridDefaults } from "../src/lib/surveyGridDefaults.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5944, #5947
 
-const geo = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+const geo = geophysicsSource();
 
 test("#3806: every file that reads as a mesh is a mesh; a model takes the mesh of its own name; failures are named, the rest import", () => {
   assert.match(geo, /const meshFiles = \[\];/);
@@ -38,7 +39,7 @@ test("#3808: AppMx / AppRho are apparent methods at pseudo-depths, labelled so; 
   assert.equal(SURVEY_METHODS.res_app.units, "Ω·m");
   assert.ok(LOG_SCALE_METHODS.has("res_app"));
   assert.match(geo, /a DC \/ IP pseudo-section's apparent values\. Compare with an inversion, not the core\./);
-  assert.match(geo, /APPARENT_METHODS\.has\(meta\.method\) && <div/);
+  assert.match(geo, /apparentMethods: APPARENT_METHODS[^]*apparentMethods\.has\(meta\.method\) && <div/);
 });
 test("#3809: conductivity to resistivity is a 1 / x copy, and relabelling one as the other asks first; the block calculator says why a model is refused before any pick", () => {
   assert.match(geo, /const reciprocalCopy = \(model\) =>/);

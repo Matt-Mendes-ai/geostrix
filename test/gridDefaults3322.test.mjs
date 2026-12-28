@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { surveyGridDefaults, proposeSlice, blankForCell, minCellFor, gridSizeAt, niceAtLeast, acrossLineSpacing, MAX_GRID_CELLS } from "../src/lib/surveyGridDefaults.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("#3322 round values and the cell limit", () => {
   assert.equal(niceAtLeast(0.3), 0.5); assert.equal(niceAtLeast(86), 100); assert.equal(niceAtLeast(2.2), 2.5); assert.equal(niceAtLeast(5), 5);
@@ -79,13 +80,13 @@ test("#3322 the proposed slice: the level with the most points, or the busiest r
 });
 
 test("#3322 the pane uses the proposals", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = geophysicsSource();
   assert.match(g, /const idwSliceProp = idwDefaults\?\.sliceProp \|\| null;/); // #3883 (#3803): proposeSlice runs in the survey-checks worker (surveyChecks.pointDefaults)
   assert.match(g, /const idwZAuto = !!idwSliceProp && idwZ\.lo === "" && idwZ\.hi === "";/);
   assert.match(readFileSync(new URL("../src/lib/surveyChecks.js", import.meta.url), "utf8"), /grid = sel\.length \? surveyGridDefaults\(sel, \{ stacked: !!shape\?\.is3D \}\) : null;/ /* #3810 — a 3D cloud's slice reads its plan density; #3803: in the worker */);
   assert.match(g, /const idwAutoBlank = idwSuggest \? blankForCell\(idwSuggest\.distance, idwCellSize\) : null;/);
   assert.match(g, /const blank = idwBlank === "" \? idwAutoBlank \?\? Infinity/);
-  assert.match(g, /placeholder=\{idwSuggest \? String\(Math\.round\(idwAutoBlank\)\) : "none"\}/);
+  assert.match(g, /round = idwAutoBlank == null \? "" : Math\.round\(idwAutoBlank\)/); assert.match(g, /value=\{blankAuto \? round : idwBlank\}/); // #5947: the box shows the number that runs
 });
 
 test("#3322 a wavy section (elevations to the centimetre, each repeated on a few lines) is a band, not levels 0.02 m apart", () => {

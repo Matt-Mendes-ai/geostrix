@@ -19,8 +19,8 @@ export default function MiddleName({ name, style = null, drop = "", onRename = n
     <span title={onRename ? tr("{name} (double-click to rename)", { name: full }) : full} dir="auto" data-middle-name="" onDoubleClick={onRename ? () => setEdit(full) : undefined} style={{ flex: 1, minWidth: 0, display: "flex", overflow: "hidden", whiteSpace: "nowrap", ...(style || {}) }}>
       {s !== full && <span style={{ flexShrink: 0 }}>…</span>}
       {/* whiteSpace "pre": a flex item drops the space where head and tail meet ("Potassium(K) 50 m", found live for #4278) */}
-      {/* #5365 — both can shrink (a long suffix kept whole spilled under the row's buttons); the head gives way first, down to a readable start */}
-      <span style={{ flex: "0 1000 auto", minWidth: tail ? `${Math.min(head.length, 7)}ch` : 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre" }}>{head}</span>
+      {/* #5365 — both can shrink (a long suffix kept whole spilled under the row's buttons); the head gives way first, down to a readable start; 0.6: a letter is narrower than the 0 of "ch", and a short start got a gap after it (#5948) */}
+      <span style={{ flex: "0 1000 auto", minWidth: tail ? `${Math.min(Math.floor(head.length * 0.6), 7)}ch` : 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre" }}>{head}</span>
       {tail && <span style={{ flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre" }}>{tail}</span>}
     </span>
   );

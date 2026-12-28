@@ -24,7 +24,7 @@ test("no note when every class came out; the other methods keep their classes", 
 });
 
 test("both legend editors show the note under Apply", () => {
-  for (const f of ["../src/modules/GeophysicsModule.jsx", "../src/components/NumericSymbologyEditor.jsx"]) {
+  for (const f of ["../src/components/VoxelLegendEditor.jsx", "../src/components/NumericSymbologyEditor.jsx"]) {
     const s = readFileSync(new URL(f, import.meta.url), "utf8");
     assert.match(s, /setClassNote\(classCountNote\(breaks, classCount, method\)\)/, f);
     assert.match(s, /\{classNote && <div /, f);

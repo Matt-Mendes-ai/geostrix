@@ -11,8 +11,9 @@ import { colors } from "../../lib/theme.js";
 import { fenceExtentPoints } from "../../lib/sectionDefs.js";
 import { fenceTracesOf } from "../../lib/holeFilter.js"; // TASKS.csv #3561
 import { fetchAreaChoices } from "../../lib/fetchAreas.js";
-import { fenceLinesInBox, areaBox, boxCorners, boxFromCorners, moveCorner } from "../../lib/fenceBox.js";
-import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #4004 — #3954's Margin (m) for a boundary or claim
+import { fenceLinesInBox, areaBox, boxCorners, boxFromCorners, boxRange, moveCorner, seriesFrame } from "../../lib/fenceBox.js";
+import HolesPlan from "../../components/HolesPlan.jsx";
+import { RowPick, StepBox } from "../../components/tileParts.jsx";
 import { acrossLabel } from "../../lib/metreUnits.js"; // TASKS.csv #5340
 
 // the box on the view (an outline and its four corner handles, over everything), and the pointer: a corner dragged, or a new box drawn
@@ -85,7 +86,7 @@ function useBoxOnView(view, box, azimuth, drawing, level, onBox, onCancel) {
   }, [dom, drawing]);
 }
 
-export default function FenceOptions({ voxelModels, tracesRef, tracesSeq, visibleHoles, azimuth, width, cover, setCover, labelStyle, area = null, setArea, boundaries = [], topView, view }) {
+export default function FenceOptions({ voxelModels, tracesRef, tracesSeq, visibleHoles, azimuth, width, cover, setCover, children, area = null, setArea, boundaries = [], topView, view }) {
   // tracesSeq says the ref's traces changed
   const all = tracesRef.current, traces = useMemo(() => fenceTracesOf(all, visibleHoles), [all, tracesSeq, visibleHoles]); // #3561
   const pts = useMemo(() => fenceExtentPoints(voxelModels, traces, cover), [voxelModels, traces, cover]);
@@ -112,24 +113,22 @@ export default function FenceOptions({ voxelModels, tracesRef, tracesSeq, visibl
     else if (v === "all") setArea?.(null);
     else if (v.startsWith("b:")) setArea?.({ kind: "boundary", id: v.slice(2), ...(area?.margin > 0 ? { margin: area.margin } : {}) }); // #4004 — the margin kept from one boundary to the next
   };
+  const f = seriesFrame(azimuth), range = box && boxRange(box, azimuth);
+  const over = ({ X, Y, k }) => { // the sections it will make, and the area's box
+    const at = (q, t) => `${X(q * f.dirX + t * f.perpX).toFixed(1)} ${Y(q * f.dirY + t * f.perpY).toFixed(1)}`, far = 4000 / k, mid = pts.length ? pts[0].x * f.dirX + pts[0].y * f.dirY : 0;
+    return <g fill="none" stroke="var(--color-accent)"><path strokeWidth="1.3" d={r.lines.slice(0, 400).map((l) => `M${at(range ? range.s0 : mid - far, l.t)}L${at(range ? range.s1 : mid + far, l.t)}`).join("")} />{box && <path strokeDasharray="3 2" stroke="var(--color-text-secondary)" d={`M${boxCorners(box, azimuth).map((c) => `${X(c.x).toFixed(1)} ${Y(c.y).toFixed(1)}`).join("L")}Z`} />}</g>;
+  };
   return (
     <>
-      <label style={{ ...labelStyle, display: "flex", gap: 6, alignItems: "center" }}>{tr("Area")}
-        <select value={value} onChange={(e) => choose(e.target.value)} aria-label={tr("Area")} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }}>
-          <option value="all">{tr("All the drilling")}</option>
-          {area?.kind === "box" && <option value="box">{tr("The box drawn")}</option>}
-          <option value="draw">{tr("Draw a box…")}</option>
-          {outlines.map((c) => <option key={c.id} value={`b:${c.id.replace(/^boundary_/, "")}`}>{c.label}</option>)}
-        </select>
-      </label>
-      {(drawing || area?.kind === "box") && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{drawing ? tr("Drawing: drag a box on the view (or on Maps › Fence box), Esc to cancel.") /* #4004; #4040 */ : tr("Drag a corner to change it.")}</div>}
-      {area?.kind === "boundary" && ( /* TASKS.csv #4004 — the box round a boundary or claim, widened by a margin on every side (0 allowed) */
-        <label style={{ ...labelStyle, display: "flex", gap: 6, alignItems: "center" }}>{acrossLabel(tr("Margin (m)"))}
-          <NumberInput value={area.margin || 0} min={0} step={50} onChange={(m) => setArea?.({ ...area, margin: Math.max(0, Number(m) || 0) })} aria-label={acrossLabel(tr("Margin (m)"))} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
-        </label>
-      )}
-      <label style={{ ...labelStyle, display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={cover} onChange={(e) => setCover(e.target.checked)} />{tr("Also cover the visible block models")}</label>
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 12 }} data-fence-count={n}>{tr("This makes {n} section(s).", { n })}{traces.length < (all || []).length ? " " + tr("Over the {shown} of {total} holes shown.", { shown: traces.length.toLocaleString(), total: all.length.toLocaleString() }) : ""}{r.empty > 0 ? " " + tr("{e} slab(s) with no hole or model cell are skipped.", { e: r.empty }) : ""}</div>{/* #2040 */}
+      <div className="lr-planned"><HolesPlan traces={traces} over={over} /><div>{children}</div></div>
+      <label className="bm-line"><span>{tr("Area")}</span>
+        <RowPick value={value} onChange={(e) => choose(e.target.value)} aria-label={tr("Area")}>
+          {[["all", tr("All the drilling")], ...(area?.kind === "box" ? [["box", tr("The box drawn")]] : []), ["draw", tr("Draw a box…")], ...outlines.map((c) => [`b:${c.id.replace(/^boundary_/, "")}`, c.label])].map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+        </RowPick></label>
+      {(drawing || area?.kind === "box") && <small>{drawing ? tr("Drawing: drag a box on the view (or on Maps › Fence box), Esc to cancel.") /* #4004; #4040 */ : tr("Drag a corner to change it.")}</small>}
+      {area?.kind === "boundary" && <StepBox label={acrossLabel(tr("Margin (m)"))} value={area.margin || 0} onChange={(m) => setArea?.({ ...area, margin: Math.max(0, Number(m) || 0) })} /> /* TASKS.csv #4004 — the box round a boundary or claim, widened by a margin on every side (0 allowed) */}
+      <label className="tl-switch"><span>{tr("Also cover the visible block models")}</span><input type="checkbox" checked={cover} onChange={(e) => setCover(e.target.checked)} /></label>
+      <small data-fence-count={n}>{tr("This makes {n} section(s).", { n })}{traces.length < (all || []).length ? " " + tr("Over the {shown} of {total} holes shown.", { shown: traces.length.toLocaleString(), total: all.length.toLocaleString() }) : ""}{r.empty > 0 ? " " + tr("{e} slab(s) with no hole or model cell are skipped.", { e: r.empty }) : ""}</small>{/* #2040 */}
     </>
   );
 }

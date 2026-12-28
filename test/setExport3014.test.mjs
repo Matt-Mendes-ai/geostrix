@@ -7,6 +7,7 @@ import { withSetColumns, setRecord } from "../src/lib/estimateSet.js";
 import { blockModelRows, blockModelCsvChunks, blockModelParamLines } from "../src/lib/blockModelExport.js";
 import { blockModelToVtk } from "../src/lib/vtkExport.js";
 import { volumeElementFromModel } from "../src/lib/omfWriter.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const set = setRecord("set-x", "Fe", ["SiO2", "Al2O3"]);
 const cell = (x, value) => ({ x, y: 5, z: 2.5, dx: 10, dy: 10, dz: 5, value, nSamples: 4, nHoles: 2 });
@@ -63,7 +64,7 @@ test("two members of one element keep apart", () => {
 });
 
 test("Geophysics' block models: the option, off by default, reaches the CSV, VTK and package exports", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /localStorage\.getItem\("geostrix\.blockExportWithSet"\) === "1"/);
   assert.match(g, /exportBlockModelCSV\(withSet \? withSetColumns\(model, others\) : model,/);
   assert.match(g, /exportBlockModelVTK\(withSet \? withSetColumns\(model, others\) : model,/);

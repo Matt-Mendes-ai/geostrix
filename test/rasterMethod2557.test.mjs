@@ -1,9 +1,11 @@
 // TASKS.csv #2557 — a gridded survey forgot its method: RTP ran on a radiometric grid, a single line became an 80 x 1 grid, and the ternary
 // listed every raster. The raster keeps its survey's method; the filters, the ternary and the gridder follow it.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { rasterMethodOf, filterBlockedBy, ternaryChoices, pointsAlongOneLine } from "../src/lib/rasterMethod.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("the method: carried by the raster, else its source survey's; unknown stays null", () => {
   const surveys = { "rad.csv": { method: "rad_tc", units: "cps" } };
@@ -42,10 +44,10 @@ test("one traverse is one line; a grid of lines, or a line with a real offset, i
 });
 
 test("the gridder refuses a single line and stamps the method; filter products keep it; the dialog disables what does not apply", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /if \(pointsAlongOneLine\(pts, idwCellSize\)\)/);
   assert.match(g, /surveyMethod: geophysSurveys\?\.\[idwKey\]\?\.method \|\| undefined/);
-  const r = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
+  const r = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
   // #2837 / #2843: the unit now comes from filterOutputUnits(kind, rasterUnitOf(r)) (the typed unit too; tilt: degrees; gravity per km)
   assert.match(r, /surveyMethod: rasterMethodOf\(r, geophysSurveys\) \|\| undefined, units: ou\.units/);
   assert.match(r, /disabled: filtering \|\| !!filterBlockedBy\(filt\.kind, rasterMethodOf\(fr, geophysSurveys\)\)( \|\| unknownNeedsTick\(fr\) \/\* #2835 \*\/)? \}/); // #4087 — the Filter step's Compute

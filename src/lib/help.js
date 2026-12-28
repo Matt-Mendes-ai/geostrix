@@ -10,7 +10,7 @@ export const PANE_HELP = {
   // Geophysics
   "Mag / gravity inversion (SimPEG)": "mag-grav-inversion",
   "DC resistivity / IP line (2D, SimPEG)": "dcip",
-  "Voxel / block models": "block-models",
+  "Block models": "block-models",
   "Point survey (CSV / XYZ)": "point-survey",
   "Terrain (SRTM / DEM)": "terrain",
   "3D view cell budget": "cell-budget",

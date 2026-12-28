@@ -1,6 +1,7 @@
 // TASKS.csv #5352 — in a project in feet the grid filters took their heights and gave their depths in feet under a label in metres: upward continuation by
 // 100 m went 30.5 m, and a source at 200 m read 659 m from Euler. The filters get the cell in metres now. The same made-up ground in metres and in feet
 // must give the same metres; a metre grid must stay as it was to the last bit. SYNTHETIC data only.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import { madeInFeet, lengthsOf } from "../src/lib/feetGrids.js";
 import { reprojectProject } from "../src/lib/projectReproject.js";
 import { emptyFields } from "../src/lib/projectFields.js";
 import { f32ToB64 } from "../src/lib/inversion.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 installEpsgRegistry(JSON.parse(readFileSync(new URL("../src/lib/epsgRegistry.json", import.meta.url), "utf8")));
 const FT = 1200 / 3937, METRE = { epsg: 26910, crsSet: true }, FEET = { epsg: 2285, crsSet: true };
@@ -87,7 +89,7 @@ test("a cell size reads in the unit it is in, and an AI app's metres reach the p
 });
 
 test("the module gives no filter the raster's own cell", () => {
-  const src = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
+  const src = (readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8") + moved("RasterModule"));
   const run = src.slice(src.indexOf("const runFilter = async"), src.indexOf("const [tern, setTern]"));
   for (const call of ["radialSpectrum", "worms", "tiltDepth", "applyGridFilterAsync"]) assert.ok(run.includes(`${call}({ ...gm, values }`), call);
   assert.ok(run.includes("matchedFilter({ nx: g.nx, ny: g.ny, dx: g.dx * k, dy: g.dy * k,")); assert.ok(run.includes("eulerOnMap(r2.data, k)"));
@@ -117,9 +119,9 @@ test("a grid or Euler survey made in feet before the fix is told from a new one,
 });
 
 test("the Raster pane writes the record on every filtered grid, and both cards carry the note", () => {
-  const src = (p) => readFileSync(new URL(`../src/modules/${p}`, import.meta.url), "utf8"), raster = src("RasterModule.jsx");
+  const src = (p) => readFileSync(new URL(`../src/modules/${p}`, import.meta.url), "utf8"), raster = (src("RasterModule.jsx") + moved("RasterModule"));
   assert.equal(raster.match(/filter: \{ kind:/g), null); assert.equal(raster.match(/filter: \{ lengthsIn: lengthsOf\(r, project\), kind:/g).length, 4);
   assert.match(raster, /await getProj4Def\(project\.epsg\);[^\n]*\n\s*const k = mapUnitMetres\(project\), gm =/); // the unit is known before it is used
   assert.match(raster, /method: "euler_depth", units: "m", lengthsIn: "m"/);
-  assert.match(raster, /<FeetGridNote of=\{r\} project=\{project\}/); assert.match(src("GeophysicsModule.jsx"), /<FeetGridNote of=\{meta\} project=\{project\}/);
+  assert.match(raster, /<FeetGridNote of=\{r\} project=\{project\}/); assert.match(geophysicsSource(), /<FeetGridNote of=\{meta\} project=\{project\}/);
 });

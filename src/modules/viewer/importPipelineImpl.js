@@ -129,7 +129,7 @@ function customOverlapText(rows) {
 // TASKS.csv #3535 — ids of the holes a collar file of a multi-file drop left without a survey while more files were queued (see reportDeferredAssumed)
 const deferredAssumed = new Set();
 export function makeImportPipeline(ctx, h) {
-  const { viewerUiState, addVoxelModel, fillCodeDictionary, recordImportLeftOut, storeAssays, layerPicker, setLayerPicker, batchRowsRef, commitBusyRef, importQueueRef, importQueueTotalRef, importActiveRef, assayHandoffRef, surfaceHandoffRef, queueLogRef, sampleLoading, setSampleLoading, undoCheckpoint } = h;
+  const { noteFirstFile, viewerUiState, addVoxelModel, fillCodeDictionary, recordImportLeftOut, storeAssays, layerPicker, setLayerPicker, batchRowsRef, commitBusyRef, importQueueRef, importQueueTotalRef, importActiveRef, assayHandoffRef, surfaceHandoffRef, queueLogRef, sampleLoading, setSampleLoading, undoCheckpoint } = h;
   const {
     addBoundary,
     addRaster,
@@ -219,7 +219,7 @@ export function makeImportPipeline(ctx, h) {
     }
     const twin = sameMapLayer(live.mapLayers, layer); // #2019 — the same file again: not a second copy
     if (twin) { setNotices((p) => [...p, notice("{name} is already in Map layers as \"{layer}\" ({features}): not added again.", { name: file.name, layer: twin.name, features: featureCountText(layer.features.length, layer.geomType) })]); return; }
-    live.addMapLayer({ ...layer, drapeMode: "terrain" }); // #1606 — flat until a terrain exists, then draped (was 'flat' for good when imported before one)
+    noteFirstFile?.(file.name, live.projectIsEmpty); live.addMapLayer({ ...layer, drapeMode: "terrain" }); // #1606 — flat until a terrain exists, then draped (was 'flat' for good when imported before one)
     setNotices((p) => [...p, notice("{name}: {features} added to Map layers (left panel; remove or hide it there), {crsNote}{v2}. Lines and polygons are map data, not drillhole tables.", { name: file.name, features: featureCountText(layer.features.length, layer.geomType) /* #1116 */, crsNote: layer.crsNote, v2: live.terrain ? tr(", draped on the terrain") : "" })]);
   };
   // one wording for a file the parser could not read (#4097: three places, one string)
@@ -333,7 +333,7 @@ export function makeImportPipeline(ctx, h) {
         const { raster, msg } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
         if (gone(side.batched)) return false; // #5436 — another project was shown while it was read or asked about
         const drape = rasterDrapeElevation({ collars: live.collars || collars, voxelModels: live.voxelModels || [], surfaceSamples: live.surfaceSamples || [], bbox: raster.bbox, rasters: live.rasters || [], fileName: file.name, stations: live.layers?.geophys_pts /* #2868 */ }); // #1505
-        addRaster({ ...raster, elevation: drape.z });
+        noteFirstFile?.(file.name, importStateRef.current.projectIsEmpty); addRaster({ ...raster, elevation: drape.z });
         setNotices((p) => [...p, notice("{msg} {v} Set its opacity (or a Source CRS, if it landed in the wrong place) on the Maps tab.", { msg, v: drapeElevationNote(drape) }), ...(unread ? [asFailure(notice("\"{file}\" not read.", { file: unread }))] : [])]); // unread: #4277
       } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); } // #739; #5285
       return;
@@ -501,6 +501,7 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #1506 (review #1497) — the dialog's title carries the drop's queue count ("Min Domain.csv (10 more queued)"), and it
     // became the custom layer's name, each row's source (_src) and every notice: the bare file name from here on
     const fileName = String(shownName ?? "").replace(/ \(\d+ more queued\)$/, "");
+    const intoEmpty = importStateRef.current.projectIsEmpty; // #5935
     // TASKS.csv #2330 — the row filter: the user's, else a Superseded / Current flag column's preset (also on a drop committed unseen)
     const rowFilter = data.rowFilter !== undefined ? data.rowFilter : defaultRowFilter(Object.keys(allRowsIn?.[0] || {}).length ? Object.keys(allRowsIn[0]) : (data.headers || []), allRowsIn, { qc: target !== "assays" }); // qc: #3207
     const { rows: filteredRows, dropped: rowsFiltered } = applyRowFilter(allRowsIn, rowFilter);
@@ -1181,6 +1182,7 @@ export function makeImportPipeline(ctx, h) {
         + (blankRows ? " " + blankCodeText(mapping.value, blankRows, allRows.length, blankTookNext, blankKept) : "") // #2493 — always said
         + (dictAdded ? " " + (dictAdded === 1 ? tr("1 code took its meaning from the description logged beside it (the code dictionary in the layer's inspector, where it can be edited).") : tr("{n} codes took their meaning from the description logged beside them (the code dictionary in the layer's inspector, where they can be edited).", { n: dictAdded })) : "")]); // #2163
     }
+    noteFirstFile?.(fileName, intoEmpty);
     return true;
   };
 
@@ -1583,7 +1585,7 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();
     for (const f of voFiles) { if (gone()) return; const used = await importVoxet(f, grouped.files, false, true); if (used) { used.forEach((name) => voSide.add(name)); gone.took?.(); } if (gone()) return; }
-    // TASKS.csv #3895 — Open Mining Format: the same reader as Geophysics > OMF (viewer/omfImport.js, loaded on the first .omf)
+    // TASKS.csv #3895 — Open Mining Format: the same reader as 3D Modelling > OMF (viewer/omfImport.js, loaded on the first .omf)
     const lonLatFiles = grouped.files.filter((f) => DROP_LONLAT.test(f.name)); // TASKS.csv #4127 — to Map layers, as a KML's dialog button does (#4107); a .json is not taken for GeoJSON
     for (const f of lonLatFiles) { if (gone()) return; if (await addLonLatFile(f, true) !== false) gone.took?.(); if (gone()) return; }
     const omfFiles = grouped.files.filter((f) => /\.omf$/i.test(f.name));
@@ -1612,7 +1614,7 @@ export function makeImportPipeline(ctx, h) {
     let leapfrogN = 0;
     for (const f of grouped.files.filter((x) => UBC_MESH_NAME.test(x.name))) {
       const head = new Uint8Array(await f.slice(0, 400).arrayBuffer());
-      if (looksLikeUbcMesh(head)) { ubcMeshes.push(f); meshAdvised.add(f); mshAdvice.push(ubcModels.length ? notice("{name} with {models}: a UBC-GIF mesh and its model, opened in Geophysics > Block models (Import UBC mesh + model…).", { name: f.name, models: ubcModels.slice(0, 3).map((m) => m.name).join(", ") + (ubcModels.length > 3 ? " …" : "") }) : notice("{name}: a UBC-GIF mesh. Load it with its model file in Geophysics > Block models.", { name: f.name })); if (ubcModels.length) opening.set(mshAdvice[mshAdvice.length - 1], [f, ...ubcModels]); }
+      if (looksLikeUbcMesh(head)) { ubcMeshes.push(f); meshAdvised.add(f); mshAdvice.push(ubcModels.length ? notice("{name} with {models}: a UBC-GIF mesh and its model, opened in 3D Modelling > Block models.", { name: f.name, models: ubcModels.slice(0, 3).map((m) => m.name).join(", ") + (ubcModels.length > 3 ? " …" : "") }) : notice("{name}: a UBC-GIF mesh. Load it with its model file in 3D Modelling > Block models.", { name: f.name })); if (ubcModels.length) opening.set(mshAdvice[mshAdvice.length - 1], [f, ...ubcModels]); }
       else if (isDcip2dMeshText(new TextDecoder().decode(head))) { meshAdvised.add(f); mshAdvice.push(notice("{name}: a 2D UBC mesh. Open it with its model in DC / IP.", { name: f.name })); } // #4078
       else if (/\.msh$/i.test(f.name)) { importSolidFile(f); leapfrogN++; }
     }
@@ -1620,7 +1622,7 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #4078 — a Res3DInv inversion (.inv, by its first lines) carries its own blocks: Block models reads it
     const invFiles = [];
     for (const f of grouped.files.filter((x) => /\.inv$/i.test(x.name))) { try { if (isRes3dinvText(await f.slice(0, 4096).text())) invFiles.push(f); } catch { /* unreadable: left as skipped */ } }
-    if (invFiles.length) { mshAdvice.push(notice("{names}: a Res3DInv inversion, opened in Geophysics › Block models.", { names: invFiles.slice(0, 4).map((f) => f.name).join(", ") + (invFiles.length > 4 ? " …" : "") })); opening.set(mshAdvice[mshAdvice.length - 1], invFiles); }
+    if (invFiles.length) { mshAdvice.push(notice("{names}: a Res3DInv inversion, opened in 3D Modelling › Block models.", { names: invFiles.slice(0, 4).map((f) => f.name).join(", ") + (invFiles.length > 4 ? " …" : "") })); opening.set(mshAdvice[mshAdvice.length - 1], invFiles); }
     // TASKS.csv #4078 — a model with no mesh beside it, or a Geosoft .con that is no model, is named with what it is
     const loneNamed = new Set();
     if (!ubcPaired.size) for (const f of ubcModels) { try { const a = ubcLoneAdvice(f.name, await f.slice(0, 4096).text()); if (a) { mshAdvice.push(notice(a)); loneNamed.add(f); } } catch { /* unreadable: left as skipped */ } }
@@ -1645,9 +1647,9 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #5694 / #5699 — with a table in the drop, its import window is on the 3D View: a file that belongs to another tab waits until
     // that window is closed (switching at once left it hidden). `later` lists those hand-offs, each with its "opened" notices
     const waits = files.length > 0, later = [];
-    // TASKS.csv #3756 (2) — the pair is handed to Geophysics > Block models (its importer reads a mesh and its model(s) together), not only named; #4078: and a .inv
+    // TASKS.csv #3756 (2) — the pair is handed to 3D Modelling > Block models (its importer reads a mesh and its model(s) together), not only named; #4078: and a .inv
     const toBlocks = [...(ubcModels.length && ubcMeshes.length === 1 ? [ubcMeshes[0], ...ubcModels] : []), ...invFiles];
-    if (toBlocks.length) later.push({ module: "geophysics", action: "geophysics-ubc", payload: { files: toBlocks }, files: toBlocks, where: `${tr("Geophysics")} > ${tr("Block models")}`, said: opening });
+    if (toBlocks.length) later.push({ module: "modelling", action: "open-pane", payload: { pane: "blocks", ask: ["files", toBlocks] } /* #5944 */, files: toBlocks, where: `${tr("3D Modelling")} > ${tr("Block models")}`, said: opening });
     if (lidarNames.length) {
       const clouds = grouped.files.filter((f) => lidarNames.includes(f.name)); // Maps > Terrain reads the first
       const said = notice(lidarNames.length > 1 ? "{names}: lidar point clouds, read in Maps > Terrain one at a time. The first is open there; drop the others there after it." : "{names}: a lidar point cloud, opened in Maps > Terrain.", { names: fileNames(clouds) });

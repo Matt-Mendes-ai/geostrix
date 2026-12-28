@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { basisChoices } from "../src/lib/oxideBasisChange.js";
+import { viewerSource } from "./helpers/viewerSource.mjs"; // TASKS.csv #5945
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -20,9 +21,9 @@ test("only elements with an oxide choice are listed (the component's filter)", (
 });
 
 test("wiring: lazy in ViewerModule, under the 3D View's surface-sample row, notices to the module", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /const SurfaceElementBasis = retryLazy\(\(\) => import\("\.\/viewer\/SurfaceElementBasis\.jsx"\)\);/);
-  assert.match(v, /\{anomalyControls\}\{\/\* TASKS\.csv #843 \/ #854 \*\/\}\n\s+<Suspense fallback=\{null\}><SurfaceElementBasis elements=\{surfaceElements\} onNotice=\{\(n\) => setNotices\(\(p\) => \[\.\.\.p, n\]\)\} \/><\/Suspense>/);
+  const v = viewerSource();
+  assert.doesNotMatch(read("../src/modules/ViewerModule.jsx"), /SurfaceElementBasis/, "with the layer list (#5945), loaded on use");
+  assert.match(v, /\{anomalyControls\}[^\n]*\n\s+<SurfaceElementBasis elements=\{surfaceElements\} onNotice=\{\(n\) => setNotices\(\(q\) => \[\.\.\.q, n\]\)\} \/>/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(read(`../src/locales/${l}.json`));
     assert.ok(j["Elements: reported as element or oxide ({n})"], l);

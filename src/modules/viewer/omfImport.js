@@ -1,5 +1,5 @@
 // TASKS.csv #3895 (Matt, 2026-11-17: "we should be able to import .omf"; a consultant's .omf volume solid dropped on the 3D view was refused) —
-// an Open Mining Format file dropped on StrixViewer, or picked with Add data, goes to the SAME reader as Geophysics > OMF (lib/omfImport.js, in a
+// an Open Mining Format file dropped on StrixViewer, or picked with Add data, goes to the SAME reader as 3D Modelling > OMF (lib/omfImport.js, in a
 // worker: points, lines and surfaces become omfObjects, listed in StrixViewer's sidebar; volumes become block models). No second parser.
 // - An OMF gives coordinates but seldom their CRS: a project whose CRS was never chosen is asked once (the project CRS dialog); the answer is
 //   the project's, so the next import is not asked again. "Decide later" imports as the file is.
@@ -56,7 +56,7 @@ export async function importOmfFile(file, env) {
   }
   let msg = tr("Imported \"{name}\" — {parts}.", { name: file.name, parts: parts.join(", ") });
   if (res.notes?.length) msg += ` ${res.notes.join(" ")}`;
-  if (res.choices?.length) msg += ` ${tr("A volume also holds other values: Geophysics > OMF adds another as a block model.")}`;
+  if (res.choices?.length) msg += ` ${tr("A volume holds other values: 3D Modelling > OMF adds another as a block model.")}`;
   if (res.skipped?.length) msg += tr(" Skipped: {skipped}.", { skipped: res.skipped.join("; ") });
   say(infoNotice(msg));
   return { added: res.omfObjects.length + volumesCount };

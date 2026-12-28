@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeSurveyColorer } from "../src/lib/geophysSurveys.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const rows = [
   ...Array.from({ length: 50 }, (_, i) => ({ _src: "mag.xyz", x: i, y: 0, value: 56000 + i * 10 })),
@@ -45,8 +46,8 @@ test("one survey: its own legend wins over the global fields, which still apply 
 });
 
 test("the pane edits one survey's legend when several are loaded; the 3D View and sections pass the surveys", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /aria-label=\{tr\("Survey whose legend to edit"\)\}/);
+  const g = geophysicsSource();
+  assert.match(g, /name=\{tr\("Survey whose legend to edit"\)\}/);
   assert.match(g, /updateGeophysSurvey\(legendKey, \{ legend: \{ \.\.\.\(geophysSurveys\[legendKey\]\?\.legend \|\| \{\}\), \.\.\.patch \} \}\)/);
   const v = (readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/modules/viewer/sectionPayload.js", import.meta.url), "utf8")) /* #3996: the section payload moved out */;
   assert.equal((v.match(/max: geophysPtsMax \}, surveys: geophysSurveys,/g) || []).length, 1); // the points' build (#3309: per survey, lib/viewer/geophysPts.js); the legend's moved to lib/legendGroups.js (#2878)

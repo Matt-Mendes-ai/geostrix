@@ -43,5 +43,5 @@ test("#5333 a metre project is not offered the move into a foot CRS: the pane's 
   assert.equal(isMetricProjectedEpsg(UTM), true); assert.equal(isMetricProjectedEpsg(FT), false); assert.equal(isMetricProjectedEpsg(M), true);
   const s = readFileSync(new URL("../src/modules/CartographyModule.jsx", import.meta.url), "utf8");
   assert.match(s, /const offMetric = !!changing && metric === true && !isGeographic\(newCrs\) && isMetricProjectedEpsg\(newCrs\) === false;/);
-  assert.match(s, /\{!offMetric && <><label[\s\S]{0,1200}onClick=\{moveAll\}/);
+  assert.match(s, /\{!offMetric && <><Switch[\s\S]{0,1200}onClick=\{moveAll\}/);
 });

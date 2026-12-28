@@ -25,9 +25,8 @@ test("the pane's memory: one per owner, kept across mounts; a ref-like view of o
 test("the run leaves the Cell box alone and says the cell it ran at; the pane re-proposes for a new area", () => {
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.doesNotMatch(r, /setNumericCellSize\?\.\(fit\)/);
-  assert.match(r, /\.\.\.\(cellRefit && !cellBySpacing \/\* #5852[^*]*\*\/ \? \{ ranAt: cs, ranBudget: blockBudget \} : \{\}\)/);
   const p = modellingPanesSource();
-  assert.match(p, /\{numericBudgetHint\?\.ranAt && numericCellSize === NUMERIC_CELL_DEFAULT && <div/);
+  assert.match(p, /data-cell-runs=\{plan\.by\}/); // #5932: said before the run, by the cell it will take
   assert.match(p, /numericBudgetHint && !numericBudgetHint\.advice && numericBudgetHint\.needed > 0 &&/);
   assert.match(p, /const shellMem = useMemo\(\(\) => shellPaneMemory\(tracesRef\), \[tracesRef\]\);/);
   assert.match(p, /useState\(\(\) => shellMem\.cutoff \?\? null\)/);
@@ -38,6 +37,6 @@ test("the run leaves the Cell box alone and says the cell it ran at; the pane re
   assert.match(p, /if \(numericCutoff === 1 && shellCutoffAuto\?\.value !== 1\) proposeShellCutoff\(numericSymbol, true\);/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
-    assert.ok(j["The last run used {c} m cells: {cs} m cells did not fit its {b}-block budget. A larger budget below gives smaller cells; the box keeps {cs} m."], l);
+    assert.ok(j["Clear the box for the suggested size."], l);
   }
 });

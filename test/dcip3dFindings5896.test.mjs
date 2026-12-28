@@ -16,6 +16,7 @@ import { sampleModelOnHoles } from "../src/lib/voxelSample.js";
 import { reciprocalModel } from "../src/lib/reciprocalModel.js";
 import { greyAfter } from "../src/lib/unmeasuredText.js";
 import { writtenModel } from "../src/lib/viewer/geomath.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 const jobNames = [...fs.readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
 const engine = { runs: [], start: { ok: true, id: "j1" }, plan: null };
@@ -147,7 +148,7 @@ test("#5908 what is left out along the holes is counted in blocks: two holes thr
   const cells = [0, 1, 2].map((k) => ({ x: 0, y: 0, z: -10 - 20 * k, dx: 20, dy: 20, dz: 20, value: k, ...(k ? { unmeasured: true } : {}) })), hole = (id, x) => ({ hole_id: id, x, y: 0, z: 0, azimuth: 0, dip: 90, max_depth: 60 });
   const r = sampleModelOnHoles({ model: { cells }, collars: [hole("A", -5), hole("B", 5)], survey: [], desurveyMethod: "tangential" });
   assert.deepEqual([r.rows.filter((q) => q.unmeasured).length, r.unmeasured], [4, 2]);
-  assert.match(fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8"), /unmeasured: beyond \} = sampleModelOnHoles\([\s\S]*groundLeftOut\(beyond\)/);
+  assert.match(geophysicsSource(), /unmeasured: beyond \} = sampleModelOnHoles\([\s\S]*groundLeftOut\(beyond\)/);
 });
 
 test("#5909 the 1 / x copy takes its colours from the measured blocks, and keeps every block", () => {

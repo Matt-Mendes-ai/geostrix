@@ -1,4 +1,4 @@
-// TASKS.csv #170 / #135 — the "Planned hole checks" panel's sums: the nearest existing hole to each planned trace, and the
+// TASKS.csv #170 / #135 — the planned holes' checks, the sums: the nearest existing hole to each planned trace, and the
 // metres of trace inside each narrowed voxel model's target band. Moved out of ViewerModule for TASKS.csv #1039 (review
 // #1016, performance #2): every keystroke in a planned hole's Name or Notes re-ran them, at 1-8 s on a large project
 // (200 drilled holes x every planned point, and `cells.some` over ~100k in-band blocks per trace segment). Now:

@@ -1,3 +1,4 @@
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -41,9 +42,15 @@ test("the legend carries the range and the ramp, and says when colour does not s
   assert.equal(rasterLegendGroups([{ ...base, colourStyle: { stretch: "equalise" } }])[0].label, "Res (equalized)");
   assert.equal(rasterLegendGroups([{ ...base, visible: false }, { id: 2, name: "RGB" }]).length, 0);
 });
+test("#5952 the ramp's switch turns the colours round: its word is not the inversion's, which Arabic says as modelling", () => {
+  const s = readFileSync("src/components/RasterColourControls.jsx", "utf8"), row = s.split("\n").find((l) => l.includes("checked={!!style.invert}"));
+  assert.match(row, /tr\("Reverse"\)/); assert.doesNotMatch(row, /tr\("Invert"\)/);
+  const word = (l) => JSON.parse(readFileSync(`src/locales/${l}.json`, "utf8")).Reverse;
+  assert.deepEqual(["es", "pt", "fr", "ar"].map(word), ["Invertir", "Inverter", "Inverser", "عكس"]);
+});
 test("a new style rebuilds the drape's texture, and an RGB ternary is not offered it", () => {
   assert.match(readFileSync("src/lib/viewer/sceneBuilders.js", "utf8"), /r\.colourStyle \? JSON\.stringify\(r\.colourStyle\)/);
-  assert.match(readFileSync("src/modules/RasterModule.jsx", "utf8"), /r\.grid && !r\.ternary && <RasterColourControls/);
+  assert.match((readFileSync("src/modules/RasterModule.jsx", "utf8") + moved("RasterModule")), /r\.grid && !r\.ternary && <RasterColourControls/);
   assert.match(readFileSync("src/lib/raster.js", "utf8"), /^    ternary: \{/m);
   assert.match(readFileSync("src/modules/ViewerModule.jsx", "utf8"), /\}, \[(mode \/\* #3046 \*\/, )?(bare \/\* #3325 \*\/, )?rasters, sampleLegendGroup,/); // the legend follows a new style; mode: #3046
 });

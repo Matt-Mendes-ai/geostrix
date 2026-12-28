@@ -2,6 +2,8 @@
 // so it is not startup JavaScript (#476).
 
 import { PROJECT_VERSION } from "./projectFields.js";
+import { UNTITLED } from "./projectTitle.js";
+import { numberTabs } from "./tabLabel.js"; // TASKS.csv #5935
 
 // TASKS.csv #4752 — two tabs on one file save over each other: a recovered tab takes its file only if no tab has it. Without it the work is
 // saved nowhere, so the tab is marked unsaved and its first Save asks where.
@@ -22,13 +24,13 @@ function claimFiles(tabs, open) {
 // newer file does, by its own newerFormat (#4804). open: the tabs already there (#4752)
 export function recoveredTabs(data, newer, newerTabs, open) {
   // TASKS.csv #5546 — version stays on each payload: without it a later open drops the fields this version does not know
-  const { activeDirty, backgroundTabs, autosavedAt: _t, activeFilePath, newerFormat, ...payload } = data; // activeFilePath: #3638
+  const { activeDirty, backgroundTabs, autosavedAt: _t, activeFilePath, newerFormat, tabNo, ...payload } = data; // activeFilePath: #3638
   const versioned = (p) => (data.version != null && p.version == null ? { version: data.version, ...p } : p);
   const stamp = Date.now(), others = (backgroundTabs || []).filter((t) => t && t.payload);
-  const tabs = claimFiles([
-    { id: `tab_${stamp}_rec`, name: `Recovered: ${data.project?.name || "Untitled project"}`, payload, dirty: activeDirty !== false, ...(activeFilePath ? { filePath: activeFilePath, recovered: true } : {}) }, // filePath / recovered: #3638; a copy that says saved stays saved (#4684)
-    ...others.map((t, i) => ({ id: `tab_${stamp}_r${i}`, name: t.name || "Recovered project", payload: versioned(t.payload), dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) })),
-  ], open);
+  const tabs = numberTabs(claimFiles([
+    { id: `tab_${stamp}_rec`, no: tabNo, name: `Recovered: ${data.project?.name || UNTITLED}`, payload, dirty: activeDirty !== false, ...(activeFilePath ? { filePath: activeFilePath, recovered: true } : {}) }, // filePath / recovered: #3638; a copy that says saved stays saved (#4684)
+    ...others.map((t, i) => ({ id: `tab_${stamp}_r${i}`, no: t.no, name: t.name || "Recovered project", payload: versioned(t.payload), dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) })),
+  ], open), open);
   [newerFormat, ...others.map((t) => t.newerFormat)].forEach((v, i) => {
     const from = newer || (v > PROJECT_VERSION ? v : 0); // once GeoStrix reads that format, nothing is left to ask about
     if (from) newerTabs.set(tabs[i].id, from);
@@ -49,10 +51,11 @@ export function restoreRecovered(data, newer, store) {
   load(data);
   replaced(activeId); // #4640
   // TASKS.csv #340 — unsaved background tabs come back as tabs, still marked unsaved. (The open tab is marked here too: #686)
-  const [first, ...bg] = recoveredTabs(data, newer, newerTabs, open);
+  const [first, ...bg] = recoveredTabs(data, newer, newerTabs, open.filter((t) => t.id !== activeId));
   const from = newerTabs.get(first.id);
   if (from) newerTabs.set(activeId, from); else newerTabs.delete(activeId);
   if (bg.length) setTabs((prev) => [...prev, ...bg]);
+  setTabs((prev) => prev.map((t) => (t.id === activeId ? { ...t, no: first.no } : t))); // #5935
   setDirty(first.dirty);
   // TASKS.csv #3638 — the open tab takes the file the recovered work was on, so Save knows where it goes (and asks before writing over it)
   if (first.filePath) setTabs((prev) => prev.map((t) => (t.id === activeId ? { ...t, filePath: first.filePath, recovered: true } : t)));

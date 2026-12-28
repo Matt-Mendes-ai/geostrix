@@ -29,7 +29,7 @@ test("no browser number box is left in G5 and G6; each file imports NumberInput 
   }
   assert.equal(total, 24 + 35); // Layout's X, Y, W and H (a legend's too) are PlaceCard's, one box each
   const parts = rd("components/layoutPanelParts.jsx");
-  assert.match(parts, /export const NumBox = \([^\n]*<NumberInput \{\.\.\.box\} \/>/);
+  assert.match(rd("components/tileRows.jsx"), /export const NumBox = \([^\n]*<NumberInput \{\.\.\.box\} \/>/);
   assert.match(parts, /: <NumberInput step="0\.1" aria-label=\{name\} placeholder=\{tr\("auto"\)\} \{\.\.\.box\} \/>/);
 });
 

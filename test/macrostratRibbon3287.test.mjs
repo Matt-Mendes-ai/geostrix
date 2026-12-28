@@ -1,5 +1,6 @@
 // TASKS.csv #3287 (Matt: "macrostrat geology deserves its own icon on the ribbon") — a 'Geology (Macrostrat)' button in the Maps ribbon's Map
 // layers group (on the Simple ribbon too), opening the Web layers pane's 'Macrostrat geology…' dialog through the same steps; the item stays.
+import { moved } from "./helpers/panelSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,10 +16,10 @@ test("the Maps ribbon: a strata icon in Map layers, not Advanced-only, asking th
 });
 
 test("the pane answers the action with the item's own steps; the item keeps them", () => {
-  const g = rd("modules/GeophysicsModule.jsx");
+  const g = (rd("modules/GeophysicsModule.jsx") + moved("GeophysicsModule"));
   assert.match(g, /useModuleAction\(\["open-macrostrat"\], \(\) => \{ if \(forcePane === "web"\) openMacrostrat\(\); \}\);/);
   assert.match(g, /const openMacrostrat = async \(\) => \{\n[^\n]*ensureProjectCrs[^\n]*\n\s*setWebLayerDefaultBbox\(await defaultSrtmBboxLonLat\(\)\); setWebAreaOptions\(await buildFetchAreas\(\)\); setMacrostratOpen\(true\);/); // the areas: #3954
-  assert.match(g, /<button className="gs-btn gs-btn--block" onClick=\{openMacrostrat [^}]*\} title=\{tr\("Macrostrat's compilation of geologic maps/);
+  assert.match(g, /<WebLayersPane onMacrostrat=\{openMacrostrat [^}]*\}/); assert.match(g, /<button className="gs-btn gs-btn--block tl-btn" onClick=\{onMacrostrat\} title=\{tr\("Macrostrat's compilation of geologic maps/);
   assert.match(g, /\{tr\("Macrostrat geology…"\)\}<\/button>/);
 });
 

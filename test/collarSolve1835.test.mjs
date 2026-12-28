@@ -38,7 +38,7 @@ test("#1835 a dip flatter than 40 deg is shallow; the pane says so and offers th
   assert.equal(SHALLOW_DIP_DEG, 40);
   assert.ok(isShallowDip(-21.8) && !isShallowDip(-60) && !isShallowDip(-40) && !isShallowDip(0) && !isShallowDip(20) && !isShallowDip(NaN));
   const p = readFileSync(new URL("../src/components/PlannedHoleParts.jsx", import.meta.url), "utf8");
-  assert.ok(p.includes('tr("Solve collar for this dip/azimuth")') && p.includes("Dip {d}° is shallow") && p.includes("zSource, // #1835"));
+  assert.ok(p.includes('label: tr("Move"), onClick: solveCollar') && p.includes("Dip {d}° is shallow") && p.includes("zSource, // #1835"));
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.ok(v.includes("groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null}"));
   const hole = { name: "K-1", x: 684151.2, y: 5511190, z: 1610, azimuth: 270, dip: -60, length: 122.4, zSource: "picked on the view (block model)", target };
