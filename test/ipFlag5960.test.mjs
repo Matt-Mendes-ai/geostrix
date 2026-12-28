@@ -117,7 +117,7 @@ test("in the pane: every row averaged at import, the user's choice kept with the
   // another choice: asked first, then the old result goes
   const asked = []; let answerWith = false; B.registerConfirmHost((q) => { asked.push(q); q.resolve(answerWith); });
   ticks()[1].props.onChange(); await wait(100);
-  assert.equal(asked.length, 1); assert.match(JSON.stringify(asked[0]), /Average other rows\? The inverted section is removed\./);
+  assert.equal(asked.length, 1); assert.match(JSON.stringify(asked[0]), /Use other rows\? The inverted section is removed\./);
   assert.deepEqual([line().flag.use, !!line().section], [[0], true], "answered no: nothing changed");
   // the same file read again keeps the line, its choice and its result
   open(); await wait(400);
@@ -126,4 +126,4 @@ test("in the pane: every row averaged at import, the user's choice kept with the
   assert.deepEqual([line().rho, !!line().section], [all, false], "the readings as first imported; the result of the others is gone");
 });
 
-test("the section's CSV says it", () => assert.match(fs.readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8"), /\[`Repeats: \$\{flagRecord\(last\.obs\.flag\)\}`\]/));
+test("the section's CSV says it", () => assert.match(fs.readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8"), /"Repeats"\}: \$\{flagRecord\(last\.obs\.flag\)\}`\]/));

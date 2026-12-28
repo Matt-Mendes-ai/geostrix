@@ -16,7 +16,7 @@ import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out o
 import { terrainElevationAt } from "../lib/inversion.js"; // TASKS.csv #1985 — Euler solutions under the terrain
 import React, { useEffect, useMemo, useRef, useState } from "react"; // useEffect: #2865
 import { useKeptState, shownScope } from "../lib/keptState.js"; // TASKS.csv #5488
-import { Image, Upload, Check, Loader2, Satellite, MapPinned, SlidersHorizontal, Rainbow } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
+import { Image, Loader2, Satellite, MapPinned, Rainbow } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
 import SpectralIndexModal from "../components/SpectralIndexModal.jsx"; // TASKS.csv #783
 import { sceneOfRaster } from "../lib/sceneInfo.js"; // TASKS.csv #4051 — the scene an index was made from
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #3976
@@ -31,7 +31,8 @@ import { gridToGeoTIFF, saveGeoTIFF, safeFileName, rasterExportNote, imageToGeoT
 import { toLonLat, crsName } from "../lib/reproject.js";
 import { getProj4Def } from "../lib/crsDefs.js"; // TASKS.csv #5352
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
-import StepPane, { requestStep } from "../components/StepPane.jsx"; // TASKS.csv #4087 — the panel as steps
+import { requestStep } from "../components/StepPane.jsx";
+import CardPane from "../components/CardPane.jsx"; // TASKS.csv #5976 — cards, no step bar
 import BasemapView from "../components/BasemapView.jsx";
 import GeoreferencerModal from "../components/GeoreferencerModal.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
@@ -57,6 +58,7 @@ import { lengthsOf } from "../lib/feetGrids.js"; // TASKS.csv #5352
 import { sharedHeads } from "../lib/middleName.js"; // TASKS.csv #4278
 import { defaultFilterKind } from "../lib/filterDefault.js"; // TASKS.csv #1863
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { isNamed } from "../lib/uniqueName.js"; // TASKS.csv #5974
 
 // TASKS.csv — split out of the Geophysics module into its own tab (user request: "let's make a
 // separate Module for Raster, not within geophysics"). Geophysics had accumulated point-cloud/UBC
@@ -108,14 +110,14 @@ function SpectrumPanel({ spectrum, onSplit }) {
 const failedErr = (what, err, details) => { const n = failedNotice(what, err, details); return { info: false, text: n.text, more: n.more, raw: String(err?.message ?? err ?? "").trim() }; };
 
 export default function RasterModule({ embedded = false } = {}) {
-  const { assays = [], assayElements = [], rasters, addRaster, updateRaster, removeRaster, moveRaster /* #2853 */, terrain, project, collars, survey = [] /* #2126 */, boundaries, setLayers, projectIsEmpty, setEpsg, surfaceSamples = [], voxelModels = [], updateGeophysSurvey, geophysSurveys = {}, layers = {} /* #2868 — the survey stations */, startProjectJob /* #3953 */, startBatch /* #5436 */, mapLayers /* #5927 */ } = useStore(); // voxelModels: #1856 // projectIsEmpty/setEpsg: #607; updateGeophysSurvey: #1985
+  const { assays = [], assayElements = [], rasters, addRaster, freeRasterName, updateRaster, removeRaster, moveRaster /* #2853 */, terrain, project, collars, survey = [] /* #2126 */, boundaries, setLayers, projectIsEmpty, setEpsg, surfaceSamples = [], voxelModels = [], updateGeophysSurvey, geophysSurveys = {}, layers = {} /* #2868 — the survey stations */, startProjectJob /* #3953 */, startBatch /* #5436 */, mapLayers /* #5927 */ } = useStore(); // voxelModels: #1856 // projectIsEmpty/setEpsg: #607; updateGeophysSurvey: #1985
   const setTaskProgress = useSetTaskProgress(); // TASKS.csv #3976 — the fetch's bar in the status bar
   const beginJob = (label, cancel) => (startProjectJob ? startProjectJob({ label, cancel }) : noJob(label)); // TASKS.csv #3953
   // TASKS.csv #326 — a data grid's nodes as survey points (Geophysics -> Point cloud / Inversion). Replaces
   // any earlier points made from the same grid, so doing it twice does not double the survey.
   // TASKS.csv #373 — potential-field filters on a grid's kept values; each result is a new raster
   const [filterFor, setFilterFor] = useState(null); // raster id the Filter step works on (#4087; null: the first that can be filtered)
-  // TASKS.csv #4087 — a run that lands opens the Result step with what it added (StepPane's result.key); other notes stay under the step bar
+  // TASKS.csv #4087 — a run that lands opens the Result card with what it added (CardPane's result.key); other notes stay over the cards
   const [ranAt, setRanAt] = useState(null);
   const done = (text, info = true) => { setError({ info, text, run: true }); setRanAt(Date.now()); };
   // TASKS.csv #2835 / #2842 — a grid of unknown method (an imported one, 'This grid is' not set): the field filters say what they assume and
@@ -219,6 +221,7 @@ export default function RasterModule({ embedded = false } = {}) {
         const nr = await (await import("../lib/gridFilterClient.js")).rasterFromGridAsync({ name: `${r.name} — Worms (edge heights, m)`, values: w.values, nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
           extra: { surveyMethod: "worms_height", units: "m" /* #2639 — heights, not a field: no field filters on it */, filter: { lengthsIn: lengthsOf(r, project), kind: "worms", label: "Worms (Hornby et al. 1999)", params: { heightsM: w.levels.map((l) => l.h), nodesPerHeight: w.levels.map((l) => l.count), integrated: !!filt.integrate }, sourceRaster: r.name, method: "upward continuation to each height, total horizontal gradient, crests by the Blakely & Simpson 1986 test (2 of 4 directions, above the level's median); the node keeps the greatest height (gridFilters.js worms)", at: new Date().toISOString() } } });
         if (!(await landed(job))) return; // TASKS.csv #3953
+        nr.name = freeRasterName(nr.name); // #5974
         addRaster({ ...nr, ...placeOf(r, filt.kind) }); // drawn as its parent: #2560
         done(tr("Added \"{name}\": edges at {n} heights ({heights} m above the grid), {count} nodes. Edges that stay put as the height grows are steep, ones that walk sideways dip that way; deep ones last longest.", { name: nr.name, n: w.levels.length, heights: w.levels.map((l) => l.h.toLocaleString()).join(", "), count: w.count.toLocaleString() }));
         return;
@@ -229,6 +232,7 @@ export default function RasterModule({ embedded = false } = {}) {
         const nr = await (await import("../lib/gridFilterClient.js")).rasterFromGridAsync({ name: `${r.name} — Tilt-depth (contact depths, m)`, values: td.values, nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
           extra: { surveyMethod: "tiltdepth_depth", units: "m" /* #2639 */, filter: { lengthsIn: lengthsOf(r, project), kind: "tiltdepth", label: "Tilt-depth (Salem et al. 2007)", params: { contactNodes: td.count, medianDepthM: Math.round(td.median) }, sourceRaster: r.name, method: "depth = 1 / |horizontal gradient of the tilt (radians)| at its zero contour, on the kept grid (gridFilters.js tiltDepth)", at: new Date().toISOString() } } });
         if (!(await landed(job))) return; // TASKS.csv #3953
+        nr.name = freeRasterName(nr.name); // #5974
         addRaster({ ...nr, ...placeOf(r, filt.kind) }); // drawn as its parent: #2560
         done(tr("Added \"{name}\": {n} nodes along the tilt's zero contour (the contacts), median depth {median} m below the sensor: subtract its height for depth below ground. Valid for an RTP grid and near-vertical contacts.", { name: nr.name, n: td.count.toLocaleString(), median: Math.round(td.median) }));
         return;
@@ -246,6 +250,7 @@ export default function RasterModule({ embedded = false } = {}) {
         extra: { levelM: filteredLevelM(r, filt.kind, params) /* #2553 */, surveyMethod: rasterMethodOf(r, geophysSurveys) || undefined, units: ou.units /* #2557, #2837 */, filter: { lengthsIn: lengthsOf(r, project), kind: filt.kind, label, params, sourceRaster: r.name, method: "FFT on the kept grid: mean plane removed (its tilt put back by RTP / RTE / low-latitude RTP and its whole by upward continuation), gaps filled from neighbours, mirror-padded to >= 2x with a cosine taper (gridFilters.js)", at: new Date().toISOString() } } });
       if (!(await landed(job))) return; // TASKS.csv #3953
       const place = filteredPlacement(r, filt.kind, params);
+      nr.name = freeRasterName(nr.name); // #5974
       const newId = addRaster({ ...nr, drapeMode: place.drapeMode, elevation: place.elevation });
       if (ov) ov.out = { ...(ov.out || {}), id: newId, name: nr.name, units: ou.units, filter: filt.kind, warning: out.warning || null }; // #4093 // drawn as its parent, an upward continuation h higher: #2560
       done(tr("Added \"{name}\" (colours span the 2nd–98th percentile: {v}).{v2}", { name: nr.name, v: nr.colourRange.map(sig3).join(" to "), v2: out.warning ? " " + out.warning : "" }) + (place.raisedM ? " " + tr("It is drawn flat at {z} m, {h} m above the grid it was continued from.", { z: Math.round(place.elevation).toLocaleString(), h: place.raisedM }) : ""), !out.warning);
@@ -264,6 +269,7 @@ export default function RasterModule({ embedded = false } = {}) {
       const nr = await (await import("../lib/gridFilterClient.js")).rasterFromGridAsync({ name: `${r.name} — ${which === "deep" ? "deep" : "shallow"} component (≈ ${h} m, matched filter)`, values: m[which], nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
         extra: { filter: { lengthsIn: lengthsOf(r, project), kind: `matched-${which}`, label: "Matched filter (Spector & Grant 1970)", params: { deepDepthM: Math.round(fit.deep.h), shallowDepthM: Math.round(fit.shallow.h) }, sourceRaster: r.name, method: "w(k) = P_i / (P_deep + P_shallow) from the two fitted spectrum segments (gridFilters.js matchedFilter)", at: new Date().toISOString() } } });
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
+      nr.name = freeRasterName(nr.name); // #5974
       addRaster({ ...nr, ...placeOf(r, `matched-${which}`) }); // #2560
       done(tr("Added \"{name}\".", { name: nr.name }));
     } catch (err) { setError(failedErr(tr("The filter failed."), err)); }
@@ -479,6 +485,7 @@ export default function RasterModule({ embedded = false } = {}) {
       }
       // TASKS.csv #3252 — the source's description (r.lod), for the Maps plan's detail tiles; not through a local grid's tie (the tiles are read in the project CRS)
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state; an AI app hears "not fetched")
+      if (parts.length === 1) parts[0].name = r.name = freeRasterName(parts[0].name); // #5974
       const addedIds = [];
       for (const p of parts) addedIds.push(addRaster({ name: p.name, bbox: p.bbox, dataUrl: p.dataUrl, elevation: defaultElevation, ...(p.pixelM ? { pixelM: p.pixelM, gridW: p.gridW, gridH: p.gridH } : {}) /* #3251 — said on the card */, ...(r.lod && !tie ? { lod: r.lod } : {}) }));
       said({ ok: true, name: r.name.replace(/, part 1 of \d+$/, ""), ids: addedIds, pictures: parts.length, area_cloud_percent: Number.isFinite(r.areaCloud) ? Math.round(r.areaCloud * 1000) / 10 : null }); // #3932
@@ -514,8 +521,9 @@ export default function RasterModule({ embedded = false } = {}) {
       if (!local) throw new Error(tr("The fetched imagery could not be brought into the local grid through its tie to EPSG:{epsg}.", { epsg: tie.epsg }));
       p = { ...local, pixelM: r.pixelM && r.gridW ? r.pixelM * Math.max(r.gridW / local.gridW, r.gridH / local.gridH) : null };
     }
-    addRaster({ name: p.name, bbox: p.bbox, dataUrl: p.dataUrl, elevation: defaultElevation, ...(p.pixelM ? { pixelM: p.pixelM, gridW: p.gridW, gridH: p.gridH } : {}), spectralIndex: { sensor: "sentinel2", scene: r.scene.id, date: r.scene.date, trueColour: true } });
-    return tr("Added \"{name}\".", { name: p.name }) + r.note;
+    const name = freeRasterName(p.name); // #5974
+    addRaster({ name, bbox: p.bbox, dataUrl: p.dataUrl, elevation: defaultElevation, ...(p.pixelM ? { pixelM: p.pixelM, gridW: p.gridW, gridH: p.gridH } : {}), spectralIndex: { sensor: "sentinel2", scene: r.scene.id, date: r.scene.date, trueColour: true } });
+    return tr("Added \"{name}\".", { name }) + r.note;
   };
   const [sceneColourBusy, setSceneColourBusy] = useState(null);
   const showSceneColourRef = useRef(null);
@@ -609,6 +617,7 @@ export default function RasterModule({ embedded = false } = {}) {
       const nr = await rasterFromGridAsync({ name: `${r.name} — inside ${b.name}`, values: c.values, nx: c.nx, ny: c.ny, x0: c.x0, yTop: c.yTop, dx: c.dx, dy: c.dy, averagedBy: r.grid.averagedBy || 1, sourceSize: r.grid.sourceSize, elevation: r.elevation,
         extra: { surveyMethod: rasterMethodOf(r, geophysSurveys) || undefined, units: rasterUnitOf(r) || undefined, ...(r.geochem ? { geochem: r.geochem } : {}), clippedTo: { boundary: b.name, source: r.name } } });
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
+      nr.name = freeRasterName(nr.name); // #5974
       addRaster({ ...nr, drapeMode: r.drapeMode, elevation: r.elevation });
       setError({ info: true, text: tr("Added \"{name}\": {kept} of {total} cells inside \"{boundary}\" have a value ({cells} cells in all, cropped to the boundary). \"{source}\" is unchanged.", { name: nr.name, kept: c.kept.toLocaleString(), total: c.total.toLocaleString(), boundary: b.name, cells: (c.nx * c.ny).toLocaleString(), source: r.name }) });
     } catch (err) { setError(failedErr(tr("Couldn't crop the raster."), err)); }
@@ -699,13 +708,13 @@ export default function RasterModule({ embedded = false } = {}) {
             <RibbonButton icon={Rainbow} label="Spectral index" tone="data" title="Quartz / carbonate / mafic indices from ASTER emissivity, iron-oxide and clay ratios from Sentinel-2 or Landsat, or your own band arithmetic on a multiband GeoTIFF." onClick={openSpectral} />
           </RibbonGroup>
         </Ribbon>
-        {/* TASKS.csv #4087 — the panel as steps (#4070's StepPane, Matt's layout C): Import (the file's CRS and the import), Rasters (a compact card each: shown,
-            drape, elevation, opacity; its colours, contours, statistics and legend under Fine-tune…), Filter (a grid, a filter, its values: Compute) and the Result a
-            run opens. Each filter's explanation is behind its More; the panel's is on Help (the "?" at the end of the step bar). */}
-        <StepPane id="rasters" label={tr("GeoTIFF / GXF")} tiles start={rasters.length ? 1 : 0}
+        {/* TASKS.csv #5976 — cards, where it was steps with a bar, Next and Back (#4087): Import (the file's CRS and the import), Filter (a grid, a filter, its values: Compute; the ternary
+            image) and the rasters (a compact card each). One is open at a time, the other two stay one line each at the top, so all three are one click away however many rasters there are;
+            a run folds them and shows its result. Each filter's explanation is behind its More; the panel's is on Help (the "?" of its head). */}
+        <CardPane id="rasters" label={tr("GeoTIFF / GXF")} one
           message={error && !error.run ? noteOf(error) : null}
           steps={[
-            { key: "import", bare: true, icon: Upload, label: tr("Import"), body: (<><div className="tl-card">
+            { key: "import", open: !rasters.length, label: tr("Import"), sum: isMineSource(sourceEpsg) ? tr("Mine grid") : sourceEpsg ? `EPSG:${sourceEpsg}` : null, body: (<>
               {/* TASKS.csv #287 — Source CRS override. Sits ABOVE the import button (and applies to
                   drag-dropped files too) because it has to be set before the file is read, not after. */}
               <SourceCrsField tile
@@ -715,22 +724,23 @@ export default function RasterModule({ embedded = false } = {}) {
               />
               <Switch label={tr("Keep full detail (up to 4096 px)")} checked={keepDetail} onChange={(e) => setKeepDetail(e.target.checked)}
                 title={tr("For drone or contractor orthophotos: keeps 4096 px on the long side, not 2048, at four times the graphics memory and a larger project file. Import again after changing this.")} />
-              </div>
               <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} disabled={busy} onClick={() => fileInput.current.click()}>{busy ? tr("Reading…") : tr("Import a grid…")}</button>
             </>) },
-            { key: "rasters", bare: true, icon: Image, label: tr("Rasters"), body: (<>
-              {rasters.length === 0 && <div className="tl-card"><Note>{tr("No rasters imported yet.")}</Note></div>}
+            { key: "filter", open: false, plain: !!fr, label: tr("Filter"), sum: fr?.name, body: (<>
+              <FilterCard {...{ fr, filterable, rasters, geophysSurveys, setFilterFor, filt, setFilt, fillIgrf, assumeField, setAssumeField }} />
+              {fr && <button type="button" className="gs-btn gs-btn--primary gs-btn--block" /* gs-primary-alt: one card is open at a time */ style={{ justifyContent: "center", marginBottom: 0 }} disabled={filtering || !!filterBlockedBy(filt.kind, rasterMethodOf(fr, geophysSurveys)) || unknownNeedsTick(fr) /* #2835 */} onClick={() => runFilter(fr)}>{filtering ? tr("Filtering…") : filt.kind === "spectrum" ? tr("Compute the spectrum") : tr("Compute the filtered grid")}</button>}
+              {gridRasters.length >= 3 && <TernaryCard {...{ gridRasters, geophysSurveys, tern, setTern }} onOpen={openTernary} onBuild={makeTernary} />}
+            </>) },
+            { key: "rasters", plain: rasters.length > 0, label: tr("Rasters"), sum: rasters.length || null, body: (<>
+              {rasters.length === 0 && <Note>{tr("No rasters imported yet.")}</Note>}
               <LodCacheLine hasLod={rasters.some((r) => r.lod)} rasters={rasters} />{/* TASKS.csv #3252 */}
               {rasters.length > 1 && <Note>{tr("The Maps plan draws these in order, the last on top; the arrows on a card move it.")}</Note>}{/* #2853 */}
               {rasters.map((r) => <RasterCard key={r.id} raster={r} count={rasters.length} filtered={fr?.id === r.id} head={rasterHeads.get(String(r.name ?? "")) || ""} sceneBusy={sceneColourBusy}
                 {...{ project, terrain, collars, boundaries, updateRaster, removeRaster, moveRaster }}
                 on={{ exportGrid, exportPicture, points: gridAsSurvey, pca: savePcaTable, trueColour: showSceneColour, clip: clipRasterTo, filter: (x) => { setFilterFor(x.id); requestStep("rasters", "filter"); } }} />)}
             </>) },
-            { key: "filter", bare: true, icon: SlidersHorizontal, label: tr("Filter"), body: <FilterCard {...{ fr, filterable, rasters, geophysSurveys, setFilterFor, filt, setFilt, fillIgrf, assumeField, setAssumeField }} />,
-              after: gridRasters.length >= 3 ? <TernaryCard {...{ gridRasters, geophysSurveys, tern, setTern }} onOpen={openTernary} onBuild={makeTernary} /> : null },
           ]}
-          action={fr ? { label: filtering ? tr("Filtering…") : filt.kind === "spectrum" ? tr("Compute the spectrum") : tr("Compute the filtered grid"), onClick: () => runFilter(fr), disabled: filtering || !!filterBlockedBy(filt.kind, rasterMethodOf(fr, geophysSurveys)) || unknownNeedsTick(fr) /* #2835 */ } : null}
-          result={{ key: ranAt, icon: Check, body: (<>
+          result={{ key: ranAt, body: (<>
             {error?.run && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: error.info ? "var(--color-text-secondary)" : "var(--color-warn-text)", lineHeight: 1.45 }}>{error.text}</div>}
             {/* TASKS.csv #808 — the spectrum, its fitted depths and the matched-filter split */}
             {filt.kind === "spectrum" && spectrum && <SpectrumPanel spectrum={spectrum} onSplit={(which) => { const src = rasters.find((x) => x.id === spectrum.rasterId); if (src) splitByDepth(src, which); }} />}
@@ -779,6 +789,7 @@ export default function RasterModule({ embedded = false } = {}) {
               const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: raster.name, stations: layers?.geophys_pts /* #2868 */ });
               // TASKS.csv #2590 (review #2486) — control points typed on a mine grid put the picture 6,240 km from the drilling, unasked
               if (drape.far && !await askConfirm(tr("These control points put the picture about {km} km from the {n} collars. Are they on a local mine grid, or in a CRS other than the project's?", { km: Math.round(drape.far.distM / 1000).toLocaleString(), n: collars.length.toLocaleString() }) + "\n\n" + tr("OK — import it there anyway.") + "\n" + tr("Cancel — go back to the control points."))) return;
+              raster.name = freeRasterName(raster.name); // #5974
               addRaster({ ...raster, elevation: drape.z });
               setGeorefOpen(false);
               setError({ info: true, text: tr("Georeferenced and imported \"{name}\".", { name: raster.name }) + " " + drapeElevationNote(drape) });
@@ -795,6 +806,6 @@ export default function RasterModule({ embedded = false } = {}) {
 
 // TASKS.csv #2865 — the Source CRS of the session (module scope: kept across tab changes, not saved)
 // TASKS.csv #2865 — a raster of the same name over the same extent is already in the project
-const sameRaster = (r, list) => (list || []).some((x) => x.name === r.name && Array.isArray(x.bbox) && Array.isArray(r.bbox) && x.bbox.length === r.bbox.length && x.bbox.every((v, i) => Math.abs(v - r.bbox[i]) < 1e-6));
+const sameRaster = (r, list) => (list || []).some((x) => isNamed(x.name, r.name) /* #5974 — its number too */ && Array.isArray(x.bbox) && Array.isArray(r.bbox) && x.bbox.length === r.bbox.length && x.bbox.every((v, i) => Math.abs(v - r.bbox[i]) < 1e-6));
 // TASKS.csv #4253 (7) — three significant figures as a plain number with separators: toPrecision wrote 54,900 as "5.49e+4"
 const sig3 = (v) => Number(Number(v).toPrecision(3)).toLocaleString(undefined, { maximumFractionDigits: 10 });

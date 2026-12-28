@@ -3188,7 +3188,6 @@
   "{name} has no cells.": "{name} no tiene celdas.",
   "Added \"{name}\" to Boundaries: the footprint of {n} cells, {ha} ha.": "Se agregó \"{name}\" a Límites: la huella de {n} celdas, {ha} ha.",
   "{name} lies between RL {lo} m and {hi} m: there is no slice at {rl} m.": "{name} está entre las cotas {lo} m y {hi} m: no hay corte a {rl} m.",
-  "Added \"{name} at RL {rl} m\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "Se agregó \"{name} at RL {rl} m\" a los rásteres: {n} celdas, nodos de {cell} m, de {lo} a {hi}{unit}. Los colores son los del propio modelo.",
   "The grid was made coarser to keep it light.": "La cuadrícula se hizo más gruesa para mantenerla ligera.",
   "{name}: too few vertices for an outline.": "{name}: muy pocos vértices para un contorno.",
   "Added \"{name}\" to Boundaries: the convex hull of {n} vertices, {ha} ha.": "Se agregó \"{name}\" a Límites: el casco convexo de {n} vértices, {ha} ha.",
@@ -18701,8 +18700,6 @@
   "Ask the contractor what {column} means, then untick the rejected rows.": "Pregunte al contratista qué significa {column} y desmarque las filas rechazadas.",
   "{n} of {total} rows averaged. Left out: {list}.": "{n} de {total} filas promediadas. Excluidas: {list}.",
   "All {n} rows averaged, whatever their {column}.": "Las {n} filas promediadas, sin importar {column}.",
-  "Average other rows? The inverted section is removed.": "¿Promediar otras filas? Se elimina la sección invertida.",
-  "With a flag column, all rows averaged: {names}. Choose on each line.": "Con columna de control, todas las filas promediadas: {names}. Elija en cada línea.",
   "{column} blank": "{column} vacío",
   "{n} left out: outside the drilled area": "{n} fuera: no están en el área perforada",
   "{n} left out: least area and contact": "{n} fuera: menor área y contacto",
@@ -18731,5 +18728,11 @@
   "Added {n} times with the same settings: {name}.": "Agregada {n} veces con los mismos ajustes: {name}.",
   "Each one counts.": "Cada una cuenta.",
   "under 50%": "menos del 50 %",
-  "{pct}% of the metres logged as the model's units are modelled as them. The other direction was not kept.": "El {pct} % de los metros registrados como las unidades del modelo está modelado como ellas. El otro sentido no se guardó."
+  "{pct}% of the metres logged as the model's units are modelled as them. The other direction was not kept.": "El {pct} % de los metros registrados como las unidades del modelo está modelado como ellas. El otro sentido no se guardó.",
+  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "Se agregó \"{name}\" a los rásteres: {n} celdas, nodos de {cell} m, de {lo} a {hi}{unit}. Los colores son los del propio modelo.",
+  "Rows used, by {column}": "Filas usadas, según {column}",
+  "{n} of {total} rows used. Left out: {list}.": "{n} de {total} filas usadas. Excluidas: {list}.",
+  "All {n} rows used, whatever their {column}.": "Las {n} filas usadas, sin importar {column}.",
+  "Use other rows? The inverted section is removed.": "¿Usar otras filas? Se elimina la sección invertida.",
+  "With a flag column, all rows used: {names}. Choose on each line.": "Con columna de control, todas las filas usadas: {names}. Elija en cada línea."
 }

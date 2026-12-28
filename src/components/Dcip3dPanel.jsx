@@ -18,7 +18,8 @@ import { t as tr } from "../lib/i18n.js";
 import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
 import CardPane, { Chip } from "./CardPane.jsx"; // TASKS.csv #5779
 import { PickBox, StepBox } from "./tileParts.jsx";
-import { minutes, text, said, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
+import { useStopped } from "./StoppedWhy.jsx";
+import { minutes, text, said, jobFailed, outcome, trust, sizeStep, runAction, stopButton, Trust, SupportBox } from "./Dcip3dParts.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
@@ -75,6 +76,18 @@ export default function Dcip3dPanel() {
   const running = job?.status?.state === "running";
   const cell = plan?.suggested === sug.core ? plan.core : sug.core; // #5432: the default, or what the estimate fell back to
 
+  // how far each reading is trusted: the lines' own, when they share one (then behind Fine-tune, filled in); else asked in the card
+  const askErr = !(num(first.pct) > 0 || num(first.floor) > 0) || (withIp && !(num(first.ipPct) > 0 || num(first.ipFloor) > 0));
+  const problems = () => { // to: where it is answered (#5973)
+    const list = [], err = askErr ? "lines" : null;
+    if (!(num(val("pct", first.pct)) > 0) && !(num(val("floor", first.floor)) > 0)) list.push({ text: tr("Enter the resistivity uncertainty (% and / or a floor): how far you trust each reading."), to: { card: err, need: "rho" } });
+    if (withIp && !(num(val("ipPct", first.ipPct)) > 0) && !(num(val("ipFloor", first.ipFloor)) > 0)) list.push({ text: phaseIp ? tr("Enter the IP phase uncertainty (%, floor mrad).") : tr("Enter the chargeability uncertainty (% and / or a floor in mV/V)."), to: { card: err, need: "ip" } });
+    if (!(num(val("core", sug.core)) >= 5)) list.push({ text: tr("The cell size must be at least 5 m."), to: { card: "lines", need: "mesh" } });
+    if (gfModes.length > 1) list.push({ text: tr("The chosen lines compute apparent resistivity differently (flat-ground or draped, in each line's options). Make them match, or leave one out."), to: { card: "lines", need: "lines" } }); // #929
+    return list;
+  };
+  const stopped = useStopped("dcip3d", { quiet: running, failed: jobFailed(job, "lines"), reasons: problems });
+
   if (usable.length < 2) return <div className="tl-card" data-not-ready=""> {/* #5869 */}
     <div className="cp-note">{dcipLines.length < 2 ? tr("Needs two saved lines placed in the project (GPS / station file, or two points each).") : tr("{n} of {m} lines ready; two needed.", { n: usable.length, m: dcipLines.length })}</div>
     {unusable.map(([reason, names]) => <div key={reason} className="cp-note" role="status"><b><Names names={names} /></b><br />{why(reason).join(". ")}</div>)}
@@ -85,27 +98,18 @@ export default function Dcip3dPanel() {
     pct: val("pct", first.pct), floor: val("floor", first.floor), ipPct: val("ipPct", first.ipPct), ipFloor: val("ipFloor", first.ipFloor),
     geometricFactor: gfModes[0] || "flat", useIp: withIp,
   });
-  const problems = () => {
-    const p = [];
-    if (!(num(val("pct", first.pct)) > 0) && !(num(val("floor", first.floor)) > 0)) p.push(tr("Enter the resistivity uncertainty (% and / or a floor): how far you trust each reading."));
-    if (withIp && !(num(val("ipPct", first.ipPct)) > 0) && !(num(val("ipFloor", first.ipFloor)) > 0)) p.push(phaseIp ? tr("Enter the IP phase uncertainty (%, floor mrad).") : tr("Enter the chargeability uncertainty (% and / or a floor in mV/V)."));
-    if (!(num(val("core", sug.core)) >= 5)) p.push(tr("The cell size must be at least 5 m."));
-    if (gfModes.length > 1) p.push(tr("The chosen lines compute apparent resistivity differently (flat-ground or draped, in each line's options). Make them match, or leave one out.")); // #929
-    return p;
-  };
   const estimate = async () => {
-    const p = problems();
-    if (p.length) { setMsg({ ok: false, text: p.join(" ") }); return; }
-    setMsg({ ok: true, text: tr("Building the 3D mesh…") });
+    if (problems().length) { setMsg(null); stopped.stop(); return; }
+    stopped.clear(); setMsg({ ok: true, text: tr("Building the 3D mesh…") });
     await ensureSidecarUp();
     const r = await planDefaultCell(o.core === "" ? sug : { core: num(o.core), coarse: num(o.core) }, (c) => sidecarPlanDcip3d(request(c))); // #5432
-    if (!r.ok) { setMsg({ ok: false, text: r.error }); setPlan(null); return; }
+    if (!r.ok) { setMsg(null); stopped.stop(r.error); setPlan(null); return; }
     setPlan({ ...r.data, suggested: sug.core, fewer }); setMsg(null);
   };
   const fewer = Number(o.step) > 1 ? 0 : 2; // #5905 — the box below has no choice after every 2nd
   const run = async () => {
-    const p = problems();
-    if (p.length) { setMsg({ ok: false, text: p.join(" ") }); return; }
+    if (problems().length) { setMsg(null); stopped.stop(); return; }
+    stopped.clear();
     const req = request();
     const names = chosen.map((x) => x.e.name), fellBack = plan?.fellBack;
     const token = getProjectToken();
@@ -120,7 +124,7 @@ export default function Dcip3dPanel() {
       ...(req.topoSkipped ? { terrainSamplesSkipped: `${req.topoSkipped} (off the terrain or over its filled nodes; the station elevations define the ground there)` } : {}), // TASKS.csv #927
       geometricFactor: req.geometricFactor, interpretation: "One smooth 3D model fitting every line's readings to the stated uncertainty. No depth-of-investigation (DOI) index is computed in 3D.",
     };
-    const res = await startInversionJob(req, { label: tr("3D DC/IP inversion ({n} lines)", { n: names.length }), dcip3d: true }, {
+    const res = await startInversionJob(req, { label: tr("3D DC/IP inversion ({n} lines)", { n: names.length }), dcip3d: "lines" }, {
       kind: "dcip3d", setTaskProgress, startJob: startProjectJob, // #3953 — into its own project only
       onDone: (result) => {
         const cut = supportCut(result, o.cutoff); // #5896
@@ -134,18 +138,16 @@ export default function Dcip3dPanel() {
         sayDone({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: (result.ip.phi_d / result.target).toFixed(2) })) : (phaseIp ? tr(", IP phase {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
       },
     });
-    if (!res.ok) setMsg({ ok: false, text: startError(res, plan, { fewer }) });
-    else setMsg({ ok: true, text: tr("Inverting {n} readings from {k} lines in 3D…", { n: req.rho.length.toLocaleString(), k: names.length }) + (req.topoSkipped ? " " + tr("{n} terrain samples left out (off the terrain or no data): the station elevations define the ground.", { n: req.topoSkipped.toLocaleString() }) : "") });
+    if (!res.ok) { setMsg(null); stopped.stop(startError(res, plan, { fewer })); }
+    else setMsg({ ok: true, run: true, text: tr("Inverting {n} readings from {k} lines in 3D…", { n: req.rho.length.toLocaleString(), k: names.length }) + (req.topoSkipped ? " " + tr("{n} terrain samples left out (off the terrain or no data): the station elevations define the ground.", { n: req.topoSkipped.toLocaleString() }) : "") });
   };
 
   const errOwn = [errLines("rhoPct").length ? tr("{names} (resistivity, %)", { names: errLines("rhoPct").join(", ") }) : "", withIp && errLines("ipMvV").length ? (phaseIp ? tr("{names} (IP phase, mrad)", { names: errLines("ipMvV").join(", ") }) : tr("{names} (chargeability, mV/V)", { names: errLines("ipMvV").join(", ") })) : ""].filter(Boolean).join("; ");
-  // how far each reading is trusted: the lines' own, when they share one (then behind Fine-tune, filled in); else asked in the card
-  const askErr = !(num(first.pct) > 0 || num(first.floor) > 0) || (withIp && !(num(first.ipPct) > 0 || num(first.ipFloor) > 0));
-  const errors = <Trust name={askErr ? tr("Resistivity ±") : tr("Uncertainty")} unit="ohm·m" pct={[o.pct, tr("Resistivity uncertainty (%)"), first.pct ? String(first.pct) : ""]} floor={[o.floor, tr("Resistivity uncertainty floor (ohm·m)"), first.floor ? String(first.floor) : ""]} onPct={(v) => set("pct", v)} onFloor={(v) => set("floor", v)} />;
-  const ipErrors = withIp && <Trust name={askErr ? (phaseIp ? tr("IP phase ±") : tr("Chargeability ±")) : tr("IP uncertainty")} unit={phaseIp ? "mrad" : "mV/V"} pct={[o.ipPct, phaseIp ? tr("IP phase uncertainty (%)") : tr("Chargeability uncertainty (%)"), first.ipPct ? String(first.ipPct) : ""]} floor={[o.ipFloor, phaseIp ? tr("Phase floor (mrad)") : tr("Chargeability uncertainty floor (mV/V)"), first.ipFloor ? String(first.ipFloor) : ""]} onPct={(v) => set("ipPct", v)} onFloor={(v) => set("ipFloor", v)} />;
+  const errors = <Trust need="rho" name={askErr ? tr("Resistivity ±") : tr("Uncertainty")} unit="ohm·m" pct={[o.pct, tr("Resistivity uncertainty (%)"), first.pct ? String(first.pct) : ""]} floor={[o.floor, tr("Resistivity uncertainty floor (ohm·m)"), first.floor ? String(first.floor) : ""]} onPct={(v) => set("pct", v)} onFloor={(v) => set("floor", v)} />;
+  const ipErrors = withIp && <Trust need="ip" name={askErr ? (phaseIp ? tr("IP phase ±") : tr("Chargeability ±")) : tr("IP uncertainty")} unit={phaseIp ? "mrad" : "mV/V"} pct={[o.ipPct, phaseIp ? tr("IP phase uncertainty (%)") : tr("Chargeability uncertainty (%)"), first.ipPct ? String(first.ipPct) : ""]} floor={[o.ipFloor, phaseIp ? tr("Phase floor (mrad)") : tr("Chargeability uncertainty floor (mV/V)"), first.ipFloor ? String(first.ipFloor) : ""]} onPct={(v) => set("ipPct", v)} onFloor={(v) => set("ipFloor", v)} />;
   const tall = askErr || unusable.length > 0 || usable.length > 4; // folded once the estimate stands under it: the gold button stays in view
   const linesCard = (<>
-    <div className="cp-list">
+    <div className="cp-list" data-need="lines">
       {usable.map(({ e, l }) => { const n = e.readings.length - (l.dropped || 0); return (
         <label key={e.id} className="cp-tick" title={tr("{name} — {n} readings", { name: e.name, n })}>
           <input type="checkbox" checked={!off[e.id]} onChange={(ev) => { setOff((p) => ({ ...p, [e.id]: !ev.target.checked })); setPlan(null); }} />
@@ -155,7 +157,7 @@ export default function Dcip3dPanel() {
     </div>
     {unusable.map(([reason, names]) => { const words = why(reason), short = words[0], full = words.join(". "), open = told === reason; return (
       <div key={reason} className="cp-note"><div className="cp-chips"><Chip warn title={full} open={open} onClick={() => setTold(open ? null : reason)}>{short}</Chip><Names names={names} /></div>{open && full}</div>); })}
-    <div className="tl-two">
+    <div className="tl-two" data-need="mesh">
       <StepBox allowEmpty label={tr("Cell size (m)")} name={tr("3D cell size (m)")} title={tr("Smallest cell, at the electrodes (half as tall); smaller costs much more.")} min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", text(v))} />
       <StepBox allowEmpty label={tr("Depth (m)")} name={tr("3D model depth (m)")} title={tr("Depth of the fine cells under the lines.")} min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", text(v))} />
     </div>
@@ -165,7 +167,7 @@ export default function Dcip3dPanel() {
     {ipLeftOut && <div className="cp-warn">{tr("Chargeability is left out: {names} lack it for some readings. Leave them out to invert IP in 3D.", { names: noIp.join(", ") })}</div>}
   </>);
   return (
-    <CardPane id="dcip3d" label={tr("True 3D inversion")} message={picture && msg?.ok && !running ? null : said(msg)}
+    <CardPane id="dcip3d" label={tr("True 3D inversion")} message={(picture && msg?.ok && !running) || (msg?.run && job?.error) ? null : said(msg)}
       steps={[
         { key: "lines", label: tr("Lines"), head: false, open: !plan || !tall, sum: [tr(chosen.length === 1 ? "1 line" : "{n} lines", { n: chosen.length }), `${val("core", cell)} m`, `${val("depth", sug.depth)} m`, trust(o.pct || first.pct, o.floor || first.floor, "ohm·m"), withIp && trust(o.ipPct || first.ipPct, o.ipFloor || first.ipFloor, phaseIp ? "mrad" : "mV/V")].filter(Boolean).join(" · "), body: linesCard },
         sizeStep({ plan, ready: !!picture, note: plan && fellBackNote(plan), estimate, running }),
@@ -174,11 +176,11 @@ export default function Dcip3dPanel() {
       result={picture ? { key: picture, body: <>{!running && outcome(msg)}<BlockPicture {...picture} />{/* #5601 */}</> } : null}
       after={stopButton(running, job)}
       fineTune={/* TASKS.csv #4089 — the settings with a filled-in answer */
-      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d" changes={changedOf([...(askErr ? [] : [["Uncertainty", `${o.pct}|${o.floor}`, "|"]]), ...(withIp && !askErr ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN]])} note={askErr ? tr("Support cut-off") : tr("uncertainty, support")}>
+      <><AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d" changes={changedOf([...(askErr ? [] : [["Uncertainty", `${o.pct}|${o.floor}`, "|"]]), ...(withIp && !askErr ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN]])} note={askErr ? tr("Support cut-off") : tr("uncertainty, support")}>
         {!askErr && errors}
         {!askErr && ipErrors}
         {errOwn && <div className="cp-note">{tr("Each reading's floor is also at least its own error, from the error column of: {lines}.", { lines: errOwn })}</div>}
         <SupportBox value={o.cutoff} onChange={(v) => setO((p) => ({ ...p, cutoff: v }))} />
-      </AdvancedFold>} />
+      </AdvancedFold>{stopped.shown}</>} />
   );
 }

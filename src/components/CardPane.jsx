@@ -26,7 +26,7 @@ export default function CardPane({ id, label, top, message = null, tabs, steps, 
     seen.current = k;
   }, [result?.key]); // a new result folds the cards and is brought into view
   useEffect(() => {
-    const take = () => { const k = takeStep(id); if (k != null) show(k); };
+    const take = () => { const k = takeStep(id); if (k?.[0] === "+") setAsked((a) => ({ ...a, [k.slice(1)]: true })); /* #5973 */ else if (k != null) show(k); };
     take();
     const on = (e) => { if (e.detail?.id === id) take(); };
     window.addEventListener(STEP_EVENT, on);

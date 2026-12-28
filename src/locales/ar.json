@@ -3188,7 +3188,6 @@
   "{name} has no cells.": "لا يحتوي {name} على خلايا.",
   "Added \"{name}\" to Boundaries: the footprint of {n} cells, {ha} ha.": "تمت إضافة \"{name}\" إلى الحدود: بصمة {n} خلية، {ha} هكتار.",
   "{name} lies between RL {lo} m and {hi} m: there is no slice at {rl} m.": "يقع {name} بين المنسوبين {lo} م و{hi} م: لا توجد شريحة عند {rl} م.",
-  "Added \"{name} at RL {rl} m\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "تمت إضافة \"{name} at RL {rl} m\" إلى الرسترات: {n} خلية، عقد {cell} م، من {lo} إلى {hi}{unit}. الألوان هي ألوان النموذج نفسه.",
   "The grid was made coarser to keep it light.": "جُعلت الشبكة أخشن لتبقى خفيفة.",
   "{name}: too few vertices for an outline.": "{name}: عدد الرؤوس قليل جدًا لرسم محيط.",
   "Added \"{name}\" to Boundaries: the convex hull of {n} vertices, {ha} ha.": "تمت إضافة \"{name}\" إلى الحدود: الغلاف المحدب لـ {n} رأسًا، {ha} هكتار.",
@@ -18701,8 +18700,6 @@
   "Ask the contractor what {column} means, then untick the rejected rows.": "اسأل المقاول عن معنى {column} ثم أزل علامة الصفوف المرفوضة.",
   "{n} of {total} rows averaged. Left out: {list}.": "{n} من {total} صفًا في المتوسط. المستبعد: {list}.",
   "All {n} rows averaged, whatever their {column}.": "كل الصفوف ({n}) في المتوسط، أيًا كانت قيمة {column}.",
-  "Average other rows? The inverted section is removed.": "حساب متوسط صفوف أخرى؟ سيُحذف المقطع المعكوس.",
-  "With a flag column, all rows averaged: {names}. Choose on each line.": "تحوي عمود علامات، وكل الصفوف في المتوسط: {names}. اختر لكل خط.",
   "{column} blank": "{column} فارغ",
   "{n} left out: outside the drilled area": "{n} مستبعدة: خارج المنطقة المحفورة",
   "{n} left out: least area and contact": "{n} مستبعدة: أصغر مساحة وأقصر تماسّ",
@@ -18731,5 +18728,11 @@
   "Added {n} times with the same settings: {name}.": "أُضيف {n} مرات بالإعدادات نفسها: {name}.",
   "Each one counts.": "كل إضافة تُحتسب.",
   "under 50%": "أقل من 50%",
-  "{pct}% of the metres logged as the model's units are modelled as them. The other direction was not kept.": "{pct}% من الأمتار المسجّلة على أنها وحدات النموذج منمذجة على أنها هي. لم يُحفظ الاتجاه الآخر."
+  "{pct}% of the metres logged as the model's units are modelled as them. The other direction was not kept.": "{pct}% من الأمتار المسجّلة على أنها وحدات النموذج منمذجة على أنها هي. لم يُحفظ الاتجاه الآخر.",
+  "Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.": "تمت إضافة \"{name}\" إلى الرسترات: {n} خلية، عقد {cell} م، من {lo} إلى {hi}{unit}. الألوان هي ألوان النموذج نفسه.",
+  "Rows used, by {column}": "الصفوف المستخدمة، حسب {column}",
+  "{n} of {total} rows used. Left out: {list}.": "استُخدم {n} من {total} صفًا. المستبعد: {list}.",
+  "All {n} rows used, whatever their {column}.": "استُخدمت كل الصفوف ({n})، أيًا كانت قيمة {column}.",
+  "Use other rows? The inverted section is removed.": "استخدام صفوف أخرى؟ سيُحذف المقطع المعكوس.",
+  "With a flag column, all rows used: {names}. Choose on each line.": "تحوي عمود علامات، وكل الصفوف مستخدمة: {names}. اختر لكل خط."
 }

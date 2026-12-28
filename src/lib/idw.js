@@ -217,14 +217,7 @@ export function suggestIdwCell(spacing) {
   const p = 10 ** Math.floor(Math.log10(q));
   return +([1, 2, 2.5, 5, 10].map((k) => k * p).find((v) => v >= q - 1e-9) || 10 * p).toPrecision(6);
 }
-// TASKS.csv #2562 — a name already taken gets ' (2)', ' (3)' ...: two rasters were both 'SYNTHETIC_groundmag_mga50 IDW 25 m, blanked > 75 m'
-export function uniqueName(name, taken) {
-  const set = new Set(taken || []);
-  if (!set.has(name)) return name;
-  let k = 2;
-  while (set.has(`${name} (${k})`)) k++;
-  return `${name} (${k})`;
-}
+export { uniqueName } from "./uniqueName.js"; // #2562
 
 export function suggestBlankingDistance(points, sample = 400) {
   const pts = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));

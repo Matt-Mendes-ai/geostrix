@@ -22,7 +22,7 @@ test("#4089 TEM 1D inversion: system, offset, height, waveform, stations and the
     'tr("Data unit")', "Weigh by the file's STD columns", 'tr("Layers")', 'tr("Tie to the neighbouring soundings")', 'tr("Reference model and geometry (priors)")']) assert.ok(fold.includes(k), k);
   for (const k of ['tr("System")', 'tr("Height above ground (m)")', "WAVEFORM_PRESETS", 'tr("Stations")', "The presets are approximate"]) assert.ok(!fold.includes(k), `${k} stays seen`);
   assert.ok(src.slice(src.indexOf('<details className="em-more">')).split("</details>")[0].includes("The presets are approximate"), "#5779: the pulse's own fold");
-  assert.match(src, /fineTune=\{fine\}\s+action=\{busy \? null : \{ label: tr\("Invert"\)/); // #5779: CardPane draws the one gold action, under the fold
+  assert.match(src, /fineTune=\{<>\{fine\}\{why\.shown\}<\/>\}\s+action=\{busy \? null : \{ label: tr\("Invert"\)/); // #5779: CardPane draws the one gold action, under the fold
   assert.equal((src.match(/gs-btn--primary/g) || []).length, 0);
 });
 

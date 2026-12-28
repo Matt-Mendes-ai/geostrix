@@ -14,7 +14,7 @@ const btn = { fontSize: "var(--font-size-xs)", background: "none", border: "none
 const fmt = (v) => (Number.isFinite(v) ? v.toLocaleString(undefined, { maximumSignificantDigits: 4 }) : "—");
 
 export default function PlanModelsList() {
-  const { voxelModels = [], generatedSurfaces = [], collars = [], addBoundary, addRaster } = useStore();
+  const { voxelModels = [], generatedSurfaces = [], collars = [], addBoundary, addRaster, freeRasterName } = useStore();
   const [rlText, setRlText] = useState("");
   const [note, setNote] = useState(null);
   const meanRl = useMemo(() => { const z = collars.map((c) => c.z).filter(Number.isFinite); return z.length ? Math.round(z.reduce((a, b) => a + b, 0) / z.length) : null; }, [collars]);
@@ -40,13 +40,14 @@ export default function PlanModelsList() {
     const g = c.getContext("2d"), img = g.createImageData(s.nx, s.ny);
     img.data.set(col.rgba); g.putImageData(img, 0, 0);
     const unit = propertyUnit(m.property || m.params?.property);
+    const name = freeRasterName(`${m.name} at RL ${rl} m${tag}`); // #5974
     addRaster({
-      name: `${m.name} at RL ${rl} m${tag}`, bbox: s.bbox, dataUrl: c.toDataURL("image/png"), elevation: rl, drapeMode: "flat", ...(unit ? { unit } : {}),
+      name, bbox: s.bbox, dataUrl: c.toDataURL("image/png"), elevation: rl, drapeMode: "flat", ...(unit ? { unit } : {}),
       colourRange: [col.lo, col.hi], colourStops: col.stops,
       grid: { nx: s.nx, ny: s.ny, x0: s.x0, yTop: s.yTop, dx: s.dx, dy: s.dy, values: f32ToB64(s.values), valid: s.valid },
       provenance: { tool: `Level slice of the block model "${m.name}" at RL ${rl} m (the cells that hold the level, ${s.dx} m x ${s.dy} m nodes, the model's own colours)${counts ? `; ${counts}` : ""}` },
     });
-    say(tr("Added \"{name} at RL {rl} m\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.", { name: m.name, rl, n: s.cells.toLocaleString(), cell: Math.round(s.dx * 10) / 10, lo: fmt(col.lo), hi: fmt(col.hi), unit: unit ? ` ${unit}` : "" }) + ground + (s.coarsened ? " " + tr("The grid was made coarser to keep it light.") : ""));
+    say(tr("Added \"{name}\" to the rasters: {n} cells, {cell} m nodes, {lo} to {hi}{unit}. The colours are the model's own.", { name, n: s.cells.toLocaleString(), cell: Math.round(s.dx * 10) / 10, lo: fmt(col.lo), hi: fmt(col.hi), unit: unit ? ` ${unit}` : "" }) + ground + (s.coarsened ? " " + tr("The grid was made coarser to keep it light.") : ""));
   };
   const outlineSurface = (sf) => {
     const b = surfaceOutlineBoundary(sf);

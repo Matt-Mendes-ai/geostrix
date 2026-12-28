@@ -82,8 +82,8 @@ test("the DC / IP pane: the pole-side choice, the saved line follows, the raw du
   assert.match(src, /\{file\.plot && \(/); // the choice shows only for a plot-point table
   assert.match(src, /data-pole-side=""/);
   assert.match(src, /const changePoleSide = async \(side\) =>/);
-  assert.match(src, /setFile\(\{ \.\.\.file, rows: flipPoleRows\(file\.rows, mapping\), plot: \{ poleSide: side \} \}\)/);
-  assert.match(src, /saveDcipLine\(\{ name: lineName, poleSide: side, readings: flipPoleReadings\(saved\.readings\), section: null \}\)/);
+  assert.match(src, /const other = \{ \.\.\.file, plot: \{ poleSide: side \} \}.*\{ \.\.\.other, rows: flipPoleRows\(file\.rows, mapping\) \};\n    setFile\(now\)/);
+  assert.match(src, /saveDcipLine\(\{ name: lineName, poleSide: side, readings: flipPoleReadings\(saved\.readings\), .*section: null \}\)/);
   assert.match(src, /confirmDestructive\(tr\("Move the pole\?/); // an inverted section is not in Undo
   assert.match(src, /setFile\(e\.poleSide \? \{ \.\.\.f, plot: \{ poleSide: e\.poleSide \} \} : f\)/); // a kept line brings its choice back
   assert.match(src, /isZongeGdd\(textAll\) \|\| isTqipdbPlot\(textAll\)/); // a header that looks like electrodes must not skip the dump / plot-table reader

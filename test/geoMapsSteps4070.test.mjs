@@ -20,7 +20,7 @@ test("DC / IP line (cards since #5779): the line and its place, the fit -> Inver
   const m = read("components/DcipMoreTools.jsx");
   assert.match(m, /<FoldCard label=\{tr\("Merge lines, 3D arrays"\)\} [^\n]*data-more-dcip="" open=\{open\} onOpen=\{setOpen\}>/);
   assert.deepEqual(missing(m, ["<DcipMergePanel", "<Dcip3dPanel", "<Dcip3dArrayPanel"]), []);
-  assert.deepEqual(missing(s, ["onFiles(e.target.files)", "onUbcFiles(e.target.files)", "loadSaved(v)", "removeDcipLine(cur.id)", "setMapping((m)", "errKind: e.target.value", "keepLine()",
+  assert.deepEqual(missing(s, ["onFiles(e.target.files)", "onUbcFiles(e.target.files)", "loadSaved(v)", "removeDcipLine(cur.id)", "setMapping(m)", "errKind: e.target.value", "keepLine()",
     "onStationFile(e.target.files[0])", "applyStations(stationFile", "setPt(sk", "setPt(xk", "setPt(yk", "positions: e.target.value", "scale: (v == null", "ground: (v == null", "cell: (v == null",
     "depth: (v == null", "pct: (v == null", "floor: (v == null", "ipPct: (v == null", "ipFloor: (v == null", "geomFactor: e.target.value", "[cutKey]: (v == null", "doi: e.target.checked",
     "voxObserved: e.target.checked", "voxExtrapolated: e.target.checked", "cancelInversionJob()", "addUbcSection", "<DcipMoreTools", "<SectionResult", "<Pseudosection",
@@ -91,7 +91,7 @@ test("TEM line data: a File card, then the tabs Decays (Map the decay constant g
   assert.match(s, /<CardPane [^\n]*id="tem" label=\{paneName\} one\n\s+message=\{msg \?/);
   for (const k of ['key: "data"', 'key: "decays"', '["invert", tr("1D inversion")]']) assert.ok(s.includes(k), k);
   assert.match(s, /action=\{data && tab === "decays" \? \{ label: tr\("Map the decay constant"\), onClick: mapTau/); // CardPane draws the action gold
-  assert.match(read("components/TemInvertPanel.jsx"), /action=\{busy \? null : \{ label: tr\("Invert"\), onClick: run, disabled: !ready/);
+  assert.match(read("components/TemInvertPanel.jsx"), /action=\{busy \? null : \{ label: tr\("Invert"\), onClick: run, icon/);
   assert.deepEqual(missing(s, ["open(f)", "timesText: e.target.value", "floor: (v == null", "useStd: e.target.checked", "maxUnc: (v == null", "stdKind: e.target.value", "line: lines.find(",
     "sel: i", "gate: e.target.value", "addGate(st.gate)", "<TemGridTie", "<TemInvertPanel", "<Profiles", "<Decay "]), []);
 });

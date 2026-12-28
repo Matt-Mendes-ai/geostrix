@@ -130,5 +130,5 @@ test("FDEM 1D: Aarhus Workbench models alone are drawn with no run offered; no e
   const f = await pane("Fdem"), rows = CSV.trim().split(/\r?\n/).map((r) => r.split(",").filter((_, i) => i !== 2 && i !== 11).join(","));
   await f.give([["flat.csv", rows.join("\n")]]); assert.match(f.text(), /The file has no elevation column: the models can be drawn here, but not placed in 3D\./);
   await f.press(f.button("Invert")); assert.match(f.said(), /Enter the height the instrument was carried at/);
-  f.by("Sensor height (m)").props.onChange({ target: { value: "0.5" } }); f.by("Sensor height (m)").props.onBlur?.({ target: { value: "0.5" } }); await wait(); assert.doesNotMatch(f.said(), /Enter the height/, "gone once it is given");
+  f.by("Sensor height (m)").props.onChange({ target: { value: "0.5" } }); f.by("Sensor height (m)").props.onBlur?.({ target: { value: "0.5" } }); await wait(); assert.ok(host(f.v, (p, n) => p["data-done"] && /Enter the height/.test(words(n)))[0], "ticked once it is given"); // #5973
 });
