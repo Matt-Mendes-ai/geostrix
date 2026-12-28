@@ -98,5 +98,6 @@ test("#5932 wiring: one rule for the box and the run; nobody tells an untouched 
   for (const f of ["modules/viewer/modellingRuns.js", "modules/viewer/panes/GradeShellPane.jsx", "lib/viewer/shellCutPreview.js", "modules/ViewerModule.jsx"]) assert.doesNotMatch(src(f), /(?:numericCellSize|asked) === NUMERIC_CELL_DEFAULT/, f);
   assert.match(pane, /note=\{cellAuto \? tr\("suggested"\) : null\}/); assert.match(pane, /allowEmpty=\{!cellAuto [^}]*\} suggested=\{cellAuto\} value=\{cellRuns\}/);
   assert.match(pane, /\$\{cellText\} m`\)\}<\/span><\/>\}/); // the folded line
+  assert.match(pane, /otherCell && !lastShell\.name\.endsWith\(" m cells"\)/); // not "..., 50 m cells · 50 m"
   assert.match(src("modules/viewer/guided/guidedTools.js"), /ownCell\(gs\.values\.cellSize\)/);
 });
