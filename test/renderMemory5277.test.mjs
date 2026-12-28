@@ -105,7 +105,7 @@ test("wiring: the main process logs a dead renderer before it asks, takes the wi
 test("wiring: the pierce-point copy of every visible surface (36 bytes of heap per triangle) is built only while the Planned drillholes pane is open, and let go when it closes", () => {
   const view = viewerWithSidebar();
   assert.match(view, /const pierceSurfaces = useMemo\(\(\) => toolPane !== "plan" \? NO_SURFACES : implicitSurfaces/);
-  assert.match(view, /\[implicitSurfaces, toolPane\]\);/);
+  assert.match(view, /\[implicitSurfaces, toolPane, bodiesPlaced\]\);/); // bodiesPlaced: #5928
   assert.match(view, /if \(toolPane !== "plan"\) worldMeshCache\.current = new WeakMap\(\)/);
 });
 

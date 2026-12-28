@@ -40,14 +40,14 @@ export function classifyPointAgainstFault(point, faultMesh) {
   const dot = (point.x - near.point.x) * nx + (point.y - near.point.y) * ny + (point.z - near.point.z) * nz;
   return dot >= 0 ? 1 : -1;
 }
-const faultQueries = new WeakMap(); // geometry -> meshQuery BVH (fault meshes are rebuilt, never edited in place)
+const faultQueries = new WeakMap(); // geometry -> { version, q }: its meshQuery BVH, of where the fault was then (#5928: the origin moves it in place)
 function faultQuery(geo) {
-  if (faultQueries.has(geo)) return faultQueries.get(geo);
-  const pos = geo.attributes.position;
+  const pos = geo.attributes.position, kept = faultQueries.get(geo);
+  if (kept && kept.version === pos.version) return kept.q;
   const positions = pos.array instanceof Float32Array || pos.array instanceof Float64Array ? pos.array : Float32Array.from(pos.array);
   const indices = geo.index ? geo.index.array : Uint32Array.from({ length: pos.count }, (_, i) => i);
   const q = indices.length >= 3 ? buildMeshQuery(positions, indices) : null;
-  faultQueries.set(geo, q);
+  faultQueries.set(geo, { version: pos.version, q });
   return q;
 }
 

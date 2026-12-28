@@ -99,15 +99,16 @@ test("#4073 Surface query: every setting of the old dialog is still reachable", 
     "signedDistanceToMesh(mesh.q", "bmLookup.find(p.x, p.y, p.z)", "holesInBlockModel(bmHoles, bmCutoff)", "sampledMetres(", "(tangential)", "worldNearest"]), []);
 });
 
-test("#4073 Compare versions: Versions (A and B pre-filled with the lineage's last two runs), then Result; the geometry runs only on request", async () => {
+test("#4073 #5779 Compare versions: one screen, A and B pre-filled with the lineage's last two runs; the geometry runs only on request, then the overlay is the gold button", async () => {
   const src = read("src/components/SurfaceCompareModal.jsx");
   onShell(src, "Compare versions");
-  for (const k of ['key: "versions"', 'key: "result"', "onClick: runCompare", "onClick: exportCsv", "if (r) setStep(1);"]) assert.ok(src.includes(k), k);
+  for (const k of ["onClick: runCompare", "onClick={exportCsv}", "primary: result ?", "at={0} onAt={() => {}} inlineHint", "set(e.target.value); setResult(null);"]) assert.ok(src.includes(k), k);
   const { default: M } = await import(bundle("src/components/SurfaceCompareModal.jsx", "compare.mjs"));
   const surfaces = [{ id: "v1", name: "Shell v1", params: { tool: "grade shell", cutoff: 0.5 } }, { id: "v2", name: "Shell v2", supersedes: "v1", params: { tool: "grade shell", cutoff: 0.3 } }];
   const s = renderToStaticMarkup(h(M, { surfaces, initialId: "v2", getMesh: () => null, onClose: () => {} }));
-  assert.equal(count(s, /role="listitem"/g), 2);
+  assert.equal(count(s, /role="listitem"/g), 0);
   assert.equal(count(s, /gs-btn--primary/g), 1);
+  assert.ok(!s.includes("Lineage") && !s.includes("Accept A") && !s.includes("Overlay both"), "one lineage: no list; no overlay before the numbers");
   assert.ok(s.includes(">Compare geometry<") && /<option value="v1" selected="">v1/.test(s) && /<option value="v2" selected="">v2/.test(s), "A = v1, B = v2");
   assert.ok(s.includes("Cut-off") /* #5893 */ && s.includes("0.5") && s.includes("0.3"), "the setting that changed, before any geometry");
   const none = renderToStaticMarkup(h(M, { surfaces: [surfaces[0]], onClose: () => {} }));
