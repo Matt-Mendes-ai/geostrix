@@ -344,7 +344,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
     </div>
   );
   const help = <DialogHelpCard lines={[
-    tr("Each dot sits at its angle and its depth; the tail points in the structure's dip direction, north up the page: a tail pointing right is dipping east."),
+    tr("Each dot sits at its angle and depth; its tail points in the dip direction, north up: a tail pointing right is dipping east."),
     tr("A hollow dot is an alpha-only pick (core not oriented): it has no dip direction, so no tail."), /* #527 */
     tr("Clustered tails: a consistent set. Tails fanning through 360° over a short interval: usually a core-orientation problem. Alpha needs no orientation line: a jump between adjacent picks is a logging or depth error."),
   ]} />;
