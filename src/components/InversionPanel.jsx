@@ -775,15 +775,10 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     </>)}
   </>);
   // TASKS.csv #2640 Stage 1 — which contacts of the last geology model this survey can see (a sensitivity pass; no fit)
-  const contactsForm = sub === "contacts" && (<div><b>{tr("Which contacts can this survey see?")}</b>
-    <React.Suspense fallback={<div style={small}>{tr("Loading…")}</div>}>
-      <StructFitPanel method={method} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} field={field} ui={{ small, inp, row, lbl }} />
-    </React.Suspense></div>);
+  const contacts = forward && sub === "contacts";
   const square = (id, Icon, label, title, off) => ({ id, Icon, label, title, pressed: sub === id, disabled: off && !rows.length, onClick: () => setSub(id) });
-  const whatCard = (<>
-    <Squares items={[square("grid", Grid3x3, tr("Grid"), tr("Forward model on a planned grid")), square("body", Box, tr("Body"), tr("Test a body (forward model)"), true), square("geology", Layers, tr("Geology"), tr("Test a geology model (forward model)"), true), square("contacts", Eye, tr("Contacts"), tr("Which contacts can this survey see?"), true)]} />
-    {{ grid: gridForm, body: bodyForm, geology: geoForm, contacts: contactsForm }[sub]}
-  </>);
+  const squares = <Squares items={[square("grid", Grid3x3, tr("Grid"), tr("Forward model on a planned grid")), square("body", Box, tr("Body"), tr("Test a body (forward model)"), true), square("geology", Layers, tr("Geology"), tr("Test a geology model (forward model)"), true), square("contacts", Eye, tr("Contacts"), tr("Which contacts can this survey see?"), true)]} />;
+  const whatCard = <>{squares}{{ grid: gridForm, body: bodyForm, geology: geoForm }[sub]}</>;
 
   const fineTune = (<>{runNotes}{stepsShown && <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" note={tr("mesh, base level, logs")} changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
               {forward && !meshAsked && <div className="cp-body">{meshBoxes}{cellHint}</div>}
@@ -891,7 +886,11 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     : !forward ? { label: tr("Invert"), onClick: runInversion, disabled: off || !!invertBlocked, title: invertBlocked || undefined, icon: <Play size={14} /> }
     : sub === "body" ? { label: forwardName, onClick: runForward, disabled: off, icon: <Play size={14} /> }
     : sub === "geology" && geoModel ? { label: tr("Forward model the geology"), onClick: runGeoForward, disabled: off, icon: <Play size={14} /> } : null;
-  const fits = lastResult && !running && (lastResult.result.kind === "forward") === forward, fitOf = fits && !forward ? fitVerdict(lastResult.result) : null;
+  // #5779 (group 14): Contacts has its own cards, figures and table, over the pane's fine-tuning; another forward model's figures and maps are back when it is left
+  const contactsPane = contacts && stepsShown && <React.Suspense fallback={<div style={small}>{tr("Loading…")}</div>}>
+    <StructFitPanel method={method} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} what={squares} fineTune={fineTune} resultSlot={resultSlot} />
+  </React.Suspense>;
+  const fits = lastResult && !running && !contacts && (lastResult.result.kind === "forward") === forward, fitOf = fits && !forward ? fitVerdict(lastResult.result) : null;
   return (
     <>
       {!inPane && (<>
@@ -929,9 +928,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               (stepsShown || (engine?.available && surveys.length > 1)) && { key: "data", label: tr("Survey"), open: !forward, info: stepsShown && <span title={stationsLine}>{rows.length.toLocaleString()}{thinned != null && ` → ${thinned.toLocaleString()}`}</span>, sum: !stepsShown ? tr("— choose one —") : [surveyName, tr("{n} stations", { n: (thinned ?? rows.length).toLocaleString() })].filter(Boolean).join(" · "), body: surveyCard },
               stepsShown && method === "mag" && { key: "field", label: tr("Earth's field"), open: false, sum: fieldSum, body: fieldCard },
               stepsShown && !forward && { key: "fit", label: tr("Fit"), open: false, sum: fitSum, body: fitCard, under: sizeCard },
-              forward && { key: "forward", label: forwardName, head: false, sum: { grid: tr("Grid"), body: tr("Body"), geology: tr("Geology"), contacts: tr("Contacts") }[sub], body: <TabBody>{whatCard}</TabBody>, under: planShown && !fits ? sizeCard : null },
+              forward && !contacts && { key: "forward", label: forwardName, head: false, sum: { grid: tr("Grid"), body: tr("Body"), geology: tr("Geology") }[sub], body: <TabBody>{whatCard}</TabBody>, under: planShown && !fits ? sizeCard : null },
             ].filter(Boolean)}
-            needsMetres action={action} fineTune={fineTune}
+            needsMetres action={action} fineTune={contacts ? null : fineTune} after={contactsPane}
             result={fits ? { key: lastResult, body: (<>
               <PanelFigures tiles={forward ? [lastResult.meta?.plannedGrid || lastResult.result.runs?.length !== 1 ? [tr("Forward runs"), String((lastResult.result.runs || []).length)] : ["RMS", lastResult.result.runs[0].rmsResidual?.toFixed(2) ?? "—", METHODS[lastResult.result.method]?.unit], [tr("Stations"), lastResult.prepared.stations.length.toLocaleString()]] : [
                 [tr("Fit"), `${fitOf.chi.toFixed(2)}×`, tr("the target"), fitOf.level === "ok" ? undefined : fitOf.level === "under" ? "high" : "some", fitOf.shown],
