@@ -123,6 +123,13 @@ function splitCsv(text) {
 }
 export function isFdemCsv(text) { return !!splitCsv(String(text).slice(0, 200000)); }
 
+// TASKS.csv #5943 — each row's line: numbers when every name is one ("10" and "10.0" are one line), otherwise the names as written. Read as
+// numbers, A and B were both "not a number", which equals nothing, itself included: every reading became a line of its own and none was drawn
+function lineNames(i, rows) {
+  if (i < 0) return null;
+  const names = rows.map((r) => String(r[i] ?? "").trim().replace(/^"(.*)"$/, "$1").trim());
+  return names.every((n) => Number.isFinite(num(n))) ? names.map(num) : names;
+}
 // -> { name, source, instrument, kind, coils, readings: { x?, y?, lon?, lat?, z, line, t }, data } (one row per reading)
 export function fdemFromCsv(text, name = "") {
   const t = splitCsv(text);
@@ -149,7 +156,7 @@ export function fdemFromCsv(text, name = "") {
   const lat = col(ix(/^LAT(d|itude)?$/i)), lon = col(ix(/^LON(d|g|gitude)?$/i));
   const x = col(ix(/^(X|UTMX|Easting|E)$/i)), y = col(ix(/^(Y|UTMY|Northing|N)$/i));
   const zi = [ix(/^dem_elevation_m$/i), ix(/^(ELEVATION|Elev|Z)$/i), ix(/^(ALTm|GPSalt)$/i)].find((i) => i >= 0) ?? -1;
-  const line = col(ix(/^Line$/i));
+  const line = lineNames(ix(/^Line$/i), rows);
   return {
     name, source: `${instrument} CSV`, instrument, kind, coils, data,
     readings: { x, y, lat, lon, z: col(zi), zFrom: zi >= 0 ? headers[zi] : null, line, n: rows.length },
