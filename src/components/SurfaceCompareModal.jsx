@@ -14,7 +14,7 @@ import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
 import { withheldLine } from "../lib/withoutFigures.js";
 import { withoutVolume } from "../lib/solidCrossing.js";
-import { comparedRows, toolWord } from "../lib/paramRows.js"; // TASKS.csv #5893
+import { besideGrade, comparedRows, inOneUnit, toolWord } from "../lib/paramRows.js"; // TASKS.csv #5893
 import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
 
 const settingsOf = (s) => (volumeWithheld(s) ? withoutVolume(s.params) : s.params); // #5720: no volume in the table of settings either
@@ -74,8 +74,9 @@ export default function SurfaceCompareModal({
 
   // Parameter diff and hand-edit disclosure are free (no geometry touched), so they render immediately
   // on selection; only the geometry diff waits for the button.
-  const paramDiff = useMemo(() => (surfA && surfB ? diffParams(settingsOf(surfA), settingsOf(surfB)) : null), [surfA, surfB]);
-  const inWords = paramDiff && comparedRows(settingsOf(surfA), settingsOf(surfB), paramDiff); // the CSV keeps the keys
+  const one = useMemo(() => (surfA && surfB ? inOneUnit(settingsOf(surfA), settingsOf(surfB)) : null), [surfA, surfB]); // #5779: the cut-offs in the unit of the names
+  const paramDiff = useMemo(() => one && diffParams(one.a, one.b), [one]);
+  const inWords = paramDiff && comparedRows(one, paramDiff); // the CSV keeps the keys
   const edits = useMemo(() => (surfA && surfB ? editDisclosure(surfA, surfB) : null), [surfA, surfB]);
 
   // Deliberately NOT a useMemo that fires on selection. Building two BVHs over ~50k triangles each and
@@ -111,7 +112,7 @@ export default function SurfaceCompareModal({
   // the quotes inside a parameter value (mapModel.order ["Andesite","Tuff"] split into 6 fields)
   const exportCsv = () => {
     if (!surfA || !surfB) return;
-    const rows = surfaceCompareRows({ nameA: surfA.name, nameB: surfB.name, exported: localStamp(), editsMessage: edits?.message, result, paramDiff, withheld: [withheldLine(surfA), withheldLine(surfB)] }); // #1083 — rows in lib, tested
+    const rows = surfaceCompareRows({ nameA: surfA.name, nameB: surfB.name, exported: localStamp(), editsMessage: edits?.message, result, paramDiff, beside: (key) => besideGrade(key, one), withheld: [withheldLine(surfA), withheldLine(surfB)] }); // #1083 — rows in lib, tested
     saveFile({
       suggestedName: `version_compare_${(surfB.name || "surface").replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.csv`,
       filters: [{ name: "CSV", extensions: ["csv"] }],
@@ -182,7 +183,7 @@ export default function SurfaceCompareModal({
           {stat(tr("Largest separation"), `${result.identical ? "" : "≥ "}${fmt(result.maxSeparationM)} m`, { title: tr("lower bound") })}
         </div>
         {withheld ? null : result.bothClosed ? <div style={note}>{tr("Exploration target volume only — not a Mineral Resource, in either version.")}</div>
-          : result.crossing ? <div style={warn}>{tr("Surfaces cross.")}</div> : <div style={warn}>{tr("At least one version is an")}{" "}<strong>{tr("open surface")}</strong>{" "}{tr("(a draped contact, fault plane, or shell clipped by a domain or grid edge), so there is no volume difference. The separations below are still exact.")}</div>}
+          : result.crossing ? <div style={warn}>{tr("Surfaces cross.")}</div> : <div style={warn}>{tr("At least one version is an")}{" "}<strong>{tr("open surface")}</strong>{" "}{tr("(a draped contact, fault plane, or shell clipped by a domain or grid edge), so there is no volume difference.")}</div>}
       </>)}
       <div style={result ? { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(400px, 100%), 1fr))", gap: 24, alignItems: "start" } : { maxWidth: 560 }}>
         {/* ---------- WHAT CHANGED IN THE PARAMETERS (free — every run stores its own block) ---------- */}

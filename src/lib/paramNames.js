@@ -11,8 +11,8 @@ element|Element
 cutoff|Cut-off
 cutoffGrade|Cut-off
 breakEvenGrade|Break-even grade
-unit|Unit
-gradeUnit|Unit
+unit|Unit|unit
+gradeUnit|Unit|unit
 property|Property
 blockModel|Block model
 model|Model|word

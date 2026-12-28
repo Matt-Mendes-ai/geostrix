@@ -1,6 +1,6 @@
 // TASKS.csv #5893 — a surface's details showed the project file's keys and values: 'Samples Inside {"inside":110,"of":193}', 'Volume Withheld false'
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs";
-import { paramRows, comparedRows } from "../src/lib/paramRows.js"; import { NAMES, WORDS, TOOLS, CAUTION } from "../src/lib/paramNames.js";
+import { paramRows, comparedRows, inOneUnit } from "../src/lib/paramRows.js"; import { NAMES, WORDS, TOOLS, CAUTION } from "../src/lib/paramNames.js";
 import { diffParams } from "../src/lib/surfaceVersions.js"; import { provenanceLines } from "../src/lib/meshExport.js"; import { useDictionary } from "../src/lib/i18n.js";
 
 const locale = (c) => JSON.parse(fs.readFileSync(new URL(`../src/locales/${c}.json`, import.meta.url), "utf8"));
@@ -36,7 +36,7 @@ test("in the page's language; a missing or odd value gives no row", () => {
 });
 test("two versions compared: the same names and words; a setting with no name is counted, not hidden", () => {
   const a = { tool: "x", samplesInside: { inside: 1, of: 9 }, includeQAQC: false, seed: 1 }, b = { ...a, samplesInside: { inside: 2, of: 9 }, includeQAQC: true, seed: 2 };
-  const r = comparedRows(a, b, diffParams(a, b));
+  const r = comparedRows(inOneUnit(a, b), diffParams(a, b));
   assert.deepEqual(r.changed.map((c) => [c.label, c.a, c.b]), [["QA/QC samples", "no", "yes"]]); assert.deepEqual(r.results.map((c) => [c.label, c.a, c.b]), [["Samples inside", "1 of 9", "2 of 9"]]); // a result, not a setting (#5779) assert.equal(r.more, 1);
 });
 test("the export keeps every key as it was, and the record is not changed", () => {

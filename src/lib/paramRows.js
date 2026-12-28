@@ -6,6 +6,7 @@
 import { shownMinute } from "./localDate.js"; // TASKS.csv #5871
 import { NAMES, WORDS, TOOLS, CAUTION } from "./paramNames.js"; // TASKS.csv #5893
 import { t as tr, fmtNum } from "./i18n.js";
+import { gradeUnitLabel } from "./geochemColumns.js"; import { isPlainUnit, toDisplay } from "./displayUnits.js"; // TASKS.csv #5779
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };
 
 export function extentText(params) {
@@ -25,6 +26,26 @@ export const rangeNamed = (params) => (params?.trainedRangeM === undefined ? par
 export const toolWord = (v) => { const t = TOOLS.find(([start]) => String(v).startsWith(start)); return t ? tr(t[1]) : v; };
 export const storedWord = (v) => (typeof v === "string" && Object.hasOwn(WORDS, v) ? tr(WORDS[v]) : v);
 
+// TASKS.csv #5779 (Matt, 2026-12-27) — a gold shell named 'Au > 1 g/t shell' said 'Cut-off (ppm)': the cut-off is shown in the unit the name has (gradeUnitLabel: a precious
+// metal recorded in ppm reads g/t, the same number; any other unit stays as recorded). The record keeps its own unit. "": no unit recorded
+const CUTS = new Set(["cutoff", "cutoffGrade"]), GRADES = new Set([...CUTS, "breakEvenGrade", "capValue", "grade", "oreGrade", "meanGrade", "meanGradeInShell", "meanGradeInTightAreas", "indicatorAt", "medianGrade"]);
+const unitKey = (p) => ["unit", "gradeUnit"].find((k) => typeof p?.[k] === "string" && p[k]), last = (key) => key.split(".").pop();
+export const shownUnit = (p) => { const k = unitKey(p); return k ? gradeUnitLabel(p.element, p[k]) : ""; };
+const converted = (p, from, to) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, GRADES.has(k) && Number.isFinite(v) ? +toDisplay(v, from, to).toPrecision(12)
+  : v && typeof v === "object" && !Array.isArray(v) && !unitKey(v) /* a by-product has its own */ ? converted(v, from, to) : v]));
+// two runs' records with their grades in one unit, for a comparison: g/t when either name says g/t, else the newer run's. -> { a, b, unit: the one unit ("": none, each keeps
+// its own: another element, or a unit that does not convert), units: [A's, B's], differ: they were recorded in two }. Pure; the records are not changed
+export function inOneUnit(paramsA, paramsB) {
+  const units = [shownUnit(paramsA), shownUnit(paramsB)], [ua, ub] = units, differ = ua !== ub, one = !differ ? ua : paramsA?.element === paramsB?.element && units.every(isPlainUnit) ? (ua === "g/t" ? ua : ub) : "";
+  const [a, b] = [paramsA, paramsB].map((p, i) => { const k = unitKey(p); return k ? { ...(differ && one ? converted(p, units[i], one) : p), [k]: units[i] } : p; });
+  return { a, b, unit: one, units, differ };
+}
+// the unit beside a grade of the comparison, in its table and in its CSV: with the name, or with each value when the two keep their own
+export function besideGrade(key, { unit, units, differ }) {
+  const on = CUTS.has(last(key)) || (differ && GRADES.has(last(key)));
+  return { name: on && unit ? ` (${unit})` : "", values: units.map((u) => (on && !unit && u ? ` ${u}` : "")) };
+}
+
 export function paramRows(params) {
   const p = rangeNamed(params) || {}, out = [], num = (v) => fmtNum(v, { maximumFractionDigits: 3 });
   const plain = (v) => (typeof v === "boolean" ? tr(v ? "yes" : "no") /* "No" is the "No ... found" of the lists */ : typeof v === "number" ? (Number.isFinite(v) ? num(v) : null) : typeof v === "string" ? shownMinute(v) /* #5871: a stored time; other words as they are */ : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(", ") /* #5585 */ : null);
@@ -32,7 +53,7 @@ export function paramRows(params) {
   const word = (v) => plain(storedWord(v)), names = (v) => (Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : x?.name)).filter(Boolean).join(", ") || null : plain(v));
   const kinds = {
     tool: (v) => plain(toolWord(v)), axes: (v) => (typeof v === "string" ? tr("{v} (longest / middle / shortest axis)", { v: v.replace(/ \(.*$/, "") }) : plain(v)),
-    word, names, size: (v) => list(v && typeof v === "object" && !Array.isArray(v) ? [v.dx, v.dy, v.dz] : v, " × "), share: (v) => pct(typeof v === "number" ? v : v?.share),
+    unit: (v) => plain(v && gradeUnitLabel(p.element, v)), word, names, size: (v) => list(v && typeof v === "object" && !Array.isArray(v) ? [v.dx, v.dy, v.dz] : v, " × "), share: (v) => pct(typeof v === "number" ? v : v?.share),
     range: (v) => (Array.isArray(v) ? list(v, "–") : [v?.min, v?.max].every(Number.isFinite) ? `${num(v.min)}–${num(v.max)}` : null),
     area: (v) => { if (v === "whole property") return tr("Whole property"); const m = /\((\d+) of (\d+)\)/.exec(v); return m ? `${tr("Holes list")}: ${ofAll(+m[1], +m[2])}` : plain(v); },
     of: (v) => ofAll(v?.inside ?? v?.left ?? v?.smoothed ?? v?.kept, v?.of ?? v?.above /* a Grade shell's composites: #5779 */), hits: (v) => ofAll(v?.intercepts, v?.ofIntercepts), units: (v) => names(v?.units), margin: (v) => plain(v?.marginM), name: (v) => plain(v?.name),
@@ -48,18 +69,18 @@ export function paramRows(params) {
     const n = NAMES.get(k);
     if (!n || v === null || v === undefined || v === "") continue;
     if (k === "extent") { const x = extentText(p); if (x) out.push({ key: k, label: tr(x.label), text: x.text }); continue; }
-    const text = n.kind ? kinds[n.kind](v) : plain(v);
-    if (text !== null && text !== undefined && text !== "") out.push({ key: k, label: tr(k === "endedOnFaults" && v.length === 1 ? "Ended on fault" /* #5586 */ : n.name), text });
+    const text = n.kind ? kinds[n.kind](v) : GRADES.has(k) && Number.isFinite(v) && v !== 0 && Math.abs(v) < 0.1 ? fmtNum(v, { maximumSignificantDigits: 4 }) /* 0.0004 % read 0 */ : plain(v);
+    if (text !== null && text !== undefined && text !== "") out.push({ key: k, label: tr(k === "endedOnFaults" && v.length === 1 ? "Ended on fault" /* #5586 */ : n.name) + (CUTS.has(k) && shownUnit(p) ? ` (${shownUnit(p)})` : ""), text });
   }
   return out;
 }
 
 // what differs between two runs, in the same words. diff: surfaceVersions diffParams (its keys go into the CSV as they are). more: the settings that differ and have no
-// name, or read the same in words
-export function comparedRows(paramsA, paramsB, diff) {
-  const a = new Map(paramRows(paramsA).map((r) => [r.key, r])), b = new Map(paramRows(paramsB).map((r) => [r.key, r]));
-  const unit = paramsA?.unit === paramsB?.unit && typeof paramsA?.unit === "string" ? paramsA.unit : ""; // #5779: the rows stand in the order of the names, the cut-off with its unit
-  const roots = (keys) => [...new Set(keys.map((k) => k.split(".")[0]))], order = [...NAMES.keys()], rows = (keys) => keys.filter((k) => (a.has(k) || b.has(k)) && a.get(k)?.text !== b.get(k)?.text).sort((k, l) => order.indexOf(k) - order.indexOf(l)).map((k) => ({ key: k, label: (a.get(k) || b.get(k)).label + (k === "cutoff" && unit ? ` (${unit})` : ""), a: a.get(k)?.text ?? null, b: b.get(k)?.text ?? null }));
+// name, or read the same in words. one: inOneUnit(paramsA, paramsB), and diff made from its a and b
+export function comparedRows(one, diff) {
+  const a = new Map(paramRows(one.a).map((r) => [r.key, r])), b = new Map(paramRows(one.b).map((r) => [r.key, r]));
+  const row = (k) => { const ra = a.get(k), rb = b.get(k), g = besideGrade(k, one); return { key: k, label: GRADES.has(k) ? tr(NAMES.get(k).name) + g.name : (ra || rb).label, a: ra ? ra.text + g.values[0] : null, b: rb ? rb.text + g.values[1] : null }; };
+  const roots = (keys) => [...new Set(keys.map((k) => k.split(".")[0]))], order = [...NAMES.keys()], rows = (keys) => keys.filter((k) => (a.has(k) || b.has(k)) && (a.get(k)?.text !== b.get(k)?.text || (GRADES.has(k) && one.differ && !one.unit))).sort((k, l) => order.indexOf(k) - order.indexOf(l)).map(row); // #5779: in the order of the names
   const ofOne = new Set(diff.onlyResults), settings = roots([...diff.changed.map((c) => c.key), ...[...diff.onlyA, ...diff.onlyB].filter((k) => !ofOne.has(k))]), changed = rows(settings), given = roots([...diff.outcomes.map((c) => c.key), ...ofOne]), results = rows(given);
   return { changed, more: settings.length - changed.length, results, moreResults: given.length - results.length }; // #5779: a result only one run has is a result too
 }
