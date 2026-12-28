@@ -48,6 +48,20 @@ test("the choice lasts a visit to another pane or tab, each pane has its own, an
   assert.equal(a.slot.dataset.view, "plots");
 });
 
+test("a pane turns it to the 3D view by raising `scene`: not on mounting, not for 0, and again after Plots", async () => {
+  const a = await area(), run = { chi: 1 }, at = async (scene, of = run) => { await a.show({ view: "Points", id: "contacts", of, scene }); return a.slot.dataset.view; };
+  assert.equal(await at(3), "plots", "mounted with a count: an old press");
+  assert.equal(await at(4), "3d");
+  await a.buttons()[0].press();
+  assert.equal(a.slot.dataset.view, "plots");
+  assert.equal(await at(4), "plots", "a redraw is no press");
+  assert.equal(await at(0), "plots");
+  assert.equal(await at(1), "3d");
+  assert.equal(await at(1, { chi: 2 }), "plots", "a new run comes up as plots");
+  assert.equal(await at(2, { chi: 2 }), "3d", "for what is shown now");
+  assert.equal(mounts, 1);
+});
+
 test("without `view` (the inversion and DC / IP results) there is no switch and the module sees plots", async () => {
   const a = await area();
   await a.show({});
