@@ -62,7 +62,7 @@ test("its project closed meanwhile: left out, said once, the shown one untouched
   a.addBoundary(line("late 2"));
   await wait(200);
   assert.deepEqual(names(v.s.boundaries), []);
-  assert.equal(v.notes().filter((t) => t === "Not added: the project it was for is no longer open.").length, 1, v.notes().join(" | "));
+  assert.equal(v.notes().filter((t) => t === "Not added: its project is no longer open.").length, 1, v.notes().join(" | "));
 });
 
 test("another project opened into the same tab: left out", async () => {
@@ -74,7 +74,7 @@ test("another project opened into the same tab: left out", async () => {
   await wait(200);
   assert.equal(v.tab(), tab);
   assert.deepEqual(names(v.s.boundaries), []);
-  assert.ok(v.notes().includes("Not added: the project it was for is no longer open."), v.notes().join(" | "));
+  assert.ok(v.notes().includes("Not added: its project is no longer open."), v.notes().join(" | "));
 });
 
 const hole = (holeId) => ({ holeId, x: 1, y: 2, z: 3, length: 10 });

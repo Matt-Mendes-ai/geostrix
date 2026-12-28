@@ -16858,7 +16858,7 @@
   "Not added to \"{project}\": it changed in the meantime.": "Non ajouté à « {project} » : il a changé entre-temps.",
   "Not added to \"{project}\": a part of GeoStrix could not be loaded.": "Non ajouté à « {project} » : une partie de GeoStrix n’a pas pu être chargée.",
   "Not done for \"{project}\": another project was opened meanwhile.": "Non effectué pour « {project} » : un autre projet a été ouvert entre-temps.",
-  "Not added: the project it was for is no longer open.": "Non ajouté : le projet auquel il était destiné n'est plus ouvert.",
+  "Not added: its project is no longer open.": "Non ajouté : le projet auquel il était destiné n'est plus ouvert.",
   "Diluted over the downhole length": "Dilué sur la longueur en sondage",
   "No survey, azimuth or dip": "Ni levé, ni azimut, ni pendage",
   "Past the end of the hole": "Au-delà du fond du sondage",

@@ -29,6 +29,7 @@ import { emptyStack } from "./stratStack.js"; // TASKS.csv #4025
 import { emptyGuide, guideSetters } from "./modelGuide.js"; // TASKS.csv #4032
 import { changeElementBasis, rebaseRows, rebaseThresholds } from "./oxideBasisChange.js"; // TASKS.csv #2627
 import { withImportLeftOut } from "./importLeftOut.js"; // TASKS.csv #2493
+import { unnamed, tabLabel, openTabLabels, payloadTab, freeTabNo } from "./tabLabel.js"; // TASKS.csv #5935
 import { cappedNotice, capRemovedMapLayers, vertexCount, BIG_VERTICES } from "./undoMapLayerCap.js"; // TASKS.csv #2806; vertexCount / BIG_VERTICES: #2814
 import { capUndoTables, tableCapNotice } from "./undoTableCap.js"; // TASKS.csv #2894
 import { pageAfterUndo, creditIntoSteps, isQuietRefresh, isDerivedRefresh, carryStepMeta, creditBaseline } from "./layoutPageUndo.js"; // TASKS.csv #3935; isQuietRefresh: #3960
@@ -46,7 +47,7 @@ import { saveFile, saveFileTo, openFile, autosaveClear, saveLazy, dbConnect as d
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
 import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings, setFormationMeanings /* #5278 */, setColourProject } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
-import { titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv #3611 / #3612 — the project's title, apart from its file's name
+import { UNTITLED, titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv #3611 / #3612 — the project's title, apart from its file's name
 import { askConfirm, askChoice, takeDownQuestions } from "./confirmDialog.js"; // TASKS.csv #3957; askChoice: #5429; takeDownQuestions: #5435
 import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"; // TASKS.csv #4165
 import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
@@ -1265,6 +1266,8 @@ export function StoreProvider({ children }) {
     return report;
   }, []);
   const setProjectName = useCallback((name) => setProject((p) => ({ ...p, name })), []);
+  // TASKS.csv #5935 — the first file of a project not yet named, for its label (lib/tabLabel.js). into empty: the project had nothing when it was read
+  const noteFirstFile = useCallback((file, intoEmpty) => setProject((p) => (file && unnamed(p.name) && (intoEmpty || !p.firstFile) && p.firstFile !== file ? { ...p, firstFile: file } : p)), []);
   // #4681 — a changed title is an edit (a save also sets one, so extraDirtyValues leaves it out)
   const setProjectTitle = useCallback((title) => { if (!box.into && withProjectTitle(liveRef.current.project, title) !== liveRef.current.project) { noteEdit(); setActiveTabDirty(true); } setProject((p) => withProjectTitle(p, title)); }, []);
   // TASKS.csv #3496 — a sample's data owner's credit, kept with the project (saved in the project file; Layout's {credits} prints it); "" removes it
@@ -1380,7 +1383,7 @@ export function StoreProvider({ children }) {
   // over activeTabId in their dependency arrays, which are evaluated during render, so the state needs
   // to already be initialized by the time those useCallback calls run or React throws a temporal-dead-
   // zone ReferenceError. See each function's own comment further down for what these are for.
-  const [workspaceTabs, setWorkspaceTabs] = useState([{ id: "tab_initial", name: "Untitled project", payload: null, dirty: false }]);
+  const [workspaceTabs, setWorkspaceTabs] = useState([{ id: "tab_initial", no: 1, name: UNTITLED, payload: null, dirty: false }]); // no: #5935
   useEffect(() => { if (typeof window !== "undefined" && window.desktop?.crashContext) import("./crashContext.js").then((m) => m.setCrashContext({ tabs: workspaceTabs.length })); }, [workspaceTabs.length]); // #5277 — the open tabs, said to the main process for the crash log; loaded on use, off the startup chunk
   const [activeTabId, setActiveTabId] = useState("tab_initial");
   // TASKS.csv #466 — which project a long job (GemPy 80-120 s, SimPEG minutes) belongs to. The tab id alone
@@ -1668,7 +1671,7 @@ export function StoreProvider({ children }) {
     const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setWorkspaceTabs([
       ...workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t)),
-      { id, name: "Untitled project", payload: null, dirty: false },
+      { id, no: freeTabNo(workspaceTabs), name: UNTITLED, payload: null, dirty: false },
     ]);
     setActiveTabId(id);
     newProject();
@@ -1706,7 +1709,7 @@ export function StoreProvider({ children }) {
     // comment for why that field can be stale/wrong). res.filePath (Electron) or res.name (browser
     // fallback, already just a bare file name) both still carry GeoStrix's own save extension.
     const openedFileName = res.filePath ? res.filePath.split(/[\\/]/).pop() : res.name;
-    const displayName = fileNameToProjectName(openedFileName) || data.project?.name || "Untitled project";
+    const displayName = fileNameToProjectName(openedFileName) || data.project?.name || UNTITLED;
     // #914 — the one empty, untouched tab a fresh start shows is replaced rather than left beside the project
     // #983 — and never a tab that is itself an opened file, even an empty one (a second launch file replaced the first)
     const replaceEmpty = workspaceTabs.length === 1 && !activeTabDirty && !autosaveRef.current?.hasWork && !workspaceTabs.find((t) => t.id === activeTabId)?.filePath;
@@ -1716,7 +1719,7 @@ export function StoreProvider({ children }) {
     switchSeqRef.current++; endProjectLoad(); // a tab switch still expanding is dropped
     setWorkspaceTabs([
       ...(replaceEmpty ? [] : workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t))),
-      { id, name: displayName, payload: null, dirty: false, filePath: (!lastDroppedFieldsRef.current.length && res.filePath) || null }, // #553; #5630
+      { id, no: replaceEmpty ? 1 : freeTabNo(workspaceTabs), name: displayName, payload: null, dirty: false, filePath: (!lastDroppedFieldsRef.current.length && res.filePath) || null }, // #553; #5630
     ]);
     setActiveTabId(id);
     if (newer) newerFormatTabsRef.current.set(id, newer);
@@ -1802,7 +1805,7 @@ export function StoreProvider({ children }) {
     const dirty = tabId === activeTabId ? activeTabDirty : tab.dirty, edits = editsRef.current.get(tabId) || 0;
     if (dirty && agreed !== edits) {
       // TASKS.csv #5429 — Save is offered here as on the app's close
-      const answer = await askChoice(tr("\"{name}\" has unsaved changes.", { name: tabId === activeTabId ? project.name : tab.name }),
+      const answer = await askChoice(tr("\"{name}\" has unsaved changes.", { name: openTabLabels(workspaceTabs, activeTabId, project, liveRef.current.collars)[workspaceTabs.indexOf(tab)] /* #5935 */ }),
         [{ label: tr("Cancel"), value: "cancel" }, { label: tr("Don't save"), value: "discard" }, { label: tr("Save"), value: "save", primary: true }]);
       if (answer === "discard") await closeNow(tabId, edits);
       else if (answer === "save" && await saveTab(tabId)) await closeNow(tabId, null);
@@ -1814,7 +1817,7 @@ export function StoreProvider({ children }) {
       const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       dropRecoveryCopy(); // the only tab, closed after a confirm
       newProject();
-      setWorkspaceTabs([{ id, name: "Untitled project", payload: null, dirty: false }]);
+      setWorkspaceTabs([{ id, no: 1, name: UNTITLED, payload: null, dirty: false }]);
       setActiveTabId(id);
       return;
     }
@@ -1864,7 +1867,7 @@ export function StoreProvider({ children }) {
   }, []);
   if (!jobsRef.current) jobsRef.current = createProjectJobs({
     activeKey: () => projectKeyRef.current,
-    tabOfKey: (key) => { const id = backgroundTabOfKey(key), t = id && autosaveTabsRef.current.workspaceTabs.find((x) => x.id === id); return t ? { name: t.name } : null; },
+    tabOfKey: (key) => { const id = backgroundTabOfKey(key), t = id && autosaveTabsRef.current.workspaceTabs.find((x) => x.id === id); return t ? { name: tabLabel(payloadTab(t)) } : null; },
     loading: () => projectLoadingRef.current || tabKeysRef.current.get(activeTabIdRef.current) !== projectKeyRef.current || viewBehind(),
     whenLoaded: () => new Promise((ok) => {
       if (projectLoadingRef.current) loadWaitersRef.current.push(ok);
@@ -1935,8 +1938,9 @@ export function StoreProvider({ children }) {
         const newWork = (autosaveRef.current.hasWork && t.activeTabDirty) || t.workspaceTabs.some((x) => x.id !== t.activeTabId && x.dirty && x.payload);
         if (!held || !newWork) return;
         autosaveHoldRef.current = false; heldAutosaveRef.current = null;
-        setWorkspaceTabs((prev) => [...prev, ...recoveryRef.current.recoveredTabs(held, recoveryRef.current.checkProjectFile(held).newer, newerFormatTabsRef.current, t.workspaceTabs)]);
-        setRecoveryStashed(held.project?.name || "Untitled project");
+        const back = recoveryRef.current.recoveredTabs(held, recoveryRef.current.checkProjectFile(held).newer, newerFormatTabsRef.current, t.workspaceTabs);
+        setWorkspaceTabs((prev) => [...prev, ...back]);
+        setRecoveryStashed(tabLabel(payloadTab(back[0])));
         autosaveNowRef.current = true; // #4811 — both are written as soon as the recovered tab is in, not an interval later
         return;
       }
@@ -1962,16 +1966,16 @@ export function StoreProvider({ children }) {
       // the background tabs' text is kept while the same tabs (same payload objects and names) are unsaved: a list of recovered
       // projects ran to 330 MB and was joined again every minute
       const activeFile = tabs.find((t) => t.id === activeId)?.filePath || null; // TASKS.csv #3638 — the file the recovered work belongs to
-      const bgKey = background.flatMap((t) => [t.payload, t.name, t.filePath]), bgLast = autosaveBgRef.current;
+      const bgKey = background.flatMap((t) => [t.payload, t.name, t.filePath, t.no]), bgLast = autosaveBgRef.current;
       const bgText = bgLast && bgLast.key.length === bgKey.length && bgLast.key.every((v, i) => v === bgKey[i]) ? bgLast.text
-        : `[${background.map((t) => `{"name":${JSON.stringify(t.name)},"filePath":${JSON.stringify(t.filePath || null)},"newerFormat":${newerFormatTabsRef.current.get(t.id) || 0},"payload":${cachedJson(t.payload, (pl) => ({ ...pl, layers: compactLayers(pl.layers), voxelModels: compactVoxelModels(pl.voxelModels) }))}}`).join(",")}]`;
+        : `[${background.map((t) => `{"name":${JSON.stringify(t.name)},"no":${t.no || 0},"filePath":${JSON.stringify(t.filePath || null)},"newerFormat":${newerFormatTabsRef.current.get(t.id) || 0},"payload":${cachedJson(t.payload, (pl) => ({ ...pl, layers: compactLayers(pl.layers), voxelModels: compactVoxelModels(pl.voxelModels) }))}}`).join(",")}]`;
       autosaveBgRef.current = { key: bgKey, text: bgText };
       // TASKS.csv #3104 — built a piece at a time (projectPartsSliced: the same text as projectParts), not in one main-thread task; the payload
       // is the snapshot taken above, so a change meanwhile is simply the next tick's
       autosaveBuildingRef.current = true;
       const sent = autosaveSentRef.current; // #4683 — every drop of the copy puts a new map here
       projectPartsSliced(payload, { activeDirty: activeWorth }).then(async (parts) => {
-        parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)], ["newerFormat", String(newerFormatTabsRef.current.get(activeId) || 0)]); // #3638; #4804
+        parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)], ["tabNo", String(tabs.find((t) => t.id === activeId)?.no || 0)] /* #5935 */, ["newerFormat", String(newerFormatTabsRef.current.get(activeId) || 0)]); // #3638; #4804
         await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef, sent); // #1975 / #4646
       }).catch(async (err) => (await saveLazy()).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
         .finally(() => { autosaveBuildingRef.current = false; });
@@ -2396,7 +2400,7 @@ export function StoreProvider({ children }) {
     dbImports, setDbImports, // TASKS.csv #1963
     codeDictionary, setCodeDictionary, fillCodeDictionary, setCodeDictionaryEntry, // TASKS.csv #2163
     setElementBasis, // TASKS.csv #2627
-    recordImportLeftOut, // TASKS.csv #2493
+    recordImportLeftOut, noteFirstFile /* #5935 */, // TASKS.csv #2493
     designLines, setDesignLines, // TASKS.csv #1342
     designStrings, setDesignStrings, // TASKS.csv #1876
     get customLayers() { return publishedLayers(customLayers); }, setCustomLayers: setCustomLayersRows, // TASKS.csv #3424
@@ -2482,7 +2486,7 @@ export function StoreProvider({ children }) {
       if (visit.said.has("unloaded")) return;
       visit.said.add("unloaded");
       const id = backgroundTabOfKey(visit.key), tab = autosaveTabsRef.current.workspaceTabs.find((t) => t.id === id), shown = projectKeyRef.current === visit.key;
-      note(tab || shown ? tr("Not added to \"{project}\": a part of GeoStrix could not be loaded.", { project: tab ? tab.name : liveRef.current.project.name }) : tr("Not added: the project it was for is no longer open."));
+      note(tab || shown ? tr("Not added to \"{project}\": a part of GeoStrix could not be loaded.", { project: tab ? tabLabel(payloadTab(tab)) : liveRef.current.project.name }) : tr("Not added: its project is no longer open."));
     });
     return undefined;
   });

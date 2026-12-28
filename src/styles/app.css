@@ -469,7 +469,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .ge-tab {
   display: flex; align-items: center; gap: 6px;
   height: calc(22px + var(--text-bump)); padding: 0 8px 0 9px; margin-top: 4px; /* #3900: 22 / 24 / 26 */
-  max-width: 180px;
+  max-width: 240px; /* #5935 — a file name and its hole count */
   background: #f7f8fa; border: 1px solid #f0f1f3; border-bottom: none;
   border-radius: 6px 6px 0 0;
   color: var(--color-text-faint); font-size: var(--font-size-sm); cursor: pointer;

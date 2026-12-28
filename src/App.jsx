@@ -47,6 +47,7 @@ import CollarZGate from "./components/CollarZGate.jsx"; // TASKS.csv #3955 — c
 import { undoMessage, undoTooltip } from "./lib/undoLabels.js"; // TASKS.csv #1087; undoTooltip: #3616
 import { UiModeContext, initialUiMode, saveUiMode } from "./lib/uiMode.js"; // TASKS.csv #748 — Simple / Advanced
 import { timeAgo } from "./lib/timeAgo.js"; // TASKS.csv #1274
+import { openTabLabels } from "./lib/tabLabel.js"; // TASKS.csv #5935
 import { recoveryTabNames } from "./lib/recoveryNames.js"; // TASKS.csv #3047
 import { HIDDEN_TABS } from "./lib/features.js"; // TASKS.csv #3897 — Mine Design switched off
 import { groupModules, TIER_CAPTION, TIER_GROUP_LABEL } from "./lib/moduleTiers.js"; // TASKS.csv #3890
@@ -619,8 +620,8 @@ export default function App() {
   // the original beforeunload handler below, since a real browser DOES show a working native prompt.
   const held = useUnsavedHeld(); // TASKS.csv #5397 — a window with edits of its own (the data table) counts too
   const anyDirty = activeTabDirty || workspaceTabs.some((t) => t.id !== activeTabId && t.dirty) || held;
-  const otherDirty = workspaceTabs.filter((t) => t.id !== activeTabId && t.dirty).map((t) => t.name); // #5429 — named in the close question
-  const dirtyNames = otherDirty.length ? [...(activeTabDirty ? [project.name] : []), ...otherDirty] : [];
+  const tabNames = openTabLabels(workspaceTabs, activeTabId, project, store.collars); // #5935
+  const dirtyNames = workspaceTabs.some((t) => t.id !== activeTabId && t.dirty) ? tabNames.filter((_, i) => (workspaceTabs[i].id === activeTabId ? activeTabDirty : workspaceTabs[i].dirty)) : []; // #5429 — named in the close question
   const unfinished = useUnfinishedDrawings(); // TASKS.csv #5875 — a half-drawn outline is in no save and marks nothing unsaved: named by itself
   useEffect(() => {
     if (!isDesktop) return;
@@ -709,7 +710,7 @@ export default function App() {
         tabs={workspaceTabs}
         activeTabId={activeTabId}
         activeDirty={activeTabDirty}
-        activeName={project.name}
+        names={tabNames}
         onSwitch={switchToTab}
         onClose={closeWorkspaceTab}
         onNew={doNew}
@@ -853,14 +854,12 @@ export default function App() {
 // store.jsx), and that's also the whole of what was asked for. A single-tab workspace still renders
 // this bar (rather than hiding it until a second tab exists) so the "+" affordance for opening more
 // projects is always visible instead of only appearing once you've already discovered it another way.
-function WorkspaceTabBar({ tabs, activeTabId, activeDirty, activeName, onSwitch, onClose, onNew }) {
+function WorkspaceTabBar({ tabs, activeTabId, activeDirty, names, onSwitch, onClose, onNew }) {
   return (
     <div className="ge-tabbar" onWheel={(e) => { if (e.deltaY && !e.deltaX) e.currentTarget.scrollLeft += document.documentElement.dir === "rtl" ? -e.deltaY : e.deltaY; }}>
-      {tabs.map((t) => {
+      {tabs.map((t, i) => {
         const isActive = t.id === activeTabId;
-        // TASKS.csv #1448 — the default name is project data (English) but reads translated in the tab while it is still the default
-        const rawLabel = isActive ? activeName : t.name;
-        const label = !rawLabel || rawLabel === "Untitled project" ? tr("Untitled project") : rawLabel;
+        const label = names[i]; // #1448 — translated while the project has no name of its own
         const dirty = isActive ? activeDirty : t.dirty;
         return (
           // TASKS.csv #596 — the switch and the close are SIBLING buttons (the close X used to be a role=button
