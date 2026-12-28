@@ -35,7 +35,7 @@ export default function LineProfileBox({ survey, rows, units = "" }) {
         <rect x={PAD.l} y={PAD.t} width={W - PAD.l - PAD.r} height={H - PAD.t - PAD.b} fill="none" stroke="var(--color-border)" />
         {prof.neighbours.map((s, i) => <path key={i} d={path(s.series)} fill="none" stroke="var(--color-text-faint)" strokeWidth="0.8" opacity="0.55" />)}
         <path d={path(prof.series)} fill="none" stroke="var(--color-primary)" strokeWidth="1.2" />
-        {[prof.v0, prof.v1].map((v, i) => <text key={i} x={PAD.l - 4} y={i ? H - PAD.b : PAD.t + 8} textAnchor="end" fontSize="10" fill="var(--color-text-muted)">{fmt(v)}</text>)}
+        {[prof.v1, prof.v0].map((v, i) => /* #5947: the highest at the top, as the curve; they were the other way round */ <text key={i} x={PAD.l - 4} y={i ? H - PAD.b : PAD.t + 8} textAnchor="end" fontSize="10" fill="var(--color-text-muted)">{fmt(v)}</text>)}
         <text x={PAD.l} y={H - 8} fontSize="10" fill="var(--color-text-muted)">{fmt(prof.d0)} m</text>
         <text x={W - PAD.r} y={H - 8} textAnchor="end" fontSize="10" fill="var(--color-text-muted)">{fmt(prof.d1)} m</text>
       </svg>
