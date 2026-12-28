@@ -40,7 +40,7 @@ import { ShellCutPreview, makeDraft } from "../useShellCutPreview.js";
 import { parseDecimal } from "../../../lib/parseDecimal.js"; // TASKS.csv #5290 — the cut-off's live preview
 import { fig } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
 import { defaultCellFor } from "../../../lib/viewer/shellReach.js"; // TASKS.csv #5852
-import { useShellCell } from "../useShellCell.js"; // TASKS.csv #5932
+import { plannedShellCell, useShellCell } from "../useShellCell.js"; // TASKS.csv #5932
 
 const warnBox = { ...amberBox, lineHeight: 1.45 }, row = { display: "flex", gap: 6, flexWrap: "wrap" };
 
@@ -59,10 +59,10 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
     searchRadius: numericSearchRadius, cellSize: numericCellSize || null /* none typed: the untouched one */, padding: numericPadding, method: numericMethod, minHoles: numericMinHoles, closeShell: numericCloseShell, planeSearch: shellPlaneSearch, shellMode, cutoff: numericCutoff, draft: draft.current, groupRef: implicitGroupRef, originRef,
   };
   // TASKS.csv #5932 — the box, the folded line and the note show the cell the build runs at: the typed one, or, untouched, the one the run's own rule gives (marked "suggested")
-  const cellAuto = !(numericCellSize > 0), cellPlan = useShellCell({ enabled: toolPane === "shell" && cellAuto && !numericBusy, symbol: numericSymbol || shellSymbols[0] || numericSources[0]?.key || "", cutoff: numericCutoff, elementUnits: pvElementUnits,
+  const cellAuto = !(numericCellSize > 0), cellAsk = { symbol: numericSymbol || shellSymbols[0] || numericSources[0]?.key || "", cutoff: numericCutoff, elementUnits: pvElementUnits,
     assays, collars, survey, layers, customLayers: customLayersAll, logValidRange: storeProject?.logValidRange, visibleHoles, modelArea, domain: gradeDomain, originRef, implicitMeshesRef, desurveyMethod, includeQAQC: numericIncludeQAQC, useComposites: numericUseComposites,
     compositeLength: numericCompositeLength, minCoverage: numericMinCoverage, capValue: numericCapValue, height: numericCellHeight, flatReach: numericFlatReach, searchRadius: numericSearchRadius, padding: numericPadding, trend: trendFor("gradeShell"), shellMode,
-    budget: shellBudgetIn(shellBudgetOk, numericMaxBlocks) });
+    budget: shellBudgetIn(shellBudgetOk, numericMaxBlocks) }, cellPlan = useShellCell({ enabled: toolPane === "shell" && cellAuto && !numericBusy, ...cellAsk });
   return (<>
 {toolPane === "shell" && (<>
         {paneHeader("Grade shell", Gem, "model", true /* #4070 — the run's messages as one line, the whole text one click away */,
@@ -193,7 +193,7 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
               </>),
                 after: <ResultSquares surface={lastShell} panel={panel} first={{ id: "blocks", Icon: Box, label: tr("Blocks"), title: tr("Add as block model"), onClick: addShellBlocks }} more={res && (res.okCounts || implicitSurfaces.some((x) => x.type === "imported")) && <>
               {res.okCounts && <MoreFold summary={tr("Details")} data-ok-counts="" style={{ ...muted, marginBottom: 0 }}>{tr("{kriged} block(s) kriged{v}{v2}{v3}.", { kriged: (res.okCounts.kriged || 0).toLocaleString(), v: res.okCounts.exact ? tr(", {exact} on a composite", { exact: res.okCounts.exact.toLocaleString() }) : "", v2: res.okCounts.negativeWeights ? tr(", {negativeWeights} with a negative weight", { negativeWeights: res.okCounts.negativeWeights.toLocaleString() }) : "", v3: res.okCounts.fallbackIdw ? tr(", {fallbackIdw} fell back to IDW² (their kriging system had no unique solution)", { fallbackIdw: res.okCounts.fallbackIdw.toLocaleString() }) : "" })}{res.okCounts.clampedLow ? ` ${tr("{n} kriged grade(s) below their samples were set to the lowest.", { n: res.okCounts.clampedLow.toLocaleString() })}` : ""}{res.okCounts.clampedHigh ? ` ${tr("{n} kriged grade(s) above their samples were set to the highest.", { n: res.okCounts.clampedHigh.toLocaleString() })}` : ""}</MoreFold>}{/* TASKS.csv #4112 — a kriged shell says what the kriging did, as Estimation does (its words as there) */}
-              <DomainUpdateSection ctx={{ implicitSurfaces, implicitMeshesRef, implicitGroupRef, originRef, setImplicitSurfaces, setNotices, assays, assayElements, collars, survey, desurveyMethod, numericIncludeQAQC, numericCompositeLength, numericMinCoverage, numericCellSize: numericCellSize || NUMERIC_CELL_DEFAULT, numericMaxBlocks }}
+              <DomainUpdateSection ctx={{ implicitSurfaces, implicitMeshesRef, implicitGroupRef, originRef, setImplicitSurfaces, setNotices, assays, assayElements, collars, survey, desurveyMethod, numericIncludeQAQC, numericCompositeLength, numericMinCoverage, numericCellSize: cellRuns, cellHeight: plan?.height, plannedCell: cellAuto ? () => plannedShellCell(cellAsk) : null /* #5968: the shell's own rule */, numericMaxBlocks }}
                 symbol={sym} cutoff={numericCutoff} iso={shellEnvIso} isAssay={!numSrc && symbols.includes(sym)} style={{ marginBottom: 0, fontSize: "var(--font-size-sm)" }}
                 fieldStyle={miniField} selectStyle={smallSel} buttonStyle={{ ...pBtn, marginBottom: 0 }} />{/* TASKS.csv #3673 phase 2 */}
                 </>} /> }}
