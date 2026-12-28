@@ -18712,5 +18712,14 @@
   "Block models: import, colours and cut-offs. The same panel as in 3D Modelling.": "نماذج الكتل: الاستيراد والألوان والحدود. اللوحة نفسها الموجودة في النمذجة ثلاثية الأبعاد.",
   "Legend, classes and palette (3D Modelling)": "مفتاح الرموز والفئات ولوحة الألوان (النمذجة ثلاثية الأبعاد)",
   "Block models: import, colours, cut-offs, tonnage and exports": "نماذج الكتل: الاستيراد والألوان والحدود والأطنان والتصدير",
-  "The holes from above": "الثقوب من الأعلى"
+  "The holes from above": "الثقوب من الأعلى",
+  "Rows averaged, by {column}": "الصفوف الداخلة في المتوسط، حسب {column}",
+  "{column} {value}: {n} rows": "{column} {value}: {n} صفًا",
+  "{column} blank: {n} rows": "{column} فارغ: {n} صفًا",
+  "Ask the contractor what {column} means, then untick the rejected rows.": "اسأل المقاول عن معنى {column} ثم أزل علامة الصفوف المرفوضة.",
+  "{n} of {total} rows averaged. Left out: {list}.": "{n} من {total} صفًا في المتوسط. المستبعد: {list}.",
+  "All {n} rows averaged, whatever their {column}.": "كل الصفوف ({n}) في المتوسط، أيًا كانت قيمة {column}.",
+  "Average other rows? The inverted section is removed.": "حساب متوسط صفوف أخرى؟ سيُحذف المقطع المعكوس.",
+  "With a flag column, all rows averaged: {names}. Choose on each line.": "تحوي عمود علامات، وكل الصفوف في المتوسط: {names}. اختر لكل خط.",
+  "{column} blank": "{column} فارغ"
 }

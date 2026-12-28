@@ -16,6 +16,8 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
 import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
+import { chooseRows, flagRecord, withKeptChoice } from "../lib/ipFlag.js"; // TASKS.csv #5960 — the contractor's flag column
+import IpFlagRows, { flagText } from "./IpFlagRows.jsx";
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
 import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, oldSupport, sectionCut, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { askChoice } from "../lib/confirmDialog.js";
@@ -211,13 +213,14 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       }
       // TASKS.csv #4065 — electrodes written as map coordinates (a MIMDAS Geosoft file, a SMARTem TIP export) or a UBC-2D observation file: read into this reader's
       // distances along a line, the line placed by its two ends; a file with several lines keeps each of them
-      let placedPts = null;
+      let placedPts = null, flag = null; // flag: #5960
       { const el = electrodeFile(textAll, f.name, t, { lineTag: lineTagOf(textAll) });
         if (el?.error) throw new Error(el.error);
         if (el?.lines) {
           if (el.lines.length > 1) { keepElectrodeLines(f, el.lines, currentUnit); return; }
           const read = currentUnit ? computedRhoNote(currentUnit) : ""; // #5499
-          t = { headers: el.lines[0].headers, rows: el.lines[0].rows, note: [el.lines[0].note, read].filter(Boolean).join(" ") }; placedPts = el.lines[0].pts;
+          const L = withKeptChoice(el.lines[0], dcipLines); // #5960
+          t = { headers: L.headers, rows: L.rows, note: [L.note, read].filter(Boolean).join(" ") }; placedPts = L.pts; flag = L.flag || null;
         } }
       // TASKS.csv #3320 — still one column after every reader tried: not a table this button can read, said (a picker of seven lists each
       // holding the file's first line was opened)
@@ -227,7 +230,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       // TASKS.csv #634 — a different line's file starts unplaced: the previous line's position (and stations) used to
       // carry over, silently putting e.g. 8575E on 9000E's coordinates. Reloading the same file keeps it.
       if (f.name !== file?.name) setLine((l) => ({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, pts: null, positions: l.positions }));
-      const opened = { name: f.name, headers: t.headers, rows: t.rows, ...(plotSide ? { plot: { poleSide: plotSide } } : {}), ...(currentUnit ? { currentUnit } : {}) };
+      const opened = { name: f.name, headers: t.headers, rows: t.rows, ...(flag ? { flag } : {}), ...(plotSide ? { plot: { poleSide: plotSide } } : {}), ...(currentUnit ? { currentUnit } : {}) };
       setMapping(m); setPart("columns");
       { const pl = placedPts ? placementOf(placedPts) : null; if (pl) setLine((l) => ({ ...l, ...pl })); } // #4065
       const p = m.a && m.m && m.rho ? parseDcipRows(t.rows, m) : null;
@@ -239,7 +242,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       const newlyKept = !!(p?.readings.length && !(dcipLines || []).some((l) => l.name === keptName));
       if (p) setLast((l) => (l?.name === keptName && !l.imported && !sameReadings(l.obs, p) ? null : l)); // #4973 — not the old result beside new readings
       const placedNow = placedPts ? placementOf(placedPts) : null; // #4065 — a line placed by its electrodes or its name is kept placed, and its message does not say to place it
-      if (newlyKept) { const cell = p.spacing ? String(+(p.spacing / 2).toFixed(2)) : ""; saveDcipLine({ name: keptName, readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, ...(p.err ? { err: p.err } : {}), line: placedNow || { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null }, opts: { ...opts, cell: opts.cell || cell, depth: opts.depth || (p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "") }, savedAt: new Date().toISOString(), ...(plotSide ? { poleSide: plotSide } : {}), ...(currentUnit ? { currentUnit } : {}) }); }
+      if (newlyKept) { const cell = p.spacing ? String(+(p.spacing / 2).toFixed(2)) : ""; saveDcipLine({ name: keptName, readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, ...(p.err ? { err: p.err } : {}), line: placedNow || { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null }, opts: { ...opts, cell: opts.cell || cell, depth: opts.depth || (p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "") }, savedAt: new Date().toISOString(), ...(flag ? { flag } : {}), ...(plotSide ? { poleSide: plotSide } : {}), ...(currentUnit ? { currentUnit } : {}) }); }
       setMsg(p ? { ok: true, text: tr("{name}: {n} readings ({array}), electrodes {a}–{b} m, smallest spacing {s} m{ip}{skipped}.", { name: f.name, n: p.readings.length, array: p.array, a: p.span[0], b: p.span[1], s: p.spacing, ip: p.ip ? (p.ipKind === "phase" ? tr(", IP phase") : tr(", with chargeability")) : "", skipped: p.skipped ? tr("; {n} row(s) skipped (missing A/M, non-positive resistivity{v})", { n: p.skipped, v: "" /* #2704 — a missing chargeability no longer skips a row */ }) : "" }) + (p.noIp ? " " + (p.ipKind === "phase" ? tr("{n} reading(s) have no IP phase: left out of that model.", { n: p.noIp }) : tr("{n} reading(s) have a resistivity but no chargeability: the resistivity model uses them, the chargeability model leaves them out.", { n: p.noIp })) /* #2704 */ : "") + (p.ipKind === "phase" ? " " + tr("{col} is read as IP phase (mrad), not chargeability. The inversion treats it as an IP proxy.", { col: m.ip }) /* #4059 */ : "") /* #2076 */ + (t.note ? " " + t.note : "") + (newlyKept && !placedNow ? " " + tr("Kept in the project as \"{name}\" (place it on the map before inverting).", { name: keptName }) : "") } // #1974; kept: #2026
         : { ok: false, text: tr("Choose the columns for A, M and the apparent resistivity in the lists above.") });
       if (p && keptName !== stem) setMsg((now) => ({ ...now, text: now.text + " " + keptAs(keptName) }));
@@ -250,14 +253,14 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   // TASKS.csv #4065 — the lines of one file (a SMARTem TIP export holds several), each kept in the project, placed by its own electrodes
   const keepElectrodeLines = (f, lines, currentUnit) => {
     let kept = 0, readings = 0; const now = [...(dcipLines || [])], renamed = []; // #5323
-    for (const L of lines) {
-      const p = parseDcipRows(L.rows, guessDcipColumns(L.headers));
+    for (const L0 of lines) {
+      const L = withKeptChoice(L0, dcipLines), p = parseDcipRows(L.rows, guessDcipColumns(L.headers));
       if (!p.readings.length) continue;
       const as = lineNameFor(now, L.name, p);
       if (as !== L.name) renamed.push(as);
       now.push({ name: as, readings: p.readings, rho: p.rho, ip: p.ip });
       const cell = p.spacing ? String(+(p.spacing / 2).toFixed(2)) : "";
-      saveDcipLine({ name: as, ...(currentUnit ? { currentUnit } : {}), readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, line: placementOf(L.pts) || { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null }, opts: { ...opts, cell: opts.cell || cell, depth: opts.depth || (p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "") }, savedAt: new Date().toISOString() });
+      saveDcipLine({ name: as, ...(L.flag ? { flag: L.flag } : {}), ...(currentUnit ? { currentUnit } : {}), readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, line: placementOf(L.pts) || { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null }, opts: { ...opts, cell: opts.cell || cell, depth: opts.depth || (p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "") }, savedAt: new Date().toISOString() });
       kept++; readings += p.readings.length;
     }
     const read = currentUnit ? " " + computedRhoNote(currentUnit) : ""; // #5499
@@ -276,7 +279,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       if (r) { t = r; plotSide = r.poleSide || null; currentUnit = r.currentUnit || null; } } // #1660
     const el = electrodeFile(text, f.name, t, { lineTag: lineTagOf(text) }); // TASKS.csv #4065 — returns the file's lines
     if (el?.error) throw new Error(el.error);
-    if (el?.lines) return el.lines.map((L) => ({ ...parseDcipRows(L.rows, guessDcipColumns(L.headers)), lineTag: null, name: L.name, pts: L.pts, currentUnit }));
+    if (el?.lines) return el.lines.map((L0) => { const L = withKeptChoice(L0, dcipLines); return { ...parseDcipRows(L.rows, guessDcipColumns(L.headers)), lineTag: null, name: L.name, pts: L.pts, currentUnit, flag: L.flag || null }; }); // flag: #5960
     const m = guessDcipColumns(t.headers);
     if (!m.a || !m.m || !m.rho) throw new Error(tr("no electrode and apparent-resistivity columns found."));
     return [{ ...parseDcipRows(t.rows, m), lineTag: lineTagOf(text), currentUnit, ...(plotSide ? { poleSide: plotSide } : {}) }]; // lineTag: #2020
@@ -313,7 +316,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     if (adopted) setEpsg(adopted);
     const dst = Number(target); // #2242 — no reprojection INTO the placeholder while the CRS is not set
     const to = (x, y, from) => { if (!from || !dst || from === dst) return [x, y]; const q = reprojectXY(x, y, from, dst); return q ? [q.x, q.y] : [x, y]; };
-    let kept = 0, readings = 0; const unplaced = [], now = [...(dcipLines || [])], renamed = []; // #5323
+    let kept = 0, readings = 0; const unplaced = [], flagged = [], now = [...(dcipLines || [])], renamed = []; // #5323
     for (let i = 0; i < lineFiles.length; i++) {
       const f = lineFiles[i];
       setMsg({ ok: true, text: tr("Importing {name} ({i} of {n})…", { name: f.name, i: i + 1, n: lineFiles.length }) });
@@ -326,8 +329,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         now.push({ name: as, readings: p.readings, rho: p.rho, ip: p.ip });
         const placed = (p.pts ? placementOf(p.pts) : null) || linePlacement(name, files, to) || (p.lineTag ? linePlacement(p.lineTag, files, to) : null); // #2020 — the header's LINE: tag; #4065 — the file's own electrode coordinates
         if (!placed) unplaced.push(as);
+        if (p.flag && !p.flag.use) flagged.push(as); // #5960
         const cell = p.spacing ? String(+(p.spacing / 2).toFixed(2)) : "";
-        saveDcipLine({ name: as, ...(p.poleSide ? { poleSide: p.poleSide } : {}), ...(p.currentUnit ? { currentUnit: p.currentUnit } : {}), readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, ...(p.err ? { err: p.err } : {}), line: placed || { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null }, opts: { ...opts, cell: opts.cell || cell, depth: opts.depth || (p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "") }, savedAt: new Date().toISOString() });
+        saveDcipLine({ name: as, ...(p.flag ? { flag: p.flag } : {}), ...(p.poleSide ? { poleSide: p.poleSide } : {}), ...(p.currentUnit ? { currentUnit: p.currentUnit } : {}), readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, ...(p.err ? { err: p.err } : {}), line: placed || { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null }, opts: { ...opts, cell: opts.cell || cell, depth: opts.depth || (p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "") }, savedAt: new Date().toISOString() });
         kept++; readings += p.readings.length;
         }
       } catch (e) { problems.push(`${f.name}: ${e.message}`); }
@@ -339,6 +343,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       unplaced.length ? tr("No stations found for: {names}. Place those lines before inverting.", { names: unplaced.join(", ") }) : "",
       unplaced.length && files.length ? tr("The station file(s) name these lines: {lines}.", { lines: [...new Set(files.flatMap((x) => Object.keys(x.lines || {}).filter(Boolean)))].slice(0, 12).join(", ") || "—" }) : "", // #2020 — what could be matched
       needs.length ? computedRhoNote(unit) : "",
+      flagged.length ? tr("With a flag column, all rows averaged: {names}. Choose on each line.", { names: flagged.join(", ") }) : "",
       problems.length ? tr("Problems: {failed}", { failed: problems.join("; ") }) : "",
     ].filter(Boolean).join(" ") });
   };
@@ -355,6 +360,15 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     setLast((l) => (l?.name === lineName ? null : l));
     setMsg({ ok: true, text: tr("Pole: {end}.", { name: lineName, end: side === "high" ? tr("higher-coordinate end") : tr("lower-coordinate end") }) });
   };
+  // TASKS.csv #5960 — other rows of the table into the averages: new readings, so the line in the project follows and an inverted section of the old ones is dropped
+  const chooseFlag = async (use) => {
+    const saved = (dcipLines || []).find((l) => l.name === lineName);
+    if (saved?.section && !await confirmDestructive(tr("Average other rows? The inverted section is removed."), { recover: tr("invert the line again.") })) return;
+    const { flag, rows } = chooseRows(file.flag, use, file.headers), p = parseDcipRows(rows, mapping);
+    setFile({ ...file, rows, flag }); setMsg(null);
+    if (saved) saveDcipLine({ name: lineName, readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, flag, ...(file.currentUnit ? { currentUnit: file.currentUnit } : {}), section: null });
+    setLast((l) => (l?.name === lineName ? null : l));
+  };
   // #5323 — a file whose columns were chosen by hand is not yet bound to a line: named as at import, so Keep and Invert never take another line's place
   const boundName = () => {
     if (file.lineAs) return file.lineAs;
@@ -367,19 +381,20 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const [leftOutOf, setLeftOutOf] = useKeptState(keptScope, "dcip.leftOut", null); // { revision, at: [] }
   const leftOut = leftOutOf?.revision === revision ? leftOutOf.at : [];
   const setLeftOut = (at) => setLeftOutOf(at.length ? { revision, at } : null);
-  const keepLine = (extra = {}) => saveDcipLine({ name: boundName(), readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind, ...(parsed.err ? { err: parsed.err } : {}), line: { ...line }, opts: { ...opts }, savedAt: new Date().toISOString(), ...(file?.plot ? { poleSide: file.plot.poleSide } : {}), ...(file?.currentUnit ? { currentUnit: file.currentUnit } : {}), leftOut: leftOut.length ? leftOut : undefined, ...extra });
+  const keepLine = (extra = {}) => saveDcipLine({ name: boundName(), readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind, ...(parsed.err ? { err: parsed.err } : {}), line: { ...line }, opts: { ...opts }, savedAt: new Date().toISOString(), ...(file?.plot ? { poleSide: file.plot.poleSide } : {}), ...(file?.currentUnit ? { currentUnit: file.currentUnit } : {}), ...(file?.flag ? { flag: file.flag } : {}), leftOut: leftOut.length ? leftOut : undefined, ...extra });
   const loadSaved = (id) => {
     const e = dcipLines.find((l) => l.id === id);
     if (!e) return;
     const { file: f, mapping: m } = savedLineToFile(e);
     f.lineAs = e.name; // #5323 — the line keeps its saved name
     if (e.currentUnit) f.currentUnit = e.currentUnit; // #5499
+    if (e.flag) f.flag = e.flag; // #5960
     setPart(null);
     showLine(); setFile(e.poleSide ? { ...f, plot: { poleSide: e.poleSide } } : f); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
     setLeftOutOf(e.leftOut?.length ? { revision: dcipRevision(parseDcipRows(f.rows, m)), at: e.leftOut } : null); // #5598
     const sl = e.section?.line;
     const sg = sl ? lineGeometry([sl.x0, sl.y0].map(Number), [sl.x1, sl.y1].map(Number), Number(sl.scale) || 1) : null;
-    setLast(e.section && sg ? { result: e.section.result, geom: sg, name: e.name, restored: e.section.ranAt, thick: Number(e.section.opts?.cell) || Number(e.opts?.cell) || null, obs: { readings: e.readings, rho: e.rho, ip: e.ip, leftOut: e.section.leftOut } } : null); // obs: #683
+    setLast(e.section && sg ? { result: e.section.result, geom: sg, name: e.name, restored: e.section.ranAt, thick: Number(e.section.opts?.cell) || Number(e.opts?.cell) || null, obs: { readings: e.readings, rho: e.rho, ip: e.ip, leftOut: e.section.leftOut, flag: e.flag } } : null); // obs: #683
     setMsg(null); // #5779 — the card says it: the line, its readings, and the section beside it
   };
 
@@ -490,10 +505,10 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const name = boundName();
     const lineId = dcipLines.find((l) => l.name === name)?.id || newDcipLineId(); // #4816
     keepLine({ id: lineId, leftOut: out.length ? out : undefined }); // the same name: boundName() gives it again
-    const lineAtRun = { ...line, ...(line.positions === "slope" ? { scale: "" } : {}) }, ranOpts = { ...opts }; // #539 — the section is in horizontal metres
+    const flag = file.flag, lineAtRun = { ...line, ...(line.positions === "slope" ? { scale: "" } : {}) }, ranOpts = { ...opts }; // #539 — the section is in horizontal metres
     const meta = { label: `DC/IP inversion (${name})` };
     const params = {
-      tool: "2D DC resistivity / IP inversion (SimPEG)", line: name, readings: cut.readings.length, ...(cut.left ? { leftOutNoGeometricFactor: cut.left } : {}), ...(out.length ? { leftOutByUser: `${out.length} of ${parsed.readings.length}: ${readingNumbers(out)}` } : {}) /* #5598 */, array: parsed.array,
+      tool: "2D DC resistivity / IP inversion (SimPEG)", line: name, readings: cut.readings.length, ...(file.flag ? { rowsByFlag: flagRecord(file.flag) } : {}) /* #5960 */, ...(cut.left ? { leftOutNoGeometricFactor: cut.left } : {}), ...(out.length ? { leftOutByUser: `${out.length} of ${parsed.readings.length}: ${readingNumbers(out)}` } : {}) /* #5598 */, array: parsed.array,
       lineStart: [num(line.x0), num(line.y0)], lineEnd: [num(line.x1), num(line.y1)], lineAzimuth: +lineGeom.azimuth.toFixed(2), ground: groundNote,
       positions: line.positions === "slope" ? "chained along the ground (slope), converted to horizontal" : "horizontal distances", // #539
       ...(lineGeom.scale !== 1 ? { chainingScale: lineGeom.scale } : {}), ...(line.stations ? { stations: `${line.stations.list.length} from ${line.stations.file} (line ${line.stations.line})` } : {}),
@@ -508,7 +523,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       onDone: (ran) => {
         const result = spreadResult(ran, cut.keep, parsed.readings.length); // #5403 — in step with the line again
         if (parsed.ip) result.ipKind = parsed.ipKind; // #4059 — what its IP model is of
-        setLast({ result, geom: lineGeom, name, thick: num(opts.cell), obs: { readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind, leftOut: out } }); // obs: #683 — for the data-fit view
+        setLast({ result, geom: lineGeom, name, thick: num(opts.cell), obs: { readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind, leftOut: out, flag } }); // obs: #683 — for the data-fit view
         const attached = attachDcipSection(lineId, (l) => dcipRevision(l) === revision, { result: slimDcipResult(result), line: lineAtRun, opts: ranOpts, ranAt: new Date().toISOString(), ...(out.length ? { leftOut: out } : {}) });
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.history?.length }, versions: result.versions, generatedAt: new Date().toISOString(), runSeconds: Math.round(result.seconds) };
         // #683 follow-up — the observed and / or the extrapolated voxel, as chosen under "3D voxels"
@@ -641,6 +656,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         {stationsZ ? <Chip>{tr("ground: stations")}</Chip> : terrain ? <Chip>{tr("ground: terrain")}</Chip> : groundTyped ? <Chip>{tr("ground {z} m", { z: num(line.ground) })}</Chip> : <Chip warn onClick={() => setPart("place")}>{tr("no terrain loaded")}</Chip>}
         {leftOut.length > 0 && <Chip warn open={leftOpen} onClick={() => setLeftOpen((v) => !v)}>{tr("{n} left out", { n: leftOut.length })}</Chip>}
       </div>}
+      {ready && file.flag && <IpFlagRows flag={file.flag} disabled={running} onChoose={chooseFlag} />}{/* #5960 */}
       {leftOut.length > 0 && leftOpen && <div className="cp-note" data-left-out="">{leftOutText(leftOut, parsed.readings.length)}{" "}<button className="gs-btn gs-btn--sm" type="button" onClick={() => setLeftOut([])}>{tr("Put them back")}</button></div>}{/* #5598 */}
       {/* TASKS.csv #712 — a chaining scale from the stations was applied silently (Woodjam 109N / 112N, 3 %): said whenever the line is shown */}
       {file && !line.pts && Number(line.scale) > 0 && Math.abs(Number(line.scale) - 1) > 0.01 && (
@@ -862,6 +878,7 @@ function SectionResult({ last, field, cutoff, epsg, large = false, offerFit = nu
       : <div role="status" style={{ color: verdict.level === "ok" ? undefined : "var(--color-danger-fg)" }}>{tr("Resistivity: {text}", { text: verdict.shown })}</div>}
       {suspects.length > 0 && <button data-btn-own="" type="button" className="sp-link" onClick={offerFit}>{tr("Far from the model: {list}. Some may be good.", { list: readingNumbers(suspects.map((x) => x.i)) })}</button>}
       {last.obs?.leftOut?.length > 0 && <div>{leftOutText(last.obs.leftOut, last.obs.rho.length)}</div>}
+      {last.obs?.flag && <div data-rows-by-flag="">{flagText(last.obs.flag)}</div>}
       {!imported && outside > 0 && <div role="alert" className="cp-warn">{tr("{k} of {n} resistivity cells the data see lie below 1/{f} or above {f}× the apparent range ({a}–{b} ohm·m; model {lo}–{hi}): artefacts, not resolved bodies.", { k: outside.toLocaleString(), n: rangeCheck.n.toLocaleString(), f: rangeCheck.factor, a: sig3(rangeCheck.dataMin), b: sig3(rangeCheck.dataMax), lo: sig3(rangeCheck.lo), hi: sig3(rangeCheck.hi) })}</div>}{/* #2072 */}
       {/* TASKS.csv #581 — chargeability judged on its own, in its own colour (a good DC fit used to paint a failed IP fit as fine) */}
       {result.ip && !imported && (() => { const iv = ipFitOf(result); return <div role="status" style={{ color: iv.level === "ok" ? undefined : "var(--color-danger-fg)" }}>{ipPhase ? tr("IP phase: {verdict}", { verdict: iv.shown }) : tr("Chargeability: {verdict}", { verdict: iv.shown })}</div>; })()}
@@ -876,7 +893,7 @@ function SectionResult({ last, field, cutoff, epsg, large = false, offerFit = nu
         <button className="gs-btn" onClick={async () => { const img = await sectionImage(last, field, cutoff); addLayoutImage({ label: `DC/IP ${last.name} — ${field}`, src: img.dataUrl, naturalW: img.width, naturalH: img.height }); goToModule("layout"); setNote(tr("Section added to the Layout page.")); }}>{tr("Add to Layout")}</button>
         {[["observed", tr("Add observed voxel")], ["extrapolated", tr("Add extrapolated voxel (to {v} m)", { v: (z1 - z0).toFixed(0) })]].map(([k, label]) => (
           <button className="gs-btn" key={k} onClick={() => {
-            const ms = lineVoxelModels(result, last.geom, { name: last.name, thick: last.thick || c.ds[0] || 10, cut: cutoff, params: { tool: "2D DC resistivity / IP inversion (SimPEG)", line: last.name, versions: result.versions, inverted: last.restored || "this session" }, kinds: [k], dataRho: used }); // dataRho: #2072
+            const ms = lineVoxelModels(result, last.geom, { name: last.name, thick: last.thick || c.ds[0] || 10, cut: cutoff, params: { tool: "2D DC resistivity / IP inversion (SimPEG)", line: last.name, ...(last.obs?.flag ? { rowsByFlag: flagRecord(last.obs.flag) } : {}), versions: result.versions, inverted: last.restored || "this session" }, kinds: [k], dataRho: used }); // dataRho: #2072
             const { add, there } = placeBlockModels(voxelModels, ms); // #5449 — the run added these itself: show them, no second pair
             add.forEach((m) => addVoxelModel(m));
             there.forEach((m) => updateVoxelModel(m.id, { visible: true }));
@@ -1002,6 +1019,7 @@ function exportCsv(last, epsg, cutoff) {
     `Fit: resistivity misfit ${(r.phi_d / r.target).toFixed(2)}x the target${r.ip ? `, ${r.ipKind === "phase" ? "IP phase" : "chargeability"} ${(r.ip.phi_d / (r.ip.target ?? r.target)).toFixed(2)}x` : ""}`,
     ...(r.electrodes.length ? ["Cells between the first and last electrode used; the mesh beyond them is left off"] : []), // #5696
     ...(last.obs?.leftOut?.length ? [`Left out by the user: ${last.obs.leftOut.length} of ${last.obs.readings.length} readings (${readingNumbers(last.obs.leftOut)})`] : []), // #5598
+    ...(last.obs?.flag ? [`Repeats: ${flagRecord(last.obs.flag)}`] : []), // #5960
     `support = ${supportRecord(r, "area").supportMeasure || "sensitivity over that of the best-seen cell"}; low-support cells are poorly constrained`,
     `envelope_support = the largest support at or below the cell in its column; shown = envelope_support >= the cutoff (${cutoff}): cells below the deepest well-seen cell of their column are hidden`,
     ...(r.cells.doi ? [`doi_index = Oldenburg & Li (1999) depth-of-investigation index from resistivity inversions with reference models ${(r.doiMethod?.referenceFactors || [0.1, 10]).join(" and ")}x the median: ≈ 0 = data-controlled, ≈ 1 = reference-controlled (threshold ${r.doiMethod?.threshold ?? 0.2}); single-cell values depend on how closely the two runs fit (${(r.doiMethod?.misfitOfEachRun || []).map((v) => `${v}x`).join(" / ")}) - read the depth per column, not one cell`] : []), // #772

@@ -98,7 +98,7 @@ export function ipTableLines(which, spec, text) {
     const g = L.pts ? lineFromTwoPoints(L.pts) : null, r2 = (x) => String(+x.toFixed(2));
     const line = g ? { x0: r2(g.x0), y0: r2(g.y0), x1: r2(g.x1), y1: r2(g.y1), ground: "", scale: Math.abs(g.scale - 1) > 0.002 ? String(+g.scale.toFixed(4)) : "", stations: null, pts: L.pts } : { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null };
     const cell = p.spacing ? String(+(p.spacing / 2).toFixed(2)) : "";
-    return { name: L.name, readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, ...(p.err ? { err: p.err } : {}), line, opts: { cell, depth: p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "" }, savedAt: new Date().toISOString(), sample: which };
+    return { name: L.name, readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, ...(p.err ? { err: p.err } : {}), ...(L.flag ? { flag: L.flag } : {}) /* #5960 */, line, opts: { cell, depth: p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "" }, savedAt: new Date().toISOString(), sample: which };
   });
 }
 

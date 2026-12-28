@@ -12,6 +12,7 @@ import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: o
 import { subscribeInversionJob, startInversionJob } from "../lib/inversionJobs.js";
 import { ipFitOf, ipFitStored } from "../lib/inversion.js";
 import { lineElectrodes } from "../lib/dcip3dReach.js"; // TASKS.csv #5863
+import { flagRecord } from "../lib/ipFlag.js"; // TASKS.csv #5960
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
 import { startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
@@ -112,6 +113,7 @@ export default function Dcip3dPanel() {
     const dropped = chosen.filter((x) => x.l.dropped).map((x) => `${x.e.name} (${x.l.dropped})`).join(", ");
     const params = {
       ...(left ? { leftOutNoGeometricFactor: left } : {}), ...(dropped ? { leftOutByUserIn2d: dropped } : {}), // #5625
+      ...(chosen.some((x) => x.e.flag) ? { rowsByFlag: chosen.filter((x) => x.e.flag).map((x) => `${x.e.name}: ${flagRecord(x.e.flag)}`).join("; ") } : {}), // #5960
       tool: "3D DC resistivity / IP inversion of several lines (SimPEG, octree mesh, reciprocity)", lines: names.join(", "), lineCount: names.length, readings: req.rho.length,
       currentPositions: Number(o.step) > 1 ? `every ${o.step}nd current position of each line` : "all", mesh: { coreM: req.mesh.core, verticalCoreM: req.mesh.core / 2, coreDepthM: req.mesh.depth }, ...(req.spacing ? { electrodeSpacingM: req.spacing } : {}) /* #5411 */,
       uncertainty: { resistivityPercent: req.uncertainty.percent, resistivityFloor: req.uncertainty.floor, ...(req.ipUncertainty ? { chargeabilityPercent: req.ipUncertainty.percent, chargeabilityFloorMvV: req.ipUncertainty.floor, ipKind: phaseIp ? "phase" : "chargeability" /* #4059 */ } : {}), source: errLines("rhoPct").length || (req.ipUncertainty && errLines("ipMvV").length) ? `entered by user; per-reading floors from the error columns of ${[errLines("rhoPct").length ? `${errLines("rhoPct").join(", ")} (resistivity error, %)` : "", req.ipUncertainty && errLines("ipMvV").length ? `${errLines("ipMvV").join(", ")} (chargeability error, mV/V)` : ""].filter(Boolean).join("; ")}` : "entered by user" }, // #929
