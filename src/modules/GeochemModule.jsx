@@ -66,7 +66,7 @@ import { assayFileSummary, removeAssayFile, removeAssayElement, carbonateShare, 
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #624
 import ElementBasisSelect from "../components/ElementBasisSelect.jsx"; // TASKS.csv #2627
 import GeochemPlot from "../components/GeochemPlot.jsx";
-import { drawnSamples, countedSamples } from "../lib/drawnSamples.js"; // TASKS.csv #5931
+import { drawnSamples, countedSamples, rockKeyCounts } from "../lib/drawnSamples.js"; // TASKS.csv #5931, #5933
 import { lithologyBySample, lithologyCounts, NOT_LOGGED } from "../lib/sampleLithology.js"; // TASKS.csv #619
 import AssayImportModal from "../components/AssayImportModal.jsx";
 import { dbImportRecord, upsertDbImport } from "../lib/dbImports.js"; // TASKS.csv #1963
@@ -489,6 +489,7 @@ export default function GeochemModule() {
   // TASKS.csv #5931 — counted over the samples the diagram draws: it ran over every sample of the source (Au against Te: 6,740 beside n = 814, for 367)
   const drawnRows = useMemo(() => keptMemo([plotted, diagram], `drawn|${unitsKey}`, () => drawnSamples(plotted, diagram, elementUnits)), [diagram, plotted, elementUnits, unitsKey]); // kept: #3120
   const plottedCount = drawnRows.length; // #3231 — drawn, not only projected
+  const rockCounts = useMemo(() => (rockKey ? rockKeyCounts(lithCounts.map(([k]) => k), lithFilter ? drawnSamples(anhydrousOn ? anhydrousRows(sourceRows, anhMajors) : sourceRows, diagram, elementUnits) : drawnRows, (r) => sampleLith.get(sourceRow(r)), lithFilter, NOT_LOGGED) : []), [rockKey, lithCounts, lithFilter, sourceRows, drawnRows, diagram, elementUnits, sampleLith, anhydrousOn, anhMajors]); // #5933
   const censoredSyms = diagram.spider ? diagram.order : diagramId === "xy" ? [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) : diagramId === "ternary" ? ternKeysNow.filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) /* #3051 */ : diagram.requires;
   const censoredCount = useMemo(() => (diagram.ratio ? 0 : censoredSamples(drawnRows, censoredSyms)), [drawnRows, diagram, censoredSyms.join()]); // ratio: #2501, none plotted; xy (requires []): #2505
   const censoredStat = useMemo(() => (diagramId === "xy" ? censoredSamples(countedSamples(plotted, diagram, elementUnits, xyMinX), censoredSyms) : censoredCount), [plotted, diagram, elementUnits, xyMinX, censoredCount, censoredSyms.join()]); // beside n: the samples n counts (X at least the typed value)
@@ -1988,7 +1989,7 @@ export default function GeochemModule() {
           {rockKey && ( /* #5706: the rock key, a click hides a rock */
             <div data-rock-key="" style={{ width: 140, maxHeight: "72vh", overflowY: "auto", fontSize: "var(--font-size-sm)", color: "#55606e" }}>
               <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Rock")}</div>
-              {lithCounts.map(([code, n]) => { const on = !lithFilter || lithFilter.has(code); return (
+              {rockCounts.map(([code, n]) => { const on = !lithFilter || lithFilter.has(code); return (
                 <button data-btn-own="" key={code} type="button" aria-pressed={on} onClick={() => setLithFilter((prev) => { const next = new Set(prev || lithCounts.map(([k]) => k)); if (next.has(code)) next.delete(code); else next.add(code); return next.size === lithCounts.length ? null : next; })}
                   style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", padding: "3px 2px", border: 0, background: "none", cursor: "pointer", color: "var(--color-text)", opacity: on ? 1 : 0.4, textAlign: "start" }}>
                   <span style={{ width: 10, height: 10, borderRadius: 5, background: lithColors[code], flexShrink: 0 }} />

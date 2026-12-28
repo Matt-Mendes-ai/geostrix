@@ -13,3 +13,12 @@ export const drawnSamples = (rows, diagram, units) => (rows || []).filter(diagra
 
 // the samples xyStats' n counts: both values, on a log axis above 0, and X at least xMin when one is typed (the points under it stay drawn)
 export const countedSamples = (rows, diagram, units, xMin = null) => (rows || []).filter((a) => { const p = diagram.project(a, units); return !!p && (xMin == null || p.x >= xMin); });
+
+// TASKS.csv #5933 — the rock key beside the scatter counted every sample of the source (HAQCS 4,103 beside 814 points). -> [[code, n or null]], most samples
+// first and the uncoded ones last: n = the samples on the plot, so the numbers add up to it; null for a rock the key hides, which keeps its
+// place (rows: the drawn samples with no rock hidden) and can be turned on again. codes: every rock of the source, one with no point stays at 0
+export function rockKeyCounts(codes, rows, codeOf, filter, last) {
+  const by = new Map(codes.map((c) => [c, 0]));
+  for (const r of rows || []) { const c = codeOf(r) ?? last; by.set(c, (by.get(c) || 0) + 1); }
+  return [...by].sort((a, b) => (a[0] === last) - (b[0] === last) || b[1] - a[1]).map(([c, n]) => [c, filter && !filter.has(c) ? null : n]);
+}

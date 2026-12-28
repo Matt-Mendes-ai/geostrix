@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { drawnSamples, countedSamples } from "../src/lib/drawnSamples.js";
+import { drawnSamples, countedSamples, rockKeyCounts } from "../src/lib/drawnSamples.js";
 import { axisOf, xyDiagram, xyStats, ternaryDiagram } from "../src/lib/geochemXY.js";
 import { DIAGRAMS, SPIDER_DIAGRAMS } from "../src/lib/geochemDiagrams.js";
 import { censoredSamples } from "../src/lib/assayFlags.js";
@@ -70,4 +70,20 @@ test("the page counts them there, and the exported sentence with the drawn ones"
   assert.match(g, /const plottedCount = drawnRows\.length/);
   assert.match(g, /plotted: n, .*censored: censoredCount/);
   assert.match(g, /fmtNum\(censoredStat\)/);
+});
+
+// TASKS.csv #5933 — HAQCS 4,103 beside 814 points
+test("the rock key counts the samples on the plot and adds up to n; a hidden rock keeps its place without a number", () => {
+  const rock = new Map([[ROWS[0], "SED"], [ROWS[1], "BIF"], [ROWS[2], "SED"], [ROWS[3], null], ...ROWS.slice(4).map((r) => [r, "BIF"])]);
+  const codes = ["BIF", "SED", "DYKE", "none"], of = (r) => rock.get(r);
+  const d = xyDiagram(el("Au"), el("Te"), ROWS, UNITS), drawn = drawnSamples(ROWS, d, UNITS), sum = (k) => k.reduce((t, [, n]) => t + (n || 0), 0);
+  const all = rockKeyCounts(codes, drawn, of, null, "none");
+  assert.deepEqual(all, [["SED", 2], ["BIF", 1], ["DYKE", 0], ["none", 1]], "BIF is on 6 samples of the source, on 1 of the plot");
+  assert.equal(sum(all), 4);
+  const filter = new Set(["BIF", "DYKE", "none"]), shown = ROWS.filter((r) => filter.has(of(r) ?? "none"));
+  const hid = rockKeyCounts(codes, drawn, of, filter, "none");
+  assert.deepEqual(hid, [["SED", null], ["BIF", 1], ["DYKE", 0], ["none", 1]], "hidden: same place, no number");
+  assert.equal(sum(hid), xyStats(el("Au"), el("Te"), shown, UNITS, { logX: d.logX, logY: d.logY }).n);
+  const g = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
+  assert.match(g.slice(g.indexOf('data-rock-key=""')).slice(0, 700), /\{rockCounts\.map\(\(\[code, n\]\) =>/);
 });
