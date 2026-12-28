@@ -52,9 +52,9 @@ test("#3815 (4) one survey loaded: its key carries the survey's name", () => {
   assert.equal(g.length, 1); assert.match(g[0].label || g[0].title || g[0].name || "", /Model_AppChg\.xyz \(mV\/V\)/);
 });
 
-test("#3815 (2) (5) (7) the count with separators, the budget note points at the Cell budget panel, a block model's removal says Undo does not cover it", () => {
+test("#3815 (2) (5) (7) the count with separators, the budget note points at the setting (#5956), a block model's removal says Undo does not cover it", () => {
   assert.match(gm, /mapped: mapped\.length\.toLocaleString\(\) \/\* #3815 \(2\) \*\//);
-  assert.match(gm, /raise it \(3D Modelling > Cell budget\) and re-import/);
+  assert.match(gm, /raise it \(Block models > Fine-tune\) and re-import/);
   assert.match(gm, /tr\("Undo does not bring a block model back\."\)/);
   hasKeys(["Undo does not bring a block model back."]);
 });

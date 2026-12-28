@@ -502,7 +502,7 @@ export default [
       { name: "On holes", gist: "model values down each hole", what: "The model's value in every cell each hole crosses, as a downhole layer to compare with the logs.", choose: "Check an anomaly against the holes before trusting it." },
       { name: "Terrain from the model's top (offline)", what: "Uses each column's top cell as a terrain, as fine as the mesh: samples without elevation sit on it and sections follow it.", more: "For no internet and no DEM; the model's air cells must be marked as no-data." },
       { name: "CSV, VTK, Zip", what: "The exports: a block-model CSV, VTK for ParaView, or a zip for other software.", more: "The CSV takes Datamine-style or Micromine-style column names, under Fine-tune: pick the ones your other software reads. In VTK, empty blocks are NaN. The zip holds the UBC mesh + model, .omf, .obs observed / predicted data, GeoTIFF depth slices and provenance.txt, so how the model was made stays beside it." },
-      { name: "3D view cell budget", what: "A model over the cell budget (default 100,000 cells) is merged into bigger blocks on import.", more: "See 3D view cell budget: the import message says how much was merged. For an OMF model, Crop block models to the drillholes comes first." },
+      { name: "3D view cell budget", what: "A model over the cell budget (default 100,000 cells) is merged into bigger blocks on import.", more: "Set it under Fine-tune: see 3D view cell budget. The import message says how much was merged. For an OMF model, Crop block models to the drillholes comes first." },
     ],
     warnings: [
       { says: "18,240 cells at -99999 (the value this model uses for air above the ground) were treated as air (no data).", do: "Nothing, if the count matches the mesh above ground.", more: "Cells above the topography are flagged: not rock. The flag is often -1, -100 or 1e-8. If real rock values were dropped, check the model's no-data value in its own software." },
@@ -526,7 +526,7 @@ export default [
     area: "3D Modelling",
     title: "3D view cell budget",
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
-    line: "Under All tools: the most cells drawn per imported block model.",
+    line: "Under Block models > Fine-tune: the most cells drawn per imported model.",
     picture: { diagram: "geoCellMerge", alt: "A model as in the file, many small cells, merged two by two by two into bigger cells for the 3D view: the same volume." }, // TASKS.csv #4564
     // #4563 — the default stated, one message and its other wordings folded; #4571 — the caution is a caution, not a "Use instead"
     cautions: ["Applies when a model is read: import it again."],
@@ -539,13 +539,12 @@ export default [
       { name: "Reset to default", gist: "back to 100,000 cells", what: "Goes back to the default budget.", more: "How to choose: After a large import, so later ones do not fill memory." },
     ],
     warnings: [
-      { says: "Block-averaged from 2,400,000 to 600,000 cells (2×2×1 into one) to fit the 1,000,000-cell budget. …", more: "… For finer detail, raise it (3D Modelling > Cell budget) and re-import. An OMF volume says \"Coarsened from … cells (merged 2×2×1 blocks)\" and a block-model CSV says \"(… merged 2×2×1 to fit the … budget: …)\". The merged value is the volume-weighted mean, so total tonnes and metal hold, but blocks above and below a cut-off are averaged and the figures above it change. For a CSV, take volumes from the exported COVERAGE and VOLUME_M3 columns, since merged blocks can cover more volume than the originals.", means: "A model was merged to fit the budget." },
+      { says: "Block-averaged from 2,400,000 to 600,000 cells (2×2×1 into one) to fit the 1,000,000-cell budget. …", more: "… For finer detail, raise it (Block models > Fine-tune) and re-import. An OMF volume says \"Coarsened from … cells (merged 2×2×1 blocks)\" and a block-model CSV says \"(… merged 2×2×1 to fit the … budget: …)\". The merged value is the volume-weighted mean, so total tonnes and metal hold, but blocks above and below a cut-off are averaged and the figures above it change. For a CSV, take volumes from the exported COVERAGE and VOLUME_M3 columns, since merged blocks can cover more volume than the originals.", means: "A model was merged to fit the budget." },
     ],
     howto: { folded: true,
       sample: "your own large model",
       steps: [
-        "Press All tools (top right of the ribbon).",
-        "3D Modelling > Cell budget: type a number, about 0.4 GB per million cells.",
+        "3D Modelling > Block models > Fine-tune: type a number, about 0.4 GB per million cells.",
         "Import the model again.",
       ],
     },

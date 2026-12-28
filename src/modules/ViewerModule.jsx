@@ -189,7 +189,7 @@ import { GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/est
 import { rectilinearGrid, buildExposedFaces, voxelBands, FACE_BUDGET_BYTES } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
 // TASKS.csv #693 — the 3D Modelling tool panes, loaded the first time one of them is opened
 const SurfaceMappingPanel = retryLazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
-const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */, "blocks", "omf", "budget" /* #5944 */]);
+const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */, "blocks", "omf" /* #5944 */]);
 // TASKS.csv #4121 (#4107 sweep) — the unit model's Result block showed under every pane (Alteration, Veins, Faults, geoML, Estimation...), and under
 // geoML it stacked with geoML's own: each now shows in the panes that make its kind of result, and with no pane open
 // TASKS.csv #793 — a model's rectilinear grid (or null) depends only on its cell list: built once per list

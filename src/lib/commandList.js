@@ -90,7 +90,6 @@ export const RIBBON_COMMANDS = [
   ["Variogram", "modelling", "a"],
   ["Block models", "modelling"],
   ["OMF", "modelling", "a"],
-  ["Cell budget", "modelling", "a"],
   ["Fence diagram", "modelling"],
   ["Surface query", "modelling"],
   ["Pit shell", "minedesign"],

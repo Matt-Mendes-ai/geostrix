@@ -5,7 +5,7 @@ import React from "react";
 import { Ribbon, RibbonGroup, RibbonButton } from "../../components/Ribbon.jsx"; // TASKS.csv #458
 import { ModelIcon } from "../../components/ribbonIcons.jsx"; // TASKS.csv #4035 — the Guide button, StrixViewer's Model icon
 import { requestModuleAction } from "../../lib/menuRequests.js";
-import { Pickaxe, Layers, Group, Droplets, Waves, Gem, Calculator, Settings, FileSpreadsheet, Globe, Spline, PenTool, Rows3, Crosshair, Target, Map as MapIcon, Mountain, Layers3, MapPin, Box, Compass, Activity, Ruler, Waypoints, GitCompare, Sparkles, SquareSplitVertical, Package, Settings2 } from "../../components/icons.js";
+import { Pickaxe, Layers, Group, Droplets, Waves, Gem, Calculator, Settings, FileSpreadsheet, Globe, Spline, PenTool, Rows3, Crosshair, Target, Map as MapIcon, Mountain, Layers3, MapPin, Box, Compass, Activity, Ruler, Waypoints, GitCompare, Sparkles, SquareSplitVertical, Package } from "../../components/icons.js";
 
 export default function ModeRibbons({ mode, show, paneProps, simpleTools, project, plannedHoles, pickHoleMode, setPickHoleMode, setToolPane, exportPlannedHoles, setTadpoleOpen, setCoreOrientOpen, setVariogramOpen, setFenceOpen, setSurfaceQueryOpen, setStereonetOpen }) {
   return (<>
@@ -51,7 +51,6 @@ export default function ModeRibbons({ mode, show, paneProps, simpleTools, projec
         <RibbonGroup label="Block models">{/* TASKS.csv #5944 — from Geophysics */}
           <RibbonButton icon={Box} label="Block models" tone="data" title="Block models: import, colours, cut-offs, tonnage and exports" {...paneProps("blocks")} />
           <RibbonButton advanced icon={Package} label="OMF" tone="data" title="Import an Open Mining Format (.omf) file" {...paneProps("omf")} />
-          <RibbonButton advanced icon={Settings2} label="Cell budget" tone="view" title="How many voxel cells the 3D view may draw" {...paneProps("budget")} />
         </RibbonGroup>
         <RibbonGroup advanced label="Check">
           <RibbonButton icon={Rows3} label="Fence diagram" tone="analyse" title="Fence / panel correlation diagram" onClick={() => setFenceOpen(true)} />

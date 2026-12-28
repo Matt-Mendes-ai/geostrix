@@ -53,7 +53,7 @@ import AlterationPane from "./panes/AlterationPane.jsx";
 import VeinPane from "./panes/VeinPane.jsx";
 import GradeShellPane from "./panes/GradeShellPane.jsx";
 import { retryLazy } from "../../lib/lazyRetry.js";
-const BlockModelsPane = retryLazy(() => import("../../components/BlockModelsPane.jsx")), OmfPane = retryLazy(() => import("../../components/OmfPane.jsx")), CellBudgetPane = retryLazy(() => import("../../components/CellBudgetPane.jsx")); // TASKS.csv #5944 — loaded when opened (Geophysics opens the first too)
+const BlockModelsPane = retryLazy(() => import("../../components/BlockModelsPane.jsx")), OmfPane = retryLazy(() => import("../../components/OmfPane.jsx")); // TASKS.csv #5944 — loaded when opened (Geophysics opens the first too)
 export default function ModellingPanes(props) {
   const { panel /* #5853: the side panel's own props, for the squares under a result */,
     addWorldMeshSurface: _addWorldMeshSurface, // TASKS.csv #4103 — read by the Faults pane through `props` (FaultBuilder); named here so the mount's list and this one agree (test #991). #4028 had dropped it from the mount: Build made nothing
@@ -614,7 +614,6 @@ export default function ModellingPanes(props) {
         {toolPane === "gradeEst" && <EstimationPane {...{ assayElements, assays, collars, gtOpen, layers, modelArea, paneHeader, setGradeEstOpen, setGtOpen, setVariogramOpen, survey, toolPane, visibleHoles }} />}
         {toolPane === "blocks" && <BlockModelsPane header={paneHeader} onZoom={(m) => panel?.zoomToObject?.(panel.voxelMeshesRef.current[m.id])} />}{/* TASKS.csv #5944 */}
         {toolPane === "omf" && <OmfPane header={paneHeader} />}
-        {toolPane === "budget" && <CellBudgetPane header={paneHeader} />}
         {toolPane === "mapmodel" && <MapModelPane {...{ MapModelPanel, collars, desurveyMethod, implicitBusy, implicitGroupRef, implicitMeshesRef, layers, leftOutNote, mapLayers, originRef, paneHeader, runMapModel, setImplicitSurfaces, setNotices, surfaceStructures, survey, terrain, toolPane }} />}{/* TASKS.csv #817 */}
         {toolPane === "explicit" && <ExplicitPane {...{ ExplicitSurfacePanel, askPrompt, explicitPickFor, explicitScene, explicitSnap, explicitSurfaces, explicitTrend, implicitMeshesRef, implicitSurfaces, lithoGroups, litho_units, mapLayers, modellingCodeList, paneHeader, removeImplicitSurface, sectionImages, sections, setDigitizeImageId, setExplicitLogged, setExplicitPickFor, setExplicitSnap, setExplicitSurfaces, surfaceStructures, terrain, toolPane, topsOfUnit, tracesSeq }} />}
         {toolPane === "mcodes" && <CodesPane {...{ emptyPaneHint, litho_units, mcodesPane, paneHeader, toolPane }} />}
