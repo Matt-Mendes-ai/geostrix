@@ -543,7 +543,9 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .sw-pop { z-index: 30; top: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; width: max-content; min-width: 220px; max-width: min(340px, 92vw); margin-top: 4px; padding: 11px 12px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); }
 .sw-pop > b { margin-top: 4px; font-weight: 600; }
 .sw-slide { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.sw-slide .tl-box { min-height: 22px; padding-block: 0; border-radius: 6px; }
+.sw-cards > .tl-card .sw-slide .tl-box { min-height: 22px; border-radius: 6px; }
+.sw-cards .sw-slide select { padding: 1px 0; font-size: var(--font-size-sm); }
+.sw-pop > .cp-tick + .cp-tick { margin-top: -3px; }
 .sw-slide + .sw-slide { margin-top: -5px; } /* a dozen elements fit without scrolling */
 .sw-slide > input[type="range"] { flex: 1; min-width: 90px; max-width: 150px; }
 .sw-slide select, .sw-line select { border: none; background: none; font: inherit; font-weight: 600; color: var(--color-text); }
