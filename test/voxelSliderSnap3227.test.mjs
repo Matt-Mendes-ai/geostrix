@@ -28,7 +28,7 @@ test("the ends are the model's own min and max, not a rounded value that would h
 });
 
 test("wiring: both sliders use it; the box is still 4 significant figures", () => {
-  assert.match(src, /onMinInput\(Math\.min\(fromSlider\(Number\(e\.target\.value\)\), dispMax\)\)/);
-  assert.match(src, /onMaxInput\(Math\.max\(fromSlider\(Number\(e\.target\.value\)\), dispMin\)\)/);
+  assert.match(src, /onMinInput\(Math\.min\(fromSlider\(s\), dispMax\)\)/);
+  assert.match(src, /onMaxInput\(Math\.max\(fromSlider\(s\), dispMin\)\)/);
   assert.match(box, /const show = \(v\) => String\(Number\(Number\(v\)\.toPrecision\(4\)\)\);/);
 });

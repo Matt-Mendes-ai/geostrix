@@ -8584,7 +8584,6 @@
   " ({k} outside: logged intervals the body does not reach)": " ({k} fora: intervalos registados que o corpo não alcança)",
   "Log-stepped: the model's values span decades": "Passos logarítmicos: os valores do modelo abrangem décadas",
   "A closed solid around the cells in this range (marching cubes on the model's grid), added to the generated surfaces: the chargeability high or the resistivity low as a body to section, query and target.": "Um sólido fechado à volta das células neste intervalo (marching cubes na grelha do modelo), adicionado às superfícies geradas: o alto de cargabilidade ou o baixo de resistividade como corpo para seccionar, consultar e alvejar.",
-  "Shell at this range → generated surfaces": "Envelope neste intervalo → superfícies geradas",
   "Range {min} to {max}": "Intervalo {min} a {max}",
   "No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).": "Sem envelope para \"{name}\" de {lo} a {hi}: nenhuma célula nesse intervalo, ou o modelo não está numa grelha retilínea (sub-blocado ou rodado).",
   "Added \"{name}\": {cells} cell(s) in the range, {vol} m³ → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces{v2}. A property's shell is a target outline, not a geological contact.": "Adicionado \"{name}\": {cells} célula(s) no intervalo, {vol} m³ → uma malha de {nx}×{ny}×{nz} nós a {dx} m{v} → {faces} faces{v2}. O envelope de uma propriedade é um contorno de alvo, não um contato geológico.",
@@ -9419,7 +9418,6 @@
   "{unit} ({v})": "{unit} ({v})",
   "The assay intervals in the intercept at or above the cut-off": "Os intervalos de análise da interseção iguais ou acima do teor de corte",
   "Samples ≥ cut-off": "Amostras ≥ corte",
-  "Voxel / block model ranges": "Faixas de voxels / modelos de blocos",
   "Fault / shear": "Falha / cisalhamento",
   "Bedding": "Acamamento",
   "Foliation": "Foliação",
@@ -11056,7 +11054,6 @@
   "A vertical hole above the target: collar at {z} m ({src}), {d} m to the target.": "Um furo vertical acima do alvo: colar a {z} m ({src}), {d} m até o alvo.",
   "Shallow: flatter than about {s}°.": "Raso: mais suave que cerca de {s}°.",
   ", the same all the way down": ", a mesma ao longo de todo o furo",
-  "Largest body only (in the shell)": "Só o maior corpo (na casca)",
   "Designing bench {k} of about {n}: cancel": "Projetando a bancada {k} de cerca de {n}: cancelar",
   "Designing bench {k}: cancel": "Projetando a bancada {k}: cancelar",
   "Pit area": "Área da cava",
@@ -18724,5 +18721,6 @@
   "Crop block models to the drillholes": "Recortar os modelos de blocos aos furos",
   "Block models: import, colours and cut-offs. The same panel as in 3D Modelling.": "Modelos de blocos: importação, cores e cortes. O mesmo painel que em Modelagem 3D.",
   "Legend, classes and palette (3D Modelling)": "Legenda, classes e paleta (Modelagem 3D)",
-  "Block models: import, colours, cut-offs, tonnage and exports": "Modelos de blocos: importação, cores, cortes, tonelagem e exportações"
+  "Block models: import, colours, cut-offs, tonnage and exports": "Modelos de blocos: importação, cores, cortes, tonelagem e exportações",
+  "Shell at this range": "Envelope neste intervalo"
 }

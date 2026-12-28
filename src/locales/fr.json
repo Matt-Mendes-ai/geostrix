@@ -8584,7 +8584,6 @@
   " ({k} outside: logged intervals the body does not reach)": " ({k} en dehors : intervalles enregistrés que le corps n'atteint pas)",
   "Log-stepped: the model's values span decades": "Pas logarithmiques : les valeurs du modèle couvrent des décades",
   "A closed solid around the cells in this range (marching cubes on the model's grid), added to the generated surfaces: the chargeability high or the resistivity low as a body to section, query and target.": "Un solide fermé autour des cellules de cette plage (marching cubes sur la grille du modèle), ajouté aux surfaces générées : le haut de chargeabilité ou le bas de résistivité comme corps à sectionner, interroger et cibler.",
-  "Shell at this range → generated surfaces": "Enveloppe de cette plage → surfaces générées",
   "Range {min} to {max}": "Plage {min} à {max}",
   "No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).": "Pas d'enveloppe pour « {name} » de {lo} à {hi} : aucune cellule dans cette plage, ou le modèle n'est pas sur une grille rectiligne (sous-bloqué ou tourné).",
   "Added \"{name}\": {cells} cell(s) in the range, {vol} m³ → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces{v2}. A property's shell is a target outline, not a geological contact.": "Ajouté « {name} » : {cells} cellule(s) dans la plage, {vol} m³ → un réseau de {nx}×{ny}×{nz} nœuds à {dx} m{v} → {faces} faces{v2}. L'enveloppe d'une propriété est un contour de cible, pas un contact géologique.",
@@ -9419,7 +9418,6 @@
   "{unit} ({v})": "{unit} ({v})",
   "The assay intervals in the intercept at or above the cut-off": "Les intervalles d’analyse de l’intersection égaux ou supérieurs à la teneur de coupure",
   "Samples ≥ cut-off": "Échantillons ≥ coupure",
-  "Voxel / block model ranges": "Plages de voxels / modèles de blocs",
   "Fault / shear": "Faille / cisaillement",
   "Bedding": "Litage",
   "Foliation": "Foliation",
@@ -11056,7 +11054,6 @@
   "A vertical hole above the target: collar at {z} m ({src}), {d} m to the target.": "Un sondage vertical au-dessus de la cible : collet à {z} m ({src}), {d} m jusqu'à la cible.",
   "Shallow: flatter than about {s}°.": "Peu incliné : plus plat qu'environ {s}°.",
   ", the same all the way down": ", la même sur toute la longueur",
-  "Largest body only (in the shell)": "Seulement le plus grand corps (dans l'enveloppe)",
   "Designing bench {k} of about {n}: cancel": "Conception du gradin {k} sur environ {n} : annuler",
   "Designing bench {k}: cancel": "Conception du gradin {k} : annuler",
   "Pit area": "Zone de la fosse",
@@ -18724,5 +18721,6 @@
   "Crop block models to the drillholes": "Rogner les modèles de blocs aux sondages",
   "Block models: import, colours and cut-offs. The same panel as in 3D Modelling.": "Modèles de blocs : import, couleurs et seuils. Le même panneau que dans Modélisation 3D.",
   "Legend, classes and palette (3D Modelling)": "Légende, classes et palette (Modélisation 3D)",
-  "Block models: import, colours, cut-offs, tonnage and exports": "Modèles de blocs : import, couleurs, seuils, tonnage et exports"
+  "Block models: import, colours, cut-offs, tonnage and exports": "Modèles de blocs : import, couleurs, seuils, tonnage et exports",
+  "Shell at this range": "Enveloppe de cette plage"
 }

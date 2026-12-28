@@ -23,7 +23,6 @@ const ICONS = {
   "modules/GeophysicsModule.jsx": 2, "modules/RasterModule.jsx": 1, "modules/ViewerModule.jsx": 9,
   "modules/viewer/DumpRunList.jsx": 1, "modules/viewer/ImportedSurfaceRows.jsx": 1, "modules/viewer/ModellingModelPart.jsx": 1, "modules/viewer/OmfObjectRow.jsx": 1,
   "modules/viewer/RastersTerrainSection.jsx": 1, "modules/viewer/StopeRunRows.jsx": 1, "modules/viewer/TerrainCard.jsx": 1, "modules/viewer/ViewerParts.jsx": 3,
-  "modules/viewer/ViewerPartsLate.jsx": 1,
 };
 test("#5443 no words are drawn in the pale blue or gold", () => {
   const found = {};
