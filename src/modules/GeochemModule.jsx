@@ -79,12 +79,12 @@ import SurfaceImportModal, { SURFACE_MEDIA } from "../components/SurfaceImportMo
 import { mediumAlias, commonestMedium, mediumFromFileName } from "../lib/surfaceMedium.js"; // TASKS.csv #3731; #4152
 // TASKS.csv #1794 — the medium a cell names (the import's own list and aliases), for telling a medium column from a QC-type column
 const surfaceMediumOf = (m) => (SURFACE_MEDIA.includes(m) ? m : /rock|grab|chip|outcrop|float|channel|soil|silt|stream|sediment|moss|talus|bleg|\bhmc\b|heavy.?min|concentrate|water/.test(m) ? m : null);
-import IsoconTool from "../components/IsoconTool.jsx";
 import CorrelationMatrix from "../components/CorrelationMatrix.jsx";
 import BestIntercepts from "../components/BestIntercepts.jsx";
 import { Field, useFillSize } from "../components/toolParts.jsx"; // TASKS.csv #5779
 import CompositingModal from "../components/CompositingModal.jsx";
 import GradeStatistics from "../components/GradeStatistics.jsx";
+const IsoconTool = retryLazy(() => import("../components/IsoconTool.jsx")); // TASKS.csv #5949 — with its first opening
 const GeochemCalcElement = retryLazy(() => import("../components/GeochemCalcElement.jsx")); // TASKS.csv #5949 — the calculated element card, with its first opening
 const ThresholdToolkit = retryLazy(() => import("../components/ThresholdToolkit.jsx")); // TASKS.csv #841
 const SurfaceQaqcPanel = retryLazy(() => import("../components/SurfaceQaqcPanel.jsx")); // TASKS.csv #842
@@ -1964,11 +1964,7 @@ export default function GeochemModule() {
       )}
 
       {isoconOpen && (
-        <IsoconTool
-          assays={assays}
-          assayElements={assayElements}
-          onClose={() => setIsoconOpen(false)}
-        />
+        <Suspense fallback={null}><IsoconTool assays={assays} assayElements={assayElements} onClose={() => setIsoconOpen(false)} /></Suspense>
       )}
 
       {mcdOpen && ( /* TASKS.csv #1999 */

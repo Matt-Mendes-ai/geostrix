@@ -2,8 +2,10 @@ import React, { useMemo, useState } from "react";
 import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #2505
 import { useVirtualRows } from "../lib/useVirtualRows.js"; // TASKS.csv #1186, #1278
 import StepDialog from "./StepDialog.jsx";
-import { StepNumbers } from "./StepPane.jsx";
+import { Field, Figures } from "./toolParts.jsx"; // TASKS.csv #5949
+import { Head, amber, amberBox, box, muted } from "../modules/viewer/panes/paneParts.jsx";
 import MoreFold from "./MoreFold.jsx";
+import { RightMark } from "./foldMarks.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5286
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { valueIn, elementOptionLabel, isLoiHeader } from "../lib/geochem.js"; // elementOptionLabel: #2914; isLoiHeader: #2924
@@ -134,36 +136,35 @@ export default function IsoconTool({ assays: assaysIn, assayElements, onClose })
   // TASKS.csv #2197 (review #2174, WA gold) — with gold the only element the dialog opened normally, listed every interval and offered Au as
   // 'immobile', and only said it could not run once both groups were filled. Isocon needs a suite with an immobile element: said at once.
   const immobileKnown = concSymbols.filter((s) => USUAL_IMMOBILE.includes(s));
-  // TASKS.csv #4088 (side 4, Main's list) — a StepDialog: Groups (the precursor and the altered intervals), Immobile (the elements that stayed put; 'only samples with every one' in Fine-tune),
-  // Result (the slope, the bulk mass change and the agreement in numbers, then the table; Export is the one gold primary). The method's citation and advice are in the "?" card.
-  const [at, setAt] = useState(0);
-  const helpCard = <DialogHelpCard lines={[tr("Grant (1986), closed form via immobile-element ratios (MacLean & Barrett 1993)."), tr("Al, Ti and Zr are common first choices: check with an immobile-element plot, e.g. Zr/TiO₂ vs Nb/Y.")]} />;
+  // TASKS.csv #5949 (style A; steps before, #4088) — one page: the two groups and the immobile elements on the left, the mass balance on the right as soon as both groups hold an interval.
+  // Export is the one gold button. The method's citation and advice are in the "?" card.
+  const why = !precursorIds.size || !alteredIds.size ? tr("Pick both groups.") : !immobile.size ? tr("Pick an immobile element.") : ""; // #5217
+  const helpCard = <DialogHelpCard lines={[tr("Precursor: the least-altered rock. Each group is averaged in ppm."), tr("Grant (1986), closed form via immobile-element ratios (MacLean & Barrett 1993)."), tr("Al, Ti and Zr are common first choices: check with an immobile-element plot, e.g. Zr/TiO₂ vs Nb/Y.")]} />;
   if (concSymbols.length < 2) {
     return <StepDialog title={tr("Isocon / mass-change calculator")} onClose={onClose} width="min(460px, 94vw)" at={0} onAt={() => {}} cancelLabel={tr("Close")}
       steps={[{ key: "none", label: tr("Groups"), render: () => <div role="note" style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{tr("Isocon needs an immobile element (Al, Ti, Zr, Nb or Y). This project's assays have {list} only.", { list: concSymbols.join(", ") || "—" })}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
   }
-  const groupsStep = () => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{tr("Check intervals into a")}{" "}<b style={{ color: "var(--color-success-fg)" }}>{tr("precursor")}</b>{" "}{tr("group (the least-altered rock) and an")}{" "}<b style={{ color: "var(--color-danger-fg)" }}>{tr("altered")}</b>{" "}{tr("group. Each is averaged in ppm.")}</div>
+  const groups = (
+    <>
       {domainChoices.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{/* TASKS.csv #4102 */}
-          <select value={byLayer} onChange={(e) => setByLayer(e.target.value)} style={sel} aria-label={tr("Layer")}>
+          <Field label={tr("Groups")}><select value={byLayer} onChange={(e) => setByLayer(e.target.value)} style={box} aria-label={tr("Layer")}>
             <option value="">{tr("— pick a layer —")}</option>{domainChoices.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-          </select>
+          </select></Field>
           {byLayer && (byCodes.length === 0
-            ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No intervals match.")}</div>
-            : <div style={{ maxHeight: 200, overflowY: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
-                <thead><tr style={{ color: "var(--color-text-muted)", textAlign: "start" }}><th style={th}>{tr("Code")}</th><th style={th}>{tr("Intervals")}</th><th style={th} /></tr></thead>
+            ? <div style={muted}>{tr("No intervals match.")}</div>
+            : <div data-isocon-codes="" style={{ maxHeight: 200, overflowY: "auto", border: "1px solid var(--color-border)", borderRadius: 8 }}>
+              <table style={table}>
+                <thead><tr><th style={th}>{tr("Code")}</th><th style={{ ...th, ...end }}>{tr("Intervals")}</th><th style={th} /></tr></thead>
                 <tbody>{byCodes.map(({ code, ids }) => {
                   const inP = ids.every((id) => precursorIds.has(id)), inA = ids.every((id) => alteredIds.has(id));
                   return (
-                    <tr key={code} style={{ borderTop: "1px solid var(--color-border)" }}>
-                      <td style={td}>{code}</td><td style={td}>{ids.length.toLocaleString()}</td>
-                      <td style={{ ...td, display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                        <button type="button" className="gs-btn gs-btn--sm" aria-pressed={inP} onClick={() => switchP(ids)} style={inP ? { borderColor: "var(--color-success-fg)", color: "var(--color-success-fg)" } : undefined}>{tr("Precursor")}</button>
-                        <button type="button" className="gs-btn gs-btn--sm" aria-pressed={inA} onClick={() => switchA(ids)} style={inA ? { borderColor: "var(--color-danger-fg)", color: "var(--color-danger-fg)" } : undefined}>{tr("Altered")}</button>
-                      </td>
+                    <tr key={code}>
+                      <td style={td}><bdi>{code}</bdi></td><td style={{ ...td, ...end }}>{ids.length.toLocaleString()}</td>
+                      <td style={{ ...td, ...end, whiteSpace: "nowrap" }}><span style={{ display: "inline-flex", gap: 5 }}>
+                        <button type="button" className="gs-btn gs-btn--sm" aria-pressed={inP} onClick={() => switchP(ids)} style={inP ? inGroup("success") : undefined}>{tr("Precursor")}</button>
+                        <button type="button" className="gs-btn gs-btn--sm" aria-pressed={inA} onClick={() => switchA(ids)} style={inA ? inGroup("danger") : undefined}>{tr("Altered")}</button>
+                      </span></td>
                     </tr>
                   );
                 })}</tbody>
@@ -171,23 +172,17 @@ export default function IsoconTool({ assays: assaysIn, assayElements, onClose })
             </div>)}
         </div>
       )}
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}>
         <span style={{ color: "var(--color-success-fg)" }}>{tr("Precursor")} <b>{precursorIds.size.toLocaleString()}</b></span>
         <span style={{ color: "var(--color-danger-fg)" }}>{tr("Altered")} <b>{alteredIds.size.toLocaleString()}</b></span>
         <button disabled={!precursorIds.size} onClick={() => setPrecursorIds(new Set())} className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }}>{tr("Clear precursor")}</button>
         <button disabled={!alteredIds.size} onClick={() => setAlteredIds(new Set())} className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }}>{tr("Clear altered")}</button>
       </div>
-      <MoreFold summary={tr("By interval…")} data-fine-tune="isocon-intervals">{/* TASKS.csv #4102 — the filter, the second condition and the interval-by-interval lists */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <input
-            placeholder={tr("Filter by hole ID…")}
-            value={filterText}
-            onChange={(e) => setFilterText(e.target.value)}
-            style={{ ...sel, width: "100%" }}
-          />
-
-          <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 6 }}>{/* TASKS.csv #1521 */}
-            <div style={label}>{tr("Add intervals by filter")}</div>
+      <MoreFold className="tl-more" summary={<><RightMark /><span>{tr("By interval…")}</span></>} data-fine-tune="isocon-intervals">{/* TASKS.csv #4102 — the filter, the second condition and the interval-by-interval lists */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <input placeholder={tr("Filter by hole ID…")} value={filterText} onChange={(e) => setFilterText(e.target.value)} style={box} />
+          <div style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 7 }}>{/* TASKS.csv #1521 */}
+            <Head>{tr("Add intervals by filter")}</Head>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: "var(--font-size-sm)" }}>
               <select value={flt.layer} onChange={(e) => setFlt((f) => ({ ...f, layer: e.target.value, code: "" }))} style={sel} aria-label={tr("Layer")} title={tr("The log whose code the interval overlaps most must match")}>
                 <option value="">{tr("— any layer —")}</option>{domainChoices.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
@@ -213,78 +208,78 @@ export default function IsoconTool({ assays: assaysIn, assayElements, onClose })
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
             <IntervalList title={tr("Precursor")} color="var(--color-success-fg)" rows={filtered} idSet={precursorIds} onToggle={(id) => toggle(precursorIds, setPrecursorIds, id)} n={precursor?.n} />
             <IntervalList title={tr("Altered")} color="var(--color-danger-fg)" rows={filtered} idSet={alteredIds} onToggle={(id) => toggle(alteredIds, setAlteredIds, id)} n={altered?.n} />
           </div>
       </div>
       </MoreFold>
-    </div>
+    </>
   );
-  const immobileStep = () => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {!immobileKnown.length && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("None of Al, Ti, Zr, Nb or Y is in the assays: pick an element you know was immobile.")}</div>}{/* #2197 */}
-          <div>
-            <div style={label}>{tr("Immobile elements ({size} selected)", { size: immobile.size })}</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {concSymbols.map((s) => (
-                <label key={s} style={{ display: "flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 5, background: immobile.has(s) ? "var(--color-success-bg)" : "var(--color-bg-subtle)", border: `1px solid ${immobile.has(s) ? "var(--color-success-border)" : "var(--color-border)"}`, fontSize: "var(--font-size-base)", color: immobile.has(s) ? "var(--color-success-text)" : "var(--color-text-secondary)", cursor: "pointer" }}>
-                  <input type="checkbox" checked={immobile.has(s)} onChange={() => toggle(immobile, setImmobile, s)} style={{ display: "none" }} />
-                  {s}
-                </label>
-              ))}
-            </div>
-          </div>
-      <AdvancedFold data-fine-tune="isocon" changes={changedOf([[commonLabel, commonOnly, true]])}>
+  const immobileSet = (
+    <>
+          {!immobileKnown.length && <div role="note" style={amberBox}>{tr("None of Al, Ti, Zr, Nb or Y is in the assays: pick an element you know was immobile.")}</div>}{/* #2197 */}
+      <Head>{tr("Immobile elements ({size} selected)", { size: immobile.size })}</Head>
+      <div data-isocon-immobile="" style={{ display: "flex", flexWrap: "wrap", gap: 5, maxHeight: 154, overflowY: "auto", flexShrink: 0 }}>
+        {concSymbols.map((s) => (
+          <button key={s} type="button" className="gs-btn gs-btn--sm" aria-pressed={immobile.has(s)} onClick={() => toggle(immobile, setImmobile, s)} style={{ minWidth: 38, justifyContent: "center", ...(immobile.has(s) ? inGroup("success") : null) }}><bdi>{s}</bdi></button>
+        ))}
+      </div>
+      <AdvancedFold data-fine-tune="isocon" style={{ marginBottom: 0 }} changes={changedOf([[commonLabel, commonOnly, true]])}>
         <label style={{ display: "flex", gap: 5, alignItems: "center", fontSize: "var(--font-size-sm)", paddingTop: 6 }}><input type="checkbox" checked={commonOnly} onChange={(e) => setCommonOnly(e.target.checked)} />{commonLabel}</label>
       </AdvancedFold>
-    </div>
+    </>
   );
-  const resultStep = () => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {result?.error && (
-            <div style={{ padding: "10px 12px", background: "#241f14", border: "1px solid #4a3d1e", borderRadius: 8, fontSize: "var(--font-size-base)", color: "#d8c080" }}>{result.error}</div>
-          )}
-      {result && !result.error && (
-        <>
-          <StepNumbers rows={[{ label: tr("Isocon slope (Mo/M)"), value: result.slope.toFixed(3) }, { label: tr("Bulk mass change"), value: `${result.bulkMassChangePct >= 0 ? "+" : ""}${result.bulkMassChangePct.toFixed(1)}%` }, { label: tr("Immobile-set agreement"), value: tr("±{v}% CV", { v: (result.spread * 100).toFixed(0) }), level: result.spread >= 0.1 ? "some" : undefined }]} />
-              {result.spread >= 0.1 && (
-                <div style={{ fontSize: "var(--font-size-sm)", color: "#8a6a3a" }}>{tr("Caution: the immobile elements disagree (spread ≥10%): one may not be immobile, or the groups are not a true pair.")}</div>
-              )}
-              {pxrfLeft > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("{n} pXRF reading(s) left out: the grades here come from lab assays only.", { n: pxrfLeft.toLocaleString() })}</div>}
-              {precursor.restricted && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Means over samples with {list}: {a} of {b} precursor, {c} of {d} altered. Under n = {m}: greyed.", { list: imm.shared.join(", "), a: precursor.used.toLocaleString(), b: precursor.n.toLocaleString(), c: altered.used.toLocaleString(), d: altered.n.toLocaleString(), m: MIN_GROUP_N })}</div>}
-              {commonOnly && imm.shared.length > 0 && !precursor.restricted && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("No sample carries every immobile element: each is averaged over its own samples.")}</div>}
-              {imm.missing.map((m) => <div key={m.symbol} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{m.group === "both" ? tr("{s}: no value in either group, left out of the immobile set.", { s: m.symbol }) : m.group === "precursor" ? tr("{s}: no value in the precursor group, left out of the immobile set.", { s: m.symbol }) : tr("{s}: no value in the altered group, left out of the immobile set.", { s: m.symbol })}</div>)}
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
+  const warn = result && !result.error ? [
+    result.spread >= 0.1 && tr("Caution: the immobile elements disagree (spread ≥10%): one may not be immobile, or the groups are not a true pair."),
+    commonOnly && imm.shared.length > 0 && !precursor.restricted && tr("No sample carries every immobile element: each is averaged over its own samples."),
+    ...imm.missing.map((m) => (m.group === "both" ? tr("{s}: no value in either group, left out of the immobile set.", { s: m.symbol }) : m.group === "precursor" ? tr("{s}: no value in the precursor group, left out of the immobile set.", { s: m.symbol }) : tr("{s}: no value in the altered group, left out of the immobile set.", { s: m.symbol }))),
+  ].filter(Boolean) : [];
+  const balance = why || !result ? <div id="step-hint-0" role="status" style={{ ...muted, fontSize: "var(--font-size-sm)", margin: "auto" }}>{why || "—"}</div> : result.error ? <div role="alert" style={amberBox}>{result.error}</div> : (
+    <>
+      <Figures tight across={3} tiles={[
+        [tr("Isocon slope (Mo/M)"), <bdi dir="ltr">{result.slope.toFixed(3)}</bdi>],
+        [tr("Bulk mass change"), <bdi dir="ltr">{`${result.bulkMassChangePct >= 0 ? "+" : ""}${result.bulkMassChangePct.toFixed(1)}%`}</bdi>, null, "main"],
+        [tr("Immobile-set agreement"), <bdi dir="ltr">{tr("±{v}% CV", { v: (result.spread * 100).toFixed(0) })}</bdi>, null, result.spread >= 0.1 ? "some" : null],
+      ]} />
+      {warn.length > 0 && <div data-isocon-warn="" style={{ ...amberBox, display: "flex", flexDirection: "column", gap: 3 }}>{warn.map((t) => <div key={t}>{t}</div>)}</div>}
+      {precursor.restricted && <div style={muted}>{tr("Means over samples with {list}: {a} of {b} precursor, {c} of {d} altered. Under n = {m}: greyed.", { list: imm.shared.join(", "), a: precursor.used.toLocaleString(), b: precursor.n.toLocaleString(), c: altered.used.toLocaleString(), d: altered.n.toLocaleString(), m: MIN_GROUP_N })}</div>}
+      <div style={{ flex: "1 1 0", minHeight: 160, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 8 }}>
+              <table data-isocon-table="" style={table}>
                 <thead>
-                  <tr style={{ color: "var(--color-text-muted)", textAlign: "start" }}>
-                    <th style={th}>{tr("Element")}</th><th style={th}>{tr("Precursor (ppm)")}</th><th style={th}>{tr("Altered (ppm)")}</th><th style={th}>{tr("Ratio")}</th><th style={th}>{tr("Mass change")}</th>
+                  <tr>
+                    <th style={th}>{tr("Element")}</th><th style={{ ...th, ...end }}>{tr("Precursor (ppm)")}</th><th style={{ ...th, ...end }}>{tr("Altered (ppm)")}</th><th style={{ ...th, ...end }}>{tr("Ratio")}</th><th style={{ ...th, ...end }}>{tr("Mass change")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.table.map((r) => (
-                    <tr key={r.symbol} style={{ borderTop: "1px solid #eceef1" }}>
-                      <td style={td}>{r.symbol} {r.isImmobile && <span style={{ color: "#5a7290", fontSize: "var(--font-size-xs)" }}>{tr("(immobile)")}</span>}</td>
-                      <td style={{ ...td, ...(r.precursorN < MIN_GROUP_N ? { color: "var(--color-text-muted)" } : {}) }}>{sig3(r.precursor)} <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>n {r.precursorN}{r.precursorLt ? `, ${tr("{n} <DL", { n: r.precursorLt })}` : ""}</span></td>
-                      <td style={{ ...td, ...(r.alteredN < MIN_GROUP_N ? { color: "var(--color-text-muted)" } : {}) }}>{sig3(r.altered)} <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>n {r.alteredN}{r.alteredLt ? `, ${tr("{n} <DL", { n: r.alteredLt })}` : ""}</span></td>
-                      <td style={td}>{r.ratio.toFixed(3)}</td>
-                      <td style={{ ...td, color: r.pct >= 0 ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}>{r.pct >= 0 ? "+" : ""}{r.pct.toFixed(1)}%</td>
+                    <tr key={r.symbol}>
+                      <td style={td}><bdi>{r.symbol}</bdi> {r.isImmobile && <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{tr("(immobile)")}</span>}</td>
+                      <td style={{ ...td, ...end, ...(r.precursorN < MIN_GROUP_N ? { color: "var(--color-text-muted)" } : {}) }}>{sig3(r.precursor)} <span dir="ltr" style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>n {r.precursorN}{r.precursorLt ? `, ${tr("{n} <DL", { n: r.precursorLt })}` : ""}</span></td>
+                      <td style={{ ...td, ...end, ...(r.alteredN < MIN_GROUP_N ? { color: "var(--color-text-muted)" } : {}) }}>{sig3(r.altered)} <span dir="ltr" style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>n {r.alteredN}{r.alteredLt ? `, ${tr("{n} <DL", { n: r.alteredLt })}` : ""}</span></td>
+                      <td style={{ ...td, ...end }}>{r.ratio.toFixed(3)}</td>
+                      <td style={{ ...td, ...end, fontWeight: 600, color: r.pct >= 0 ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}><bdi dir="ltr">{r.pct >= 0 ? "+" : ""}{r.pct.toFixed(1)}%</bdi></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {loiSymbols.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Left out: {list} (loss on ignition).", { list: loiSymbols.join(", ") })}</div>}{/* #2924 */}
-              {calcSymbols.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Left out: {list} (calculated, not concentrations).", { list: calcSymbols.join(", ") })}</div>}{/* #1521 */}
-        </>
-      )}
-    </div>
+      </div>
+      {pxrfLeft > 0 && <div style={amber}>{tr("{n} pXRF reading(s) left out: the grades here come from lab assays only.", { n: pxrfLeft.toLocaleString() })}</div>}
+      {loiSymbols.length > 0 && <div style={muted}>{tr("Left out: {list} (loss on ignition).", { list: loiSymbols.join(", ") })}</div>}{/* #2924 */}
+      {calcSymbols.length > 0 && <div style={muted}>{tr("Left out: {list} (calculated, not concentrations).", { list: calcSymbols.join(", ") })}</div>}{/* #1521 */}
+    </>
   );
-  const steps = [
-    { key: "groups", label: tr("Groups"), render: groupsStep, primary: { label: tr("Next"), disabled: !precursorIds.size || !alteredIds.size }, hint: precursorIds.size && alteredIds.size ? "" : tr("Pick both groups.") },
-    { key: "immobile", label: tr("Immobile"), render: immobileStep, primary: { label: tr("Next"), disabled: !immobile.size }, hint: immobile.size ? "" : tr("Pick an immobile element.") },
-    { key: "result", label: tr("Result"), render: resultStep, primary: { label: tr("Export mass-balance table (CSV)"), onClick: exportCSV, disabled: !result || !!result.error } },
-  ];
-  return <StepDialog title={tr("Isocon / mass-change calculator")} onClose={onClose} steps={steps} at={at} onAt={setAt} width="min(760px, 94vw)" help={helpCard} />;
+  const steps = [{
+    key: "isocon", label: tr("Groups"), hint: why, hintIn: true,
+    render: () => (
+      <div data-isocon="" style={{ flex: 1, minWidth: 0, minHeight: 0, height: "100%", display: "flex", gap: 20 }}>
+        <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 11, overflowY: "auto", paddingInlineEnd: 4 }}>{groups}{immobileSet}</div>
+        <div style={{ flex: "1.35 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 9, overflowY: "auto", borderInlineStart: "1px solid var(--color-border-subtle)", paddingInlineStart: 20 }}>{balance}</div>
+      </div>
+    ),
+    primary: { label: tr("Export mass-balance table (CSV)"), onClick: exportCSV, disabled: !!why || !result || !!result.error },
+  }];
+  return <StepDialog title={tr("Isocon / mass-change calculator")} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} width="min(1120px, 95vw)" panelStyle={{ height: "min(90vh, 900px)" }} help={helpCard} />;
 }
 
 // TASKS.csv #1186, #1278 — every interval twice as a real checkbox was 7,582 of them on Woodjam: 554 ms to open, 100 ms per tick
@@ -293,7 +288,7 @@ function IntervalList({ title, color, rows, idSet, onToggle, n }) {
   const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(rows.length, INTERVAL_ROW_H, { containerHeight: 180 });
   return (
     <div>
-      <div style={{ ...label, color, marginBottom: 4 }}>{title} {n ? tr("({n} intervals, avg)", { n }) : ""}</div>
+      <div style={{ fontSize: "var(--font-size-xs)", fontWeight: 600, color, marginBottom: 4 }}>{title} {n ? tr("({n} intervals, avg)", { n }) : ""}</div>
       <div ref={scrollRef} onScroll={onScroll} style={{ height: rows.length ? Math.min(180, rows.length * INTERVAL_ROW_H + 8) : undefined, overflowY: "auto", border: "1px solid var(--color-border)", borderRadius: 6, padding: 4, boxSizing: "border-box" }}>
         {topPad > 0 && <div style={{ height: topPad }} />}
         {rows.slice(startIndex, endIndex).map(({ a, id }) => (
@@ -309,7 +304,8 @@ function IntervalList({ title, color, rows, idSet, onToggle, n }) {
   );
 }
 
-const label = { fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)", marginBottom: 8 };
-const sel = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
-const th = { padding: "4px 8px", fontWeight: 500 };
-const td = { padding: "4px 8px" };
+const inGroup = (c) => ({ borderColor: `var(--color-${c}-fg)`, color: `var(--color-${c}-fg)`, fontWeight: 600 }); // in the precursor (success) or the altered (danger) group
+const table = { width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-sm)" }, end = { textAlign: "end" };
+const sel = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit", maxWidth: "100%" };
+const th = { padding: "5px 9px", fontWeight: 600, textAlign: "start", color: "var(--color-text-secondary)", borderBottom: "1px solid var(--color-border)", background: "var(--color-bg)", position: "sticky", top: 0 };
+const td = { padding: "4px 9px", borderBottom: "1px solid var(--color-border-subtle)" };

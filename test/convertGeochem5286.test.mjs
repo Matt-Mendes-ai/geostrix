@@ -35,7 +35,7 @@ test("StepDialog: an error given as a notice shows its text and keeps the detail
 test("Grade statistics and Isocon: Fine-tune is the Advanced fold, with what changed", () => {
   for (const [name, src] of [["GradeStatistics", stats], ["IsoconTool", isocon]]) {
     assert.ok(!src.includes('tr("Fine-tune…")'), name);
-    assert.match(src, /<AdvancedFold data-fine-tune="[a-z-]+" changes=\{changedOf\(/, name);
+    assert.match(src, /<AdvancedFold data-fine-tune="[a-z-]+"(?: style=\{\{ marginBottom: 0 \}\})? changes=\{changedOf\(/, name);
   }
   assert.match(stats, /\[logLabel, logScale, false\]/);
   assert.match(stats, /\[weightLabel, lengthWeighted, true\]/);
