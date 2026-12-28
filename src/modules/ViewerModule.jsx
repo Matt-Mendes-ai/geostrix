@@ -16,13 +16,12 @@ import { useSurfaceChecks } from "./viewer/useSurfaceChecks.js"; import { useMcp
 import { holesForFilter, holeSetsOf, fenceTracesOf } from "../lib/holeFilter.js"; // #1504; #1703; #3554; #3561
 import { holesWithoutField } from "../lib/viewer/holeFieldPicks.js"; // #3074
 import { holeColourScheme, applyHoleColours, holeColourLegendGroup } from "../lib/viewer/holeColours.js"; // #1504
-const FenceOptions = lazyPart(() => import("./viewer/FenceOptions.jsx")); // TASKS.csv #3961: lazy (the slice-series pane)
+const sectionTools = () => import("./viewer/SectionTools.jsx"); // TASKS.csv #5945 — StrixViewer's section tools
+const CoordsTool = lazyPart(sectionTools, (m) => ({ default: m.CoordsTool })), SliceTool = lazyPart(sectionTools, (m) => ({ default: m.SliceTool })), FenceTool = lazyPart(sectionTools, (m) => ({ default: m.FenceTool }));
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js";
 import React, { useRef, useEffect, useState, Suspense } from "react";
-const StepPane = lazyPart(() => import("../components/StepPane.jsx")); // TASKS.csv #4070 part 5; #4075 — startup size: the step panes draw it only once opened (preloaded when idle, see below)
 import NoticeLine from "./viewer/NoticeLine.jsx";
 import ContextGroup from "./viewer/ContextGroup.jsx";
-import MoreFold from "../components/MoreFold.jsx";
 import { useDataGeneration, generationTables, useCallbackGen as useCallback, useMemoGen as useMemo } from "./viewer/dataGeneration.js"; // TASKS.csv #3483 — the memos made again when a big table is replaced (a leak of every earlier generation)
 import { takeHandedStructureFiles, onStructureHandoff } from "../lib/structureHandoff.js"; // TASKS.csv #4128
 import { askBlockModels } from "../lib/blockModelLinks.js"; import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565; requestModuleAction: #1417
@@ -144,7 +143,6 @@ import { outcropLegendGroup /* TASKS.csv #1437 */, ASSAY_ELEMENT_COLORS, assayCo
 // TASKS.csv #843 — the anomaly map (lib/anomalyMap.js + lib/thresholds.js) and its controls load only when used: off the startup bundle
 const SurfaceAnomalyControls = retryLazy(() => import("../components/SurfaceAnomalyControls.jsx"));
 const EvidenceOverlayPane = retryLazy(() => import("../components/EvidenceOverlayPane.jsx"));
-const SlicePlaceRow = retryLazy(() => import("../components/SlicePlaceRow.jsx")); // TASKS.csv #3431
 const PitShellPane = retryLazy(() => import("../components/PitShellPane.jsx"), metresOnly); // TASKS.csv #1341
 const DesignLinesPane = retryLazy(() => import("../components/DesignLinesPane.jsx"), metresOnly); // TASKS.csv #1342
 const PitDesignPane = retryLazy(() => import("../components/PitDesignPane.jsx"), metresOnly); // TASKS.csv #1874
@@ -207,7 +205,7 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3159: g
 const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx"), (m) => ({ default: m[name] }));
 const NO_SURFACES = []; // TASKS.csv #5277 — the pierce surfaces while the Planned drillholes pane is closed (one array, so nothing re-renders)
 const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks"), PlannedWidthField = plannedPart("PlannedWidthField") /* #4165 */;
-import { ViewToolbar, SurfaceRibbon, leaveDrawing /* #5874 */, drawingName, drawingState /* #5875 */, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx";
+import { ViewToolbar, SurfaceRibbon, leaveDrawing /* #5874 */, drawingName, drawingState /* #5875 */, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn } from "./viewer/ViewerParts.jsx";
 const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.LayerQuickPanel })); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
 const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.VoxelRangeRow })); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
@@ -253,7 +251,7 @@ const SectionGuideCard = lazyPart(() => import("./viewer/ViewerPartsSectionGuide
 import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/sectionGuide.js";
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
-import { fig, mapUnitMetres, acrossLabel } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
+import { fig, mapUnitMetres } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
 import { metresOnly } from "../lib/metresOnlyLazy.js";
 import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
@@ -262,7 +260,7 @@ import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
 import { useLodTiles } from "./viewer/useLodTiles.js"; // TASKS.csv #3252
 const RastersTerrainSection = lazyPart(() => import("./viewer/RastersTerrainSection.jsx")); // TASKS.csv #3891; #4075 — startup size: only a project with a raster or a terrain draws it
 import { preloadWhenIdle } from "../lib/idlePreload.js"; // TASKS.csv #4075 — the parts above, fetched once the window is idle
-preloadWhenIdle([() => import("../components/StepPane.jsx"), loadModellingSidebar, () => import("./viewer/HoleFilterBar.jsx"), () => import("./viewer/RastersTerrainSection.jsx")]);
+preloadWhenIdle([() => import("../components/StepPane.jsx"), sectionTools, loadModellingSidebar, () => import("./viewer/HoleFilterBar.jsx"), () => import("./viewer/RastersTerrainSection.jsx")]);
 import { useSurfaceUndo, stashSurface } from "./viewer/surfaceUndo.js"; // TASKS.csv #3494 — Undo / Redo for the model surfaces
 import { useModelling } from "./viewer/useModelling.js";
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
@@ -301,7 +299,6 @@ import { useSavedCamera, applySavedCamera } from "./viewer/savedCamera.js"; // #
 import { decideLight, registerRenderer, lightDrawingNotice } from "../lib/viewer/lightDrawing.js"; // #3620
 import { partChoices, boundaryPart } from "../lib/boundaryParts.js"; // TASKS.csv #3234
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
-import NumberInput from "../components/NumberInput.jsx"; // #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
 import { metresBlock, feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5362; feetHolesNote: #5753
@@ -5641,71 +5638,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {interpretPane}{/* on the 3D View's and the Surface Geology sidebar (#1439), one place: a tab switch keeps what is typed in it (#5875) */}
         {sidebarTab === "home" && (<>
         {/* TASKS.csv #458 — tool panes opened from the ribbon, above the data */}
-        {toolPane === "sectionCoords" && (<>
-        {paneHeader("Section by coordinates", Crosshair, "section", true /* #4070 part 5 */)}
-        {/* TASKS.csv #393 — a section typed as numbers (blank centre = centre of the drilling); #4070 part 5: one question, Open section as the one gold primary, the buffer note in Fine-tune */}
-        <StepPane id="sectionCoords" label={tr("Section by coordinates")}
-          steps={[{ key: "section", label: tr("Section"), question: tr("Where is the section?"), body: (
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)" }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Centre E")}<input value={typedSection.e} placeholder={tr("view centre") /* #3574 */} onChange={(e) => setTypedSection((s) => ({ ...s, e: e.target.value.replace(/[^0-9.\-]/g, "") }))} style={typedSectionInput} aria-label={tr("Section centre easting")} /></label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Centre N")}<input value={typedSection.n} placeholder={tr("view centre") /* #3574 */} onChange={(e) => setTypedSection((s) => ({ ...s, n: e.target.value.replace(/[^0-9.\-]/g, "") }))} style={typedSectionInput} aria-label={tr("Section centre northing")} /></label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Azimuth (°)")}<NumberInput allowEmpty min={0} max={360} value={typedSection.azimuth === "" ? null : typedSection.azimuth} onChange={(v) => setTypedSection((s) => ({ ...s, azimuth: v == null ? "" : String(v) }))} style={typedSectionInput} aria-label={tr("Section azimuth")} /></label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Length (m)")}<NumberInput allowEmpty min={10} step={50} value={typedSection.length === "" ? null : typedSection.length} onChange={(v) => setTypedSection((s) => ({ ...s, length: v == null ? "" : String(v) }))} style={typedSectionInput} aria-label={tr("Section length")} /></label>
-        </div>
-          ) }]}
-          action={{ label: tr("Open section"), onClick: openTypedSection, icon: <Scissors size={14} />, title: acrossLabel(tr("Open a vertical section along the azimuth, centred on the point, with the section Buffer ({sectionCorridor} m).", { sectionCorridor })) }}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="sectionCoords">
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 12 }}>{acrossLabel(tr("Buffer {sectionCorridor} m (set on the section tool). Scissors in the Holes list: a section through that hole.", { sectionCorridor }))}</div>
-          </MoreFold>} />
-        </>)}
-        {toolPane === "slice3d" && (<>
-        {paneHeader("3D slice", SquareSplitVertical, "section")}
-        {/* TASKS.csv #453 — live 3D slice through everything in the view */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, fontSize: "var(--font-size-base)" }}>
-          <span>{tr("Slice the view")}</span>
-          <label style={{ display: "flex", alignItems: "center", gap: 4, textTransform: "none", letterSpacing: 0, fontSize: "var(--font-size-sm)", cursor: "pointer" }}>
-            <input type="checkbox" checked={slice3d.on} onChange={(e) => setSlice3d((s) => ({ ...s, on: e.target.checked }))} aria-label={tr("3D slice on")} />{" "}{tr("On")}</label>
-        </div>
-        {slice3d.on && (
-          <div style={{ marginBottom: 12, fontSize: "var(--font-size-sm)", display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ display: "flex", gap: 6 }}>
-              <select value={slice3d.mode} onChange={(e) => setSlice3d((s) => ({ ...s, mode: e.target.value }))} style={{ flex: 1 }} aria-label={tr("Slice orientation")}>
-                <option value="vertical">{tr("Vertical slab")}</option>
-                <option value="horizontal">{tr("Horizontal (level plan)")}</option>
-              </select>
-              {slice3d.mode === "vertical" && (
-                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Az")}{" "}<NumberInput value={slice3d.azimuth} onChange={(v) => setSlice3d((s) => ({ ...s, azimuth: ((v % 180) + 180) % 180 }))} style={{ width: 56 }} aria-label={tr("Slice azimuth")} />°</label>
-              )}
-            </div>
-            <input type="range" min="0" max="1" step="0.002" value={slice3d.pos} onChange={(e) => setSlice3d((s) => ({ ...s, pos: Number(e.target.value) }))} aria-label={tr("Slice position")} />
-            <Suspense fallback={null}><SlicePlaceRow slice3d={slice3d} setSlice3d={setSlice3d} ext={sliceExtent} origin={originRef.current} collars={collars} /></Suspense>{/* #3431 — by a hole or a coordinate */}
-            <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Thickness")}{" "}<NumberInput min={0} step={5} value={slice3d.thickness} onChange={(v) => setSlice3d((s) => ({ ...s, thickness: v }))} style={{ width: 64 }} aria-label={tr("Slice thickness")} /> m
-              <span style={{ color: "var(--color-text-muted)" }}>{slice3d.thickness > 0 ? tr("slab") : tr("0 = everything beyond the cut")}</span>
-            </label>
-            <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{sliceReadout}</div>
-            {sliceFaceReduce && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{sliceFaceReduce === "mean" ? tr("Block models: each point the mean of the cells across the slab, on its far side.") : tr("Block models: the cells at the slab's middle, on its far side.")}</div>}{/* TASKS.csv #4020 */}
-          </div>
-        )}
-
-        </>)}
-        {toolPane === "fence" && (<>
-        {paneHeader("Fence series (parallel sections)", Rows3, "section", true /* #4070 part 5 */)}{lineNote && <div style={miniField}>{lineNote}</div>}
-        {/* #4070 part 5 (Matt's layout C): the azimuth, the width and the area as the one question, Generate as the one gold primary, the explanation in Fine-tune */}
-        <StepPane id="fence" label={tr("Fence series (parallel sections)")}
-          steps={[{ key: "fence", label: tr("Sections"), question: tr("Which sections?"), body: (<>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>{/* #1258 */}
-          <label style={{ ...miniField, flex: 1 }}>{tr("Azimuth (°)")}<NumberInput step={1} value={sliceSeriesAzimuth} onChange={(v) => setSliceSeriesAzimuth((v % 360 + 360) % 360)} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />
-          </label>
-          <label style={{ ...miniField, flex: 1 }}>{acrossLabel(tr("Width (m)"))}<NumberInput min={1} step={10} value={sliceSeriesWidth} onChange={(v) => setSliceSeriesWidth(v)} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />
-          </label>
-        </div>
-        <FenceOptions {...{ voxelModels, tracesRef, tracesSeq, visibleHoles }} azimuth={sliceSeriesAzimuth} width={sliceSeriesWidth} cover={fenceCoverModels} setCover={setFenceCoverModels} labelStyle={{ ...miniField, flexDirection: "row" } /* #4070 part 5: Area and the cover tick on one line each */} area={fenceArea} setArea={setFenceArea} boundaries={boundaries} topView={() => sectionTopView(camState.current, cameraRef.current, null) /* #4004: not "Draw section: click the two ends"; the pane says drag */} view={{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef }} /* #3971 */ />
-          </>) }]}
-          action={{ label: tr("Generate"), onClick: generateSliceSeries, icon: <Scissors size={14} />, title: tr("Generate the slice series") }}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="fence">
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 }}>{tr("Cut the drilling into equal-width parallel sections at a fixed azimuth, each added to the list below (the visible block models too when \"Also cover the visible block models\" is ticked, or when there are no drillholes).")}</div>
-          </MoreFold>} />
-        </>)}
+        {toolPane === "sectionCoords" && <>{paneHeader("Section by coordinates", Crosshair, "section", true /* #4070 part 5 */)}<CoordsTool {...{ typedSection, setTypedSection, openTypedSection, sectionCorridor }} traces={tracesRef.current} viewCentre={() => viewCentreEN(camState.current, originRef.current)} /></>}{/* TASKS.csv #393 */}
+        {toolPane === "slice3d" && <>{paneHeader("3D slice", SquareSplitVertical, "section")}<SliceTool {...{ slice3d, setSlice3d, sliceExtent, sliceReadout, sliceFaceReduce, collars }} origin={originRef.current} traces={tracesRef.current} /></>}{/* TASKS.csv #453 */}
+        {toolPane === "fence" && <>{paneHeader("Fence series (parallel sections)", Rows3, "section", true /* #4070 part 5 */)}<FenceTool azimuth={sliceSeriesAzimuth} setAzimuth={setSliceSeriesAzimuth} width={sliceSeriesWidth} setWidth={setSliceSeriesWidth} generate={generateSliceSeries} lineNote={lineNote} {...{ voxelModels, tracesRef, tracesSeq, visibleHoles, boundaries }} cover={fenceCoverModels} setCover={setFenceCoverModels} area={fenceArea} setArea={setFenceArea} topView={() => sectionTopView(camState.current, cameraRef.current, null) /* #4004: not "Draw section: click the two ends"; the pane says drag */} view={{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef }} /* #3971 */ /></>}{/* #1180 */}
         {toolPane && <div className="ge-pane-end" role="separator" />}{/* #458 */}
         {(rasters.length > 0 || terrain) && <RastersTerrainSection {...{ rasters, terrain, updateTerrain, updateRaster, removeRaster, openRowMenu, zoomToObject, terrainMeshRef, rasterMeshesRef, goToModule, lodTiles }} />}{/* #3891: first */}
         <div className="ge-section-label" style={rasters.length || terrain ? { marginTop: 16 } : null}>{tr("Geometry")}</div>

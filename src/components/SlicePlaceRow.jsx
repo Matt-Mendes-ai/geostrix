@@ -5,9 +5,7 @@ import { t as tr } from "../lib/i18n.js";
 import { slabPosThrough } from "../lib/viewer/slicePlace.js";
 import { sortHoleIds } from "../lib/holeIdList.js";
 import { useHoleVisibility } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3775 (9) — the checked holes (#3605)
-import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
-
-const inp = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" };
+import { RowPick, UnitBox } from "./tileParts.jsx"; // its boxes read '0,05' and '0.05' (#3926)
 
 export default function SlicePlaceRow({ slice3d, setSlice3d, ext, origin, collars }) {
   const [e, setE] = useState(""), [n, setN] = useState(""), [rl, setRl] = useState(""), [msg, setMsg] = useState(null);
@@ -22,22 +20,21 @@ export default function SlicePlaceRow({ slice3d, setSlice3d, ext, origin, collar
   const shown = useHoleVisibility();
   const all = sortHoleIds((collars || []).map((c) => c.hole_id)), ids = all.filter((id) => shown?.[id] !== false);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>
-      <select value="" onChange={(ev) => { const c = (collars || []).find((q) => q.hole_id === ev.target.value); if (c) place(c.x, c.y, c.z, c.hole_id); }} style={inp} aria-label={tr("Place the slice through a hole")}>
-        <option value="">{horizontal ? tr("Place at a hole's collar elevation…") : tr("Place through a hole's collar…")}</option>
-        {ids.map((id) => <option key={id} value={id}>{id}</option>)}
-      </select>
-      {ids.length < all.length && <div>{tr("The {n} checked holes of {all}.", { n: ids.length, all: all.length })}</div>}
-      <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
+    <>
+      <RowPick value="" onChange={(ev) => { const c = (collars || []).find((q) => q.hole_id === ev.target.value); if (c) place(c.x, c.y, c.z, c.hole_id); }} aria-label={tr("Place the slice through a hole")}>
+        {[["", horizontal ? tr("Place at a hole's collar elevation…") : tr("Place through a hole's collar…")], ...ids.map((id) => [id, id])].map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+      </RowPick>
+      {ids.length < all.length && <small>{tr("The {n} checked holes of {all}.", { n: ids.length, all: all.length })}</small>}
+      <div className="lr-place">
         {horizontal ? (
-          <NumberInput allowEmpty value={rl === "" ? null : rl} placeholder={tr("RL (m)")} onChange={(v) => setRl(v == null ? "" : String(v))} style={{ ...inp, width: 90 }} aria-label={tr("Slice elevation (m RL)")} />
+          <UnitBox label={tr("RL (m)")} aria-label={tr("Slice elevation (m RL)")} value={rl === "" ? null : rl} onChange={(v) => setRl(v == null ? "" : String(v))} />
         ) : (<>
-          <NumberInput allowEmpty value={e === "" ? null : e} placeholder="E" onChange={(v) => setE(v == null ? "" : String(v))} style={{ ...inp, width: 90 }} aria-label={tr("Slice through E")} />
-          <NumberInput allowEmpty value={n === "" ? null : n} placeholder="N" onChange={(v) => setN(v == null ? "" : String(v))} style={{ ...inp, width: 90 }} aria-label={tr("Slice through N")} />
+          <UnitBox label="E" aria-label={tr("Slice through E")} value={e === "" ? null : e} onChange={(v) => setE(v == null ? "" : String(v))} />
+          <UnitBox label="N" aria-label={tr("Slice through N")} value={n === "" ? null : n} onChange={(v) => setN(v == null ? "" : String(v))} />
         </>)}
-        <button className="gs-btn gs-btn--sm" type="button" disabled={horizontal ? rl === "" : e === "" || n === ""} onClick={() => (horizontal ? place(NaN, NaN, Number(rl), tr("That elevation")) : place(Number(e), Number(n), NaN, tr("That point")))}>{tr("Place")}</button>
+        <button className="gs-btn" type="button" disabled={horizontal ? rl === "" : e === "" || n === ""} onClick={() => (horizontal ? place(NaN, NaN, Number(rl), tr("That elevation")) : place(Number(e), Number(n), NaN, tr("That point")))}>{tr("Place")}</button>
       </div>
-      {msg && <div role="status" style={{ color: "var(--color-warn-text)" }}>{msg}</div>}
-    </div>
+      {msg && <div role="status" className="cp-warn">{msg}</div>}
+    </>
   );
 }

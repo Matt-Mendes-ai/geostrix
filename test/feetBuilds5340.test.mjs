@@ -195,7 +195,7 @@ const ACROSS = {
   "components/AreaChooser.jsx": ["Margin (m)"],
   "components/SectionEditModal.jsx": ["Width across the line ± (m)"],
   "modules/viewer/ViewerParts.jsx": ["Grid size (m)", "Buffer (m)"],
-  "modules/ViewerModule.jsx": ["Width (m)"],
+  "modules/viewer/SectionTools.jsx": ["Width (m)"],
   "modules/LayoutModule.jsx": ["Grid spacing (m)"],
   "modules/GeophysicsModule.jsx": ["Blank > (m)"], "components/OmfPane.jsx": ["Crop buffer around the drillholes (m)"], // OmfPane: #5944
   "modules/viewer/FenceOptions.jsx": ["Margin (m)"],

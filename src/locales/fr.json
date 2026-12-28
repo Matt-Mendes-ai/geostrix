@@ -18722,5 +18722,6 @@
   "Block models: import, colours and cut-offs. The same panel as in 3D Modelling.": "Modèles de blocs : import, couleurs et seuils. Le même panneau que dans Modélisation 3D.",
   "Legend, classes and palette (3D Modelling)": "Légende, classes et palette (Modélisation 3D)",
   "Block models: import, colours, cut-offs, tonnage and exports": "Modèles de blocs : import, couleurs, seuils, tonnage et exports",
-  "Shell at this range": "Enveloppe de cette plage"
+  "Shell at this range": "Enveloppe de cette plage",
+  "The holes from above": "Les sondages vus de dessus"
 }

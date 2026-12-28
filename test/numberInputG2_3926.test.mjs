@@ -9,8 +9,8 @@ const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"
 // files whose number boxes are all G2 (none left as <input type="number">)
 const DONE = [
   "components/PlannedHolePattern.jsx", "components/ModelAreaRange.jsx", "components/LocalGridPanel.jsx", "components/SectionImageVerticalModal.jsx",
-  "components/SlicePlaceRow.jsx", "components/LevelPlanWindow.jsx", "components/ProjectCrsModal.jsx", "components/GeoreferencerModal.jsx",
-  "components/tileParts.jsx" /* InterpretPane's boxes, #5853 */, "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
+  "components/LevelPlanWindow.jsx", "components/ProjectCrsModal.jsx", "components/GeoreferencerModal.jsx",
+  "components/tileParts.jsx" /* InterpretPane's boxes, #5853; SlicePlaceRow's, #5945 */, "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
   "components/PlanModelsList.jsx", "components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/SectionEditModal.jsx",
   "components/StereonetModal.jsx", "components/StripLog.jsx", "components/SurfaceGeologyProjection.jsx",
   "components/MapModelPanel.jsx", "components/SectionWindow.jsx",
@@ -58,16 +58,16 @@ test("a box that filled its row still does (wrapStyle), and the survey grid's az
   assert.match(sp, /<NumberInput min=\{5\} value=\{grid\.lineSpacing\}/);
 });
 
-test("StrixViewer: the grid, the section buffer and ViewerModule's seven boxes (section, slice, series, offset)", () => {
+test("StrixViewer: the grid and the section buffer; the section, slice, series and offset boxes are tile boxes (#5945)", () => {
   const vp = read("modules/viewer/ViewerParts.jsx"), vm = viewerWithSidebar();
   assert.match(vp, /import NumberInput from "\.\.\/\.\.\/components\/NumberInput\.jsx";/);
-  assert.match(vm, /import NumberInput from "\.\.\/components\/NumberInput\.jsx";/);
   for (const [f, s] of [["ViewerParts", vp], ["ViewerModule", vm]]) assert.doesNotMatch(s, /<input[^>]*type="number"/, f);
   assert.equal((vp.match(/<NumberInput /g) || []).length, 3);
-  assert.equal((vm.match(/<NumberInput /g) || []).length, 7);
+  assert.equal((vm.match(/<NumberInput /g) || []).length, 1); // a model card's
+  assert.equal((read("modules/viewer/SectionTools.jsx").match(/<(?:StepBox|UnitBox) /g) || []).length, 8); // StepBox and UnitBox are NumberInput with their unit inside
   // the slice and series azimuths still wrap (no min / max to refuse 200 or 400)
-  assert.match(vm, /<NumberInput value=\{slice3d\.azimuth\} onChange=\{\(v\) => setSlice3d\(\(s\) => \(\{ \.\.\.s, azimuth: \(\(v % 180\) \+ 180\) % 180 \}\)\)\}/);
-  assert.match(vm, /<NumberInput step=\{1\} value=\{sliceSeriesAzimuth\} onChange=\{\(v\) => setSliceSeriesAzimuth\(\(v % 360 \+ 360\) % 360\)\}/);
+  assert.match(vm, /min=\{-360\} max=\{360\} value=\{slice3d\.azimuth\} onChange=\{\(v\) => set\(\{ azimuth: \(\(v % 180\) \+ 180\) % 180 \}\)\}/);
+  assert.match(vm, /min=\{-360\} max=\{720\} value=\{azimuth\} onChange=\{\(v\) => setAzimuth\(\(\(v % 360\) \+ 360\) % 360\)\}/);
 });
 
 test("NumberInput takes a wrapper style (a box that fills a row), and nothing else changes", () => {
