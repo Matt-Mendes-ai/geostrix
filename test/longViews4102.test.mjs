@@ -127,5 +127,8 @@ test("#5952 Recent messages as a card: the last 6 of 7 with Show all and Copy as
   assert.ok(!/Show all|>Copy</.test(few), "six fit: nothing to show or copy, as before");
   assert.match(some, /class="msg-row msg-row--error"><svg/); assert.ok(some.includes("Message: made up")); assert.match(some, /<button[^>]*>Undo<\/button>/);
   const css = read("src/styles/app.css");
+  // on 3D Modelling's tabs the list alone scrolls: a 40vh box round a 360 px list drew two scroll bars on a low screen
+  assert.ok(!/\.msg-line > div \{[^}]*overflow/.test(css), "the fold itself does not scroll");
+  assert.match(css, /\.msg-line \.msg-card\[data-all\] \{ max-height: min\(360px, 40vh\); \}/);
   for (const k of ["msg-card", "msg-bar", "msg-row", "msg-row--error", "msg-act", "msg-more", "msg-line"]) assert.ok(css.includes(`.${k} `) , k);
 });

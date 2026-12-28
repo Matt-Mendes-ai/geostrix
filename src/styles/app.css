@@ -1035,8 +1035,9 @@ div[style]:has(> .cp-pick) { flex-wrap: wrap; }
 .msg-line > summary > svg { flex: none; }
 .msg-line > summary > svg:last-child { color: var(--color-text-muted); transform: rotate(180deg); } /* the list opens upwards */
 .msg-line[open] > summary > svg:last-child { transform: none; }
-.msg-line > div { max-height: 40vh; overflow-y: auto; padding: 0 3px 8px; }
-.msg-line .msg-card { margin: 0; border-radius: 0; box-shadow: none; }
+.msg-line > div { padding: 0 3px 8px; }
+.msg-line .msg-card { margin: 0; border-radius: 0; box-shadow: none; max-height: min(168px, 40vh); }
+.msg-line .msg-card[data-all] { max-height: min(360px, 40vh); }
 
 /* TASKS.csv #5952 (style A) — the Macrostrat geology window: the picture beside its scale and licence, the units at the centre as one list, each with its map colour down its side */
 .mac-card { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
