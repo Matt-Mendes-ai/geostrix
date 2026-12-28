@@ -18,11 +18,12 @@ const before = (src, a, b) => src.indexOf(a) >= 0 && src.indexOf(a) < src.indexO
 test("#4089 TEM 1D inversion: system, offset, height, waveform, stations and the gold Invert first; the rest behind Fine-tune…", () => {
   const src = read("src/components/TemInvertPanel.jsx");
   const fold = fineTune(src, "tem-invert");
-  for (const k of ['tr("Receiver above the transmitter (m)")', "Use the frame's tilt", 'tr("Receiver low-pass filters (kHz)")', "The presets are approximate", 'tr("Gate times start at")',
+  for (const k of ['tr("Receiver above the transmitter (m)")', "Use the frame's tilt", 'tr("Receiver low-pass filters (kHz)")', 'tr("Gate times start at")',
     'tr("Data unit")', "Weigh by the file's STD columns", 'tr("Layers")', 'tr("Tie to the neighbouring soundings")', 'tr("Reference model and geometry (priors)")']) assert.ok(fold.includes(k), k);
-  for (const k of ['tr("System")', 'tr("Height above ground")', "WAVEFORM_PRESETS", 'tr("Stations")']) assert.ok(!fold.includes(k), `${k} stays seen`);
-  assert.ok(before(src, 'tr("Invert the stations (Python engine)")', 'data-fine-tune="tem-invert"'), "the gold button above the fold");
-  assert.equal((src.match(/gs-btn--primary/g) || []).length, 1);
+  for (const k of ['tr("System")', 'tr("Height above ground (m)")', "WAVEFORM_PRESETS", 'tr("Stations")', "The presets are approximate"]) assert.ok(!fold.includes(k), `${k} stays seen`);
+  assert.ok(src.slice(src.indexOf('<details className="em-more">')).split("</details>")[0].includes("The presets are approximate"), "#5779: the pulse's own fold");
+  assert.match(src, /fineTune=\{fine\}\s+action=\{busy \? null : \{ label: tr\("Invert"\)/); // #5779: CardPane draws the one gold action, under the fold
+  assert.equal((src.match(/gs-btn--primary/g) || []).length, 0);
 });
 
 test("#4089 DC / IP true 3D: lines, cell, depth, current positions and Estimate / Invert seen; the cut-off, and the uncertainties the lines already share, behind Fine-tune…", () => {

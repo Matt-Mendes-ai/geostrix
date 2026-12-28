@@ -253,13 +253,13 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #1979 — Matt: "can we also have the view in the geophysics module?" The main area shows the 3D View's own viewport
   // (App lays it beside this sidebar: the one scene, no second renderer) unless a pane has put results there (an inversion's
   // or a DC/IP line's section), or the project has nothing to draw yet (the empty-state card then)
-  const [hasResults, setHasResults] = useState(false);
+  const [results, setResults] = useState(""); // "plots" or "3d", as InResultArea says (#5779): "3d" leaves its switch over the scene
   useEffect(() => {
     if (!resultSlot) return undefined;
-    const check = () => setHasResults(resultSlot.childElementCount > 0);
+    const check = () => setResults(resultSlot.childElementCount ? resultSlot.dataset.view || "plots" : "");
     check();
     const mo = new MutationObserver(check);
-    mo.observe(resultSlot, { childList: true });
+    mo.observe(resultSlot, { childList: true, attributeFilter: ["data-view"] });
     return () => mo.disconnect();
   }, [resultSlot]);
   // TASKS.csv #4253 (3) — the pane and the method button kept per project (as the inversion's choices are): a visit to another tab no longer reopens Geophysics on Point survey with the title of no method
@@ -2514,7 +2514,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   });
   useModuleAction(["geophysics-drop"], (_a, p) => { if (p?.files?.length) dropFiles(p.files); }); // #2848
   useModuleAction(["geophysics-ubc"], (_a, p) => { if (p?.files?.length) { setGeoPane("voxel"); importUBC(p.files); } }); // TASKS.csv #3756 (2) — a UBC mesh and its model dropped on the 3D View: Block models reads them together
-  const show3d = !embedded && !!onMain3d && !hasResults && (collars.length > 0 || rows.length > 0 || rasters.length > 0 || !!terrain || boundaries.length > 0 || voxelModels.length > 0 || dcipLines.length > 0 || (surfaceSamples || []).length > 0); // #1979
+  const scene = !embedded && !!onMain3d && (collars.length > 0 || rows.length > 0 || rasters.length > 0 || !!terrain || boundaries.length > 0 || voxelModels.length > 0 || dcipLines.length > 0 || (surfaceSamples || []).length > 0), show3d = scene && results !== "plots", strip = show3d && results === "3d"; // #1979
   useEffect(() => { onMain3d?.(show3d); }, [onMain3d, show3d]);
   useEffect(() => () => onMain3d?.(false), [onMain3d]); // leaving the tab: the viewport goes back to the 3D View
   return (
@@ -3630,10 +3630,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             </div>
           ))}]} />
         </>)}
-        {geoPane === "mt" && (<Suspense fallback={null}><MtSoundingsPane layers={layers} setLayers={setLayers} geophysSurveys={geophysSurveys} updateGeophysSurvey={updateGeophysSurvey} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} pendingFiles={mtDrop} onPendingDone={() => setMtDrop(null)} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1989 */}
-        {geoPane === "tem" && (<Suspense fallback={null}><TemPane setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} addRaster={addRaster} addBoundary={addBoundary} rasters={rasters} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1986 step 1 */}
-        {geoPane === "bhem" && (<Suspense fallback={null}><BoreholeEmPane collars={collars} customLayers={customLayers} setCustomLayers={setCustomLayers} pendingFiles={bhemDrop} onPendingDone={() => setBhemDrop(null)} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #4064 */}
-        {geoPane === "fdem" && (<Suspense fallback={null}><FdemPane layers={layers} setLayers={setLayers} geophysSurveys={geophysSurveys} updateGeophysSurvey={updateGeophysSurvey} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} pendingFiles={fdemDrop} onPendingDone={() => setFdemDrop(null)} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1986 */}
+        {geoPane === "mt" && (<Suspense fallback={null}><MtSoundingsPane layers={layers} setLayers={setLayers} geophysSurveys={geophysSurveys} updateGeophysSurvey={updateGeophysSurvey} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} pendingFiles={mtDrop} onPendingDone={() => setMtDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1989 */}
+        {geoPane === "tem" && (<Suspense fallback={null}><TemPane setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} addRaster={addRaster} addBoundary={addBoundary} rasters={rasters} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1986 step 1 */}
+        {geoPane === "bhem" && (<Suspense fallback={null}><BoreholeEmPane collars={collars} customLayers={customLayers} setCustomLayers={setCustomLayers} pendingFiles={bhemDrop} onPendingDone={() => setBhemDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #4064 */}
+        {geoPane === "fdem" && (<Suspense fallback={null}><FdemPane layers={layers} setLayers={setLayers} geophysSurveys={geophysSurveys} updateGeophysSurvey={updateGeophysSurvey} project={project} setEpsg={setEpsg} projectIsEmpty={projectIsEmpty} pendingFiles={fdemDrop} onPendingDone={() => setFdemDrop(null)} resultSlot={resultSlot} onClose={() => setGeoPane(null)} /></Suspense>)}{/* TASKS.csv #1986 */}
         {geoPane === "logs" && (<Suspense fallback={null}><DownholeLogsPane layers={layers} customLayers={customLayers} assays={assays} assayElements={assayElements} onClose={() => setGeoPane(null)} onEstimate={() => goToModule("modelling")} /></Suspense>)}{/* TASKS.csv #1425 */}
         {geoPane === "budget" && (<>
         <TaskPaneHeader title="3D view cell budget" icon={RSettings2} tone="view" />
@@ -3798,8 +3798,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />
 
       {!embedded && (<div
-        className="ge-main"
-        style={{ display: show3d ? "none" : "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 14, color: "var(--color-text-muted)", border: dragOver ? "2px dashed var(--color-info)" : "2px dashed transparent", borderRadius: 8 }}
+        className={strip ? "ge-main ge-main--strip" : "ge-main"}
+        style={{ ...(strip && { insetInlineStart: sidebarWidth + 6 }), display: show3d && !strip ? "none" : "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 14, color: "var(--color-text-muted)", border: dragOver ? "2px dashed var(--color-info)" : "2px dashed transparent", borderRadius: 8 }}
       >
         {/* TASKS.csv #309 — this used to be a 40px faint icon over a TWELVE-LINE centre-aligned
             paragraph of format reference (GeoTIFF/GXF/.ply/.dxf/.xyz/UBC), which the design review
@@ -3808,7 +3808,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             behind the InfoButton progressive-disclosure component this module already uses eight
             times elsewhere, so it is one click away instead of being the whole screen. What's left
             is the shared EmptyState card the other three data tabs now use. */}
-        <div className="ge-geo-results" ref={setResultSlot} />{/* #1199 */}
+        <div className="ge-geo-results" ref={setResultSlot} data-scene={scene ? "" : undefined} />{/* #1199 */}
         <div className="ge-geo-empty">
         <EmptyState
           icon={<Radio size={18} />}

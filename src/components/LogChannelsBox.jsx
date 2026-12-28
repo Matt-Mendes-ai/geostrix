@@ -74,7 +74,7 @@ export default function LogChannelsBox({ modal, onChange, sel }) {
       {ticked.length > 0 ? ( /* #2333 — the bin menu always, the budget text only over it; the text says what the menu holds */
         <div style={{ marginTop: 8 }}>
           <div style={{ ...note, color: over && binM ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{over && binM
-            ? tr("{n} readings × {k} channel(s) is more than GeoStrix keeps reading by reading on this computer: they are averaged to a bin (mean, minimum and maximum kept), as the notice and layer state. The file stays the source.", { n: readings.toLocaleString(), k: ticked.length })
+            ? tr("{n} readings × {k} channel(s) is more than GeoStrix keeps reading by reading on this computer: they are averaged to a bin (mean, minimum and maximum kept). The file stays the source.", { n: readings.toLocaleString(), k: ticked.length })
             : over ? tr("{n} readings × {k} channel(s), every reading kept: about {mb} MB, so the import may be slow or run out of memory. A bin averages them.", { n: readings.toLocaleString(), k: ticked.length, mb: rawLogMB(readings, ticked.length).toLocaleString() })
             : binM ? tr("Readings averaged to a bin (mean, with its minimum and maximum).")
             : tr("Every reading is kept (about {mb} MB of memory). A bin averages them (mean, with its minimum and maximum).", { mb: rawLogMB(readings, ticked.length).toLocaleString() })}</div>{/* the MB: TASKS.csv #2430 */}

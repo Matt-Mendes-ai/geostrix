@@ -102,7 +102,8 @@ test("#3632 the tested points as a geophysics point survey: log10 sensitivity as
   assert.deepEqual(verdictPoints(null, "x"), []);
   const p = readFileSync(new URL("../src/components/StructFitPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(p, /updateGeophysSurvey\(name, \{ method: "structfit_sens", units: SURVEY_METHODS\.structfit_sens\.units \}\)/);
-  assert.match(p, /tr\("Show the tested points in StrixViewer"\)/);
+  assert.match(p, /onClick=\{show3d\}>\{tr\("Show the points in 3D"\)\}/);
+  assert.ok(p.includes("setShown((n) => n + 1);") && p.includes("scene={shown}"), "the button turns the main area to the 3D view (#5779)");
 });
 
 test("#3632 StrixViewer's own point-survey builder draws the verdict points, warm for the seen contact and cool for the unconstrained one, with a tooltip", async () => {

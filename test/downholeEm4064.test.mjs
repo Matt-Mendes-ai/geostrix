@@ -197,8 +197,8 @@ test("wired: the pane, the EM menu, the tab's drop, the help page, the refusals 
   assert.match(g, /if \(bhems\.length\) \{ setBhemDrop\(bhems\); setGeoPane\("bhem"\); \}/);
   assert.match(g, /const xyzs = xyzAll\.filter\(\(f\) => !wbs\.includes\(f\) && !bhems\.includes\(f\)\);/);
   assert.match(help, /"Borehole EM \(downhole\)": "borehole-em"/);
-  assert.match(p, /<TaskPaneHeader title=\{tr\("Borehole EM \(downhole\)"\)\}/);
-  assert.match(p, /It does not model conductor plates\./);
+  assert.match(p, /titleAndSub\(tr\("Borehole EM \(downhole TEM and PEM\)"\)\)\} helpId="borehole-em"/); // #5779: the help page is named, the sub-title is the panel's own
+  assert.match(read("src/help/pages/geophysics.js"), /cautions: \["It draws readings; it does not model conductor plates\."\]/); // #5779: said in Help, off the panel
   assert.match(em, /Read it with EM › Borehole EM\./); assert.doesNotMatch(em, /no reader for borehole EM yet/);
   assert.match(p, /setCustomLayers\(\(p\) => \{/, "the layers go in as custom numeric layers: the Strip log and the 3D View read them like any log");
   assert.match(p, /em: \{ component: c, nch: f\.nch, times: f\.times\?\.centres \|\| null/);

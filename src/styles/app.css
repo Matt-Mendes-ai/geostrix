@@ -278,6 +278,16 @@ input, select { font-family: inherit; }
 .ge-geo-empty { display: contents; }
 .ge-main:has(> .ge-geo-results > *) { align-items: stretch !important; justify-content: flex-start !important; overflow: auto; padding-top: 12px; }
 .ge-main:has(> .ge-geo-results > *) > .ge-geo-empty { display: none; }
+/* TASKS.csv #5779 (group 14) — "Plots | 3D view" over the main area (components/InResultArea.jsx). On 3D view the results stay mounted, hidden, and the area shrinks to the strip that holds the switch, over the live scene */
+.ge-view { flex: 1 0 auto; display: flex; flex-direction: column; gap: 9px; }
+.ge-view-bar { flex-shrink: 0; min-height: 32px; }
+.ge-view-bar.cp-bar > b { flex: 0 1 auto; }
+.ge-view-plots { flex: 1 0 auto; display: flex; flex-direction: column; }
+.ge-view-plots > .cp-main { flex: 1 0 auto; }
+.ge-geo-results:not([data-scene]) .ge-view-switch, .ge-geo-results[data-scene][data-view="3d"] .ge-view-plots { display: none; }
+.ge-main.ge-main--strip { position: absolute; z-index: 4; top: 0; inset-inline-end: 0; height: 48px; padding-top: 8px; overflow: hidden; background: var(--color-bg-subtle); }
+.ge-body:has(> .ge-body > .ge-main--strip) { position: relative; }
+.ge-body:has(> .ge-body > .ge-main--strip) > :first-child { box-sizing: border-box; padding-top: 48px; }
 .ge-toolbar.ge-toolbar-snug { gap: 2px; padding: 0 6px; }
 .ge-toolbar-snug .ge-tool-btn { padding: 0 8px; gap: 5px; }
 .ge-toolbar-snug .ge-tool-sep { margin: 0 3px; }
@@ -494,6 +504,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 
 /* body split */
 .ge-body { flex: 1; display: flex; min-height: 0; }
+.ge-app > .ge-body > :first-child { min-width: 0; } /* TASKS.csv #5930 — the 3D view beside the Geophysics sidebar: narrower than its canvas, which has a width in pixels */
 .ge-main { flex: 1; position: relative; min-width: 0; }
  /* the whole X-Y plot and its axis title in view */
 .ge-stat { border: 1px solid var(--color-border); border-radius: 999px; padding: 3px 10px; } /* #5706: a number above a plot */
@@ -911,8 +922,60 @@ div[style]:has(> .cp-pick) { flex-wrap: wrap; }
 .cp-maps figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-bottom: 4px; }
 .cp-maps figcaption b { color: var(--color-text); }
 .cp-maps canvas { display: block; width: 100%; max-width: clamp(200px, calc(100vh - 475px), 440px); margin: 0 auto; }
+.cp-files { display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-sm); }
+.cp-files > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; color: var(--color-text-secondary); }
+.cp-files b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--color-text); }
+.cp > div:not(.tl-card) > .cp-body > .tl-card, .cp details > .cp-body > .cp-fold { gap: 7px; padding-block: 8px; }
+.cp details > .cp-body > .cp-fold:not([open]) { gap: 0; padding-block: 6px; }
+.em-more { font-size: var(--font-size-sm); }
+.em-more > summary { color: var(--color-link); cursor: pointer; list-style: none; }
+.em-more > summary::-webkit-details-marker { display: none; }
+.em-more > .cp-body { margin-top: 6px; }
+.cp-body > .cp-fold > .cp-head b { white-space: normal; }
+.em-whole { white-space: nowrap; }
+.em-pick { display: inline-flex; align-items: center; gap: 8px; }
+.em-cols { flex: 1 0 auto; display: flex; flex-wrap: wrap; gap: 9px; }
+.em-cols > .tl-card { min-width: 0; box-sizing: border-box; }
+.em-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.em-head > b { flex: 1 0 auto; font-size: var(--font-size-base); font-weight: 600; color: var(--color-text); }
+.em-head > b:has(+ .em-step) { flex: none; }
+.em-plot { position: relative; flex: 1 1 auto; }
+.em-plot > * { position: absolute; inset: 0; display: block; }
+.em-scale { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.em-scale > i { width: 110px; height: 9px; border-radius: 2px; }
+.em-step { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--color-text); }
+.em-step > button { padding: 4px 6px; }
+.em-step > button:first-child > svg, [dir="rtl"] .em-step > button:last-child > svg { transform: rotate(180deg); }
+[dir="rtl"] .em-step > button:first-child > svg { transform: none; }
+.em-keys { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+.em-key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cp-plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px 16px; }
 .cp-plots svg, .cp-side > :first-child svg { display: block; width: 100%; height: auto; }
+/* TASKS.csv #5779 (group 14) — Contacts: which contacts the survey can see (components/StructFitPanel.jsx) */
+.cp .tl-two span { overflow-wrap: anywhere; } /* the narrowest panel with the largest text */
+.sf-caution { display: flex; align-items: flex-start; gap: 6px; }
+.sf-caution > .cp-note { flex: 1; min-width: 0; font-size: var(--font-size-sm); }
+.sf-name { margin-bottom: 3px; font-size: var(--font-size-sm); color: var(--color-text); }
+.sf-bounds { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, calc(var(--font-size-base) * 5.6)); gap: 5px; align-items: center; font-size: var(--font-size-sm); }
+.sf-bounds > span { overflow-wrap: anywhere; }
+.sf-points { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 7px; }
+.sf-points > b { font-size: var(--font-size-base); }
+.sf-points > bdi { color: var(--color-text-secondary); }
+.sf-points > i { flex: 1; }
+.sf-points > .gs-btn { margin: 0; }
+.sf-of { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.sf-scroll { container-type: inline-size; max-height: max(220px, calc(100vh - 188px - 12 * var(--font-size-base))); overflow: auto; }
+.sf-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); color: var(--color-text); }
+.sf-table th { position: sticky; top: 0; z-index: 1; padding: 0 8px 5px; background: var(--color-bg); box-shadow: inset 0 -1px 0 var(--color-border-light); font-size: var(--font-size-xs); font-weight: 500; color: var(--color-text-muted); text-align: start; vertical-align: bottom; }
+.sf-table td { padding: 1px 8px; border-bottom: 1px solid var(--color-bg-subtle); white-space: nowrap; }
+.sf-table :is(th, td).sf-n { text-align: end; }
+.sf-table td:first-child { width: 20px; }
+.sf-table input { display: block; margin: 1px 0; }
+.sf-table .sf-dim { color: var(--color-text-muted); }
+.sf-move { display: flex; align-items: center; gap: 5px; }
+.sf-move > bdi { min-width: 3.6em; text-align: end; }
+.sf-move > i { width: calc(var(--share) * 110px); min-width: 3px; height: 7px; border-radius: 4px; background: var(--color-tile-icon); }
+@container (max-width: 740px) { .sf-table--tested .sf-xy { display: none; } .sf-move > i { width: calc(var(--share) * 60px); } } /* a small window: where a point lies is in its row's tooltip */
 /* TASKS.csv #5689 — the three-tab side panel's Model tab (viewer/SidePanelModel.jsx, a trial): rows, a surface's card with its square buttons, Add and Check at the foot. */
 .sp-group { display: flex; align-items: center; gap: 5px; width: 100%; margin: 12px 0 4px; padding: 2px 0; border: none; background: none; font: inherit; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text-secondary); text-align: start; }
 button.sp-group { cursor: pointer; }

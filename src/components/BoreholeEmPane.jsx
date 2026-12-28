@@ -1,10 +1,14 @@
 // TASKS.csv #4064 — the Geophysics tab's Borehole EM pane: downhole time-domain EM files (Maxwell / SMARTem tables, Crone PEM) read into holes, depths, components
 // and gate readings (lib/downholeEm.js), matched to the project's holes, drawn as channel profiles down the hole with the decay at a picked depth, and added
 // as numeric layers so the Strip log and the 3D View show them along the trace. It reads and draws; it does not model conductor plates.
+// TASKS.csv #5779 (group 14, Matt's yes of 2026-12-27) — cards in the side panel (the files, the hole, the channel for the layers); the plots in the main area, every component on one depth axis.
 import React, { useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Radio, Upload } from "./icons.js";
-import { smallSel } from "../lib/sidebarStyles.js";
+import CardPane, { Chip, titleAndSub } from "./CardPane.jsx";
+import { PickBox, Squares } from "./tileParts.jsx";
+import InResultArea from "./InResultArea.jsx";
+import { PlotBox, Power, ColourScale, Stepper, Key, decades, niceTicks, fmt, INK, GRID, FRAME, TEXT } from "./emPlots.jsx";
 import { t as tr } from "../lib/i18n.js";
 import { useStore } from "../lib/store.jsx";
 import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
@@ -12,79 +16,80 @@ import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spre
 import { readDownholeEm, downholeEmKind, matchEmHoles, emLayerRows, defaultChannel, symlog, sortComps, holesFromLayers } from "../lib/downholeEm.js";
 import { emLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 
-const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
-const rowS = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
 const VIR = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"]; // early gates purple, late yellow
 const gateColour = (k, m) => VIR[Math.round((m > 1 ? k / (m - 1) : 0) * (VIR.length - 1))];
 const COMP_COLOUR = { A: "#1f77b4", Z: "#1f77b4", U: "#d95f02", X: "#d95f02", V: "#1b9e77", Y: "#1b9e77" };
-const fmt = (v) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString());
-const NONE = { files: [], assign: {}, key: null, comp: null, depth: null, ch: null };
+const NONE = { files: [], assign: {}, key: null, depth: null, ch: null };
 
-// one hole's channels down the hole: depth runs down; each gate is a line of its readings on a signed log-like scale. Click for a depth.
-function Profiles({ stations, nch, units, sel, onPick }) {
-  const W = 300, H = 230, pl = 36, pb = 20, pt = 6, pr = 6;
-  const ref = useRef(null);
-  const { lin, lo, hi, d0, d1 } = useMemo(() => {
-    const abs = [];
-    let dmin = Infinity, dmax = -Infinity;
-    for (const s of stations) { if (s.depth < dmin) dmin = s.depth; if (s.depth > dmax) dmax = s.depth; for (const v of s.values) if (v === v) abs.push(Math.abs(v)); }
-    abs.sort((a, b) => a - b);
-    const med = abs.length ? abs[abs.length >> 1] : 1, l = med > 0 ? med / 50 : 1;
-    let a = Infinity, b = -Infinity;
-    for (const s of stations) for (const v of s.values) { const q = symlog(v, l); if (q === q) { if (q < a) a = q; if (q > b) b = q; } }
-    if (!Number.isFinite(a)) { a = -1; b = 1; }
-    if (b - a < 1e-6) b = a + 1;
-    return { lin: l, lo: Math.min(a, 0), hi: Math.max(b, 0), d0: dmin, d1: dmax > dmin ? dmax : dmin + 1 };
-  }, [stations]);
-  const sx = (q) => pl + ((q - lo) / (hi - lo)) * (W - pl - pr), sy = (d) => pt + ((d - d0) / (d1 - d0)) * (H - pt - pb);
-  const paths = [];
-  const m = Math.min(nch, 64);
-  for (let k = 0; k < m; k++) {
-    let p = "", pen = false;
-    for (const s of stations) { const q = symlog(s.values[k], lin); if (q === q) { p += `${pen ? "L" : "M"}${sx(q).toFixed(1)},${sy(s.depth).toFixed(1)}`; pen = true; } else pen = false; }
-    if (p) paths.push(<path key={k} d={p} fill="none" stroke={gateColour(k, m)} strokeWidth={0.9} />);
-  }
+// one component's own scale: its readings on a signed log-like axis, the zero line inside it
+function compScale(stations) {
+  const abs = [];
+  for (const s of stations) for (const v of s.values) if (v === v) abs.push(Math.abs(v));
+  abs.sort((a, b) => a - b);
+  const med = abs.length ? abs[abs.length >> 1] : 1, lin = med > 0 ? med / 50 : 1;
+  let a = Infinity, b = -Infinity;
+  for (const s of stations) for (const v of s.values) { const q = symlog(v, lin); if (q === q) { if (q < a) a = q; if (q > b) b = q; } }
+  if (!Number.isFinite(a)) { a = -1; b = 1; }
+  if (b - a < 1e-6) b = a + 1;
+  return { lin, lo: Math.min(a, 0), hi: Math.max(b, 0) };
+}
+
+// one hole's channels down the hole, a panel for each component, depth running down; each gate is a line of its readings, the chosen channel's the thick one. Click for a depth.
+export function Profiles({ src, comps, depths, sel, ch, onPick, width: W, height: H }) {
+  const pl = 42, pb = 22, pt = 22, pr = 2, gap = 14, cw = (W - pl - pr - gap * (comps.length - 1)) / comps.length, d0 = depths[0], d1 = Math.max(depths[depths.length - 1], d0 + 1);
+  const ref = useRef(null), sy = (d) => pt + ((d - d0) / (d1 - d0)) * (H - pt - pb), m = Math.min(src.nch, 64), ticks = niceTicks(d0, d1, Math.max(3, Math.floor((H - pt - pb) / 38)));
+  const drawn = useMemo(() => comps.map((c, i) => {
+    const st = src.comps[c], { lin, lo, hi } = compScale(st), x0 = pl + i * (cw + gap), sx = (q) => x0 + 3 + ((q - lo) / (hi - lo)) * (cw - 6), inv = (q) => Math.sign(q) * lin * (10 ** Math.abs(q) - 1), lines = [];
+    for (let k = 0; k < m; k++) {
+      let p = "", pen = false;
+      for (const s of st) { const q = symlog(s.values[k], lin); if (q === q) { p += `${pen ? "L" : "M"}${sx(q).toFixed(1)},${sy(s.depth).toFixed(1)}`; pen = true; } else pen = false; }
+      if (p) lines.push(<path key={k} d={p} fill="none" stroke={gateColour(k, m)} strokeWidth={k + 1 === ch ? 2.4 : 0.9} />);
+    }
+    return { c, x0, zero: sx(0), ends: [fmt(inv(lo)), fmt(inv(hi))], lines };
+  }), [src, comps.join(), W, H, ch]);
   const pick = (e) => {
-    const r = ref.current.getBoundingClientRect(), y = (e.clientY - r.top) * (H / r.height), d = d0 + ((y - pt) / (H - pt - pb)) * (d1 - d0);
-    let best = 0; for (let j = 1; j < stations.length; j++) if (Math.abs(stations[j].depth - d) < Math.abs(stations[best].depth - d)) best = j;
-    onPick(stations[best].depth);
+    const y = e.clientY - ref.current.getBoundingClientRect().top, d = d0 + ((y - pt) / (H - pt - pb)) * (d1 - d0);
+    onPick(depths.reduce((best, x) => (Math.abs(x - d) < Math.abs(best - d) ? x : best)));
   };
-  const ticks = []; const step = [5, 10, 20, 25, 50, 100, 200, 250, 500].find((s) => (d1 - d0) / s <= 8) || 1000;
-  for (let d = Math.ceil(d0 / step) * step; d <= d1; d += step) ticks.push(d);
-  const inv = (q) => Math.sign(q) * lin * (10 ** Math.abs(q) - 1);
+  const name = tr("Channels down the hole: click a depth.");
   return (
-    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", cursor: "crosshair", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} onClick={pick} role="img" aria-label={tr("Channels down the hole: click a depth.")}><title>{tr("Early gates purple, late yellow; signed log scale.")}</title>
-      {ticks.map((d) => <g key={d}><line x1={pl} x2={W - pr} y1={sy(d)} y2={sy(d)} stroke="var(--color-border)" strokeWidth={0.5} /><text x={pl - 3} y={sy(d) + 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{d}</text></g>)}
-      <line x1={sx(0)} x2={sx(0)} y1={pt} y2={H - pb} stroke="var(--color-text-muted)" strokeWidth={0.6} strokeDasharray="2 2" />
-      {paths}
-      {sel != null && <line x1={pl} x2={W - pr} y1={sy(sel)} y2={sy(sel)} stroke="var(--color-text)" strokeDasharray="3 2" strokeWidth={0.9} />}
-      <text x={pl + 2} y={H - 5} fontSize={12} fill="var(--color-text-muted)">{fmt(inv(lo))}</text>
-      <text x={W - pr} y={H - 5} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{`${fmt(inv(hi))} ${units || ""}`}</text>
+    <svg ref={ref} width={W} height={H} style={{ cursor: "crosshair" }} onClick={pick} role="img" aria-label={name}><title>{name}</title>
+      <text x={0} y={14} fontSize={TEXT} fill={INK}>m</text>
+      {ticks.map((d) => <text key={d} x={pl - 5} y={sy(d) + 4} fontSize={TEXT} textAnchor="end" fill={INK}>{d}</text>)}
+      {drawn.map(({ c, x0, zero, ends, lines }) => <g key={c} data-component={c}>
+        {ticks.map((d) => <line key={d} x1={x0} x2={x0 + cw} y1={sy(d)} y2={sy(d)} stroke={GRID} />)}
+        <line x1={zero} x2={zero} y1={pt} y2={H - pb} stroke={INK} strokeWidth={0.8} strokeDasharray="2 2" />
+        {lines}
+        {sel != null && <line x1={x0} x2={x0 + cw} y1={sy(sel)} y2={sy(sel)} stroke="var(--color-text)" strokeDasharray="4 3" />}
+        <rect x={x0} y={pt} width={cw} height={H - pt - pb} fill="none" stroke={FRAME} />
+        <text x={x0 + cw / 2} y={14} fontSize="var(--font-size-base)" fontWeight="700" textAnchor="middle" fill="var(--color-text)">{c}</text>
+        <text x={x0} y={H - 6} fontSize={TEXT} fill={INK}>{ends[0]}</text>
+        <text x={x0 + cw} y={H - 6} fontSize={TEXT} textAnchor="end" fill={INK}>{ends[1]}</text>
+      </g>)}
     </svg>
   );
 }
 
-// the decay at one depth: gate time (or gate number) against the reading, on a signed log scale; a negative reading is an open ring
-function Decay({ rows, times, nch, units }) {
-  const W = 300, H = 170, pl = 36, pb = 20, pt = 6, pr = 8;
-  const useT = !!times && times.length === nch && times.some((t) => t > 0);
-  const xs = Array.from({ length: nch }, (_, k) => (useT ? times[k] : k + 1));
-  const pos = xs.filter((x) => x > 0);
-  const x0 = Math.floor(Math.log10(arrMin(pos.length ? pos : [1]))), x1 = Math.max(x0 + 1, Math.ceil(Math.log10(arrMax(pos.length ? pos : [10]))));
-  const abs = rows.flatMap((r) => r.values.filter((v) => v === v).map(Math.abs)).filter((v) => v > 0).sort((a, b) => a - b);
-  const lo = abs.length ? Math.floor(Math.log10(abs[0])) : 0, hi = abs.length ? Math.max(lo + 1, Math.ceil(Math.log10(abs[abs.length - 1]))) : 1;
-  const sx = (x) => pl + ((Math.log10(x) - x0) / (x1 - x0)) * (W - pl - pr), sy = (v) => pt + ((hi - Math.log10(v)) / (hi - lo)) * (H - pt - pb);
+// the decay at one depth: gate time (or gate number) against the reading, on a signed log scale; a negative reading is an open ring; a line at the chosen channel
+export function Decay({ rows, times, nch, ch, width: W, height: H }) {
+  const pl = 46, pb = 38, pt = 8, pr = 10, xs = Array.from({ length: nch }, (_, k) => (times ? times[k] : k + 1)), pos = xs.filter((x) => x > 0).map(Math.log10);
+  const a = arrMin(pos.length ? pos : [0]), b = arrMax(pos.length ? pos : [1]), x0 = a - 0.08, x1 = Math.max(b, a + 0.5) + 0.08;
+  const abs = rows.flatMap((r) => r.values.filter((v) => v === v && v !== 0).map((v) => Math.log10(Math.abs(v))));
+  const lo = abs.length ? Math.floor(arrMin(abs)) : 0, hi = abs.length ? Math.max(lo + 1, Math.ceil(arrMax(abs))) : 1;
+  const sx = (l) => pl + ((l - x0) / (x1 - x0)) * (W - pl - pr), sy = (l) => pt + ((hi - l) / (hi - lo)) * (H - pt - pb), at = ch && xs[ch - 1] > 0 ? sx(Math.log10(xs[ch - 1])) : null;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} role="img" aria-label={tr("Decay at the picked depth.")}><title>{tr("Filled dot: positive. Ring: negative.")}</title>
-      {Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((l) => <text key={`y${l}`} x={pl - 3} y={sy(10 ** l) + 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{`1e${l}`}</text>)}
-      {Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i).map((l, i, all) => <text key={`x${l}`} x={sx(10 ** l)} y={H - 5} fontSize={12} textAnchor={i === 0 ? "start" : i === all.length - 1 ? "end" : "middle"} fill="var(--color-text-muted)">{useT ? `${10 ** l} ms` : `${10 ** l}`}</text>)}
-      {rows.map((r) => r.values.map((v, k) => { if (!(v === v) || v === 0 || !(xs[k] > 0)) return null; const c = COMP_COLOUR[r.comp] || "#555"; return v > 0 ? <circle key={`${r.comp}${k}`} cx={sx(xs[k])} cy={sy(v)} r={2.4} fill={c} /> : <circle key={`${r.comp}${k}`} cx={sx(xs[k])} cy={sy(-v)} r={2.4} fill="none" stroke={c} strokeWidth={1.1} />; }))}
-      <text x={W - pr} y={pt + 11} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{units || ""}</text>
+    <svg width={W} height={H} role="img" aria-label={tr("Decay at the picked depth.")}>
+      {decades(lo, hi, H - pt - pb).map(({ l, said }) => <g key={`y${l}`}><line x1={pl} x2={W - pr} y1={sy(l)} y2={sy(l)} stroke={GRID} />{said && <Power l={l} x={pl - 5} y={sy(l) + 4} textAnchor="end" />}</g>)}
+      {decades(Math.ceil(x0), Math.floor(x1), W - pl - pr, 40).map(({ l, said }) => <g key={`x${l}`}><line x1={sx(l)} x2={sx(l)} y1={pt} y2={H - pb} stroke={GRID} />{said && <Power l={l} x={sx(l)} y={H - pb + 15} textAnchor="middle" />}</g>)}
+      <text x={(pl + W - pr) / 2} y={H - 5} fontSize={TEXT} textAnchor="middle" fill={INK}>{times && "ms"}{!times && tr("Gates")}</text>
+      {at != null && <g><line x1={at} x2={at} y1={pt} y2={H - pb} stroke="var(--color-accent)" strokeWidth={2} /><text x={at > W - 60 ? at - 5 : at + 5} y={pt + 13} fontSize={TEXT} textAnchor={at > W - 60 ? "end" : "start"} fill="var(--color-accent-dark)">{`CH${ch}`}</text></g>}
+      {rows.map((r) => r.values.map((v, k) => { if (!(v === v) || v === 0 || !(xs[k] > 0)) return null; const c = COMP_COLOUR[r.comp] || "#555"; return <circle key={`${r.comp}${k}`} cx={sx(Math.log10(xs[k]))} cy={sy(Math.log10(Math.abs(v)))} r={3} fill={v > 0 ? c : "var(--color-bg)"} stroke={c} strokeWidth={1.3} />; }))}
+      <rect x={pl} y={pt} width={W - pl - pr} height={H - pt - pb} fill="none" stroke={FRAME} />
     </svg>
   );
 }
 
-export default function BoreholeEmPane({ collars, customLayers, setCustomLayers, pendingFiles = null, onPendingDone = null, onClose }) {
+export default function BoreholeEmPane({ collars, customLayers, setCustomLayers, pendingFiles = null, onPendingDone = null, resultSlot = null, onClose }) {
   const { getProjectToken } = useStore();
   const [st, save] = useKeptPane(scopeOf(getProjectToken()), "bhem.pane", NONE); // between visits, per project (#5477)
   const [msg, setMsg] = useState(null);
@@ -108,13 +113,12 @@ export default function BoreholeEmPane({ collars, customLayers, setCustomLayers,
   }, [st.files, st.assign, customLayers]);
   const src = sources.find((s) => s.key === st.key) || sources[0] || null;
   const comps = src ? sortComps(Object.keys(src.comps)) : [];
-  const comp = comps.includes(st.comp) ? st.comp : comps[0] || null;
-  const stations = src && comp ? src.comps[comp] : [];
+  const depths = useMemo(() => [...new Set(comps.flatMap((c) => src.comps[c].map((s) => s.depth)))].sort((a, b) => a - b), [src]); // every component's stations: they share the depth axis
   const nch = src?.nch || 0;
   const ch = st.ch && st.ch <= nch ? st.ch : defaultChannel(nch);
-  const depth = st.depth != null && stations.some((s) => s.depth === st.depth) ? st.depth : stations[0]?.depth ?? null;
+  const depth = st.depth != null && depths.includes(st.depth) ? st.depth : depths[0] ?? null, at = depths.indexOf(depth), toDepth = (d) => save({ ...st, depth: d });
   const decayRows = src && depth != null ? comps.map((c) => { const s = src.comps[c].find((x) => x.depth === depth); return s ? { comp: c, values: s.values } : null; }).filter(Boolean) : [];
-  const timeOf = (k) => (src?.times && src.times.length === nch ? src.times[k - 1] : null);
+  const times = src?.times && src.times.length === nch && src.times.some((t) => t > 0) ? src.times : null, timeOf = (k) => (times ? times[k - 1] : null);
 
   const open = async (list) => {
     const files = [...(list || [])];
@@ -134,15 +138,14 @@ export default function BoreholeEmPane({ collars, customLayers, setCustomLayers,
     }
     const next = { ...st, files: [...st.files.filter((x) => !read.some((r) => r.name === x.name)), ...read], key: read.length ? `${read[0].name}\u0001${read[0].holes[0].id}` : st.key };
     save(next);
-    const holes = read.reduce((n, r) => n + r.holes.length, 0), stn = read.reduce((n, r) => n + r.holes.reduce((m, h) => m + arrMax(Object.values(h.comps).map((c) => c.length)), 0), 0);
-    setMsg({ info: !problems.length, text: [read.length ? tr("Read {f} file(s): {h} hole(s), {s} station(s).", { f: read.length, h: holes, s: stn.toLocaleString() }) : "", ...problems].filter(Boolean).join(" ") });
+    setMsg(problems.length ? { text: problems.join(" ") } : null); // what was read stands on the Files card
     setBusy(false);
   };
   // dropped on the tab (GeophysicsModule hands them over once)
   const handedRef = useRef(null);
   if (pendingFiles && handedRef.current !== pendingFiles) { handedRef.current = pendingFiles; Promise.resolve().then(() => { open(pendingFiles); onPendingDone?.(); }); }
 
-  const matchedCount = sources.filter((s) => !s.fromProject && s.matched).length;
+  const fileHoles = sources.filter((s) => !s.fromProject), stationsOf = (h) => arrMax(Object.values(h.comps).map((c) => c.length));
   // the layers: one per component, over the file's matched holes; the ones from this file are replaced, their style kept (same id)
   const addLayers = (s) => {
     if (!s || s.fromProject) return;
@@ -165,63 +168,56 @@ export default function BoreholeEmPane({ collars, customLayers, setCustomLayers,
     setMsg({ info: true, text: tr("Added {n} layer(s), {ch}, {h} hole(s).", { n: cs.length, ch: `CH${ch}`, h: holesOf.length }) });
   };
 
+  const span = (a, b, unit) => <bdi dir="ltr"><b>{a === b ? a : `${a}–${b}`}</b> {unit}</bdi>, timesSpan = (t) => (t ? `${fmt(t[0])}–${fmt(t[t.length - 1])} ms` : "");
+  const cautions = st.files.map((f) => [...f.warnings, f.times ? "" : f.timesNote || tr("No gate times.")].filter(Boolean).map((w) => `${f.name}: ${w.replace(/\.$/, "")}.`)).flat();
+  const caution = cautions.map((w) => <span key={w} className="cp-warn" style={{ display: "block" }}>{w}</span>);
+  const openAll = tr("Open borehole EM files…"), ask = () => fileRef.current?.click(), unmatched = src && !src.fromProject && !src.matched;
+  const filesCard = (<>
+    <input ref={fileRef} type="file" multiple accept=".tem,.pem,.stp,.chn,.txt,.dat" style={{ display: "none" }} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; open(f); }} aria-label={tr("Borehole EM files")} />
+    {!st.files.length ? <button type="button" disabled={busy} onClick={ask} className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }}><Upload size={14} />{" "}{openAll}</button> : (<>
+      <div className="cp-files">{st.files.map((f) => <div key={f.name}><b>{f.name}</b><span>{tr("{n} gates", { n: f.nch })}{f.times?.centres && <> · <bdi dir="ltr">{timesSpan(f.times.centres)}</bdi></>}</span></div>)}</div>
+      {caution}
+      <div className="cp-note">{[...new Set(st.files.map((f) => f.format))].join(", ")}</div>
+      <Squares items={[{ id: "open", Icon: Upload, label: tr("Open…"), title: openAll, disabled: busy, onClick: ask }]} />
+    </>)}
+  </>);
+  const holeCard = src && (<>
+    <PickBox label={tr("Hole")} value={src.key} onChange={(v) => save({ ...st, key: v, depth: null })} short={src.id} options={sources.map((s) => [s.key, `${s.id}${s.matched && s.matched !== s.id ? ` → ${s.matched}` : ""}${s.matched ? "" : ` (${tr("no project hole")})`}`])} />
+    {src.fromProject ? <div className="cp-note">{tr("From a project layer.")}</div>
+      : <PickBox label={tr("Project hole")} value={src.matched || ""} onChange={(v) => save({ ...st, assign: { ...st.assign, [src.key]: v } })} options={[["", tr("— none")], ...holeIds.map((h) => [h, h])]} />}
+    {unmatched && <div className="cp-warn">{tr("No project hole matches: choose one.")}</div>}
+    <div className="cp-chips"><Chip>{tr("{n} stations", { n: stationsOf(src).toLocaleString() })}</Chip><Chip>{span(fmt(depths[0]), fmt(depths[depths.length - 1]), "m")}</Chip><Chip>{tr("{n} gates", { n: nch })}</Chip>{times && <Chip><bdi dir="ltr">{timesSpan(times)}</bdi></Chip>}</div>
+  </>);
   return (
     <div>
-      <TaskPaneHeader title={tr("Borehole EM (downhole)")} icon={Radio} tone="data" onClose={onClose} />
-      <div style={{ ...note, marginBottom: 8 }}>{tr("Downhole TEM and PEM. It does not model conductor plates.")}</div>
-      <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="gs-btn gs-btn--block" style={{ justifyContent: "center" }}><Upload size={14} />{" "}{tr("Open borehole EM files…")}</button>
-      <input ref={fileRef} type="file" multiple accept=".tem,.pem,.stp,.chn,.txt,.dat" style={{ display: "none" }} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; open(f); }} aria-label={tr("Borehole EM files")} />
-      {msg && <div role={msg.info ? "status" : "alert"} style={{ ...note, color: msg.info ? "var(--color-text-secondary)" : "var(--color-warn-text)", margin: "4px 0 8px" }}>{msg.text}</div>}
-      {st.files.map((f) => (
-        <div key={f.name} style={{ ...note, marginBottom: 4 }}>
-          <strong>{f.name}</strong>{": "}{tr("{fmt}, {h} hole(s), {n} gates.", { fmt: f.format, h: f.holes.length, n: f.nch })}
-          {f.times ? ` ${tr("{a} to {b} ms.", { a: fmt(f.times.centres[0]), b: fmt(f.times.centres[f.times.centres.length - 1]) })}` : ` ${f.timesNote || tr("No gate times.")}`}
-          {f.warnings.map((w) => ` ${w}.`)}
-        </div>
-      ))}
-      {sources.length > 0 && (<>
-        <div style={{ ...rowS, marginTop: 6 }}><span>{tr("Hole")}</span>
-          <select value={src?.key || ""} onChange={(e) => save({ ...st, key: e.target.value, depth: null })} style={{ ...smallSel, maxWidth: 200 }} aria-label={tr("Hole")}>
-            {sources.map((s) => <option key={s.key} value={s.key}>{s.id}{s.matched && s.matched !== s.id ? ` → ${s.matched}` : ""}{s.matched ? "" : ` (${tr("no project hole")})`}</option>)}
-          </select>
-        </div>
-        {src && !src.fromProject && (
-          <div style={rowS}><span>{tr("Project hole")}</span>
-            <select value={src.matched || ""} onChange={(e) => save({ ...st, assign: { ...st.assign, [src.key]: e.target.value } })} style={{ ...smallSel, maxWidth: 200 }} aria-label={tr("Project hole")}>
-              <option value="">{tr("— none")}</option>
-              {holeIds.map((h) => <option key={h} value={h}>{h}</option>)}
-            </select>
-          </div>
-        )}
-        {src && !src.fromProject && !src.matched && <div style={{ ...note, color: "var(--color-warn-text)", marginBottom: 6 }}>{tr("No project hole matches: choose one.")}</div>}
-        {comps.length > 0 && (
-          <div style={rowS}><span>{tr("Component")}</span>
-            <span style={{ display: "flex", gap: 4 }}>{comps.map((c) => <button key={c} type="button" data-btn-own="" onClick={() => save({ ...st, comp: c })} aria-pressed={c === comp} style={{ ...smallSel, cursor: "pointer", fontWeight: c === comp ? 700 : 400, borderColor: c === comp ? "var(--color-accent)" : "var(--color-border)" }}>{c}</button>)}</span>
-          </div>
-        )}
-        {stations.length > 0 && (<>
-          <Profiles stations={stations} nch={nch} units={src.units} sel={depth} onPick={(d) => save({ ...st, depth: d })} />
-          <div style={{ ...note, margin: "3px 0 8px" }}>{tr("{n} stations, {a} to {b} m.", { n: stations.length.toLocaleString(), a: fmt(stations[0].depth), b: fmt(stations[stations.length - 1].depth) })}</div>
-          <div style={rowS}><span>{tr("Decay at {d} m", { d: fmt(depth) })}</span>
-            <span style={{ display: "flex", gap: 4 }}>
-              <button type="button" className="gs-btn gs-btn--quiet gs-btn--sm" onClick={() => { const j = stations.findIndex((s) => s.depth === depth); if (j > 0) save({ ...st, depth: stations[j - 1].depth }); }} aria-label={tr("The station above")}>▲</button>
-              <button type="button" className="gs-btn gs-btn--quiet gs-btn--sm" onClick={() => { const j = stations.findIndex((s) => s.depth === depth); if (j >= 0 && j < stations.length - 1) save({ ...st, depth: stations[j + 1].depth }); }} aria-label={tr("The station below")}>▼</button>
-            </span>
-          </div>
-          <Decay rows={decayRows} times={src.times} nch={nch} units={src.units} />
-          
-          {!src.fromProject && (<>
-            <div style={rowS}><span>{tr("Channel")}</span>
-              <select value={ch} onChange={(e) => save({ ...st, ch: Number(e.target.value) })} style={{ ...smallSel, maxWidth: 170 }} aria-label={tr("Channel")}>
-                {Array.from({ length: nch }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{`CH${k}`}{timeOf(k) != null ? ` (${fmt(timeOf(k))} ms)` : ""}</option>)}
-              </select>
+      <TaskPaneHeader {...titleAndSub(tr("Borehole EM (downhole TEM and PEM)"))} helpId="borehole-em" icon={Radio} tone="data" onClose={onClose} />
+      <CardPane id="bhem" label={tr("Borehole EM")} one message={msg && { text: msg.text, level: msg.info ? "info" : "warn" }}
+        steps={[
+          { key: "files", label: st.files.length === 1 ? tr("1 file") : tr("{n} files", { n: st.files.length }), head: !!st.files.length, open: !st.files.length, body: filesCard,
+            sum: st.files.length > 0 && <>{tr("{m} / {n} holes matched", { m: fileHoles.filter((s) => s.matched).length, n: fileHoles.length })} · {tr("{n} stations", { n: fileHoles.reduce((n, s) => n + stationsOf(s), 0).toLocaleString() })}{caution}</> },
+          src && { key: "hole", label: tr("Hole"), head: false, body: holeCard, sum: <><bdi dir="ltr">{src.id}{src.matched && src.matched !== src.id ? ` → ${src.matched}` : ""}</bdi>{unmatched && <span className="cp-warn" style={{ display: "block" }}>{tr("No project hole matches: choose one.")}</span>}</> },
+        ].filter(Boolean)}
+        fineTune={src && !src.fromProject && (
+          <div className="tl-card">
+            <PickBox label={tr("Channel for the layers")} value={String(ch)} onChange={(v) => save({ ...st, ch: Number(v) })} options={Array.from({ length: nch }, (_, i) => [String(i + 1), `CH${i + 1}${timeOf(i + 1) != null ? ` · ${fmt(timeOf(i + 1))} ms` : ""}`])} />
+            <div className="cp-note">{tr("One layer per component, for this file's holes. Every channel is kept.")}</div>
+          </div>)}
+        action={src && !src.fromProject ? { label: tr("Add as layers"), onClick: () => addLayers(src) } : null} />
+      {src && depths.length > 0 && <InResultArea slot={resultSlot} wide view={tr("Plots")} id="bhem" of={st.files} head={<><b><bdi>{src.id}</bdi></b>{src.matched && src.matched !== src.id && <span>{tr("project hole {h}", { h: src.matched })}</span>}</>}>
+        <div className="cp-main" data-tiles="">
+          <div className="em-cols">
+            <div className="tl-card" style={{ flex: "3 1 380px" }}>
+              <div className="em-head"><b>{tr("Channels down the hole")}</b><span>{tr("signed log scale")}</span><ColourScale colours={VIR} from={times ? fmt(times[0]) : "CH1"} to={times ? fmt(times[nch - 1]) : `CH${nch}`} unit={times && "ms"} /></div>
+              <PlotBox min={300}>{(w, h) => <Profiles src={src} comps={comps} depths={depths} sel={depth} ch={src.fromProject ? null : ch} onPick={toDepth} width={w} height={h} />}</PlotBox>
             </div>
-            <button type="button" onClick={() => addLayers(src)} className="gs-btn gs-btn--primary gs-btn--block" /* #4070: the pane's one gold primary */ style={{ justifyContent: "center" }} title={tr("One layer per component; every channel is kept.")}>{tr("Add as layers")}</button>
-            <div style={note}>{tr("{m} of {n} matched.", { m: matchedCount, n: sources.filter((s) => !s.fromProject).length })}</div>
-          </>)}
-          {src.fromProject && <div style={note}>{tr("From a project layer.")}</div>}
-        </>)}
-      </>)}
+            <div className="tl-card" style={{ flex: "1 1 220px" }}>
+              <div className="em-head"><b>{tr("Decay at")}</b><Stepper before={{ name: tr("The station above"), off: at <= 0, go: () => toDepth(depths[at - 1]) }} after={{ name: tr("The station below"), off: at >= depths.length - 1, go: () => toDepth(depths[at + 1]) }}><bdi dir="ltr">{fmt(depth)} m</bdi></Stepper>{src.units && <span><bdi>{src.units}</bdi></span>}</div>
+              <div className="em-keys">{decayRows.map((r) => <Key key={r.comp} mark="dot" colour={COMP_COLOUR[r.comp] || "#555"}>{r.comp}</Key>)}<Key mark="ring">{tr("negative")}</Key></div>
+              <PlotBox min={240} max={420}>{(w, h) => <Decay rows={decayRows} times={times} nch={nch} ch={src.fromProject ? null : ch} width={w} height={h} />}</PlotBox>
+            </div>
+          </div>
+        </div>
+      </InResultArea>}
     </div>
   );
 }
