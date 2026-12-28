@@ -1,6 +1,6 @@
 // TASKS.csv #4070 part 2 (side 2) — the Geophysics and Maps panes the audit ranked worst, as steps (Matt's layout C): DC / IP line, Mag / gravity inversion,
-// the point survey pane (Magnetics, Gravity, Radiometrics, Point survey), Project CRS, A layer, EM and Terrain. Each is a StepPane, its main action the one gold
-// primary, and every setting and tool it had before is still in it (a step, Fine-tune or a fold), so nothing was lost in the move. Pure: reads the source.
+// the point survey pane (Magnetics, Gravity, Radiometrics, Point survey), Project CRS, A layer, EM and Terrain. The Geophysics panels are cards with no step bar since #5779 / #5947; each has its main action as the one gold
+// primary, and every setting and tool it had before is still in it (a card, Fine-tune or a fold), so nothing was lost in the move. Pure: reads the source.
 import { moved } from "./helpers/panelSource.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -125,4 +125,13 @@ test("Borehole EM: not crowded (97 words, 1.5 screens with the DHEM fixture), so
   const s = read("components/BoreholeEmPane.jsx");
   assert.equal((s.match(/gs-btn--primary/g) || []).length, 0); // #5779: CardPane draws the one action, gold, at the panel's foot
   assert.match(s, /action=\{src && !src\.fromProject \? \{ label: tr\("Add as layers"\), onClick: \(\) => addLayers\(src\) \} : null\}/);
+});
+
+// #5953 — Matt: the survey panels without the 1-2-3 bar and its Next / Back
+test("no Geophysics panel draws a step bar", () => {
+  const panels = ["SurveyPane", "SurveyCards", "SurveyPicker", "EmList"].map((n) => `modules/geophysics/${n}.jsx`).concat(["TemPane", "TemInvertPanel", "BoreholeEmPane", "FdemPane", "MtSoundingsPane", "DcipPanel", "InversionPanel", "DownholeLogsPane", "CardPane"].map((n) => `components/${n}.jsx`));
+  for (const p of ["modules/GeophysicsModule.jsx", ...panels]) {
+    const s = read(p);
+    assert.doesNotMatch(s, /<StepPane|<StepBar|<StepDialog|import StepPane/, p); assert.doesNotMatch(s, /tr\("Back"\)/, p);
+  }
 });
