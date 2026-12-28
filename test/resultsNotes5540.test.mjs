@@ -44,7 +44,7 @@ test("pane settings: each tab keeps its own, another project starts from the def
   assert.deepEqual(settingsFor(kept, "a", "b", [10, true], D), [25, false]);
   assert.deepEqual(settingsFor(kept, "b", "b", [25, false], D), D); // New or Open in the same tab
   assert.equal(kept.has("b"), false);
-  assert.match(src("modules/ViewerModule.jsx"), /usePerProject\(viewerUiStateSeq, store\.activeTabId, \[\[numericCellSize, setNumericCellSize, NUMERIC_CELL_DEFAULT\]/);
+  assert.match(src("modules/ViewerModule.jsx"), /usePerProject\(viewerUiStateSeq, store\.activeTabId, \[\[numericCellSize, setNumericCellSize, ""\]/);
 });
 
 test("the Save dialog's name: free of the other tabs' files", () => {

@@ -90,12 +90,13 @@ test("over the block budget the cells grow and the reason says so; the search st
 
 test("the run boxes a Tight shell round the grades and refits at the data's cell; the guided Grade model passes it", () => {
   const runs = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(runs, /const boxesAt = \(c\) => \(envelopeMode \? drilledBoxList : boxLib\.gradeBoxes\(gridPoints, numericCutoff,/);
-  assert.match(runs, /numericCellSize === NUMERIC_CELL_DEFAULT \|\| numericCellSize === cellFromData\)/);
+  const cell = readFileSync(new URL("../src/lib/viewer/shellCell.js", import.meta.url), "utf8"); // #5932: the run's own choice of cell, moved there
+  assert.match(cell, /const boxesAt = \(c\) => \(envelope \? drilledBoxList : gradeBoxes\(gridPoints, cutoff,/);
+  assert.match(runs, /refitAt: cellFromData/);
   assert.match(runs, /const runNumericModel = \(opts\) => \{\s+const cellFromData = Number\(opts\?\.cellFromData\) > 0/);
   assert.match(runs, /gradeAreas: \{ grids: gridBoxes\.length, nodes: boxTotal, drilledNodes:/);
   const guided = readFileSync(new URL("../src/modules/viewer/guided/guidedTools.js", import.meta.url), "utf8");
-  assert.match(guided, /api\.runNumericModel\(values\?\.fromData \? \{ cellFromData: values\.list\[2\] \} : undefined\)/);
+  assert.match(guided, /api\.runNumericModel\(values\?\.fromData && values\.list\[2\] \? \{ cellFromData: values\.list\[2\] \} : undefined\)/);
 });
 
 test("the guided card says the cell the run used against the one chosen, and the run's own grid round the grades", async () => {

@@ -33,6 +33,6 @@ test("wiring: the pane lists every budget and disables those over this computer'
   assert.match(p, /setNumericMaxBlocks\(numericBudgetHint\.maxBudget \|\| BLOCK_BUDGETS\[BLOCK_BUDGETS\.length - 1\]\)/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /const shellBudgets = shellBudgetsFor\(\(mb\) => fetchFits\(mb, shellRamGB\)\), maxBudget = shellBudgets\[shellBudgets\.length - 1\];/);
-  assert.match(r, /const blockBudget = Math\.min\(maxBudget, /);
+  assert.match(r, /const blockBudget = shellBudgetIn\(shellBudgets, numericMaxBlocks\);/);
   assert.ok(!/Math\.min\(MAX_BLOCK_BUDGET|fitOf\(MAX_BLOCK_BUDGET|import \{[^}]*MAX_BLOCK_BUDGET/.test(r), "the run's ceiling is this computer's, not the menu's");
 });

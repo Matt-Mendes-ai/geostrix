@@ -3340,7 +3340,6 @@
   "Keep the lowest": "Garder le plus bas",
   "Keep the highest": "Garder le plus haut",
   "Where collars stack, the lowest is the latest pit floor, the highest nearest the original ground. Keep all for mine levels or steep hillsides.": "Là où les collets s'empilent, le plus bas est le dernier fond de fosse, le plus haut le plus proche du terrain d'origine. Gardez-les tous pour des niveaux de mine ou des versants raides.",
-  "The last run used {c} m cells: {cs} m cells did not fit its {b}-block budget. A larger budget below gives smaller cells; the box keeps {cs} m.": "Le dernier calcul a utilisé des cellules de {c} m : des cellules de {cs} m ne tenaient pas dans son budget de {b} blocs. Un budget plus grand ci-dessous donne des cellules plus petites ; la case garde {cs} m.",
   "\"{label}\" was searched along the plane of its {n} composites at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes): an ellipsoid of {a} × {b} × {c} m, the volume of the {r} m search, and the shell is kept within {ra} × {rb} × {rc} m of them.{more}{sphere} Choose Tight in the Grade shell pane for the sphere.": "« {label} » a été recherché le long du plan de ses {n} composites égaux ou supérieurs à {cutoff} {unit} ({dip}° vers {dir}°, {holes} sondages) : un ellipsoïde de {a} × {b} × {c} m, du volume de la recherche de {r} m, et l'enveloppe reste à moins de {ra} × {rb} × {rc} m d'eux.{more}{sphere} Choisissez Serrée dans le volet Enveloppe de teneur pour la sphère.",
   "One other drilled area had a plane of its own.": "Une autre zone forée a eu son propre plan.",
   "{k} other drilled areas had planes of their own.": "{k} autres zones forées ont eu leur propre plan.",
@@ -18717,5 +18716,6 @@
   "Conductivity": "Conductivité",
   "noise": "bruit",
   "Misfit (chi)": "Écart (chi)",
-  "First (m)": "Première (m)"
+  "First (m)": "Première (m)",
+  "Clear the box for the suggested size.": "Videz la case pour la taille suggérée."
 }

@@ -156,7 +156,8 @@ test("a structural trend's warped grid: the same real metres in every direction"
 test("the live preview follows the same rules: no further than the limit, Min holes, the default cell", () => {
   const o = { cellSize: 10, searchRadius: S, padding: 25, method: "idw2" };
   assert.equal(previewFieldOpts(points, { ...o, minHoles: 2 }).minHoles, 2);
-  assert.ok(previewFieldOpts(points, { ...o, cellSize: 50, spacingM: spacing }).cellSize.dx <= 30);
+  assert.ok(previewFieldOpts(points, { ...o, cellSize: "", spacingM: spacing }).cellSize.dx <= 30); // none typed
+  assert.ok(previewFieldOpts(points, { ...o, cellSize: 50, spacingM: spacing }).cellSize.dx >= 50); // #5932: a typed 50 m is kept
   const f = estimateDenseGrid(points, previewFieldOpts(points, { ...o, spacingM: spacing }));
   const reach = (vals) => farthest([...vals.keys()].filter((i) => vals[i] >= CUT), f);
   const lim = shellReachM(spacing, f.cellSize.dx);
@@ -201,7 +202,7 @@ test("the preview's shape: Smooth takes no plane and trims no one-hole body; Aut
 
 test("wiring: the run, its window path and the preview take the limit; it is said and recorded", () => {
   const runs = src("modules/viewer/modellingRuns.js");
-  assert.match(runs, /cellBySpacing = numericCellSize === NUMERIC_CELL_DEFAULT && reachLib\.defaultCellFor\(cs, gsSampleSpacing\) < cs/);
+  assert.match(src("lib/viewer/shellCell.js"), /defaultCellFor\(/); // #5932
   assert.match(runs, /reachLib\.sphereReach\(pts, gsReach, anisotropy\.enabled \? \{ basis: gsBasis, scales: gsScl \} : null\)/);
   assert.match(runs, /reach: reachOf\(bi\),/);
   assert.match(runs, /dropEmpty: true, oneHoleReachM: oneHoleReach \}/);
@@ -222,9 +223,9 @@ test("wiring: the run, its window path and the preview take the limit; it is sai
   assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /minHoles: numericMinHoles, closeShell: numericCloseShell, planeSearch: shellPlaneSearch, shellMode,/);
 });
 
-test("the pane says the cell an untouched box runs at, and its folded line the cell the last run had", () => {
+test("the pane says the cell an untouched box runs at, on its folded line too", () => {
   const p = src("modules/viewer/panes/GradeShellPane.jsx");
-  assert.match(p, /cellRuns = cellUntouched \? defaultCellFor\(numericCellSize, shellSampleSpacing\?\.medianM\) : numericCellSize;/);
-  assert.match(p, /\{cellRuns < numericCellSize && !numericBudgetHint\?\.ranAt && <div [^>]*data-cell-runs="">\{tr\("Cells \{c\} m: the holes are \{s\} m apart\."/);
-  assert.match(p, /cellUntouched && lastShell\?\.params\.cellSizeM \|\| numericCellSize\} m`\)\}<\/span><\/>\}/);
+  assert.match(p, /cellRuns = cellAuto \? plan\?\.cell \?\? defaultCellFor\(NUMERIC_CELL_DEFAULT, shellSampleSpacing\?\.medianM\)/); // #5932: the plan is the run's own choice (shellCell5932.test.mjs)
+  assert.match(p, /plan\.by === "spacing" \? tr\("Cells \{c\} m: the holes are \{s\} m apart\."/);
+  assert.match(p, /num\(`\$\{cellText\} m`\)\}<\/span><\/>\}/);
 });

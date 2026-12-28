@@ -191,7 +191,7 @@ import { NOWHERE, anchorOnBodies, cornerNormals, drawnCorners, placeCorners, reb
 import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
-import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
+import { GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
 import { rectilinearGrid, buildExposedFaces, voxelBands, FACE_BUDGET_BYTES } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
 // TASKS.csv #693 — the 3D Modelling tool panes, loaded the first time one of them is opened
 const SurfaceMappingPanel = retryLazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
@@ -1177,7 +1177,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // compositing mirrors GradeEstimationModal's useComposites/compositeLength pattern exactly.
   const [numericSymbol, setNumericSymbol] = useState("");
   const [numericCutoff, setNumericCutoff] = useState(1);
-  const [numericCellSize, setNumericCellSize] = useState(NUMERIC_CELL_DEFAULT); // #1416
+  const [numericCellSize, setNumericCellSize] = useState(""); // #1416; "": none typed (#5932), a typed 50 m is the user's
   const [numericCellHeight, setNumericCellHeight] = useState(""), [numericFlatReach, setNumericFlatReach] = useState(""); // #3062 — blank: cubic / a sphere
   // TASKS.csv #625 — the grade shell's block budget (a per-computer preference: what this machine can afford), and the
   // hint left by an over-budget run ({ needed, budget, cell, fit, fitMax })
@@ -1202,7 +1202,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [numericMinHoles, setNumericMinHoles] = useState(2);   // TASKS.csv #258 - min distinct holes
   const [numericIncludeQAQC, setNumericIncludeQAQC] = useState(false); // TASKS.csv #266
   const [numericPadding, setNumericPadding] = useState(25);
-  usePerProject(viewerUiStateSeq, store.activeTabId, [[numericCellSize, setNumericCellSize, NUMERIC_CELL_DEFAULT], [numericCellHeight, setNumericCellHeight, ""], [numericFlatReach, setNumericFlatReach, ""], [numericSearchRadius, setNumericSearchRadius, GRADE_SHELL_SEARCH_DEFAULT],
+  usePerProject(viewerUiStateSeq, store.activeTabId, [[numericCellSize, setNumericCellSize, ""], [numericCellHeight, setNumericCellHeight, ""], [numericFlatReach, setNumericFlatReach, ""], [numericSearchRadius, setNumericSearchRadius, GRADE_SHELL_SEARCH_DEFAULT],
     [numericCloseShell, setNumericCloseShell, false], [numericPadding, setNumericPadding, 25], [numericCapValue, setNumericCapValue, NaN], [numericVariogram, setNumericVariogram, { model: "spherical", nugget: "", sill: "", range: "" }]]); // TASKS.csv #5540
   const [numericBusy, setNumericBusy] = useState(false);
   // Bug-hunt pass: bumped once by the three.js init effect right after sceneRef.current is set, purely
