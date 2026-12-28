@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const REACH = {
-  "components/StructFitPanel.jsx": ["setUnc?.((u) => ({ ...u, floor:", "setUnc?.((u) => ({ ...u, percent:", "set({ props: { ...st.props, [u.id]:", "set({ resolve: e.target.checked })", "set({ surface: e.target.value })",
-    "toggle(p.index)", "everyNth(surf.points, surf.name, 20)", "set({ picked: [] })", "set({ maxM:", "onClick={run}", "abort.current?.abort()", "onClick={show3d}", "onClick={runFit}", "onClick={runFittedVersion}", "onClick={saveFitCsv}"],
+  "components/StructFitPanel.jsx": ["setUnc?.((u) => ({ ...u, floor:", "setUnc?.((u) => ({ ...u, percent:", "set({ props: { ...st.props, [u.id]:", "set({ resolve: e.target.checked })", "set({ surface: v })",
+    "onToggle(r)", "onToggle={toggle}", "everyNth(surf.points, surf.name, 20)", "set({ picked: [] })", "set({ maxM:", "onClick={run}", "abort.current?.abort()", "onClick={show3d}", "onClick={runFit}", "onClick={runFittedVersion}", "onClick={saveFitCsv}"],
   "components/LongSectionGT.jsx": ["setMode(e.target.value)", "setAzText(", "setKind(e.target.value)", "setCell,", "setRadius,", "setSteps(", "setMethod(e.target.value)", "setShowSd(e.target.checked)", "setMaskKind(e.target.value)",
     "setMaskText,", "setLabels(e.target.checked)", "onClick: draw,", "onClick={savePng}", "onClick={savePdf}", "onClick: toLayout", "onClick={saveCsv}"],
   "components/SculptPanel.jsx": ["sculpt.begin(surface.id)", "text(sculpt.setRadius)", "onChange={sculpt.setAxis}", "text(sculpt.setOffset)", "sculpt.setOffset(e.target.value)", "onClick={sculpt.apply}", "onClick: sculpt.cancelAnchor", "sculpt.undo(surface.id)", "onClick: sculpt.end"],
@@ -28,7 +28,11 @@ test("#4090 the cautions stay in view; the how is behind a closed More", () => {
   const sf = read("components/StructFitPanel.jsx");
   assert.ok(sf.includes('tr("Potential fields cannot fix a depth: this never says where a contact is.")') && !folded(sf, "Potential fields cannot fix a depth"));
   assert.ok(sf.includes("The result is one geometry that fits, not the answer.") && sf.includes('tr("Moves the seen points (at most {n}) to match the readings. The result is one geometry that fits, not the answer."'), "the caveat stays in view");
-  for (const p of ["Points move vertically only.", "The floor is required and never assumed", "A contact is seen when the survey would notice", "Seen: the survey would notice a move", "Each round re-solves the model once per point", "The fit uses at most 32 cells a side", "Keep the entered values unless you know better"]) assert.ok(folded(sf, p), p);
+  // #5779 (group 14): the how is behind the caution's ?, and what the two verdicts mean stands over the table
+  const ask = sf.slice(sf.indexOf("<InfoButton title="), sf.indexOf("].map((s, i) => <p"));
+  for (const p of ["Points move vertically only.", "The floor is required and never assumed", "Each point costs one model solve", "Each of its rounds (at most {n}) solves the model once per point", "The fit uses at most 32 cells a side", "eroding those below", "The background is the space above every top"]) assert.ok(ask.includes(p), p);
+  assert.ok(folded(sf, "Keep the entered values unless you know better"));
+  assert.ok(sf.includes('tr("Seen: the survey would notice a move within your distance. Not constrained: it would not, so a fit could move that contact freely.")') && !folded(sf, "Seen: the survey would notice") && !ask.includes("Seen: the survey would notice"));
   const ls = read("components/LongSectionGT.jsx");
   const gt = read("components/GradeThicknessModal.jsx"); // #5779: one window: the line beside Close, the method sentence in the ? card
   assert.ok(gt.includes("aside: <NotAnEstimate />") && read("components/windowParts.jsx").includes('tr("Not a resource estimate.")'));
@@ -50,7 +54,7 @@ test("#4090 the short live forms keep their form: no steps", () => {
 });
 
 test("#4090 the new words are in every language", () => {
-  const keys = ["Potential fields cannot fix a depth: this never says where a contact is.", "Also re-solve the unit values within bounds", "Moves the seen points (at most {n}) to match the readings. The result is one geometry that fits, not the answer.",
+  const keys = ["Potential fields cannot fix a depth: this never says where a contact is.", "Also re-solve the densities", "Moves the seen points (at most {n}) to match the readings. The result is one geometry that fits, not the answer.",
     "{n} pierce point(s), {z} of them holes with no intercept (read as 0).", "Label with hole ids", "Undo lasts this session only.", "Edited by hand",
     "Also the {n} hole(s) never assayed for {symbol}", "Enter a density, or use the SG above. There is no default.", "Enter a density for the tonnage. There is no default."];
   for (const l of ["es", "pt", "fr", "ar"]) {

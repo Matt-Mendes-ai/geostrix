@@ -261,14 +261,14 @@ export default [
       { name: "Noise floor, and Leave out readings with an uncertainty over", what: "Readings under the floor, or over the uncertainty limit (33 %), are left out of the fit.", more: "How to choose: The fit should follow the clean decay. The floor is in the data's units; on the decay plot the fit should follow the clean part of the decay. The uncertainty comes from the file's STD columns. GeoStrix guesses what they hold: the data's units when they fall with the decay (by a decade or more over a station's gates) or any is over 1.5, as in the USGS / Aarhus-processed SkyTEM exports; otherwise a fraction of the reading (0.05 is 5 %). Switch 'STD is a fraction of the reading' / 'STD is in the data's units' if the guess is wrong." },
       { name: "⋯ > Add one gate as a point survey…", what: "One gate's readings as a point survey (TEM: dB/dt).", more: "At every station; Point survey can grid it." },
       { name: "1D inversion: System", what: "Airborne (a dipole or frame-area loop, receiver offset), or Ground: central loop.", more: "How to choose: Height, loop, receiver and filters from the file and survey report.\n\nThe height above the ground comes from the file's altitude column (TX_ALTITUDE, ALT) when it has one, else one height for every station. SkyTEM's frames are about 314-342 m²; the receiver sits about 13 m off horizontally and, on the Z coil, about 2 m above the transmitter (a file's RX_ALTITUDE column less the height).\n\nGround: the loop's radius. A ground receiver file (Maxwell, Crone, SMARTem) is taken as a central loop on the ground, of the area its header gives (TXAREA, or the loop's corners), with the header's on-time, ramp-off (TURNOFF) and base frequency (BFREQ) as the waveform. With the loop's corners in the file, each receiver is modelled at its own distance from the loop's centre (an in-loop survey); without them, at the centre.\n\nReceiver low-pass filters: the cut-offs in kHz (SkyTEM lists two, the coil's and the instrument's); the first is taken as the receiver coil's, second order (a coil is a resonant circuit), unless that box is cleared." },
-      { name: "Waveform", what: "Each moment's current: an approximate preset, or the report's measured table.", more: "A preset is an on-time and a linear ramp-off. The table: time in seconds and current, one pair a line, from the start of the ramp-down, as SkyTEM and Workbench reports list it. The response is convolved with it, the ramp-on included; a gate inside the turn-off is modelled too." },
-      { name: "From the survey report", what: "The base frequency adds earlier half-periods' pulses (bipolar transmitter); the shift corrects the gate times. Gates before the front gate are left out.", more: "How to choose: Fill it in: presets alone made models two to four times too conductive. Per moment: the base frequency, a gate-time shift, the front gate and the gate widths. A file may hold the raw gate times where the report gives calibrated ones." },
+      { name: "Pulse", what: "Each moment's current: an approximate preset, or the report's measured table.", more: "A preset is an on-time and a linear ramp-off. The table: time in seconds and current, one pair a line, from the start of the ramp-down, as SkyTEM and Workbench reports list it. The response is convolved with it, the ramp-on included; a gate inside the turn-off is modelled too." },
+      { name: "More from the survey report…", what: "The base frequency adds earlier half-periods' pulses (bipolar transmitter); the shift corrects the gate times. Gates before the front gate are left out.", more: "How to choose: Fill it in: presets alone made models two to four times too conductive. Per moment: the base frequency, a gate-time shift, the front gate and the gate widths. A file may hold the raw gate times where the report gives calibrated ones." },
       { name: "Gate times start at", what: "End of the turn-off or start of the ramp-down; GeoStrix guesses and says why.", more: "Check it in the survey report or the export's description. Aarhus-processed exports and the USGS SkyTEM releases measure from the start of the ramp-down: the gates are shifted by the ramp-off." },
       { name: "Data unit", what: "SI, V/(A·m⁴), or pV/(A·m⁴); GeoStrix guesses and says why.", more: "pV/(A·m⁴) is SI x 1e12. The guess is from the earliest gate's size.\n\nA B-field receiver (a fluxgate or SQUID) reads B, not dB/dt: pT/A or nT/A, per amp of current (a Maxwell file's UNITS pT/A, BFIELD:YES). Such a file is inverted as B, each reading divided by the loop's area x turns, from the gates after the turn-off." },
       { name: "Weigh by the file's STD columns / Uncertainty (%)", what: "Each reading's weight: the file's STD, else one percentage.", more: "Else one percentage for every reading. The STD columns (standard deviations) are read as guessed: a fraction of the reading or in its unit.\n\nA receiver file with a NOISE column (Maxwell, SMARTem) adds it to each reading's uncertainty, unless that box is cleared: the late gates often sit far below the noise, and with one percentage alone they hold the misfit high though the model fits the decay (a station whose NOISE is 0 takes the file's median)." }, // TASKS.csv #4142
       { name: "Layers", what: "Number, first thickness, last top depth; thicknesses grow with depth.", more: "How to choose: 20 layers from 3 m to 300 m for an airborne survey. The number of layers, the first layer's thickness and the depth of the last layer's top." },
       { name: "Stations", what: "Every station, or every 2nd to 20th for a first look.", more: "Every 2nd, 5th, 10th or 20th along each line. A station takes about 0.5 to 1 s with three cores." },
-      { name: "Invert the stations (Python engine)", gist: "conductivity with depth, in 1D", what: "Conductivity against depth under each station: one model of many that fit.", more: "Cancel keeps the stations already finished. Smooth layers, Gauss-Newton, in the Python engine, with the time left shown. The section shows conductivity along the line with the depth of investigation; click a station for its readings against its model's response. When a run ends, the models go into the 3D view under the stations (above each one's depth of investigation) as a point survey." },
+      { name: "Invert", gist: "conductivity with depth, in 1D", what: "Conductivity against depth under each station: one model of many that fit.", more: "Cancel keeps the stations already finished. Smooth layers, Gauss-Newton, in the Python engine, with the time left shown. The section shows conductivity along the line, faded below the depth of investigation; click a station for its readings (dots), its model's response (line) and the noise level (dashed): the file's STD or NOISE, else your uncertainty. Fade layers more uncertain than draws those paler still. 3D view, at the top right, brings the scene back. When a run ends, the models go into the 3D view under the stations (above each one's depth of investigation) as a point survey." },
     ],
     warnings: [],
     howto: { folded: true,
@@ -280,7 +280,7 @@ export default [
         "Click the file's name to check its channels and gate times.",
         "Click a station for its decay and tau.",
         "Press Map the decay constant.",
-        "In 1D inversion, set the system, waveform and unit, then Invert the stations.",
+        "In 1D inversion, set the system, pulse and unit, then press Invert.",
       ],
     },
     related: ["em-surveys", "borehole-em", "fdem-1d", "point-survey"], // TASKS.csv #4571
@@ -290,10 +290,10 @@ export default [
     area: "Geophysics",
     title: "Borehole EM (downhole)",
     // #4570 — terms said once (TEM, PEM, A / U / V, gate, .CHN); #4546 — "no plate modelling" once, in the caution; #4571 — the surface profile is a chip; #4600 — the app's own message
-    line: "Reads downhole time-domain EM (TEM, PEM): channels down each hole, decay at a depth.",
+    line: "Downhole EM (TEM, PEM): channels down each hole, decay at a depth.",
     picture: { diagram: "geoBoreholeEm", alt: "A hole passing a conductor, and the cross component down the hole: it changes sign beside the conductor." }, // TASKS.csv #4418
     cautions: ["It draws readings; it does not model conductor plates."],
-    keys: ["Open borehole EM files…", "Project hole", "Channel", "Add as layers"],
+    keys: ["Open borehole EM files…", "Project hole", "Channel for the layers", "Add as layers"],
     strip: ["Open Altia South", "Borehole EM", "Pick a hole", "Click a depth"], // TASKS.csv #4403 — bundled downhole EM
     summary: "Reads downhole time-domain EM (Maxwell and SMARTem tables, Crone PEM, the pulsed EM of a downhole probe): the readings at each depth by component, matched to your holes. It shows the channels down the hole and the decay at a depth.",
     more: "A slow decay and a change of sign across the hole point to a conductor beside it. A downhole survey reads the decay of the ground's response to a loop, at stations down a hole, in up to three components (A along the hole, U and V across it, as the probe was oriented). Each file is one hole (a SMARTem export may hold several). Each channel is a gate, a time window after the transmitter turns off; the gate times come from the file, and a Crone table names a .CHN file for them: open the two together. Gate readings repeated at one depth are averaged. A surface PEM profile (stations along a line) is not a hole: use TEM line data; a file hole that matches no project hole is left out of the layers until you choose one.",
@@ -302,8 +302,7 @@ export default [
       { name: "Open borehole EM files…", gist: "Maxwell, SMARTem, Crone PEM", what: "One or several files; a .CHN file goes with the Crone table that names it.", more: "How to choose: Pick the survey files of a hole together with their .CHN files. A Maxwell or SMARTem table has CH1 to CHn columns, a depth (STN) and a component. A Crone PEM file has the readings in blocks after a $ line. A file with no depth column gets the distance from the collar to the receiver's position." },
       { name: "Hole", what: "The hole of the file whose channels are drawn.", more: "A file with several holes lists each. Layers already made from a file appear here too, so the decays stay after you save." },
       { name: "Project hole", gist: "its hole", what: "The project hole the file's hole is matched to, by name.", more: "How to choose: The name is matched ignoring case, spaces, hyphens, zeros and a loop or repeat suffix (_1, _L1605). If none fits, choose the hole it was surveyed in, or none to leave it out." },
-      { name: "Component", what: "A, U and V (or X, Y and Z) as the file names them.", more: "A is along the hole, U and V across it, as the probe was oriented. The names are the file's." },
-      { name: "Channel", gist: "the layers' channel", what: "The gate shown in the layers along the hole; the others stay in the layer.", more: "How to choose: A middle to late gate (the default is about 60 % down the decay) shows a conductor above the early noise. The layer's other channels are kept as columns." },
+      { name: "Channel for the layers", gist: "the thick line", what: "The gate shown in the layers along the hole; the others stay in the layer.", more: "How to choose: A middle to late gate (the default is about 60 % down the decay) shows a conductor above the early noise. The layer's other channels are kept as columns." },
       { name: "Add as layers", gist: "one layer per component", what: "Adds a numeric layer for each component, over every matched hole of the file.", more: "Doing it again replaces those layers and keeps their style. Readings are signed: a negative gate is real data, not an error." },
     ],
     warnings: [
@@ -315,9 +314,9 @@ export default [
       steps: [
         "File > Open Sample Project > Altia South.",
         "Geophysics > EM > Borehole EM…",
-        "Pick a hole under Hole: its channels are drawn down the hole.",
+        "Pick a hole under Hole: its channels are drawn down the hole, by component.",
         "Click a depth on the profiles for its decay.",
-        "Step along the hole with ▲ ▼.",
+        "Step along the hole with ‹ › beside the depth. 3D view brings the scene back.",
       ],
     },
     related: ["em-surveys", "tem-lines", "downhole-logs"],

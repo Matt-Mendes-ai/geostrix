@@ -269,7 +269,7 @@ export default [
     when: "When alteration or iron oxides may be exposed at surface.",
     needs: "An area to fetch, or a reflectance GeoTIFF with its bands.",
     result: "New rasters on the map.",
-    more: "Hyperspectral (EMIT) needs a multiband GeoTIFF. Its wavelengths come from the file, an ENVI .hdr or a pasted list.\n\nThe continuum is a line over the top of one spectrum. A reflectance of 0.36 where that line reads 0.40 is a depth of 1 - 0.36 / 0.40 = 0.10. The wavelength of the lowest point says which absorption it is. Broad absorptions read shallower than they are, down to about half for the widest.\n\nNoise looks like salt and pepper: a wavelength that jumps from pixel to pixel over shallow depths. Trust patches that hold together and follow the ground.",
+    more: "Hyperspectral (EMIT) needs a multiband GeoTIFF. Its wavelengths come from the file, an ENVI .hdr or a pasted list. Click a known outcrop and press Use as reference to map the ground like it. The arrow keys move the pixel, Shift by ten.\n\nThe continuum is a line over the top of one spectrum. A reflectance of 0.36 where that line reads 0.40 is a depth of 1 - 0.36 / 0.40 = 0.10. The wavelength of the lowest point says which absorption it is. Broad absorptions read shallower than they are, down to about half for the widest.\n\nNoise looks like salt and pepper: a wavelength that jumps from pixel to pixel over shallow depths. Trust patches that hold together and follow the ground.",
     notFor: [],
     fields: [
       { name: "Feature", gist: "which wavelengths", what: "The window that is searched.", choose: "2200 nm for white mica and clays, 2330 nm for chlorite and carbonate, 900 nm for iron oxides." },
@@ -279,8 +279,8 @@ export default [
     howto: {
       steps: [
         "Maps tab, All tools, Spectral index, then Hyperspectral (EMIT).",
-        "Choose the file and check the band count and wavelength range.",
-        "Choose the feature and press Make the feature maps.",
+        "Choose the file. Click a pixel for its spectrum.",
+        "What to map: An absorption feature, then Make the feature maps.",
         "Read the wavelength only where the depth holds together.",
       ],
     },

@@ -11,8 +11,8 @@ element|Element
 cutoff|Cut-off
 cutoffGrade|Cut-off
 breakEvenGrade|Break-even grade
-unit|Unit
-gradeUnit|Unit
+unit|Unit|unit
+gradeUnit|Unit|unit
 property|Property
 blockModel|Block model
 model|Model|word
@@ -45,6 +45,7 @@ anisotropy|Trend|trend
 trend|Trend|trend
 searchTrend|Trend|trend
 searchEllipsoid|Search ellipsoid|trend
+searchPlanes|Search planes|planes
 gempyCO|GemPy covariance at lag zero (c_o)
 gempyRange|GemPy potential-field range
 gempyRangeDefault|GemPy default range
@@ -75,7 +76,7 @@ cellsEstimated|Cells estimated
 singleHoleCells|Cells from one hole
 cellsInRange|Cells in range
 cellVolumeM3|Cell volume (m³)
-compositesInShell|Composites inside
+compositesInShell|Composites inside|of
 meanGradeInShell|Mean grade
 meanGrade|Mean grade
 grade|Grade

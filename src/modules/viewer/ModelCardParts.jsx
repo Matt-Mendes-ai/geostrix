@@ -15,9 +15,8 @@ import { iconAction } from "../../lib/a11y.js";
 import { SUPPORT_COLORS } from "../../lib/estimationConsts.js";
 import { isMetricProjectedEpsg } from "../../lib/crsDefs.js";
 import { tx } from "../../lib/i18nRich.js";
-import { PRECIOUS_METALS } from "../../lib/geochemColumns.js";
 import { trendRatioText } from "../../lib/trend.js";
-import { paramRows, storedWord } from "../../lib/paramRows.js";
+import { paramRows, shownUnit, storedWord } from "../../lib/paramRows.js";
 import NumberInput from "../../components/NumberInput.jsx";
 import { candidatePredecessors } from "../../lib/surfaceLineage.js";
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
@@ -290,7 +289,7 @@ export function SurfaceVolume({ s, p, bare = false }) {
             {/* TASKS.csv #270 (LOW-2) — a tonnage with no grade beside it invites quoting the
                 CUTOFF as the grade. Report the interpolated mean inside the shell instead. */}
             {s.params?.meanGradeInShell != null && (
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Mean interpolated grade inside the shell:")}{" "}<strong title={String(s.params.meanGradeInShell)}>{Number(s.params.meanGradeInShell.toPrecision(4)).toLocaleString()} {PRECIOUS_METALS.has(s.params.element) && s.params.unit === "ppm" ? "g/t" : s.params.unit}</strong>{/* 4 significant figures: #3284 */}
+              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Mean interpolated grade inside the shell:")}{" "}<strong title={String(s.params.meanGradeInShell)}>{Number(s.params.meanGradeInShell.toPrecision(4)).toLocaleString()} {shownUnit(s.params)}</strong>{/* 4 significant figures: #3284 */}
                 <span style={{ color: "var(--color-text-muted)" }}>{" "}{tr("— not a resource grade (no dilution, no recovery, no declustering; it is the mean of the interpolated cells at or above the {cutoff} cut-off).", { cutoff: s.params.cutoff })}</span>
               </div>
             )}
@@ -322,7 +321,7 @@ export function SurfaceParams({ s, p, bare = false }) {
           block printed generically, which is strictly more than it had before. */}
       {s.params.cellsEstimated != null && s.params.element ? (
         <>{tr("{el} cut-off {cutoff} {unit} · {method} · search {search} m{unlimited} · {cell} m cells · pad {pad} m · {samples} · cap {cap} · min {minHoles} hole(s) · QC {qc} · closure {closure} · {points} sample points · {cells} cells estimated{single}", {
-          el: s.params.element, cutoff: s.params.cutoff, unit: s.params.unit ?? "", method: storedWord(s.params.method), search: Math.round(s.params.searchRadiusM),
+          el: s.params.element, cutoff: s.params.cutoff, unit: shownUnit(s.params), method: storedWord(s.params.method), search: Math.round(s.params.searchRadiusM),
           unlimited: s.params.searchRadiusWasUnlimited ? tr(" (unlimited)") : "", cell: s.params.cellSizeM, pad: s.params.paddingM,
           samples: s.params.composited ? tr("{n} m composites", { n: s.params.compositeLengthM }) : tr("raw intervals"), cap: s.params.capValue == null ? tr("none") : s.params.capValue,
           minHoles: s.params.minHoles, qc: s.params.includeQAQC ? tr("included") : tr("excluded"), closure: storedWord(s.params.closure), points: s.params.samplePoints,

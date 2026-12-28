@@ -32,6 +32,6 @@ test("an explicit wavelength item still wins", () => {
 
 test("the tab keeps the typed list one click away when the file gave one", () => {
   const s = fs.readFileSync(new URL("../src/components/HyperspectralTab.jsx", import.meta.url), "utf8");
-  assert.match(s, /wl && !editWl \?/);
+  assert.match(s, /!wl \|\| editWl \? wavelengths/); // #5927: the list's own page, from "⋯" once the file gave one
   assert.match(s, /setEditWl\(true\)/);
 });

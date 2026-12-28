@@ -225,6 +225,15 @@ export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "p
       return +Math.sqrt(errRel * errRel + (f / v) ** 2).toPrecision(5);
     })));
   }
+  // TASKS.csv #5779 — the noise level under each reading, in the readings' own unit, for the fit plot: the file's STD where it weighs them, else its NOISE,
+  // else the uncertainty the user entered (noise.typed); null where there is none of them. It draws what the run was given and changes nothing in it.
+  const level = (i, mo, j, k) => {
+    const v = mo.mat.v[i * mo.mat.m + k];
+    if (noise?.use && noise.mats?.[j]) { const sd = noise.mats[j].v[i * noise.mats[j].m + k]; return noise.kind === "absolute" ? sd : sd * v; }
+    const f = noise?.useFloor ? noise.floors?.[j]?.[i] : null;
+    return Number.isFinite(f) ? f : noise?.typed ? errRel * v : null;
+  };
+  const levels = pick.map((i) => ms.flatMap((mo, j) => mo.keep.map((k) => { const l = Math.abs(level(i, mo, j, k) ?? NaN) * scale; return l > 0 ? +l.toPrecision(5) : null; })));
   const hcol = heightsCol ? data.get(heightsCol) : null;
   const rxc = rxCol && hcol ? data.get(rxCol) : null;
   const u = positionMetres(data); // #5352
@@ -271,7 +280,7 @@ export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "p
       request.rz = pick.map((i) => { const p = ang(pc, i, p0), q = ang(rc, i, r0); return +(rz0 * Math.cos(p) * Math.cos(q) - r * Math.sin(p)).toFixed(2); });
     }
   }
-  return { request, pick, dropped, gatesPerMoment: ms.map((mo) => mo.gates.length), scale, widthsMismatch };
+  return { request, pick, dropped, gatesPerMoment: ms.map((mo) => mo.gates.length), scale, widthsMismatch, noise: levels.some((r) => r.some((l) => l != null)) ? levels : null };
 }
 
 // TASKS.csv #1987 — a reference model typed or pasted as rows of "depth from (m), resistivity (ohm m), uncertainty (decades)", one a line (a

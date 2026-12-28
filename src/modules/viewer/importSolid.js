@@ -3,6 +3,7 @@
 // setters and refs it uses.
 import * as THREE from "three";
 import { parseSolidInWorker } from "../../lib/solidImportClient.js"; // TASKS.csv #414
+import { drawnCorners } from "../../lib/bodyCorners.js"; // TASKS.csv #5928
 import { solidBounds, SOLID_FACE_WARN } from "../../lib/solidImportMeta.js"; // TASKS.csv #148; #552 split
 import { tieOf } from "../../lib/localGridTie.js"; // TASKS.csv #3186
 import { landed } from "../../lib/projectJobs.js"; // TASKS.csv #3953
@@ -49,8 +50,7 @@ export async function linkWireframe(c, name) {
     const { validateSolid, isValidSolid } = await import("../../lib/meshValidate.js"); // on demand: not in the startup bundle
     const vs = validateSolid(w.positions, w.indices);
     if (!isValidSolid(vs)) throw new Error(tr("Check the outlines' shapes and order, then link again: they do not make a valid solid ({open} open edges, {pairs} self-crossing triangle pairs, {wind} edges facing both ways).", { open: vs.openEdges, pairs: vs.selfIntersectingPairs, wind: vs.windingConflicts }) + offPlaneText(outlines)); // #3768
-    const o = originRef.current, scene = new Float32Array(w.positions.length);
-    for (let i = 0; i < w.positions.length; i += 3) { scene[i] = w.positions[i] - o.x; scene[i + 1] = w.positions[i + 2] - o.z; scene[i + 2] = o.y - w.positions[i + 1]; }
+    const scene = drawnCorners(w.positions, originRef.current);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
     geo.setIndex(new THREE.BufferAttribute(w.indices, 1));
@@ -85,8 +85,7 @@ export async function makeClippedSurface(c, s) {
     const [{ clipSurfaceToArea }, { pointInBoundary }] = await Promise.all([import("../../lib/clipMesh.js"), import("../../lib/pointInPolygon.js")]); // #4733: on use
     const r = clipSurfaceToArea(m.positions, m.indices, (x, y) => pointInBoundary(x, y, b.polylines));
     if (!r.indices.length) { setNotices((p) => [...p, notice("\"{name}\" has no part inside \"{b}\": nothing to keep.", { name: s.name, b: b.name })]); return; }
-    const o = originRef.current, scene = new Float32Array(r.positions.length);
-    for (let i = 0; i < r.positions.length; i += 3) { scene[i] = r.positions[i] - o.x; scene[i + 1] = r.positions[i + 2] - o.z; scene[i + 2] = o.y - r.positions[i + 1]; }
+    const scene = drawnCorners(r.positions, originRef.current);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
     geo.setIndex(new THREE.BufferAttribute(r.indices, 1));
@@ -111,8 +110,7 @@ export async function makeOffsetSurface(c, s) {
   try {
     const { offsetSurface } = await import("../../lib/offsetSurface.js");
     const r = offsetSurface(m.positions, m.indices, d, { mode });
-    const o = originRef.current, scene = new Float32Array(r.positions.length);
-    for (let i = 0; i < r.positions.length; i += 3) { scene[i] = r.positions[i] - o.x; scene[i + 1] = r.positions[i + 2] - o.z; scene[i + 2] = o.y - r.positions[i + 1]; }
+    const scene = drawnCorners(r.positions, originRef.current);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
     geo.setIndex(new THREE.BufferAttribute(r.indices, 1));
@@ -175,8 +173,7 @@ export async function importSolidFile(c, file, extras = []) {
       const added = solid.parts.map((part, k) => {
         // World (easting, northing, elevation) -> scene, the exact inverse of meshExport.js's
         // sceneVertsToWorld (scene x = east offset, y = elevation offset, z = -(north offset)).
-        const w = part.positions, scene = new Float32Array(w.length);
-        for (let i = 0; i < w.length; i += 3) { scene[i] = w[i] - o.x; scene[i + 1] = w[i + 2] - o.z; scene[i + 2] = o.y - w[i + 1]; }
+        const w = part.positions, scene = drawnCorners(w, o);
         const geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
         geo.setIndex(new THREE.BufferAttribute(part.indices, 1));
@@ -257,8 +254,7 @@ export async function addUnitVolumes(c) {
     // the block is in the model's API frame; lb.origin is the world origin it was built with
     const s = unitSolid(lb, u); // #5231 — a layer-cake's unit: its slab; #5524: a GemPy unit's too
     if (!s) return;
-    const w = s.positions, scene = new Float32Array(w.length);
-    for (let i = 0; i < w.length; i += 3) { scene[i] = w[i] - o.x; scene[i + 1] = w[i + 2] - o.z; scene[i + 2] = o.y - w[i + 1]; }
+    const w = s.positions, scene = drawnCorners(w, o);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
     geo.setIndex(new THREE.BufferAttribute(s.indices, 1));

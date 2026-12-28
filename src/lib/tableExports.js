@@ -65,7 +65,7 @@ export function surfaceQaqcRows({ batches, stds, blanks, pairs, symbol, unit, bl
 }
 
 // Model-surface version comparison (SurfaceCompareModal): plain rows, a header block then section / item / A / B
-export function surfaceCompareRows({ nameA, nameB, exported, editsMessage, result, paramDiff, withheld = null }) {
+export function surfaceCompareRows({ nameA, nameB, exported, editsMessage, result, paramDiff, beside = null, withheld = null }) { // beside: (key) => paramRows besideGrade, the unit of a grade (#5779)
   const rows = [
     ["GeoStrix surface version comparison — a record of two runs, NOT evidence that either is correct."],
     ["Exported", exported],
@@ -97,8 +97,9 @@ export function surfaceCompareRows({ nameA, nameB, exported, editsMessage, resul
     rows.push(["separation", "symmetric mean m", f(result.meanSeparationM, 3), ""]);
     rows.push(["separation", "sampled two-sided Hausdorff (lower bound) m", f(result.maxSeparationM, 3), ""]);
   }
-  (paramDiff?.changed || []).forEach((c) => rows.push(["parameter changed", c.key, c.fromText, c.toText]));
-  (paramDiff?.outcomes || []).forEach((c) => rows.push(["outcome changed", c.key, c.fromText, c.toText]));
+  const setting = (what) => (c) => { const g = beside?.(c.key) || { name: "", values: ["", ""] }; rows.push([what, c.key + g.name, c.fromText + g.values[0], c.toText + g.values[1]]); };
+  (paramDiff?.changed || []).forEach(setting("parameter changed"));
+  (paramDiff?.outcomes || []).forEach(setting("outcome changed"));
   (paramDiff?.onlyA || []).forEach((k) => rows.push(["parameter only in A", k, "", ""]));
   (paramDiff?.onlyB || []).forEach((k) => rows.push(["parameter only in B", k, "", ""]));
   return rows;
