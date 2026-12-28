@@ -34,7 +34,8 @@
 // reuses that renderer rather than inventing a new one.
 
 import { isBlockField, fieldReader, readDomainLegend } from "./blockFields.js"; // TASKS.csv #5643
-import { coarsenBlockCells } from "./blockModelCsv.js"; // TASKS.csv #5643
+import { coarsenBlockCells, mergeUnits } from "./blockModelCsv.js"; // TASKS.csv #5643; mergeUnits: #5516
+import { scanColumn, isUnitColumn, keepUnits, mostVolume } from "./rockUnits.js"; // TASKS.csv #5516
 import { MAX_CELLS, planCoarsenFactors, maskAirCells, coarsenRecord } from "./voxel.js"; // coarsenRecord: #1095
 import { inflateCapped, MB } from "./inflate.js"; // TASKS.csv #351
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -386,6 +387,36 @@ const ownArrays = (vol, numeric) => {
   const own = numeric.filter((a) => a.name === a.name.toLowerCase() && isBlockField(a.name));
   return own.length ? own.map((a) => [a.name.toUpperCase(), a.values]) : null;
 };
+// TASKS.csv #5516 — the attributes that hold rock units (categories, text, or few whole numbers), for every cell with a value or a unit: a geology attribute beside the
+// grade was read and dropped. merged: [fu, fv, fw] of the model's own merging, or null. pick: the kept cells after a crop. -> model.rockUnits or null
+function volumeUnits(vol, whole, graded, pick, merged, maxCells, cells) {
+  const { origin, axis_u, axis_v, axis_w, tensor_u, tensor_v, tensor_w } = whole, n = graded.length, all = vol.tensor_u.length * vol.tensor_v.length * vol.tensor_w.length;
+  const taken = new Set(), own = vol.fromGeoStrix || /^Exported from GeoStrix /.test(String(vol.description || ""));
+  let columns = (vol.attributes || []).filter((a) => ["numeric", "category", "string"].includes(a.kind) && a.values?.length === all && !(own && isBlockField(a.name))).map((a) => {
+    let name = a.name || "?", k = 2; while (taken.has(name)) name = `${a.name || "?"} (${k++})`; taken.add(name);
+    const at = a.kind === "numeric" ? (v) => (v > NODATA_MAX ? v : null) : (v) => v;
+    return scanColumn(name, n, (i) => at(a.values[pick ? pick[i] : i]));
+  }).filter(Boolean);
+  if (!columns.some(isUnitColumn)) return null;
+  const along = (a, i) => Math.abs(Math.abs(a[i]) - 1) < 1e-6;
+  if (!along(axis_u, 0) || !along(axis_v, 1) || !along(axis_w, 2)) return { rotated: true, columns: columns.map(({ ids, units, ...c }) => c), n: 0, cells: 0 }; // its boxes are not turned with it
+  const units = columns.filter(isUnitColumn), [fu, fv, fw] = merged || [1, 1, 1], nu = tensor_u.length, nv = tensor_v.length, nw = tensor_w.length;
+  const group = (t, f) => { const w = [], c = []; let at = 0; for (let i = 0; i < t.length; i += f) { let s = 0; for (let j = i; j < Math.min(t.length, i + f); j++) s += t[j]; w.push(s); c.push(at + s / 2); at += s; } return { w, c }; };
+  const U = group(tensor_u, fu), V = group(tensor_v, fv), W = group(tensor_w, fw), cv = V.w.length, cw = W.w.length, held = new Float64Array(U.w.length * cv * cw);
+  const there = new Uint8Array(n); for (let i = 0; i < n; i++) there[i] = graded[i] > NODATA_MAX || units.some((c) => c.ids[i]) ? 1 : 0; // a cell with neither is no block
+  const each = (add) => { let i = 0; for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) for (let c = 0; c < nw; c++, i++) if (there[i]) add((Math.floor(a / fu) * cv + Math.floor(b / fv)) * cw + Math.floor(c / fw), i, tensor_u[a] * tensor_v[b] * tensor_w[c]); };
+  each((k, i, v) => { held[k] += v; });
+  const most = new Map(merged ? units.map((c) => [c, mostVolume(held.length, c.units.length, (add) => each((k, i, v) => add(k, c.ids[i], v)))]) : units.map((c) => [c, c.ids]));
+  let blocks = []; const at = [];
+  for (let a = 0, k = 0; a < U.w.length; a++) for (let b = 0; b < cv; b++) for (let c = 0; c < cw; c++, k++) {
+    if (!held[k]) continue;
+    const p = (d) => origin[d] + axis_u[d] * U.c[a] + axis_v[d] * V.c[b] + axis_w[d] * W.c[c], full = U.w[a] * V.w[b] * W.w[c], share = held[k] / full;
+    at.push(k); blocks.push({ x: p(0), y: p(1), z: p(2), dx: U.w[a], dy: V.w[b], dz: W.w[c], ...(share < 1 - 1e-9 ? { coverage: share } : {}) });
+  }
+  columns = columns.map((c) => (isUnitColumn(c) ? { ...c, ids: Uint8Array.from(at, (k) => most.get(c)[k]) } : c));
+  ({ blocks, columns } = mergeUnits(blocks, columns, maxCells));
+  return keepUnits(blocks, columns, cells);
+}
 export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS, crop = null) {
   const { axis_u, axis_v, axis_w, attributes } = vol;
   let { origin, tensor_u, tensor_v, tensor_w } = vol;
@@ -398,10 +429,11 @@ export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS
   let values = Float64Array.from(attrObj.values);
   const air = maskAirCells(values);
   let own = ownArrays(vol, numericAttrs); // #5643
-  let coarsenNote = null, merged = null, coarsenedFrom = null, cropNote = null;
+  let coarsenNote = null, merged = null, coarsenedFrom = null, cropNote = null, pick = null; // pick: #5516
   if (crop) { // #1596 — before the coarsening
     own = own?.map(([name, vals]) => [name, cropOmfTensorGrid({ origin, axis_u, axis_v, tensor_u, tensor_v, tensor_w }, vals, crop).values]); // #5643
     const c = cropOmfTensorGrid({ origin, axis_u, axis_v, tensor_u, tensor_v, tensor_w }, values, crop);
+    if (c.kept < c.of) pick = cropOmfTensorGrid({ origin, axis_u, axis_v, tensor_u, tensor_v, tensor_w }, Float64Array.from(values, (_, i) => i), crop).values; // #5516
     if (c.note === "rotated") cropNote = tr("The grid is rotated, so it was not cropped.");
     else if (c.note === "outside") cropNote = tr("No column of the model lies in the crop area, so nothing was kept.");
     else cropNote = tr("Cropped to the drilled area: {kept} of {of} cells kept.", { kept: c.kept.toLocaleString(), of: c.of.toLocaleString() });
@@ -409,6 +441,7 @@ export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS
     if (!tensor_u.length) return { cells: [], attrName: attrObj.name, availableAttrs: numericAttrs.map((a) => a.name), coarsenNote: null, cropNote, colormap: attrObj.colormap || null, air };
   }
   const rawTotal = tensor_u.length * tensor_v.length * tensor_w.length;
+  const whole = { origin, axis_u, axis_v, axis_w, tensor_u, tensor_v, tensor_w }, graded = values; let factors = null; // #5516 — before the merging
   const shares = own?.some(([name]) => name === "COVERAGE"); // #5643 — partial blocks are merged by the volume they hold, as cells (below)
   if (rawTotal > maxCells && !shares) {
     own = null; // the counts and support of merged cells are not known
@@ -419,6 +452,7 @@ export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS
     const newTotal = tensor_u.length * tensor_v.length * tensor_w.length;
     coarsenedFrom = coarsenRecord({ shape, factors: [fu, fv, fw], cellsTo: newTotal, values: fine, valid: (v) => Number.isFinite(v) && v > NODATA_MAX });
     merged = { raw: rawTotal, new: newTotal, fu, fv, fw };
+    factors = [fu, fv, fw];
   }
 
   const nu = tensor_u.length, nv = tensor_v.length, nw = tensor_w.length;
@@ -454,7 +488,8 @@ export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS
     merged = { raw: from, new: cells.length, fu, fv, fw };
   }
   if (merged) coarsenNote = tr("Coarsened from {raw} to {new} cells (merged {fu}×{fv}×{fw} blocks) to fit the {max}-cell budget: total volume unchanged, values averaged, so figures above a cut-off change.", { ...merged, raw: merged.raw.toLocaleString(), new: merged.new.toLocaleString(), max: maxCells.toLocaleString() }); // #1974
-  return { cells, attrName: attrObj.name, availableAttrs: numericAttrs.map((a) => a.name), coarsenNote, coarsenedFrom, cropNote, colormap: attrObj.colormap || null, air };
+  const rockUnits = cells.length ? volumeUnits(vol, whole, graded, pick, factors, maxCells, cells) : null; // #5516
+  return { cells, attrName: attrObj.name, availableAttrs: numericAttrs.map((a) => a.name), coarsenNote, coarsenedFrom, cropNote, colormap: attrObj.colormap || null, air, ...(rockUnits ? { rockUnits } : {}) };
 }
 
 export async function parseOMF(arrayBuffer) {

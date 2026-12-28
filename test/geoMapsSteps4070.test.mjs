@@ -46,7 +46,7 @@ test("Mag / gravity inversion (cards, #5779): Survey, Earth's field (magnetics),
   assert.match(s, /\(tab \|\| \(allRows\.length \? "inversion" : "forward"\)\) === "forward"/); // a drill-only project's way in: the planned grid
   assert.deepEqual(missing(s, ["setSurvey(v)", "setMethod(k)", "setConfirmed(e.target.checked)", "setZMode(v)", '["sensor", tr(', '["ground", tr(', '["drape", tr(', "setArea((p)", "setSensorHeight(", "setZDatum",
     "setThin(", "computeIgrf", "setField((p)", "setUnc((p)", "setMesh((p)", "octree: { ...p.octree", "setBaseLevel(", "setMagModel(", "setRegStyle(", "setDh((p)", "setAdv((p)", "groundFromStations",
-    "groundToProject", 'doPlan("inversion")', "setPlanned((p)", "setPlate((p)", "runForward", "nearestOrientation", "setGeo((g)", "runGeoForward", "setSub(id)", "cancelInversionJob()", "<FitView",
+    "groundToProject", 'doPlan("inversion")', "setPlanned((p)", "setPlate((p)", "runForward", "nearestOrientation", "setGeo({ modelId: v })", "<GeologyCard g={geology}", "runGeoForward", "setSub(id)", "cancelInversionJob()", "<FitView",
     "<StructFitPanel"]), []);
 });
 

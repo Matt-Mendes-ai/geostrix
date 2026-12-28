@@ -30,7 +30,8 @@ const GRADE_HINT = /^(au|ag|cu|zn|pb|mo|ni|co|u3o8|fe|grade|value|val|density|sg
 
 import { num } from "./layersImport.js"; // TASKS.csv #3590
 import { repeatedBlocks } from "./repeatedBlocks.js"; // TASKS.csv #5549
-import { ownColumns, fieldReader, saysMore, mergeFields } from "./blockFields.js"; // TASKS.csv #5643
+import { ownColumns, fieldReader, saysMore, mergeFields, isBlockField } from "./blockFields.js"; // TASKS.csv #5643
+import { scanColumn, isUnitColumn, keepUnits, mostVolume } from "./rockUnits.js"; // TASKS.csv #5516
 export { isStamped, SUPPORT_CLASSES } from "./blockFields.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
@@ -185,7 +186,8 @@ export function blockModelCellsFromRows(rows, mapping, attr) {
 // TASKS.csv #5643 — a block that is itself partial (coverage) weighs by the volume it holds; with a density on every part the mean is by tonnes, so the metal
 // is kept; the counts, support and domain are the weakest of the parts (blockFields.js mergeFields).
 // log (TASKS.csv #1785): volume-weighted mean of log10, back-transformed, for a log-normal property (voxel.js wantsLogMean)
-export function coarsenBlockCells(cells, maxCells, { log = false } = {}) {
+// onPart (TASKS.csv #5516): told every piece of a block that goes into a merged one: (block, merged block's key, volume); the merged blocks' keys come back as `keys`
+export function coarsenBlockCells(cells, maxCells, { log = false, onPart = null } = {}) {
   if (cells.length <= maxCells) return { cells, factors: null };
   const n = cells.length;
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, ux = Infinity, uy = Infinity, uz = Infinity;
@@ -250,6 +252,7 @@ export function coarsenBlockCells(cells, maxCells, { log = false } = {}) {
     const per = (c.dx * c.dy * c.dz) / (AN[0][t] * AN[1][t] * AN[2][t]); // volume of one covered lattice cell
     const w = per * latticeCells * (Number.isFinite(c.coverage) ? c.coverage : 1), v = log ? Math.log10(c.value) : c.value;
     if (!(w > 0)) return; // nothing of this block is filled
+    if (onPart) onPart(t, k, w);
     if (more) more.set(k, mergeFields(more.get(k) || null, c));
     if (rho) { let a = rho.get(k); if (!a) rho.set(k, (a = [0, 0, 0])); if (c.density > 0) { a[0] += w * c.density; a[1] += w * c.density * v; } else a[2] += w; }
     if (denseAcc) { Wd[k] += w; Sd[k] += w * v; } else { W.set(k, (W.get(k) || 0) + w); S.set(k, (S.get(k) || 0) + w * v); }
@@ -258,27 +261,76 @@ export function coarsenBlockCells(cells, maxCells, { log = false } = {}) {
   const out = [];
   const full = sx * sy * sz;
   let sourceM3 = 0;
+  const kept = onPart && [];
   for (const k of keys) {
     const w = denseAcc ? Wd[k] : W.get(k), s = denseAcc ? Sd[k] : S.get(k);
     if (!(w > 0)) continue; // #5643
     const kx = k % cx, ky = Math.floor(k / cx) % cy, kz = Math.floor(k / (cx * cy));
     sourceM3 += w;
+    if (kept) kept.push(k);
     out.push({ x: x0 + (kx + 0.5) * sx, y: y0 + (ky + 0.5) * sy, z: z0 + (kz + 0.5) * sz, dx: sx, dy: sy, dz: sz, value: log ? 10 ** (s / w) : s / w, coverage: Math.min(1, w / full), ...(more ? more.get(k) : {}) });
     const a = rho?.get(k);
     if (a && a[2] === 0) { const o = out[out.length - 1]; o.density = a[0] / w; if (!log) o.value = a[1] / a[0]; } // #5643
   }
-  return { cells: out, factors: { fx: f[0], fy: f[1], fz: f[2] }, sourceM3, mergedM3: out.length * full };
+  return { cells: out, factors: { fx: f[0], fy: f[1], fz: f[2] }, sourceM3, mergedM3: out.length * full, ...(kept ? { keys: kept } : {}) };
+}
+
+// TASKS.csv #5516 — the blocks of the units, over the budget: merged as the model's own are, each merged block the unit with most of its volume
+export function mergeUnits(blocks, columns, maxCells) {
+  if (blocks.length <= maxCells) return { blocks, columns };
+  const parts = [], r = coarsenBlockCells(blocks, maxCells, { onPart: (t, k, w) => parts.push(t, k, w) }), no = new Map(r.keys.map((k, i) => [k, i]));
+  const votes = (ids) => (add) => { for (let p = 0; p < parts.length; p += 3) add(no.get(parts[p + 1]), ids[parts[p]], parts[p + 2]); };
+  return { blocks: r.cells, columns: columns.map((c) => (isUnitColumn(c) ? { ...c, ids: mostVolume(r.cells.length, c.units.length, votes(c.ids)) } : c)) };
+}
+// TASKS.csv #5516 — every block the file lists, whatever its grade, with the columns that hold rock units: (cells) -> what the model keeps of them, or null with
+// no such column. The air rule is not asked: a flagged grade does not make the block's unit unknown. twice: unit columns left out, a block being listed twice with two units
+export function rockUnitsFromRows(rows, mapping, maxCells) {
+  const roles = new Set(["x", "y", "z", "dx", "dy", "dz", "volume"].map((k) => mapping[k]).filter(Boolean)), own = mapping.own?.length ? new Set(mapping.own) : null;
+  const headers = [...new Set(rows.slice(0, 200).flatMap((r) => Object.keys(r)))].filter((h) => !roles.has(h) && !NOT_ATTR.has(norm(h)) && !NOT_ATTR.has(key(h)) && !(own?.has(h) && isBlockField(h) && h !== "DOMAIN"));
+  const place = ["x", "y", "z"].map((k) => mapping[k]), size = ["dx", "dy", "dz"].map((k) => mapping[k]);
+  let at = [], blocks = [];
+  rows.forEach((r, i) => {
+    const [x, y, z] = place.map((h) => (h ? num(r[h]) : NaN));
+    if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z))) return;
+    const [dx, dy, dz] = size.map((h) => (h ? num(r[h]) : NaN));
+    at.push(i); blocks.push({ x, y, z, dx, dy, dz });
+  });
+  let columns = headers.map((h) => scanColumn(h, at.length, (i) => rows[at[i]][h])).filter(Boolean);
+  if (!columns.some(isUnitColumn)) return null;
+  for (const [p, d] of [["x", "dx"], ["y", "dy"], ["z", "dz"]]) {
+    if (blocks.every((b) => b[d] > 0)) continue;
+    const w = inferAxisWidths(Float64Array.from(new Set(blocks.map((b) => b[p]))).sort(), 1);
+    for (const b of blocks) if (!(b[d] > 0)) b[d] = w.get(b[p]);
+  }
+  if (mapping.volume) blocks.forEach((b, i) => { const s = shareIn(rows[at[i]], mapping.volume, b.dx * b.dy * b.dz); if (s >= 0) b.coverage = s; });
+  // a block listed twice: once; with two units, that column is not kept (#5549's rule)
+  const twice = [];
+  blocks.forEach((b, i) => { b.i = i; b.value = 0; });
+  if (repeatedBlocks(blocks)) {
+    columns = columns.filter((c) => {
+      if (!isUnitColumn(c)) return true;
+      const r = repeatedBlocks(blocks.map((b) => ({ ...b, coverage: undefined, value: c.ids[b.i] })));
+      if (r?.differ) twice.push({ name: c.name, n: r.differ, at: r.at });
+      return !r?.differ;
+    });
+    blocks = repeatedBlocks(blocks.map((b) => ({ ...b, coverage: undefined }))).cells.map((b) => ({ ...b, coverage: blocks[b.i].coverage }));
+    columns = columns.map((c) => (isUnitColumn(c) ? { ...c, ids: Uint8Array.from(blocks, (b) => c.ids[b.i]) } : c));
+  }
+  ({ blocks, columns } = mergeUnits(blocks, columns, maxCells));
+  return { twice, on: (cells) => keepUnits(blocks, columns, cells) };
 }
 
 // TASKS.csv #1671 — the Import of a mapped block-model CSV, per attribute: its cells, merged to maxCells (on the logs for a log-normal
 // property), as GeophysicsModule's importMappedBlockModel did on the UI thread. Runs in lib/blockModelCsv.worker.js.
 export function importBlockModelAttrs(rows, base, mapping, attrs, maxCells) {
+  const rock = rockUnitsFromRows(rows, mapping, maxCells); // #5516
   return attrs.map((attr) => {
     const { cells: raw, badRows, part, inferred, air, repeats } = blockModelCellsFromRows(rows, mapping, attr);
     if (!raw.length) return { attr, empty: true };
     if (repeats?.differ) return { attr, repeats }; // #5549 — not loaded
     const guessed = guessVoxelProperty(base, attr); // #1786
     const logMean = wantsLogMean(raw.map((c) => c.value), guessed); // #1785
-    return { attr, raw: raw.length, repeats, badRows, part, inferred, air, guessed, logMean, ...coarsenBlockCells(raw, maxCells, { log: logMean }) };
+    const made = coarsenBlockCells(raw, maxCells, { log: logMean }), rockUnits = rock?.on(made.cells);
+    return { attr, raw: raw.length, repeats, badRows, part, inferred, air, guessed, logMean, ...made, ...(rockUnits ? { rockUnits } : {}), ...(rock?.twice.length ? { unitsTwice: rock.twice } : {}) };
   });
 }

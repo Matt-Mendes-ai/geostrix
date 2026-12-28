@@ -36,7 +36,7 @@ export async function importOmfFile(file, env) {
     res = await read(await file.arrayBuffer(), clampCellBudget(cellBudget) || MAX_CELLS, {});
   } catch (err) { say(readFailure([{ file, error: err }])); return { added: 0 }; }
   const blocks = res.voxelModels.reduce((n, m) => n + (m.cells?.length || 0), 0);
-  if (blocks > BIG_BLOCKS && !(await confirm(tr("\"{name}\" holds {n} blocks, about {gb} GB of memory while open, which can slow a laptop. Import it? (A lower cell budget coarsens it.)", { name: file.name, n: blocks.toLocaleString(), gb: (blocks * 0.4e-6).toFixed(1) })))) {
+  if (blocks > BIG_BLOCKS && !(await confirm(tr("\"{name}\" holds {n} blocks, about {gb} GB of memory: this can slow a laptop. Import it? (A lower cell budget coarsens it.)", { name: file.name, n: blocks.toLocaleString(), gb: (blocks * 0.4e-6).toFixed(1) })))) {
     say(notice(tr("\"{name}\" was not imported.", { name: file.name }))); return { added: 0 };
   }
   if (gone()) return { added: 0 }; // #5436

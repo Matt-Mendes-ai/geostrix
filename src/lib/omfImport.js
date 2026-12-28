@@ -42,7 +42,7 @@ export function elementsToProjectObjects(elements, maxCells, { attribute = null,
     } else if (el.kind === "volume") {
       // #159 — a large real block model is coarsened (block-averaged) to the cell budget so it can't hang the 3D view
       const pick = attribute && (el.attributes || []).some((a) => a.name === attribute) ? attribute : null;
-      const { cells, attrName, availableAttrs, coarsenNote, coarsenedFrom, cropNote, colormap, air } = omfVolumeToCells(el, pick, maxCells, crop);
+      const { cells, attrName, availableAttrs, coarsenNote, coarsenedFrom, cropNote, colormap, air, rockUnits } = omfVolumeToCells(el, pick, maxCells, crop);
       if (cropNote) notes.push(`${el.name}: ${cropNote}`); // #1596
       if (!cells.length && cropNote) continue; // #1596 — cropped away: the note says so
       if (!cells.length) {
@@ -62,7 +62,7 @@ export function elementsToProjectObjects(elements, maxCells, { attribute = null,
       if (air?.count) notes.push(tr("{name}: {count} cells at {v} (the value this model uses for air above the ground) treated as air (no data).", { name: el.name, count: air.count.toLocaleString(), v: Number(air.value).toPrecision(3) }));
       const numeric = (el.attributes || []).filter((a) => a.kind === "numeric").map((a) => a.name);
       if (numeric.length > 1) choices.push({ volume: el.name, shown: attrName, attributes: numeric });
-      voxelModels.push({ name: `${el.name} (${attrName})`, source, cells, min, max, ...colorInit, ...(coarsenedFrom ? { params: { coarsenedFrom } } : {}) }); // #1095
+      voxelModels.push({ name: `${el.name} (${attrName})`, source, cells, min, max, ...colorInit, ...(coarsenedFrom ? { params: { coarsenedFrom } } : {}), ...(rockUnits ? { rockUnits } : {}) /* #5516 */ }); // #1095
       if (coarsenNote) notes.push(`${el.name}: ${coarsenNote}`);
     }
   }

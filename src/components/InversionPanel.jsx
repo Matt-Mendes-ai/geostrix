@@ -42,7 +42,8 @@ import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "..
 import { orientationAt } from "../lib/mapLayers.js";
 import { arrMin, arrMax, percentile } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { constraintSamples, SUSC_UNITS, suscUnitHint, PHYSICAL_MAX_SI, EXTREME_X, suscUnitFromRows } from "../lib/drillholeConstraints.js"; // suscUnitFromRows: #2668 // TASKS.csv #323; suscUnitHint: #1435; EXTREME_X: #1713
-import { categoricalModels, modelUnits, unitMedians, modelBody } from "../lib/geologyForward.js"; // TASKS.csv #760
+import { unitMedians } from "../lib/geologyForward.js"; // TASKS.csv #760
+import GeologyCard, { useGeology } from "./InversionGeology.jsx"; // TASKS.csv #5516
 const StructFitPanel = retryLazy(() => import("./StructFitPanel.jsx")); // TASKS.csv #2640 Stage 1 — loaded when the section is opened
 import { t as tr } from "../lib/i18n.js";
 import { planReasons, startError } from "../lib/memoryRefusal.js"; // TASKS.csv #5862
@@ -71,7 +72,7 @@ const rmsOf = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / (a.length || 1
 
 const NO_ROWS = []; // #5600
 export default function InversionPanel({ numInput, inPane = false, resultSlot = null }) { // inPane: TASKS.csv #458
-  const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
+  const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, setForwardValues, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
   const setTaskProgress = useSetTaskProgress();
   // TASKS.csv #364 — every imported point file lands in the one geophys_pts layer, so a mag survey and a
@@ -149,8 +150,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // test). The first default, 0.02, hid 41% of the strongest recovered cells — the anomaly itself; 0.005
   // hides none of them and still drops the deep, far-edge cells the data genuinely cannot see.
   const [plate, setPlate] = useKeptState(keptScope, "inversion.plate", { cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: "", sweep: false });
-  // TASKS.csv #760 — test a geology model against the survey: a categorical block model, a property per unit, a background
-  const [geo, setGeo] = useKeptState(keptScope, "inversion.geo", { modelId: "", props: {}, background: "" });
+  // TASKS.csv #760 — test a geology model against the survey: which block model; its column and values are the project's (#5516)
+  const [geo, setGeo] = useKeptState(keptScope, "inversion.geo", { modelId: "" });
   // TASKS.csv #5779 — the pane's two tabs, and which forward model is on screen: grid | body | geology | contacts (#2640: which contacts the survey can see)
   const [tab, setTab] = useKeptState(keptScope, "inversion.tab", ""), forward = (tab || (allRows.length ? "inversion" : "forward")) === "forward"; // with no survey the planned grid is the way in
   const [subPick, setSub] = useKeptState(keptScope, "inversion.forward", ""), sub = !rows.length ? "grid" : subPick || "body";
@@ -509,7 +510,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const runForward = async () => {
     setForwardRun(true);
     const plates = platesFor();
-    if (!plates) { setMsg({ ok: false, text: tr("Fill in every plate field (centre, dip, dip direction, sizes and the contrast).") }); return; }
+    if (!plates) { setMsg({ ok: false, text: tr("Fill in every plate field.") }); return; }
     const own = claimRun(); // #5487
     const p = await doPlan("forward", { plates });
     if (!p || own.job.gone) { own.job.end(); return; }
@@ -519,9 +520,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   };
 
   // TASKS.csv #760 — the geology model's units, and the downhole logs' median in each (a hint, applied only on request)
-  const geoModels = useMemo(() => categoricalModels(voxelModels), [voxelModels]);
-  const geoModel = geoModels.find((m) => m.id === geo.modelId) || (geoModels.length === 1 ? geoModels[0] : null);
-  const geoUnits = useMemo(() => (geoModel ? modelUnits(geoModel) : []), [geoModel]);
+  const geology = useGeology({ voxelModels, project, setForwardValues, method, modelId: geo.modelId, terrain }), geoModel = geology.view;
   const geoOn = forward && sub === "geology";
   const geoMedians = useMemo(() => {
     if (!geoOn || !geoModel || !method || !dhRows.length) return null;
@@ -533,16 +532,14 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
 
   const runGeoForward = async () => {
     setForwardRun(true);
-    if (!geoModel) { setMsg({ ok: false, text: tr("Choose a block model whose cells are units (3D Modelling: Add as block model, on a finished model).") }); return; }
-    const props = Object.fromEntries(Object.entries(geo.props).map(([k, v]) => [k, num(v)]));
-    const body = modelBody(geoModel, props, num(geo.background));
+    const body = geology.body();
     if (body.problem) { setMsg({ ok: false, text: body.problem }); return; }
-    if (method === "grav" && [num(geo.background), ...Object.values(props)].some((v) => !(v >= 1 && v <= 6))) { setMsg({ ok: false, text: tr("Densities are in g/cm³ (between 1 and 6) — check the values entered.") }); return; }
+    if (method === "grav" && body.typed.some((v) => !(v >= 1 && v <= 6))) { setMsg({ ok: false, text: tr("Densities must be between 1 and 6 g/cm³.") }); return; }
     const own = claimRun(); // #5487
     const p = await doPlan("forward", { model: { cells: body.cells } });
     if (!p || own.job.gone) { own.job.end(); return; }
-    const meta = { label: `${M.label}: geology model "${geoModel.name}"`, surveyName: `${planned.on ? tr("Planned grid") : activeSurvey}: ${rows.length} stations`, ...p.meta, plannedGrid: planned.on ? plannedGrid.stats : null }; // plannedGrid: #1710
-    const geoInfo = { modelName: geoModel.name, units: body.units, background: num(geo.background), cellsSent: body.cells.length };
+    const meta = { label: `${M.label}: geology model "${geology.name}"`, surveyName: `${planned.on ? tr("Planned grid") : activeSurvey}: ${rows.length} stations`, ...p.meta, plannedGrid: planned.on ? plannedGrid.stats : null }; // plannedGrid: #1710
+    const geoInfo = { modelName: geology.name, units: body.units, background: num(geology.typed.background), cellsSent: body.cells.length };
     const res = await startInversionJob(p.request, meta, { setTaskProgress, startJob: own.startJob /* #3953, #5487 */, onDone: (result) => setLastResult({ result, prepared: p, verdict: null, geo: geoInfo, meta }) }); // meta: #1710
     if (!res.ok) { own.job.end(); setMsg({ ok: false, text: startError(res, plan, { stationsRun: true }) }); }
   };
@@ -729,7 +726,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     <label key={k} className="tl-field" data-plate-field={k} title={name}><span>{splitUnit(label)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: text(v) }))} />{splitUnit(label)[1] && <i>{splitUnit(label)[1]}</i>}</div></label>);
   const gridForm = (<>{/* TASKS.csv #1710 — the planned grid the forward models can run on instead of a survey */}
     <label className="cp-tick"><input type="checkbox" checked={!!planned.on} onChange={(e) => { const on = e.target.checked; setPlanned((p) => ({ ...p, on })); setPlan(null); setSub("grid"); /* #5913 — its stations open the other three, and Body took over while the extent was typed */ }} /><span>{tr("Use a planned station grid instead of a survey")}</span></label>
-    <div className="cp-note">{tr("The body or geology model is forward-modelled at these stations, {h} m above the ground{v}. Blank extent: the collars' box, padded.", { h: planned.height, v: terrain ? tr(" (the terrain)") : tr(" (the collars' mean elevation; load a terrain for real ground)") })}</div>
+    <div className="cp-note">{tr("Stations {h} m above the ground{v}. Blank extent: the collars' box, padded.", { h: planned.height, v: terrain ? tr(" (the terrain)") : tr(" (the collars' mean elevation; load a terrain for real ground)") })}</div>
     <div className="tl-two">
       {[["xmin", tr("E from")], ["xmax", tr("E to")], ["ymin", tr("N from")], ["ymax", tr("N to")]].map(([k, l]) => <UnitBox key={k} label={l} value={planned[k]} placeholder={plannedExtent ? String(plannedExtent[k]) : ""} onChange={(v) => setPlanned((p) => ({ ...p, [k]: text(v) }))} />)}
       <UnitBox label={tr("Line spacing (m)")} min={1} value={planned.line} onChange={(v) => setPlanned((p) => ({ ...p, line: text(v) }))} />
@@ -737,7 +734,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       <PickBox label={tr("Lines")} name={tr("Line direction")} value={planned.dir} onChange={(v) => setPlanned((p) => ({ ...p, dir: v }))} options={[["NS", tr("north–south")], ["EW", tr("east–west")]]} />
       <UnitBox label={tr("Sensor height (m)")} min={0} value={planned.height} onChange={(v) => setPlanned((p) => ({ ...p, height: text(v) }))} />
     </div>
-    <div className="cp-note">{plannedGrid.stats ? tr("{n} stations on {lines} line(s) ({dir}), {per} per line{v}.", { n: plannedGrid.stats.n.toLocaleString(), lines: plannedGrid.stats.lines, dir: plannedGrid.stats.dir === "NS" ? tr("north–south") : tr("east–west"), per: plannedGrid.stats.perLine, v: plannedGrid.stats.capped ? tr(" — capped at {cap}; widen the spacings", { cap: (20000).toLocaleString() }) : "" }) : tr("Two collars, or a typed extent, are needed to lay out a grid.")}</div>
+    <div className="cp-note">{plannedGrid.stats ? tr("{n} stations on {lines} line(s) ({dir}), {per} per line{v}.", { n: plannedGrid.stats.n.toLocaleString(), lines: plannedGrid.stats.lines, dir: plannedGrid.stats.dir === "NS" ? tr("north–south") : tr("east–west"), per: plannedGrid.stats.perLine, v: plannedGrid.stats.capped ? tr(" — capped at {cap}; widen the spacings", { cap: (20000).toLocaleString() }) : "" }) : tr("Type an extent, or load two collars.")}</div>
   </>);
   const bodyForm = (<>
     <div className="cp-note" title={tr("Uses the survey, field and mesh; no uncertainty or inversion.")}>{method === "grav" ? tr("A plate with a density contrast.") : tr("A plate with a susceptibility contrast.")}</div>
@@ -750,30 +747,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     <label className="cp-tick" title={tr("The same plate at dips 10°-90°. A flat misfit curve: these data cannot tell the dip.")}><input type="checkbox" checked={plate.sweep} onChange={(e) => setPlate((p) => ({ ...p, sweep: e.target.checked }))} /><span>{tr("Dip sweep (10°–90°)")}</span></label>
     {meshAsked && <>{meshBoxes}{cellHint}</>}
   </>);
-  const geoForm = (<>{/* TASKS.csv #760 — test a geology model against the survey */}
-    <div className="cp-note" title={tr("Uses the survey, field and mesh; no uncertainty or inversion.")}>{tr("Gives each block-model unit a {v} and computes its {v2} response at these stations, to compare with the data.", { v: method === "grav" ? tr("density") : tr("susceptibility"), v2: M ? M.unit : "" })}</div>
-    {!M ? <div className="cp-note">{tr("Choose magnetics or gravity first.")}</div> : !geoModels.length ? (
-      <div className="cp-note">{tr("No block model has unit cells yet. In 3D Modelling, run a geology model and use Add as block model.")}</div>
-    ) : (<>
-      <PickBox label={tr("Model")} name={tr("Geology block model")} value={geoModel?.id || ""} onChange={(v) => setGeo((g) => ({ ...g, modelId: v, props: {} }))} options={[...(geoModels.length > 1 || !geoModel ? [["", tr("Choose…")]] : []), ...geoModels.map((m) => [m.id, m.name])]} />
-      {geoModel && (<>
-        <div className="tl-two">
-          {geoUnits.map((u) => { const h = geoMedians?.by?.[u.value]; return (
-            <label key={u.value} className="tl-field" title={tr("{cells} cells", { cells: u.cells.toLocaleString() })}><span>{u.label}{h && <em> {tr("logs: {v} ({n})", { v: +h.median.toPrecision(3), n: h.n })}</em>}</span>
-              <div className="tl-box" dir="ltr"><NumberInput allowEmpty value={geo.props[u.value] ?? ""} onChange={(v) => setGeo((g) => ({ ...g, props: { ...g.props, [u.value]: text(v) } }))} aria-label={`${u.label} ${method === "grav" ? tr("density (g/cm³)") : tr("susceptibility (SI)")}`} /><i>{method === "grav" ? "g/cm³" : "SI"}</i></div></label>); })}
-          <label className="tl-field"><span>{tr("Background")}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={geo.background} onChange={(v) => setGeo((g) => ({ ...g, background: text(v) }))} aria-label={tr("Background value")} /><i>{method === "grav" ? "g/cm³" : "SI"}</i></div></label>
-        </div>
-        <div className="cp-note">{method === "grav"
-          ? tr("Densities in g/cm³; background: rock around the model, often the Bouguer density. Sediments 1.9–2.4, felsic 2.5–2.7, mafic 2.8–3.0, massive sulphide 3.5–4.5.")
-          : tr("Susceptibilities in SI; the background is the rock around the model. Typical: sediments under 0.001, felsic 0.001–0.01, mafic 0.01–0.1. Remanence is not modelled.")}</div>
-        {geoMedians?.needUnits && <div className="cp-note">{tr("A susceptibility log is loaded: choose its units under the drillhole constraints in the inversion settings to see each unit's median here.")}</div>}
-        {geoMedians?.by && Object.keys(geoMedians.by).length > 0 && (
-          <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={() => setGeo((g) => ({ ...g, props: { ...g.props, ...Object.fromEntries(Object.entries(geoMedians.by).map(([k, v]) => [k, String(+v.median.toPrecision(3))])) } }))} title={tr("Each unit gets its log samples' median, weak from a few; without samples, it stays as entered.")}>{tr("Use the log medians")}</button>
-        )}
-        {meshAsked && <>{meshBoxes}{cellHint}</>}
-      </>)}
-    </>)}
-  </>);
+  const geoForm = !M ? <div className="cp-note">{tr("Choose magnetics or gravity first.")}</div> : !geology.models.length ? <div className="cp-note">{tr("No block model yet: import one, or add a geology model's units as one.")}</div>
+    : <GeologyCard g={geology} method={method} medians={geoMedians?.by} needUnits={geoMedians?.needUnits} onPick={(v) => setGeo({ modelId: v })} note={meshAsked && <>{meshBoxes}{cellHint}</>} />; // TASKS.csv #760, #5516
   // TASKS.csv #2640 Stage 1 — which contacts of the last geology model this survey can see (a sensitivity pass; no fit)
   const contacts = forward && sub === "contacts";
   const square = (id, Icon, label, title, off) => ({ id, Icon, label, title, pressed: sub === id, disabled: off && !rows.length, onClick: () => setSub(id) });
@@ -885,7 +860,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const action = !stepsShown ? null
     : !forward ? { label: tr("Invert"), onClick: runInversion, disabled: off || !!invertBlocked, title: invertBlocked || undefined, icon: <Play size={14} /> }
     : sub === "body" ? { label: forwardName, onClick: runForward, disabled: off, icon: <Play size={14} /> }
-    : sub === "geology" && geoModel ? { label: tr("Forward model the geology"), onClick: runGeoForward, disabled: off, icon: <Play size={14} /> } : null;
+    : sub === "geology" && geology.models.length ? { label: tr("Forward model the geology"), onClick: runGeoForward, disabled: off || !geology.ready /* #5516 */, icon: <Play size={14} /> } : null;
   // #5779 (group 14): Contacts has its own cards, figures and table, over the pane's fine-tuning; another forward model's figures and maps are back when it is left
   const contactsPane = contacts && stepsShown && <React.Suspense fallback={<div style={small}>{tr("Loading…")}</div>}>
     <StructFitPanel method={method} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} what={squares} fineTune={fineTune} resultSlot={resultSlot} />
