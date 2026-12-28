@@ -560,6 +560,7 @@ details[open] > summary > .gs-fold-holds { display: none; } /* #5779: AdvancedFo
 .mp-part { display: flex; flex-direction: column; gap: 10px; }
 [data-tiles] .mp-card [data-fine-tune] > div { display: flex; flex-direction: column; gap: 10px; padding: 0; border-radius: 0; background: none; box-shadow: none; } /* a fold inside a card needs no card of its own */
 .mp-card [data-fine-tune] .sp-squares--wrap > button { flex-basis: 40%; } /* two and two */
+.mp-card [data-fine-tune] .sp-squares:not(.sp-squares--wrap) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; } /* four in a row cut "Move down" at Text size Larger */
 .mp-link { padding: 0; border: none; background: none; font: inherit; color: var(--color-link); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .mp-beside { display: flex; align-items: center; gap: 6px; }
 .mp-beside > .tl-in { flex: 1 1 5.5em; }
