@@ -73,7 +73,7 @@ export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, s
               needsMetres action={chosen ? { label: tr("Build the vein surface"), onClick: buildLine, disabled: !traced?.ok, icon: <Layers3 size={14} /> /* TASKS.csv #4103 — a line has no logged intervals: its own action */ }
                 : { label: veinBusy ? tr("Building…") : tr("Build vein"), onClick: () => runVeinModel(veinTarget), disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
                 title: tr("Hangingwall, footwall and closed solid") }}
-              result={{ key: vr?.key ?? null, title: vr && `Vein: ${vr.target}`, body: vr && (vr.line ? <><PanelFigures tiles={[ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */
+              result={{ key: vr?.key ?? null, title: vr && `Vein: ${vr.target}${vr.sheetOf ? ` · ${tr("sheet {n}", { n: vr.sheetOf.join(" / ") })}` : ""}`, body: vr && (vr.line ? <><PanelFigures tiles={[ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */
                 [tr("Points used"), num(Number(vr.line.points).toLocaleString())], dipTile, [tr("Misfit"), m(vr.rmsM), null, null, tr("Contact misfit (RMS)")],
               ]} /><StepNumbers rows={[shape]} /></> : <><VeinMiss missM={vr.missM} /><PanelFigures tiles={[
                 [tr("True thickness"), m(vr.meanM), <>{m(vr.minM)} – {m(vr.maxM)}</>, null, tr("Mean and range")],

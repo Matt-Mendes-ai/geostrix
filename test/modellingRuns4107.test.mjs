@@ -270,12 +270,14 @@ test("#5985 two sheets cut by the same holes are two solids where they were logg
     assert.deepEqual(solids.map((s) => heights(mesh(s)).map(Math.round)).sort((a, b) => a[0] - b[0]), [1, -1].map((k) => [TOP - 80 - (k * apart) / 2, TOP - 70 - (k * apart) / 2].map(Math.round)));
     const between = solids.reduce((s, q) => s + q.params.volumeBetweenHolesM3, 0); assert.ok(Math.abs(between - 800000) < 800, String(between));
     assert.ok(solids.every((s) => s.params.intercepts === 25 && s.params.contactResidualRmsM < 0.01 && !s.params.holesCutTwice));
+    assert.deepEqual(solids.map((s) => s.params.sheetOf), [[1, 2], [2, 2]]); assert.deepEqual(veinResult(solids).sheetOf, [2, 2]); // the pane's figures are one sheet's, and its title says which
+    assert.doesNotMatch(provenanceLines("TV", solids[1].params, {}).join("\n"), /sheetOf/);
     assert.equal(says(x, /most holes cut it more than once with other rock between: 2 flat sheets/).length, 1); assert.equal(says(x, /one sheet, but/).length, 0);
   }
 });
 
 test("#5985 a band thinner than half the vein stays one vein, and the run, the record and the export say which holes it goes through twice; a stretch not logged is not said", async () => {
-  const { x, solids } = await twoRun(twoRows(12)); assert.equal(solids.length, 1); const p = solids[0].params;
+  const { x, solids } = await twoRun(twoRows(12)); assert.equal(solids.length, 1); const p = solids[0].params; assert.equal(p.sheetOf, undefined);
   assert.equal(p.holesCutTwice.length, 25); const said = says(x, /"Vein: TV": one sheet, but 25 of 25 hole\(s\) cut it twice with other rock between\./); assert.equal(said.length, 1); assert.match(said[0].more, /TV-00, TV-01/);
   assert.match(provenanceLines("TV", p, {}).join("\n"), /Holes that cut the vein twice with other rock between, where this is one sheet: 25 \(TV-00/); assert.ok(paramRows(p).some((q) => q.key === "holesCutTwice"));
   assert.equal(veinResult([{ params: p }])?.twice.length, 25);
