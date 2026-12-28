@@ -63,7 +63,7 @@ test("the guided Grade model sizes its cell under the project's trend; a trend t
 
 test("the run, the pane's button and both guided doors use them", () => {
   const src = (f) => readFileSync(new URL(`../src/modules/viewer/${f}`, import.meta.url), "utf8");
-  assert.match(src("modellingRuns.js"), /tl\.thinTrendCell\(points, numericCutoff, anisotropy\.trend,/);
+  assert.match(src("../../lib/viewer/shellCell.js"), /thinTrendCell\(points, cutoff, anisotropy\.trend,/); // #5932
   assert.match(src("panes/GradeShellPane.jsx"), /res\.finer\.cellHeight \?\? ""/);
   for (const f of ["guided/GuidedTool.jsx", "guided/guidedRun.js"]) assert.match(src(f), /gradeTrend: trendInUse\(store\.structuralTrends, "gradeShell"\)/);
 });

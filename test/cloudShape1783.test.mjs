@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cloudShape } from "../src/lib/cloudShape.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 // a ground survey over a hillside: 50 m stations, z following a 10 % slope with a little scatter
 const surface = [];
@@ -23,7 +24,7 @@ test("#1783 a surface survey is not 3D (its elevations follow the ground); an in
 });
 
 test("#1783 the IDW pane grids the chosen slice of a 3D cloud and names it; Spatial analysis says what its means are over", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.ok(g.includes("const pts = idwSlice; // #1783") && g.includes("`${label}${sliceTag} ${tag} ${across(idwCellSize)}")); // the name is wrapped in uniqueName since #2562
   const s = readFileSync(new URL("../src/components/SpatialAnalysis.jsx", import.meta.url), "utf8");
   assert.ok(s.includes('tr("Averaged (same plan position)")') && s.includes("A 3D point cloud ({lo} to {hi} m elevation)"));

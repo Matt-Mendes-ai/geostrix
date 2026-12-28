@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { NO_VALUE, withPositionsValue } from "../src/lib/positionsOnly.js";
 import { geophysLegendGroups } from "../src/lib/legendGroups.js";
 import { makeSurveyColorer } from "../src/lib/geophysSurveys.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -43,13 +44,13 @@ test("the legend: a positions-only survey is one swatch in its own colour, no ra
 });
 
 test("wired: the picker's option, the value column, the survey's record and card, the legend and the inversion's list", () => {
-  const g = read("../src/modules/GeophysicsModule.jsx");
-  assert.match(g, /import \{ NO_VALUE, withPositionsValue \} from "\.\.\/lib\/positionsOnly\.js";/);
-  assert.match(g, /\{key === "valueCol" && !xyzPending\.batch && !xyzPending\.stream && <option value=\{NO_VALUE\}>\{tr\("\(none: positions only\)"\)\}<\/option>/);
+  const g = geophysicsSource();
+  assert.match(g, /import \{ NO_VALUE, withPositionsValue \} from "\.\.\/lib\/positionsOnly\.js";[^]*import \{ NO_VALUE \} from "\.\.\/\.\.\/lib\/positionsOnly\.js";/);
+  assert.match(g, /\{key === "valueCol" && !p\.batch && !p\.stream && <option value=\{NO_VALUE\}>\{tr\("\(none: positions only\)"\)\}<\/option>/);
   assert.match(g, /const parsedRows = withPositionsValue\(Array\.isArray\(streamedRows\) \? streamedRows : everyNth\(xyzPending\.rows, thinBy\), valueCol\);/);
   assert.match(g, /if \(valueCol === NO_VALUE\) \{ updateGeophysSurvey\(keyOf\(fileName\), \{ positionsOnly: true, units: "" \}\);/);
   assert.match(g, /if \(!jobs && valueCol !== NO_VALUE/, "no method is guessed from a column that is not there");
-  assert.match(g, /\{meta\.positionsOnly \? tr\("\{count\} points\{v\}, \{withZ\} with elevation · positions only, no measured value"/);
+  assert.match(g, /meta\.positionsOnly \? tr\("\{count\} points\{v\}, \{withZ\} with elevation · positions only, no measured value"/);
   assert.match(g, /cols\.x && cols\.y && !cols\.value \? " " \+ tr\("If the file only lists positions/);
   assert.match(read("../src/components/InversionPanel.jsx"), /!geophysSurveys\?\.\[r\._src \|\| ""\]\?\.positionsOnly/);
   assert.match(read("../src/lib/legendGroups.js"), /if \(surveys\?\.\[key\]\?\.positionsOnly\) \{/);

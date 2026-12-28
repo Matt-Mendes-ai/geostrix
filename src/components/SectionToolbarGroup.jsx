@@ -1,21 +1,28 @@
-// TASKS.csv #4070 (Sections tab) — one group of the Section window's toolbar, folded: a small button that opens a panel of that group's less-used controls and closes when you click
-// anywhere else. The window's own colours on purpose (SectionWindow is one of the files left out of the colour / type token sweeps, theme.js header). The panel is absolutely positioned,
-// so opening it never changes the toolbar's height (SectionWindow holds that height while a line is being drawn, #1230).
+// TASKS.csv #4070 (Sections tab) — one group of the Section window's controls, folded: a small button that opens a card of that group's less-used controls and closes when you click
+// anywhere else. The card is absolutely positioned, so opening it never changes the controls' height (SectionWindow holds that height while a line is being drawn, #1230).
+// #5950: drawn as the app's folds, moved sideways when it would pass the window's edge, and never taller than the room under it.
 import React, { useEffect, useRef } from "react";
+import { DownMark } from "./foldMarks.jsx";
 
-export default function SectionToolbarGroup({ id, summary, title, align = "left", children }) {
-  const ref = useRef(null);
+export default function SectionToolbarGroup({ id, summary, title, align = "left", children, ...rest }) {
+  const ref = useRef(null), card = useRef(null);
   useEffect(() => {
     const down = (e) => { const el = ref.current; if (el?.open && !el.contains(e.target)) el.open = false; };
     document.addEventListener("pointerdown", down, true);
     return () => document.removeEventListener("pointerdown", down, true);
   }, []);
+  const place = () => {
+    const el = card.current;
+    if (!el || !ref.current.open) return;
+    el.style.transform = ""; el.style.maxHeight = "";
+    const r = el.getBoundingClientRect(), over = r.right > window.innerWidth - 8 ? window.innerWidth - 8 - r.right : r.left < 8 ? 8 - r.left : 0;
+    if (over) el.style.transform = `translateX(${over}px)`;
+    el.style.maxHeight = `${Math.max(160, window.innerHeight - r.top - 12)}px`;
+  };
   return (
-    <details ref={ref} data-section-group={id} style={{ position: "relative", fontSize: "var(--font-size-sm)", color: "#55606e" }}>
-      <summary title={title} style={{ cursor: "pointer", listStyle: "none", padding: "4px 8px", border: "1px solid #d9dce1", borderRadius: 6, background: "#f4f5f7", whiteSpace: "nowrap" }}>{summary} ▾</summary>
-      <div style={{ position: "absolute", zIndex: 6, top: "100%", [align === "right" ? "right" : "left"]: 0, marginTop: 4, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 6, padding: "8px 12px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, minWidth: 220, maxWidth: "min(460px, 92vw)", boxShadow: "0 4px 14px rgba(0,0,0,0.12)" }}>
-        {children}
-      </div>
+    <details ref={ref} data-section-group={id} className="sw-group" onToggle={place} {...rest}>
+      <summary className="gs-btn gs-btn--sm" title={title}>{summary}<DownMark /></summary>
+      <div ref={card} className="sw-pop" style={{ position: "absolute", [align === "right" ? "insetInlineEnd" : "insetInlineStart"]: 0 }}>{children}</div>
     </details>
   );
 }

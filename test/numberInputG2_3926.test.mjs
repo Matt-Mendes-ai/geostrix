@@ -13,7 +13,7 @@ const DONE = [
   "components/tileParts.jsx" /* InterpretPane's boxes, #5853 */, "components/ImportMappingModal.jsx", "components/AlterationBoxModal.jsx",
   "components/PlanModelsList.jsx", "components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/SectionEditModal.jsx",
   "components/StereonetModal.jsx", "components/StripLog.jsx", "components/SurfaceGeologyProjection.jsx",
-  "components/MapModelPanel.jsx", "components/SectionWindow.jsx",
+  "components/MapModelPanel.jsx", "components/SectionControls.jsx" /* the Section window's, #5950 */,
   "components/CoreOrientationCalculator.jsx", "components/SectionGeorefModal.jsx", "components/SurfaceMappingPanel.jsx", "components/SurveyPlannerPanel.jsx",
 ];
 
@@ -45,8 +45,9 @@ test("the planned hole's fields: the azimuth wrapped and the dip held when the b
 });
 
 test("the section window's buffer sends the corridor when the box commits, as its Enter / blur did", () => {
-  const w = read("components/SectionWindow.jsx");
-  assert.match(w, /<NumberInput min=\{1\} step=\{5\} value=\{data\.section\?\.corridor \?\? null\}\s+onChange=\{\(v\) => \{ if \(v > 0 && v !== data\.section\?\.corridor\) sendSectionContacts\(\{ id: data\.id, corridor: v \}\); \}\}/);
+  const w = (read("components/SectionWindow.jsx") + read("components/SectionControls.jsx"));
+  assert.match(w, /<NumberInput min=\{1\} step=\{5\} value=\{data\.section\?\.corridor \?\? null\} onChange=\{sendBuffer\}/);
+  assert.match(w, /const sendBuffer = \(v\) => \{ if \(v > 0 && v !== data\.section\?\.corridor\) sendSectionContacts\(\{ id: data\.id, corridor: v \}\); \};/);
   assert.doesNotMatch(w, /bufferDraft/);
 });
 

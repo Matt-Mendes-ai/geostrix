@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 test("#2231 a true / magnetic field reference is not converted with the placeholder", () => {
@@ -12,8 +13,8 @@ test("#2231 a true / magnetic field reference is not converted with the placehol
 });
 
 test("#2242 Point survey's Source CRS, the DC-IP line text, its station reprojection and its result", () => {
-  const g = read("src/modules/GeophysicsModule.jsx");
-  assert.match(g, /defaultText=\{project\?\.crsSet === false \? tr\("The project CRS — not chosen yet"\)/);
+  const g = geophysicsSource();
+  assert.match(g, /project\?\.crsSet === false \? tr\("The project CRS — not chosen yet"\)/);
   const d = read("src/components/DcipPanel.jsx");
   assert.match(d, /\{ v: project\?\.epsg && project\?\.crsSet !== false/);
   assert.match(d, /const dst = Number\(projectTargetEpsg\(project\)\);/);

@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseXYZ } from "../src/lib/geosoft.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 const row = (i) => Array.from({ length: 32 }, (_, k) => (k === 2 ? `16:51:${String(10 + i).padStart(2, "0")}.20` : k === 5 && i === 1 ? "*" : k === 29 ? 500000 + i * 10 : k === 31 ? 6000000 + i * 5 : k + i / 10)).join(" ");
@@ -47,9 +48,9 @@ test("#4247 with no line header the old rule holds: 3 to 12 plain numbers", () =
 });
 
 test("#4247 the picker shows a nameless column's range", () => {
-  const g = read("../src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.ok(g.includes("if (!cols.some((c) => /^Column \\d+$/.test(c))) return null;"));
-  assert.ok(g.includes("{xyzPending.columns.map((c) => <option key={c} value={c}>{xyzRanges?.[c] ? `${c} (${xyzRanges[c]})` : c}</option>) /* #4247 */}"));
+  assert.ok(g.includes("{p.columns.map((c) => <option key={c} value={c}>{xyzRanges?.[c] ? `${c} (${xyzRanges[c]})` : c}</option>) /* #4247 */}"));
 });
 
 // found live: the nameless 32-column file then met the point door's EM check (#3804), which read 'Column 1' … 'Column 32' as 32 decay gates

@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { rasterMethodOf, filterBlockedBy, ternaryChoices, pointsAlongOneLine } from "../src/lib/rasterMethod.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("the method: carried by the raster, else its source survey's; unknown stays null", () => {
   const surveys = { "rad.csv": { method: "rad_tc", units: "cps" } };
@@ -42,7 +43,7 @@ test("one traverse is one line; a grid of lines, or a line with a real offset, i
 });
 
 test("the gridder refuses a single line and stamps the method; filter products keep it; the dialog disables what does not apply", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /if \(pointsAlongOneLine\(pts, idwCellSize\)\)/);
   assert.match(g, /surveyMethod: geophysSurveys\?\.\[idwKey\]\?\.method \|\| undefined/);
   const r = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");

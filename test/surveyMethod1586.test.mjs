@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
 import { guessSurveyMethod, guessSurveyMethodFrom, fileHints, diurnalApplies } from "../src/lib/geophysSurveyTools.js"; // TASKS.csv #3590
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const VLF_COLS = ["X", "Y", "elev", "sat", "time", "station", "f_21p4", "ip_21p4", "op_21p4", "h1_21p4", "f_25p2", "ip_25p2", "op_25p2", "pT_25p2"];
 const GEM = "Gem Systems GSM-19WV 5026975 v7.0 6 V 2019 M ewv6flu..v7o";
@@ -43,8 +44,8 @@ test("the diurnal correction is a magnetics step", () => {
 });
 
 test("the picker passes the file's instrument and columns, and shows the diurnal box only when it applies", () => {
-  const s = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.equal((s.match(/\{ instrument: xyzPending\.header\?\.instrument, columns: xyzPending\.columns \}/g) || []).length, 5); // the fifth: the batch import's dcHints (#4930)
-  assert.match(s, /!xyzPending\.batch && diurnalApplies\(xyzPending\.valueCol/);
-  assert.match(s, /xyzPending\.source !== "csv" && diurnalApplies\(xyzPending\.valueCol/);
+  const s = geophysicsSource();
+  assert.equal((s.match(/\{ instrument: xyzPending\.header\?\.instrument, columns: xyzPending\.columns \}/g) || []).length, 3); // the fifth: the batch import's dcHints (#4930)
+  assert.match(s, /const magnetic = p\.source !== "csv" && diurnalApplies\(p\.valueCol, \{ instrument: p\.header\?\.instrument, columns: p\.columns \}\);/); // #5947: the picker's two boxes ask it once
+  assert.match(s, /\{magnetic && !p\.batch && <DiurnalCorrectionBox/); assert.match(s, /\{p\.batch\.timeCol && magnetic && <BatchBases/);
 });

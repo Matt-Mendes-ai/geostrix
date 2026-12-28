@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decadesBetween, isLogSpaced, logViridisStops, VIRIDIS_HEX } from "../src/lib/pointSurveyScale.js";
 import { colorForVoxelValue } from "../src/lib/layers.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("decades and log-spaced stops", () => {
   assert.ok(Math.abs(decadesBetween(37.6, 6527) - 2.24) < 0.01);
@@ -27,9 +28,9 @@ test("on the log stops the geometric middle of the range gets the middle colour"
 });
 
 test("the point-survey card offers the choice and the hint", () => {
-  const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(src, /aria-label=\{tr\("Colour scale of the point survey"\)\}/);
-  assert.match(src, /ptsLegendUpdate\("geophys_pts", e\.target\.value === "log" \? \{ stops: logViridisStops\(cur\.min, cur\.max\), colorMode: "continuous" \} : \{ stops: \[\] \}\)/);
+  const src = geophysicsSource();
+  assert.match(src, /name=\{tr\("Colour scale of the point survey"\)\}/);
+  assert.match(src, /ptsLegendUpdate\("geophys_pts", v === "log" \? \{ stops: logViridisStops\(cur\.min, cur\.max\), colorMode: "continuous" \} : \{ stops: \[\] \}\)/);
   assert.match(src, /!isLog && dec >= 2 &&/);
   assert.match(src, /onUpdate=\{ptsLegendUpdate\}/);
 });

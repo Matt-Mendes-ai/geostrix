@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { surveyDoors, queuePick, nextPick, waitingNames, readEach } from "../src/lib/surveyPicks.js";
 import { readFailure } from "../src/lib/importErrors.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const f = (name) => ({ name });
-const geo = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+const geo = geophysicsSource();
 
 test("#5665 only the file that failed is named, and that nothing was imported", async () => {
   const files = [f("good.xyz"), f("unreadable.xyz"), f("other.xyz")];

@@ -3,13 +3,14 @@ import { Upload, X } from "./icons.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // #371 — no Math.min(...spread)
 import { parseBaseStation, diurnalCorrect, suggestClockShift, diurnalSummaryText, formatClock, fileNameDate, withDiurnalColumn, withoutDiurnalColumn } from "../lib/diurnal.js"; // with/withoutDiurnalColumn: #4936
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
+import { PickBox } from "./tileParts.jsx"; // TASKS.csv #5947
 
 // TASKS.csv #610 — diurnal correction step inside the .xyz column picker (GeophysicsModule). Shown when the rover
 // file has a clock-time column. Loading base-station file(s) adds a "<raw>_dc" channel to the pending rows and
 // selects it as the Value; removing every base removes the channel again. All maths is in lib/diurnal.js.
 //   pending: the picker's xyzPending ({ rows, columns, valueCol, header: gemHeaderInfo(...) , ... })
 //   setPending: its setter
-export default function DiurnalCorrectionBox({ pending, setPending, numInput }) {
+export default function DiurnalCorrectionBox({ pending, setPending }) {
   const fileRef = useRef(null);
   const [bases, setBases] = useState([]);
   const [rawCol, setRawCol] = useState(() => pending.valueCol || "");
@@ -64,37 +65,28 @@ export default function DiurnalCorrectionBox({ pending, setPending, numInput }) 
 
   if (!timeCols.length) return null;
   return (
-    <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--color-border)" }}>
-      <div style={{ color: "var(--color-text)", fontWeight: 600, marginBottom: 4 }}>{tr("Diurnal correction (base station)")}</div>
-      <div style={{ color: "var(--color-text-faint)", fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginBottom: 6 }}>{tr("Removes the day's magnetic drift using the base-station recording (GEM .tbl / .b, or time + nT text). The corrected channel is added as \"{v}_dc\".", { v: rawCol || tr("value") })}</div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
-        <span style={{ color: "var(--color-text-faint)", width: 100, flexShrink: 0 }}>{tr("Raw reading")}</span>
-        <select value={rawCol} onChange={(e) => { setRawCol(e.target.value); apply(bases, shiftH, e.target.value); }} style={{ ...numInput, width: "auto", flex: 1, minWidth: 0 }}>
-          <option value="">{tr("(choose a column)")}</option>
-          {pending.columns.filter((c) => c !== pending.dcCol).map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
-        <span style={{ color: "var(--color-text-faint)", width: 100, flexShrink: 0 }}>{tr("Time")}</span>
-        <select value={timeCol} onChange={(e) => { setTimeCol(e.target.value); apply(bases, shiftH, rawCol, e.target.value); }} style={{ ...numInput, width: "auto", flex: 1, minWidth: 0 }}>
-          {timeCols.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+    <div className="gs-survey-tool" data-diurnal="">
+      <b style={{ fontSize: "var(--font-size-sm)" }}>{tr("Diurnal correction (base station)")}</b>
+      <div className="cp-note">{tr("Removes the day's magnetic drift using the base-station recording (GEM .tbl / .b, or time + nT text). The corrected channel is added as \"{v}_dc\".", { v: rawCol || tr("value") })}</div>
+      <div className="tl-pair">
+        <PickBox label={tr("Raw reading")} value={rawCol} short={rawCol || tr("(choose a column)")} onChange={(v) => { setRawCol(v); apply(bases, shiftH, v); }} options={[["", tr("(choose a column)")], ...pending.columns.filter((c) => c !== pending.dcCol).map((c) => [c, c])]} />
+        <PickBox label={tr("Time")} value={timeCol} onChange={(v) => { setTimeCol(v); apply(bases, shiftH, rawCol, v); }} options={timeCols.map((c) => [c, c])} />
       </div>
       {bases.map((b) => (
-        <div key={b.name} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)" }}>
-          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={b.instrument || b.name}>
+        <div key={b.name} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)" }}>
+          <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }} title={b.instrument || b.name}>
             {tr("{name} · {v} · {v2}–{v3} · {samples} readings{v4}", { name: b.name, v: b.date ? (b.dateFrom === "filename" ? tr("{date} (from the file name)", { date: b.date }) : b.date) : tr("no date"), v2: formatClock(b.start), v3: formatClock(b.end), samples: b.samples.length.toLocaleString("en-US"), v4: b.lowQuality ? tr(" ({lowQuality} low-quality dropped)", { lowQuality: b.lowQuality }) : "" })}
           </span>
-          <button data-btn-own="" title={tr("Remove this base")} onClick={() => { const next = bases.filter((x) => x !== b); setBases(next); apply(next); }} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", padding: 2 }}><X size={12} /></button>
+          <button data-btn-own="" type="button" aria-label={tr("Remove this base")} title={tr("Remove this base")} onClick={() => { const next = bases.filter((x) => x !== b); setBases(next); apply(next); }} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", padding: 2 }}><X size={12} /></button>
         </div>
       ))}
-      <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={() => fileRef.current?.click()} disabled={!rawCol} title={rawCol ? undefined : tr("Choose the raw reading column first")}>
+      <button type="button" className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }} onClick={() => fileRef.current?.click()} disabled={!rawCol} title={rawCol ? undefined : tr("Choose the raw reading column first")}>
         <Upload size={14} /> {bases.length ? tr("Add another base file…") : tr("Load base-station file(s)…")}
       </button>
       <input ref={fileRef} type="file" multiple accept=".tbl,.b,.txt,.xyz,.dat,.csv" style={{ display: "none" }}
         onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ""; if (fs.length) addFiles(fs); }} />
       {note && (
-        <div style={{ marginTop: 6, fontSize: "var(--font-size-sm)", lineHeight: 1.45, color: note.warn ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>
+        <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.45, color: note.warn ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>
           {note.text}
           {note.suggest && (
             <button className="gs-btn gs-btn--block" style={{ marginTop: 4, marginBottom: 0 }} onClick={() => { setShiftH(note.suggest.hours); apply(bases, note.suggest.hours); }}>{tr("Shift rover times by {v}{hours} h", { v: note.suggest.hours > 0 ? "+" : "", hours: note.suggest.hours })}</button>

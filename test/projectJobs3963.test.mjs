@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // desktop.js reads window.desktop once, when it is first imported: one bridge object, its functions set by each test
@@ -159,13 +160,13 @@ test("the fetchers take the signal down to every read; their callers pass the jo
   assert.match(c("components/SpectralIndexModal.jsx"), /targetEpsg: tie \? Number\(tie\.epsg\) : epsg, signal: job\.signal \}\)/);
   assert.match(c("components/StartDialogs.jsx"), /gridMax: 200, signal: job\.signal/);
   assert.match(c("modules/RasterModule.jsx"), /full: satLevel === "full", signal: job\.signal/);
-  assert.match(c("modules/GeophysicsModule.jsx"), /source: src, smoothSteps: gem && gemSmooth, \/\/ #3950\n\s*signal: job\.signal,/);
+  assert.match(geophysicsSource(), /source: src, smoothSteps: gem && gemSmooth, \/\/ #3950\n\s*signal: job\.signal,/);
   // a download its project's close stopped says nothing in the pane: the banner said it
   for (const p of ["components/MacrostratModal.jsx", "components/AddWebLayerModal.jsx", "components/SpectralIndexModal.jsx", "modules/RasterModule.jsx", "modules/GeophysicsModule.jsx"]) assert.match(c(p), /if \(!job\.gone\) set/, p);
 });
 
 test("plain file imports are jobs of their project: raster (two panes), the Start dialog's terrain and its CRS, GOCAD SGrid", () => {
-  const g = rd("src/modules/GeophysicsModule.jsx"), r = rd("src/modules/RasterModule.jsx"), s = rd("src/components/StartDialogs.jsx");
+  const g = geophysicsSource(), r = rd("src/modules/RasterModule.jsx"), s = rd("src/components/StartDialogs.jsx");
   const gi = g.slice(g.indexOf("const importRaster = async (file, side = {}) =>"), g.indexOf("const importTerrain = async"));
   assert.match(gi, /const job = beginJob\(file\.name\);/);
   assert.match(gi, /projectEpsgChooser\(\{ isEmpty: projectIsEmpty, setEpsg, fileName: file\.name, live: job\.isLive, crsUnset: project\?\.crsSet === false \/\* #4160 \*\/ \}\)/);
@@ -197,7 +198,7 @@ test("a run's notices before it lands go to its own project; the gridding pane s
   assert.match(v, /const \[notices, setNotices, setNoticesToTab\] = useTabNotices\(store\.activeTabId,/);
   assert.match(v, /useModelling\(\{ setNoticesToTab,/);
   assert.match(st, /const tabIdOfProjectKey = useCallback\(\(key\) => \(key == null \? null : key === projectKeyRef\.current \? activeTabIdRef\.current : /);
-  const g = rd("src/modules/GeophysicsModule.jsx");
+  const g = geophysicsSource();
   assert.equal((g.match(/if \(res\.cancelled\) \{ if \(!pj\.gone\) setError\(\{ info: true, text: tr\("Cancelled\."\) \}\); return; \}/g) || []).length, 2);
   assert.doesNotMatch(g, /if \(res\.cancelled\) \{ setError\(\{ info: true, text: tr\("Cancelled\."\) \}\); return; \}/);
 });

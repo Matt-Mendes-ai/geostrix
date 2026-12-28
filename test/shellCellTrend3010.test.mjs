@@ -21,7 +21,7 @@ test("two shells of one name told apart by their cells along the trend", () => {
 });
 
 test("wired: the pane's note, the run's record and the tooltip", () => {
-  assert.match(modellingPanesSource(), /, tc = numericCellSize > 0 \? trendCellM\(gt, numericCellSize\) : null;/);
+  assert.match(modellingPanesSource(), /, tc = trendCellM\(gt, cellRuns\);/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /cellAlongTrendM: trendCellM\(anisotropy\.trend, cs\)/);
   assert.match(r, /cells of about \$\{trendCellText\(trendCellM\(anisotropy\.trend, cs\)\)\} m along the trend/);

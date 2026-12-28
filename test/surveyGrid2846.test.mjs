@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { gridSurvey, surveySplineRequest, gridMethodTag } from "../src/lib/surveyGrid.js";
 import { idwGrid, snappedGridExtent, snappedNodeRegion } from "../src/lib/idw.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 // a smooth synthetic field on scattered stations (a deterministic scatter, ~400 m apart over 8 x 6 km)
 const field = (x, y) => -50 + 8 * Math.exp(-(((x - 4000) ** 2) + ((y - 3000) ** 2)) / (2 * 900 ** 2)) + 0.001 * x;
@@ -63,8 +64,8 @@ test("#2846 the spline's request carries every station and the snapped node layo
 });
 
 test("wiring: the Point survey box offers the methods, grids minimum curvature in a worker, and names the filters a gravity grid takes", () => {
-  const g = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /<option value="idw">\{tr\("IDW"\)\}<\/option><option value="mincurv">\{tr\("Minimum curvature"\)\}<\/option><option value="spline">/);
+  const g = geophysicsSource();
+  assert.match(g, /\{ idw: tr\("IDW"\), mincurv: tr\("Minimum curvature"\), spline: tr\("Spline \(Python engine\)"\) \}/);
   assert.match(g, /const job = gridSurveyAsync\(pts, gOpts\);/);
   assert.match(g, /snappedGridExtent\(\{ xmin: arrMin\(xs\)/);
   assert.match(g, /group === "grav" \? acrossFilled\(tr\("Gridded .*\(derivatives, continuation…\) work on it\."/);

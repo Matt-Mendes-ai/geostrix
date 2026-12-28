@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { withValueChannel, tickedChannels } from "../src/lib/radiometricChannels.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("a column chosen under Value joins the channels, ticked; the ticked ones are imported in the list's order", () => {
   const r = withValueChannel(["BOUGUER", "FREEAIR"], ["BOUGUER", "FREEAIR"], "ADJG");
@@ -21,7 +22,7 @@ test("a column chosen under Value joins the channels, ticked; the ticked ones ar
 });
 
 test("the picker wires the Value select to the channels, and the import reads the ticked ones", () => {
-  const src = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(src, /key === "valueCol" && p\.channels \? withValueChannel\(p\.channels, p\.channelPick, e\.target\.value\)/);
+  const src = geophysicsSource();
+  assert.match(src, /key === "valueCol" && q\.channels \? withValueChannel\(q\.channels, q\.channelPick, v\)/);
   assert.match(src, /\.\.\.tickedChannels\(xyzPending\.channels, xyzPending\.channelPick\)\.map/);
 });

@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { temChannelGroups, gateTimesFromText, toMs, readTemText, channelMatrix, linesOf, decayTau, tauAll, numbersIn } from "../src/lib/temLines.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 // a SYNTHETIC SkyTEM-like Aarhus Workbench export: 3 lines 200 m apart, a station every 25 m, 20 gates from 0.01 to 3 ms (written in
 // seconds as Workbench does), V = C exp(-t / tau) with tau 0.3 ms in the background and 1.5 ms over a conductor at (1000, 200)
@@ -84,9 +85,9 @@ test("#1986 a Geosoft .xyz with array channels and a CSV read the same way", () 
 });
 
 test("#1986 the EM chooser opens TEM line data, a lazy pane with its help page", () => {
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const g = geophysicsSource();
   assert.match(g, /const TemPane = retryLazy\(\(\) => import\("\.\.\/components\/TemPane\.jsx"\)\);/);
-  assert.match(g, /go: \(\) => setGeoPane\("tem"\), help: "tem-lines" \}/);
+  assert.match(g, /\["tem", tr\("TEM line data: channels, decays, decay constant…"\), [^\n]*, "tem-lines"\]/);
   assert.match(g, /\{geoPane === "tem" && \(<Suspense fallback=\{null\}><TemPane /);
   assert.match(g, /active=\{geoPane === "em" \|\| geoPane === "fdem" \|\| geoPane === "tem" \|\| geoPane === "bhem"\}/);
   const h = readFileSync(new URL("../src/lib/help.js", import.meta.url), "utf8");

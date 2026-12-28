@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { surveyLabel, ternaryChoices } from "../src/lib/rasterMethod.js";
 import { channelKey } from "../src/lib/radiometricChannels.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 test("a channel survey keeps its channel in the raster name; a plain file loses only its extension", () => {
   assert.equal(surveyLabel(channelKey("rad.csv", "K_pct")), "rad · K_pct");
@@ -24,6 +25,6 @@ test("the ternary marks the one grid of each channel as exact, so opening it pre
   assert.equal(two.length, 2, "two K grids: nothing is preselected (the dialog picks only when exactly one)");
   const r = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
   assert.match(r, /return ex\.length === 1 \? ex\[0\]\.raster\.id : "";/);
-  const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+  const g = geophysicsSource();
   assert.match(g, /const label = surveyLabel\(idwKey\);/);
 });

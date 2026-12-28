@@ -36,7 +36,7 @@ test("the link refusal names the outline with a vertex off its plane and the hol
 });
 
 test("wiring: an outline's snaps stay on the plane by default, locked in the window; the refusal carries the cause", () => {
-  const w = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+  const w = (readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/components/SectionControls.jsx", import.meta.url), "utf8"));
   assert.match(w, /const outlineOnPlane = editing \? \(editing\.kind \|\| "contact"\) === "outline" : !!drawing && kindPick === "outline";/);
   assert.match(w, /projectSnaps=\{projectSnaps \|\| outlineOnPlane\}/);
   assert.match(w, /checked=\{projectSnaps \|\| outlineOnPlane\} disabled=\{outlineOnPlane\}/);

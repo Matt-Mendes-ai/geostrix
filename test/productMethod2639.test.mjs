@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
 import { rasterMethodOf, filterBlockedBy, rasterUnitOf } from "../src/lib/rasterMethod.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
 test("#2639 worms / tilt-depth products: their own method, no field filters", () => {
@@ -19,7 +20,7 @@ test("#2639 worms / tilt-depth products: their own method, no field filters", ()
 
 test("#2639 the equivalent-sources grid keeps its survey's method and unit", () => {
   assert.match(read("components/EqsGridBox.jsx"), /surveyMethod: method \|\| undefined, units: units \|\| undefined/);
-  assert.match(read("modules/GeophysicsModule.jsx"), /<EqsGridBox survey=\{sv\.key\} rows=\{rows\} units=\{meta\.units \|\| ""\} method=\{meta\.method \|\| null\}/);
+  assert.match(geophysicsSource(), /<EqsGridBox survey=\{key\} rows=\{rows\} units=\{meta\.units \|\| ""\} method=\{meta\.method \|\| null\}/);
 });
 
 test("#2639 a gridded survey's unit shows under the colour bar without typing it", () => {

@@ -8,6 +8,7 @@ import { mineGridOf, mineSourceOf, mineSourceToProject, projectToMine, mineChoic
 import { mineImageToProject, mineGridToProject, mineBoxOf } from "../src/lib/rasterTie.js";
 import { vectorToBoundaryPolylines, boundaryCrsTransform } from "../src/lib/boundaryImport.js";
 import { buildLayer } from "../src/lib/mapLayerBuild.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
 const tie = tieFromOrigin({ lx: 10000, ly: 20000, wx: 413000, wy: 6251000, rotationDeg: 30, scale: 1, epsg: 28350 });
 const project = { epsg: 28350, crsSet: true, mineGrid: { name: "SYN", tie } };
@@ -121,7 +122,7 @@ test("the picker offers the answer only where it is passed, and every importer o
   assert.match(field, /\{mineGrid && \(/);
   assert.match(field, /onChange\(MINE_SOURCE\)/);
   assert.match(field, /disabled=\{mineGrid\.kind === "none"\}/);
-  const geo = read("modules/GeophysicsModule.jsx");
+  const geo = geophysicsSource();
   assert.equal((geo.match(/mineGrid=\{mineSourceOf\(project\)/g) || []).length, 4); // points, the DEM, Boundaries, Claims
   assert.match(geo, /const mineSrc = isMineSource\(geophysSourceEpsg\); \/\/ #2684/);
   assert.match(geo, /mineSource: mineSourceOf\(project\) \/\* #2684 \*\/, chooseProjectEpsg/); // the DEM

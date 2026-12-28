@@ -3,8 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SURVEY_METHODS } from "../src/lib/geophysSurveys.js";
+import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // #5947
 
-const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
+const src = geophysicsSource();
 
 test("every method the three panels stand for is in a group named as the panel", () => {
   for (const [m, group] of [["rad_k", "rad"], ["rad_th", "rad"], ["rad_u", "rad"], ["rad_tc", "rad"], ["mag", "mag"], ["mag_rtp", "mag"], ["grav", "grav"], ["grav_fa", "grav"]]) assert.equal(SURVEY_METHODS[m].group, group, m);

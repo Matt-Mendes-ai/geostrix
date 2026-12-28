@@ -40,7 +40,7 @@ test("#810 wiring: drawn contacts default on, in the stack pane, and the section
   assert.match(v, /useState\(true\); \/\/ #810/);
   const panes = modellingPanesSource(); // #693: the panes moved here
   assert.equal((panes.match(/checked=\{includeSectionContacts\}/g) || []).length, 2);
-  const s = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+  const s = (readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/components/SectionControls.jsx", import.meta.url), "utf8"));
   assert.match(s, /tagCodes\.map/);
   assert.match(s, /tagGroups\.map/);
   const m = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
