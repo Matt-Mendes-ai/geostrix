@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { asked, buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
+import { modelBins } from "../src/lib/modelBins.js";
 import { geophysicsSource } from "./helpers/geophysicsSource.mjs";
 
 const B = await buildStore(`export { default as Blocks } from "./src/components/BlockModelsPane.jsx"; export { default as Omf } from "./src/components/OmfPane.jsx"; export { default as Budget } from "./src/components/CellBudgetPane.jsx";
@@ -112,4 +113,13 @@ test("Geophysics keeps one button, and the panel is loaded by both tabs only whe
   const g = geophysicsSource();
   assert.equal(g.match(/label="Block models"/g).length, 1); assert.doesNotMatch(g, /<RibbonButton [^\n]*label="(OMF|Cell budget)"/);
   assert.match(g, /const BlockModelsPane = retryLazy\(\(\) => import\("\.\.\/components\/BlockModelsPane\.jsx"\)\);/);
+});
+
+test("the bars over the range: equal steps, log steps for a log model, the ends keep what lies beyond the colours, blocks not measured left out", () => {
+  const m = (values, o = {}) => ({ min: 0, max: 10, cells: values.map((value) => ({ value })), ...o });
+  assert.deepEqual(modelBins(m([0, 1, 2.5, 5, 9.9, 10]), 4), [2, 1, 1, 2]);
+  assert.deepEqual(modelBins(m([-3, 5, 40]), 2), [1, 2]);
+  assert.deepEqual(modelBins(m([1, 5, 50, 500, 1000], { min: 1, max: 1000, logScale: true }), 3), [2, 1, 2]);
+  assert.deepEqual(modelBins(m([5, 5], { min: 5, max: 5 })), []); assert.deepEqual(modelBins(m([1, 2], { valueLabels: ["A", "B"] })), []);
+  const grey = m([1, 9], { unmeasured: "grey" }); grey.cells[1].unmeasured = true; assert.deepEqual(modelBins(grey, 2), [1, 0]);
 });

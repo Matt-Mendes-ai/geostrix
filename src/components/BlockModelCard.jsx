@@ -1,5 +1,5 @@
 // TASKS.csv #5944 — one block model in the Block models panel (moved out of GeophysicsModule.jsx, where each model had seven small icons and no words)
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
 import { withSetColumns } from "../lib/estimateSet.js";
 import { saveFile, safeFileName } from "../lib/desktop.js";
@@ -20,6 +20,7 @@ import { RowPick, Squares } from "./tileParts.jsx";
 import VoxelLegendEditor from "./VoxelLegendEditor.jsx";
 import { sigFigs } from "./blockModelActions.js";
 import { onAsked, takeAsked } from "../lib/blockModelLinks.js";
+import { modelBins } from "../lib/modelBins.js";
 import { modelListName } from "../lib/modelListName.js";
 import { lazyModal } from "../lib/lazyModal.jsx";
 import { metresOnlyDialog } from "../lib/metresOnlyLazy.js";
@@ -91,6 +92,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
   // #5944 — a model of the realizations knows what it holds
   const own = model.source !== "gempy-ensemble" ? null : /^Entropy/.test(model.name || "") ? tr("Entropy (bits), 0 where all agree") : tr("Share of realizations, 0 to 1");
   const shown = model.visible !== false, name = modelListName(model, others);
+  const bins = useMemo(() => (open ? modelBins(model) : null), [open, model.cells, model.min, model.max, model.logScale, model.unmeasured]);
   return (
     <div ref={box} className="tl-card bm-card" data-voxel-id={model.id} /* #1417 */>
       {promptEl}
@@ -124,7 +126,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
           {onReciprocal && /^(Conductivity|Resistivity)/.test(model.property || "") && <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} type="button" onClick={() => onReciprocal(model)} title={tr("Adds a copy of this model at 1 / x (S/m conductivity to ohm·m resistivity, and back); the model itself is unchanged.")}>{/^Conductivity/.test(model.property) ? tr("As resistivity (1 / x)") : tr("As conductivity (1 / x)")}</button>}{/* TASKS.csv #3809 */}
         </div>}
         <UnmeasuredChoice model={model} onUpdate={onUpdate} />{/* #5863 */}
-        <VoxelRangeRow compact model={model} onUpdate={onUpdate} onShell={onShell} others={others} />{/* #1780; others: #1808 */}
+        <VoxelRangeRow compact bins={bins} model={model} onUpdate={onUpdate} onShell={onShell} others={others} />{/* #1780; others: #1808 */}
         <small>{tr("Range {min} to {max}", { min: sigFigs(model.min), max: sigFigs(model.max) })}</small>
         <label className="bm-line"><span>{tr("Opacity")}</span><span className="tl-slider"><input type="range" min={0.1} max={1} step={0.05} value={displayOpacity} style={{ "--at": `${(displayOpacity - 0.1) / 0.009}%` }} onChange={(e) => onOpacityInput(Number(e.target.value))} /></span><b dir="ltr">{Math.round(100 * displayOpacity)} %</b></label>
         <Squares items={[
