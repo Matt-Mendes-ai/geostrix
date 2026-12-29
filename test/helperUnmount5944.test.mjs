@@ -1,4 +1,4 @@
-// TASKS.csv #5944 — test/helpers/twoTabStore.mjs: an unmount is over when the effects are cleaned up. It waited 20 ms, and on a slow machine (GitHub's Windows runner) the last
+// TASKS.csv #5944 — test/helpers/effectsLife.mjs, through twoTabStore.mjs: an unmount is over when the effects are cleaned up. It waited 20 ms, and on a slow machine (GitHub's Windows runner) the last
 // test's panel still listened when the next test asked for something: it took the files dropped for the new panel.
 import test from "node:test";
 import assert from "node:assert/strict";

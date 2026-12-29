@@ -1,5 +1,6 @@
 // The real store over react-test-renderer, for tests that switch project tabs (TASKS.csv #5487). `v.s` is the latest store value.
 import { mkTemp } from "./mkTemp.mjs"; // #5782
+import { effectsLife } from "./effectsLife.mjs"; // #5944
 import { afterEach } from "node:test";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -49,12 +50,9 @@ export async function mount(B) {
   const v = { s: null };
   // v.put((s) => element): a component under the same store, re-rendered with it
   const View = () => { const s = B.useStore(), [extra, setExtra] = React.useState(null); v.s = s; v.put = (make) => setExtra(() => make); return extra ? extra(s) : null; };
-  // up: from the commit that puts the tree there until its effects are cleaned up. React does that in a later task than the removal, all effects in one go, and a
-  // panel hears its events until then: an unmount is over when it is done, not after so many ms (20 were too few on GitHub's Windows runner)
-  let up = false;
-  const Life = () => { React.useLayoutEffect(() => { up = true; }, []); React.useEffect(() => () => { up = false; }, []); return null; };
+  const { Life, gone } = effectsLife();
   const r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(View), React.createElement(Life)), { unstable_isConcurrent: true });
-  const unmount = async () => { mounted.delete(unmount); r.unmount(); await until(() => !up, "the effects' clean-up"); };
+  const unmount = async () => { mounted.delete(unmount); r.unmount(); await gone(); };
   mounted.add(unmount); v.unmount = unmount;
   Object.defineProperty(v, "root", { get: () => r.root });
   await until(() => v.s, "the store");
