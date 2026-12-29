@@ -61,7 +61,7 @@ export function omfColumnName(name, units, sources = []) {
   if (!units) return String(name);
   if (String(name).endsWith(LIMIT)) return omfColumnName(String(name).slice(0, -LIMIT.length), units) + LIMIT; // #6027 — 'Cu (%) limit'
   const ox = unitBasis(units);
-  if (ox.oxide && name === `${ox.oxide}_${ox.base}`) return `${ox.symbol} (${units})`; // the geoh5's SiO2_% (#6029) is 'Si (% SiO2)' here
+  if (ox.oxide && name === `${ox.oxide}_${ox.base}`) return `${ox.symbol} (${gradeUnitLabel(ox.symbol, units)})`; // the geoh5's SiO2_% (#6029) is 'Si (% SiO2)' here
   const suffix = `_${units}`, base = String(name).endsWith(suffix) ? String(name).slice(0, -suffix.length) : String(name);
   const u = gradeUnitLabel(base, units);
   return `${base} (${u})`;
