@@ -4,14 +4,17 @@ import { useStore } from "./store.jsx";
 import { leadCommodity } from "./preferredElement.js";
 import { valueIn } from "./geochem.js";
 
-const cache = new WeakMap(); // the rows array -> its lead (or null)
+const cache = new WeakMap(); // the rows array -> Map: the elements' units -> its lead (or null)
 
 export function leadFor(rows, elements) {
   if (!Array.isArray(rows) || !rows.length) return null;
-  if (cache.has(rows)) return cache.get(rows);
-  const units = Object.fromEntries((elements || []).map((e) => [e.symbol, e.unit]));
+  // TASKS.csv #6024 — another unit for an element (ppm read as %) is another answer, though the rows are the same ones
+  const units = Object.fromEntries((elements || []).map((e) => [e.symbol, e.unit])), key = JSON.stringify(units);
+  let kept = cache.get(rows);
+  if (!kept) cache.set(rows, (kept = new Map()));
+  if (kept.has(key)) return kept.get(key);
   const lead = leadCommodity(rows, (s, sym) => valueIn(s, sym, "ppm", units));
-  cache.set(rows, lead);
+  kept.set(key, lead);
   return lead;
 }
 
