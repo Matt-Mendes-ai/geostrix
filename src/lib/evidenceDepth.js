@@ -4,6 +4,7 @@
 import { membership } from "./fuzzyMembership.js";
 import { targetElevation } from "./evidenceSources.js";
 import { arrMin, arrMax } from "./arrayStats.js";
+import { localDate } from "./localDate.js";
 
 export const BACKS = 0.5;
 export const DEPTH_APART_M = 25; // the plan size of a grade sample (GRADE_BIN_M), or the tallest block among the depths offered when that is more
@@ -52,4 +53,4 @@ export function chooseDepth(choices, places, card, grid) {
 }
 export const savedChoices = (list) => (Array.isArray(list) ? list.filter((c) => c && [c.x, c.y, c.z].every(Number.isFinite) && typeof c.card === "string").slice(-MAX_KEPT) : []);
 // the planned hole's origin, the record of #6001's drawing; kept with the target handed over, and stored only once #6001 is approved
-export const originOf = (by, { model, name, element = null, unit = null, number, count, score, cards }) => ({ kind: "overlay", ...(by ? { model, name, element, unit } : {}), number, count, date: new Date().toISOString().slice(0, 10), score, backed: cards });
+export const originOf = (by, { model, name, element = null, unit = null, number, count, score, cards }) => ({ kind: "overlay", ...(by ? { model, name, element, unit } : {}), number, count, date: localDate(), score, backed: cards });
