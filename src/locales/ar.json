@@ -18765,7 +18765,7 @@
   "{n} terrain samples left out (off the terrain or no data): station elevations define the ground.": "استُبعدت {n} عينة من سطح الأرض (خارجه أو بلا بيانات): ارتفاعات المحطات تحدد الأرض.",
   "Needs a GPS / station file or two different points, under Place.": "أعطه ملف GPS / محطات أو نقطتين مختلفتين، ضمن «ضع».",
   "Readings not kept: run again.": "القراءات غير محفوظة: شغّله من جديد.",
-  "Seen: a {side} m cube of {contrast} {unit} would stand out of the noise.": "مرئي: مكعب ضلعه {side} م وتباينه {contrast} {unit} يبرز فوق الضجيج.",
+  "{state}: a {side} m cube of {contrast} {unit} would be lost in the noise here.": "{state}: مكعب ضلعه {side} م وتباينه {contrast} {unit} يضيع هنا في الضجيج.",
   "Air": "هواء",
   "Air?": "هواء؟",
   "No unit": "بلا وحدة",
@@ -18852,5 +18852,7 @@
   "This needs real-world coordinates, and this project is on a local mine grid. Keep it, or choose the CRS the coordinates are really in.": "يحتاج هذا إلى إحداثيات حقيقية، وهذا المشروع على شبكة منجم محلية. أبقِها، أو اختر نظام الإحداثيات الذي تقع فيه الإحداثيات فعلًا.",
   "Choose the project's coordinate system first: this export places your data on Earth, and a placeholder would put it in the wrong place.": "اختر نظام إحداثيات المشروع أولًا: هذا التصدير يضع بياناتك على الأرض، والقيمة المؤقتة ستضعها في المكان الخطأ.",
   "A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).": "محتوى حدي فوق 100 %: لا تستطيع أي كتلة أن تدفع بهذه المدخلات. تحقق من وحدة السعر وأساس المحتوى (العنصر أم أكسيده).",
-  "This needs the project in {crs}, not on a mine grid.": "يحتاج هذا إلى المشروع في {crs}، لا على شبكة منجم."
+  "This needs the project in {crs}, not on a mine grid.": "يحتاج هذا إلى المشروع في {crs}، لا على شبكة منجم.",
+  "This shows under 2 % of the model.": "يُظهر هذا أقل من 2 % من النموذج.",
+  "Older rule: hidden under {p} % of the best-seen cell.": "قاعدة أقدم: يُخفى ما دون {p} % من أفضل خلية رؤية."
 }

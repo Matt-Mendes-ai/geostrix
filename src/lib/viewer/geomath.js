@@ -1,5 +1,6 @@
 import { cellSupportEnvelope } from "../supportEnvelope.js"; // TASKS.csv #641
 import { b64ToBytes } from "../base64.js"; // TASKS.csv #1114
+import { bodyText } from "../seenBody.js"; // TASKS.csv #5877
 // TASKS.csv #445 step 1 — moved out of ViewerModule.jsx unchanged (pure maths, no three.js / DOM), so it
 // can be tested on its own (test/core.test.mjs #445). The comments are the originals.
 const toRad = (d) => (d * Math.PI) / 180;
@@ -93,8 +94,8 @@ export function writtenModel(m) {
 // what a figure made from the model counts, for its record (params.blocksCounted) and, in brackets, its name: "" for a model with no such ground.
 // Project data and files: English. On screen: lib/unmeasuredText.js groundCounted
 export const INSIDE_ONLY = "blocks inside the sensitivity limit only"; // #5979: an inverted value is not a measured one
-export const insideOnly = (counted) => counted === INSIDE_ONLY || counted === "measured blocks only"; // as a record made before says it
-export const blocksCounted = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? "all blocks, extrapolated ground included" : INSIDE_ONLY);
+export const insideOnly = (counted) => !!counted?.startsWith?.(INSIDE_ONLY) || counted === "measured blocks only"; // as a record made before says it
+export const blocksCounted = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? "all blocks, extrapolated ground included" : INSIDE_ONLY + (m.seenBody ? ` (${bodyText(m.seenBody, m.method)})` : "")); // #5877: which body the limit was for
 export const countedTag = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? " (extrapolated included)" : " (inside the limit)");
 
 export function sampleTerrainElevation(terrain, x, y) {

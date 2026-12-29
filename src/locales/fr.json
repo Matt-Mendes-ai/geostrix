@@ -18765,7 +18765,7 @@
   "{n} terrain samples left out (off the terrain or no data): station elevations define the ground.": "{n} échantillons de terrain écartés (hors du terrain ou sans données) : les altitudes des stations définissent le sol.",
   "Needs a GPS / station file or two different points, under Place.": "Donnez-lui un fichier GPS / de stations ou deux points différents, sous Placer.",
   "Readings not kept: run again.": "Lectures non conservées : relancez-la.",
-  "Seen: a {side} m cube of {contrast} {unit} would stand out of the noise.": "Vu : un cube de {side} m de {contrast} {unit} sortirait du bruit.",
+  "{state}: a {side} m cube of {contrast} {unit} would be lost in the noise here.": "{state} : un cube de {side} m de {contrast} {unit} se perdrait ici dans le bruit.",
   "Air": "Air",
   "Air?": "Air ?",
   "No unit": "Sans unité",
@@ -18852,5 +18852,7 @@
   "This needs real-world coordinates, and this project is on a local mine grid. Keep it, or choose the CRS the coordinates are really in.": "Ceci exige des coordonnées réelles, et ce projet est sur une grille locale de mine. Gardez-la, ou choisissez le SCR dans lequel sont réellement les coordonnées.",
   "Choose the project's coordinate system first: this export places your data on Earth, and a placeholder would put it in the wrong place.": "Choisissez d'abord le système de coordonnées du projet : cet export place vos données sur la Terre, et un système provisoire les mettrait au mauvais endroit.",
   "A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).": "Une teneur de coupure au-dessus de 100 % : aucun bloc ne peut payer avec ces données. Vérifiez l'unité du prix et la base de la teneur (élément ou oxyde).",
-  "This needs the project in {crs}, not on a mine grid.": "Ceci demande le projet en {crs}, pas sur une grille minière."
+  "This needs the project in {crs}, not on a mine grid.": "Ceci demande le projet en {crs}, pas sur une grille minière.",
+  "This shows under 2 % of the model.": "Cela montre moins de 2 % du modèle.",
+  "Older rule: hidden under {p} % of the best-seen cell.": "Ancienne règle : masqué sous {p} % de la cellule la mieux vue."
 }

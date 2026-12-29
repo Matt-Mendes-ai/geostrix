@@ -10,6 +10,7 @@ import { voxelCellShown, voxelCellCounted, measuredModel, writtenModel, blocksCo
 import { compactVoxelModels, expandVoxelModels } from "../src/lib/projectFields.js";
 import { blockModelCsvText, blockModelParamLines } from "../src/lib/blockModelExport.js";
 import { resultToVoxelModel } from "../src/lib/inversion.js";
+import { blocksNow, shellAsMade } from "../src/lib/shellVolume.js";
 
 const REF = { side: 100, contrast: 0.02 };
 // one column of cells: the support falls with depth, 40 at the top to 0.001
@@ -98,12 +99,12 @@ async function shown(which, props) {
   await until(() => all((p) => p["data-seen-body"] != null)[0], "the sentence");
   const line = all((p) => p["data-seen-body"] != null)[0], boxes = () => line.findAll((n) => n.type === "input");
   const type = async (i, text) => { boxes()[i].props.onChange({ target: { value: text } }); await wait(); boxes()[i].props.onBlur({ target: { value: text } }); await wait(); };
-  return { line, boxes, type, text: words(line) };
+  return { root: v.root, line, boxes, type, text: words(line) };
 }
 
 test("the sentence holds the two boxes, and a new size marks the model again", async () => {
   const got = [], m = make(), v = await shown("Seen", { model: m, onUpdate: (id, p) => got.push([id, p]) });
-  assert.equal(v.text, "Seen: a  m cube of  SI would stand out of the noise.");
+  assert.equal(v.text, "Grey: a  m cube of  SI would be lost in the noise here.");
   assert.deepEqual(v.boxes().map((b) => [b.props.value, b.props["aria-label"]]), [["100", "Size (m)"], ["0.02", "Contrast"]]);
   await v.type(0, "200");
   assert.equal(got.length, 1); assert.equal(got[0][0], "v1");
@@ -112,10 +113,35 @@ test("the sentence holds the two boxes, and a new size marks the model again", a
   await v.type(0, ""); assert.equal(got.length, 1); // a finished model always has a size
 });
 
-test("a gravity model says g/cm³; a model from before, and one with no body, says nothing", async () => {
+test("the sentence is about the cells that do not count, under the name they show by; and it says when next to nothing shows", async () => {
+  const text = async (m) => (await shown("Seen", { model: m, onUpdate() {} })).text, little = async (m) => { const v = await shown("Seen", { model: m, onUpdate() {} }); return v.root.findAll((n) => n.props["data-seen-little"] != null).length > 0; };
+  assert.match(await text({ ...make(), unmeasured: "hide" }), /^Hidden: a/);
+  assert.match(await text({ ...make(), unmeasured: "colour" }), /^Extrapolated ground: a/);
+  assert.equal(await little(make()), false);
+  assert.equal(await little(make({ side: 1000, contrast: 0.02 }, col(() => 0))), true); // none of the four shows 2 %
+  assert.equal(await little(make({ side: 10, contrast: 0.02 })), true); // or a cube too small was typed
+});
+
+test("what is made from the model says which cube its blocks were for, and a shell keeps its blocks when another cube is stated", () => {
+  const m = { ...make({ side: 200, contrast: 0.02 }), name: "m" };
+  assert.equal(blocksCounted(m), "blocks inside the sensitivity limit only (a 200 m cube of 0.02 SI)");
+  const params = { modelId: "v1", rangeLow: 0, rangeHigh: 1, cellsInRange: 6, cellVolumeM3: 6e6, blocksCounted: blocksCounted(m), seenBody: m.seenBody }, later = { ...m, ...seenPatch(m, REF) };
+  assert.equal(blocksNow(params, [m]).n, 6);
+  assert.equal(seen(later), "1110000000");
+  assert.equal(blocksNow(params, [later]).n, 6); assert.ok(shellAsMade({ params }, [later]));
+  const before = { ...params, seenBody: undefined, blocksCounted: "blocks inside the sensitivity limit only" }; // a 3D DC / IP model's shell: by the marks, as before
+  assert.equal(blocksNow(before, [m]).n, 6);
+});
+
+test("a gravity model says g/cm³; a model from before names the rule it keeps, on its card and in its files; any other says nothing", async () => {
   const REFG = { side: 100, contrast: 0.2 }, base = { ...make(), method: "grav" }, g = { ...base, ...seenPatch(base, REFG, REFG) };
   assert.match((await shown("Seen", { model: g, onUpdate() {} })).text, /g\/cm³/);
-  assert.equal(B.Seen({ model: { cells: [], supportCutoff: 0.005 }, onUpdate() {} }), null);
+  const old = { ...make(), seenBody: undefined, unmeasured: undefined, supportCutoff: 0.005, cells: make().cells.map(({ unmeasured: _u, ...c }) => c) };
+  assert.equal(words(B.Seen({ model: old, onUpdate() {} }).props.children), "Older rule: hidden under 0.5 % of the best-seen cell.");
+  assert.match(blockModelParamLines(old, "datamine").join("\n"), /SUPPORT: an older rule, .* hides the cells under 0\.005/);
+  assert.doesNotMatch(blockModelParamLines(make(), "datamine").join("\n"), /older rule/);
+  assert.equal(B.Seen({ model: { cells: [], supportCutoff: 0.005, method: "dc" }, onUpdate() {} }), null);
+  assert.equal(B.Seen({ model: { cells: [], supportCutoff: 0, method: "mag" }, onUpdate() {} }), null);
   assert.equal(B.Seen({ model: undefined, onUpdate() {} }), null);
 });
 

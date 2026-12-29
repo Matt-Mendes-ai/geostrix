@@ -18765,7 +18765,7 @@
   "{n} terrain samples left out (off the terrain or no data): station elevations define the ground.": "{n} amostras do terreno ficaram de fora (fora do terreno ou sem dados): as elevações das estações definem o terreno.",
   "Needs a GPS / station file or two different points, under Place.": "Dê um arquivo GPS / de estações ou dois pontos diferentes, em Posicionar.",
   "Readings not kept: run again.": "Leituras não guardadas: execute de novo.",
-  "Seen: a {side} m cube of {contrast} {unit} would stand out of the noise.": "Visto: um cubo de {side} m de {contrast} {unit} se destacaria do ruído.",
+  "{state}: a {side} m cube of {contrast} {unit} would be lost in the noise here.": "{state}: um cubo de {side} m de {contrast} {unit} se perderia aqui no ruído.",
   "Air": "Ar",
   "Air?": "Ar?",
   "No unit": "Sem unidade",
@@ -18852,5 +18852,7 @@
   "This needs real-world coordinates, and this project is on a local mine grid. Keep it, or choose the CRS the coordinates are really in.": "Isto precisa de coordenadas reais, e este projeto está numa grade local de mina. Mantenha-a, ou escolha o SRC em que as coordenadas realmente estão.",
   "Choose the project's coordinate system first: this export places your data on Earth, and a placeholder would put it in the wrong place.": "Escolha primeiro o sistema de coordenadas do projeto: esta exportação posiciona seus dados na Terra, e um marcador provisório os colocaria no lugar errado.",
   "A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).": "Um teor de corte acima de 100 %: nenhum bloco pode pagar com estes dados. Verifique a unidade do preço e a base do teor (elemento ou óxido).",
-  "This needs the project in {crs}, not on a mine grid.": "Isto precisa do projeto em {crs}, não em uma grade de mina."
+  "This needs the project in {crs}, not on a mine grid.": "Isto precisa do projeto em {crs}, não em uma grade de mina.",
+  "This shows under 2 % of the model.": "Isto mostra menos de 2 % do modelo.",
+  "Older rule: hidden under {p} % of the best-seen cell.": "Regra anterior: oculto abaixo de {p} % da célula mais bem vista."
 }
