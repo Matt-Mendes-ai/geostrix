@@ -53,3 +53,8 @@ test("Plan waits: grey, reached by the keyboard, and a click opens the list inst
   await act(async () => { r = TR.create(make(() => did.push("list"))); }); let b = r.root.findByType("button"); assert.equal(b.props["aria-disabled"], true); assert.equal(b.props.disabled, undefined); b.props.onClick();
   await act(async () => { r.update(make(null)); }); b = r.root.findByType("button"); assert.equal(b.props["aria-disabled"], undefined); b.props.onClick(); assert.deepEqual(did, ["list", "plan"]);
 });
+
+test("the line wraps where the elevation and the dots do not fit side by side (the default text size, a longer language), never one over the other", () => {
+  const css = fs.readFileSync(path.join(root, "src/styles/app.css"), "utf8");
+  assert.match(css, /\.tl-depth \{[^}]*flex-wrap: wrap;/); assert.match(css, /\.tl-depth > span \{[^}]*flex-shrink: 0; margin-inline-start: auto;/); assert.match(css, /\.tl-depths label > span:last-child, \.tl-places \.tl-depth > button \{ white-space: nowrap; \}/);
+});
