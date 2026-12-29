@@ -4192,7 +4192,7 @@
   "Or search every CRS (name, zone or EPSG code)": "Ou busque em todos os SRC (nome, zona ou código EPSG)",
   "EPSG:{choice}": "EPSG:{choice}",
   "· EPSG:{choice}": "· EPSG:{choice}",
-  "Your {collars} {v} would be at": "Suas {collars} {v} ficariam em",
+  "Your {collars} {v} would be at": "Seus {collars} {v} ficariam em",
   " — {kmFromStated} km from where you said": " — a {kmFromStated} km de onde você disse",
   "That is {kmFromStated} km from where you said: almost certainly the wrong CRS or UTM zone.": "Isso fica a {kmFromStated} km de onde você disse: quase certamente é o SRC ou a zona UTM errada.",
   " If that isn't the project, this is the wrong CRS or zone.": " Se ali não é o projeto, este é o SRC ou a zona errada.",
