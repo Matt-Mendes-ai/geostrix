@@ -551,6 +551,6 @@ const none = (v) => v == null || (Array.isArray(v) && !v.length);
 // of a field the move did not write, only what holds coordinates or bearings: a switch or a weight changed meanwhile is no reason to refuse
 const anchored = (e) => (e.type === "viewport" && e.targetWorld) || (e.type === "image" && e.worldWidthAtCaptureM > 0) || (e.type === "north" && e.decl?.at);
 const HELD = {
-  layers: (v) => [v?.geophys_pts, v?.structure], viewerUiState: (v) => [v?.fenceArea], evidenceOverlay: (v) => [v?.grid?.box], interpretations: (v) => [v?.list],
+  layers: (v) => [v?.geophys_pts, v?.structure], viewerUiState: (v) => [v?.fenceArea], evidenceOverlay: (v) => [v?.grid?.box, v?.depths], interpretations: (v) => [v?.list],
   structuralTrends: (v) => [v?.trends], layoutPages: (v) => [v?.some((p) => p.elements?.some(anchored)) ? v : null], geophysSurveys: () => [],
 };
