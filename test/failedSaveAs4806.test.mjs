@@ -19,7 +19,7 @@ function handler(chosen, copyError) {
     ipcMain: { handle: (name, fn) => { handlers[name] = fn; } }, BrowserWindow: { fromWebContents: () => null }, mainWindow: null, L: (s) => s,
     pickSavePath: async () => ({ canceled: false, filePath: chosen }), userChosenPaths: new Set(), pathKey: (p) => path.normalize(p).toLowerCase(),
     writeFileAtomic: (p, d, e, _f, o) => writeFileAtomic(p, d, e, failing, o), backupBeforeOverwrite, withFileTurn, fs, path,
-    seenFiles: { changed: async () => false, note: async () => {} }, seenKey: () => "", // #5319
+    seenFiles: { changed: async () => false, note: async () => {}, wasLeftOut: async () => false /* #6056 */ }, seenKey: () => "", // #5319
   };
   new Function(...Object.keys(stubs), code)(...Object.values(stubs));
   return (payload) => handlers["save-file"]({ sender: null }, payload);

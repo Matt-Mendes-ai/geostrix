@@ -112,9 +112,18 @@ async function hashBytes(buf) {
   return h.digest("hex");
 }
 const hashFile = (filePath) => new Promise((resolve, reject) => { const h = createHash("sha1"); fs.createReadStream(filePath, { highWaterMark: HASH_PIECE }).on("data", (d) => h.update(d)).on("error", reject).on("end", () => resolve(h.digest("hex"))); });
-function createSeenFiles(fsp = fs.promises) {
+function createSeenFiles(fsp = fs.promises, { leftOutFile } = {}) {
   const seen = new Map(), held = new Map(); // held (#6002): what was read and no tab has taken yet, by its number
   let lastHeld = 0;
+  // TASKS.csv #6056 — the project files opened with a part left out, by the hash of their bytes (a name can be reused, copied or restored). leftOutFile(): where the list is kept over a restart
+  let leftOut = null;
+  const leftOuts = () => (leftOut ||= (async () => { try { const l = JSON.parse(await fsp.readFile(leftOutFile(), "utf8")); return new Set(Array.isArray(l) ? l : []); } catch { return new Set(); } })());
+  const markLeftOut = async (hash) => {
+    const all = await leftOuts();
+    if (all.has(hash)) return;
+    all.add(hash); if (all.size > 500) all.delete(all.values().next().value);
+    if (leftOutFile) await writeFileAtomic(leftOutFile(), JSON.stringify([...all]), "utf8", fsp).catch(() => {}); // not kept over a restart then
+  };
   const entry = (filePath, bytes, st) => { const hash = hashBytes(bytes); hash.catch(() => {}); return { filePath, mtimeMs: st.mtimeMs, size: st.size, hash }; };
   return {
     known: (key) => seen.has(key),
@@ -132,11 +141,14 @@ function createSeenFiles(fsp = fs.promises) {
       if (held.size > 50) held.delete(held.keys().next().value);
       return lastHeld;
     },
-    take(version, owner) {
+    // leftOut (#6056): the tab holds it without the parts that could not be read
+    async take(version, owner, leftOut = false) {
       const h = held.get(version);
       if (!h?.key.startsWith(owner)) return;
       held.delete(version); seen.set(h.key, h.was);
+      if (leftOut) await markLeftOut(await h.was.hash);
     },
+    async wasLeftOut(filePath) { const all = await leftOuts(); return all.size > 0 && all.has(await hashFile(filePath).catch(() => null)); },
     // #5730 — what is known of a file, to note beside the recovery copy, and to take back after a restart (never over what was seen since)
     async peek(key) {
       const was = seen.get(key);
@@ -181,12 +193,24 @@ async function setAsideIfCut(filePath, fsp) {
   await fsp.copyFile(filePath, aside).catch(async (err) => { await fsp.unlink(aside).catch(() => {}); throw err; }); // no half copy left
   return true;
 }
+// TASKS.csv #6056 — before a project with parts left out replaces a file, or any project a file that was opened so: the file and its .bak each get a copy under a name of its own, which no save
+// writes to again (the .bak is replaced at every save), and which Open can show. A copy that cannot be made stops the save. -> the file's copy
+async function keepBoth(filePath, fsp) {
+  const end = `${fileStamp()}-${++tmpCount}.json`, made = [];
+  const copy = async (from, to) => { await fsp.copyFile(from, to, fs.constants.COPYFILE_EXCL); made.push(to); };
+  try {
+    await copy(`${filePath}.bak`, `${filePath}.bak-${end}`).catch((err) => { if (err.code !== "ENOENT") throw err; });
+    await copy(filePath, `${filePath}.kept-${end}`);
+  } catch (err) { for (const p of made) await fsp.unlink(p).catch(() => {}); throw err; }
+  return made.at(-1);
+}
 // TASKS.csv #6003 — `still`: asked once the copy is made; when the file changed under it the .bak stays as it was -> undefined
-async function backupBeforeOverwrite(filePath, { project = false, whole = false, still } = {}, fsp = fs.promises) {
+async function backupBeforeOverwrite(filePath, { project = false, whole = false, still, keep = false } = {}, fsp = fs.promises) {
   if (!project && !PROJECT_FILE.test(filePath)) return null;
   try { await fsp.stat(filePath); }
   catch (err) { if (err.code === "ENOENT") return null; throw err; }
   const bak = `${filePath}.bak`, tmp = `${bak}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
+  if (keep) { const kept = await keepBoth(filePath, fsp); return !still || await still() ? kept : undefined; }
   if (!whole && await setAsideIfCut(filePath, fsp)) return bak;
   try {
     await fsp.copyFile(filePath, tmp);

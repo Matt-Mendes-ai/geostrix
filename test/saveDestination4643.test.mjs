@@ -83,7 +83,7 @@ test("the main process refuses a path another tab holds before writing, and writ
   assert.match(save, /if \(avoid\?\.some\(\(p\) => pathKey\(p\) === pathKey\(filePath\)\)\) return \{ ok: false, inUse: true, filePath \};/);
   assert.ok(save.indexOf("inUse") < save.indexOf("userChosenPaths.add") && save.indexOf("inUse") < save.indexOf("writeChosenFile("), "before the path is allowed or written");
   const fn = main.slice(main.indexOf("async function writeChosenFile"), main.indexOf('ipcMain.handle("save-file-to"'));
-  assert.match(fn, /backupBeforeOverwrite\(filePath, \{ project[^}]*\}\); \} catch \(err\) \{ throw Object\.assign\(err, \{ backupFailed: true \}\); \}/);
+  assert.match(fn, /backupBeforeOverwrite\(filePath, \{ project.*\}\); \} catch \(err\) \{ throw Object\.assign\(err, \{ backupFailed: true \}\); \}/);
   assert.equal((main.match(/backupFailed: true, filePath, error: /g) || []).length, 2, "both save handlers report it");
   assert.match(save, /const isProject = !!project \|\| /, "a locked project of any name keeps its complete copy");
 });

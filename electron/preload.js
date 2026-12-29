@@ -117,7 +117,7 @@ contextBridge.exposeInMainWorld("desktop", {
   mainAskAnswer: (id, value) => ipcRenderer.send("main-ask-answer", id, value),
   onMcpRequest: (cb) => { const h = (_e, r) => cb(r); ipcRenderer.on("mcp-request", h); return () => ipcRenderer.removeListener("mcp-request", h); },
   takeLaunchFile: () => ipcRenderer.invoke("take-launch-file"), // TASKS.csv #914
-  projectTaken: (version) => ipcRenderer.invoke("project-taken", version), // TASKS.csv #6002
+  projectTaken: (version, leftOut) => ipcRenderer.invoke("project-taken", version, leftOut), // TASKS.csv #6002
   readProjectBackup: (filePath) => ipcRenderer.invoke("read-project-backup", { filePath }), // TASKS.csv #5763
   onLaunchFile: (cb) => { const h = () => cb(); ipcRenderer.on("launch-file", h); return () => ipcRenderer.removeListener("launch-file", h); },
 });

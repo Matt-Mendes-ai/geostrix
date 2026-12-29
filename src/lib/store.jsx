@@ -1478,7 +1478,7 @@ export function StoreProvider({ children }) {
     // {ok:false, error} for the caller to show; nothing about the open project changes.
     // TASKS.csv #3638 — before anything is built: a recovered tab asks once whether to write over the original file
     let saveAsNew = saveAs;
-    const recoveredTab = workspaceTabs.find((t) => t.id === tabId);
+    const recoveredTab = workspaceTabs.find((t) => t.id === tabId), reducedFrom = recoveredTab?.reducedFrom;
     if (!saveAs && recoveredTab?.recovered && recoveredTab.filePath) {
       const answer = await askSaveChoice(recoveredTab.filePath.split(/[\\/]/).pop());
       if (answer !== "over" && answer !== "new") return { ok: false, cancelled: true };
@@ -1514,9 +1514,10 @@ export function StoreProvider({ children }) {
       // TASKS.csv #186 — project format renamed from .geox(.json) to .geostrix(.json). "json" stays
       // in the filter list so old .geox.json project files the user already has on disk still show up
       // and open fine (JSON.parse doesn't care about the filename, and both extensions end in "json").
-      suggestedName: freeProjectName(`${(project.name || "project").replace(/[^\w\- ]/g, "")}${copy ? " copy" : ""}`, autosaveTabsRef.current.workspaceTabs.filter((t) => t.id !== tabId).map((t) => t.filePath)), // #5540
+      // #5540; #6056 — nor the name of the file this project was read from without the parts it could not read: the damaged original, or the good one a recovery belongs to
+      suggestedName: freeProjectName(`${(project.name || "project").replace(/[^\w\- ]/g, "")}${copy ? " copy" : ""}`, [...autosaveTabsRef.current.workspaceTabs.filter((t) => t.id !== tabId).map((t) => t.filePath), reducedFrom && `${fileNameToProjectName(String(reducedFrom).split(/[\\/]/).pop())}.geostrix.json`]),
       filters: [{ name: "GeoStrix Project", extensions: ["geostrix.json", "geox.json", "json"] }],
-      content, project: true,
+      content, project: true, reduced: !!reducedFrom,
       avoid: autosaveTabsRef.current.workspaceTabs.filter((t) => t.id !== tabId && t.filePath).map((t) => t.filePath), // #4643
     });
     } catch (err) {
@@ -1752,7 +1753,7 @@ export function StoreProvider({ children }) {
     switchSeqRef.current++; endProjectLoad(); // a tab switch still expanding is dropped
     setWorkspaceTabs([
       ...(replaceEmpty ? [] : workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t))),
-      { id, no: replaceEmpty ? 1 : freeTabNo(workspaceTabs), name: displayName, payload: null, dirty: false, filePath: (!lastDroppedFieldsRef.current.length && res.filePath) || null }, // #553; #5630
+      { id, no: replaceEmpty ? 1 : freeTabNo(workspaceTabs), name: displayName, payload: null, dirty: false, filePath: (!lastDroppedFieldsRef.current.length && res.filePath) || null, ...(lastDroppedFieldsRef.current.length ? { reducedFrom: res.filePath || true } : {}) /* #6056 */ }, // #553; #5630
     ]);
     setActiveTabId(id);
     if (newer) newerFormatTabsRef.current.set(id, newer);
@@ -1788,7 +1789,7 @@ export function StoreProvider({ children }) {
         await rendered(); // #5476
         const shown = new Promise((ok) => tabSyncWaitersRef.current.push(ok)); // asked before the commit: it may render at once
         const r = openNow(res, data, check.newer);
-        if (!r.alreadyOpen) { projectTaken(res.version); await shown; } // #6002 — only now is what was read this tab's version
+        if (!r.alreadyOpen) { await projectTaken(res.version, !!r.dropped.length); await shown; } // #6002 — only now is what was read this tab's version
         return r;
       });
       openTurnRef.current = turn.catch(() => {});

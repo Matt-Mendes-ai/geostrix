@@ -44,8 +44,10 @@ const announce = (detail) => { try { if (typeof window !== "undefined") window.d
 export const shortName = (s, max = 60) => (s.length > max ? `${s.slice(0, max - 25)}_${s.slice(-24)}` : s);
 export const safeFileName = (s, fallback = "grid") => shortName(String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "")) || fallback;
 
+// TASKS.csv #6056 — the file a save replaced has a copy of its own: where
+const sayKept = (res) => { if (res?.kept) announce({ ok: true, name: "", message: tr("Original kept: {path}", { path: res.kept }), sticky: true }); return res; };
 // TASKS.csv #4643 / #4644 — a project save passes `project` (the previous version is kept whatever its name) and `avoid` (other tabs' files)
-export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, threeD = false, beside = null /* #6028: { end, content }, a CSV saved beside it; the answer names it (beside) or says why not (besideError) */, note = null /* #5753: a sentence that stays on screen once the file is saved */ }) {
+export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, reduced /* #6056 */, threeD = false, beside = null /* #6028: { end, content }, a CSV saved beside it; the answer names it (beside) or says why not (besideError) */, note = null /* #5753: a sentence that stays on screen once the file is saved */ }) {
   // TASKS.csv #5393 — one rule for every 3D file: in a project not in metres it would set feet (or degrees) beside metres. Every writer of
   // anything but a table, a picture, a settings file or the project itself says threeD true or false (test/threeDExports5393.test.mjs)
   const no = threeD ? metresBlock() : null;
@@ -62,10 +64,11 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
   if (/\.dxf$/i.test(suggestedName || "") && encoding !== "base64") content = await (await import("./dxfEncode.js")).dxfFileContentPaced(content); // paced: #5450
   if (d) {
     let res;
-    try { res = await d.saveFile({ suggestedName, filters, content, encoding, project, avoid, ...(beside ? { beside } : {}) }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
+    try { res = await d.saveFile({ suggestedName, filters, content, encoding, project, avoid, ...(reduced ? { reduced } : {}), ...(beside ? { beside } : {}) }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
     res = res || { ok: false };
     // quiet: true = the caller reports the result; "success" = it reports success, the toast still shows a failure
     if ((res.ok && !quiet) || (res.error && quiet !== true)) announce({ ok: !!res.ok, filePath: res.filePath || null, error: res.error || null, name: suggestedName });
+    sayKept(res);
     if (res.ok && note) announce({ ok: true, name: suggestedName, message: note, sticky: true }); // #5753
     return res;
   }
@@ -86,7 +89,7 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
 // main process otherwise ({ notAllowed }), and unavailable in a plain browser.
 export async function saveFileTo({ filePath, content, encoding, project, overwrite }) {
   if (!d?.saveFileTo) return { ok: false, notAllowed: true };
-  return d.saveFileTo({ filePath, content, encoding, project, overwrite });
+  return sayKept(await d.saveFileTo({ filePath, content, encoding, project, overwrite }));
 }
 
 export async function openFile({ filters, defaultPath } = {}) {
@@ -237,7 +240,7 @@ export async function autosaveClear() {
 // TASKS.csv #914 — a project file Windows opened GeoStrix with (Explorer double-click), and a signal when another one
 // arrives while GeoStrix is running
 // TASKS.csv #6002 — a tab holds the project just read (`version`: its number in openFile's or takeLaunchFile's answer)
-export const projectTaken = (version) => { if (version) d?.projectTaken?.(version); };
+export const projectTaken = (version, leftOut) => { if (version) return Promise.resolve(d?.projectTaken?.(version, leftOut)).catch(() => {}); }; // leftOut: opened without the parts it could not read (#6056)
 export async function takeLaunchFile() { return d?.takeLaunchFile ? d.takeLaunchFile() : { ok: false }; }
 export async function readProjectBackup(filePath) { return d?.readProjectBackup ? d.readProjectBackup(filePath) : { ok: false }; } // TASKS.csv #5763
 export function onLaunchFile(cb) { return d?.onLaunchFile ? d.onLaunchFile(cb) : () => {}; }
