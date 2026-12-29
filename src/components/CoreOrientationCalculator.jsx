@@ -275,7 +275,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
   return <StepDialog title={heading} onClose={onClose} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} zIndex={200} width="min(960px, 95vw)" overlayProps={backdropProps(onClose)}
     steps={[{ key: "orient", label: heading, render, hint: needHole, primary: { label: tr("Save as Structure pick"), onClick: save, disabled: !canSave } }]}
     help={<DialogHelpCard lines={[
-      tr("Finds a non-oriented structure's true dip/dip direction from a second structure on the same core run whose true attitude you know. Alpha and beta of both are measured against the same scribed line."),
+      tr("Finds a non-oriented structure's true dip/dip direction from one of known attitude on the same core run. Measure alpha and beta of both against the same scribed line."),
       tr("Measure both betas from the same scribed line (bottom- or top-of-hole, or any line) — the answer doesn't depend on which. Works for vertical holes too."),
     ]} />} />;
 }

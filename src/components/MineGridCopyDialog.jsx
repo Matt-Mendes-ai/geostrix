@@ -7,6 +7,7 @@ import { mineGridOf, projectToMine } from "../lib/mineGrid.js";
 import { tieRasterPicture } from "../lib/rasterImagesReproject.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { crsName } from "../lib/reproject.js";
+import { totalTurn } from "../lib/turnedBlocks.js"; // TASKS.csv #5993
 import { t as tr } from "../lib/i18n.js";
 import { copyMap } from "../lib/mineGridMap.js";
 import StepDialog from "./StepDialog.jsx";
@@ -116,7 +117,7 @@ export default function MineGridCopyDialog({ onClose }) {
           {count(from.rasters.length, "M4 4h16v16H4zM4 12h16M12 4v16", tr("raster"), tr("rasters"))}
           {count(from.voxelModels.length, "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9", tr("block model"), tr("block models"))}
         </div>
-        {turns && from.voxelModels.length > 0 && <div className="mg-warn" role="note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.1" /></svg>
+        {see && from.voxelModels.some((m) => !m.section && totalTurn(m, see.turn)) && <div className="mg-warn" role="note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.1" /></svg>
           <div><b>{tr("Estimate again on the copy.")}</b> {tr("The turned blocks leave gaps and overlaps: pits, stopes and grade shells need a new model. Grade-tonnage is unchanged.")}</div></div>}
         <details className="mg-more"><summary>{tr("What changes, what stays")}</summary><dl>
           {from.collars.length > 0 && <><dt>{parts[0]}</dt><dd>{tr("collars and {n} survey stations; azimuths turn {deg}°", { n: survey.length.toLocaleString(), deg: w })}</dd></>}

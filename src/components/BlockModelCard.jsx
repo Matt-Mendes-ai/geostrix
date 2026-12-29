@@ -107,7 +107,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
       <NarrowRangeNote of={model} />
-      {isTurned(model) && <small data-turned="" style={{ color: "var(--color-warn-text)" }}>{turnedText()}</small>}{/* TASKS.csv #5304 */}
+      {isTurned(model) && <small data-turned="" style={{ color: "var(--color-warn-text)" }}>{turnedText(model)}</small>}{/* TASKS.csv #5304 */}
       {!open && <SameCells model={model} others={others} onUpdate={onUpdate} />}{/* open: the range says it */}
       {open && <>
         {/* TASKS.csv #711 — an OMF / UBC volume names no property or unit: the user says what the values are (stored as model.property). #1786 — every block model of values */}
