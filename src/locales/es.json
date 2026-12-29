@@ -18948,5 +18948,6 @@
   "All, extrapolated": "Todo, extrapolado",
   "Showing {n} cells, {seen} of them seen": "Se muestran {n} celdas; se ven {seen}",
   "\"{name}\": the holes cross only extrapolated ground.": "\"{name}\": los sondajes solo atraviesan terreno extrapolado.",
-  "No elevation or terrain: {list}.": "Sin elevación ni terreno: {list}."
+  "No elevation or terrain: {list}.": "Sin elevación ni terreno: {list}.",
+  ", no trend in {list}: too few samples": ", sin tendencia en {list}: muy pocas muestras"
 }

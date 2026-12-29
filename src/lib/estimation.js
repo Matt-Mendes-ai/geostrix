@@ -248,7 +248,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // TASKS.csv #709 — kriging needs a variogram (resolveVariogram), in the same frame the search works in
   // TASKS.csv #4964 — kriging with a drift: the least-squares drift through the composites (real coordinates) comes off their values here, the
   // variogram (given, or fitted below) is the residuals', and the drift is added back at each block, held at the composites' range along each term
-  const dr = method === "ok" ? driftModel(samplePoints, opts.drift) : null;
+  const dr = method === "ok" ? driftModel(samplePoints, opts.drift, opts) : null; // opts: by domain, #6052
   if (dr) samplePoints = dr.points;
   const tw0 = method === "ok" ? withTrend(samplePoints, opts) : null;
   const variogram = method === "ok" ? resolveVariogram(tw0.pts, opts.variogram, cellSize) : null;
@@ -746,21 +746,42 @@ function sampleChooser(samplePoints, opts) {
 // or none can be fitted: then plain ordinary kriging, and the run says so through `info.unfitted`) or { points: the residuals (rawValue keeps
 // the grade, for the high-grade restriction and the metal carriers), at(x, y, z) -> { v, held }: the drift at a real position, held at the
 // composites' range along each term (held: it would have been extrapolated), info: what the run reports }
-function driftModel(points, drift) {
+// TASKS.csv #6052 — by (restrictToDomain): a trend of each domain's own, as each domain is kriged from its own samples; one trend through them all read
+// the step between two domains as a gradient inside both. Then at(x, y, z, domain), and info.domains / info.noTrend say what each domain got: one
+// with too few samples (fitDrift's rule) has no trend, its mean standing in so that the residuals' variogram does not see its level. Each point
+// keeps its value before the drift in `whole`, which the final grade is held within.
+function driftModel(points, drift, by = {}) {
   const terms = driftTermsOf(drift);
   if (!terms.length) return null;
-  const D = fitDrift(points, terms);
-  if (!D) return { points, at: () => ({ v: 0, held: false }), info: { terms, unfitted: true } };
-  const lo = {}, hi = {};
-  for (const t of terms) { lo[t] = Infinity; hi[t] = -Infinity; for (const p of points) { const v = p[t]; if (v < lo[t]) lo[t] = v; if (v > hi[t]) hi[t] = v; } }
-  const at = (x, y, z) => {
-    const c = { x, y, z }; let held = false;
-    for (const t of terms) { if (c[t] < lo[t]) { c[t] = lo[t]; held = true; } else if (c[t] > hi[t]) { c[t] = hi[t]; held = true; } }
-    return { v: D.at(c.x, c.y, c.z), held };
+  const one = (pts) => {
+    const D = fitDrift(pts, terms);
+    if (!D) return null;
+    const lo = {}, hi = {};
+    for (const t of terms) { lo[t] = Infinity; hi[t] = -Infinity; for (const p of pts) { const v = p[t]; if (v < lo[t]) lo[t] = v; if (v > hi[t]) hi[t] = v; } }
+    const at = (x, y, z) => {
+      const c = { x, y, z }; let held = false;
+      for (const t of terms) { if (c[t] < lo[t]) { c[t] = lo[t]; held = true; } else if (c[t] > hi[t]) { c[t] = hi[t]; held = true; } }
+      return { v: D.at(c.x, c.y, c.z), held };
+    };
+    return { at, D, info: { coef: D.coef, centre: D.centre, scale: D.scale, range: Object.fromEntries(terms.map((t) => [t, [lo[t], hi[t]]])) } };
   };
+  const less = (p, d) => (Number.isFinite(p.value) ? { ...p, whole: p.value, rawValue: p.rawValue ?? p.value, value: p.value - d } : p);
+  if (!by.restrictToDomain) {
+    const m = one(points);
+    return m ? { points: points.map((p) => less(p, m.D.at(p.x, p.y, p.z))), at: m.at, info: { terms, ...m.info } } : { points, at: () => ({ v: 0, held: false }), info: { terms, unfitted: true } };
+  }
+  const groups = new Map(), models = new Map(), domains = [], noTrend = [];
+  for (const p of points) { const k = p.domain ?? null, g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); }
+  for (const [k, pts] of [...groups].sort(([a], [b]) => (a == null ? 1 : b == null ? -1 : a < b ? -1 : 1))) {
+    const m = one(pts), ok = pts.filter((p) => Number.isFinite(p.value)), mean = ok.reduce((s, p) => s + p.value, 0) / (ok.length || 1);
+    models.set(k, m || { at: () => ({ v: mean, held: false }), D: { at: () => mean } });
+    if (k == null && !by.noCodeAsDomain) continue; // no block is made from these
+    domains.push({ domain: k, samples: pts.length, ...m?.info });
+    if (!m) noTrend.push(k);
+  }
   return {
-    points: points.map((p) => (Number.isFinite(p.value) ? { ...p, rawValue: p.rawValue ?? p.value, value: p.value - D.at(p.x, p.y, p.z) } : p)),
-    at, info: { terms, coef: D.coef, centre: D.centre, scale: D.scale, range: Object.fromEntries(terms.map((t) => [t, [lo[t], hi[t]]])) },
+    points: points.map((p) => less(p, models.get(p.domain ?? null).D.at(p.x, p.y, p.z))), at: (x, y, z, dom) => models.get(dom ?? null).at(x, y, z),
+    info: { terms, domains, ...(noTrend.length ? { noTrend } : {}), ...(noTrend.length === domains.length ? { unfitted: true } : {}) },
   };
 }
 
@@ -814,7 +835,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
         // and below the poorest sample it was made from (zero was the floor: 875 synthetic blocks read under their lowest sample). A kriged
         // grade lies within the samples it was made from: below the poorest it is set to that one, above the richest (#4108: a Gaussian
         // variogram with a small nugget kriged over twice the highest sample) to that one, each counted
-        { // no option turns it off: the old `nonNegative` was never passed, and a signed variable (a log below zero) is held within its own samples, not at 0
+        if (!opts.driftAt) { // under a drift these are residuals: the grade is held below, #6052. No option turns it off: the old `nonNegative` was never passed, and a signed variable (a log below zero) is held within its own samples, not at 0
           let low = Infinity, top = -Infinity; for (const u of used) { if (u.value < low) low = u.value; if (u.value > top) top = u.value; }
           if (value < low) { value = low; okRes = { ...okRes, clampedLow: true }; }
           else if (okRes && !okRes.fallback && value > top) { value = top; okRes = { ...okRes, clampedHigh: true }; }
@@ -823,13 +844,20 @@ function makeCellEstimator(samplePoints, opts = {}) {
         value = idwValue(used, power);
       }
     }
-    // TASKS.csv #4964 — kriging with a drift: the samples carry residuals (value minus the drift), so the clamp above held the RESIDUAL within
-    // those used; the drift at the block (held at the composites' range along each term) is added back here
-    let driftHeld = false;
-    if (opts.driftAt && value != null) { const d = opts.driftAt(rx, ry, rz); value += d.v; driftHeld = d.held; }
+    // TASKS.csv #4964 — kriging with a drift: the samples carry residuals (value minus the drift), so the drift at the block (held at the
+    // composites' range along each term) is added back here. TASKS.csv #6052 — then the GRADE, not the residual, is held within the samples used and
+    // counted: -7.88 g/t came from samples of 1 and 100 with counts of 0. A difference in the last digits is set right without being counted
+    let driftHeld = false, heldLow = false, heldHigh = false;
+    if (opts.driftAt && value != null) {
+      const d = opts.driftAt(rx, ry, rz, cellDom); value += d.v; driftHeld = d.held;
+      let low = Infinity, top = -Infinity; for (const u of used) { const g = u.p.whole ?? u.value; if (g < low) low = g; if (g > top) top = g; }
+      const tol = 1e-9 * (Math.abs(low) + Math.abs(top) + Math.abs(d.v));
+      if (value < low) { heldLow = low - value > tol; value = low; } else if (value > top) { heldHigh = value - top > tol; value = top; }
+    }
     if (value == null || !Number.isFinite(value)) return null;
     const out = { value, nSamples: used.length, nHoles: holes.size };
     if (driftHeld) out.okDriftHeld = true; // #4964
+    if (heldLow) out.okLow = true; else if (heldHigh) out.okHigh = true; // #6052
     if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes, hit, !!opts.driftAt /* #4964: shares by the grades, not the residuals */); // #3784
     if (MV) out.mv = memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit); // #3163
     if (hit?.conflict) out.conflict = true; // #4704
@@ -1609,7 +1637,7 @@ export function crossValidate(samplePoints, opts = {}) {
   const targets = chosen.reduce((s, g) => s + g.idx.length, 0);
   // TASKS.csv #4964 — under a drift the variogram is the residuals' (fitted on every composite when not given); each hole left out gets a drift
   // fitted without it, below
-  const drift0 = method === "ok" ? driftModel(pts, opts.drift) : null;
+  const drift0 = method === "ok" ? driftModel(pts, opts.drift, opts) : null; // opts: by domain, #6052
   const tw = withTrend(pts, opts);
   const variogram = method === "ok" && pts.length ? resolveVariogram(drift0 ? withTrend(drift0.points, opts).pts : tw.pts, opts.variogram, opts.cellSize) : null;
   const cs = opts.cellSize || {};
@@ -1631,8 +1659,8 @@ export function crossValidate(samplePoints, opts = {}) {
     for (let i = 0; i < pts.length; i++) if (keys[i] !== g.k) rest.push(tw.pts[i]);
     let dg = null;
     if (drift0 && rest.length) { // #4964 — the residuals of a drift fitted to the other holes (rest is in the search frame: wx / wy / wz are real)
-      dg = driftModel(rest.map((q) => (q.wx != null ? { ...q, x: q.wx, y: q.wy, z: q.wz } : q)), opts.drift);
-      rest = rest.map((q, k) => ({ ...q, value: dg.points[k].value, rawValue: dg.points[k].rawValue }));
+      dg = driftModel(rest.map((q) => (q.wx != null ? { ...q, x: q.wx, y: q.wy, z: q.wz } : q)), opts.drift, opts);
+      rest = rest.map((q, k) => ({ ...q, value: dg.points[k].value, rawValue: dg.points[k].rawValue, whole: dg.points[k].whole }));
     }
     let vg = variogram;
     if (refit && rest.length) { try { vg = resolveVariogram(rest, { model: variogram.model }, opts.cellSize); } catch { keptFit++; } } // #5554
@@ -1674,10 +1702,12 @@ export function estimateDenseGrid(samplePoints, opts) {
   const out = { nx, ny, nz, bounds, cellSize: { dx, dy, dz }, origin, values, estimated: 0, skipped: totalBlocks, singleHoleCells: 0 };
   if (!samplePoints.length) return out;
 
+  const dr = method === "ok" ? driftModel(samplePoints, opts.drift, opts) : null; // #6052 — the plan preview sent its drift here and it was left out
+  if (dr) { samplePoints = dr.points; out.drift = dr.info; }
   const twK = method === "ok" ? withTrend(samplePoints, opts) : null; // #709 — kriging works on grade shells too
   const variogram = method === "ok" ? resolveVariogram(twK.pts, opts.variogram, cellSize) : null;
   if (variogram) out.variogram = variogram;
-  const estOpts = { method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null /* #3816 */, variogram, supportRef: opts.supportRef, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(dx, dy, dz), ...(opts.holeBracket === false ? { holeBracket: false } : {}) }; // holeBracket: #3275 (false: the samples-used class, for comparison) // supportRef: #1411; materialHoles: #1573; nearHoleM: #3255
+  const estOpts = { ...(dr ? { driftAt: dr.at } : {}), method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null /* #3816 */, variogram, supportRef: opts.supportRef, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(dx, dy, dz), ...(opts.holeBracket === false ? { holeBracket: false } : {}) }; // holeBracket: #3275 (false: the samples-used class, for comparison) // supportRef: #1411; materialHoles: #1573; nearHoleM: #3255
   // TASKS.csv #91/#92 — opt-in per-node data-support classification, OFF by default so no existing
   // caller pays for it. When on, the grid carries two extra parallel arrays on the same
   // [ix + nx * (iy + ny * iz)] indexing as `values`, so a mesh extracted from this grid can be coloured
@@ -1690,7 +1720,7 @@ export function estimateDenseGrid(samplePoints, opts) {
   const denseDone = opts.onProgress ? reachProgress(denseMask, nx, ny, nz) : null; // #3938
   const tw = twK || withTrend(samplePoints, opts); // #650
   const est0 = makeCellEstimator(tw.pts, { ...estOpts, support: wantSupport, bracketTol: Math.min(dx, dy, dz) / 2 });
-  const est = tw.q ? (x, y, z) => est0(...tw.q(x, y, z)) : est0;
+  const est = tw.q ? (x, y, z) => { const c = tw.q(x, y, z); return c ? est0(...c, x, y, z) : null; } : est0; // the real position too, for the drift: #6052
   const supportCode = wantSupport ? new Uint8Array(totalBlocks) : null; // 0 unsupported / 1 extrapolated / 2 interpolated
   const supportIdx = wantSupport ? new Float32Array(totalBlocks) : null;
   const supportCounts = { interpolated: 0, extrapolated: 0, unsupported: 0, searchLimited: 0, oneSided: 0 }; // oneSided: #3275

@@ -18948,5 +18948,6 @@
   "All, extrapolated": "الكل، مع المستقرأ",
   "Showing {n} cells, {seen} of them seen": "عرض {n} خلية، منها {seen} مرئية",
   "\"{name}\": the holes cross only extrapolated ground.": "«{name}»: لا تمر الثقوب إلا عبر أرض مستقراة.",
-  "No elevation or terrain: {list}.": "بلا ارتفاع ولا تضاريس: {list}."
+  "No elevation or terrain: {list}.": "بلا ارتفاع ولا تضاريس: {list}.",
+  ", no trend in {list}: too few samples": "، لا اتجاه في {list}: العينات قليلة جدًا"
 }
