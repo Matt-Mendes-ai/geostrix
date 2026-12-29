@@ -876,25 +876,26 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
     // TASKS.csv #6003 — writeFileAtomic asks for `ready` when the new copy is whole on the disk: the check and the backup used to come before it was written, and what another program wrote
     // meanwhile was in neither file. Here the file is compared with what this window knows, copied to the .bak, and must then still have the same times and size, else once more. A save that
     // does not ask (Overwrite, Save As) takes the newer version as its .bak. What is left is the moment between the last look and the rename: Windows has no call that does both
-    let backup, seen, kept;
+    let backup, seen, kept, before = null; // before (#6058): the file's last version, as just copied; null: no file
     const look = () => fs.promises.stat(filePath).then((s) => [s.mtimeMs, s.ctimeMs, s.size, s.ino].join(), () => null);
     const ready = async () => {
       for (let i = 0; ; i++) {
         const now = await look(), enough = i > 4; // a file touched again and again
-        if (now === seen) return;
+        if (now === seen) return before;
         // #5319 — inside the file's turn, so our own writes are never taken for someone else's
         if (check && await seenFiles.changed(seenAs, filePath)) throw Object.assign(new Error("This file was changed elsewhere."), { changed: true });
         let copied; // #4644 — no backup of a project, no write
         const whole = !!check && seenFiles.known(seenAs), still = async () => enough || await look() === now; // whole: #5631 — just found to be what was read or written
         const keep = !!project && (reduced || await seenFiles.wasLeftOut(filePath)); // #6056
-        try { copied = await backupBeforeOverwrite(filePath, { project, whole, still, keep }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+        before = null;
+        try { copied = await backupBeforeOverwrite(filePath, { project, whole, still, keep, copied: (p) => { before = p; } }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
         if (keep && copied) kept = copied;
         if (copied === undefined) continue;
         backup = copied; seen = now;
-        if (enough) return;
+        if (enough) return before;
       }
     };
-    const write = (data, enc) => writeFileAtomic(filePath, data, enc, undefined, { ready });
+    const write = (data, enc) => writeFileAtomic(filePath, data, enc, undefined, { ready: async () => { const p = await ready(); return project ? p : undefined; } }); // #6058
     if (project && typeof content === "string") content = Buffer.from(content, "utf8"); // #5319 — the bytes written are the bytes remembered
     // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
     if (ArrayBuffer.isView(content)) await write(Buffer.from(content.buffer, content.byteOffset, content.byteLength));
@@ -914,6 +915,7 @@ ipcMain.handle("save-file-to", async (ev, { filePath, content, encoding, project
     if (err?.changed) return { ok: false, changed: true, filePath };
     if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
     if (err?.tooLarge) return { ok: false, tooLarge: true, filePath, error: err.message };
+    if (err?.keptAt) return { ok: false, filePath, error: err.reason, keptAt: err.keptAt, ...(err.cut ? { cut: err.cut } : {}) }; // #6058
     throw err;
   }
 });
@@ -943,7 +945,7 @@ ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encodi
     const isProject = !!project || /\.geostrix(\.json)?$/i.test(filePath); // #4644: older names too
     if (err?.keptAt && !isProject) await fs.promises.unlink(err.keptAt).catch(() => {});
     const locked = ["EBUSY", "EPERM", "EACCES"].includes(err?.code);
-    return { ok: false, filePath, code: err?.code, error: locked ? `${path.basename(filePath)} is open or locked in another program (Excel, a viewer, OneDrive). Close it, or save under another name.${isProject && err?.keptAt ? ` The complete copy is at ${err.keptAt}.` : ""}` : (err?.message || String(err)) };
+    return { ok: false, filePath, code: err?.code, error: locked ? `${path.basename(filePath)} is open or locked in another program (Excel, a viewer, OneDrive). Close it, or save under another name.` : (err?.reason || err?.message || String(err)), ...(isProject && err?.keptAt ? { keptAt: err.keptAt, ...(err.cut ? { cut: err.cut } : {}) } : {}) }; // #6058
   }
   finally { newProjectWrites.delete(pathKey(filePath)); }
 });

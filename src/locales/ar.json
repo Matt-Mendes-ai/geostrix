@@ -15717,6 +15717,8 @@
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "احفظ المشروع للاحتفاظ به: نُسخ العمل غير المحفوظ للاسترداد في {time}، ويُعرض مجدداً بعد أي تعطّل.",
   "Unreadable, left out: {list}.": "تعذّرت قراءته واستُبعد: {list}.",
   "Original kept: {path}": "حُفظ الأصل في: {path}",
+  "Complete copy: {path}": "النسخة الكاملة: {path}",
+  "{file} is cut short. Its last version: {path}": "الملف {file} مبتور. نسخته الأخيرة: {path}",
   "Autosave failed": "فشل الحفظ التلقائي",
   "Autosave paused": "الحفظ التلقائي متوقف",
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "هذا من إصدار أحدث من GeoStrix: الحفظ هنا يحذف نهائيًا ما أضافه. هل تريد الحفظ على أي حال؟",

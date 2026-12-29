@@ -35,7 +35,7 @@ for (const name of ["a.geostrix.json", "b.geox.json", "c.json", "d.geostrix"]) {
       const left = fs.readdirSync(dir);
       assert.equal(left.length, 1, "one file: the temp copy");
       assert.equal(fs.readFileSync(path.join(dir, left[0]), "utf8"), "{\"all\":1}");
-      assert.ok(r.error.includes(path.join(dir, left[0])), r.error);
+      assert.equal(r.keptAt, path.join(dir, left[0])); // #6058: beside the error, for the window to say
     });
   }
 }

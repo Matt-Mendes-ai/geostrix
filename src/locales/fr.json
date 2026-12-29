@@ -15717,6 +15717,8 @@
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Enregistrez le projet pour le garder : le travail non enregistré a été copié pour récupération à {time}, proposé de nouveau après un plantage.",
   "Unreadable, left out: {list}.": "Illisible, laissé de côté : {list}.",
   "Original kept: {path}": "Original conservé : {path}",
+  "Complete copy: {path}": "Copie complète : {path}",
+  "{file} is cut short. Its last version: {path}": "{file} est tronqué. Sa dernière version : {path}",
   "Autosave failed": "Échec de l’enregistrement automatique",
   "Autosave paused": "Enregistrement automatique en pause",
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "Ceci vient d’un GeoStrix plus récent : enregistrer ici efface définitivement ses ajouts. Enregistrer quand même ?",

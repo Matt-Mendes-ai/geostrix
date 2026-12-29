@@ -15717,6 +15717,8 @@
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Salve o projeto para mantê-lo: o trabalho não salvo foi copiado para recuperação às {time} e é oferecido de volta após uma falha.",
   "Unreadable, left out: {list}.": "Ilegível, ficou de fora: {list}.",
   "Original kept: {path}": "Original mantido: {path}",
+  "Complete copy: {path}": "Cópia completa: {path}",
+  "{file} is cut short. Its last version: {path}": "{file} ficou cortado. A última versão: {path}",
   "Autosave failed": "Falha no salvamento automático",
   "Autosave paused": "Salvamento automático em pausa",
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "Isto vem de um GeoStrix mais novo: salvar aqui apaga para sempre o que ele acrescentou. Salvar mesmo assim?",
