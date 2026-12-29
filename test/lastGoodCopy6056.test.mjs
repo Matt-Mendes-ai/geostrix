@@ -83,3 +83,28 @@ test("#6056 the control: a whole project saved over itself, or over another one,
   const w = await mount(); t.after(() => w.unmount()); assert.equal((await open(w, f, m)).dropped.length, 0); await edit(w); assert.ok((await save(w)).r.ok); m.state.saveAs = g; assert.ok((await save(w, { saveAs: true })).r.ok); assert.equal(m.state.suggested[0], "P.geostrix.json");
   assert.deepEqual(holds(d), { "P.geostrix.json": 3, "P.geostrix.json.bak": 3, "Q.geostrix.json": 3, "Q.geostrix.json.bak": 1 });
 });
+
+// ---- #6057
+const offered = async (w) => { let r; await w.run(async () => { r = await w.s.checkAutosave(); }, 300); return r; };
+const copy = (d, { bad }) => { const a = project("A"), b = project("B", 2, "B"), A = JSON.parse(bad === "shown" ? cut(a) : a), B = JSON.parse(bad === "background" ? cut(b) : b), fa = path.join(d, "A.geostrix.json"), fb = path.join(d, "B.geostrix.json"); fs.writeFileSync(fa, a); fs.writeFileSync(fb, b);
+  return { a, b, fa, fb, text: JSON.stringify({ ...A, activeDirty: false, activeFilePath: fa, autosavedAt: Date.now() + 5000, backgroundTabs: [{ name: "B", filePath: fb, payload: B }] }) }; };
+for (const bad of ["shown", "background"]) for (const way of ["into the open tab", "as new tabs"]) test(`#6057 a recovery with the ${bad} tab damaged, ${way}: that tab alone is unsaved and asks for a new file; its original stays`, { timeout: 60000 }, async (t) => {
+  reset(); const d = folder(), c = copy(d, { bad }), m = mainProcess(path.join(d, "userData")); connect(m); fake.autosave = c.text;
+  let w = await mount(); t.after(() => w.unmount()); const rec = await offered(w), file = bad === "shown" ? c.fa : c.fb, other = bad === "shown" ? c.fb : c.fa;
+  assert.ok(rec.note.includes(file), `the original's place is in the text: ${rec.note}`); assert.ok(!rec.note.includes(other), rec.note);
+  if (way === "as new tabs") await edit(w);
+  await w.run(() => w.s.restoreAutosave(rec.data), 300);
+  const tabs = w.s.workspaceTabs.slice(way === "as new tabs" ? 1 : 0), [A, B] = tabs, dirty = (x) => (x.id === w.s.activeTabId ? w.s.activeTabDirty : x.dirty); assert.equal(tabs.length, 2);
+  assert.deepEqual([A, B].map((x) => x.filePath || null), bad === "shown" ? [null, c.fb] : [c.fa, null]); assert.deepEqual([dirty(A), dirty(B)], bad === "shown" ? [true, true] : [false, true]);
+  // written to the next recovery copy and read back: still so
+  await w.tick(300); const again = JSON.parse(fake.autosave); assert.ok(JSON.stringify(again).includes(JSON.stringify(file)), "the next copy knows it too");
+  const w2 = await mount(); t.after(() => w2.unmount()); const rec2 = await offered(w2); assert.equal(rec2.damaged, undefined); await w2.run(() => w2.s.restoreAutosave(rec2.data), 300);
+  // its first save asks where, with a new name; the original chosen all the same is kept
+  const name = bad === "shown" ? "A" : "B", mine = w2.s.workspaceTabs.find((x) => x.reducedFrom === file); assert.ok(mine && !mine.filePath, JSON.stringify(w2.s.workspaceTabs));
+  if (mine.id !== w2.s.activeTabId) await w2.run(() => w2.s.switchToTab(mine.id), 300);
+  const s = await save(w2); assert.equal(s.asked, null); assert.equal(s.r.ok, false); assert.match(m.state.suggested.join(), new RegExp(`^(${name} \\(2\\)|Recovered ${name})\\.geostrix\\.json$`), "a name of its own");
+  m.state.saveAs = file; for (let i = 0; i < 3; i++) { await edit(w2); const x = await save(w2); assert.ok(x.r.ok, JSON.stringify(x)); }
+  await edit(w2); await w2.tick(300); const w3 = await mount(); t.after(() => w3.unmount()); await w3.run(async () => { const x = await w3.s.checkAutosave(); w3.s.restoreAutosave(x.data); }, 500); // saved since: the next recovery gives it its file back
+  assert.equal(w3.s.workspaceTabs.find((x) => x.reducedFrom === file)?.filePath, file);
+  assert.ok(texts(d).includes(bad === "shown" ? c.a : c.b), `the good original, byte for byte: ${JSON.stringify(holds(d))}`);
+});

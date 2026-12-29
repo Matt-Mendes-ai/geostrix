@@ -19,17 +19,24 @@ function claimFiles(tabs, open) {
   });
 }
 
+// TASKS.csv #6057 — a tab that came back with parts left out (reduced), here or at an earlier recovery (reducedFrom), is not what its file holds: it is unsaved, holds no file, so its first Save
+// asks where, and remembers which file that was. The other tabs keep theirs
+const detached = (tab, reduced, from) => {
+  if (!reduced) return from ? { ...tab, reducedFrom: from, ...(tab.filePath ? {} : { dirty: true }) } : tab; // saved to a file of its own since: it keeps that one
+  const { filePath, recovered: _r, ...rest } = tab;
+  return { ...rest, dirty: true, reducedFrom: filePath || from || true };
+};
 // The recovered project (and its background tabs) as workspace tabs, marked unsaved. newer: the copy was written by a newer GeoStrix, so
 // every tab of it asks before saving (#686, and by either route, background tabs too: #4746). Otherwise each tab whose work came from a
 // newer file does, by its own newerFormat (#4804). open: the tabs already there (#4752)
 export function recoveredTabs(data, newer, newerTabs, open) {
   // TASKS.csv #5546 — version stays on each payload: without it a later open drops the fields this version does not know
-  const { activeDirty, backgroundTabs, autosavedAt: _t, activeFilePath, newerFormat, tabNo, ...payload } = data; // activeFilePath: #3638
+  const { activeDirty, backgroundTabs, autosavedAt: _t, activeFilePath, activeReduced, activeReducedFrom, newerFormat, tabNo, ...payload } = data; // activeFilePath: #3638
   const versioned = (p) => (data.version != null && p.version == null ? { version: data.version, ...p } : p);
   const stamp = Date.now(), others = (backgroundTabs || []).filter((t) => t && t.payload);
   const tabs = numberTabs(claimFiles([
-    { id: `tab_${stamp}_rec`, no: tabNo, name: `Recovered: ${data.project?.name || UNTITLED}`, payload, dirty: activeDirty !== false, ...(activeFilePath ? { filePath: activeFilePath, recovered: true } : {}) }, // filePath / recovered: #3638; a copy that says saved stays saved (#4684)
-    ...others.map((t, i) => ({ id: `tab_${stamp}_r${i}`, no: t.no, name: t.name || "Recovered project", payload: versioned(t.payload), dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) })),
+    detached({ id: `tab_${stamp}_rec`, no: tabNo, name: `Recovered: ${data.project?.name || UNTITLED}`, payload, dirty: activeDirty !== false, ...(activeFilePath ? { filePath: activeFilePath, recovered: true } : {}) }, activeReduced, activeReducedFrom), // filePath / recovered: #3638; a copy that says saved stays saved (#4684)
+    ...others.map((t, i) => detached({ id: `tab_${stamp}_r${i}`, no: t.no, name: t.name || "Recovered project", payload: versioned(t.payload), dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) }, t.reduced, t.reducedFrom)),
   ], open), open);
   [newerFormat, ...others.map((t) => t.newerFormat)].forEach((v, i) => {
     const from = newer || (v > PROJECT_VERSION ? v : 0); // once GeoStrix reads that format, nothing is left to ask about
@@ -59,6 +66,7 @@ export function restoreRecovered(data, newer, store) {
   setDirty(first.dirty);
   // TASKS.csv #3638 — the open tab takes the file the recovered work was on, so Save knows where it goes (and asks before writing over it)
   if (first.filePath) setTabs((prev) => prev.map((t) => (t.id === activeId ? { ...t, filePath: first.filePath, recovered: true } : t)));
+  if (first.reducedFrom) setTabs((prev) => prev.map((t) => (t.id === activeId ? { ...t, filePath: first.filePath || null, reducedFrom: first.reducedFrom } : t))); // #6057
   clearUndo();
   return { intoNewTab: false };
 }

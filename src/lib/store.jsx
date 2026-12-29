@@ -2000,16 +2000,17 @@ export function StoreProvider({ children }) {
       // the background tabs' text is kept while the same tabs (same payload objects and names) are unsaved: a list of recovered
       // projects ran to 330 MB and was joined again every minute
       const activeFile = tabs.find((t) => t.id === activeId)?.filePath || null; // TASKS.csv #3638 — the file the recovered work belongs to
-      const bgKey = background.flatMap((t) => [t.payload, t.name, t.filePath, t.no]), bgLast = autosaveBgRef.current;
+      const activeFrom = tabs.find((t) => t.id === activeId)?.reducedFrom; // #6057
+      const bgKey = background.flatMap((t) => [t.payload, t.name, t.filePath, t.no, t.reducedFrom]), bgLast = autosaveBgRef.current;
       const bgText = bgLast && bgLast.key.length === bgKey.length && bgLast.key.every((v, i) => v === bgKey[i]) ? bgLast.text
-        : `[${background.map((t) => `{"name":${JSON.stringify(t.name)},"no":${t.no || 0},"filePath":${JSON.stringify(t.filePath || null)},"newerFormat":${newerFormatTabsRef.current.get(t.id) || 0},"payload":${cachedJson(t.payload, (pl) => ({ ...pl, layers: compactLayers(pl.layers), voxelModels: compactVoxelModels(pl.voxelModels) }))}}`).join(",")}]`;
+        : `[${background.map((t) => `{"name":${JSON.stringify(t.name)},"no":${t.no || 0},"filePath":${JSON.stringify(t.filePath || null)},${t.reducedFrom ? `"reducedFrom":${JSON.stringify(t.reducedFrom)},` : ""}"newerFormat":${newerFormatTabsRef.current.get(t.id) || 0},"payload":${cachedJson(t.payload, (pl) => ({ ...pl, layers: compactLayers(pl.layers), voxelModels: compactVoxelModels(pl.voxelModels) }))}}`).join(",")}]`;
       autosaveBgRef.current = { key: bgKey, text: bgText };
       // TASKS.csv #3104 — built a piece at a time (projectPartsSliced: the same text as projectParts), not in one main-thread task; the payload
       // is the snapshot taken above, so a change meanwhile is simply the next tick's
       autosaveBuildingRef.current = true;
       const sent = autosaveSentRef.current; // #4683 — every drop of the copy puts a new map here
       projectPartsSliced(payload, { activeDirty: activeWorth }).then(async (parts) => {
-        parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)], ["tabNo", String(tabs.find((t) => t.id === activeId)?.no || 0)] /* #5935 */, ["newerFormat", String(newerFormatTabsRef.current.get(activeId) || 0)]); // #3638; #4804
+        parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)], ...(activeFrom ? [["activeReducedFrom", JSON.stringify(activeFrom)]] : []), ["tabNo", String(tabs.find((t) => t.id === activeId)?.no || 0)] /* #5935 */, ["newerFormat", String(newerFormatTabsRef.current.get(activeId) || 0)]); // #3638; #4804
         await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef, sent); // #1975 / #4646
       }).catch(async (err) => (await saveLazy()).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
         .finally(() => { autosaveBuildingRef.current = false; });
