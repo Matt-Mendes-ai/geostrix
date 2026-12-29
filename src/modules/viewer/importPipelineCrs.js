@@ -34,6 +34,8 @@ export async function askCrsForRows({ file, headers, rows, x, y, what = "points"
 // TASKS.csv #6031 — the same question for point surveys, terrain from points and block models: only in a project with no CRS and no mine grid. Files dropped together ask one at a
 // time, and the CRS chosen for the first serves the next. project: () => the one shown now; gone: () => true once the file's own project is not
 // -> the EPSG chosen; null: nothing to ask, later, or a local grid; undefined: another project was shown while it was asked, do nothing
+// is any of these numbers a place on a map? Not when all could be degrees; `x`, `y`: how far from 0, 0 a file's own distances may reach
+export const isPlace = (points, x = 180, y = 90) => points.some((p) => Math.abs(p.x) > x || Math.abs(p.y) > y);
 let turn = Promise.resolve();
 export function askCrsIfUnset(project, { gone = null, ...file }) {
   const unset = () => project()?.crsSet === false && !project()?.localGrid;

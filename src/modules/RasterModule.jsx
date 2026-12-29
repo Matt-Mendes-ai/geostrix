@@ -781,7 +781,7 @@ export default function RasterModule({ embedded = false } = {}) {
         {/* projectEpsg: TASKS.csv #290 — lets the tie-point table declare its own CRS. */}
         {georefOpen && (
           <GeoreferencerModal
-            projectEpsg={project?.epsg}
+            projectEpsg={projectTargetEpsg(project) /* #6050 — never the placeholder */}
             onClose={() => setGeorefOpen(false)}
             onImport={async (raster) => {
               // TASKS.csv #2294 (review #2174) — a scan of the same footprint as a GeoTIFF landed at the collar median (an underground level,

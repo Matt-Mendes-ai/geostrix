@@ -1282,7 +1282,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (gj?.notDegrees || gj?.crsUnknown) {
         const placed = placedEarly || await plainSourceTransform(batch); // the pane's Source CRS, when one is chosen (#4799: always, for a CRS named but unknown)
         const polylines = placed ? placed.map(read) : read;
-        const crs = placed ? placed.note : !target && !tie ? await crsNoteOf(null, null, null) : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(target || project?.epsg) }), note = [crs, hurt?.text].filter(Boolean).join("; ");
+        const crs = placed ? placed.note : !target ? await crsNoteOf(null, null, null) /* on a mine grid too: #6050 */ : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(target) }), note = [crs, hurt?.text].filter(Boolean).join("; ");
         return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note };
       }
       const note = [withLonLatSource(await crsNoteOf(src, target, tie)), hurt?.text].filter(Boolean).join("; ");
@@ -1301,7 +1301,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (!r.polylines.length) throw new Error(parsed.geomType === "point"
         ? tr("it holds points, not lines or polygons: import collars in StrixViewer, samples in Geochem, or any points as a map layer in Geological Mapping.")
         : tr("no lines or polygons were found in it."));
-      if (name.endsWith(".shp") && !parts.prj && !parsed.prjWkt && !r.mineGrid /* #2586 */ && !boundarySource /* #2684 */) r.note = tr("no .prj was read with it (select the .zip, or the .prj with the .shp): the coordinates were taken as EPSG:{dst}, check where it lies", { dst: project?.epsg });
+      const into = batch.epsg || projectTargetEpsg(project); // #6050 — none: the note says that no coordinate system is stated and that the numbers were kept, never the placeholder's code
+      if (into && name.endsWith(".shp") && !parts.prj && !parsed.prjWkt && !r.mineGrid /* #2586 */ && !boundarySource /* #2684 */) r.note = tr("no .prj was read with it (select the .zip, or the .prj with the .shp): the coordinates were taken as EPSG:{dst}, check where it lies", { dst: into });
       return r;
     }
     if (name.endsWith(".gpkg")) {

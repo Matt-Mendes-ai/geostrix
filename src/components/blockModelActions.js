@@ -1,6 +1,6 @@
 // TASKS.csv #5944 — what the Block models and OMF panels do, on either tab: moved out of GeophysicsModule.jsx as it was, for the panel now belongs to 3D Modelling too.
 import { useRef, useState } from "react";
-import { askCrsIfUnset, cellCornersXY, importCornersXY } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
+import { askCrsIfUnset, cellCornersXY, importCornersXY, isPlace } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
 import { ensureExportCrs } from "../lib/projectCrsRequest.js";
 import { gridFrameText, onLocalGrid } from "../lib/projectTarget.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
@@ -61,7 +61,6 @@ export function useBlockModelActions() {
   const beginJob = (label, cancel) => (startProjectJob ? startProjectJob({ label, cancel }) : noJob(label)); // TASKS.csv #3953
   // #6031 — a mesh with no CRS of its own in a project with none: the question, before anything is stored; a job lands in its own project whatever the answer
   // not for numbers that could be degrees, as in the tables' imports, nor for a .inv in distances along its lines (up: 100 km)
-  const isPlace = (points, x = 180, y = 90) => points.some((p) => Math.abs(p.x) > x || Math.abs(p.y) > y);
   const askCrs = async (job, file, points) => isPlace(points) && askCrsIfUnset(() => projectNow.current, { file, headers: [], rows: [], points, gone: () => !job.isLive() });
   // what an import says and how far it is belong to the project: a panel closed meanwhile, or opened on the other tab, shows them too
   const [voxelError, setVoxelError] = useKeptPane(scope, "blocks.message", null);
