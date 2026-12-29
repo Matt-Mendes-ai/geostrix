@@ -48,11 +48,19 @@ function placeLine(pts, terrain, counts) {
   }
   return out.length >= 2 ? out : null;
 }
-// lines -> one curve element (a cell per segment)
-function curveOf(name, lines) {
-  const vertices = [], cells = [];
-  for (const l of lines) { const base = vertices.length / 3; l.forEach((p) => vertices.push(p[0], p[1], p[2])); for (let k = 0; k + 1 < l.length; k++) cells.push(base + k, base + k + 1); }
-  return cells.length ? { kind: "curve", name, vertices, cells } : null;
+// lines -> one curve element (a cell per segment). lines: [points, or null for one left out]; owner: each line's row in `fields` (lib/exportFields.js), whose values go on every segment of
+// the line (TASKS.csv #6029: they were not written, and nothing said so)
+function curveOf(name, lines, owner, fields) {
+  const vertices = [], cells = [], from = [];
+  lines.forEach((l, i) => { if (!l) return; const base = vertices.length / 3; l.forEach((p) => vertices.push(p[0], p[1], p[2])); for (let k = 0; k + 1 < l.length; k++) { cells.push(base + k, base + k + 1); from.push(owner[i]); } });
+  const data = fields.map((d) => ({ ...d, values: from.map((i) => d.values[i]), association: "cell", lineText: !!d.text })).filter((d) => d.values.some((v) => v !== ""));
+  return cells.length ? { kind: "curve", name, vertices, cells, data } : null;
+}
+// a boundary's lines: the attributes of the feature each came from, a contour's level, and a claim's own fields, as its KMZ has them (lib/overlayExport.js)
+function boundaryFields(b) {
+  const pls = b.polylines || [], of = Array.isArray(b.featureOf) && b.featureOf.length === pls.length ? b.featureOf : null;
+  const claim = b.kind === "claim" ? { tenure_number: b.tenureNumber, status: b.status, expiry_date: b.expiryDate } : {};
+  return fieldColumns(pls, (_, i) => ({ ...claim, ...(b.contourLevels?.[i] != null ? { level: b.contourLevels[i] } : {}), ...(of ? b.attributes?.[of[i]] : {}) }));
 }
 
 // ---- the drillhole step: the project's holes as geoh5 Drillhole objects ----
@@ -254,15 +262,15 @@ export function projectGeoh5Elements(store) {
   const counts = { noZ: 0, draped: 0 }, noTerrain = [];
   // #4692 — a layer is named when any of its lines had no height, not only when all of them
   for (const b of store.boundaries || []) {
-    const had = counts.noZ, lines = (b.polylines || []).map((pl) => placeLine(pl, terrain, counts)).filter(Boolean);
-    const c = curveOf(b.name || "Boundary", lines);
+    const had = counts.noZ, lines = (b.polylines || []).map((pl) => placeLine(pl, terrain, counts));
+    const c = curveOf(b.name || "Boundary", lines, lines.map((_, i) => i), boundaryFields(b));
     if (c) elements.push(c);
     if (counts.noZ > had || (!c && (b.polylines || []).length)) noTerrain.push(b.name || "Boundary");
   }
   for (const l of store.mapLayers || []) {
     if (!/line|polygon/i.test(String(l.geomType || ""))) continue;
-    const had = counts.noZ, lines = (l.features || []).flatMap((f) => (f.parts || [])).map((pl) => placeLine(pl, terrain, counts)).filter(Boolean);
-    const c = curveOf(l.name || "Map layer", lines);
+    const had = counts.noZ, parts = (l.features || []).flatMap((f, i) => (f.parts || []).map((pl) => [pl, i])), lines = parts.map(([pl]) => placeLine(pl, terrain, counts));
+    const c = curveOf(l.name || "Map layer", lines, parts.map(([, i]) => i), fieldColumns(l.features || [], (f) => f.attributes));
     if (c) elements.push(c);
     if (counts.noZ > had || (!c && (l.features || []).length)) noTerrain.push(l.name || "Map layer");
   }
@@ -324,7 +332,7 @@ export async function exportProjectGeoh5(store) {
       tr("Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", { file, d: count("drillhole"), p: count("points"), c: count("curve"), s: count("surface"), b: count("blockmodel") }),
       tr("The file names no coordinate system; it is {crs}.", { crs }),
       ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), // #5692
-      ...besideNote(tables, res), ...left, ...skipped.map((s) => notWritten(s.name, s.reason ?? countWhy(s.got, s.want))),
+      ...besideNote(tables, res), ...left, ...skipped.map((s) => notWritten(s.name, s.reason ?? (s.megabytes ? `${s.megabytes.toLocaleString()} MB` : countWhy(s.got, s.want)))),
     ].join(" ");
     say({ ok: true, filePath: res.filePath || null, message, sticky: !!(tables.length || left.length || skipped.length) }); // #6028 — what is not in the file stays on screen until dismissed (a message fades in 3.5 s)
   } else if (res?.error) say({ ok: false, error: res.error, name: "geoh5" });
