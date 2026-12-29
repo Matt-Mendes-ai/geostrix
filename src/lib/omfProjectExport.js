@@ -3,7 +3,7 @@
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
 // interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). TASKS.csv #6026 — the readings at one depth (structures, mag. susc. points ...) are a point
 // set, "Drillholes (readings)": the hole, the depth and their fields; they never reached the file. Pure but for the save.
-import { projectGeoh5Elements, samplesBeside, besideNote, notWritten, countWhy, DEEPEST } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
+import { projectGeoh5Elements, samplesBeside, besideArg, besideNote, notWritten, countWhy, DEEPEST } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
  import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeOMF } from "./omfWriter.js";
@@ -145,15 +145,15 @@ export async function exportProjectOmf(store) {
   const say = (detail) => { try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail })); } catch { /* no window */ } };
   const { elements, left, noPlace } = omfElementsFromProject(store);
   if (!elements.length) { say({ ok: false, name: "OMF", error: tr("Nothing to write: no drillholes, points, lines, surfaces or block models.") }); return { ok: false }; }
-  const project = store.project || {};
+  const project = store.project || {}, tables = samplesBeside(store, noPlace);
   const bytes = await writeOMF({ name: project.name || "GeoStrix project", description: omfProjectDescription(project), elements });
-  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.omf`, threeD: true, filters: [{ name: "Open Mining Format (OMF)", extensions: ["omf"] }], content: bytes, beside: samplesBeside(store, noPlace) });
+  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.omf`, threeD: true, filters: [{ name: "Open Mining Format (OMF)", extensions: ["omf"] }], content: bytes, beside: besideArg(tables) });
   if (res?.ok) {
     const file = String(res.filePath || "").split(/[\\/]/).pop() || "project.omf";
     const crs = project.crsSet !== false && project.epsg ? `EPSG:${project.epsg}` : tr("not set");
     const count = (t) => elements.filter((e) => e.type === t).length;
     const holes = (elements.find((e) => e.name === "Collars")?.vertices.length || 0) / 3;
-    say({ ok: true, filePath: res.filePath || null, sticky: !!(noPlace.length || left.length) /* #6028 */, message: [tr("Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).", { file, h: holes, l: count("lines"), p: count("points"), s: count("surface"), b: count("volume") }), tr("The file names no coordinate system; it is {crs}.", { crs }), ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), ...besideNote(noPlace, res), ...left].join(" ") });
+    say({ ok: true, filePath: res.filePath || null, sticky: !!(tables.length || left.length) /* #6028 */, message: [tr("Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).", { file, h: holes, l: count("lines"), p: count("points"), s: count("surface"), b: count("volume") }), tr("The file names no coordinate system; it is {crs}.", { crs }), ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), ...besideNote(tables, res), ...left].join(" ") });
   } else if (res?.error) say({ ok: false, error: res.error, name: "OMF" });
   return res;
 }

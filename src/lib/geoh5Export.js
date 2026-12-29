@@ -16,6 +16,7 @@ import { t as tr } from "./i18n.js";
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { assayExportRows } from "./geochem.js"; import { toExportCsv } from "./tabular.js"; // TASKS.csv #6028
 import { limitText, LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
+import { fieldColumns } from "./exportFields.js"; // TASKS.csv #6029
 
 const fin = Number.isFinite;
 // TASKS.csv #6027 — beside an element's numbers, a column of text with the limits the lab reported ("<0.5", ">100"): the number stays what GeoStrix keeps, half of a "<" limit, and a file with only
@@ -188,6 +189,11 @@ export function drillholeElements(store) {
   return { elements, left, noPlace };
 }
 
+// TASKS.csv #6029 — what a surface sample holds beside its place, its grades and their limits: the medium, the elements not detected, a result that is no number as the lab wrote it, the certificate, and
+// anything else the app kept on it (the columns of its file are in attrs)
+const SAMPLE_KNOWN = new Set(["sample_id", "x", "y", "z", "values", "bdl", "over", "qualifiers", "attrs", "medium", "nd", "notRead", "cert"]);
+const sampleFields = (s) => ({ medium: s.medium, not_detected: (s.nd || []).join(" "), not_read: Object.entries(s.notRead || {}).map(([e, v]) => `${e}: ${v}`).join("; "), certificate: s.cert, ...Object.fromEntries(Object.entries(s).filter(([k]) => !SAMPLE_KNOWN.has(k) && !k.startsWith("_"))) });
+
 // the store -> { elements, left: [sentences] } (what is written, and what was left out and why)
 export function projectGeoh5Elements(store) {
   const elements = [], left = [], terrain = store.terrain || null;
@@ -213,22 +219,25 @@ export function projectGeoh5Elements(store) {
     }
     if (noZ) left.push(tr("{n} survey point(s) with no elevation.", { n: noZ.toLocaleString() }));
   }
-  // surface samples, one Points object, a column per element (and the sample id), z its own or the terrain's
+  // surface samples, one Points object, a column per element (and the sample id), z its own or the terrain's, and every other field of the sample (#6029)
   const ss = store.surfaceSamples || [];
   if (ss.length) {
-    const els = (store.surfaceElements || []).map((e) => e.symbol), v = [], ids = [], cols = els.map(() => []), lim = limited(ss, store.surfaceElements || []), limits = lim.map(() => []);
+    const els = (store.surfaceElements || []).map((e) => e.symbol), v = [], kept = [], cols = els.map(() => []), lim = limited(ss, store.surfaceElements || []), limits = lim.map(() => []);
     let noZ = 0;
     for (const s of ss) {
       if (!fin(s?.x) || !fin(s?.y)) continue;
       const z = fin(s.z) ? s.z : terrainZ(terrain, s.x, s.y);
       if (z == null) { noZ++; continue; }
-      v.push(s.x, s.y, z); ids.push(String(s.sample_id ?? ""));
+      v.push(s.x, s.y, z); kept.push(s);
       els.forEach((e, k) => cols[k].push(s.values?.[e]));
       lim.forEach((e, k) => limits[k].push(limitText(s, e.symbol)));
     }
     if (v.length) {
       const units = new Map((store.surfaceElements || []).map((e) => [e.symbol, e.unit])), named = (e) => (units.get(e) ? `${e}_${units.get(e)}` : e);
-      elements.push({ kind: "points", name: "Surface samples", vertices: v, data: [{ name: "sample_id", values: ids, text: true }, ...els.map((e, k) => ({ name: named(e), values: cols[k], units: units.get(e) || undefined })), ...lim.map((e, k) => ({ name: named(e.symbol) + LIMIT, values: limits[k], units: e.unit || undefined, text: true })).filter((d) => d.values.some(Boolean))] });
+      const data = [{ name: "sample_id", values: kept.map((s) => String(s.sample_id ?? "")), text: true }, ...els.map((e, k) => ({ name: named(e), values: cols[k], units: units.get(e) || undefined })), ...lim.map((e, k) => ({ name: named(e.symbol) + LIMIT, values: limits[k], units: e.unit || undefined, text: true })).filter((d) => d.values.some(Boolean))];
+      // the app's own fields first, so a column of the file with the same name is the one renamed
+      const own = fieldColumns(kept, sampleFields, data.map((d) => d.name));
+      elements.push({ kind: "points", name: "Surface samples", vertices: v, data: [...data, ...own, ...fieldColumns(kept, (s) => s.attrs, [...data, ...own].map((d) => d.name))] });
     }
     if (noZ) left.push(tr("{n} surface sample(s) with no elevation or terrain.", { n: noZ.toLocaleString() }));
   }
@@ -278,13 +287,24 @@ export function projectGeoh5Elements(store) {
 export const notWritten = (name, why) => tr("Not written: {name} ({why}).", { name, why });
 // a field with more or fewer values than its places (#6029)
 export const countWhy = (got, want) => (got > want && got % want === 0 ? tr("{n} values each", { n: got / want }) : `${got} / ${want}`);
-const SAMPLES_END = "_samples_no_depth.csv";
-export const samplesBeside = (store, rows) => (rows?.length ? { end: SAMPLES_END, content: toExportCsv(assayExportRows(rows, store.assayElements)) } : null);
-export function besideNote(rows, res) {
-  if (!rows?.length) return [];
-  const file = String(res?.beside || "").split(/[\\/]/).pop();
-  return [file ? tr("Samples with no depth or collar: {n}, in {file}.", { n: rows.length.toLocaleString(), file }) : notWritten(SAMPLES_END, res?.besideError || "?")];
+// TASKS.csv #6029 — and a surface program's duplicates, standards and blanks, which have no place on the map, in a table of their own. -> [{ end, content, n }], empty when there are none
+const surfaceQcRows = (records, elements) => {
+  const rows = assayExportRows(records.map((r) => ({ ...r, sample_type: r.type || r.kind, qc_code: r.code })), elements).map(({ hole_id, from, to, ...row }, i) => ({ ...row, medium: records[i].medium ?? "", batch: records[i].batch ?? "" }));
+  for (const c of fieldColumns(records, (r) => r.attrs, Object.keys(rows[0] || {}))) c.values.forEach((v, i) => { rows[i][c.name] = v; });
+  return rows;
+};
+export function samplesBeside(store, rows) {
+  const qc = store.surfaceQc?.records || [], out = [];
+  if (rows?.length) out.push({ end: "_samples_no_depth.csv", content: toExportCsv(assayExportRows(rows, store.assayElements)), n: rows.length });
+  if (qc.length) out.push({ end: "_surface_qc.csv", content: toExportCsv(surfaceQcRows(qc, store.surfaceElements)), n: qc.length });
+  return out;
 }
+// what saveFile is given: nothing, one table or the list
+export const besideArg = (tables) => { const t = tables.map(({ end, content }) => ({ end, content })); return t.length > 1 ? t : t[0]; };
+export const besideNote = (tables, res) => tables.map(({ end, n }, i) => {
+  const r = Array.isArray(res?.beside) ? res.beside[i] : res, file = String(r?.beside || "").split(/[\\/]/).pop();
+  return file ? tr("Samples with no depth or collar: {n}, in {file}.", { n: n.toLocaleString(), file }) : notWritten(end, r?.besideError || "?");
+});
 
 // TASKS.csv #5692 — a .geoh5 has one unit, feet or metres: a project in feet says feet, as its easting and northing are (the message adds the elevations)
 export const geoh5Units = (project) => (inFeet(project) ? { distanceUnit: "feet" } : {});
@@ -294,8 +314,8 @@ export async function exportProjectGeoh5(store) {
   const { elements, left, noPlace } = projectGeoh5Elements(store);
   if (!elements.length) { say({ ok: false, name: "geoh5", error: tr("Nothing to write: no drillholes, points, lines, surfaces or block models.") }); return { ok: false }; }
   const { bytes, written, skipped } = await writeGeoh5Async(elements, geoh5Units(store.project || {}));
-  const project = store.project || {};
-  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.geoh5`, threeD: true, filters: [{ name: "Geoscience ANALYST (geoh5)", extensions: ["geoh5"] }], content: bytes, beside: samplesBeside(store, noPlace) });
+  const project = store.project || {}, tables = samplesBeside(store, noPlace);
+  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.geoh5`, threeD: true, filters: [{ name: "Geoscience ANALYST (geoh5)", extensions: ["geoh5"] }], content: bytes, beside: besideArg(tables) });
   if (res?.ok) {
     const file = String(res.filePath || "").split(/[\\/]/).pop() || "project.geoh5";
     const count = (k) => written.filter((w) => w.kind === k).length;
@@ -304,9 +324,9 @@ export async function exportProjectGeoh5(store) {
       tr("Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", { file, d: count("drillhole"), p: count("points"), c: count("curve"), s: count("surface"), b: count("blockmodel") }),
       tr("The file names no coordinate system; it is {crs}.", { crs }),
       ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), // #5692
-      ...besideNote(noPlace, res), ...left, ...skipped.map((s) => notWritten(s.name, s.reason ?? countWhy(s.got, s.want))),
+      ...besideNote(tables, res), ...left, ...skipped.map((s) => notWritten(s.name, s.reason ?? countWhy(s.got, s.want))),
     ].join(" ");
-    say({ ok: true, filePath: res.filePath || null, message, sticky: !!(noPlace.length || left.length || skipped.length) }); // #6028 — what is not in the file stays on screen until dismissed (a message fades in 3.5 s)
+    say({ ok: true, filePath: res.filePath || null, message, sticky: !!(tables.length || left.length || skipped.length) }); // #6028 — what is not in the file stays on screen until dismissed (a message fades in 3.5 s)
   } else if (res?.error) say({ ok: false, error: res.error, name: "geoh5" });
   return { ...res, written, skipped, left };
 }
