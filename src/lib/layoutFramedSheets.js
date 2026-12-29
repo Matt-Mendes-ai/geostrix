@@ -25,10 +25,11 @@ const attitude = (c) => {
 };
 
 // ---- a key whose swatches run on like words (el.flow): rows of [name, colour, { pattern | svg }], a heading { heading } and a line of words { note }
+const SPACE = /[^\S\u00a0]+/; // a no-break space holds its words together
 const words = (text, width, px, measure, bold = false) => { // -> its lines; a word wider than the room is cut into pieces, never lost
   const out = [];
   let line = "";
-  for (let word of String(text ?? "").split(/\s+/).filter(Boolean)) {
+  for (let word of String(text ?? "").split(SPACE).filter(Boolean)) {
     if (line && measure(`${line} ${word}`, px, bold) <= width) { line += ` ${word}`; continue; }
     if (line) out.push(line);
     while (measure(word, px, bold) > width && word.length > 1) {
@@ -151,7 +152,8 @@ export function framedLog({ format, credit = "", source, stamp = 0, logo = null,
 // ---- the intercept table
 export const TABLE_PT = 9;
 const TABLE_MIN_PX = (5 * 96) / 72;
-const headWords = (h) => String(h ?? "").split(/\s+/);
+const headWords = (h) => String(h ?? "").split(SPACE);
+const unitWhole = (h) => String(h ?? "").replace(/\([^()]{1,14}\)/g, (u) => u.replace(/ /g, "\u00a0")); // "(% × m)" stays on one line
 // the narrowest a heading may be to stand on `n` lines, px at `m`
 const headRoom = (h, n, m) => {
   const s = headWords(h), tries = s.flatMap((_, i) => s.slice(i).map((__, k) => m(s.slice(i, i + k + 1).join(" ")))).sort((p, q) => p - q);
@@ -159,7 +161,8 @@ const headRoom = (h, n, m) => {
 };
 // The table's own layout, the same for the page's planner and for the page: the columns share the width by what they need, the headings wrap.
 // need: each column's widest cell at 1 px type. -> { px, widths, headLines, headH, rowH, fits }
-export function sheetTableFit({ columns = [], need = [], fontPt = TABLE_PT, widthPx, measure = measureNow() }) {
+export function sheetTableFit({ columns: heads = [], need = [], fontPt = TABLE_PT, widthPx, measure = measureNow() }) {
+  const columns = heads.map(unitWhole);
   const at = (px) => { const pad = 2 * Math.round(px * 0.6); return columns.map((h, j) => Math.max((need[j] || 0) * px * SLACK, arrMax(headWords(h).map((s) => measure(s, px, true))) * SLACK) + pad); };
   let px = (fontPt * 96) / 72, least = at(px);
   const sum = (a) => a.reduce((n, v) => n + v, 0);
@@ -168,7 +171,7 @@ export function sheetTableFit({ columns = [], need = [], fontPt = TABLE_PT, widt
   // the spare width: first so that no heading takes more lines than it must (all on one, else two, else three), then to every column alike
   const head = (n) => columns.map((h, j) => Math.max(least[j], headRoom(h, n, (t) => measure(t, px, true) * SLACK) + pad + 1)), wide = [1, 2, 3, 4].map(head).find((w) => sum(w) <= widthPx) || least;
   const even = Math.max(0, widthPx - sum(wide)) / Math.max(1, columns.length), widths = wide.map((w) => w + even);
-  const headLines = columns.map((h, j) => words(h, widths[j] - pad + 0.5, px, (s, p, b) => measure(s, p, b) * SLACK, true));
+  const headLines = columns.map((h, j) => words(h, widths[j] - pad + 0.5, px, (s, p, b) => measure(s, p, b) * SLACK, true).map((l) => l.replace(/\u00a0/g, " ")));
   return { px, pad: pad / 2, widths, headLines, headH: Math.round(arrMax(headLines.map((l) => l.length)) * px * 1.25 + px * 0.9), rowH: Math.round(Math.max(14, px * 2)), fits: sum(least) <= widthPx + 0.5 };
 }
 // the plan's own word for the metal, where there is a plain one ("Best gold intercepts"); English, as the other sheets' names

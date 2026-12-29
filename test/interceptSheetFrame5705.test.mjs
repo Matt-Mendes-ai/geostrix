@@ -69,6 +69,7 @@ test("the grade stands out, the headings take two lines, and nothing is wider th
   const f = sheetTableFit({ columns: t.columns, need: t.need, fontPt: t.fontPt, widthPx: t.w - 2, measure });
   assert.ok(f.fits); assert.ok(Math.abs(f.widths.reduce((a, b) => a + b, 0) - (t.w - 2)) < 0.01);
   assert.deepEqual(f.headLines[5], ["Grade × length", "(g/t × m)"]);
+  for (let w = 380; w < 900; w += 7) for (const l of sheetTableFit({ columns: ["Hole", "Grade × length (% × m)", "Length (m, downhole)"], need: [5, 4, 4], widthPx: w / 2, measure }).headLines.flat()) assert.equal(l.includes("("), l.includes(")"), `a unit is not broken: ${l}`);
   t.rows.forEach((r) => r.forEach((c, j) => assert.ok(measure(c, f.px, j === t.bold) + 2 * f.pad <= f.widths[j] + 0.01, `${t.columns[j]}: ${c}`)));
   assert.equal(of(make(table(12))[0], "sheetname_").text, "Best gold intercepts");
   assert.equal(of(make({ ...table(12), from: "TREO ≥ 1 %" })[0], "sheetname_").text, "Best TREO intercepts");
