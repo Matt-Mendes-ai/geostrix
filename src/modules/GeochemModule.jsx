@@ -311,7 +311,7 @@ export default function GeochemModule() {
   const returnToRef = useRef(null); // TASKS.csv #3046 (1) — the tab a surface-sample drop came from (Surface Geology): back there after its dialog
   useModuleAction(["import-assay-file"], (_a, p) => { const fs = p?.files || (p?.file ? [p.file] : []); returnToRef.current = p?.returnTo || null; dropUnitsRef.current = p?.depthUnits || null; enqueueAssayFiles(fs); });
   useModuleAction(["import-surface-file"], (_a, p) => { if (p?.file) handleSurfaceFile(p.file); }); // TASKS.csv #4261 — the mapping dialog's "Add to surface samples"
-  const goBackAfterSurface = () => { const back = returnToRef.current; if (!back) return false; returnToRef.current = null; store.goToModule?.(back); return true; };
+  const goBackAfterSurface = () => { const back = returnToRef.current; if (!back || fileQueueRef.current.length) return false; returnToRef.current = null; store.goToModule?.(back); return true; }; // the queue: #6031 — after the drop's last file
   // TASKS.csv #917 — assays straight from a database: this tab's Database button, or a table the 3D View's database
   // Browser panel recognized as assays and handed over
   const [dbOpen, setDbOpen] = useState(false);
@@ -531,7 +531,7 @@ export default function GeochemModule() {
     handleFile(f, /pxrf|xrf/i.test(f.name)).finally(() => { queueBusyRef.current = false; setTimeout(() => { if (!assayOpenRef.current) nextQueuedFile(); }, 0); });
   };
   const enqueueAssayFiles = (files) => { fileQueueRef.current.push(...files); nextQueuedFile(); };
-  useEffect(() => { assayOpenRef.current = !!assayModal; if (!assayModal) nextQueuedFile(); }, [assayModal]);
+  useEffect(() => { assayOpenRef.current = !!(assayModal || surfaceModal); if (!assayOpenRef.current) nextQueuedFile(); }, [assayModal, surfaceModal]); // #6031 — the sample window too: a second sample file took the first one's window, and the first was lost without a word
   // TASKS.csv #2016 — a table, or the rows of a point shapefile / GeoPackage / KML (read here, or already read by the 3D view's drop:
   // file.parsedTable). Lines and polygons are not samples.
   const readSampleTable = (file) => {
@@ -1180,6 +1180,7 @@ export default function GeochemModule() {
         const ll = !mapping.x && !mapping.y ? lonLatColumns(headers, data) : null;
         if (ll) { mapping.x = ll.x; mapping.y = ll.y; if (!sourceEpsg) { sourceEpsg = String(ll.epsg || 4326) /* #2679 — GDA94 / GDA2020 from the column names (#2166), else WGS 84 */; sourceEpsgFrom = `${ll.x} / ${ll.y}`; } }
         const prev = keep?.prev; // #1670 — after a join: the choices already made in the dialog stand
+        assayOpenRef.current = true; // #6031 — as openAssayModal
         setSurfaceModal(prev ? {
           ...prev, headers, allRows: data,
           mapping: { ...mapping, ...Object.fromEntries(Object.entries(prev.mapping).filter(([, v]) => v)) },
@@ -1203,6 +1204,7 @@ export default function GeochemModule() {
     // a survey's other analyses of an element (Cu by AAS and by ICP-MS) are not sample attributes: only the chosen column is read
     const attrExclude = headers.filter((h) => !mapped.has(h) && isElementColumn(h));
     setPublicOpen(false);
+    assayOpenRef.current = true;
     setSurfaceModal({
       file: null, fileName: entry.name, headers, allRows: rows, mapping, sourceEpsg: entry.sourceEpsg || "4326", sourceEpsgFrom: null, // NURE: NAD27 (#905)
       defaultMedium: "stream sediment", elements, attrExclude,
