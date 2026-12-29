@@ -34,7 +34,7 @@ const STORE = {
 test("the elements: one Drillhole per collar with x / y / z; the others counted; dips negative down; a path of the project's method", () => {
   const { elements, left } = drillholeElements(STORE);
   assert.deepEqual(elements.map((e) => e.name), ["H1", "H2"]);
-  assert.deepEqual(left, ["1 collar(s) without x, y and z."]);
+  assert.deepEqual(left, ["1 collar(s) without coordinates."]);
   const h1 = elements[0];
   assert.deepEqual(h1.collar, [1000, 2000, 500]);
   assert.deepEqual(h1.surveys, [[0, 90, -60], [50, 95, -58], [100, 100, -55]], "GeoStrix keeps dip positive down; geoh5 has it negative");
@@ -126,15 +126,15 @@ test("a subset of the Macpass sample: 12 holes, every survey station, density an
 
 test("wired: the export builds drillholes first, the sentence counts them, the no-data case says them too, and the writer opens each flat group once", () => {
   const e = read("../src/lib/geoh5Export.js");
-  assert.match(e, /\{ const dh = drillholeElements\(store\); elements\.push\(\.\.\.dh\.elements\); left\.push\(\.\.\.dh\.left\); \}/);
+  assert.match(e, /const dh = drillholeElements\(store\);[^\n]*\n  elements\.push\(\.\.\.dh\.elements\); left\.push\(\.\.\.dh\.left\);/);
   assert.match(e, /Saved \{file\}: \{d\} drillhole\(s\), \{p\} point object\(s\)/);
-  assert.match(e, /Nothing to write: a \.geoh5 holds drillholes, points/);
+  assert.match(e, /Nothing to write: no drillholes, points/);
   assert.doesNotMatch(e, /Drillholes are not written yet|drillholes come later/);
   const w = read("../src/lib/geoh5Write.js");
   assert.match(w, /const G = \{ data: f\.get\("GEOSCIENCE\/Data"\)/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
-    for (const k of ["Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", "{n} collar(s) without x, y and z.", "Nothing to write: a .geoh5 holds drillholes, points, lines, surfaces and block models."]) assert.ok(d[k], `${lang}: ${k.slice(0, 40)}`);
+    for (const k of ["Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", "{n} collar(s) without coordinates.", "Nothing to write: no drillholes, points, lines, surfaces or block models."]) assert.ok(d[k], `${lang}: ${k.slice(0, 40)}`);
   }
 });
 

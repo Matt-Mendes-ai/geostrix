@@ -9,6 +9,13 @@ export const resultText = (row, symbol, fmt = String) => {
   if (!Number.isFinite(Number(v))) return fmt(v);
   return q === "<" ? `<${fmt(reportedLimit(v))}` : q === ">" ? `>${fmt(v)}` : fmt(v);
 };
+// TASKS.csv #6027 — an unmeasured result as the lab reported it, for a file: "<0.5" (twice the stored half) or ">100"; "" for a measured one or none. A surface sample's list of
+// below-detection elements, and an older project's, count too (#5474)
+export const LIMIT = " limit"; // the end of such a column's name in the project exports: "Cu_% limit"
+export function limitText(row, symbol) {
+  const v = row?.values?.[symbol], q = row?.qualifiers?.[symbol] ?? (row?.bdl?.includes?.(symbol) ? "<" : null);
+  return v == null || !Number.isFinite(Number(v)) ? "" : q === "<" ? `<${reportedLimit(v, 12)}` : q === ">" ? `>${+Number(v).toPrecision(12)}` : "";
+}
 // the lowest limit the file reported for an element: twice the stored value of its '<' results (assay qualifiers or a surface sample's bdl list), null when it flags none.
 // `valueOf(row)` reads the stored value (in the unit being worked in).
 export function lowestFlaggedLimit(rows, symbol, valueOf) {

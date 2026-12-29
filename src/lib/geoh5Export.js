@@ -14,8 +14,13 @@ import { LAYER_META } from "./layers.js";
 import { saveFile, safeFileName, EXPORT_RESULT_EVENT } from "./desktop.js";
 import { t as tr } from "./i18n.js";
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
+import { assayExportRows } from "./geochem.js"; import { toExportCsv } from "./tabular.js"; // TASKS.csv #6028
+import { limitText, LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
 
 const fin = Number.isFinite;
+// TASKS.csv #6027 — beside an element's numbers, a column of text with the limits the lab reported ("<0.5", ">100"): the number stays what GeoStrix keeps, half of a "<" limit, and a file with only
+// that number read as measured. Only for an element that has one: named after its column, "Cu_% limit"
+const limited = (rows, els) => els.filter((e) => rows.some((r) => limitText(r, e.symbol)));
 
 // the terrain's height at (x, y) (bilinear over its grid, row 0 north), or null outside it / over no-data (its filled nodes too, #4692)
 export function terrainZ(t, x, y) {
@@ -53,16 +58,20 @@ function curveOf(name, lines) {
 // Each collar with x / y / z is one Drillhole: its Collar, its survey stations (dip written negative down, as geoh5 has it; GeoStrix keeps it positive down), its
 // path (the project's desurvey method, carried to the end of the hole), and its data along the path: every interval layer that has rows on the hole (the
 // built-in logs, the custom interval layers, the assays) is one set of cells with its own FROM / TO ('FROM', 'TO'; then 'FROM (1)', 'TO (1)' ...), its value
-// named after the layer and its other fields by their own names; the point logs (mineralization, mag. susc., structures, custom point layers) are vertices with
-// their DEPTH. lib/geoh5.js reads these back (its drillhole reader pairs the FROM / TO sets).
+// named after the layer and its other fields by their own names; the readings at one depth are vertices with their DEPTH. TASKS.csv #6025 — each ROW goes by its own
+// depths, whatever its layer: the layer decided, so a mineralization or mag. susc. log with from / to was dropped, and so was the smaller part of a custom layer
+// that has both kinds. lib/geoh5.js reads these back (its drillhole reader pairs the FROM / TO sets).
 const INTERVAL_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc"];
+export const DEEPEST = "deepest_data_m"; // TASKS.csv #6030
+const SAMPLE_COLS = ["sample_type", "parent_id"]; // TASKS.csv #6028 — beside the sample id: which row is a duplicate or a standard, and of which sample
 const POINT_KEYS = ["mnlgy", "magsusc", "structure"];
 const SKIP_FIELDS = new Set(["hole_id", "from", "to", "depth", "value", "values", "codes", "all_codes", "color", "colour", "tip", "id", "x", "y", "z"]);
+const blank = (v) => v == null || v === "" || Number.isNaN(v);
 const plain = (v) => typeof v === "number" || typeof v === "string" || typeof v === "boolean";
 // a row's own fields beyond the layer's value (the import's extra fields: method, comment ...)
 function extraFields(row) {
   const out = [];
-  for (const [k, v] of Object.entries(row || {})) if (!SKIP_FIELDS.has(k) && !k.startsWith("_") && plain(v) && v !== "") out.push([k, v]);
+  for (const [k, v] of Object.entries(row || {})) if (!SKIP_FIELDS.has(k) && !k.startsWith("_") && plain(v) && !blank(v)) out.push([k, v]);
   return out;
 }
 const byHole = (rows) => {
@@ -70,29 +79,52 @@ const byHole = (rows) => {
   for (let i = 0; i < n; i++) { const r = rowAt(rows, i); if (r?.hole_id == null) continue; const k = String(r.hole_id); (m.get(k) || m.set(k, []).get(k)).push(r); }
   return m;
 };
-const isIntervalRows = (rows) => { const n = Math.min(rowCount(rows), 200); let iv = 0; for (let i = 0; i < n; i++) { const r = rowAt(rows, i); if (fin(r?.from) && fin(r?.to)) iv++; } return n > 0 && iv * 2 > n; };
-const isPointRows = (rows) => { const n = Math.min(rowCount(rows), 200); let p = 0; for (let i = 0; i < n; i++) { const r = rowAt(rows, i); if (fin(r?.depth) && !fin(r?.from)) p++; } return n > 0 && p * 2 > n; };
+// TASKS.csv #6025 — a layer's rows by hole, the intervals and the readings apart: { iv, pt } (Map hole -> [row] / [{ r, md }]). key: the built-in layer's; a structure is at its depth first, and
+// in the layers of POINT_KEYS from = to is a reading (how the import keeps one, #605). A row on a hole that is not written, or with no depth, is counted in lost.n
+function byGeometry(rows, key, known, lost) {
+  const iv = new Map(), pt = new Map(), n = rowCount(rows), points = POINT_KEYS.includes(key);
+  const add = (m, k, x) => (m.get(k) || m.set(k, []).get(k)).push(x);
+  for (let i = 0; i < n; i++) {
+    const r = rowAt(rows, i);
+    if (r?.hole_id == null) continue;
+    const k = String(r.hole_id), span = fin(r.from) && fin(r.to);
+    const md = fin(r.depth) && (key === "structure" || !span) ? r.depth : points && span && r.from === r.to ? r.from : null;
+    if (!known.has(k) || (md == null && !span)) lost.n++;
+    else if (md != null) add(pt, k, { r, md });
+    else add(iv, k, r);
+  }
+  return { iv, pt };
+}
 
 export function drillholeElements(store) {
   const collars = (store.collars || []).filter((c) => c?.hole_id != null && fin(c.x) && fin(c.y) && fin(c.z));
   const left = [];
   const noXYZ = (store.collars || []).length - collars.length;
-  if (noXYZ > 0) left.push(tr("{n} collar(s) without x, y and z.", { n: noXYZ.toLocaleString() }));
-  if (!collars.length) return { elements: [], left };
+  if (noXYZ > 0) left.push(tr("{n} collar(s) without coordinates.", { n: noXYZ.toLocaleString() }));
+  if (!collars.length) return { elements: [], left, noPlace: [] };
   const method = normalizeDesurveyMethod(store.project?.desurveyMethod);
-  const survey = byHole(store.survey || []);
+  const survey = byHole(store.survey || []), known = new Set(collars.map((c) => String(c.hole_id))), lost = { n: 0 };
   // the interval sources: { name (the value's column), by hole, value(row), extras(row) -> [[name, value]], units? }
-  const sources = [];
-  for (const k of INTERVAL_KEYS) { const rows = store.layers?.[k]; if (rowCount(rows)) sources.push({ name: LAYER_META[k]?.label || k, by: byHole(rows), value: (r) => r.value, extras: extraFields, coded: LAYER_META[k]?.numeric === false }); }
-  for (const l of store.customLayers || []) if (rowCount(l?.rows) && !rowAt(l.rows, 0)?.modelled && isIntervalRows(l.rows)) sources.push({ name: String(l.name || "Custom layer"), by: byHole(l.rows), value: (r) => r.value, extras: extraFields });
+  const sources = [], points = [], custom = []; // custom: the custom layers' readings, written after the others'
+  const addLayer = (key, name, rows, coded) => {
+    if (!rowCount(rows)) return;
+    const { iv, pt } = byGeometry(rows, key, known, lost);
+    if (iv.size) sources.push({ name, by: iv, value: (r) => r.value, extras: extraFields, coded });
+    if (pt.size) (key ? points : custom).push({ name, by: pt, coded });
+  };
+  const builtIn = (keys) => { for (const k of keys) addLayer(k, LAYER_META[k]?.label || k, store.layers?.[k], LAYER_META[k]?.numeric === false); };
+  builtIn(INTERVAL_KEYS);
+  for (const l of store.customLayers || []) if (rowCount(l?.rows) && !rowAt(l.rows, 0)?.modelled) addLayer(null, String(l.name || "Custom layer"), l.rows);
   const assays = store.assays || [];
+  // TASKS.csv #6028 — an assay with no from / to (a standard or a blank, as a rule), or on a hole that is not written: never given a depth, kept for the table beside the file
+  const noPlace = assays.filter((r) => !(fin(r?.from) && fin(r?.to)) || !known.has(String(r.hole_id)));
   if (assays.length) {
-    const els = (store.assayElements || []).filter((e) => e?.symbol), col = (e) => (e.unit ? `${e.symbol}_${e.unit}` : e.symbol);
-    sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...(r.sample_id != null && r.sample_id !== "" ? [["sample_id", r.sample_id]] : []), ...els.map((e) => [col(e), r.values?.[e.symbol]])], units: new Map(els.map((e) => [col(e), e.unit || undefined])) });
+    const els = (store.assayElements || []).filter((e) => e?.symbol), col = (e) => (e.unit ? `${e.symbol}_${e.unit}` : e.symbol), lim = limited(assays, els);
+    sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...["sample_id", ...SAMPLE_COLS].map((k) => [k, r[k]]), ...els.map((e) => [col(e), r.values?.[e.symbol]]), ...lim.map((e) => [col(e) + LIMIT, limitText(r, e.symbol)])], units: new Map([...els.map((e) => [col(e), e.unit || undefined]), ...lim.map((e) => [col(e) + LIMIT, e.unit || undefined])]) });
   }
-  const points = [];
-  for (const k of POINT_KEYS) { const rows = store.layers?.[k]; if (rowCount(rows)) points.push({ name: LAYER_META[k]?.label || k, by: byHole(rows), coded: LAYER_META[k]?.numeric === false }); }
-  for (const l of store.customLayers || []) if (rowCount(l?.rows) && !rowAt(l.rows, 0)?.modelled && isPointRows(l.rows)) points.push({ name: String(l.name || "Custom layer"), by: byHole(l.rows) });
+  builtIn(POINT_KEYS); // after the others: their FROM / TO pairs keep their numbers
+  points.push(...custom);
+  if (lost.n) left.push(tr("Log rows with no depth or collar: {n}.", { n: lost.n.toLocaleString() }));
 
   const elements = [];
   for (const c of collars) {
@@ -100,28 +132,30 @@ export function drillholeElements(store) {
     // TASKS.csv #3712 — each source keeps its own column suffix (its index in `sources`): the suffix was the position among the sets THIS hole has, so a hole with assays and no
     // density wrote its assay depths in the density's FROM / TO pair while the others wrote them in 'FROM (1)' / 'TO (1)'
     const sets = sources.map((s, si) => ({ s, si, rows: (s.by.get(id) || []).filter((r) => fin(r.from) && fin(r.to)) })).filter((x) => x.rows.length);
-    const pts = points.map((p) => ({ p, rows: (p.by.get(id) || []).filter((r) => fin(r.depth)) })).filter((x) => x.rows.length);
-    // the end of the hole: its length, else the deepest station, interval or reading
+    const pts = points.map((p) => ({ p, rows: p.by.get(id) || [] })).filter((x) => x.rows.length);
+    // the deepest station, interval or reading. TASKS.csv #6030 — the end of the hole is its recorded length, and with none recorded it is not given: the deepest data was written in its place
+    // where it passed it. The path still goes down to the data, and the deepest data has its own column (below)
     let deepest = 0;
     for (const s of st) deepest = Math.max(deepest, s.depth);
     for (const { rows } of sets) for (const r of rows) deepest = Math.max(deepest, r.to, r.from);
-    for (const { rows } of pts) for (const r of rows) deepest = Math.max(deepest, r.depth);
-    const eoh = fin(c.length) && c.length > 0 ? Math.max(c.length, deepest) : deepest > 0 ? deepest : null;
+    for (const { rows } of pts) for (const { md } of rows) deepest = Math.max(deepest, md);
+    const recorded = fin(c.length) && c.length > 0 ? c.length : undefined, reach = Math.max(recorded || 0, deepest) || null;
     // TASKS.csv #4668 — deeper than the hole's recorded length: written (on the last attitude carried on), and flagged for the program that reads it
-    const pastEoh = (md) => fin(c.length) && c.length > 0 && md > c.length + 0.01;
-    let trace = desurveyHole({ ...c, length: eoh ?? c.length }, st, method);
-    if (trace.length < 2) trace = [{ md: 0, x: c.x, y: c.y, z: c.z }, { md: eoh || 1, x: c.x, y: c.y, z: c.z - (eoh || 1) }];
+    const pastEoh = (md) => recorded != null && md > recorded + 0.01;
+    let trace = desurveyHole({ ...c, length: reach ?? c.length }, st, method);
+    if (trace.length < 2) trace = [{ md: 0, x: c.x, y: c.y, z: c.z }, { md: reach || 1, x: c.x, y: c.y, z: c.z - (reach || 1) }];
     const vertices = [], depth = [], cells = [];
     const vertex = (md) => { const p = pointOnTrace(trace, md) || c; vertices.push(p.x, p.y, p.z); depth.push(md); return depth.length - 1; };
     // the point readings first (their own vertices), then each interval set's ends
     const pointCols = new Map(); // name -> values by vertex
-    for (const { p, rows } of pts) for (const r of rows) {
-      const v = vertex(r.depth);
+    for (const { p, rows } of pts) for (const { r, md } of rows) {
+      const v = vertex(md);
       const put = (k, x) => { if (!pointCols.has(k)) pointCols.set(k, []); pointCols.get(k)[v] = x; };
-      if (r.value != null && r.value !== "") put(p.name, r.value);
-      if (pastEoh(r.depth)) put("reading_past_eoh", "yes");
+      if (!blank(r.value)) put(p.name, r.value);
+      if (pastEoh(md)) put("reading_past_eoh", "yes");
       for (const [k, x] of extraFields(r)) put(k, x);
     }
+    const readings = depth.length; // TASKS.csv #6026 — the first vertices are the readings, the rest the intervals' ends
     const cellCols = new Map(), units = new Map(); // name -> values by cell
     sets.forEach(({ s, si, rows }) => {
       const suffix = si ? ` (${si})` : "";
@@ -131,8 +165,8 @@ export function drillholeElements(store) {
         const put = (name, x) => { if (!cellCols.has(name)) cellCols.set(name, []); cellCols.get(name)[cell] = x; };
         put(`FROM${suffix}`, r.from); put(`TO${suffix}`, r.to);
         if (pastEoh(r.to)) put("past_eoh", "yes");
-        if (s.value && s.name) { const v = s.value(r); if (v != null && v !== "") put(s.name, v); }
-        for (const [n, x] of s.extras(r)) if (x != null && x !== "") put(n, x);
+        if (s.value && s.name) { const v = s.value(r); if (!blank(v)) put(s.name, v); }
+        for (const [n, x] of s.extras(r)) if (!blank(x)) put(n, x);
       }
       if (s.units) for (const [n, u] of s.units) if (u) units.set(n, u);
     });
@@ -143,19 +177,22 @@ export function drillholeElements(store) {
     for (const [n, arr] of cellCols) data.push({ name: n, values: full(arr, nC), association: "cell", ...(units.get(n) ? { units: units.get(n) } : /^(FROM|TO)\b/.test(n) ? { units: "m" } : {}) });
     // stations as geoh5 has them (dip negative down); a hole with none: its collar's attitude, when it has one
     const surveys = st.length ? st.map((s) => [s.depth, s.azimuth, -s.dip]) : fin(c.azimuth) && fin(c.dip) ? [[0, c.azimuth, -c.dip]] : [];
-    elements.push({ kind: "drillhole", name: id, collar: [c.x, c.y, c.z], endOfHole: eoh ?? undefined, surveys, trace: trace.map((p) => [p.x, p.y, p.z]), vertices, cells, data, intervalSources: sources.map((s) => s.name) /* #3712: null = the assays */ });
+    elements.push({ kind: "drillhole", name: id, collar: [c.x, c.y, c.z], endOfHole: recorded, deepest: deepest || undefined, pastEnd: deepest > 0 && (recorded == null || pastEoh(deepest)), surveys, trace: trace.map((p) => [p.x, p.y, p.z]), vertices, cells, data, readings, intervalSources: sources.map((s) => s.name) /* #3712: null = the assays */ });
   }
+  // #6030 — said for every hole with data, once a hole's data pass its recorded length or have none beside them
+  if (elements.some((e) => e.pastEnd)) for (const e of elements) if (e.deepest) e.data.push({ name: DEEPEST, values: [e.deepest], association: "object", units: "m" });
   // TASKS.csv #5682 — an identifier or a code is text in every hole ('0001' came back as 1, and one hole's numbers were a number column beside the others' text)
-  const text = new Set([...sources, ...points].filter((s) => s.coded).map((s) => s.name));
+  const text = new Set([...SAMPLE_COLS, ...sources, ...points].filter((s) => s.coded).map((s) => s.name));
   for (const el of elements) for (const d of el.data) if (isIdentifierHeader(d.name) || needsText(d.values)) text.add(d.name);
   for (const el of elements) for (const d of el.data) if (text.has(d.name)) d.text = true;
-  return { elements, left };
+  return { elements, left, noPlace };
 }
 
 // the store -> { elements, left: [sentences] } (what is written, and what was left out and why)
 export function projectGeoh5Elements(store) {
   const elements = [], left = [], terrain = store.terrain || null;
-  { const dh = drillholeElements(store); elements.push(...dh.elements); left.push(...dh.left); } // the drillhole step
+  const dh = drillholeElements(store); // the drillhole step
+  elements.push(...dh.elements); left.push(...dh.left);
   // point surveys, one Points object each, the survey's value as its data (a positions-only survey has none, #3447)
   const gp = store.layers?.geophys_pts, n = rowCount(gp);
   if (n) {
@@ -179,7 +216,7 @@ export function projectGeoh5Elements(store) {
   // surface samples, one Points object, a column per element (and the sample id), z its own or the terrain's
   const ss = store.surfaceSamples || [];
   if (ss.length) {
-    const els = (store.surfaceElements || []).map((e) => e.symbol), v = [], ids = [], cols = els.map(() => []);
+    const els = (store.surfaceElements || []).map((e) => e.symbol), v = [], ids = [], cols = els.map(() => []), lim = limited(ss, store.surfaceElements || []), limits = lim.map(() => []);
     let noZ = 0;
     for (const s of ss) {
       if (!fin(s?.x) || !fin(s?.y)) continue;
@@ -187,18 +224,19 @@ export function projectGeoh5Elements(store) {
       if (z == null) { noZ++; continue; }
       v.push(s.x, s.y, z); ids.push(String(s.sample_id ?? ""));
       els.forEach((e, k) => cols[k].push(s.values?.[e]));
+      lim.forEach((e, k) => limits[k].push(limitText(s, e.symbol)));
     }
     if (v.length) {
-      const units = new Map((store.surfaceElements || []).map((e) => [e.symbol, e.unit]));
-      elements.push({ kind: "points", name: "Surface samples", vertices: v, data: [{ name: "sample_id", values: ids, text: true }, ...els.map((e, k) => ({ name: units.get(e) ? `${e}_${units.get(e)}` : e, values: cols[k], units: units.get(e) || undefined }))] });
+      const units = new Map((store.surfaceElements || []).map((e) => [e.symbol, e.unit])), named = (e) => (units.get(e) ? `${e}_${units.get(e)}` : e);
+      elements.push({ kind: "points", name: "Surface samples", vertices: v, data: [{ name: "sample_id", values: ids, text: true }, ...els.map((e, k) => ({ name: named(e), values: cols[k], units: units.get(e) || undefined })), ...lim.map((e, k) => ({ name: named(e.symbol) + LIMIT, values: limits[k], units: e.unit || undefined, text: true })).filter((d) => d.values.some(Boolean))] });
     }
-    if (noZ) left.push(tr("{n} surface sample(s) with no elevation and no terrain under them.", { n: noZ.toLocaleString() }));
+    if (noZ) left.push(tr("{n} surface sample(s) with no elevation or terrain.", { n: noZ.toLocaleString() }));
   }
   // imported objects (OMF / geoh5): points, lines and surfaces with their attributes, at their own origin
   for (const o of store.omfObjects || []) {
     const org = o.origin || [0, 0, 0], v = Array.from(o.vertices || [], (x, i) => x + (org[i % 3] || 0));
     const data = (o.attributes || []).filter((a) => a.location === "vertices" || a.location === "segments" || a.location === "faces")
-      .map((a) => ({ name: a.name, values: Array.from(a.values || []), association: a.location === "vertices" ? "vertex" : "cell", ...(a.units ? { units: a.units } : {}) /* #5688 */, ...(a.kind === "string" ? { text: true } : {}) }));
+      .map((a) => ({ name: a.name, values: Array.from(a.values || []), association: a.location === "vertices" ? "vertex" : "cell", ...(a.units ? { units: a.units } : {}) /* #5688 */, ...(a.kind === "string" || a.kind === "category" /* #6029: an OMF's text */ ? { text: true } : {}) }));
     if (o.kind === "points") elements.push({ kind: "points", name: o.name, vertices: v, data });
     else if (o.kind === "lines") elements.push({ kind: "curve", name: o.name, vertices: v, cells: Array.from(o.segments || []), data });
     else if (o.kind === "surface") elements.push({ kind: "surface", name: o.name, vertices: v, cells: Array.from(o.triangles || []), data });
@@ -219,21 +257,33 @@ export function projectGeoh5Elements(store) {
     if (c) elements.push(c);
     if (counts.noZ > had || (!c && (l.features || []).length)) noTerrain.push(l.name || "Map layer");
   }
-  if (noTerrain.length) left.push(tr("Lines with no elevation and no terrain under them: {list}.", { list: noTerrain.join(", ") }));
+  if (noTerrain.length) left.push(tr("Lines with no elevation or terrain: {list}.", { list: noTerrain.join(", ") }));
   // model surfaces (implicit / explicit / generated: world coordinates in the record) and the terrain
   for (const s of store.generatedSurfaces || []) {
     const m = surfaceMesh(s);
     if (m) elements.push({ kind: "surface", name: s.name || "Surface", vertices: Array.from(m.xyz), cells: Array.from(m.indices) });
-    else left.push(tr("The surface \"{name}\" has no mesh kept with the project.", { name: s.name || "?" }));
+    else left.push(tr("The surface \"{name}\" has no mesh.", { name: s.name || "?" }));
   }
   if (terrain) { const m = terrainMesh(terrain); if (m) elements.push({ kind: "surface", name: terrain.name ? `Terrain: ${terrain.name}` : "Terrain", vertices: Array.from(m.xyz), cells: Array.from(m.indices) }); }
   // block models on one regular grid (the OMF writer's own tensor), their value and per-block fields
   for (const vm of store.voxelModels || []) {
     const r = volumeElementFromModel(vm);
-    if (r.error) { left.push(tr("The block model \"{name}\": {why}", { name: vm.name || "?", why: r.error })); continue; }
+    if (r.error) { left.push(notWritten(vm.name || "?", String(r.error).replace(/\.$/, ""))); continue; }
     elements.push(omfVolumeToGeoh5(r.element, r.shape));
   }
-  return { elements, left };
+  return { elements, left, noPlace: dh.noPlace };
+}
+
+// TASKS.csv #6028 — the samples with no place on a hole, as the assay CSV has them (its limits, sample types, parents, standards' names): saved beside the export, and said
+export const notWritten = (name, why) => tr("Not written: {name} ({why}).", { name, why });
+// a field with more or fewer values than its places (#6029)
+export const countWhy = (got, want) => (got > want && got % want === 0 ? tr("{n} values each", { n: got / want }) : `${got} / ${want}`);
+const SAMPLES_END = "_samples_no_depth.csv";
+export const samplesBeside = (store, rows) => (rows?.length ? { end: SAMPLES_END, content: toExportCsv(assayExportRows(rows, store.assayElements)) } : null);
+export function besideNote(rows, res) {
+  if (!rows?.length) return [];
+  const file = String(res?.beside || "").split(/[\\/]/).pop();
+  return [file ? tr("Samples with no depth or collar: {n}, in {file}.", { n: rows.length.toLocaleString(), file }) : notWritten(SAMPLES_END, res?.besideError || "?")];
 }
 
 // TASKS.csv #5692 — a .geoh5 has one unit, feet or metres: a project in feet says feet, as its easting and northing are (the message adds the elevations)
@@ -241,11 +291,11 @@ export const geoh5Units = (project) => (inFeet(project) ? { distanceUnit: "feet"
 // File > Export Project as Geoscience ANALYST: written, saved, and said (the window's export-result toast)
 export async function exportProjectGeoh5(store) {
   const say = (detail) => { try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail })); } catch { /* no window */ } };
-  const { elements, left } = projectGeoh5Elements(store);
-  if (!elements.length) { say({ ok: false, name: "geoh5", error: tr("Nothing to write: a .geoh5 holds drillholes, points, lines, surfaces and block models.") }); return { ok: false }; }
+  const { elements, left, noPlace } = projectGeoh5Elements(store);
+  if (!elements.length) { say({ ok: false, name: "geoh5", error: tr("Nothing to write: no drillholes, points, lines, surfaces or block models.") }); return { ok: false }; }
   const { bytes, written, skipped } = await writeGeoh5Async(elements, geoh5Units(store.project || {}));
   const project = store.project || {};
-  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.geoh5`, threeD: true, filters: [{ name: "Geoscience ANALYST (geoh5)", extensions: ["geoh5"] }], content: bytes });
+  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.geoh5`, threeD: true, filters: [{ name: "Geoscience ANALYST (geoh5)", extensions: ["geoh5"] }], content: bytes, beside: samplesBeside(store, noPlace) });
   if (res?.ok) {
     const file = String(res.filePath || "").split(/[\\/]/).pop() || "project.geoh5";
     const count = (k) => written.filter((w) => w.kind === k).length;
@@ -254,9 +304,9 @@ export async function exportProjectGeoh5(store) {
       tr("Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", { file, d: count("drillhole"), p: count("points"), c: count("curve"), s: count("surface"), b: count("blockmodel") }),
       tr("The file names no coordinate system; it is {crs}.", { crs }),
       ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), // #5692
-      ...left, ...skipped.map((s) => tr("Not written: {name} ({why}).", { name: s.name, why: s.reason })),
+      ...besideNote(noPlace, res), ...left, ...skipped.map((s) => notWritten(s.name, s.reason ?? countWhy(s.got, s.want))),
     ].join(" ");
-    say({ ok: true, filePath: res.filePath || null, message });
+    say({ ok: true, filePath: res.filePath || null, message, sticky: !!(noPlace.length || left.length || skipped.length) }); // #6028 — what is not in the file stays on screen until dismissed (a message fades in 3.5 s)
   } else if (res?.error) say({ ok: false, error: res.error, name: "geoh5" });
   return { ...res, written, skipped, left };
 }
