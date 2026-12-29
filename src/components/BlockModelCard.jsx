@@ -86,7 +86,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
   // and hovering the label shows the parameters that produced them.
   // #1842 — a model of named units (solids from surfaces, a GemPy block) is not a CSV and its codes are not grades
   const categorical = !!model.valueLabels;
-  const sourceLabel = categorical && (model.source === "surfaces" || model.source === "gempy") ? tr("Modelled units") : model.source === "ubc" ? "UBC" : model.source === "omf" ? "OMF" : model.source === "simpeg" ? "SimPEG" : model.source === "res3dinv" ? "Res3DInv" /* #4078 */
+  const sourceLabel = categorical && (model.source === "surfaces" || model.source === "gempy") ? tr("Modelled units") : model.source === "ubc" ? "UBC" : model.source === "omf" ? "OMF" : model.source === "geoh5" ? "geoh5" /* #5991 */ : model.source === "simpeg" ? "SimPEG" : model.source === "res3dinv" ? "Res3DInv" /* #4078 */
     : String(model.source || "").startsWith("estimate-") ? tr("Estimate") : String(model.source || "").startsWith("support-index-") ? tr("Support index")
     : model.source === "kriging-variance" ? tr("Kriging variance") : model.source === "geoml" ? "geoML" : model.source === "gempy-ensemble" ? tr("Realizations") /* #5944 — GeoStrix made it: it was "CSV" */ : model.source === "calc" ? tr("Calculated") /* #3596 */ : "CSV"; // #1418 — kriging variance / geoML were "CSV"
   const p = model.params;
