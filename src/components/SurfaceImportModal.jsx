@@ -10,7 +10,7 @@ import { X } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, surfaceAttrLeftOut, SURFACE_ATTR_MAX_DISTINCT, oxideOfHeader, keepsOxide, parseAssayValue, columnDetectionLimit, minusOneList, LOI } from "../lib/geochem.js"; // left out: #2728; basis: #2627
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
-import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #600
+import SourceCrsField, { ownGridText } from "./SourceCrsField.jsx"; // TASKS.csv #600
 import DegreesLine, { degreesAsked, degreesText } from "./DegreesLine.jsx"; // TASKS.csv #5593
 import { degreesState } from "../lib/degreeCoords.js";
 import { crsName } from "../lib/reproject.js";
@@ -154,7 +154,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
           {/* TASKS.csv #600 — reprojected into the project CRS on import, like collars */}
           <SourceCrsField
             value={modal.sourceEpsg || ""} onChange={(c) => onChange({ ...modal, sourceEpsg: c === "" ? "" : String(c), sourceEpsgFrom: null })} mineGrid={mineGrid}
-            defaultText={crsUnset ? tr("No project CRS yet: pick these coordinates' CRS, or GeoStrix asks on import") : tr("Same as project — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) })}
+            defaultText={ownGridText(svStore.project) || (crsUnset ? tr("No project CRS yet: pick these coordinates' CRS, or GeoStrix asks on import") : tr("Same as project — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) }))}
           />
           {/* a CRS read from the file is a guess the import reprojects with: said in one line */}
           {modal.sourceEpsgFrom === "(own CRS)" ? ( /* TASKS.csv #2016 — from the shapefile's .prj / the GeoPackage's SRS */

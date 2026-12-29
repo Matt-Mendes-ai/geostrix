@@ -11,7 +11,8 @@ import CrsPicker from "./CrsPicker.jsx";
 import { DownMark } from "./foldMarks.jsx";
 import { crsName, datumNote } from "../lib/reproject.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
-import { MINE_SOURCE, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2684
+import { MINE_SOURCE, isMineSource, mineSourceOf } from "../lib/mineGrid.js"; // TASKS.csv #2684
+import { onLocalGrid } from "../lib/projectTarget.js";
 
 const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit", flexShrink: 0 };
 
@@ -71,6 +72,8 @@ export default function SourceCrsField({ value, onChange, defaultText, label = "
   );
 }
 
+// TASKS.csv #6016 — with nothing chosen, on a local mine grid: the numbers are the grid's own, not in "the project CRS, not chosen yet". null in any other project
+export const ownGridText = (project) => (onLocalGrid(project) ? mineChoiceText(mineSourceOf(project)) : null);
 // TASKS.csv #2684 — the chosen answer, spelled out
 function mineChoiceText(m) {
   if (m.kind === "local") return m.name ? tr("Local mine grid \"{name}\" (no CRS): the project's own numbers", { name: m.name }) : tr("Local mine grid (no CRS): the project's own numbers");

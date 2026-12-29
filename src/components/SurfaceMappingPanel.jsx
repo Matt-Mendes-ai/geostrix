@@ -5,7 +5,7 @@
 // Its own component rather than more inline JSX in GeophysicsModule (already ~1,500 lines); it talks
 // to the store directly, the same way AddWebLayerModal does.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
+import SourceCrsField, { ownGridText } from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import DegreesLine, { degreesText } from "./DegreesLine.jsx"; // TASKS.csv #5593
 import { degreesState } from "../lib/degreeCoords.js";
 import { lonLatColumns } from "../lib/lonLat.js";
@@ -951,7 +951,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           )}
           <SourceCrsField
             value={pendingStruct.sourceEpsg ?? ""} onChange={(c) => setPendingStruct((p) => ({ ...p, sourceEpsg: c === "" ? "" : String(c) }))} mineGrid={mineSourceOf(project) /* #2684 */}
-            defaultText={project?.crsSet === false ? tr("The project CRS — not chosen yet") /* #2262 */ : tr("Same as project — {v}", { v: crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) })}
+            defaultText={ownGridText(project) || (project?.crsSet === false ? tr("The project CRS — not chosen yet") /* #2262 */ : tr("Same as project — {v}", { v: crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) }))}
             title={tr("The CRS of this file's easting/northing. It is reprojected into the project CRS on import.")}
           />
           <DegreesLine state={degrees} epsg={pendingStruct.sourceEpsg} onDegrees={() => setPendingStruct((p) => ({ ...p, sourceEpsg: "4326" }))} onMetres={() => setPendingStruct((p) => ({ ...p, degreesAreMetres: true, ...(degrees === "untied" ? { sourceEpsg: "" } : {}) /* #5994 */ }))} />{/* #5593 */}

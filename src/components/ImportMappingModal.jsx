@@ -4,7 +4,7 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #615
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #488
 import { epsgOfCell, crsCodeByName } from "../lib/declaredCollarCrs.js"; // TASKS.csv #4148
 import { listSupportedCrs } from "../lib/crsDefs.js";
-import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
+import SourceCrsField, { ownGridText } from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2811 — 'Local mine grid (no CRS)' in the 3D View's import
 import { X } from "./icons.js";
 import { LAYER_META } from "../lib/layers.js";
@@ -294,7 +294,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             <div title={tr("Only if not the project's: x/y are reprojected.")} style={{ flex: "1 1 260px", minWidth: 0 }}>
               <SourceCrsField
                 value={modal.sourceEpsg || ""} onChange={(c) => onChange({ ...modal, sourceEpsg: c === "" ? "" : String(c) })} mineGrid={modal.target === "collars" ? mineSourceOf(storeProject) : null /* #2811 — collars are what this import reprojects */}
-                defaultText={perRowCrsText ? perRowCrsText /* TASKS.csv #3542 — the file's own CRS column says it */ : crsUnset ? tr("The project CRS isn't chosen yet — pick these coordinates' CRS here, or GeoStrix asks on import") : tr("Same as project — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) })}
+                defaultText={perRowCrsText ? perRowCrsText /* TASKS.csv #3542 — the file's own CRS column says it */ : ownGridText(storeProject) || (crsUnset ? tr("The project CRS isn't chosen yet — pick these coordinates' CRS here, or GeoStrix asks on import") : tr("Same as project — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) }))}
               />
             </div>
           )}
@@ -495,7 +495,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                     <SourceCrsField
                       label={tr("Grid of")} value={modal.azimuthGridEpsg || ""}
                       onChange={(c) => onChange({ ...modal, azimuthGridEpsg: c === "" ? "" : String(c) })} mineGrid={mineSourceOf(storeProject) /* #2811 */}
-                      defaultText={crsUnset ? tr("The project CRS — not chosen yet") /* #2179: not the placeholder's name */ : tr("The project CRS — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) })}
+                      defaultText={ownGridText(storeProject) || (crsUnset ? tr("The project CRS — not chosen yet") /* #2179: not the placeholder's name */ : tr("The project CRS — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) }))}
                       title={tr("The grid these azimuths were measured on, if not the project's (the next UTM zone): each is turned to the project grid at its collar.")}
                     />
                   </div>
