@@ -18950,5 +18950,6 @@
   "{n} blocks left out: no {domain} code.": "{n} blocos de fora: sem código de {domain}.",
   "Their nearest composite has no code ({c} of {all} have none). Tick 'No code is a domain' to fill them.": "O composto mais próximo não tem código ({c} de {all} não têm). Marque 'Sem código é um domínio' para preenchê-los.",
   "{pct} % of the blocks lie beyond the holes, where MLS can overstate.": "{pct} % dos blocos ficam além dos furos, onde o MLS pode superestimar.",
-  "{n} block centre(s) hold samples that disagree: mean used.": "{n} centro(s) de bloco têm amostras que divergem: foi usada a média."
+  "{n} block centre(s) hold samples that disagree: mean used.": "{n} centro(s) de bloco têm amostras que divergem: foi usada a média.",
+  ", residual held in {n}": ", resíduo limitado em {n}"
 }

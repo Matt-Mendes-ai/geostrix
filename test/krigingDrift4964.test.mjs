@@ -46,10 +46,8 @@ test("the block model: the drift is reported, held at the data's edge below the 
   const deep = r.cells.filter((c) => c.z < 380), top = Math.max(...pts.map((p) => p.value));
   assert.ok(deep.length && deep.every((c) => c.value <= top + 1e-9), "never past the data's own range");
   const mid = r.cells.filter((c) => Math.abs(c.z - 455) < 1), expect = 1 + 0.04 * 45;
-  // #6052 — but a block never reads above the samples it was made from: the few whose samples all lie higher up are held at the richest of them, and counted
-  const off = mid.filter((c) => Math.abs(c.value - expect) >= 0.05);
-  assert.ok(off.length <= 0.02 * mid.length && off.every((c) => c.value < expect), `mid-depth blocks follow the gradient (${off.length} of ${mid.length} do not)`);
-  assert.ok(r.okCounts.clampedHigh >= off.length && r.okCounts.clampedLow === 0);
+  assert.ok(mid.every((c) => Math.abs(c.value - expect) < 0.05), `mid-depth blocks follow the gradient (${mid[0]?.value} vs ${expect})`);
+  assert.equal(r.okCounts.clampedHigh + r.okCounts.clampedLow + (r.okCounts.residualHeld || 0), 0, "a true gradient is not held, and rounding is not counted"); // #6052
   const idw = estimateBlockModel(pts, { bounds, cellSize: { dx: 20, dy: 20, dz: 10 }, method: "idw2", searchRadius: 120, drift: "z", noReach: true });
   assert.equal(idw.drift, undefined);
   assert.equal("driftHeld" in newOkCounts(), false); // the counts of a run with no drift keep their shape

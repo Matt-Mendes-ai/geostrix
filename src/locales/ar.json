@@ -18950,5 +18950,6 @@
   "{n} blocks left out: no {domain} code.": "استُبعدت {n} كتلة: بلا رمز {domain}.",
   "Their nearest composite has no code ({c} of {all} have none). Tick 'No code is a domain' to fill them.": "أقرب مركّب لها بلا رمز ({c} من {all} بلا رمز). حدّد 'بلا رمز = نطاق' لملئها.",
   "{pct} % of the blocks lie beyond the holes, where MLS can overstate.": "{pct} % من الكتل خارج الثقوب، حيث قد يبالغ MLS.",
-  "{n} block centre(s) hold samples that disagree: mean used.": "عدد مراكز الكتل ذات العينات المتعارضة: {n}. استُخدم متوسطها."
+  "{n} block centre(s) hold samples that disagree: mean used.": "عدد مراكز الكتل ذات العينات المتعارضة: {n}. استُخدم متوسطها.",
+  ", residual held in {n}": "، وقُيّد المتبقّي في {n}"
 }
