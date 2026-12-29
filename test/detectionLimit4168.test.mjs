@@ -18,13 +18,13 @@ const store = {
 test("#4168 a flagged cell reads as the limit the lab reported (twice the stored value), as Identify prints it", () => {
   const t = buildTable("assays", store);
   const col = (sym) => t.columns.findIndex((c) => c.element === sym);
-  const text = (row, sym) => cellText(t, row, col(sym), t.rows[row][col(sym)]);
+  const text = (row, sym) => cellText(t, row, col(sym), t.cell(row, col(sym)));
   assert.equal(text(0, "As"), "<2");
   assert.equal(text(0, "Au"), "<0.001");
   assert.equal(text(2, "As"), "<10");
   assert.equal(text(0, "Cu"), "434", "an unflagged value is as it is");
   assert.equal(text(1, "As"), "2", "a measured value AT a limit carries no '<'");
-  assert.equal(t.rows[0][col("As")], 1, "the number stays the stored one: sorting and filtering are unchanged");
+  assert.equal(t.cell(0, col("As")), 1, "the number stays the stored one: sorting and filtering are unchanged");
   // the same words as the Identify card, for the same cells
   assert.equal(assayValueText(store.assays[0], "As"), "<2");
   assert.equal(assayValueText(store.assays[2], "As"), "<10");
@@ -34,8 +34,8 @@ test("#4168 a flagged cell reads as the limit the lab reported (twice the stored
 
 test("#4168 the Export CSV and the grid use the same text", () => {
   const m = fs.readFileSync(new URL("../src/components/DrillTableModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /table\.lt\?\.get\(i\)\?\.has\(ci\) \? cellText\(table, i, ci, v\) : v/, "the CSV");
-  assert.match(m, /const txt = flagged \? cellText\(table, ri, ci, v\) : fmt\(v\);/, "the grid");
+  assert.match(m, /table\.below\(i, ci\) \? cellText\(table, i, ci, v\) : v/, "the CSV");
+  assert.match(m, /const txt = cellText\(table, ri, ci, table\.cell\(ri, ci\)\);/, "the grid");
   assert.doesNotMatch(m, /`<\$\{v\}`/, "no '<' in front of a stored value any more");
   assert.match(fs.readFileSync(new URL("../src/lib/viewer/identify.js", import.meta.url), "utf8"), /`<\$\{num\(reportedLimit\(v\), 6\)\}`/, "Identify reads the limit from the one helper");
 });

@@ -56,8 +56,8 @@ test("#5474 the Geochem assay CSV, the Data table and a sheet's samples table wr
   const table = buildTable("assays", { assays, assayElements: els });
   const au = table.columns.findIndex((c) => c.key === "el:Au");
   const cu = table.columns.findIndex((c) => c.key === "el:Cu");
-  assert.equal(cellText(table, 2, au, table.rows[2][au]), "<0.005");
-  assert.equal(cellText(table, 0, cu, table.rows[0][cu]), "<12.345");
+  assert.equal(cellText(table, 2, au, table.cell(2, au)), "<0.005");
+  assert.equal(cellText(table, 0, cu, table.cell(0, cu)), "<12.345");
   const s = samplesTableRows([{ sample_id: "R1", x: 1, y: 2, medium: "rock", values: { Au: 0.005 }, bdl: ["Au"] }], { symbol: "Au", units: { Au: "ppm" } });
   assert.equal(s.rows[0][4], "<0.01");
 });
