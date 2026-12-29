@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { mkTemp } from "./helpers/mkTemp.mjs";
 import { interceptsSheet, refitSheet, sheetSources } from "../src/lib/layoutSheets.js";
-import { sheetTableFit, holeMapSvg } from "../src/lib/layoutFramedSheets.js";
+import { framedIntercepts, sheetTableFit, holeMapSvg } from "../src/lib/layoutFramedSheets.js";
 
 const A4 = { size: "A4", orientation: "landscape" }, A4P = { size: "A4", orientation: "portrait" }, A3 = { size: "A3", orientation: "landscape" };
 const PAGE = { "A4 landscape": [1123, 794], "A4 portrait": [794, 1123], "A3 landscape": [1587, 1123], "A3 portrait": [1123, 1587] }, pageOf = (f) => PAGE[`${f.size} ${f.orientation}`];
@@ -72,6 +72,13 @@ test("the grade stands out, the headings take two lines, and nothing is wider th
   t.rows.forEach((r) => r.forEach((c, j) => assert.ok(measure(c, f.px, j === t.bold) + 2 * f.pad <= f.widths[j] + 0.01, `${t.columns[j]}: ${c}`)));
   assert.equal(of(make(table(12))[0], "sheetname_").text, "Best gold intercepts");
   assert.equal(of(make({ ...table(12), from: "TREO ≥ 1 %" })[0], "sheetname_").text, "Best TREO intercepts");
+});
+
+test("a cell of ones has the room its equal-width digits take on the page", () => {
+  const W = { 0: 0.603, 1: 0.398, 2: 0.562, 3: 0.556, 4: 0.615, 5: 0.536, 6: 0.572, 7: 0.512, 8: 0.607, 9: 0.572 }, exo = (t, px) => [...String(t)].reduce((n, c) => n + (W[c] ?? 0.5), 0) * px; // Exo 2's own digits; printed at 0.62 each
+  const row = ["H1", "111.11", "117.71", "11.11 (11.11 sampled)", "1.11", "11.1"], columns = ["Hole", "From (m)", "To (m)", "Length (m, downhole)", "Au (g/t)", "Grade × length (g/t × m)"];
+  const t = framedIntercepts({ format: { size: "A4", orientation: "portrait" }, source: { type: "table", columns, rows: [row], from: "Au ≥ 0.3 g/t", note: "" }, stamp: 1, measure: exo }).pages[0].elements.find((e) => e.type === "table");
+  row.forEach((c, j) => { const printed = [...c].reduce((n, ch) => n + (ch in W ? 0.62 : 0.5), 0); assert.ok(t.need[j] * 1.03 >= printed, `${c}: ${t.need[j]} for ${printed}`); });
 });
 
 test("other paper: the page keeps its rows, in smaller type where it must; what no type holds is said, and comes back", () => {

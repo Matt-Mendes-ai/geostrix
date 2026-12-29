@@ -220,6 +220,8 @@ export function framedInterceptPage({ format, credit = "", stamp, logo = null, p
 const DIGITS = /\d+/;
 const tailCount = (rows) => { const last = rows?.[rows.length - 1]; return isTailRow(last) ? Number(DIGITS.exec(String(last[0]).replace(/[,\u00a0\u202f](?=\d{3})/g, ""))?.[0]) || 0 : 0; };
 const numberIn = (text) => Number(/[\d.]+/.exec(String(text))?.[0]);
+// the table prints its digits at one width, which a canvas cannot measure: each counts as a 4, Exo 2's widest ("17.65 (17.25 sampled)" was cut by 4 px)
+const sameDigits = (text) => String(text).replace(/[0-9]/g, "4");
 // the sheet's pages. source: the table sent from Best intercepts; rest: the rows of the pages it was continued on
 export function framedIntercepts({ format, credit = "", source, rest = [], stamp = 0, logo = null, projectName = null, holes = [], measure = measureNow() }) {
   const again = source.look === "sheet", sent = again ? source.allRows || source.rows || [] : source.rows || [], columns = source.columns || [];
@@ -230,7 +232,7 @@ export function framedIntercepts({ format, credit = "", source, rest = [], stamp
   const gl = columns.findIndex((h) => String(h).split("×").length > 2 /* 'Grade × length (g/t × m)', in any language */), falls = gl >= 0 && data.every((r, i) => !i || numberIn(r[gl]) <= numberIn(data[i - 1][gl])); // best first, unless the table was sorted another way
   const symbol = String(source.from || "").split(" ≥")[0].trim(), grade = again ? source.bold : columns.findIndex((h) => String(h).startsWith(`${symbol} (`));
   const table = {
-    ...source, columns: heads, need: heads.map((_, j) => arrMax(rows.map((r) => measure(String(r[j] ?? ""), 1, j === grade)))), bold: grade, ranked: again ? source.ranked : falls,
+    ...source, columns: heads, need: heads.map((_, j) => arrMax(rows.map((r) => measure(sameDigits(r[j] ?? ""), 1, j === grade)))), bold: grade, ranked: again ? source.ranked : falls,
     align: heads.map((_, j) => (j && (source.align?.[j] ?? "right") === "right" ? "right" : "left")), fontPt: TABLE_PT, sheetNote: again ? source.sheetNote : source.note || "", boundTo: undefined, continues: undefined, fitPt: undefined, wrapHead: undefined, fitFails: undefined,
   };
   const figure = symbol ? `Best ${METALS[symbol] || symbol} intercepts` : "Best intercepts";
