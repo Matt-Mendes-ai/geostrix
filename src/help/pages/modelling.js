@@ -724,7 +724,7 @@ export default [
     keys: ["Vein or dyke", "Dip (°) / Dip direction (°)", "Build vein"],
     strip: ["Veins / dykes (All tools)", "Vein or dyke: PFH", "Type the dip", "Build vein"],
     summary: "Models a vein or dyke from its logged intervals: each interval's from and to depths are its two walls. It adds a hangingwall, a footwall and a closed solid.",
-    more: "Between holes the shape and thickness are interpolated: a pinch-out or swell no hole cut is not in it. When oriented-core readings at the intercepts contradict the fitted plane by more than 30°, the walls follow the readings.",
+    more: "Between holes the shape and thickness are interpolated: a pinch-out or swell no hole cut is not in it. When oriented-core readings in two or more of the holes contradict the fitted plane by more than 30°, the walls follow the readings.",
     notFor: [
       "A code cut several times per hole is a vein set or stockwork, not one vein.",
     ],

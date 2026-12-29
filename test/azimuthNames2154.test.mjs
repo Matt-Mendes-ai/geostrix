@@ -35,9 +35,9 @@ test("#2187 a survey's method / surveyor column is kept as an extra field", () =
 
 test("#2154 / #2187 wiring", () => {
   const p = read("src/modules/viewer/importPipelineImpl.js");
-  assert.match(p, /if \(target !== "survey" && target !== "collars"\) return mapping;/);
+  assert.match(readFileSync(new URL("../src/lib/viewer/kindFields.js", import.meta.url), "utf8"), /if \(target !== "survey" && target !== "collars"\) return mapping;/);
   assert.match(p, /!azDetected\.hint && !azDetected\.also\)/);
-  assert.match(p, /azimuthRefAlso: d\.also/);
+  assert.match(readFileSync(new URL("../src/lib/viewer/kindFields.js", import.meta.url), "utf8"), /azimuthRefAlso: d\.also/);
   assert.match(p, /const up = rows\.filter\(\(r\) => r\.dip < 0\)/);
   assert.match(p, /hole\(s\) still have no survey/);
   assert.match(p, /target === "survey" \? surveyMethodFields\(headers, data\)/);

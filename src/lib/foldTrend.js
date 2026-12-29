@@ -18,7 +18,7 @@ const az1 = (v) => { const a = r1(n360(v)); return a >= 360 ? 0 : a; };
 // planes: [{ dip, dipDir }] (degrees) -> { trend, plunge, n } of the fold axis when the poles form a girdle (the stereonet's own test), else null
 export function foldAxis(planes) {
   const picks = [];
-  for (const p of planes || []) { const dip = Number(p?.dip), dd = Number(p?.dipDir); if (Number.isFinite(dip) && Number.isFinite(dd)) picks.push({ dip, azimuth: dd }); }
+  for (const p of planes || []) { if (p?.dip == null) continue; /* #6012: a bed with no dip is not a flat one */ const dip = Number(p?.dip), dd = Number(p?.dipDir); if (Number.isFinite(dip) && Number.isFinite(dd)) picks.push({ dip, azimuth: dd }); }
   const st = fisherStats(picks);
   if (!st || fabricShape(st.s1, st.s2, st.s3, st.n).shape !== "girdle") return null;
   return { trend: az1(st.betaTrend), plunge: r1(st.betaPlunge), n: st.n };

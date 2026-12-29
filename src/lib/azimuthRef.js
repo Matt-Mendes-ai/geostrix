@@ -73,7 +73,9 @@ const OTHER_SHARE_MAX = 0.05; // #3734 — the share of stations by a tool it ca
 const MAGNETIC_TOOL = /reflex|ez[\s_-]*(shot|trac)|multi[\s_-]*shot|single[\s_-]*shot|compass|eastman|tropari|devi[\s_-]*shot|magnetic/;
 function correctedColumns(headers, rows) {
   const hs = headers || [];
-  const filled = (c) => { let n = 0, all = 0; for (const r of rows || []) { all++; const v = r?.[c]; if (v != null && String(v).trim() !== "" && Number.isFinite(Number(v))) n++; } return { n, all }; };
+  // #5997 — an empty line under the table is no row without an azimuth: with 509 of them, a grid azimuth on every station was "filled on some rows only"
+  const lines = (rows || []).filter((r) => Object.values(r || {}).some((v) => v != null && String(v).trim() !== ""));
+  const filled = (c) => { let n = 0, all = 0; for (const r of lines) { all++; const v = r?.[c]; if (v != null && String(v).trim() !== "" && Number.isFinite(Number(v))) n++; } return { n, all }; };
   // #2154 — every named column with values, in this order of preference: grid, true, magnetic. Two of them: the first is read and the
   // others are listed (`also`), so the dialog can say which one was taken
   const named = [];

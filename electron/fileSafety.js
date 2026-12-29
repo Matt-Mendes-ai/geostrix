@@ -41,12 +41,17 @@ function holdSessionEnd(event, unsaved, writeCopy) {
 }
 // `beside` (the autosave, #5545): a target that stays locked is not copied over — a copy that stops half-way cuts the good file short. The complete new copy stays beside it and recovery reads it. -> that
 // copy's path, or nothing when the file itself was replaced
-async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises, { beside = false } = {}) {
+// `ready` (a project's save, #6003): awaited once the new copy is whole on the disk, right before it replaces the file, and again before the copy over a locked one: the check and the backup.
+// When it throws, nothing is replaced and the new copy goes
+async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises, { beside = false, ready } = {}) {
   const tmp = `${filePath}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
   try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); await flushToDisk(tmp, fsp); }
   catch (err) { if (err.code !== "EEXIST") await fsp.unlink(tmp).catch(() => {}); throw err; }
+  const last = async () => { try { await ready?.(); } catch (err) { await fsp.unlink(tmp).catch(() => {}); throw err; } };
+  await last();
   try { await fsp.rename(tmp, filePath); return; } catch (_) { /* target locked (viewer, sync client): copy instead */ }
   if (beside) return tmp;
+  await last();
   try { await fsp.copyFile(tmp, filePath); }
   catch (err) {
     const kept = await fsp.access(tmp).then(() => true, () => false);
@@ -108,15 +113,29 @@ async function hashBytes(buf) {
 }
 const hashFile = (filePath) => new Promise((resolve, reject) => { const h = createHash("sha1"); fs.createReadStream(filePath, { highWaterMark: HASH_PIECE }).on("data", (d) => h.update(d)).on("error", reject).on("end", () => resolve(h.digest("hex"))); });
 function createSeenFiles(fsp = fs.promises) {
-  const seen = new Map();
+  const seen = new Map(), held = new Map(); // held (#6002): what was read and no tab has taken yet, by its number
+  let lastHeld = 0;
+  const entry = (filePath, bytes, st) => { const hash = hashBytes(bytes); hash.catch(() => {}); return { filePath, mtimeMs: st.mtimeMs, size: st.size, hash }; };
   return {
     known: (key) => seen.has(key),
-    // `bytes`: what was read or written; `stamp`: the file's stat taken before a read (a change during it then shows), else taken now
-    async note(key, filePath, bytes, stamp) {
-      const st = stamp || await fsp.stat(filePath).catch(() => null);
+    // the file as just written (its stat is taken now)
+    async note(key, filePath, bytes) {
+      const st = await fsp.stat(filePath).catch(() => null);
       if (!st) return void seen.delete(key);
-      const hash = hashBytes(bytes); hash.catch(() => {});
-      seen.set(key, { filePath, mtimeMs: st.mtimeMs, size: st.size, hash });
+      seen.set(key, entry(filePath, bytes, st));
+    },
+    // TASKS.csv #6002 — a file READ is only held: opening a project that was already open noted the other person's version while the tab kept its own contents, and
+    // the next save compared that version with itself and wrote over it. take() notes it once a tab holds it: the same window's (`owner`: the start of its keys), once.
+    // `stamp`: the file's stat from before the read (a change during it then shows) -> the number to take it by. The oldest of 50 goes (importers use the same picker)
+    hold(key, filePath, bytes, stamp) {
+      held.set(++lastHeld, { key, was: entry(filePath, bytes, stamp) });
+      if (held.size > 50) held.delete(held.keys().next().value);
+      return lastHeld;
+    },
+    take(version, owner) {
+      const h = held.get(version);
+      if (!h?.key.startsWith(owner)) return;
+      held.delete(version); seen.set(h.key, h.was);
     },
     // #5730 — what is known of a file, to note beside the recovery copy, and to take back after a restart (never over what was seen since)
     async peek(key) {
@@ -162,7 +181,8 @@ async function setAsideIfCut(filePath, fsp) {
   await fsp.copyFile(filePath, aside).catch(async (err) => { await fsp.unlink(aside).catch(() => {}); throw err; }); // no half copy left
   return true;
 }
-async function backupBeforeOverwrite(filePath, { project = false, whole = false } = {}, fsp = fs.promises) {
+// TASKS.csv #6003 — `still`: asked once the copy is made; when the file changed under it the .bak stays as it was -> undefined
+async function backupBeforeOverwrite(filePath, { project = false, whole = false, still } = {}, fsp = fs.promises) {
   if (!project && !PROJECT_FILE.test(filePath)) return null;
   try { await fsp.stat(filePath); }
   catch (err) { if (err.code === "ENOENT") return null; throw err; }
@@ -170,6 +190,7 @@ async function backupBeforeOverwrite(filePath, { project = false, whole = false 
   if (!whole && await setAsideIfCut(filePath, fsp)) return bak;
   try {
     await fsp.copyFile(filePath, tmp);
+    if (still && !await still()) return undefined;
     await fsp.rename(tmp, bak).catch(() => fsp.copyFile(tmp, bak)); // a sync client can hold the old .bak against a rename
   } finally { await fsp.unlink(tmp).catch(() => {}); } // gone already after a rename
   return bak;
@@ -183,4 +204,18 @@ async function quarantineUnreadable(filePath, content) {
   return dest;
 }
 
-module.exports = { fileStamp, holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing, recoveryCopies };
+// TASKS.csv #6028 — a small table saved beside an export the user has just chosen a name for ("<export>_samples_no_depth.csv"). The user did not choose this second name, so it never replaces a
+// file: the next free number is taken ("... (2).csv"). A failure is told, not thrown: the export itself is saved. `fsp` is injectable for tests.
+async function writeBeside(filePath, { end, content } = {}, fsp = fs.promises) {
+  if (!/^_[a-z_]+\.csv$/.test(String(end)) || typeof content !== "string") return {};
+  const { dir, name } = path.parse(filePath), tail = path.parse(end);
+  for (let i = 1; i < 1000; i++) {
+    const beside = path.join(dir, `${name}${tail.name}${i > 1 ? ` (${i})` : ""}${tail.ext}`);
+    let handle;
+    try { handle = await fsp.open(beside, "wx"); } catch (err) { if (err.code === "EEXIST") continue; return { besideError: err.message }; }
+    try { await handle.writeFile(content, "utf8"); await handle.close(); return { beside }; }
+    catch (err) { await handle.close().catch(() => {}); await fsp.unlink(beside).catch(() => {}); return { besideError: err.message }; } // our own half-written file
+  }
+  return { besideError: "No free name." };
+}
+module.exports = { writeBeside, fileStamp, holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing, recoveryCopies };

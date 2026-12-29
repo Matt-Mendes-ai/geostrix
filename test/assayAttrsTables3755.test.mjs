@@ -29,7 +29,8 @@ test("#3755 assayAttrNames: first-seen order, one name per field whatever its ca
 test("#3755 the assay Data table has a column per kept field; filters, sort and the CSV rows carry them", () => {
   const t = buildTable("assays", { assays, assayElements: [{ symbol: "Au", unit: "ppm" }] });
   assert.deepEqual(t.columns.map((c) => c.key), ["hole_id", "from", "to", "attr:Zone", "attr:Target", "el:Au"]);
-  assert.deepEqual(t.rows[0], ["A", 0, 1, "West", "T1", 1.5]); assert.deepEqual(t.rows[1], ["A", 1, 2, "East", null, 0.2]); assert.deepEqual(t.rows[2], ["B", 0, 1, null, null, 9]);
+  const row = (i) => t.columns.map((_, c) => t.cell(i, c));
+  assert.deepEqual(row(0), ["A", 0, 1, "West", "T1", 1.5]); assert.deepEqual(row(1), ["A", 1, 2, "East", null, 0.2]); assert.deepEqual(row(2), ["B", 0, 1, null, null, 9]);
   const keep = applyTable(t, { filters: { 3: "west" } }); // column 3 is Zone: a filter by index, as the modal does
   assert.equal(keep.length, 1);
   assert.equal(buildTable("assays", { assays: [{ hole_id: "A", from: 0, to: 1, values: { Au: 1 } }], assayElements: [{ symbol: "Au", unit: "ppm" }] }).columns.length, 4); // no attrs: no extra column

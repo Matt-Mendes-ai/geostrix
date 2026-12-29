@@ -4,6 +4,7 @@ import { sampleDensity, weightedGrade } from "./densityWeight.js"; // TASKS.csv 
 import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
 export * from "./geochemColumns.js"; // TASKS.csv #3159
 import { holeIvKey, ivEnds, ivKey, mm } from "./depthKey.js"; // TASKS.csv #5745
+import { limitText } from "./detectionLimit.js"; // TASKS.csv #6027
 import { splitAssay, headerUnit, OUNCE, storedUnit } from "./assayCells.js"; // TASKS.csv #4673, #4678
 // TASKS.csv #718 — the unit was not in the header: it came from the element symbol alone (shown as "assumed")
 export const unitAssumed = (header) => !headerUnit(header) && !oxideOfHeader(header);
@@ -809,7 +810,15 @@ function duplicateCheck() {
     return false;
   };
 }
+// TASKS.csv #6023 — kept with the list of assays (a changed assay is a new list): Best intercepts groups the same rows for the intercepts and for the 'Also show' means, and again
+// at each cut-off typed. The groups are read, never changed; the counts are each caller's own, which adds to them
+const groupedRows = new WeakMap();
 export function groupAssayRowsByHole(assays) {
+  let g = groupedRows.get(assays);
+  if (!g) groupedRows.set(assays, (g = groupRows(assays)));
+  return { byHole: g.byHole, stats: { ...g.stats } };
+}
+function groupRows(assays) {
   const byHole = new Map();
   const isDuplicate = duplicateCheck();
   const stats = { duplicatesSkipped: 0, overlappingRows: 0, negativeValues: 0 };
@@ -1519,10 +1528,10 @@ export function assayExportRows(assays, assayElements) {
   const els = (assayElements || []).map((e) => { const b = unitBasis(e.unit); return { symbol: e.symbol, header: b.oxide ? `${b.oxide}_${UNIT_TAG[b.base]}` : `${e.symbol}_${UNIT_TAG[String(e.unit || "ppm").toLowerCase()] || String(e.unit || "ppm").replace(/[^\w]+/g, "")}` }; });
   const num = (v) => +Number(v).toPrecision(12);
   return (assays || []).map((a) => {
-    const row = { hole_id: a.hole_id, from: a.from, to: a.to, sample_id: a.sample_id ?? "", sample_type: a.sample_type ?? "", parent_id: a.parent_id ?? "", qc_code: a.qc_code ?? "", source: a.source ?? "" };
+    const row = { hole_id: a.hole_id, from: Number.isNaN(a.from) ? "" : a.from, to: Number.isNaN(a.to) ? "" : a.to /* #6028: a standard's, "NaN" */, sample_id: a.sample_id ?? "", sample_type: a.sample_type ?? "", parent_id: a.parent_id ?? "", qc_code: a.qc_code ?? "", source: a.source ?? "" };
     for (const e of els) {
-      const v = a.values?.[e.symbol], q = a.qualifiers?.[e.symbol] ?? (a.bdl?.includes?.(e.symbol) ? "<" : null); // #5474: an older project's bdl list too
-      row[e.header] = v == null || !Number.isFinite(Number(v)) ? a.notRead?.[e.symbol] ?? "" /* #4678 — the text as written */ : q === "<" ? `<${num(v * 2)}` : q === ">" ? `>${num(v)}` : num(v);
+      const v = a.values?.[e.symbol];
+      row[e.header] = v == null || !Number.isFinite(Number(v)) ? a.notRead?.[e.symbol] ?? "" /* #4678 — the text as written */ : limitText(a, e.symbol) || num(v); // the limits: #6027, one rule for the CSV and the project exports
     }
     return row;
   });

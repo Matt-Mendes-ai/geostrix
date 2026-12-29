@@ -52,7 +52,7 @@ test("a local grid of 0-100 m is never converted: whole metres pass, decimals ar
 
 test("the collar dialog holds Import while unanswered, and a queued file is not committed unseen", () => {
   const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
-  assert.match(src("components/ImportMappingModal.jsx"), /if \(degrees === "ask"\) importPrimary\.disabled = true;/);
+  assert.match(src("components/ImportMappingModal.jsx"), /if \(degreesText\(degrees\)\) importPrimary\.disabled = true;/);
   assert.match(src("components/ImportMappingModal.jsx"), /lonLatForCollars\(target,/);
   assert.match(src("modules/viewer/importPipelineImpl.js"), /const confident = [^;\n]*!degreesUnasked/);
 });

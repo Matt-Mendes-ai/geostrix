@@ -45,7 +45,7 @@ export const shortName = (s, max = 60) => (s.length > max ? `${s.slice(0, max - 
 export const safeFileName = (s, fallback = "grid") => shortName(String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "")) || fallback;
 
 // TASKS.csv #4643 / #4644 — a project save passes `project` (the previous version is kept whatever its name) and `avoid` (other tabs' files)
-export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, threeD = false, note = null /* #5753: a sentence that stays on screen once the file is saved */ }) {
+export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, threeD = false, beside = null /* #6028: { end, content }, a CSV saved beside it; the answer names it (beside) or says why not (besideError) */, note = null /* #5753: a sentence that stays on screen once the file is saved */ }) {
   // TASKS.csv #5393 — one rule for every 3D file: in a project not in metres it would set feet (or degrees) beside metres. Every writer of
   // anything but a table, a picture, a settings file or the project itself says threeD true or false (test/threeDExports5393.test.mjs)
   const no = threeD ? metresBlock() : null;
@@ -57,11 +57,12 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
   // TASKS.csv #1097 — a UTF-8 byte-order mark on every exported CSV, so Excel on Windows reads accents, "°", "±" and "²"
   // as written instead of "Â°" (GeoStrix's own importer strips it, as do GDAL / QGIS)
   if (/\.csv$/i.test(suggestedName || "") && encoding !== "base64" && typeof content === "string" && !content.startsWith("﻿")) content = "﻿" + content;
+  if (beside) beside = { end: beside.end, content: "\uFEFF" + beside.content };
   // TASKS.csv #5369 — every DXF export is written here: in a code page its header names when it has letters outside plain ASCII
   if (/\.dxf$/i.test(suggestedName || "") && encoding !== "base64") content = await (await import("./dxfEncode.js")).dxfFileContentPaced(content); // paced: #5450
   if (d) {
     let res;
-    try { res = await d.saveFile({ suggestedName, filters, content, encoding, project, avoid }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
+    try { res = await d.saveFile({ suggestedName, filters, content, encoding, project, avoid, ...(beside ? { beside } : {}) }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
     res = res || { ok: false };
     // quiet: true = the caller reports the result; "success" = it reports success, the toast still shows a failure
     if ((res.ok && !quiet) || (res.error && quiet !== true)) announce({ ok: !!res.ok, filePath: res.filePath || null, error: res.error || null, name: suggestedName });
@@ -73,12 +74,12 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
     : encoding === "base64"
     ? b64toBlob(content)
     : new Blob([content], { type: "text/plain" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = suggestedName; a.click();
-  URL.revokeObjectURL(url);
+  const download = (b, name) => { const url = URL.createObjectURL(b), a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url); };
+  download(blob, suggestedName);
+  const second = beside && suggestedName.replace(/\.[^.]*$/, "") + beside.end;
+  if (second) download(new Blob([beside.content], { type: "text/plain" }), second);
   if (note) announce({ ok: true, name: suggestedName, message: note, sticky: true }); // #5753
-  return { ok: true, fallback: true };
+  return { ok: true, fallback: true, ...(second ? { beside: second } : {}) };
 }
 
 // TASKS.csv #553 — write to a path the user already chose this session (the project's own file); refused by the
@@ -235,6 +236,8 @@ export async function autosaveClear() {
 
 // TASKS.csv #914 — a project file Windows opened GeoStrix with (Explorer double-click), and a signal when another one
 // arrives while GeoStrix is running
+// TASKS.csv #6002 — a tab holds the project just read (`version`: its number in openFile's or takeLaunchFile's answer)
+export const projectTaken = (version) => { if (version) d?.projectTaken?.(version); };
 export async function takeLaunchFile() { return d?.takeLaunchFile ? d.takeLaunchFile() : { ok: false }; }
 export async function readProjectBackup(filePath) { return d?.readProjectBackup ? d.readProjectBackup(filePath) : { ok: false }; } // TASKS.csv #5763
 export function onLaunchFile(cb) { return d?.onLaunchFile ? d.onLaunchFile(cb) : () => {}; }

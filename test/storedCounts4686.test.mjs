@@ -24,18 +24,18 @@ const good = () => JSON.parse(JSON.stringify({
 
 const BAD = [
   ["assays: the count says one more", "assays", (d) => d.assays.n++],
-  ["assays: a column one short", "assays", (d) => { const c = Object.values(d.assays.cols)[0]; const k = c.n !== undefined ? "n" : "c"; c[k] = c[k].slice(0, c[k].lastIndexOf(",")); }],
-  ["an interval layer's count", "layers", (d) => d.layers.litho.n++],
-  ["a point survey's count", "layers", (d) => d.layers.geophys_pts.n++],
-  ["a custom layer's count", "customLayers", (d) => d.customLayers[0].rows.n++],
-  ["the cell count", "voxelModels", (d) => d.voxelModels[0].compactCells.n++],
-  ["a cell column that is missing", "voxelModels", (d) => { delete d.voxelModels[0].compactCells.cols.x; }],
-  ["the mesh index count", "generatedSurfaces", (d) => d.generatedSurfaces[0].compactMesh.ni++],
-  ["the vertex count below an index", "generatedSurfaces", (d) => { const m = d.generatedSurfaces[0].compactMesh; m.n = 5; }],
+  ["assays: a column one short", "assays (hole_id)", (d) => { const c = Object.values(d.assays.cols)[0]; const k = c.n !== undefined ? "n" : "c"; c[k] = c[k].slice(0, c[k].lastIndexOf(",")); }],
+  ["an interval layer's count", "layers (litho)", (d) => d.layers.litho.n++],
+  ["a point survey's count", "layers (geophys_pts)", (d) => d.layers.geophys_pts.n++],
+  ["a custom layer's count", "customLayers (Gamma)", (d) => d.customLayers[0].rows.n++],
+  ["the cell count", "voxelModels (Blocks)", (d) => d.voxelModels[0].compactCells.n++],
+  ["a cell column that is missing", "voxelModels (Blocks, x)", (d) => { delete d.voxelModels[0].compactCells.cols.x; }],
+  ["the mesh index count", "generatedSurfaces (Shell)", (d) => d.generatedSurfaces[0].compactMesh.ni++],
+  ["the vertex count below an index", "generatedSurfaces (Shell)", (d) => { const m = d.generatedSurfaces[0].compactMesh; m.n = 5; }],
   ["the terrain width", "terrain", (d) => d.terrain.gridW++],
   ["a small terrain's width", "terrain", (d) => { d.terrain = { bbox: [0, 0, 1, 1], gridW: 3, gridH: 2, elevations: [1, 2, 3, 4, 5] }; }],
 ];
-const count = (s) => ({ assays: s.assays.length, layers: s.layers.litho.length, customLayers: s.customLayers.length, voxelModels: s.voxelModels.length, generatedSurfaces: s.generatedSurfaces?.length ?? 0, terrain: s.terrain ? 1 : 0 });
+const count = (s, name = "") => ({ assays: s.assays.length, layers: s.layers[name.includes("geophys_pts") ? "geophys_pts" : "litho"].length, customLayers: s.customLayers.length, voxelModels: s.voxelModels.length, generatedSurfaces: s.generatedSurfaces?.length ?? 0, terrain: s.terrain ? 1 : 0 });
 
 test("what the app writes passes, and is the same object", () => {
   const d = good();
@@ -52,25 +52,26 @@ test("Open and Restore of a sound file keep every field", { timeout: 60000 }, as
   } finally { await m.unmount(); }
 });
 
-for (const [what, field, spoil] of BAD) {
+for (const [what, name, spoil] of BAD) { // named with its item and column since #6004
+  const field = name.split(" ")[0];
   test(`${what}: named, left empty, the rest kept`, { timeout: 60000 }, async () => {
     const d = good(); spoil(d); const text = JSON.stringify(d);
     reset();
     const m = await mount();
     try {
       let r; await m.run(async () => { r = await m.s.openProject({ ok: true, content: text, filePath: "C:/p/bad.geostrix.json", name: "bad.geostrix.json" }); }, 600);
-      assert.deepEqual(r.dropped, [field]);
-      assert.equal(count(m.s)[field], 0);
+      assert.deepEqual(r.dropped, [name]);
+      assert.equal(count(m.s, name)[field], 0);
       assert.equal(m.s.collars.length, 1);
     } finally { await m.unmount(); }
     reset(); fake.autosave = text;
     const m2 = await mount();
     try {
       let found; await m2.run(async () => { found = await m2.s.checkAutosave(); }, 600);
-      assert.deepEqual(found.damaged, [field]);
+      assert.deepEqual(found.damaged, [name]);
       assert.equal(fake.kept[0], text, "the copy as it was is kept aside");
       await m2.run(() => m2.s.restoreAutosave(found.data), 200);
-      assert.equal(count(m2.s)[field], 0);
+      assert.equal(count(m2.s, name)[field], 0);
     } finally { await m2.unmount(); }
   });
 }

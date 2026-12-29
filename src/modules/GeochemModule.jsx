@@ -137,6 +137,7 @@ import { flagColumns, flagQualifier, censoredSamples, overAfterFill } from "../l
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2016
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
+import { textTables } from "../lib/dropFormats.js"; // TASKS.csv #5999
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957; askChoice: #4200
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 const VECTOR_FILE = /\.(shp|zip|gpkg|kml|kmz)$/i; // #2016 — sample points from GIS files
@@ -1406,12 +1407,13 @@ export default function GeochemModule() {
   // button layout's own ordering — "Import assays" is the primary action, pXRF is the secondary one).
   // TASKS.csv #3931 — a drop while a project is coming forward (a tab switch expanding its tables) waits for it, then goes into that project (enqueueLatest: the latest render's queue)
   const enqueueLatest = useLatestCallback((files) => enqueueAssayFiles(files));
-  const handleDrop = (e) => {
+  const handleDrop = async (e) => {
     e.preventDefault(); setDragOver(false);
+    const dropped = Array.from(e.dataTransfer.files || []), texts = await textTables(dropped); // TASKS.csv #5999
     // #2016 — a sample shapefile (with its .dbf / .prj / .cpg), GeoPackage or KML too
-    const files = SHP_GROUP(Array.from(e.dataTransfer.files || [])).filter((f) => f.name.toLowerCase().endsWith(".csv") || isXlsxName(f.name) || VECTOR_FILE.test(f.name)); // #605
-    const skipped = e.dataTransfer.files.length - files.length;
-    if (!files.length) { setNotices((p) => [...p, dropRefused(Array.from(e.dataTransfer.files || [], (f) => f.name))]); return; }
+    const files = SHP_GROUP(dropped).filter((f) => /\.[ct]sv$/i.test(f.name) || texts.has(f) || isXlsxName(f.name) || VECTOR_FILE.test(f.name)); // #605
+    const skipped = dropped.length - files.length;
+    if (!files.length) { setNotices((p) => [...p, dropRefused(dropped.map((f) => f.name))]); return; }
     if (skipped) setNotices((p) => [...p, asFailure(notice("{skipped} other file(s) skipped.", { skipped }))]);
     if (store.projectLoading && store.whenProjectLoaded) { setNotices((p) => [...p, notice("The project is still loading: the files are read when it has loaded.")]); store.whenProjectLoaded().then(() => enqueueLatest(files)); return; } // #3931
     enqueueAssayFiles(files); // #1652 — one after another (several at once all opened the one dialog)
@@ -1649,9 +1651,9 @@ export default function GeochemModule() {
           </RibbonGroup>
         </Ribbon>
         <input ref={certRef} type="file" accept=".csv" multiple style={{ display: "none" }} onChange={(e) => { handleCertificates(e.target.files); e.target.value = ""; }} />
-        <input ref={fileRef} type="file" accept=".csv,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, false); e.target.value = ""; }} />
-        <input ref={pxrfRef} type="file" accept=".csv,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, true); e.target.value = ""; }} />
-        <input ref={surfaceFileRef} type="file" multiple accept=".csv,.xlsx,.shp,.dbf,.prj,.cpg,.shx,.zip,.gpkg,.kml,.kmz" /* #2016 */ style={{ display: "none" }} onChange={(e) => { const f = SHP_GROUP(Array.from(e.target.files || []))[0]; if (f) handleSurfaceFile(f); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, false); e.target.value = ""; }} />
+        <input ref={pxrfRef} type="file" accept=".csv,.tsv,.txt,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, true); e.target.value = ""; }} />
+        <input ref={surfaceFileRef} type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.shp,.dbf,.prj,.cpg,.shx,.zip,.gpkg,.kml,.kmz" /* #2016 */ style={{ display: "none" }} onChange={(e) => { const f = SHP_GROUP(Array.from(e.target.files || []))[0]; if (f) handleSurfaceFile(f); e.target.value = ""; }} />
 
         {/* TASKS.csv #5779 (group 6, approved as drawn) — a card for the assays and one for the surface samples; with nothing loaded the panel is as it was */}
         {!assays.length && !surfaceSamples.length ? (<>

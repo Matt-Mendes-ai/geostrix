@@ -140,7 +140,7 @@ export function VoxelRangeRow({ model, onUpdate, onShell = null, others = null, 
   const reset = () => { setDispMin(model.min); setDispMax(model.max); onUpdate(model.id, { threshold: ext.lo, rangeMax: ext.hi }); };
   const bandLo = storeMin(dispMin), bandHi = storeMax(dispMax); // what the 3D view applies
   const visibleCount = model.cells.filter((c) => c.value >= bandLo && c.value <= bandHi && voxelCellCounted(model, c)).length;
-  const measured = model.unmeasured === "grey" || model.unmeasured === "hide" ? model.cells.reduce((n, c) => n + (c.unmeasured ? 0 : 1), 0) : null; // #5863
+  const measured = !model.seenBody /* #5877: seen, not measured */ && (model.unmeasured === "grey" || model.unmeasured === "hide") ? model.cells.reduce((n, c) => n + (c.unmeasured ? 0 : 1), 0) : null; // #5863
   const isFiltered = dispMin > model.min || dispMax < model.max;
   const [largestOnly, setLargestOnly] = useState(false); // TASKS.csv #1840 — one target body, not every speck in the range
   const unit = valueUnit(model), valueAt = (f) => fromS(sMin + f * (sMax - sMin)), seen = model.visible !== false;

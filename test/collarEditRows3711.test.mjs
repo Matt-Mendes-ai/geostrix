@@ -41,5 +41,5 @@ test("a save: the columns go back into attrs, edits included; blanks are no fiel
 test("wiring: the table gets the rows and saves through the lib", () => {
   const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(vm, /collarsToEditRows\(collars\)\.map\(dipShown\)/);
-  assert.match(vm, /setCollars\(editRowsToCollars\(newRows\.map\(dipStored\), collars\)\)/);
+  assert.match(vm, /const next = editRowsToCollars\(newRows\.map\(dipStored\), collars\); setCollars\(next\); settle\(\{ collars: next \}\);/); // settle: the alpha / beta picks follow the edited collars (#6012)
 });

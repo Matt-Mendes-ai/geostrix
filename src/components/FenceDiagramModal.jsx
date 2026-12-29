@@ -249,7 +249,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
     if (!panel) return;
     const az = azMode === "manual" ? Number(manualAz) : null;
     const r = dropOffLineSelection(chosen, offsetLimit / mapUnitMetres(), sectionLine ? { line: sectionLine } : Number.isFinite(az) ? { azimuth: az } : {});
-    if (!r) { setDropNote(tr("No two of these holes lie within {m} m of one line: they are on separate prospects or lines. Tick one prospect's holes, or draw the panel along a saved section.", { m: offsetLimit })); return; }
+    if (!r) { setDropNote(tr("No two of these holes lie within {m} m of one line. Tick one prospect's holes, or draw the panel along a saved section.", { m: offsetLimit })); return; }
     setDropNote(null);
     pickHoles(r.ids);
   };

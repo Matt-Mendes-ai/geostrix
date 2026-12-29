@@ -4,11 +4,12 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #615
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #488
 import { epsgOfCell, crsCodeByName } from "../lib/declaredCollarCrs.js"; // TASKS.csv #4148
 import { listSupportedCrs } from "../lib/crsDefs.js";
-import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
+import SourceCrsField, { ownGridText } from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2811 — 'Local mine grid (no CRS)' in the 3D View's import
 import { X } from "./icons.js";
 import { LAYER_META } from "../lib/layers.js";
-import { TARGET_SCHEMAS, guessMapping, formationCompanion } from "../lib/layersImport.js"; // TASKS.csv #3590; formationCompanion: #5278
+import { TARGET_SCHEMAS, guessMapping } from "../lib/layersImport.js"; // TASKS.csv #3590
+import { companionLayers, companionPreset, placedRows } from "../lib/viewer/autoExtras.js"; // TASKS.csv #5278, #5998
 import { alterationStyleFromName, blankShare, isSurfaceSampleTable } from "../lib/viewer/importHelpers.js"; // TASKS.csv #1511; blankShare: #2182; isSurfaceSampleTable: #4261
 import { qcColumns } from "../lib/assayQcColumns.js"; // TASKS.csv #4261 — a sample id column
 import { AZIMUTH_REFS, AZIMUTH_REF_SHORT, azimuthToGridOffset, importHasAzimuths } from "../lib/azimuthRef.js"; // TASKS.csv #396; azimuthToGridOffset: #3302
@@ -23,7 +24,7 @@ import CoordSetsNote from "./CoordSetsNote.jsx"; // TASKS.csv #2492 — two coor
 import LogChannelsBox from "./LogChannelsBox.jsx"; // TASKS.csv #2160 — one numeric layer per log channel
 import MineralPercentBox from "./MineralPercentBox.jsx"; // TASKS.csv #3205 — one numeric layer per mineral column
 import CollarElevationChoice from "./CollarElevationChoice.jsx"; // TASKS.csv #3955 — where a collar file with no elevation column takes it from
-import DegreesLine, { degreesAsked } from "./DegreesLine.jsx"; // TASKS.csv #5593
+import DegreesLine, { degreesAsked, degreesText } from "./DegreesLine.jsx"; // TASKS.csv #5593
 import { degreesState } from "../lib/degreeCoords.js";
 import { lonLatForCollars } from "../lib/projectCrs.js";
 import { zOptional } from "../lib/collarElevation.js"; // TASKS.csv #3955
@@ -68,6 +69,7 @@ import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { depthHintText } from "./AssayImportUnitHint.js"; // TASKS.csv #5750
 import { depthUnitOf } from "../lib/depthUnitHint.js"; // TASKS.csv #5771
+import { azimuthColumn, kindFields } from "../lib/viewer/kindFields.js"; // TASKS.csv #5997
 import { importUnitPlan, unitLine, coordinateLine, unitChoices, unitMark } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 
@@ -77,7 +79,7 @@ const MAP_FILE = /\.(shp|zip|gpkg|kml|kmz|geojson|json|gpx)$/i; // TASKS.csv #40
 export default function ImportMappingModal({ modal, onChange, onCancel, onCommit, projectEpsg, replaceInfo = null }) { // replaceInfo: #1649
   const { project: storeProject, layers: storeLayers, goToModule, collars: storeCollars } = useStore(); // #2492; layers: #2893; goToModule: #2848; collars: #2659
   // TASKS.csv #2659 — every id an existing collar at its own position: a per-hole table, whose columns join onto those holes
-  const companion = useMemo(() => formationCompanion(modal.target, modal.headers || [], modal.allRows || modal.sampleRows || [], modal.mapping), [modal.target, modal.headers, modal.allRows, modal.sampleRows, modal.mapping]); // TASKS.csv #5278 — the file's other column (Formation beside Lithology) as that layer too
+  const companions = useMemo(() => (modal.logTable ? [] : companionLayers(modal.target, modal.headers || [], modal.allRows || modal.sampleRows || [], modal.mapping)), [modal.target, modal.headers, modal.allRows, modal.sampleRows, modal.mapping, modal.logTable]); // TASKS.csv #5278, #5998 — the file's other columns (Formation beside Lithology, MagSus beside LITH CODE) as those layers too
   const perHole = useMemo(() => (modal.target === "collars" ? perHoleJoinOf(modal.allRows || modal.sampleRows || [], modal.mapping, storeCollars) : null), [modal.target, modal.allRows, modal.sampleRows, modal.mapping, storeCollars]);
   const crsUnset = storeProject?.crsSet === false; // TASKS.csv #615
   // TASKS.csv #3302 (from #3209) — true-north azimuths (a gyro survey, or the file says so): the grid convergence at the project's collars, said
@@ -148,7 +150,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #2893 — the file's codes against the layer's (a code layer that already holds another file's rows)
   const codeClash = useMemo(() => {
     if (!modal.mapping?.value || modal.target === "custom" || LAYER_META[modal.target]?.numeric || !TARGET_SCHEMAS[modal.target]?.fields.some((f) => f.key === "from")) return null;
-    const o = codeOverlap(storeLayers?.[modal.target], modal.allRows || modal.sampleRows || [], modal.mapping.value, modal.mapping.hole_id);
+    const o = codeOverlap(storeLayers?.[modal.target], placedRows(modal.allRows || modal.sampleRows || [], modal.mapping) /* #5998 */, modal.mapping.value, modal.mapping.hole_id);
     return otherCodeSystem(o) ? o : null;
   }, [modal.target, modal.mapping?.value, modal.mapping?.hole_id, modal.allRows, storeLayers]);
   const asOwnLayer = () => onChange({ ...modal, target: "custom", customName: String(modal.fileName || "").replace(/ \(\d+ more queued\)$/, "").replace(/\.(csv|txt|xlsx?)$/i, ""), mapping: { hole_id: modal.mapping.hole_id, from: modal.mapping.from, to: modal.mapping.to, depth: "", value: modal.mapping.value } });
@@ -168,7 +170,8 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     // TASKS.csv #5593 — switched to Collars: longitude / latitude columns as on a first open (#1235); switched away, that CRS goes too
     const ll = lonLatForCollars(target, mapping, modal.headers || [], modal.allRows || modal.sampleRows || []);
     const preset = !!ll && !modal.sourceEpsg;
-    onChange(withHint({ ...modal, target, mapping: ll ? ll.mapping : mapping, sourceEpsg: preset ? ll.sourceEpsg : modal.degreesPreset ? "" : modal.sourceEpsg, degreesPreset: preset, degreesAreMetres: false }));
+    const headers = modal.headers || [], rows = modal.allRows || modal.sampleRows || [], cols = azimuthColumn(target, headers, rows, ll ? ll.mapping : mapping);
+    onChange(withHint({ ...modal, ...kindFields(target, headers, rows, cols, storeProject) /* #5997 */, ...companionPreset(companionLayers(target, headers, rows, cols), { layers: storeLayers, rows, fileName: modal.fileName }) /* #5998 */, target, mapping: cols, sourceEpsg: preset ? ll.sourceEpsg : modal.degreesPreset ? "" : modal.sourceEpsg, degreesPreset: preset, degreesAreMetres: false }));
   };
   const setMapping = (key, col) => onChange(withHint({ ...modal, mapping: { ...modal.mapping, [key]: col }, ...(key === "x" || key === "y" ? { degreesAreMetres: false } : {}) }));
   const degrees = modal.target === "collars" ? degreesState({ project: storeProject, rows: modal.allRows || modal.sampleRows || [], mapping: modal.mapping, sourceEpsg: modal.sourceEpsg, metres: modal.degreesAreMetres, perRowEpsgCol: modal.perRowEpsgCol }) : null; // #5593
@@ -199,13 +202,13 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const hintShows = !!modal.depthUnitHint && (modal.depthUnitHint.kind === "feet" ? unitsFor.mode === "m" || unitsAsked : unitsFor.mode === "ft");
   const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;
   const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400, #5771 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
-  if (degrees === "ask") importPrimary.disabled = true; // TASKS.csv #5593 — never imported as metres unasked
+  if (degreesText(degrees)) importPrimary.disabled = true; // TASKS.csv #5593 — never imported as metres unasked
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
   // TASKS.csv #5653 — the first thing Import waits for, said beside it on either step; clicking it goes to the control (data-need)
   const first = missingRequired[0];
   const need = zeroRows ? { text: zeroRows, step: 0, on: "rows" }
     : first ? { text: first.key === "oneOf" ? tr("Choose From + To, or Depth") : tr("Choose the {field} column", { field: tr(first.label) }), step: 0, on: first.key === "oneOf" ? schema.oneOf[0][0] : first.key }
-    : degrees === "ask" ? { text: degreesAsked(), step: 0, on: "degrees" }
+    : degreesText(degrees) ? { text: degreesAsked(), step: 0, on: "degrees" }
     : needsNorth ? { text: tr("Choose how azimuths were measured"), step: 0, on: "north" }
     : needsDate ? { text: tr("Type the survey date"), step: 0, on: "date" }
     : unitsAsked ? { text: tr("Choose metres or feet"), step: 0, on: "units" } : null;
@@ -263,7 +266,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     </>
   ); };
   const flow = [
-    { key: "columns", label: tr("Columns"), missing: !!first || degrees === "ask", primary: importPrimary, ...why, render: () => (
+    { key: "columns", label: tr("Columns"), missing: !!first || !!degreesText(degrees), primary: importPrimary, ...why, render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
           <Field label={tr("What kind of data is this?")}>
@@ -291,7 +294,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             <div title={tr("Only if not the project's: x/y are reprojected.")} style={{ flex: "1 1 260px", minWidth: 0 }}>
               <SourceCrsField
                 value={modal.sourceEpsg || ""} onChange={(c) => onChange({ ...modal, sourceEpsg: c === "" ? "" : String(c) })} mineGrid={modal.target === "collars" ? mineSourceOf(storeProject) : null /* #2811 — collars are what this import reprojects */}
-                defaultText={perRowCrsText ? perRowCrsText /* TASKS.csv #3542 — the file's own CRS column says it */ : crsUnset ? tr("The project CRS isn't chosen yet — pick these coordinates' CRS here, or GeoStrix asks on import") : tr("Same as project — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) })}
+                defaultText={perRowCrsText ? perRowCrsText /* TASKS.csv #3542 — the file's own CRS column says it */ : ownGridText(storeProject) || (crsUnset ? tr("The project CRS isn't chosen yet — pick these coordinates' CRS here, or GeoStrix asks on import") : tr("Same as project — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) }))}
               />
             </div>
           )}
@@ -315,7 +318,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           {/* TASKS.csv #2338 — a custom layer's name: two columns of one file were two layers both called after the file */}
           {modal.target === "custom" && (
             <label style={{ display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Layer name")}
-              <input aria-label={tr("Custom layer name")} value={modal.customName ?? ""} placeholder={`${String(modal.fileName || "").replace(/\.csv$/i, "")}${modal.mapping?.value ? `: ${modal.mapping.value}` : ""}`} onChange={(e) => onChange({ ...modal, customName: e.target.value })} style={{ ...sel, flex: 1, minWidth: 0 }} />
+              <input aria-label={tr("Custom layer name")} value={modal.customName ?? ""} placeholder={`${String(modal.fileName || "").replace(/\.(csv|tsv|txt)$/i, "")}${modal.mapping?.value ? `: ${modal.mapping.value}` : ""}`} onChange={(e) => onChange({ ...modal, customName: e.target.value })} style={{ ...sel, flex: 1, minWidth: 0 }} />
             </label>
           )}
           {replaceInfo && (
@@ -357,9 +360,9 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                     : tr("{col} is blank on {pct} % of the rows ({n} of {m}): those rows have no code and are skipped.", { col: modal.mapping.value, pct: blankPct(b.blank, b.total), n: b.blank.toLocaleString(), m: b.total.toLocaleString() })}
                   <label style={{ display: "inline-flex", gap: 4, alignItems: "center", marginInlineStart: 8 }}><input type="checkbox" checked={!!modal.keepBlankCodes} onChange={(e) => onChange({ ...modal, keepBlankCodes: e.target.checked })} />{tr("Keep them as (no code)")}</label>
                 </div>); })()}
-              {f.key === "value" && companion && ( /* TASKS.csv #5278 */
-                <label style={{ flexBasis: "100%", display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)" }}><input type="checkbox" checked={!modal.noCompanion} onChange={(e) => onChange({ ...modal, noCompanion: !e.target.checked })} />{tr("Also {layer}: {col}", { layer: tr(LAYER_META[companion.as]?.label || companion.as), col: companion.column })}</label>
-              )}
+              {f.key === "value" && companions.map((c) => ( /* TASKS.csv #5278, #5998 */
+                <label key={c.target} style={{ flexBasis: "100%", display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)" }}><input type="checkbox" checked={!(modal.companionsOff || []).includes(c.target)} onChange={(e) => { const off = (modal.companionsOff || []).filter((k) => k !== c.target); onChange({ ...modal, companionsOff: e.target.checked ? off : [...off, c.target] }); }} />{tr("Also {layer}: {col}", { layer: tr(LAYER_META[c.target]?.label || c.target), col: c.column })}</label>
+              ))}
               {fieldNeedsNumber(f) && modal.mapping[f.key] && columnHasNoNumbers(modal.sampleRows, modal.mapping[f.key]) && <div role="alert" style={{ flexBasis: "100%", fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("\"{col}\" has no numbers in the preview rows: {field} needs a number.", { col: modal.mapping[f.key], field: tr(f.label) })}</div>}
             </div>
           ))}
@@ -492,7 +495,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                     <SourceCrsField
                       label={tr("Grid of")} value={modal.azimuthGridEpsg || ""}
                       onChange={(c) => onChange({ ...modal, azimuthGridEpsg: c === "" ? "" : String(c) })} mineGrid={mineSourceOf(storeProject) /* #2811 */}
-                      defaultText={crsUnset ? tr("The project CRS — not chosen yet") /* #2179: not the placeholder's name */ : tr("The project CRS — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) })}
+                      defaultText={ownGridText(storeProject) || (crsUnset ? tr("The project CRS — not chosen yet") /* #2179: not the placeholder's name */ : tr("The project CRS — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) }))}
                       title={tr("The grid these azimuths were measured on, if not the project's (the next UTM zone): each is turned to the project grid at its collar.")}
                     />
                   </div>
@@ -507,7 +510,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           )}
               {needsNorth && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("Not in the file: choose one.")}</div>}{/* #4153 */}
                 {unitsUp && unitRows}
-          {degrees && <div data-need="degrees" style={{ flexBasis: "100%" }}><DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326" })} onMetres={() => onChange({ ...modal, degreesAreMetres: true })} /></div>}{/* #5593 */}
+          {degrees && <div data-need="degrees" style={{ flexBasis: "100%" }}><DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326" })} onMetres={() => onChange({ ...modal, degreesAreMetres: true, ...(degrees === "untied" ? { sourceEpsg: "" } : {}) /* #5994 */ })} /></div>}{/* #5593 */}
                 <CollarElevationChoice modal={modal} onChange={onChange} />{/* #3955 */}
                 {dipWhy && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Choose Negative = down for underground up-holes: every dip here is positive and steep ({n} row(s)), so it is read as Positive = down.", { n: modal.dipGuess.n.toLocaleString() })}</div>}
           {densityDoubt && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: 0, lineHeight: 1.4 }}>{tr("Divide by 1000 in the file if this is kg/m³: the middle value, {m}, is not a density in t/m³ (usually 1.5 to 6), and tonnes use this layer.", { m: String(+densityDoubt.median.toPrecision(4)) })}</div> /* #3529 */}

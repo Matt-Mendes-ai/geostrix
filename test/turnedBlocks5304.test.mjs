@@ -38,7 +38,7 @@ test("before the move every one of these works; at any turn each says the same s
     assert.ok(isTurned(fe), at);
     // pits and stopes: not offered, with the sentence in place of "not a grade"; and a run that already holds one stops
     assert.equal(gradeCandidate(fe), false, at);
-    assert.deepEqual(notOfferedGrades([fe, si]), { units: [], other: [], turned: ["Fe", "SiO2"] }, at);
+    assert.deepEqual(notOfferedGrades([fe, si]), { units: [], other: [], turned: [fe, si] }, at);
     assert.equal(blocksRefused(null, was[1], fe), `Fe: ${SAY}`, at);
     const shell = await shellOf(fe); assert.equal(shell.added.length, 0, at); assert.ok(shell.said.includes(SAY), shell.said);
     assert.deepEqual(await buildModelExportZip(fe, 26917), { error: SAY }, at);
@@ -71,7 +71,7 @@ test("one turned model is still calculated alone, and the new model keeps the ma
 test("each run that needs the blocks side by side asks first; the density menu and the model's card say it too", () => {
   const src = (f) => fs.readFileSync(`src/components/${f}.jsx`, "utf8");
   for (const f of ["PitShellPane", "NestedPitsPane", "PitDesignPane", "StopesPane", "DesignStringsPane"]) { assert.match(src(f), /const twice = blocksRefused\(model/, f); assert.match(src(f), /if \(twice\) \{[^}]*return;/, f); }
-  assert.match(src("NotOfferedGrades"), /turned\.length > 0 && .*turnedText\(\)/);
-  assert.match(src("GradeTonnageModal"), /turnedDensity && <option disabled>\{turnedText\(\)\}<\/option>/);
+  assert.match(src("NotOfferedGrades"), /new Set\(turned\.map\(turnedText\)\)/);
+  assert.match(src("GradeTonnageModal"), /turnedDensity && <option disabled>\{turnedText\(model\)\}<\/option>/);
   assert.match(src("BlockModelCard"), /isTurned\(model\) && <small data-turned=/);
 });

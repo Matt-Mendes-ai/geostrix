@@ -8,7 +8,7 @@ import AdvancedFold, { changedOf } from "../../components/AdvancedFold.jsx";
 import CardPane, { FoldCard } from "../../components/CardPane.jsx";
 import MoreFold from "../../components/MoreFold.jsx";
 import ShortNote from "../../components/ShortNote.jsx";
-import SourceCrsField from "../../components/SourceCrsField.jsx"; // TASKS.csv #488
+import SourceCrsField, { ownGridText } from "../../components/SourceCrsField.jsx"; // TASKS.csv #488
 import SurveyCard from "../../components/SurveyCard.jsx"; // TASKS.csv #5706
 import { MetresNote } from "../../components/MetresOnly.jsx";
 import { TaskPaneHeader } from "../../components/Ribbon.jsx";
@@ -17,6 +17,7 @@ import { askConfirm } from "../../lib/confirmDialog.js";
 import { acrossLabel, mapUnit, mapUnitMetres } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 import { mineSourceOf } from "../../lib/mineGrid.js"; // #2684
+import { onLocalGrid } from "../../lib/projectTarget.js";
 import { decadesBetween, isLogSpaced, logViridisStops } from "../../lib/pointSurveyScale.js"; // TASKS.csv #1787
 import { crsName } from "../../lib/reproject.js";
 import SurveyCards from "./SurveyCards.jsx";
@@ -30,10 +31,10 @@ export default function SurveyPane({ g }) {
   const { methodHint, setMethodHint, paneRasters, paneSurveys, inMethodPane, surveyList, geophysSurveys, terrain, updateRaster, removeRaster, goToModule, rows, xyzPending, xyzError, error, addOpen, project } = g;
   const loaded = paneRasters.length > 0 || paneSurveys.length > 0, picking = !!xyzPending, folded = loaded && !addOpen && !picking, gridSaid = error?.at === "grid" ? error : null;
   useEffect(() => g.setAddOpen(false), [rows.length, picking]); // the survey is in: the import choices fold back to Add survey
-  const projectCrs = project?.crsSet === false ? tr("not chosen yet") /* #2242: never the placeholder as the project's */ : crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}`;
+  const grid = String(project?.localGrid?.name || "").trim(), projectCrs = onLocalGrid(project) ? (grid ? tr("the mine grid \"{name}\"", { name: grid }) : tr("the mine grid")) /* #6016 */ : project?.crsSet === false ? tr("not chosen yet") /* #2242: never the placeholder as the project's */ : crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}`;
   // #5706: line — one short line that does not promise the project CRS for a file carrying its own
   const crsField = (line) => <SourceCrsField line={line} value={g.geophysSourceEpsg} onChange={(c) => g.setGeophysSourceEpsg(c === "" ? "" : String(c)) /* #2871 */} mineGrid={mineSourceOf(project)}
-    defaultText={line ? tr("from the file, else {crs}", { crs: projectCrs }) : project?.crsSet === false ? tr("The project CRS — not chosen yet") : tr("Same as project — {crs} (longitude/latitude columns: WGS 84)", { crs: projectCrs })}
+    defaultText={line ? tr("from the file, else {crs}", { crs: projectCrs }) : ownGridText(project) || (project?.crsSet === false ? tr("The project CRS — not chosen yet") : tr("Same as project — {crs} (longitude/latitude columns: WGS 84)", { crs: projectCrs }))}
     title={tr("The CRS these points' x/y are in. They are reprojected into the project CRS on import.")} />;
   const survey = <>
     {picking && <SurveyPicker g={g} crs={crsField(true)} />}
@@ -144,7 +145,7 @@ function Grid({ g, said }) {
   return <>
     {measuredList.length > 1 && <PickBox label={tr("Survey")} name={tr("Survey to grid")} value={idwKey} onChange={(v) => { g.setIdwSurvey(v); g.setLegendSurvey(v); /* #2562 */ }} options={measuredList.map((s) => [s.key, `${s.key} (${s.count.toLocaleString()})`])} />}{/* TASKS.csv #538 */}
     <PickBox label={tr("Method")} name={tr("Gridding method")} value={idwMethod} onChange={g.setIdwMethod} options={Object.entries(METHOD_NAMES())} />{/* TASKS.csv #2846 */}
-    <div className="cp-note">{idwMethod === "mincurv" ? tr("Tensioned minimum curvature, the usual gridder for gravity and magnetic stations: smooth between them, so derivatives show geology, not station pattern. Tension 0.25 is usual.") : idwMethod === "spline" ? tr("Verde's biharmonic spline on block medians, damping chosen by cross-validation, in the Python engine: smooth, slower than minimum curvature on a large survey.") : tr("Inverse-distance grid over the cloud's extent: a quick look at trend and coverage, not a geostatistical grid (no kriging) and not for resource estimation.")}</div>
+    <div className="cp-note">{idwMethod === "mincurv" ? tr("Tensioned minimum curvature, for gravity and magnetic stations: smooth between them, so derivatives show geology, not station pattern. Tension 0.25 is usual.") : idwMethod === "spline" ? tr("Verde's biharmonic spline on block medians, damping chosen by cross-validation, in the Python engine: smooth, slower than minimum curvature on a large survey.") : tr("Inverse-distance grid over the cloud's extent: a quick look at trend and coverage, not kriging, not for resource estimation.")}</div>
     {idwShape?.is3D && <>{/* #1783 */}
       <div className="cp-warn">{tr("A 3D point cloud: {n} points from {lo} to {hi} m (spread {k}× the cell). A raster flattens depth, so grid one depth slice at a time.", { n: idwShape.n.toLocaleString(), lo: Math.round(idwShape.zMin).toLocaleString(), hi: Math.round(idwShape.zMax).toLocaleString(), k: idwShape.spread.toFixed(0) })}</div>
       <div className="tl-field"><span>{tr("Slice z (m)")}</span>

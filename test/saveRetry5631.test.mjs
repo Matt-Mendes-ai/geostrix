@@ -30,7 +30,7 @@ function app(chosen) {
   const stubs = {
     ipcMain: { handle: (name, fn) => { handlers[name] = fn; } }, BrowserWindow: { fromWebContents: () => null }, mainWindow: null, L: (s) => s,
     pickSavePath: async () => ({ canceled: false, filePath: chosen }), userChosenPaths: new Set([chosen]), pathKey: (p) => p, seenFiles, seenKey,
-    writeFileAtomic: (p, d, e) => writeFileAtomic(p, d, e, state.failing ? cuts : real), backupBeforeOverwrite, withFileTurn, fs, path,
+    writeFileAtomic: (p, d, e, _f, o) => writeFileAtomic(p, d, e, state.failing ? cuts : real, o), backupBeforeOverwrite, withFileTurn, fs, path,
   };
   new Function(...Object.keys(stubs), code)(...Object.values(stubs));
   return {

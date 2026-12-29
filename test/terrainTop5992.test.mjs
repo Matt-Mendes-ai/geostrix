@@ -20,7 +20,7 @@ test("#5992 offered on a geoh5 or GOCAD model as on OMF, UBC and SimPEG ones; no
   const sg = (params) => ({ ...model("gocad"), params }); // the SGrid reader marks what it fills now; a Voxet never had the fault
   assert.ok(offersTopTerrain(sg({ tool: "GOCAD SGrid import", fill: "cells" }))); assert.ok(offersTopTerrain(sg({ tool: "GOCAD Voxet import" })));
   assert.ok(!offersTopTerrain(sg({ tool: "GOCAD SGrid import", reachM: 26.1 }))); assert.ok(isOldSgrid(sg({ tool: "GOCAD SGrid import", reachM: 26.1 }))); assert.ok(!isOldSgrid(sg({ tool: "GOCAD Voxet import" })) && !isOldSgrid(model("omf")));
-  const card = read("components/BlockModelCard.jsx"); assert.match(card, /isOldSgrid\(model\) && <small[^\n]*tr\("From an older import, too thick on slopes: import the file again\."\)/);
+  const card = read("components/BlockModelCard.jsx"); assert.match(card, /isOldSgrid\(model\) && <small[^\n]*tr\("Too thick on slopes: import the file again\."\)/);
 });
 
 test("#5992 rotated: known from the blocks, at any angle and block shape, in map coordinates", () => {

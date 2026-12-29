@@ -15,7 +15,7 @@ import { drilledSiteSpacing } from "../lib/evidenceSources.js";
 import { minSpacingFrom } from "../lib/plannedHoleChecks.js";
 import { judgedCollarZ, distanceText } from "../lib/collarFill.js"; // TASKS.csv #4274 — a new pad's Elev goes through the same rule as every other collar route (#3335 / #3818 / #4265)
 import { collarHoleTypes, rateFor } from "../lib/drillProgram.js";
-import { nextHoleId } from "../lib/holeSeries.js";
+import { programNames } from "../lib/holeSeries.js";
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { collarGround } from "../lib/pitShell.js";
 import { buildMeshQuery, intervalsInsideMesh, isMeshClosed } from "../lib/meshQuery.js";
@@ -181,16 +181,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     } finally { job.end(); done(); }
   };
 
-  // the hole names the project's own series gives, one after another
-  const namesFor = (n) => {
-    const ids = [...(collars || []).map((c) => c.hole_id), ...(plannedHoles || []).map((h) => h.name)], out = [];
-    for (let i = 0; i < n; i++) {
-      let id = nextHoleId(ids);
-      if (!id) { let k = (plannedHoles || []).length + i + 1; while (ids.includes(`PLAN-${k}`)) k++; id = `PLAN-${k}`; }
-      out.push(id); ids.push(id);
-    }
-    return out;
-  };
+  // the hole names the project's own series gives, one after another; each hole's from the holes nearest to it (#6000)
+  const namesFor = (rows) => programNames(rows.map(({ h }) => h), collars, plannedHoles);
   // a hole's reason, from the numbers the program kept (program.js facts): how far the nearest drilled hole is, how little the model knows there;
   // "near known grade" only within half the variogram's range of a drilled hole (live: "near" at 64 m read wrong)
   const why = (h, t = tr) => {
@@ -207,7 +199,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const addHoles = (n, only = null) => {
     if (metresBlock()) return; // TASKS.csv #5362
     if (!result || !n) return;
-    const pick = (only ? rows.filter(({ h }) => only.has(h.id)) : rows.slice(0, n)), names = namesFor(pick.length);
+    const pick = (only ? rows.filter(({ h }) => only.has(h.id)) : rows.slice(0, n)), names = namesFor(pick);
     const stamp = modelStamp(result.src, result.model, result.values), date = new Date().toISOString(); // #5122: the grade model the run was made with, not the one picked since
     const programId = result.rerunOf?.prog.id || `prog_${Date.now().toString(36)}`;
     try { undoCheckpoint?.(); } catch { /* no history */ }
@@ -226,7 +218,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
 
   const exportCsv = () => {
     if (!result) return;
-    const content = programCsvText({ rows, names: namesFor(rows.length), above, money: result.money, cur, unit: result.unit, type: result.type, why: (h) => why(h, english), padName: (id) => result.padEnglish[id] || id,
+    const content = programCsvText({ rows, names: namesFor(rows), above, money: result.money, cur, unit: result.unit, type: result.type, why: (h) => why(h, english), padName: (id) => result.padEnglish[id] || id,
       rule: result.rule, ruleName: ruleName(result.rule, english), kappa: result.kappa, source: result.src, model: result.model, rules: result.rules, step: result.step, target: result.target, version: APP_VERSION, epsg: stampEpsg(project) });
     saveFile({ suggestedName: `drill_program_${result.src.element}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content });
   };

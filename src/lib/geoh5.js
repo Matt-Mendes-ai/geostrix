@@ -131,25 +131,28 @@ function grid2d(obj, data) {
 const pick = (data, assoc, name) => data.find((a) => a.association === assoc && a.name.trim().toUpperCase() === name);
 // TASKS.csv #1993 step 1b — a hole may carry more than one FROM / TO set (lithology and assays on different intervals): each FROM entry is paired with the
 // TO of the same suffix ('FROM', 'TO'; 'FROM (1)', 'TO (1)'), a set is the cells where both are numbers, and every other cell entry goes to the set where it
-// holds the most values. -> [{ from, to, columns }] (numeric columns as Float64Array, text as arrays), in the file's order
+// holds the most values. TASKS.csv #6025 — and to every other set with cells of its own where it has a value: two logs may share a name ('comment'), and the shorter one lost its own.
+// -> [{ from, to, columns }] (numeric columns as Float64Array, text as arrays), in the file's order
 const isBlank = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
 function fromToSets(data) {
   const cells = data.filter((a) => a.association === "cell");
   const key = (s, w) => { const m = new RegExp(`^${w}(.*)$`, "i").exec(s.trim()); return m ? m[1].trim().toUpperCase() : null; };
   const pairs = [];
-  for (const f of cells) { const k = key(f.name, "FROM"); if (k == null) continue; const to = cells.find((a) => key(a.name, "TO") === k && a.values.length === f.values.length); if (to) pairs.push({ f, to, rows: [] }); }
+  for (const f of cells) { const k = key(f.name, "FROM"); if (k == null) continue; const to = cells.find((a) => key(a.name, "TO") === k && a.values.length === f.values.length); if (to) pairs.push({ f, to, rows: [], suffix: k }); }
   if (!pairs.length) return [];
   for (const p of pairs) for (let i = 0; i < p.f.values.length; i++) if (Number.isFinite(Number(p.f.values[i])) && Number.isFinite(Number(p.to.values[i]))) p.rows.push(i);
   const used = new Set(pairs.flatMap((p) => [p.f, p.to])), owned = pairs.map(() => []);
   for (const a of cells) {
     if (used.has(a)) continue;
     let best = -1, bestN = 0;
-    pairs.forEach((p, j) => { if (a.values.length !== p.f.values.length) return; const n = p.rows.reduce((s, i) => s + (isBlank(a.values[i]) ? 0 : 1), 0); if (n > bestN) { best = j; bestN = n; } });
-    if (best >= 0 && !owned[best].some((x) => x.name === a.name)) owned[best].push(a);
+    const some = [];
+    pairs.forEach((p, j) => { if (a.values.length !== p.f.values.length) return; const n = p.rows.reduce((s, i) => s + (isBlank(a.values[i]) ? 0 : 1), 0); if (n) some.push(j); if (n > bestN) { best = j; bestN = n; } });
+    const inBest = some.length > 1 ? new Set(pairs[best].rows) : null;
+    for (const j of some) if ((j === best || pairs[j].rows.some((i) => !inBest.has(i) && !isBlank(a.values[i]))) && !owned[j].some((x) => x.name === a.name)) owned[j].push(a);
   }
   return pairs.filter((p) => p.rows.length).map((p) => {
     const j = pairs.indexOf(p), pickRows = (vals) => (vals instanceof Float64Array ? Float64Array.from(p.rows, (i) => vals[i]) : p.rows.map((i) => vals[i]));
-    return { from: p.rows.map((i) => Number(p.f.values[i])), to: p.rows.map((i) => Number(p.to.values[i])), columns: Object.fromEntries(owned[j].map((a) => [a.name, pickRows(a.values)])), units: Object.fromEntries(owned[j].filter((a) => a.units).map((a) => [a.name, a.units])) /* #5688 */ };
+    return { suffix: p.suffix, from: p.rows.map((i) => Number(p.f.values[i])), to: p.rows.map((i) => Number(p.to.values[i])), columns: Object.fromEntries(owned[j].map((a) => [a.name, pickRows(a.values)])), units: Object.fromEntries(owned[j].filter((a) => a.units).map((a) => [a.name, a.units])) /* #5688 */ };
   });
 }
 // the drillhole export step — every vertex carries a DEPTH (objects.rst), the intervals' ends too: the point rows are the vertices where some other vertex data has a

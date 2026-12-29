@@ -31,7 +31,7 @@ test("the method sentence adds up: 82 measured + 2 holes with only an aligner re
 });
 test("wired: the notice and Data QC use the total, and the dialog shows the share", () => {
   const imp = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(imp, /n: methodSum\.counted/); assert.match(imp, /azimuthRefShare: d\.share/);
+  assert.match(imp, /n: methodSum\.counted/); assert.match(fs.readFileSync(new URL("../src/lib/viewer/kindFields.js", import.meta.url), "utf8"), /azimuthRefShare: d\.share/);
   assert.match(fs.readFileSync(new URL("../src/lib/dataQC.js", import.meta.url), "utf8"), /m: sm\.counted/);
   assert.match(fs.readFileSync(new URL("../src/components/ImportMappingModal.jsx", import.meta.url), "utf8"), /modal\.azimuthRefShare/);
 });

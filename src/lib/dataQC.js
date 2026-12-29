@@ -21,7 +21,7 @@ import { didYouMean } from "./holeIds.js"; // TASKS.csv #541 (own module: dataQC
 import { t as tr, inEnglish } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language; inEnglish: #5760
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
 import { surveyAzimuthDipAt, stationLeftOut, oneStationPerDepth, sameAttitude as oneAttitude } from "./desurvey.js"; // TASKS.csv #1109; stationLeftOut: #4727
-import { reorientAlphaBetaPicks } from "./coreOrientation.js"; // TASKS.csv #4725
+import { reorientAlphaBetaPicks, noDipText } from "./coreOrientation.js"; // TASKS.csv #4725
 import { surveyMethodByHole } from "./surveyMethod.js"; // TASKS.csv #2494
 import { surveyGapFinder } from "./surveyGaps.js"; // TASKS.csv #3730
 import { coverageInfos } from "./dataQcCoverage.js"; // TASKS.csv #2493
@@ -858,13 +858,16 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
     ...validateBoundaryTopology(boundaries || []),
   ];
   yield;
+  const unoriented = unorientedAlphaBetaPicks(collars, survey, layers.structure, project?.desurveyMethod); // #6012
   const tail2 = [
     // #1109 — calculator picks solved with a hole direction the survey no longer gives
     ...staleCalculatorPicks(collars, survey, layers.structure, 0.5, project?.desurveyMethod).map(({ pick, angle, now }) => ({ severity: "warning", category: tr("Core orientation calculator"), holeId: pick.hole_id,
       message: tr("Re-enter the pick at {depth} m in the core orientation calculator: hole {az0}° / {dip0}° then, {az1}° / {dip1}° now ({angle}° apart).", { depth: Number(pick.depth).toFixed(1), az0: pick.hole_az_used.toFixed(1), dip0: pick.hole_dip_used.toFixed(1), az1: now.azimuth.toFixed(1), dip1: now.dip.toFixed(1), angle: angle.toFixed(1) }) })),
-    // #4725 — alpha / beta picks oriented (at their import) with a hole direction the survey and the desurvey method no longer give
-    ...staleAlphaBetaPicks(collars, survey, layers.structure, project?.desurveyMethod).map(({ hole_id, n, maxDeg }) => ({ severity: "warning", category: "Structure", holeId: hole_id, // the point layer checks' category
-      message: tr("{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.", { n, deg: maxDeg.toFixed(1) }) })),
+    // #4725 — alpha / beta picks oriented (at their import) with a hole direction the survey and the desurvey method no longer give; #6012 — or with one it
+    // had and has no more (a project from before: nothing is changed on opening)
+    ...[...staleAlphaBetaPicks(collars, survey, layers.structure, project?.desurveyMethod).map((h) => ({ ...h, why: `${h.maxDeg.toFixed(1)}°` })), ...unoriented.filter((h) => h.inUse).map((h) => ({ ...h, why: tr(h.why) }))].map(({ hole_id, n, why }) => ({ severity: "warning", category: "Structure", holeId: hole_id, // the point layer checks' category
+      message: tr("{n} alpha/beta pick(s) predate this direction ({why}): re-import the survey.", { n, why }) })),
+    ...unoriented.filter((h) => !h.inUse).map(({ hole_id, n, why }) => ({ severity: "warning", category: "Structure", holeId: hole_id, message: noDipText(n, why) })), // #6012
   ];
   yield;
   const tail3 = [
@@ -947,6 +950,16 @@ export function staleAlphaBetaPicks(collars, survey, structure, method, tolDeg =
     if (!r.changed || !(r.maxChangeDeg > tolDeg)) continue;
     const h = by.get(p.hole_id) || { hole_id: p.hole_id, n: 0, maxDeg: 0 };
     h.n++; h.maxDeg = Math.max(h.maxDeg, r.maxChangeDeg); by.set(p.hole_id, h);
+  }
+  return [...by.values()];
+}
+// TASKS.csv #6012 — the alpha / beta picks that cannot be oriented now, per hole and reason -> [{ hole_id, why, n, inUse: they still have the dip of before }]
+export function unorientedAlphaBetaPicks(collars, survey, structure, method) {
+  const at = new Map((collars || []).map((c) => [c.hole_id, c])), surveyBy = new Map(), by = new Map();
+  for (const s of survey || []) { const l = surveyBy.get(s.hole_id); if (l) l.push(s); else surveyBy.set(s.hole_id, [s]); }
+  for (const { row, why } of reorientAlphaBetaPicks(structure, (h) => at.get(h) || null, surveyBy, null, (c, sv, d) => surveyAzimuthDipAt(c, sv, d, method)).fails) {
+    const inUse = Number.isFinite(row.dip) && Number.isFinite(row.azimuth), k = JSON.stringify([row.hole_id, why, inUse]), h = by.get(k);
+    if (h) h.n++; else by.set(k, { hole_id: row.hole_id, why, n: 1, inUse });
   }
   return [...by.values()];
 }

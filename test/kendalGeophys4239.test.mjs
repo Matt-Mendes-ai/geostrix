@@ -166,7 +166,7 @@ test("#4253 (2) (3) (6) (7) (8) (10) (11) wiring: separators, the kept pane, the
   assert.match(c, /unit: SURVEY_METHODS\[v\]\.units/);
   assert.match(i, /\{tr\("Use it"\)\}/);
   assert.match(i, /aria-label=\{tr\("Max iterations"\)\}/);
-  assert.match(i, /aria-label=\{tr\("Hide cells below support"\)\}/);
+  assert.match(i, /<SeenSentence auto method=\{method\}/); // #5877: in place of "Hide cells below support"
   const sig3 = (v) => Number(Number(v).toPrecision(3)).toLocaleString(undefined, { maximumFractionDigits: 10 });
   assert.equal(sig3(54900), "54,900"); // toPrecision alone gave '5.49e+4'
   assert.equal(sig3(-215.4), "-215");

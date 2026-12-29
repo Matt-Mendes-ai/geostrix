@@ -15,6 +15,8 @@ const SUM_NAME = /^(.+?)[\s_-]*(sum|total|tot|amt|amount)$/i;
 const MINERAL_ABBR = new Set(["py", "pyr", "cpy", "cp", "po", "pyrr", "sph", "sp", "sl", "gal", "gn", "ga", "apy", "aspy", "asp", "sfs", "ss", "tt", "tn", "td", "mo", "mol", "moly", "bn", "cc", "cv", "en", "mt", "mag", "hem", "hm", "au", "vg", "ag", "el", "stb", "sb", "cin", "sch", "wf", "cst", "mal", "az", "ccp", "ml", "ilm", "cob", "pent", "pn"]);
 const COMPANION = ["style", "habit", "form", "occurrence", "occ", "dist", "distribution", "morph", "morphology", "mode", "texture"];
 const stemOf = (col) => String(col).replace(/[\s_-]*(vis_?pct|pct|percent|perc)$/i, "").replace(/[\s_-]*\(?\s*%\s*\)?$/, "").replace(/^(pct|percent)[\s_-]+/i, "").replace(/[\s_-]*(sum|total|tot|amt|amount)$/i, "").trim();
+// TASKS.csv #5998 — a per-cent column named for a mineral itself (Py%, MN_CPY_pct), not another amount of the log (Vein %, Minz %)
+export const isNamedMineral = (col) => MINERAL_ABBR.has(stemOf(col).replace(/^(mn|min|mnl|sul|sulph)[\s_-]+/i, "").toLowerCase());
 // the text columns beside a mineral column: MN_CPY_pct -> MN_CPY_style; py_sum -> py_dist, py_morph (any case)
 export function companionColumns(col, headers) {
   const stem = stemOf(col);

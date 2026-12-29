@@ -36,6 +36,7 @@ import { arrMin, arrMax } from "./arrayStats.js";
 import { roundXY } from "./mapLayers.js";
 import { moveReadings } from "./dcip3dReadings.js"; // TASKS.csv #5984
 import { sectionTrueSize } from "./blockModelExport.js"; // TASKS.csv #5304
+import { ANY_TURN, MARK_DEG, totalTurn, turnMarks } from "./turnedBlocks.js"; // TASKS.csv #5993
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -67,7 +68,7 @@ function movedFigures(s, moved, dropped) {
 
 // TASKS.csv #5304 — opts.grid: the target is a mine grid, not a CRS (lib/mineGridCopy.js; with opts.transform and toEpsg = fromEpsg). { name, localGrid (the project's new
 // one), at ([x, y] where a bearing without a place turns), terrain(t) and values(g): each redrawn on the grid, null when nothing lands there }. Coordinates are
-// then kept to a tenth of a millimetre, so that the way back closes, and a block model that turns is marked (turnedDeg: lib/turnedBlocks.js).
+// then kept to a tenth of a millimetre, so that the way back closes, and a block model turned at all is marked (turnedDeg: lib/turnedBlocks.js; from one CRS to another from 0.1 degree, #5993).
 export const unbuildable = (fromEpsg, toEpsg) => new Error(tr("Can't reproject from EPSG:{fromEpsg} to EPSG:{toEpsg} — one of them isn't a CRS GeoStrix can build.", { fromEpsg, toEpsg }));
 // said: a reason that is the tie's own and reads by itself (the copy's window shows it as it is, with "Check the tie")
 export const saidError = (text) => Object.assign(new Error(text), { said: true });
@@ -100,8 +101,6 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     maxRot = Math.max(maxRot, Math.abs(bearingTurn(a, out)));
     return out;
   };
-  // how far grid north turns at (x, y), whatever opts.rotateAzimuths says (for the voxel note)
-  const convergence = (x, y) => Math.abs(bearingTurn(0, turnGridBearing(T, x, y, 0))); // #4690: its 10 m probe (was 10 source units: degrees from EPSG 4326)
   const turn = bearingTurn;
   const f = {};
 
@@ -129,7 +128,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       count("survey points", L.geophys_pts.length); changed = true;
     }
     if (rotate && live.layers.structure?.length && collarAt.size) {
-      L.structure = live.layers.structure.map((r) => (fin(r.azimuth) ? { ...r, azimuth: holeAz(r.hole_id, r.azimuth) } : r));
+      L.structure = live.layers.structure.map((r) => (fin(r.azimuth) ? { ...r, azimuth: holeAz(r.hole_id, r.azimuth) } : r._dipWas ? { ...r, _dipWas: { ...r._dipWas, azimuth: holeAz(r.hole_id, r._dipWas.azimuth) } } /* #6012 */ : r));
       changed = true;
     }
     if (changed) f.layers = L;
@@ -314,24 +313,26 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
 
   // ---- voxel models: cell centres (cells stay axis-aligned — see the note) ----
   if (live.voxelModels?.length) {
-    let worst = 0;
+    const turned = new Map(); // #5993: the turn as shown -> the names of the models it marks
     f.voxelModels = live.voxelModels.map((m) => {
       const c0 = m.cells?.[0];
       on(m.name);
       // TASKS.csv #5333 — a block's plan size is in the CRS's unit as its centre is: from a foot CRS the centres came 3.28 times closer and the blocks kept
       // their size, so they overlapped. Its height is a height: kept.
-      let k = (c0 && fin(c0.x) && fin(c0.y) && unitScale(T, c0.x, c0.y)) || 1, turnedDeg = 0, section = null;
-      if (G && c0 && fin(c0.x) && fin(c0.y)) {
-        const deg = convergence(c0.x, c0.y), size = m.section && c0.dx > 0 && sectionTrueSize(m, c0);
+      let k = (c0 && fin(c0.x) && fin(c0.y) && unitScale(T, c0.x, c0.y)) || 1, marks = null, section = null;
+      if (c0 && fin(c0.x) && fin(c0.y)) {
+        const step = turn(0, turnGridBearing(T, c0.x, c0.y, 0)) /* how far grid north turns here, whatever opts.rotateAzimuths says */, size = m.section && c0.dx > 0 && sectionTrueSize(m, c0);
         if (size) { // one DC / IP line: its boxes go round cells that lie along the line (#1093), so they are drawn round the turned ones
-          const azimuthDeg = +((m.section.azimuthDeg + turn(0, turnGridBearing(T, c0.x, c0.y, 0)) + 360) % 360).toFixed(3), r = (azimuthDeg * Math.PI) / 180;
-          section = { ...m.section, azimuthDeg, u: [Math.sin(r), Math.cos(r)] };
-        } else if (deg > 1e-4) turnedDeg = +deg.toFixed(4);
-        else { const [x0, y0] = T(c0.x, c0.y), [x1, y1] = T(c0.x + 1000, c0.y), s = Math.hypot(x1 - x0, y1 - y0) / 1000; if (k === 1 && Math.abs(s - 1) > 1e-9) k = s; } // no turn: the blocks still fit one another
+          const azimuthDeg = +((m.section.azimuthDeg + step + 360) % 360).toFixed(3), r = (azimuthDeg * Math.PI) / 180;
+          section = { ...m.section, azimuthDeg, u: [Math.sin(r), Math.cos(r)], widthM: m.section.widthM * k };
+        } else {
+          marks = turnMarks(totalTurn(m, step), G ? ANY_TURN : MARK_DEG); // #5993: the total, so a way back clears it
+          if (marks.turnedDeg) { const d = marks.turnedDeg.toFixed(1); turned.set(d, [...(turned.get(d) || []), m.name]); }
+        }
+        if (G && !size && Math.abs(step) <= ANY_TURN) { const [x0, y0] = T(c0.x, c0.y), [x1, y1] = T(c0.x + 1000, c0.y), s = Math.hypot(x1 - x0, y1 - y0) / 1000; if (k === 1 && Math.abs(s - 1) > 1e-9) k = s; } // no turn: the blocks still fit one another
       }
-      const boxOf = (c) => { const q = sectionTrueSize(m, c), [ax, ay] = section.u.map(Math.abs); return q ? { dx: ax * q.ds + ay * q.T, dy: ay * q.ds + ax * q.T } : {}; };
+      const boxOf = (c) => { const q = sectionTrueSize(m, c), [ax, ay] = section.u.map(Math.abs); return q ? { dx: (ax * q.ds + ay * q.T) * k, dy: (ay * q.ds + ax * q.T) * k } : {}; };
       const cells = section ? m.cells.map((c) => { const [x, y] = xy(c.x, c.y); return { ...c, x, y, ...boxOf(c) }; }) : (m.cells || []).map((c) => { const [x, y] = xy(c.x, c.y); return k === 1 ? { ...c, x, y } : { ...c, x, y, ...(fin(c.dx) ? { dx: c.dx * k } : {}), ...(fin(c.dy) ? { dy: c.dy * k } : {}) }; });
-      if (c0 && fin(c0.x) && fin(c0.y)) worst = Math.max(worst, convergence(c0.x, c0.y));
       let params = m.params;
       if (params) {
         params = { ...params };
@@ -352,7 +353,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
         const base = pts.length ? [pts[0][0], pts[0][1]] : stationData.base;
         stationData = { ...stationData, base, x: f32ToB64(pts.map((p) => p[0] - base[0])), y: f32ToB64(pts.map((p) => p[1] - base[1])) };
       }
-      return { ...m, cells, ...(turnedDeg ? { turnedDeg } : {}), ...(section ? { section } : {}), ...(params ? { params } : {}), ...(stationData ? { stationData } : {}), ...(m.readings3d?.n ? { readings3d: moveReadings(m.readings3d, xy) } : {}) /* #5984 */, ...(m.rockUnits?.at ? { rockUnits: moveUnits(m.rockUnits, xy, k) } : {}) /* #5516 */ };
+      return { ...m, cells, ...marks, ...(section ? { section } : {}), ...(params ? { params } : {}), ...(stationData ? { stationData } : {}), ...(m.readings3d?.n ? { readings3d: moveReadings(m.readings3d, xy) } : {}) /* #5984 */, ...(m.rockUnits?.at ? { rockUnits: moveUnits(m.rockUnits, xy, k) } : {}) /* #5516 */ };
     });
     // TASKS.csv #5725 — a range shell's volume is its blocks', which have just changed unit: by what they changed, while its model is as it was (else it is the surface's)
     if (offUnit) f.generatedSurfaces = f.generatedSurfaces?.map((s, i) => {
@@ -363,7 +364,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       return { ...s, params: { ...s.params, cellVolumeM3: Math.round(all), ...own } };
     });
     count("voxel models", f.voxelModels.length);
-    if (worst > 0.2 && !G) notes.push(tr("Voxel models: cell centres moved, but blocks keep the old grid axes, turned {worst}° against the ground; re-run an inversion if orientation matters.", { worst: worst.toFixed(2) }));
+    if (!G) for (const [deg, names] of turned) notes.push(tr("Block models turned {deg}°: {names}. Estimate, invert or import them again.", { deg, names: names.slice(0, 5).join(", ") + (names.length > 5 ? ` ${tr("and {n} more", { n: names.length - 5 })}` : "") })); // #5993
   }
 
   // ---- terrain (node grid) and raster value grids ----

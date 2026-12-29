@@ -16,6 +16,7 @@ import { Dcip3dLines } from "./Dcip3dCard.jsx"; // TASKS.csv #5984
 import { isTargetModel } from "../lib/targetModel.js";
 import { writtenModel } from "../lib/viewer/geomath.js";
 import UnmeasuredChoice from "./UnmeasuredChoice.jsx";
+import SeenBody from "./InversionSeen.jsx"; // TASKS.csv #5877
 import { usePrompt } from "./usePrompt.jsx";
 import { offersGradeTonnage } from "../lib/gradeTonnage.js";
 import { fileLabel, isOldSgrid, offersTopTerrain, statedProperty } from "../lib/modelSource.js"; // TASKS.csv #5992
@@ -108,8 +109,8 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
       <NarrowRangeNote of={model} />
-      {isOldSgrid(model) && <small data-old-sgrid="" style={{ color: "var(--color-warn-text)" }}>{tr("From an older import, too thick on slopes: import the file again.")}</small>}{/* #5995 */}
-      {isTurned(model) && <small data-turned="" style={{ color: "var(--color-warn-text)" }}>{turnedText()}</small>}{/* TASKS.csv #5304 */}
+      {isOldSgrid(model) && <small data-old-sgrid="" style={{ color: "var(--color-warn-text)" }}>{tr("Too thick on slopes: import the file again.")}</small>}{/* #5995 */}
+      {isTurned(model) && <small data-turned="" style={{ color: "var(--color-warn-text)" }}>{turnedText(model)}</small>}{/* TASKS.csv #5304 */}
       {!open && <SameCells model={model} others={others} onUpdate={onUpdate} />}{/* open: the range says it */}
       {open && <>
         {/* TASKS.csv #711 — an OMF / UBC volume names no property or unit: the user says what the values are (stored as model.property). #1786 — every block model of values */}
@@ -134,6 +135,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
           </RowPick>
           {onReciprocal && /^(Conductivity|Resistivity)/.test(model.property || "") && <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} type="button" onClick={() => onReciprocal(model)} title={tr("Adds a copy of this model at 1 / x (S/m conductivity to ohm·m resistivity, and back); the model itself is unchanged.")}>{/^Conductivity/.test(model.property) ? tr("As resistivity (1 / x)") : tr("As conductivity (1 / x)")}</button>}{/* TASKS.csv #3809 */}
         </div>}
+        <SeenBody model={model} onUpdate={onUpdate} />{/* #5877 */}
         <UnmeasuredChoice model={model} onUpdate={onUpdate} />{/* #5863 */}
         <VoxelRangeRow bins={bins} model={model} onUpdate={onUpdate} onShell={onShell} others={others} />{/* #1780; others: #1808 */}
         <small>{tr("Range {min} to {max}", { min: sigFigs(model.min), max: sigFigs(model.max) })}</small>

@@ -104,7 +104,7 @@ function ExportShort() {
 // which export for which program: a table, five columns, read on a narrow pane (it scrolls sideways)
 const EXPORT_ROWS = [
   ["Leapfrog, Micromine, Datamine, a database", "Drillhole tables (.zip of CSV)", "StrixViewer > Export", "Collars, survey, logs, assays, provenance.txt", "Surfaces, block models"],
-  ["The same, everything at once", "OMF (.omf)", "File > Export Project as OMF…", "Holes, points, lines, surfaces, block models", "Text codes, coordinate system"],
+  ["The same, everything at once", "OMF (.omf)", "File > Export Project as OMF…", "Holes, points, lines, surfaces, block models", "Coordinate system"],
   ["QGIS, ArcGIS", "GeoPackage (.gpkg) or Shapefile (.zip)", "StrixViewer > Export", "Features, fields, coordinate system", "Shapefile: names over 10 letters"],
   ["CAD, GOCAD", "DXF or GOCAD", "StrixViewer > Export", "Geometry only", "Attributes"],
   ["Google Earth", "KMZ", "File > Export Project as KMZ…", "Every layer with a map position", "Local-grid projects"],

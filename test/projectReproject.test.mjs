@@ -76,7 +76,7 @@ test("#485 azimuths follow grid convergence: UTM 9N -> 10N at ~56.4 N turns nort
   near(Math.abs(turned), Math.abs(expected), 0.05, "convergence change");
   assert.ok(report.maxRotationDeg > 4.5 && report.maxRotationDeg < 5.5, `${report.maxRotationDeg}`);
   assert.match(report.notes.join(" "), /turned up to/);
-  assert.match(report.notes.join(" "), /Voxel models/);
+  assert.match(report.notes.join(" "), /Block models turned 5\.0°: inv\. /); // #5993
   assert.equal(f.voxelModels[0].params.crs, "EPSG:3157");
   // sections: azimuth rebuilt from the new endpoints, auto-name follows
   const s = f.sections[0];

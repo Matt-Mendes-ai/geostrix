@@ -131,7 +131,7 @@ export function WebLayersPane({ onAdd, onMacrostrat, no = null }) { // no: why i
       <div className="tl-card">
         <div className="mp-beside">
           <button className="gs-btn gs-btn--primary" style={{ flex: 1, justifyContent: "center" }} disabled={!!no} aria-describedby={no ? "web-layers-no" : undefined} onClick={onAdd}><Globe size={16} /> {tr("Add web layer (WMS / WFS)…")}</button>
-          <InfoButton title={tr("Web layers")} text={tr("Add a layer from an OGC service URL, as in QGIS: a WMS layer (bedrock geology, airborne mag) as a raster drape, a WFS layer (claims) as a Map layer or boundary lines.")} />
+          <InfoButton title={tr("Web layers")} text={tr("Add a layer from an OGC service URL: a WMS layer (bedrock geology, airborne mag) as a raster drape, a WFS layer (claims) as a Map layer or boundary lines.")} />
         </div>
         {/* TASKS.csv #2005 — Macrostrat's world geologic map (CC BY 4.0) for the project area, and the units at its centre */}
         <button className="gs-btn gs-btn--block tl-btn" onClick={onMacrostrat} title={tr("Macrostrat's compilation of geologic maps (CC BY 4.0) for the project area, and the map units at its centre with their original maps")} disabled={!!no} aria-describedby={no ? "web-layers-no" : undefined}><Globe size={14} /> {tr("Macrostrat geology…")}</button>

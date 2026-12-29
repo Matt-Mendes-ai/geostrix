@@ -9,5 +9,5 @@ test("outcrop measurements: longitude / latitude mapped, and the project's prese
   const s = src("components/SurfaceMappingPanel.jsx");
   assert.match(s, /lonLatColumns\(headers, res\.data\)/);
   assert.match(s, /degreesState\(\{ project, rows: pendingStruct\.rows/);
-  assert.match(s, /if \(degrees === "ask"\) return setStructMsg/);
+  assert.match(s, /if \(degreesText\(degrees\)\) return setStructMsg/);
 });

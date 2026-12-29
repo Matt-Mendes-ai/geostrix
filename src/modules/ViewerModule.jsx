@@ -501,7 +501,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // setTaskProgress repeatedly during a modelling run/multi-file import but never reads its value.
   const setTaskProgress = useSetTaskProgress();
   const {
-    collars, setCollars, survey, setSurvey, layers, setLayers, replaceLayer, renameHole, deleteHole /* #3681 */, assays, assayElements,
+    collars, setCollars, survey, setSurvey, settlePicks, layers, setLayers, replaceLayer, renameHole, deleteHole /* #3681 */, assays, assayElements,
     desurveyMethod, // TASKS.csv #135 — project-wide desurvey method; every trace built here must use it
     surfaceSamples, surfaceElements, codeDictionary, // #2816
     designLines, /* TASKS.csv #1342 */ designStrings, /* TASKS.csv #1876 */ plannedHoles, addPlannedHole, updatePlannedHole, updatePlannedHoles, removePlannedHole,
@@ -4913,16 +4913,17 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // matters most to warn clearly about: every layer (litho/alt/.../geophys) stays in the project
   // untouched, but nothing renders without a matching collar to desurvey against, so this can look
   // like data loss even though it isn't — the warning says so explicitly.
+  const settle = (next) => { const { says } = settlePicks(next); if (says) setNotices((p) => [...p, says]); }; // TASKS.csv #6012
   const clearCollars = async () => {
     if (!collars.length) return;
     if (!await confirmDestructive(tr("Remove all {collars} collar(s)? Every layer's data stays in the project, but nothing will render until collars are re-imported (there's nothing to desurvey against).", { collars: collars.length }), { undoable: true })) return; // #386
-    setCollars([]);
+    setCollars([]); settle({ collars: [] });
     setNotices((p) => [...p, notice("Cleared {collars} collar(s).", { collars: collars.length })]);
   };
   const clearSurvey = async () => {
     if (!survey.length) return;
     if (!await confirmDestructive(tr("Remove all {survey} survey station(s)? Holes fall back to a straight-hole projection from each collar's own azimuth/dip.", { survey: survey.length }), { undoable: true })) return; // #386
-    setSurvey([]);
+    setSurvey([]); settle({ survey: [] });
     setNotices((p) => [...p, notice("Cleared {survey} survey station(s).", { survey: survey.length })]);
   };
 
@@ -5601,7 +5602,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {toolPane === "fence" && <>{paneHeader("Fence series (parallel sections)", Rows3, "section", true /* #4070 part 5 */)}<FenceTool azimuth={sliceSeriesAzimuth} setAzimuth={setSliceSeriesAzimuth} width={sliceSeriesWidth} setWidth={setSliceSeriesWidth} generate={generateSliceSeries} lineNote={lineNote} {...{ voxelModels, tracesRef, tracesSeq, visibleHoles, boundaries }} cover={fenceCoverModels} setCover={setFenceCoverModels} area={fenceArea} setArea={setFenceArea} topView={() => sectionTopView(camState.current, cameraRef.current, null) /* #4004: not "Draw section: click the two ends"; the pane says drag */} view={{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef }} /* #3971 */ /></>}{/* #1180 */}
         {toolPane && <div className="ge-pane-end" role="separator" />}{/* #458 */}
         {/* the hidden file inputs stay here, whatever the panel shows: the menus and the empty state use them too */}
-        {[["collar", "collars"], ["survey", "survey"], ...ALL_LAYER_KEYS.filter((k) => k !== "geophys_pts").map((k) => [k, k]), ["customCsv", "custom"]].map(([key, as]) => <input key={key} ref={setInputRef(key)} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, as)} />)}
+        {[["collar", "collars"], ["survey", "survey"], ...ALL_LAYER_KEYS.filter((k) => k !== "geophys_pts").map((k) => [k, k]), ["customCsv", "custom"]].map(([key, as]) => <input key={key} ref={setInputRef(key)} type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => importPicked(e, as)} />)}
         <input ref={setInputRef("mapLayer")} type="file" multiple accept=".zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx" style={{ display: "none" }} onChange={(e) => { groupShapefileParts(Array.from(e.target.files)).files.forEach((f) => openImportModal(f)); e.target.value = ""; }} />
         <LayersPanel p={{ addLayerGroup, ALL_LAYER_KEYS, anomalyControls, askConfirm, askPrompt, assayChipCounts, assayDisplayElements, assayElements, assays, assaySource, assayStyle, assayVisible, basicTools, bentSections, boundaries, boundaryLinesRef, categoryFilter, chipQ, clearCollars, clearLayer, clearSurvey, collars, confirmRemoveSurface, customLayers, customPicks, customVisible, deleteLayerGroup, effectiveColor, effectiveLabel, emptyLayerKeys, expandedLayers, figureOverlay, fileInputs, filteredShown, fitBox, goToModule, hasLayerData, hasPxrf, holeLabelMode, implicitMeshesRef, implicitSurfaces, isolateCategory, layerGroups, layerGroupsRef, layerStyles, layerVisible, layers, lodTiles, mapLayerMeshesRef, mapLayers, northText: azimuthNorthText(project), numericSymbology, omfMeshesRef, omfObjects, openCustomStyle, openLayerStyle, openRowMenu, overlayExportItems, overlayLib, placementCounts, rasterMeshesRef, rasters, removeBoundary, removeCustomLayer, removeImplicitSurface, removeLayerSource, removeMapLayer, removeOmfObject, removeRaster, removeSectionImage, removeVoxel, renameLayerGroup, sectionImageMeshesRef, sectionImages, sections, selectByLocation, selectByLocationBoundaryId, selectByLocationPart, setAssayDisplayElements, setAssaySource, setAssayStyleModalSymbol, setAssayVisible, setChipQ, setExpandedLayers, setFigureOverlay, setGroupOpen, setHoleLabelMode, setInspectLayer, setLayerContextMenu, setLayerStyle, setLayerVisible, setLegendColor, setNotices, setNumericSymbology, setRebuildSeq, setSectionGeorefOpen, setSectionVerticalId, setSelectByLocationBoundaryId, setSelectByLocationPart, stripsOver, styleKindFor, surfaceAnomaly, surfaceElements, surfaceFlatZ, surfaceLabels, surfaceSamples, survey, terrain, terrainMeshRef, toggleAssayElement, toggleCategory, toggleCustom, toggleImplicitSurface, toggleLayer, toggleLayerGroupCollapsed, transparentLimit: TRANSPARENT_BOX_LIMIT, updateBoundary, updateMapLayer, updateOmfObject, updateRaster, updateSectionImage, updateTerrain, updateVoxelModel, voxelLegend, voxelMeshesRef, voxelModels, zoomToCustom, zoomToImplicitSurface, zoomToLayer, zoomToObject, deleteAllSections, deleteSection, deleteSectionGroup, mapUnitMetres, project, renameSection, renameSectionsBulk, reopenSection, sectionCtx, sectionGroups, selectedSectionIds, setSectionEditOpen, setSelectedSectionIds, setShowSectionLines, setShowSectionStrings, showSectionLines, showSectionStrings }} />{/* TASKS.csv #5945 */}
         {groupOpen && <GroupMineralsModal customLayers={customLayers} mnlgy={layers.mnlgy} ids={Array.isArray(groupOpen) ? groupOpen : null} ctx={{ setLayers, setLayerVisible, setCustomVisible, removeCustomLayer, setNotices, undoCheckpoint }} onClose={() => setGroupOpen(false)} />}
@@ -5989,8 +5990,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           title={attrTableTarget.kind === "collars" || attrTableTarget.kind === "survey" ? tr("{label} (dip negative = down)", { label: attrTableTarget.label }) : attrTableTarget.label}
           rows={attrTableTarget.kind === "collars" ? collarsToEditRows(collars).map(dipShown) /* #3711 — one column per collar field, not an attrs object */ : attrTableTarget.kind === "survey" ? survey.map(dipShown) : (layers[attrTableTarget.key] || [])}
           onSave={(newRows) => {
-            if (attrTableTarget.kind === "collars") setCollars(editRowsToCollars(newRows.map(dipStored), collars));
-            else if (attrTableTarget.kind === "survey") setSurvey(newRows.map(dipStored));
+            if (attrTableTarget.kind === "collars") { const next = editRowsToCollars(newRows.map(dipStored), collars); setCollars(next); settle({ collars: next }); }
+            else if (attrTableTarget.kind === "survey") { const next = newRows.map(dipStored); setSurvey(next); settle({ survey: next }); }
             else replaceLayer(attrTableTarget.key, newRows);
             setNotices((p) => [...p, notice("Saved edits to \"{label}\" ({newRows} row(s)).", { label: attrTableTarget.label, newRows: newRows.length })]);
           }}
