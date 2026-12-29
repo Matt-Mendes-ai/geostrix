@@ -36,6 +36,7 @@ const numericCodes = (rows, col) => {
   return all >= 3 && num * 10 >= all * 9;
 };
 import { mineralPlan } from "../lib/perMineralColumns.js"; // TASKS.csv #3205
+import RowsOf from "./RowsOf.jsx";
 import RowFilterBox from "./RowFilterBox.jsx"; // TASKS.csv #2330 — only rows where a column is some values (a Superseded flag pre-set)
 import { surveyIdsWithoutCollar, idList, noCollarText, collarIdMap, holeRows } from "../lib/surveyCollarCheck.js"; // TASKS.csv #3202
 import { looksLikeStationTable } from "../lib/geophysColumns.js"; // TASKS.csv #2848
@@ -44,7 +45,8 @@ import { handStructureFiles } from "../lib/structureHandoff.js"; // TASKS.csv #4
 import { perHoleJoinOf } from "../lib/perHoleJoin.js"; // TASKS.csv #2659
 import { requestModuleAction } from "../lib/menuRequests.js"; // #2848
 import { applyRowFilter, defaultRowFilter } from "../lib/importRowFilter.js"; // TASKS.csv #2330 — the button counts the rows the filter keeps
-// the rows the Import button will bring in: after the row filter (the user's, else the flag preset), as the commit counts them
+import { rowsComing } from "../lib/importRows.js"; // TASKS.csv #6033 — the rows Import brings in: the button and the chip say them
+// the rows the row filter keeps (the user's, else the flag preset): none, and Import waits
 // cached per row array and filter: the dialog re-renders on every change, and a 400,000-row table must not be scanned each time
 // TASKS.csv #2900 (5) — a share under 1 % is not '0 %' (5,840 of 2,584,475 rows read '0 %')
 const blankPct = (n, total) => { const p = (100 * n) / total; return p > 0 && p < 1 ? (p < 0.1 ? "< 0.1" : p.toFixed(1)) : String(Math.round(p)); };
@@ -200,8 +202,9 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const unitsAsked = unitsShown && unitsFor.mode === "ask";
   const headerChoice = importUnitPlan({ ...modal, units: undefined }, crsFeet).mode === "headers";
   const hintShows = !!modal.depthUnitHint && (modal.depthUnitHint.kind === "feet" ? unitsFor.mode === "m" || unitsAsked : unitsFor.mode === "ft");
+  const coming = rowsComing(modal, svCollars); // #6033
   const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;
-  const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400, #5771 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
+  const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: coming }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400, #5771 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
   if (degreesText(degrees)) importPrimary.disabled = true; // TASKS.csv #5593 — never imported as metres unasked
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
   // TASKS.csv #5653 — the first thing Import waits for, said beside it on either step; clicking it goes to the control (data-need)
@@ -224,7 +227,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const unitsUp = unitsShown && !!(unitsText || hintShows || unitsAsked); // the unit: in the amber box when asked or said, else under Fine-tune
   const amber = unitsUp || !!degrees || (modal.target === "collars" && !modal.mapping?.z) || !!densityDoubt || !!layerNoCollar || !!uncollared || northShown || dipWhy;
   const rowFilterPart = (
-          <div data-need="rows" tabIndex={-1} style={{ flexBasis: "100%" }}><RowFilterBox modal={modal} onChange={onChange} sel={sel} /></div>
+          <div data-need="rows" tabIndex={-1} style={{ flexBasis: "100%" }}><RowFilterBox modal={modal} onChange={onChange} sel={sel} coming={modal.logTable ? null : coming} /></div>
   );
   const unitRows = unitsShown && (
     <div>
@@ -298,7 +301,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               />
             </div>
           )}
-          <span className="ge-stat" style={{ marginInlineStart: "auto", marginTop: -3, fontSize: "var(--font-size-sm)", alignSelf: "flex-start" }}>{importCount(modal) === 1 ? tr("1 row") : <BoldValue text={tr("{n} rows", { n: "\u0001" })} value={importCount(modal).toLocaleString()} />}</span>
+          <span className="ge-stat" style={{ marginInlineStart: "auto", marginTop: -3, fontSize: "var(--font-size-sm)", alignSelf: "flex-start" }}><RowsOf coming={coming} total={modal.rowCount}>{coming === 1 ? tr("1 row") : <BoldValue text={tr("{n} rows", { n: "\u0001" })} value={coming.toLocaleString()} />}</RowsOf></span>
         </div>
           {/* TASKS.csv #1649 — a guess that would have replaced another file's log, and what the current choice replaces */}
           {/* TASKS.csv #1649 / #2021 — a guessed layer that would replace another file's rows stays the guess: the replace alert below says what it

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { importCheckSummary } from "../src/lib/dataQC.js";
 import { sampleTypeClass } from "../src/lib/qaqc.js";
+import { assayIn } from "../src/lib/importRowsGeochem.js"; // #6033
 
 const src = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
 
@@ -13,7 +14,7 @@ test("#4182 a marked QC row with no hole id is kept under its certificate, else 
   assert.ok(m, "validInterval");
   // the rule, run as written, on synthetic rows
   const qcNoDepth = { standard: 0, blank: 0, duplicate: 0 };
-  const validInterval = new Function("sampleTypeClass", "qcNoDepth", `return (r) => {${m[1]}};`)(sampleTypeClass, qcNoDepth);
+  const validInterval = new Function("sampleTypeClass", "qcNoDepth", "assayIn", `return (r) => {${m[1]}};`)(sampleTypeClass, qcNoDepth, assayIn);
   const std = { hole_id: "", sample_type: "standard", certificate: "ZZ0001", from: NaN, to: NaN };
   const blank = { hole_id: "", sample_type: "blank", from: NaN, to: NaN };
   const plain = { hole_id: "", sample_type: "", from: 0, to: 1 };

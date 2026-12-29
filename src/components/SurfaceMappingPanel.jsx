@@ -683,16 +683,16 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   // TASKS.csv #2753 — since side 6's e3aa5f76 the ones off the terrain or over a gap are drawn flat at the samples' plan elevation (the flatZ the 3D View
   // uses: lib/viewer/surfacePlacement.js surfaceFlatElevation), not at its edge or filled level
   const structNoZText = (noZ, g) => (g.off ? tr(" {noZ} had no elevation: {ground} sit on the terrain; {off} lie outside it or over its gaps and are drawn flat at {z} m, the samples' plan elevation.", { noZ, ground: g.ground, off: g.off, z: Math.round(surfaceFlatElevation(collars, surfaceSamples, collars.length > 1 && collarsLookUnderground(collars, survey).underground)).toLocaleString() }) : tr(" {noZ} had no elevation and sit on the terrain{v}.", { noZ, v: "" }));
+  // the rows Import brings in, once it has its columns (#6033: the card counted the others too)
+  const usableRows = useMemo(() => { const c = pendingStruct?.cols; return !c ? [] : c.x && c.y && c.dip && (c.dipDir || c.strike) ? parseStructureRows(pendingStruct.rows, c, project?.structureCodeClasses).rows : pendingStruct.rows; }, [pendingStruct?.rows, pendingStruct?.cols, project?.structureCodeClasses]);
   // TASKS.csv #2266 — the pending file's type codes that would be Other (no rule, no class kept for this project), most frequent first
   const unknownCodes = useMemo(() => {
-    const col = pendingStruct?.cols?.type;
-    if (!col || pendingStruct.typed) return [];
+    if (!pendingStruct?.cols?.type || pendingStruct.typed) return [];
     const m = new Map();
     // TASKS.csv #3851 (3) - only the codes of the rows that will be imported: a repeated header row's 'STRUCTURE' asked for a class no reading has
-    const usable = parseStructureRows(pendingStruct.rows, pendingStruct.cols, project?.structureCodeClasses).rows;
-    usable.forEach((r) => { const k = structureCodeKey(r.type); if (k && structureClass(k, project?.structureCodeClasses) === "other") m.set(k, (m.get(k) || 0) + 1); });
+    usableRows.forEach((r) => { const k = structureCodeKey(r.type); if (k && structureClass(k, project?.structureCodeClasses) === "other") m.set(k, (m.get(k) || 0) + 1); });
     return [...m].sort((a, b) => b[1] - a[1]);
-  }, [pendingStruct?.rows, pendingStruct?.cols, pendingStruct?.typed, project?.structureCodeClasses]);
+  }, [usableRows, pendingStruct?.cols, pendingStruct?.typed, project?.structureCodeClasses]);
   const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 7 };
   const lbl = { color: "var(--color-text-faint)", width: 94, flexShrink: 0 };
   const msgBox = (m, card) => m && ( // card: on a grey panel, a white one when nothing is wrong
@@ -932,7 +932,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         {!terrain && !pendingNow && <div style={small}>{tr("No terrain yet: make one in Maps > Terrain. Map layers and measurements then sit on the ground.")}</div>}{/* TASKS.csv #1719 */}
         {pendingNow ? (<>{/* a file chosen (or a measurement typed): its columns, then Import; the sets come back after it */}
         <div className="tl-card" style={{ gap: 7 }} onChangeCapture={() => setMatched(true)}>
-          <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(pendingStruct.rows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: pendingStruct.rows.length })}</div>
+          <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(usableRows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: usableRows.length })}</div>
           {!pendingStruct.cols.dip && <div role="status" className="tl-caution">{tr("No dip column found.")}</div>}{/* TASKS.csv #4256 (13) — said on the column step, not after Import */}
           {[["x", tr("Easting")], ["y", tr("Northing")], ["z", tr("Elevation")], ["dip", tr("Dip")], ["dipDir", tr("Dip dir.")], ["strike", tr("Strike")], ["dipQuad", tr("Dip quadrant")], ["type", tr("Type")], ["station", tr("Station")], ["comment", tr("Comments")], ["group", tr("Area / zone")]].map(([k, label]) => ( /* station: #1442; dipQuad: #2083; group: #3843 */
             <div key={k} className="tl-row">

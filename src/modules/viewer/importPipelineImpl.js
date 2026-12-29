@@ -38,6 +38,7 @@ import { dipConventionFields, upwardHoles, statesNegativeDown, isDipMark } from 
 import { codeColumnGuess } from "../../lib/valueGuess.js"; // TASKS.csv #2889
 import { codeOverlap, otherCodeSystem } from "../../lib/codeOverlap.js"; // TASKS.csv #2893
 import { recoveryColumns, recoveryPct } from "../../lib/recoveryCalc.js"; // TASKS.csv #2891
+import { collarOut, depthOut, stationRead, intervalOut, customOut } from "../../lib/importRows.js"; // TASKS.csv #6033
 import { logChannelsFor, defaultLogBin, logChannelRows, unitFromHeader, channelNoData, noDataText, logBinEstimate, needsBinning, logReadings, logRange, rangeText, assayIntervals } from "../../lib/downholeLogChannels.js"; // logRange: #3041; assayIntervals: #3039 // logReadings: #3038
 import { logTableFits } from "../../lib/logOnRead.js"; // TASKS.csv #3038 // TASKS.csv #2160; no-data: #2332; logBinEstimate: #2885
 import { sampleSource } from "../../lib/sampleCards.js"; // TASKS.csv #4094 — the GSQ samples' notice is their source line
@@ -761,7 +762,7 @@ export function makeImportPipeline(ctx, h) {
       // instead of the old behaviour of keeping it at z = 0.
       // TASKS.csv #2169 — a blank ELEVATION no longer skips the collar: it gets an assumed one after reprojection (fillMissingCollarZ below)
       const noCoords = rows.filter((r) => r.hole_id && !(Number.isFinite(r.x) && Number.isFinite(r.y))).map((r) => r.hole_id);
-      rows = rows.filter((r) => r.hole_id && Number.isFinite(r.x) && Number.isFinite(r.y));
+      rows = rows.filter((r) => !collarOut(r)); // lib/importRows.js (#6033): the rule the window counts by, here and in the other tables below
       const repeats = ranked.rankColumn ? { dropped: 0, holes: [] } : firstPerHole(rows); // TASKS.csv #2172 — a repeated hole id: the first row kept, counted
       if (repeats.dropped) rows = repeats.rows;
       if (fromSurveyAtt) setNotices((p) => [...p, tr("{fileName}: {n} hole(s) had an azimuth or dip taken from their survey (attitude_from): the survey gives them, not the collar.", { fileName, n: fromSurveyAtt })]); // #3875
@@ -952,8 +953,8 @@ export function makeImportPipeline(ctx, h) {
     } else if (target === "survey") {
       const svDropped = []; // #1070
       let all = allRows.map((r) => applyCustomFields({ hole_id: String(r[mapping.hole_id] ?? "").trim(), depth: num(r[mapping.depth]), azimuth: num(r[mapping.azimuth]), dip: flipDip(num(r[mapping.dip])), _src: fileName }, r, customFields)).filter((r, k) => {
-        if (r.hole_id && !isNaN(r.depth)) return true;
-        svDropped.push({ reason: !r.hole_id ? "no hole id" : "no depth", example: allRows[k][mapping.depth] }); return false;
+        const why = depthOut(r); if (!why) return true;
+        svDropped.push({ reason: why, example: allRows[k][mapping.depth] }); return false;
       });
       // TASKS.csv #3202 — ids with no collar (test pits, hand pits): left out unless the dialog's tick was cleared, and said either way; the counts
       // below (survey method, holes without a survey) are then over the holes that exist. With no collar loaded at all nothing is left out.
@@ -965,8 +966,8 @@ export function makeImportPipeline(ctx, h) {
       }
       // TASKS.csv #337/#339 — a station with a blank or non-numeric azimuth/dip used to be kept and turned
       // every coordinate below it into NaN (or, blank = 0, into a horizontal hole). Skip and report it.
-      const bad = all.filter((r) => !Number.isFinite(r.azimuth) || !Number.isFinite(r.dip));
-      const azs = applyAzimuthRef(all.filter((r) => Number.isFinite(r.azimuth) && Number.isFinite(r.dip)), liveCollarAt); // #396
+      const bad = all.filter((r) => !stationRead(r));
+      const azs = applyAzimuthRef(all.filter(stationRead), liveCollarAt); // #396
       // TASKS.csv #2494 — the method column's case variants folded (Gyro / GYRO), and each hole's survey measured or assumed
       const methodKey = surveyMethodKey(azs.rows), methodFold = methodKey ? foldCaseVariants(surveyMethodByHole(azs.rows, methodKey)?.values || new Map()) : new Map();
       const rows = methodFold.size ? azs.rows.map((r) => (methodFold.has(String(r[methodKey] ?? "").trim()) ? { ...r, [methodKey]: methodFold.get(String(r[methodKey]).trim()) } : r)) : azs.rows;
@@ -1015,8 +1016,8 @@ export function makeImportPipeline(ctx, h) {
       // survey, so a minus sign here is a logging error (unknown, counted below), not a 45 degree plane
       const stDropped = []; // #1070
       let structRows = allRows.map((r) => ({ ...normStructure(r, mapping, customFields, null), _src: fileName })).filter((r, k) => {
-        if (r.hole_id && !isNaN(r.depth)) return true;
-        stDropped.push({ reason: !r.hole_id ? "no hole id" : "no depth", example: allRows[k][mapping.depth] }); return false;
+        const why = depthOut(r); if (!why) return true;
+        stDropped.push({ reason: why, example: allRows[k][mapping.depth] }); return false;
       });
       // TASKS.csv #427 — oriented-core alpha/beta -> true dip / dip direction, per pick, from the hole's
       // survey at that depth (desurvey.surveyAzimuthDipAt). Only for picks with no dip/dip direction of
@@ -1109,11 +1110,9 @@ export function makeImportPipeline(ctx, h) {
           from: mapping.from ? num(r[mapping.from]) : undefined, to: mapping.to ? num(r[mapping.to]) : undefined,
           depth: mapping.depth ? num(r[mapping.depth]) : undefined, value: r[mapping.value],
         }, r, customFields);
-        if (!row.hole_id) { cDropped.push({ reason: "no hole id" }); continue; }
-        if (isBlankCode(row.value)) { cDropped.push({ reason: "no code" }); continue; }
-        if (!Number.isFinite(row.depth) && !(Number.isFinite(row.from) && Number.isFinite(row.to))) { cDropped.push({ reason: "no interval", example: row.hole_id }); continue; }
         // TASKS.csv #3211 (#3195, Galore Creek) — a reversed interval (To above From in depth) was kept without a word: left out and named
-        if (Number.isFinite(row.from) && Number.isFinite(row.to) && row.to < row.from) { cDropped.push({ reason: "reversed", example: `${row.hole_id} ${row.from}-${row.to}` }); continue; }
+        const why = customOut(row);
+        if (why) { cDropped.push({ reason: why, ...(why === "no interval" ? { example: row.hole_id } : why === "reversed" ? { example: `${row.hole_id} ${row.from}-${row.to}` } : {}) }); continue; }
         rows.push(row);
       }
       const layerName = String(data.customName || "").trim() || (mapping.value ? `${String(fileName).replace(DELIMITED, "")}: ${mapping.value}` : String(fileName).replace(DELIMITED, "")); // #2338
@@ -1150,7 +1149,7 @@ export function makeImportPipeline(ctx, h) {
         // #2182 — a blank code: the next numbered code if the row has one (Min_Code2), else the row is skipped and counted, not 'Unknown'
         // #2493 — or, when the dialog's "keep blank codes as (no code)" is ticked, kept as that explicit class (the log stays continuous)
         if (!numeric && isBlankCode(raw[mapping.value])) { blankRows++; const next = Array.isArray(r.codes) ? r.codes.find((c) => !isBlankCode(c)) : null; if (next) { r.value = String(next).trim(); blankTookNext++; if (extra) { codesKept--; if (extra === 1) codesRows--; } /* #2874 — that code is drawn now, not 'not drawn' */ } else if (data.keepBlankCodes) { r.value = NO_CODE; blankKept++; } else r.value = null; }
-        const why = !r.hole_id ? "no hole id" : isNaN(r.from) ? "no from" : numeric && isNaN(r.value) ? "no value" : !numeric && r.value == null ? "no code" : null;
+        const why = intervalOut(r, numeric);
         if (why) { dropped.push({ reason: why, example: why === "no from" ? raw[mapping.from] : why === "no value" ? raw[mapping.value] : null }); return null; }
         return { ...r, _src: fileName };
       }).filter(Boolean);

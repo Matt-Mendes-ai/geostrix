@@ -68,6 +68,7 @@ import ElementBasisSelect from "../components/ElementBasisSelect.jsx"; // TASKS.
 import GeochemPlot from "../components/GeochemPlot.jsx";
 import { drawnSamples, countedSamples, rockKeyCounts } from "../lib/drawnSamples.js"; // TASKS.csv #5931, #5933
 import { lithologyBySample, lithologyCounts, NOT_LOGGED } from "../lib/sampleLithology.js"; // TASKS.csv #619
+import { assayIn } from "../lib/importRowsGeochem.js";
 import AssayImportModal from "../components/AssayImportModal.jsx";
 import { dbImportRecord, upsertDbImport } from "../lib/dbImports.js"; // TASKS.csv #1963
 import LabCertificateModal from "../components/LabCertificateModal.jsx"; // TASKS.csv #601
@@ -829,7 +830,7 @@ export default function GeochemModule() {
     const qcNoDepth = { standard: 0, blank: 0, duplicate: 0 };
     // TASKS.csv #4182 (the Kendal QAQC sheet: 58 blanks, 66 standards, 10 duplicates, no hole or depth columns, 'Loaded 0 assay intervals') — a MARKED QC insert needs no hole either: the lab's and the company's QC sheets list inserts by sample id and batch;
     // it is kept under its certificate (else "QC") for QAQC, and every other row still needs a hole id
-    const validInterval = (r) => { const c = sampleTypeClass(r.sample_type), qc = c === "standard" || c === "blank" || c === "duplicate"; if (!r.hole_id) { if (!qc) return false; r.hole_id = String(r.certificate ?? "").trim() || "QC"; } if (Number.isFinite(r.from) && Number.isFinite(r.to)) return true; if (qc) { qcNoDepth[c]++; r.from = null; r.to = null; return true; } return false; };
+    const validInterval = (r) => { const c = sampleTypeClass(r.sample_type); if (!assayIn(r) /* #6033: the window counts by it too */) return false; if (!r.hole_id) r.hole_id = String(r.certificate ?? "").trim() || "QC"; if (!(Number.isFinite(r.from) && Number.isFinite(r.to))) { qcNoDepth[c]++; r.from = null; r.to = null; } return true; };
     let skippedNoDepth = 0, longPicks = null; // longPicks: #5370
     const overLimitFilled = new Map(); // #600 / #542 — element -> samples filled from the ore-grade column
     const methodJoined = new Map(); // #2328 — element -> Map(method column -> samples it filled)

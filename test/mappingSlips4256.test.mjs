@@ -24,7 +24,7 @@ test("(1) (3) (6) (7) (11) (13) the wiring of the small slips", () => {
   assert.match(s, /if \(l\.interpretation\) return tr\(one \? "\{n\} type" : "\{n\} types", \{ n \}\);/); // three line types, not three units
   assert.match(s, /\{pendingNow \? \(<>/); // the column check, then the sets again: a reading added to a set shows them (#5779; it was a step's result key)
   assert.match(s, /\{!pendingStruct\.cols\.dip && <div role="status"[^>]*>\{tr\("No dip column found\."\)\}<\/div>\}/);
-  assert.match(s, /tr\(pendingStruct\.rows\.length === 1 \? "\{name\}: \{rows\} row — check the columns" : "\{name\}: \{rows\} rows — check the columns"/);
+  assert.match(s, /tr\(usableRows\.length === 1 \? "\{name\}: \{rows\} row — check the columns" : "\{name\}: \{rows\} rows — check the columns"/);
   assert.match(src("modules/GeochemModule.jsx"), /\.map\(\(\[m, k\]\) => `\$\{m\} \(\$\{k\}\)`\)\.join\(", "\)/);
 });
 

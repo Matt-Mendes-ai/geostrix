@@ -13,7 +13,9 @@ import StepDialog from "./StepDialog.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5285, #5214
 import { Field, Segmented } from "./toolParts.jsx"; // TASKS.csv #5779
 import BoldValue from "./BoldValue.jsx";
+import RowsOf from "./RowsOf.jsx";
 import { defaultRowFilter } from "../lib/importRowFilter.js";
+import { assayRowsComing } from "../lib/importRowsGeochem.js"; // TASKS.csv #6033
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { assayUnitPlan, unitLine, unitChoices } from "../lib/headerUnits.js"; // TASKS.csv #5400
@@ -175,7 +177,8 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   // a row filter that leaves rows out is never under the fold
   const flagged = useMemo(() => !!defaultRowFilter(modal.headers, modal.allRows || [], { qc: false }), [modal.headers, modal.allRows]); // TASKS.csv #5821 — reads every row: once per table
   const rowsUp = !long && (modal.rowFilter ? true : modal.rowFilter === undefined && flagged);
-  const rowFilter = <RowFilterBox modal={modal} onChange={onChange} sel={sel} qc={false /* #3207 — QC samples are kept for QAQC */} plain={!rowsUp} />; // TASKS.csv #2391
+  const total = (modal.allRows || []).length, coming = useMemo(() => assayRowsComing(modal), [modal.allRows, modal.headers, modal.mapping, modal.qc, modal.typeAs, modal.format, modal.selectedMethod, modal.elements, modal.rowFilter]);
+  const rowFilter = <RowFilterBox modal={modal} onChange={onChange} sel={sel} qc={false /* #3207 — QC samples are kept for QAQC */} plain={!rowsUp} coming={coming} />; // TASKS.csv #2391
   const extraUsual = extraOffer.filter((c) => chosenExtraColumns({ ...modal, extraCols: undefined }, extraOffer).includes(c.col)).map((c) => c.col).join("\u0001");
   const changes = changedOf(qcRows.map(([key, lbl]) => [lbl, modal.qc[key] || "", ""]).concat([["Flags", flagCol, ""], ["Extra fields", extraTicked.join("\u0001"), extraUsual]]));
   const fineTune = (modal.qc || long || extraOffer.length > 0 || !rowsUp) && (
@@ -325,7 +328,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
         <Segmented label={tr("Depths in")} options={unitsOffered} value={unitsAsked ? null : units.mode} onChange={(v) => onChange({ ...modal, units: v })} />{/* TASKS.csv #5400 */}
         <span style={{ flex: 1 }} />
         <span className="ge-stat" style={chip}>{long ? <BoldValue text={tr("Long format: {v}", { v: "\u0001" })} value={tr("a row per analyte")} /> : <BoldValue text={tr("Wide format: {v}", { v: "\u0001" })} value={tr("a column per element")} />}</span>
-        <span className="ge-stat" style={chip}><BoldValue text={tr("Rows {n}", { n: "\u0001" })} value={(modal.allRows || []).length.toLocaleString()} /></span>
+        <span className="ge-stat" style={chip}><RowsOf coming={coming} total={total}><BoldValue text={tr("Rows {n}", { n: "\u0001" })} value={total.toLocaleString()} /></RowsOf></span>
       </div>
       <div style={{ display: "flex", gap: 22, flexWrap: "wrap", ...(many ? { flex: "1 1 200px", minHeight: 170 } : {}) }}>
         <div style={{ flex: "1 1 230px", maxWidth: 280, display: "flex", flexDirection: "column", gap: 7 }}>
