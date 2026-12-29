@@ -73,7 +73,7 @@ const NO_UNC = { floor: "", percent: "" }, NO_BOUNDS = { lower: "", upper: "" },
 const short = (v) => (v >= 10 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : String(Number(v.toPrecision(2)))); // 0.019 mGal, not 0.0
 const rmsOf = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / (a.length || 1));
 
-const NO_ROWS = []; // #5600
+const NO_ROWS = [], NO_FIELD = { strength: "", inclination: "", declination: "", date: "", source: "" }; // #5600
 export default function InversionPanel({ numInput, inPane = false, resultSlot = null }) { // inPane: TASKS.csv #458
   const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, setForwardValues, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, updateVoxelModel /* #5877 */, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
@@ -127,7 +127,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // TASKS.csv #5599 — typed for one survey, in its unit and at its spacing: never carried to another survey or method (1.7 nT became 1.7 mGal)
   const runKey = `${planned.on ? "(planned grid)" : activeSurvey}|${method}`;
   const [thin, setThin] = useKeptBy(keptScope, "inversion.thin", runKey, "");
-  const [field, setField] = useKeptState(keptScope, "inversion.field", { strength: "", inclination: "", declination: "", date: "", source: "" });
+  const [field, setField] = useKeptBy(keptScope, "inversion.field", surveyKey, NO_FIELD); // #6040
   const [unc, setUnc] = useKeptBy(keptScope, "inversion.unc", runKey, NO_UNC);
   const [mesh, setMesh] = useKeptBy(keptScope, "inversion.mesh", runKey, NO_MESH); // type, octree: TASKS.csv #324 (inversions)
   const octreeSettings = { fine: Math.round(Number(mesh.octree.fine)), fine2: Math.round(Number(mesh.octree.fine2)), maxFactor: Number(mesh.octree.maxFactor) }; // #324 follow-up

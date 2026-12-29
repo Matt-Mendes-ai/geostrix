@@ -10,6 +10,9 @@ const other = (src, top, dx = 0) => Array.from({ length: 81 }, (_, i) => { const
 async function open() { const p = await pane(); p.v.s.setEpsg(26909); await wait(); p.v.s.addTerrain(FLAT); p.v.s.setLayers((l) => ({ ...l, geophys_pts: [...l.geophys_pts, ...other("mag2.csv", 60, 500)] })); p.v.s.updateGeophysSurvey("mag2.csv", { method: "mag" }); await wait(); return p; }
 const put = async (p, l, v, step = "data") => { const f = p.field(l, step); assert.ok(f, l); f.onChange(v); await wait(); };
 const heights = (p) => [p.field("Station heights", "data").value, p.field("Height above ground", "data")?.value ?? null, p.field("z datum", "data")?.value ?? p.field("Vertical datum of the station z values", "data")?.value ?? null];
+const FIELD = ["Strength (nT)", "Inclination (°)", "Declination (° true)"];
+const field = (p) => [p.all(p.body("field")).find((e) => e.props.type === "date").props.value, ...FIELD.map((l) => p.field(l, "field").value)];
+const putField = async (p, date, ...v) => { p.all(p.body("field")).find((e) => e.props.type === "date").props.onChange({ target: { value: date } }); await wait(); for (const [i, x] of v.entries()) await put(p, FIELD[i], x, "field"); };
 const size = async (p, floor) => { await put(p, "Core cell", 25, "fit"); await put(p, "Model depth", 400, "fit"); await put(p, "Uncertainty floor", floor, "fit"); };
 const run = async (p) => { const n = started.length; p.all(p.body("data")).find((e) => e.type === "input" && e.props.type === "checkbox").props.onChange({ target: { checked: true } }); await wait();
   p.step().action.onClick(); await until(() => started.length > n || /[a-z]/.test(p.said()), "the run"); assert.equal(started.length, n + 1, p.said()); return started.at(-1); };
@@ -41,4 +44,13 @@ test("#6040 the values go with the readings: a new name or a deletion undone kee
   await setRows(p, (r) => r.map((x) => (x._src === "mag2.csv" ? { ...x, _src: "north.csv" } : x))); p.v.s.updateGeophysSurvey("north.csv", { method: "mag" }); await wait(); await p.choose("north.csv"); assert.deepEqual(heights(p).slice(0, 2), ["drape", "30"], "a new name");
   await p.choose("grav.csv");
   await setRows(p, (r) => r.map((x) => (x._src === "grav.csv" ? { ...x, value: x.value + 0.1 } : x))); assert.deepEqual(heights(p), usual, "other readings under the same name");
+});
+
+test("#6040 the Earth's field is each survey's own, and is what the engine gets", async () => {
+  const p = await open(); await p.choose("mag.csv"); await putField(p, "2019-07-01", 55000, 71, 15);
+  await p.choose("mag2.csv"); assert.deepEqual(field(p), ["", "", "", ""], "another survey, another place or date");
+  await putField(p, "2024-08-01", 57000, 75, 19); await put(p, "Station heights", "drape"); await put(p, "Height above ground", 30); await size(p, 2);
+  const sent = JSON.stringify(await run(p)); assert.match(sent, /57000/); assert.doesNotMatch(sent, /55000/);
+  await p.choose("mag.csv"); assert.deepEqual(field(p), ["2019-07-01", "55000", "71", "15"]);
+  await p.choose("mag2.csv"); assert.deepEqual(field(p), ["2024-08-01", "57000", "75", "19"]);
 });
