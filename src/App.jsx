@@ -267,7 +267,7 @@ export default function App() {
   const openReportProblem = async (crashed = false) => {
     let screenshot = null;
     try { screenshot = await captureWindow(); } catch { /* no capture */ }
-    setReportProblem({ screenshot, crashed });
+    setReportProblem((open) => open || { screenshot, crashed }); // #6044: Feedback clicked again keeps what is written
   };
   // #1163 — also once per window: a re-mount (language change) must not bring back a banner the user dismissed
   useEffect(() => { uncleanExitCheck().then((i) => { if (i?.lastExitUnclean) setLastExitUnclean(true); }).catch(() => {}); }, []);

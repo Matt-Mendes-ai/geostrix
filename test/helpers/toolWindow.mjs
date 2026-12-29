@@ -16,6 +16,10 @@ const STORE = `const g = (globalThis.__toolStore ??= { s: {}, l: new Set() });
   export const useStartProjectJob = () => null, useSetTaskProgress = () => () => {};
   export function useStore() { const [, f] = React.useReducer((x) => x + 1, 0); React.useEffect(() => { g.l.add(f); return () => g.l.delete(f); }, []);
     return new Proxy(g.s, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^set[A-Z]/.test(k) ? (v) => put(k[3].toLowerCase() + k.slice(4), v) : k === "getProjectToken" ? () => ({ key: 1 }) : undefined) }); }`;
+// #6044: the report's zips land in __reports, its emails in __mails as [subject, body], what is copied in __copies
+const MAIL = ` export const SUPPORT_EMAIL = "support@geostrix.com"; export const problemReportInfo = async () => ({ app: "9.9.9" }); export const showReportFile = async () => ({ ok: true });
+  export const saveProblemReport = async (bytes, name) => { globalThis.__reports.push({ bytes, name }); return { ok: true, path: "C:/Downloads/" + name, name }; }; export const emailSupport = async (...m) => { globalThis.__mails.push(m); return { ok: true }; };
+  export const copyText = async (t) => { if (globalThis.__copyFails) return { ok: false, error: "The clipboard is locked." }; (globalThis.__copies ??= []).push(t); return { ok: true }; };`;
 const NONE = "export const useFocusTrap = () => {}; export const useEscapeKey = () => {}; export const useTouchedDraft = () => [() => {}, () => {}]; export const keptFor = async () => false; export const useProjectDraft = () => {}; export const useLeaveGuard = (close) => close;";
 
 // file: under src/components; saved: calls to saveFile land in saves as { name, text }
@@ -28,7 +32,7 @@ export async function loadWindow(file) {
       b.onResolve({ filter: /\.wasm\?url$/ }, (x) => ({ path: x.path, namespace: "wasm" })); b.onLoad({ filter: /./, namespace: "wasm" }, () => ({ loader: "js", contents: "export default \"\";" }));
       b.onLoad({ filter: /[\\/]lib[\\/]store\.jsx$/ }, () => ({ loader: "jsx", contents: STORE }));
       b.onLoad({ filter: /[\\/]lib[\\/](useFocusTrap|useEscapeKey|leaveGuard)\.js$/ }, () => ({ loader: "js", contents: NONE }));
-      b.onLoad({ filter: /[\\/]lib[\\/]desktop\.js$/ }, () => ({ loader: "js", contents: "export const safeFileName = (s) => String(s); export const saveFile = async (o) => { (globalThis.__saves ??= []).push(o); return { ok: true, path: o.name }; }; export const desktop = null; export const canReadGpkgInPlace = () => false, tabSiblingShapefile = async () => null, gpkgIndex = async () => null, gpkgRead = async () => null, EXPORT_RESULT_EVENT = 'geostrix-export-result'; export const isDesktop = () => false; export const fetchWebLayerUrl = (u) => globalThis.__webFetch(u), cancelledError = () => new Error(\"cancelled\"), isCancelledError = () => false;" }));
+      b.onLoad({ filter: /[\\/]lib[\\/]desktop\.js$/ }, () => ({ loader: "js", contents: "export const safeFileName = (s) => String(s); export const saveFile = async (o) => { (globalThis.__saves ??= []).push(o); return { ok: true, path: o.name }; }; export const desktop = null; export const canReadGpkgInPlace = () => false, tabSiblingShapefile = async () => null, gpkgIndex = async () => null, gpkgRead = async () => null, EXPORT_RESULT_EVENT = 'geostrix-export-result'; export const isDesktop = () => false; export const fetchWebLayerUrl = (u) => globalThis.__webFetch(u), cancelledError = () => new Error(\"cancelled\"), isCancelledError = () => false;" + MAIL }));
     } }] });
   writeFileSync(out, r.outputFiles[0].text);
   await stop();

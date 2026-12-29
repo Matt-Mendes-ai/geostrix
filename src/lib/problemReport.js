@@ -34,6 +34,15 @@ export function buildProblemReport({ what, steps = "", crashed = false, info = {
   return { bytes: buildZip(zipFiles), names: zipFiles.map((f) => f.name), version };
 }
 
+// TASKS.csv #6044 — an idea or a comment as an email: the text alone, no .zip and nothing about the computer. Windows opens a link of at most 2,081 characters, and a letter outside A to Z takes 6 of
+// them or more; a text that does not fit is never cut (long: true): the window copies it and the email holds the sentence `paste` in its place.
+export const MAIL_LINK = 2000;
+export function feedbackEmail({ kind, text, version = "?", paste = "" }) {
+  const subject = `GeoStrix ${version} — ${kind}`, body = String(text || "").trim();
+  const long = body.length > 1800 /* electron/main.js, email-support */ || `mailto:support@geostrix.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`.length > MAIL_LINK;
+  return { subject, body: long ? paste : body, long };
+}
+
 // the email body (a mailto: link carries text only, so it asks for the zip to be attached)
 export function problemReportEmail({ what, steps = "", version = "?", fileName, bytes = 0, emailLimit = 20e6 }) {
   const subject = `GeoStrix ${version} — problem report`;
