@@ -2012,7 +2012,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           idwKey, setIdwSurvey, idwMethod, setIdwMethod, idwRows, idwShape, idwSliceProp, idwZ, setIdwZ, idwZAuto, idwZLo, idwZHi, idwSlice, idwCellText, setIdwCellText, idwAutoCell, idwCellSize, idwSuggest, idwPower, setIdwPower, idwTension, setIdwTension, idwBlank, setIdwBlank, idwAutoBlank, idwStretch, setIdwStretch, idwBusy, setIdwBusy, idwCancel, levelSet, setLevelSet, levelStepAuto, // Grid
           setSpatialOpen, holeOpen, setHoleOpen, holeShape, holeOpts, setHoleOpts, holeSuggest, holeBusy, sampleSurveyAlongHoles }} /></Suspense>)}
         {geoPane === "inversion" && (<>
-        <TaskPaneHeader {...titleAndSub(tr("Mag / gravity inversion (SimPEG)"))} icon={RMagnet} tone="model" />
+        <TaskPaneHeader {...titleAndSub(tr("Mag / gravity inversion (SimPEG)"))} helpId="mag-grav-inversion" /* #5516 — its "?" was lost with the split title */ icon={RMagnet} tone="model" />
         <InversionPanel numInput={numInput} inPane resultSlot={resultSlot} />
 
         </>)}

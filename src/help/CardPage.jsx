@@ -124,6 +124,7 @@ export default function CardPage({ page, onOpen, pageExists, backButton, More, r
           ))}
         </dl>
       )}
+      {page.typical?.length > 0 && <div data-help-typical=""><div style={sub}>{tr("Typical values")}</div>{page.typical.map((s) => <p key={s} style={{ margin: "2px 0" }}>{tr(s)}</p>)}</div>}{/* #5516 */}
       {/* TASKS.csv #3978 — a second picture the plan puts beside the settings (N3 by a Source CRS, N4 by an azimuth) */}
       {[].concat(page.figure || []).map((f, i) => <Picture key={i} picture={f} />)}{/* TASKS.csv #4556 — one picture or several (a figure may now be a Help diagram, as a picture is) */}
       {/* K5 */}

@@ -1550,7 +1550,7 @@ export function makeImportPipeline(ctx, h) {
       const parts = [made.length ? tr("Imported the GOCAD Voxet \"{name}\" as {n} block model(s) ({list}): {nx} × {ny} × {nz} blocks of {dx} × {dy} × {dz} m, in the project's coordinates.", { name: h.name || vo.name, n: made.length, list: made.join(", "), nx: g.nx, ny: g.ny, nz: g.nz, dx: +g.step[0].toFixed(2), dy: +g.step[1].toFixed(2), dz: +g.step[2].toFixed(2) }) : "",
         made.length && lattice ? tr("The Voxet is rotated {deg}° in plan, so it was resampled onto {nx} × {ny} × {nz} east-north blocks of {dx} × {dy} × {dz} m, each from its nearest node.", { deg: +lattice.rotationDeg.toFixed(1), nx: g.nx, ny: g.ny, nz: g.nz, dx: +lattice.step[0].toFixed(2), dy: +lattice.step[1].toFixed(2), dz: +lattice.step[2].toFixed(2) }) : "",
         ...(made.length ? gocadUnitNotes([h]) : []), // #5684
-        coarse ? tr("Averaged {fx} × {fy} × {fz} nodes into each block to stay within the block budget.", coarse) : "",
+        coarse ? tr("Averaged {fx} × {fy} × {fz} nodes into each block to fit the budget.", coarse) : "",
         missing.length ? (fromFolder ? tr("Not found beside the .vo in its folder, so not read: {list}.", { list: missing.join(", ") }) : tr("Not in the drop, so not read: {list}. Drop the .vo together with the files its PROP_FILE lines name.", { list: missing.join(", ") })) : "",
         failed.length ? tr("Could not read: {list}.", { list: failed.join("; ") }) : ""].filter(Boolean).join(" ");
       setNotices((p) => [...p, made.length ? parts : describeError({ what: tr("{name}: no block model made. {why}", { name: vo.name, why: parts || tr("The Voxet names no property.") }), next: missing.length ? null : tr("Export the Voxet again with a property, then drop it in.") })]);

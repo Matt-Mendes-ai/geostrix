@@ -13,6 +13,7 @@ import { notice, errorNotice, infoNotice } from "../../lib/notices.js";
 import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285
 import { t as tr, fmtNum } from "../../lib/i18n.js";
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
+import { withLook } from "../../lib/unitLook.js";
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5217 B4
 
 export const OMF_MAX_MB = 1024, BIG_BLOCKS = 500000;
@@ -36,12 +37,12 @@ export async function importOmfFile(file, env) {
     res = await read(await file.arrayBuffer(), clampCellBudget(cellBudget) || MAX_CELLS, {});
   } catch (err) { say(readFailure([{ file, error: err }])); return { added: 0 }; }
   const blocks = res.voxelModels.reduce((n, m) => n + (m.cells?.length || 0), 0);
-  if (blocks > BIG_BLOCKS && !(await confirm(tr("\"{name}\" holds {n} blocks, about {gb} GB of memory while open, which can slow a laptop. Import it? (A lower cell budget coarsens it.)", { name: file.name, n: blocks.toLocaleString(), gb: (blocks * 0.4e-6).toFixed(1) })))) {
+  if (blocks > BIG_BLOCKS && !(await confirm(tr("\"{name}\" holds {n} blocks, about {gb} GB of memory: this can slow a laptop. Import it? (A lower cell budget coarsens it.)", { name: file.name, n: blocks.toLocaleString(), gb: (blocks * 0.4e-6).toFixed(1) })))) {
     say(notice(tr("\"{name}\" was not imported.", { name: file.name }))); return { added: 0 };
   }
   if (gone()) return { added: 0 }; // #5436
   res.omfObjects.forEach((o) => addOmfObject(o));
-  res.voxelModels.forEach((m) => addVoxelModel(m));
+  res.voxelModels.forEach((m) => addVoxelModel(withLook(m))); // #5516
   const count = (k) => res.omfObjects.filter((o) => o.kind === k).length;
   const pointsCount = count("points"), linesCount = count("lines"), surfacesCount = count("surface"), volumesCount = res.voxelModels.length;
   const parts = [];

@@ -28,6 +28,7 @@ import { moveKept, unitScale } from "./reprojectKept.js"; // TASKS.csv #5311; un
 import { stampLengths } from "./feetGrids.js"; // TASKS.csv #5352
 import { markDrawnWrong } from "./drawnWrong.js"; // TASKS.csv #5393
 import { computeMeshVolume } from "./volumetrics.js";
+import { moveUnits } from "./rockUnits.js"; // TASKS.csv #5516
 import { roundVolume } from "./volumeCheck.js";
 import { blocksNow, changedSince, shellAsMade } from "./shellVolume.js";
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
@@ -332,7 +333,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
         const base = pts.length ? [pts[0][0], pts[0][1]] : stationData.base;
         stationData = { ...stationData, base, x: f32ToB64(pts.map((p) => p[0] - base[0])), y: f32ToB64(pts.map((p) => p[1] - base[1])) };
       }
-      return { ...m, cells, ...(params ? { params } : {}), ...(stationData ? { stationData } : {}), ...(m.readings3d?.n ? { readings3d: moveReadings(m.readings3d, xy) } : {}) /* #5984 */ };
+      return { ...m, cells, ...(params ? { params } : {}), ...(stationData ? { stationData } : {}), ...(m.readings3d?.n ? { readings3d: moveReadings(m.readings3d, xy) } : {}) /* #5984 */, ...(m.rockUnits?.at ? { rockUnits: moveUnits(m.rockUnits, xy, k) } : {}) /* #5516 */ };
     });
     // TASKS.csv #5725 — a range shell's volume is its blocks', which have just changed unit: by what they changed, while its model is as it was (else it is the surface's)
     if (offUnit) f.generatedSurfaces = f.generatedSurfaces?.map((s, i) => {

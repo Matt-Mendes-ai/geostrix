@@ -85,7 +85,7 @@ const addScaled = (o, a, k) => [o[0] + a[0] * k, o[1] + a[1] * k, o[2] + a[2] * 
 
 // geoh5 block model values (k + i·nZ + j·nU·nZ) -> OMF's order (w fastest, then v, u slowest), with reversed axes flipped
 function reorderBlock(values, nu, nv, nw, ru, rv, rw) {
-  const out = new Float64Array(nu * nv * nw);
+  const out = new (Array.isArray(values) ? Array : Float64Array)(nu * nv * nw); // an array: names (#5516)
   let o = 0;
   for (let iu = 0; iu < nu; iu++) {
     const i = ru ? nu - 1 - iu : iu;
@@ -103,7 +103,7 @@ function blockModel(obj, data) {
   const { u, v } = rotAxes(num(attrOf(obj, "Rotation"), 0)), w = [0, 0, 1];
   const origin = addScaled(addScaled(addScaled(xyz(attrOf(obj, "Origin")), u, pu.start), v, pv.start), w, pw.start);
   const nu = pu.widths.length, nv = pv.widths.length, nw = pw.widths.length, n = nu * nv * nw;
-  const attributes = data.filter((a) => a.kind === "numeric" && a.association === "cell" && a.values.length === n)
+  const attributes = data.filter((a) => a.association === "cell" && a.values.length === n) // text and reference data too: a block's rock unit (#5516)
     .map((a) => ({ ...a, location: "cells", values: reorderBlock(a.values, nu, nv, nw, pu.rev, pv.rev, pw.rev) }));
   return { kind: "volume", origin, tensor_u: pu.widths, tensor_v: pv.widths, tensor_w: pw.widths, axis_u: u, axis_v: v, axis_w: w, attributes };
 }
