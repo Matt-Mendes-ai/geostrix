@@ -1363,7 +1363,7 @@
   "{fileName}: magnetic azimuths need the survey date to work out the declination — nothing was imported.": "{fileName}: تحتاج السموت المغناطيسية تاريخ المسح لحساب الانحراف — لم يُستورد شيء.",
   "{fileName}: map required field(s) — {v}": "{fileName}: اربط الحقل(الحقول) المطلوبة — {v}",
   "no alpha/beta pick changed": "لم يتغير أي قياس ألفا/بيتا",
-  "; {failed} still could not be oriented (kept as they were): {v}{v2}": "؛ {failed} ما زالت غير قابلة للتوجيه (بقيت كما هي): {v}{v2}",
+  "; {failed} could not be oriented and have no dip: {v}{v2}": "؛ {failed} تعذّر توجيهها وبقيت بلا ميل: {v}{v2}",
   "{fileName}: {noCoords} collar(s) skipped — missing or non-numeric X, Y or Z ({v}{v2}). Fix them in the file and re-import.": "{fileName}: تخطي {noCoords} فوهة — X أو Y أو Z مفقودة أو غير رقمية ({v}{v2}). صحّحها في الملف وأعد الاستيراد.",
   "Loaded {size} collars from {fileName}{v}.{reprojectNote}{note}": "حُمّلت {size} فوهة من {fileName}{v}.{reprojectNote}{note}",
   "Loaded {rows} survey stations from {fileName}.": "حُمّلت {rows} محطة مسح من {fileName}.",
@@ -15746,7 +15746,7 @@
   "Design line {name}: up to {m} m off its ground position.": "خط التصميم {name}: حتى {m} م عن موضعه على الأرض.",
   "Named as a blank.": "يدل الاسم على أنها عينة فارغة.",
   "{file}: {read} of {of} samples read.": "{file}: قُرئت {read} من {of} عينة.",
-  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} من قياسات ألفا/بيتا أقدم من اتجاه الثقب هذا ({deg}°): أعد استيراد المسح.",
+  "{n} alpha/beta pick(s) predate this direction ({why}): re-import the survey.": "{n} من قياسات ألفا/بيتا أقدم من اتجاه الثقب هذا ({why}): أعد استيراد المسح.",
   "No dip or azimuth @ {depth}m: station skipped.": "لا ميل ولا سمت @ {depth}م: أُهملت المحطة.",
   "\"{projectName}\" restored in a new tab.": "استُعيد «{projectName}» في تبويب جديد.",
   "Unreadable tab: {error}": "تبويب غير قابل للقراءة: {error}",
@@ -18855,5 +18855,6 @@
   "This needs the project in {crs}, not on a mine grid.": "يحتاج هذا إلى المشروع في {crs}، لا على شبكة منجم.",
   "This shows under 2 % of the model.": "يُظهر هذا أقل من 2 % من النموذج.",
   "Older rule: hidden under {p} % of the best-seen cell.": "قاعدة أقدم: يُخفى ما دون {p} % من أفضل خلية رؤية.",
-  "Core readings": "قياسات اللب"
+  "Core readings": "قياسات اللب",
+  "No dip from alpha/beta ({n}): {why}.": "لا ميل من ألفا/بيتا ({n}): {why}."
 }

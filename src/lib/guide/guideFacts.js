@@ -161,7 +161,7 @@ function readFacts(s) {
   let oriented = 0, faultPicks = 0;
   const pickHoles = new Set(), faultPickHoles = new Set(), faultPickTypes = new Set();
   for (const r of arr(layers.structure)) {
-    if (!r) continue;
+    if (r?.dip == null) continue; // null: a pick with no dip (#6012)
     const dip = Number(r.dip), az = Number(r.azimuth);
     if (!fin(dip) || !fin(az)) continue;
     oriented++; pickHoles.add(r.hole_id);

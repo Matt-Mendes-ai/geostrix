@@ -1363,7 +1363,7 @@
   "{fileName}: magnetic azimuths need the survey date to work out the declination — nothing was imported.": "{fileName}: los azimuts magnéticos necesitan la fecha del survey para calcular la declinación — no se importó nada.",
   "{fileName}: map required field(s) — {v}": "{fileName}: asigne los campos obligatorios — {v}",
   "no alpha/beta pick changed": "ningún pick alfa/beta cambió",
-  "; {failed} still could not be oriented (kept as they were): {v}{v2}": "; {failed} todavía no se pudieron orientar (se dejaron como estaban): {v}{v2}",
+  "; {failed} could not be oriented and have no dip: {v}{v2}": "; {failed} no se pudieron orientar y quedan sin manteo: {v}{v2}",
   "{fileName}: {noCoords} collar(s) skipped — missing or non-numeric X, Y or Z ({v}{v2}). Fix them in the file and re-import.": "{fileName}: se omitieron {noCoords} collar(es) — X, Y o Z faltante o no numérico ({v}{v2}). Corríjalos en el archivo y vuelva a importar.",
   "Loaded {size} collars from {fileName}{v}.{reprojectNote}{note}": "Se cargaron {size} collares desde {fileName}{v}.{reprojectNote}{note}",
   "Loaded {rows} survey stations from {fileName}.": "Se cargaron {rows} estaciones de survey desde {fileName}.",
@@ -15746,7 +15746,7 @@
   "Design line {name}: up to {m} m off its ground position.": "Línea de diseño {name}: hasta {m} m de su posición en el terreno.",
   "Named as a blank.": "El nombre lo identifica como blanco.",
   "{file}: {read} of {of} samples read.": "{file}: se leyeron {read} de {of} muestras.",
-  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} medición(es) alfa/beta anteriores a esta dirección del sondaje ({deg}°): vuelva a importar el levantamiento.",
+  "{n} alpha/beta pick(s) predate this direction ({why}): re-import the survey.": "{n} medición(es) alfa/beta anteriores a esta dirección del sondaje ({why}): vuelva a importar el levantamiento.",
   "No dip or azimuth @ {depth}m: station skipped.": "Sin inclinación ni azimut @ {depth}m: estación omitida.",
   "\"{projectName}\" restored in a new tab.": "\"{projectName}\" se restauró en una pestaña nueva.",
   "Unreadable tab: {error}": "Pestaña ilegible: {error}",
@@ -18855,5 +18855,6 @@
   "This needs the project in {crs}, not on a mine grid.": "Esto necesita el proyecto en {crs}, no en una grilla de mina.",
   "This shows under 2 % of the model.": "Esto muestra menos del 2 % del modelo.",
   "Older rule: hidden under {p} % of the best-seen cell.": "Regla anterior: oculto bajo el {p} % de la celda mejor vista.",
-  "Core readings": "Mediciones del testigo"
+  "Core readings": "Mediciones del testigo",
+  "No dip from alpha/beta ({n}): {why}.": "Sin manteo a partir de alfa/beta ({n}): {why}."
 }

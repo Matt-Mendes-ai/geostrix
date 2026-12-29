@@ -501,7 +501,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // setTaskProgress repeatedly during a modelling run/multi-file import but never reads its value.
   const setTaskProgress = useSetTaskProgress();
   const {
-    collars, setCollars, survey, setSurvey, layers, setLayers, replaceLayer, renameHole, deleteHole /* #3681 */, assays, assayElements,
+    collars, setCollars, survey, setSurvey, settlePicks, layers, setLayers, replaceLayer, renameHole, deleteHole /* #3681 */, assays, assayElements,
     desurveyMethod, // TASKS.csv #135 — project-wide desurvey method; every trace built here must use it
     surfaceSamples, surfaceElements, codeDictionary, // #2816
     designLines, /* TASKS.csv #1342 */ designStrings, /* TASKS.csv #1876 */ plannedHoles, addPlannedHole, updatePlannedHole, updatePlannedHoles, removePlannedHole,
@@ -4913,16 +4913,17 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // matters most to warn clearly about: every layer (litho/alt/.../geophys) stays in the project
   // untouched, but nothing renders without a matching collar to desurvey against, so this can look
   // like data loss even though it isn't — the warning says so explicitly.
+  const settle = (next) => { const { says } = settlePicks(next); if (says) setNotices((p) => [...p, says]); }; // TASKS.csv #6012
   const clearCollars = async () => {
     if (!collars.length) return;
     if (!await confirmDestructive(tr("Remove all {collars} collar(s)? Every layer's data stays in the project, but nothing will render until collars are re-imported (there's nothing to desurvey against).", { collars: collars.length }), { undoable: true })) return; // #386
-    setCollars([]);
+    setCollars([]); settle({ collars: [] });
     setNotices((p) => [...p, notice("Cleared {collars} collar(s).", { collars: collars.length })]);
   };
   const clearSurvey = async () => {
     if (!survey.length) return;
     if (!await confirmDestructive(tr("Remove all {survey} survey station(s)? Holes fall back to a straight-hole projection from each collar's own azimuth/dip.", { survey: survey.length }), { undoable: true })) return; // #386
-    setSurvey([]);
+    setSurvey([]); settle({ survey: [] });
     setNotices((p) => [...p, notice("Cleared {survey} survey station(s).", { survey: survey.length })]);
   };
 
@@ -5989,8 +5990,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           title={attrTableTarget.kind === "collars" || attrTableTarget.kind === "survey" ? tr("{label} (dip negative = down)", { label: attrTableTarget.label }) : attrTableTarget.label}
           rows={attrTableTarget.kind === "collars" ? collarsToEditRows(collars).map(dipShown) /* #3711 — one column per collar field, not an attrs object */ : attrTableTarget.kind === "survey" ? survey.map(dipShown) : (layers[attrTableTarget.key] || [])}
           onSave={(newRows) => {
-            if (attrTableTarget.kind === "collars") setCollars(editRowsToCollars(newRows.map(dipStored), collars));
-            else if (attrTableTarget.kind === "survey") setSurvey(newRows.map(dipStored));
+            if (attrTableTarget.kind === "collars") { const next = editRowsToCollars(newRows.map(dipStored), collars); setCollars(next); settle({ collars: next }); }
+            else if (attrTableTarget.kind === "survey") { const next = newRows.map(dipStored); setSurvey(next); settle({ survey: next }); }
             else replaceLayer(attrTableTarget.key, newRows);
             setNotices((p) => [...p, notice("Saved edits to \"{label}\" ({newRows} row(s)).", { label: attrTableTarget.label, newRows: newRows.length })]);
           }}
