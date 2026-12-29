@@ -48,6 +48,7 @@ export const LANGS = [
 ];
 const APP = { en: null, es, pt, fr, ar }, MAN = { en: {}, es: mes, pt: mpt, fr: mfr, ar: mar };
 const SITE = "https://geostrix.com";
+const PDF_ICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M12 11v6m-3-3 3 3 3-3"/></svg>`;
 const PDF_BASE = "https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/"; // release assets, not files in the repository (scripts/build-manual.mjs --pdf --out; TASKS.csv #4428)
 // The two parts of the manual and the whole book, as published with v0.2.26; the sizes are those of that release (they are in the labels, so a reader knows what a download costs).
 export const PDFS = [
@@ -439,6 +440,7 @@ function indexBody(L) {
   const tutOf = (id) => TUTORIALS.find((t) => t.id === id);
   return `<h1>${esc(mt("User manual"))}</h1>
 <p class="lead">${esc(mt("How to use GeoStrix, step by step, and what every tool does. It is made from the Help inside GeoStrix (press F1), so the two always agree."))}</p>
+<p class="guide-pdf"><a class="btn primary" href="${PDFS[2].url}">${PDF_ICON}${esc(mt("User guide (PDF)"))}</a> <span>${esc(mt("In English, 7 MB"))}</span></p>
 ${searchBox(L)}
 ${englishNotice(L)}
 <ol class="six" aria-label="${esc(mt("Six steps"))}">${SIX.map(([label, n, id]) => `<li><a href="${tutUrl(L, tutOf(id))}"><b>${esc(mt(label))}</b><span>${esc(mt("Tutorial {n}", { n }))}</span></a></li>`).join("")}</ol>
