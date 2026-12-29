@@ -81,6 +81,22 @@ function anomalousStart(p, found) {
 // a below-detection result gives no more than background: its value is read no higher than the middle of its population
 const notAboveMiddle = (p, k, s, symbol) => (isBelowDetection(s, symbol) ? Math.min(p.values[k], quantileSorted(p.summary.sorted, 0.5)) : p.values[k]);
 export { notAboveMiddle };
+// an element's robust z per sample within its population -> Map(index -> z); a limit too high to rank has none (#5508)
+export function robustZOf(samples, sym, units, keyOf) {
+  const out = new Map(), valueOf = (s) => valueIn(s, sym, units[sym] || "ppm", units), skip = unrankableBelow(samples, sym, { valueOf, keyOf });
+  populations(samples, { valueOf: (s) => (skip.has(s) ? null : valueOf(s)), keyOf }).forEach((p) => p.idx.forEach((i, k) => { const v = robustZ(notAboveMiddle(p, k, samples[i], sym), p.summary); if (v != null) out.set(i, v); }));
+  return out;
+}
+// TASKS.csv #6019 — one rule for a pathfinder index, for the anomaly map and the Evidence overlay: the map asked for half of the elements ASSAYED (four of seven, when only
+// three had a spread: no score at all), the overlay for half of those with a spread. A recipe's elements the project has (present: a unit), lacks (missing), has with no
+// spread in any population (flat, #3819: more than half the values are one number, a detection-limit floor), and those that count (used). An index needs two that count, and a
+// sample two of them and at least half. -> { all, present, missing, used, flat, maps, need, values: the mean robust z per sample (NaN: too few) }
+export function pathfinderIndex(samples, recipe, units, keyOf, z = (sym) => robustZOf(samples, sym, units, keyOf)) {
+  const all = recipe || [], present = all.filter((e) => units[e]), missing = all.filter((e) => !units[e]), maps = new Map(present.map((e) => [e, z(e)]));
+  const used = present.filter((e) => maps.get(e).size > 0), flat = present.filter((e) => !maps.get(e).size), need = used.length < 2 ? Infinity : Math.max(2, Math.ceil(used.length / 2));
+  const values = (samples || []).map((_, i) => { let sum = 0, n = 0; for (const e of used) { const v = maps.get(e).get(i); if (v != null) { sum += v; n++; } } return n >= need ? sum / n : NaN; });
+  return { all, present, missing, used, flat, maps, need, values };
+}
 const NODATA = "#e6e6e6";
 const SCHEMES = {
   threshold: ["#bdbdbd", "#fd8d3c", "#d7301f"],
@@ -223,29 +239,20 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     const preset = PATHFINDER_PRESETS.find((p) => p.id === c.preset) || null;
     if (!preset && !c.elements?.length) notes.push({ text: "Choose a deposit type for this index." });
     const wanted = (c.elements?.length ? c.elements : preset?.elements || []);
-    const have = new Set(Object.keys(units));
-    const els = wanted.filter((e) => have.has(e));
-    const missing = wanted.filter((e) => !have.has(e));
-    if (missing.length) notes.push({ text: "Not in the samples: {list}.", params: { list: missing.join(", ") } });
     const groupBy = c.groupBy || defaultPopulations(samples); // #932 — public and project samples apart
-    const keyOf = groupKeyFn(groupBy, mapLayers, samples); // #1796
-    const zs = samples.map(() => []);
-    els.forEach((sym) => {
-      const valueOf = (s) => valueIn(s, sym, units[sym] || "ppm", units), skip = unrankableBelow(samples, sym, { valueOf, keyOf }); // #5508
-      const pops = populations(samples, { valueOf: (s) => (skip.has(s) ? null : valueOf(s)), keyOf });
-      pops.forEach((p) => p.idx.forEach((i, k) => { const z = robustZ(notAboveMiddle(p, k, samples[i], sym), p.summary); if (z != null) zs[i].push(z); }));
-    });
-    const need = Math.max(1, Math.ceil(els.length / 2));
-    zs.forEach((list, i) => {
-      if (list.length < need) return;
-      const m = list.reduce((a, v) => a + v, 0) / list.length;
+    const { used, flat, missing, values: index } = pathfinderIndex(samples, wanted, units, groupKeyFn(groupBy, mapLayers, samples) /* #1796 */); // #6019
+    if (missing.length) notes.push({ text: "Not in the samples: {list}.", params: { list: missing.join(", ") } });
+    if (flat.length) notes.push({ text: "No spread (more than half of the {list} values are one number, so its robust z is empty): left out.", params: { list: flat.join(", ") } });
+    if (wanted.length && used.length < 2) notes.push({ text: "Needs two or more elements with a spread; this project has {used} of {n}.", params: { used: used.join(", ") || "none", n: wanted.length } });
+    index.forEach((m, i) => {
+      if (Number.isNaN(m)) return;
       values[i] = Math.round(m * 1000) / 1000;
       classOf[i] = m >= 3 ? 3 : m >= 2 ? 2 : m >= 1 ? 1 : 0;
     });
     classes = [{ label: "index below 1" }, { label: "index 1 to 2" }, { label: "index 2 to 3" }, { label: "index 3 and above" }].map((x, i) => ({ ...x, color: SCHEMES.index[i] }));
     anomalousFrom = 2;
     valueName = `${preset?.id || "custom"}_index_z`;
-    label = `${preset?.label || "Custom"} index: mean robust z of ${els.join(", ") || "(none of its elements)"}${c.elements?.length ? " (edited)" : ""}${preset ? `; ${preset.ref}` : ""}; within ${groupLabelOf(groupBy)}`;
+    label = `${preset?.label || "Custom"} index: mean robust z of ${used.join(", ") || "(none of its elements)"} (${used.length} of ${wanted.length} elements)${c.elements?.length ? " (edited)" : ""}${preset ? `; ${preset.ref}` : ""}; within ${groupLabelOf(groupBy)}`;
   } else if (c.mode === "field" && c.field && numericAttrValues(samples, c.field)) { // TASKS.csv #4261 (#4245) — a measured number (MagSusc, a wavelength) as a ramp
     const field = c.field, vals = numericAttrValues(samples, field).sort((a, b) => a - b);
     const at = (p) => vals[Math.min(vals.length - 1, Math.round(p * (vals.length - 1)))], span = vals[vals.length - 1] - vals[0], step = span > 0 ? 10 ** (Math.floor(Math.log10(span)) - 2) : 1, nice = (x) => +(Math.round(x / step) * step).toFixed(9); // three figures of the data's own spread: 2,198.8 to 2,217.4 nm is not 2,200 and 2,210

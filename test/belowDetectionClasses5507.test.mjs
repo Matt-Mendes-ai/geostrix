@@ -88,8 +88,8 @@ test("hot spots and the evidence layer leave it out too, and the plan map keeps 
 });
 
 test("the pathfinder index does not score a result it cannot rank", () => {
-  const s = table([...Array.from({ length: 30 }, (_, i) => 1 + i / 10), "<100"]);
-  const r = anomalyClasses(s, { mode: "index", elements: ["Au"], coherence: false }, { units });
+  const s = table([...Array.from({ length: 30 }, (_, i) => 1 + i / 10), "<100"]).map((q, i) => ({ ...q, values: { ...q.values, Cu: 10 + (i % 9) } })); // two elements: an index needs them (#6019)
+  const r = anomalyClasses(s, { mode: "index", elements: ["Au", "Cu"], coherence: false }, { units: { ...units, Cu: "ppm" } });
   assert.equal(r.classOf[30], -1);
   assert.ok(r.classOf[29] >= 0);
 });
