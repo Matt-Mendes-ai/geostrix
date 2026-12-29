@@ -506,9 +506,9 @@ export function makeImportPipeline(ctx, h) {
     let allRows = filteredRows;
     if (target !== "collars" && target !== "survey" && mapping?.hole_id) {
       const liveCollars = importStateRef.current.collars || [];
-      let nc = surveyIdsWithoutCollar(holeRows(allRows, mapping.hole_id), liveCollars, mapping.hole_id);
+      let nc = surveyIdsWithoutCollar(holeRows(allRows, mapping.hole_id, mapping), liveCollars, mapping.hole_id);
       const idMap = nc && data.mapCollarIds ? collarIdMap(nc.ids, liveCollars) : null;
-      if (idMap) { allRows = allRows.map((r) => { const k = String(r[mapping.hole_id] ?? "").trim(); return idMap.map[k] ? { ...r, [mapping.hole_id]: idMap.map[k] } : r; }); nc = surveyIdsWithoutCollar(holeRows(allRows, mapping.hole_id), liveCollars, mapping.hole_id); }
+      if (idMap) { allRows = allRows.map((r) => { const k = String(r[mapping.hole_id] ?? "").trim(); return idMap.map[k] ? { ...r, [mapping.hole_id]: idMap.map[k] } : r; }); nc = surveyIdsWithoutCollar(holeRows(allRows, mapping.hole_id, mapping), liveCollars, mapping.hole_id); }
       if (nc) setNotices((p) => [...p, `${fileName}: ${noCollarText(nc)}`]);
     }
     // TASKS.csv #2391 — an interval table whose rows overlap within a hole: say how many, and the column that probably marks the out-of-date ones

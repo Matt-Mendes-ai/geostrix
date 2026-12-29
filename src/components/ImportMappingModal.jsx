@@ -98,13 +98,13 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const customFields = modal.customFields || [];
   // TASKS.csv #3202 — a survey file's ids with no collar, counted here so they can be left out (the collars read on a line of their own)
   const svCollars = useStore().collars;
-  const uncollared = useMemo(() => (modal.target === "survey" && modal.mapping?.hole_id ? surveyIdsWithoutCollar(modal.allRows || modal.sampleRows || [], svCollars, modal.mapping.hole_id) : null), [modal.target, modal.mapping?.hole_id, modal.allRows, modal.sampleRows, svCollars]);
+  const uncollared = useMemo(() => (modal.target === "survey" && modal.mapping?.hole_id ? surveyIdsWithoutCollar(placedRows(modal.allRows || modal.sampleRows || [], modal.mapping) /* #6033 */, svCollars, modal.mapping.hole_id) : null), [modal.target, modal.mapping, modal.allRows, modal.sampleRows, svCollars]);
   // TASKS.csv #4149 — any other downhole table whose ids match no collar (a SWIR log on holes '1' to '5' beside RCKD-24-001 ...): said here, with the id map to tick when it is exact
   const layerNoCollar = useMemo(() => {
     if (modal.target === "survey" || modal.target === "collars" || !modal.mapping?.hole_id || !svCollars.length) return null;
-    const nc = surveyIdsWithoutCollar(holeRows(modal.allRows || modal.sampleRows || [], modal.mapping.hole_id), svCollars, modal.mapping.hole_id);
+    const nc = surveyIdsWithoutCollar(holeRows(modal.allRows || modal.sampleRows || [], modal.mapping.hole_id, modal.mapping), svCollars, modal.mapping.hole_id);
     return nc ? { nc, map: collarIdMap(nc.ids, svCollars) } : null;
-  }, [modal.target, modal.mapping?.hole_id, modal.allRows, modal.sampleRows, svCollars]);
+  }, [modal.target, modal.mapping, modal.allRows, modal.sampleRows, svCollars]);
   // TASKS.csv #3529 — a density column whose middle value is not a t/m³ figure (kg/m³, a weight) is said before the import, not after the tonnes are wrong
   // TASKS.csv #3542 — a per-row Source CRS column is chosen: the Source CRS line says what that column holds (EPSG:26909, NAD83 / UTM zone 9N) instead of saying GeoStrix will ask
   const perRowCrsText = useMemo(() => {
