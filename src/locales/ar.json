@@ -2610,6 +2610,7 @@
   " The model explains part of the anomaly.": " يفسر النموذج جزءًا من الشذوذ.",
   " The model explains almost none of the anomaly.": " لا يفسر النموذج شيئًا يُذكر من الشذوذ.",
   "{modelName}: {v}; background {background}. {cells} mesh cells carry the model.": "{modelName}: {v}؛ الخلفية {background}. {cells} خلية شبكة تحمل النموذج.",
+  "{unit} (left out)": "{unit} (مستبعد)",
   "{unit} {value} (contrast {contrast})": "{unit} {value} (التباين {contrast})",
   "Data misfit by iteration, from {phi_d} to {phi_d2}; target {target}": "عدم مطابقة البيانات لكل تكرار، من {phi_d} إلى {phi_d2}؛ الهدف {target}",
   "target": "الهدف",

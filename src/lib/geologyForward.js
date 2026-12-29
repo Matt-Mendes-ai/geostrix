@@ -124,18 +124,18 @@ export function modelBody(model, props, background, { air = null, groundAt = nul
   const missing = units.filter((u) => !isAir(u.value) && !Number.isFinite(props?.[u.value])).map((u) => u.label);
   if (missing.length) return { problem: `Enter a value for every unit (missing: ${missing.join(", ")}).` };
   if (!Number.isFinite(background)) return { problem: "Enter the background value (the rock around the model, and the space it leaves out)." };
-  const cells = [];
+  const cells = [], airSent = new Set();
   model.cells.forEach((c) => {
     if (isAir(c.value) && !noUnit(model, c)) {
       const ground = groundAt ? groundAt(c.x, c.y) : NaN, low = c.z - c.dz / 2, top = Math.min(c.z + c.dz / 2, ground);
-      if (c.z < ground && background !== 0) cells.push([c.x, c.y, (top + low) / 2, c.dx, c.dy, top - low, -background * (Number.isFinite(c.coverage) ? c.coverage : 1)]);
+      if (c.z < ground && background !== 0) { cells.push([c.x, c.y, (top + low) / 2, c.dx, c.dy, top - low, -background * (Number.isFinite(c.coverage) ? c.coverage : 1)]); airSent.add(c.value); }
       return;
     }
     const contrast = ((noUnit(model, c) ? (Number.isFinite(none) ? none : background) : props[c.value]) - background) * (Number.isFinite(c.coverage) ? c.coverage : 1); // #5767: a partly filled block, the rest of it the rock around
     if (contrast !== 0 && c.dx > 0 && c.dy > 0 && c.dz > 0) cells.push([c.x, c.y, c.z, c.dx, c.dy, c.dz, contrast]);
   });
   if (!cells.length) return { problem: "Every unit has the background value, so the model has no contrast to produce a response." };
-  return { cells, units: units.map((u) => { const value = isAir(u.value) ? 0 : props[u.value]; return { label: u.label, cells: u.cells, value, contrast: value - background }; }) };
+  return { cells, units: units.map((u) => { const value = isAir(u.value) ? 0 : props[u.value]; return { label: u.label, cells: u.cells, value, contrast: value - background, ...(isAir(u.value) && !airSent.has(u.value) ? { left: true } : {}) }; }) }; // left: air with no block in the run, so with no contrast to name
 }
 
 export const MAX_SENT = 500000; // the engine takes no more blocks (python-sidecar/app/main.py MAX_MODEL_CELLS)

@@ -2610,6 +2610,7 @@
   " The model explains part of the anomaly.": " Le modèle explique une partie de l'anomalie.",
   " The model explains almost none of the anomaly.": " Le modèle n'explique presque rien de l'anomalie.",
   "{modelName}: {v}; background {background}. {cells} mesh cells carry the model.": "{modelName} : {v} ; fond {background}. {cells} cellules du maillage portent le modèle.",
+  "{unit} (left out)": "{unit} (exclu)",
   "{unit} {value} (contrast {contrast})": "{unit} {value} (contraste {contrast})",
   "Data misfit by iteration, from {phi_d} to {phi_d2}; target {target}": "Écart des données par itération, de {phi_d} à {phi_d2} ; cible {target}",
   "target": "cible",
