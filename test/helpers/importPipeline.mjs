@@ -30,6 +30,7 @@ export async function runImport(start, act) {
     setImportModal: (m) => { if (m && typeof m === "object") S.asked.push(m); } };
   const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: S.queue }, importQueueTotalRef: { current: S.queue.length }, importActiveRef: { current: S.queue.length > 0 },
     assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {} });
+  Object.assign(base, start.base); Object.assign(h, start.base); // what a test stands in for: addBoundary, addRaster … (#6051)
   await act(makeImportPipeline(any(base), h), S, (modal) => makeImportPipeline(any({ ...base, importModal: modal }), h)); // the third: the pipeline while that dialog is open
   return S;
 }

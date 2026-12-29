@@ -10,6 +10,7 @@ import { Check, GitCompare, X } from "../../components/icons.js";
 import { linkDisabledReason, linkableOutline, outlineOptionText } from "../../lib/viewer/outlineLink.js";
 import { SOLID_SURFACE_TYPES, surfaceMadeAt } from "../../lib/viewer/modelHelpers.js";
 import { pointInDomain } from "../../lib/viewer/faultSide.js";
+import { pickedTogether } from "./importPipelineCrs.js"; // TASKS.csv #6051
 import { SOLID_IMPORT_EXTENSIONS } from "../../lib/solidImportMeta.js";
 import { iconAction } from "../../lib/a11y.js";
 import { SUPPORT_COLORS } from "../../lib/estimationConsts.js";
@@ -116,7 +117,7 @@ export function ImportSolidInput({ p }) {
       accept={SOLID_IMPORT_EXTENSIONS}
       multiple /* TASKS.csv #4620 — a Surpac .dtm is picked with its .str */
       style={{ display: "none" }}
-      onChange={(e) => { const fs = [...(e.target.files || [])], dtm = fs.some((f) => /\.dtm$/i.test(f.name)); for (const f of fs) if (!(dtm && /\.str$/i.test(f.name))) importSolidFile(f, fs); e.target.value = ""; }}
+      onChange={(e) => { const fs = [...(e.target.files || [])], dtm = fs.some((f) => /\.dtm$/i.test(f.name)); pickedTogether(fs); for (const f of fs) if (!(dtm && /\.str$/i.test(f.name))) importSolidFile(f, fs); e.target.value = ""; }}
     />
   );
 }

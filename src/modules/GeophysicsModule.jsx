@@ -131,7 +131,7 @@ import { undergroundCollars } from "../lib/collarGround.js"; // TASKS.csv #3551
 import { undergroundCollarsText } from "../lib/collarLevelsText.js"; // TASKS.csv #3551
 import { collarBenches, pickBenchGround, surfaceMisfit, BENCH_DZ_M, BENCH_R_M } from "../lib/collarBenches.js"; // TASKS.csv #2589
 import { needsCrsText } from "../lib/needsCrs.js"; // TASKS.csv #5304
-import { askCrsIfUnset, askCrsOfPoints } from "./viewer/importPipelineCrs.js"; // TASKS.csv #6031, #6051
+import { askCrsIfUnset, askCrsOfPoints, boxCorners, pickedTogether, pickOf } from "./viewer/importPipelineCrs.js"; // TASKS.csv #6031, #6051
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
@@ -567,7 +567,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     try {
       const worldFile = side.world ? parseWorldFile(await side.world.text(), side.world.name) : null;
       const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
-      const { raster, msg } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
+      const { raster, msg, crsAssumed } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
+      if (crsAssumed && (await askCrsOfPoints(() => projectNow.current, { pick: pickOf(file), gone: () => !job.isLive(), file: file.name, points: boxCorners(raster.bbox) })) === undefined) { setRasterError(null); return; } // #6051
       if (!(await landed(job))) { setRasterError(null); return; } // TASKS.csv #3963 — into the project it started in (its message went with it)
       const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: file.name, stations: layers?.geophys_pts /* #2868 */ }); // #1856; #1505
       addRaster({ ...raster, elevation: drape.z });
@@ -601,6 +602,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const tie = tieOf(project); // TASKS.csv #2648 — a tied local grid: the DEM comes into the grid through the tie
       const parsed = await parseDEMFiles(files, tie ? null : projectTargetEpsg(project) /* #4160 — not into the placeholder */, demSourceEpsg.trim() || null, { cropTo, gridMax: terrainDetail, tie, untiedGrid: onLocalGrid(project) && !tie /* #5902 */, mineSource: mineSourceOf(project) /* #2684 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: files[0]?.name || "the DEM", live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), askUnit: askElevationUnit, askMerge: askMergeHeights }); // override: #419; chooser: #607; live: #3963
       if (!parsed) return; // #5400 — the feet / metres question was dismissed
+      if (!demSourceEpsg.trim() && !parsed.epsgTag && (await askCrsOfPoints(() => projectNow.current, { gone: () => !job.isLive(), file: files[0].name, points: boxCorners(parsed.bbox) })) === undefined) return; // #6051
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       const [xmin, ymin, xmax, ymax] = parsed.bbox;
       if (terrain && !await askConfirm(tr("Replace the current terrain (\"{name}\") with \"{name2}\"? Only one terrain surface is supported at a time.", { name: terrain.name, name2: parsed.name }))) {
@@ -1390,6 +1392,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     // TASKS.csv #1503 (review #1497, Lawyers) — a face-only DXF (an inversion isosurface) dropped here went nowhere: the error
     // sat in boundaryError, which only the Boundaries pane shows. The solid goes to the 3D View's importer (as the 3D View's own
     // drop does), and the message is shown where the user is: the banner under the ribbon when the Boundaries pane is not open.
+    pickedTogether(solids); // #6051
     if (solids.length) { goToModule("viewer"); requestModuleAction("import-solid", { files: solids }); }
     let msg = imported ? tr("Imported {imported} boundary file(s) ({v} total).", { imported, v: boundaries.length + imported }) : "";
     if (solids.length) msg += `${msg ? " " : ""}${tr("{names}: only faces (a solid, not strings) — handed to StrixViewer's solid import.", { names: solids.map((f) => f.name).join(", ") })}`;
@@ -1982,6 +1985,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const drapeTifs = tifs.filter((tif) => !/dem|dtm|dsm|srtm|elev|terrain|topo/i.test(tif.name));
         const sideOf = (f) => rasterSides.images.find((i) => i.file === f) || {}; // #2901
         if (demTifs.length) importTerrain([...demTifs, ...demTifs.flatMap((f) => [sideOf(f).world, sideOf(f).prj].filter(Boolean))]); // #4758
+        pickedTogether([...drapeTifs, ...gxfs]);
         drapeTifs.forEach((tif) => importRaster(tif, sideOf(tif)));
         gxfs.forEach((gxf) => importRaster(gxf, sideOf(gxf)));
         if (plys.length) importBoundaries(plys);

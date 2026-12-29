@@ -53,7 +53,7 @@ import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.
 import { ersDataName } from "../../lib/erMapper.js";
 import { sideFileCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
 import { requestProjectCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv #615
-import { askCrsForRows } from "./importPipelineCrs.js"; // #615; samples and structures ask by it too: #6031
+import { askCrsForRows, askCrsOfPoints, boxCorners, cellCornersXY, pickedTogether, pickOf } from "./importPipelineCrs.js"; // #615; samples and structures ask by it too: #6031; the rest: #6051
 import { collarAlwaysKept, firstPerHole } from "../../lib/collarAttrs.js"; // TASKS.csv #2492 / #2190; firstPerHole: #2172
 import { surveyAttitudeOf } from "../../lib/collarAttrExport.js"; // TASKS.csv #3875 - the attitude a re-imported table set took from its survey
 import { surveyMethodKey, surveyMethodByHole, foldCaseVariants } from "../../lib/surveyMethod.js"; // TASKS.csv #2494
@@ -318,6 +318,8 @@ export function makeImportPipeline(ctx, h) {
   // DXF and simply doesn't find it, with no explanation. The dispatch below is purely that filter-list
   // gap being closed: each extension is routed to the handler that already exists for it, so a file
   // picked from the Browser behaves exactly like the same file imported from its own module's button.
+  // TASKS.csv #6051 — a dropped file that names no CRS, in a project with none: undefined, another project is shown and nothing more is done
+  const askDropCrs = (gone, file, points) => askCrsOfPoints(() => importStateRef.current.project || project, { gone, pick: pickOf(file), file: file.name, points });
   const importBrowserFile = async (file, filePath, side = {}) => { // filePath: the Browser panel's (#2725); side: { world, xml, prj } dropped with a raster (#2901)
     const name = (file?.name || "").toLowerCase();
     // Drape elevation default, the rule RasterModule / GeophysicsModule use (#1505: above the collars under it, stacked over an
@@ -335,7 +337,8 @@ export function makeImportPipeline(ctx, h) {
         if (/\.ers$/.test(name) && filePath && !ersDataOf(file)) { const [dat] = await readSiblingFiles(filePath, [ersDataName(await file.text(), file.name)]); setErsData(file, dat); }
         const worldFile = side.world ? rasterLib.parseWorldFile(await side.world.text(), side.world.name) : null;
         const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
-        const { raster, msg } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
+        const { raster, msg, crsAssumed } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
+        if (crsAssumed) await askDropCrs(gone, file, boxCorners(raster.bbox));
         if (gone(side.batched)) return false; // #5436 — another project was shown while it was read or asked about
         const drape = rasterDrapeElevation({ collars: live.collars || collars, voxelModels: live.voxelModels || [], surfaceSamples: live.surfaceSamples || [], bbox: raster.bbox, rasters: live.rasters || [], fileName: file.name, stations: live.layers?.geophys_pts /* #2868 */ }); // #1505
         noteFirstFile?.(file.name, importStateRef.current.projectIsEmpty); addRaster({ ...raster, elevation: drape.z });
@@ -352,6 +355,7 @@ export function makeImportPipeline(ctx, h) {
         const { parseGocad, gocadCrsText } = await import("../../lib/gocad.js");
         const objs = parseGocad(await file.text()), plines = objs.filter((o) => o.type.toLowerCase() === "pline" && o.lines.length);
         if (!plines.length) throw new Error(tr("no GOCAD PLine with segments in it"));
+        if (await askDropCrs(here, file, plines.flatMap((o) => o.lines.flat())) === undefined) return false;
         for (const o of plines) addBoundary({ name: o.name, polylines: o.lines, closedFlags: o.lines.map(() => false), useVertexZ: true, elevation: defaultElevation });
         const crs = gocadCrsText(plines[0].crs), { gocadUnitText } = await import("../../lib/gocadUnits.js"); // #5684
         if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: plines.length, lines: plines.reduce((s, o) => s + o.lines.length, 0), v: crs ? tr(" (the file names \"{crs}\")", { crs }) : "", w: gocadUnitText(plines.map((o) => o.crs)) })]);
@@ -373,6 +377,7 @@ export function makeImportPipeline(ctx, h) {
         const text = await file.text();
         const r = isSurpacStr(text, file.name) ? parseSurpacStr(text, file.name.replace(/\.str$/i, "")) : null;
         if (!r?.specs.length) throw new Error(tr("no Surpac lines")); // not a Surpac file, or single points only
+        if (await askDropCrs(here, file, r.specs.flatMap((sp) => sp.polylines.flat())) === undefined) return false;
         for (const sp of r.specs) addBoundary({ ...sp, elevation: defaultElevation });
         if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: r.specs.length, lines: r.segments, v: "", w: (r.noZ ? " " + tr("{n} point(s) with no elevation left out.", { n: r.noZ.toLocaleString() }) /* #5686 */ : "") + (r.spots ? " " + tr("{n} single point(s) skipped.", { n: r.spots }) : "") })]);
       } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); } // #739; #5285
@@ -385,6 +390,7 @@ export function makeImportPipeline(ctx, h) {
         const { dxfToBoundaries, dxfSkippedText } = await import("../../lib/dxf.js"); // #552 — on demand; dxfSkippedText: #550
         const { readDXF } = await import("../../lib/dxfEncode.js"), { dxfUnitNote } = await import("../../lib/dxfUnits.js"); // #5369, #5685
         const text = await readDXF(file), unitNote = dxfUnitNote(text), specs = dxfToBoundaries(text, file.name.replace(/\.dxf$/i, ""));
+        if (await askDropCrs(here, file, specs.flatMap((sp) => sp.polylines.flat())) === undefined) return false;
         specs.forEach((sp) => addBoundary({ ...sp, elevation: defaultElevation }));
         const n3d = specs.filter((sp) => sp.useVertexZ).length;
         if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}", { name: file.name, specs: specs.length, v: specs.reduce((t, sp) => t + sp.polylines.length, 0), v2: n3d ? tr(", {n3d} with real 3D elevations", { n3d }) : "", v3: specs[0]?.dxfZerosDropped ? tr(" Every elevation is 0: read as a 2D plan.") : "", v4: dxfSkippedText(specs[0]?.dxfSkipped) ? ` ${dxfSkippedText(specs[0].dxfSkipped)[0].toUpperCase()}${dxfSkippedText(specs[0].dxfSkipped).slice(1)}.` : "" }), ...(unitNote ? [notice(unitNote)] : [])]); // #550
@@ -1536,6 +1542,7 @@ export function makeImportPipeline(ctx, h) {
           if (!cells.length) { failed.push(tr("{name}: no value other than no-data", { name: prop.name })); continue; }
           const { min, max } = vox.cellValueRange(cells);
           const name = `${h.name || vo.name.replace(/\.vo$/i, "")} — ${prop.name}${prop.unit ? ` (${prop.unit})` : ""}`;
+          if (!made.length && await askDropCrs(gone, vo, cellCornersXY(cells)) === undefined) return null; // once for its properties
           if (gone(batched)) return null;
           addVoxelModel({ name, source: "gocad", cells, min, max, property: prop.name, ...(prop.unit ? { unit: prop.unit } : {}), params: { tool: "GOCAD Voxet import", file: vo.name, nodes: [g.nx, g.ny, g.nz], nodeStepM: g.step.map((s) => +s.toFixed(4)), ...(lattice ? { resampledFrom: { nodes: h.n, rotationDeg: +lattice.rotationDeg.toFixed(2) } } : {}) /* #2692 */, ...(coarse ? { coarsenedBy: [coarse.fx, coarse.fy, coarse.fz] } : {}) } });
           made.push(`${prop.name} (${cells.length.toLocaleString()} blocks)`);
@@ -1576,6 +1583,7 @@ export function makeImportPipeline(ctx, h) {
     if (zips?.errors.length) setNotices((p) => [...p, ...zips.errors.map(({ file, error }) => unreadNotice(file, error))]);
     const grouped = groupShapefileParts(zips ? zips.files : dropped); // #600: loose .shp + .dbf/.prj
     const texts = grouped.files.some((f) => TEXT_FILE.test(f.name)) ? await textTables(grouped.files) : null, isTable = (f) => DROP_TABLE.test(f.name) || !!texts?.has(f); // TASKS.csv #5999 — a .txt that is a table goes in as a .csv does
+    pickedTogether(grouped.files); // #6051
     gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || isTable(f) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();

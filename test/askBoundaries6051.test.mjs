@@ -2,7 +2,7 @@
 // at most a message. The project's CRS is asked, once for the files picked together and before any is stored. The real panes over the real store; made-up lines.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { panes, open, file, dxf, square, plySurvey, X, Y } from "./helpers/crsAsk.mjs";
+import { wait, until, panes, open, file, dxf, square, plySurvey, X, Y } from "./helpers/crsAsk.mjs";
 import { buildShapefileZip } from "../src/lib/shapefile.js";
 import { geophysicsSource } from "./helpers/geophysicsSource.mjs";
 import { statesCrs } from "../src/lib/boundaryImport.js";
@@ -33,7 +33,7 @@ test("not asked: degrees, a project with a CRS, a local grid, a Source CRS chose
   await none({ setup: (s) => s.setEpsg(32609) }, FILES[".dxf"]());
   await none({ setup: (s) => s.setLocalGrid("Mine") }, FILES[".dxf"]());
   await none({}, file("u.zip", await shp(square(), 32610)));
-  const w = await open(t, B, pane("boundaries")); w.v.root.findAll((n) => n.props?.setBoundarySource)[0].props.setBoundarySource("32610"); await w.pick(/dxf/, [FILES[".dxf"]()], 500);
+  const w = await open(t, B, pane("boundaries")); (await until(() => w.v.root.findAll((n) => n.props?.setBoundarySource)[0], "the pane")).props.setBoundarySource("32610"); await wait(); await w.pick(/dxf/, [FILES[".dxf"]()], 500);
   assert.equal(w.asked.length, 0);
 });
 test("a GeoPackage table: the same question, before it is read into the project's CRS (its reader needs the app)", () => {

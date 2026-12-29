@@ -37,8 +37,12 @@ export async function askCrsForRows({ file, headers, rows, x, y, what = "points"
 // is any of these numbers a place on a map? Not when all could be degrees; `x`, `y`: how far from 0, 0 a file's own distances may reach
 export const isPlace = (points, x = 180, y = 90) => points.some((p) => Math.abs(p.x) > x || Math.abs(p.y) > y);
 let turn = Promise.resolve();
-const putOff = new WeakSet(); // TASKS.csv #6051 — the picks answered "later": their other files are not asked about again
-export function askCrsIfUnset(project, { gone = null, pick = null, ...file }) { // pick: any object that stands for the files picked together
+// TASKS.csv #6051 — once for the files picked together: "later" for one is "later" for the others. pick: any object that stands for them; pickedTogether(files) says it of
+// files that go their own ways (one drop's solids, grids and lines), read back from each File
+const putOff = new WeakSet(), picks = new WeakMap();
+export const pickedTogether = (files) => { const pick = {}; for (const f of files) picks.set(f, pick); };
+export const pickOf = (file) => picks.get(file) || null;
+export function askCrsIfUnset(project, { gone = null, pick = null, ...file }) {
   const unset = () => project()?.crsSet === false && !project()?.localGrid;
   const mine = turn.then(async () => {
     if (gone?.(true) || !unset() || (pick && putOff.has(pick))) return null; // gone: its rows go into its own project as before (#5487), never asked about over another

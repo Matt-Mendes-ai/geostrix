@@ -24,10 +24,12 @@ globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => "" });
 export const textOf = (n) => (typeof n === "string" ? n : Array.isArray(n) ? n.map(textOf).join("") : (n?.children || []).map(textOf).join(""));
 export const file = (name, body) => new File([body], name);
 const counts = (s) => ({ boundaries: s.boundaries?.length || 0, rasters: s.rasters?.length || 0, terrain: s.terrain ? 1 : 0, mapLayers: s.mapLayers?.length || 0, dcipLines: s.dcipLines?.length || 0, points: s.layers?.geophys_pts?.length || 0, strings: s.designStrings?.length || 0, planned: s.plannedHoles?.length || 0 });
+let answering = null; // one pane answers at a time
 export async function open(t, B, make, { answer = null, setup = null } = {}) {
   const asked = [], v = await mount(B);
   const on = (e) => { asked.push({ ...e.detail, had: counts(v.s) }); if (answer) v.s.setEpsg(answer); e.detail.resolve(answer); };
-  window.addEventListener("geostrix-request-project-crs", on); t.after(() => window.removeEventListener("geostrix-request-project-crs", on));
+  if (answering) window.removeEventListener("geostrix-request-project-crs", answering);
+  window.addEventListener("geostrix-request-project-crs", answering = on); t.after(() => window.removeEventListener("geostrix-request-project-crs", on));
   if (setup) { await setup(v.s, v); await wait(); }
   v.put((s) => make(s, B, React.createElement));
   const inputs = (re) => v.root.findAll((n) => n.type === "input" && n.props.type === "file" && re.test(n.props.accept || ""));

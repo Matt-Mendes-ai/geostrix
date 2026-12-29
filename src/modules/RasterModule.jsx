@@ -49,6 +49,7 @@ import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2857 �
 import { unreadableFormatAdvice } from "../lib/unreadableFormats.js"; // TASKS.csv #2854
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the Source CRS
 import { fetchAreaChoices, optionForBox, boxToLonLat, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
+import { askCrsOfPoints, boxCorners } from "./viewer/importPipelineCrs.js"; // TASKS.csv #6051
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { acrossLabel, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5352
 import { rasterLevelM, filteredLevelM, placeEulerSolutions, filteredPlacement, eulerRequest, eulerOnMap } from "../lib/eulerPlace.js"; // TASKS.csv #2553; filteredPlacement: #2560
@@ -623,6 +624,7 @@ export default function RasterModule({ embedded = false } = {}) {
     } catch (err) { setError(failedErr(tr("Couldn't crop the raster."), err)); }
     finally { job.end(); } // TASKS.csv #3953
   };
+  const projectNow = useRef(project); projectNow.current = project; // #6051
   const importRaster = async (file, world = null, xml = null, prj = null, collect = null, gi = null) => { // gi: a Geosoft .grd.gi (#4277) // collect (#4253 (10)): several files dropped together push their notices here instead of each replacing the last; world: a world file selected with it (TASKS.csv #1855); xml: a Geosoft .xml (#2830); prj: #2857
     if (!file) return;
     const report = (e) => (collect ? collect.push({ ...e, file: file.name }) : setError(e));
@@ -636,6 +638,7 @@ export default function RasterModule({ embedded = false } = {}) {
       const { sideCrs, unread } = sourceEpsg ? { sideCrs: null, unread: null } : await sideFileCrs({ xml, prj, gi });
       const chooseProjectEpsg = onLocalGrid(project) ? null /* #5304 — a file's CRS never replaces a local grid */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }); // #607; live: #3963 — the chooser runs inside the parser's await
       const { raster, msg, crsAssumed } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, sourceEpsg, chooseProjectEpsg, keepDetail, worldFile, tie: tieOf(project), collarZ: collarZRange(collars), mineSource: mineSourceOf(project), sideCrs }); // tie: #2587; collarZ: #2129; mineSource: #2684; sideCrs: #2830
+      if (crsAssumed && (await askCrsOfPoints(() => projectNow.current, { pick: collect, gone: () => !job.isLive(), file: file.name, points: boxCorners(raster.bbox) })) === undefined) return; // #6051 — the grid names no CRS, nor does the project
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in (the finally clears the busy state)
       const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: file.name, stations: layers?.geophys_pts }); // stations: #2868; #1856 — the ground under this raster; #1505 — above the collars, stacked, or at the name's depth
       // TASKS.csv #2865 — the same file over the same area again is asked (it made a second card 5 m up)

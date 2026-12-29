@@ -165,6 +165,11 @@ export async function importSolidFile(c, file, extras = []) {
         setNotices((p) => [...p, notice("{name}: import cancelled (it lies about {km} km from the holes).", { name: file.name, km: Math.round(farSolid.distM / 1000).toLocaleString() })]);
         return;
       }
+      // TASKS.csv #6051 — it names no CRS, nor does the project: asked before it is added, once for the files picked together
+      const { askCrsOfPoints, boxCorners, pickOf } = await import("./importPipelineCrs.js");
+      const answer = !bounds ? null : await askCrsOfPoints(() => importStateRef.current?.project || project, { pick: pickOf(file), gone: () => job?.isLive?.() === false, file: file.name, points: boxCorners([bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y]) });
+      if (answer === undefined) return;
+      const now = importStateRef.current?.project || project; // with a CRS chosen for the file before it
       if (!(await landed(job))) return; // #3953 — again, right before it is added (the checks above take a moment)
       const o = originRef.current;
       const label = file.name.replace(/\.(dxf|obj|msh|ts|gp|dtm)$/i, "");
@@ -209,7 +214,7 @@ export async function importSolidFile(c, file, extras = []) {
           params: {
             tool: "imported solid", sourceFile: file.name, format: solid.format, ...(layered ? { layer: part.layer } : {}),
             detail: solid.note, vertices: nVerts, triangles: nTris,
-            crsAssumed: viaTie ? `placed onto the local grid through its tie to EPSG:${gridTie.epsg} (x, y; elevation unchanged)` /* #3186 */ : project?.crsSet === false ? "assumed on the project's local grid (CRS not set)" /* #2232 */ : project?.epsg ? `assumed already in EPSG:${project.epsg}` : "assumed already in the project CRS",
+            crsAssumed: viaTie ? `placed onto the local grid through its tie to EPSG:${gridTie.epsg} (x, y; elevation unchanged)` /* #3186 */ : answer ? `assumed already in EPSG:${answer}` : now?.crsSet === false ? "assumed on the project's local grid (CRS not set)" /* #2232 */ : now?.epsg ? `assumed already in EPSG:${now.epsg}` : "assumed already in the project CRS",
             importedAt: new Date().toISOString(),
           },
         };
