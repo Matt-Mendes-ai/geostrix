@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { isRes3dinvText, parseRes3dinvModel, res3dinvTensor, res3dinvIpProperty, looksNorthingFirst } from "../src/lib/res3dinv.js";
 import { UBC_MESH_NAME, UBC_MODEL_NAME, looksLikeUbcModelText, isGeosoftControlText, ubcLoneAdvice } from "../src/lib/ubcFiles.js";
 import { ubcMeshToCells, isUBCMeshText, parseUBCMesh, parseUBCModel } from "../src/lib/voxel.js";
+import { fileLabel } from "../src/lib/modelSource.js"; // TASKS.csv #5992
 import { geophysicsSource } from "./helpers/geophysicsSource.mjs"; // TASKS.csv #5944
 
 // a Res3DInv .inv as Res3DInv writes it after an inversion: head, two readings, layers and blocks, then MODEL / IP MODEL per iteration
@@ -115,7 +116,7 @@ test("#4078 Block models' import and the 3D View drop use them", () => {
   assert.match(g, /isGeosoftControlText\(await modelFile\.slice\(0, 4096\)\.text\(\)\)\) throw new Error\(tr\("a Geosoft map-control file, not a model"\)\)/);
   assert.match(g, /const oneCellY = mesh\.ny === 1;/);
   assert.match(g, /addVoxelModel\(\{ name, source: "res3dinv", cells, min, max, \.\.\.\(property \? \{ property \} : \{\}\)/);
-  assert.match(g, /model\.source === "res3dinv" \? "Res3DInv"/);
+  assert.equal(fileLabel("res3dinv"), "Res3DInv"); // the card's label: one list since #5992
   const d = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   assert.match(d, /const ubcModels = grouped\.files\.filter\(\(x\) => UBC_MODEL_NAME\.test\(x\.name\)\);/);
   assert.match(d, /for \(const f of grouped\.files\.filter\(\(x\) => UBC_MESH_NAME\.test\(x\.name\)\)\) \{/);

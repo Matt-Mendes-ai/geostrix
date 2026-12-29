@@ -20,20 +20,21 @@ export function planProps(onClick, title) {
   return { type: "button", title: no || title, "aria-disabled": no ? true : undefined, onClick: no ? undefined : onClick };
 }
 // the round button of a row: plan a hole to that place
-export function PlanButton({ n, onClick, title }) {
-  const name = tr("Plan a hole to here");
-  return <button data-btn-own="" {...planProps(onClick, `${name}. ${title}`)} aria-label={`${name}: ${n}`}><Target size={16} /></button>;
+// wait: #6006 — grey until something is chosen, and a click goes there
+export function PlanButton({ n, onClick, title, wait = null }) {
+  const name = tr("Plan a hole to here"), props = planProps(onClick, `${name}. ${title}`);
+  return <button data-btn-own="" {...props} {...(wait && !props["aria-disabled"] ? { "aria-disabled": true, onClick: wait } : {})} aria-label={`${name}: ${n}`}><Target size={16} /></button>;
 }
 
-// rows: [{ n, figure, bar (0 to 1), place, tip, to }]; action(row, i): its PlanButton; wide: the figure and the place on one line, the bar under them (else the bar beside the figure)
+// rows: [{ n, figure, bar (0 to 1), place, tip, to }]; action(row, i): its PlanButton; wide: the figure and the place on one line, the bar under them (else the bar beside the figure); below: what stands under the bar (#6006)
 export default function PlaceRows({ rows, action = null, label, wide = false }) {
   return (
     <div role="list" aria-label={label} className="tl-places">
       {rows.map((r, i) => {
         const bar = <div className="tl-bar" aria-hidden="true"><i style={{ width: `${Math.max(1, Math.round(100 * r.bar))}%` }} /></div>;
         return (
-          <div key={r.n} role="listitem" title={r.tip}><i>{r.n}</i>
-            <div>{wide ? <><div className="tl-line"><b><bdi>{r.figure}</bdi></b><small><bdi>{r.place}</bdi></small></div>{bar}</> : <><div className="tl-place-top"><b><bdi>{r.figure}</bdi></b>{bar}</div><small><bdi>{r.place}</bdi></small></>}</div>
+          <div key={r.n} role="listitem" title={r.tip} data-open={r.open || undefined}><i>{r.n}</i>
+            <div>{wide ? <><div className="tl-line"><b><bdi>{r.figure}</bdi></b><small><bdi>{r.place}</bdi></small></div>{bar}{r.below}</> : <><div className="tl-place-top"><b><bdi>{r.figure}</bdi></b>{bar}</div><small><bdi>{r.place}</bdi></small></>}</div>
             {action?.(r, i)}
           </div>
         );

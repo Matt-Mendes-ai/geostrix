@@ -7,10 +7,11 @@ import { voxelCellCounted } from "./viewer/geomath.js";
 import { surveyKey } from "./geophysSurveys.js";
 import { valueIn } from "./geochem.js";
 import { modelGround } from "./modelGround.js"; // TASKS.csv #2447
-import { median } from "./arrayStats.js"; // TASKS.csv #2447
+import { median, arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #2447
 import { siteSpacingM, reachM } from "./siteYardstick.js"; // TASKS.csv #4293 // TASKS.csv #2949
 import { drilledCollars } from "./collarStatus.js"; // TASKS.csv #2949
 import { isTable, countWhere, firstWhere } from "./layerColumns.js"; // TASKS.csv #3140
+import { membership } from "./fuzzyMembership.js"; // TASKS.csv #6007
 
 export const DRILL_REACH_M = 250;
 const GRADE_BIN_M = 25;
@@ -165,7 +166,7 @@ export function voxelColumnEvidence(g, model, how = "max", { zMin = null, zMax =
 // grid cell, or the mean RL of the blocks of the band for "mean"; the same blocks and rules as voxelColumnEvidence, so 'Plan a hole to here' can hand over the depth the
 // card read (the model's 104.2 mV/V at RL 694 m inside the top patch, where the card gave a plan target with "no depth"). -> { z: Float32Array (NaN: none), value: Float32Array }
 export function voxelColumnRL(g, model, how = "max", { zMin = null, zMax = null } = {}) {
-  const n = g.nx * g.ny, high = how !== "min", z = new Float32Array(n).fill(NaN), value = new Float32Array(n).fill(NaN), sum = new Float64Array(n), cnt = new Uint32Array(n);
+  const n = g.nx * g.ny, high = how !== "min", z = new Float32Array(n).fill(NaN), value = new Float32Array(n).fill(NaN), sum = new Float64Array(n), cnt = new Uint32Array(n), block = new Float32Array(n); // block: the block's height, the tallest of the column for a mean (#6006)
   const air = airFlagOf(model), lo = Number.isFinite(zMin) ? zMin : -Infinity, hi = Number.isFinite(zMax) ? zMax : Infinity;
   for (const c of model?.cells || []) {
     if (!Number.isFinite(c.value) || !Number.isFinite(c.z) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellCounted(model, c)) continue;
@@ -175,12 +176,12 @@ export function voxelColumnRL(g, model, how = "max", { zMin = null, zMax = null 
     if (j1 < j0) j0 = j1 = Math.round((g.yTop - c.y) / g.dy);
     for (let j = Math.max(0, j0); j <= Math.min(g.ny - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(g.nx - 1, i1); i++) {
       const k = j * g.nx + i;
-      if (how === "mean") { sum[k] += c.z; cnt[k]++; value[k] = (Number.isFinite(value[k]) ? value[k] : 0) + c.value; continue; }
-      if (!Number.isFinite(value[k]) || (high ? c.value > value[k] : c.value < value[k])) { value[k] = c.value; z[k] = c.z; }
+      if (how === "mean") { sum[k] += c.z; cnt[k]++; if (c.dz > block[k]) block[k] = c.dz; value[k] = (Number.isFinite(value[k]) ? value[k] : 0) + c.value; continue; }
+      if (!Number.isFinite(value[k]) || (high ? c.value > value[k] : c.value < value[k])) { value[k] = c.value; z[k] = c.z; block[k] = c.dz || 0; }
     }
   }
   if (how === "mean") for (let k = 0; k < n; k++) if (cnt[k]) { z[k] = sum[k] / cnt[k]; value[k] /= cnt[k]; }
-  return { z, value };
+  return { z, value, block };
 }
 // #1831 — the mean of the blocks over each grid cell within the band (each block counted once per cell it covers)
 function voxelColumnMean(g, model, { zMin, zMax }) {
@@ -251,6 +252,26 @@ function holeTracesOf(collars, survey, method) {
   return out;
 }
 
+// TASKS.csv #6010 — the point kept in each plan bin: the highest value (or the lowest). Equal values (a detection limit) keep the higher point, then the lower E, then the lower N: the first row
+// won, so where the point sat and its elevation depended on the order of the rows. Equal is within a rounding of the best value (a unit conversion), judged against the best of all, never row by row
+// #6006 — equal values at different elevations: how many and between which (same: { n, lo, hi }), so a depth that is one of several can say so
+const higherFirst = (a, b) => (b.z ?? -Infinity) - (a.z ?? -Infinity) || a.x - b.x || a.y - b.y;
+const equalSpan = (list) => { const lo = arrMin(list.map((t) => t.lo)), hi = arrMax(list.map((t) => t.hi)); return hi > lo ? { n: list.reduce((n, t) => n + t.n, 0), lo, hi } : null; };
+function onePerBin(bin, lowest = false) {
+  const bins = new Map(), near = (v, best) => Math.abs(v - best) <= 1e-9 * Math.abs(best);
+  return {
+    add(p, value) {
+      if (!Number.isFinite(value)) return;
+      const key = `${Math.floor(p.x / bin)},${Math.floor(p.y / bin)}`, q = { x: p.x, y: p.y, z: p.z, value }; // z: #2326 (the target's elevation)
+      let e = bins.get(key); if (!e) bins.set(key, (e = { best: value, tied: [] }));
+      if (lowest ? value < e.best : value > e.best) { e.best = value; e.tied = e.tied.filter((t) => near(t.value, value)); }
+      if (!near(value, e.best)) return;
+      const i = e.tied.findIndex((t) => t.value === value), t = e.tied[i], z = p.z ?? NaN; // one per distinct value
+      if (!t) e.tied.push({ value, q, n: 1, lo: z, hi: z }); else { t.n++; t.lo = Math.min(t.lo, z); t.hi = Math.max(t.hi, z); if (higherFirst(q, t.q) < 0) t.q = q; }
+    },
+    points: () => [...bins.values()].map((e) => { const q = e.tied.map((t) => t.q).reduce((a, b) => (higherFirst(b, a) < 0 ? b : a)), same = equalSpan(e.tied); return same ? { ...q, same } : q; }),
+  };
+}
 // Grades placed where they are along the holes, not at the collars: holes fanned from one pad would otherwise all sit on
 // one spot. A bin keeps its highest interval, so a narrow intercept is not averaged away by the samples either side.
 // TASKS.csv #2326 (review #2174, WA gold) — a Level (RL from / to): on a deposit drilled from underground every hole-based card projected
@@ -269,7 +290,7 @@ export function inBand(p, level, t) {
 }
 // lowest: #2578 — a card favourable when LOW (K/Rb, a depletion) maps each bin's lowest value, not its highest
 export function holeGradePoints(assays, symbol, unit, units, traces, bin = GRADE_BIN_M, level = null, lowest = false) {
-  const best = new Map();
+  const best = onePerBin(bin, lowest);
   for (const a of assays || []) {
     const t = traces.get(a.hole_id), from = Number(a.from), to = Number(a.to);
     if (!t || !Number.isFinite(from) || !Number.isFinite(to)) continue;
@@ -277,10 +298,9 @@ export function holeGradePoints(assays, symbol, unit, units, traces, bin = GRADE
     if (v == null) continue;
     const p = pointOnTrace(t, (from + to) / 2);
     if (!inBand(p, level, t)) continue; // #2326; #3438 — and the depth band
-    const key = `${Math.floor(p.x / bin)},${Math.floor(p.y / bin)}`, was = best.get(key);
-    if (!was || (lowest ? v < was.value : v > was.value)) best.set(key, { x: p.x, y: p.y, z: p.z, value: v }); // z: #2326 (the target's elevation)
+    best.add(p, v);
   }
-  return [...best.values()];
+  return best.points();
 }
 
 // TASKS.csv #2643 — how deep each hole was tested: one point per hole at its deepest sample (the largest 'to' of its assays, any element),
@@ -293,7 +313,13 @@ export function depthTestedPoints(assays, traces) {
     if (!traces.has(a.hole_id) || !Number.isFinite(to)) continue;
     if (!(deep.get(a.hole_id) >= to)) deep.set(a.hole_id, to);
   }
-  return [...deep].map(([h, d]) => { const p = pointOnTrace(traces.get(h), d); return { x: p.x, y: p.y, z: p.z, value: p.z, hole_id: h, depth: d }; }).filter((p) => Number.isFinite(p.value));
+  // TASKS.csv #6010 — a hole drilled again from the same collar: the deeper one is how deep that spot was tested (never a mean of the two). One spot is the same x and y, as pointEvidence has it
+  const spots = new Map();
+  for (const [h, d] of deep) {
+    const p = pointOnTrace(traces.get(h), d), k = `${p.x},${p.y}`;
+    if (Number.isFinite(p.z) && !(spots.get(k)?.z <= p.z)) spots.set(k, { x: p.x, y: p.y, z: p.z, value: p.z, hole_id: h, depth: d });
+  }
+  return [...spots.values()];
 }
 
 // TASKS.csv #2965 (review #2876, WA iron) — the holes that stopped in ore: each hole's last sample of the element (the largest 'to' with a
@@ -444,16 +470,15 @@ export function codeLikeField(rows, field, { maxCodes = 8, min = 5 } = {}) {
 const rowDepth = (r) => { const from = Number(r.from), to = Number(r.to); if (Number.isFinite(from) && Number.isFinite(to)) return (from + to) / 2; const d = Number(r.depth); return Number.isFinite(d) ? d : NaN; };
 // one point per 25 m plan bin, the highest value in it (as holeGradePoints)
 export function layerFieldPoints(rows, field, traces, bin = GRADE_BIN_M, level = null) {
-  const best = new Map();
+  const best = onePerBin(bin);
   for (const r of rows || []) {
     const t = traces.get(r.hole_id), d = rowDepth(r), v = numericCell(r[field]); // #2049 — a number written as text too
     if (!t || !Number.isFinite(d) || v == null) continue;
     const p = pointOnTrace(t, d);
     if (!inBand(p, level, t)) continue; // #2326; #3438
-    const key = `${Math.floor(p.x / bin)},${Math.floor(p.y / bin)}`, was = best.get(key);
-    if (!was || v > was.value) best.set(key, { x: p.x, y: p.y, z: p.z, value: v });
+    best.add(p, v);
   }
-  return [...best.values()];
+  return best.points();
 }
 // TASKS.csv #2453 / #2583 — a row's code in a field, trimmed; upper-cased when folding case
 export const codeOf = (r, field = "value", fold = false) => { const s = String(r?.[field] ?? "").trim(); return fold ? s.toUpperCase() : s; };
@@ -554,7 +579,9 @@ export function zoneParts(rows, code, traces, stepM = 5, level = null, { field =
 // numeric log) that make the cell's value (within the card's reach: pointEvidence's inverse-distance points) and lie inside the level; else
 // the level's middle when one is set; else null (typed in Planned holes). The cell's own column was tried first (half a cell, then one 25 m
 // grade bin): the top cells of a plateau sat 50 m and more from any point (found live, WA gold).
-// cards: [{ pts: [{ x, y, z, value }], reach }] (or plain point arrays) in card order -> { z, from: "point" | "level", within } | null
+// cards: [{ pts: [{ x, y, z, value }], reach, shape, low, high, floor, log }] (or plain point arrays) in card order -> { z, from: "point" | "level", within } | null
+// TASKS.csv #6007 — the best point is the one the card favours most (its own membership: shape, ends, log, floor), not the highest value: a card favourable when low sent the
+// target to its worst sample. Equal memberships: the value further in the card's direction, then the nearer point, then the higher one, so the points' order decides nothing
 // columns (#3822): [{ z, value, how, name }] from voxelColumnRL, one per block-model card in card order — the RL of the block the card read in the cell's column, used when no
 // hole-grade card reaches the cell (a model is the only evidence with a depth where there are no holes) and before the Level's middle
 export function targetElevation(cell, cardPoints, grid, level = null, bin = GRADE_BIN_M, columns = null) {
@@ -565,22 +592,29 @@ export function targetElevation(cell, cardPoints, grid, level = null, bin = GRAD
   const near = 2 * r0;
   for (const card of cardPoints || []) {
     const pts = Array.isArray(card) ? card : card?.pts, r = Array.isArray(card) ? r0 : Math.max(r0, card?.reach || 0);
-    let best = null, bestD = 0, sw = 0, sz = 0, n = 0;
+    const under = [];
+    let sw = 0, sz = 0, n = 0, slo = 0, shi = 0, eq = 0;
     for (const p of pts || []) {
       if (!Number.isFinite(p.z) || !inLevel(p.z, level)) continue;
       const d = Math.hypot(p.x - cell.x, p.y - cell.y);
       if (d > r) continue;
-      if (d <= near && (!best || p.value > best.value)) { best = p; bestD = d; }
-      const w = 1 / Math.max(1, d) ** 2; sw += w; sz += w * p.z; n++;
+      if (d <= near && Number.isFinite(p.value)) under.push({ p, d });
+      const w = 1 / Math.max(1, d) ** 2; sw += w; sz += w * p.z; n++; slo += w * (p.same?.lo ?? p.z); shi += w * (p.same?.hi ?? p.z); eq += p.same?.n || 0;
     }
-    if (best) return { z: best.z, from: "point", within: Math.min(near, r), dist: bestD };
-    if (n) return { z: sz / sw, from: "mean", within: r, n };
+    if (under.length) {
+      const m = membership(under.map((u) => u.p.value), card), way = (card.shape === "decreasing") !== (card.low > card.high) ? -1 : 1; // ends typed the other way round reverse the ramp
+      under.forEach((u, i) => { u.m = m[i]; });
+      const best = under.reduce((a, b) => ((b.m - a.m || way * (b.p.value - a.p.value) || a.d - b.d || b.p.z - a.p.z) > 0 ? b : a));
+      const same = equalSpan(under.filter((u) => Math.abs(u.p.value - best.p.value) <= 1e-9 * Math.abs(best.p.value)).map((u) => u.p.same || { n: 1, lo: u.p.z, hi: u.p.z })); // #6006
+      return { z: best.p.z, from: "point", within: Math.min(near, r), dist: best.d, ...(same ? { same } : {}) };
+    }
+    if (n) return { z: sz / sw, from: "mean", within: r, n, ...(eq ? { same: { n: eq, lo: slo / sw, hi: shi / sw } } : {}) }; // same: the lowest and the highest this mean could be, by which of their equal samples stands for each point (#6006)
   }
   if (columns?.length && grid) {
     const k = Math.round((grid.yTop - cell.y) / grid.dy) * grid.nx + Math.round((cell.x - grid.x0) / grid.dx);
     for (const col of columns) {
       const z = col.z?.[k];
-      if (Number.isFinite(z) && inLevel(z, level)) return { z, from: "column", how: col.how, name: col.name, value: col.value?.[k] };
+      if (Number.isFinite(z) && inLevel(z, level)) return { z, from: "column", how: col.how, name: col.name, value: col.value?.[k], ...(col.block ? { block: col.block[k] } : {}) /* #6006 */ };
     }
   }
   if (level && level.zMin != null && level.zMax != null) return { z: (level.zMin + level.zMax) / 2, from: "level" };

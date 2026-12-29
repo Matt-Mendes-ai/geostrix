@@ -18,7 +18,7 @@ test("soils 10 km from the drilling: the soil card has no value at any occurrenc
 
 test("the pane keeps such a card as a 'none' row, out of the posterior, and says why", () => {
   assert.match(p, /rowsW\.push\(bc\.best \? \{/);
-  assert.match(p, /: \{ id: l\.id, label: l\.label, none: true, nCells: bc\.N, ndHere: bc\.ND, nMissing: bc\.nMissing \}\);/);
+  assert.match(p, /: \{ id: l\.id, label: nameOf\(l\), none: true, nCells: bc\.N, ndHere: bc\.ND, nMissing: bc\.nMissing \}\);/);
   assert.match(p, /r\.used = !r\.none && \(!r\.thin \|\| !anySound\);/);
   assert.match(p, /no weight: no occurrence lies where this evidence has a value/);
   assert.match(p, /title=\{r\.none \? undefined : \[[^\n]*tr\("\{a\} of \{d\} occurrence cells inside the pattern/, "no crash on a row without counts");

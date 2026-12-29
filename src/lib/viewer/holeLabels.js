@@ -2,6 +2,7 @@
 // rebuild effect with holeLabelMode in its dependencies, so the Hole labels dropdown rebuilt every drillhole (190-360 ms and
 // ~24 MB of garbage on 19 holes, even switching labels off). The rebuild now records one anchor per hole and draws the
 // labels from them; a mode change redraws only the labels. anchors: [{ id, x, y, z (scene), zWorld, depth }].
+import { qualifierOf } from "../assayFlags.js"; // TASKS.csv #6017
 import { screenLabelPx } from "../textSize.js"; // TASKS.csv #3900 — the on-screen label height follows the text size; a capture passes 16
 
 export function holeLabelText(a, mode) {
@@ -181,7 +182,7 @@ export function sampleLabelText(row, mode, units = null) {
   if (mode.startsWith("el:")) {
     const sym = mode.slice(3), v = Number(row.values?.[sym]);
     if (!Number.isFinite(v)) return null;
-    const t = Array.isArray(row.bdl) && row.bdl.includes(sym) ? `<${shortNum(2 * v)}` : shortNum(v);
+    const q = qualifierOf(row, sym), t = q === "<" ? `<${shortNum(2 * v)}` : `${q || ""}${shortNum(v)}`; // '>': #6017
     return oxideUnit(units?.[sym]) ? `${t} ${units[sym]}` : t; // #2641
   }
   if (mode.startsWith("f:")) { const t = String(row.attrs?.[mode.slice(2)] ?? "").trim(); return t || null; } // TASKS.csv #4244 — a text field of the samples (Lith1, Lith2 ...)

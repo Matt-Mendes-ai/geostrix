@@ -133,7 +133,7 @@ import { keptMemo } from "../lib/keptMemo.js"; // TASKS.csv #3120 — the derive
 import { surfaceDiagramRows, rockCodeFields, surfaceCodeMap } from "../lib/surfaceDiagramRows.js"; // TASKS.csv #4203 — the diagrams can read the surface samples
 import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #1445
 import { isMineSource, mineSourceOf, mineSourceToProject, mineSourceSentence } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the samples' Source CRS
-import { flagColumns, flagQualifier, censoredSamples } from "../lib/assayFlags.js"; // TASKS.csv #2018
+import { flagColumns, flagQualifier, censoredSamples, overAfterFill } from "../lib/assayFlags.js"; // TASKS.csv #2018
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2016
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
@@ -1271,7 +1271,7 @@ export default function GeochemModule() {
     const mappedRows = allRows.map((r) => {
       const values = {};
       const bdl = []; // TASKS.csv #841 — elements reported below detection (stored at half the limit), for the censored share
-      const over = []; // elements reported above the range (">x"): a QC row keeps the mark
+      let over = []; // elements reported above the range (">x"), stored at x: a QC row and, since #6017, a sample keep the mark
       const nd = []; // TASKS.csv #931 — elements a public layer reported as 0 (below detection or not analysed: it does not say), no value
       const notRead = {}; // #4678
       chosen.forEach((e) => {
@@ -1281,6 +1281,7 @@ export default function GeochemModule() {
         if (c.qualifier === ">") over.push(e.symbol);
         if (c.qualifier === "<") bdl.push(e.symbol);
         else if (c.value != null && !c.qualifier && flagCols.has(e.symbol) && flagQualifier(r[flagCols.get(e.symbol)]) === "<") { bdl.push(e.symbol); flaggedLo.set(e.symbol, (flaggedLo.get(e.symbol) || 0) + 1); } // #2018
+        else if (c.value != null && !c.qualifier && flagCols.has(e.symbol) && flagQualifier(r[flagCols.get(e.symbol)]) === ">") over.push(e.symbol); // #6017 — as the drill import reads it
         if (c.value == null && r.zeroReported?.includes(e.header)) nd.push(e.symbol);
         if (c.kind === "bad_text") notRead[e.symbol] = r[e.header]; // #4678
         const ox = oxideOfHeader(e.header); // TASKS.csv #403
@@ -1289,7 +1290,7 @@ export default function GeochemModule() {
         const ol = e.overLimit && e.header === e.mainHeader ? e.overLimit : null;
         if (ol && parseAssayValue(r[e.header]) === ol.limit) {
           const og = parseAssayValue(r[ol.header]);
-          if (og != null && Number.isFinite(og)) { v = convertUnit(og, ol.unit, existingUnit[e.symbol] || e.unit); overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1); }
+          if (og != null && Number.isFinite(og)) { v = convertUnit(og, ol.unit, existingUnit[e.symbol] || e.unit); over = overAfterFill(over, e.symbol, readAssayCell(r[ol.header]).qualifier) /* #6017 */; overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1); }
         }
         if (v != null) values[e.symbol] = v;
       });
@@ -1311,6 +1312,7 @@ export default function GeochemModule() {
         medium: mediaSet.has(rawMedium) ? rawMedium : (mediumAlias(rawMedium) || defaultMedium), // #600: "rock" -> rock chip
         values,
         ...(bdl.length ? { bdl } : {}),
+        ...(over.length ? { over } : {}), // #6017
         ...(nd.length ? { nd } : {}),
         ...(Object.keys(notRead).length ? { notRead } : {}), // #4678
         ...surfaceAttrsDated(r, attrCols, sampleDates.readers), // dates: #3200

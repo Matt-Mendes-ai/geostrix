@@ -8,12 +8,13 @@ import { median } from "./arrayStats.js";
 // cells: [{ x, y, z, dx, dy, dz, value }] (centres); -> { bbox, gridW, gridH, elevations (Float32Array, row 0 = north),
 // noDataMask (base64 bitset of the nodes with no column, or null), stats: { columns, nodeM: [dx, dy], relief: [zmin, zmax],
 // empty } } | null (fewer than 2 x 2 columns)
-export function terrainFromBlockModel(cells) {
+// byShare (TASKS.csv #5995): a block merged on a slope is only partly in the model and says how much (coverage): its top is that far up it, not at its roof
+export function terrainFromBlockModel(cells, { byShare = false } = {}) {
   const MM = (v) => Math.round(v * 1000);
   const cols = new Map(); // "x,y" -> { x, y, top, dx, dy }
   for (const c of cells || []) {
     if (!Number.isFinite(c?.value) || !(c.dz > 0)) continue;
-    const k = `${MM(c.x)},${MM(c.y)}`, top = c.z + c.dz / 2, w = cols.get(k);
+    const k = `${MM(c.x)},${MM(c.y)}`, top = byShare && c.coverage < 1 ? c.z + c.dz * (c.coverage - 0.5) : c.z + c.dz / 2, w = cols.get(k);
     if (!w) cols.set(k, { x: c.x, y: c.y, top, dx: c.dx, dy: c.dy });
     else if (top > w.top) w.top = top;
   }
@@ -43,4 +44,22 @@ export function terrainFromBlockModel(cells) {
   fill = zmin; // the filled nodes carry the lowest ground, as demFill's fallback does, and the mask says they are not measured
   for (let n = 0; n < elevations.length; n++) if (Number.isNaN(elevations[n])) elevations[n] = fill;
   return { bbox, gridW, gridH, elevations, noDataMask: empty ? bytesToB64(bits) : null, stats: { columns: C.length, nodeM: [dx, dy], relief: [zmin, zmax], empty } };
+}
+
+// TASKS.csv #5992 — are the blocks of a rotated model (their centres turned, the boxes square to the map)? Its columns share no x or y, so the lattice above was a node a few
+// centimetres apart, almost all of it empty. Read from the blocks, for a saved model keeps no word of it: the nearest block of the same size beside it is one side away along an axis, and
+// off every axis when the model is rotated. A sample of blocks, the most of them decides (a file can repeat or overlap a few).
+export function isRotated(cells, samples = 24) {
+  const n = cells?.length || 0; let yes = 0, no = 0;
+  for (let s = 0; s < Math.min(samples, n); s++) {
+    const a = cells[Math.floor(((s + 0.5) * n) / Math.min(samples, n))]; let best = Infinity, o = null;
+    for (const b of cells) {
+      if (b.dx !== a.dx || b.dy !== a.dy || b.dz !== a.dz) continue;
+      const x = Math.abs(b.x - a.x), y = Math.abs(b.y - a.y), z = Math.abs(b.z - a.z), d = x * x + y * y + z * z;
+      if (d < best && x * x + y * y > 4e-6 /* to the side: thin layers have their nearest above */) { best = d; o = [[x, a.dx], [y, a.dy], [z, a.dz]]; }
+    }
+    if (!o) continue;
+    if (o.every(([d, side]) => d <= side * 1.001) && o.some(([d, side]) => d > 0.002 && d < side * 0.999)) yes++; else no++;
+  }
+  return yes > no;
 }

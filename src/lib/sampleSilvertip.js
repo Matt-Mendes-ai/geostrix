@@ -52,8 +52,8 @@ export function silvertipSurface(text, medium) {
   for (const r of t.data) {
     const x = Number(r.x), y = Number(r.y), zs = String(r.z ?? "").trim(), z = zs === "" ? null : Number(zs);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    const { values, bdl } = valuesOf(r, elements);
-    samples.push({ sample_id: String(r.sample_id || "").trim(), x, y, z: Number.isFinite(z) ? z : null, medium: String(r.medium || medium), values, ...(bdl.length ? { bdl } : {}) });
+    const { values, bdl, qualifiers } = valuesOf(r, elements), over = Object.keys(qualifiers).filter((q) => qualifiers[q] === ">"); // over: #6017
+    samples.push({ sample_id: String(r.sample_id || "").trim(), x, y, z: Number.isFinite(z) ? z : null, medium: String(r.medium || medium), values, ...(bdl.length ? { bdl } : {}), ...(over.length ? { over } : {}) });
   }
   return { samples, elements: withValues(elements, samples) };
 }

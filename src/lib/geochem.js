@@ -1496,10 +1496,13 @@ export function mergeSurfaceSamples(prev, rows) {
     const fresh = (sym) => b.values?.[sym] != null || b.nd?.includes(sym) || b.notRead?.[sym] != null; // the new row reports this element
     const bdl = [...(a.bdl || []).filter((s) => !fresh(s)), ...(b.bdl || [])];
     const nd = [...new Set([...(a.nd || []).filter((s) => !fresh(s)), ...(b.nd || [])])].filter((s) => values[s] == null);
+    const over = [...(a.over || []).filter((s) => !fresh(s)), ...(b.over || [])]; // #6017 — as bdl: the old mark stays only with the old value
+    const quals = Object.fromEntries(Object.entries(a.qualifiers || {}).filter(([s]) => !fresh(s))); // Grade stats' 'mark as over the limit' (#1648)
     const attrs = { ...a.attrs, ...b.attrs };
     const m = { ...a, ...b, z: b.z ?? a.z, values };
-    delete m.bdl; delete m.nd; delete m.attrs; delete m.notRead;
-    samples[i] = { ...m, ...(bdl.length ? { bdl } : {}), ...(nd.length ? { nd } : {}), ...(notRead ? { notRead } : {}), ...(Object.keys(attrs).length ? { attrs } : {}) };
+    delete m.bdl; delete m.over; delete m.qualifiers; delete m.nd; delete m.attrs; delete m.notRead;
+    Object.assign(quals, b.qualifiers);
+    samples[i] = { ...m, ...(Object.keys(quals).length ? { qualifiers: quals } : {}), ...(bdl.length ? { bdl } : {}), ...(over.length ? { over } : {}), ...(nd.length ? { nd } : {}), ...(notRead ? { notRead } : {}), ...(Object.keys(attrs).length ? { attrs } : {}) };
     updated++;
   }
   return { samples, updated, added };

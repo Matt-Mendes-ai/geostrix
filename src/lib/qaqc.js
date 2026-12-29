@@ -19,10 +19,10 @@
 // anywhere in its assay import schema. Patterns are deliberately simple substring matches (not a
 // prescribed lab format) and exposed as an argument so a project whose lab uses different conventions
 // isn't stuck with these defaults.
-import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5479
+import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #5479
 import { valueIn } from "./geochem.js";
 import { holeIvKey, ivKey } from "./depthKey.js"; // TASKS.csv #5745
-import { lowestFlaggedLimit, highestFlaggedLimit } from "./detectionLimit.js"; // TASKS.csv #4180
+import { lowestFlaggedLimit, highestFlaggedLimit, reportedLimit } from "./detectionLimit.js"; // TASKS.csv #4180
 
 export const DEFAULT_QAQC_PATTERNS = {
   standard: ["std", "crm", "oreas", "standard", "gbm", "sy-", "sy_"],
@@ -262,11 +262,27 @@ function parentOf(dup, candidates) {
 // different result is its duplicate ("repeated interval", type not stated). A later row whose values are all
 // identical is a double import, not a re-assay (an RPD of 0 would flatter the precision): it is skipped and
 // counted in pairs.identicalRepeats.
-// TASKS.csv #4719 — an over-range side ('>x', stored at x) is a floor, not a result: the pair has no RPD and is left out of the percentages (the
-// surface path already drops it). A value taken from a method column is a measured one
-// TASKS.csv #5479 — which side the lab gave as below detection (the stored value is half the limit): the CSV writes it '<'
-const underSides = (orig, rep, symbol) => ({ ...(orig && isBelowDetection(orig, symbol) ? { under1: true } : {}), ...(isBelowDetection(rep, symbol) ? { under2: true } : {}) });
-const overSides = (v1, v2, o1, o2, mean) => (o1 || o2 ? { rpd: null, over: true, ...(o1 ? { over1: true } : {}), ...(o2 ? { over2: true } : {}) } : { rpd: mean !== 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0 });
+// TASKS.csv #6020 (was #4719, #5479) — a side the lab gave as '<x' (stored at half of x) or '>x' (stored at x) is a range, not a result: '<100' (50) with 80 was an RPD of 46 %
+// and failed, '>100' with 300 was left out, though no value over 100 but under ~222 agrees with it. The two ranges bound the RPD: the pair fails only when every value
+// they allow is over the limit, passes only when none is, else it can't be judged. One rule for the drill and the surface duplicates.
+// q1, q2: "<", ">" or null. -> { v1, v2, under1/2, over1/2, rpd (null with a range), rpdMin, rpdMax, belowLimit, floorUnsure }; belowLimit: the mean of the two stored values
+// is under the floor; a '>' side may still be over it, so such a pair is not called below, and can't be judged either
+export function duplicatePair(v1, q1, v2, q2, floor = 0) {
+  const ends = (v, q) => (q === "<" ? [0, 2 * v] : q === ">" ? [v, Infinity] : [v, v]);
+  const rpdOf = (a, b) => (a === b ? 0 : a === Infinity || b === Infinity ? 200 : a + b !== 0 ? (Math.abs(a - b) / ((a + b) / 2)) * 100 : 0);
+  const [a0, a1] = ends(v1, q1), [b0, b1] = ends(v2, q2), ranged = !!(q1 || q2), low = floor > 0 && (v1 + v2) / 2 < floor, over = q1 === ">" || q2 === ">";
+  return {
+    v1, v2, ...(q1 === "<" ? { under1: true } : q1 === ">" ? { over1: true } : {}), ...(q2 === "<" ? { under2: true } : q2 === ">" ? { over2: true } : {}),
+    rpd: ranged ? null : rpdOf(v1, v2), rpdMin: a1 < b0 ? rpdOf(a1, b0) : b1 < a0 ? rpdOf(b1, a0) : 0, rpdMax: Math.max(rpdOf(a0, b1), rpdOf(a1, b0)),
+    belowLimit: low && !over, ...(low && over ? { floorUnsure: true } : {}),
+  };
+}
+// -> "pass" | "fail" | "unresolved", or null for a pair under the floor (not counted)
+export const CANT_JUDGE = "can't be judged"; // what the QA/QC files say of an unresolved result (English, as every file)
+export const pairVerdict = (p, limit) => (p.belowLimit ? null : p.floorUnsure ? "unresolved" : (p.rpd ?? p.rpdMin) > limit ? "fail" : (p.rpd ?? p.rpdMax) <= limit ? "pass" : "unresolved");
+// its sides as the lab wrote them, and its RPD: '≥' the least the ranges allow when that already fails, else `cant`
+export const pairSide = (p, n, show = (v) => v) => (p[`over${n}`] ? `>${show(p[`v${n}`])}` : p[`under${n}`] ? `<${show(reportedLimit(p[`v${n}`], 12))}` : show(p[`v${n}`]));
+export const pairRpd = (p, limit, digits, cant = "") => (p.rpd != null ? p.rpd.toFixed(digits) : pairVerdict(p, limit) === "fail" ? `≥ ${p.rpdMin.toFixed(digits)}` : p.belowLimit ? "" : cant);
 
 export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_QAQC_PATTERNS, { minMean = 0, repeatedIntervals = false } = {}) {
   const originals = new Map(), bySampleId = new Map(), repeats = [];
@@ -298,8 +314,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     if (m) how = `${how}, ${m.header}`;
     const v2 = valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits);
     if (v1 == null || v2 == null) return;
-    const mean = (v1 + v2) / 2;
-    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...underSides(!m && orig, a, symbol), ...overSides(v1, v2, !m && orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how, belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
+    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, ...duplicatePair(v1, m ? null /* a method's result is a measured one */ : qualifierOf(orig, symbol), v2, qualifierOf(a, symbol), minMean), how, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   const sid = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   repeats.forEach((a0) => { // #579
@@ -311,8 +326,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const v1 = valueIn(orig, symbol, elementUnits[symbol] || "ppm", elementUnits);
     const v2 = valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits);
     if (v1 == null || v2 == null) return;
-    const mean = (v1 + v2) / 2;
-    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...underSides(orig, a, symbol), ...overSides(v1, v2, orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how: "repeated interval", belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
+    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, ...duplicatePair(v1, qualifierOf(orig, symbol), v2, qualifierOf(a, symbol), minMean), how: "repeated interval", kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   pairs.identicalRepeats = identicalRepeats;
   pairs.unmatched = unmatched; // #4716
@@ -396,11 +410,16 @@ export const isDifferentMeasurement = (g) => g?.medianRatio != null && Number.is
 // old behaviour) or a per-kind table (TASKS.csv #534: DUP_RPD_LIMITS), with a per-kind breakdown.
 export function duplicateSummary(pairs, limits = 20) {
   const limitOf = (p) => (typeof limits === "number" ? limits : limits[p.kind] ?? limits.unknown ?? 20);
-  const used = pairs.filter((p) => !p.belowLimit && !p.over), over = pairs.filter((p) => p.over).length; // #4719
-  const within = used.filter((p) => p.rpd <= limitOf(p)).length;
   const byKind = {};
-  used.forEach((p) => { const k = p.kind || "unknown"; const b = byKind[k] || (byKind[k] = { used: 0, within: 0, limit: limitOf(p) }); b.used++; if (p.rpd <= limitOf(p)) b.within++; });
-  return { used: used.length, below: pairs.length - used.length - over, ...(over ? { over } : {}), within, pctWithin: used.length ? (100 * within) / used.length : null, byKind };
+  let used = 0, within = 0, below = 0, unresolved = 0; // unresolved: #6020
+  pairs.forEach((p) => {
+    const v = pairVerdict(p, limitOf(p));
+    if (v == null) { below++; return; }
+    if (v === "unresolved") { unresolved++; return; }
+    const k = p.kind || "unknown", b = byKind[k] || (byKind[k] = { used: 0, within: 0, limit: limitOf(p) });
+    used++; b.used++; if (v === "pass") { within++; b.within++; }
+  });
+  return { used, below, ...(unresolved ? { unresolved } : {}), within, pctWithin: used ? (100 * within) / used : null, byKind };
 }
 
 // ---------- TASKS.csv #534 — limits that suit the element and the duplicate type ----------
@@ -474,8 +493,7 @@ export function censoringCeiling(values, { lowerLimit = null } = {}) { // lowerL
 }
 // TASKS.csv #4915 — the one test for a result a ceiling counts and marks: a finite value, no '<' or '>', not below detection
 const unflaggedValue = (s, symbol, unit, units) => {
-  const q = s?.qualifiers?.[symbol];
-  if (q === "<" || q === ">" || s?.bdl?.includes?.(symbol)) return null;
+  if (qualifierOf(s, symbol)) return null;
   const v = valueIn(s, symbol, unit, units);
   return Number.isFinite(v) ? v : null;
 };

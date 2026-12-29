@@ -19,7 +19,7 @@ export function samplesTableRows(samples, { symbol, units = {}, maxRows = 40, th
   }
   withValue.sort((a, b) => b[1] - a[1]);
   const lim = Math.max(1, Math.round(Number(maxRows) || 40));
-  const rows = withValue.slice(0, lim).map(([s, v]) => [String(s.sample_id ?? ""), f(s.x, 0), f(s.y, 0), String(s.medium ?? ""), qualifierOf(s, symbol) === "<" ? `<${fv(reportedLimit(v, 12))}` : fv(v)]);
+  const rows = withValue.slice(0, lim).map(([s, v]) => [String(s.sample_id ?? ""), f(s.x, 0), f(s.y, 0), String(s.medium ?? ""), { "<": () => `<${fv(reportedLimit(v, 12))}`, ">": () => `>${fv(v)}` /* #6017 */ }[qualifierOf(s, symbol)]?.() ?? fv(v)]);
   return { columns: ["Sample", "Easting", "Northing", "Medium", symbol ? `${symbol} (${unitLabel})` : ""], rows, total: withValue.length, more: Math.max(0, withValue.length - rows.length), unitLabel };
 }
 

@@ -4,7 +4,7 @@
 // turned into the { features, geomType } shape the existing writers take (buildGeoPackage, buildShapefileZip), plus a
 // KML writer (reprojected to WGS84 longitude / latitude) and CSV rows. Loaded on demand (ViewerModule /
 // SurfaceMappingPanel), like the writers.
-import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5479
+import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #5479, #6017
 import { reportedLimit } from "./detectionLimit.js";
 import { polygonsFromRings } from "./polygonRings.js";
 import { splitRings } from "./ringSplit.js"; // TASKS.csv #3126 — a polygon ring crossing itself as written, split into simple loops (Google Earth leaves it unfilled)
@@ -114,11 +114,13 @@ export function surfaceSampleRows(samples, elements, anomaly = null, { limits = 
     const c = anomaly.result.classOf[i];
     cls.set(keyOf(s), { class: c >= 0 ? anomaly.result.classes[c].label : "no value", anomalous: c >= anomaly.result.anomalousFrom ? "yes" : "" });
   });
+  const anyOver = (samples || []).some((s) => (elements || []).some((e) => qualifierOf(s, e.symbol) === ">"));
   return (samples || []).filter((s) => Number.isFinite(s.x) && Number.isFinite(s.y)).map((s) => {
     const row = { sample_id: s.sample_id ?? "", medium: s.medium ?? "", x: s.x, y: s.y, z: Number.isFinite(s.z) ? s.z : "" };
-    (elements || []).forEach((e) => { const v = s.values?.[e.symbol]; row[unitCol(e)] = v == null || !Number.isFinite(v) ? "" : limits && isBelowDetection(s, e.symbol) ? `<${reportedLimit(v, 12)}` : v; });
+    (elements || []).forEach((e) => { const v = s.values?.[e.symbol]; const q = limits ? qualifierOf(s, e.symbol) : null; row[unitCol(e)] = v == null || !Number.isFinite(v) ? "" : q === "<" ? `<${reportedLimit(v, 12)}` : q === ">" ? `>${+Number(v).toPrecision(12)}` : v; }); // '>': #6017
     row.below_detection = (s.bdl || []).join(" ");
     row.not_detected = (s.nd || []).join(" ");
+    if (anyOver) row.over_range = (elements || []).filter((e) => qualifierOf(s, e.symbol) === ">").map((e) => e.symbol).join(" "); // #6017 — the map formats hold a number
     Object.entries(s.attrs || {}).forEach(([k, v]) => { if (!(k in row)) row[k] = v; });
     const c = cls.get(keyOf(s));
     if (c) { row.anomaly_class = c.class; row.anomalous = c.anomalous; }

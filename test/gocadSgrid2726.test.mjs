@@ -1,5 +1,5 @@
 // TASKS.csv #2726 (split from #2692) — a GOCAD SGrid (.sg) as a block model: header, binary points / property side files, nodes or cell
-// centres resampled onto an east / north / up lattice (nearest sample within one cell). SYNTHETIC grids only.
+// centres sampled onto an east / north / up lattice (the cell a block's centre lies in: #5995, test/sgridCells5995). SYNTHETIC grids only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -53,12 +53,12 @@ test("the points file: big-endian floats, z turned up from depth; a short file i
   assert.throws(() => readSgridPoints(pointsBytes().slice(0, 100), h), /holds 100 bytes, 1,440 expected/);
 });
 
-test("node values resampled onto an east / north / up lattice: every block takes its nearest node's value, none farther than one cell", () => {
+test("node values resampled onto an east / north / up lattice: a block takes the value of the node whose cell holds it, a node beside it", () => {
   const h = parseSgridHeader(headerText()), pts = readSgridPoints(pointsBytes(), h), smp = sgridSamples(h, pts);
   const vals = []; for (let k = 0; k < NW; k++) for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) vals.push(i + 10 * j + 100 * k);
   const v = readSgridValues(be32f(vals), h.props[0], smp.count);
   const L = sgridLattice(smp);
-  assert.ok(L.reach > 10 && L.reach < 11, String(L.reach)); // the sheared u step: hypot(10, 3)
+  assert.ok(Math.abs(L.step[0] - 10) < 1e-6 && L.header.n[0] === NU, String(L.step[0])); // a column per node: the sheared u step is 10.4 m, the 60 m it spans six whole blocks
   assert.ok(L.step[2] > 8 && L.step[2] <= 10, String(L.step[2])); // the w spacing (10 m), the folded height split into whole blocks
   const out = resampleSgrid(L, v);
   let filled = 0;
@@ -68,10 +68,9 @@ test("node values resampled onto an east / north / up lattice: every block takes
     filled++;
     const i = o % nx, j = Math.floor(o / nx) % ny, k = Math.floor(o / (nx * ny));
     const x = L.header.origin[0] + i * L.step[0], y = L.header.origin[1] + j * L.step[1], z = L.header.origin[2] + k * L.step[2];
-    let best = Infinity, bv = null;
-    for (let s = 0; s < smp.count; s++) { const dd = (pts[3 * s] - x) ** 2 + (pts[3 * s + 1] - y) ** 2 + (pts[3 * s + 2] - z) ** 2; if (dd < best) { best = dd; bv = v[s]; } }
-    assert.ok(Math.sqrt(best) <= L.reach + 1e-9);
-    assert.equal(out[o], bv); // the nearest node, by brute force
+    // in the node's own cell: half a step each way of the grid's own axes, the layers' fold included (TASKS.csv #5995; it was any node within 10.4 m)
+    const s = v.indexOf(out[o]), ex = x - pts[3 * s], ey = y - pts[3 * s + 1] - 0.3 * ex, ez = z - pts[3 * s + 2];
+    assert.ok(Math.abs(ex) <= 5.1 && Math.abs(ey) <= 5.4 && Math.abs(ez) <= 5 + 2.1, [ex, ey, ez].join());
   }
   assert.ok(filled > NU * NV * NW * 0.8, `${filled} blocks filled`);
   // and into a UBC mesh + cells, as the Voxet import does

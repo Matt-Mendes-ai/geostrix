@@ -11,6 +11,7 @@ import { isGeomlNotGrade } from "./blockModelExport.js"; // TASKS.csv #5345
 import { unitBasis } from "./geochem.js"; // TASKS.csv #2487
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
 
+import { isFromFile, statedProperty } from "./modelSource.js"; // TASKS.csv #5992
 import { blockVolume } from "./blockVolume.js"; export { blockVolume };
 
 // metal contained: grams for ppm / g/t (1 ppm = 1 g/t) and ppb (mg/t), tonnes for %. -> { factor, unit } or null
@@ -43,10 +44,10 @@ export function offersGradeTonnage(model, { categorical = false, geophysProperty
   if (!model || categorical || !isGradeTonnageModel(model)) return false;
   const src = String(model.source || "");
   if (src === "simpeg" || geophysProperty(model.property)) return false;
-  if ((src === "omf" || src.startsWith("ubc")) && !model.property) return false;
-  // TASKS.csv #2667 — a CSV block model is a grade only once it is said to be one ('A grade (element, unit)' under Values are, or a typed property)
-  if ((src === "csv" || src === "blockmodel-csv") && !model.property && !model.params?.element) return false;
-  return true;
+  // TASKS.csv #2667, #5992 — a model read from a file is a grade only once it is said to be one ('A grade (element, unit)' under Values are, or a typed property): every file
+  // format, not OMF, UBC and CSV by name; and that choice counts for each (on an OMF or UBC model it did nothing)
+  if (!isFromFile(model) || model.params?.element) return true;
+  return src === "gocad" && !model.propertyChosen ? !!metalOf(model.unit) /* its file named the unit */ : !!statedProperty(model);
 }
 // TASKS.csv #3825 (#3792 (2)) — a precious-metal equivalent ('AuEq (Au + Ag/80)', 'AgEq') in g/t is reported as the metal it is named after: kg and troy oz,
 // not tonnes ('AuEq (Au + Ag/80) (t) = 8.74' beside the gold's kg and ounces)

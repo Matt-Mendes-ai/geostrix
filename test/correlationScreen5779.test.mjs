@@ -18,7 +18,7 @@ test("the chips count the intervals, the QC left out, the pairs behind the value
   const qc = [{ hole_id: "STD-1", from: 0, to: 1, sample_type: "standard", values: { Cu: 500, Zn: 1, As: 9 } }, { hole_id: "BLK", from: 0, to: 1, sample_type: "blank", values: { Cu: 1, Zn: 1, As: 1 } }];
   const w = await open({ assays: [...drill(), ...qc], assayElements: el("Cu", "Zn", "As", "Mo") });
   assert.match(w.text(), /With both elements 40Elements 3 of 4/); await w.click("All"); await w.act(() => wait(60)); // Mo, in six samples, is not ticked at first
-  for (const r of [/Intervals 40/, /QC samples left out 2/, /With both elements 6–40/, /Elements 4 of 4/, /Each value uses only the intervals that have both elements\. Fewer than 10: grey\./]) assert.match(w.text(), r);
+  for (const r of [/Intervals 40/, /QC samples left out 2/, /With both elements 6–40/, /Elements 4 of 4/, /Only intervals with both elements count\. Grey: both detected in under 10, or 10 %\./]) assert.match(w.text(), r);
   await w.tick("Include QC samples"); await w.act(() => wait(60));
   assert.match(w.text(), /Intervals 42/); assert.match(w.text(), /QC samples included 2/);
 });
@@ -29,7 +29,7 @@ test("each value is the library's, with the pairs and the below-detection count 
   const find = (a, b) => cells(w).filter((c) => String(c.props.title).startsWith(`${a} vs ${b}:`))[0];
   assert.match(find("Cu", "Zn").props.title, new RegExp(`r = ${m.Cu.Zn.r.toFixed(3)} \\(n = 40 pairs\\)`)); assert.ok(m.Cu.Zn.r < 0);
   assert.equal(w.words(find("Cu", "Zn")), m.Cu.Zn.r.toFixed(2).replace("-", "−"));
-  assert.match(find("Cu", "As").props.title, /4 of them with a below-detection value/);
+  assert.match(find("Cu", "As").props.title, /both detected in 36/);
   assert.match(find("Cu", "Mo").props.title, /n = 6 pairs, too few to trust/); assert.equal(find("Cu", "Mo").props.style.background, "#f4f5f7");
   assert.equal(w.has("data-correlation-key").length, 1);
   await w.tick("Detected pairs only"); await w.act(() => wait(60)); assert.match(find("Cu", "As").props.title, /n = 36 pairs/);
@@ -51,7 +51,7 @@ test("the floor warning, the pXRF line, the data source and the surface samples"
   const w = await open({ assays: [...flat, ...px], assayElements: el("Au", "Cu", "Zn"), surfaceSamples: Array.from({ length: 30 }, (_, i) => ({ values: i < 28 ? { Cu: i, Pb: (i * 7) % 13 } : {} })), surfaceElements: el("Cu", "Pb") });
   assert.match(w.text(), /On the detection floor: Au 6\d %\./); assert.match(w.text(), /5 pXRF reading\(s\) left out/);
   await w.set("Data source", "surface"); await w.act(() => wait(60));
-  assert.match(w.text(), /Surface samples 28/); assert.match(w.text(), /Fewer than 10 samples: grey\./); assert.equal(w.named("input", "Include QC samples").length, 0);
+  assert.match(w.text(), /Surface samples 28/); assert.match(w.text(), /Grey: both detected in under 10/); assert.equal(w.named("input", "Include QC samples").length, 0);
 });
 
 test("the ? explains the value in three short lines", async () => {

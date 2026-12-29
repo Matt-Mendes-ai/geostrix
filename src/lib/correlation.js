@@ -256,6 +256,10 @@ export function belowDetectionPairs(ca, cb, la, ra, rb, method = null) {
 
 // TASKS.csv #4922 — the Correlation CSV's first line: what the file is (method, deletion, the rows, QAQC) and whether below-detection
 // values were left out of the pairs ('Detected pairs only' changes the coefficients, and the n alone cannot say why rows went)
+// TASKS.csv #6021 — 200 pairs with one result detected in each element gave r = 1.000 with nothing said: what counts is the pairs with BOTH elements detected. A coefficient
+// resting on fewer than 10 of them, or on under a tenth of its pairs, is about the detection limits: the cell is grey, as one of too few pairs is
+export const MIN_DETECTED = 10, MIN_DETECTED_SHARE = 0.1;
+export const tooFewDetected = (n, detected) => detected < MIN_DETECTED || detected < MIN_DETECTED_SHARE * n;
 export function correlationCsvBasis({ surface, methodLabel, samples = 0, includeQAQC = false, qaqcCount = 0, intervals = 0, detectedOnly = false }) {
   const rows = surface ? `${samples} surface samples with a result (QC split off at import)` : `QAQC inserts ${includeQAQC ? "INCLUDED" : `excluded (${qaqcCount} rows)`}; ${intervals} intervals, not length-weighted`;
   const lt = detectedOnly ? "below-detection values left out of every pair (detected pairs only)" : "below-detection values kept in the pairs";

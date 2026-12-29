@@ -10,10 +10,9 @@
 // independent given the deposits (the omnibus check below reports when the posterior over-predicts), and the result
 // is only as good as the training points, which at property scale are usually the drilled targets - circular when
 // the evidence was what led to the drilling. All of that is printed with the result.
-import { populations, groupKeyFn, robustZ, defaultPopulations } from "./thresholds.js";
+import { groupKeyFn, defaultPopulations } from "./thresholds.js";
 import { quantileLinear } from "./arrayStats.js"; // TASKS.csv #1114
-import { PATHFINDER_PRESETS, unrankableBelow, notAboveMiddle } from "./anomalyMap.js";
-import { valueIn } from "./geochem.js";
+import { PATHFINDER_PRESETS, robustZOf, pathfinderIndex /* #6019 */ } from "./anomalyMap.js";
 import { gridValues } from "./gridExport.js";
 
 export const MAX_CELLS = 400000;
@@ -141,10 +140,21 @@ export function squaredDistanceTransform(hit, nx, ny, dx, dy) {
   return Float32Array.from(f, (x) => (x >= INF ? NaN : x));
 }
 
-// inverse-distance weighting of points [{ x, y, value }] onto the grid within maxDistance (NaN beyond)
+// TASKS.csv #6010 — the readings at exactly one spot (repeats, a line sampled twice) as one point with their mean; a repeat with no value is left out, not a 0
+function onePerSpot(points) {
+  const by = new Map();
+  for (const p of points) {
+    if (!Number.isFinite(p.value) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    const k = `${p.x},${p.y}`, e = by.get(k);
+    if (e) { e.sum += p.value; e.n++; } else by.set(k, { x: p.x, y: p.y, sum: p.value, n: 1 });
+  }
+  return [...by.values()].map((e) => ({ x: e.x, y: e.y, value: e.sum / e.n }));
+}
+// inverse-distance weighting of points [{ x, y, value }] onto the grid within maxDistance (NaN beyond). #6010 — the nearest maxPoints spots, and every other as far away as the
+// last of them: the order the samples were loaded in chose between equal distances (common on a regular grid) and between repeats at one spot
 export function pointEvidence(g, points, { power = 2, maxDistance = 500, maxPoints = 12 } = {}) {
   const out = new Float32Array(g.nx * g.ny).fill(NaN);
-  const pts = points.filter((p) => Number.isFinite(p.value) && Number.isFinite(p.x) && Number.isFinite(p.y));
+  const pts = onePerSpot(points);
   if (!pts.length) return out;
   // TASKS.csv #1281 — one string key per neighbour of every cell was most of a 200 ms stall when an evidence was picked: number keys, and cells beyond reach of every point skip at once
   const R = Math.max(1, maxDistance), BUCKET = 2 ** 26, key = (cx, cy) => cx * BUCKET + cy, buckets = new Map();
@@ -163,18 +173,13 @@ export function pointEvidence(g, points, { power = 2, maxDistance = 500, maxPoin
     if (!cand.length) continue;
     cand.sort((a, b) => a[0] - b[0]);
     let num = 0, den = 0, exact = null;
-    for (const [d, i] of cand.slice(0, maxPoints)) { if (d < 1e-9) { exact = pts[i].value; break; } const w = 1 / d ** power; num += w * pts[i].value; den += w; }
+    const last = cand.length > maxPoints ? cand[maxPoints - 1][0] * (1 + 1e-9) : Infinity; // equal to rounding
+    for (const [d, i] of cand) { if (d > last) break; if (d < 1e-9) { exact = pts[i].value; break; } const w = 1 / d ** power; num += w * pts[i].value; den += w; }
     out[k] = exact != null ? exact : num / den;
   }
   return out;
 }
 
-// an element's robust z per sample within its population -> Map(index -> z); a limit too high to rank has none (#5508)
-function robustZOf(samples, sym, units, keyOf) {
-  const out = new Map(), valueOf = (s) => valueIn(s, sym, units[sym] || "ppm", units), skip = unrankableBelow(samples, sym, { valueOf, keyOf });
-  populations(samples, { valueOf: (s) => (skip.has(s) ? null : valueOf(s)), keyOf }).forEach((p) => p.idx.forEach((i, k) => { const v = robustZ(notAboveMiddle(p, k, samples[i], sym), p.summary); if (v != null) out.set(i, v); }));
-  return out;
-}
 // per-sample values for point evidence: an element's robust z within its medium, or a pathfinder index (mean robust z).
 // TASKS.csv #932 — within medium x source when public and project samples are both loaded.
 export function sampleValues(samples, { kind, symbol, preset, elements }, units) {
@@ -184,12 +189,10 @@ export function sampleValues(samples, { kind, symbol, preset, elements }, units)
   // TASKS.csv #3819 (Scottie Gold review) — 'Orogenic Au index' on a project with only Au was the Au robust z under another name (the 'half of the
   // elements present' rule was half of ONE); an index needs two elements that have a spread, and a sample two of them
   const rep = indexReport(samples, preset, units, elements, z);
-  const need = rep.used.length < 2 ? Infinity : Math.max(2, Math.ceil(rep.used.length / 2));
-  return samples.map((s, i) => { const vs = rep.used.map((e) => rep.maps.get(e).get(i)).filter((v) => v != null); return { x: s.x, y: s.y, value: vs.length >= need ? vs.reduce((a, v) => a + v, 0) / vs.length : NaN }; });
+  return samples.map((s, i) => ({ x: s.x, y: s.y, value: rep.values[i] })); // the rule: pathfinderIndex (#6019)
 }
 
-// TASKS.csv #3819 — the recipe's elements the project has (present: a unit), the ones it lacks (missing), those present whose robust z has no spread in any
-// population (flat: a median absolute deviation of 0 — more than half the values are one number, a detection-limit floor) and those that count (used)
+// TASKS.csv #3819 — the recipe's elements the project has and lacks; the report adds which have no spread and which count (lib/anomalyMap.js, pathfinderIndex)
 export function indexRecipe(preset, units, elements = null) {
   const pr = PATHFINDER_PRESETS.find((p) => p.id === preset) || PATHFINDER_PRESETS[0];
   const all = elements?.length ? elements : pr.elements;
@@ -197,10 +200,7 @@ export function indexRecipe(preset, units, elements = null) {
 }
 export function indexReport(samples, preset, units, elements = null, z = null) {
   const r = indexRecipe(preset, units, elements);
-  const zf = z || ((sym) => robustZOf(samples, sym, units, groupKeyFn(defaultPopulations(samples))));
-  const maps = new Map(r.present.map((e) => [e, zf(e)]));
-  const used = r.present.filter((e) => maps.get(e).size > 0), flat = r.present.filter((e) => !maps.get(e).size);
-  return { ...r, used, flat, maps };
+  return { ...r, ...pathfinderIndex(samples, r.all, units, groupKeyFn(defaultPopulations(samples)), z || undefined) };
 }
 // the card's line: what the index was built from, and why an element is not in it; "" when nothing needs saying
 export function indexNote(rep, tr) {
@@ -214,25 +214,7 @@ export function indexNote(rep, tr) {
 
 // ---------- fuzzy overlay ----------
 export const quantile = quantileLinear; // TASKS.csv #1114 — arrayStats.js
-// membership: linear ramp from `low` (0) to `high` (1), or the reverse when decreasing. TASKS.csv #1555 (review #1497,
-// Lawyers) — `floor` runs the ramp over [floor, 1 - floor] instead of [0, 1]: with six layers each at 0 below its own 10th
-// percentile, one 0 in any layer made the product term (and so AND, product and gamma) exactly 0 on 98 % of the cells, and
-// the "top" cells were the few with no zero rather than the gold; a 0.01 floor keeps the ranking and stops the veto.
-// `log` runs the ramp on the logarithm of the values (a grade ramp 10th -> 90th percentile is otherwise flat over the
-// low grades and saturates on the few highs); a value <= 0 is then below any low point.
-export function membership(values, { shape = "increasing", low, high, floor = 0, log = false }) {
-  const out = new Float32Array(values.length);
-  const f = log ? (v) => (v > 0 ? Math.log(v) : -Infinity) : (v) => v;
-  const a = shape === "decreasing" ? f(high) : f(low), b = shape === "decreasing" ? f(low) : f(high), span = b - a;
-  const lo = Math.max(0, Math.min(0.49, Number(floor) || 0)), hi = 1 - lo;
-  for (let i = 0; i < values.length; i++) {
-    const v = values[i];
-    if (!Number.isFinite(v)) { out[i] = NaN; continue; }
-    const x = f(v), m = span === 0 || !Number.isFinite(span) ? (x >= b ? 1 : 0) : (x - a) / span;
-    out[i] = lo + (hi - lo) * Math.max(0, Math.min(1, m));
-  }
-  return out;
-}
+export { membership } from "./fuzzyMembership.js"; // #6007
 export const FUZZY_OPERATORS = ["and", "or", "product", "sum", "gamma"];
 // members: [Float32Array]. AND / product / gamma: a cell with any NaN member -> NaN (every evidence must speak). TASKS.csv #1162 —
 // OR / algebraic sum: an evidence with no value there is absent, not a veto (a geologist uses OR to reach past the drilling with the
@@ -439,6 +421,13 @@ function cellMask(D, n) { const m = new Uint8Array(n); for (const k of D) if (k 
 // the number of values <= t (#1562)
 function upperBound(sorted, t) { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] <= t) lo = m + 1; else hi = m; } return lo; }
 
+// TASKS.csv #6008 — the one score of a map whose scored cells are all equal (to 1e-6), else null: nothing on it is a better place than the rest
+export function flatScore(score) {
+  let lo = Infinity, hi = -Infinity;
+  for (const v of score || []) { if (!Number.isFinite(v)) continue; if (v < lo) lo = v; if (v > hi) hi = v; }
+  return hi >= lo && hi - lo <= 1e-6 ? hi : null;
+}
+
 // ---------- a score grid as a raster drape (RGBA, 0 -> pale, 1 -> dark red; NaN transparent) ----------
 // TASKS.csv #1456 (review #1352, Silvertip) — the highest-scoring places of an overlay, to plan a hole to: the best cells, each at least
 // minSepM from those already taken (the 2nd-best cell is usually the best one's neighbour, the same target). Cell centres as the
@@ -446,22 +435,26 @@ function upperBound(sorted, t) { let lo = 0, hi = sorted.length; while (lo < hi)
 // TASKS.csv #2255 (review #2174, WA gold) — the top five fuzzy cells all scored 0.629 (and the five posteriors 0.272): a plateau of equal
 // cells ranked by array order, without a word. Equal scores (to 1e-6) are now ranked by the mean score of the 3 x 3 cells around them (a cell
 // inside a high patch before one at its edge), and a cell tied with another listed one is flagged. -> [{ i, j, x, y, score, around, tied }]
+// TASKS.csv #6009 — every tied cell takes part: only the first 2,000 of the list did, so on a wide plateau the place depended on where the grid starts. Equal neighbourhoods too:
+// the northernmost, then the westernmost. No sort: one look over the grid per place
 export function topCells(score, g, { n = 5, minSepM = null } = {}) {
   if (!score || !g) return [];
   const sep = minSepM > 0 ? minSepM : 5 * Math.max(g.dx, g.dy);
   const around = (k) => { const i = k % g.nx, j = Math.floor(k / g.nx); let s = 0, c = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= g.nx || jj >= g.ny) continue; const v = score[jj * g.nx + ii]; if (Number.isFinite(v)) { s += v; c++; } } return c ? s / c : -Infinity; };
-  const idx = [];
-  for (let k = 0; k < score.length; k++) if (Number.isFinite(score[k])) idx.push(k);
-  idx.sort((a, b) => score[b] - score[a]);
-  // only the leading run of each tied value needs the neighbourhood key: re-sort the cells whose score equals one of the best few
-  const cut = Math.min(idx.length, 2000), memo = new Map(), aroundOf = (k) => { let v = memo.get(k); if (v === undefined) memo.set(k, (v = around(k))); return v; };
-  const head = idx.slice(0, cut).sort((a, b) => (Math.abs(score[b] - score[a]) > 1e-6 ? score[b] - score[a] : aroundOf(b) - aroundOf(a)));
-  const out = [];
-  for (const k of head.concat(idx.slice(cut))) {
-    const i = k % g.nx, j = Math.floor(k / g.nx), x = g.x0 + i * g.dx, y = g.yTop - j * g.dy;
-    if (out.some((c) => Math.hypot(c.x - x, c.y - y) < sep)) continue;
-    out.push({ i, j, x, y, score: score[k], around: aroundOf(k) });
-    if (out.length >= n) break;
+  const taken = new Uint8Array(score.length), means = new Float32Array(score.length).fill(NaN), out = []; // Float32: two sums of the same nine scores are equal
+  while (out.length < n) {
+    let most = -Infinity, best = -1;
+    for (let k = 0; k < score.length; k++) if (!taken[k] && Number.isFinite(score[k]) && score[k] > most) most = score[k];
+    if (most === -Infinity) break;
+    for (let k = 0; k < score.length; k++) {
+      if (taken[k] || !(score[k] >= most - 1e-6)) continue; // NaN: no
+      if (Number.isNaN(means[k])) means[k] = around(k);
+      if (best < 0 || means[k] > means[best]) best = k;
+    }
+    const i = best % g.nx, j = Math.floor(best / g.nx), ri = Math.ceil(sep / g.dx), rj = Math.ceil(sep / g.dy);
+    out.push({ i, j, x: g.x0 + i * g.dx, y: g.yTop - j * g.dy, score: score[best], around: means[best] });
+    for (let jj = Math.max(0, j - rj); jj <= Math.min(g.ny - 1, j + rj); jj++) for (let ii = Math.max(0, i - ri); ii <= Math.min(g.nx - 1, i + ri); ii++) if (Math.hypot((ii - i) * g.dx, (jj - j) * g.dy) < sep) taken[jj * g.nx + ii] = 1;
+    taken[best] = 1;
   }
   out.forEach((c) => { c.tied = out.some((d) => d !== c && Math.abs(d.score - c.score) <= 1e-6); });
   return out;

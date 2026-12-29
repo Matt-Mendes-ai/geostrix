@@ -70,7 +70,7 @@ test("Correlation: detected pairs only leaves a '<' out; the tooltip counts the 
   const c = src("components/CorrelationMatrix.jsx");
   assert.match(c, /detectedOnly && caches\.lt\[s\]\[i\] \? null : valueIn/);
   assert.match(c, /tr\("Detected pairs only"\)/);
-  assert.match(c, /, \{k\} of them with a below-detection value/);
+  assert.match(c, /, both detected in \{k\}/);
 });
 
 test("calculated elements: '<' kept when every operand is '<'; a ratio with a '<' operand gets no value", () => {

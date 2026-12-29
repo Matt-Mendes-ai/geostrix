@@ -184,7 +184,7 @@ export function writeLevelled(samples, elements, fit, method, { symbol, medium, 
   const out = samples.map((s) => {
     if (s.medium !== medium) return s;
     const values = { ...(s.values || {}) }, attrs = { ...(s.attrs || {}) };
-    let bdl = (s.bdl || []).filter((x) => x !== sym), nd = (s.nd || []).filter((x) => x !== sym);
+    let bdl = (s.bdl || []).filter((x) => x !== sym), nd = (s.nd || []).filter((x) => x !== sym), over = (s.over || []).filter((x) => x !== sym); // over: #6017
     delete values[sym]; delete attrs[basisCol];
     const key = surveyKey(s, column), v = s.values?.[symbol];
     if ((key === reference || key === survey) && Number.isFinite(v)) {
@@ -192,10 +192,12 @@ export function writeLevelled(samples, elements, fit, method, { symbol, medium, 
       else { values[sym] = fn(v); attrs[basisCol] = basis; written.levelled++; }
       if (s.bdl?.includes(symbol)) bdl = [...bdl, sym];
       if (s.nd?.includes(symbol)) nd = [...nd, sym];
+      if (s.over?.includes(symbol)) over = [...over, sym];
     }
     const next = { ...s, values, attrs };
     if (bdl.length || s.bdl) next.bdl = bdl;
     if (nd.length || s.nd) next.nd = nd;
+    if (over.length || s.over) next.over = over;
     return next;
   });
   const source = elements.find((e) => e.symbol === symbol);

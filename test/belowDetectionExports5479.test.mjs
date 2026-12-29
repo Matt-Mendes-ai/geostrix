@@ -37,7 +37,7 @@ test("#5479 a below-detection side of a duplicate pair is written '<limit'", () 
     const pairs = duplicatePairs([orig, dup], "Au", units);
     const [r] = qaqcDuplicateRows(pairs, { unknown: "type not stated", field: "field" }, () => 20);
     assert.deepEqual([r.original_value, r.duplicate_value], want);
-    assert.notEqual(pairs[0].rpd, null); // still scored as before: only what is written changes
+    assert.deepEqual([r.rpd_pct, r.within_limit], ["≥ 66.67", false]); // #6020: under 0.005 against 0.01 is at least that
   }
 });
 
