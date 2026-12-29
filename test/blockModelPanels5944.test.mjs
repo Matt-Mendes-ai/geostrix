@@ -102,12 +102,15 @@ test("a link opens that model's card and its legend, whether the panel was open 
   assert.equal(p.isOpen("Conductivity"), true); assert.equal(legend("Conductivity").props["aria-expanded"], true);
 });
 
-test("files dropped elsewhere are read by the panel when it opens: a UBC mesh and its model become a card", async () => {
+test("files dropped elsewhere are read by the panel when it opens: a UBC mesh and its model become a card", async (t) => {
+  const asked = [], later = (e) => { asked.push(e.detail); e.detail.resolve(null); }; // #6031 — the project has no CRS: asked once, before the model lands
+  window.addEventListener("geostrix-request-project-crs", later); t.after(() => window.removeEventListener("geostrix-request-project-crs", later));
   B.askBlockModels("files", [new File(["2 2 2\n500000 6000000 300\n10 10\n10 10\n10 10\n"], "made_up.msh"), new File(["1\n2\n3\n4\n5\n6\n7\n8\n"], "made_up.den")]);
   const p = await pane("Blocks");
   await until(() => p.v.s.voxelModels.length || p.host((q) => /^(alert|status)$/.test(q.role || "") && q["data-step-pane"] == null && !/Reading/.test(p.text()))[0], "the model or what went wrong");
   const [m] = p.v.s.voxelModels; assert.ok(m, p.text()); assert.equal(m.source, "ubc"); assert.equal(m.cells.length, 8); assert.deepEqual([m.min, m.max], [1, 8]);
   await until(() => p.cards().length === 1, "its card");
+  assert.deepEqual([asked.length, asked[0].points.map((q) => [q.x, q.y])], [1, [[500000, 6000000], [500020, 6000000], [500000, 6000020], [500020, 6000020]]]);
 });
 
 test("OMF: both files it reads, the crop only with holes; an object's colour, eye and removal", async () => {

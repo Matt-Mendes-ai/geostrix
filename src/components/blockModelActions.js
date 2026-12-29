@@ -1,6 +1,6 @@
 // TASKS.csv #5944 — what the Block models and OMF panels do, on either tab: moved out of GeophysicsModule.jsx as it was, for the panel now belongs to 3D Modelling too.
 import { useRef, useState } from "react";
-import { askCrsIfUnset } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
+import { askCrsIfUnset, cellCornersXY } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
 import { ensureExportCrs } from "../lib/projectCrsRequest.js";
 import { gridFrameText, onLocalGrid } from "../lib/projectTarget.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
@@ -59,6 +59,8 @@ export function useBlockModelActions() {
   } = useStore();
   const scope = scopeOf(getProjectToken()), projectNow = useRef(project); projectNow.current = project; // #6031
   const beginJob = (label, cancel) => (startProjectJob ? startProjectJob({ label, cancel }) : noJob(label)); // TASKS.csv #3953
+  // #6031 — a mesh with no CRS of its own in a project with none: the question, before anything is stored; a job lands in its own project whatever the answer
+  const askCrs = (job, file, points) => askCrsIfUnset(() => projectNow.current, { file, headers: [], rows: [], points, gone: () => !job.isLive() });
   // what an import says and how far it is belong to the project: a panel closed meanwhile, or opened on the other tab, shows them too
   const [voxelError, setVoxelError] = useKeptPane(scope, "blocks.message", null);
   const [voxelBusy, setVoxelBusy] = useKeptPane(scope, "blocks.busy", false);
@@ -158,7 +160,8 @@ export function useBlockModelActions() {
       const buf = await file.arrayBuffer();
       // TASKS.csv #637 — the element conversion lives in lib/omfImport.js (shared with the Woodjam sample project)
       // TASKS.csv #1993 — a Geoscience ANALYST .geoh5 is read (h5wasm, on demand) into the same objects; drillholes are a later step
-      const res = /\.geoh5$/i.test(file.name) ? await (await import("../lib/geoh5Import.js")).geoh5ToProjectObjects(buf, effectiveMaxCells, { ...opts, baseName: file.name.replace(/\.geoh5$/i, "") }) : await omfToProjectObjectsAsync(buf, effectiveMaxCells, opts);
+      const geoh5 = /\.geoh5$/i.test(file.name), res = geoh5 ? await (await import("../lib/geoh5Import.js")).geoh5ToProjectObjects(buf, effectiveMaxCells, { ...opts, baseName: file.name.replace(/\.geoh5$/i, "") }) : await omfToProjectObjectsAsync(buf, effectiveMaxCells, opts);
+      if (geoh5 && res.voxelModels.length && !opts.volume) await askCrs(job, file.name, cellCornersXY(res.voxelModels.flatMap((m) => m.cells || []))); // #6031
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       // TASKS.csv #1202 — pillar 3: a budget the geologist raised once should not fill a modest laptop unasked (about 0.4 GB per million blocks, as the budget's own tooltip says)
       const blocks = res.voxelModels.reduce((n, m) => n + (m.cells?.length || 0), 0);
@@ -240,7 +243,8 @@ export function useBlockModelActions() {
       const pf = vx.findPropFile({ file: h.pointsFile }, files);
       if (!pf) throw new Error(tr("its points file ({file}) was not chosen with it.", { file: h.pointsFile }));
       const smp = sgl.sgridSamples(h, sgl.readSgridPoints(new Uint8Array(await pf.arrayBuffer()), h));
-      const L = sgl.sgridLattice(smp);
+      const L = sgl.sgridLattice(smp), [su, sv] = smp.dims;
+      await askCrs(job, sg.name, [0, su - 1, su * (sv - 1), su * sv - 1].map((i) => ({ x: smp.xyz[3 * i], y: smp.xyz[3 * i + 1] }))); // #6031
       const made = [], missing = [], failed = [];
       let coarse = null;
       for (const prop of h.props) {
@@ -334,6 +338,7 @@ export function useBlockModelActions() {
       const distinctMeshes = [...new Set(meshTexts.values())];
       const baseOf = (n) => String(n).replace(/\.[a-z0-9]+$/i, "").toLowerCase();
       const meshFor = (mf) => meshFiles.find((m) => baseOf(m.name) === baseOf(mf.name)) || (distinctMeshes.length === 1 ? meshFiles[0] : null);
+      let asked = false; const sumOf = (a) => a.reduce((t, v) => t + v, 0); // #6031
       const infoNotes = [...invNotes], failed = [...invFailed]; // #4078 — the .inv models read above
       for (const modelFile of modelFiles) {
       try { // #3806 — one model's failure is named and the rest still import
@@ -344,6 +349,7 @@ export function useBlockModelActions() {
       // TASKS.csv #1348 — a DCIP2D mesh (11 of ARIS 42641Z's lines) is not a 3D mesh: say where it goes
       if (isDcip2dMeshText(meshText)) throw new Error(tr("This is a UBC DCIP2D mesh: import it with DC / IP > Import a UBC DCIP2D inversion."));
       let mesh = parseUBCMesh(meshText);
+      if (!asked) { asked = true; const w = sumOf(mesh.dx), d = sumOf(mesh.dy); await askCrs(job, meshFile.name, cellCornersXY([{ x: mesh.x0 + w / 2, y: mesh.y0 + d / 2, dx: w, dy: d }])); } // #6031 — before a long read, once for the files
       const oneCellY = mesh.ny === 1; // TASKS.csv #4078 / #4065 — a 2D inversion filed as a 3D mesh one cell thick: DC / IP reads it as a section too
       const modelName = modelFile.name.replace(/\.([a-z0-9]+)$/i, " ($1)"); // "MPD-2023_dcinv3d_r2i10 (res)" 
       // Read the model file as a stream rather than meshFile.text()-style whole-file-into-one-string —

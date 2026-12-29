@@ -47,3 +47,9 @@ export function askCrsIfUnset(project, { gone = null, ...file }) {
   turn = mine.catch(() => null);
   return mine;
 }
+// the four corners in plan of a block model's cells ([{ x, y, dx, dy }]), for the window's "where would they be"; null with no cell
+export function cellCornersXY(cells) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const c of cells || []) { x0 = Math.min(x0, c.x - c.dx / 2); x1 = Math.max(x1, c.x + c.dx / 2); y0 = Math.min(y0, c.y - c.dy / 2); y1 = Math.max(y1, c.y + c.dy / 2); }
+  return x1 >= x0 && y1 >= y0 ? [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }] : null;
+}

@@ -54,3 +54,16 @@ test("the point survey's message says (none) in the reader's language", () => {
   assert.doesNotMatch(g, /\|\| "\(none\)"/); assert.match(g, /v: cols\.z \|\| tr\("\(none\)"\)/);
   for (const l of ["es", "pt", "fr", "ar"]) assert.notEqual(JSON.parse(src(`locales/${l}.json`))["(none)"] ?? "(none)", "(none)", l);
 });
+// Matt, 2026-12-29: "yes, have them do all three" — UBC meshes, GOCAD SGrid and geoh5 block models
+test("a mesh's outline: four corners of its blocks", async () => {
+  const { cellCornersXY } = await import("../src/modules/viewer/importPipelineCrs.js");
+  assert.deepEqual(cellCornersXY([{ x: 498005, y: 6502005, dx: 10, dy: 10 }, { x: 498025, y: 6502015, dx: 10, dy: 10 }]), [{ x: 498000, y: 6502000 }, { x: 498030, y: 6502000 }, { x: 498000, y: 6502020 }, { x: 498030, y: 6502020 }]);
+  assert.equal(cellCornersXY([]), null);
+});
+test("UBC, SGrid and geoh5 block models ask before they store anything, once for the files, never over another project, and are not lost when it is taken down", () => {
+  const b = src("components/blockModelActions.js"), part = (a, z) => { const i = b.indexOf(a), j = b.indexOf(z, i); assert.ok(i >= 0 && j > i, a); return b.slice(i, j); };
+  assert.match(b, /const askCrs = \(job, file, points\) => askCrsIfUnset\(\(\) => projectNow\.current, \{ file, headers: \[\], rows: \[\], points, gone: \(\) => !job\.isLive\(\) \}\);/);
+  assert.match(part("const importUBC = async", "addVoxelModel("), /if \(!asked\) \{ asked = true; [^\n]*await askCrs\(job, meshFile\.name, /);
+  assert.match(part("const importSgrid = async", "addVoxelModel("), /await askCrs\(job, sg\.name, /);
+  assert.match(part("const importOmf = async", "landed(job)"), /if \(geoh5 && res\.voxelModels\.length && !opts\.volume\) await askCrs\(job, file\.name, /);
+});
