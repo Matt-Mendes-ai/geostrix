@@ -24,7 +24,7 @@ import { text, said, jobFailed, trust, sizeStep, runAction, stopButton, Trust, S
 import { doneText, doneNotes } from "./Dcip3dSaid.js"; // TASKS.csv #5980, #5982
 import MoreFold from "./MoreFold.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
-import { arrayReadingsOf, savedRuns } from "../lib/dcip3dReadings.js"; // TASKS.csv #5984
+import { arrayReadingsOf, runOf, savedRuns } from "../lib/dcip3dReadings.js"; // TASKS.csv #5984
 import Dcip3dCard, { RESULT } from "./Dcip3dCard.jsx";
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
@@ -125,7 +125,7 @@ export default function Dcip3dArrayPanel() {
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion of ${base}`], ["chargeability", "ip", `Chargeability (${ipUnitLabel})`, `Chargeability (${ipUnitLabel}) — 3D inversion of ${base}`]] });
         const models = {};
         for (const m of made) { addVoxelModelToTab(token, m.model); models[m.field] = m.model; }
-        setMade({ ...models, names: made.map((m) => m.model.name) });
+        setMade({ ...models, key: runParams.generatedAt });
         setAt({ key: runParams.generatedAt, tab: "3d", field: "dc", zoom: true }); // #5984
         sayDone({ ok: true, key: runParams.generatedAt, ...doneNotes(made, { unit: ipUnitLabel, ip: result.ip }) /* #5980 */, text: doneText(result, { cells: addedText(made, cut) }), hint: aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
@@ -134,9 +134,9 @@ export default function Dcip3dArrayPanel() {
     else setMsg({ ok: true, run: true, text: tr("Inverting {n} readings in 3D…", { n: req.rho.length.toLocaleString() }) });
   };
 
-  const others = (field) => voxelModels.filter((m) => m.cells?.length && !made?.names.includes(m.name) && (field === "resistivity" ? /resist|conduct|ohm|\(res\)|\(con\)|\.res|\.con|dcinv/i.test(`${m.property || ""} ${m.name}`) : /charg|\(chg\)|\.chg|ipinv|\bmx\b/i.test(`${m.property || ""} ${m.name}`)));
-  const compare = (field) => {
-    const b = voxelModels.find((m) => String(m.id) === String(against[field]));
+  // TASKS.csv #5989 — not the run's own models, by the run and not the name: the store numbers a repeated name, so the new one was offered against itself and the earlier run hidden
+  const others = (field) => voxelModels.filter((m) => m.cells?.length && runOf(m) !== made?.key && (field === "resistivity" ? /resist|conduct|ohm|\(res\)|\(con\)|\.res|\.con|dcinv/i.test(`${m.property || ""} ${m.name}`) : /charg|\(chg\)|\.chg|ipinv|\bmx\b/i.test(`${m.property || ""} ${m.name}`)));
+  const compare = (field, b) => {
     if (!made?.[field] || !b) return null;
     const conductivity = field === "resistivity" && /conduct|\(con\)|\.con\b|S\/m/i.test(`${b.property || ""} ${b.name}`); // a UBC .con model: 1 / conductivity
     const bCells = conductivity ? b.cells.map((c) => ({ ...c, value: c.value > 0 ? 1 / c.value : NaN })) : b.cells;
@@ -183,11 +183,11 @@ export default function Dcip3dArrayPanel() {
   const compareCard = made && Object.keys(made).length > 0 && (<FoldCard label={tr("Compare with a loaded model")}>
     <MoreFold style={{ marginBottom: 0 }}>{tr("Load the contractor's model under Block models (UBC mesh with .con / .res and .chg), then pick it here. The eye on its card there hides either one.")}</MoreFold>{/* #4089 */}
     {["resistivity", "chargeability"].filter((k) => made[k]).map((field) => {
-      const opts = others(field), c = compare(field), dc = field === "resistivity";
+      const opts = others(field), b = opts.find((m) => String(m.id) === String(against[field])), c = compare(field, b), dc = field === "resistivity";
       return (<React.Fragment key={field}>
-        <PickBox label={dc ? tr("Resistivity vs") : tr("Chargeability vs")} name={dc ? tr("Compare the resistivity with") : tr("Compare the chargeability with")} value={against[field]} onChange={(v) => setAgainst((a) => ({ ...a, [field]: v }))}
+        <PickBox label={dc ? tr("Resistivity vs") : tr("Chargeability vs")} name={dc ? tr("Compare the resistivity with") : tr("Compare the chargeability with")} value={b ? against[field] : ""} onChange={(v) => setAgainst((a) => ({ ...a, [field]: v }))}
           options={[["", opts.length ? tr("Choose a block model…") : tr("No other model of this kind is loaded")], ...opts.map((m) => [m.id, `${m.name}${m.property ? ` (${m.property})` : ""}`])]} />
-        {against[field] && (c ? (
+        {b && (c ? (
           <div className="cp-note">
             {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} of {all} blocks have a partner: rank correlation {r}{log}, medians {a} here and {b} there.", {
               n: c.n.toLocaleString(), all: c.of.toLocaleString(), r: c.rank.toFixed(2), log: dc ? tr(" (on the logs)") : "", a: `${fmt(c.medianA)} ${c.units[0]}`.trim(), b: `${fmt(c.medianB)} ${c.units[1] || `(${tr("unit not stated")})`}` })}
