@@ -205,7 +205,7 @@ export function collarFields(store, ids, own) {
 }
 // in a geoh5 a point object, "Collars": a hole's own data there is one entry of the file each, so 20 columns on 2,775 holes would be 55,500 entries (over 100 MB). lib/geoh5Import.js gives them
 // back to the collars
-const COLLAR_OWN = ["hole_id", "hole", "x", "y", "z", "length", "azimuth", "dip", "depth", DIP_MARK_COL];
+const COLLAR_OWN = ["hole_id", "hole", "x", "y", "z", "length", "azimuth", "dip", "depth", DIP_MARK_COL, "end_of_hole_m" /* only an OMF's Collars has it: the import tells the two apart by it */];
 
 // TASKS.csv #6029 — what a surface sample holds beside its place, its grades and their limits: the medium, the elements not detected, a result that is no number as the lab wrote it, the certificate, and
 // anything else the app kept on it (the columns of its file are in attrs)

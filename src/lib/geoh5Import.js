@@ -16,7 +16,7 @@ import { COLLARS } from "./geoh5Write.js"; // TASKS.csv #6029
 export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
   const ws = await parseGeoh5(arrayBuffer), holes = ws.elements.filter((e) => e.kind === "drillhole");
   // TASKS.csv #6029 — the collars' own columns, which a file GeoStrix wrote has as points: columns of the collar table again
-  const own = ws.fromGeoStrix && holes.length ? ws.elements.find((e) => e.kind === "points" && e.name === COLLARS && e.count === holes.length && e.attributes[0]?.name === "hole") : null;
+  const own = ws.fromGeoStrix && holes.length ? ws.elements.find((e) => e.kind === "points" && e.name === COLLARS && e.count === holes.length && e.attributes[0]?.name === "hole" && !e.attributes.some((a) => a.name === "end_of_hole_m") /* that one is an OMF's, imported before */) : null;
   const res = elementsToProjectObjects(own ? ws.elements.filter((e) => e !== own) : ws.elements, maxCells, opts, "geoh5");
   const grids = ws.elements.filter((e) => e.grid2d && e.attributes?.length).map((e) => e.name);
   if (grids.length) res.notes.push(tr("2D grids ({names}) are block models one cell thick.", { names: grids.join(", ") }));

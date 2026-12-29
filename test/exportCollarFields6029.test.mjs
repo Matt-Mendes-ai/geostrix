@@ -10,6 +10,7 @@ import { projectGeoh5Elements } from "../src/lib/geoh5Export.js";
 import { writeGeoh5 } from "../src/lib/geoh5Write.js";
 import { writeOMF } from "../src/lib/omfWriter.js";
 import { geoh5ToProjectObjects } from "../src/lib/geoh5Import.js";
+import { omfToProjectObjects } from "../src/lib/omfImport.js";
 import { guessMapping } from "../src/lib/layersImport.js";
 
 const buf = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -49,6 +50,17 @@ test("#6029 read back by GeoStrix they are the collars' columns again, not a poi
   const own = { name: "Collars", kind: "points", origin: [0, 0, 0], vertices: [1, 1, 1], attributes: [] };
   const both = await geoh5ToProjectObjects(buf(await geoh5({ project: {}, collars, omfObjects: [own] })), 1e6, { baseName: "t" });
   assert.deepEqual(both.omfObjects.map((o) => [o.name, o.vertices.length]), [["Collars", 3]]);
+});
+
+test("#6029 the Collars points of an OMF imported before stay a point set: they are not the hole's own columns", async () => {
+  for (const attrs of [undefined, { Year: 2020, end_of_hole_m: "x" }]) {
+    const cs = ["A", "B"].map((hole_id, i) => ({ hole_id, x: i, y: 0, z: 0, length: 9, attrs }));
+    const pts = (await omfToProjectObjects(buf(await writeOMF({ name: "t", elements: omfElementsFromProject({ project: {}, collars: cs }).elements })), 1e6)).omfObjects.filter((o) => o.name === "Collars");
+    const r = await geoh5ToProjectObjects(buf(await geoh5({ project: {}, collars: cs, omfObjects: pts })), 1e6, { baseName: "t" });
+    assert.deepEqual(r.omfObjects.map((o) => o.name), ["Collars"]);
+    const { data, meta } = csv(r.drillholeTables[0]);
+    assert.deepEqual(meta.fields.slice(7, -1), attrs ? ["Year", "end_of_hole_m_file"] : []); assert.deepEqual(data.map((d) => d[attrs ? "length" : "depth"]), ["9", "9"]);
+  }
 });
 
 test("#6029 the Macpass sample: every column of every collar, in the geoh5, back from it, and in the OMF", async () => {
