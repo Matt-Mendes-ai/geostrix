@@ -25,11 +25,11 @@ const chg = (v = 9, z = 1) => ({ id: "chg", values: g9(v), ...up, col: { z: g9(z
 const about = (id) => ({ short: id === "Au" ? "Au grade" : id, full: `Whole name of ${id}`, unit: id === "Au" ? "g/t" : "" });
 const text = (n) => (typeof n === "string" ? n : (n?.children || []).map(text).join(""));
 async function draw(d, open, more = {}) { let r; await act(async () => { r = TR.create(h(L.DepthLine, { d, about, inLevel: false, fmt: (v) => String(Math.round(v * 100) / 100), open, onOpen: () => {}, onChoose: () => {}, ...more })); }); return r.root; }
-const main = (r) => r.findAll((n) => n.type === "button")[0], dots = (r) => r.findAll((n) => n.type === "i").map((n) => (n.props["data-on"] ? 1 : 0)).join("");
+const main = (r) => r.findAll((n) => n.type === "button")[0], ticks = (r) => r.findAll((n) => n.type === "span" && n.props.className === "tl-picked"), dots = (r) => r.findAll((n) => n.type === "i").map((n) => (n.props["data-on"] ? 1 : 0)).join("");
 
 test("disagreeing: the range, three dots of four, and nothing chosen in the list", async () => {
   const picked = [], d = placeDepth(cell, [soils, chg(), gold(), { ...soils, id: "Zn", values: g9(1) }], grid), r = await draw(d, true, { onChoose: (...a) => picked.push(a) });
-  assert.equal(text(main(r)), "RL 1–107 m"); assert.equal(main(r).props.title, "Choose a depth first"); assert.equal(dots(r), "1110"); assert.match(text(r), /3 of 4/);
+  assert.equal(text(main(r)), "RL 1–107 m"); assert.equal(ticks(r).length, 0); assert.equal(main(r).props.title, "Choose a depth first"); assert.equal(dots(r), "1110"); assert.match(text(r), /3 of 4/);
   const rows = r.findAll((n) => n.type === "label"), radios = r.findAll((n) => n.type === "input");
   assert.deepEqual(rows.map(text), ["Au gradeRL 107 m ", "chgRL 1 m ", "Cuno depth ", "Znnot high "]); assert.deepEqual(radios.map((x) => x.props.checked), [false, false]);
   await act(async () => { radios[1].props.onChange(); }); assert.deepEqual(picked, [["chg", false]]); assert.doesNotMatch(text(r), /for all places/);
@@ -38,6 +38,7 @@ test("disagreeing: the range, three dots of four, and nothing chosen in the list
 test("chosen: that card's elevation, how it was read, and the same card for every place", async () => {
   const picked = [], d = placeDepth(cell, [chg(), gold()], grid, null, [{ x: 10, y: 10, card: "Au", z: 107 }]), r = await draw(d, true, { onChoose: (...a) => picked.push(a) });
   assert.equal(text(main(r)), "RL 107 m"); assert.match(main(r).props.title, /^Whole name of Au: 9 g\/t\nRL 107 m: its most favourable value within 50 m \(0 m away in plan\)$/);
+  assert.equal(ticks(r).length, 1); assert.deepEqual([ticks(r)[0].props.title, ticks(r)[0].props.role], ["Picked by hand", "img"]);
   const all = r.findAll((n) => n.type === "button" && /for all places/.test(text(n)))[0]; assert.equal(text(all), "Au grade for all places"); await act(async () => { all.props.onClick(); }); assert.deepEqual(picked, [["Au", true]]);
 });
 
@@ -45,7 +46,12 @@ test("one card of three is marked; no depth, the Level's middle and a weak depth
   let r = await draw(placeDepth(cell, [soils, chg(2), { ...gold(), values: g9(NaN) }], grid), false);
   assert.equal(text(main(r)), "No depth"); assert.ok(r.findAll((n) => n.type === "span" && n.props["data-few"]).length); assert.match(main(r).props.title, /type the target elevation/);
   r = await draw(placeDepth(cell, [soils, chg(2)], grid, { zMin: 80, zMax: 120 }), false); assert.equal(text(main(r)), "RL 100 m · Level"); assert.equal(r.findAll((n) => n.props["data-few"]).length, 0, "of two cards one is not few");
-  r = await draw(placeDepth(cell, [gold({ n: 4, lo: 20, hi: 107 })], grid), false); assert.equal(text(main(r)), "RL 107 mweak"); assert.match(main(r).props.title, /4 samples with equal values: could be RL 20 to 107 m$/);
+  r = await draw(placeDepth(cell, [gold({ n: 4, lo: 20, hi: 107 })], grid), false); assert.equal(text(main(r)), "RL 107 m(20 to 107)"); assert.equal(ticks(r).length, 0, "nobody picked it"); assert.match(main(r).props.title, /4 samples with equal values: could be RL 20 to 107 m$/);
+});
+
+test("a place both picked and uncertain says both, and the list says the range beside that evidence alone", async () => {
+  const d = placeDepth(cell, [chg(), gold({ n: 4, lo: 20, hi: 107 })], grid, null, [{ x: 10, y: 10, card: "Au", z: 107 }]), r = await draw(d, true);
+  assert.equal(text(main(r)), "RL 107 m(20 to 107)"); assert.equal(ticks(r).length, 1); assert.deepEqual(r.findAll((n) => n.type === "label").map(text), ["Au gradeRL 107 m (20 to 107)", "chgRL 1 m "]);
 });
 
 test("Plan waits: grey, reached by the keyboard, and a click opens the list instead", async () => {
