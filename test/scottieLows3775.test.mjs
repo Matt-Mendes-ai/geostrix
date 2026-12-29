@@ -67,7 +67,7 @@ test("#3779 (2) (7) (8) the refusal says why, a new trend takes its fit's name, 
   assert.match(t, /tr\("Not enough data to fit a plane: \{why\}", \{ why \}\)/);
   assert.match(t, /\|\| \/\^Trend \\d\+\$\/\.test\(t\.name \|\| ""\)/);
   assert.ok(/^Trend \d+$/.test("Trend 2") && !/^Trend \d+$/.test("My trend"));
-  assert.match(m, /<Field label=\{tr\("Vein or dyke"\)\} title=\{tr\("The list holds the Veins log and every lithology code whose role is cross-cutting/); // #5779: on the list itself
+  assert.match(m, /<Field label=\{veinName\} title=\{tr\("The list holds the Veins log and every lithology code whose role is cross-cutting/); // #5779: on the list itself
   hasKeys([
     "{code} has {n} top(s) here and a plane needs at least {min}. A unit has a top only where a younger unit lies above it in the Modelling codes order: the youngest has none.",
     "{name} gave {n} point(s), too few to fix a plane.", "Not enough data to fit a plane: {why}",

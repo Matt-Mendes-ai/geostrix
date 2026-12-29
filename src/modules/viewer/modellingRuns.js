@@ -59,7 +59,7 @@ import { inputCheckNotice, singularCause } from "../../lib/gempyInputWords.js"; 
 import { noCollarsNotice } from "../../lib/noCollars.js"; // TASKS.csv #1841 — what is waiting for collars
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
 import { filterBySearchSupport, anisoWarpPoint, invScales, anisoWarpDirection, medianCollarSpacing, autoHaloParams, autoBodyParams, bodyCellPastRuns, seamCells /* #2384 */, mergedRuns, splitIntervalForSampling, spatialClusters } from "../../lib/viewer/geomathModelling.js"; // TASKS.csv #3590
-import { intervalEndIndex, intervalStartIndex, upperContactOf, mergeTouchingIntervals, depthIndexAt } from "../../lib/viewer/intervals.js";
+import { intervalEndIndex, intervalStartIndex, upperContactOf, depthIndexAt } from "../../lib/viewer/intervals.js";
 import { codedRuns, topsForCode, codeInfo, withPileOrder, effectiveCode, inTargetUnit, startsBelowNonUnit, startsBelowOverburden, overburdenBases, collarCover, isLeftOutUnit, pileRank, runsUnderOlder, invertedTops } from "../../lib/modellingCodes.js"; // TASKS.csv #599; #1367; #1684; #3997
 import { coverAdvice } from "../../lib/auto/autoUnits.js"; // TASKS.csv #3997
 import { samplesInsideShell } from "../../lib/shellSupport.js"; // TASKS.csv #1735
@@ -79,7 +79,7 @@ import { smoothClusteredSpec } from "../../lib/contactSmoothing.js"; // TASKS.cs
 import { pickReport } from "../../lib/pickDiagnostics.js"; // TASKS.csv #762
 import { fitToMap, orientationsNear, mapUnitColour, overlapNote } from "../../lib/mapFit.js"; // TASKS.csv #3989
 import { gempyLimitCheck, mapContactStep, MAP_CONTACT_STEP_M, plainEngineError, thinForWork, gempyWork, GEMPY_WORK_BUDGET, gempyRate, recordGempyRate, gempyPeakGB, GEMPY_RAM_SHARE, GEMPY_ASSUMED_RAM_GB } from "../../lib/gempyLimits.js"; // TASKS.csv #3162
-import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType } from "../../lib/viewer/modelHelpers.js"; import { pointInDomain } from "../../lib/viewer/faultSide.js";
+import { findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType } from "../../lib/viewer/modelHelpers.js"; import { pointInDomain } from "../../lib/viewer/faultSide.js"; import { veinPickOf, veinIntercepts } from "../../lib/viewer/veinIntercepts.js"; import { coreCodeTest, keepChoice } from "../../lib/veinCodes.js"; // TASKS.csv #6014
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
 import { nextShellColour } from "../../lib/shellColour.js";
 import { newShellColour } from "../../lib/gradeRamp.js"; // TASKS.csv #5706
@@ -2746,12 +2746,13 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
     if (!veinPick) return;
     // TASKS.csv #2226 — 'litho:<code>': a vein logged as a lithology code
     // TASKS.csv #2533 — 'mcode:<name>': a single sheet split out in Modelling codes (cross-cutting), its rows by their effective code
-    const isMcodeVein = String(veinPick).startsWith("mcode:");
-    const veinLayer = String(veinPick).startsWith("litho:") || isMcodeVein ? "litho" : "vein", veinValue = veinLayer === "litho" ? String(veinPick).slice(6) : veinPick;
+    const { layer: veinLayer, value: veinValue, ofVein } = veinPickOf(veinPick, ctx); // lib/viewer/veinIntercepts.js: #6014
+    // TASKS.csv #6014 — which core-log codes count as this vein; one built on the last choice of its kind keeps it
+    const core = coreCodeTest({ veinCodes: ctx.veinCodes, structureCodeClasses: ctx.structureCodeClasses }, veinPick);
+    if (core.choice.from === "last") ctx.setVeinCodes((v) => keepChoice(v, veinPick, core.choice));
     const traces = tracesRef.current;
     if (!traces.length) { setNotices((p) => [...p, noCollarsNotice(tr("the vein model"), layers, assays)]); return; }
     const o = originRef.current;
-    const domain = domains.find((d) => d.id === modelDomainId);
     const label = tr("Vein: {v}", { v: veinValue }); // #1974
     setVeinBusy(true);
     ownTask(label).set(20); // #2379
@@ -2762,36 +2763,13 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
       try {
         const { buildVeinModel } = await import("../../lib/vein.js"); // #144; loaded on first use (#476)
         const traceOf = new Map(traces.map((t) => [t.hole_id, t]));
-        const ofVein = (r) => (isMcodeVein ? effectiveCode(r, modellingCodes, mcodeGroupOf) === veinValue : r.value === veinValue);
-        const rows = (layers[veinLayer] || []).filter((r) => ofVein(r) && r.hole_id != null
-          && r.from != null && r.to != null && !isNaN(r.from) && !isNaN(r.to) && Number(r.to) > Number(r.from)
-          && !excludedIntercepts.includes(interceptId(veinLayer, r)) // #84 — reviewed-out intercepts never model
-          && interceptInActiveSet(interceptId(veinLayer, r))); // #52 (c) — restricted to the active intercept set, if any
+        const { rows, merged: mergedRows, intercepts, unplaceable, domain, used } = veinIntercepts(veinPick, ctx); // #6014
         if (!rows.length) throw new Error(tr("No \"{veinValue}\" intervals found — nothing to model.", { veinValue }));
-        // TASKS.csv #354, #5649 — back-to-back or overlapping rows of this vein in one hole are one intercept (HW of the
-        // first, FW at the deepest end), not several thin ones that the midplane/thickness fit would read as separate veins.
-        const mergedRows = mergeTouchingIntervals(rows);
         if (mergedRows.length < rows.length) jobNotices((q) => [...q, notice("Vein \"{veinValue}\": {v} touching or overlapping row(s) merged into single intercepts.", { veinValue, v: rows.length - mergedRows.length })]);
 
-        // Both contacts of every intercept, in world ENU (east, north, elevation) — the frame vein.js,
-        // trueWidth.js and stereonet.js all speak, so no conversion happens inside the maths.
-        const intercepts = [];
-        let unplaceable = 0;
-        mergedRows.forEach((r) => {
-          const t = traceOf.get(r.hole_id);
-          if (!t) { unplaceable++; return; }
-          const a = findOnTraceWorld(t, Number(r.from));
-          const b = findOnTraceWorld(t, Number(r.to));
-          if (!a || !b) { unplaceable++; return; }
-          intercepts.push({ holeId: r.hole_id, from: Number(r.from), to: Number(r.to),
-            hw: { x: a[0], y: a[1], z: a[2] }, fw: { x: b[0], y: b[1], z: b[2] } });
-        });
         if (!intercepts.length) throw new Error(tr("No vein intercepts could be located in 3D — check that the logged holes have collars and survey."));
 
-        let used = intercepts;
         if (domain) {
-          const inDomain = (p) => pointInDomain(apiToScene([p.x - o.x, p.y - o.y, p.z - o.z]), domain, implicitMeshesRef.current);
-          used = intercepts.filter((i) => inDomain(i.hw) || inDomain(i.fw));
           if (used.length < intercepts.length) jobNotices((q) => [...q, notice("Domain \"{name}\": excluded {v} of {intercepts} vein intercept(s) outside the domain.", { name: domain.name, v: intercepts.length - used.length, intercepts: intercepts.length })]);
           if (!used.length) throw new Error(tr("No \"{veinValue}\" intercepts fall inside domain \"{name}\" — nothing to model.", { veinValue, name: domain.name }));
         }
@@ -2804,8 +2782,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const { loggedVeinAttitude, loggedMeanUsable } = await import("../../lib/veinOrientations.js");
         const { coreAttitudeWins, coreOverrideSource, coreHolesText, coreInOneHole } = await import("../../lib/veinOrientations.js"); // coreOverrideSource: #5008
         const coreOf = (list) => { // TASKS.csv #6011 — the core at these intercepts: the whole vein's, or one side's of a fault
-          const logged = typed ? null : loggedVeinAttitude(list, layers.structure, { veinValue }), usable = loggedMeanUsable(logged); // #5002 — not a mean with no preferred orientation
-          return { logged, usable, fromLogs: usable ? `mean of ${logged.n} oriented-core vein measurement(s) at the intercepts` : null };
+          const logged = typed ? null : loggedVeinAttitude(list, layers.structure, { veinValue, isOn: core.isOn }), usable = loggedMeanUsable(logged); // #5002 — not a mean with no preferred orientation
+          return { logged, usable, fromLogs: usable ? `mean of ${logged.n} oriented-core measurement(s) (${logged.types.join(", ")}) at the intercepts` : null }; // the codes: #6014
         };
         ({ logged, usable: loggedUsable } = coreOf(used));
         // one list's own model: the whole vein's, and each side's when built faults cut it (#5586; grid: the whole vein's Search and cells, lead:
@@ -2823,8 +2801,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           // walls are rebuilt on it and the notice says so (Vn1a: 81° / 228° from 109 measurements against a 1.7° / 255.5° midplane)
           const fitted0 = model.plane ? { dip: model.plane.dip, dipDir: model.plane.dipDir } : null;
           const coreWins = !typed && model.plane?.attitudeSource === "fitted to intercept midpoints" ? coreAttitudeWins(fitted0, logged) : null;
-          if (coreWins) model = buildVeinModel(list, { ...size, dip: coreWins.dip, dipDir: coreWins.dipDir, attitudeSource: coreOverrideSource(coreWins, fitted0) });
-          return { model, coreWins, fitted0, logged, fromLogs, coreHoles: coreWins || (fromLogs && model.plane.attitudeSource === fromLogs) ? coreHolesText(logged) : null };
+          if (coreWins) model = buildVeinModel(list, { ...size, dip: coreWins.dip, dipDir: coreWins.dipDir, attitudeSource: coreOverrideSource(coreWins, fitted0, logged.types.join(", ")) });
+          const byCore = coreWins || (fromLogs && model.plane.attitudeSource === fromLogs);
+          return { model, coreWins, fitted0, logged, fromLogs, coreHoles: byCore ? coreHolesText(logged) : null, coreCodes: byCore ? logged.types : null };
         };
         const whole = fitOf(used), model = whole.model;
 
@@ -2882,18 +2861,18 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const alone = lists.map((list) => { try { return fitOf(list, grid); } catch (e) { if (!e.attitude) throw e; return null; } });
           const lead = alone.findIndex(Boolean), from = alone[lead] || whole;
           pieces = cut.flatMap((b, k) => {
-            const list = lists[k], own = alone[k] || { ...fitOf(list, grid, from.model.plane), coreHoles: from.coreHoles };
-            return askTwo(sheetsOf(own, list), list, own.model).map((p) => ({ ...p, side: k, logged: own.logged, fromLogs: own.fromLogs, coreHoles: own.coreHoles, model: veinFaults.cutVein(p.model, b.keep, b.by) }));
+            const list = lists[k], own = alone[k] || { ...fitOf(list, grid, from.model.plane), coreHoles: from.coreHoles, coreCodes: from.coreCodes };
+            return askTwo(sheetsOf(own, list), list, own.model).map((p) => ({ ...p, side: k, logged: own.logged, fromLogs: own.fromLogs, coreHoles: own.coreHoles, coreCodes: own.coreCodes, model: veinFaults.cutVein(p.model, b.keep, b.by) }));
           });
           const at = pieces.flatMap((p, k) => (p.side === lead ? [k + 1] : [])), whose = at.length ? `sheet ${at.join(" and ")}` : "the whole vein";
           for (const p of pieces) if (!alone[p.side]) p.model = { ...p.model, plane: { ...p.model.plane, attitudeSource: `${from.model.plane.attitudeSource} of ${whose}, across the fault` } };
         } else {
-          pieces = askTwo(sheetsOf(whole, used), used, model).map((p) => ({ ...p, logged, fromLogs: whole.fromLogs, coreHoles: whole.coreHoles }));
+          pieces = askTwo(sheetsOf(whole, used), used, model).map((p) => ({ ...p, logged, fromLogs: whole.fromLogs, coreHoles: whole.coreHoles, coreCodes: whole.coreCodes }));
         }
         const runs = pieces.map((p, k) => ({ ...p, label: pieces.length > 1 ? `${label} · ${sheetName(k + 1)}` : label, ...(pieces.length > 1 ? { sheetOf: [k + 1, pieces.length] } : {}) }));
         for (const r of runs) if (r.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label: r.label })]);
         if (runs.length > 1 && !runs.some((r) => r.folded)) jobNotices((q) => [...q, runs.some((r) => r.byRock) ? notice("\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.", { label, n: runs.length }) : notice("\"{label}\": {n} flat sheets.", { label, n: runs.length })]);
-        const landOne = async ({ model, label, used, coreWins, fitted0, two, twice, sheetOf, logged, fromLogs, coreHoles }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
+        const landOne = async ({ model, label, used, coreWins, fitted0, two, twice, sheetOf, logged, fromLogs, coreHoles, coreCodes }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
         const th = model.thickness, ck = model.checks, pl = model.plane, usualM = model.grid.usualSearch ?? wholeUsualM;
         const { coreAngleThickness } = await import("../../lib/veinCoreAngle.js"); // #1739
         const tca = coreAngleThickness(used, veinValue, [{ name: tr("Vein / dyke"), rows: layers.vein }, ...(customLayers || []).map((c) => ({ name: c.name, rows: c.rows }))]);
@@ -2911,7 +2890,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
           ...(coreWins ? { coreOverride: { measurements: coreWins.n, angleDeg: coreWins.angle, alpha95: coreWins.alpha95, fittedDip: fitted0.dip, fittedDipDir: fitted0.dipDir } } : {}), // #5008 — was stamped user-supplied
-          ...(coreHoles ? { coreHoles } : {}), // #6011 — the holes whose core gave the attitude, with their counts
+          ...(coreHoles ? { coreHoles, coreCodes /* #6014 */ } : {}), // #6011 — the holes whose core gave the attitude, with their counts
           rmsOffReferencePlaneM: pl.rmsOffPlane, planarityRatio: pl.planarity,
           intercepts: model.intercepts.length,
           trueThicknessMinM: th.trueMin, trueThicknessMaxM: th.trueMax, trueThicknessMeanM: th.trueMean,
@@ -3001,7 +2980,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
             const [n1, n2] = [toN(pl.dip, pl.dipDir), toN(logged.meanDip, logged.meanDipDir)];
             const angle = (Math.acos(Math.min(1, Math.abs(n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]))) * 180) / Math.PI, only = coreInOneHole(pl, logged); // only: #6013
             const said = { label, n: logged.n, dip: fmt(logged.meanDip, 0), dipDir: fmt(logged.meanDipDir, 0), spread, angle: fmt(angle, 0) };
-            setNotices((p) => [...p, only ? notice("\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints. All are in {hole}: the dip can be typed.", { ...said, hole: only.hole }) : notice("\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints.", said)]);
+            setNotices((p) => [...p, only ? notice("\"{label}\": the {n} oriented-core measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints. All are in {hole}: the dip can be typed.", { ...said, hole: only.hole }) : notice("\"{label}\": the {n} oriented-core measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints.", said)]);
           }
           if (logged.noPreferred) setNotices((p) => [...p, notice("Warning: the {n} \"{name}\" picks show no preferred orientation (k = {k}, at the level of random planes), so their dips do not define one surface. Check them on the Stereonet, or give each structure its own name/ID.", { n: logged.n, name: logged.types.join(", "), k: logged.k.toFixed(1) })]);
         }

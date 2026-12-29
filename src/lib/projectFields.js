@@ -244,7 +244,7 @@ export const FIELDS = [
     // TASKS.csv #615 — crsSet: did the USER choose the CRS? A new project still carries a number (97 call sites read
     // project.epsg), but 3156 is only a placeholder until crsSet: the status bar says "CRS not set" and imports /
     // online fetches ask. A file saved before #615 counts as chosen unless it holds the old silent default.
-    empty: () => ({ name: "Untitled project", epsg: 3156, crsSet: false, desurveyMethod: DEFAULT_DESURVEY_METHOD }), // 3156 = NAD83 UTM 9N (placeholder)
+    empty: () => ({ name: "Untitled project", epsg: 3156, crsSet: false, desurveyMethod: DEFAULT_DESURVEY_METHOD, veinCodes: { rule: 2 } /* #6014: lib/veinCodes.js; a file without it keeps the rule it was made with */ }), // 3156 = NAD83 UTM 9N (placeholder)
     load: (data, name) => {
       const p = data.project || { epsg: 3156 };
       return { ...p, crsSet: p.crsSet ?? (p.epsg != null && Number(p.epsg) !== 3156), name: name || p.name || "Untitled project" };

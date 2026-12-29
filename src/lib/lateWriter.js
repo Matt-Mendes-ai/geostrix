@@ -28,7 +28,7 @@ const DERIVED = new Set(["updateRaster", "updateTerrain", "setLayoutElementsQuie
 // fails until it does); in the release, one on neither is only recorded and runs as it always did
 export const INTO = new Set((
   "setProjectTitle setLocalGrid setLocalGridTie setLocalGridDatum setMineGrid setProjectName setProjectDataCredit setProjectCurrency " +
-  "setProjectAzimuthNorth setProjectQcLinks setProjectCorePhotos setProjectSpectra setProjectPlannedHoleWidth setProjectQcByName setProjectDensityRange setForwardValues setProjectQcChecked " +
+  "setProjectAzimuthNorth setProjectQcLinks setProjectCorePhotos setProjectSpectra setProjectPlannedHoleWidth setProjectQcByName setProjectDensityRange setForwardValues setVeinCodes setProjectQcChecked " +
   "setDrillRates setLogValidRange setDrillPrograms setDisplayUnit keepIntercepts setDesurveyMethod settlePicks setStructureCodeClasses setStructureSymbolByType setCollars setSurvey " +
   "setLayers mergeLayer replaceLayer renameHole deleteHole setAssays setAssayElements setSurfaceSamples setSurfaceElements setGeochemThresholds " +
   "setSurfaceQc setEvidenceOverlay setDbImports setCodeDictionary fillCodeDictionary setCodeDictionaryEntry setElementBasis recordImportLeftOut noteFirstFile " +

@@ -39,7 +39,8 @@ export function useModelling(ctx) {
   const setNoticesFor = (key, updater) => setNoticesToTab?.(store.tabIdOfProjectKey?.(key), updater);
   const interpNow = useRef(); interpNow.current = store.interpretations;
   const interpretationsNow = useCallback(() => interpNow.current, []);
-  ctxRef.current = { ...ctx, logValidRange, setLastImplicitRequest: store.setLastImplicitRequest /* #2640 */, startProjectJob: store.startProjectJob /* #3953 */, setNoticesFor /* #3963 */, generatedSurfaces: store.generatedSurfaces /* #4006 — a Faults-pane fault in the stack */, surfaceStructures: store.surfaceStructures /* #5243 */, startedIn: store.interpretations?.active, interpretationsNow, setInterpretations: store.setInterpretations /* #5322 — a run belongs to the interpretation it was clicked in */ };
+  ctxRef.current = { ...ctx, logValidRange, setLastImplicitRequest: store.setLastImplicitRequest /* #2640 */, startProjectJob: store.startProjectJob /* #3953 */, setNoticesFor /* #3963 */, generatedSurfaces: store.generatedSurfaces /* #4006 — a Faults-pane fault in the stack */, surfaceStructures: store.surfaceStructures /* #5243 */, startedIn: store.interpretations?.active, interpretationsNow, veinCodes: store.project?.veinCodes, structureCodeClasses: store.project?.structureCodeClasses, setVeinCodes: store.setVeinCodes /* #6014 */, setInterpretations: store.setInterpretations /* #5322 — a run belongs to the interpretation it was clicked in */ };
+  const runContext = useCallback(() => ctxRef.current, []); // TASKS.csv #6014 — what a run started now would read (the vein's Core codes card)
   const lazyRun = useCallback((name) => async (...args) => {
     let create;
     try {
@@ -92,5 +93,5 @@ export function useModelling(ctx) {
     });
   }, []);
 
-  return { addStackUnit, computeIntercepts, faultCandidates, moveStackUnit, removeStackUnit, runAlterationModel, runImplicitModel, runMapModel, runNumericModel, runStackModel, runStructuralModel, runVeinModel };
+  return { runContext, addStackUnit, computeIntercepts, faultCandidates, moveStackUnit, removeStackUnit, runAlterationModel, runImplicitModel, runMapModel, runNumericModel, runStackModel, runStructuralModel, runVeinModel };
 }

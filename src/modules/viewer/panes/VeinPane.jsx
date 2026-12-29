@@ -14,13 +14,17 @@ import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; 
 import StepPane, { StepNumbers } from "../../../components/StepPane.jsx";
 import { Field } from "../../../components/toolParts.jsx"; // TASKS.csv #5779
 import { PanelFigures, UnitBox } from "../../../components/tileParts.jsx"; // TASKS.csv #5853
+import CoreCodes from "./CoreCodes.jsx"; // TASKS.csv #6014
 import ResultSquares from "./ResultSquares.jsx";
 import { Pair, amber, box, num } from "./paneParts.jsx";
 import { veinResult } from "../../../lib/paneSteps.js";
 import { VeinGroups, VeinMiss, veinPartRows } from "./VeinParts.jsx"; // TASKS.csv #5585, #5586
 import { t as tr } from "../../../lib/i18n.js";
 
-export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinSearchRadius, setVeinTarget, toolPane, veinBusy, veinCellSize, veinDip, veinDipDir, veinSearchRadius, veinTarget, vein_units, props = {} }) {
+export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinSearchRadius, setVeinTarget, toolPane, veinBusy, veinCellSize, veinDip, veinDipDir, veinSearchRadius, veinTarget, vein_units, runContext, props = {} }) {
+  const [codesFold, setCodesFold] = useState({}); // TASKS.csv #6014 — the Core codes card, open or not, per vein
+  const veinName = tr("Vein or dyke"), lineName = tr("Use a line…"); // each list and its label
+  const typedDip = veinDip !== "" && veinDipDir !== "" && Number.isFinite(Number(veinDip)) && Number.isFinite(Number(veinDipDir)); // as the build asks: both
   // TASKS.csv #4103 — "Use a line…": any imported line (KML / KMZ / shapefile / GeoJSON / drawn), whatever its attributes, draped on the terrain and fitted (a plane, or an order 2 / 3 surface)
   const [lineSel, setLineSel] = useState({ id: "", order: 1, heights: "auto", mapDip: false });
   const lines = useMemo(() => traceLines(props.mapLayers), [props.mapLayers]);
@@ -40,14 +44,14 @@ export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, s
           const changed = changedOf([[tr("Search"), veinSearchRadius, 0], [tr("Cell size"), veinCellSize, 0]]), auto = (v) => (v > 0 ? v : null); // 0 is automatic: an untouched box says so
           const solid = vr && [...implicitSurfaces].reverse().find((s) => s.params?.target === vr.target && (vr.line || s.params.part === "solid")); // #5853: what the squares act on
           const shape = vr && { label: tr("Shape"), value: vr.shape === "planar" ? tr("Planar") : tr("Curved") };
-          const dipTile = vr && [tr("Dip"), num(`${Math.round(vr.dip)}° → ${Math.round(vr.dipDir)}°`), null, null, vr.source];
+          const dipTile = vr && [tr("Dip"), num(`${Math.round(vr.dip)}° → ${Math.round(vr.dipDir)}°`), vr.coreCodes ? tr("Core: {codes}", { codes: vr.coreCodes.join(", ") }) : null, null, vr.source]; // the codes: #6014
           return (
             <StepPane id="vein" label={tr("Vein / dyke modelling")} column
               steps={[
                 { key: "vein", label: tr("Vein"), body: (<>
         {vein_units.length === 0 && <div style={amber}>{tr("No Veins log or cross-cutting code yet.") /* #4224 (7) */}</div>}{/* #2226 */}
-        <Field label={tr("Vein or dyke")} title={tr("The list holds the Veins log and every lithology code whose role is cross-cutting in Modelling codes. A unit that is missing: set its role there.") /* TASKS.csv #3779 (8) — how a unit gets into the list */}>
-          <select aria-label={tr("Vein or dyke")} value={veinTarget} onChange={(e) => { setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: "" })); setLineMsg(""); }} style={box}>
+        <Field label={veinName} title={tr("The list holds the Veins log and every lithology code whose role is cross-cutting in Modelling codes. A unit that is missing: set its role there.") /* TASKS.csv #3779 (8) — how a unit gets into the list */}>
+          <select aria-label={veinName} value={veinTarget} onChange={(e) => { setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: "" })); setLineMsg(""); }} style={box}>
             <option value="">{tr("Choose a vein / dyke…")}</option>
             {vein_units.map((u) => <option key={u} value={u}>{u.startsWith("litho:") ? tr("{code} (Lithology)", { code: u.slice(6) }) : u.startsWith("mcode:") ? tr("{code} (Modelling code)", { code: u.slice(6) }) : u}</option>)}{/* #2226; modelling codes: #2533 */}
           </select>
@@ -55,8 +59,8 @@ export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, s
         {lines.length > 0 && (
           <div data-vein-line="" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <Field label={tr("Or a line")}>
-            <select aria-label={tr("Use a line…")} value={lineSel.id} onChange={(e) => pickLine(e.target.value)} style={box}>
-              <option value="">{tr("Use a line…")}</option>
+            <select aria-label={lineName} value={lineSel.id} onChange={(e) => pickLine(e.target.value)} style={box}>
+              <option value="">{lineName}</option>
               {lines.map((l) => <option key={l.id} value={l.id}>{tr("{name} — {layer}, {km} km", { name: l.name, layer: l.layerName, km: (l.lengthM / 1000).toFixed(1) })}</option>)}
             </select>
             </Field>
@@ -70,9 +74,10 @@ export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, s
           <UnitBox label={tr("Dip direction (°)")} title={tr("Optional. Dip DIRECTION (not strike), 0-360. Only used when a dip is also entered.")} min={0} max={360} value={veinDipDir === "" || veinDipDir == null ? null : veinDipDir} placeholder={tr("fit")} onChange={(v) => setVeinDipDir(v == null ? "" : String(v))} />
         </Pair>}
                 </>) },
+                ...(veinTarget && !chosen && runContext ? [{ key: "codes", bare: true, body: <CoreCodes vein={veinTarget} runContext={runContext} tracesSeq={props.tracesSeq} typed={typedDip} fold={codesFold} setFold={setCodesFold} /> }] : []), // TASKS.csv #6014
               ]}
               needsMetres action={chosen ? { label: tr("Build the vein surface"), onClick: buildLine, disabled: !traced?.ok, icon: <Layers3 size={14} /> /* TASKS.csv #4103 — a line has no logged intervals: its own action */ }
-                : { label: veinBusy ? tr("Building…") : tr("Build vein"), onClick: () => runVeinModel(veinTarget), disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
+                : { label: veinBusy ? tr("Building…") : tr("Build vein"), onClick: () => { setCodesFold((f) => ({ ...f, [veinTarget]: undefined })); runVeinModel(veinTarget); }, disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
                 title: tr("Hangingwall, footwall and closed solid") }}
               result={{ key: vr?.key ?? null, title: vr && `Vein: ${vr.target}${vr.sheetOf ? ` · ${sheetName(vr.sheetOf.join(" / "))}` : ""}`, body: vr && (vr.line ? <><PanelFigures tiles={[ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */
                 [tr("Points used"), num(Number(vr.line.points).toLocaleString())], dipTile, [tr("Misfit"), m(vr.rmsM), null, null, tr("Contact misfit (RMS)")],

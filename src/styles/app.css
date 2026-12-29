@@ -1129,6 +1129,20 @@ select.tl-in { font-weight: 600; cursor: pointer; }
 .cp-head em { min-width: 0; font-style: normal; font-size: var(--font-size-sm); color: var(--color-text-secondary); text-align: end; }
 .cp-head:has(> em) > span { flex: 1 0 auto; max-width: 75%; }
 .cp-head > svg { flex-shrink: 0; color: var(--color-text-secondary); }
+/* TASKS.csv #6014 — the Core codes card */
+.cc { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
+.cc th { padding: 0 0 3px; padding-inline-start: 6px; font-size: var(--font-size-xs); font-weight: 500; color: var(--color-text-muted); text-align: end; }
+.cc td { padding: 3px 0; padding-inline-start: 6px; border-top: 1px solid var(--color-border-light); color: var(--color-text-secondary); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cc :is(th, td):first-child { padding-inline-start: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.cc .on td { font-weight: 600; color: var(--color-text); }
+.cc label { display: flex; align-items: center; gap: 6px; }
+.cc input { flex-shrink: 0; margin: 0; accent-color: var(--color-tile-icon); }
+.cc small, .cc-used small { font-size: var(--font-size-xs); font-weight: 400; color: var(--color-text-muted); }
+.cc-note { font-size: var(--font-size-sm); line-height: 1.4; color: var(--color-text-secondary); }
+.cc-warn { color: var(--color-warn-text); }
+.cc-more { align-self: flex-start; padding: 0; border: none; background: none; font: inherit; font-size: var(--font-size-sm); color: var(--color-link); cursor: pointer; }
+.cc-used { display: flex; justify-content: space-between; gap: 8px; font-size: var(--font-size-sm); }
+.cc-used b { font-weight: 600; white-space: nowrap; }
 [dir="rtl"] .cp-head > svg { transform: rotate(180deg); }
 .cp-head[aria-expanded="true"] > svg, .cp-fold[open] > .cp-head > svg { transform: rotate(90deg); }
 .cp-fold:not([open]) { gap: 0; }
