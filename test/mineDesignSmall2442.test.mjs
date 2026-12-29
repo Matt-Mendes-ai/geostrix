@@ -23,7 +23,8 @@ test("#2602: the form keeps what was set in it for the session", () => {
 });
 
 test("#2281 / #2445: no 'taken as not set'; a typed vertex with a blank Z takes the target's elevation", () => {
-  assert.ok(str.includes('crs: crsCell(project) !== "not set" ? crsCell(project) : tr("the project\'s coordinates (no CRS set)")'));
+  assert.ok(str.includes('inCrs = crsCell(withCrs(project, chosen))')); // #6051
+  assert.ok(str.includes('crs: inCrs !== "not set" ? inCrs : tr("the project\'s coordinates (no CRS set)")'));
   assert.match(str, /const typedZ = num0\(typed\.z\) \?\? typedTargetZ\(num0\(typed\.x\), num0\(typed\.y\)\);/);
   assert.match(str, /disabled=\{num0\(typed\.x\) == null \|\| num0\(typed\.y\) == null \|\| typedZ == null\}/);
 });

@@ -23,6 +23,7 @@ import { piercePoints as surfacePierces, pierceGroups } from "../lib/piercePoint
 import { drilledDefaults } from "../lib/plannedDefaults.js"; // TASKS.csv #2450
 import { costByType, fixedCosts, FIXED_KEYS, collarHoleTypes } from "../lib/drillProgram.js"; // TASKS.csv #2581
 import { requestModuleAction } from "../lib/menuRequests.js";
+import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2581 — the rates are kept with the project
 import { collarGround, collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2100 — the ground between the collars when there is no terrain; underground: #2251 / #2253
 import { collarFillAt, collarFillGround, collarFillSource, distanceText, judgedCollarZ, elevKind, typedElevOf } from "../lib/collarFill.js"; // TASKS.csv #3335; judgedCollarZ: #3818; elevKind: #4311
@@ -107,7 +108,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const blocked = metresBlock(); // TASKS.csv #5362: a typed hole still goes in; nothing is solved for it
   const [draft, setDraft] = useState(() => ({ name: "", x: "", y: "", z: "", azimuth: seed?.azimuth ?? 0, dip: seed?.dip ?? -60, length: seed?.length ?? 100 }));
   // TASKS.csv #3347 — the next id of the project's own series, offered for a blank name (the drilled ids and the planned names so far)
-  const { plannedHoles: plannedSoFar, voxelModels: storeModels, desurveyMethod: storeDesurvey, interpretations: interps, assayElements } = useStore();
+  const { plannedHoles: plannedSoFar, voxelModels: storeModels, desurveyMethod: storeDesurvey, interpretations: interps, assayElements, project } = useStore(), asking = useAskCrs(project); // project: #6051
   const decidable = (interps?.list?.length || 0) >= 2 || (storeModels || []).some((m) => m.source === "gempy-ensemble" && /^Entropy/.test(m.name || "")); // #5303
   // TASKS.csv #4285 - the first Add hole opened the checks, which measure the holes' spacing (up to a second on a sparse project): measured here, while the form is idle, and kept
   useEffect(() => { if (!collars?.length) return undefined; const id = setTimeout(() => { try { traceSpacing(holeTraces(drilledCollars(collars).collars, survey, storeDesurvey)); } catch { /* the checks say it */ } }, 400); return () => clearTimeout(id); }, [collars, survey, storeDesurvey]);
@@ -157,6 +158,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const ang = typedAngles(draft.azimuth, draft.dip); // #4909
   const importCsv = async (file) => {
     if (!file) return;
+    const ask = asking();
     try {
       const { rows, headers } = parseTableText(await file.text());
       // #2963 — a blank elevation takes the ground the form offers (the terrain, else the trusted collars' ground: #2962); not from underground collars
@@ -174,6 +176,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       const flip = r.allDipsPositive && await askConfirm(tr("Every dip in {f} is positive, which GeoStrix reads as upward. Are these downward holes (flip the dips to negative)?", { f: file.name }));
       if (flip === null) return; // #5435 taken down: another project is shown
       if (flip) holes = holes.map((h) => ({ ...h, dip: -h.dip }));
+      const chosen = await ask(file.name, holes, { headers, rows, what: "collars" }); // #6051 — before an azimuth is converted: grid north is the CRS's
+      if (chosen === undefined) return;
       // TASKS.csv #3824 (10) — Import CSV read every azimuth as grid north, said only in the button's tooltip, on a project whose own surveys were true north. With the form's 'Azimuth from' set to
       // true or magnetic north the sheet is asked about, and each hole converted at its own collar (kept beside it, as a typed one is); with grid north the notice says how they were read
       let northNote = "", left = [];
@@ -182,7 +186,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
         if (fromRef === null) return; // #5435 taken down
         if (fromRef) {
           if (azRef === "magnetic") await loadIgrf();
-          ({ holes, failed: left } = holesToGrid(holes, azRef, today, (x, y) => azimuthToGridOffset(azRef, x, y, epsg, today)));
+          ({ holes, failed: left } = holesToGrid(holes, azRef, today, (x, y) => azimuthToGridOffset(azRef, x, y, chosen || epsg, today)));
           northNote = holes.length ? " " + tr("Azimuths read as {ref} and converted to grid at each collar.", { ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }) : "";
         } else northNote = " " + tr("Azimuths read as grid north.");
       } else if (holes.length && !r.usedFallback) northNote = " " + tr("Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).");

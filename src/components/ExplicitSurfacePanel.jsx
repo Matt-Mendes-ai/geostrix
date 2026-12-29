@@ -21,6 +21,7 @@ import { dragTarget, holeContacts, nearestContact, SNAP_REACH_M } from "../lib/e
 import { mapContactPairs, mapSearchRefused, mapContactLines, dipGuideLines } from "../lib/explicitMapLines.js"; // TASKS.csv #817
 import { mapTooLargeText } from "../lib/mapTooLarge.js"; // TASKS.csv #5924
 import { imagePlane, rayPlane, facingCamera, densify3, medianApparentDip, sectionSnapTargets, constrainOnImage, groundProfileOnImage, nearestOnPolyline, pointOnSegment, insertPoint, splitAt, joinLines, extendTo } from "../lib/sectionDigitize3d.js"; // TASKS.csv #824 / #825 / #828
+import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #828 — Undo / Redo
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a build lands only in the project it was made for
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #885
@@ -1046,12 +1047,14 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
   // TASKS.csv #875 — interpretation strings from a DXF (Micromine / Vulcan / a contractor): open 3D strings become hard
   // lines of this surface, points its picks, closed strings on a saved section outlines there (named by DXF layer)
   const dxfInputRef = useRef(null);
-  const { setSectionContacts, project } = useStore(); // project: #1053 (the CRS column)
+  const { setSectionContacts, project } = useStore(), asking = useAskCrs(project); // project: #1053 (the CRS column)
   const importDxfStrings = async (file) => {
     if (!file || !def) return;
+    const ask = asking();
     try {
       const [{ parseDXF }, { placeDxfStrings }, { readDXF }, { dxfUnitNote }] = await Promise.all([import("../lib/dxf.js"), import("../lib/explicitDxf.js"), import("../lib/dxfEncode.js") /* #5369 */, import("../lib/dxfUnits.js") /* #5685 */]);
       const text = await readDXF(file), unitNote = dxfUnitNote(text), r = placeDxfStrings(parseDXF(text), sections);
+      if (await ask(file.name, [...r.hardLines.flatMap((l) => l.pts), ...r.picks]) === undefined) return; // #6051 — an outline is placed by its section, already in the project
       const stamp = Date.now();
       if (r.hardLines.length || r.picks.length) update({
         lines: [...(def.lines || []), ...r.hardLines.map((l, i) => ({ id: `dxf_${stamp}_${i}`, imageId: "dxf", source: `${file.name} / ${l.layer}`, pts: l.pts }))],
@@ -1423,7 +1426,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             )}
             {pileNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4, marginTop: 3, color: pileNote.warn ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{pileNote.text}</div>}
           </div>
-        )}        {(def.log || []).length > 0 && ( // TASKS.csv #878
+        )}        {(def.log || []).length > 0 && ( // TASKS.csv #878
           <details style={{ fontSize: "var(--font-size-xs)", marginBottom: 6, color: "var(--color-text-secondary)" }}>
             <summary style={{ cursor: "pointer" }}>{tr("History ({n} changes)", { n: def.log.length })}</summary>
             <div style={{ maxHeight: 140, overflowY: "auto", marginTop: 4, lineHeight: 1.4 }}>

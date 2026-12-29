@@ -1,0 +1,38 @@
+// TASKS.csv #6051 — planned holes, design strings, surface strings, a point cloud, map layers and the electrical surveys put coordinates into a project with no CRS without asking for it.
+// Asked once for the files picked together, before anything is stored. The real panes over the real store; made-up files.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { panes, open, file, dxf, plyCloud, square, X, Y, wait, until, textOf } from "./helpers/crsAsk.mjs";
+import { CSV, mapUtm } from "./helpers/temText.mjs";
+
+const B = await panes("Dcip", "Tem", "Fdem", "Mt", "Array3d", "Maps", "Strings", "Explicit", "Geophysics");
+const ref = (current = null) => ({ current });
+const view = { scene: ref(), camera: ref(), renderer: ref(), activity: ref(0), dragHook: ref(), origin: ref({ x: 0, y: 0, z: 0 }), worldPointAt: () => null, zoomTo() {} };
+const survey = (s) => ({ layers: s.layers, setLayers: s.setLayers, geophysSurveys: s.geophysSurveys, updateGeophysSurvey: s.updateGeophysSurvey, addRaster() {}, addBoundary() {}, rasters: [], project: s.project, setEpsg: s.setEpsg, projectIsEmpty: s.projectIsEmpty, onClose() {} });
+const line = (ring) => JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { unit: "a" }, geometry: { type: "LineString", coordinates: ring } }] });
+const csamt = () => { const L = ["\\ CSAMT data from csavgw v1.20c on 01/01/12", "$Job.Name=Example", "$Survey.Type=CSAMT", "$Line.Name=7", "$Stn.GdpBeg=1000"]; for (const [stn, cx] of [[1025, X], [1075, X + 50]]) { L.push(`$Rx.Stn=${stn}`, `$Rx.Center=${cx},${Y},100`, "$Rx.Cmp=ExHy", "Skp,Tx.Stn,Freq,Tx.Amp,E.mag,E.phz,B.mag,B.phz,Z.mag,Z.phz,ARes.mag,SRes.avg"); for (const f of [8, 16, 32, 64, 128]) L.push([1, 1, f, 10, 1000, 0, 10, 0, 100, 700 + f, 50 + f / 4, 60].join(", ")); } return L.join("\r\n"); };
+const STN = `1000\t${X}\t${Y}\t120\r\n1100\t${X}\t${Y + 100}\t121\r\n1200\t${X}\t${Y + 200}\t119\r\n`;
+const DCIP = ["A,B,M,N,Rho", ...Array.from({ length: 6 }, (_, i) => [1000 + i * 20, 1020 + i * 20, 1040 + i * 20, 1060 + i * 20, 100 + i].join())].join("\n");
+const ELEC = ["C1E,C1N,C2E,C2N,P1E,P1N,P2E,P2N,Rho", ...Array.from({ length: 6 }, (_, i) => [0, 50, 100, 150].flatMap((d) => [X + i * 50 + d, Y]).concat(100 + i).join())].join("\n");
+const array3d = (utm) => { const c = utm ? ["_E", "_N", "_Z"] : ["_X", "_Y", "_Z"], x = utm ? X : 3000, y = utm ? Y : 3000; return [["readingID", ...["C1", "C2", "P1", "P2"].flatMap((p) => c.map((k) => p + k)), "Vp", "I", "Ra"], ...Array.from({ length: 5 }, (_, i) => [i + 1, x + i * 10, y, 10, x + 900, y, 10, x + 100, y + i * 10, 10, x + 200, y, 10, 5, 1, 100 + i])].map((r) => r.join(" ")).join("\n"); };
+const UBC = () => [file("line.msh", "  3\n  -100.00  0.00  1\n  200.00  2\n  400.00  1\n\n  2\n  0.00  20.00  2\n  60.00  1\n"), file("line.con", "  4  3\n 1.0E-10 1.0E-10 0.01 0.02\n 0.001 0.002\n 0.004 0.005\n 0.0005 0.0005 0.0005 0.0005\n"), file("line.stn", STN)];
+const pts = (w) => w.v.s.layers.geophys_pts || [], said = (w) => w.text();
+
+const PANES = {
+  "planned holes": [(s, C, h) => h(C.PlannedHoleAddForm, { onAdd: s.addPlannedHole, collars: [], noTerrain: true, epsg: s.project.epsg, survey: [] }), /tsv/, () => [file("plan.csv", `name,E,N,Elev,azimuth,dip,length\nP1,${X},${Y},100,90,-60,200\n`)], (w) => w.v.s.plannedHoles.length === 1],
+  "design strings": [(s, C, h) => h(C.Strings, { view, onAdd() {}, onClose() {} }), /dxf/, () => [file("s.dxf", dxf(square()))], (w) => w.v.s.designStrings.length === 1],
+};
+for (const [name, [make, accept, files, done]] of Object.entries(PANES)) {
+  test(`${name}: asked once, before it is stored; with a CRS set, or a local grid, not at all`, async (t) => {
+    for (const answer of [32609, null]) {
+      const w = await open(t, B, make, { answer }); await w.pick(accept, files(), 300); await until(() => done(w), `${name} read (${said(w).slice(0, 600)})`);
+      assert.equal(w.asked.length, 1); assert.ok(Object.values(w.asked[0].had).every((n) => !n), "nothing stored yet"); assert.ok(w.asked[0].points.every((p) => p.x > 3e5 && p.y > 5e6)); assert.equal(w.v.s.project.epsg, answer || 3156);
+    }
+    for (const setup of [(s) => s.setEpsg(32609), (s) => s.setLocalGrid("Mine")]) { const w = await open(t, B, make, { setup }); await w.pick(accept, files(), 300); await until(() => done(w), `${name} read`); assert.equal(w.asked.length, 0); }
+  });
+}
+test("surface strings from a .dxf: asked before a line is added", () => { // the panel needs the 3D scene: read in the source, and pressed in the built app
+  const p = readFileSync(new URL("../src/components/ExplicitSurfacePanel.jsx", import.meta.url), "utf8"), i = p.indexOf("const importDxfStrings"), s = p.slice(i, p.indexOf("const exportInputs", i));
+  assert.ok(s.indexOf("await ask(file.name, [...r.hardLines.flatMap((l) => l.pts), ...r.picks]) === undefined) return;") > 0 && s.indexOf("await ask(") < s.indexOf("update({"));
+});

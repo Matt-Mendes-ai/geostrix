@@ -14,6 +14,7 @@ import { shownObject } from "../lib/keptState.js"; // TASKS.csv #5488
 import * as THREE from "three";
 import { PenTool, Download, Upload, X, Trash2, Plus, Box, Maximize2 } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
+import { useAskCrs, withCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
 import { useStore } from "../lib/store.jsx";
 import { openRingAt /* #2112 */, stringStats, offsetString, joinStrings, splitString, reverseString, fromDistanceBearing, orthoPoint, squarePoint, stringCrossings, snapToGrid, bearingOf, stringRows, stringFeatures, stringsFromDxf } from "../lib/designStrings.js";
 import { extrudeString, loftStrings, solidTonnage } from "../lib/stringSolids.js";
@@ -60,7 +61,7 @@ function Cell({ value, onCommit, width = 60, ariaLabel, placeholder }) {
 // view: { scene, camera, renderer, activity, dragHook, origin, worldPointAt } (refs; worldPointAt(clientX, clientY) -> world point
 // under the cursor on any drawn feature, or null); onAdd as the pit pane's (a solid into the generated surfaces)
 export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [], surfaceZAt = null }) { // surfaces: the generated surfaces, for unique solid names (#1942); surfaceZAt: a surface's elevation under a point, for draping (#1955)
-  const { designStrings = [], setDesignStrings, collars = [], survey = [], voxelModels = [], project, terrain } = useStore(); // survey: #3634
+  const { designStrings = [], setDesignStrings, collars = [], survey = [], voxelModels = [], project, terrain } = useStore(), asking = useAskCrs(project); // survey: #3634
   const [activeId, setActiveId] = useState(() => designStrings[designStrings.length - 1]?.id ?? null);
   const [drawing, setDrawing] = useState(false);
   // #1905 — the ground: the terrain, else interpolated between the collars (as the pit and dump panes take it); the default target
@@ -352,6 +353,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
   const exportDxf = () => saveFile({ suggestedName: "design_strings.dxf", threeD: true, filters: [{ name: "DXF", extensions: ["dxf"] }], content: buildDXF({ comment: dxfNotes(project, "Mine Design strings"), insUnits: dxfInsUnits(project), features: stringFeatures(designStrings), geomType: "line", layerOf: (f) => f.attributes.name, colorOf: (f) => f.attributes.color }) });
   const importDxf = async (file) => {
     if (!file) return;
+    const ask = asking();
     try {
       const text = await readDXF(file); // #5369
       // #1906 — a polyline with no Z goes on the drawing plane when one is typed, else on the ground (terrain or collars), else 0
@@ -359,11 +361,13 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
       const zDefault = z != null ? z : groundAt ? (x, y) => { const g = groundAt(x, y); return Number.isFinite(g) ? +g.toFixed(2) : 0; } : 0;
       const { strings, skipped, flat } = stringsFromDxf(text, { zDefault, baseName: file.name.replace(/\.dxf$/i, "") });
       if (!strings.length) { setMsg(tr("No polylines in {f}.", { f: file.name })); return; }
+      const chosen = await ask(file.name, strings.flatMap((s) => s.vertices.map(([x, y]) => ({ x, y })))), inCrs = crsCell(withCrs(project, chosen));
+      if (chosen === undefined) return; // #6051
       strings.forEach((s) => addString({ name: s.name, closed: s.closed, vertices: s.vertices }));
       const skippedN = Object.values(skipped || {}).reduce((a, b) => a + b, 0);
       const flatText = !flat ? "" : z != null ? tr("; {k} string(s) with no Z put at {z} m (the drawing plane)", { k: flat, z }) : groundAt ? tr("; {k} string(s) with no Z draped on the ground ({src})", { k: flat, src: terrain ? tr("the terrain") : tr("interpolated between the collars") }) : tr("; {k} string(s) with no Z put at 0 m: no terrain, collars or plane", { k: flat });
       const unitNote = dxfUnitNote(text);
-      setMsg(tr("{n} string(s) from {f}, taken as {crs}{z}{sk}.", { n: strings.length, f: file.name, crs: crsCell(project) !== "not set" ? crsCell(project) : tr("the project's coordinates (no CRS set)") /* #2281 — crsCell's 'not set' is truthy */, z: flatText, sk: skippedN ? tr("; {k} other entities skipped", { k: skippedN }) : "" }) + (unitNote ? ` ${unitNote}` : ""));
+      setMsg(tr("{n} string(s) from {f}, taken as {crs}{z}{sk}.", { n: strings.length, f: file.name, crs: inCrs !== "not set" ? inCrs : tr("the project's coordinates (no CRS set)") /* #2281 — crsCell's 'not set' is truthy */, z: flatText, sk: skippedN ? tr("; {k} other entities skipped", { k: skippedN }) : "" }) + (unitNote ? ` ${unitNote}` : ""));
     } catch (e) { setMsg(failedNotice(tr("Couldn't read {f}.", { f: file.name }), e, { file: file.name })); }
   };
   const closedStrings = designStrings.filter((s) => s.closed && s.vertices.length > 2);
