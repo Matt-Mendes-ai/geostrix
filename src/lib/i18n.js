@@ -42,12 +42,15 @@ async function numbersLtr() {
   try { if (RTL.has(current)) numbers ??= await import("./ltrNumbers.js"); numbers?.watchNumbers(RTL.has(current)); } catch { /* the numbers stay as the browser orders them */ }
 }
 
-// Before the first render: load the dictionary of the saved (or system) language. Never throws: English on any failure.
+// Before the first render: load the dictionary of the saved (or system) language. Never throws: a language that does not load leaves the one on the screen, at the start English.
+// TASKS.csv #6049 — language, words and page change together, once the words are there, and only for the last language asked for: two quick choices left English chosen with Arabic words.
+let asked = 0;
 export async function initLanguage(code = savedLanguage()) {
-  current = loaders[code] ? code : "en";
-  if (typeof document !== "undefined") document.documentElement.dir = RTL.has(current) ? "rtl" : "ltr";
-  if (current === "en") { if (typeof document !== "undefined") document.documentElement.lang = "en"; dict = null; await numbersLtr(); return current; }
-  try { dict = (await loaders[current]()).default; } catch { dict = null; current = "en"; }
+  const mine = ++asked, next = loaders[code] ? code : "en";
+  let words = null, loaded = true;
+  if (next !== "en") try { words = (await loaders[next]()).default; } catch { loaded = false; }
+  if (mine !== asked) return current;
+  if (loaded) { current = next; dict = words; }
   if (typeof document !== "undefined") { document.documentElement.lang = current === "pt" ? "pt-BR" : current; document.documentElement.dir = RTL.has(current) ? "rtl" : "ltr"; }
   await numbersLtr();
   return current;
@@ -78,8 +81,12 @@ export function t(text, vars) {
 const listeners = new Set();
 export function onLanguageChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 export async function setLanguage(code) {
-  try { localStorage.setItem(KEY, code); } catch { /* storage unavailable: the choice lasts this session only */ }
+  const save = (l) => { try { localStorage.setItem(KEY, l); } catch { /* storage unavailable: the choice lasts this session only */ } };
+  save(code);
+  const mine = asked + 1; // initLanguage's number for this choice
   await initLanguage(code);
+  if (mine !== asked) return; // #6049: another language was chosen meanwhile, and that one tells the app
+  if (current !== code) save(current); // it did not load
   window.desktop?.setLanguage?.(current); // the native menu follows
   listeners.forEach((fn) => fn(current));
 }
