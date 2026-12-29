@@ -18,6 +18,7 @@
 import { samplesTrendByArea } from "../samplesTrend.js";
 import { trendBasis, trendSearchScales } from "../trend.js";
 import { planeVsDrilling } from "../drillingPlane.js"; // TASKS.csv #3782
+import { alongCutField } from "./alongReach.js"; // TASKS.csv #5990
 
 export const PLANE_MIN_COMPOSITES = 30, PLANE_MIN_HOLES = 4, PLANE_MAX_RATIO = 6, REACH_SHARE = 0.3;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -48,6 +49,7 @@ export function shellPlaneSearch(atPts, radiusM, { minComposites = PLANE_MIN_COM
 // groundCap.js closes a shell at the ground). Nodes below the cut-off are left as they are. Points are looked up in buckets of limM (the reach's
 // largest real extent, along the major axis). -> { values (a copy when anything changed), cut }
 export function reachCutField(values, grid, iso, reach) {
+  if (reach?.surface) return alongCutField(values, grid, iso, reach); // #5990: measured along a surface, each point its own limit
   const { nx, ny, nz, origin, cellSize } = grid, dx = cellSize.dx, dy = cellSize.dy, dz = cellSize.dz;
   const lim = reach?.limM, P = reach?.points || [];
   if (!(lim > 0) || !P.length) return { values, cut: 0 };
