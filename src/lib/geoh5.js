@@ -138,7 +138,7 @@ function fromToSets(data) {
   const cells = data.filter((a) => a.association === "cell");
   const key = (s, w) => { const m = new RegExp(`^${w}(.*)$`, "i").exec(s.trim()); return m ? m[1].trim().toUpperCase() : null; };
   const pairs = [];
-  for (const f of cells) { const k = key(f.name, "FROM"); if (k == null) continue; const to = cells.find((a) => key(a.name, "TO") === k && a.values.length === f.values.length); if (to) pairs.push({ f, to, rows: [] }); }
+  for (const f of cells) { const k = key(f.name, "FROM"); if (k == null) continue; const to = cells.find((a) => key(a.name, "TO") === k && a.values.length === f.values.length); if (to) pairs.push({ f, to, rows: [], suffix: k }); }
   if (!pairs.length) return [];
   for (const p of pairs) for (let i = 0; i < p.f.values.length; i++) if (Number.isFinite(Number(p.f.values[i])) && Number.isFinite(Number(p.to.values[i]))) p.rows.push(i);
   const used = new Set(pairs.flatMap((p) => [p.f, p.to])), owned = pairs.map(() => []);
@@ -152,7 +152,7 @@ function fromToSets(data) {
   }
   return pairs.filter((p) => p.rows.length).map((p) => {
     const j = pairs.indexOf(p), pickRows = (vals) => (vals instanceof Float64Array ? Float64Array.from(p.rows, (i) => vals[i]) : p.rows.map((i) => vals[i]));
-    return { from: p.rows.map((i) => Number(p.f.values[i])), to: p.rows.map((i) => Number(p.to.values[i])), columns: Object.fromEntries(owned[j].map((a) => [a.name, pickRows(a.values)])), units: Object.fromEntries(owned[j].filter((a) => a.units).map((a) => [a.name, a.units])) /* #5688 */ };
+    return { suffix: p.suffix, from: p.rows.map((i) => Number(p.f.values[i])), to: p.rows.map((i) => Number(p.to.values[i])), columns: Object.fromEntries(owned[j].map((a) => [a.name, pickRows(a.values)])), units: Object.fromEntries(owned[j].filter((a) => a.units).map((a) => [a.name, a.units])) /* #5688 */ };
   });
 }
 // the drillhole export step — every vertex carries a DEPTH (objects.rst), the intervals' ends too: the point rows are the vertices where some other vertex data has a

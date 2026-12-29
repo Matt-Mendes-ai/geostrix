@@ -9,6 +9,7 @@ import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { headerUnit } from "./assayCells.js"; // TASKS.csv #5688
 import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
 import { LAYER_META } from "./layers.js"; // TASKS.csv #6025
+import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
 
 export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
   const ws = await parseGeoh5(arrayBuffer);
@@ -43,20 +44,29 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
   const kinds = (sec, numeric) => { const names = new Set(); for (const h of holes) for (const [k, v] of Object.entries(h[sec]?.columns || {})) if ((v instanceof Float64Array) === numeric) names.add(k); return [...names]; };
   // TASKS.csv #1993 step 1b — interval sets: one table per FROM / TO set when a hole has more than one (named by its first data names), the code columns
   // apart so the import guesses their layer; one set: <base>_interval_values.csv and a table per code column, as before
+  // TASKS.csv #6027 — in a file GeoStrix wrote a log keeps its FROM / TO suffix in every hole: its holes are one table though one of them has a column more (a limit, a sample type)
   const sets = [], sig = (s) => Object.keys(s.columns).sort().join("|");
-  for (const h of holes) for (const s of h.intervalSets || (h.intervals ? [h.intervals] : [])) { let g = sets.find((x) => x.sig === sig(s)); if (!g) sets.push((g = { sig: sig(s), names: Object.keys(s.columns), parts: [] })); g.parts.push({ h, s }); }
+  const sameLog = (g, s) => own && s.suffix != null && g.suffix === s.suffix && Object.keys(s.columns).some((k) => k !== "past_eoh" && g.names.includes(k));
+  for (const h of holes) for (const s of h.intervalSets || (h.intervals ? [h.intervals] : [])) {
+    let g = sets.find((x) => x.sig === sig(s) || sameLog(x, s));
+    if (!g) sets.push((g = { sig: sig(s), suffix: s.suffix, names: [], parts: [] }));
+    for (const k of Object.keys(s.columns)) if (!g.names.includes(k)) g.names.push(k);
+    g.parts.push({ h, s });
+  }
   const multi = holes.some((h) => (h.intervalSets || []).length > 1);
   sets.forEach((g, gi) => {
     const isNum = (k) => g.parts.some(({ s }) => s.columns[k] instanceof Float64Array), num = g.names.filter(isNum);
+    // #6027 — a limit is written in its element's own column, "<0.5", where the import reads it
+    const limitOf = (k) => own && k.endsWith(LIMIT) && isNum(k.slice(0, -LIMIT.length)), value = (s, k, i) => (own && s.columns[k + LIMIT]?.[i]) || s.columns[k]?.[i];
     // TASKS.csv #5682 — a sample number stays in the table of its results, whether the file holds it as text or as a number
-    const ids = num.length ? g.names.filter((k) => !isNum(k) && isIdentifierHeader(k)) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k)), cols = [...ids, ...num];
+    const ids = num.length ? g.names.filter((k) => !isNum(k) && isIdentifierHeader(k)) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k) && !limitOf(k)), cols = [...ids, ...num];
     // TASKS.csv #5688 — an element whose unit is only in the file's unit field: said in the header, where the assay import reads it
     const head = (k) => { const u = isElementColumn(k) && !headerUnit(k) && g.parts.map(({ s }) => s.units?.[k]).find(Boolean); return u && headerUnit(`${k}_${u}`) ? `${k}_${u}` : k; };
     // TASKS.csv #3480 — a numeric table whose columns read as elements (Cu_ppm, Au) is named *_assays: the import's own check (a name with "assay" beside from / to) then
     // sends it to Geochem's assay dialog, where a lone element column was guessed as a Lithology layer
     const assays = num.some((k) => isElementColumn(k));
     const tag = assays ? (multi ? `assays_${gi + 1}` : "assays") : multi ? `intervals_${gi + 1}_${safeName(num.slice(0, 2).join("_")).slice(0, 40)}` : "interval_values";
-    if (num.length) out.push({ name: `${b}_${tag}.csv`, text: csv(["hole_id", "from", "to", ...cols.map(head)], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], ...cols.map((k) => s.columns[k]?.[i])]))) });
+    if (num.length) out.push({ name: `${b}_${tag}.csv`, text: csv(["hole_id", "from", "to", ...cols.map(head)], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], ...cols.map((k) => value(s, k, i))]))) });
     for (const k of codes) out.push({ name: multi ? `${b}_intervals_${gi + 1}_${safeName(k)}.csv` : `${b}_${safeName(k)}.csv` /* multi: a code column of two sets would share a name */, text: csv(["hole_id", "from", "to", k], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], s.columns[k]?.[i]]).filter((r) => r[3] !== "" && r[3] != null))) });
   });
   const ptN = [...kinds("points", true), ...kinds("points", false)];

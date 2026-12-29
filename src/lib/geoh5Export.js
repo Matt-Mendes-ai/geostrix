@@ -14,8 +14,12 @@ import { LAYER_META } from "./layers.js";
 import { saveFile, safeFileName, EXPORT_RESULT_EVENT } from "./desktop.js";
 import { t as tr } from "./i18n.js";
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
+import { limitText, LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
 
 const fin = Number.isFinite;
+// TASKS.csv #6027 — beside an element's numbers, a column of text with the limits the lab reported ("<0.5", ">100"): the number stays what GeoStrix keeps, half of a "<" limit, and a file with only
+// that number read as measured. Only for an element that has one: named after its column, "Cu_% limit"
+const limited = (rows, els) => els.filter((e) => rows.some((r) => limitText(r, e.symbol)));
 
 // the terrain's height at (x, y) (bilinear over its grid, row 0 north), or null outside it / over no-data (its filled nodes too, #4692)
 export function terrainZ(t, x, y) {
@@ -110,8 +114,8 @@ export function drillholeElements(store) {
   for (const l of store.customLayers || []) if (rowCount(l?.rows) && !rowAt(l.rows, 0)?.modelled) addLayer(null, String(l.name || "Custom layer"), l.rows);
   const assays = store.assays || [];
   if (assays.length) {
-    const els = (store.assayElements || []).filter((e) => e?.symbol), col = (e) => (e.unit ? `${e.symbol}_${e.unit}` : e.symbol);
-    sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...(r.sample_id != null && r.sample_id !== "" ? [["sample_id", r.sample_id]] : []), ...els.map((e) => [col(e), r.values?.[e.symbol]])], units: new Map(els.map((e) => [col(e), e.unit || undefined])) });
+    const els = (store.assayElements || []).filter((e) => e?.symbol), col = (e) => (e.unit ? `${e.symbol}_${e.unit}` : e.symbol), lim = limited(assays, els);
+    sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...(r.sample_id != null && r.sample_id !== "" ? [["sample_id", r.sample_id]] : []), ...els.map((e) => [col(e), r.values?.[e.symbol]]), ...lim.map((e) => [col(e) + LIMIT, limitText(r, e.symbol)])], units: new Map([...els.map((e) => [col(e), e.unit || undefined]), ...lim.map((e) => [col(e) + LIMIT, e.unit || undefined])]) });
   }
   builtIn(POINT_KEYS); // after the others: their FROM / TO pairs keep their numbers
   points.push(...custom);
@@ -203,7 +207,7 @@ export function projectGeoh5Elements(store) {
   // surface samples, one Points object, a column per element (and the sample id), z its own or the terrain's
   const ss = store.surfaceSamples || [];
   if (ss.length) {
-    const els = (store.surfaceElements || []).map((e) => e.symbol), v = [], ids = [], cols = els.map(() => []);
+    const els = (store.surfaceElements || []).map((e) => e.symbol), v = [], ids = [], cols = els.map(() => []), lim = limited(ss, store.surfaceElements || []), limits = lim.map(() => []);
     let noZ = 0;
     for (const s of ss) {
       if (!fin(s?.x) || !fin(s?.y)) continue;
@@ -211,10 +215,11 @@ export function projectGeoh5Elements(store) {
       if (z == null) { noZ++; continue; }
       v.push(s.x, s.y, z); ids.push(String(s.sample_id ?? ""));
       els.forEach((e, k) => cols[k].push(s.values?.[e]));
+      lim.forEach((e, k) => limits[k].push(limitText(s, e.symbol)));
     }
     if (v.length) {
-      const units = new Map((store.surfaceElements || []).map((e) => [e.symbol, e.unit]));
-      elements.push({ kind: "points", name: "Surface samples", vertices: v, data: [{ name: "sample_id", values: ids, text: true }, ...els.map((e, k) => ({ name: units.get(e) ? `${e}_${units.get(e)}` : e, values: cols[k], units: units.get(e) || undefined }))] });
+      const units = new Map((store.surfaceElements || []).map((e) => [e.symbol, e.unit])), named = (e) => (units.get(e) ? `${e}_${units.get(e)}` : e);
+      elements.push({ kind: "points", name: "Surface samples", vertices: v, data: [{ name: "sample_id", values: ids, text: true }, ...els.map((e, k) => ({ name: named(e), values: cols[k], units: units.get(e) || undefined })), ...lim.map((e, k) => ({ name: named(e.symbol) + LIMIT, values: limits[k], units: e.unit || undefined, text: true })).filter((d) => d.values.some(Boolean))] });
     }
     if (noZ) left.push(tr("{n} surface sample(s) with no elevation or terrain.", { n: noZ.toLocaleString() }));
   }

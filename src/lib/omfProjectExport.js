@@ -3,7 +3,8 @@
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
 // interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). TASKS.csv #6026 — the readings at one depth (structures, mag. susc. points ...) are a point
 // set, "Drillholes (readings)": the hole, the depth and their fields; they never reached the file. Pure but for the save.
-import { projectGeoh5Elements } from "./geoh5Export.js"; import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
+import { projectGeoh5Elements } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
+ import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeOMF } from "./omfWriter.js";
 import { collarAttrNames, collarAttrPairs } from "./collarAttrExport.js"; // TASKS.csv #3712
@@ -46,6 +47,7 @@ export function omfColumnName(name, units, sources = []) {
   const m = /^(FROM|TO)(?: \((\d+)\))?$/.exec(String(name));
   if (m) { const src = (sources || [])[m[2] ? Number(m[2]) : 0]; return `${src || (src === null ? "Assays" : "Interval")}: ${m[1].toLowerCase()} (m)`; }
   if (!units) return String(name);
+  if (String(name).endsWith(LIMIT)) return omfColumnName(String(name).slice(0, -LIMIT.length), units) + LIMIT; // #6027 — 'Cu (%) limit'
   const suffix = `_${units}`, base = String(name).endsWith(suffix) ? String(name).slice(0, -suffix.length) : String(name);
   const u = gradeUnitLabel(base, units);
   return `${base} (${u})`;
