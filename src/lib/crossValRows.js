@@ -68,6 +68,7 @@ export function crossValSettings(run, params = {}, keptFit = 0) {
     `Search: radius ${p.searchRadiusWasUnlimited ? "not limited" : `${o.searchRadius} m`}, ${o.minSamples} to ${o.maxSamples} composites, at least ${o.minHoles || 1} hole(s)${per.length ? `, at most ${per.reduce((a, b) => Math.min(a, b))} per hole` : ""}`
       + (t ? `; ellipsoid ${t.ellipsoidM.join(" x ")} m, dip ${t.dip} towards ${t.dipAzimuth}, pitch ${t.pitch}` : "") + (hg ? `; composites at or above ${hg.min}${p.unit ? ` ${p.unit}` : ""} within ${Math.round(hg.radiusM)} m` : "")
       + (o.restrictToDomain ? `; only composites of the nearest composite's domain${o.noCodeAsDomain ? " (no code: a domain of its own)" : ""}` : "")
+      + (p.searchAlong ? `; along the surface "${p.searchAlong.name}", ${p.searchAlong.alongM} m along it and ${p.searchAlong.acrossM} m across (if it was made from every hole, the left-out one too, the error reads low)` : "") /* #5990 */
       + (p.heightsFrom ? `; heights from "${p.heightsFrom.name}" (built from every hole, the left-out one too, so the error can read low)` : "") /* #5543 */,
     `Composites: ${p.compositeLengthM ? `${p.compositeLengthM} m` : "the samples as they are"}${p.capValue != null ? `, capped at ${p.capValue}${p.unit ? ` ${p.unit}` : ""}` : ", not capped"}`,
     `Weighting: ${WEIGHTING[o.method] || o.method}${/^idw/.test(o.method) && o.lengthWeight !== false ? ", each composite by its length and coverage" : ""} | Transform: ${o.log10 ? "log10, back in data units" : "none"}`,

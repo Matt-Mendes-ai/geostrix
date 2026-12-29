@@ -18,7 +18,7 @@ import UnsampledColumn from "./UnsampledColumn.jsx";
 import { GradeShellUnsampled } from "../../../components/UnsampledChoice.jsx";
 import { anisotropyFor, cellHeightFromRange } from "../../../lib/estimateMemory.js";
 import { useStore } from "../../../lib/store.jsx";
-import { BLOCK_BUDGETS, ESTIMATION_METHODS, GRADE_SHELL_PAD_DEFAULT, gradeShellBudgetMB, gradeShellBudgetNote, NUMERIC_CELL_DEFAULT, shellBudgetIn } from "../../../lib/estimationMeta.js";
+import { BLOCK_BUDGETS, ESTIMATION_METHODS, GRADE_SHELL_PAD_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, gradeShellBudgetMB, gradeShellBudgetNote, NUMERIC_CELL_DEFAULT, shellBudgetIn } from "../../../lib/estimationMeta.js";
 import { fetchBudgetMB } from "../../../lib/fetchMemory.js";
 import { gradeUnitLabel, PRECIOUS_METALS } from "../../../lib/geochem.js";
 import { cutoffPct } from "../../../lib/gradeTonnage.js";
@@ -35,17 +35,22 @@ import { ENVELOPE_RANGES } from "../../../lib/viewer/shellEnvelope.js";
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
 import DomainUpdateSection from "../DomainUpdateSection.jsx";
 import ShellCapNote from "../ShellCapNote.jsx";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ShellCutPreview, makeDraft } from "../useShellCutPreview.js";
 import { parseDecimal } from "../../../lib/parseDecimal.js"; // TASKS.csv #5290 — the cut-off's live preview
 import { fig } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
 import { defaultCellFor } from "../../../lib/viewer/shellReach.js"; // TASKS.csv #5852
-import { plannedShellCell, useShellCell } from "../useShellCell.js"; // TASKS.csv #5932
+import { plannedShellCell, shellSamples, useShellCell, useShellSamples } from "../useShellCell.js"; // TASKS.csv #5932
+import { AlongField, AlongReachText, useAlong } from "../../../components/AlongSurface.jsx"; // TASKS.csv #5990
+import { NotForTonnes } from "../../../components/AlongRecord.jsx";
+import { alongName, staleText } from "../../../lib/alongText.js";
+import { alongPadM } from "../../../lib/viewer/alongReach.js";
+import { alongStale } from "../../../lib/alongSurface.js";
 
 const warnBox = { ...amberBox, lineHeight: 1.45 }, row = { display: "flex", gap: 6, flexWrap: "wrap" };
 
-export default function GradeShellPane({ panel /* #5853: the side panel's own props */, gradeDomain = null /* #5932: the model domain */, addVoxelModel, assayElements, assays, clipToTopo, collars, customLayersAll, desurveyMethod, geochemThresholds, implicitGroupRef, implicitMeshesRef, implicitSurfaces, layers, miniField, modelArea, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSources, numericSymbol, numericUseComposites, numericVariogram, originRef, paneHeader, proposeShellCutoff, ramGB, runNumericModel, setClipToTopo, setImplicitSurfaces, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setShellEnvIso, setShellMode, setShellPlaneSearch, shellAreaAssays, shellBudgetOk, shellCapAuto, shellBelow, shellCutoffAuto, shellEnvIso, shellMode, shellPlaneSearch, shellSampleSpacing, shellSearchSet, shellSearchTyped, shellStep, shellSymbols, storeProject, survey, terrain, toolPane, trendFor, visibleHoles }) {
-  const { getProjectToken } = useStore(); // TASKS.csv #4659 — the anisotropy remembered for the open project
+export default function GradeShellPane({ panel /* #5853: the side panel's own props */, gradeDomain = null /* #5932: the model domain */, addSurface, addVoxelModel, assayElements, assays, clipToTopo, collars, customLayersAll, desurveyMethod, geochemThresholds, implicitGroupRef, implicitMeshesRef, implicitSurfaces, layers, miniField, modelArea, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSources, numericSymbol, numericUseComposites, numericVariogram, originRef, paneHeader, proposeShellCutoff, ramGB, runNumericModel, setClipToTopo, setImplicitSurfaces, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setShellEnvIso, setShellMode, setShellPlaneSearch, shellAreaAssays, shellBudgetOk, shellCapAuto, shellBelow, shellCutoffAuto, shellEnvIso, shellMode, shellPlaneSearch, shellSampleSpacing, shellSearchSet, shellSearchTyped, shellStep, shellSymbols, storeProject, survey, terrain, toolPane, trendFor, visibleHoles }) {
+  const { getProjectToken, generatedSurfaces } = useStore(); // TASKS.csv #4659 — the anisotropy remembered for the open project
   // TASKS.csv #5290 — while the Cut-off box (or its buttons) is in use, a ghost shell at the cut-off being typed (an assay element only; a log or a numeric field has none)
   const [cutOn, setCutOn] = useState(false);
   const inUse = { "data-cut-off": "", onFocus: () => setCutOn(true), onBlur: (e) => setCutOn(!!e.relatedTarget?.closest?.("[data-cut-off]")) }; // #5779: the pane is one column, no step to open
@@ -62,7 +67,18 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
   const cellAuto = !(numericCellSize > 0), cellAsk = { symbol: numericSymbol || shellSymbols[0] || numericSources[0]?.key || "", cutoff: numericCutoff, elementUnits: pvElementUnits,
     assays, collars, survey, layers, customLayers: customLayersAll, logValidRange: storeProject?.logValidRange, visibleHoles, modelArea, domain: gradeDomain, originRef, implicitMeshesRef, desurveyMethod, includeQAQC: numericIncludeQAQC, useComposites: numericUseComposites,
     compositeLength: numericCompositeLength, minCoverage: numericMinCoverage, capValue: numericCapValue, height: numericCellHeight, flatReach: numericFlatReach, searchRadius: numericSearchRadius, padding: numericPadding, trend: trendFor("gradeShell"), shellMode,
-    budget: shellBudgetIn(shellBudgetOk, numericMaxBlocks) }, cellPlan = useShellCell({ enabled: toolPane === "shell" && cellAuto && !numericBusy, ...cellAsk });
+    budget: shellBudgetIn(shellBudgetOk, numericMaxBlocks) }, samples = useShellSamples(cellAsk);
+  // TASKS.csv #5990 — what Trend follows: the samples' plane, or a surface. A trend of Model settings, and a flat search typed here, come first
+  const mayFollow = toolPane === "shell" && !trendFor("gradeShell") && !(Number(numericFlatReach) > 0) && shapeOf(shellMode, shellPlaneSearch) === "trend", alongUnit = PRECIOUS_METALS.has(cellAsk.symbol) && (pvElementUnits[cellAsk.symbol] || "ppm") === "ppm" ? "g/t" : pvElementUnits[cellAsk.symbol] || "";
+  const along = useAlong({ tool: "shell", project: getProjectToken().key, enabled: mayFollow && !numericBusy, surfaces: generatedSurfaces, grade: numericCutoff, samples: (signal) => shellSamples({ ...cellAsk, samplesKey: samples.key }, { signal, placed: samples.placed, anyway: true }), samplesKey: samples.key,
+    searchM: numericSearchRadius, el: findNumericSource(cellAsk.symbol, { layers, customLayers: customLayersAll })?.label || cellAsk.symbol, unit: alongUnit, onAdd: addSurface, ctx: { structures: layers.structure, codeClasses: storeProject?.structureCodeClasses, group: implicitGroupRef, origin: originRef } }), follow = mayFollow && along.on;
+  const cellPlan = useShellCell({ enabled: toolPane === "shell" && cellAuto && !numericBusy, samples, ...cellAsk, ...(follow ? { padding: alongPadM(numericPadding, along.checks?.spacingM) } : {}) });
+  const alongSearch = useRef(null); // the search suggested along a surface, set while the box holds the pane's own; back on the plane, the pane's own again
+  useEffect(() => {
+    const to = follow ? along.suggestedM : null, mine = alongSearch.current?.to === numericSearchRadius, own = shellSearchSet?.r === numericSearchRadius || numericSearchRadius === GRADE_SHELL_SEARCH_DEFAULT || numericSearchRadius === 50;
+    if (to && to !== numericSearchRadius && !shellSearchTyped.current && (mine || own)) { alongSearch.current = { to, was: mine ? alongSearch.current.was : numericSearchRadius }; setNumericSearchRadius(to); }
+    else if (!follow && mine) { setNumericSearchRadius(shellSearchSet?.r ?? alongSearch.current.was); alongSearch.current = null; }
+  }, [follow, along.suggestedM, numericSearchRadius]);
   return (<>
 {toolPane === "shell" && (<>
         {paneHeader("Grade shell", Gem, "model", true /* #4070 — the run's messages as one line, the whole text one click away */,
@@ -111,7 +127,7 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
           };
           return (
             <StepPane id="shell" label={tr("Grade shell")} column
-              fold={<><b>{num(`${numSrc ? numSrc.label : sym} ≥ ${numericCutoff} ${cutUnit}`)}</b> <span>{gt || (!flatOn && shape === "trend") ? tr("Trend") : flatOn ? tr("Flat search") : shapes.find(([k]) => k === shape)?.[1]} · {num(`${cellText} m`)}</span></>}
+              fold={<><b>{num(`${numSrc ? numSrc.label : sym} ≥ ${numericCutoff} ${cutUnit}`)}</b> <span>{follow ? alongName(along) : gt || (!flatOn && shape === "trend") ? tr("Trend") : flatOn ? tr("Flat search") : shapes.find(([k]) => k === shape)?.[1]} · {num(`${cellText} m`)}</span></>}
               steps={[
                 { key: "element", label: tr("Element"), body: (<>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end" }}>{/* the cut-off a little wider: "suggested" stays on its line */}
@@ -142,24 +158,26 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
                   above != null && !shellStep?.hist && [tr("At or above"), `${Math.round(100 * above)} %`]]} />{/* #2222 */}
                   {!numSrc && cutoffPct(numericCutoff, sym, unit) != null && <div style={muted}>{tr("{v} ppm {symbol} is {p} %.", { v: numericCutoff.toLocaleString(), symbol: sym, p: +cutoffPct(numericCutoff, sym, unit).toPrecision(4) })}</div>}{/* #3272 */}
                   {!numSrc && shellBelow?.get(sym) && Number.isFinite(numericCutoff) && numericCutoff <= shellBelow.get(sym).dl && <div role="status" data-below-detection style={warnBox}>{belowCutoffText(sym, shellBelow.get(sym), (assayElements || []).find((e) => e.symbol === sym)?.unit)}</div>}{/* #4215 — visible, not a tooltip */}
-                  <ShellCutPreview {...shellPreview} />{/* #5290 */}
+                  <ShellCutPreview {...shellPreview} along={follow ? along.run() : null} />{/* #5290 */}
                 </>) },
                 { key: "shape", label: tr("Shape"), body: (<>
-                  {own ? <PictureChoice label={tr("Shape")} value={shape} onChange={setShape} options={shapes.map(([k, name, tip]) => [k, name, tip, <ShapePicture key={k} k={k} />])} />
+                  {own ? <PictureChoice label={tr("Shape")} value={shape} onChange={setShape} options={shapes.map(([k, name, tip]) => [k, name, tip, <ShapePicture key={k} k={k === "trend" && follow ? "bent" : k} />])} />
                     : gt ? (() => { /* TASKS.csv #2676 / #2551 — the trend chosen for grade shells reshapes this search: say so, as Estimation does */
                       const [, v, v2] = searchEllipsoidAxes(gt, numericSearchRadius > 0 ? numericSearchRadius : 100), tc = trendCellM(gt, cellRuns); // TASKS.csv #3010 — the real cell under the trend
                       return <div role="note" style={{ fontSize: "var(--font-size-sm)" }} title={`${tc ? `${tr("Under this trend the cells are about {c} m (long, intermediate, short axes). For thinner cells across the trend, lower Cell.", { c: trendCellText(tc) })} ` : ""}${numericSearchRadius > 0
                         ? tr("Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})", { name: gt.name, searchRadius: numericSearchRadius, v: Math.round(v), v2: Math.round(v2), v3: describeTrend(gt) })
                         : describeTrend(gt)}`}>{tr("Along the trend \"{name}\" (Model settings)", { name: gt.name })}</div>;
                     })() : <div role="note" style={{ fontSize: "var(--font-size-sm)" }} title={numericSearchRadius > 0 ? tr("A flat search: {r} m across and {v} m up and down from each cell.", { r: numericSearchRadius, v: Number(numericFlatReach) }) : undefined}>{tr("A flat search (Fine-tune)")}</div>}
+                  {mayFollow && <AlongField along={along} plain={[["", tr("Samples' plane")]]} from={Number.isFinite(numericCutoff) ? <>{tr("Through the ore: {v}, the cut-off above", { v: `${numSrc ? numSrc.label : sym} ≥ ${numericCutoff} ${cutUnit}` })}</> : null} disabled={!canRun} />}
                   <Pair wrap>
                     <StepBox label={heightRuns && (heightRuns !== cellRuns || !cellAuto) ? tr("Cell E × N (m)") : tr("Cell (m)")} note={cellAuto ? tr("suggested") : null} title={`${tr("Smaller is smoother, with more cells")}${cellAuto ? "" : `. ${tr("Clear the box for the suggested size.")}`}`}
                       min="0.5" allowEmpty={!cellAuto /* cleared: the suggested size again */} suggested={cellAuto} value={cellRuns} onChange={(v) => { setNumericCellSize(v ?? ""); setNumericBudgetHint(null); }} />
                     {/* TASKS.csv #292 — "0 = unlimited" actively invited the pathological setting (an unbounded search made every sample a candidate for every cell); 0 now means "cap at the
                         grid diagonal", a no-op mathematically and a real bound computationally. */}
-                    <StepBox label={tr("Search (m)")} title={`${shellSearchSet && numericSearchRadius === shellSearchSet.r ? `${shellSearchSet.at === "samples" ? tr("Search radius {r} m: 2.5 times the {m} m between holes' samples.", shellSearchSet) : tr("Search radius {r} m: 2.5 times the {m} m hole spacing.", shellSearchSet)} ` : ""}${tr("Cells with no sample within this distance get no shell. 0: no limit, and slow")}`}
+                    <StepBox label={tr("Search (m)")} note={follow && alongSearch.current?.to === numericSearchRadius ? tr("suggested") : null} title={`${shellSearchSet && numericSearchRadius === shellSearchSet.r ? `${shellSearchSet.at === "samples" ? tr("Search radius {r} m: 2.5 times the {m} m between holes' samples.", shellSearchSet) : tr("Search radius {r} m: 2.5 times the {m} m hole spacing.", shellSearchSet)} ` : ""}${tr("Cells with no sample within this distance get no shell. 0: no limit, and slow")}`}
                       min="0" suggested value={numericSearchRadius} onChange={(v) => { shellSearchTyped.current = true; /* #3607 (3) */ setNumericSearchRadius(v); }} />
                   </Pair>
+                  {follow && <AlongReachText along={along} />}
                   {plan?.by && <div style={muted} data-cell-runs={plan.by}>{plan.by === "spacing" ? tr("Cells {c} m: the holes are {s} m apart.", { c: cellRuns, s: Math.round(plan.spacingM) }) /* #5852 */
                     : plan.by === "thin" ? tr("Cells {c} m: the body above the cut-off is about {t} m thick.", { c: gt ? trendCellText(trendCellM(gt, cellRuns)) : cellText, t: plan.thickM }) /* #5521 */
                       : tr("{needed} blocks at {cell} m cells: over the {budget} budget.", { cell: plan.wanted, needed: plan.needed.toLocaleString(), budget: plan.budget.toLocaleString() }) /* #3651 */}</div>}{/* why, in the run's words */}
@@ -174,7 +192,7 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
                   {!(numericSearchRadius > 0) && <div style={warnBox}>{tr("Set a search radius: without one the run can take minutes.")}</div>}{/* TASKS.csv #292 — warn before the work, not after (pattern from #209). */}
                 </>) },
               ]}
-              needsMetres action={{ label: numericBusy ? tr("Building…") : (sym ? tr("Build {el} shell", { el: numSrc ? numSrc.label : sym }) : tr("Build grade shell")), onClick: runNumericModel, disabled: !canRun, icon: <Shapes size={14} />,
+              needsMetres action={{ label: numericBusy ? tr("Building…") : (sym ? tr("Build {el} shell", { el: numSrc ? numSrc.label : sym }) : tr("Build grade shell")), onClick: () => runNumericModel({ along: follow ? along.run() : null }), disabled: !canRun || (mayFollow && (along.gone || along.pending)), icon: <Shapes size={14} />,
                 title: symbols.length || numericSources.length ? (collars.length ? tr("Interpolate grades onto a grid and extract the cut-off iso-surface") : tr("Load collars first")) : tr("Import assays first") }}
               result={{ key: lastShell?.id ?? null, title: lastShell && (lastShell.params.element !== sym || lastShell.params.cutoff !== numericCutoff || otherCell) ? `${lastShell.name}${otherCell && !lastShell.name.endsWith(" m cells") /* told apart by its cells already */ ? ` · ${lastShell.params.cellSizeM} m` : ""}` : null /* #5853: the line above says it, until a choice is changed */, body: res && (<>
                 <PanelFigures tiles={[
@@ -185,6 +203,9 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
                   res.oneHole != null && [tr("On one hole"), pct(res.oneHole), null, res.oneHole >= 0.25 ? "high" : res.oneHole >= 0.05 ? "some" : null, null, res.oneHole], /* TASKS.csv #4217 */
                   res.runsIn != null && res.runsAt != null && [tr("Runs in / at cut-off"), num(`${res.runsIn} / ${res.runsAt} m`), null, res.thick ? "some" : null], /* #4217 */
                 ]} />
+                {lastShell.params.searchAlong && (({ rec, old }) => <>{/* #5990 */}
+                  {old && <div role="status" data-along-stale={old} style={{ ...amber, fontWeight: 600 }}>{staleText(rec, old)}</div>}
+                  <NotForTonnes /></>)({ rec: lastShell.params.searchAlong, old: alongStale(lastShell.params.searchAlong, generatedSurfaces) })}
                 {lastShell.params.reachLimit?.holeSpacingM > 0 && <div style={muted} data-reach="">{tr("Kept within {r} m of its grade.", { r: Math.round(lastShell.params.reachLimit.fromCompositesAtCutoffM) })}</div>}{/* #5852 */}
                 {lastShell.params.reachLimit?.runAtCutoffM != null && (({ fromCompositesAtCutoffM: r, runAtCutoffM: t }) => <div style={amber} data-run-reach="">{r !== t /* 1.5 cells, or half the search */ ? tr("No hole spacing: kept within {r} m of its grade.", { r }) : tr("No hole spacing: kept within {r} m of its grade, the length of the runs in the holes.", { r })}</div>)(lastShell.params.reachLimit)}{/* #5852 */}
                 {res.partly && <div style={amber}>{tr("Partly closed at its search or reach limit: volume depends on it.")}</div>}{/* #5540 */}
@@ -206,7 +227,8 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
                   <Pair>
                     <Field label={tr("Pad (m)")} title={tr("Extends the grid past the outermost sample so the shell can close beyond the last hole")}><NumberInput min="0" value={numericPadding} onChange={(v) => setNumericPadding(v)} style={box} /></Field>
                     <Field label={tr("Cell height (m)")} title={gt ? tr("Under the trend \"{name}\" the cell is a cube in its frame (see below); clear the trend to set a cell height.", { name: gt.name }) : tr("The block height on its own, for a flat, thin body: a seam, a palaeochannel, a laterite. Blank = the same as the cell size (cubic).")}><NumberInput min="0.25" allowEmpty value={gt || numericCellHeight === "" || numericCellHeight == null ? null : numericCellHeight} disabled={!!gt} placeholder={gt ? tr("trend") : heightRuns && heightRuns !== cellRuns ? String(heightRuns) : tr("cubic")} onChange={(v) => { setNumericCellHeight(v == null ? "" : v); setNumericBudgetHint(null); }} style={box} aria-label={tr("Cell height (m)")} /></Field>
-                    <Field label={tr("Vertical reach (m)")} title={gt ? tr("The structural trend \"{name}\" shapes the search; clear it in 3D Modelling → Model settings to type a flat search here.", { name: gt.name }) : tr("Flatten the search: the reach up and down from a block, with the search radius across. Blank = a sphere of the search radius.")}><NumberInput min="0" allowEmpty value={gt || numericFlatReach === "" || numericFlatReach == null ? null : numericFlatReach} disabled={!!gt} placeholder={gt ? tr("trend") : tr("sphere")} onChange={(v) => { setNumericFlatReach(v == null || !(v > 0) ? "" : v); setNumericBudgetHint(null); }} style={box} aria-label={tr("Vertical reach (m)")} /></Field>
+                    {follow ? <Field label={tr("Across it (m)")} title={tr("The reach across the surface. Blank: one sixth of the search")}><NumberInput min="0" allowEmpty value={along.typedAcrossM} placeholder={numericSearchRadius > 0 ? String(Math.round(numericSearchRadius / 6)) : ""} onChange={along.setAcrossM} style={box} aria-label={tr("Across it (m)")} /></Field> /* #5990 */
+                    : <Field label={tr("Vertical reach (m)")} title={gt ? tr("The structural trend \"{name}\" shapes the search; clear it in 3D Modelling → Model settings to type a flat search here.", { name: gt.name }) : tr("Flatten the search: the reach up and down from a block, with the search radius across. Blank = a sphere of the search radius.")}><NumberInput min="0" allowEmpty value={gt || numericFlatReach === "" || numericFlatReach == null ? null : numericFlatReach} disabled={!!gt} placeholder={gt ? tr("trend") : tr("sphere")} onChange={(v) => { setNumericFlatReach(v == null || !(v > 0) ? "" : v); setNumericBudgetHint(null); }} style={box} aria-label={tr("Vertical reach (m)")} /></Field>}
                     {/* TASKS.csv #625 — the block budget (grid cells the shell may use). Runs in a background worker with progress and Cancel. */}
                     <Field label={tr("Block budget")} title={tr("How many grid cells the shell may use. Remembered on this computer.")}>
                       <select value={numericMaxBlocks} onChange={(e) => { setNumericMaxBlocks(Number(e.target.value)); setNumericBudgetHint(null); }} style={box} aria-label={tr("Grade shell block budget")}>
@@ -252,13 +274,13 @@ export default function GradeShellPane({ panel /* #5853: the side panel's own pr
               </Field>
               {numericMethod === "ok" && ( /* TASKS.csv #1015 — the block model modal's variogram inputs, here too */
                 <div title={tr("Blank = fitted to the composites when you run; with a trend, the range is along its major axis.")}><Pair>
-                  <Field label={tr("Variogram model")}><select value={numericVariogram.model} onChange={(e) => setNumericVariogram((v) => ({ ...v, model: e.target.value }))} style={box} aria-label={tr("Variogram model")} title={numericVariogram.model === "gaussian" ? tr("Gaussian: nugget at least 1% of the sill.") : undefined /* TASKS.csv #4111 */}>
+                  <Field label={tr("Variogram model")}><select value={follow ? "exponential" : numericVariogram.model} disabled={follow} onChange={(e) => setNumericVariogram((v) => ({ ...v, model: e.target.value }))} style={box} aria-label={tr("Variogram model")} title={numericVariogram.model === "gaussian" ? tr("Gaussian: nugget at least 1% of the sill.") : undefined /* TASKS.csv #4111 */}>
                       <option value="spherical">{tr("Spherical")}</option><option value="exponential">{tr("Exponential")}</option><option value="gaussian">{tr("Gaussian")}</option>
                     </select></Field>
                   {[["nugget", tr("Nugget")], ["sill", tr("Sill (total)")], ["range", tr("Range (m)")]].map(([k, l]) => (
                     <Field key={k} label={l}><NumberInput min="0" allowEmpty value={numericVariogram[k] === "" || numericVariogram[k] == null ? null : numericVariogram[k]} placeholder={tr("fit")} onChange={(v) => setNumericVariogram((x) => ({ ...x, [k]: v == null ? "" : String(v) }))} style={box} aria-label={tr("Variogram {l}", { l })} /></Field>
                   ))}
-                </Pair></div>
+                </Pair>{follow && <div style={{ ...muted, marginTop: 5 }}>{tr("Along a surface the model is exponential. The range is along it; across it, one sixth.")}</div>}</div>
               )}
               <Head>{tr("Edges")}</Head>
               {own && shellMode !== "tight" && <Pair>{/* TASKS.csv #3673 — the envelope's */}

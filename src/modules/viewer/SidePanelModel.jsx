@@ -23,6 +23,7 @@ import { bigFigure, isSolid, rangeOf, versionRows, volumeState } from "../../lib
 import { ClipToBoundary, CrossCutting, DomainBody, DomainIntro, ExportMesh, ImportSolid, ImportSolidInput, LithoStale, OffsetCopy, SupportColours, SurfaceParams, SurfaceSculpt, SurfaceVersions, SurfaceVolume, TypeAndRelations, canOffset, said, surfaceActs, volumeTitle } from "./ModelCardParts.jsx";
 
 const ClosureNote = lazyPart(() => import("./ClosureNote.jsx"));
+const AlongRecord = lazyPart(() => import("../../components/AlongRecord.jsx")); // TASKS.csv #5990
 const NarrowRangeNote = lazyPart(() => import("../../components/NarrowRangeNote.jsx"));
 const StopeRunRows = lazyPart(() => import("./StopeRunRows.jsx"));
 const SurfaceTonnage = lazyModal(() => import("./SurfaceTonnage.jsx"));
@@ -49,12 +50,14 @@ function Figures({ s, p, onWhy }) {
   const state = volumeState(s, vol, isMetricProjectedEpsg(project?.epsg) === true, !!implicitMeshesRef.current[s.id]?.geometry), ok = state === "ok", mean = s.params?.meanGradeInShell, counted = updateVolume(s.params?.volumeM3);
   return <>
     {s.params?.shellOf && <NarrowRangeNote of={s} />}
+    {s.params?.searchAlong && <AlongRecord params={s.params} />}{/* #5990 */}
     {ok || state === "wait" ? <div className="sp-kv"><span>{tr("Volume")}</span>{state === "wait" ? <b>…</b> : <b dir="ltr" title={volumeTitle(vol)}>{bigFigure(vol.volumeM3, "m³")}{vol.unchecked && ` (${said().unchecked})`}</b>}</div>
       : <div className="sp-kv"><button type="button" data-btn-own="" className="sp-link" onClick={onWhy}>{tr(WHY[state])}</button></div>}
     {(state === "open" || state === "inside") && counted?.cells && <div className="sp-kv"><span>{tr("Volume")} ({wholeCells()})</span><b dir="ltr">{bigFigure(counted.m3, "m³")}</b></div>}{/* #5969: an updated domain's, as its message gave it */}
     {ok && vol.componentCount > 1 && <div className="sp-kv"><span /><button type="button" data-btn-own="" className="sp-link" onClick={onWhy}>{said().bodies(vol.componentCount)}</button></div>}
     {mean != null && ["ok", "open", "inside"].includes(state) && <><div className="sp-kv"><span>{tr("Mean grade")}</span><b dir="ltr">{Number(mean.toPrecision(4)).toLocaleString()} {PRECIOUS_METALS.has(s.params.element) && s.params.unit === "ppm" ? "g/t" : s.params.unit}</b></div><div className="sp-warn">{tr("Not a resource estimate.")}</div></>}
     {ok && <SurfaceTonnage card s={s} volumeM3={vol.volumeM3} sgRows={layers.sg} traces={tracesRef.current} geometry={implicitMeshesRef.current[s.id]?.geometry} onDensity={(d, from) => setSurfaceDensity(s.id, d, from)} smallSel={smallSel} />}
+    {ok && s.params?.searchAlong && <AlongRecord params={s.params} tonnes />}
     {ok && s.closure === "artificial" && <ClosureNote type={s.type} params={s.params} />}
   </>;
 }

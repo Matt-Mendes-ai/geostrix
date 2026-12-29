@@ -204,7 +204,7 @@ test("wiring: the run, its window path and the preview take the limit; it is sai
   const runs = src("modules/viewer/modellingRuns.js");
   assert.match(src("lib/viewer/shellCell.js"), /defaultCellFor\(/); // #5932
   assert.match(runs, /reachLib\.sphereReach\(pts, gsReach, anisotropy\.enabled \? \{ basis: gsBasis, scales: gsScl \} : null\)/);
-  assert.match(runs, /reach: reachOf\(bi\),/);
+  assert.match(runs, /reach: gsAlong \|\| reachOf\(bi\),/);
   assert.match(runs, /dropEmpty: true, oneHoleReachM: oneHoleReach \}/);
   assert.match(runs, /reachCutField\(g\.values, g, numericCutoff, lim\)\.values/); // the window's path
   assert.match(runs, /reachLimit: \{ fromCompositesAtCutoffM/);
@@ -216,7 +216,7 @@ test("wiring: the run, its window path and the preview take the limit; it is sai
   assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /data-run-reach="">\{r !== t [^?]*\? tr\("No hole spacing: kept within/); // in the pane, by the volume
   assert.match(runs, /const reachOf = \(bi\) => \{ const pts = atOfBox\(bi\)/); // Smooth too: no shape is left out
   assert.match(runs, /\(envBox\[bi\] \|\| gsReach < effectiveRadius\)\)\.length/); // its own search is not the pane's
-  assert.match(src("modules/viewer/useShellCutPreview.js"), /plane: !!planeSearch, mode: shellMode \}/);
+  assert.match(src("modules/viewer/useShellCutPreview.js"), /plane: !!planeSearch, mode: shellMode, surface: along\?\.surface \|\| null \}/);
   assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /data-reach="">\{tr\("Kept within \{r\} m of its grade\."/); // the distance used, by the volume
   assert.match(src("modules/viewer/useShellCutPreview.js"), /from: p\.from, to: p\.to \}/); // the preview's runs
   assert.match(src("lib/viewer/shellCut.worker.js"), /limitField\(field, d\.iso, field\.points/);

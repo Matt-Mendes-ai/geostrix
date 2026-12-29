@@ -190,7 +190,7 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
   // the figures side by side (or the long section), and one gold button: Estimate, then Show on Maps with "Estimate again" beside it. A changed setting greys the
   // totals, and a greyed grid is not exported.
   const title = tr("Grade × thickness");
-  const showOnPlan = () => { showGtOnPlan({ symbol: ox ? ox.oxide : symbol, label: gtLabel, title: `${tr("GT ({u}), intercepts at {cut}", { u: gtLabel, cut: `${cut} ${shownGrade}` })}${body ? `, ${body.dip}° → ${body.dipDir}°` : ""}`, holes: pts.map((h) => ({ hole_id: h.hole_id, x: h.x, y: h.y, gt: h.gt, thicknessM: h.thicknessM })) }); setPlanMsg(tr("The holes' GT is on the Maps tab's plan, as circles sized by GT (until the app is closed or you clear it there).")); };
+  const showOnPlan = () => { showGtOnPlan({ symbol: ox ? ox.oxide : symbol, label: gtLabel, title: `${tr("GT ({u}), intercepts at {cut}", { u: gtLabel, cut: `${cut} ${shownGrade}` })}${body ? `, ${body.dip}° → ${body.dipDir}°` : ""}`, holes: pts.map((h) => ({ hole_id: h.hole_id, x: h.x, y: h.y, gt: h.gt, thicknessM: h.thicknessM })) }); setPlanMsg(tr("The holes' GT is on the Maps tab's plan, as circles sized by GT.")); };
   const canEstimate = !(needDir || pts.length < 2 || !cellM || !radiusM), busy = runMethod === "ok" && !!ok?.busy;
   const estimateIt = { label: busy ? tr("Kriging the plan grid…") : grid ? tr("Estimate again") : tr("Estimate"), onClick: () => { setRunMethod(method); setMadeWith(settings); setRun((n) => n + 1); }, disabled: !canEstimate || busy };
   const helpCard = (

@@ -14,6 +14,7 @@ import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium, unmeasuredShown, U
 import { STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS } from "./mapLayers.js"; // TASKS.csv #1437
 import { legendScale, clippedEnds, distinctBoundFormat } from "./legendScale.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #3719 (g) — the unsampled group's two words follow the language
+import { alongInText } from "./alongText.js"; // TASKS.csv #5990
 import { displayUnitOf, toDisplay } from "./displayUnits.js"; // TASKS.csv #3236
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #2218; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 import { rasterUnitOf } from "./rasterMethod.js"; // TASKS.csv #2747
@@ -237,7 +238,7 @@ export function voxelLegendGroups(voxelModels, { ground = true } = {}) { // grou
     // TASKS.csv #2218 — the unit too ('Au estimate (idw2, 10m, r50m) (g/t)'): the legend gave the range with none
     const u = m.params?.unit ? (m.params?.element ? gradeUnitLabel(m.params.element, m.params.unit) : m.params.unit) : null;
     const from = Number.isFinite(m.shownFrom) && m.threshold === m.shownFrom ? ` ≥ ${fmtLegendValue(m.shownFrom)}` : Number.isFinite(m.shownTo) && m.rangeMax === m.shownTo ? ` ≤ ${fmtLegendValue(m.shownTo)}` : ""; // #5530 — opened without its lowest class; #5601
-    const g = scaleLegendGroup(`voxel_${m.id}`, voxelLegendLabel(m, base, u) + from, m, lo, hi); // #711 — say what the values are
+    const g = scaleLegendGroup(`voxel_${m.id}`, voxelLegendLabel(m, base, u) + (m.params?.searchAlong ? ` ${alongInText(m.params.searchAlong)}` : "") /* #5990 */ + from, m, lo, hi); // #711 — say what the values are
     if (g.ramp && all) { const eps = 1e-6 * Math.max(Math.abs(lo), Math.abs(hi)); g.ramp = openEnds(g.ramp, all[0] < g.ramp.min - eps, all[1] > g.ramp.max + eps); } // #5882
     if (g.ramp && voxelStretch(m)) g.ramp = { ...g.ramp, ...(/^≤ /.test(g.ramp.minLabel) ? { minLabel: `${g.ramp.minLabel} (P2)` } : {}), ...(/^≥ /.test(g.ramp.maxLabel) ? { maxLabel: `${g.ramp.maxLabel} (P98)` } : {}) }; // #3765 — the clipped ends are the 2nd and 98th percentiles
     const seen = ground ? unmeasuredShown(m) : "";

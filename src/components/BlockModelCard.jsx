@@ -11,6 +11,7 @@ import { t as tr } from "../lib/i18n.js";
 import { parseGradeLabel } from "../lib/voxelProperty.js";
 import { BandBadge, SameCells, VoxelRangeRow } from "../modules/viewer/ViewerPartsLate.jsx";
 import HeightsRecord from "./GradeEstimationHeightsRecord.jsx";
+import AlongRecord, { NotForTonnes } from "./AlongRecord.jsx"; // TASKS.csv #5990
 import CheckRecord from "./GradeEstimationCheckRecord.jsx"; // TASKS.csv #5987
 import { Dcip3dLines } from "./Dcip3dCard.jsx"; // TASKS.csv #5984
 import { isTargetModel } from "../lib/targetModel.js";
@@ -101,7 +102,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
     <div ref={box} className="tl-card bm-card" data-voxel-id={model.id} /* #1417 */>
       {promptEl}
       <div className={open ? "sp-row sp-row--open" : "sp-row"}>
-        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => onOpen(!open)}><span className="sp-two"><span dir="auto">{name}</span><small title={paramsTitle}>{sourceLabel} · {tr("{n} blocks", { n: model.cells.length.toLocaleString() })}{isTargetModel(model) && <>{" "}<BandBadge /></>}{/* #5955 — as a row of Targeting's old Voxel ranges said; under the name, which it cut short beside it */}</small></span></button>{extra}<HeightsRecord params={model.params} tag />
+        <button type="button" data-btn-own="" className="sp-row-name" aria-expanded={open} title={name} onClick={() => onOpen(!open)}><span className="sp-two"><span dir="auto">{name}</span><small title={paramsTitle}>{sourceLabel} · {tr("{n} blocks", { n: model.cells.length.toLocaleString() })}{isTargetModel(model) && <>{" "}<BandBadge /></>}{/* #5955 — as a row of Targeting's old Voxel ranges said; under the name, which it cut short beside it */}</small></span></button>{extra}<AlongRecord params={model.params} tag />{/* #5990 */}<HeightsRecord params={model.params} tag />
         <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={shown} aria-label={tr("Show or hide {name}", { name: model.name })} title={tr("Show or hide {name}", { name: model.name })} onClick={() => onUpdate(model.id, { visible: !shown })}>{shown ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
@@ -133,6 +134,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
         <UnmeasuredChoice model={model} onUpdate={onUpdate} />{/* #5863 */}
         <VoxelRangeRow bins={bins} model={model} onUpdate={onUpdate} onShell={onShell} others={others} />{/* #1780; others: #1808 */}
         <small>{tr("Range {min} to {max}", { min: sigFigs(model.min), max: sigFigs(model.max) })}</small>
+        {model.params?.searchAlong && <><AlongRecord params={model.params} /><NotForTonnes /></>}{/* #5990 */}
         <CheckRecord params={model.params} />{/* #5987 */}
         <Dcip3dLines model={model} onUpdate={onUpdate} />{/* #5984 */}
         <label className="bm-line"><span>{tr("Opacity")}</span><span className="tl-slider"><input type="range" min={0.1} max={1} step={0.05} value={displayOpacity} style={{ "--at": `${(displayOpacity - 0.1) / 0.009}%` }} onChange={(e) => onOpacityInput(Number(e.target.value))} /></span><b dir="ltr">{Math.round(100 * displayOpacity)} %</b></label>

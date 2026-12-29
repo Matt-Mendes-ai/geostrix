@@ -46,6 +46,8 @@ trend|Trend|trend
 searchTrend|Trend|trend
 searchEllipsoid|Search ellipsoid|trend
 searchPlanes|Search planes|planes
+searchAlong|Along|name
+holesInOre|Holes in ore
 gempyCO|GemPy covariance at lag zero (c_o)
 gempyRange|GemPy potential-field range
 gempyRangeDefault|GemPy default range
@@ -238,5 +240,5 @@ export const TOOLS = [["implicit surface", "Implicit surface"], ["numeric grade 
   ["development opening", "Development"], ["solid from design strings", "Solid from strings"], ["Faults pane", "Faults"], ["fault block split", "Faults"], ["undrilled zones", "Undrilled zones"], ["offset copy", "Offset copy"], ["intrusion body", "Intrusion"],
   ["imported solid", "Imported solid"], ["domain update", "Domain update"], ["shell of a block model", "Shell of a block model"], ["unit volume from the implicit model", "Unit volume"], ["sensitivity", "Sensitivity runs"], ["geoML", "geoML"],
   ["solid clipped by a surface", "Solid cut by a surface"], ["boolean of two solids", "Two solids combined"], ["cut by ground merge", "Joined to the ground"], ["ground merge", "Joined to the ground"], ["distance trim", "Cut at a distance"], ["surface clipped to a boundary", "Cut to a boundary"],
-  ["surface map dip projection", "Surface from map dips"]];
+  ["surface map dip projection", "Surface from map dips"], ["surface through the ore", "Through the ore"]];
 export const CAUTION = "Conceptual: not a Mineral Reserve or Resource.";

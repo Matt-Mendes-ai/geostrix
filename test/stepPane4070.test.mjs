@@ -74,7 +74,7 @@ test("Grade shell: the steps, and every setting and tool it had before is still 
   assert.match(b, /paneHeader\("Grade shell", Gem, "model", true/);
   assert.match(b, /<StepPane id="shell" label=\{tr\("Grade shell"\)\} column/); // #5779
   for (const k of ['key: "element"', 'key: "shape"']) assert.ok(b.includes(k), k);
-  assert.match(b, /onClick: runNumericModel/);
+  assert.match(b, /onClick: \(\) => runNumericModel\(\{ along: follow \? along\.run\(\) : null \}\)/); // #5990: a surface the search follows
   assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="shell"/);
   assert.match(b, /<small role="note" title=[^\n]*tr\("Not a resource estimate\."\)/, "the standing framing stays seen first (#269), under the pane's name (#5853)");
   const reach = ["setNumericSymbol(", "setNumericCutoff(", "setNumericCellSize(", "setNumericSearchRadius(", "setNumericPadding(", "setShellMode(", "setShellEnvIso(", "setShellPlaneSearch(",

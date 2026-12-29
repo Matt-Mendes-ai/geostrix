@@ -22,6 +22,7 @@ import { saveFile } from "../lib/desktop.js";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3597
 import AssayStaleBadge from "./AssayStaleBadge.jsx"; // TASKS.csv #3686
 import HeightsRecord from "./GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
+import AlongRecord from "./AlongRecord.jsx"; // TASKS.csv #5990
 import CheckRecord from "./GradeEstimationCheckRecord.jsx"; // TASKS.csv #5987
 import { holeOutLine } from "../lib/crossValRows.js";
 import { toExportCsv } from "../lib/tabular.js";
@@ -398,6 +399,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         {(anyVolumeOnly || partMeans || merged || needDens) && <div style={line}>{[anyVolumeOnly && tr("No density: weighted by volume, no tonnes."), partMeans && tr("* mean over the blocks with a value."), merged && tr("Partial blocks: filled share only."), needDens && tr("Blocks with none need a Density.")].filter(Boolean).join(" ")}</div>}{/* #3270; #4629; #5779: whole sentences in "In full" */}
         {solid && inside && <div style={line}>{insideMode === "share" ? tr("Inside \"{name}\": {a} wholly, {b} by their share, {c} outside.", { name: solid.name, a: inside.inside, b: inside.partial, c: inside.outside }) : tr("Inside \"{name}\": {a} by centre, {c} outside.", { name: solid.name, a: inside.inside, c: inside.outside })}{closureNote(solid)}</div>}
         <HeightsRecord params={model.params} />{/* #5543 */}
+        <AlongRecord params={model.params} line />{/* #5990 */}
         <CheckRecord params={model.params} />{/* #5987 */}
         {tonnesOn && own && (fromSg || !own.from.typed || own.from.over) && <div data-density-used="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>{fromSg ? tr("Density {d} t/m³: SG mean.", { d: rho }) : blockDensityText(own.from)}</div>}{/* TASKS.csv #4214 */}
         {byBench && benchRows.length > 0 && (

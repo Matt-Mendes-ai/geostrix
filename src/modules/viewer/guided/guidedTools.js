@@ -12,6 +12,7 @@ import { stackOrder, suggestBody, suggestCover, coverAdvice } from "../../../lib
 import { coverExplicitDef } from "../../../lib/coverExplicit.js"; // TASKS.csv #4307
 import { codedRuns, collarCover, overburdenBases } from "../../../lib/modellingCodes.js"; // TASKS.csv #3997; overburdenBases: #5076
 import { t as tr, fmtNum } from "../../../lib/i18n.js";
+import { alongName, notForTonnes } from "../../../lib/alongText.js"; // #5990
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
 import { gradeRunScope, gradeRunIntervals } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069, #5071
@@ -457,7 +458,7 @@ export const GRADE = {
       if (s.closure === "artificial" && !volumeWithheld(s) && !shellMisses(s)) out.push(tr("Partly closed at its search or reach limit: volume depends on it."));
       if (!s.params?.anisotropy) { // #5530
         const pl = [...new Set((s.params?.searchPlanes || []).filter(Boolean).sort((a, b) => b.composites - a.composites).map((p) => tr("{dip}° towards {dir}°", { dip: Math.round(p.dip), dir: String(Math.round(p.dipAzimuth) % 360).padStart(3, "0") })))];
-        out.push(pl.length ? tr("Searched along the plane of the grades: {list}.", { list: pl.slice(0, 3).join("; ") }) : tr("No trend is set: the shell grows evenly in every direction."));
+        out.push(s.params?.searchAlong ? `${alongName(s.params.searchAlong)}. ${notForTonnes()}` /* #5990 */ : pl.length ? tr("Searched along the plane of the grades: {list}.", { list: pl.slice(0, 3).join("; ") }) : tr("No trend is set: the shell grows evenly in every direction."));
       }
     }
     out.push(tr("Where the grade is, not a resource estimate. Tonnes are in All tools."));

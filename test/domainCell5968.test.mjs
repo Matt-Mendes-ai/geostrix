@@ -64,6 +64,6 @@ test("over the block budget the cell grows, its shape kept, and the run says so"
 
 test("the pane hands the update the shell's own rule, only while nothing is typed", () => {
   const p = modellingPanesSource();
-  assert.match(p, /useShellCell\(\{ enabled: [^}]*?, \.\.\.cellAsk \}\)/);
+  assert.match(p, /useShellCell\(\{ enabled: [^}]*?, \.\.\.cellAsk, \.\.\.\(follow \? \{ padding: [^}]*\} : \{\}\) \}\)/);
   assert.match(p, /<DomainUpdateSection ctx=\{\{[^\n]*plannedCell: cellAuto \? \(\) => plannedShellCell\(cellAsk\) : null/);
 });

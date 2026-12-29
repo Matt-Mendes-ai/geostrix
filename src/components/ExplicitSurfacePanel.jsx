@@ -1098,7 +1098,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
   const mapOpen = !!def?.mapContacts?.length;
   const linesOpen = showLines ?? (digOpen || mapOpen);
   const dxfStrings = def ? (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId === "dxf").length : 0; // #2057, as the build line counts them (#1959)
-  const lineHint = def ? tr("To draw this surface on a section: StrixViewer > Draw section, pick \"{name}\" under Explicit surfaces, draw the line, then Save contacts. The surface passes exactly through each line.", { name: def.name }) : ""; // TASKS.csv #884
+  const lineHint = def ? tr("To draw this surface on a section: StrixViewer > Draw section, pick \"{name}\" under Explicit surfaces, draw the line, then Save contacts.", { name: def.name }) : ""; // TASKS.csv #884
   const row = { display: "flex", alignItems: "center", gap: 6, marginBottom: 6 };
   // TASKS.csv #5779 (group 12, Matt's yes 2026-12-26) — one column in style A: the surface, its unit and contact; the picks; its reach; Fine-tune; the figures of the build, whose
   // whole text opens under them. It rebuilds as you pick, so there is no run button.

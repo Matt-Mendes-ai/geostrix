@@ -9,9 +9,9 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 // files whose number boxes are all converted (none left as <input type="number">), with how many NumberInputs each has
 const DONE = {
-  "modules/viewer/panes/GradeShellPane.jsx": 12, "modules/viewer/panes/SettingsPane.jsx": 4 /* #5779: the ellipsoid's six by one line */, "modules/viewer/panes/VeinPane.jsx": 4, // #4070: ModellingPanes' 31, by pane
+  "modules/viewer/panes/GradeShellPane.jsx": 13 /* #5990: Across it */, "modules/viewer/panes/SettingsPane.jsx": 4 /* #5779: the ellipsoid's six by one line */, "modules/viewer/panes/VeinPane.jsx": 4, // #4070: ModellingPanes' 31, by pane
   "modules/viewer/panes/AlterationPane.jsx": 4 /* #4210: Altered from */, "modules/viewer/panes/ImplicitPane.jsx": 3,
-  "components/GradeEstimationModal.jsx": 18,
+  "components/GradeEstimationModal.jsx": 20 /* #5990: Across it, Ore from */,
   "components/VariogramModal.jsx": 11,
   "components/ExplicitSurfacePanel.jsx": 6,
   "components/ModellingCodesPane.jsx": 6,
