@@ -255,9 +255,8 @@ export function modelLostShares(run) {
   return out;
 }
 
-// Sidecar result -> a GeoStrix voxel model (only core, below-ground cells are ever sent). `supportCutoff`
-// marks cells the data can barely see (normalised sensitivity below it) — kept, but flagged, so the view
-// can dim or hide them rather than colour them as if they were resolved.
+// Sidecar result -> a GeoStrix voxel model (only core, below-ground cells are ever sent). support: how well the data see each cell
+// (seenBody.js, #5877); an engine older than that gives it over the best-seen cell's, with a supportCutoff of 0.005.
 export function resultToVoxelModel(result, meta) {
   const c = result.cells;
   const cells = c.value.map((v, i) => ({ x: c.x[i], y: c.y[i], z: c.z[i], dx: c.dx[i], dy: c.dy[i], dz: c.dz[i], value: v, support: c.support[i] }));

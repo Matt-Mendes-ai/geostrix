@@ -495,6 +495,60 @@ def test_octree_support_per_volume():
     assert 0.5 < med["octree"] / med["tensor"] < 2.0, med
 
 
+def _seen_request(method, cell=100.0, **mesh):
+    """A 9 x 9 survey at 100 m over flat ground, cells of the reference cube's size, uneven data (so the percentage part of the error differs by station)."""
+    st, topo = _grid_stations(9, 100.0, 1002.0), _grid_stations(9, 400.0, 1000.0)
+    r = np.hypot(st[:, 0] - 500000, st[:, 1] - 6250000)
+    return {"kind": "inversion", "method": method, "stations": st.tolist(), "topo": topo.tolist(), "baseLevel": "none",
+            "field": {"strength": 56000.0, "inclination": 75.0, "declination": 18.0}, "mesh": {"coreCell": cell, "depth": 600.0, "padCells": 3, **mesh},
+            "observed": ((80.0 if method == "mag" else 1.0) * np.exp(-(r / 150) ** 2)).tolist(), "uncertainty": {"floor": 2.0 if method == "mag" else 0.02, "percent": 5.0}, "reg": {"maxIter": 1}}
+
+
+def _run(req):
+    return P.run_job(req, lambda e: None, int(1.5e9))
+
+
+def test_support_is_the_reference_cube_over_the_noise():
+    """TASKS.csv #5877 — support = the size of a 100 m cube's own response against the errors, sqrt(sum((response / error)^2)): the same cube as a
+    forward model must say so, cell by cell, with the percentage part of the error in it."""
+    for method, contrast in (("mag", 0.02), ("grav", 0.2)):
+        req = _seen_request(method)
+        out = _run(req)
+        assert out["supportReference"] == {"side": 100.0, "contrast": contrast}, out.get("supportReference")
+        c, std = out["cells"], np.asarray(out["standardDeviation"])
+        for i in np.linspace(0, len(c["x"]) - 1, 5).astype(int):
+            plate = {"cx": c["x"][i], "cy": c["y"][i], "cz": c["z"][i], "dipDirection": 90.0, "dip": 90.0, "strikeLength": 100.0, "dipExtent": 100.0, "thickness": 100.0, "contrast": contrast}
+            own = np.asarray(_run({**req, "kind": "forward", "plate": plate})["predicted"])
+            want = float(np.sqrt(np.sum((own / std) ** 2)))
+            assert abs(c["support"][i] / want - 1) < 0.01, (method, i, c["support"][i], want)
+
+
+def test_support_follows_the_noise_not_the_cell():
+    """TASKS.csv #5877 — twice the error, half the support; and the ground is seen as well with 50 m cells as with 100 m ones, tensor or octree."""
+    req = _seen_request("mag")
+    a = _run(req)
+    b = _run({**req, "uncertainty": {"floor": 4.0, "percent": 10.0}})
+    assert np.allclose(np.asarray(a["cells"]["support"]), 2 * np.asarray(b["cells"]["support"]), rtol=2e-3)
+    def at(out, deep):  # under the middle of the survey
+        x, y, z, s = (np.asarray(out["cells"][k]) for k in ("x", "y", "z", "support"))
+        near = (np.abs(x - 500000) <= 100) & (np.abs(y - 6250000) <= 100) & (np.abs(1000 - z - deep) <= 50)
+        return float(np.median(s[near]))
+    for mesh in ({"cell": 50.0}, {"cell": 50.0, "type": "octree", "octree": {"fine": 2, "fine2": 2, "maxFactor": 4}}):
+        fine = _run(_seen_request("mag", **mesh))
+        for deep in (250, 450):
+            assert 0.8 < at(fine, deep) / at(a, deep) < 1.25, (mesh, deep, at(fine, deep), at(a, deep))
+
+
+def test_support_of_a_vector_model():
+    """TASKS.csv #5877 — the three components together: never less than a body magnetized along today's field gives, and about as much over most of the
+    model (far more only where that body would read next to nothing)."""
+    req = _seen_request("mag")
+    scalar, vector = _run(req), _run({**req, "magModel": "vector"})
+    ratio = np.asarray(vector["cells"]["support"]) / np.asarray(scalar["cells"]["support"])
+    assert vector["supportReference"] == scalar["supportReference"] and ratio.min() >= 0.999 and np.median(ratio) < 2, (ratio.min(), np.median(ratio))
+    print(f"vector / scalar support: median {np.median(ratio):.2f}")
+
+
 def test_compact_inversion_is_more_compact():
     """TASKS.csv #769 — the compact (sparse-norm, IRLS) model puts more of the recovered moment inside the true
     block than the smooth one, still fits the data, and the response says which style ran."""

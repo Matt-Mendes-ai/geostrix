@@ -2602,9 +2602,9 @@
   ", {inAirOrInactive} above the terrain": "، {inAirOrInactive} فوق التضاريس",
   ", {outsideMesh} outside the model": "، {outsideMesh} خارج النموذج",
   ", {clippedToBounds} cell(s) with a logged value outside the bounds held at the bound": "، {clippedToBounds} خلية بقيمة مسجلة خارج الحدود أُبقيت عند الحد",
-  "It is one vector model of many that fit these data — amplitude in each cell, with its own direction; depth is weakly resolved": "إنه نموذج متجهي واحد من نماذج كثيرة تطابق هذه البيانات — سعة في كل خلية باتجاهها الخاص؛ العمق محلول بضعف",
+  "One vector model of many that fit: amplitude in each cell, with its own direction; depth is weakly resolved": "نموذج متجهي واحد من نماذج كثيرة تطابق: سعة في كل خلية باتجاهها الخاص؛ العمق محلول بضعف",
   "One compact model of many that fit: it assumes a few sharp-edged bodies, tighter than the smooth model, and peaks can overshoot; compare the two": "نموذج مضغوط واحد من نماذج كثيرة تطابق: يفترض أجسامًا قليلة حادة الحواف، أضيق مما في النموذج الناعم، وقد تتجاوز الذروات؛ قارن الاثنين",
-  "It is one smooth model of many that fit these data — amplitudes are underestimated and bodies smeared with depth": "إنه نموذج ناعم واحد من نماذج كثيرة تطابق هذه البيانات — السعات مقدرة بأقل من حقيقتها والأجسام ملطخة مع العمق",
+  "One smooth model of many that fit: amplitudes are underestimated and bodies smeared with depth": "نموذج ناعم واحد من نماذج كثيرة تطابق: السعات مقدرة بأقل من حقيقتها والأجسام ملطخة مع العمق",
   "RMS about the mean {v} {unit}; after the model and a base level of {v2} {unit}: {v3} {unit}{v4}{v5}.{v6} A good fit does not prove the model; a poor one disproves it.": "RMS حول المتوسط {v} {unit}؛ بعد النموذج ومستوى أساس قدره {v2} {unit}: {v3} {unit}{v4}{v5}.{v6} المطابقة الجيدة لا تثبت النموذج؛ والسيئة تدحضه.",
   " ({v}% of it)": " ({v}% منه)",
   "; correlation between the data and the model's response {correlation}": "؛ الارتباط بين البيانات واستجابة النموذج {correlation}",
@@ -15180,7 +15180,6 @@
   "Holes + margin": "الثقوب + هامش",
   "Whole survey": "المسح كله",
   "No line column.": "لا يوجد عمود خط.",
-  "Hides cells the data barely see; their values reflect the regularization. Display only.": "يخفي الخلايا التي لا تراها البيانات تقريبًا؛ تعكس قيمها التنظيم. للعرض فقط.",
   "Drops readings over 6 MAD from the median of their 11 line neighbours.": "يُسقط القراءات التي تبعد أكثر من 6 MAD عن وسيط 11 جارة لها على الخط.",
   "drop readings over 6 MAD from their line's running median": "إسقاط القراءات التي تبعد أكثر من 6 MAD عن الوسيط المتحرك لخطها",
   "Profile": "مقطع",
@@ -18630,7 +18629,7 @@
   "Lines in 3D": "مسارات ثلاثية الأبعاد",
   "Higher: more detail, slower (up to {max}). New imports only; kept on this computer.": "الأعلى: تفاصيل أكثر، أبطأ (حتى {max}). لعمليات الاستيراد الجديدة فقط؛ يُحفظ على هذا الحاسوب.",
   "A Geoscience ANALYST workspace (.geoh5): its points, curves, surfaces, block models and 2D grids are read. Drillholes and other objects are listed as not read.": "مساحة عمل Geoscience ANALYST (.geoh5): تُقرأ نقاطها ومنحنياتها وأسطحها ونماذج الكتل والشبكات الثنائية الأبعاد. تُدرج ثقوب الحفر والكائنات الأخرى على أنها لم تُقرأ.",
-  "Added to Block models as \"{property}\". {v}; cells the data barely see are hidden. No volume or tonnage is computed from it.": "أُضيف إلى نماذج الكتل باسم «{property}». {v}؛ الخلايا التي بالكاد تراها البيانات مخفية. لا يُحسب منه حجم أو حمولة.",
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.": "أُضيف إلى نماذج الكتل باسم «{property}». {v}. لا يُحسب منه حجم أو حمولة.",
   "Needs a terrain: the top of each body is the ground. Offline, 3D Modelling > Block models > Terrain from the model's top makes one.": "يتطلب تضاريس: قمة كل جسم هي الأرض. دون اتصال، النمذجة ثلاثية الأبعاد > النماذج الكتلية > تضاريس من قمة النموذج تنشئ واحدة.",
   "{name}: a UBC-GIF mesh. Load it with its model file in 3D Modelling > Block models.": "{name}: شبكة UBC-GIF. حمّلها مع ملف النموذج في النمذجة ثلاثية الأبعاد > النماذج الكتلية.",
   "\"{name}\" is a 3D UBC mesh ({nx} × {ny} × {nz} cells): import it under 3D Modelling › Block models › Import. This reads one 2D line.": "\"{name}\" شبكة UBC ثلاثية الأبعاد ({nx} × {ny} × {nz} خلية): استوردها من النمذجة ثلاثية الأبعاد › نماذج الكتل › استيراد. هذا يقرأ خطاً ثنائي الأبعاد واحداً.",
@@ -18783,5 +18782,6 @@
   "Chargeability left out: {names} lack it for some readings. Leave them out to invert IP in 3D.": "تُستبعد الشحنية: لا تتوفر في {names} لبعض القراءات. استبعدها لعكس الاستقطاب المحرَّض ثلاثي الأبعاد.",
   "{n} terrain samples left out (off the terrain or no data): station elevations define the ground.": "استُبعدت {n} عينة من سطح الأرض (خارجه أو بلا بيانات): ارتفاعات المحطات تحدد الأرض.",
   "Needs a GPS / station file or two different points, under Place.": "أعطه ملف GPS / محطات أو نقطتين مختلفتين، ضمن «ضع».",
-  "Readings not kept: run again.": "القراءات غير محفوظة: شغّله من جديد."
+  "Readings not kept: run again.": "القراءات غير محفوظة: شغّله من جديد.",
+  "Seen: a {side} m cube of {contrast} {unit} would stand out of the noise.": "مرئي: مكعب ضلعه {side} م وتباينه {contrast} {unit} يبرز فوق الضجيج."
 }

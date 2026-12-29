@@ -48,7 +48,7 @@ export function searchEllipsoidDistSq(apiA, apiB, basis, ranges) {
 // TASKS.csv #321 — a SimPEG inversion model carries each cell's normalised sensitivity ("support": how
 // much the data can see that cell). Cells below the model's supportCutoff are hidden everywhere a voxel
 // model is drawn or sampled, because their value reflects the regularisation, not the rock. Imported
-// models have no `support` and are unaffected.
+// models have no `support` and are unaffected. A magnetic or gravity model made since #5877 marks its unseen cells `unmeasured` instead (seenBody.js).
 // TASKS.csv #641 — a 2D DC/IP line (method "dc" / "ip") uses the column envelope: hidden only below its depth of
 // investigation, never as holes through the shallow band.
 // TASKS.csv #1161 — a cell the user sees: supported (#321) AND inside the model's cutoff band (threshold / rangeMax, #181 / #188).

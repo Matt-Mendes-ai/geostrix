@@ -420,6 +420,25 @@ def _direction_summary(mxyz, amp, field, volume=None):
             "consistency": round(r, 3), "angleToInducingField": round(ang, 1)}
 
 
+# TASKS.csv #5877 — the body a cell's support is stated for: a cube of this side (m) and contrast (SI, g/cm3)
+SEEN_BODY = {"mag": {"side": 100.0, "contrast": 0.02}, "grav": {"side": 100.0, "contrast": 0.2}}
+
+
+def seen_support(G, std, volumes, method):
+    """How many times over the noise the reference cube would stand if it lay at each cell: contrast x volume x sqrt(sum over the readings of
+    (sensitivity per unit volume / that reading's error)^2). Another cube is a multiple of it (contrast x side^3), so the app can ask about any body
+    without a new run. It says how well the data see a place, never that what the model draws there is right.
+    Per unit VOLUME (#506): a 50 m octree cell reads as the 25 m cells beside it. It was the sensitivity over the best-seen cell's, which moved with the
+    cell size and knew nothing of the noise. A vector model (#770) has three columns a cell, [x of every cell, y ..., z ...]: all three count.
+    In blocks of rows, so G is never copied whole: two float64 copies once took +3.8 GB for a 1 GB matrix (#321)."""
+    total, rows = np.zeros(G.shape[1]), max(1, int(16e6 // max(G.shape[1], 1)))
+    for a in range(0, G.shape[0], rows):
+        part = np.asarray(G[a:a + rows]) / np.asarray(std[a:a + rows], dtype=np.float32)[:, None]
+        total += np.einsum("ij,ij->j", part, part, dtype=np.float64)
+    body = SEEN_BODY[method]
+    return np.sqrt(total.reshape(-1, len(volumes)).sum(axis=0)) / volumes * body["contrast"] * body["side"] ** 3
+
+
 def _core_mask(mesh, spec, mesh_type):
     """The mesh's core cells: what a result shows (padding never is)."""
     core = spec["core"]
@@ -974,22 +993,7 @@ def run_job(req, progress, ram_cap_bytes):
     pred_sim = sim.dpred(m_sim)
     phi_d = float(np.sum(((dobs - pred_sim) / std) ** 2))
     pred = _to_user(method, pred_sim)
-    # Normalised sensitivity per active cell: sqrt(sum_i G_ij^2) / max. A "data support" measure, the
-    # geophysical analogue of #92 — it says how much the data can see a cell, never how "confident" it is.
-    # einsum accumulates column sums of squares in float64 WITHOUT materialising G**2. The first version
-    # (np.asarray(G, float64) ** 2) made two full float64 copies of G — measured +3.8 GB for a 1 GB matrix
-    # by the #321 performance review, i.e. ~7.5 GB peak at the 1.5 GB cap: an out-of-memory kill at the end
-    # of a finished run on an 8 GB laptop. This form adds ~2 MB and ran in 0.75 s on the same matrix.
-    sens = np.einsum("ij,ij->j", G, G, dtype=np.float64).ravel()
-    if vector:  # #770 — columns are [x of every cell, y ..., z ...]: a cell's support covers all three
-        sens = sens.reshape(3, n_act).sum(axis=0)
-    sens = np.sqrt(sens)
-    # TASKS.csv #506 — per unit VOLUME: a column of G scales with its cell's volume, so on the #324 octree a
-    # 50 m cell read ~8x (2^3) the support of a 25 m cell at the same depth, and the deep coarse cells — the
-    # least resolved — passed the "hide below" cutoff (octree hid 1.7% of core cells vs 50% on the tensor
-    # mesh, same data). On a uniform tensor core this is a constant factor, removed by the max below.
-    sens = sens / mesh.cell_volumes[actv]
-    sens = sens / sens.max() if sens.max() > 0 else sens
+    sens = seen_support(G, std, mesh.cell_volumes[actv], method)
     # Only core, active cells go back to the renderer — padding and air are never displayed.
     core_mask = _core_mask(mesh, spec, mesh_type)
     full_model = np.full(mesh.n_cells, np.nan)
@@ -1006,7 +1010,7 @@ def run_job(req, progress, ram_cap_bytes):
         "kind": "inversion", "method": method,
         "cells": {"x": cc[:, 0].tolist(), "y": cc[:, 1].tolist(), "z": cc[:, 2].tolist(),
                   "dx": sizes[:, 0].tolist(), "dy": sizes[:, 1].tolist(), "dz": sizes[:, 2].tolist(),
-                  "value": f32(full_model[keep]).tolist(), "support": np.round(full_sens[keep], 4).tolist(),
+                  "value": f32(full_model[keep]).tolist(), "support": f32(full_sens[keep]).tolist(),
                   **(_direction_columns(mxyz, actv, keep, mesh.n_cells) if vector else {})},
         "predicted": pred.tolist(), "standardDeviation": std.tolist(),
         "phi_d": phi_d, "target": float(len(dobs)), "reachedTarget": phi_d <= 1.05 * len(dobs),
@@ -1022,4 +1026,5 @@ def run_job(req, progress, ram_cap_bytes):
                           {"lower": None if not np.isfinite(lower) else float(lower), "upper": None if not np.isfinite(upper) else float(upper)}),
         "baseLevelRemoved": base_removed, "observedUsed": dobs_user.tolist(),
         "constraintsApplied": constraint_report,
+        "supportReference": SEEN_BODY[method],  # #5877 — a result without it holds the older measure
     }

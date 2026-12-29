@@ -2602,9 +2602,9 @@
   ", {inAirOrInactive} above the terrain": ", {inAirOrInactive} au-dessus du terrain",
   ", {outsideMesh} outside the model": ", {outsideMesh} hors du modèle",
   ", {clippedToBounds} cell(s) with a logged value outside the bounds held at the bound": ", {clippedToBounds} cellule(s) avec une valeur journalisée hors des bornes maintenue(s) à la borne",
-  "It is one vector model of many that fit these data — amplitude in each cell, with its own direction; depth is weakly resolved": "C'est un modèle vectoriel parmi beaucoup qui ajustent ces données — amplitude dans chaque cellule, avec sa propre direction ; la profondeur est faiblement résolue",
+  "One vector model of many that fit: amplitude in each cell, with its own direction; depth is weakly resolved": "Un modèle vectoriel parmi beaucoup qui ajustent : amplitude dans chaque cellule, avec sa propre direction ; la profondeur est faiblement résolue",
   "One compact model of many that fit: it assumes a few sharp-edged bodies, tighter than the smooth model, and peaks can overshoot; compare the two": "Un modèle compact parmi beaucoup qui ajustent : il suppose quelques corps aux bords nets, plus serrés que dans le modèle lisse, et les pics peuvent dépasser ; comparez les deux",
-  "It is one smooth model of many that fit these data — amplitudes are underestimated and bodies smeared with depth": "C'est un modèle lisse parmi beaucoup qui ajustent ces données — les amplitudes sont sous-estimées et les corps étalés en profondeur",
+  "One smooth model of many that fit: amplitudes are underestimated and bodies smeared with depth": "Un modèle lisse parmi beaucoup qui ajustent : les amplitudes sont sous-estimées et les corps étalés en profondeur",
   "RMS about the mean {v} {unit}; after the model and a base level of {v2} {unit}: {v3} {unit}{v4}{v5}.{v6} A good fit does not prove the model; a poor one disproves it.": "RMS autour de la moyenne {v} {unit} ; après le modèle et un niveau de base de {v2} {unit} : {v3} {unit}{v4}{v5}.{v6} Un bon ajustement ne prouve pas le modèle ; un mauvais le réfute.",
   " ({v}% of it)": " ({v} % de celui-ci)",
   "; correlation between the data and the model's response {correlation}": "; corrélation entre les données et la réponse du modèle {correlation}",
@@ -15180,7 +15180,6 @@
   "Holes + margin": "Sondages + marge",
   "Whole survey": "Tout le levé",
   "No line column.": "Pas de colonne de ligne.",
-  "Hides cells the data barely see; their values reflect the regularization. Display only.": "Masque les cellules que les données voient à peine ; leurs valeurs reflètent la régularisation. Affichage seulement.",
   "Drops readings over 6 MAD from the median of their 11 line neighbours.": "Écarte les lectures à plus de 6 MAD de la médiane de leurs 11 voisines sur la ligne.",
   "drop readings over 6 MAD from their line's running median": "écarter les lectures à plus de 6 MAD de la médiane glissante de leur ligne",
   "Profile": "Profil",
@@ -18630,7 +18629,7 @@
   "Lines in 3D": "Lignes en 3D",
   "Higher: more detail, slower (up to {max}). New imports only; kept on this computer.": "Plus haut : plus de détail, plus lent (jusqu'à {max}). Nouvelles importations seulement ; mémorisé sur cet ordinateur.",
   "A Geoscience ANALYST workspace (.geoh5): its points, curves, surfaces, block models and 2D grids are read. Drillholes and other objects are listed as not read.": "Un espace de travail Geoscience ANALYST (.geoh5) : ses points, courbes, surfaces, modèles de blocs et grilles 2D sont lus. Les sondages et autres objets sont listés comme non lus.",
-  "Added to Block models as \"{property}\". {v}; cells the data barely see are hidden. No volume or tonnage is computed from it.": "Ajouté aux modèles de blocs comme « {property} ». {v} ; les cellules que les données voient à peine sont masquées. Aucun volume ni tonnage n'en est calculé.",
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.": "Ajouté aux modèles de blocs comme « {property} ». {v}. Aucun volume ni tonnage n'en est calculé.",
   "Needs a terrain: the top of each body is the ground. Offline, 3D Modelling > Block models > Terrain from the model's top makes one.": "Nécessite un terrain : le sommet de chaque corps est le sol. Hors ligne, Modélisation 3D > Modèles de blocs > Terrain à partir du sommet du modèle en crée un.",
   "{name}: a UBC-GIF mesh. Load it with its model file in 3D Modelling > Block models.": "{name} : un maillage UBC-GIF. Chargez-le avec son fichier de modèle dans Modélisation 3D > Modèles de blocs.",
   "\"{name}\" is a 3D UBC mesh ({nx} × {ny} × {nz} cells): import it under 3D Modelling › Block models › Import. This reads one 2D line.": "« {name} » est un maillage UBC 3D ({nx} × {ny} × {nz} cellules) : importez-le dans Modélisation 3D › Modèles de blocs › Importer. Ceci lit une seule ligne 2D.",
@@ -18783,5 +18782,6 @@
   "Chargeability left out: {names} lack it for some readings. Leave them out to invert IP in 3D.": "La chargeabilité est laissée de côté : {names} n'en ont pas pour certaines lectures. Écartez-les pour inverser la PP en 3D.",
   "{n} terrain samples left out (off the terrain or no data): station elevations define the ground.": "{n} échantillons de terrain écartés (hors du terrain ou sans données) : les altitudes des stations définissent le sol.",
   "Needs a GPS / station file or two different points, under Place.": "Donnez-lui un fichier GPS / de stations ou deux points différents, sous Placer.",
-  "Readings not kept: run again.": "Lectures non conservées : relancez-la."
+  "Readings not kept: run again.": "Lectures non conservées : relancez-la.",
+  "Seen: a {side} m cube of {contrast} {unit} would stand out of the noise.": "Vu : un cube de {side} m de {contrast} {unit} sortirait du bruit."
 }

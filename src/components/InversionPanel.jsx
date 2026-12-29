@@ -17,6 +17,8 @@ import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
 import { useKeptBy, useKeptState, useKeptResult, setKept, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; setKept, useKeptResult: #5476
 import { useFarOffStations } from "./InversionFarOff.jsx"; // TASKS.csv #5600
 import { openAnomaly } from "../lib/inversionOpen.js"; // TASKS.csv #5601
+import SeenBody, { SeenSentence } from "./InversionSeen.jsx"; // TASKS.csv #5877
+import { seenPatch, startBody } from "../lib/seenBody.js";
 import { ChevronDown, ChevronRight, Square, Compass, Play, Grid3x3, Box, Layers, Eye } from "./icons.js";
 import CardPane, { Chip, TabBody } from "./CardPane.jsx"; // TASKS.csv #5779 — the inversion as cards (steps: #4070 part 2)
 import { PanelFigures, PickBox, RowPick, Squares, StepBox, UnitBox, splitUnit } from "./tileParts.jsx";
@@ -71,7 +73,7 @@ const rmsOf = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / (a.length || 1
 
 const NO_ROWS = []; // #5600
 export default function InversionPanel({ numInput, inPane = false, resultSlot = null }) { // inPane: TASKS.csv #458
-  const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
+  const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, updateVoxelModel /* #5877 */, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
   const setTaskProgress = useSetTaskProgress();
   // TASKS.csv #364 — every imported point file lands in the one geophys_pts layer, so a mag survey and a
@@ -143,11 +145,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   useEffect(() => { const k = `${activeSurvey}|${method}`; if (noteSeen.current !== k) { noteSeen.current = k; setMsg(null); setIgrfMsg(null); } }, [activeSurvey, method]);
   // TASKS.csv #323 — drillhole logs as constraints: mag susceptibility (units stated) or SG (background stated)
   const [dh, setDh] = useKeptState(keptScope, "inversion.dh", { on: false, units: "", background: "", tolerance: "" });
-  const [adv, setAdv] = useKeptState(keptScope, "inversion.adv", { open: false, maxIter: 15, lx: 1, ly: 1, lz: 1, supportCutoff: 0.005 });
-  // supportCutoff default 0.005, MEASURED not guessed (TASKS.csv #321): normalised sensitivity falls off
-  // steeply with depth (0.97 beside the stations, ~0.017 at 200 m, ~0.005 at 400 m on the synthetic plate
-  // test). The first default, 0.02, hid 41% of the strongest recovered cells — the anomaly itself; 0.005
-  // hides none of them and still drops the deep, far-edge cells the data genuinely cannot see.
+  const [adv, setAdv] = useKeptState(keptScope, "inversion.adv", { open: false, maxIter: 15, lx: 1, ly: 1, lz: 1 }); // seen: { mag, grav }: { side, contrast } stated before a run (#5877)
   const [plate, setPlate] = useKeptState(keptScope, "inversion.plate", { cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: "", sweep: false });
   // TASKS.csv #760 — test a geology model against the survey: a categorical block model, a property per unit, a background
   const [geo, setGeo] = useKeptState(keptScope, "inversion.geo", { modelId: "", props: {}, background: "" });
@@ -471,16 +469,17 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
         const absMax = Math.max(Math.abs(vmin), Math.abs(vmax));
         // TASKS.csv #5600 — a few cells far above the rest (under a bad station, say) do not take the colour scale: it ends at the 99.5th
         // percentile when the maximum is over 1.5 times that, and the legend says ≥ there (lib/legendScale.js)
+        const ref = result.supportReference, madeAt = new Date().toISOString(); // #5877
         const p995 = percentile(vals, 0.995), colourTop = p995 > Math.max(0, vmin) && vmax > 1.5 * p995 ? p995 : vmax;
-        const where = addVoxelModelToTab(own.token, { // #466 — the project that started the run
+        const made = {
           ...model,
           stops: method === "mag" ? spectrumStops(Math.max(0, vmin), colourTop) : divergingStops(absMax),
           colorMode: "continuous",
-          supportCutoff: Number(adv.supportCutoff) || 0,
+          supportCutoff: 0.005, // an engine older than #5877 (no supportReference): its measure and the cut-off that went with it
           ...openAnomaly(vals), // TASKS.csv #5601 — opens with the anomalous part, not as a closed box
           // TASKS.csv #368 — what was actually applied: the bounds (the susceptibility default lower = 0 was
           // recorded as {}) and the base level removed from the data before inverting.
-          params: { ...params, ...(result.direction ? { magnetisationDirection: { ...result.direction, declinationTrue: trueDeclination(result.direction.declinationGrid, p.meta.convergence), gridConvergence: p.meta.convergence, cellDirections: "per cell: inc (positive down), dec (grid north)" } } : {}), constraintsApplied: result.constraintsApplied || null, boundsApplied: result.boundsApplied || null, baseLevelRemoved: result.baseLevelRemoved || null, versions: result.versions, fit: { phiD: result.phi_d, target: result.target, chiFactor: verdict.chi, reachedTarget: result.reachedTarget, iterations: result.iterations, verdict: verdict.text }, localOrigin: result.localOrigin, generatedAt: new Date().toISOString(), runSeconds: Math.round(result.seconds) },
+          params: { ...params, ...(result.direction ? { magnetisationDirection: { ...result.direction, declinationTrue: trueDeclination(result.direction.declinationGrid, p.meta.convergence), gridConvergence: p.meta.convergence, cellDirections: "per cell: inc (positive down), dec (grid north)" } } : {}), constraintsApplied: result.constraintsApplied || null, boundsApplied: result.boundsApplied || null, baseLevelRemoved: result.baseLevelRemoved || null, versions: result.versions, fit: { phiD: result.phi_d, target: result.target, chiFactor: verdict.chi, reachedTarget: result.reachedTarget, iterations: result.iterations, verdict: verdict.text }, localOrigin: result.localOrigin, generatedAt: madeAt, runSeconds: Math.round(result.seconds) },
           history: result.history,
           // TASKS.csv #328 — the stations and data this model was fitted to, so it can be exported as UBC
           // .obs later (float32, x/y as offsets from the first station: ~4 bytes per number in the project)
@@ -489,11 +488,12 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
             return { base: b, x: f32ToB64(st.map((s) => s[0] - b[0])), y: f32ToB64(st.map((s) => s[1] - b[1])), z: f32ToB64(st.map((s) => s[2])),
               observed: f32ToB64(result.observedUsed || p.observed), predicted: f32ToB64(result.predicted), std: f32ToB64(result.standardDeviation) };
           })(),
-        });
+        };
+        const where = addVoxelModelToTab(own.token, ref ? { ...made, ...seenPatch(made, startBody(made.cells, ref, adv.seen?.[method]), ref) } : made); // #466 — the project that started the run; #5877
         // #466 — say where it went when that is not the open project
         if (where === "tab") setMsg({ ok: true, text: tr("The inversion is in the project tab it was started from (unsaved).") });
         else if (where === "gone") setMsg({ ok: false, text: tr("Run it again: its project was closed before the inversion finished.") });
-        setLastResult({ result, prepared: p, verdict });
+        setLastResult({ result, prepared: p, verdict, madeAt });
       },
     });
     if (!res.ok) { own.job.end(); setMsg({ ok: false, text: startError(res, plan, { stationsRun: true }) }); }
@@ -780,7 +780,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const squares = <Squares items={[square("grid", Grid3x3, tr("Grid"), tr("Forward model on a planned grid")), square("body", Box, tr("Body"), tr("Test a body (forward model)"), true), square("geology", Layers, tr("Geology"), tr("Test a geology model (forward model)"), true), square("contacts", Eye, tr("Contacts"), tr("Which contacts can this survey see?"), true)]} />;
   const whatCard = <>{squares}{{ grid: gridForm, body: bodyForm, geology: geoForm }[sub]}</>;
 
-  const fineTune = (<>{runNotes}{stepsShown && <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" note={tr("mesh, base level, logs")} changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
+  const fineTune = (<>{runNotes}{stepsShown && <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" note={tr("mesh, base level, logs")} changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Contrast", `${adv.seen?.[method]?.side ?? ""}|${adv.seen?.[method]?.contrast ?? ""}`, "|"]])}>
               {forward && !meshAsked && <div className="cp-body">{meshBoxes}{cellHint}</div>}
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
                 <div style={row} title={tr("Uniform: all at core size. Octree: fine near the surface only, 4-6× less memory; exports a cell list and OcTree files.")}>
@@ -878,7 +878,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     <div style={row}><span style={lbl}>{tr("Bounds (optional)")}</span><NumberInput allowEmpty placeholder={tr("lower")} value={bounds.lower} onChange={(v) => setBounds((p) => ({ ...p, lower: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Lower bound")} /><NumberInput allowEmpty placeholder={tr("upper")} value={bounds.upper} onChange={(v) => setBounds((p) => ({ ...p, upper: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Upper bound")} /></div>
                       {regStyle === "compact" && <div style={{ ...small, marginBottom: 4 }}>{tr("Compact runs at least 60 iterations whatever is entered above: the sparse re-weighting needs its own after the smooth stage.")}</div>}
                     </>}
-                  <div style={row} title={tr("Hides cells the data barely see; their values reflect the regularization. Display only.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty min={0} max={1} step={0.01} value={adv.supportCutoff} onChange={(v) => setAdv((p) => ({ ...p, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Hide cells below support")} /></div>
+                  <SeenSentence auto method={method} side={adv.seen?.[method]?.side} contrast={adv.seen?.[method]?.contrast ?? (method === "grav" ? 0.2 : 0.02)} onChange={(b) => setAdv((p) => ({ ...p, seen: { ...p.seen, [method]: b } }))} />
                 </>}
               </AdvancedFold>}</>);
   const off = running || planBusy;
@@ -937,6 +937,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 [tr("Iterations"), String(lastResult.result.iterations ?? "—")],
                 [tr("Stations"), lastResult.prepared.stations.length.toLocaleString(), null, undefined, undefined, null],
               ]} />
+              {!forward && lastResult.madeAt && <SeenBody model={voxelModels.find((m) => m.params?.generatedAt === lastResult.madeAt)} onUpdate={updateVoxelModel} />}{/* #5877 */}
               {planShown && (forward || cautions.length > 0) && <div className="cp-chips">{forward && chip("plan", tr("{n} cells", { n: plan.nActiveEst.toLocaleString() }), sizeName)}{cautions}</div>}
               {said && <div className="cp-note" role="status">{said}</div>}
             </>) } : null} />}
@@ -1001,7 +1002,7 @@ function FitView({ last, method, mapSize = 78 }) {
         <MisfitChart history={result.history} target={result.target} />
       </div></div>
       <PointMaps stations={st} observed={obs} predicted={result.predicted} std={std} unit={unit} size={mapSize} />
-      <div style={{ ...small, marginTop: 6 }}>{tr("Added to Block models as \"{property}\". {v}; cells the data barely see are hidden. No volume or tonnage is computed from it.", { property: resultToVoxelModel({ ...result, cells: { value: [], x: [], y: [], z: [], dx: [], dy: [], dz: [], support: [] } }, { surveyName: "" }).property, v: result.magModel === "vector" ? tr("It is one vector model of many that fit these data — amplitude in each cell, with its own direction; depth is weakly resolved") : result.style === "compact" ? tr("One compact model of many that fit: it assumes a few sharp-edged bodies, tighter than the smooth model, and peaks can overshoot; compare the two") : tr("It is one smooth model of many that fit these data — amplitudes are underestimated and bodies smeared with depth") })}</div>
+      <div style={{ ...small, marginTop: 6 }}>{tr("Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.", { property: resultToVoxelModel({ ...result, cells: { value: [], x: [], y: [], z: [], dx: [], dy: [], dz: [], support: [] } }, { surveyName: "" }).property, v: result.magModel === "vector" ? tr("One vector model of many that fit: amplitude in each cell, with its own direction; depth is weakly resolved") : result.style === "compact" ? tr("One compact model of many that fit: it assumes a few sharp-edged bodies, tighter than the smooth model, and peaks can overshoot; compare the two") : tr("One smooth model of many that fit: amplitudes are underestimated and bodies smeared with depth") })}</div>
     </div>
   );
 }
