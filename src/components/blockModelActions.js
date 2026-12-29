@@ -60,7 +60,9 @@ export function useBlockModelActions() {
   const scope = scopeOf(getProjectToken()), projectNow = useRef(project); projectNow.current = project; // #6031
   const beginJob = (label, cancel) => (startProjectJob ? startProjectJob({ label, cancel }) : noJob(label)); // TASKS.csv #3953
   // #6031 — a mesh with no CRS of its own in a project with none: the question, before anything is stored; a job lands in its own project whatever the answer
-  const askCrs = (job, file, points) => askCrsIfUnset(() => projectNow.current, { file, headers: [], rows: [], points, gone: () => !job.isLive() });
+  // not for numbers that could be degrees, as in the tables' imports, nor for a .inv in distances along its lines (up: 100 km)
+  const isPlace = (points, x = 180, y = 90) => points.some((p) => Math.abs(p.x) > x || Math.abs(p.y) > y);
+  const askCrs = async (job, file, points) => isPlace(points) && askCrsIfUnset(() => projectNow.current, { file, headers: [], rows: [], points, gone: () => !job.isLive() });
   // what an import says and how far it is belong to the project: a panel closed meanwhile, or opened on the other tab, shows them too
   const [voxelError, setVoxelError] = useKeptPane(scope, "blocks.message", null);
   const [voxelBusy, setVoxelBusy] = useKeptPane(scope, "blocks.busy", false);
@@ -280,7 +282,7 @@ export function useBlockModelActions() {
     const parsed = parseRes3dinvModel(await file.text());
     const t = res3dinvTensor(parsed);
     if (!t) throw new Error(tr("its layers' blocks differ in plan: not read yet"));
-    await ask(file.name, t.mesh);
+    await ask(file.name, t.mesh, true);
     const base = file.name.replace(/\.inv$/i, ""), made = [];
     for (const [key, vals, property] of [["res", t.resistivity, "Resistivity (ohm·m)"], ["ip", t.ip, res3dinvIpProperty(parsed.ipQuantity, parsed.ipUnit)]]) {
       if (!vals) continue;
@@ -313,7 +315,7 @@ export function useBlockModelActions() {
     try {
       // TASKS.csv #4078 — a Res3DInv .inv carries its own blocks and model: read first, the rest paired as UBC mesh + models below
       let asked = false; const sumOf = (a) => a.reduce((t, v) => t + v, 0); // #6031 — once for the files picked together, before a long read
-      const ask = async (name, m) => { if (asked) return; asked = true; const w = sumOf(m.dx), d = sumOf(m.dy); await askCrs(job, name, cellCornersXY([{ x: m.x0 + w / 2, y: m.y0 + d / 2, dx: w, dy: d }])); };
+      const ask = async (name, m, inv) => { const w = sumOf(m.dx), d = sumOf(m.dy), at = cellCornersXY([{ x: m.x0 + w / 2, y: m.y0 + d / 2, dx: w, dy: d }]); if (asked || (inv && !isPlace(at, 1e5, 1e5))) return; asked = true; await askCrs(job, name, at); };
       const invFiles = [], invNotes = [], invFailed = [];
       for (const f of files) { if (/\.inv$/i.test(f.name)) { try { if (isRes3dinvText(await f.slice(0, 4096).text())) invFiles.push(f); } catch { /* unreadable: left to the pairing */ } } }
       for (const f of invFiles) { try { const n = await importRes3dinv(f, job, ask); if (n === null) return; invNotes.push(n); } catch (e) { invFailed.push({ file: f, error: e }); } }

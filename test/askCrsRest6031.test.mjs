@@ -20,7 +20,7 @@ async function open(t, which, before = null) {
   await until(() => v.root.findAll((n) => n.props?.["data-step-pane"])[0], "the panel"); await wait();
   return { v, asked, xy: () => asked.map((a) => a.points.map((p) => [p.x, p.y])) };
 }
-const inv = () => new File([makeInv({ xs: [500000, 500050, 500100], ys: [7000000, 7000050, 7000100], depths: [0, 10], value: (k, i, j) => 10 + i + j, iterations: 1 })], "made_up.inv");
+const inv = (xs = [500000, 500050, 500100], ys = [7000000, 7000050, 7000100]) => new File([makeInv({ xs, ys, depths: [0, 10], value: (k, i, j) => 10 + i + j, iterations: 1 })], "made_up.inv");
 const ubc = () => [new File(["2 2 2\n500000 6000000 300\n10 10\n10 10\n10 10\n"], "made_up.msh"), new File(["1\n2\n3\n4\n5\n6\n7\n8\n"], "made_up.den")];
 const omf = async () => new File([await writeOMF({ name: "made up", elements: [{ type: "surface", name: "Base", vertices: [498000, 6502000, 100, 498100, 6502000, 100, 498000, 6502080, 90], triangles: [0, 1, 2] }] })], "made_up.omf");
 const pick = async (v, accept, file) => { const i = v.root.findAll((n) => n.type === "input" && n.props.accept === accept)[0]; assert.ok(i, accept); i.props.onChange({ target: { files: [file], value: "" } }); };
@@ -36,6 +36,19 @@ test("a .inv picked with a UBC mesh and its model: one question for the three fi
   B.askBlockModels("files", [inv(), ...ubc()]);
   const p = await open(t, "Blocks");
   await until(() => p.v.s.voxelModels.length === 3, "three models"); assert.deepEqual(p.asked.map((a) => a.had), [0]);
+});
+test("a .inv in distances along its lines is no map place: not asked, and it leaves the question to the mesh picked with it", async (t) => {
+  B.askBlockModels("files", [inv([0, 50, 1200], [0, 400, 800])]);
+  const p = await open(t, "Blocks");
+  await until(() => p.v.s.voxelModels.length === 2, "the two models"); assert.equal(p.asked.length, 0);
+  p.v.put(() => null); await wait(); B.askBlockModels("files", [inv([0, 50, 1200], [0, 400, 800]), ...ubc()]);
+  const q = await open(t, "Blocks");
+  await until(() => q.v.s.voxelModels.length === 3, "three models"); assert.deepEqual(q.asked.map((a) => a.reason.split(":")[0]), ["made_up.msh"]);
+});
+test("numbers that could be degrees are not asked about, as in the tables' imports", async (t) => {
+  B.askBlockModels("files", [new File(["2 2 2\n10 20 300\n10 10\n10 10\n10 10\n"], "small.msh"), ubc()[1]]);
+  const p = await open(t, "Blocks");
+  await until(() => p.v.s.voxelModels.length === 1, "the model"); assert.equal(p.asked.length, 0);
 });
 test("an OMF with only a surface: asked once, before it is stored; not in a project with a CRS", async (t) => {
   const p = await open(t, "Omf"); await pick(p.v, ".omf", await omf());
