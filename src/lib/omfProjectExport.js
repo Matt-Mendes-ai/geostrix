@@ -7,7 +7,7 @@ import { projectGeoh5Elements, collarFields, samplesBeside, besideArg, besideNot
  import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { COLLARS } from "./geoh5Write.js";
 import { writeOMF } from "./omfWriter.js";
-import { gradeUnitLabel } from "./geochemColumns.js";
+import { gradeUnitLabel, unitBasis } from "./geochemColumns.js";
 import { saveFile, safeFileName, EXPORT_RESULT_EVENT } from "./desktop.js";
 import { t as tr } from "./i18n.js";
 import { localDate } from "./localDate.js"; // TASKS.csv #5871
@@ -40,7 +40,7 @@ function joinColumns(parts, total, location) {
 }
 // TASKS.csv #6029 — a point set's, line set's or surface's fields as OMF data, at its vertices, segments or faces (lines and surfaces were written with none, and a point set lost its text):
 // a number or text, blanks kept, the unit in the name when the name does not say it ('TMI (nT)'). One value per place: anything else (a vector, a colour) is named in `left`
-const saysUnit = (name, u) => name.split(/[\s_()[\]]+/).includes(u) || `${name} `.includes(`_${u} `);
+const saysUnit = (name, u) => (unitBasis(u).oxide && name.startsWith(`${unitBasis(u).oxide}_${unitBasis(u).base}`)) || name.split(/[\s_()[\]]+/).includes(u) || `${name} `.includes(`_${u} `);
 function fieldsOf(e, left) {
   const cells = { curve: ["segments", 2], surface: ["faces", 3] }[e.kind], out = [];
   for (const d of e.data || []) {
@@ -60,6 +60,8 @@ export function omfColumnName(name, units, sources = []) {
   if (m) { const src = (sources || [])[m[2] ? Number(m[2]) : 0]; return `${src || (src === null ? "Assays" : "Interval")}: ${m[1].toLowerCase()} (m)`; }
   if (!units) return String(name);
   if (String(name).endsWith(LIMIT)) return omfColumnName(String(name).slice(0, -LIMIT.length), units) + LIMIT; // #6027 — 'Cu (%) limit'
+  const ox = unitBasis(units);
+  if (ox.oxide && name === `${ox.oxide}_${ox.base}`) return `${ox.symbol} (${units})`; // the geoh5's SiO2_% (#6029) is 'Si (% SiO2)' here
   const suffix = `_${units}`, base = String(name).endsWith(suffix) ? String(name).slice(0, -suffix.length) : String(name);
   const u = gradeUnitLabel(base, units);
   return `${base} (${u})`;

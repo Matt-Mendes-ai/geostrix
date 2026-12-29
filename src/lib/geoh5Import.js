@@ -4,7 +4,7 @@
 import { parseGeoh5 } from "./geoh5.js";
 import { elementsToProjectObjects, noteUnit } from "./omfImport.js";
 import { t as tr } from "./i18n.js";
-import { isElementColumn } from "./geochemColumns.js"; // TASKS.csv #3480
+import { isElementColumn, oxideOfHeader, unitBasis } from "./geochemColumns.js"; // TASKS.csv #3480
 import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { headerUnit } from "./assayCells.js"; // TASKS.csv #5688
 import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
@@ -27,7 +27,9 @@ export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
 }
 
 // #6029 — 'Au_g/t' -> 'Au'; "Au: NSS; Cu: LNR" -> { Au: "NSS", Cu: "LNR" } (a text may hold a semicolon of its own)
-const symbolOf = (k) => String(k).split("_")[0];
+const symbolOf = (k) => oxideOfHeader(k)?.symbol || String(k).split("_")[0];
+// TASKS.csv #6029 — "Si_% SiO2", the name GeoStrix gave an element kept as its oxide up to v0.2.49 -> the oxide's own, "SiO2_%", which the import reads as SiO2. No other name looks like it
+const oxideName = (k) => { const at = k.indexOf("_"), b = at > 0 ? unitBasis(k.slice(at + 1)) : null; return b?.oxide && b.symbol === k.slice(0, at) ? `${b.oxide}_${b.base}` : null; };
 const readNotes = (v) => Object.fromEntries(String(v || "").split(/; (?=[A-Z][A-Za-z0-9]*: )/).map((s) => /^([A-Z][A-Za-z0-9]*): ([^]*)$/.exec(s)).filter(Boolean).map((m) => [m[1], m[2]]));
 
 // CSV text (a comma, a quote or a line break in a cell is quoted; a blank / NaN is empty)
@@ -73,7 +75,7 @@ export function drillholeTables(holes, base = "geoh5", own = false, collarColumn
     // #6027 — a limit is written in its element's own column, "<0.5", where the import reads it
     const limitOf = (k) => own && k.endsWith(LIMIT) && isNum(k.slice(0, -LIMIT.length)), value = (s, k, i) => (own && (s.columns[k + LIMIT]?.[i] || (first(s, k) && notRead(s, i)[symbolOf(k)]))) || s.columns[k]?.[i];
     // the element's own column (U_ppm), not one of another method's (U_103)
-    const first = (s, k) => k === symbolOf(k) || k === `${symbolOf(k)}_${s.units?.[k]}`;
+    const first = (s, k) => k === symbolOf(k) || k === `${symbolOf(k)}_${s.units?.[k]}` || (!!oxideOfHeader(k) && oxideName(`${symbolOf(k)}_${s.units?.[k]}`) === k);
     // TASKS.csv #6029 — so is a result that is no number, "Au: NSS; Cu: LNR"; not_read stays as a column when an element of it has none
     const symbols = own && g.names.includes("not_read") ? new Set(num.filter((k) => isElementColumn(k)).map(symbolOf)) : null, notRead = (s, i) => (symbols ? readNotes(s.columns.not_read?.[i]) : {});
     const told = (k) => k === "not_read" && symbols && g.parts.every(({ s }) => (s.columns.not_read || []).every((v) => Object.keys(readNotes(v)).every((e) => symbols.has(e))));
@@ -82,7 +84,7 @@ export function drillholeTables(holes, base = "geoh5", own = false, collarColumn
     // #6029 — in a file GeoStrix wrote every other column of a sample stays with it: zone, batch, certificate
     const mine = own && num.some((k) => isElementColumn(k)), ids = num.length ? g.names.filter((k) => !isNum(k) && (mine ? !limitOf(k) && !flag(k) && !told(k) : isIdentifierHeader(k) || /^(sample_type|parent_id)$/i.test(k))) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k) && !limitOf(k) && !flag(k) && !told(k)), cols = [...ids, ...num];
     // TASKS.csv #5688 — an element whose unit is only in the file's unit field: said in the header, where the assay import reads it
-    const head = (k) => { const u = isElementColumn(k) && !headerUnit(k) && g.parts.map(({ s }) => s.units?.[k]).find(Boolean); return u && headerUnit(`${k}_${u}`) ? `${k}_${u}` : k; };
+    const head = (k) => { if (oxideName(k)) return oxideName(k); const u = isElementColumn(k) && !headerUnit(k) && g.parts.map(({ s }) => s.units?.[k]).find(Boolean); return u && headerUnit(`${k}_${u}`) ? `${k}_${u}` : k; };
     // TASKS.csv #3480 — a numeric table whose columns read as elements (Cu_ppm, Au) is named *_assays: the import's own check (a name with "assay" beside from / to) then
     // sends it to Geochem's assay dialog, where a lone element column was guessed as a Lithology layer
     const assays = num.some((k) => isElementColumn(k));

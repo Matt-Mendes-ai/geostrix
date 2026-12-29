@@ -22,6 +22,9 @@ import { DIP_MARK_COL } from "./dipSign.js";
 const fin = Number.isFinite;
 // TASKS.csv #6027 — beside an element's numbers, a column of text with the limits the lab reported ("<0.5", ">100"): the number stays what GeoStrix keeps, half of a "<" limit, and a file with only
 // that number read as measured. Only for an element that has one: named after its column, "Cu_% limit"
+// TASKS.csv #6029 — an element's column: Cu_ppm, and one kept as its oxide is named for the oxide, SiO2_%: "Si_% SiO2" was read as the element, by our own import too (50 % SiO2 came back as 50 % Si)
+const oxideOf = (e) => { const b = unitBasis(e.unit); return b.oxide && b.symbol === e.symbol ? b : null; };
+const elementColumn = (e) => { const b = oxideOf(e); return b ? `${b.oxide}_${b.base}` : e.unit ? `${e.symbol}_${e.unit}` : e.symbol; };
 const limited = (rows, els) => els.filter((e) => rows.some((r) => limitText(r, e.symbol)));
 
 // the terrain's height at (x, y) (bilinear over its grid, row 0 north), or null outside it / over no-data (its filled nodes too, #4692)
@@ -130,7 +133,7 @@ export function drillholeElements(store) {
   // TASKS.csv #6028 — an assay with no from / to (a standard or a blank, as a rule), or on a hole that is not written: never given a depth, kept for the table beside the file
   const noPlace = assays.filter((r) => !(fin(r?.from) && fin(r?.to)) || !known.has(String(r.hole_id)));
   if (assays.length) {
-    const els = (store.assayElements || []).filter((e) => e?.symbol), col = (e) => (e.unit ? `${e.symbol}_${e.unit}` : e.symbol), lim = limited(assays, els);
+    const els = (store.assayElements || []).filter((e) => e?.symbol), col = elementColumn, lim = limited(assays, els);
     // TASKS.csv #6029 — and every other column of the sample; none takes the name of a log, which is how the file tells them apart
     const names = ["sample_id", ...SAMPLE_COLS, ...els.flatMap((e) => [col(e), col(e) + LIMIT]), "from", "to", "depth", "past_eoh", "reading_past_eoh", DEEPEST, ...[...sources, ...points, ...custom].map((s) => s.name), ...POINT_KEYS.map((k) => LAYER_META[k]?.label || k)], methods = methodFields(assays, els, names);
     more = [...methods, ...assayFields(assays, [...names, ...methods.map((d) => d.name)])];
@@ -215,9 +218,9 @@ function methodFields(rows, els, taken) {
   for (const e of els) {
     const unit = e.unit || "ppm", simple = /^(%|ppm|ppb)$/.test(unitBasis(unit).oxide ? unitBasis(unit).base : unit);
     for (const h of new Set(rows.flatMap((r) => Object.keys(r.methodValues?.[e.symbol] || {})))) {
-      const own = h.trim() === e.symbol, ox = oxideOfHeader(h)?.oxide, said = inferUnit(h, e.symbol), to = own || !simple ? unit : ox ? oxideBasisUnit(said, ox) : said, units = unitBasis(to).oxide ? unitBasis(to).base : to;
+      const basis = oxideOf(e), own = h.trim() === e.symbol || (!!basis && h.trim() === basis.oxide), ox = oxideOfHeader(h)?.oxide, said = inferUnit(h, e.symbol), to = own || !simple ? unit : ox ? oxideBasisUnit(said, ox) : said, units = unitBasis(to).oxide ? unitBasis(to).base : to;
       const value = (v) => (fin(v) ? +convertUnit(v, unit, to).toPrecision(12) : v);
-      for (const { name, values } of fieldColumns(rows, (r) => ({ [own ? `${h.trim()}_other_${unit}` : h]: value(r.methodValues?.[e.symbol]?.[h]) }), used)) {
+      for (const { name, values } of fieldColumns(rows, (r) => ({ [own ? (basis ? `${basis.oxide}_other_${basis.base}` : `${e.symbol}_other_${unit}`) : h]: value(r.methodValues?.[e.symbol]?.[h]) }), used)) {
         out.push({ name, values, units });
         used.push(name, `${name}_${units}`, ...(name.endsWith(`_${units}`) ? [name.slice(0, -units.length - 1)] : [])); // U_103 and U_103_ppm are one name where the unit is written after it
       }
@@ -286,7 +289,7 @@ export function projectGeoh5Elements(store) {
       lim.forEach((e, k) => limits[k].push(limitText(s, e.symbol)));
     }
     if (v.length) {
-      const units = new Map((store.surfaceElements || []).map((e) => [e.symbol, e.unit])), named = (e) => (units.get(e) ? `${e}_${units.get(e)}` : e);
+      const units = new Map((store.surfaceElements || []).map((e) => [e.symbol, e.unit])), named = (e) => elementColumn({ symbol: e, unit: units.get(e) });
       const data = [{ name: "sample_id", values: kept.map((s) => String(s.sample_id ?? "")), text: true }, ...els.map((e, k) => ({ name: named(e), values: cols[k], units: units.get(e) || undefined })), ...lim.map((e, k) => ({ name: named(e.symbol) + LIMIT, values: limits[k], units: e.unit || undefined, text: true })).filter((d) => d.values.some(Boolean))];
       // the app's own fields first, so a column of the file with the same name is the one renamed
       const own = fieldColumns(kept, sampleFields, data.map((d) => d.name));
