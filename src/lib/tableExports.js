@@ -2,14 +2,15 @@
 // catchment samples (CatchmentsPanel), boundary intercepts (BoundaryInterceptsModal), Voronoi declustering
 // (SpatialAnalysis), and the layer style file with its reader (LayerInspector). Pure: data in, rows / payload out.
 // `crs` is the CRS column text (tabular.js crsCell(project)).
+import { oxideColumn } from "./oxideColumn.js"; // TASKS.csv #6037
 import { categoryColor, categoryLabel } from "./layers.js"; // TASKS.csv #1289
 import { CANT_JUDGE, pairSide, pairRpd } from "./qaqc.js"; // TASKS.csv #6020
 import { figuresOff } from "./metreUnits.js"; import { WITHHELD } from "./withoutFigures.js"; // TASKS.csv #5334
 
-// Catchments: a = the analysis (results, background, threshold, thresholdLabel); column `${symbol}_${unit}` is the value
+// Catchments: a = the analysis (results, background, threshold, thresholdLabel); column `${symbol}_${unit}` (SiO2_% for an oxide) is the value
 export function catchmentRows(a, { symbol, unit, crs }) {
   return a.results.map((r) => ({
-    rank: r.rank ?? "", sample_id: r.sample_id, x: r.x, y: r.y, crs, [`${symbol}_${unit}`]: r.value ?? "", catchment_km2: r.placed ? r.areaKm2.toFixed(4) : "", own_km2: r.placed ? r.ownKm2.toFixed(4) : "",
+    rank: r.rank ?? "", sample_id: r.sample_id, x: r.x, y: r.y, crs, [oxideColumn(symbol, unit) || `${symbol}_${unit}`]: r.value ?? "", catchment_km2: r.placed ? r.areaKm2.toFixed(4) : "", own_km2: r.placed ? r.ownKm2.toFixed(4) : "",
     strahler: r.order ?? "", snapped_m: r.placed ? r.moved.toFixed(0) : "", productivity: r.productivity == null ? "" : r.productivity.toFixed(3), anomalous: r.anomalous ? "yes" : "no",
     follow_up_reach_m: r.reachM ? r.reachM.toFixed(0) : "", lithology: r.lith ? r.lith.slice(0, 3).map((l) => `${l.unit} ${l.pct.toFixed(0)}%`).join("; ") : "",
     background: a.background, threshold: a.threshold, rule: a.thresholdLabel, note: r.placed ? "" : "outside the terrain / not placed",

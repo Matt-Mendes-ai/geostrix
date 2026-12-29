@@ -2,6 +2,7 @@
 // them: QAQC (standards, blanks, duplicates), grade statistics, surface-sample thresholds, the correlation matrix, the
 // isocon mass balance and the project report. Pure: results in, CSV rows out (toExportCsv in tabular.js writes them).
 // The provenance stamps stay with the dialogs, which know the settings.
+import { oxideColumn } from "./oxideColumn.js"; // TASKS.csv #6037
 import { valueIn } from "./geochem.js";
 import { robustZ, isLowRule, thresholdVerdict, UNRANKED } from "./thresholds.js"; // isLowRule: TASKS.csv #5137; the verdict: #6018, the anomaly map's
 // #5137 (GS-474) — a depletion rule (#3173) flags the low side, as the table and the anomaly map do: at or below its threshold
@@ -91,7 +92,7 @@ export function thresholdRows(samples, { symbol, unit, units, pops, keyOf, metho
     if (!(v > 0)) return null;
     const p = byKey.get(keyOf(s));
     const t = p?.cand.values[method] ?? null, z = p ? robustZ(v, p.summary) : null, said = thresholdVerdict(v, isBelowDetection(s, symbol), t, isLowRule(method));
-    return { sample_id: s.sample_id, x: s.x, y: s.y, medium: s.medium, population: p ? p.key : "", [`${symbol}_${unit}`]: v, [`${symbol}_reported`]: statedCell(s, symbol, v), below_detection: bdlCell(s, symbol, v, floor),
+    return { sample_id: s.sample_id, x: s.x, y: s.y, medium: s.medium, population: p ? p.key : "", [oxideColumn(symbol, unit) || `${symbol}_${unit}`]: v, [oxideColumn(symbol, unit, "reported") || `${symbol}_reported`]: statedCell(s, symbol, v), below_detection: bdlCell(s, symbol, v, floor),
       robust_z: z == null || said === UNRANKED ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, anomalous: said };
   }).filter(Boolean);
 }
@@ -104,7 +105,7 @@ export function drillThresholdRows(assays, { symbol, unit, units, pops, keyOf, m
     if (!(v > 0)) return null;
     const p = byKey.get(keyOf(a));
     const t = p?.cand.values[method] ?? null, z = p ? robustZ(v, p.summary) : null, len = Number(a.to) - Number(a.from), said = thresholdVerdict(v, isBelowDetection(a, symbol), t, isLowRule(method));
-    return { hole_id: a.hole_id, from: a.from, to: a.to, length_m: Number.isFinite(len) ? Math.round(len * 1000) / 1000 : "", population: p ? p.key : "", [`${symbol}_${unit}`]: v, [`${symbol}_reported`]: statedCell(a, symbol, v), below_detection: bdlCell(a, symbol, v, floor),
+    return { hole_id: a.hole_id, from: a.from, to: a.to, length_m: Number.isFinite(len) ? Math.round(len * 1000) / 1000 : "", population: p ? p.key : "", [oxideColumn(symbol, unit) || `${symbol}_${unit}`]: v, [oxideColumn(symbol, unit, "reported") || `${symbol}_reported`]: statedCell(a, symbol, v), below_detection: bdlCell(a, symbol, v, floor),
       robust_z: z == null || said === UNRANKED ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, weighting: "length", anomalous: said };
   }).filter(Boolean);
 }

@@ -34,6 +34,7 @@ import { cutoffOnElementChange, rememberInterceptCutoff } from "../lib/intercept
 import { interceptTablePlan, interceptCount, columnFormat, spreadFormat, continuationRanges, sortIntercepts, filterIntercepts } from "../lib/interceptTable.js"; // continuationRanges: #2708; sort, filter: #3565
 import { columnNeedPx, measureTableText, tableFitPt } from "../lib/collarTable.js"; // tableFitPt: #4302 — // TASKS.csv #4283 — the Including column measured
 import { layoutFontStack } from "../lib/layoutFonts.js"; // TASKS.csv #4283
+import { avgColumn } from "../lib/oxideColumn.js"; // TASKS.csv #6037
 import { holeTotalRows } from "../lib/drillReportExport.js"; // TASKS.csv #3699
 import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay, unitSlug } from "../lib/displayUnits.js"; // TASKS.csv #3236
 import { BULK_COMMODITIES } from "../lib/preferredElement.js"; // TASKS.csv #2923 — no metal equivalent for a bulk commodity
@@ -405,7 +406,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       ...(conv ? [`Display unit: ${gradeSym} is shown in ${dispUnit}; the avg_${gradeSym}_${unitSlug(dispUnit)} column is in ${dispUnit}, every other grade column and the cutoff above in ${unit} (as stored)`] : []), // TASKS.csv #3236
       // TASKS.csv #501/#502 — this now describes what computeBestIntercepts actually does (it used to dilute at zero)
       `Grades: ${weightedOn ? `weighted by length x density (the project's Specific gravity layer; an assayed sample with no density takes the intercept's mean density: ${noDensitySamples} such sample(s), ${noDensityMetres.toFixed(2)} m), over assayed metres only;` : "length-weighted over assayed metres only;"} unsampled / not-assayed metres inside an intercept are left out of the grade and reported per row (unsampled_or_unassayed_m), not diluted in at zero. Empty cells were read at import as either not assayed or below detection ('<DL' at half), as chosen for each file.`,
-      topCutStored != null ? `Top cut: each sample cut to ${topCutStored} ${unit} inside an intercept; avg_${gradeSym}_${unit} is UNCUT, avg_${gradeSym}_${unit}_cut is the cut grade, samples_cut counts the samples cut` : "Top cut: none, the grades are UNCUT", // #3747
+      topCutStored != null ? `Top cut: each sample cut to ${topCutStored} ${unit} inside an intercept; ${avgColumn(gradeSym, unit)} is UNCUT, ${avgColumn(gradeSym, unit)}_cut is the cut grade, samples_cut counts the samples cut` : "Top cut: none, the grades are UNCUT", // #3747
       "Length is downhole, along the hole, not a true width (see the true width columns when a structure is stated); metal_in_top2_samples_pct is the share of an intercept's grade x length held by its two richest samples (from four samples up)", // #3747
       `QAQC inserts: ${includeQAQC ? "INCLUDED" : `excluded (${qaqcExcludedCount} rows)`}`,
       ASSAY_READING_RULES,
@@ -422,7 +423,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     const stamp = stampLines({ tool: "Best intercepts", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [...stampParams, note && FEET_HOLES_FILE] }); // the # block is English
     // TASKS.csv #3699 — with 'Total per hole' on, the table on screen is the file: one row a hole, the stamp saying so
     if (perHole && holeRows.length) {
-      const holes = holeTotalRows(holeRows, { symbol: gradeSym, dispUnit: unitSlug(dispUnit), weighted: weightedOn, extraSymbols: shownExtras,
+      const holes = holeTotalRows(holeRows, { symbol: gradeSym, dispUnit: isPlainUnit(unit) ? unitSlug(dispUnit) : unit /* #6037: an oxide */, weighted: weightedOn, extraSymbols: shownExtras,
         extraUnitOf: (s) => (s === symbol && pct ? unitSlug(dispUnit) : elementUnits[s] || "ppm"), extraValueOf: (s, v) => (s === symbol ? dg(v) : v) });
       const stampH = stampLines({ tool: "Best intercepts, total per hole", version: APP_VERSION, epsg: stampEpsg(project), params: [
         ...stampParams.filter((l) => l && !/^(Order|Intercepts):/.test(l)),
