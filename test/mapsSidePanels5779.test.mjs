@@ -95,7 +95,9 @@ test("Mine grid: closed under its own name; without such columns that picture is
 });
 test("a saved mine grid is folded behind its pencil, with its figures and Remove", async () => {
   const tie = tieFromControlPoints(POINTS, 32755), s = (await panel("MineGridPanel"))(mine({ name: "North pit", tie }));
-  assert.match(s, /data-level="ok">Tied to /); assert.match(s, /North pit/); assert.match(s, />3 points</); assert.ok(s.includes(tie.scale.toFixed(6))); assert.match(s, /Remove<\/button>/); assert.doesNotMatch(s, /<textarea|gs-btn--primary/);
+  assert.match(s, /data-level="ok">Tied to /); assert.match(s, /North pit/); assert.match(s, />3 points</); assert.ok(s.includes(tie.scale.toFixed(6))); assert.match(s, /Remove<\/button>/); assert.doesNotMatch(s, /<textarea/);
+  assert.match(s, /gs-btn--primary"[^>]*>(?:(?!<button).)*Work on the mine grid…/); assert.doesNotMatch(s, /Save a tie first/); // #5304
+  const no = (await panel("MineGridPanel"))(mine(null)); assert.match(no, /disabled="" aria-describedby="mine-grid-first"[^>]*>(?:(?!<button).)*Work on the mine grid…/); assert.match(no, /id="mine-grid-first"[^>]*>Save a tie first\./);
 });
 test("Project CRS: the state of the local grid under its name; the explanation is its tooltip", () => {
   const s = read("modules/CartographyModule.jsx");

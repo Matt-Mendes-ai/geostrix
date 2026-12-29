@@ -7,6 +7,7 @@ import { DownMark } from "./foldMarks.jsx";
 import { PickBox } from "./tileParts.jsx";
 import { MAX_SENT, categoricalModels, forwardModels, unitChoices, unitModel, unitShares, modelUnits, modelBody, saysAir, typedValues, typedColumn, typedElsewhere, withTyped } from "../lib/geologyForward.js";
 import { terrainElevationAt } from "../lib/inversion.js";
+import { isTurned } from "../lib/turnedBlocks.js";
 import { t as tr } from "../lib/i18n.js";
 
 const text = (v) => (v == null ? "" : String(v)), num = (v) => (v === "" || v == null ? NaN : Number(v));
@@ -15,9 +16,9 @@ const percent = (s) => `\u2066${s > 0 && s < 0.001 ? "< 0.1" : +(100 * s).toFixe
 export function useGeology({ voxelModels, project, setForwardValues, method, modelId, terrain }) {
   const models = useMemo(() => forwardModels(voxelModels), [voxelModels]);
   const model = useMemo(() => { const own = categoricalModels(models); return models.find((m) => m.id === modelId) || (models.length === 1 ? models[0] : own.length === 1 ? own[0] : null); }, [models, modelId]);
-  const list = project?.forwardValues, choices = useMemo(() => unitChoices(model), [model]), rotated = !!model?.rockUnits?.rotated;
+  const list = project?.forwardValues, choices = useMemo(() => unitChoices(model), [model]), rotated = !!model?.rockUnits?.rotated || isTurned(model); // turned onto a mine grid (#5304): its blocks leave gaps and overlaps
   const column = choices ? typedColumn(list, model) : null, picked = choices?.find((c) => c.name === column);
-  const view = useMemo(() => unitModel(model, column), [model, column]);
+  const view = useMemo(() => (rotated ? null : unitModel(model, column)), [model, column, rotated]);
   const units = useMemo(() => (view ? modelUnits(view) : []), [view]), shares = useMemo(() => unitShares(view), [view]);
   const typed = typedValues(list, model, column, method) || { background: "", units: {} };
   const save = (patch, col = column) => setForwardValues((l) => withTyped(l, model, col, method, patch));

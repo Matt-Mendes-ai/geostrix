@@ -10,6 +10,7 @@
 // line. Cells outside the model (air above the terrain, cells hidden by nothing) are written as -99999.
 // Gravity .obs is positive over dense rock (UBC's sign; SimPEG flips it on read), as GeoStrix stores it.
 import { t as tr } from "./i18n.js"; // TASKS.csv #5891
+import { isTurned, turnedText } from "./turnedBlocks.js"; // TASKS.csv #5304
 import { mapUnit } from "./metreUnits.js";
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5742
 import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
@@ -18,7 +19,7 @@ import { budgetPause, nextTask, pacedSteps, runSteps } from "./compactTable.js";
 import { b64ToF32 } from "./inversion.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 import { ubcOctreeFromCells } from "./ubcOctree.js"; // TASKS.csv #324 follow-up
-import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #529
+import { NOT_A_RESOURCE, crsText } from "./provenance.js"; // TASKS.csv #529
 import { measuredModel } from "./viewer/geomath.js"; // TASKS.csv #5906
 import { NOT_A_RESOURCE_SOURCE, coarsenedText, blockNumber, hasUnmeasured, insideFlag, INSIDE_TEXT } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
@@ -131,7 +132,7 @@ function* depthSliceSteps(cells, t, epsg, field = "value") {
     const zc = t.z.centers[iz];
     const buf = writeGeoTiff(band, {
       width: t.nx, height: t.ny, ModelPixelScale: [px, py, 0], ModelTiepoint: [0, 0, 0, t.x.min, t.y.min + py * t.ny, 0], // #1095 — the top edge of the regular pixel grid
-      GTModelTypeGeoKey: 1, GTRasterTypeGeoKey: 1, ProjectedCSTypeGeoKey: Number(epsg), GDAL_NODATA: String(noData),
+      GTModelTypeGeoKey: 1, GTRasterTypeGeoKey: 1, ProjectedCSTypeGeoKey: Number(epsg) || 32767 /* a grid of its own: #5304 */, GDAL_NODATA: String(noData),
     });
     files.push({ name: `z${zc < 0 ? "m" : ""}${String(Math.abs(Math.round(zc))).padStart(5, "0")}.tif`, data: new Uint8Array(buf), elevation: zc });
   }
@@ -145,7 +146,7 @@ export function provenanceText(model, t, files, epsg, notes) {
     `Model: ${model.name}`,
     `Source: ${model.source || "import"}${model.property ? ` | property: ${model.property}` : ""}`,
     ...(p.unit ? [`Values: ${p.element || "value"} in ${p.unit}${p.capValue != null ? `; capped at ${p.capValue} ${p.capUnit || p.unit}` : ""}`] : []), // #529
-    `CRS: EPSG:${epsg} (all coordinates, all files)`,
+    `CRS: ${crsText(epsg)} (all coordinates, all files)`,
     ...(oneUnit() ? [] : [`Units: ${axesText()}; block widths and extents across the map are in the easting / northing unit, heights in metres.`]), // #5742
     ...(p.coarsenedFrom ? [coarsenedText(p.coarsenedFrom)] : []), // #1095
     t.adaptive // TASKS.csv #324 — an octree model has no single grid
@@ -173,6 +174,7 @@ export function provenanceText(model, t, files, epsg, notes) {
 export async function buildModelExportZip(model, epsg, pause = budgetPause(12, nextTask)) { // pause: TASKS.csv #5450
   const ubcText = (field) => pacedSteps(ubcModelSteps(cells, t, field), pause);
   const cells = model.cells || [], p0 = model.params || {};
+  if (isTurned(model)) return { error: turnedText() }; // TASKS.csv #5304
   let t = tensorFromCells(cells);
   // TASKS.csv #324 — an adaptive (octree) inversion has cells of several sizes, so no single grid: UBC tensor,
   // OMF v1 volume and depth slices can't hold it. It still exports — as a cell list plus the data and the
@@ -228,7 +230,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
   const { writeOMF, volumeElementSteps } = await import("./omfWriter.js");
   const ve = adaptive ? { error: "adaptive mesh" } : await pacedSteps(volumeElementSteps(model), pause);
   if (!ve.error) {
-    files.push({ name: `${base}.omf`, data: await writeOMF({ name: model.name, description: `GeoStrix block model, EPSG:${epsg}${p0.coarsenedFrom ? `. ${coarsenedText(p0.coarsenedFrom)}` : ""}`, /* #1095 */ elements: [ve.element] }) });
+    files.push({ name: `${base}.omf`, data: await writeOMF({ name: model.name, description: `GeoStrix block model, ${crsText(epsg)}${p0.coarsenedFrom ? `. ${coarsenedText(p0.coarsenedFrom)}` : ""}`, /* #1095 */ elements: [ve.element] }) });
     notes.push("OMF (.omf): the same grid as one OMF v1 VolumeElement (value" + (ve.element.data.length > 1 ? " and support" : "") + " per cell; empty cells NaN) — opens in Leapfrog, Datamine, Vulcan, Micromine and Geosoft.");
     if (model.exportExtraNote) notes.push(`OMF data of the set's other elements: ${model.exportExtraNote}. The UBC model and the depth slices carry this model's own value only.`); // TASKS.csv #3014 part c
   }

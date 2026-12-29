@@ -9,7 +9,7 @@
 // act on the app, on every project, on the tab asked for, or on whatever is shown because the person just asked for it
 export const APP_LEVEL = new Set([
   "requestSampleProject", "clearSampleRequest", "setDbConnections", "connectDb", "disconnectDb", "goToModule",
-  "newProject", "saveProject", "openProject", "switchToTab", "newWorkspaceTab", "closeWorkspaceTab", "saveAllForClose", "whenProjectLoaded",
+  "newProject", "saveProject", "saveCopy", "openProject", "switchToTab", "newWorkspaceTab", "closeWorkspaceTab", "saveAllForClose", "whenProjectLoaded",
   "checkAutosave", "restoreAutosave", "discardAutosave", "answerSaveChoice", "getProjectPayload",
   "isSameProject", "addVoxelModelToTab", "tabIdOfProjectKey", "dismissJobNote", "viewSynced", "runningJobs", "dropJobs",
   "undo", "redo", "peekUndo", "peekRedo", "undoCheckpoint",

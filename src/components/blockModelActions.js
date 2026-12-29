@@ -1,6 +1,7 @@
 // TASKS.csv #5944 — what the Block models and OMF panels do, on either tab: moved out of GeophysicsModule.jsx as it was, for the panel now belongs to 3D Modelling too.
 import { useState } from "react";
 import { ensureExportCrs } from "../lib/projectCrsRequest.js";
+import { gridFrameText, onLocalGrid } from "../lib/projectTarget.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { blockAt } from "../lib/repeatedBlocks.js";
 import { guessBlockModelMapping, numericColumns, importBlockModelAttrs, isStamped } from "../lib/blockModelCsv.js";
@@ -47,6 +48,9 @@ const failNote = (kind, err) => ({ info: false, ...failedNotice(FAILED[kind](), 
 export const sigFigs = (v) => (Number.isFinite(v) ? (v === 0 ? "0" : Number(v.toPrecision(3)).toLocaleString(undefined, { maximumSignificantDigits: 3 })) : "—");
 
 const PC = "this computer", evaluatingRef = { current: false }; // #5689 — several lists, and each card, use these actions at once: one evaluation at a time, and an export choice made in one counts in all
+// TASKS.csv #5304 — the CRS a block model's files are in: its code, a local grid's own text, or null when the question was put off
+export const modelFrame = async (project) => (onLocalGrid(project) ? gridFrameText(project) : ensureExportCrs(project));
+
 export function useBlockModelActions() {
   const {
     goToModule, collars, project, terrain, addTerrain, voxelModels, addVoxelModel, voxelCellBudget, survey, desurveyMethod, customLayers, setCustomLayers, addOmfObject, assays, layers, startProjectJob, getProjectToken,
@@ -67,7 +71,7 @@ export function useBlockModelActions() {
   // models show as a bar track in the strip log beside the logs; discrete ones (a GemPy unit block) as units.
   // TASKS.csv #328 — the export package (module loaded on first use: it brings the GeoTIFF writer)
   const exportModelPackage = async (model) => {
-    const epsg = await ensureExportCrs(project); if (!epsg) return; // #1021
+    const epsg = await modelFrame(project); if (!epsg) return; // #1021
     const { buildModelExportZip } = await import("../lib/modelExport.js");
     const r = await buildModelExportZip(writtenModel(bmWithSet ? withSetColumns(model, voxelModels) : model), epsg); // #3014 part c — the OMF carries the set's arrays
     if (r.error) { setVoxelError({ text: tr("Could not export \"{name}\": {error}", { name: model.name, error: r.error }) }); return; }

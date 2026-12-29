@@ -48,7 +48,8 @@ import { repeatedBlocks, blockAt } from "../lib/repeatedBlocks.js"; // TASKS.csv
 import { blockDensities, densityFileText, densityRule, modelTypedDensity } from "../lib/blockDensity.js"; // TASKS.csv #5762
 import { blockDensityText } from "./BlockModelDensity.js";
 import { desurveyHole } from "../lib/desurvey.js"; // TASKS.csv #2550 — the code intervals placed in 3D
-import { setMembersOf } from "../lib/estimateSet.js"; // TASKS.csv #3014 part b
+import { joinLattice, setMembersOf } from "../lib/estimateSet.js"; // TASKS.csv #3014 part b
+import { isTurned, turnedText } from "../lib/turnedBlocks.js"; // TASKS.csv #5304
 import { setJoin, applyLimits, memberMeans, memberMeansByBench, memberMeanColumns, memberMetal, memberMetalColumns /* #3274 */ } from "../lib/setLimits.js"; // TASKS.csv #3014 part b
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 
@@ -170,14 +171,15 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   // TASKS.csv #3012 (WA iron review) — the density from a block model on the same blocks (Estimation's 'Match <model>' puts a density estimate
   // there): each block takes its value when it lies in DENSITY_RANGE (t/m³), else the Density field; the review's tonnage could only use one
   // typed density though the project had a density log estimated onto the same blocks
-  const latticeOf = useMemo(() => blockModelLattice(model), [model]);
+  const latticeOf = useMemo(() => blockModelLattice(model), [model]), joinOn = useMemo(() => joinLattice(model), [model]); // joinOn: #5304, a turned model's set
+  const turnedDensity = isTurned(model) && voxelModels.some((m) => m.cells?.length && isDensityModel(m)); // #5304 — said where it would be picked
   // TASKS.csv #3014 part b — limits on the set's other elements (a block counts only when it meets each one) and their means beside the grade
   const members = useMemo(() => {
-    if (!latticeOf || !model.params?.set) return [];
+    if (!joinOn || !model.params?.set) return [];
     const list = setModels || setMembersOf(model, voxelModels);
     return list.filter((m) => m.cells?.length && m.params?.element && m.params.element !== element).map((m) => ({ element: m.params.element, unit: m.params.unit || valueUnit(m), name: m.name, col: valueColumnName(m), cells: m.cells }));
-  }, [latticeOf, model, setModels, voxelModels, element]);
-  const join = useMemo(() => (members.length ? setJoin(latticeOf, members) : null), [members, latticeOf]);
+  }, [joinOn, model, setModels, voxelModels, element]);
+  const join = useMemo(() => (members.length ? setJoin(joinOn, members) : null), [members, joinOn]);
   const [limits, setLimits] = useState({}); // { element: { op: "max" | "min", value } }
   const limitList = useMemo(() => members.map((m) => limits[m.element] || { op: "max", value: "" }), [members, limits]);
   const limited = useMemo(() => (join ? applyLimits(cellsInside, join, limitList) : null), [join, cellsInside, limitList]);
@@ -311,8 +313,8 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
             <input value={cutoffText} onChange={(e) => setCutoffText(e.target.value)} style={{ ...inp, width: 230 }} aria-label={tr("Cut-offs, separated by commas")} /></Field>
           <Field label={tr("Density (t/m³)")} title={!rho && !perBlock ? tr("Enter a density to get tonnes: no default is assumed.") : undefined}>
             <NumberInput suggested={fromSg} allowEmpty min={0} step={0.01} value={density} placeholder={keptMean && !densityLayer ? String(+keptMean.toFixed(2)) : tr("required for tonnes")} onChange={(v) => { setDensity(v == null ? "" : String(v)); setFromSg(false); if (v == null && model?.tonnageDensity) updateVoxelModel?.(model.id, { tonnageDensity: null, tonnageTyped: undefined }); /* #5762 — cleared: not back on reopening */ }} style={{ ...inp, width: 150, ...(tonnesOn ? {} : { borderColor: "var(--color-warn-border)", background: "var(--color-warn-bg)" }) }} /></Field>
-          {(codeLayers.length > 0 || densityModels.length > 0) && <Field label={tr("Density by")} title={tr("A density per code of a logged layer: each block takes the nearest logged interval within {r} m; the rest take the Density field.", { r: Math.round(reachM) })}>{/* #2550 */}
-            <select value={densityLayer} onChange={(e) => setDensityLayer(e.target.value)} style={{ ...inp, maxWidth: 200 }} aria-label={tr("Density by")}><option value="">{ownOf ? tr("the blocks' own") : tr("one value")}</option>{codeLayers.map((k) => <option key={k} value={k}>{k === "weath" ? tr("Weathering") : k === "litho" ? tr("Lithology") : tr("Alteration")}</option>)}{densityModels.map((m) => <option key={m.id} value={`model:${m.id}`}>{tr("the block model \"{name}\" (same blocks)", { name: m.name })}</option>)/* #3012 */}</select></Field>}
+          {(codeLayers.length > 0 || densityModels.length > 0 || turnedDensity) && <Field label={tr("Density by")} title={tr("A density per code of a logged layer: each block takes the nearest logged interval within {r} m; the rest take the Density field.", { r: Math.round(reachM) })}>{/* #2550 */}
+            <select value={densityLayer} onChange={(e) => setDensityLayer(e.target.value)} style={{ ...inp, maxWidth: 200 }} aria-label={tr("Density by")}><option value="">{ownOf ? tr("the blocks' own") : tr("one value")}</option>{codeLayers.map((k) => <option key={k} value={k}>{k === "weath" ? tr("Weathering") : k === "litho" ? tr("Lithology") : tr("Alteration")}</option>)}{densityModels.map((m) => <option key={m.id} value={`model:${m.id}`}>{tr("the block model \"{name}\" (same blocks)", { name: m.name })}</option>)/* #3012 */}{turnedDensity && <option disabled>{turnedText()}</option>}</select></Field>}
           <Field label={tr("Inside the solid")}>
             <select value={solidId} onChange={(e) => setSolidId(e.target.value)} style={{ ...inp, maxWidth: 220 }} aria-label={tr("Solid to report inside")}><option value="">{solids.length ? tr("— the whole model —") : tr("— no closed solid —")}</option>{solids.map((s) => <option key={s.id} value={s.id}>{s.name}{s.closure === "artificial" ? ` · ${tr("closed artificially")}` : ""}</option>)}</select></Field>
           {solid && <Field label={tr("Count")}>

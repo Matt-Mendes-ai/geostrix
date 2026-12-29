@@ -9,6 +9,7 @@ import { useStore } from "../lib/store.jsx";
 import { tieFromControlPoints } from "../lib/localGridTie.js";
 import { mineGridOf, collarCoordinateFields, collarControlText } from "../lib/mineGrid.js";
 import { crsName } from "../lib/reproject.js";
+import { requestModuleAction, useModuleAction } from "../lib/menuRequests.js";
 import { t as tr } from "../lib/i18n.js";
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { DownMark } from "./foldMarks.jsx";
@@ -27,6 +28,7 @@ export default function MineGridPanel() {
   const [text, setText] = useState(saved?.tie?.mode === "points" && saved.tie.from !== "collars" ? saved.tie.controlText || "" : "");
   const [msg, setMsg] = useState(null);
   const [edit, setEdit] = useState(false), [open, setOpen] = useState(false), [help, setHelp] = useState(false), folded = !!saved && !edit; // a saved grid is folded behind its pencil
+  useModuleAction(["mine-grid-tie"], () => { setOpen(true); setEdit(true); }); // TASKS.csv #5304 — "Check the tie"
   const fit = useMemo(() => {
     try {
       const src = mode === "collars" ? (eField && nField && eField !== nField ? collarControlText(collars, eField, nField) : "") : text;
@@ -38,7 +40,7 @@ export default function MineGridPanel() {
   const save = () => {
     if (!fit?.tie) return;
     setMineGrid({ name: name.trim(), tie: fit.tie }); setEdit(false);
-    setMsg(tr("Saved. A file with no coordinate system whose coordinates lie on this grid (where the collars are on it) is read on it and brought into EPSG:{epsg}.", { epsg: project.epsg }));
+    setMsg(tr("Saved."));
   };
   const shown = folded ? saved.tie : fit?.tie, title = tr("Mine grid beside this CRS"), columns = [["", "—"], ...fields.map((f) => [f, f])];
   return (
@@ -68,6 +70,9 @@ export default function MineGridPanel() {
             {msg && <div role="status" style={line}>{msg}</div>}
           </div>
           {!folded && <button className="gs-btn gs-btn--primary gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }} type="button" onClick={save} disabled={!fit?.tie}><LinkMark />{tr("Save the mine grid")}</button>}
+          {/* TASKS.csv #5304 — a copy of the project moved onto the grid (MineGridCopyDialog.jsx, held by App.jsx) */}
+          <button /* gs-primary-alt: gold only when a saved tie is folded, and Save the mine grid is not there */ className={`gs-btn gs-btn--block${folded ? " gs-btn--primary" : ""}`} style={{ marginBottom: 0, justifyContent: "center", gap: 8 }} type="button" onClick={() => requestModuleAction("work-on-mine-grid")} disabled={!saved} aria-describedby={saved ? undefined : "mine-grid-first"}><Grid3x3 size={16} strokeWidth={1.8} />{tr("Work on the mine grid…")}</button>
+          {!saved && <div id="mine-grid-first" style={{ ...line, fontSize: "var(--font-size-sm)", textAlign: "center" }}>{tr("Save a tie first.")}</div>}
         </div>
       </details>
       <button type="button" data-btn-own="" className="ge-pane-close ge-pane-help" aria-label={`? ${title}`} aria-expanded={help} onClick={() => { setHelp(!help || !open); setOpen(true); }}>?</button>

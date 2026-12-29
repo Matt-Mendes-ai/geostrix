@@ -29,6 +29,7 @@ import { pythonHealth, ensureSidecarUp } from "../lib/desktop.js";
 import { noJob } from "../lib/projectJobs.js"; // TASKS.csv #5487
 import { sidecarPlanPotential } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { toLonLat } from "../lib/reproject.js";
+import { needsCrsText } from "../lib/needsCrs.js"; // TASKS.csv #5304
 import { igrfField, decimalYear, igrfYearRange } from "../lib/igrf.js"; // igrfYearRange: TASKS.csv #2563
 import {
   gridDeclination, terrainElevationAt, terrainPoints, thinStationIndices, crsProblem, formatBytes,
@@ -212,7 +213,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const crsIssue = crsProblem(project?.epsg);
   // TASKS.csv #2238 (review #2174) — with the CRS not set, project.epsg is the placeholder (BC UTM 9N): IGRF and the grid convergence were computed
   // for a spot in the Pacific (32,624 nT, +20.5°) instead of the Yilgarn (56,906 nT, -62.7°). Both need the survey's real location.
-  const crsUnset = project?.crsSet === false;
+  const crsUnset = project?.crsSet === false, noCrs = needsCrsText(project); // noCrs: TASKS.csv #5304, on a mine grid
+  const igrfNo = noCrs || (crsUnset ? tr("IGRF needs the survey's real location: set the project CRS in the status bar.") : null);
   // TASKS.csv #1589 (review #1497, Lawyers) — how much of the survey the terrain covers, said BEFORE Estimate (the review found out
   // after: '275 station(s) fell outside the terrain'); and a ground surface from the stations' own elevations when there is none
   // TASKS.csv #4104 — every station counted (it sampled ~2,000 and called 99.95 % "every station"), the plan's count preferred once it has one
@@ -278,6 +280,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
 
   // ---------- data preparation (all in the renderer; the sidecar only ever sees clean numbers) ----------
   const prepare = (kind) => {
+    if (method === "mag" && noCrs) return { problems: [noCrs] }; // #5304: first and alone, not after every box is filled
     const problems = [];
     const zModeEff = planned.on ? "sensor" : zMode; // #1710 — a planned grid's z is the ground plus the sensor height
     if (planned.on && kind === "inversion") problems.push(tr("A planned grid has no measured values to invert: untick it, or import a survey."));
@@ -385,7 +388,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
 
   const computeIgrf = async () => {
     if (!rows.length) return;
-    if (crsUnset) { setIgrfMsg({ ok: false, text: tr("IGRF needs the survey's real location: set the project CRS in the status bar.") }); return; } // #2238
+    if (crsUnset) { setIgrfMsg({ ok: false, text: igrfNo }); return; } // #2238
     const d = decimalYear(field.date);
     const range = igrfYearRange(); // #2563 — refused here, with the date as typed
     if (Number.isFinite(d) && (d < range.first || d > range.last)) { setIgrfMsg({ ok: false, text: tr("IGRF-14 covers {first} to {last}; {date} is outside it.", { first: range.first, last: range.last, date: field.date }) }); return; }
@@ -665,7 +668,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     </div>
     <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={computeIgrf} disabled={!field.date || !rows.length || crsUnset} title={tr("IGRF-14 at the survey date and centre. Your survey report's values take precedence.")}>
       <Compass size={14} />{" "}{tr("Compute from IGRF-14 for the survey date")}</button>
-    {crsUnset && <div className="cp-warn">{tr("IGRF needs the survey's real location: set the project CRS in the status bar.")}</div>}{/* #2238 */}
+    {igrfNo && <div className="cp-warn">{igrfNo}</div>}{/* #2238 */}
     {field.source && <div className="cp-note">{tr("Source: {source}", { source: sourceShown })}</div>}
     {igrfMsg && <div role={igrfMsg.ok ? "status" : "alert"} className="cp-note" style={{ color: igrfMsg.ok ? undefined : "var(--color-danger-fg)" }}>{igrfMsg.text}</div>}{/* #2563 */}
   </>);
@@ -893,7 +896,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
           {engine?.available && <CardPane key={forward ? "forward" : "inversion"} id="inversion" label={paneName} one
             top={<>
               <Segmented label={null} name={paneName} fill options={[["inversion", tr("Inversion")], ["forward", forwardName]]} value={forward ? "forward" : "inversion"} onChange={setTab} />
-              {needs}{noSurvey}
+              {method === "mag" && noCrs && <div className="cp-warn" data-needs-crs="">{noCrs}</div>}{needs}{noSurvey}
               {/* TASKS.csv #1151 — a derivative, a filtered product or another method is not the field this tool inverts */}
               {activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method) && (
                 <div className="tl-caution">{tr("\"{survey}\" is labelled {label}. Only measured total magnetic field and Bouguer gravity are inverted: never a derivative, a filtered product or another method.", { survey: activeSurvey, label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method].label) })}</div>

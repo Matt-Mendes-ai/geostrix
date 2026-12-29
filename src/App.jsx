@@ -82,6 +82,7 @@ const ProjectCrsModal = retryLazy(() => import("./components/ProjectCrsModal.jsx
 const TableColumnsModal = retryLazy(() => import("./components/TableColumnsModal.jsx")); // TASKS.csv #2177
 const DegreesProjectBanner = retryLazy(() => import("./components/DegreesProjectBanner.jsx")); // TASKS.csv #1148
 const ProjectReportModal = retryLazy(() => import("./components/ProjectReportModal.jsx"));
+const MineGridCopyDialog = retryLazy(() => import("./components/MineGridCopyDialog.jsx")); // TASKS.csv #5304
 const ProjectKmzDialog = retryLazy(() => import("./components/ProjectKmzDialog.jsx")); // TASKS.csv #3087
 
 // TASKS.csv — Raster split out as its own tab (user request), between Geophysics and Layout so it
@@ -334,6 +335,7 @@ export default function App() {
     return () => { off = true; };
   }, []);
   useModuleAction(["open-start-dialog"], () => setStartDialog({ reason: "button" }));
+  const [mineCopy, setMineCopy] = useState(false); useModuleAction(["work-on-mine-grid"], () => setMineCopy(true)); // #5304
   const startTab = useRef(null); // a project opened in another tab while it shows (a file double-clicked at launch) closes it
   useEffect(() => {
     if (!startDialog) { startTab.current = null; return; }
@@ -837,6 +839,7 @@ export default function App() {
       {dataTable && <Suspense fallback={null}><DrillTableModal key={dataTable.n} request={dataTable} onClose={() => setDataTable(null)} /></Suspense>}
       {shortcutsTab && <Suspense fallback={null}><ShortcutsModal initialTab={shortcutsTab} pyStatus={pyStatus} onClose={() => setShortcutsTab(null)} /></Suspense>}
       {showUpdatePrompt && <Suspense fallback={null}><UpdatePrompt updater={upd} onLater={() => setUpdateLater((s) => new Set(s).add(`${upd.version || ""}|${updateStage}`))} /></Suspense>}{/* TASKS.csv #915 */}
+      {mineCopy && <Suspense fallback={null}><MineGridCopyDialog onClose={() => setMineCopy(false)} /></Suspense>}
       {kmzOpen && <Suspense fallback={null}><ProjectKmzDialog store={store} onExport={runKmzExport} onClose={() => setKmzOpen(false)} /></Suspense>}{/* TASKS.csv #3087 */}
       {reportOpen && (
         <Suspense fallback={null}>

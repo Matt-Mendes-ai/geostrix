@@ -5,7 +5,7 @@ import { withSetColumns } from "../lib/estimateSet.js";
 import { saveFile, safeFileName } from "../lib/desktop.js";
 import NarrowRangeNote from "./NarrowRangeNote.jsx";
 import { blockModelCsvText, blockModelParamLines, isGeomlSpread } from "../lib/blockModelExport.js";
-import { stampLines, withStamp, stampBeside, stampPlacement } from "../lib/provenance.js";
+import { crsText, stampLines, withStamp, stampBeside, stampPlacement } from "../lib/provenance.js";
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
 import { parseGradeLabel } from "../lib/voxelProperty.js";
@@ -25,6 +25,7 @@ import VoxelLegendEditor from "./VoxelLegendEditor.jsx";
 import { sigFigs } from "./blockModelActions.js";
 import { onAsked, takeAsked } from "../lib/blockModelLinks.js";
 import { modelBins } from "../lib/modelBins.js";
+import { isTurned, turnedText } from "../lib/turnedBlocks.js";
 import { modelListName } from "../lib/modelListName.js";
 import { lazyModal } from "../lib/lazyModal.jsx";
 import { metresOnlyDialog } from "../lib/metresOnlyLazy.js";
@@ -49,7 +50,7 @@ async function exportBlockModelCSV(whole, epsg, names = "datamine", stampChoice 
 // TASKS.csv #798 — the block model as a VTK file for ParaView / PyVista (lib/vtkExport.js)
 async function exportBlockModelVTK(model, epsg) {
   const { blockModelToVtk } = await import("../lib/vtkExport.js");
-  const { bytes } = blockModelToVtk(writtenModel(model), `v${APP_VERSION} | EPSG:${epsg ?? "?"}${model.property ? `, ${model.property}` : ""}${model.params?.coarsenedFrom ? ` | block-averaged ${model.params.coarsenedFrom.factors.join("x")} on import` : ""}`); // #1095
+  const { bytes } = blockModelToVtk(writtenModel(model), `v${APP_VERSION} | ${crsText(epsg)}${model.property ? `, ${model.property}` : ""}${model.params?.coarsenedFrom ? ` | block-averaged ${model.params.coarsenedFrom.factors.join("x")} on import` : ""}`); // #1095
   saveFile({ suggestedName: `${String(model.name || "block_model").replace(/[^\w\- ]/g, "").slice(0, 80)}.vtk`, threeD: true, filters: [{ name: "VTK (legacy)", extensions: ["vtk"] }], content: bytes /* #1040 bytes */ });
 }
 // TASKS.csv #711 — what an imported volume's values can be (the units the rest of the app uses)
@@ -106,6 +107,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
       <NarrowRangeNote of={model} />
+      {isTurned(model) && <small data-turned="" style={{ color: "var(--color-warn-text)" }}>{turnedText()}</small>}{/* TASKS.csv #5304 */}
       {!open && <SameCells model={model} others={others} onUpdate={onUpdate} />}{/* open: the range says it */}
       {open && <>
         {/* TASKS.csv #711 — an OMF / UBC volume names no property or unit: the user says what the values are (stored as model.property). #1786 — every block model of values */}

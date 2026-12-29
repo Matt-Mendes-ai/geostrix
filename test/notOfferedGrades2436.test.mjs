@@ -18,7 +18,7 @@ test("left-out models: a unit that is not a grade's, apart from physical / quali
   ]);
   assert.deepEqual(r.units, [{ name: "Gamma: eU3O8_cased_ppm estimate", unit: "as logged" }]);
   assert.deepEqual(r.other, ["ZTEM inversion", "Support index"]);
-  assert.deepEqual(notOfferedGrades([{ name: "Au", cells: c, params: { unit: "g/t" } }]), { units: [], other: [] });
+  assert.deepEqual(notOfferedGrades([{ name: "Au", cells: c, params: { unit: "g/t" } }]), { units: [], other: [], turned: [] });
 });
 
 test("a gamma eU3O8 estimate in ppm is a grade, read as the oxide and priced per lb U3O8", () => {
