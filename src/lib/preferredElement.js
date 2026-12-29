@@ -36,14 +36,23 @@ export function preferredElement(symbols, tool = null, lead = null, avoid = null
 // iron formation itself runs about 25-35 %, so a BIF-hosted gold project keeps Au), Mn 25 %, Al 21 % (about 40 % Al2O3, bauxite; an
 // ordinary rock holds 13-18 % Al2O3). In ppm of the element, as valueOf gives it (an oxide kept as the oxide is read as its element).
 export const MINERALIZED_PPM = { Cu: 1000, Au: 0.1, Ag: 5, Zn: 1000, Pb: 1000, Mo: 100, Ni: 1000, Co: 500, U: 50, Li: 500, Sn: 500, W: 500, Fe: 500000, Mn: 250000, Al: 212000 };
+// TASKS.csv #6024 — one pass over the samples, every element of a sample together (here and in bestPartner): going through all of them once per
+// element was most of Geochem's first opening. The counts and the sums are taken in the same order as before, so the choice is the same.
 export function leadCommodity(samples, valueOf) {
-  let best = null, bestShare = 0;
-  for (const sym of LEAD_CANDIDATES) {
-    let n = 0, hi = 0;
-    for (const s of samples || []) { if (s?.values?.[sym] == null) continue; const v = valueOf(s, sym); if (v == null || !Number.isFinite(v)) continue; n++; if (v >= MINERALIZED_PPM[sym]) hi++; }
-    const share = n ? hi / n : 0;
-    if (share > bestShare) { best = sym; bestShare = share; }
+  const m = LEAD_CANDIDATES.length, n = new Array(m).fill(0), hi = new Array(m).fill(0);
+  for (const s of samples || []) {
+    const values = s?.values;
+    if (values == null) continue;
+    for (let k = 0; k < m; k++) {
+      const sym = LEAD_CANDIDATES[k];
+      if (values[sym] == null) continue;
+      const v = valueOf(s, sym);
+      if (v == null || !Number.isFinite(v)) continue;
+      n[k]++; if (v >= MINERALIZED_PPM[sym]) hi[k]++;
+    }
   }
+  let best = null, bestShare = 0;
+  LEAD_CANDIDATES.forEach((sym, k) => { const share = n[k] ? hi[k] / n[k] : 0; if (share > bestShare) { best = sym; bestShare = share; } });
   return best;
 }
 // the first n symbols to tick in a correlation matrix. TASKS.csv #2351 (review #2325, WA uranium) — the fixed sulphide suite (Cu-Mo-Ag-S ...)
@@ -59,20 +68,24 @@ export const MIN_PAIRS = 10;
 export function bestPartner(rows, lead, symbols) {
   const cands = (symbols || []).filter((s) => s && s !== lead);
   if (!cands.length) return null;
-  const pos = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.log10(n) : null; };
-  const leadLogs = lead ? (rows || []).map((r) => pos(r?.values?.[lead])) : null;
+  const log = (v) => { const n = typeof v === "number" ? v : Number(v); return n > 0 && n < Infinity ? Math.log10(n) : NaN; }; // NaN: no value above zero
+  const m = cands.length, sums = new Float64Array(m * 6), haves = new Float64Array(m); // per candidate: n, sx, sy, sxx, syy, sxy
+  for (const r of rows || []) {
+    const values = r?.values;
+    if (values == null) continue;
+    const x = lead ? log(values[lead]) : NaN;
+    for (let k = 0, q = 0; k < m; k++, q += 6) {
+      const y = log(values[cands[k]]);
+      if (y !== y) continue;
+      haves[k]++;
+      if (x !== x) continue;
+      sums[q]++; sums[q + 1] += x; sums[q + 2] += y; sums[q + 3] += x * x; sums[q + 4] += y * y; sums[q + 5] += x * y;
+    }
+  }
   const found = [];
   let most = null, mostN = -1, top = 0;
-  for (const s of cands) {
-    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, have = 0;
-    (rows || []).forEach((r, i) => {
-      const y = pos(r?.values?.[s]);
-      if (y == null) return;
-      have++;
-      const x = leadLogs ? leadLogs[i] : null;
-      if (x == null) return;
-      n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
-    });
+  for (let k = 0; k < m; k++) {
+    const s = cands[k], have = haves[k], [n, sx, sy, sxx, syy, sxy] = sums.subarray(k * 6, k * 6 + 6);
     if (have > mostN) { mostN = have; most = s; }
     if (n < MIN_PAIRS) continue;
     const vx = sxx - (sx * sx) / n, vy = syy - (sy * sy) / n;
