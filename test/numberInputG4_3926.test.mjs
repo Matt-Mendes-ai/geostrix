@@ -38,7 +38,7 @@ test("#3926 G4 text kept in state stays text, an empty box stays empty (the [k, 
   const inv = read("components/InversionPanel.jsx");
   assert.match(inv, /const text = \(v\) => \(v == null \? "" : String\(v\)\);/); // #5779: UnitBox is a NumberInput with allowEmpty
   assert.match(inv, /<UnitBox key=\{k\} label=\{l\} value=\{field\[k\]\} onChange=\{\(v\) => setField\(\(p\) => \(\{ \.\.\.p, \[k\]: text\(v\), source: "entered by user" \}\)\)\}/);
-  assert.match(inv, /<NumberInput allowEmpty value=\{plate\[k\]\} onChange=\{\(v\) => setPlate\(\(p\) => \(\{ \.\.\.p, \[k\]: text\(v\) \}\)\)\}/);
+  assert.match(inv, /<NumberInput allowEmpty value=\{plate\[k\]\} onChange=\{\(v\) => setPlate\(\(p\) => \(\{ \.\.\.p, \[k\]: k === "contrast" \? \{ \.\.\.p\.contrast, \[method\]: text\(v\) \} : text\(v\) \}\)\)\}/); // #5779: the contrast, a method's own
   assert.match(inv, /<UnitBox [^\n]*min=\{1\} value=\{planned\.line\}/);
   assert.match(read("components/InversionSeen.jsx"), /<NumberInput key="contrast" min=\{0\.0001\} step=\{0\.01\} value=\{contrast\}/); // #5877: in place of the support cut-off
   const tem = read("components/TemInvertPanel.jsx");

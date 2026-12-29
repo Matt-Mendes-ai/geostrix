@@ -148,7 +148,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // TASKS.csv #323 — drillhole logs as constraints: mag susceptibility (units stated) or SG (background stated)
   const [dh, setDh] = useKeptState(keptScope, "inversion.dh", { on: false, units: "", background: "", tolerance: "" });
   const [adv, setAdv] = useKeptState(keptScope, "inversion.adv", { open: false, maxIter: 15, lx: 1, ly: 1, lz: 1 }); // seen: { mag, grav }: { side, contrast } stated before a run (#5877)
-  const [plate, setPlate] = useKeptState(keptScope, "inversion.plate", { cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: "", sweep: false });
+  const [typedPlate, setPlate] = useKeptState(keptScope, "inversion.plate", { cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: {}, sweep: false }), plate = { ...typedPlate, contrast: typedPlate.contrast[method] ?? "" }; // #5779: the contrast is the method's own, 0.3 g/cc became 0.3 SI
   // TASKS.csv #760 — test a geology model against the survey: which block model; its column and values are the project's (#5516)
   const [geo, setGeo] = useKeptState(keptScope, "inversion.geo", { modelId: "" });
   // TASKS.csv #5779 — the pane's two tabs, and which forward model is on screen: grid | body | geology | contacts (#2640: which contacts the survey can see)
@@ -726,7 +726,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // ---- Forward model: a planned grid, a body, a geology model, which contacts the survey can see ----
   const plateField = (k, label, name = label) => (
     // TASKS.csv #4136 — a <label>: its visible text names the input (they had no accessible name, and were typed into by position)
-    <label key={k} className="tl-field" data-plate-field={k} title={name}><span>{splitUnit(label)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: text(v) }))} />{splitUnit(label)[1] && <i>{splitUnit(label)[1]}</i>}</div></label>);
+    <label key={k} className="tl-field" data-plate-field={k} title={name}><span>{splitUnit(label)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: k === "contrast" ? { ...p.contrast, [method]: text(v) } : text(v) }))} />{splitUnit(label)[1] && <i>{splitUnit(label)[1]}</i>}</div></label>);
   const gridForm = (<>{/* TASKS.csv #1710 — the planned grid the forward models can run on instead of a survey */}
     <label className="cp-tick"><input type="checkbox" checked={!!planned.on} onChange={(e) => { const on = e.target.checked; setPlanned((p) => ({ ...p, on })); setPlan(null); setSub("grid"); /* #5913 — its stations open the other three, and Body took over while the extent was typed */ }} /><span>{tr("Use a planned station grid instead of a survey")}</span></label>
     <div className="cp-note">{tr("Stations {h} m above the ground{v}. Blank extent: the collars' box, padded.", { h: planned.height, v: terrain ? tr(" (the terrain)") : tr(" (the collars' mean elevation; load a terrain for real ground)") })}</div>
@@ -868,7 +868,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const contactsPane = contacts && stepsShown && <React.Suspense fallback={<div style={small}>{tr("Loading…")}</div>}>
     <StructFitPanel method={method} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} what={squares} fineTune={fineTune} resultSlot={resultSlot} />
   </React.Suspense>;
-  const fits = lastResult && !running && !contacts && (lastResult.result.kind === "forward") === forward, fitOf = fits && !forward ? fitVerdict(lastResult.result) : null;
+  const fits = lastResult?.result.method === method /* #5779: never as the other method's */ && !running && !contacts && (lastResult.result.kind === "forward") === forward, fitOf = fits && !forward ? fitVerdict(lastResult.result) : null;
   return (
     <>
       {!inPane && (<>
