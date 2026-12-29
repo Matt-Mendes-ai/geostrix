@@ -94,6 +94,30 @@ const cells = (m) => {
     return true;
   });
 };
+// TASKS.csv #6036 — what else a model keeps packed, each a part of its own: the model stays without it, for its blocks are sound. Cut, the readings lost residuals with no word, or their card, the
+// electrodes and a change of coordinate system threw.
+const floats = (b64, n, holds) => size(b64) === n * 4 && (!holds || new Float32Array(b64ToBytes(b64).buffer).every(holds));
+const INTS = { 1: Uint8Array, 2: Uint16Array, 4: Uint32Array }; // each is stored one higher: 0 is none (lib/dcip3dReadings.js)
+const ints = (c, n, low, top) => !!INTS[c?.bytes] && size(c.b64) === n * c.bytes && (top === undefined || new INTS[c.bytes](b64ToBytes(c.b64).buffer).every((v) => v >= low && v <= top));
+const places = (base, n) => Array.isArray(base) && base.length === n && base.every(finite);
+function readingsHold(r) {
+  const { n, base, flag } = r, electrodes = size(r.x) / 4;
+  return n > 0 && whole(n) && places(base, 3) && electrodes > 0 && whole(electrodes) && [r.x, r.y, r.z].every((c) => floats(c, electrodes, finite)) && [r.observed, r.predicted].every((c) => floats(c, n, finite))
+    && floats(r.error, n, (v) => v > 0 && finite(v)) && ints(r.ends, 4 * n, 0, electrodes) && ints(r.rows, n) && (r.lines == null || (Array.isArray(r.names) && ints(r.lines, n, 1, r.names.length)))
+    && (flag == null || (Array.isArray(flag.values) && ints(flag.at, n, 0, flag.values.length)));
+}
+function stationsHold(s) { // lib/modelExport.js decodeStationData
+  const n = size(s.x) / 4;
+  return places(s.base, 2) && n >= 0 && floats(s.x, n) && floats(s.y, n) && [s.z, s.observed, s.predicted, s.std].every((c) => c == null || floats(c, n));
+}
+function unitsHold(u) { // lib/rockUnits.js: a column with no ids holds no units
+  if (!whole(u.n) || !whole(u.cells) || u.cells > u.n || !Array.isArray(u.columns)) return false;
+  const others = u.n - u.cells, at = (a) => finite(a?.base) && (a.b64 == null || floats(a.b64, others));
+  return u.columns.every((c) => c && (c.ids == null || (Array.isArray(c.units) && size(c.ids) === u.n && b64ToBytes(c.ids).every((v) => v <= c.units.length))))
+    && (u.at == null ? !others : ["x", "y", "z", "dx", "dy", "dz"].every((k) => at(u.at[k]))) && (u.coverage == null || floats(u.coverage, u.n));
+}
+const PARTS = [["readings3d", "readings", readingsHold], ["stationData", "stations", stationsHold], ["rockUnits", "rock units", unitsHold]];
+const partsOff = (m) => PARTS.filter(([key, , holds]) => m[key] != null && !(typeof m[key] === "object" && holds(m[key])));
 // the varints of a mesh stream (lib/compactSurfaces.js): exactly `count` of them, and for the indices every running value a vertex
 function stream(b64, count, limit) {
   if (size(b64) < 0) return false;
@@ -129,6 +153,16 @@ const each = (check) => (v, field, left) => {
   const kept = v.filter((x, i) => { const bad = check(x); return !bad || !left.push(words(field, [itemName(x, i), ...some(bad)])); });
   return kept.length === v.length ? v : kept;
 };
+// ... and of the kept ones, the parts that do not hold: the model without them, "voxelModels (Resistivity, readings)"
+const models = (v, field, left) => {
+  if (!Array.isArray(v)) return v;
+  const kept = v.map((m, i) => {
+    const bad = item(cells)(m), off = bad ? [] : partsOff(m);
+    if (bad || off.length) left.push(words(field, [itemName(m, i), ...(bad ? some(bad) : off.map(([, word]) => word))]));
+    return bad ? null : off.length ? Object.fromEntries(Object.entries(m).filter(([k]) => !off.some(([key]) => key === k))) : m;
+  }).filter(Boolean);
+  return kept.length === v.length && kept.every((m, i) => m === v[i]) ? v : kept;
+};
 const item = (check) => (x) => (x && typeof x === "object" ? check(x) : []); // an entry that is no model stopped the open
 const CHECKS = {
   assays: all(table, []), survey: all(table, []), surfaceSamples: all(table, []),
@@ -137,7 +171,7 @@ const CHECKS = {
     return kept.length === Object.keys(v).length ? v : Object.fromEntries(kept);
   },
   customLayers: each((l) => table(l?.rows)),
-  voxelModels: each(item(cells)),
+  voxelModels: models,
   generatedSurfaces: each(item(mesh)),
   terrain: all((t) => (terrain(t) ? null : []), null),
 };
