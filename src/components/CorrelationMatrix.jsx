@@ -9,7 +9,7 @@ import DialogHelpCard from "./DialogHelpCard.jsx";
 import { Field, Range } from "./toolParts.jsx";
 import { excludeQAQC, labAssays } from "../lib/qaqc.js"; // TASKS.csv #405
 import { floorElements } from "../lib/floorShare.js"; // TASKS.csv #3748
-import { correlationMatrix, belowDetectionRows, belowDetectionPairs, correlationCsvBasis /* #4922 */ } from "../lib/correlation.js"; // TASKS.csv #405, #1514; belowDetection*: #3232
+import { correlationMatrix, belowDetectionRows, belowDetectionPairs, correlationCsvBasis /* #4922 */, MIN_DETECTED, MIN_DETECTED_SHARE, tooFewDetected /* #6021 */ } from "../lib/correlation.js"; // TASKS.csv #405, #1514; belowDetection*: #3232
 import { t as tr, fmtNum } from "../lib/i18n.js"; // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { correlationRows } from "../lib/analysisExports.js"; // TASKS.csv #1083
@@ -22,7 +22,7 @@ import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #2505
 // the standard approach for a correlation matrix over messy real assay data rather than dropping any
 // row missing ANY element (which would often gut the dataset down to almost nothing).
 const METHOD_LABEL = { spearman: "Spearman rank", log: "Pearson on log10 values (values ≤ 0 left out)", pearson: "Pearson on raw values" };
-const MIN_PAIRS = 10, MANY = 14; // MANY: past this many elements the matrix scrolls in a tall window, its headings in sight
+const MANY = 14; // MANY: past this many elements the matrix scrolls in a tall window, its headings in sight
 const signed = (r) => { const t = r.toFixed(2); return t === "-0.00" ? "0.00" : t.replace("-", "−"); };
 const whole = new Intl.NumberFormat(); // #5437 — toLocaleString()'s text; 4,096 calls of that took 0.15 s
 
@@ -89,7 +89,7 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
   // pairs are cached while the rows stay the same, so a tick computes the new element's row only (see correlationMatrix)
   const symbols = useMemo(() => allSymbols.filter((s) => selected.has(s)), [assayElements, selected]);
   // TASKS.csv #2505 (review #2486) — Li-Sn 0.61 on all pairs was mostly 'both below detection in the host rock' (0.07 on the 10,174 detected
-  // pairs): 'detected pairs only' leaves a below-detection value out of every pair, and each cell says how many of its pairs hold one
+  // pairs): 'detected pairs only' leaves a below-detection value out of every pair, and each cell says how many of its pairs have both detected (#6021)
   const [detectedOnly, setDetectedOnly] = useState(false);
   const caches = useMemo(() => ({ cols: {}, lt: {}, pairs: new Map() }), [assays, elementUnits, detectedOnly]);
   const ensureCols = () => symbols.forEach((s) => {
@@ -141,13 +141,14 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
   };
   const ltKey = (a, b) => `ltpair|${method}|${a < b ? a : b}|${a < b ? b : a}`; // #4921 — the pairs counted are the method's
   const ltPairs = (a, b) => caches.pairs.get(ltKey(a, b)) || 0;
+  const countLt = (a, b) => belowDetectionPairs(caches.cols[a], caches.cols[b], caches.lt[a], ltRows(a), ltRows(b), method);
   // TASKS.csv #5437 — counted in slices once the matrix is there (64 elements, a third of 20,000 rows flagged: half a second inside the render)
   const [counted, setCounted] = useState(null);
   useEffect(() => {
     if (!matrix) return undefined;
     let stopped = false;
     const todo = symbols.flatMap((a, i) => symbols.slice(i + 1).filter((b) => !caches.pairs.has(ltKey(a, b)) && caches.lt[a] && caches.lt[b]).map((b) => [a, b]));
-    if (todo.length) inSlices(todo.length, (i) => { const [a, b] = todo[i]; caches.pairs.set(ltKey(a, b), belowDetectionPairs(caches.cols[a], caches.cols[b], caches.lt[a], ltRows(a), ltRows(b), method)); }, () => stopped).then((done) => { if (done) setCounted({}); });
+    if (todo.length) inSlices(todo.length, (i) => { const [a, b] = todo[i]; caches.pairs.set(ltKey(a, b), countLt(a, b)); }, () => stopped).then((done) => { if (done) setCounted({}); });
     return () => { stopped = true; };
   }, [matrix, caches]); // the matrix is this choice's: symbols and method follow it
   const anyLt = useMemo(() => symbols.some((s) => caches.lt[s]?.some((x) => x)), [symbols, caches, matrix]);
@@ -183,9 +184,9 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
                 const cellV = shown?.[a]?.[b];
                 if (!cellV) return <td key={b} style={{ ...cell, color: "var(--color-text-muted)" }}>…</td>; // #3032 — not computed yet
                 const { r, n } = cellV;
-                const thin = n < MIN_PAIRS, k = a === b ? 0 : ltPairs(a, b);
+                const k = a === b ? 0 : ltPairs(a, b), thin = tooFewDetected(n, n - k); // #6021
                 return (
-                  <td key={b} title={tr("{a} vs {b}: r = {v} (n = {n} pairs{v2})", { a, b, v: r == null ? "n/a" : r.toFixed(3), n, v2: (thin ? tr(", too few to trust") : "") + (k ? tr(", {k} of them with a below-detection value", { k: whole.format(k) }) : "") /* #2505 */ })} style={{ ...cell, background: thin ? cellColor(null) : cellColor(r), color: thin ? "var(--color-text-faint)" : cell.color }}>
+                  <td key={b} title={tr("{a} vs {b}: r = {v} (n = {n} pairs{v2})", { a, b, v: r == null ? "n/a" : r.toFixed(3), n, v2: (k ? tr(", both detected in {k}", { k: whole.format(n - k) }) : "") /* #2505, #6021 */ + (thin ? tr(", too few to trust") : "") })} style={{ ...cell, background: thin ? cellColor(null) : cellColor(r), color: thin ? "var(--color-text-faint)" : cell.color }}>
                     {r == null ? "—" : <bdi dir="ltr">{signed(r)}</bdi>}
                   </td>
                 );
@@ -197,10 +198,10 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
     </div>
   ), [symbols, shown, counted, caches, method]);
   const exportCSV = () => {
-    const { rows, nRows } = correlationRows(symbols, matrix); // #1083 — rows in lib, tested
+    const { rows, nRows, detectedRows } = correlationRows(symbols, matrix, countLt); // #1083 — rows in lib, tested; countLt: #6021
     // TASKS.csv #405 — the file says what it is: method, QAQC handling, pairwise n.
     const basis = correlationCsvBasis({ surface, methodLabel: METHOD_LABEL[method], samples: surfaceWithResults, includeQAQC, qaqcCount, intervals: assays.length, detectedOnly }); // #1799; #4922 — and the below-detection policy
-    saveFile({ suggestedName: "correlation_matrix.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: `${basis}${symbols.some((s) => calcSyms.has(s)) ? `\n# Calculated, not measured: ${symbols.filter((s) => calcSyms.has(s)).join(", ")}` /* #2036 */ : ""}\n${toExportCsv(rows)}\n\n${toExportCsv(nRows)}` });
+    saveFile({ suggestedName: "correlation_matrix.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: `${basis}${symbols.some((s) => calcSyms.has(s)) ? `\n# Calculated, not measured: ${symbols.filter((s) => calcSyms.has(s)).join(", ")}` /* #2036 */ : ""}\n${toExportCsv(rows)}\n\n${toExportCsv(nRows)}\n\n${toExportCsv(detectedRows)}` });
   };
 
   // TASKS.csv #5779 — one window, as Matt approved: the counts as chips, the matrix as wide as the window, its colour key beside it, and a "?" of its own
@@ -259,7 +260,7 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
         </div>
       )}
       {progress && <div role="status">{tr("Computing the correlations: {done} of {total} pairs…", { done: progress.done, total: progress.total })}</div>}{/* #3032 */}
-      <div style={{ color: "var(--color-text-muted)" }}>{surface ? tr("Fewer than {n} samples: grey.", { n: MIN_PAIRS }) : tr("Each value uses only the intervals that have both elements. Fewer than {n}: grey.", { n: MIN_PAIRS })}{method === "log" && <> {tr("Values ≤ 0 are left out.")}</>}</div>
+      <div style={{ color: "var(--color-text-muted)" }}>{!surface && <>{tr("Only intervals with both elements count.")} </>}{tr("Grey: both detected in under {n}, or {p} %.", { n: MIN_DETECTED, p: MIN_DETECTED_SHARE * 100 })}{method === "log" && <> {tr("Values ≤ 0 are left out.")}</>}</div>
     </div>
   );
   const steps = [{ key: "correlation", label: tr("Correlation"), render: screen, primary: { label: tr("Export matrix (CSV)"), onClick: exportCSV, disabled: symbols.length < 2 || !matrix } }];

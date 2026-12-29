@@ -278,6 +278,7 @@ export function duplicatePair(v1, q1, v2, q2, floor = 0) {
   };
 }
 // -> "pass" | "fail" | "unresolved", or null for a pair under the floor (not counted)
+export const CANT_JUDGE = "can't be judged"; // what the QA/QC files say of an unresolved result (English, as every file)
 export const pairVerdict = (p, limit) => (p.belowLimit ? null : p.floorUnsure ? "unresolved" : (p.rpd ?? p.rpdMin) > limit ? "fail" : (p.rpd ?? p.rpdMax) <= limit ? "pass" : "unresolved");
 // its sides as the lab wrote them, and its RPD: '≥' the least the ranges allow when that already fails, else `cant`
 export const pairSide = (p, n, show = (v) => v) => (p[`over${n}`] ? `>${show(p[`v${n}`])}` : p[`under${n}`] ? `<${show(reportedLimit(p[`v${n}`], 12))}` : show(p[`v${n}`]));

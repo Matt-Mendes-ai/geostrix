@@ -12,7 +12,7 @@ const bdlCell = (r, symbol, v, floor) => (isBelowDetection(r, symbol) ? "yes" : 
 const statedCell = (r, symbol, v) => ({ "<": `<${reportedLimit(v, 12)}`, ">": `>${+Number(v).toPrecision(12)}` })[qualifierOf(r, symbol)] || "";
 import { collarsWithFirstStation, attFromText } from "./collarAttrExport.js"; // TASKS.csv #3623
 import { csvNumber } from "./cutoffTable.js"; // TASKS.csv #4928
-import { pairVerdict, pairSide, pairRpd } from "./qaqc.js"; // TASKS.csv #6020
+import { CANT_JUDGE, pairVerdict, pairSide, pairRpd } from "./qaqc.js"; // TASKS.csv #6020
 import { isBelowDetection, qualifierOf } from "./assayFlags.js"; // TASKS.csv #5148
 import { reportedLimit } from "./detectionLimit.js";
 import { ASSAY_READING_RULES } from "./provenance.js"; // TASKS.csv #5155
@@ -22,11 +22,11 @@ import { rowsRefOf } from "./tableFields.js";
 
 // QAQC — a standard's series, the blanks, the duplicate pairs
 export function qaqcStandardRows(points, standardId, symbol) {
-  return points.map((p) => ({ standard: standardId, hole_id: p.hole_id, from: p.from, to: p.to, [symbol]: p.value, ...(p.q ? { qualifier: `${p.q}${p.bound}` } : {}), outside_2sd: p.outside2sd, outside_3sd: p.outside3sd, ...(p.unresolved ? { result: "can't be judged" } : {}) }));
+  return points.map((p) => ({ standard: standardId, hole_id: p.hole_id, from: p.from, to: p.to, [symbol]: p.value, ...(p.q ? { qualifier: `${p.q}${p.bound}` } : {}), outside_2sd: p.outside2sd, outside_3sd: p.outside3sd, ...(p.unresolved ? { result: CANT_JUDGE } : {}) }));
 }
 export function qaqcBlankRows(blanks, symbol, limit) {
   // TASKS.csv #2772 — a blank judged against its own method's limit says the method and that limit
-  return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.below ? { qualifier: `<${2 * b.value}` } : b.above ? { qualifier: `>${b.value}` } : {}) /* #4718 */, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.unresolved ? "can't be judged" : b.flagged }));
+  return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.below ? { qualifier: `<${2 * b.value}` } : b.above ? { qualifier: `>${b.value}` } : {}) /* #4718 */, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.unresolved ? CANT_JUDGE : b.flagged }));
 }
 // TASKS.csv #5846 — the oxide totals outside the tolerance (out: outsideTolerance's list), and the head lines that say how they were judged
 export function qaqcTotalsRows(out, lo) {
@@ -41,7 +41,7 @@ export function qaqcTotalsStamp({ res, majors, out, lo, hi, excluded = 0 }) {
 }
 // kindLabels: duplicate type -> its name; limitOf(d): the RPD limit for that pair's type
 export function qaqcDuplicateRows(dups, kindLabels, limitOf) {
-  return dups.map((d) => { const said = pairVerdict(d, limitOf(d)); return { original_hole: d.original_hole, duplicate_hole: d.duplicate_hole, from: d.from, to: d.to, original_value: pairSide(d, 1), duplicate_value: pairSide(d, 2) /* #5479 */, rpd_pct: pairRpd(d, limitOf(d), 2), duplicate_type: kindLabels[d.kind], rpd_limit_pct: limitOf(d), counted: said === "pass" || said === "fail", within_limit: said === "unresolved" ? "can't be judged" /* #6020 */ : said === "pass" }; });
+  return dups.map((d) => { const said = pairVerdict(d, limitOf(d)); return { original_hole: d.original_hole, duplicate_hole: d.duplicate_hole, from: d.from, to: d.to, original_value: pairSide(d, 1), duplicate_value: pairSide(d, 2) /* #5479 */, rpd_pct: pairRpd(d, limitOf(d), 2), duplicate_type: kindLabels[d.kind], rpd_limit_pct: limitOf(d), counted: said === "pass" || said === "fail", within_limit: said === "unresolved" ? CANT_JUDGE /* #6020 */ : said === "pass" }; });
 }
 
 // Grade statistics per domain — TASKS.csv #1099: the unit in the column names. label(key): a domain's name.
@@ -110,14 +110,15 @@ export function drillThresholdRows(assays, { symbol, unit, units, pops, keyOf, m
 }
 
 // Correlation matrix: r to 3 dp (blank where too few pairs), then the pairwise n block
-export function correlationRows(symbols, matrix) {
+export function correlationRows(symbols, matrix, belowOf = () => 0) { // belowOf(a, b): the pairs of n with a below-detection value (#6021)
   const rows = symbols.map((a) => {
     const row = { element: a };
     symbols.forEach((b) => { row[b] = matrix[a][b].r == null ? "" : matrix[a][b].r.toFixed(3); });
     return row;
   });
   const nRows = symbols.map((a) => { const row = { element: `n: ${a}` }; symbols.forEach((b) => { row[b] = matrix[a][b].n; }); return row; });
-  return { rows, nRows };
+  const detectedRows = symbols.map((a) => { const row = { element: `n detected: ${a}` }; symbols.forEach((b) => { row[b] = matrix[a][b].n - belowOf(a, b); }); return row; });
+  return { rows, nRows, detectedRows };
 }
 
 // Isocon mass balance, one row per element
