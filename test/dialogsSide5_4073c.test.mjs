@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(`../src/components/${f}.jsx`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const missing = (s, list) => list.filter((k) => !s.includes(k));
-const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: (?:tr\(|heading)/g)].map((m) => m[1]);
+const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: (?:tr\(|heading|only)/g)].map((m) => m[1]);
 // the source of one step: from its key to the next step (or the end of the list)
 const stepOf = (s, key) => { const a = s.indexOf(`{ key: "${key}"`), b = s.indexOf("{ key: ", a + 10); return s.slice(a, b > a ? b : s.indexOf("\n  ];", a)); };
 

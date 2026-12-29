@@ -44,7 +44,7 @@ const ModelCard = ({ m }) => {
 const HoleCard = ({ hole: h, ctx }) => {
   const one = (v) => fmtNum(v, { maximumFractionDigits: 1 }).replace("-", "−");
   return (
-    <div className="tl-card" data-report-hole={h.id} style={{ ...card, gap: 7 }}>
+    <div className="tl-card" data-report-hole={h.id} style={{ ...card, gap: 6 }}>
       <div className="tl-line"><b style={{ flex: 1, textAlign: "start" }}><bdi>{h.name}</bdi></b><small dir="ltr">{one(h.azimuth)}° / {one(h.dip)}° / {one(h.length)} m</small></div>
       <OriginLine hole={h} ctx={ctx} aim />
       {h.reason?.trim() ? <ReasonLine text={h.reason.trim()} /> : <div style={{ ...sm, color: "var(--color-text-muted)", paddingInlineStart: 22 }}>{tr("No reason typed")}</div>}

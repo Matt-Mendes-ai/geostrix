@@ -101,7 +101,7 @@ test("a card is known by its source and settings; the choices are saved only whe
 test("the origin handed over: #6001's record, with no model for a typed elevation", () => {
   const o = originOf({}, { model: "chg", name: "Chargeability", number: 1, count: 5, score: 0.9, cards: [4, 4] }); assert.deepEqual([o.kind, o.model, o.number, o.count, o.backed], ["overlay", "chg", 1, 5, [4, 4]]); assert.match(o.date, /^\d{4}-\d\d-\d\d$/);
   assert.equal("model" in originOf(null, { number: 2, count: 5 }), false);
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"); assert.match(v, /onPlanTo=\{\(c\) => \{ setPlanTarget\(\{ x: c\.x, y: c\.y, z: c\.z \}\)/, "not stored until #6001 is approved");
+  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"); assert.match(v, /<EvidenceOverlayPane .*onPlanTo=\{\(c\) => \{ setPlanTarget\(\{ x: c\.x, y: c\.y, z: c\.z, origin: c\.origin \}\)/, "handed to the new hole (#6001)");
 });
 
 test("a mean elevation of points further off is weak too, when their equal samples could move it by over 25 m", () => {

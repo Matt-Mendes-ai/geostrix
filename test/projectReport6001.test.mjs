@@ -2,14 +2,14 @@
 // the match with the logs kept with a stack, the CSV and the Layout page with cells that wrap. Made-up models and ids only.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { mkTemp } from "./helpers/mkTemp.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), dir = mkdtempSync(path.join(tmpdir(), "report6001-"));
-process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* windows */ } });
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), dir = mkTemp(path.join(tmpdir(), "report6001-"));
 await build({ stdin: { resolveDir: root, loader: "jsx", contents: `
   export * as O from "./src/lib/plannedOrigin.js"; export * as M from "./src/lib/projectReportModels.js"; export * as T from "./src/lib/projectReportText.js"; export * as S from "./src/lib/reportSheet.js";
   export * as W from "./src/components/PlannedHoleWhy.jsx"; export { withLogsMatch } from "./src/lib/modelCheck.js"; export { wrappedTable } from "./src/lib/collarTable.js"; export { useDictionary } from "./src/lib/i18n.js";
