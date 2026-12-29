@@ -26,6 +26,7 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 import { crossValStats } from "./crossValRows.js"; // TASKS.csv #4963
 import { fitDrift, driftTermsOf } from "./drift.js"; // TASKS.csv #4964
 import { surfaceFrame, surfaceReachMask, farthestAlong } from "./surfaceFrame.js"; // TASKS.csv #5990 — distances along a surface
+import { surfaceThroughOre } from "./oreSurface.js"; // #5990 — the hole-out check makes a made surface again
 
 // Squared distance below which a query point counts as sitting ON a sample: every non-nearest-neighbour
 // method here is an EXACT interpolator, i.e. it must return the sample's own value at the sample's
@@ -1607,7 +1608,21 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
 // holeIds (n), xyz (Float64Array, 3n), variogram,
 // average: TASKS.csv #5382 — what the plain average gives at the same composites (Float64Array, n): the mean of the OTHER holes' composites as
 // this run takes them (capped, weighted by length with lengthWeight, and with restrictToDomain only those of the domain the estimate used there),
-// so the reader sees whether the estimate does better than no estimate at all. opts.log10 (a log10 run): the mean of the values in data units }
+// so the reader sees whether the estimate does better than no estimate at all. opts.log10 (a log10 run): the mean of the values in data units,
+// surfaceMade: TASKS.csv #5990 — opts.surface.made { grade } says GeoStrix drew the surface through the ore of these holes: it already knew where the left-out hole's ore lies, so
+// it is made again without each hole that has ore. "each": so it was (but for the keptSurface holes, too few being left); "all": it was not (over CROSSVAL_REMAKE_HOLES holes in
+// ore, where the check would take minutes, or it is no longer what these composites give). No made: no word of it }
+export const CROSSVAL_REMAKE_HOLES = 400;
+function surfaceWithout(pts, opts) {
+  const made = opts.surface?.made; if (!made) return null;
+  const g = made.grade, f = Number.isFinite(g) ? frameOf(opts.surface) : null, ore = f ? pts.map((p) => (opts.log10 ? { ...p, value: 10 ** p.value } : p)) : [], holes = new Set(ore.filter((p) => p.value >= g).map((p) => p.hole_id));
+  if (!holes.size || holes.size > CROSSVAL_REMAKE_HOLES) return { how: "all" };
+  // the same surface from the same composites? a cap, other samples or an edit since would make the check judge another one
+  const now = surfaceThroughOre(ore, g), V = now.vertices; let n = 0, off = 0;
+  if (V) for (let i = 0; i < V.length; i += 21) { n++; if (Math.abs(f.offset(V[i], V[i + 1], V[i + 2])) > 0.05 * now.spacingM) off++; }
+  if (!n || off > 0.05 * n) return { how: "all" };
+  return { how: "each", kept: 0, of(hole) { if (!holes.has(hole)) return opts.surface; const s = surfaceThroughOre(ore.filter((p) => p.hole_id !== hole), g); if (s.vertices) return { vertices: s.vertices, indices: s.indices, across: opts.surface.across }; this.kept++; return opts.surface; } };
+}
 export const CROSSVAL_MAX_POINTS = 2000, CROSSVAL_MAX_GROUPS = 200;
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 export function crossValidate(samplePoints, opts = {}) {
@@ -1646,9 +1661,12 @@ export function crossValidate(samplePoints, opts = {}) {
   const domains = pts.some((p) => p.domain != null) ? { logged: [], used: [] } : null; // #5481 — per pair, for the CSV
   const refit = !!(opts.refitVariogram && opts.variogram?.fitted && variogram);
   let n = 0, skipped = 0, done = 0, holesScored = 0, keptFit = 0;
+  const remade = surfaceWithout(pts, opts); // #5990
   for (const g of chosen) {
-    let rest = [];
+    let rest = [], twg = tw;
     for (let i = 0; i < pts.length; i++) if (keys[i] !== g.k) rest.push(tw.pts[i]);
+    const own = remade?.of?.(pts[g.idx[0]].hole_id);
+    if (own && own !== opts.surface && rest.length) { twg = withTrend(pts.filter((_, i) => keys[i] !== g.k), { ...opts, surface: own }); rest = twg.pts; } // #5990
     let dg = null;
     if (drift0 && rest.length) { // #4964 — the residuals of a drift fitted to the other holes (rest is in the search frame: wx / wy / wz are real)
       dg = driftModel(rest.map((q) => (q.wx != null ? { ...q, x: q.wx, y: q.wy, z: q.wz } : q)), opts.drift);
@@ -1660,7 +1678,7 @@ export function crossValidate(samplePoints, opts = {}) {
     const before = n;
     for (const i of g.idx) {
       const p = pts[i];
-      const r = est0 ? askAt(tw, est0)(p.x, p.y, p.z, p.level /* #5543 */) : null;
+      const r = est0 ? askAt(twg, est0)(p.x, p.y, p.z, p.level /* #5543 */) : null;
       if (!r || r.skip || !Number.isFinite(r.value)) { skipped++; continue; }
       average[n] = othersMean(g.k, domOf(r.used?.[0]));
       if (domains) { domains.logged.push(p.domain ?? null); domains.used.push(domOf(r.used?.[0])); }
@@ -1673,7 +1691,7 @@ export function crossValidate(samplePoints, opts = {}) {
   const A = actual.slice(0, n), E = estimate.slice(0, n);
   return {
     skipped, holes: chosen.length, holesScored, holesNoEstimate: chosen.length - holesScored, domains, totalHoles: groups.size, totalPoints: pts.length, capped: chosen.length < groups.size || targets < pts.length,
-    ...crossValStats(A, E), actual: A, estimate: E, average: average.slice(0, n), xyz: xyz.slice(0, 3 * n), holeIds, variogram, ...(refit ? { keptFit } : {}),
+    ...crossValStats(A, E), actual: A, estimate: E, average: average.slice(0, n), xyz: xyz.slice(0, 3 * n), holeIds, variogram, ...(refit ? { keptFit } : {}), ...(remade ? { surfaceMade: remade.how, ...(remade.kept ? { keptSurface: remade.kept } : {}) } : {}) /* #5990 */,
   };
 }
 

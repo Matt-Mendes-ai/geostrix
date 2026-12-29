@@ -9,7 +9,7 @@ import { runEstimation } from "../lib/estimationClient.js";
 import { saveFile } from "../lib/desktop.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp } from "../lib/provenance.js";
-import { crossValRows, crossValSettings, crossValStats, holeOutRecord, noBetter, sigText as sig } from "../lib/crossValRows.js";
+import { crossValRows, crossValSettings, crossValStats, holeOutRecord, noBetter, sawAll, sigText as sig } from "../lib/crossValRows.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287
 import ErrorDetails from "./ErrorDetails.jsx";
@@ -46,7 +46,7 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
     const stamp = stampLines({ tool: "Grade estimation hole-out check", version: APP_VERSION, epsg, params: [
       `Element: ${symbol} (${gradeUnitLabel(symbol, unit)}) | method ${method} | each hole's composites estimated from the other holes with the run's settings`,
       `${r.n} of ${r.totalPoints} composites, ${r.holesScored} of ${r.totalHoles} holes scored${r.capped ? " (a stable sample)" : ""}${r.skipped ? `; checked but not estimated: composites ${r.skipped}, whole holes ${r.holesNoEstimate}` : ""} | mean error ${sig(r.meanError)} | RMSE ${sig(r.rmse)} (the plain average of the other holes: ${sig(r.averageRmse)}) | correlation ${sig(r.correlation)}`,
-      ...crossValSettings(state.refitted ? { ...run, opts: { ...run.opts, refitVariogram: true } } : run, params, r.keptFit), // #5481, #5554
+      ...crossValSettings(state.refitted ? { ...run, opts: { ...run.opts, refitVariogram: true } } : run, params, r.keptFit, r), // #5481, #5554; r: #5990
     ] });
     saveFile({ suggestedName: `${symbol}_${method}_hole_out.csv`.replace(/[^a-z0-9_.-]+/gi, "_"), filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(crossValRows(r, { symbol })), stamp) });
   };
@@ -98,6 +98,7 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
             r.holesNoEstimate > 0 && [tr("Holes with no estimate"), s2(r.holesNoEstimate), null, "some"], // #5481
           ]} />
           {canRefit && !state.refitted && <div style={{ marginTop: 8, color: "var(--color-text-secondary)" }}>{tr("Variogram fitted with the tested hole too: the error can read low.")}</div>}{/* #5988: as the CSV says (#5481) */}
+          {sawAll(r) && <div data-surface-saw-all="" style={{ marginTop: 8, color: "var(--color-text-secondary)" }}>{tr("The surface used every hole: the error reads low.")}</div>}{/* #5990 */}
         </div>
       </div>}
       {r?.n > 0 && <ErrorsByHole result={r} unit={u} />}

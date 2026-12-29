@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { t as tr } from "../lib/i18n.js";
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js";
-import { alongChecks, alongGeometry, alongRecord, alongSurfaces } from "../lib/alongSurface.js";
+import { alongChecks, alongGeometry, alongRecord, alongSurfaces, madeSurface } from "../lib/alongSurface.js";
 import { ACROSS } from "../lib/surfaceFrame.js";
 import { alongReachText } from "../lib/alongText.js";
 import { ALONG_SEARCH } from "../lib/viewer/alongReach.js";
@@ -64,7 +64,7 @@ export function useAlong({ tool, project, enabled = true, plain = [""], surfaces
     value, making, canMake: Number.isFinite(grade), pending: making || !!preview /* a surface is being made: nothing is built until it is used or dropped */, set: (v) => { setMade(null); if (v === MAKE) { setMaking(true); return; } setMaking(false); put({ value: v }); }, geometry, options: list.map((s) => [`surface:${s.id}`, labels.get(s.id) ?? s.name]), surface, gone, name, on: !!surface, busy, make, preview, refused: shown && !shown.vertices ? shown : null, drop: () => { setMade(null); setMaking(false); }, use, checks,
     alongM: searchM, acrossM: searchM / across, typedAcrossM: mem.acrossM, setAcrossM: (v) => put({ acrossM: v > 0 ? v : null }),
     suggestedM: checks?.spacingM > 0 ? Math.round(ALONG_SEARCH * checks.spacingM) : null,
-    run: () => (surface ? { surface: geometry, record: alongRecord({ ...surface, name }, searchM, across) } : null), // what a run takes
+    run: () => (surface ? { surface: geometry, record: alongRecord({ ...surface, name }, searchM, across), made: madeSurface(surface, el, unit) } : null), // what a run takes
   };
 }
 
@@ -73,7 +73,7 @@ const box = { width: "100%", minWidth: 0, boxSizing: "border-box", background: "
 const Curve = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 17c4-9 8-9 11-4s6 3 9-6" /><circle cx="5" cy="12.4" r="1.3" fill="currentColor" /><circle cx="12" cy="11.6" r="1.3" fill="currentColor" /><circle cx="18" cy="14" r="1.3" fill="currentColor" /></svg>;
 const num = (v) => <bdi dir="ltr">{v}</bdi>;
 
-export const warningText = (w) => (w.is === "far" ? tr("{p} % of the ore lies over {m} m from it.", w) : w.is === "bends" ? tr("It bends faster than the holes can show.") : tr("Structures differ by over {d}°: {n} of {total}.", w));
+export const warningText = (w) => (w.is === "far" ? tr("{p} % of the ore lies over {m} m from it.", w) : w.is === "second" ? tr("Maybe two lodes: {n} of {total} holes.", w) : w.is === "bends" ? tr("It bends faster than the holes can show.") : tr("Structures differ by over {d}°: {n} of {total}.", w));
 
 // plain: [[value, name]] (the choices that are not a surface); from: what the made surface goes through, said beside its button; ore: the ore box, for a tool with no cut-off of its own; note: under the plain choice
 export function AlongField({ along: a, plain, from = null, ore = null, note = null, disabled = false }) {

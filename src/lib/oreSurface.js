@@ -1,9 +1,11 @@
-// TASKS.csv #5990 (Matt, 2026-12-28: "Test then build the surface") — one surface through the ore: the middle of one run at or above a grade in each hole, and a smooth sheetimport { arrMax, arrMin } from "./arrayStats.js";
+// TASKS.csv #5990 (Matt, 2026-12-28: "Test then build the surface") — one surface through the ore: the middle of one run at or above a grade in each hole, and a smooth sheet
 
 // through those middles. It gives the direction the search follows (lib/surfaceFrame.js); it is not a wireframe of the lode, and finds no walls.
 // Which run of a hole: not the richest one alone. With a second lode beside the first the richest run jumps from one to the other between holes, and the sheet with it
 // (made-up straight vein with a parallel one 40 m off: the shell's overlap with the truth fell from 61 to 37 %; with the runs that agree with their neighbours, 61 %).
 // How smooth: as smooth as it can be while it still foretells a run left out about as well as the best (a straight vein stays straight). Pure: no three.js, no DOM.
+import { arrMax, arrMin } from "./arrayStats.js";
+
 export const ORE_MIN_HOLES = 5, ORE_MAX_RUNS = 1200;
 const NEAR = 14, U = (r2) => (r2 < 1e-12 ? 0 : 0.5 * r2 * Math.log(r2)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const pct = (l, q) => { if (!l.length) return 0; const s = [...l].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
