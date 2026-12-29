@@ -25,6 +25,7 @@ import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199 — the sectio
 import { ColourScale, Frame, Gap, GRID, KeyMark, Plot, PlotHead, Stepper, TICK, ticks, useRoom, useWidth } from "./soundingParts.jsx";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { across, acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
+import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
 import { useStore } from "../lib/store.jsx";
 import { useKeptPane, keptRef, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477, #5476
 import { noJob, landed } from "../lib/projectJobs.js"; // TASKS.csv #5477
@@ -146,7 +147,7 @@ function ReadingsPlot({ result, j, k, survey, used, h }) {
 }
 
 export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeophysSurvey, project, setEpsg, projectIsEmpty, pendingFiles = null, onPendingDone = null, onClose, resultSlot = null }) {
-  const { getProjectToken, startProjectJob } = useStore();
+  const { getProjectToken, startProjectJob } = useStore(), asking = useAskCrs(project);
   const [st, setSt] = useKeptPane(scopeOf(getProjectToken()), "fdem.pane", NONE);
   const { survey, result, pick } = st;
   const s = st.settings || {};
@@ -173,6 +174,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
     const files = Array.from(fileList || []);
     if (!files.length) return;
     setBusy(true); setMsg({ info: true, text: tr("Reading {n} file(s)…", { n: files.length }) });
+    const ask = asking();
     let reading = files[0].name; // the file being read, named when one cannot be
     await new Promise((r) => setTimeout(r, 0));
     try {
@@ -194,6 +196,10 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
       if (!crs) { setMsg(null); return; } // #5436 taken down; #5476: 'Reading…' is kept, so cleared here
       const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
+      if (!declared) { // #6051
+        const at = r0?.x ? r0 : (sv?.stations || inv?.stations);
+        if (at?.x && await ask(files[0].name, Array.from(at.x, (x, k) => ({ x, y: at.y[k] }))) === undefined) { setMsg(null); return; }
+      }
       let gridNote = ""; // #5304
       const placeStations = async (o) => { if (!o) return o; const onto = await xyOntoGrid(project, o.stations.x, o.stations.y, o.epsg); if (onto) gridNote = onto.note.trim(); const p = onto?.xy || place(o.stations.x, o.stations.y, o.epsg, target); return { ...o, stations: { ...o.stations, x: p.map((q) => q[0]), y: p.map((q) => q[1]) } }; };
       sv = sv && !raw ? await placeStations(sv) : sv;

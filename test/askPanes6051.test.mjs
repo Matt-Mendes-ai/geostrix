@@ -23,6 +23,9 @@ const PANES = {
   "planned holes": [(s, C, h) => h(C.PlannedHoleAddForm, { onAdd: s.addPlannedHole, collars: [], noTerrain: true, epsg: s.project.epsg, survey: [] }), /tsv/, () => [file("plan.csv", `name,E,N,Elev,azimuth,dip,length\nP1,${X},${Y},100,90,-60,200\n`)], (w) => w.v.s.plannedHoles.length === 1],
   "design strings": [(s, C, h) => h(C.Strings, { view, onAdd() {}, onClose() {} }), /dxf/, () => [file("s.dxf", dxf(square()))], (w) => w.v.s.designStrings.length === 1],
   "map layers": [(s, C, h) => h(C.Maps, { part: "maps", pBtn: {}, numInput: {} }), /gpkg/, () => [file("g.geojson", line(square())), file("h.geojson", line(square(X + 300)))], (w) => w.v.s.mapLayers.length === 2],
+  "TEM": [(s, C, h) => h(C.Tem, survey(s)), /tem/, () => [file("t.csv", CSV)], (w) => /6 stations/.test(said(w))],
+  "FDEM": [(s, C, h) => h(C.Fdem, survey(s)), /xyz/, () => [file("g.csv", ["Line,Sample,X,Y,GPSalt,I_1530Hz,Q_1530Hz,I_47970Hz,Q_47970Hz", ...Array.from({ length: 6 }, (_, i) => `0,${i},${X + i * 2},${Y},211,868,983,499,945`)].join("\n"))], (w) => w.v.root.findAll((n) => n.props?.["aria-label"] === "Soundings").length > 0],
+  "CSAMT": [(s, C, h) => h(C.Mt, survey(s)), /edi/, () => [file("L7.avg", csamt())], (w) => pts(w).length > 0],
   "DC / IP electrodes": [(s, C, h) => h(C.Dcip, { numInput: {} }), /ipg/, () => [file("e.csv", ELEC)], (w) => w.v.s.dcipLines.length === 1 && Number(w.v.s.dcipLines[0].line.x0) >= X - 1],
   "DC / IP lines with their stations": [(s, C, h) => h(C.Dcip, { numInput: {} }), /ipg/, () => [file("500E.csv", DCIP), file("600E.csv", DCIP), file("500E.stn", STN)], (w) => w.v.s.dcipLines.length === 2],
   "DC / IP, a UBC section with its stations": [(s, C, h) => h(C.Dcip, { numInput: {} }), /\.con/, UBC, (w) => w.v.root.findAll((n) => n.props?.value === String(X)).length > 0],
@@ -55,4 +58,7 @@ test("a .ply point cloud: asked at Import when it is taken as in the file, not w
 test("surface strings from a .dxf: asked before a line is added", () => { // the panel needs the 3D scene: read in the source, and pressed in the built app
   const p = readFileSync(new URL("../src/components/ExplicitSurfacePanel.jsx", import.meta.url), "utf8"), i = p.indexOf("const importDxfStrings"), s = p.slice(i, p.indexOf("const exportInputs", i));
   assert.ok(s.indexOf("await ask(file.name, [...r.hardLines.flatMap((l) => l.pts), ...r.picks]) === undefined) return;") > 0 && s.indexOf("await ask(") < s.indexOf("update({"));
-});
+});
+test("not asked: a TEM file that names its CRS, a 3D array in local X / Y, planned holes in degrees", async (t) => {
+  for (const [name, f] of [["TEM", file("m.xyz", mapUtm(32609))], ["3D array", file("l.txt", array3d(false))]]) { const w = await open(t, B, PANES[name][0]); await w.pick(PANES[name][1], [f], 500); assert.equal(w.asked.length, 0, name); }
+});
