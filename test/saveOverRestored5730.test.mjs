@@ -36,7 +36,7 @@ const call = (c, arg) => handlers[c](sender, arg);
 const J = (who) => JSON.stringify({ version: 35, collars: [], who });
 const who = (f) => JSON.parse(fs.readFileSync(f, "utf8")).who;
 const file = (name, text) => { const f = path.join(root, name); fs.writeFileSync(f, text); return f; };
-const open = async (f) => { openPath = f; return call("open-file", {}); };
+const open = async (f) => { openPath = f; const r = await call("open-file", {}); await call("project-taken", r.version); return r; }; // the tab took it (#6002)
 const save = (f, text, more) => call("save-file-to", { filePath: f, content: text, project: true, ...more });
 // what the page sends while a tab of `f` is unsaved
 const autosave = (f) => call("autosave-write-parts", { reset: true, order: ["activeFilePath", "who"], changed: { activeFilePath: JSON.stringify(f), who: '"recovered"' } });

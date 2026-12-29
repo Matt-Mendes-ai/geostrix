@@ -947,10 +947,12 @@ ipcMain.handle("open-file", async (ev, { filters, defaultPath }) => { // default
   if (size > MAX_OPEN_BYTES) return { ok: false, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
   const stamp = await fs.promises.stat(filePaths[0]), bytes = await fs.promises.readFile(filePaths[0]);
   const content = bytes.toString("utf8");
-  await seenFiles.note(seenKey(ev, filePaths[0]), filePaths[0], bytes, stamp); // #5319
+  const version = seenFiles.hold(seenKey(ev, filePaths[0]), filePaths[0], bytes, stamp); // #5319, #6002
   userChosenPaths.add(pathKey(filePaths[0])); // #553 — an opened project can be saved back in place
-  return { ok: true, filePath: filePaths[0], content, name: path.basename(filePaths[0]) };
+  return { ok: true, filePath: filePaths[0], content, name: path.basename(filePaths[0]), version };
 });
+// TASKS.csv #6002 — a tab now holds what was read: from here on its saves compare with that version
+ipcMain.handle("project-taken", (ev, version) => seenFiles.take(version, `${ev.sender.id}|`));
 
 // ---------- survey folder watch (TASKS.csv #5232 phase 5) ----------
 // One folder at a time, read-only (electron/folderWatch.js). The folder is either picked here in a native dialog, or a folder the project remembers that the person confirms in a native
@@ -1961,9 +1963,9 @@ ipcMain.handle("take-launch-file", async (ev) => {
     if (size > MAX_OPEN_BYTES) return { ok: false, more, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
     const stamp = await fs.promises.stat(file), bytes = await fs.promises.readFile(file);
     const content = bytes.toString("utf8");
-    await seenFiles.note(seenKey(ev, file), file, bytes, stamp); // #5319
+    const version = seenFiles.hold(seenKey(ev, file), file, bytes, stamp); // #5319, #6002
     userChosenPaths.add(pathKey(file));
-    return { ok: true, more, filePath: file, content, name: path.basename(file) };
+    return { ok: true, more, filePath: file, content, name: path.basename(file), version };
   } catch (err) { return { ok: false, more, error: err.message }; }
 });
 

@@ -108,15 +108,29 @@ async function hashBytes(buf) {
 }
 const hashFile = (filePath) => new Promise((resolve, reject) => { const h = createHash("sha1"); fs.createReadStream(filePath, { highWaterMark: HASH_PIECE }).on("data", (d) => h.update(d)).on("error", reject).on("end", () => resolve(h.digest("hex"))); });
 function createSeenFiles(fsp = fs.promises) {
-  const seen = new Map();
+  const seen = new Map(), held = new Map(); // held (#6002): what was read and no tab has taken yet, by its number
+  let lastHeld = 0;
+  const entry = (filePath, bytes, st) => { const hash = hashBytes(bytes); hash.catch(() => {}); return { filePath, mtimeMs: st.mtimeMs, size: st.size, hash }; };
   return {
     known: (key) => seen.has(key),
-    // `bytes`: what was read or written; `stamp`: the file's stat taken before a read (a change during it then shows), else taken now
-    async note(key, filePath, bytes, stamp) {
-      const st = stamp || await fsp.stat(filePath).catch(() => null);
+    // the file as just written (its stat is taken now)
+    async note(key, filePath, bytes) {
+      const st = await fsp.stat(filePath).catch(() => null);
       if (!st) return void seen.delete(key);
-      const hash = hashBytes(bytes); hash.catch(() => {});
-      seen.set(key, { filePath, mtimeMs: st.mtimeMs, size: st.size, hash });
+      seen.set(key, entry(filePath, bytes, st));
+    },
+    // TASKS.csv #6002 — a file READ is only held: opening a project that was already open noted the other person's version while the tab kept its own contents, and
+    // the next save compared that version with itself and wrote over it. take() notes it once a tab holds it: the same window's (`owner`: the start of its keys), once.
+    // `stamp`: the file's stat from before the read (a change during it then shows) -> the number to take it by. The oldest of 50 goes (importers use the same picker)
+    hold(key, filePath, bytes, stamp) {
+      held.set(++lastHeld, { key, was: entry(filePath, bytes, stamp) });
+      if (held.size > 50) held.delete(held.keys().next().value);
+      return lastHeld;
+    },
+    take(version, owner) {
+      const h = held.get(version);
+      if (!h?.key.startsWith(owner)) return;
+      held.delete(version); seen.set(h.key, h.was);
     },
     // #5730 — what is known of a file, to note beside the recovery copy, and to take back after a restart (never over what was seen since)
     async peek(key) {

@@ -40,7 +40,7 @@ const call = (c, arg, ev = sender) => handlers[c](ev, arg);
 const J = (who) => JSON.stringify({ version: 35, collars: [], who });
 const who = (f) => JSON.parse(fs.readFileSync(f, "utf8")).who;
 const file = (name, text) => { const f = path.join(root, name); fs.writeFileSync(f, text); return f; };
-const open = async (f) => { openPath = f; return call("open-file", {}); };
+const open = async (f) => { openPath = f; const r = await call("open-file", {}); await call("project-taken", r.version); return r; }; // the tab took it (#6002)
 const save = (f, text, more) => call("save-file-to", { filePath: f, content: text, project: true, ...more });
 const restamp = (f) => { const t = new Date(Date.now() + 60000); fs.utimesSync(f, t, t); };
 
@@ -86,7 +86,7 @@ test("a file that is gone, one never opened here and the autosave are not asked 
 test("each window compares with what it saw itself", async () => {
   const f = file("two.geostrix.json", J("0"));
   const other = { ...sender, sender: { id: 2 } };
-  await open(f); openPath = f; await call("open-file", {}, other);
+  await open(f); openPath = f; await call("project-taken", (await call("open-file", {}, other)).version, other);
   assert.equal((await save(f, J("one"))).ok, true);
   assert.equal((await call("save-file-to", { filePath: f, content: J("two"), project: true }, other)).changed, true);
 });
