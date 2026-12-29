@@ -279,6 +279,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
 
   // ---------- data preparation (all in the renderer; the sidecar only ever sees clean numbers) ----------
   const prepare = (kind) => {
+    if (method === "mag" && noCrs) return { problems: [noCrs] }; // #5304: first and alone, not after every box is filled
     const problems = [];
     const zModeEff = planned.on ? "sensor" : zMode; // #1710 — a planned grid's z is the ground plus the sensor height
     if (planned.on && kind === "inversion") problems.push(tr("A planned grid has no measured values to invert: untick it, or import a survey."));
@@ -337,7 +338,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     const cx = stations.reduce((s, p) => s + p[0], 0) / stations.length;
     const cy = stations.reduce((s, p) => s + p[1], 0) / stations.length;
     let decl = null;
-    if (method === "mag" && crsUnset) return { problems: [noCrs || tr("Set the project CRS in the status bar first: a magnetic inversion turns the declination to grid north at the survey's real location.")] }; // #2238
+    if (method === "mag" && crsUnset) return { problems: [tr("Set the project CRS in the status bar first: a magnetic inversion turns the declination to grid north at the survey's real location.")] }; // #2238
     if (method === "mag") { decl = gridDeclination(num(field.declination), cx, cy, project.epsg); if (!decl) return { problems: [tr("Could not compute grid convergence for this CRS.")] }; }
     const cell = num(mesh.coreCell);
     const padReach = cell * (1.3 + 1.69 + 2.197 + 2.856 + 3.713 + 4.827) + 3 * cell;
@@ -920,7 +921,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
           {engine?.available && <CardPane key={forward ? "forward" : "inversion"} id="inversion" label={paneName} one
             top={<>
               <Segmented label={null} name={paneName} fill options={[["inversion", tr("Inversion")], ["forward", forwardName]]} value={forward ? "forward" : "inversion"} onChange={setTab} />
-              {needs}{noSurvey}
+              {method === "mag" && noCrs && <div className="cp-warn" data-needs-crs="">{noCrs}</div>}{needs}{noSurvey}
               {/* TASKS.csv #1151 — a derivative, a filtered product or another method is not the field this tool inverts */}
               {activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method) && (
                 <div className="tl-caution">{tr("\"{survey}\" is labelled {label}. Only measured total magnetic field and Bouguer gravity are inverted: never a derivative, a filtered product or another method.", { survey: activeSurvey, label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method].label) })}</div>

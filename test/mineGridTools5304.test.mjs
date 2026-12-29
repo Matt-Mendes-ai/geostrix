@@ -23,7 +23,7 @@ test("web layers, Macrostrat, IGRF and a magnetic run say it in place of asking 
   const src = (f) => fs.readFileSync(`src/${f}.jsx`, "utf8"), g = src("modules/GeophysicsModule"), w = src("components/MapLayersPane"), i = src("components/InversionPanel");
   assert.match(g, /<WebLayersPane [^\n]* no=\{webLayersNo\}/); assert.match(g, /if \(webLayersNo\) return;[^\n]*\n\s*if \(project\?\.crsSet === false\)/);
   const pane = w.slice(w.indexOf("export function WebLayersPane")); assert.equal(pane.split("disabled={!!no}").length, 3, "both buttons"); assert.match(pane, /\{no && <div id="web-layers-no"/);
-  assert.match(i, /problems: \[noCrs \|\| tr\("Set the project CRS/); assert.match(i, /\{igrfNo && <div className="cp-warn">\{igrfNo\}<\/div>\}/);
+  assert.match(i, /if \(method === "mag" && noCrs\) return \{ problems: \[noCrs\] \};/); assert.match(i, /\{igrfNo && <div className="cp-warn">\{igrfNo\}<\/div>\}/);
 });
 
 test("a block model's package, CSV stamp and VTK title name the grid; the slices carry no CRS code", async () => {
