@@ -1,7 +1,8 @@
 // TASKS.csv #3617 (Fireweed rehearsal) — File > Export Project as OMF: one Open Mining Format file with the drillholes, the grade shells and surfaces, the block models and the points, which is
 // how a Leapfrog, Micromine or Datamine user moves a project in one step. The elements are the ones the .geoh5 export collects (lib/geoh5Export.js projectGeoh5Elements: the same project, the same
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
-// interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). Pure but for the save.
+// interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). TASKS.csv #6026 — the readings at one depth (structures, mag. susc. points ...) are a point
+// set, "Drillholes (readings)": the hole, the depth and their fields; they never reached the file. Pure but for the save.
 import { projectGeoh5Elements } from "./geoh5Export.js"; import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeOMF } from "./omfWriter.js";
@@ -24,6 +25,20 @@ function volumeFromBlockModel(el) {
 }
 const numericColumn = (d, n) => { const out = new Float64Array(n); for (let i = 0; i < n; i++) { const v = d.values[i]; const x = typeof v === "number" ? v : v === "" || v == null ? NaN : Number(v); out[i] = Number.isFinite(x) ? x : NaN; } return out; };
 const isNumeric = (d) => !d.text && d.values.some((v) => v !== "" && v != null) && d.values.every((v) => v === "" || v == null || Number.isFinite(Number(v)));
+// the holes' columns joined, one column per name: parts = [{ at (its first row), n, columns: [{ name, units?, text?, values }] }] -> OMF data (a text column where any hole has text)
+function joinColumns(parts, total, location) {
+  const by = new Map();
+  for (const p of parts) for (const d of p.columns) { const c = by.get(d.name) || { numeric: true, list: [] }; by.set(d.name, c); c.list.push({ p, d }); if (!isNumeric(d)) c.numeric = false; }
+  const of = (name, c) => {
+    if (c.numeric) { const a = new Float64Array(total).fill(NaN); for (const { p, d } of c.list) a.set(numericColumn(d, p.n), p.at); return { name, values: a, location }; }
+    const a = new Array(total).fill("");
+    for (const { p, d } of c.list) for (let i = 0; i < p.n; i++) if (d.values[i] != null) a[p.at + i] = String(d.values[i]);
+    return { name, strings: a, location };
+  };
+  const all = [...by].map(([name, c]) => of(name, c));
+  return [...all.filter((d) => d.values), ...all.filter((d) => d.strings)];
+}
+const fieldList = (data) => data.map((d) => d.name).filter((k) => !/^(hole|depth_m)$|: (from|to) \(m\)$/.test(k)).slice(0, 12).join(", ");
 
 // TASKS.csv #3712 — a column named for what it holds: 'Ag (g/t)' and 'Pb (%)' (the geoh5 name carried the unit twice, 'Ag_ppm (ppm)', and silver in ppm reads g/t as everywhere else, #3698),
 // the interval depths 'Assays: from (m)' / 'Specific gravity: to (m)' by their source (the 'FROM (1)' pair is the second source's)
@@ -54,41 +69,34 @@ export function omfElementsFromProject(store) {
     });
     out.push({ type: "lines", name: "Drillholes (paths)", description: `${holes.length} holes; hole = the hole id, depth_m = metres along the path`, vertices: f8(pv), segments: Uint32Array.from(ps), data: [{ name: "hole", strings: holeAt, location: "vertices" }, { name: "depth_m", values: f8(depth), location: "vertices" }] });
     // the intervals: a segment per logged interval of every hole, with the numbers and the text of that interval
-    const iv = [], is = [], cols = new Map(), texts = new Map(), rows = [];
+    const iv = [], is = [], parts = [];
+    let total = 0;
     holes.forEach((h, hi) => {
       const nC = h.cells.length / 2;
       if (!nC) return;
       const base = iv.length / 3;
       for (let v = 0; v < h.vertices.length / 3; v++) iv.push(h.vertices[v * 3], h.vertices[v * 3 + 1], h.vertices[v * 3 + 2]);
       for (let c = 0; c < nC; c++) is.push(base + h.cells[c * 2], base + h.cells[c * 2 + 1]);
-      for (const d of h.data) {
-        if (d.association !== "cell") continue;
-        const name = omfColumnName(d.name, d.units, h.intervalSources);
-        if (!isNumeric(d)) {
-          if (!texts.has(name)) texts.set(name, []);
-          texts.get(name).push({ hole: hi, values: Array.from({ length: nC }, (_, i) => (d.values[i] == null ? "" : String(d.values[i]))) });
-          continue;
-        }
-        if (!cols.has(name)) cols.set(name, []);
-        cols.get(name).push({ hole: hi, values: numericColumn(d, nC) });
-      }
-      rows.push({ hole: hi, n: nC });
+      parts.push({ hole: ids[hi], at: total, n: nC, columns: h.data.filter((d) => d.association === "cell").map((d) => ({ ...d, name: omfColumnName(d.name, d.units, h.intervalSources) })) });
+      total += nC;
     });
-    const total = rows.reduce((n, r) => n + r.n, 0);
     if (total) {
-      const starts = new Map(); let at = 0; for (const r of rows) { starts.set(r.hole, at); at += r.n; }
-      const data = [{ name: "hole", strings: rows.flatMap((r) => Array(r.n).fill(ids[r.hole])), location: "segments" }];
-      for (const [name, parts] of cols) {
-        const a = new Float64Array(total).fill(NaN);
-        for (const p of parts) a.set(p.values, starts.get(p.hole));
-        data.push({ name, values: a, location: "segments" });
-      }
-      for (const [name, parts] of texts) {
-        const a = new Array(total).fill("");
-        for (const p of parts) p.values.forEach((v, i) => { a[starts.get(p.hole) + i] = v; });
-        data.push({ name, strings: a, location: "segments" });
-      }
-      out.push({ type: "lines", name: "Drillholes (intervals)", description: `A segment per logged interval: ${[...cols.keys(), ...texts.keys()].filter((k) => !/: (from|to) \(m\)$/.test(k)).slice(0, 12).join(", ")}; NaN or blank where an interval has no value`, vertices: f8(iv), segments: Uint32Array.from(is), data });
+      const data = [{ name: "hole", strings: parts.flatMap((p) => Array(p.n).fill(p.hole)), location: "segments" }, ...joinColumns(parts, total, "segments")];
+      out.push({ type: "lines", name: "Drillholes (intervals)", description: `A segment per logged interval: ${fieldList(data)}; NaN or blank where an interval has no value`, vertices: f8(iv), segments: Uint32Array.from(is), data });
+    }
+    // TASKS.csv #6026 — the readings: a point per reading of every hole (two at one depth are two points), with the hole, the depth and its fields
+    const rv = [], rparts = [];
+    let nr = 0;
+    holes.forEach((h, hi) => {
+      const n = h.readings;
+      if (!n) return;
+      for (let i = 0; i < n * 3; i++) rv.push(h.vertices[i]);
+      rparts.push({ hole: ids[hi], at: nr, n, columns: h.data.filter((d) => d.association === "vertex").map((d) => ({ ...d, name: d.name === "DEPTH" ? "depth_m" : omfColumnName(d.name, d.units), values: d.values.slice(0, n) })) });
+      nr += n;
+    });
+    if (nr) {
+      const data = [{ name: "hole", strings: rparts.flatMap((p) => Array(p.n).fill(p.hole)), location: "vertices" }, ...joinColumns(rparts, nr, "vertices")];
+      out.push({ type: "points", name: "Drillholes (readings)", description: `A point per reading at one depth: ${fieldList(data)}; NaN or blank where a reading has no value`, vertices: f8(rv), data });
     }
     // the collars: the hole id, its end, and its own fields (collarAttrExport's: hole type, year, property, prospect ...) as numbers or mapped text
     const byId = new Map((store.collars || []).map((c) => [String(c?.hole_id), c]));

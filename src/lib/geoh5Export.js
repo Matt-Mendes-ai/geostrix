@@ -145,6 +145,7 @@ export function drillholeElements(store) {
       if (pastEoh(md)) put("reading_past_eoh", "yes");
       for (const [k, x] of extraFields(r)) put(k, x);
     }
+    const readings = depth.length; // TASKS.csv #6026 — the first vertices are the readings, the rest the intervals' ends
     const cellCols = new Map(), units = new Map(); // name -> values by cell
     sets.forEach(({ s, si, rows }) => {
       const suffix = si ? ` (${si})` : "";
@@ -166,7 +167,7 @@ export function drillholeElements(store) {
     for (const [n, arr] of cellCols) data.push({ name: n, values: full(arr, nC), association: "cell", ...(units.get(n) ? { units: units.get(n) } : /^(FROM|TO)\b/.test(n) ? { units: "m" } : {}) });
     // stations as geoh5 has them (dip negative down); a hole with none: its collar's attitude, when it has one
     const surveys = st.length ? st.map((s) => [s.depth, s.azimuth, -s.dip]) : fin(c.azimuth) && fin(c.dip) ? [[0, c.azimuth, -c.dip]] : [];
-    elements.push({ kind: "drillhole", name: id, collar: [c.x, c.y, c.z], endOfHole: eoh ?? undefined, surveys, trace: trace.map((p) => [p.x, p.y, p.z]), vertices, cells, data, intervalSources: sources.map((s) => s.name) /* #3712: null = the assays */ });
+    elements.push({ kind: "drillhole", name: id, collar: [c.x, c.y, c.z], endOfHole: eoh ?? undefined, surveys, trace: trace.map((p) => [p.x, p.y, p.z]), vertices, cells, data, readings, intervalSources: sources.map((s) => s.name) /* #3712: null = the assays */ });
   }
   // TASKS.csv #5682 — an identifier or a code is text in every hole ('0001' came back as 1, and one hole's numbers were a number column beside the others' text)
   const text = new Set([...sources, ...points].filter((s) => s.coded).map((s) => s.name));
