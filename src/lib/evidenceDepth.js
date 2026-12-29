@@ -1,0 +1,53 @@
+// TASKS.csv #6006 (Matt, 2026-12-28: "Do both / … builds the choice as drawn") — where a listed place's depth comes from. The elevation was the first card's that had one, whatever the others said: the
+// same two sections and grades in another order planned the hole at RL 1 m or RL 107 m, and with fuzzy OR it could come from the one card that did not favour the place at all. Now every card is
+// read on its own; only a card that backs the place (membership 0.5 or more) offers its depth; where the depths offered are further apart than the limit, the person chooses one before planning.
+import { membership } from "./fuzzyMembership.js";
+import { targetElevation } from "./evidenceSources.js";
+import { arrMin, arrMax } from "./arrayStats.js";
+
+export const BACKS = 0.5;
+export const DEPTH_APART_M = 25; // the plan size of a grade sample (GRADE_BIN_M), or the tallest block among the depths offered when that is more
+const MAX_KEPT = 50; // choices kept in the project: places of older scores go first
+
+// a card by its source and settings, never by its place in the list
+export const cardId = (l) => [l.key, l.field, l.value, l.hpick, l.lowest ? "low" : "", l.zMin, l.zMax].map((v) => v ?? "").join("|");
+const lowGood = (c) => (c.shape === "decreasing") !== (c.low > c.high); // ends typed the other way round reverse the ramp
+const cellAt = (g, p) => { const i = Math.round((p.x - g.x0) / g.dx), j = Math.round((g.yTop - p.y) / g.dy); return i >= 0 && j >= 0 && i < g.nx && j < g.ny ? j * g.nx + i : -1; };
+
+// what one card says of one place. -> { id, m, value, backs, why ("" | "none" | "high" | "low": why it does not back it), at: targetElevation's answer | null, weak, block }
+function readCard(card, cell, k, grid, level) {
+  const value = k < 0 ? NaN : card.values[k], m = membership([value], card)[0], backs = m >= BACKS - 1e-6;
+  const out = { id: card.id, m, value, backs, why: backs ? "" : !Number.isFinite(m) ? "none" : lowGood(card) ? "low" : "high", at: null, weak: false, block: 0 };
+  if (!backs) return out;
+  const at = card.pts ? targetElevation(cell, [card], grid, level) : card.col ? targetElevation(cell, [], grid, level, undefined, [card.col]) : null;
+  if (!at || at.from === "level") return out; // the Level is not a card's reading
+  const same = at.same && at.same.hi - at.same.lo > DEPTH_APART_M; // one of several equal values, far apart (#6010)
+  return { ...out, at, weak: !!same, block: at.from === "column" ? at.block || 0 : 0 };
+}
+const favoured = (a, b) => (Math.abs(b.m - a.m) > 1e-6 ? b.m - a.m : 0) || b.at.z - a.at.z || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // never the order of the cards
+
+// cards: [{ id, values, shape, low, high, log, floor, pts, reach | col }]; choices: [{ x, y, card, z }]
+// -> { state: "agree" | "ask" | "chosen" | "level" | "none", z (null for ask and none), by: the card that gives it, lo, hi, limit, backs, cards: the ones with a depth (most favoured first), then the rest }
+export function placeDepth(cell, cards, grid, level = null, choices = []) {
+  const k = cellAt(grid, cell), read = cards.map((c) => readCard(c, cell, k, grid, level));
+  const offers = read.filter((r) => r.at).sort(favoured), firm = offers.filter((r) => !r.weak), rest = read.filter((r) => !r.at);
+  const out = { state: "none", z: null, by: null, lo: null, hi: null, backs: read.filter((r) => r.backs).length, cards: [...offers, ...rest], order: read, limit: arrMax([DEPTH_APART_M, ...firm.map((r) => r.block)]) };
+  if (!offers.length) { const mid = targetElevation(cell, [], grid, level); return mid ? { ...out, state: "level", z: mid.z } : out; }
+  const zs = firm.map((r) => r.at.z); out.lo = arrMin(zs); out.hi = arrMax(zs);
+  const kept = choiceAt(choices, cell, grid), by = kept && offers.find((r) => r.id === kept.card && Math.abs(r.at.z - kept.z) <= out.limit);
+  if (by) return { ...out, state: "chosen", z: by.at.z, by };
+  if (firm.length > 1 && out.hi - out.lo > out.limit) return { ...out, state: "ask" };
+  const best = firm[0] || offers[0];
+  return { ...out, state: "agree", z: best.at.z, by: best };
+}
+
+const same = (c, cell, grid) => Math.abs(c.x - cell.x) < grid.dx / 2 && Math.abs(c.y - cell.y) < grid.dy / 2;
+export const choiceAt = (choices, cell, grid) => (choices || []).find((c) => same(c, cell, grid)) || null;
+// the choices with this card taken at these places (each: { x, y, z: the card's depth there })
+export function chooseDepth(choices, places, card, grid) {
+  const r = (v) => Math.round(v * 100) / 100;
+  return [...(choices || []).filter((c) => !places.some((p) => same(c, p, grid))), ...places.map((p) => ({ x: r(p.x), y: r(p.y), card, z: r(p.z) }))].slice(-MAX_KEPT);
+}
+export const savedChoices = (list) => (Array.isArray(list) ? list.filter((c) => c && [c.x, c.y, c.z].every(Number.isFinite) && typeof c.card === "string").slice(-MAX_KEPT) : []);
+// the planned hole's origin, the record of #6001's drawing; kept with the target handed over, and stored only once #6001 is approved
+export const originOf = (by, { model, name, element = null, unit = null, number, count, score, cards }) => ({ kind: "overlay", ...(by ? { model, name, element, unit } : {}), number, count, date: new Date().toISOString().slice(0, 10), score, backed: cards });

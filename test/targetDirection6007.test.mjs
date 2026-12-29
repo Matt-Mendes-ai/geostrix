@@ -51,8 +51,8 @@ test("no point under the cell: the mean elevation, whatever the direction", () =
 
 test("the pane gives each card's direction and ends, and the tooltip is true for both", () => {
   const p = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
-  assert.match(p, /const as = \{ reach: l\.reach \|\| drillReach, shape: l\.shape, low: l\.low, high: l\.high, log: l\.log, floor \};/);
-  assert.equal((p.match(/pts: [^\n]*\.\.\.as \}/g) || []).length, 2, "numeric, and grade / pXRF");
-  assert.doesNotMatch(p, /the highest value of the first grade \/ numeric card/);
-  assert.equal((p.match(/the most favourable value of the first grade \/ numeric card/g) || []).length, 2);
+  assert.match(p, /const card = \{ id: cardId\(l\), values: l\.values, reach: l\.reach \|\| drillReach, shape: l\.shape, low: l\.low, high: l\.high, log: l\.log, floor \};/);
+  assert.equal((p.match(/\{ \.\.\.card, pts: /g) || []).length, 2, "numeric, and grade / pXRF");
+  const d = readFileSync(new URL("../src/components/EvidenceOverlayDepth.jsx", import.meta.url), "utf8"); assert.doesNotMatch(p + d, /the highest value of the first grade \/ numeric card/);
+  assert.equal((d.match(/its most favourable value within/g) || []).length, 2);
 });

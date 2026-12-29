@@ -7,7 +7,7 @@ import { voxelCellCounted } from "./viewer/geomath.js";
 import { surveyKey } from "./geophysSurveys.js";
 import { valueIn } from "./geochem.js";
 import { modelGround } from "./modelGround.js"; // TASKS.csv #2447
-import { median } from "./arrayStats.js"; // TASKS.csv #2447
+import { median, arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #2447
 import { siteSpacingM, reachM } from "./siteYardstick.js"; // TASKS.csv #4293 // TASKS.csv #2949
 import { drilledCollars } from "./collarStatus.js"; // TASKS.csv #2949
 import { isTable, countWhere, firstWhere } from "./layerColumns.js"; // TASKS.csv #3140
@@ -166,7 +166,7 @@ export function voxelColumnEvidence(g, model, how = "max", { zMin = null, zMax =
 // grid cell, or the mean RL of the blocks of the band for "mean"; the same blocks and rules as voxelColumnEvidence, so 'Plan a hole to here' can hand over the depth the
 // card read (the model's 104.2 mV/V at RL 694 m inside the top patch, where the card gave a plan target with "no depth"). -> { z: Float32Array (NaN: none), value: Float32Array }
 export function voxelColumnRL(g, model, how = "max", { zMin = null, zMax = null } = {}) {
-  const n = g.nx * g.ny, high = how !== "min", z = new Float32Array(n).fill(NaN), value = new Float32Array(n).fill(NaN), sum = new Float64Array(n), cnt = new Uint32Array(n);
+  const n = g.nx * g.ny, high = how !== "min", z = new Float32Array(n).fill(NaN), value = new Float32Array(n).fill(NaN), sum = new Float64Array(n), cnt = new Uint32Array(n), block = new Float32Array(n); // block: the block's height, the tallest of the column for a mean (#6006)
   const air = airFlagOf(model), lo = Number.isFinite(zMin) ? zMin : -Infinity, hi = Number.isFinite(zMax) ? zMax : Infinity;
   for (const c of model?.cells || []) {
     if (!Number.isFinite(c.value) || !Number.isFinite(c.z) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellCounted(model, c)) continue;
@@ -176,12 +176,12 @@ export function voxelColumnRL(g, model, how = "max", { zMin = null, zMax = null 
     if (j1 < j0) j0 = j1 = Math.round((g.yTop - c.y) / g.dy);
     for (let j = Math.max(0, j0); j <= Math.min(g.ny - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(g.nx - 1, i1); i++) {
       const k = j * g.nx + i;
-      if (how === "mean") { sum[k] += c.z; cnt[k]++; value[k] = (Number.isFinite(value[k]) ? value[k] : 0) + c.value; continue; }
-      if (!Number.isFinite(value[k]) || (high ? c.value > value[k] : c.value < value[k])) { value[k] = c.value; z[k] = c.z; }
+      if (how === "mean") { sum[k] += c.z; cnt[k]++; if (c.dz > block[k]) block[k] = c.dz; value[k] = (Number.isFinite(value[k]) ? value[k] : 0) + c.value; continue; }
+      if (!Number.isFinite(value[k]) || (high ? c.value > value[k] : c.value < value[k])) { value[k] = c.value; z[k] = c.z; block[k] = c.dz || 0; }
     }
   }
   if (how === "mean") for (let k = 0; k < n; k++) if (cnt[k]) { z[k] = sum[k] / cnt[k]; value[k] /= cnt[k]; }
-  return { z, value };
+  return { z, value, block };
 }
 // #1831 — the mean of the blocks over each grid cell within the band (each block counted once per cell it covers)
 function voxelColumnMean(g, model, { zMin, zMax }) {
@@ -254,7 +254,9 @@ function holeTracesOf(collars, survey, method) {
 
 // TASKS.csv #6010 — the point kept in each plan bin: the highest value (or the lowest). Equal values (a detection limit) keep the higher point, then the lower E, then the lower N: the first row
 // won, so where the point sat and its elevation depended on the order of the rows. Equal is within a rounding of the best value (a unit conversion), judged against the best of all, never row by row
+// #6006 — equal values at different elevations: how many and between which (same: { n, lo, hi }), so a depth that is one of several can say so
 const higherFirst = (a, b) => (b.z ?? -Infinity) - (a.z ?? -Infinity) || a.x - b.x || a.y - b.y;
+const equalSpan = (list) => { const lo = arrMin(list.map((t) => t.lo)), hi = arrMax(list.map((t) => t.hi)); return hi > lo ? { n: list.reduce((n, t) => n + t.n, 0), lo, hi } : null; };
 function onePerBin(bin, lowest = false) {
   const bins = new Map(), near = (v, best) => Math.abs(v - best) <= 1e-9 * Math.abs(best);
   return {
@@ -264,10 +266,10 @@ function onePerBin(bin, lowest = false) {
       let e = bins.get(key); if (!e) bins.set(key, (e = { best: value, tied: [] }));
       if (lowest ? value < e.best : value > e.best) { e.best = value; e.tied = e.tied.filter((t) => near(t.value, value)); }
       if (!near(value, e.best)) return;
-      const i = e.tied.findIndex((t) => t.value === value);
-      if (i < 0) e.tied.push(q); else if (higherFirst(q, e.tied[i]) < 0) e.tied[i] = q;
+      const i = e.tied.findIndex((t) => t.value === value), t = e.tied[i], z = p.z ?? NaN; // one per distinct value
+      if (!t) e.tied.push({ value, q, n: 1, lo: z, hi: z }); else { t.n++; t.lo = Math.min(t.lo, z); t.hi = Math.max(t.hi, z); if (higherFirst(q, t.q) < 0) t.q = q; }
     },
-    points: () => [...bins.values()].map((e) => e.tied.reduce((a, b) => (higherFirst(b, a) < 0 ? b : a))),
+    points: () => [...bins.values()].map((e) => { const q = e.tied.map((t) => t.q).reduce((a, b) => (higherFirst(b, a) < 0 ? b : a)), same = equalSpan(e.tied); return same ? { ...q, same } : q; }),
   };
 }
 // Grades placed where they are along the holes, not at the collars: holes fanned from one pad would otherwise all sit on
@@ -603,7 +605,8 @@ export function targetElevation(cell, cardPoints, grid, level = null, bin = GRAD
       const m = membership(under.map((u) => u.p.value), card), way = (card.shape === "decreasing") !== (card.low > card.high) ? -1 : 1; // ends typed the other way round reverse the ramp
       under.forEach((u, i) => { u.m = m[i]; });
       const best = under.reduce((a, b) => ((b.m - a.m || way * (b.p.value - a.p.value) || a.d - b.d || b.p.z - a.p.z) > 0 ? b : a));
-      return { z: best.p.z, from: "point", within: Math.min(near, r), dist: best.d };
+      const same = equalSpan(under.filter((u) => Math.abs(u.p.value - best.p.value) <= 1e-9 * Math.abs(best.p.value)).map((u) => u.p.same || { n: 1, lo: u.p.z, hi: u.p.z })); // #6006
+      return { z: best.p.z, from: "point", within: Math.min(near, r), dist: best.d, ...(same ? { same } : {}) };
     }
     if (n) return { z: sz / sw, from: "mean", within: r, n };
   }
@@ -611,7 +614,7 @@ export function targetElevation(cell, cardPoints, grid, level = null, bin = GRAD
     const k = Math.round((grid.yTop - cell.y) / grid.dy) * grid.nx + Math.round((cell.x - grid.x0) / grid.dx);
     for (const col of columns) {
       const z = col.z?.[k];
-      if (Number.isFinite(z) && inLevel(z, level)) return { z, from: "column", how: col.how, name: col.name, value: col.value?.[k] };
+      if (Number.isFinite(z) && inLevel(z, level)) return { z, from: "column", how: col.how, name: col.name, value: col.value?.[k], ...(col.block ? { block: col.block[k] } : {}) /* #6006 */ };
     }
   }
   if (level && level.zMin != null && level.zMax != null) return { z: (level.zMin + level.zMax) / 2, from: "level" };

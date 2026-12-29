@@ -28,7 +28,7 @@ test("the elevation each column's highest / lowest block sits at, and the mean o
 
 test("targetElevation: a hole-grade card first, then the block-model column, then the Level's middle", () => {
   const col = { ...voxelColumnRL(g, model, "max"), how: "max", name: "chg" }, cell = { x: 15, y: 15 };
-  assert.deepEqual({ ...targetElevation(cell, [], g, null, undefined, [col]) }, { z: 700, from: "column", how: "max", name: "chg", value: 9 });
+  assert.deepEqual({ ...targetElevation(cell, [], g, null, undefined, [col]) }, { z: 700, from: "column", how: "max", name: "chg", value: 9, block: 25 });
   assert.equal(targetElevation(cell, [{ pts: [{ x: 15, y: 15, z: 480, value: 1 }], reach: 100 }], g, null, undefined, [col]).from, "point");
   assert.equal(targetElevation({ x: 25, y: 5 }, [], g, { zMin: 100, zMax: 200 }, undefined, [col]).from, "level", "no block there: the Level's middle as before");
   assert.equal(targetElevation({ x: 25, y: 5 }, [], g, null, undefined, [col]), null);
@@ -36,9 +36,9 @@ test("targetElevation: a hole-grade card first, then the block-model column, the
 });
 
 test("wiring: the pane keeps the columns' RL and the tooltip says where the depth came from", () => {
-  const e = read("../src/components/EvidenceOverlayPane.jsx");
-  assert.match(e, /out\.cardCols = layers\.filter\(\(l\) => l\.kind === "voxel"\)/);
-  assert.match(e, /targetElevation\(c, cardPts, grid, level, undefined, cardCols\)/);
-  assert.match(e, /const z = zs\[k\];[^\n]*z\?\.from === "column"/);
+  const e = read("../src/components/EvidenceOverlayPane.jsx"), d = read("../src/components/EvidenceOverlayDepth.jsx"); // #6006: each card's own depth, and its words
+  assert.match(e, /l\.kind === "voxel" && voxelModels\.find[^]*col: \{ \.\.\.voxelColumnRL\(grid, m, l\.how/);
+  assert.match(e, /placeDepth\(c, cards, grid, level, depths\)/);
+  assert.match(d, /at\?\.from === "column" \? tr\("RL \{z\} m: \{what\} under this cell/);
   for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${l}.json`))["the centre of the highest block"], l);
 });

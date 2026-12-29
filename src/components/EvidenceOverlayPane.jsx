@@ -3,6 +3,8 @@
 // weights of evidence and a prediction-area plot; the score goes on the map as a raster drape (with its values, so
 // the Raster module exports it as GeoTIFF, #854). Maths and the caveats in lib/evidence.js.
 import { createRecipeWriter } from "../lib/evidenceRecipe.js";
+import { placeDepth, chooseDepth, savedChoices, cardId, originOf } from "../lib/evidenceDepth.js"; // TASKS.csv #6006
+import DepthLine, { depthText } from "./EvidenceOverlayDepth.jsx"; // TASKS.csv #6006
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { collarAttrChoices } from "../lib/holeFilter.js"; import { collarsWithPick } from "../lib/holePick.js"; // TASKS.csv #2577; collarsWithPick: #2960
@@ -27,7 +29,7 @@ import { evidenceCoverage, LOW_COVERAGE, scoreBlockers, repeatedEvidence, repeat
 import { drilledTrainingMask, evidenceGrid, evidenceExtent, rasterEvidence, distanceEvidence, pointEvidence, sampleValues, indexRecipe, indexReport, indexNote, membership, fuzzyCombine, FUZZY_OPERATORS, trainingCells, trainingCoverage, bestCutoff, MIN_SIDE, posterior, predictionArea, scoreImage, scoreTop /* #1731 */, rocAuc, kdeEvidence /* #2001 */, isOverlayOutput, coveringLayers } from "../lib/evidence.js"; // coveringLayers: #1563
 import { cachedEvidence, evidenceDeps, gridSignature } from "../lib/evidenceCache.js"; // TASKS.csv #1457, #1560
 import { traceSpacing, effectiveSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
-import { DRILL_REACH_M, surveyNames, surveyPoints, surveyCloud, reachFromSpacing, reachFromNeighbours, voxelColumnEvidence, voxelColumnRL /* #3822 */, voxelZRange, holeTraces, holeGradePoints, assaysOfHoles, gradeCardReads /* #2577 */, structureCodes, structureParts, drilledParts /* #1456 */, scoreRasterPlacement /* #2447 */, elementsWithValues, numericLayerFields, UNCERTAINTY_FIELD, codeLikeField /* #2260 */, depthTestedPoints /* #2643 */, gtRef, parseGtRef, holeIntervalPoints /* #2653 */, filterSources, groupSources /* #2654 */, siblingCodedFields, siblingRef, parseSiblingRef, siblingRows /* #2655 */, unloggedHoles, occurrenceSymbol /* #2656 */, gtlRef, parseGtlRef, logIntervals /* #2781 */, layerFieldPoints, zoneParts, levelSet, targetElevation /* #2326 */, codedFields, foldedCodes, zoneHolePoints, codedRef, parseCodedRef, codedRowsOf /* #2453 */, codesOf /* #2102 */ } from "../lib/evidenceSources.js"; // numericLayerFields, layerFieldPoints, zoneCodes, zoneParts: TASKS.csv #1728 // TASKS.csv #1154; elementsWithValues: #1723
+import { DRILL_REACH_M, surveyNames, surveyPoints, surveyCloud, reachFromSpacing, reachFromNeighbours, voxelColumnEvidence, voxelColumnRL /* #3822 */, voxelZRange, holeTraces, holeGradePoints, assaysOfHoles, gradeCardReads /* #2577 */, structureCodes, structureParts, drilledParts /* #1456 */, scoreRasterPlacement /* #2447 */, elementsWithValues, numericLayerFields, UNCERTAINTY_FIELD, codeLikeField /* #2260 */, depthTestedPoints /* #2643 */, gtRef, parseGtRef, holeIntervalPoints /* #2653 */, filterSources, groupSources /* #2654 */, siblingCodedFields, siblingRef, parseSiblingRef, siblingRows /* #2655 */, unloggedHoles, occurrenceSymbol /* #2656 */, gtlRef, parseGtlRef, logIntervals /* #2781 */, layerFieldPoints, zoneParts, levelSet, codedFields, foldedCodes, zoneHolePoints, codedRef, parseCodedRef, codedRowsOf /* #2453 */, codesOf /* #2102 */ } from "../lib/evidenceSources.js"; // numericLayerFields, layerFieldPoints, zoneCodes, zoneParts: TASKS.csv #1728 // TASKS.csv #1154; elementsWithValues: #1723
 const LEVEL_KINDS = new Set(["grade", "pxrf", "numeric", "zone", "pick", "voxel"]); // TASKS.csv #2326 — the cards a Level filters (and a 3D survey: #3333, levelKind below)
 import { categoricalModels } from "../lib/geologyForward.js";
 import { PATHFINDER_PRESETS } from "../lib/anomalyMap.js";
@@ -426,6 +428,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   // once when the pane opens on a project that has one (a source no longer in the project is left out, and said).
   // The pane writes to the project only what the person changes, never on opening; a saved source that cannot be read stays in the saved setup.
   const restored = useRef(false), [ready, setReady] = useState(false);
+  const [depths, setDepths] = useState([]); // #6006 — the depths chosen where the cards disagree: [{ x, y, card, z }]
   const [writer] = useState(createRecipeWriter), kept = useRef([]); // kept: the saved layers that could not be read
   useEffect(() => {
     if (restored.current || !grid) return;
@@ -450,26 +453,27 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
       const values = computeValues(src, { field: l.field, value: l.value, reach: l.reach, lowest: !!l.lowest /* #2578 */, hpick: l.hpick, ...band }, lvSaved);
       return values ? [{ id: nextId++, ...src, shape: l.shape, low: l.low, high: l.high, log: !!l.log, lowText: numText(l.low), highText: numText(l.high), endsEdited: true /* #1565 — a saved card's ends were chosen */, field: l.field || "", value: l.value || "", reach: l.reach || reachOf(src), ...(l.lowest ? { lowest: true } : {}) /* #2578 */, ...(l.hpick ? { hpick: l.hpick } : {}) /* #5972 */, ...band, values }] : gone();
     });
-    setLayers(back);
+    setLayers(back); setDepths(savedChoices(R.depths)); // #6006
     if (missing.length) setMsg(tr("Restored the saved overlay without {list}: not in this project any more.", { list: missing.join(", ") }));
   }, [grid, evidenceOverlay]); // once, when there is a grid; sources / computeValues are read at that moment
   const resultBack = useRef(false);
   const dataDeps = [rasters, mapLayers, surfaceSamples, assays, collars, survey, voxelModels, projectLayers, customLayers, geophysSurveys, solids];
   useEffect(() => { // #2706 — save the result with what it came from
     if (!result || !grid) return;
-    keptResult = { result, recipe: JSON.stringify(recipe), sig: gridSignature(grid), deps: dataDeps };
+    keptResult = { result, recipe: JSON.stringify({ ...recipe, depths: undefined }) /* a chosen depth is not part of the score: #6006 */, sig: gridSignature(grid), deps: dataDeps };
   }, [result]); // the recipe / grid / data at that moment
   useEffect(() => { // #2706 — and give it back once, when the restored cards, the grid and the data are the ones it was computed from
     if (resultBack.current || result || !keptResult || !grid || !layers.length) return;
     const k = keptResult;
-    if (k.sig === gridSignature(grid) && k.recipe === JSON.stringify(recipe) && k.deps.length === dataDeps.length && k.deps.every((d, i) => d === dataDeps[i])) { resultBack.current = true; setResult(k.result); }
+    if (k.sig === gridSignature(grid) && k.recipe === JSON.stringify({ ...recipe, depths: undefined }) && k.deps.length === dataDeps.length && k.deps.every((d, i) => d === dataDeps[i])) { resultBack.current = true; setResult(k.result); }
   }, [layers, grid]); // once the restored cards are in
   const recipe = useMemo(() => ({
     layers: layers.map((l) => ({ key: l.key, kind: l.kind, ref: l.ref, label: nameOf(l), shape: l.shape, low: l.low, high: l.high, ...(l.log ? { log: true } : {}), ...(l.lowest ? { lowest: true } : {}) /* #2578 */, ...(l.hpick ? { hpick: l.hpick } : {}) /* #5972: the holes a drilling card measures from */, field: l.field || "", value: l.value || "", reach: l.reach, ...(l.kind === "voxel" ? { zMin: l.zMin ?? null, zMax: l.zMax ?? null } : {}) })),
     operator, gamma, floor, training,
     ...(gridArea !== "all" || cellTyped ? { grid: { area: gridArea, cell: cellTyped, ...(gridArea === "box" ? { box: gridBox.map((v) => (v === "" ? null : Number(v))) } : {}) } } : {}), // #1450
     ...(level ? { level } : {}), // #2326
-  }), [layers, operator, gamma, floor, training, gridArea, cellTyped, gridBox, level]);
+    ...(depths.length ? { depths } : {}), // #6006
+  }), [layers, operator, gamma, floor, training, gridArea, cellTyped, gridBox, level, depths]);
   useEffect(() => {
     if (!ready) return;
     const next = writer(recipe, kept.current, evidenceOverlay);
@@ -583,17 +587,16 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     out.levelUsed = levelSet(level) && layers.some((l) => levelKind(l) && !(l.kind === "voxel" && (l.zMin != null || l.zMax != null)));
     out.flat = flatScore(fuzzy) != null; // #6008 — said once, where the places would be
     out.topShare = topScoreShare(fuzzy); // #2448 — said when over a third of the scored cells are at the top
-    out.cardPts = layers.filter((l) => l.kind === "grade" || l.kind === "pxrf" || l.kind === "numeric").map((l) => {
-      const as = { reach: l.reach || drillReach, shape: l.shape, low: l.low, high: l.high, log: l.log, floor }; // #6007 — the point it favours most, not its highest
-      if (l.kind === "numeric") return { pts: numericPointsOf(l.ref, level), ...as }; // #2453
-      return { pts: holeGradePoints(gradeAssaysOf(l.kind === "pxrf" ? pxrfAssays : cleanAssays, l), l.ref, assayUnits[l.ref] || "ppm", assayUnits, traces, undefined, level, !!l.lowest), ...as }; // the card's holes (#2577) and lowest (#2578), as its values: #2579
-    });
-    // TASKS.csv #3822 — the elevation each block-model card read per column (its own band, else the Level), for the target handed to Planned holes
-    out.cardCols = layers.filter((l) => l.kind === "voxel").map((l) => {
-      const m = voxelModels.find((x) => (x.id ?? x.name) === l.ref); if (!m) return null;
+    // TASKS.csv #6006 — every card with its settings and what gives it a depth: its points (grades, pXRF, a numeric log), or the block of its column
+    out.depthCards = layers.map((l) => {
+      const card = { id: cardId(l), values: l.values, reach: l.reach || drillReach, shape: l.shape, low: l.low, high: l.high, log: l.log, floor }; // #6007 — the point it favours most, not its highest
+      if (l.kind === "numeric") return { ...card, pts: numericPointsOf(l.ref, level) }; // #2453
+      if (l.kind === "grade" || l.kind === "pxrf") return { ...card, pts: holeGradePoints(gradeAssaysOf(l.kind === "pxrf" ? pxrfAssays : cleanAssays, l), l.ref, assayUnits[l.ref] || "ppm", assayUnits, traces, undefined, level, !!l.lowest) }; // the card's holes (#2577) and lowest (#2578), as its values: #2579
+      // TASKS.csv #3822 — the elevation a block-model card read per column (its own band, else the Level), for the target handed to Planned holes
+      const m = l.kind === "voxel" && voxelModels.find((x) => (x.id ?? x.name) === l.ref); if (!m) return card;
       const own = l.zMin != null || l.zMax != null;
-      return { ...voxelColumnRL(grid, m, l.how, own ? { zMin: l.zMin, zMax: l.zMax } : { zMin: level?.zMin ?? null, zMax: level?.zMax ?? null }), how: l.how, name: modelListName(m, voxelModels) };
-    }).filter(Boolean);
+      return { ...card, col: { ...voxelColumnRL(grid, m, l.how, own ? { zMin: l.zMin, zMax: l.zMax } : { zMin: level?.zMin ?? null, zMax: level?.zMax ?? null }), how: l.how, name: modelListName(m, voxelModels) } };
+    });
     setResult(out); setMsg(null);
   };
   const toMap = (which) => {
@@ -616,7 +619,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     // #1563 — the drapes and block models over it in plan (the new raster is not in `rasters` yet)
     const box = [grid.x0 - grid.dx / 2, grid.yTop + grid.dy / 2 - grid.ny * grid.dy, grid.x0 - grid.dx / 2 + grid.nx * grid.dx, grid.yTop + grid.dy / 2];
     const cv = coveringLayers(box, rasters.filter((r) => !earlier.includes(r)), voxelModels); // the hidden scores do not cover it (#1731)
-    const text = place.kind === "collars" ? tr("Added \"{name}\" to the map on the ground interpolated between the collars (the project has no terrain). Its values export as GeoTIFF from the Raster module.", { name: nameGrid }) /* #2447 */ : place.kind === "above" ? tr("Added \"{name}\" to the map, flat at elevation {z} m above the block models (no terrain or holes). Change it under Maps; values export as GeoTIFF from Raster.", { name: nameGrid, z: place.elevation }) /* #1837 */ : floorZ != null ? tr("Added \"{name}\" to the map, flat at elevation {z} m below the deepest hole (no terrain). Change it under Maps; values export as GeoTIFF from Raster.", { name: nameGrid, z: floorZ }) : tr("Added \"{name}\" to the map (its values export as GeoTIFF from the Raster module).", { name: nameGrid });
+    const text = place.kind === "collars" ? tr("Added \"{name}\" to the map on the ground interpolated between the collars (the project has no terrain).", { name: nameGrid }) /* #2447 */ : place.kind === "above" ? tr("Added \"{name}\" to the map, flat at elevation {z} m above the block models (no terrain or holes). Change it under Maps.", { name: nameGrid, z: place.elevation }) /* #1837 */ : floorZ != null ? tr("Added \"{name}\" to the map, flat at elevation {z} m below the deepest hole (no terrain). Change it under Maps.", { name: nameGrid, z: floorZ }) : tr("Added \"{name}\" to the map (its values export as GeoTIFF from the Raster module).", { name: nameGrid });
     const full = text + (which === "posterior" && result.circular ? " " + circularText() : "") /* #1836 */ + (which === "posterior" || which === "posteriorSd" ? " " + tr("Its colours run from 0 (pale) to {top}, the highest value (dark red).", { top: +top.toPrecision(3) }) : " " + tr("Its colours run from 0 (pale) to 1 (dark red).")) + (earlier.length ? " " + tr(earlier.length === 1 ? "The earlier score map is hidden." : "The {n} earlier score maps are hidden.", { n: earlier.length }) : ""); // #1731
     setMsg(full); setCover(cv.rasters.length + cv.models.length ? { ...cv, forMsg: full } : null);
   };
@@ -647,9 +650,10 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   selfOpen.current = { id: openEv === undefined ? openId : null, n: layers.length };
   const unitOf = (l) => (l.kind === "grade" || l.kind === "pxrf" ? gradeUnitLabel(l.ref, assayUnits[l.ref] || "ppm") : l.kind === "distance" || l.kind === "solid" || l.kind === "pick" || l.kind === "zone" || l.kind === "drilled" ? mapUnit() : "");
   const shortName = (l) => (l.kind === "grade" ? tr("{el} grade", { el: l.ref }) : l.kind === "pxrf" ? `${l.ref} pXRF` : l.kind === "pick" ? tr("Distance to {name}", { name: l.ref }) : l.kind === "distance" ? tr("Distance to {name}", { name: mapLayers.find((x) => String(x.id) === String(l.ref))?.name || l.ref }) : l.kind === "raster" ? rasters.find((x) => x.id === l.ref)?.name || l.label : nameOf(l)); // the whole name is the row's tooltip
+  const aboutCard = (id) => { const l = layers.find((x) => cardId(x) === id); const one = l?.kind === "voxel" && layers.filter((x) => x.kind === "voxel" && x.ref === l.ref).length === 1 && voxelModels.find((x) => (x.id ?? x.name) === l.ref); return l ? { short: one ? modelListName(one, voxelModels) : l.kind === "raster" || shortName(l) !== nameOf(l) ? shortName(l) : nameOf(l).replace(/^[^:]+:\s*/, "") /* without 'Samples:' */, full: nameOf(l), unit: unitOf(l), model: l.kind === "voxel" ? l.ref : l.key, element: l.kind === "grade" || l.kind === "pxrf" ? l.ref : null } : { short: "", full: "", unit: "" }; }; // #6006
   const setEnd = (l, k) => (v) => updateLayer(l.id, { [`${k}Text`]: v == null ? "" : String(v), [k]: v == null ? NaN : v, endsEdited: true /* #1565 */ });
   const endBox = (l, k, one) => { const u = unitOf(l), name = one ? tr("1 at") : tr("0 at"); return <UnitBox label={u ? `${name} (${u})` : name} title={l.endsFrom && !l.endsEdited ? l.endsFrom.kind === "assays" && l.lowest ? acrossFilled(tr("{a}th / {b}th percentile of {n} {sym} assays, length-weighted, no QC. Each 25 m bin keeps its lowest value."), { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), sym: l.ref }) /* #2578 */ : l.endsFrom.kind === "assays" && l.endsFrom.highFrom === "mapped" ? tr("{a}th percentile of {n} {sym} assays, length-weighted, no QC; 90th of the {m} mapped values (each bin's highest), above the assays' {b}th", { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), m: (l.endsFrom.m || 0).toLocaleString(), sym: l.ref }) /* #2448 */ : l.endsFrom.kind === "assays" ? tr("{a}th / {b}th percentile of {n} {sym} assays, length-weighted, no QC", { a: l.endsFrom.q[0], b: l.endsFrom.q[1], n: l.endsFrom.n.toLocaleString(), sym: l.ref }) : tr("{a}th / {b}th percentile over the grid, not of your deposit", { a: l.endsFrom.q[0], b: l.endsFrom.q[1] }) : undefined /* #2099 — where its ends come from */} value={l[`${k}Text`]} onChange={setEnd(l, k)} aria-label={one ? tr("Membership 1 at") : tr("Membership 0 at")} />; };
-  const removeEvidence = (id) => { setLayers((L) => L.filter((x) => x.id !== id)); setOpenEv(undefined); setResult(null); };
+  const removeEvidence = (id) => { const gone = layers.find((x) => x.id === id); if (gone) setDepths((D) => (D.some((c) => c.card === cardId(gone)) ? D.filter((c) => c.card !== cardId(gone)) : D)); /* #6006 */ setLayers((L) => L.filter((x) => x.id !== id)); setOpenEv(undefined); setResult(null); };
   const evidenceCard = (l) => {
     const a = seen.get(l.id), open = openId === l.id, down = l.shape === "decreasing", share = a.cover == null ? null : (a.cover * 100).toFixed(a.cover < 0.01 ? 2 : a.low ? 1 : 0), toggle = () => setOpenEv(open ? null : l.id);
     const reach = l.kind === "element" || l.kind === "index" || l.kind === "survey" || l.kind === "grade" || l.kind === "pxrf" || l.kind === "numeric" || l.kind === "kde";
@@ -814,7 +818,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
           </>), after: result && (<>
             {result.nValid > 0 && <div className="tl-card">
               {result.wofe && <div className="tl-seg" role="group" aria-label={tr("Score")}>{[["fuzzy", tr("Fuzzy score")], ["posterior", tr("Posterior")]].map(([k, name]) => <button key={k} type="button" data-btn-own="" aria-pressed={which === k} onClick={() => setShown(k)}>{name}</button>)}</div>}
-              <TopPlaces score={which === "posterior" ? result.wofe.post.prob : result.fuzzy} posterior={which === "posterior"} grid={grid} onPlanTo={onPlanTo} cardPts={result.cardPts} cardCols={result.cardCols} level={result.level} levelUsed={result.levelUsed} /* #1456; cardPts / level: #2326; levelUsed: #3333; cardCols: #3822 */ />
+              <TopPlaces score={which === "posterior" ? result.wofe.post.prob : result.fuzzy} posterior={which === "posterior"} grid={grid} onPlanTo={onPlanTo} cards={result.depthCards} about={aboutCard} depths={depths} setDepths={setDepths} level={result.level} levelUsed={result.levelUsed} /* #1456; level: #2326; levelUsed: #3333; cards, depths: #6006 */ />
             </div>}
             <Squares items={[
               { id: "map", Icon: MapIcon, label: tr("On map"), title: which === "posterior" ? tr("Posterior → map") : tr("Fuzzy score → map"), onClick: () => toMap(which), disabled: !result.nValid },
@@ -893,15 +897,19 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
 
 // TASKS.csv #1456 (review #1352, Silvertip) — the overlay's best places as a short list, each one a click from a planned hole: the
 // target's easting / northing go to Planned holes; a plan-view score has no depth, so the target elevation is left for the geologist
-function TopPlaces({ score, grid, onPlanTo, posterior = false, cardPts = null, cardCols = null /* #3822 */, level = null /* #2326 */, levelUsed = false /* #3333 */ }) {
+function TopPlaces({ score, grid, onPlanTo, posterior = false, cards, about, depths, setDepths /* #6006 */, level = null /* #2326 */, levelUsed = false /* #3333 */ }) {
   const flat = useMemo(() => flatScore(score), [score]); // #6008 — no places, so no button either
   const top = useMemo(() => (flat != null ? [] : topCells(score, grid, { n: 5 })), [score, grid, flat]);
-  const zs = useMemo(() => top.map((c) => targetElevation(c, cardPts, grid, level, undefined, cardCols)), [top, cardPts, grid, level, cardCols]); // #2326
+  const read = useMemo(() => top.map((c) => placeDepth(c, cards, grid, level, depths)), [top, cards, grid, level, depths]); // #6006 — where each place's depth comes from
+  const [open, setOpen] = useState(null); // the place whose list of depths is open
   if (!top.length && flat == null) return null;
-  const most = top.reduce((m, c) => Math.max(m, c.score), 0), apart = { d: Math.round(5 * Math.max(grid.dx, grid.dy)) };
+  const most = top.reduce((m, c) => Math.max(m, c.score), 0), apart = { d: Math.round(5 * Math.max(grid.dx, grid.dy)) }, inLevel = levelSet(level), show = (c) => setOpen((o) => (o === c ? null : c));
+  const choose = (k) => (card, all) => setDepths((D) => chooseDepth(D, top.flatMap((c, i) => { const r = (all || i === k) && read[i].cards.find((x) => x.id === card && x.at); return r ? [{ x: c.x, y: c.y, z: r.at.z }] : []; }), card, grid));
+  const from = (k) => { const d = read[k], a = d.by && about(d.by.id); return originOf(d.by, { model: a?.model, name: a?.full, element: a?.element, unit: a?.unit, number: k + 1, count: top.length, score: top[k].score, cards: [d.backs, d.order.length] }); };
   return (<>
-      {flat != null ? <div style={warnNote}>{tr("Every scored cell is at {v}: this map cannot rank places.", { v: fmt(flat, 3) })}</div> : <PlaceRows wide action={onPlanTo && ((r, k) => { const z = zs[k]; return <PlanButton n={r.n} onClick={() => onPlanTo(r.to)} title={(z?.from === "point" ? (levelSet(level) ? tr("RL {z} m: the most favourable value of the first grade / numeric card within {r} m and the Level ({d} m away in plan)", { z: Math.round(z.z).toLocaleString(), r: Math.round(z.within), d: Math.round(z.dist ?? 0) }) : tr("RL {z} m: the most favourable value of the first grade / numeric card within {r} m ({d} m away in plan)", { z: Math.round(z.z).toLocaleString(), r: Math.round(z.within), d: Math.round(z.dist ?? 0) })) : z?.from === "mean" ? (levelSet(level) ? tr("RL {z} m: no grade / numeric point under this cell, so the distance-weighted mean elevation of {n} points within {r} m and the Level", { z: Math.round(z.z).toLocaleString(), n: z.n, r: Math.round(z.within) }) : tr("RL {z} m: no grade / numeric point under this cell, so the distance-weighted mean elevation of {n} points within {r} m", { z: Math.round(z.z).toLocaleString(), n: z.n, r: Math.round(z.within) })) /* #3422 — 'and the Level' only when one is set */ /* #2579 */ : z?.from === "column" ? tr("RL {z} m: {what} under this cell in {name} ({v})", { z: Math.round(z.z).toLocaleString(), what: z.how === "min" ? tr("the centre of the lowest block") : z.how === "mean" ? tr("the mean elevation of the blocks") : tr("the centre of the highest block"), name: z.name, v: fmt(z.value, 3) }) /* #3822 */ : z?.from === "level" ? tr("RL {z} m: the middle of the Level (no grade point in this cell)", { z: Math.round(z.z).toLocaleString() }) : tr("The score has no depth: type the target elevation there. A block model card gives one."))} />; })} label={posterior ? acrossFilled(tr("Highest posterior (at least {d} m apart):"), apart) : acrossFilled(tr("Highest fuzzy scores (at least {d} m apart):"), apart)}
-        rows={top.map((c, k) => ({ n: k + 1, figure: fmt(c.score, 3), bar: c.score / (posterior ? most || 1 : 1), place: tr("E {x} N {y}", { x: Math.round(c.x).toLocaleString(), y: Math.round(c.y).toLocaleString() }), to: { x: c.x, y: c.y, z: zs[k]?.z ?? null } }))} />}
+      {flat != null ? <div style={warnNote}>{tr("Every scored cell is at {v}: this map cannot rank places.", { v: fmt(flat, 3) })}</div> : <PlaceRows wide action={onPlanTo && ((r, k) => <PlanButton n={r.n} onClick={() => onPlanTo({ ...r.to, origin: from(k) })} wait={read[k].state === "ask" ? () => setOpen(top[k]) : null} title={read[k].state === "ask" ? tr("Choose a depth first") : depthText(read[k])} />)} label={posterior ? acrossFilled(tr("Highest posterior (at least {d} m apart):"), apart) : acrossFilled(tr("Highest fuzzy scores (at least {d} m apart):"), apart)}
+        rows={top.map((c, k) => ({ n: k + 1, figure: fmt(c.score, 3), bar: c.score / (posterior ? most || 1 : 1), place: tr("E {x} N {y}", { x: Math.round(c.x).toLocaleString(), y: Math.round(c.y).toLocaleString() }), to: { x: c.x, y: c.y, z: read[k].z }, open: open === c,
+          below: <DepthLine d={read[k]} about={about} inLevel={inLevel} fmt={fmt} open={open === c} onOpen={() => show(c)} onChoose={choose(k)} /> }))} />}
       {tiedPlaces(top).map(([a, b]) => <div key={a} style={warnNote}>{b > a ? tr("{a} to {b} are tied, ranked by the mean score around them.", { a, b }) : tr("{a} is tied with a place that is not listed.", { a })}</div>)}{/* #2255 */}
       {levelSet(level) && <div style={note}>{levelUsed ? tr("Read at {band} (the Level).", { band: levelBandText(level) }) : tr("The Level ({band}) was not used: none of these cards reads elevations.", { band: levelBandText(level) })}</div>}{/* #3333 */}{/* #2326 */}
   </>);
