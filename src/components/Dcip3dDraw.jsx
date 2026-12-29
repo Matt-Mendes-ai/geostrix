@@ -4,8 +4,8 @@ import { t as tr } from "../lib/i18n.js";
 
 // told apart by shape, not by colour alone: a circle receives, a triangle sends, a red diamond is a remote
 export const MARKS = {
-  r: (x, y, s = 1, key) => <circle key={key} cx={x} cy={y} r={3.4 * s} fill="#fff" stroke="#1a2028" strokeWidth="1.4" />,
-  c: (x, y, s = 1, key) => <path key={key} d={`M${x - 4.6 * s} ${y - 3.6 * s}h${9.2 * s}l${-4.6 * s} ${8 * s}z`} fill="#1a2028" stroke="#fff" />,
+  r: (x, y, s = 1, key) => <circle key={key} cx={x} cy={y} r={3.4 * s} fill="#fff" stroke="#1a2028" strokeWidth={Math.min(1.4, 2.3 * s)} />,
+  c: (x, y, s = 1, key) => <path key={key} d={`M${x - 4.6 * s} ${y - 3.6 * s}h${9.2 * s}l${-4.6 * s} ${8 * s}z`} fill="#1a2028" stroke="#fff" strokeWidth={Math.min(1, 1.7 * s)} />,
   m: (x, y, s = 1, key) => <path key={key} d={`M${x} ${y - 6.5 * s}l${6.5 * s} ${6.5 * s}l${-6.5 * s} ${6.5 * s}l${-6.5 * s} ${-6.5 * s}z`} fill="#c23b22" stroke="#fff" strokeWidth="1.3" />,
 };
 export const Mark = ({ of }) => <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">{MARKS[of](7, 7)}</svg>;

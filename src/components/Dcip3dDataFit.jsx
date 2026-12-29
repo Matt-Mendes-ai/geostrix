@@ -1,7 +1,7 @@
 // TASKS.csv #5984 — how well a 3D DC / IP model gives its readings back: a map with the poorly fitted ones counted where they were taken, the worst first in a list, and the one picked with its
 // electrodes, what was measured, what the model gives and the error it was allowed. One electrode behind most of them is named: a poor contact there spoils every reading that uses it.
-import React, { useMemo, useState } from "react";
-import { fitDots, flagOf, labelOf, poorOf, readingsCsv, rolesOf, sharedElectrode } from "../lib/dcip3dReadings.js";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { fitDots, flagOf, labelOf, MANY, markScale, poorOf, readingsCsv, rolesOf, sharedElectrode } from "../lib/dcip3dReadings.js";
 import { saveFile, safeFileName } from "../lib/desktop.js";
 import { stampEpsg, stampLines, withStamp } from "../lib/provenance.js";
 import { version as APP_VERSION } from "../../package.json";
@@ -14,7 +14,7 @@ const MOST = 300; // rows in the list; the spreadsheet has them all
 const whole = (v) => Math.round(v).toLocaleString(), minus = (s) => s.replace("-", "−");
 const fig = (v) => { const a = Math.abs(v); return minus(a >= 100 ? whole(v) : a >= 10 ? v.toFixed(1) : v.toFixed(2)); };
 const errorsOff = (v) => `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
-const place = ([x, y]) => `\u2066${whole(x)} E, ${whole(y)} N\u2069`; // isolated: a pair in an Arabic sentence stays in its order
+const place = ([x, y]) => `\u2066${whole(x)}\u00a0E, ${whole(y)}\u00a0N\u2069`; // isolated: a pair in an Arabic sentence stays in its order
 
 export function saveReadings({ model, data, project, name }) {
   const unit = splitUnit(model.property || "")[1] || "value", what = /^dc/.test(model.method) ? "resistivity" : "ip";
@@ -25,20 +25,28 @@ export function saveReadings({ model, data, project, name }) {
 export default function Dcip3dDataFit({ data: d, picked, onPick }) {
   const [side, setSide] = useState("r"), [ref, w] = useWidth(), roles = rolesOf(d), poor = useMemo(() => poorOf(d), [d]), shared = useMemo(() => sharedElectrode(d, poor), [d, poor]);
   const at = picked != null && picked < d.n ? picked : poor[0] ?? null, el = (e) => d.electrodes[e];
-  const f = frameOf(roles.area, w, 390), many = roles.receivers.length > 250, size = roles.shared || many ? 0.85 : 1;
+  const f = frameOf(roles.area, w, 390), many = roles.receivers.length > MANY, size = roles.shared || many ? 0.85 : 1;
   const { dots, poor: counts } = useMemo(() => fitDots(d, poor, side, (19 * size) / f.s), [d, poor, side, f.s, size]);
+  const gap = roles.apart * f.s, other = markScale(gap, 8, 0.62), dot = Math.min(many ? 2.4 : 3.6 * size, Math.max(1, 0.3 * gap || 9));
+  const listRef = useRef(null), first = counts.find((q) => q.readings.includes(at)) || counts[0], row = Math.max(0, poor.slice(0, MOST).indexOf(at));
+  useEffect(() => { // picked on the map: its row comes into view
+    const box = listRef.current, r = box?.querySelector('tr[aria-selected="true"]'), head = r && box.querySelector("thead").offsetHeight;
+    if (r && (r.offsetTop - head < box.scrollTop || r.offsetTop + r.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = r.offsetTop - box.clientHeight / 2;
+  }, [at]);
   const next = (list) => { const k = list.indexOf(at); onPick(list[(k + 1) % list.length]); }; // a count is pressed again: its next reading
+  // the counts are one stop of the Tab key and the list is another (they can be hundreds): the arrow keys go through them
+  const arrows = (e, all, k, pick) => { const to = k + ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key] || 0); if (to === k || !all[to]) return; e.preventDefault(); pick(to); all[to].focus(); };
   return (
     <div className="d3-fit">
       <div className="tl-card d3-map">
         <div className="d3-map-head"><b>{tr("{n} of {m} readings over 3 errors", { n: poor.length.toLocaleString(), m: d.n.toLocaleString() })}</b>
           <Segmented label={null} name={tr("Electrodes")} options={[["r", tr("Receivers")], ["c", tr("Currents")]]} value={side} onChange={setSide} /></div>
         <div ref={ref}><svg className="d3-ground" width={f.w} height={f.h} viewBox={`0 0 ${f.w} ${f.h}`} dir="ltr" role="group" aria-label={tr("Data fit")}>
-          {!roles.shared && roles[side === "r" ? "currents" : "receivers"].map((i) => MARKS[side === "r" ? "c" : "r"](f.x(el(i)[0]), f.y(el(i)[1]), 0.62, i))}
+          {!roles.shared && roles[side === "r" ? "currents" : "receivers"].map((i) => MARKS[side === "r" ? "c" : "r"](f.x(el(i)[0]), f.y(el(i)[1]), other, i))}
           {at != null && <Array4 d={d} at={at} f={f} far={roles.far} under />}
-          {dots.map(([x, y], i) => <circle key={i} cx={f.x(x)} cy={f.y(y)} r={many ? 2.4 : 3.6 * size} fill="#9aa5b1" />)}
-          {counts.map((q) => { const on = q.readings.includes(at), list = q.readings, r = (list.length > 99 ? 12 : 9) * size; return (
-            <g key={list[0]} role="button" tabIndex={0} aria-pressed={on} aria-label={tr("{n} readings", { n: list.length })} className="d3-count" onClick={() => next(list)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(list); } }}>
+          {dots.map(([x, y], i) => <circle key={i} cx={f.x(x)} cy={f.y(y)} r={dot} fill="#9aa5b1" />)}
+          {counts.map((q, k) => { const on = q.readings.includes(at), list = q.readings, r = (list.length > 99 ? 12 : 9) * size; return (
+            <g key={list[0]} role="button" tabIndex={q === first ? 0 : -1} aria-pressed={on} aria-label={tr("{n} readings", { n: list.length })} className="d3-count" onClick={() => next(list)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(list); } else arrows(e, [...e.currentTarget.parentNode.querySelectorAll(":scope > .d3-count")], k, (to) => onPick(counts[to].readings[0])); }}>
               <circle cx={f.x(q.x)} cy={f.y(q.y)} r={r} /><text x={f.x(q.x)} y={f.y(q.y) + 4}>{list.length}</text></g>); })}
           {at != null && <Array4 d={d} at={at} f={f} far={roles.far} />}
           <OffPicture roles={roles} electrodes={d.electrodes} f={f} box={roles.area} />
@@ -49,8 +57,8 @@ export default function Dcip3dDataFit({ data: d, picked, onPick }) {
         {shared && <div className="cp-warn">{tr("{a} of {n} use the electrode at {p}.", { a: shared.n, n: poor.length, p: place(el(shared.i)) })}</div>}
       </div>
       {poor.length > 0 && <div className="d3-side">
-        <div className="tl-card"><div className="d3-list"><table><thead><tr>{[tr("Reading"), tr("Observed"), tr("Predicted"), tr("Errors off")].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{poor.slice(0, MOST).map((i) => <tr key={i} aria-selected={i === at} onClick={() => onPick(i)}><td><button type="button" data-btn-own="" dir="ltr">{labelOf(d, i)}</button></td>{[fig(d.observed[i]), fig(d.predicted[i]), errorsOff(d.off[i])].map((v, k) => <td key={k}><span dir="ltr">{v}</span></td>)}</tr>)}</tbody></table></div>
+        <div className="tl-card"><div className="d3-list" ref={listRef}><table><thead><tr>{[tr("Reading"), tr("Observed"), tr("Predicted"), tr("Errors off")].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody onKeyDown={(e) => { const all = [...e.currentTarget.querySelectorAll("button")]; arrows(e, all, all.indexOf(e.target), (to) => onPick(poor[to])); }}>{poor.slice(0, MOST).map((i, k) => <tr key={i} aria-selected={i === at} onClick={() => onPick(i)}><td><button type="button" data-btn-own="" dir="ltr" tabIndex={k === row ? 0 : -1}>{labelOf(d, i)}</button></td>{[fig(d.observed[i]), fig(d.predicted[i]), errorsOff(d.off[i])].map((v, k) => <td key={k}><span dir="ltr">{v}</span></td>)}</tr>)}</tbody></table></div>
           {poor.length > MOST && <small>{tr("+ {n} more", { n: (poor.length - MOST).toLocaleString() })}</small>}</div>
         {at != null && <Reading d={d} i={at} roles={roles} />}
       </div>}

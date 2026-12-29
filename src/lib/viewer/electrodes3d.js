@@ -1,7 +1,7 @@
 // TASKS.csv #5984 — where a 3D DC / IP survey's electrodes stand, over its blocks: a circle receives, a triangle sends, a red diamond is a remote, joined to the receivers with its
 // distance. One set of points for each kind, the same size on screen at any zoom; over everything, as the hole names are (the ground would hide half of them).
 import * as THREE from "three";
-import { readingsOf, rolesOf } from "../dcip3dReadings.js";
+import { markScale, readingsOf, rolesOf } from "../dcip3dReadings.js";
 import { makeTextSprite, fitScreenLabels } from "./textSprite.js";
 import { disposeThreeGroup } from "./disposeGroup.js";
 
@@ -17,10 +17,14 @@ function mark(kind) {
   const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-// ends: electrodes as three.js points, relative to the scene's origin
-function points(kind, ends, order) {
+// ends: electrodes as three.js points, relative to the scene's origin. near: { mid, apart }: seen from far off, where they would run together over the blocks, they are drawn smaller
+function points(kind, ends, order, near = null) {
   const p = new THREE.Points(new THREE.BufferGeometry().setFromPoints(ends), new THREE.PointsMaterial({ map: mark(kind), size: SIZE[kind], sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.05 }));
   p.userData.ownsMap = true; p.userData.kind = kind; p.renderOrder = 900 + order;
+  if (near?.apart) p.onBeforeRender = (renderer, _s, camera) => {
+    const h = renderer.getRenderTarget()?.height || renderer.domElement.height / renderer.getPixelRatio(), perM = camera.isPerspectiveCamera ? (h * camera.projectionMatrix.elements[5]) / (2 * camera.position.distanceTo(near.mid)) : (camera.zoom * h) / (camera.top - camera.bottom);
+    p.material.size = SIZE[kind] * Math.max(0.5, markScale(near.apart * perM, 0.6 * SIZE.r, 1)); // under half its size a mark is no longer seen on the colours
+  };
   return p;
 }
 const away = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
@@ -37,12 +41,12 @@ export function drawElectrodes(root, origin, models) {
   group = new THREE.Group(); group.name = NAME; group.userData.sign = sign;
   const at = ([x, y, z]) => new THREE.Vector3(x - ox, z - oz, oy - y);
   for (const d of runs.values()) {
-    const { receivers, currents, remotes, shared, box } = rolesOf(d), of = (list) => list.map((i) => at(d.electrodes[i]));
+    const { receivers, currents, remotes, shared, box, apart } = rolesOf(d), of = (list) => list.map((i) => at(d.electrodes[i]));
     const ends = shared ? [...new Set([...receivers, ...currents])] : receivers;
-    if (!shared && currents.length) group.add(points("c", of(currents), 0));
-    group.add(points("r", of(ends), 1));
-    if (!remotes.length) continue;
     const mid = at([(box[0] + box[1]) / 2, (box[2] + box[3]) / 2, receivers.reduce((a, i) => a + d.electrodes[i][2], 0) / receivers.length]);
+    if (!shared && currents.length) group.add(points("c", of(currents), 0, { mid, apart }));
+    group.add(points("r", of(ends), 1, { mid, apart }));
+    if (!remotes.length) continue;
     for (const { i, m } of remotes) {
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([mid, at(d.electrodes[i])]), new THREE.LineDashedMaterial({ color: 0xc23b22, dashSize: m / 60, gapSize: m / 90, transparent: true, opacity: 0.8 }));
       line.computeLineDistances(); group.add(line);

@@ -1,6 +1,7 @@
 // TASKS.csv #5984 — a 3D DC / IP model keeps its readings: which fit poorly, where their electrodes are, and what the project file holds after it is reopened
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkTemp } from "./helpers/mkTemp.mjs";
 import { lineIn3d, thin, build3dRequest, voxel3dModels } from "../src/lib/dcip3d.js";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest } from "../src/lib/dcipArray.js";
 import { readingsOf, poorOf, rolesOf, sharedElectrode, fitDots, beyondRange, readingsCsv, labelOf, flagOf, lineReadingsOf, arrayReadingsOf, savedRuns, fitOf, packReadings } from "../src/lib/dcip3dReadings.js";
@@ -201,4 +202,58 @@ test("#5984 a run is shown in the main area by both tools, and its electrodes ar
   assert.match(src("modules/viewer/useElectrodes3d.js"), /import\("\.\.\/\.\.\/lib\/viewer\/electrodes3d\.js"\)/);
   assert.match(src("lib/viewer/fitAll.js"), /"electrodes"/);
   assert.match(src("modules/ViewerModule.jsx"), /useModuleAction\(\["zoom-points"\]/);
+});
+
+// ---- a big survey (found in the running app with 17,500 readings and 2,400 electrodes)
+// receivers every 50 m on rows 100 m apart; which: whether a reading is badly fitted
+function big(nx, ny, which) {
+  const readings = [], observed = [], predicted = [], error = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i + 1 < nx; i++) { const y = N0 + 100 * j; readings.push([E0 + 25, N0 + 50, 0, E0 - 30000, N0, 0, E0 + 50 * i, y, 0, E0 + 50 * i + 50, y, 0]); observed.push(100); predicted.push(which(i, j) ? 50 : 100); error.push(10); }
+  return readingsOf({ readings3d: packReadings({ readings, observed, predicted, error, of: { rows: readings.map((_, i) => i + 1), lines: null, flag: null } }) });
+}
+test("#5984 no two counts of the map are closer than they may be, however many there are", () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, d = big(60, 40, () => rnd() < 0.3), poor = poorOf(d);
+  for (const join of [120, 185, 300]) {
+    const { poor: counts } = fitDots(d, poor, "r", join);
+    for (let a = 0; a < counts.length; a++) for (let b = a + 1; b < counts.length; b++) assert.ok(Math.hypot(counts[a].x - counts[b].x, counts[a].y - counts[b].y) >= join, `${join} m: ${a} and ${b}`);
+    assert.deepEqual(counts.flatMap((q) => q.readings).sort((a, b) => a - b), [...poor].sort((a, b) => a - b));
+  }
+});
+
+test("#5984 the marks of a dense survey leave the blocks between them in sight; those of a small one keep their size", async () => {
+  const { markScale } = await import("../src/lib/dcip3dReadings.js"), dense = rolesOf(big(60, 40, () => false)), few = rolesOf(readingsOf(run().models[0]));
+  assert.equal(dense.apart, 50, "the remote is no neighbour");
+  assert.equal(few.apart, null);
+  assert.equal(markScale(few.apart * 0.44, 8, 0.75), 0.75);
+  assert.equal(markScale(100, 8, 1), 1, "zoomed in, a mark is no larger than before");
+  const s = markScale(dense.apart * 0.083, 8, 0.62);
+  assert.ok(8 * s <= 0.61 * 50 * 0.083 && s > 0.2, String(s));
+});
+
+test("#5984 in the running app: the arrow keys go through the counts and the list, the fit is a noun in every language, and each picture has its own scale", async () => {
+  const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server"), { buildSync } = await import("esbuild"), { mkdirSync, writeFileSync, rmSync } = await import("node:fs"), { pathToFileURL, fileURLToPath } = await import("node:url");
+  const root = fileURLToPath(new URL("..", import.meta.url)), cache = `${root}node_modules/.cache/`;
+  mkdirSync(cache, { recursive: true });
+  const dir = mkTemp(`${cache}gs-result5984-`), out = `${dir}/r.mjs`;
+  const code = ['export { default as Fit } from "./src/components/Dcip3dDataFit.jsx";', 'export { default as Card } from "./src/components/Dcip3dCard.jsx";', 'export { default as Slices } from "./src/components/Dcip3dSlices.jsx";', 'export { useDictionary } from "./src/lib/i18n.js";'].join("\n");
+  writeFileSync(out, buildSync({ stdin: { contents: code, resolveDir: root, loader: "js" }, bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent", loader: { ".js": "jsx", ".png": "dataurl", ".svg": "dataurl", ".css": "empty" }, define: { "import.meta.env": "{}" } }).outputFiles[0].text);
+  try {
+    const { Fit, Card, Slices, useDictionary } = await import(pathToFileURL(out).href), html = (C, props) => renderToStaticMarkup(React.createElement(C, props)), { models } = run(), many = (s, re) => (s.match(re) || []).length;
+    const d = big(60, 40, (i, j) => (i * 7 + j * 3) % 11 === 0), fit = html(Fit, { data: d, picked: null, onPick() {} });
+    const stops = [...fit.matchAll(/<(g|button)[^>]*tabindex="(0|-1)"/gi)].map((m) => m[1] + m[2]), at = (t) => stops.filter((q) => q === t).length;
+    assert.ok(at("g-1") > 20 && at("button-1") > 100, "hundreds of them");
+    assert.deepEqual([at("g0"), at("button0")], [1, 1], "one stop of the Tab key each");
+    assert.match(html(Card, { run: savedRuns(models)[0], onFit() {} }), />Fit<small/);
+    for (const code of ["es", "pt", "fr"]) {
+      const dict = JSON.parse(src(`locales/${code}.json`)); useDictionary(code, dict);
+      const card = html(Card, { run: savedRuns(models)[0], onFit() {} });
+      assert.ok(!card.includes(`>${dict.Fit}<`) && card.includes(`>${dict["Data fit"]}<`), code);
+    }
+    useDictionary("en", null);
+    // twice as tall as wide: the plan is drawn smaller than the section, which had the plan's bar
+    const cells = []; for (let x = 0; x < 500; x += 50) for (let y = 0; y < 1500; y += 50) cells.push({ x: E0 + x, y: N0 + y, z: 0, dx: 50, dy: 50, dz: 25, value: 1 });
+    const bars = (m) => many(html(Slices, { model: { ...models[0], cells: m, readings3d: undefined }, data: null }), /<svg[^>]*height="8"/g);
+    assert.equal(bars(cells), 2);
+    assert.equal(bars(cells.map((c) => ({ ...c, y: N0 + (c.y - N0) / 10, dy: 5 }))), 1, "to one scale: one bar");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

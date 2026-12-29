@@ -55,6 +55,7 @@ export const flagOf = (d, i) => (d.flag && d.flag.at[i] >= 0 ? d.flag.values[d.f
 export const poorOf = (d) => Array.from(d.off, (v, i) => [i, Math.abs(v)]).filter((q) => q[1] > POOR).sort((a, b) => b[1] - a[1]).map((q) => q[0]);
 
 // which electrodes are which. far: a current electrode more than half the receivers' diagonal outside their box (a remote); shared: electrodes that serve as both, as on a line
+export const MANY = 250; // electrodes
 const roles = new WeakMap();
 export function rolesOf(d) {
   let r = roles.get(d);
@@ -71,9 +72,18 @@ export function rolesOf(d) {
   const near = [...rx, ...r.currents].map((i) => d.electrodes[i]), ends = near.reduce((b, [x, y]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y)], [Infinity, -Infinity, Infinity, -Infinity]);
   const pad = 0.06 * Math.hypot(ends[1] - ends[0], ends[3] - ends[2]) || 25;
   r.area = [ends[0] - pad, ends[1] + pad, ends[2] - pad, ends[3] + pad];
+  r.apart = near.length > MANY ? apart(near) : null; // only a large survey's marks are drawn smaller
   roles.set(d, r);
   return r;
 }
+
+// how far an electrode is from the nearest other one, in the middle of 200 of them (a large survey has thousands)
+function apart(pts) {
+  const step = Math.ceil(pts.length / 200), far = pts.filter((_, i) => i % step === 0).map(([x, y]) => pts.reduce((m, q) => { const v = Math.hypot(q[0] - x, q[1] - y); return v > 0.5 && v < m ? v : m; }, Infinity)).filter(Number.isFinite).sort((a, b) => a - b);
+  return far.length ? far[far.length >> 1] : null;
+}
+// the scale of a mark `across` pixels wide, where electrodes stand `gap` pixels apart: `most`, or what leaves the blocks between them in sight (2,400 marks of one size hid the model)
+export const markScale = (gap, across, most) => (gap > 0 ? Math.max(Math.min(most, (0.6 * gap) / across), Math.min(most, 0.22)) : most);
 
 // TASKS.csv #5984 — one electrode with a poor contact spoils every reading that uses it: the electrode at least half of the poor readings share (a remote aside: many use it anyway)
 // -> { i, n } | null
@@ -97,9 +107,13 @@ export function fitDots(d, poor, side, join) {
   for (let i = 0; i < d.n; i++) { const p = middle(d, i, side, far); dots.set(key(p), p); }
   for (const i of poor) { const p = middle(d, i, side, far), k = key(p), o = off.get(k) || { x: p[0], y: p[1], readings: [] }; o.readings.push(i); off.set(k, o); }
   const out = [];
-  for (const o of [...off.values()].sort((a, b) => b.readings.length - a.readings.length)) { // the largest first: the small ones beside it join it
-    const near = out.find((q) => Math.hypot(q.x - o.x, q.y - o.y) < join);
-    if (near) { const n = near.readings.length, m = o.readings.length; near.x = (near.x * n + o.x * m) / (n + m); near.y = (near.y * n + o.y * m) / (n + m); near.readings = [...near.readings, ...o.readings]; } else out.push({ ...o });
+  for (const one of [...off.values()].sort((a, b) => b.readings.length - a.readings.length)) { // the largest first: the small ones beside it join it
+    for (let o = one; o;) { // joined, its middle has moved: it may now be close to another
+      const k = out.findIndex((q) => Math.hypot(q.x - o.x, q.y - o.y) < join);
+      if (k < 0) { out.push(o); break; }
+      const [q] = out.splice(k, 1), n = q.readings.length, m = o.readings.length;
+      o = { x: (q.x * n + o.x * m) / (n + m), y: (q.y * n + o.y * m) / (n + m), readings: [...q.readings, ...o.readings] };
+    }
   }
   return { dots: [...dots.values()], poor: out };
 }
