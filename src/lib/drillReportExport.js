@@ -16,7 +16,7 @@ export function compositeRows(results, { symbol, unit, traces, domainColumn = nu
   const places = results.map((r) => intervalXYZ(traces?.get(r.hole_id), r.from, r.to)), past = places.some((p) => p?.past); // #4631
   return results.map((r, i) => ({
     hole_id: r.hole_id, from: r.from.toFixed(2), to: r.to.toFixed(2), length_m: r.length.toFixed(2),
-    [`avg_${symbol}_${unit}`]: sig6(r.avgGrade),
+    [avgColumn(symbol, unit)]: sig6(r.avgGrade),
     coverage_pct: r.coverage == null ? "" : (r.coverage * 100).toFixed(0), // #3567 — blank where the element's window was left out
     conflict_m: (r.conflictLength || 0).toFixed(2), // #532 — metres where overlapping assays disagreed (averaged)
     ...(() => { // #411 — XYZ; blank when the hole has no collar/trace, and (#4631) for a depth outside the trace

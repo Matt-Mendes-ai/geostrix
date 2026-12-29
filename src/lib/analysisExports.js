@@ -2,7 +2,7 @@
 // them: QAQC (standards, blanks, duplicates), grade statistics, surface-sample thresholds, the correlation matrix, the
 // isocon mass balance and the project report. Pure: results in, CSV rows out (toExportCsv in tabular.js writes them).
 // The provenance stamps stay with the dialogs, which know the settings.
-import { oxideColumn } from "./oxideColumn.js"; // TASKS.csv #6037
+import { oxideColumn, unitInName } from "./oxideColumn.js"; // TASKS.csv #6037
 import { valueIn } from "./geochem.js";
 import { robustZ, isLowRule, thresholdVerdict, UNRANKED } from "./thresholds.js"; // isLowRule: TASKS.csv #5137; the verdict: #6018, the anomaly map's
 // #5137 (GS-474) — a depletion rule (#3173) flags the low side, as the table and the anomaly map do: at or below its threshold
@@ -47,7 +47,7 @@ export function qaqcDuplicateRows(dups, kindLabels, limitOf) {
 
 // Grade statistics per domain — TASKS.csv #1099: the unit in the column names. label(key): a domain's name.
 export function gradeStatsRows(groups, { unit, label = (k) => k, weighted }) {
-  const u = String(unit).replace(/[^\w]+/g, "_");
+  const u = unitInName(unit);
   return groups.map((g) => ({
     domain: label(g.key),
     n: g.stats.n, [`mean_${u}`]: csvNumber(g.stats.mean), ...(weighted && g.plainMean != null ? { [`mean_unweighted_${u}`]: csvNumber(g.plainMean) } : {}) /* #3576 */, [`median_${u}`]: csvNumber(g.stats.median),

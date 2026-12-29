@@ -8,6 +8,7 @@
 //   "azimuth" with the stamp saying grid; structure dip directions are grid too.
 // - every custom field (#208) is kept; internal "_" fields are not written.
 // - each file starts with a "#" stamp (skipped by the importer, #720) naming the CRS and the conventions.
+import { pctColumn } from "./oxideColumn.js"; // TASKS.csv #6037
 import { settingsLine } from "./ownTables.js"; // TASKS.csv #5765
 import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
 import { toExportCsv } from "./tabular.js";
@@ -85,14 +86,13 @@ export function layerTableFileName(key) {
 // (Cu_ppm, Au_ppb, Zn_pct: the importer reads the unit from the header), a '<' / '>' qualifier kept in front of the value ('<' before the lab's
 // limit, not the stored half: #5474), then the
 // row's own fields (sample_id, source, ...). Copley's 2,095 lab and pXRF intervals were left out of 'all drillhole tables'.
-const unitTag = (u) => String(u || "ppm").replace("%", "pct");
 export function assayTableRows(assays, assayElements = []) {
   const els = assayElements.map((e) => e.symbol);
   const unit = Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit]));
   const skip = new Set(["hole_id", "from", "to", "values", "qualifiers", "bdl"]);
   return (assays || []).map((r) => {
     const row = { hole_id: r.hole_id, from: mm(r.from), to: mm(r.to) };
-    for (const s of els) { const v = r.values?.[s], q = Number.isFinite(v) ? qualifierOf(r, s) : null; row[`${s}_${unitTag(unit[s])}`] = v == null ? "" : q === "<" ? `<${reportedLimit(v, 12)}` : q === ">" ? `>${v}` : cell(v); }
+    for (const s of els) { const v = r.values?.[s], q = Number.isFinite(v) ? qualifierOf(r, s) : null; row[pctColumn(s, unit[s])] = v == null ? "" : q === "<" ? `<${reportedLimit(v, 12)}` : q === ">" ? `>${v}` : cell(v); }
     return withRest(row, r, skip);
   });
 }

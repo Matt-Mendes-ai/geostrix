@@ -1,6 +1,7 @@
 // TASKS.csv #411 — block model as CSV for estimation / mine-planning software (Datamine, Vulcan, Surpac
 // and Leapfrog all import "centroid + block size + attributes" CSV): XC, YC, ZC, XINC, YINC, ZINC and the
 // value, plus the estimation's per-block support fields when present. Coordinates are the project CRS.
+import { oxideColumn, unitInName } from "./oxideColumn.js"; // TASKS.csv #6037
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5742
 import { SUPPORT_CODES, perHoleCap } from "./estimation.js"; // perHoleCap: #1049
 import { capAuditText } from "./geochem.js"; // TASKS.csv #674
@@ -21,16 +22,17 @@ export const isGeomlNotGrade = (m) => isGeomlSpread(m) || (m?.params?.value ? /^
 // TASKS.csv #1026 (review #1016) — the Data Support Index and kriging-variance models copy the estimate's params, so
 // they went out as "Au_ppm ... in ppm" holding 0-1 indices or ppm-squared variances. Their value is named and unitized
 // from their source (which also covers models saved before this): SUPPORT_INDEX (no unit), KV_Au_ppm2 (ppm squared).
+const gradeName = (el, u, tag) => (oxideColumn(el, u) ? unitInName(u) : [el, tag].filter(Boolean).join("_")); // #6037 — SiO2_pct, else Cu_pct
 export function derivedValue(model) {
   const src = String(model?.source || ""), el = model?.params?.element, u = model?.params?.unit;
   if (/^support-index-/.test(src)) return { property: "SUPPORT_INDEX", unit: null };
   if (src === "kriging-variance") {
     if (model.params?.varianceScale === "log10") return { property: `KV${el ? `_${el}` : ""}_log10`, unit: `log10${u ? ` ${u}` : ""}, squared` }; // #4855
     const tag = u ? String(u).replace(/^g\/t$/i, "gpt").replace(/^%$/, "pct") : "";
-    return { property: `KV${el ? `_${el}` : ""}${tag ? `_${tag}2` : ""}`, unit: u ? `${u} squared` : null };
+    return { property: `KV${el || tag ? `_${gradeName(el, u, tag)}` : ""}${tag ? "2" : ""}`, unit: u ? `${u} squared` : null };
   }
   // #5345 — geoML's spread copies the grade run's params: it went out as the grade's own column (Cu_pct)
-  if (isGeomlSpread(model)) return { property: `P90_P10${el ? `_${el}` : ""}${u ? `_${String(u).replace(/^g\/t$/i, "gpt").replace(/^%$/, "pct")}` : ""}`, unit: u || null };
+  if (isGeomlSpread(model)) return { property: `P90_P10${el || u ? `_${gradeName(el, u, u ? String(u).replace(/^g\/t$/i, "gpt").replace(/^%$/, "pct") : "")}` : ""}`, unit: u || null };
   return null;
 }
 export function valueUnit(model) { const d = derivedValue(model); return d ? d.unit : model?.params?.unit || null; }
@@ -41,7 +43,7 @@ export function valueColumnName(model) {
   const base = String(model.property || model.params?.element || "value");
   const u = model.params?.unit;
   const unit = u ? String(u).replace(/^g\/t$/i, "gpt").replace(/^%$/, "pct") : "";
-  return (unit && !model.property ? `${base}_${unit}` : base).replace(/[^\w]+/g, "_") || "value";
+  return (model.property ? base : gradeName(base, u, unit)).replace(/[^\w]+/g, "_") || "value";
 }
 // TASKS.csv #1050 (review #1016, resource geologist) — the numeric per-block fields beside the value, for the writers that
 // carry arrays rather than CSV columns (VTK CELL_DATA, OMF data). VTK wrote only the value (named "value", with no

@@ -1,6 +1,7 @@
 // TASKS.csv #3567 (Fireweed / Macpass rehearsal) — compositing took one element at a time: Zn, Pb and Ag were three runs and three CSV files with different row counts
 // (20,858 / 20,851 / 20,252: the blanks differ by element), and no density was composited. One run here: the windows are the hole's (and domain's) own grid, the same for
 // every element, so every composite carries each element's grade and its coverage in its own column, and the composite's density from the Specific gravity layer.
+import { avgColumn } from "./oxideColumn.js"; // TASKS.csv #6037
 import { compositeDownhole } from "./geochem.js";
 
 // symbols: the elements, the first the primary (its cap is the dialog's); opts: compositeDownhole's (opts.densityAt weights each grade by length x density), with capValue for the primary only;
@@ -73,7 +74,7 @@ export function compositeSetCsvRows(set, symbols, elementUnits, { base, sig6 }) 
     symbols.forEach((s, k) => {
       const v = r.values[s];
       if (k > 0) {
-        row[`avg_${s}_${elementUnits[s] || "ppm"}`] = v ? sig6(v.grade) : ""; row[`coverage_${s}_pct`] = v ? (v.coverage * 100).toFixed(0) : "";
+        row[avgColumn(s, elementUnits[s] || "ppm")] = v ? sig6(v.grade) : ""; row[`coverage_${s}_pct`] = v ? (v.coverage * 100).toFixed(0) : "";
         // TASKS.csv #5151 — each other element's own weighting: grade_weighting is the primary's, and a window with no density under an element's samples falls back to length for that element alone
         row[`weighting_${s}`] = !v ? "" : v.weighting === "density" ? "length x density" : v.weighting === "length" ? "length (no density here)" : "length";
       }

@@ -6,3 +6,7 @@ export function oxideColumn(symbol, unit, part = "") {
   return b.oxide && b.symbol === (eq ? symbol.slice(0, -2) : symbol) ? `${b.oxide}${eq}${part && `_${part}`}_${b.base}` : null;
 }
 export const avgColumn = (symbol, unit) => oxideColumn(symbol, unit, "avg") || `avg_${symbol}_${unit}`;
+// the files that write "%" as "pct": Cu_pct, SiO2_pct
+export const pctColumn = (symbol, unit) => (oxideColumn(symbol, unit) || `${symbol}_${unit || "ppm"}`).replace("%", "pct");
+// a unit inside a column's name (mean_ppm, mean_SiO2_pct)
+export const unitInName = (unit) => { const b = unitBasis(unit); return b.oxide ? `${b.oxide}_${b.base.replace("%", "pct")}` : String(unit || "ppm").replace(/[^\w]+/g, "_"); };
