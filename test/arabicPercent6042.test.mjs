@@ -12,6 +12,13 @@ test("a percentage in an Arabic sentence is one run, whole", () => {
   assert.equal(ltrNumbers("نسبة (50%)"), `نسبة (${L}50%${E})`);
   assert.equal(ltrNumbers("من 10%، ثم 20%"), `من ${L}10%${E}، ثم ${L}20%${E}`);
 });
+test("an angle, and a limit or a tolerance with its unit, keep their sign after an Arabic word", () => {
+  for (const s of ["60°", "60 °", "<0.005", ">10", "≤5", "≥ 0.5 g/t", "±2", "± 2 m", "<-10", "≈45°", "~120 m", "5 ± 2 m"]) assert.equal(ltrNumbers(`الميل ${s} هنا`), `الميل ${L}${s}${E} هنا`, s);
+  assert.equal(ltrNumbers("(<0.005)"), `(${L}<0.005${E})`); assert.deepEqual(markRun(["الحد ", "<", "0.005"]), ["الحد ", `${L}<`, `0.005${E}`]);
+});
+test("after a Latin word they read right already; an arrow, a tag and a plain number are not limits", () => {
+  for (const s of ["Au <0.005", "dip 60°", "Au > 0.5 g/t", "a -> 5", "<b>", "الميل 60 هنا"]) assert.equal(ltrNumbers(s), s, s);
+});
 test("a name ending in %, or a list of them, is one run", () => {
   for (const s of ["Mt%", "K%", "RQD %", "Fe2O3_%", "Mt%, PY%", "Au (g/t), Cu%", "CI 95%"]) {
     assert.equal(ltrNumbers(s), L + s + E, s);

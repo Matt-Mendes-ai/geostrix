@@ -24,7 +24,7 @@ test("#5857 a pair, a range, a size, a location, a signed number and a date are 
 test("#5952 a location with the Arabic comma between its two halves (Project CRS) is one run too", () => {
   const s = "31.0663°S، 122.5594°E";
   assert.equal(ltrNumbers(`موقع المشروع: ${s}`), `موقع المشروع: ${L}${s}${E}`);
-  assert.equal(ltrNumbers("الميل 60°، ثم 45 m"), "الميل 60°، ثم 45 m", "two numbers of a sentence are not joined");
+  assert.equal(ltrNumbers("الميل 60°، ثم 45 m"), `الميل ${L}60°${E}، ثم 45 m`, "two numbers of a sentence are not joined");
   // the area under the CRS's small map: each number alone, in the sentence's own order (two ranges, not one location); alone after an Arabic word "10.4°S" read "S°10.4"
   assert.equal(ltrNumbers("120°E إلى 126.1°E، 38.1°S إلى 10.4°S"), `${L}120°E${E} إلى ${L}126.1°E${E}، ${L}38.1°S${E} إلى ${L}10.4°S${E}`);
   const ar = JSON.parse(fs.readFileSync(new URL("../src/locales/ar.json", import.meta.url), "utf8"))["Project location: {v}°{v2}, {v3}°{v4}"];
