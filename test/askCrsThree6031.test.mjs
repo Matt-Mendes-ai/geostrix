@@ -49,3 +49,8 @@ test("each import asks before it stores anything, only when nothing states a CRS
   const model = part(b, "const importMappedBlockModel = async (", "blockModelAttrsAsync(p,");
   assert.match(model, /await askCrsIfUnset\([^\n]*x: mapping\.x, y: mapping\.y \}\) === undefined\) return;/);
 });
+test("the point survey's message says (none) in the reader's language", () => {
+  const g = src("modules/GeophysicsModule.jsx");
+  assert.doesNotMatch(g, /\|\| "\(none\)"/); assert.match(g, /v: cols\.z \|\| tr\("\(none\)"\)/);
+  for (const l of ["es", "pt", "fr", "ar"]) assert.notEqual(JSON.parse(src(`locales/${l}.json`))["(none)"] ?? "(none)", "(none)", l);
+});
