@@ -8,6 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import SourceCrsField, { ownGridText } from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import DegreesLine, { degreesText } from "./DegreesLine.jsx"; // TASKS.csv #5593
 import { degreesState } from "../lib/degreeCoords.js";
+import { degreesUnplaced } from "../lib/surveyDegrees.js"; // TASKS.csv #6031
 import { lonLatColumns } from "../lib/lonLat.js";
 import AzimuthRefPicker from "./AzimuthRefPicker.jsx"; // TASKS.csv #547
 import { bearingsToGrid, northRefText, loadIgrf } from "../lib/azimuthRef.js";
@@ -52,7 +53,7 @@ import { graduatedStyle, graduatedCategories, parseBreaks, isMostlyNumeric } fro
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { tieOf, fileToLocal, fileBearingToLocal } from "../lib/localGridTie.js"; // TASKS.csv #2320; fileBearingToLocal: #4691
 import { structureIconSet, lineScaleOf } from "../lib/structureKmzIcons.js"; // TASKS.csv #3066 / #3068 — the USGS symbols replace #2681's strike icon (shared with the project KMZ)
-import { mineGridOf, mineSourceOf, isMineSource, mineChoiceToProject, mineSourceSentence, mineBearingToProject } from "../lib/mineGrid.js"; // mineBearingToProject: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2684
+import { mineGridLabel, mineGridOf, mineSourceOf, isMineSource, mineChoiceToProject, mineSourceSentence, mineBearingToProject } from "../lib/mineGrid.js"; // mineBearingToProject: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2684
 import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2265
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import { flatLevel } from "../lib/mapFlatLevel.js";
@@ -580,7 +581,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     }
     const src = isMineSource(p.sourceEpsg) ? 0 : Number(p.sourceEpsg);
     let dst = Number(projectTargetEpsg(project)) || 0, adoptedNote = ""; // #4160 — not the placeholder
-    if (!dst && src && project?.crsSet === false && !project?.localGrid) { const a = unsetProjectCrs(src, isFootCrs(src) ? placeIn(src, p.rows) : null, p.name); if (a) { setEpsg(a); dst = a; adoptedNote = tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); } } // #615's rule
+    if (!dst && src && project?.crsSet === false && !project?.localGrid) { const a = unsetProjectCrs(src, placeIn(src, out.rows) /* #6031: degrees too, by the columns chosen */, p.name); if (a) { setEpsg(a); dst = a; adoptedNote = tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); } } // #615's rule
+    if (degreesUnplaced(project, src, dst)) { setStructMsg({ ok: false, text: degreesText("ask") }); return; } // #6031 — past 84 degrees no metric CRS is offered: never kept as metres
     let crsNote = "", mineTurned = false; // mineTurned: #2684 — the grid bearings were said as the mine grid's
     const unconverted = []; // TASKS.csv #5004 — rows whose conversion failed: left out and named (they kept their file coordinates in the set)
     const gridTie = tieOf(project); // TASKS.csv #2320 — a local-grid project: a file with a CRS comes into the grid through its tie
@@ -913,7 +915,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         <AdvancedFold data-fine-tune="geomap" style={{ marginBottom: 0 }} summary={tr("File CRS")} note={fileCrs}>{/* #5285 / #5779 — closed, the line says the CRS in use */}
       <SourceCrsField line /* #5779: the whole sentence, on as many lines as it takes */
         value={mapSourceEpsg} onChange={(c) => setMapSourceEpsg(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project) /* #2684 */}
-        defaultText={project?.crsSet === false ? tr("From the file (.prj / GeoPackage), else the project CRS (not chosen yet)") /* #2262 */ : tr("From the file (.prj / GeoPackage), else the project CRS ({v})", { v: crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) })}
+        defaultText={onLocalGrid(project) ? tr("from the file, else {crs}", { crs: mineGridLabel(project.localGrid) }) /* #6032 — the point survey's line */ : tr("From the file (.prj / GeoPackage), else the project CRS ({v})", { v: project?.crsSet === false ? tr("not chosen yet") /* #2262 */ : crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) })}
         title={tr("Leave it on the file's own CRS. Change it when a shapefile has no .prj or a wrong one.")}
       />
         </AdvancedFold>

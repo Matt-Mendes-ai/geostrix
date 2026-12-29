@@ -3,6 +3,7 @@
 // Pure: the ids of a survey table with no collar among `collars`, and their station count.
 // rows: raw rows (holeCol: the hole id column) or stations ({ hole_id }); -> { ids: [..first seen order], stations } or null (none, or no collars)
 import { t as tr } from "./i18n.js"; // TASKS.csv #4149
+import { placedRows } from "./viewer/autoExtras.js"; // TASKS.csv #6033
 export function surveyIdsWithoutCollar(rows, collars, holeCol = "hole_id") {
   if (!(collars || []).length || !(rows || []).length) return null;
   const known = new Set(collars.map((c) => String(c.hole_id)));
@@ -29,4 +30,5 @@ export function collarIdMap(ids, collars) {
   return { map, list: idList(ids.map((id) => `${id} → ${map[id]}`), 3) };
 }
 // TASKS.csv #4149 (found live on the SWIR log) — a row whose hole id is the text NULL / NA is a surface sample or a blank, not a hole with no collar: left out of the check
-export const holeRows = (rows, col) => (rows || []).filter((r) => !/^(null|na|n\/a|nan|none|-)$/i.test(String(r?.[col] ?? "").trim()));
+// #6033 — mapping: a table still to be imported; its rows with no number under From / Depth (a second line of headings: "Hole_ID") are left out, so they are no holes either
+export const holeRows = (rows, col, mapping) => (placedRows(rows, mapping) || []).filter((r) => !/^(null|na|n\/a|nan|none|-)$/i.test(String(r?.[col] ?? "").trim()));

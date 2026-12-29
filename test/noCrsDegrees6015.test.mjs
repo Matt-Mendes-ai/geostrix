@@ -3,7 +3,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { surveyDegrees, degreesUnplaced } from "../src/lib/surveyDegrees.js";
-import { degreesState } from "../src/lib/degreeCoords.js";
 import { unsetProjectCrs, placeIn } from "../src/lib/adoptCrs.js";
 import { reprojectXY } from "../src/lib/reproject.js";
 
@@ -27,7 +26,6 @@ test("a small grid in whole metres, or past 180 / 90, is never asked about; with
   const small = [{ X: 10.5, Y: 20.5 }, { X: 60.5, Y: 20.5 }];
   assert.equal(at({ rows: small }), "ask"); assert.equal(at({ rows: small, answer: "metres" }), null);
 });
-test("the other imports, which ask for the CRS themselves, are as before", () => assert.equal(degreesState({ project: none, rows: deg, mapping: { x: "X", y: "Y" } }), null));
 test("read as WGS 84 the project gets the metric CRS of the place, and the stations their metres", () => {
   const code = unsetProjectCrs(4326, placeIn(4326, deg)), p = reprojectXY(deg[0].x, deg[0].y, 4326, code);
   assert.equal(code, 7851);

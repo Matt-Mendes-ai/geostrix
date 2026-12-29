@@ -16,7 +16,7 @@ import { PickBox, StepBox, UnitBox } from "../../components/tileParts.jsx";
 import { askConfirm } from "../../lib/confirmDialog.js";
 import { acrossLabel, mapUnit, mapUnitMetres } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
-import { mineSourceOf } from "../../lib/mineGrid.js"; // #2684
+import { mineGridLabel, mineSourceOf } from "../../lib/mineGrid.js"; // #2684
 import { onLocalGrid } from "../../lib/projectTarget.js";
 import { decadesBetween, isLogSpaced, logViridisStops } from "../../lib/pointSurveyScale.js"; // TASKS.csv #1787
 import { crsName } from "../../lib/reproject.js";
@@ -31,7 +31,7 @@ export default function SurveyPane({ g }) {
   const { methodHint, setMethodHint, paneRasters, paneSurveys, inMethodPane, surveyList, geophysSurveys, terrain, updateRaster, removeRaster, goToModule, rows, xyzPending, xyzError, error, addOpen, project } = g;
   const loaded = paneRasters.length > 0 || paneSurveys.length > 0, picking = !!xyzPending, folded = loaded && !addOpen && !picking, gridSaid = error?.at === "grid" ? error : null;
   useEffect(() => g.setAddOpen(false), [rows.length, picking]); // the survey is in: the import choices fold back to Add survey
-  const grid = String(project?.localGrid?.name || "").trim(), projectCrs = onLocalGrid(project) ? (grid ? tr("the mine grid \"{name}\"", { name: grid }) : tr("the mine grid")) /* #6016 */ : project?.crsSet === false ? tr("not chosen yet") /* #2242: never the placeholder as the project's */ : crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}`;
+  const projectCrs = onLocalGrid(project) ? mineGridLabel(project.localGrid) /* #6016 */ : project?.crsSet === false ? tr("not chosen yet") /* #2242: never the placeholder as the project's */ : crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}`;
   // #5706: line — one short line that does not promise the project CRS for a file carrying its own
   const crsField = (line) => <SourceCrsField line={line} value={g.geophysSourceEpsg} onChange={(c) => g.setGeophysSourceEpsg(c === "" ? "" : String(c)) /* #2871 */} mineGrid={mineSourceOf(project)}
     defaultText={line ? tr("from the file, else {crs}", { crs: projectCrs }) : ownGridText(project) || (project?.crsSet === false ? tr("The project CRS — not chosen yet") : tr("Same as project — {crs} (longitude/latitude columns: WGS 84)", { crs: projectCrs }))}

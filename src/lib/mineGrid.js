@@ -13,6 +13,9 @@ export function mineGridOf(project) {
   return tieInvertible(t) ? { name: String(mg.name || "").trim(), tie: t } : null; // tieInvertible: #4633, a scale-0 tie has no inverse
 }
 
+// a mine grid in a sentence: "the mine grid "Lode"" (#2812; #6032: the "else" of a file's CRS, on a local grid)
+export const mineGridLabel = (mine) => { const name = String(mine?.name || "").trim(); return name ? tr("the mine grid \"{name}\"", { name }) : tr("the mine grid"); };
+
 // mine-grid metres -> the project CRS (through the tie's CRS when the project has since moved to another)
 export function mineToProject(mg, projectEpsg) {
   const dst = Number(projectEpsg), te = Number(mg.tie.epsg);
