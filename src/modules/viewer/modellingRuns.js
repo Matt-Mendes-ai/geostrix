@@ -2871,7 +2871,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
             for (let i = 0; i < pos.count; i++) { const a = sceneToApi({ x: pos.getX(i), y: pos.getY(i), z: pos.getZ(i) }); positions.push(a.x + o.x, a.y + o.y, a.z + o.z); }
             return { positions, indices: geo.index ? geo.index.array : Array.from({ length: pos.count }, (_, i) => i) };
           };
-          cut = veinFaults.faultBlocks(used, faults.map((s) => ({ ...inWorld(implicitMeshesRef.current[s.id].geometry), name: String(s.name).replace(/^Fault:\s*/i, "") })), model.plane.normal);
+          const poleOf = (p) => { const [x, y, z] = normalOf(p.dip, p.dipDir); return { x, y, z }; };
+          cut = veinFaults.faultBlocks(used, faults.map((s) => ({ ...inWorld(implicitMeshesRef.current[s.id].geometry), name: String(s.name).replace(/^Fault:\s*/i, "") })), model.plane.normal, ...(whole.coreWins ? [poleOf(whole.fitted0)] : []) /* #6011 */);
         }
         let pieces;
         if (cut) {

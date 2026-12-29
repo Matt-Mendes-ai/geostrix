@@ -37,11 +37,12 @@ function faultOf({ positions, indices }) {
   return { at, through };
 }
 
-// Which of the built faults cut this vein, and the intercepts on each side. faults: [mesh]; pole: the vein's own (unit, {x, y, z}), from the whole set's fit.
+// Which of the built faults cut this vein, and the intercepts on each side. faults: [mesh]; poles: the vein's own (unit, {x, y, z}), from the whole set's fit,
+// and the holes' own plane too when the core overruled it: core on one side of the fault can lie along it, and the fault was then left out (#6011).
 // A fault cuts when the intercepts lie on both its sides, its surface lies between each one and the nearest on the other side (a fault that ends among the
-// holes, or lies off to one side, does not), and it stands MIN_FAULT_ANGLE or more to the vein.
+// holes, or lies off to one side, does not), and it stands MIN_FAULT_ANGLE or more to one of the poles.
 // -> null when none does, else [{ ids: indices into intercepts, keep(p): >= 0 on this block's side of every fault }], the largest block first
-export function faultBlocks(intercepts, faults, pole) {
+export function faultBlocks(intercepts, faults, ...poles) {
   const mids = intercepts.map(midOf), cuts = [];
   for (const mesh of faults || []) {
     const f = faultOf(mesh);
@@ -59,7 +60,7 @@ export function faultBlocks(intercepts, faults, pole) {
       return true;
     });
     if (!between) continue;
-    const cos = Math.abs(sum[0] * pole.x + sum[1] * pole.y + sum[2] * pole.z) / (Math.hypot(sum[0], sum[1], sum[2]) || 1);
+    const cos = Math.min(...poles.map((pole) => Math.abs(sum[0] * pole.x + sum[1] * pole.y + sum[2] * pole.z))) / (Math.hypot(sum[0], sum[1], sum[2]) || 1);
     if (Math.acos(Math.min(1, cos)) * DEG < MIN_FAULT_ANGLE) continue;
     cuts.push({ at: f.at, side, name: mesh.name });
   }

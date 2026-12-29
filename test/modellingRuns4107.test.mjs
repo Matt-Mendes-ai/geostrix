@@ -336,6 +336,14 @@ test("#6011 a side that cannot fix its own dip: its own core first, else the sid
   assert.deepEqual([a.dip, b.dip], [20, 20]); assert.ok(two.sheets.some((s) => /^mean of 1 oriented-core .* of sheet [12], across the fault$/.test(s.from))); assert.deepEqual([a.core, b.core], [["CS-1100-0 (1)"], ["CS-1100-0 (1)"]]);
 });
 
+test("#6011 core that lies along the fault, on one side only: the fault still parts the vein, and the far side keeps its own plane", async () => {
+  for (const dip of [76, 85]) {
+    const top = (c) => 60 + tan(10) * (c.x - 1000), structure = W.flatMap((id) => [0.3, 0.7].map((q) => ({ hole_id: id, depth: top(SIDED.find((c) => c.hole_id === id)) + q, value: "Vein", dip, azimuth: 90 })));
+    const r = await sided({ top, structure }), far = r.sheets.filter((s) => s.dip === 10); assert.deepEqual(far.map((s) => [s.holes, s.from, s.over, s.core]), [[8, FIT, undefined, undefined]], `core at ${dip}`);
+    assert.ok(r.sheets.length > 1 && r.sheets.every((s) => s === far[0] || (s.dip === dip && s.over === 4)));
+  }
+});
+
 test("#6011 two sheets, or a fold, on one side only: the side across the fault keeps its own plane", async () => {
   for (const [side, core, dip] of [["west", W, 65], ["east", E, 10]]) {
     const r = await sided({ again: (c) => (c.x < 1075) === (side === "west"), structure: coreAt(core, side === "west" ? 65 : 10, 2) }), mine = r.sheets.filter((s) => s.dip === dip), other = r.sheets.filter((s) => s.dip !== dip);
