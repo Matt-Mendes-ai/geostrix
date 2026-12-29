@@ -880,10 +880,10 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
     const look = () => fs.promises.stat(filePath).then((s) => [s.mtimeMs, s.ctimeMs, s.size, s.ino].join(), () => null);
     const ready = async () => {
       for (let i = 0; ; i++) {
-        const now = await look(), enough = i > 4; // a file that never rests
+        const now = await look(), enough = i > 4; // a file touched again and again
         if (now === seen) return;
         // #5319 — inside the file's turn, so our own writes are never taken for someone else's
-        if (check && (enough || await seenFiles.changed(seenAs, filePath))) throw Object.assign(new Error("This file was changed elsewhere."), { changed: true });
+        if (check && await seenFiles.changed(seenAs, filePath)) throw Object.assign(new Error("This file was changed elsewhere."), { changed: true });
         let copied; // #4644 — no backup of a project, no write
         const whole = !!check && seenFiles.known(seenAs), still = async () => enough || await look() === now; // whole: #5631 — just found to be what was read or written
         try { copied = await backupBeforeOverwrite(filePath, { project, whole, still }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }

@@ -65,6 +65,11 @@ test("saves that ask no question (Overwrite, Save As over a file) keep what anot
   const a = app(locked(other("replace", "C"))); assert.equal((await a.save("MINE", { overwrite: true })).ok, true); assert.deepEqual([read(a.f), read(`${a.f}.bak`)], ["MINE", "C"], "before the copy over it too");
 });
 
+test("the same bytes, touched again and again: the save ends without a question", async () => {
+  let k = 0; const a = app(async (s, _c, f) => { if (s === "copy-to-bak") { const at = new Date(Date.now() - 500000 + ++k * 1000); fs.utimesSync(f, at, at); } }); await a.open();
+  assert.equal((await a.save("MINE")).ok, true); assert.deepEqual([read(a.f), read(`${a.f}.bak`), a.left()], ["MINE", "A", []]); assert.ok(k <= 6);
+});
+
 test("a file that keeps changing: the save ends, with the question", async () => {
   let k = 0; const a = app(async (s, _c, f) => { if (s === "copy-to-bak" || s === "bak") fs.writeFileSync(f, text(`B${++k}`)); }); await a.open();
   assert.equal((await a.save("MINE")).changed, true); assert.match(read(a.f), /^B/); assert.deepEqual(a.left(), []);
