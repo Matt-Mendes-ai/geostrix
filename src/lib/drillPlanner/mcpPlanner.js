@@ -10,7 +10,7 @@ import { calibration, dataStamp } from "./adaptive.js";
 import { activeActual, holeGeometryKey, modelStamp, predictionRecord, predictionState } from "./predictionInputs.js";
 import { assayStamp } from "../assayStamp.js";
 import { rowsOf } from "../rowTable.js";
-import { nextHoleId } from "../holeSeries.js";
+import { programNames } from "../holeSeries.js";
 import { drilledCollars } from "../collarStatus.js";
 import { t as tr } from "../i18n.js"; // the toast in GeoStrix (the answer to the app stays English)
 import { metresBlock } from "../metresBlock.js"; // TASKS.csv #5362
@@ -148,8 +148,7 @@ export function add_program_holes(a, s) {
   const pick = String(a.holes ?? "all").trim().toLowerCase(), orders = pick.split(/[\s,;]+/).map(Number).filter((x) => Number.isInteger(x) && x > 0);
   const want = pick === "above_line" ? v.holes.filter((h) => v.line == null || h.order <= v.line) : pick === "all" || !pick ? v.holes : v.holes.filter((h) => orders.includes(h.order));
   if (!want.length) return { ok: false, error: "No hole of the program matches 'holes' ('all', 'above_line', or order numbers such as '1,2,5')." };
-  const ids = [...(s.collars || []).map((c) => c.hole_id), ...(s.plannedHoles || []).map((h) => h.name)], names = [];
-  for (let i = 0; i < want.length; i++) { let n = nextHoleId(ids); if (!n) { let k = (s.plannedHoles || []).length + i + 1; while (ids.includes(`PLAN-${k}`)) k++; n = `PLAN-${k}`; } names.push(n); ids.push(n); }
+  const names = programNames(want, s.collars, s.plannedHoles);
   const added = want.map((h, k) => {
     const np = (p.inputs?.newPads || []).find((q) => q.zSource && Math.hypot(q.x - h.x, q.y - h.y) < 1e-6); // TASKS.csv #4274 — a hole from a new pad carries how the pad's Elev was found (z_source)
     const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: p.inputs?.type || "", programId: p.id, status: "proposed", ...(np ? { zSource: np.zSource } : {}), notes: `Suggested by the drill program (${p.rule}, #${h.order}, via ${p.by || "an AI app"}): ${h.why}` };

@@ -10,7 +10,7 @@ import { t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js";
 import { drilledCollars } from "../lib/collarStatus.js";
 import { unitBlockOf } from "../lib/interpretations.js";
-import { nextHoleId } from "../lib/holeSeries.js";
+import { nextHoleId, namedHoles } from "../lib/holeSeries.js";
 import { padsFromCollars, candidateHoles, PROGRAM_DEFAULTS } from "../lib/drillPlanner/program.js";
 import { runPlanner } from "../lib/drillPlanner/drillPlannerClient.js";
 import AdvancedFold from "./AdvancedFold.jsx";
@@ -68,8 +68,7 @@ export default function DecidingHolePane({ collars }) {
     ? english("Where the model is most uncertain ({model}): the most uncertain ground is {m} m down, {bits} bits on average.", { model: b.model.name, m: Math.round(r.peakMd ?? 0), bits: (r.metres / Math.max(1, r.length)).toFixed(2) })
     : english("Deciding hole ({a} vs {b}): decides by {m} m. {a}: {ta}. {b}: {tb}.", { a: b.a.name, b: b.b.name, m: Math.round(r.decidesBy ?? 0), ta: r.a, tb: r.b });
   const send = (r) => {
-    const ids = [...(collars || []).map((c) => c.hole_id), ...(plannedHoles || []).map((h) => h.name)];
-    const name = nextHoleId(ids) || `PLAN-${(plannedHoles || []).length + 1}`;
+    const name = nextHoleId(namedHoles(collars, plannedHoles), r.c) /* #6000 */ || `PLAN-${(plannedHoles || []).length + 1}`;
     try { undoCheckpoint?.(); } catch { /* no history */ }
     addPlannedHole({ name, x: r.c.x, y: r.c.y, z: r.c.z, azimuth: r.c.azimuth, dip: r.c.dip, length: r.c.length, status: "proposed", notes: noteOf(r, result.basis) });
     setSent(name);

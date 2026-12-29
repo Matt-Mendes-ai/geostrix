@@ -14,7 +14,7 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskPr
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the download lands only in the project it started in
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { startOptedOut, setStartOptOut, shouldCloseStart } from "../lib/startFlow.js"; // shouldCloseStart: #3930
-import { groundSplit, terrainSummary, crsWords, crsPick, groundWhere, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
+import { groundSplit, terrainSummary, crsWords, crsPick, groundWhere, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit, textTables } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
 import { crsName } from "../lib/reproject.js";
 import { projectEpsgChooser } from "../lib/adoptCrs.js";
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
@@ -93,8 +93,9 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
   const engaged = useRef(false);
   useEffect(() => { if (shouldCloseStart({ empty: projectIsEmpty, engaged: engaged.current, sampleRequested: !!store.sampleRequest })) onClose?.(); }, [projectIsEmpty, store.sampleRequest]);
   const sendFiles = (files) => { engaged.current = true; goTo?.("viewer"); requestModuleAction("import-dropped-files", { files }); }; // the 3D view's own entry (#2019)
-  const importFiles = (files) => { // #3918 — a file the import can't place is asked about here, the rest go in; #5651 — by file set
-    const { send, ask } = startDropSplit([...unplaced.filter((u) => u.needs).flatMap((u) => u.files), ...files]); // a waiting file joins its companion
+  const importFiles = async (files) => { // #3918 — a file the import can't place is asked about here, the rest go in; #5651 — by file set
+    const tables = await textTables(files); // #5999
+    const { send, ask } = startDropSplit([...unplaced.filter((u) => u.needs).flatMap((u) => u.files), ...files], tables); // a waiting file joins its companion
     setUnplaced((u) => [...u.filter((x) => !x.needs), ...ask]);
     if (send.length) sendFiles(send);
   };

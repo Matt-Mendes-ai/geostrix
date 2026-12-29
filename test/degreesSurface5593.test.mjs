@@ -8,6 +8,6 @@ const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf
 test("surface samples: Import waits for the answer", () => {
   const s = src("components/SurfaceImportModal.jsx");
   assert.match(s, /degreesState\(\{ project: svStore\.project, rows: modal\.allRows/);
-  assert.match(s, /disabled: [^\n]*degrees === "ask"/);
+  assert.match(s, /disabled: [^\n]*!!askDegrees/);
   assert.match(s, /<DegreesLine state=\{degrees\}/);
 });

@@ -64,7 +64,7 @@ test("a drop: a header that names its unit is not asked, whatever was answered b
 
 test("wired: the hint follows the columns chosen; the drop's answer goes on to the assay import", () => {
   const map = read("../src/components/ImportMappingModal.jsx");
-  assert.match(map, /const setMapping = [^\n]*withHint\(/); assert.match(map, /onChange\(withHint\(\{ \.\.\.modal, target, mapping/);
+  assert.match(map, /const setMapping = [^\n]*withHint\(/); assert.match(map, /onChange\(withHint\(\{ \.\.\.modal, \.\.\.kindFields\([^\n]*, target, mapping/);
   assert.match(read("../src/components/AssayImportModal.jsx"), /assayUnitPlan\(modal, inFeet\(\), depthHint\)/);
   const pipe = read("../src/modules/viewer/importPipelineImpl.js"); // only the queue's end passes its answer on: a table dropped alone later is asked again
   assert.match(pipe, /const handOverAssays = \(depthUnits = null\)/); assert.match(pipe, /handOverAssays\(queue\.depthUnits\);/); assert.equal(pipe.match(/handOverAssays\(\);/g).length, 2);

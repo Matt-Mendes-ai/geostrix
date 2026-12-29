@@ -196,7 +196,7 @@ test("wired: the pane, the EM menu, the tab's drop, the help page, the refusals 
   assert.match(g, /geoPane === "bhem" && \(<Suspense fallback=\{null\}><BoreholeEmPane collars=\{collars\} customLayers=\{customLayers\} setCustomLayers=\{setCustomLayers\} pendingFiles=\{bhemDrop\}/);
   assert.match(g, /\["bhem", tr\("Borehole EM…"\), [^\n]*, "borehole-em"\]/);
   assert.match(g, /if \(bhems\.length\) \{ setBhemDrop\(bhems\); setGeoPane\("bhem"\); \}/);
-  assert.match(g, /const xyzs = xyzAll\.filter\(\(f\) => !wbs\.includes\(f\) && !bhems\.includes\(f\)\);/);
+  assert.match(g, /const xyzs = xyzAll\.filter\(\(f\) => !wbs\.includes\(f\) && !bhems\.includes\(f\)\), csvs = files\.filter\([^\n]*\(texts\.has\(f\) && !bhems\.includes\(f\)\)\);/); // #5999: a .txt of downhole EM is not taken as a table either
   assert.match(help, /"Borehole EM \(downhole\)": "borehole-em"/);
   assert.match(p, /titleAndSub\(tr\("Borehole EM \(downhole TEM and PEM\)"\)\)\} helpId="borehole-em"/); // #5779: the help page is named, the sub-title is the panel's own
   assert.match(read("src/help/pages/geophysics.js"), /cautions: \["It draws readings; it does not model conductor plates\."\]/); // #5779: said in Help, off the panel

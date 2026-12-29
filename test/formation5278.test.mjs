@@ -144,7 +144,7 @@ test("#5278 wired: the scene draws it hidden by default, the import dialog offer
   assert.match(read("src/lib/store.jsx"), /setFormationMeanings\(codeDictionary\?\.formation\)/);
   const p = read("src/modules/viewer/importPipelineImpl.js");
   assert.match(p, /target === "formation" && \(data\.companion/); // beside a lithology log it starts hidden
-  assert.match(p, /companionLayer\(modalData\.target, modalData\.headers, modalData\.allRows, modalData\.mapping\)/); // the dialog's commit
+  assert.match(p, /companionLayers\(modalData\.target, modalData\.headers, modalData\.allRows, modalData\.mapping\)/); // the dialog's commit
   assert.match(p, /companionLayer\(target, headers, data, mapping\);/); // the queued commit
   assert.match(read("src/modules/viewer/modellingRuns.js"), /unitSourceRows\(importStateRef\.current\.layers \?\? layers, unitField\)/);
 });

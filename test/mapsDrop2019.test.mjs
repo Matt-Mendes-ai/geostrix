@@ -18,7 +18,7 @@ test("the same layer again is found; another file with the same name but other f
   assert.equal(sameMapLayer([], ip), null);
 });
 test("wired: Maps adds lines / polygons itself and hands the rest to the 3D view's import; both say a repeat", () => {
-  assert.match(maps, /const routes = mapsDropRoutes\(all\.map\(\(f\) => f\.name\)\)/);
+  assert.match(maps, /const routes = mapsDropRoutes\(all\.map\(\(f\) => f\.name\), \[\.\.\.texts\]/);
   assert.match(maps, /if \(!vec \|\| got\.err \|\| got\.meta\?\.layerOptions \|\| !vec\.geomType \|\| vec\.geomType === "point"\) \{ toViewer\.push\(f\); continue; \}/);
   assert.match(maps, /goToModule\?\.\("viewer"\);\s*requestModuleAction\("import-dropped-files"/);
   // the listener is a hook: it stayed in useImportPipeline.js when the body moved to importPipelineImpl.js (startup split)

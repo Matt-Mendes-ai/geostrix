@@ -155,3 +155,9 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `{n} of {m} stations fit poorly` | {n} من {m} محطة ملاءمتها ضعيفة | above Map the decay constant |
 | `Leave them out` | استبعادها | the tick under it |
 | `Poor fits left out: {n}.` | الملاءمات الضعيفة المستبعدة: {n}. | message after the map |
+
+## A grid whose datum is not said (#5996)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `{file}: {col} says {name}.` | {file}: يذكر {col} ‏{name}. | the CRS window, over its list |

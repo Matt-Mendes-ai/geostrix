@@ -22,6 +22,6 @@ test("a pattern in the series keeps the series' digits", () => {
 
 test("the pattern form reads the series; Undrilled zones says Ctrl+Z takes the zones back", () => {
   const src = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(src("../src/components/PlannedHolePattern.jsx"), /holeSeries\(\[\.\.\.collars/);
+  assert.match(src("../src/components/PlannedHolePattern.jsx"), /holeSeries\(namedHoles\(collars, plannedHoles\), start\)/);
   assert.match(src("../src/components/UndrilledZonesPane.jsx"), /Ctrl\+Z takes it back/);
 });

@@ -47,7 +47,7 @@ const isXlsxName = (name) => /\.xlsx$/i.test(String(name || "")); // TASKS.csv #
 import { buildLayer, sameMapLayer } from "../../lib/mapLayerBuild.js"; // TASKS.csv #609; sameMapLayer: #2019
 import { LONLAT_MAP_FILE, lonLatSourceName, lonLatMapLayers } from "../../lib/lonLatMapFile.js"; // TASKS.csv #4107 — a KML / GPX / GeoJSON as map layers
 import { askAdoptCrs, metricCrsForExtent, placeIn, unsetProjectCrs } from "../../lib/adoptCrs.js"; // TASKS.csv #607; metricCrsForExtent: #4096
-import { DROP_TABLE, DROP_DIRECT, DROP_LONLAT } from "../../lib/dropFormats.js"; // TASKS.csv #5652
+import { DROP_TABLE, DROP_DIRECT, DROP_LONLAT, DELIMITED, TEXT_FILE, textTables } from "../../lib/dropFormats.js"; // TASKS.csv #5652
 import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster; #4066 — an ER Mapper header's data file
 import { ersDataName } from "../../lib/erMapper.js";
 import { sideFileCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
@@ -55,7 +55,7 @@ import { requestProjectCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv
 import { collarAlwaysKept, firstPerHole } from "../../lib/collarAttrs.js"; // TASKS.csv #2492 / #2190; firstPerHole: #2172
 import { surveyAttitudeOf } from "../../lib/collarAttrExport.js"; // TASKS.csv #3875 - the attitude a re-imported table set took from its survey
 import { surveyMethodKey, surveyMethodByHole, foldCaseVariants } from "../../lib/surveyMethod.js"; // TASKS.csv #2494
-import { fullestTypeColumn } from "../../lib/downholeTableGuess.js"; // TASKS.csv #2188
+import { AZ_TARGETS, dipColOf, northKept, northFields, azimuthColumn } from "../../lib/viewer/kindFields.js"; // TASKS.csv #5997
 import { holeTypeColumn, normalizeHoleType } from "../../lib/holeType.js"; // TASKS.csv #2161
 import { dateColumnReader, withDateFields } from "../../lib/dateColumns.js"; // TASKS.csv #3075
 import { loggedCodeSpellings, withLogColours } from "../../lib/logColours.js"; // TASKS.csv #3043
@@ -77,7 +77,7 @@ import { followIntercepts } from "../../lib/interceptMove.js"; // TASKS.csv #532
 import { requestModuleAction } from "../../lib/menuRequests.js"; // TASKS.csv #917; useModuleAction: #2019
 import { densityNote } from "../../lib/densityNote.js"; // TASKS.csv #3529
 import { densityRangeOf } from "../../lib/densityRange.js"; // TASKS.csv #3587
-import { companionLayer, surveyMethodFields, columnsLeftOut, suscInstrumentFields, dialogExtraFields, queueExtraFields } from "../../lib/viewer/autoExtras.js"; // queueExtraFields: #3544 (C2) // suscInstrumentFields: #2668 // TASKS.csv #1501; surveyMethodFields: #2187
+import { companionLayer, companionLayers, companionColumnsOf, companionPreset, companionsOn, placedRows, surveyMethodFields, columnsLeftOut, suscInstrumentFields, dialogExtraFields, queueExtraFields } from "../../lib/viewer/autoExtras.js"; // queueExtraFields: #3544 (C2) // suscInstrumentFields: #2668 // TASKS.csv #1501; surveyMethodFields: #2187
 import { yearsAsNumbers } from "../../lib/collarYear.js"; // TASKS.csv #3545
 import { attrTwinGroups } from "../../lib/attrTwins.js"; // TASKS.csv #3733
 import { surveyGapsOfRows } from "../../lib/surveyGaps.js"; // TASKS.csv #3756 (1)
@@ -106,9 +106,6 @@ const STATED_DIPS = new WeakSet();
 const STATED_AZ = new WeakSet(); // TASKS.csv #4094 — a sample survey whose azimuth_grid is the stated north: the other north columns beside it are kept, not asked about
 const SAMPLE_FILES = new WeakSet(); // TASKS.csv #4153 — a bundled sample's files: a queued one is not stopped to ask its north (the user did not make the file)
 
-const AZ_TARGETS = new Set(["collars", "survey", "structure"]); // TASKS.csv #1647 — tables with an azimuth
-// TASKS.csv #2886 — the dip column whose signs decide the pre-selected convention (collars and surveys)
-const dipColOf = (target, mapping) => (target === "collars" || target === "survey" ? mapping?.dip || null : null);
 
 // TASKS.csv #3205 — the per-mineral layers' rules (lib/perMineralColumns.js), loaded on demand before a commit that may need them (a Mineralization
 // or Custom interval table): kept here, not in the import's data, which a database import saves as its choices
@@ -300,7 +297,8 @@ export function makeImportPipeline(ctx, h) {
       const mapping0 = azColFor(target, headers, data, ll ? ll.mapping : guessMapping(target, headers, data)); // #426; #2015
       const codeGuess = codeColumnGuess(target, headers, data, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889 — no name matched: the file's one code column, said as a guess
       const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES);
-      setImportModal({ ...unitRow.extra, ...(codeGuess ? { valueGuess: codeGuess } : {}), ...((() => { const h = depthUnitOf(target, mapping, data, importStateRef.current?.collars); return h ? { depthUnitHint: h } : {}; })()) /* #3692 */, ...(!forceTarget && target === "custom" && pointDensityFile(headers, file.name, data) ? { pointDensity: true } : {}) /* #3665 */, ...azRefFor(target, headers, data), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [perRowEpsgCol, companionLayer(target, headers, data, mapping)?.column]) /* #3525 */) /* #2187 */, file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...(forceTarget ? {} : guardGuess(target, mapping, headers, data, file.name)), ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, sourceEpsg: ll ? ll.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", ...ownWindow(own) });
+      const comps = companionLayers(target, headers, data, mapping); // #5998
+      setImportModal({ ...unitRow.extra, ...companionPreset(comps, { layers: importStateRef.current?.layers, rows: data, fileName: file.name, forced: !!forceTarget }), ...(codeGuess ? { valueGuess: codeGuess } : {}), ...((() => { const h = depthUnitOf(target, mapping, data, importStateRef.current?.collars); return h ? { depthUnitHint: h } : {}; })()) /* #3692 */, ...(!forceTarget && target === "custom" && pointDensityFile(headers, file.name, data) ? { pointDensity: true } : {}) /* #3665 */, ...azRefFor(target, headers, data), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [perRowEpsgCol, ...companionColumnsOf(comps)]) /* #3525 */) /* #2187 */, file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...(forceTarget ? {} : guardGuess(target, mapping, headers, data, file.name)), ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, sourceEpsg: ll ? ll.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", ...ownWindow(own) });
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
     }, chosenLayer);
   };
@@ -413,8 +411,8 @@ export function makeImportPipeline(ctx, h) {
     const ll = lonLatForCollars(target, guessMapping(target, headers, rows), headers, rows); // #1235
     const mapping0 = azColFor(target, headers, rows, ll ? ll.mapping : guessMapping(target, headers, rows)); // #426; #2015
     const codeGuess = codeColumnGuess(target, headers, rows, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889
-    const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES);
-    setImportModal({ dbSource, ...(codeGuess ? { valueGuess: codeGuess } : {}), ...dialogExtraFields(target, headers, rows, mapping, [perRowEpsgCol, companionLayer(target, headers, rows, mapping)?.column]) /* #3525 */, ...azRefFor(target, headers, rows), fileName: sourceName, headers, rowCount: rows.length, sampleRows: rows.slice(0, 5), allRows: rows, target, mapping, ...guardGuess(target, mapping, headers, rows, sourceName), ...dipConventionFields(rows, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, ...(ll ? { sourceEpsg: ll.sourceEpsg } : {}) });
+    const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES), comps = companionLayers(target, headers, rows, mapping); // #5998
+    setImportModal({ dbSource, ...companionPreset(comps, { layers: importStateRef.current?.layers, rows, fileName: sourceName }), ...(codeGuess ? { valueGuess: codeGuess } : {}), ...dialogExtraFields(target, headers, rows, mapping, [perRowEpsgCol, ...companionColumnsOf(comps)]) /* #3525 */, ...azRefFor(target, headers, rows), fileName: sourceName, headers, rowCount: rows.length, sampleRows: rows.slice(0, 5), allRows: rows, target, mapping, ...guardGuess(target, mapping, headers, rows, sourceName), ...dipConventionFields(rows, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, ...(ll ? { sourceEpsg: ll.sourceEpsg } : {}) });
     setDbModalOpen(false);
   };
 
@@ -451,17 +449,15 @@ export function makeImportPipeline(ctx, h) {
     const m = skipBlankValue(mapping, headers, rows);
     return ov ? { target, mapping: m, guessNote: ov } : { target, mapping: m };
   };
-  // TASKS.csv #4153 (Kendal review) — the north this project's earlier import of the same kind recorded (#3588 (6)): the default when the file does not say, so the question is asked once
-  const keptNorth = (target) => { const k = importStateRef.current?.project?.azimuthNorth?.[target]; return k?.ref ? { azimuthRef: k.ref, ...(k.date ? { azimuthDate: k.date } : {}) } : {}; };
+  const keptNorth = (target) => northKept(importStateRef.current?.project, target);
   // a table with azimuths, no north stated in the file and none recorded: the dialog asks (a queued one opens it)
   const northToAsk = (target, mapping) => importHasAzimuths(target, mapping) && !keptNorth(target).azimuthRef;
-  const azRefFor = (target, headers, rows) => { const d = AZ_TARGETS.has(target) ? detectAzimuthRef(headers, rows) : null; if (d?.tools && !d.ref) return { azimuthToolsCol: d.col }; /* #3209 */ return d?.ref ? { azimuthRef: d.ref, azimuthRefFrom: d.col, ...(d.also ? { azimuthRefAlso: d.also } : {}), ...(d.share ? { azimuthRefShare: d.share } : {}) /* #3734 */ } : AZ_TARGETS.has(target) ? keptNorth(target) : {}; }; // also: #2154
-  // TASKS.csv #2015 — a survey sheet's corrected azimuth column (grid when filled, else true north) is the one read
-  const azColFor = (target, headers, rows, mapping) => { if (target === "structure" && mapping?.value) return { ...mapping, value: fullestTypeColumn(headers, rows, mapping.value) }; /* #2188 — the fullest of several *_StrucType columns */ if (target !== "survey" && target !== "collars") return mapping; /* collars: #2154 (Azimuth_MAG beside Azimuth_TRUE) */ const d = detectAzimuthRef(headers, rows); return d?.azimuthCol ? { ...mapping, azimuth: d.azimuthCol } : mapping; };
+  const azRefFor = (target, headers, rows) => northFields(target, headers, rows, importStateRef.current?.project);
+  const azColFor = azimuthColumn;
   // TASKS.csv #2341 — the file's columns this import did not read, named in the notice ("Add one under Extra fields to keep it")
   const leftOutText = (data, rows, extra = []) => {
     const hdrs = data.headers?.length ? data.headers : Object.keys(rows?.[0] || {});
-    const left = columnsLeftOut(hdrs, rows, [...Object.values(data.mapping || {}), ...(data.customFields || []).map((f) => f.column), data.perRowEpsgCol, data.rowFilter?.col, data.noCompanion ? null : companionLayer(data.target, hdrs, rows, data.mapping)?.column /* #5278 — read as the second layer */, ...extra]);
+    const left = columnsLeftOut(hdrs, rows, [...Object.values(data.mapping || {}), ...(data.customFields || []).map((f) => f.column), data.perRowEpsgCol, data.rowFilter?.col, ...companionColumnsOf(companionsOn(companionLayers(data.target, hdrs, rows, data.mapping), data.companionsOff)) /* #5278, #5998 — read as other layers */, ...extra]);
     return left.length ? " " + tr("{n} column(s) of the file were not imported: {cols}. Add one under Extra fields in the import dialog to keep it.", { n: left.length, cols: left.slice(0, 8).join(", ") + (left.length > 8 ? ", …" : "") }) : "";
   };
   // TASKS.csv #3307 (Matt, 2026-11-13) — a Mineralization table logged as an amount per mineral (py_sum, sph_sum … or MN_CPY_pct …, no code column):
@@ -1118,7 +1114,7 @@ export function makeImportPipeline(ctx, h) {
         if (Number.isFinite(row.from) && Number.isFinite(row.to) && row.to < row.from) { cDropped.push({ reason: "reversed", example: `${row.hole_id} ${row.from}-${row.to}` }); continue; }
         rows.push(row);
       }
-      const layerName = String(data.customName || "").trim() || (mapping.value ? `${String(fileName).replace(/\.csv$/i, "")}: ${mapping.value}` : String(fileName).replace(/\.csv$/i, "")); // #2338
+      const layerName = String(data.customName || "").trim() || (mapping.value ? `${String(fileName).replace(DELIMITED, "")}: ${mapping.value}` : String(fileName).replace(DELIMITED, "")); // #2338
       if (!rows.length) {
         setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}", { fileName, v: "" }), next: tr("Match From and To (or Depth) and the value column, then import it again."), details: { message: skippedRowsText(cDropped, allRows.length).trim() || null } })]);
       } else {
@@ -1274,7 +1270,7 @@ export function makeImportPipeline(ctx, h) {
     const frame = gridFrameFromRows(hdrs, m.allRows), small = smallGridCoordinates(pts);
     // TASKS.csv #2495 — the MAPPED coordinate columns named after a grid family (MGA_E / MGA_N): its zones, each with where the collars land
     // (one code when the header names the zone and datum, MGA94_50_E: chosen like a named CRS)
-    const family = crsFamilyFromColumns([xc, yc].filter(Boolean));
+    const byCols = crsFamilyFromColumns([xc, yc].filter(Boolean)), family = byCols || frame?.family || null; // frame: #5996 — "MGA55" in the rows
     const byHeader = epsgFromColumns(hdrs) || (family?.codes.length === 1 ? family.codes[0] : null), named = byHeader || frame?.epsg || null;
     const zones = !named && family && !frame?.local && !small ? family : null; // not over a local grid's own warning
     const fr = (g) => tr("{name}: {n} row(s)", { name: g.name, n: g.rows });
@@ -1286,6 +1282,7 @@ export function makeImportPipeline(ctx, h) {
     const chosen = await requestProjectCrs((named
       ? (byHeader ? tr("{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.", { file, code: named })
         : tr("{file}: the {col} column says {name} (EPSG:{code}), chosen below. Check it on the map, then use it. They are placed as they are, with no conversion.", { file, col: frame.cols.join(" / "), name: frame.groups[0].name, code: named }))
+      : zones?.zone ? tr("{file}: {col} says {name}.", { file, col: (byCols || frame).cols.join(" / "), name: `${zones.grid} ${zones.zone}` }) // #5996
       : zones ? tr("{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.", { file, cols: zones.cols.join(" / "), grid: zones.grid }) // #2495
       : `${file}: which coordinate system are these collar coordinates in? They are placed as they are, with no conversion.`) + (warn ? ` ${warn}` : ""), pts, named, { family: zones });
     if (chosen) importStateRef.current = { ...importStateRef.current, project: { ...importStateRef.current.project, epsg: chosen, crsSet: true } };
@@ -1334,8 +1331,15 @@ export function makeImportPipeline(ctx, h) {
     const done = over === null ? null : over === false ? false : await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
     if (done === null) { (several ? importQueueRef.current.gone : gone)?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
-    const comp = done === false || modalData.noCompanion ? null : companionLayer(modalData.target, modalData.headers, modalData.allRows, modalData.mapping);
-    if (comp) { await commitImportData({ ...modalData, target: comp.target, mapping: { ...modalData.mapping, value: comp.column }, customFields: [], unseen: true, companion: true }); setNotices((p) => [...p, `${modalData.fileName}: ${tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) })}.`]); }
+    // TASKS.csv #5998 — and every other layer the dialog offered and left ticked
+    const comps = done === false || importModal.logTable /* a log read for its channels only: nothing else was offered */ ? [] : companionsOn(companionLayers(modalData.target, modalData.headers, modalData.allRows, modalData.mapping), modalData.companionsOff), filled = [];
+    for (const comp of comps) {
+      await loadPerMineral(comp.target);
+      const went = await commitImportData({ ...modalData, target: comp.target, mapping: comp.mapping, customFields: [], mineralMode: undefined, mineralCols: comp.mineralCols, mineralSum: undefined, mineralColourBy: undefined, unseen: true, companion: true });
+      if (went === null) break;
+      if (went !== false) filled.push(tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) }));
+    }
+    if (filled.length) setNotices((p) => [...p, `${modalData.fileName}: ${filled.join("; ")}.`]);
     const asked = (queueLogRef?.current || []).filter((e) => e.outcome === "asked").pop(); if (asked) asked.outcome = "imported"; if (asked && over === false) asked.outcome = "cancelled"; /* #5765 */ // #3071
     if (queued && done !== false) importQueueRef.current.gone?.took?.();
     if (importActiveRef.current && importModal.depthUnitHint?.kind === "feet" && /^(m|ft)$/.test(importModal.units)) importQueueRef.current.depthUnits = importModal.units; // #5771 — the answer holds for the drop's other files with the same hint
@@ -1479,16 +1483,17 @@ export function makeImportPipeline(ctx, h) {
       const azOk = !azDetected ? !northToAsk(target, mapping) || SAMPLE_FILES.has(file) /* #4153 */ : (!azDetected.mixed && azDetected.ref !== "magnetic" && !azDetected.hint && !azDetected.also); // hint (#2015): gyros only, no corrected column: asked; also (#2154): two azimuth columns, asked
       const guarded = guardGuess(target, mapping, headers, data, file.name); // #1649 — never unseen into another file's log
       // TASKS.csv #2893 — never unseen into a code layer whose codes this file shares none of (another code system: the dialog says so)
-      const otherCodes = !LAYER_META[target]?.numeric && otherCodeSystem(codeOverlap(importStateRef.current.layers?.[target], data, mapping.value, mapping.hole_id));
+      const otherCodes = !LAYER_META[target]?.numeric && otherCodeSystem(codeOverlap(importStateRef.current.layers?.[target], placedRows(data, mapping) /* #5998 */, mapping.value, mapping.hole_id));
+      const comps = own || SAMPLE_FILES.has(file) ? [] : companionLayers(target, headers, data, mapping).filter((c) => !c.known); // #5998 — it fills other layers too: the dialog offers them
       // TASKS.csv #5593 — degree-like x / y with no CRS saying so: never committed unseen
-      const degreesUnasked = target === "collars" && degreesState({ project: importStateRef.current.project || project, rows: data, mapping, sourceEpsg: queueLl?.sourceEpsg || meta?.detectedEpsg, perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES) }) === "ask";
-      const confident = target !== "custom" && !guarded.guessNote && !degreesUnasked && !queue.as /* #5759: shown, as one file picked on that button is */ && missingRequired.length === 0 && exactRequired && dipsAgree && azOk && !otherCodes;
+      const degreesUnasked = target === "collars" && ["ask", "untied"].includes(degreesState({ project: importStateRef.current.project || project, rows: data, mapping, sourceEpsg: queueLl?.sourceEpsg || meta?.detectedEpsg, perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES) }));
+      const confident = target !== "custom" && !guarded.guessNote && !degreesUnasked && !queue.as /* #5759: shown, as one file picked on that button is */ && missingRequired.length === 0 && exactRequired && dipsAgree && azOk && !otherCodes && !comps.length;
       // TASKS.csv #609 — the file's own CRS (.prj / GeoPackage) and a per-row EPSG column, as openImportModal passes
       // them: a queued shapefile used to be committed with no Source CRS, so its collars stayed in their own UTM
       // zone's numbers inside a project in another zone (~400 km from the same drop's reprojected map layers).
       // TASKS.csv #2899 — a queued survey gets the same pre-added instrument / method field as one dropped alone (#2187)
       const depthHint = depthUnitOf(target, mapping, data, importStateRef.current?.collars); // #5749
-      const modalData = { ...(codeGuess ? { valueGuess: codeGuess } : {}), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [guessColumn(headers, EPSG_COL_ALIASES)]) /* #3525 */), ...azRefFor(target, headers, data), file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, ...unitRow.extra,
+      const modalData = { ...(codeGuess ? { valueGuess: codeGuess } : {}), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [guessColumn(headers, EPSG_COL_ALIASES), ...companionColumnsOf(comps)]) /* #3525 */), ...companionPreset(comps, { layers: importStateRef.current?.layers, rows: data, fileName: file.name, forced: !!queue.as }), ...azRefFor(target, headers, data), file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, ...unitRow.extra,
         ...(depthHint ? { depthUnitHint: depthHint, ...(queue.depthUnits ? { dropUnits: queue.depthUnits } : {}) /* #5771 */ } : {}), sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
       Object.assign(modalData, ownWindow(own)); // #5765
       const ask = () => {
@@ -1572,7 +1577,7 @@ export function makeImportPipeline(ctx, h) {
   };
   const pickFiles = (files, as) => {
     const grouped = groupShapefileParts(files).files;
-    if (grouped.length > 1) return handleDrop({ preventDefault() {}, dataTransfer: { files } }, as);
+    if (grouped.length > 1 || TEXT_FILE.test(grouped[0]?.name || "")) return handleDrop( /* .txt: #5999 */{ preventDefault() {}, dataTransfer: { files } }, as);
     if (grouped[0]) openImportModal(grouped[0], as);
   };
   const handleDrop = async (e, as) => { // as: #5759, that button's layer
@@ -1584,7 +1589,8 @@ export function makeImportPipeline(ctx, h) {
     const dropped = Array.from(e.dataTransfer.files || []), zips = dropped.some((f) => /\.zip$|^provenance\.txt$/i.test(f.name)) ? await expandTableZips(dropped) : null; // #5755: a .zip of CSV tables is its tables
     if (zips?.errors.length) setNotices((p) => [...p, ...zips.errors.map(({ file, error }) => unreadNotice(file, error))]);
     const grouped = groupShapefileParts(zips ? zips.files : dropped); // #600: loose .shp + .dbf/.prj
-    gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || DROP_TABLE.test(f.name) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
+    const texts = grouped.files.some((f) => TEXT_FILE.test(f.name)) ? await textTables(grouped.files) : null, isTable = (f) => DROP_TABLE.test(f.name) || !!texts?.has(f); // TASKS.csv #5999 — a .txt that is a table goes in as a .csv does
+    gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || isTable(f) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();
     for (const f of voFiles) { if (gone()) return; const used = await importVoxet(f, grouped.files, false, true); if (used) { used.forEach((name) => voSide.add(name)); gone.took?.(); } if (gone()) return; }
@@ -1631,7 +1637,7 @@ export function makeImportPipeline(ctx, h) {
     if (!ubcPaired.size) for (const f of ubcModels) { try { const a = ubcLoneAdvice(f.name, await f.slice(0, 4096).text()); if (a) { mshAdvice.push(notice(a)); loneNamed.add(f); } } catch { /* unreadable: left as skipped */ } }
     const ubcPairedN = ubcPaired.size;
     const mshCount = grouped.files.filter((x) => UBC_MESH_NAME.test(x.name)).length;
-    let files = grouped.files.filter((f) => DROP_TABLE.test(f.name)); // kml/kmz: #424, xlsx: #605, las: #492
+    let files = grouped.files.filter(isTable); // kml/kmz: #424, xlsx: #605, las: #492
     // TASKS.csv #603 — a closed format (Geosoft .gdb / .grd, .dwg, Access) gets the way out, not "unrecognized"
     const advised = grouped.files.map((f) => unreadableFormatAdvice(f.name)).filter(Boolean);
     advised.push(...mshAdvice);
@@ -1685,7 +1691,7 @@ export function makeImportPipeline(ctx, h) {
     const skippedNames = [...grouped.files.filter((f) => !handledName(f)), ...grouped.unmatched].map((f) => f.name);
     { // TASKS.csv #3737 — a skipped file that reads as a text table (.sur, .tx ...) is named as one, with the way in
       const tableLike = [];
-      for (const f of grouped.files.filter((x) => !handledName(x) && !/\.(csv|xlsx|zip|shp|gpkg|kml|kmz|las|tiff?|gxf|grd|dxf|obj|ts|gp|pl|str)$/i.test(x.name))) { try { if (looksLikeTextTable(await f.slice(0, 4000).text())) tableLike.push(f.name); } catch { /* unreadable: left as skipped */ } }
+      for (const f of grouped.files.filter((x) => !handledName(x) && !/\.(csv|tsv|xlsx|zip|shp|gpkg|kml|kmz|las|tiff?|gxf|grd|dxf|obj|ts|gp|pl|str)$/i.test(x.name))) { try { if (looksLikeTextTable(await f.slice(0, 4000).text())) tableLike.push(f.name); } catch { /* unreadable: left as skipped */ } }
       if (tableLike.length) setNotices((p) => [...p, asFailure(notice("{names}: looks like a text table. Rename it to .csv (comma, tab, semicolon or space separated) to import it here.", { names: tableLike.slice(0, 4).join(", ") + (tableLike.length > 4 ? " …" : "") }))]);
     }
     const skippedNotice = () => (skippedNames.length ? asFailure(notice("{skipped} unrecognized file(s) skipped: {names}.", { skipped: skippedNames.length, names: skippedNames.slice(0, 4).join(", ") + (skippedNames.length > 4 ? " …" : "") })) : asFailure(notice("{skipped} unrecognized file(s) skipped.", { skipped })));

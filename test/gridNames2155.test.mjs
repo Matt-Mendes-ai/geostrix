@@ -10,10 +10,10 @@ import { collarSpread } from "../src/lib/projectCrs.js";
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("#2155 grid names -> EPSG", () => {
-  const cases = { MGA94_51: 28351, MGA94_Z50: 28350, GDA94_51S: 28351, "MGA Zone 51": 28351, "GDA2020 MGA 50": 7850, MGA2020_51: 7851, AMG84_51: 20351, AMG66_50: 20250, LL_WGS84: 4326, LL_GDA94: 4283, "WGS84 UTM 51S": 32751, "NAD83 UTM 10N": 26910 };
+  const cases = { MGA94_51: 28351, MGA94_Z50: 28350, GDA94_51S: 28351, "MGA94 Zone 51": 28351, "GDA2020 MGA 50": 7850, MGA2020_51: 7851, AMG84_51: 20351, AMG66_50: 20250, LL_WGS84: 4326, LL_GDA94: 4283, "WGS84 UTM 51S": 32751, "NAD83 UTM 10N": 26910 };
   for (const [n, e] of Object.entries(cases)) assert.equal(epsgFromGridName(n)?.epsg, e, n);
   for (const n of ["MINE", "PAN", "TRI_MINE", "WALLABY"]) assert.equal(epsgFromGridName(n)?.local, true, n);
-  for (const n of ["AMG_51", "UTM 51", "GDA94"]) assert.equal(epsgFromGridName(n)?.unknown, true, n); // not enough to name one system
+  for (const n of ["AMG_51", "UTM 51", "GDA94", "MGA Zone 51"]) assert.equal(epsgFromGridName(n)?.unknown, true, n); // not enough to name one system
 });
 
 test("#2155 / #2181 frames in the rows: one name, Datum + Zone, a mix, all local", () => {

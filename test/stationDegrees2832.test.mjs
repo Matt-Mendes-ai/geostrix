@@ -36,6 +36,6 @@ test("both import routes use them, and say so", () => {
   assert.match(g, /openPick\(pick, \{ headerEpsg: geosoftHeaderEpsg\(head\) \/\* #2832 \*\/, \.\.\.extra,/);
   assert.match(g, /\|\| \(pickerDegrees \? 4326 : null\) \|\| null;/);
   assert.match(g, /<DegreesLine state=\{pickerDegreesState\(\)\}/); // #5611: asked, never converted unasked
-  assert.match(g, /openPicker\(degreesAsked\(\)\); return;/);
+  assert.match(g, /openPicker\(degreesText\(degrees\)\);/);
   assert.match(g, /reprojectNote \+= failed \/\/ \+= \(#2832\)/);
 });

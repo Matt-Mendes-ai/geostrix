@@ -125,7 +125,8 @@ export function sameMapLayer(mapLayers, layer) {
 // and the layer picker), drillhole tables to the 3D view, anything else named.
 // TASKS.csv #2857 — a world file, .prj or Geosoft .xml with the name of a raster dropped with it goes with the raster (it was listed as
 // 'use Boundaries, Terrain or Web layers above')
-export function mapsDropRoutes(names) {
+// tables: the names of the .txt files that read as tables (#5999)
+export function mapsDropRoutes(names, tables = []) {
   const out = { raster: [], vector: [], table: [], other: [] };
   const stem = (n) => String(n).replace(/\.[^.]+$/, "").toLowerCase(), rasterStems = new Set((names || []).filter((n) => /\.(tiff?|gxf|grd|ers)$/i.test(n)).map(stem)), ersBare = new Set((names || []).filter((n) => /\.ers$/i.test(n)).map((n) => String(n).replace(/\.ers$/i, "").toLowerCase())); // ers: #4066 — its data file has no extension
   for (const n of names || []) {
@@ -133,7 +134,7 @@ export function mapsDropRoutes(names) {
     const side = /\.(tfw|tifw|tiffw|wld|prj|xml|gi)$/i.test(n) && (rasterStems.has(stem(n)) || rasterStems.has(stem(stem(n))));
     if (/\.(tiff?|gxf|grd|ers)$/i.test(n) || side || ersBare.has(String(n).toLowerCase().replace(/\.dat$/, ""))) out.raster.push(n);
     else if (/\.(shp|zip|gpkg|kml|kmz)$/i.test(n)) out.vector.push(n);
-    else if (/\.(csv|xlsx|las|dxf)$/i.test(n)) out.table.push(n);
+    else if (/\.(csv|tsv|xlsx|las|dxf)$/i.test(n) || tables.includes(n)) out.table.push(n);
     else out.other.push(n);
   }
   return out;

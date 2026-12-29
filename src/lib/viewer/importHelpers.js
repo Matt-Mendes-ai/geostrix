@@ -14,6 +14,7 @@ const loadShapefile = () => import("../shapefile.js");
 import { spectralColumns, guessMapping } from "../layersImport.js"; // TASKS.csv #3590 // TASKS.csv #2339; guessMapping: #3038
 import { logReadSpec, LOG_READ_MIN_BYTES } from "../logOnRead.js"; // TASKS.csv #3038
 import { isOverturnedValue } from "../layers.js";
+import { DELIMITED } from "../dropFormats.js"; // TASKS.csv #5999
 import { guessColumnExact /* #2268 */ } from "../layersImport.js"; // TASKS.csv #3590 // INTERVAL_*: #2150
 import { num, targetFromName, guessTargetFor, guessColumn, TARGET_SCHEMAS, INTERVAL_FROM_ALIASES, INTERVAL_TO_ALIASES, normHeader, bareEN, collarNoXorY } from "../layersImport.js"; // TASKS.csv #3590
 import { gridXY } from "../gridColumns.js"; // TASKS.csv #2564
@@ -258,13 +259,15 @@ export async function orderImportFiles(files) {
   const rank = { collars: 0, survey: 1 };
   const keyed = await Promise.all(files.map(async (f, i) => {
     let target = targetFromName(f.name);
-    if (/\.csv$/i.test(f.name)) {
+    if (DELIMITED.test(f.name)) {
       try {
-        const head = await f.slice(0, 65536).text();
+        const { parseTableText, decodeTableBytes } = await tabular(); // #1493
+        let head = await f.slice(0, 65536).text();
+        if (head.includes("\u0000")) head = decodeTableBytes(new Uint8Array(await f.slice(0, 65536).arrayBuffer())).text; // Excel's Unicode text: #5999
         const firstLine = head.split(/\r?\n/).find((l) => l.trim() && !l.startsWith("#")) || "";
-        const { parseTableText } = await tabular(), headers = parseTableText(firstLine + "\n").headers; // #1493
         // #5617 — E / N collars are told from a survey by their rows
-        const some = parseTableText(head.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).slice(0, 21).join("\n") + "\n").rows;
+        const first21 = parseTableText(head.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).slice(0, 21).join("\n") + "\n"), some = first21.rows;
+        const headers = /[,;\t]/.test(firstLine) ? parseTableText(firstLine + "\n").headers : first21.headers; // set apart by spaces: #5999
         target = guessTargetFor(headers, f.name, bareEN(headers, some) || collarNoXorY(headers, some) /* #5936 */ ? some : null);
       } catch { /* keep the name guess */ }
     }
