@@ -46,6 +46,7 @@ import { gridElevation } from "../lib/gridColumns.js";
 import { gridToCrsChoice, isMineSource, MINE_SOURCE, mineGridOf, mineToProject } from "../lib/mineGrid.js"; // TASKS.csv #2812 — 'A file' from the mine grid; mineToProject: #3503
 import { layerCentre, distanceM, eastNorth, distanceText } from "../lib/layerCentre.js"; // TASKS.csv #3503
 import { inFeet } from "../lib/metreUnits.js"; import { FEET_DEPTHS } from "../lib/withoutFigures.js"; // TASKS.csv #5334
+const leftBlank = (bad) => tr(" {bad} row(s) had no usable X/Y and were left blank.", { bad }), needsMetres = () => tr("Needs a CRS in metres."); // written once (#6001)
 const LocalGridPanel = retryLazy(() => import("../components/LocalGridPanel.jsx")); // TASKS.csv #2288 — on demand
 const MineGridPanel = retryLazy(() => import("../components/MineGridPanel.jsx")); // TASKS.csv #2586 — on demand
 
@@ -263,7 +264,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
       out.turnedTrue.length ? tr("Bearings turned from true north to the mine grid's: {cols}.", { cols: listed(out.turnedTrue) }) : "",
       out.magnetic.length ? tr("Not turned (magnetic): {cols}.", { cols: listed(out.magnetic) }) : "",
       out.rl ? tr("{col}_mine is the grid RL: elevation + {off} m.", { col: out.rl, off: toMine.rlOffset }) : "",
-      out.bad ? tr(" {bad} row(s) had no usable X/Y and were left blank.", { bad: out.bad }).trim() : "",
+      out.bad ? leftBlank(out.bad).trim() : "",
     ].filter(Boolean).join(" ") });
   };
   const saveReprojected = () => run(async () => {
@@ -276,7 +277,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     const base = file.name.replace(/\.[^.]+$/, "");
     const res = await saveFile({ quiet: true, suggestedName: `${base}_EPSG${fileTo}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(rows, { columns: [...file.headers, xName, yName] }) });
     if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; } // cancelled in the dialog
-    setMsg({ ok: true, text: tr("Saved {rows} rows with two new columns, {xName} and {yName} ({v}); the original columns are kept.{v2}", { rows: rows.length.toLocaleString(), xName, yName, v: nameOf(fileTo), v2: bad ? tr(" {bad} row(s) had no usable X/Y and were left blank.", { bad }) : "" }) });
+    setMsg({ ok: true, text: tr("Saved {rows} rows with two new columns, {xName} and {yName} ({v}); the original columns are kept.{v2}", { rows: rows.length.toLocaleString(), xName, yName, v: nameOf(fileTo), v2: bad ? leftBlank(bad) : "" }) });
   });
 
   // TASKS.csv #5305 — 'To': a CRS, or (with a tied mine grid) the mine grid itself
@@ -322,7 +323,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
             )}
             {offMetric && hasData && project.crsSet !== false && (
               <Note warn role="alert">
-                {tr("Needs a CRS in metres.")}{" "}{tr("For a copy, use")}{" "}<b>{tr("A file")}</b>.</Note>
+                {needsMetres()}{" "}{tr("For a copy, use")}{" "}<b>{tr("A file")}</b>.</Note>
             )}
             {/* TASKS.csv #2291 (review #2174) — the status-bar dialog's landing check, here too: the pane set GDA94 / MGA 51 on a local mine grid
                 with no word, and the 245 collars "were" in the Southern Ocean */}
@@ -480,7 +481,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
           </>
         ) : (<>
         <div style={{ fontSize: "var(--font-size-xl)", fontWeight: 600 }}>{crsName(project.epsg) || tr("Unrecognized CRS")}</div>
-        <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{tr("EPSG:{epsg} · {v}", { epsg: project.epsg, v: metric === true ? tr("projected, metres") : inFeet(project) ? tr("projected, feet") /* #5334 */ : metric === false && !isGeographicCrs(project.epsg) /* yards, links: #5355 */ ? tr("Needs a CRS in metres.") : metric === false ? tr("geographic (degrees) — distances, volumes and grids need a projected CRS") : tr("GeoStrix has no definition for this code: imports cannot be reprojected into it") })}</div>
+        <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{tr("EPSG:{epsg} · {v}", { epsg: project.epsg, v: metric === true ? tr("projected, metres") : inFeet(project) ? tr("projected, feet") /* #5334 */ : metric === false && !isGeographicCrs(project.epsg) /* yards, links: #5355 */ ? needsMetres() : metric === false ? tr("geographic (degrees) — distances, volumes and grids need a projected CRS") : tr("GeoStrix has no definition for this code: imports cannot be reprojected into it") })}</div>
         {lonLat && (
           <div style={{ ...note, fontSize: "var(--font-size-base)" }}>{tr("Project location: {v}°{v2}, {v3}°{v4}", { v: Math.abs(lonLat[1]).toFixed(4), v2: lonLat[1] >= 0 ? "N" : "S", v3: Math.abs(lonLat[0]).toFixed(4), v4: lonLat[0] >= 0 ? "E" : "W" })}
             {convergence != null && <>{" "}{/* TASKS.csv #3352 — the usual sign: grid convergence is grid north's angle from true north, negative west of the central meridian (the bearing of true north, the opposite, was printed) */}{tr("· grid convergence here {v}{convergence}° (grid north is {v2}° {v3} of true north)", { v: -convergence >= 0 ? "+" : "-", convergence: Math.abs(convergence).toFixed(2), v2: Math.abs(convergence).toFixed(2), v3: -convergence >= 0 ? tr("east") : tr("west") })}</>}

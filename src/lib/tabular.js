@@ -16,6 +16,7 @@ import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { sl3ToTable } from "./sl3Table.js"; // TASKS.csv #4060 — Queensland's SL3 'H / D' tables
 import { addMissingHeader } from "./headerlessText.js"; // TASKS.csv #4067 — a table with no header row
 import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #4675 — the id-column rule, shared with streamTable.js
+const bannerText = () => tr("The first row was a banner of group names over the field names: the second row is used as the header."), skippedText = (n) => tr("Skipped {n} line(s) of notes above the header row.", { n }), spacedText = (n) => tr("Read as a space-separated table ({n} columns).", { n }); // written once (#6001)
 
 // Bytes -> text. UTF-8 first (BOM stripped); if that produced replacement characters, the file was not
 // UTF-8 — almost always an Excel export on Windows (Windows-1252: degree signs, accented names).
@@ -313,8 +314,8 @@ function tableEpilogue(res, text, { spaced, preamble, banner, sl3, headerless },
   // 1.4 s of a 4.4 s parse on an 83,670 x 109 assay export) is skipped. Semicolon / tab files are scanned as before.
   const commaFree = res.meta.delimiter === "," && !QUOTED_COMMA_NUMBER.test(text);
   const { rows, note } = comma || commaFree ? { rows: res.data, note: comma?.note() || "" } : normalizeCommaDecimals(res.data, { open: res.meta.delimiter !== "," }); // open: #5427
-  const pre = banner ? tr("The first row was a banner of group names over the field names: the second row is used as the header.") : preamble ? tr("Skipped {n} line(s) of notes above the header row.", { n: preamble }) : headerless ? tr("This table has no header row (its first row is data): its {n} columns are named Column 1, Column 2 and so on. Say what each one is when you map the columns.", { n: headerless }) : ""; // #1666; #1665; headerless: #4067
-  const sp = spaced != null ? tr("Read as a space-separated table ({n} columns).", { n: (res.meta.fields || []).length }) : ""; // #2017
+  const pre = banner ? bannerText() : preamble ? skippedText(preamble) : headerless ? tr("This table has no header row (its first row is data): its {n} columns are named Column 1, Column 2 and so on. Say what each one is when you map the columns.", { n: headerless }) : ""; // #1666; #1665; headerless: #4067
+  const sp = spaced != null ? spacedText((res.meta.fields || []).length) : ""; // #2017
   return { rows, headers: res.meta.fields || [], note: [note, sl3, pre, sp].filter(Boolean).join(" "), errors: res.errors || [], ...extra };
 }
 
@@ -661,9 +662,9 @@ async function readChunks(chunks, { comments = "#", keep = null, holes = null, c
   let cnote = "";
   if (comp) cnote = comma?.note() || ""; // #5424 — converted before the composite
   else if (delimiter !== "," || commaSeen) ({ rows, note: cnote } = normalizeCommaDecimals(rows, { open: delimiter !== "," })); // #600 — only where a comma decimal can exist
-  const pre = banner ? tr("The first row was a banner of group names over the field names: the second row is used as the header.") : preamble ? tr("Skipped {n} line(s) of notes above the header row.", { n: preamble }) : "";
+  const pre = banner ? bannerText() : preamble ? skippedText(preamble) : "";
   const headers = kept || [];
-  const sp = spaced ? tr("Read as a space-separated table ({n} columns).", { n: headers.length }) : "";
+  const sp = spaced ? spacedText(headers.length) : "";
   const enc = encoding !== "utf-8" ? tr("Its first {mb} MB were not UTF-8, so the whole file was read as Windows-1252.", { mb: Math.round(Math.min(headLen, ENCODING_PROBE) / 1048576) }) : "";
   return { rows, headers, note: [cnote, pre, sp, enc].filter(Boolean).join(" "), errors, encoding, parts, ...(hf ? { droppedByHole } : {}), ...(composited ? { composited } : {}), ...(logTable ? { logTable } : {}) };
 }

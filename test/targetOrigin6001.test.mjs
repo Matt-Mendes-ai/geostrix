@@ -55,15 +55,15 @@ test("a grade: its element, unit and key, named in English in a Spanish interfac
 const form = (v, at) => { v.put((s) => React.createElement(B.PlannedHoleAddForm, { onAdd: s.addPlannedHole, onStartPick() {}, collars, survey: [], epsg: 26909, presetTarget: at, resultBody: s.plannedHoles.length > 0 && "holes" })); return wait(250); };
 const type = async (v, name, value) => { const shown = (n) => { for (let p = n; p; p = p.parent) if (typeof p.type === "string" && p.props.hidden) return false; return true; }, box = () => v.host((p, n) => n.type === "input" && p["aria-label"] === name && shown(n))[0]; box().props.onChange({ target: { value: String(value) } }); await wait(30); box().props.onBlur?.({ target: { value: String(value) } }); await wait(30); };
 
-test("the hole keeps it, through an edit, undo and redo, save and reopen; a hole typed by hand, and an older project, have none", async () => {
+test("the hole keeps it, through an edit, undo and redo, save and reopen; a hole typed by hand says so, an older project has none", async () => {
   const v = await store(); v.s.setCollars(collars); await wait(); await form(v, { x: 500100, y: 6000100, z: 262.5, origin: O });
   await type(v, "E", 500000); await type(v, "N", 6000000); await type(v, "Collar Elev", 400); await v.press(/^Add hole/); await until(() => v.s.plannedHoles.length === 1, "the hole");
   assert.deepEqual(v.s.plannedHoles[0].origin, O); assert.deepEqual(v.s.plannedHoles[0].target, { x: 500100, y: 6000100, z: 262.5 });
-  await v.press(/^New hole/); await type(v, "E", 500050); await type(v, "N", 6000000); await type(v, "Collar Elev", 400); await v.press(/^Add hole/); await until(() => v.s.plannedHoles.length === 2, "the second hole"); assert.equal("origin" in v.s.plannedHoles[1], false);
+  await v.press(/^New hole/); await type(v, "E", 500050); await type(v, "N", 6000000); await type(v, "Collar Elev", 400); await v.press(/^Add hole/); await until(() => v.s.plannedHoles.length === 2, "the second hole"); assert.equal(v.s.plannedHoles[1].origin.kind, "hand");
   v.s.updatePlannedHole(v.s.plannedHoles[0].id, { azimuth: 45, notes: "moved" }); await wait(900); assert.deepEqual([v.s.plannedHoles[0].azimuth, v.s.plannedHoles[0].origin], [45, O]);
   v.s.undo(); await until(() => v.s.plannedHoles[0]?.azimuth !== 45, "undone"); assert.deepEqual(v.s.plannedHoles[0].origin, O); await wait(300); v.s.redo(); await until(() => v.s.plannedHoles[0]?.azimuth === 45, "redone"); assert.deepEqual(v.s.plannedHoles[0].origin, O);
   const text = await v.text(), file = JSON.parse(text); v.put(() => null); await v.newTab();
-  await v.s.openProject({ ok: true, content: text, filePath: "C:/x/b.geostrix.json", name: "b.geostrix.json" }); await until(() => v.s.plannedHoles.length === 2 && !v.s.projectLoading, "the project"); assert.deepEqual(v.s.plannedHoles.map((h) => h.origin), [O, undefined]);
+  await v.s.openProject({ ok: true, content: text, filePath: "C:/x/b.geostrix.json", name: "b.geostrix.json" }); await until(() => v.s.plannedHoles.length === 2 && !v.s.projectLoading, "the project"); assert.deepEqual(v.s.plannedHoles.map((h) => h.origin.kind), ["overlay", "hand"]); assert.deepEqual(v.s.plannedHoles[0].origin, O);
   for (const h of file.plannedHoles) delete h.origin; await v.newTab();
   await v.s.openProject({ ok: true, content: JSON.stringify(file), filePath: "C:/x/old.geostrix.json", name: "old.geostrix.json" }); await until(() => v.s.plannedHoles.length === 2 && !v.s.projectLoading, "the older project"); assert.equal((await v.text()).includes('"origin":{"kind"'), false, "nothing written into it");
 });

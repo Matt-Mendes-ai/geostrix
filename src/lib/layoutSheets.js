@@ -50,7 +50,7 @@ export function sheetSources(pages) {
       if (key != null) logEnd.set(key, Math.max(logEnd.get(key) || 0, Number(el.slice.to) || 0));
       out.log = key != null ? firstSlice.get(key) || el : el; // #4268 (Main) — the first page, readable at its depth scale, not the whole log shrunk to one page
       out.logEnd = key != null ? logEnd.get(key) : null;
-    } else if (el?.type === "table" && el.source === "static") {
+    } else if (el?.type === "table" && el.source === "static" && !el.report /* #6001: the project report's tables are no intercepts */) {
       tables.set(el.id, el);
       const base = el.continues || (/^(.+)_\d+$/.exec(String(el.id)) || [])[1]; // a continuation: its first table's id (`continues`, or the id before '_k')
       if (base && tables.has(base) && base !== el.id) { contRows.set(base, (contRows.get(base) || 0) + (el.rows || []).filter((r) => !isTailRow(r)).length + tailCount(el.rows)); continue; }

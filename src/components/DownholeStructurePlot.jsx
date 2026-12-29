@@ -15,6 +15,7 @@ import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — fo
 import { tadpoleFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #1017
 import { betaReferenceCounts } from "../lib/coreOrientation.js"; // TASKS.csv #2792
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #5871
+const betaFrom = (n, ref) => tr("{n} of these picks were oriented from alpha / beta, beta from the {ref}-of-hole line, as chosen on import. From the other line each would plot elsewhere, by tens of degrees for some.", { n: n.toLocaleString(), ref }); // written once (#6001)
 const deg1 = (v) => (Number.isFinite(Number(v)) ? +Number(v).toFixed(1) : v); // TASKS.csv #1238 — alpha/beta picks carry full double precision
 
 // TASKS.csv #277 — DOWNHOLE STRUCTURAL (TADPOLE) PLOT.
@@ -329,7 +330,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
         {chip(tr("Picks"), holePicks.length)}{chip(tr("Alpha only"), alphaOnly)}{freq && chip(tr("Most in {n} m", { n: binSize }), freq.max)}
         <span style={{ color: "#55606e", marginInlineStart: 5 }}>{tr("Tail: dip direction, north up.")}{oriLayer && qualityMax !== "" ? ` ${qualityNote(plotRows.quality, qualityMax, tr)}` : ""}</span>
       </div>
-      {effectiveMode === "dip" && betaRefs.top + betaRefs.bottom > 0 && <div role="note" style={warn}>{[betaRefs.bottom && tr("{n} of these picks were oriented from alpha / beta, beta from the {ref}-of-hole line, as chosen on import. From the other line each would plot elsewhere, by tens of degrees for some.", { n: betaRefs.bottom.toLocaleString(), ref: tr("bottom") }), betaRefs.top && tr("{n} of these picks were oriented from alpha / beta, beta from the {ref}-of-hole line, as chosen on import. From the other line each would plot elsewhere, by tens of degrees for some.", { n: betaRefs.top.toLocaleString(), ref: tr("top") })].filter(Boolean).join(" ")}</div>}{/* #2792 */}
+      {effectiveMode === "dip" && betaRefs.top + betaRefs.bottom > 0 && <div role="note" style={warn}>{[betaRefs.bottom && betaFrom(betaRefs.bottom, tr("bottom")), betaRefs.top && betaFrom(betaRefs.top, tr("top"))].filter(Boolean).join(" ")}</div>}{/* #2792 */}
       {effectiveMode === "dip" && alphaOnly > 0 && <div style={warn}>{tr("{alphaOnly} {v} (non-oriented core) have no true dip: switch to alpha to see them. The frequency track counts them.", { alphaOnly, v: tr(alphaOnly === 1 ? "alpha-only pick" : "alpha-only picks") })}</div>}
       {xMode === "alpha" && !hasAlpha && <div style={warn}>{tr("Showing TRUE DIP: alpha needs this hole's attitude at each pick's depth, which requires collar and survey data for {activeHole}.", { activeHole })}</div>}
       <div ref={plotRef} dir="ltr" style={{ flex: "1 1 0", minHeight: 260 /* a short window scrolls instead of flattening the plot */, minWidth: 0, position: "relative", overflow: "hidden" }}>

@@ -19,5 +19,5 @@ test("a hand-over is used once across reopenings; typing a collar or adding a ho
   for (const k of ["x", "y", "z"]) assert.match(p, new RegExp(`editCollar\\("${k}", v\\)`));
   assert.match(p, /setPickInForm\(false\); setUpward\(false\); \/\/ #1838; upward: #2257/);
   // each hand-over from Undrilled zones is a new object, so the same zone can be planned again
-  assert.match(fs.readFileSync("src/modules/ViewerModule.jsx", "utf8"), /onPlanTo=\{\(c\) => \{ setPlanTarget\(\{ x: c\.x, y: c\.y, z: c\.z \}\)/);
+  assert.match(fs.readFileSync("src/modules/ViewerModule.jsx", "utf8"), /onPlanTo=\{\(c\) => \{ setPlanTarget\(\{ x: c\.x, y: c\.y, z: c\.z, origin: c\.origin \}\)/);
 });

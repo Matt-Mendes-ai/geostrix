@@ -42,6 +42,7 @@ import { amber, amberBox, box as input, Chips, Head, muted, num, Pair, Tick } fr
 import { Sparkles, Trash2 } from "./icons.js";
 import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+const edgeText = (body, cutAtTopo) => (body.closingShare > 0 ? tr("; part of its boundary is the model's edge") : "") + (cutAtTopo ? "" : tr("; not cut at the ground")), needsLog = () => tr("Load drillholes with a lithology log first."); // written once (#6001)
 
 // TASKS.csv #638 — the Predictive tab (Matt: "a predictive modelling tab that will also do all modelling, but with its own
 // geoML tools. That way I can compare both models in app"). It drives the optional geoML add-on (addons/geoml, GPL-3.0):
@@ -319,7 +320,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           const wall = body.closingShare > 0 ? "artificial" : "natural";
           R.surface("bodies", { name: `geoML — ${name} body`, positions: body.positions, indices: body.indices, type: "unit_body", closure: wall, color: "#d98c3a", opacity: 0.55,
             params: { tool: "geoML enclosed body", unit: [...unit], model: res.model, quality, seconds: res.seconds, levelPct: bodyPct, volumeM3: Math.round(body.volumeM3), bodies: body.bodies, voids: body.voids, blockM: b.cell, closingShare: +body.closingShare.toFixed(3), droppedSpecks: body.droppedSpecks, ...(chk ? { interceptsInside: { points: chk.inside, of: chk.points, intercepts: chk.reached, ofIntercepts: chk.spans } } : {}), cutAtGround: true } });
-          const bv = { k: body.bodies, name, v: fig(Number(body.volumeM3.toPrecision(3)).toLocaleString()), p: bodyPct, c: b.cell, w: (body.closingShare > 0 ? tr("; part of its boundary is the model's edge") : "") + (cutAtTopo ? "" : tr("; not cut at the ground")) };
+          const bv = { k: body.bodies, name, v: fig(Number(body.volumeM3.toPrecision(3)).toLocaleString()), p: bodyPct, c: b.cell, w: edgeText(body, cutAtTopo) };
           parts.push(body.bodies === 1 ? tr("closed body of {name}: {v} m³ at {p}% ({c} m blocks){w}", bv) : tr("{k} closed bodies of {name}: {v} m³ at {p}% ({c} m blocks){w}", bv));
           if (chk) parts.push(chk.pointShare >= 0.5 ? tr("{a} of {n} intercepts inside it", { a: chk.reached, n: chk.spans }) : tr("WARNING: only {a} of {n} intercepts are inside: it does not enclose the unit", { a: chk.reached, n: chk.spans }));
         } else parts.push(tr("no closed body: nowhere at {p}%", { p: bodyPct }));
@@ -408,7 +409,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           R.surface(key, { name: `geoML — ${element} ≥ ${s.cutoff}${u} shell${tag(s.kind)}`, positions: s.body.positions, indices: s.body.indices, type: "mineralization_envelope", closure: s.body.closingShare > 0 ? "artificial" : "natural",
             color: s.kind === "mean" ? "#c9552a" : s.kind === "p10" ? "#2a7fc9" : "#c9a22a", opacity: 0.5,
             params: { ...gparams, tool: "geoML grade shell", cutoff: s.cutoff, shellOf: s.kind === "mean" ? "predicted grade" : `${s.kind.toUpperCase()} of ${nsim} simulations`, volumeM3: Math.round(s.body.volumeM3), bodies: s.body.bodies, voids: s.body.voids, closingShare: +s.body.closingShare.toFixed(3), droppedSpecks: s.body.droppedSpecks, cutAtGround: cutAtTopo, reachBlocks: s.reachBlocks, farBlocksLeftOut: s.farLeftOut, samplesAtOrAbove: { n: s.above, inside: s.inside?.inside ?? null, of: s.inside?.of ?? null } } });
-          const wall = (s.body.closingShare > 0 ? tr("; part of its boundary is the model's edge") : "") + (cutAtTopo ? "" : tr("; not cut at the ground"));
+          const wall = edgeText(s.body, cutAtTopo);
           shellParts.push(`${tr("shell at {cutoff}{unit}: {v} m³", sv)}${tag(s.kind)}${wall}`);
           if (s.kind === "mean" && s.inside) shellParts.push(s.inside.share >= 0.5 ? tr("{a} of {n} samples above {cutoff}{unit} inside", sv) : tr("WARNING: only {a} of {n} samples above {cutoff}{unit} are inside: check the cut-off", sv));
           if (far) shellParts.push(far);
@@ -477,14 +478,14 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
               { key: "kind", label: tr("Model"), body: (
                 <div style={card} title={`${tr("Models with")} ${tr("uncertainty")} ${tr("from Gaussian processes (")}geoML${tr(", Ítalo Gonçalves). Results appear in the 3D view. Everything runs on this computer.")}`}>
                   <Segmented fill label={tr("Model")} value={kind} onChange={setKind} options={[
-                    ["rock", tr("Rock unit"), rockEmpty ? tr("Load drillholes with a lithology log first.") : undefined],
+                    ["rock", tr("Rock unit"), rockEmpty ? needsLog() : undefined],
                     ["grade", tr("Grade"), gradeEmpty ? tr("Load assays (Geochem tab) first.") : undefined],
                   ]} />
                   {/* TASKS.csv #677 — the one grade-estimation tool that said nothing about what its output is not: one line now (#4070), the rest in its tooltip */}
                   {kind === "grade" && <div role="note" title={tr("A targeting aid with uncertainty: no classification, dilution or recovery. Nothing it produces is a Mineral Resource under NI 43-101 or JORC.")} style={amber}><strong>{tr("Not a resource estimate.")}</strong></div>}
                 </div>) },
               { key: "what", label: kind === "rock" ? tr("Codes") : tr("Element"), body: kind === "rock" ? (
-                rockEmpty ? <div style={muted}>{tr("Load drillholes with a lithology log first.")}</div> : (
+                rockEmpty ? <div style={muted}>{needsLog()}</div> : (
                 <div style={card}>
                 <div role="group" aria-label={tr("Codes in the unit")} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <Head>{tr("Codes in the unit")}</Head>

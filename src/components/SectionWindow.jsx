@@ -47,6 +47,7 @@ import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../l
 const SectionOverview = lazyPart(() => import("./SectionOverview.jsx")); // TASKS.csv #3977 — on use only
 const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx"), undefined, true); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
 import { labelShow, floatLabelKind, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
+import { handOrigin } from "../lib/plannedOrigin.js"; // TASKS.csv #6001
 import { sectionNoAim, moveWay } from "../lib/metresBlock.js"; // TASKS.csv #5362
 // TASKS.csv #5334 — metres in one map unit, sent with the section (this window has no project): the distances along and off the line are in it, depths are metres
 const unitOf = (section) => section?.unitM || 1;
@@ -462,7 +463,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
     const hole = {
       ...(planName.trim() ? { name: planName.trim() } : {}), // empty -> the store names it PLAN-n
       x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100, z: Math.round(c.z * 100) / 100,
-      azimuth: Math.round(planSolution.azimuth * 10) / 10, dip: Math.round(planSolution.dip * 10) / 10, length,
+      azimuth: Math.round(planSolution.azimuth * 10) / 10, dip: Math.round(planSolution.dip * 10) / 10, length, origin: handOrigin(), // #6001
       notes: tr("Designed on section \"{v}\": target at {v2}E {v3}N {v4} m elev, {v5} m down-hole{v6}.", { v: data.title || "section", v2: Math.round(planPts[1].x), v3: Math.round(planPts[1].y), v4: Math.round(planPts[1].z), v5: Math.round(planSolution.length), v6: Number(planPast) > 0 ? tr(", +{v} m past it", { v: Number(planPast) }) : "" }),
     };
     if (!await accepted({ plannedHole: hole })) return;

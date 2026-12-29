@@ -3,6 +3,7 @@ import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared ste
 import { mcpStatus, mcpSetEnabled, mcpSetChanges, mcpStop, mcpForgetClients, mcpConfig, onMcpStatus, copyText, isDesktop } from "../lib/desktop.js";
 import { t as tr } from "../lib/i18n.js";
 import { changeLog, onChangeLog } from "../lib/mcpChangeLog.js"; // TASKS.csv #3932 — the changes AI apps made this session, each with its Undo
+const readText = () => tr("Let my AI app read this project"), notOn = () => tr("It could not be switched on."), keepText = () => tr("Keep it on when GeoStrix restarts"), changesText = () => tr("Allow AI apps to make changes"); // written once (#6001)
 
 // TASKS.csv #3190 (Matt's decisions, 2026-11-17) — Tools > AI App Access: the switch for the optional, local, read-only Model Context Protocol server (electron/mcpHost.js). Off by default; it
 // turns itself off when GeoStrix closes unless 'keep it on' is ticked. The notice says plainly where what an AI app reads goes.
@@ -18,7 +19,7 @@ export default function AiAccessModal({ onClose }) {
   useEffect(() => { let live = true; mcpStatus().then((s) => { if (live && s) { setSt(s); setRemember(!!s.remember); } }); const off = onMcpStatus((s) => live && setSt(s)); return () => { live = false; off(); }; }, []);
   const on = !!st?.enabled;
   useEffect(() => { if (on) mcpConfig().then(setCfg); else setCfg(null); }, [on]);
-  const flip = async (want) => { setMsg(""); const r = await mcpSetEnabled(want, remember); if (!r?.ok) setMsg(r?.error || tr("It could not be switched on.")); };
+  const flip = async (want) => { setMsg(""); const r = await mcpSetEnabled(want, remember); if (!r?.ok) setMsg(r?.error || notOn()); };
   const copy = async () => { if (!cfg) return; await copyText(cfg.text); setCopied(true); setTimeout(() => setCopied(false), 2500); };
   const when = (t) => new Date(t).toLocaleTimeString();
   const heading = { fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)", margin: "14px 0 4px" };
@@ -43,17 +44,17 @@ export default function AiAccessModal({ onClose }) {
           {tr("What it reads goes to the AI app's provider (e.g. Anthropic). Switch it on only for a project you may share.")}
         </div>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-base)", color: "var(--color-text)", cursor: isDesktop ? "pointer" : "default" }}>
-          <input type="checkbox" checked={on} disabled={!isDesktop} onChange={(e) => flip(e.target.checked)} aria-label={tr("Let my AI app read this project")} />
-          <b>{tr("Let my AI app read this project")}</b>
+          <input type="checkbox" checked={on} disabled={!isDesktop} onChange={(e) => flip(e.target.checked)} aria-label={readText()} />
+          <b>{readText()}</b>
         </label>
         <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, ...small }} title={tr("Off: it turns itself off when GeoStrix closes. On: it is still on next time GeoStrix starts.")}>
-          <input type="checkbox" checked={remember} disabled={!isDesktop} onChange={(e) => { setRemember(e.target.checked); if (on) mcpSetEnabled(true, e.target.checked); }} aria-label={tr("Keep it on when GeoStrix restarts")} />
-          {tr("Keep it on when GeoStrix restarts")}
+          <input type="checkbox" checked={remember} disabled={!isDesktop} onChange={(e) => { setRemember(e.target.checked); if (on) mcpSetEnabled(true, e.target.checked); }} aria-label={keepText()} />
+          {keepText()}
         </label>
         {/* TASKS.csv #3932 (Matt's decision, 2026-11-21) — the second switch: off by default, only while access is on, off with it (electron/mcpHost.js setChanges) */}
         <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, fontSize: "var(--font-size-base)", color: on ? "var(--color-text)" : "var(--color-text-muted)", cursor: on ? "pointer" : "default" }}>
-          <input type="checkbox" checked={!!st?.changes} disabled={!isDesktop || !on} onChange={async (e) => { setMsg(""); const r = await mcpSetChanges(e.target.checked); if (!r?.ok) setMsg(r?.error || tr("It could not be switched on.")); }} aria-label={tr("Allow AI apps to make changes")} />
-          {tr("Allow AI apps to make changes")}
+          <input type="checkbox" checked={!!st?.changes} disabled={!isDesktop || !on} onChange={async (e) => { setMsg(""); const r = await mcpSetChanges(e.target.checked); if (!r?.ok) setMsg(r?.error || notOn()); }} aria-label={changesText()} />
+          {changesText()}
         </label>
         {msg && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)", marginTop: 6 }}>{msg}</div>}
       </div>

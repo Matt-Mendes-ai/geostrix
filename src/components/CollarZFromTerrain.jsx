@@ -13,6 +13,7 @@ import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
 import { overlay, panel, header, backdropProps } from "../lib/modalStyles.js";
 import { t as tr } from "../lib/i18n.js";
+const stayText = (n, off) => tr("{n} outside the terrain stay as they are: {ids}.", { n, ids: idList(off) }), titleText = () => tr("Collar elevations from the terrain"); // written once (#6001)
 
 const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const idList = (ids) => ids.slice(0, 8).join(", ") + (ids.length > 8 ? ", …" : "");
@@ -21,7 +22,7 @@ const idList = (ids) => ids.slice(0, 8).join(", ") + (ids.length > 8 ? ", …" :
 const resultLine = (plan, terrain) => {
   const b = planBrief(plan);
   return tr("{n} collar(s) placed on the terrain \"{name}\" (largest change {max} m, median {median} m).", { n: b.n, name: terrain?.name || "DEM", max: b.max ?? 0, median: b.median ?? 0 })
-    + (b.off ? " " + tr("{n} outside the terrain stay as they are: {ids}.", { n: b.off, ids: idList(plan.off) }) : "") + " " + tr("Ctrl+Z undoes it.");
+    + (b.off ? " " + stayText(b.off, plan.off) : "") + " " + tr("Ctrl+Z undoes it.");
 };
 
 function Dialog({ onClose, onDone }) {
@@ -39,9 +40,9 @@ function Dialog({ onClose, onDone }) {
   const b = plan ? planBrief(plan) : null;
   return (
     <div style={overlay} {...backdropProps(onClose)}>
-      <div style={panel({ width: "min(520px, calc(100vw - 32px))" })} role="dialog" aria-modal="true" aria-label={tr("Collar elevations from the terrain")} onClick={(e) => e.stopPropagation()}>
+      <div style={panel({ width: "min(520px, calc(100vw - 32px))" })} role="dialog" aria-modal="true" aria-label={titleText()} onClick={(e) => e.stopPropagation()}>
         <div style={header}>
-          <span style={{ fontWeight: 600 }}>{tr("Collar elevations from the terrain")}</span>
+          <span style={{ fontWeight: 600 }}>{titleText()}</span>
           <button data-btn-own="" type="button" onClick={onClose} aria-label={tr("Close")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}><X size={16} /></button>
         </div>
         <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -55,7 +56,7 @@ function Dialog({ onClose, onDone }) {
               </div>
               <div role="status" style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>
                 {b.n ? tr("{n} collar(s) would move to the terrain \"{name}\": largest change {max} m, median {median} m.", { n: b.n, name: terrain.name || "DEM", max: b.max ?? 0, median: b.median ?? 0 }) : tr("No collar to move.")}
-                {b.off > 0 && <div style={{ ...small, marginTop: 4 }}>{tr("{n} outside the terrain stay as they are: {ids}.", { n: b.off, ids: idList(plan.off) })}</div>}
+                {b.off > 0 && <div style={{ ...small, marginTop: 4 }}>{stayText(b.off, plan.off)}</div>}
                 {which === "all" && b.n > 0 && <div style={{ ...small, marginTop: 4, color: "var(--color-warn-text)" }}>{tr("Elevations from the file are replaced; each hole keeps its old one.")}</div>}
               </div>
             </>

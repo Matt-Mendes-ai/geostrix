@@ -48,11 +48,14 @@ import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import { plannedWidthOf, PLANNED_WIDTH_MIN, PLANNED_WIDTH_MAX } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { activeActual } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
+import PlannedHoleWhy, { kickOffText } from "./PlannedHoleWhy.jsx"; // TASKS.csv #6001
+import { handOrigin, fileOrigin } from "../lib/plannedOrigin.js"; // TASKS.csv #6001
 import { HoleChance, scaleOf } from "./PlannedHoleGradeRows.jsx"; // TASKS.csv #5946
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import { MetresNote } from "./MetresOnly.jsx";
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
+const needsCollar = () => tr("Needs the collar's E, N and Elev."); // written once (#6001)
 // the same one-line wrapper ViewerModule keeps (see its plannedHoleTrace comment): holePlanning.plannedTrace builds every plan's trace
 const plannedHoleTrace = (hole) => plannedTrace(hole);
 
@@ -144,6 +147,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   // whole line once the target is another one or its hole was added
   const [handed, setHanded] = useState(null), handNote = !handed || ["x", "y", "z"].some((k) => String(target[k]) !== String(handed[k])) ? null
     : (([x, y]) => (handed.z === "" ? tr("Target: E {x}, N {y}. Type its Elev.", { x, y }) : tr("Target: E {x}, N {y}, Elev {z}.", { x, y, z: handed.z })))([handed.x, handed.y].map((v) => Math.round(v).toLocaleString()));
+  // TASKS.csv #6001 — where the target came from goes with the hole while the target is that one (an elevation left blank may be typed); a typed or picked hole says so
+  const from = originToKeep(handed, target), [reason, setReason] = useState("");
   const collarRef = useRef(null), toCollar = () => { const b = [...(collarRef.current?.querySelectorAll(".tl-trio input") || [])], el = b.find((x) => x.value === "") || b[0]; el?.scrollIntoView({ block: "center" }); el?.focus(); };
   const [upward, setUpward] = useState(false);
   // TASKS.csv #2651 — planned holes from a CSV: the rig sheet's columns (name, E, N, Elev, azimuth, dip, length), GeoStrix's own export included
@@ -182,7 +187,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
         } else northNote = " " + tr("Azimuths read as grid north.");
       } else if (holes.length && !r.usedFallback) northNote = " " + tr("Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).");
       const groundWords = groundAt ? "the terrain under the hole" : "the ground interpolated between the nearest collars (no terrain)"; // the pattern's words
-      holes.forEach((h) => { const { zFromGround, zSourceFile, ...rest } = h; onAdd({ ...rest, zSource: zFromGround ? `${groundAt ? groundWords : collarFillSource(fillAt(h.x, h.y))} (Elev blank in ${file.name})` : zSourceFile ? `${zSourceFile} (as written in ${file.name})` /* #3612 (6) — the note of the sheet this came from is kept */ : `imported from ${file.name}` }); }); // #3335 — the collar ground's distance and range
+      holes.forEach((h) => { const { zFromGround, zSourceFile, ...rest } = h; onAdd({ ...rest, origin: fileOrigin(file.name) /* #6001 */, zSource: zFromGround ? `${groundAt ? groundWords : collarFillSource(fillAt(h.x, h.y))} (Elev blank in ${file.name})` : zSourceFile ? `${zSourceFile} (as written in ${file.name})` /* #3612 (6) — the note of the sheet this came from is kept */ : `imported from ${file.name}` }); }); // #3335 — the collar ground's distance and range
       // TASKS.csv #4265 — a row left out because no collar is near enough to offer its Elev is not "a missing or bad value": said as what it is
       const skFar = r.skipped.filter((s) => s.tooFar), skBad = r.skipped.filter((s) => !s.tooFar), lineList = (a) => a.slice(0, 6).map((s) => `${s.row} (${s.why})`).join(", ") + (a.length > 6 ? ", …" : "");
       const sk = (left.length ? " " + tr("Not added, unconverted: {list}.", { list: left.slice(0, 6).map((h) => h.name || `${Math.round(h.x)} E ${Math.round(h.y)} N`).join(", ") + (left.length > 6 ? ", …" : "") }) : "") + (skBad.length ? " " + tr("{n} row(s) skipped (lines {list}): a missing or bad value.", { n: skBad.length, list: lineList(skBad) }) : "") + (skFar.length ? " " + tr("{n} row(s) skipped (lines {list}): too far from a collar for an Elev.", { n: skFar.length, list: lineList(skFar) }) : "");
@@ -198,7 +203,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     setTarget({ x: r(presetTarget.x), y: r(presetTarget.y), z: r(presetTarget.z) }); setAimOpen(true); // #4070: a target handed over opens the aim fold
     // TASKS.csv #4271 (Kendal review) — the pane opened on step 1 (blank E / N / Elev) or on the holes list with the target in a fold on step 2, and nothing said what had arrived: it opens on Direction, says so
     requestStep("plan", "direction");
-    setHanded({ x: r(presetTarget.x), y: r(presetTarget.y), z: r(presetTarget.z), origin: presetTarget.origin /* #6001 */ });
+    setHanded({ x: r(presetTarget.x), y: r(presetTarget.y), z: r(presetTarget.z), ...(presetTarget.origin ? { origin: presetTarget.origin } : {}) });
   }, [presetTarget]);
   const set = (k, v) => setDraft((p) => ({ ...p, [k]: v }));
   const tried = () => setCollarNote((n) => (n?.tried ? null : n)); // #5965 — 'No collar…' is about the target and the angles it was tried with
@@ -297,11 +302,12 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const gridAz = azOffset ? Math.round(wrap360(Number(draft.azimuth) + azOffset.offset) * 100) / 100 : null;
   const submit = () => {
     if (!canAdd) return;
-    const origin = originToKeep(handed, target); // #6001
     onAdd({ ...(draft.name.trim() ? { name: draft.name.trim() } : nameOffer ? { name: nameOffer } : {}) /* a blank name: the project's next id (#3347), else the store's PLAN-n (an undefined key overrode it, #1838) */, x: Number(draft.x), y: Number(draft.y), z: Number(draft.z), azimuth: ang.azBlank ? 0 : wrapAz(azRef === "grid" ? Number(draft.azimuth) : gridAz), dip: limitDip(Number(draft.dip)) /* #3824 (1): held to the ranges even when Add is pressed before the field is left */, length: Number(draft.length),
       ...(azRef !== "grid" && !ang.azBlank ? { azimuthEntered: { value: Number(draft.azimuth), ref: azRef, date: today } } : {}), // #1729
       zSource, // #1835
-      ...(targetReady ? { target: { x: Number(target.x), y: Number(target.y), z: Number(target.z) }, pastTargetM: PAST_TARGET_M } : {}), ...(origin ? { origin } : {}) }); // #1456 — the target goes with the hole, and where it came from (#6001)
+      ...(targetReady ? { target: { x: Number(target.x), y: Number(target.y), z: Number(target.z) }, pastTargetM: PAST_TARGET_M } : {}), // #1456 — the target goes with the hole
+      origin: from || handOrigin(), ...(reason.trim() ? { reason: reason.trim() } : {}) }); // #6001
+    setReason(""); setHanded(null);
     setDraft((p) => ({ name: "", x: "", y: "", z: "", azimuth: p.azimuth, dip: p.dip, length: p.length })); // #2450 — the next hole starts like the last one
     setFromCollarId(""); setTarget({ x: "", y: "", z: "" }); setZSource("typed"); setCollarNote(null); setPickInForm(false); setUpward(false); // #1838; upward: #2257
   };
@@ -379,7 +385,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
           <button type="button" data-btn-own="" aria-pressed={aimOpen} title={tr("Aim at a target…")} onClick={() => setAimOpen(true)}>{tr("To a target")}</button>
         </div>
         {aimOpen && (<>
-          {handNote && <Note data-hand-note="">{handNote}</Note>}
+          {handNote && !(from && handed.z !== "") /* #6001: the card below says it */ && <Note data-hand-note="">{handNote}</Note>}
           <div className="tl-trio">
             <NumField label={tr("Target E")} value={target.x} onChange={(v) => editTarget("x", v)} />
             <NumField label={tr("Target N")} value={target.y} onChange={(v) => editTarget("y", v)} />
@@ -387,11 +393,11 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
           </div>
           {blocked && <MetresNote />}
           <Squares items={[
-            { id: "aim", Icon: AimMark, label: tr("Aim"), onClick: solveTarget, disabled: !!blocked || !targetReady || !fromReady, title: targetReady && fromReady ? tr("Solve azimuth/dip/length to hit a target from the E/N/Elev above ({m} m past it; kept on the hole)", { m: PAST_TARGET_M }) : !targetReady ? needsTarget : tr("Needs the collar's E, N and Elev.") /* #4271 — a greyed button says why */ },
+            { id: "aim", Icon: AimMark, label: tr("Aim"), onClick: solveTarget, disabled: !!blocked || !targetReady || !fromReady, title: targetReady && fromReady ? tr("Solve azimuth/dip/length to hit a target from the E/N/Elev above ({m} m past it; kept on the hole)", { m: PAST_TARGET_M }) : !targetReady ? needsTarget : needsCollar() /* #4271 — a greyed button says why */ },
             { id: "move", Icon: MoveMark, label: tr("Move"), onClick: solveCollar, disabled: !!blocked || !collarReady, title: collarReady ? tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)") : tr("Needs the target, azimuth and dip.") /* #1835 */ },
             !underground && { id: "vertical", Icon: VerticalMark, label: tr("Vertical"), onClick: () => above?.use(), disabled: !above, title: above ? above.text : needsTarget },
           ]} />
-          {!blocked && targetReady && !fromReady && <button type="button" data-btn-own="" className="sp-link" data-need-collar="" onClick={toCollar}>{tr("Needs the collar's E, N and Elev.")}</button>}{/* #5965 — and leads there */}
+          {!blocked && targetReady && !fromReady && <button type="button" data-btn-own="" className="sp-link" data-need-collar="" onClick={toCollar}>{needsCollar()}</button>}{/* #5965 — and leads there */}
           {above?.far && <Note warn>{above.text}</Note>}
           {upward && Number(draft.dip) > 0 /* #5965 */ && <Note warn={!underground}>{underground ? tr("The target is above the collar, so the hole is an uphole: normal from underground development, not drillable from a surface collar.") /* #2251 */ : tr("The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.")}</Note>}
           {nearest.length > 0 && collars.length > 1 && underground && (
@@ -417,6 +423,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
         )}
         {shallow && <Note warn>{tr("Dip {d}° is shallow (under about {s}°): hard to set up, and the hole wanders.", { d: draft.dip, s: -SHALLOW_DIP_DEG })}</Note>}{/* #1835 */}
       </div>
+      <div className="tl-card" data-hole-why=""><PlannedHoleWhy hole={from && { origin: from }} reason={reason} onReason={setReason} /></div>
       <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="plan" style={{ marginBottom: 0 }} note={azRef === "grid" ? tr("grid north") : azRef === "true" ? tr("true north") : tr("magnetic north (today)")}><div className="sp-stack">{/* #1729 */}
         <label className="tl-field"><span>{tr("Azimuth from")}</span><RowPick value={azRef} onChange={(e) => setAzRef(e.target.value)} aria-label={tr("North reference of the azimuth")}>
           <option value="grid">{tr("grid north")}</option><option value="true">{tr("true north")}</option><option value="magnetic">{tr("magnetic north (today)")}</option>
@@ -643,7 +650,7 @@ export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, surv
           <i className="sp-swatch" aria-hidden="true" style={{ background: colors.planned, opacity: seen ? 1 : 0.35 }} />
           <span className="sp-two"><span className="tl-named"><span>{name}</span>{tooClose && !expanded && <b className="sp-badge tl-badge-bad">{tr("Too close")}</b>}</span>
             <small title={tr("Az {v}° / Dip {v2}° / {v3} m{v4}", { v: Math.round(wrap360(Number(hole.azimuth))) % 360 /* #2257 — 359.6 is 0°, not 360° */, v2: dipPrinted(hole.dip) /* TASKS.csv #3878 - one sign, one decimal */, v3: Math.round(hole.length), v4: toe ? tr(" — toe E {x} N {y} Elev {z}", blocked ? { x: "—", y: "—", z: "—" } : { x: toe.x.toFixed(0), y: toe.y.toFixed(0), z: toe.z.toFixed(0) }) : "" })}><bdi dir="ltr">{`${Math.round(wrap360(Number(hole.azimuth))) % 360}° / ${dipPrinted(hole.dip)}° / ${Math.round(hole.length)} m`}</bdi></small>
-            {hole.parentId && <small>{tr("Kick-off {md} m on {parent}", { md: Math.round(hole.kickoffMd * 10) / 10, parent: parent?.name || "?" })}</small>}</span>
+            {hole.parentId && <small>{kickOffText(hole, parent)}</small>}</span>
         </button>
         <button type="button" data-btn-own="" className="sp-row-icon" aria-pressed={seen} aria-label={`${seen ? tr("Hide") : tr("Show")}: ${name}`} title={seen ? tr("Hide") : tr("Show")} onClick={() => onUpdate(hole.id, { visible: !seen })}>{seen ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         <span className="sp-row-more" aria-hidden="true" onClick={toggle}>{expanded ? <DownMark /> : <span className="sp-flip" style={{ display: "flex" }}><RightMark /></span>}</span>
@@ -652,6 +659,7 @@ export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, surv
       {expanded && <div className="sp-card"><div className="sp-stack">
         {part && <BackLine back={tr("Back")} onBack={() => { const from = box.current; setPart(null); setTimeout(() => from?.querySelector(`[data-square="${part}"]`)?.focus()); }}>{parts[part]}</BackLine>}
         {!part && (<>
+          <PlannedHoleWhy hole={hole} reason={hole.reason} onReason={(v) => onUpdate(hole.id, { reason: v })} />{/* #6001 */}
           <HoleChance hole={hole} ends={ends} whole />
           {hole.prediction && !hole.prediction.beyond && <ProbableGradePlot prediction={hole.prediction} actual={activeActual(hole)?.values || null} />}
           {checks}

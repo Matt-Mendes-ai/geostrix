@@ -102,6 +102,7 @@ test("the origin handed over: #6001's record, with no model for a depth to be ty
   const place = { number: 1, count: 5, score: 0.8666666, backs: 4, of: 4 }, o = originOf({ modelId: "chg", name: "Chargeability", element: undefined, unit: "" }, place);
   assert.deepEqual({ ...o, date: "" }, { kind: "overlay", modelId: "chg", name: "Chargeability", number: 1, count: 5, date: "", score: 0.8667, backed: "4 of 4" }); assert.match(o.date, /^\d{4}-\d\d-\d\d$/);
   assert.equal("modelId" in originOf(null, place), false); assert.deepEqual([originOf({ name: "Level" }, place).name, originOf({ name: "Level" }, { ...place, score: 0.00012341 }).score], ["Level", 0.0001234]);
+  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"); assert.match(v, /<EvidenceOverlayPane .*onPlanTo=\{\(c\) => \{ setPlanTarget\(\{ x: c\.x, y: c\.y, z: c\.z, origin: c\.origin \}\)/, "handed to the new hole (#6001)");
 });
 
 test("a mean elevation of points further off is weak too, when their equal samples could move it by over 25 m", () => {

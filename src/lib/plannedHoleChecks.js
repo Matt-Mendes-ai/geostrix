@@ -13,9 +13,9 @@ import { BAND_MIN_SHARE, hiddenShare, isTargetModel } from "./targetModel.js"; /
 // (the unit is the model's own params.unit: blockModelExport.js reaches tabular.js and papaparse, which the 3D view must not load at start, #1493)
 import { elementOfModel, gradeUnitText, oneHoleBlock } from "./modelSupport.js"; // #3821: and the estimate's support (not pitShell.js: 80 kB in the startup chunk)
 
-// what a check depends on: everything about a planned hole except its name and notes
+// what a check depends on: everything about a planned hole except its name and notes, where it came from and the reason (#6001: typed key by key)
 export function planGeometryKey(plannedHoles) {
-  return JSON.stringify((plannedHoles || []).map(({ name: _n, notes: _o, ...g }) => g));
+  return JSON.stringify((plannedHoles || []).map(({ name: _n, notes: _o, origin: _f, reason: _r, ...g }) => g));
 }
 
 // TASKS.csv #4900 (Codex audit 27, GS-252) — every separation is measured between the traces' straight segments: two holes that cross passed

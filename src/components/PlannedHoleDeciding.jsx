@@ -15,6 +15,7 @@ import { padsFromCollars, candidateHoles, PROGRAM_DEFAULTS } from "../lib/drillP
 import { runPlanner } from "../lib/drillPlanner/drillPlannerClient.js";
 import AdvancedFold from "./AdvancedFold.jsx";
 import { PickBox } from "./tileParts.jsx"; // TASKS.csv #5946
+import { decidingOrigin } from "../lib/plannedOrigin.js"; // TASKS.csv #6001
 import { Note } from "./plannedHoleFields.jsx";
 
 const english = (k, v) => String(k).replace(/\{(\w+)\}/g, (_, n) => (v && v[n] != null ? v[n] : "")); // project data stays English (CLAUDE.md)
@@ -70,7 +71,7 @@ export default function DecidingHolePane({ collars }) {
   const send = (r) => {
     const name = nextHoleId(namedHoles(collars, plannedHoles), r.c) /* #6000 */ || `PLAN-${(plannedHoles || []).length + 1}`;
     try { undoCheckpoint?.(); } catch { /* no history */ }
-    addPlannedHole({ name, x: r.c.x, y: r.c.y, z: r.c.z, azimuth: r.c.azimuth, dip: r.c.dip, length: r.c.length, status: "proposed", notes: noteOf(r, result.basis) });
+    addPlannedHole({ name, x: r.c.x, y: r.c.y, z: r.c.z, azimuth: r.c.azimuth, dip: r.c.dip, length: r.c.length, status: "proposed", notes: noteOf(r, result.basis), origin: decidingOrigin(result.basis.model ? { model: result.basis.model } : { name: result.basis.label }) /* #6001 */ });
     setSent(name);
   };
   const score = (r) => (result.basis.model ? tr("{b} bits", { b: (r.metres / Math.max(1, r.length)).toFixed(2) })

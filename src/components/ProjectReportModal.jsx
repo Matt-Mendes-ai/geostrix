@@ -8,7 +8,7 @@
 // them, the same lightweight technique any CSV-based multi-table export uses — not as polished as
 // real Excel sheets, but zero new dependencies and consistent with every other export in this app.
 const gradeText = (v) => (Number.isFinite(v) ? (v !== 0 && Math.abs(v) < 0.01 ? String(Number(v.toPrecision(3))) : v.toFixed(3)) : "—"); // TASKS.csv #1213, as Grade statistics
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import { saveFile } from "../lib/desktop.js";
@@ -20,6 +20,21 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { projectReportRows, drillLogLayers, sampleCoverage, holeDepths } from "../lib/analysisExports.js"; // TASKS.csv #1083, #5647
 import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
+// TASKS.csv #6001 — the report's Models and Planned holes, their Layout page and their part of the CSV
+import ReportTab from "./ProjectReportModels.jsx";
+import { originContext, originText } from "./PlannedHoleWhy.jsx";
+import { reportModels } from "../lib/projectReportModels.js";
+import { originOfHole, originStates } from "../lib/plannedOrigin.js";
+import { reportTables, reportCsvRows } from "../lib/projectReportText.js";
+import { reportPages } from "../lib/reportSheet.js";
+import { measureTableText } from "../lib/collarTable.js";
+import { layoutFontStack } from "../lib/layoutFonts.js";
+import { projectCredits } from "../lib/credits.js";
+import { untouchedStarter } from "../lib/starterPage.js";
+import { pageFormatOf, addPagesOnPaper } from "../lib/pageFormats.js";
+import { fmtNum, inEnglish } from "../lib/i18n.js";
+
+const PageIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-tile-icon)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>;
 
 // TASKS.csv #405 — `weighted` (drillhole assays): the mean is length-weighted (interval to - from), the
 // same basis as Grade Statistics (#267); an unweighted mean over 0.3 m and 3 m intervals is biased toward
@@ -60,8 +75,26 @@ export default function ProjectReportModal({ store, onClose }) {
     return { totalMetres, otherDepth, layerCounts, assayStats, surfaceStats, mediumCounts, qaqcExcluded };
   }, [collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements, customLayers]);
 
+  // TASKS.csv #6001
+  const heading = tr("Project report"); // the dialog's name, seen (a JSX title= would count it as a tooltip)
+  const { generatedSurfaces, voxelModels, plannedHoles } = store, [tab, setTab] = useState("data");
+  const ctx = useMemo(() => originContext({ project, generatedSurfaces, voxelModels, assays, plannedHoles }), [project, generatedSurfaces, voxelModels, assays, plannedHoles]);
+  const { models, earlier } = useMemo(() => reportModels({ generatedSurfaces, voxelModels, stamp: ctx.stamp }), [generatedSurfaces, voxelModels, ctx]);
+  const tabs = models.length || ctx.holes.length ? [["data", tr("Data")], ...(models.length ? [["models", tr("Models"), models.length]] : []), ...(ctx.holes.length ? [["planned", tr("Planned holes"), ctx.holes.length]] : [])] : null;
+  const shown = tabs?.some(([k]) => k === tab) ? tab : "data";
+  const holesSaid = () => ctx.holes.map((hole) => { const origin = originOfHole(hole, ctx.programs); return { hole, origin, kind: origin?.kind, states: originStates(hole, origin, ctx.models, ctx.stamp), text: originText(hole, ctx) }; });
+  const addToLayout = () => {
+    const pages = store.layoutPages || [], open = pages.find((pg) => pg.id === store.activeLayoutPageId), format = { ...pageFormatOf(open), orientation: "landscape" }, credit = projectCredits(store.terrain, store.rasters, project?.dataCredit), stamp = Date.now(), name = only;
+    const line = tr("Models and planned holes, {date}. Not a resource estimate: no volumes, tonnes or mean grades.", { date: new Date(stamp).toLocaleDateString(document.documentElement.lang || "en", { day: "numeric", month: "long", year: "numeric" }) });
+    const made = reportPages({ tables: reportTables({ models, holes: holesSaid() }), line, format, credit, from: heading, stamp, measure: measureTableText(layoutFontStack()) });
+    addPagesOnPaper(store.addLayoutPages, store.setLayoutPageFormat, made.map((p, i) => ({ ...p, name: i ? `${name} (${i + 1})` : name, ...(made.length > 1 ? { batch: `report_${stamp}` } : {}) })), format, untouchedStarter(open, credit) ? open.id : null);
+    store.goToModule("layout");
+    onClose();
+  };
+
   const exportCSV = () => {
-    const rows = projectReportRows({ project, collars, survey, surfaceSampleCount: surfaceSamples.length, report, generated: localStamp().slice(0, 19).replace("T", " ") }); // #1083 — in lib, tested
+    const rows = [...projectReportRows({ project, collars, survey, surfaceSampleCount: surfaceSamples.length, report, generated: localStamp().slice(0, 19).replace("T", " ") }), // #1083 — in lib, tested
+      ...reportCsvRows({ models, earlier, holes: inEnglish(holesSaid) })]; // #6001
 
     const csv = toExportCsv(rows);
     saveFile({ suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}_report.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: csv });
@@ -70,11 +103,12 @@ export default function ProjectReportModal({ store, onClose }) {
   // TASKS.csv #4073 (Matt: "similar for all pop up windows") — a StepDialog of ONE step (the report to look at, then one action): the numbers and the
   // statistics, Export report (CSV) the gold primary and Close the way out. The basis of the assay means (length-weighted, QAQC inserts out, not
   // composited or capped) stays seen above its table; with nothing imported, the hint says what is missing.
-  const empty = !collars.length && !surfaceSamples.length;
-  const heading = tr("Project report"); // the dialog's name, seen (a JSX title= would count it as a tooltip)
+  const empty = !collars.length && !surfaceSamples.length && !tabs, only = tr("Report");
   const steps = [
-    { key: "report", label: tr("Report"), primary: { label: tr("Export report (CSV)"), onClick: exportCSV, disabled: empty }, hint: empty ? tr("Import drillholes or surface samples to generate a report.") : "", render: () => (
+    { key: "report", label: only, primary: { label: tr("Export report (CSV)"), onClick: exportCSV, disabled: empty }, ...(tabs ? { secondary: { label: <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}><PageIcon />{tr("Add to Layout")}</span>, onClick: addToLayout } } : {}), hint: empty ? tr("Import drillholes or surface samples to generate a report.") : "", render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
+        {tabs && <div className="tl-seg tl-seg--page">{tabs.map(([k, label, n]) => <button key={k} type="button" data-btn-own="" aria-pressed={shown === k} onClick={() => setTab(k)}>{label}{n && <> <bdi>{fmtNum(n)}</bdi></>}</button>)}</div>}
+        {shown !== "data" ? <ReportTab tab={shown} models={models} earlier={earlier} holes={ctx.holes} ctx={ctx} /> : <>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
           <StatCard label={tr("Drillholes")} value={collars.length} />
           <StatCard label={tr("Total metres")} value={report.totalMetres.toFixed(0)} />
@@ -97,6 +131,7 @@ export default function ProjectReportModal({ store, onClose }) {
             <MiniTable rows={report.surfaceStats} />
           </div>
         )}
+        </>}
       </div>
     ) },
   ];

@@ -99,6 +99,8 @@ import { ownLayerPlan } from "../../lib/ownTables.js"; // TASKS.csv #5765
 import { sheetFile, fileShown } from "../../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 import { newCustomLayerId } from "../../lib/customLayerId.js"; // TASKS.csv #5777
+const blankText = (cols) => tr("Left out, with no value in any row: {cols}.", { cols: cols.join(", ") });
+const assumedText = (n) => tr("{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC", { n }); // written once (#6001)
 
 // TASKS.csv #3496 — the sample files whose dip sign the sample itself states (negative = down, with real up-holes: positive dips), by File object: the queue
 // goes in unseen on them although a dip is above 0 (#335 asks otherwise). Nothing a user drops is in it.
@@ -478,7 +480,7 @@ export function makeImportPipeline(ctx, h) {
       setNotices((p) => [...p, tr("{fileName}: {n} components summing to 100: each interval is coded by its dominant one, MIXED where none reaches {t} % ({mixed}); every component is kept as a field.", { fileName, n: plan.cols.length, median: comp.median, t: plan.mixedBelow, mixed: mixed.toLocaleString() })
         + (comp.off ? " " + tr("{n} interval(s) sum to more than 5 away from 100 ({holes}): check them in the file.", { n: comp.off.toLocaleString(), holes: comp.offHoles.join(", ") + (comp.offHoles.length >= 8 ? ", …" : "") }) : "")
         + (out.none ? " " + tr("{n} interval(s) with no component logged are not in the layer.", { n: out.none.toLocaleString() }) : "")
-        + (plan.blank.length ? " " + tr("Left out, with no value in any row: {cols}.", { cols: plan.blank.join(", ") }) : "")]);
+        + (plan.blank.length ? " " + blankText(plan.blank) : "")]);
       const own = (data.customFields || []).filter((f) => !out.customFields.some((g) => g.column === f.column) && !plan.cols.some((c) => c.col === f.column));
       return commitImportDataRaw({ ...data, allRows: out.rows, mapping: out.mapping, customFields: [...own, ...out.customFields], recordAs: data });
     }
@@ -487,7 +489,7 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, tr("{fileName}: mineralization from {n} mineral column(s) ({list}), coloured by {by}; its value is Total min, their sum, and each mineral is kept as a field.", { fileName, n: plan.cols.length, list: plan.cols.map((c, k) => `${c.col} = ${codes[k]}`).join(", "), by: plan.colourBy === "dominant" ? tr("its dominant mineral") : perMineralLib.mineralCode(plan.colourBy) })
       + (out.none ? " " + tr("{n} interval(s) with none of them logged are not in the layer.", { n: out.none.toLocaleString() }) : "")
       + (out.outside ? " " + tr("{n} negative value(s) were left out.", { n: out.outside.toLocaleString() }) : "")
-      + (plan.blank.length ? " " + tr("Left out, with no value in any row: {cols}.", { cols: plan.blank.join(", ") }) : "")]);
+      + (plan.blank.length ? " " + blankText(plan.blank) : "")]);
     const own = (data.customFields || []).filter((f) => !out.customFields.some((g) => g.column === f.column));
     return commitImportDataRaw({ ...data, allRows: out.rows, mapping: out.mapping, customFields: [...own, ...out.customFields], recordAs: data });
   };
@@ -683,7 +685,7 @@ export function makeImportPipeline(ctx, h) {
       });
       if (!made.length) setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing was added: no interval has a per-cent value in the ticked columns.", { fileName }), next: tr("Tick the columns that hold per cent, then import it again.") })]);
       else setNotices((p) => [...p, tr("{fileName}: {n} layer(s) of visual per cent (one per mineral column) imported: {list}. The first is shown; the others are in the Layers list.", { fileName, n: made.length, list: made.join(", ") })
-        + (minPlan.blank.length ? " " + tr("Left out, with no value in any row: {cols}.", { cols: minPlan.blank.join(", ") }) : "")
+        + (minPlan.blank.length ? " " + blankText(minPlan.blank) : "")
         + (outside ? " " + tr("{n} value(s) below 0 or over 100 % were left out.", { n: outside.toLocaleString() }) : "")]);
     };
     const missing = schema.fields.filter((f) => f.required && !mapping[f.key] && !(zOptional(target) && f.key === "z" /* #3955 — placed on the terrain, or flagged */) && !(logChans && f.key === "value") && !(recCalc && f.key === "value") && !(minPlan && f.key === "value"));
@@ -924,7 +926,7 @@ export function makeImportPipeline(ctx, h) {
       // list after the survey arrives. While files of this drop are still queued, the check waits for the end of the queue (deferredAssumed -> reportDeferredAssumed)
       const moreToCome = !!batchRowsRef.current && importQueueRef.current.length > 0;
       if (moreToCome) assumedVertical.forEach((c) => deferredAssumed.add(c.hole_id));
-      if (assumedVertical.length && !moreToCome) parts.push(tr("{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC", { n: assumedVertical.length }));
+      if (assumedVertical.length && !moreToCome) parts.push(assumedText(assumedVertical.length));
       if (!surveyedHoles.size && assumedVertical.length < applied.length && !moreToCome) parts.push(tr("no survey loaded, so each hole is drawn straight from its collar azimuth, dip and length")); // #1504
       { // TASKS.csv #2169 — said in the notice, with how each was placed
         const zc = zFill.counts, how = [];
@@ -1418,7 +1420,7 @@ export function makeImportPipeline(ctx, h) {
     setTimeout(() => {
       const live = importStateRef.current, surveyed = new Set((live.survey || []).map((sv) => sv.hole_id)), byId = new Map((live.collars || []).map((c) => [c.hole_id, c]));
       const still = ids.filter((id) => byId.has(id) && !surveyed.has(id) && holeAttitudeAssumed(byId.get(id), []));
-      if (still.length) setNotices((p) => [...p, tr("{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC", { n: still.length })]);
+      if (still.length) setNotices((p) => [...p, assumedText(still.length)]);
     }, 150);
   };
   // TASKS.csv #5436 — the queue belongs to the project it started in. Another one shown: what waits is dropped, nothing is handed to Geochem, and the

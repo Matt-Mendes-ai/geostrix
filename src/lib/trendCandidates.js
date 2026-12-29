@@ -15,6 +15,7 @@ import { planeVsDrilling } from "./drillingPlane.js";
 import { fitPlane } from "./vein.js";
 import { t as tr } from "./i18n.js";
 import { inMetresXY, figuresOff, mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
+const tooFew = (name) => tr("{name} has too few points to fit a plane.", { name: name || tr("the surface") }), fromModel = () => tr("From a model, not a measurement."); // written once (#6001)
 
 export const MAX_CANDIDATES = 4, PER_SOURCE = 2, AGREE_DEG = 20, MIN_PICKS = 3, MIN_TOPS = 3, FEW_READINGS = 10, FAR_M = 1000, FAR_TURN = 5;
 export const STRENGTH_RATIOS = { gentle: 2, medium: 3, strong: 5 }; // Step 3, 'How strongly?': medium is the start
@@ -136,7 +137,7 @@ function fromModels(surfaces) {
     if (!plane) continue;
     const rough = fit && Number.isFinite(fit.planarity) ? fit.planarity : null;
     const strength = planarStrength(rough) === "strong" ? "fair" : planarStrength(rough);
-    const warnings = [tr("From a model, not a measurement.")];
+    const warnings = [fromModel()];
     if (rough != null && rough >= 0.25) warnings.push(tr("The shape is far from one plane."));
     if (s.closed) warnings.push(closedCaution()); // #4209
     out.push({ id: `model:${s.id ?? s.name}`, source: "model", kind: s.name, from: s.from ?? null, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n: pts.length, strength, score: rough == null ? 0 : 1 - rough,
@@ -291,15 +292,15 @@ export function planeFromThreePoints(pts) {
 // along a line: { error }
 export function surfaceTrend(name, pts, { closed = false } = {}) { // closed: #4209
   const P = inMetresXY((pts || []).filter(finite)); // #5367
-  if (P.length < 3) return { error: tr("{name} has too few points to fit a plane.", { name: name || tr("the surface") }) };
+  if (P.length < 3) return { error: tooFew(name) };
   const fit = fitPlane(P);
   if (fit && fit.collinearity < 0.02) return { error: tr("{name} lies along a line, so it doesn't fix a plane.", { name: name || tr("the surface") }) };
   const plane = planeFromPoints(P);
-  if (!plane) return { error: tr("{name} has too few points to fit a plane.", { name: name || tr("the surface") }) };
+  if (!plane) return { error: tooFew(name) };
   const rough = fit && Number.isFinite(fit.planarity) ? fit.planarity : null;
   // TASKS.csv #4209 — 'Strength: strong' for any modelled surface (a fault's own typed dip, a surface whose leave-one-out miss was 131 m): a model, at most fair
   const c = knownCandidate({ source: "surface", dip: plane.dip, dipAzimuth: plane.dipAzimuth, strength: planarStrength(rough) === "strong" ? "fair" : planarStrength(rough) });
-  c.warnings = [tr("From a model, not a measurement."), ...(closed ? [closedCaution()] : [])];
+  c.warnings = [fromModel(), ...(closed ? [closedCaution()] : [])];
   c.spread = rough == null ? null : tr("It strays {pct} % of its extent from that plane on average.", { pct: Math.round(rough * 100) });
   c.reason = tr("The best-fit plane of {name}.", { name: name || tr("the surface") });
   return c;

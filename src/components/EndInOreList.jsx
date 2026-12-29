@@ -11,6 +11,7 @@ import { valueIn } from "../lib/geochem.js";
 import { t as tr } from "../lib/i18n.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { planProps } from "./TargetRows.jsx"; // TASKS.csv #5881
+import { endInOreOrigin } from "../lib/plannedOrigin.js"; // TASKS.csv #6001
 
 const SHOWN = 12;
 // TASKS.csv #3435 — the element and cut-off outlive the pane, as the overlay's cards and result do (EvidenceOverlayPane keptResult, #2706): a hand-over
@@ -45,7 +46,7 @@ export default function EndInOreList({ assays, elements, units, traces, collars,
               <span style={{ flex: 1, minWidth: 0 }}>{h.length != null
                 ? tr("{hole}: {v} {u} {el} at {a}–{b} m, of {l} m", { hole: h.hole_id, v: num(h.value), u: uLabel, el: symbol, a: num(h.from), b: num(h.to), l: num(h.length) })
                 : tr("{hole}: {v} {u} {el} at {a}–{b} m", { hole: h.hole_id, v: num(h.value), u: uLabel, el: symbol, a: num(h.from), b: num(h.to) })}</span>
-              {onPlanTo && <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} {...planProps(() => onPlanTo({ x: h.x, y: h.y, z: h.z }), tr("Opens Planned holes with the end of this sample as the target (RL {z} m): plan a hole to reach past it.", { z: Math.round(h.z) }))}>{tr("Plan a hole past this end")}</button>}
+              {onPlanTo && <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} {...planProps(() => onPlanTo({ x: h.x, y: h.y, z: h.z, origin: endInOreOrigin({ hole: h.hole_id, element: symbol, cutoff: c, unit: u }) /* #6001 */ }), tr("Opens Planned holes with the end of this sample as the target (RL {z} m): plan a hole to reach past it.", { z: Math.round(h.z) }))}>{tr("Plan a hole past this end")}</button>}
             </div>))}
           {list.length > SHOWN && <div style={note}>{tr("{n} more.", { n: list.length - SHOWN })}</div>}
         </>}
