@@ -4,11 +4,11 @@
 import { requestProjectCrs } from "../../lib/projectCrsRequest.js";
 import { t as tr } from "../../lib/i18n.js";
 
-// { file: its name; headers, rows; x, y: the coordinate columns; what: "collars", else the window says points }
+// { file: its name; headers, rows; x, y: the coordinate columns; what: "collars", else the window says points; points: the [{ x, y }] that come in, when not every row does }
 // -> the EPSG chosen (already the project's), null: later, or a local grid; undefined: another project is shown, do nothing
-export async function askCrsForRows({ file, headers, rows, x, y, what = "points" }) {
+export async function askCrsForRows({ file, headers, rows, x, y, what = "points", points = null }) {
   const read = (v) => parseFloat(String(v).replace(",", "."));
-  const pts = x && y ? (rows || []).map((r) => ({ x: read(r[x]), y: read(r[y]) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
+  const pts = points || (x && y ? (rows || []).map((r) => ({ x: read(r[x]), y: read(r[y]) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null);
   const { epsgFromColumns, gridFrameFromRows, smallGridCoordinates, crsFamilyFromColumns } = await import("../../lib/crsFromColumns.js"); // #1345 — the headers may name it
   const hdrs = headers || Object.keys((rows || [])[0] || {});
   // TASKS.csv #2155 / #2156 / #2181 — or the rows' own grid name (GRIDNAME = MGA94_51), a local grid, frames mixed in one file, eastings no zone has

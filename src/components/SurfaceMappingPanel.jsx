@@ -550,6 +550,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const ll = !cols.x && !cols.y ? lonLatColumns(headers, res.data) : null; // TASKS.csv #5593 — as for collars and samples
     if (ll) { cols.x = ll.x; cols.y = ll.y; }
     setPendingStruct({ name: file.name.replace(/\.[^.]+$/, ""), rows: res.data, headers, cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */, ...(ll ? { sourceEpsg: String(ll.epsg) } : {}) });
+    if (all.length > 1) setStructMsg((m) => ({ ok: false, text: [m?.text, tr("{skipped} other file(s) skipped.", { skipped: all.length - 1 })].filter(Boolean).join(" ") })); // #6031 — one table at a time: the others were left without a word
   };
 
   useEffect(() => { if (handedFiles?.length) { readStructCsv(handedFiles); onHandedTaken?.(); } }, [handedFiles]); // TASKS.csv #4128 — the 3D View import dialog's "Add to Outcrop structures"
@@ -576,7 +577,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     // TASKS.csv #6031 — no project CRS and none given for the file: asked as a collar import asks. Not for a measurement typed in, nor for samples already in the project
     let askedEpsg = 0;
     if (project?.crsSet === false && !project?.localGrid && !p.sourceEpsg && !p.typed && !p.inProject) {
-      const a = await askCrsForRows({ file: p.name, headers: p.headers, rows: p.rows, x: p.cols.x, y: p.cols.y });
+      const a = await askCrsForRows({ file: p.name, headers: p.headers, rows: p.rows, x: p.cols.x, y: p.cols.y, points: out.rows });
       if (a === undefined) return; // #5436 taken down
       askedEpsg = Number(a) || 0;
     }

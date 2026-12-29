@@ -20,6 +20,12 @@ test("the question names the file and gives the window the points and what they 
   assert.equal(a.reason, "t.csv: which coordinate system are these coordinates in? No conversion is made.");
   assert.equal((await ask({ rows, what: "collars" })).what, "collars");
 });
+test("the window counts the points that come in, when the import leaves rows out", async () => {
+  answer = null;
+  assert.equal((await ask({ rows, points: [{ x: 498000, y: 6502000 }, { x: 498040, y: 6502010 }] })).points.length, 2);
+  assert.match(src("components/SurfaceMappingPanel.jsx"), /askCrsForRows\([^\n]*points: out\.rows \}\)/);
+});
+test("structures: one table at a time, and the files left are said beside a workbook's own note", () => assert.match(src("components/SurfaceMappingPanel.jsx"), /if \(all\.length > 1\) setStructMsg\(\(m\) => \(\{ ok: false, text: \[m\?\.text, tr\("\{skipped\} other file\(s\) skipped\."/));
 test("later is null, another project shown is undefined", async () => {
   answer = null; assert.equal((await ask({ rows })).got, null);
   answer = undefined; assert.equal((await ask({ rows })).got, undefined);

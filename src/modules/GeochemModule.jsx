@@ -521,6 +521,7 @@ export default function GeochemModule() {
   // when a file opens no dialog (an empty file, a surface-sample table goes to its own import)
   const fileQueueRef = useRef([]);
   const dropUnitsRef = useRef(null); // TASKS.csv #5771 — Metres / Feet as answered for an earlier file of the drop that looked like feet
+  const asSamplesRef = useRef(new WeakSet()); // #6031 — files picked as surface samples: not asked again what they are
   const queueBusyRef = useRef(false);
   const assayOpenRef = useRef(false);
   const nextQueuedFile = () => {
@@ -528,7 +529,7 @@ export default function GeochemModule() {
     const f = fileQueueRef.current.shift();
     if (!f) { dropUnitsRef.current = null; return; } // #5771: with the drop's last file
     queueBusyRef.current = true;
-    handleFile(f, /pxrf|xrf/i.test(f.name)).finally(() => { queueBusyRef.current = false; setTimeout(() => { if (!assayOpenRef.current) nextQueuedFile(); }, 0); });
+    (asSamplesRef.current.has(f) ? handleSurfaceFile(f) : handleFile(f, /pxrf|xrf/i.test(f.name))).finally(() => { queueBusyRef.current = false; setTimeout(() => { if (!assayOpenRef.current) nextQueuedFile(); }, 0); });
   };
   const enqueueAssayFiles = (files) => { fileQueueRef.current.push(...files); nextQueuedFile(); };
   useEffect(() => { assayOpenRef.current = !!(assayModal || surfaceModal); if (!assayOpenRef.current) nextQueuedFile(); }, [assayModal, surfaceModal]); // #6031 — the sample window too: a second sample file took the first one's window, and the first was lost without a word
@@ -1114,7 +1115,7 @@ export default function GeochemModule() {
   // already uses (see that branch's own TASKS.csv #210 comment for why the dedupe matters) — surface
   // sample lab exports have the same "more than one candidate column per element" problem.
   const handleSurfaceFile = (file) => {
-    readSampleTable(file).catch((e) => { setNotices((p) => [...p, tableProblem(file, "read", e)]); return null; }).then((t) => { // #2016
+    return readSampleTable(file).catch((e) => { setNotices((p) => [...p, tableProblem(file, "read", e)]); return null; }).then((t) => { // #2016
         if (!t) return; // TASKS.csv #444 — shared reader: comma decimals + encoding fallback; #611 big files held as columns
         const note = t.note ? ` ${t.note.trim()}` : ""; // TASKS.csv #284
         if (!t.rows.length) { setNotices((p) => [...p, tableProblem(file, "rows")]); return; }
@@ -1659,7 +1660,7 @@ export default function GeochemModule() {
         <input ref={certRef} type="file" accept=".csv" multiple style={{ display: "none" }} onChange={(e) => { handleCertificates(e.target.files); e.target.value = ""; }} />
         <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, false); e.target.value = ""; }} />
         <input ref={pxrfRef} type="file" accept=".csv,.tsv,.txt,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, true); e.target.value = ""; }} />
-        <input ref={surfaceFileRef} type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.shp,.dbf,.prj,.cpg,.shx,.zip,.gpkg,.kml,.kmz" /* #2016 */ style={{ display: "none" }} onChange={(e) => { const f = SHP_GROUP(Array.from(e.target.files || []))[0]; if (f) handleSurfaceFile(f); e.target.value = ""; }} />
+        <input ref={surfaceFileRef} type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.shp,.dbf,.prj,.cpg,.shx,.zip,.gpkg,.kml,.kmz" /* #2016 */ style={{ display: "none" }} onChange={(e) => { const fs = SHP_GROUP(Array.from(e.target.files || [])); fs.forEach((f) => asSamplesRef.current.add(f)); enqueueAssayFiles(fs); /* #6031 — each in turn: only the first was read */ e.target.value = ""; }} />
 
         {/* TASKS.csv #5779 (group 6, approved as drawn) — a card for the assays and one for the surface samples; with nothing loaded the panel is as it was */}
         {!assays.length && !surfaceSamples.length ? (<>
