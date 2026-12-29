@@ -33,8 +33,8 @@ test("the dialog says it with the way out; the queue opens the dialog instead of
   assert.match(d, /\{f\.key === "value" && codeClash && \(/);
   assert.match(d, /const asOwnLayer = \(\) => onChange\(\{ \.\.\.modal, target: "custom", customName:/);
   const u = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(u, /const otherCodes = !LAYER_META\[target\]\?\.numeric && otherCodeSystem\(codeOverlap\(importStateRef\.current\.layers\?\.\[target\], data, mapping\.value, mapping\.hole_id\)\);/);
-  assert.match(u, /exactRequired && dipsAgree && azOk && !otherCodes;/);
+  assert.match(u, /const otherCodes = !LAYER_META\[target\]\?\.numeric && otherCodeSystem\(codeOverlap\(importStateRef\.current\.layers\?\.\[target\], placedRows\(data, mapping\) \/\* #5998 \*\/, mapping\.value, mapping\.hole_id\)\);/);
+  assert.match(u, /exactRequired && dipsAgree && azOk && !otherCodes && !comps\.length;/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     for (const k of ["None of the {n} codes in {col} is in {layer}, which holds {m} codes from {files}: adding them puts two code systems in one layer.", "Only {shared} of the {n} codes in {col} are in {layer}, which holds {m} codes from {files}: adding them puts two code systems in one layer.", "Import it as its own layer", "an earlier import"]) assert.ok(j[k], `${l}: ${k}`);

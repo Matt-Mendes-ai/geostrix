@@ -11,7 +11,7 @@ const seen = flow.slice(0, flow.indexOf("<AdvancedFold"));
 
 const inSight = {
   1: "modal.pointDensity && (", 2: "{perHole && (", 3: 'aria-label={tr("Custom layer name")}', 4: "{replaceInfo && (", 5: "onClick={asOwnLayer}", 6: "numericCodes(",
-  7: "modal.valueGuess?.numeric", 8: "!modal.valueGuess.numeric", 9: "modal.keepBlankCodes", 10: "modal.noCompanion", 11: "columnHasNoNumbers(", 13: "the names looked for are {names}",
+  7: "modal.valueGuess?.numeric", 8: "!modal.valueGuess.numeric", 9: "modal.keepBlankCodes", 10: "modal.companionsOff", 11: "columnHasNoNumbers(", 13: "the names looked for are {names}",
   14: 'tr("Add to Map layers")', 15: 'tr("Add to Outcrop structures")', 16: 'tr("Add to surface samples")', 17: 'tr("Import as survey stations")', 18: 'tr("What is this?")',
   19: "<DegreesLine", 20: "<CollarElevationChoice", 21: "modal.recoveryCalcOff", 22: "<CoordSetsNote", 23: "<LogChannelsBox", 24: "<MineralPercentBox",
   25: "{rowsUp && rowFilterPart}", 26: "{densityDoubt &&", 27: "modal.mapCollarIds", 28: "modal.dropUncollared", 29: "<SourceCrsField", 30: 'tr("Alteration style")',

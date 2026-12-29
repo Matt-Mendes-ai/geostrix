@@ -5,13 +5,26 @@
 
 import { isDipMark } from "../dipSign.js"; // TASKS.csv #5739
 import { isNullText } from "../nullText.js"; // TASKS.csv #4163
-import { formationCompanion } from "../layersImport.js"; // TASKS.csv #5278
+import { formationCompanion, namedLayers } from "../layersImport.js"; // TASKS.csv #5278; namedLayers: #5998
+import { perMineralOffer, isNamedMineral } from "../perMineralColumns.js"; // TASKS.csv #5998
+import { LAYER_META } from "../layers.js";
+import { layerOverlapOf } from "./layerOverlap.js";
 const RESERVED = new Set(["hole_id", "from", "to", "depth", "value", "extra", "values", "id", "tip", "color", "dip", "azimuth", "alpha", "beta", "type", "x", "y", "z"]);
 const FREE_TEXT = /desc|comment|note|remark|observ/i;
 
+// TASKS.csv #5998 — the rows an interval or depth table can place: a second line of headings (descriptions, group names) has no number under From, so its words
+// are no codes and make no number column a text one. The same array when every row is placed, or the table has no depths
+export function placedRows(rows, mapping) {
+  const at = mapping?.from || mapping?.depth;
+  if (!at || !rows?.length) return rows;
+  const ok = (r) => { const v = r?.[at]; return typeof v === "number" || (v != null && String(v).trim() !== "" && Number.isFinite(Number(String(v).trim().replace(",", ".")))); };
+  return rows.every(ok) ? rows : rows.filter(ok);
+}
+
 // -> [{ column, name, type: "number" | "category" }] for every column the mapping leaves out that carries values: numbers when 90 %
 // of the filled cells are numbers, else categories (up to maxDistinct values, or a description / comment column of any length).
-export function autoExtraFields(headers, rows, mapping, { maxDistinct = 100, exclude = [] } = {}) {
+export function autoExtraFields(headers, allRows, mapping, { maxDistinct = 100, exclude = [] } = {}) {
+  const rows = placedRows(allRows, mapping); // #5998
   const used = new Set([...Object.values(mapping || {}).filter(Boolean), ...exclude]);
   const out = [];
   for (const h of headers || []) {
@@ -71,6 +84,33 @@ export function companionLayer(target, headers, rows = null, mapping = {}) {
   const col = (headers || []).find((h) => /recover/i.test(h) && /%|pct|percent/i.test(h));
   return col ? { target: "recovery", column: col } : null;
 }
+
+// TASKS.csv #5998 — a drill log with LITH CODE on 272 intervals and MagSus on 197 went in as susceptibility only. Every other layer the table fills, for the dialog to
+// offer: Geotech's recovery and Lithology <-> Formation (above, which also go in with no dialog), then each built-in layer with a column of its own, then the
+// minerals logged in per cent (two or more). -> [{ target, column, mapping, mineralCols?, known }]; known: companionLayer's
+export function companionLayers(target, headers, allRows, mapping = {}) {
+  if (!LAYER_META[target] || target === "structure") return [];
+  const rows = placedRows(allRows, mapping), first = companionLayer(target, headers, rows, mapping), out = [];
+  if (first) out.push({ ...first, mapping: { ...mapping, value: first.column }, known: true });
+  if (!mapping.from || !mapping.to) return out;
+  const used = { ...mapping, first: first?.column };
+  for (const l of namedLayers(headers, rows, used)) if (l.as !== target && !out.some((c) => c.target === l.as)) out.push({ target: l.as, column: l.column, mapping: l.mapping, known: false });
+  if (target !== "mnlgy" && !out.some((c) => c.target === "mnlgy")) {
+    const at = { hole_id: mapping.hole_id, from: mapping.from, to: mapping.to, value: "" }, offer = perMineralOffer("mnlgy", headers, rows, at);
+    const mineralCols = offer && !offer.composition ? offer.filter((c) => c.n > 0 && isNamedMineral(c.col)).map((c) => c.col) : [];
+    if (mineralCols.length >= 2) out.push({ target: "mnlgy", column: mineralCols.join(", "), mapping: at, mineralCols, known: false });
+  }
+  return out;
+}
+// the columns those layers read
+export const companionColumnsOf = (list) => (list || []).flatMap((c) => c.mineralCols || [c.column]);
+// what the dialog starts with: ticked, except a layer that holds another file's rows for these holes (#1649), and all of them on a layer's own button (forced)
+export function companionPreset(list, { layers, rows, fileName, forced = false } = {}) {
+  const off = (list || []).filter((c) => !c.known && (forced || layerOverlapOf(layers, c.target, c.mapping, rows || [], fileName))).map((c) => c.target);
+  return { companionsOff: off.length ? off : undefined };
+}
+// the ones left ticked in the dialog; off: modal.companionsOff, the layers unticked
+export const companionsOn = (list, off) => (list || []).filter((c) => !(off || []).includes(c.target));
 
 // TASKS.csv #2341 (review #2325) — through the dialog, the columns no field took and no extra field added were dropped without a word
 // (Lith1_Strat, Lith1_Oxidation, AMG_Grid_ID): the ones that carry values, named in the notice. used: the column names the import read

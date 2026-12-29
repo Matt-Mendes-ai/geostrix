@@ -64,7 +64,7 @@ export const TARGET_SCHEMAS = {
   // numbered primary columns (Alt1_Code, Min1_Code / Min_Code1, Vein1_Comp / Vein_Type1, MagSus1, Ave_Reading,
   // BulkDens_Calc, SG_D). Listed FIRST so the primary (1st) column wins over a later one.
   alt: { label: "Alteration", fields: [
-    ...intervalFields(["alt1_code", "alt_code", "alt_assemblage", "alt_rx_min1_type", "alt_min1_type", "alt_min_1_type", "alt1_mineral", "alt_mineral", "alt1_min", "altn1", "alt1_style", "alt2_code", "assemblage", "assemb", "alteration"]), // alt_rx_min1_type: #1345 (acQuire); alt1_mineral…: #2153 / #2184 (WAMEX); assemb: #3204 (AL_HIGHT_ASSEMB / AL_LOWT_ASSEMB, the first one)
+    ...intervalFields(["alt1_code", "alt_code", "alt_assemblage", "alt_rx_min1_type", "alt_min1_type", "alt_min_1_type", "alt1_mineral", "alt_mineral", "alt1_min", "altn1", "altn_min1" /* #5998 */, "alt1_style", "alt2_code", "assemblage", "assemb", "alteration"]), // alt_rx_min1_type: #1345 (acQuire); alt1_mineral…: #2153 / #2184 (WAMEX); assemb: #3204 (AL_HIGHT_ASSEMB / AL_LOWT_ASSEMB, the first one)
     // TASKS.csv #1511 — intensity as logged (text: "3", "W", "strong"), as structural zones keep it (#604)
     { key: "intensity", label: "Intensity (optional)", required: false, aliases: ["alt1_intensity", "alt_intensity", "alt1_int", "alt_int", "alteration_intensity", "intensity"] },
   ] },
@@ -406,6 +406,26 @@ export function formationCompanion(target, headers, rows, mapping = {}) {
   return n ? { column, rows: n, as: target === "litho" ? "formation" : "litho" } : null;
 }
 const NAMED_AZ = /^(grid|mag(netic)?|true|utm|mga|amg|gda|map|local|mine)\d*[\s_-]*azi?m?$|^azi?m?[\s_-]*(grid|mag(netic)?|true|utm|mga|amg|gda|map|local|mine|gn|mn|tn)\d*$/; // TASKS.csv #5997 — MAG_AZI / GRID_AZI: a survey's azimuths, not a structure table's
+// TASKS.csv #5998 — the built-in interval layers whose value a table names in a column of its own (its exact names; not the ones several layers share), each with
+// the columns that go with it. Rows: at least one with a value, numbers for a numeric layer, codes and not free text for a coded one. -> [{ as, column, rows, mapping }]
+const SHARED_NAMES = new Set(["value", "val", "type", "type_code", "unit", "reading", "assemblage", "assemb", "genesis", "struct", "structure", "zone_type", "alteration", "mag", "rock", "mineral"]);
+const MANY_CODES = 60, LONG_CODE = 24;
+export function namedLayers(headers, rows, mapping = {}) {
+  if (!mapping.hole_id || !mapping.from || !mapping.to) return [];
+  const taken = new Set(Object.values(mapping).filter(Boolean)), out = [];
+  for (const as of ["litho", "formation", "alt", "vein", "breccia", "weath", "structzone", "mnlgy", "geotech", "recovery", "sg", "magsusc"]) {
+    const free = (headers || []).filter((h) => !taken.has(h)), names = TARGET_SCHEMAS[as].fields.find((f) => f.key === "value").aliases.filter((a) => !SHARED_NAMES.has(a));
+    const column = guessColumnExact(free, names) || (as === "litho" ? free.find((h) => LITHO_COLUMN.test(normHeader(h).split(".").pop())) : "");
+    if (!column || valueColumnIsWords(as, [column], rows)) continue;
+    const seen = new Set(); let n = 0, long = 0, numbers = 0;
+    for (const r of rows || []) { const v = String(r?.[column] ?? "").trim(); if (!v) continue; n++; if (v.length > LONG_CODE) long++; if (Number.isFinite(num(v))) numbers++; if (seen.size <= MANY_CODES) seen.add(v); }
+    if (!n || (NUMERIC_KINDS.has(as) ? !numbers : seen.size > MANY_CODES || long > n / 2)) continue;
+    taken.add(column);
+    const own = guessMapping(as, headers, rows), rest = Object.fromEntries(Object.entries(own).filter(([k, c]) => !["hole_id", "from", "to", "depth", "value"].includes(k) && c && c !== column));
+    out.push({ as, column, rows: n, mapping: { ...rest, hole_id: mapping.hole_id, from: mapping.from, to: mapping.to, value: column } });
+  }
+  return out;
+}
 export function guessTarget(headers) {
   // #600 (40958Z): the normalised forms too ("Mag Avg" -> mag_avg, "Specific Gravity" -> specific_gravity)
   const lower = [...new Set(headers.flatMap((h) => [h.toLowerCase(), normHeader(h)]))];

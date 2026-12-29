@@ -42,7 +42,7 @@ test("a file that names no north takes the project's, as on a first open", () =>
 });
 
 test("the dialog and the import read the same rules", () => {
-  assert.match(read("src/components/ImportMappingModal.jsx"), /\.\.\.kindFields\(target, headers, rows, cols, storeProject\) \/\* #5997 \*\/, target, mapping: cols,/);
+  assert.match(read("src/components/ImportMappingModal.jsx"), /\.\.\.kindFields\(target, headers, rows, cols, storeProject\) \/\* #5997 \*\/, .*target, mapping: cols,/);
   const p = read("src/modules/viewer/importPipelineImpl.js");
   assert.match(p, /const azRefFor = \(target, headers, rows\) => northFields\(target, headers, rows, importStateRef\.current\?\.project\);/);
   assert.match(p, /const azColFor = azimuthColumn;/);
