@@ -186,6 +186,8 @@ Reworded from the collars' sentences: "points" or "coordinates" for "collars".
 | English | Arabic | Where |
 |---|---|---|
 | `{n} hole(s) ({list})` | {n} ثقب ({list}) | in the messages after an import |
+| `Replaced {n} earlier row(s) in {v} — Ctrl+Z to undo.` | استُبدلت {n} من الصفوف السابقة في {v}؛ Ctrl+Z للتراجع. | in the messages after an import |
+| `structure picks` | قياسات البنى | in the messages after an import |
 
 ## One word for drillholes (#6043)
 

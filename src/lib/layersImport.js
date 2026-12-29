@@ -225,6 +225,8 @@ export function replaceRowsByHole(prev, incoming, keepRows = null, { identical =
 export const isDerivedPick = (r) => r?._src === "Core orientation calculator" || r?._src === "Core photo"; // #5297 — a pick read beside a core photo is not a file's row either
 export const keepDerivedPicks = (keep) => ({ has: (r) => !!keep?.has(r) || isDerivedPick(r) });
 const holeList = (hs) => tr("{n} hole(s) ({list})", { n: hs.length, list: `${hs.slice(0, 6).join(", ")}${hs.length > 6 ? ", …" : ""}` });
+// TASKS.csv #6048 — the earlier rows of a log, of structures or of assays that an import replaced; "" with none
+export const replacedRows = (res) => (res.replacedHoles.length ? tr(" Replaced {n} earlier row(s) in {v} — Ctrl+Z to undo.", { n: res.removedRows.toLocaleString(), v: holeList(res.replacedHoles) }) : "");
 // the import notice's sentence about what happened to holes that were already loaded
 export function replaceNote(res, what) {
   return (res.replacedHoles.length ? tr(" Replaced the earlier {what} of {v}; rows removed: {n} — Ctrl+Z to undo.", { what, v: holeList(res.replacedHoles), n: res.removedRows }) : "")

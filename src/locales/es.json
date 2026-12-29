@@ -18949,5 +18949,7 @@
   "All, extrapolated": "Todo, extrapolado",
   "Showing {n} cells, {seen} of them seen": "Se muestran {n} celdas; se ven {seen}",
   "\"{name}\": the holes cross only extrapolated ground.": "\"{name}\": los sondajes solo atraviesan terreno extrapolado.",
-  "{n} hole(s) ({list})": "{n} sondaje(s) ({list})"
+  "{n} hole(s) ({list})": "{n} sondaje(s) ({list})",
+  " Replaced {n} earlier row(s) in {v} — Ctrl+Z to undo.": " Se reemplazaron {n} fila(s) anteriores en {v}; Ctrl+Z para deshacer.",
+  "structure picks": "estructuras"
 }

@@ -18949,5 +18949,7 @@
   "All, extrapolated": "الكل، مع المستقرأ",
   "Showing {n} cells, {seen} of them seen": "عرض {n} خلية، منها {seen} مرئية",
   "\"{name}\": the holes cross only extrapolated ground.": "«{name}»: لا تمر الثقوب إلا عبر أرض مستقراة.",
-  "{n} hole(s) ({list})": "{n} ثقب ({list})"
+  "{n} hole(s) ({list})": "{n} ثقب ({list})",
+  " Replaced {n} earlier row(s) in {v} — Ctrl+Z to undo.": " استُبدلت {n} من الصفوف السابقة في {v}؛ Ctrl+Z للتراجع.",
+  "structure picks": "قياسات البنى"
 }
