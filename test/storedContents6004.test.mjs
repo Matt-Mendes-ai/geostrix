@@ -40,6 +40,7 @@ const BAD = [
   ["a code past the dictionary", "assays (hole_id)", (d) => token(d.assays.cols.hole_id, "c", 5, "2")],
   ["a code below -1", "assays (hole_id)", (d) => token(d.assays.cols.hole_id, "c", 5, "-2")],
   ["a code that is no whole number", "assays (hole_id)", (d) => token(d.assays.cols.hole_id, "c", 5, "0.5")],
+  ["a table with no columns", "assays", (d) => { delete d.assays.cols; }], ["a point survey with none", "layers (geophys_pts)", (d) => { delete pts(d).cols; }], ["blocks with none", "voxelModels (Fe blocks)", (d) => { delete d.voxelModels[0].compactCells.cols; }],
   ["codes and no dictionary", "assays (hole_id)", (d) => { delete d.assays.cols.hole_id.d; }],
   ["two columns", "assays (from, Au)", (d) => { token(d.assays.cols.from, "n", 1, "x"); token(d.assays.nested.cols.Au, "n", 1, "x"); }],
   ["a survey's number", "survey (dip)", (d) => token(d.survey.cols.dip, "n", 3, "-60.5.1")],
@@ -77,7 +78,7 @@ test("older and foreign forms open as before: codes as a list, a model without i
   const empty = { assays: { __compactTable: 1, n: 0, cols: {} } }; assert.equal(withoutBadCounts(empty), empty);
 });
 
-for (const [what, name, spoil] of [BAD[0], BAD[3], BAD[8], BAD[22], BAD[29]]) test(`${what}: Open and Restore leave it out and name it, the file kept`, { timeout: 60000 }, async () => {
+for (const [what, name, spoil] of [BAD[0], BAD[3], BAD[8], BAD[22], BAD[32]]) test(`${what}: Open and Restore leave it out and name it, the file kept`, { timeout: 60000 }, async () => {
   const d = good(); spoil(d); const field = name.split(" ")[0], text = JSON.stringify(only(d, field)), hollow = (s) => (field === "layers" ? s.layers.geophys_pts.length + s.layers.litho.length : s[field].length);
   reset(); const m = await mount();
   try {

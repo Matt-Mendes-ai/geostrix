@@ -10,7 +10,6 @@ const size = (b64) => {
   const pad = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
   return NOT_B64.test(pad ? b64.slice(0, -pad) : b64) ? -1 : (b64.length / 4) * 3 - pad;
 };
-const list = (v) => (Array.isArray(v) ? v : []);
 const finite = Number.isFinite, whole = (v) => Number.isInteger(v) && v >= 0;
 
 // TASKS.csv #6004 — the contents too, in the same single pass: a column of n comma-joined numbers. parseNumberList (compactTable.js) reads "1e" as 1 and "-" as 0, and what Number() cannot
@@ -58,29 +57,29 @@ const columnHolds = (c, n) => {
 const verdict = (all, holds) => { const bad = all.filter(([, c]) => !holds(c)); return !bad.length ? null : bad.length === all.filter(([, c]) => !c?.same).length ? [] : bad.map(([name]) => name); };
 const table = (t) => {
   if (!t?.__compactTable) return null;
-  if (!whole(t.n)) return [];
-  const own = Object.entries(t.cols || {});
-  return verdict(t.nested ? [...own, ["values", t.nested.has], ...Object.entries(t.nested.cols || {})] : own, (c) => columnHolds(c, t.n));
+  if (!whole(t.n) || !t.cols || (t.nested && !t.nested.cols)) return [];
+  const own = Object.entries(t.cols);
+  return verdict(t.nested ? [...own, ["values", t.nested.has], ...Object.entries(t.nested.cols)] : own, (c) => columnHolds(c, t.n));
 };
 const points = (p) => {
   if (!p?.__compactRows) return null;
-  if (!whole(p.n)) return [];
+  if (!whole(p.n) || !p.cols || !p.text) return [];
   const start = { x: p.base?.[0], y: p.base?.[1] }, at = (k) => !(k in start) || start[k] === null || finite(start[k]); // x and y are offsets; null: an infinite one, as JSON writes it
   return verdict([
-    ...Object.entries(p.cols || {}).map(([k, b]) => [k, () => size(b) === p.n * 4 && at(k)]),
+    ...Object.entries(p.cols).map(([k, b]) => [k, () => size(b) === p.n * 4 && at(k)]),
     ...Object.entries(p.dec || {}).map(([k, c]) => [k, () => size(c?.b64) === p.n * 4 && whole(c.d) && finite(c.o)]),
     ...Object.entries(p.cols64 || {}).map(([k, b]) => [k, () => size(b) === p.n * 8]),
     ...(p.fid64 == null ? [] : [["fid", () => size(p.fid64) === p.n * 8]]),
-    ...Object.entries(p.text || {}).map(([k, t]) => [k, () => Array.isArray(t?.dict) && Array.isArray(t.codes) && t.codes.length === p.n && t.codes.every((v) => inDict(v, t.dict.length))]),
+    ...Object.entries(p.text).map(([k, t]) => [k, () => Array.isArray(t?.dict) && Array.isArray(t.codes) && t.codes.length === p.n && t.codes.every((v) => inDict(v, t.dict.length))]),
   ], (holds) => holds());
 };
 const bitOn = (bytes, i) => !!bytes && ((bytes[i >> 3] >> (i & 7)) & 1) === 1;
 const cells = (m) => {
   const c = m?.compactCells;
   if (!c) return null;
-  if (!whole(c.n) || (c.keys && !Array.isArray(c.keys))) return [];
+  if (!whole(c.n) || !c.cols || (c.keys && !Array.isArray(c.keys))) return [];
   const bits = (b) => b === undefined || size(b) === (c.n + 7) >> 3;
-  return verdict((c.keys || Object.keys(c.cols || {})).map((k) => [k, c.cols?.[k]]), (col) => {
+  return verdict((c.keys || Object.keys(c.cols)).map((k) => [k, c.cols[k]]), (col) => {
     if (!col) return false;
     const number = !col.dict && !col.bool;
     if (number && col.base !== null && !finite(col.base)) return false; // null: JSON's word for a NaN, read as 0 since the first version
@@ -123,16 +122,24 @@ const terrain = (t) => {
 const some = (cols) => (cols.length > 3 ? [...cols.slice(0, 3), "…"] : cols);
 const words = (field, parts) => (parts.length ? `${field} (${parts.join(", ")})` : field);
 const itemName = (x, i) => [x?.name, x?.id].find((v) => typeof v === "string" && v) ?? `no. ${i + 1}`;
-const own = (check) => (v, field) => { const bad = check(v); return bad ? [words(field, some(bad))] : []; };
-const each = (check) => (v, field) => list(v).flatMap((x, i) => { const bad = check(x); return bad ? [words(field, [itemName(x, i), ...some(bad)])] : []; });
-// field -> the names of what fails in it
+// field -> what of it holds; the names of the rest go to `left`. TASKS.csv #6005 — a list one by one: a bad model took every other one with it. The sound ones stay the same objects
+const all = (check, empty) => (v, field, left) => { const bad = check(v); return bad ? (left.push(words(field, some(bad))), empty) : v; };
+const each = (check) => (v, field, left) => {
+  if (!Array.isArray(v)) return v;
+  const kept = v.filter((x, i) => { const bad = check(x); return !bad || !left.push(words(field, [itemName(x, i), ...some(bad)])); });
+  return kept.length === v.length ? v : kept;
+};
+const item = (check) => (x) => (x && typeof x === "object" ? check(x) : []); // an entry that is no model stopped the open
 const CHECKS = {
-  assays: own(table), survey: own(table), surfaceSamples: own(table),
-  layers: (v, field) => Object.entries(v || {}).flatMap(([k, x]) => { const bad = table(x) || points(x); return bad ? [words(field, [k, ...some(bad)])] : []; }),
+  assays: all(table, []), survey: all(table, []), surfaceSamples: all(table, []),
+  layers: (v, field, left) => {
+    const kept = Object.entries(v).filter(([k, x]) => { const bad = table(x) || points(x); return !bad || !left.push(words(field, [k, ...some(bad)])); });
+    return kept.length === Object.keys(v).length ? v : Object.fromEntries(kept);
+  },
   customLayers: each((l) => table(l?.rows)),
-  voxelModels: each(cells),
-  generatedSurfaces: each(mesh),
-  terrain: (t, field) => (terrain(t) ? [] : [field]),
+  voxelModels: each(item(cells)),
+  generatedSurfaces: each(item(mesh)),
+  terrain: all((t) => (terrain(t) ? null : []), null),
 };
 // TASKS.csv #5634 — project.spectra (lib/spectra/sets.js): a set whose id, lists and values do not hold together is left out and named, so nothing
 // that reads or edits the spectra meets one. The names go to recordsOnly (lib/projectFields.js) under a symbol key, which no save writes.
@@ -159,12 +166,12 @@ function soundSpectra(data) {
   const { spectra: _, ...project } = data.project;
   return { ...data, project: next ? { ...project, spectra: next } : project, ...(left.length ? { [LEFT_OUT]: left } : {}) };
 }
-// -> the payload itself when everything holds, else a copy of it with the failing fields empty and named (and the sound spectra sets only)
+// -> the payload itself when everything holds, else a copy of it with what fails left out and named (and the sound spectra sets only)
 export function withoutBadCounts(data) {
   let out = soundSpectra(data);
-  for (const [key, faults] of Object.entries(CHECKS)) {
-    const left = data?.[key] ? faults(data[key], key) : [];
-    if (left.length) out = { ...out, [key]: Array.isArray(data[key]) || key !== "layers" ? (key === "terrain" ? null : []) : {}, [LEFT_OUT]: [...(out[LEFT_OUT] ?? []), ...left] };
+  for (const [key, sound] of Object.entries(CHECKS)) {
+    const left = [], kept = data?.[key] ? sound(data[key], key, left) : null;
+    if (left.length) out = { ...out, [key]: kept, [LEFT_OUT]: [...(out[LEFT_OUT] ?? []), ...left] };
   }
   return out;
 }

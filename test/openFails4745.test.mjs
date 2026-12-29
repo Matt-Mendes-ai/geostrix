@@ -6,7 +6,7 @@ import { mount, fake, reset, collar } from "./helpers/saveHarness.mjs";
 
 const body = (name, extra) => ({ project: { name }, collars: collar(name), ...extra });
 const file = (name, extra) => ({ ok: true, filePath: "C:/p/x.geostrix.json", name: "x.geostrix.json", content: JSON.stringify(body(name, extra)) });
-const BAD = { voxelModels: [null] };
+const BAD = { layers: { geophys_pts: { __compactRows: 1, n: 1, base: [0, 0], cols: {}, text: {}, extras: null } } }; // no check looks there (an empty block model entry is left out since #6005)
 const shape = (m) => ({ tabs: m.s.workspaceTabs.map((t) => [t.id, t.filePath || null]), active: m.s.activeTabId, dirty: m.s.activeTabDirty, hole: m.s.collars[0]?.hole_id });
 
 for (const busy of [false, true]) {

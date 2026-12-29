@@ -35,7 +35,7 @@ const BAD = [
   ["the terrain width", "terrain", (d) => d.terrain.gridW++],
   ["a small terrain's width", "terrain", (d) => { d.terrain = { bbox: [0, 0, 1, 1], gridW: 3, gridH: 2, elevations: [1, 2, 3, 4, 5] }; }],
 ];
-const count = (s) => ({ assays: s.assays.length, layers: s.layers.litho.length, customLayers: s.customLayers.length, voxelModels: s.voxelModels.length, generatedSurfaces: s.generatedSurfaces?.length ?? 0, terrain: s.terrain ? 1 : 0 });
+const count = (s, name = "") => ({ assays: s.assays.length, layers: s.layers[name.includes("geophys_pts") ? "geophys_pts" : "litho"].length, customLayers: s.customLayers.length, voxelModels: s.voxelModels.length, generatedSurfaces: s.generatedSurfaces?.length ?? 0, terrain: s.terrain ? 1 : 0 });
 
 test("what the app writes passes, and is the same object", () => {
   const d = good();
@@ -61,7 +61,7 @@ for (const [what, name, spoil] of BAD) { // named with its item and column since
     try {
       let r; await m.run(async () => { r = await m.s.openProject({ ok: true, content: text, filePath: "C:/p/bad.geostrix.json", name: "bad.geostrix.json" }); }, 600);
       assert.deepEqual(r.dropped, [name]);
-      assert.equal(count(m.s)[field], 0);
+      assert.equal(count(m.s, name)[field], 0);
       assert.equal(m.s.collars.length, 1);
     } finally { await m.unmount(); }
     reset(); fake.autosave = text;
@@ -71,7 +71,7 @@ for (const [what, name, spoil] of BAD) { // named with its item and column since
       assert.deepEqual(found.damaged, [name]);
       assert.equal(fake.kept[0], text, "the copy as it was is kept aside");
       await m2.run(() => m2.s.restoreAutosave(found.data), 200);
-      assert.equal(count(m2.s)[field], 0);
+      assert.equal(count(m2.s, name)[field], 0);
     } finally { await m2.unmount(); }
   });
 }
