@@ -131,7 +131,8 @@ function grid2d(obj, data) {
 const pick = (data, assoc, name) => data.find((a) => a.association === assoc && a.name.trim().toUpperCase() === name);
 // TASKS.csv #1993 step 1b — a hole may carry more than one FROM / TO set (lithology and assays on different intervals): each FROM entry is paired with the
 // TO of the same suffix ('FROM', 'TO'; 'FROM (1)', 'TO (1)'), a set is the cells where both are numbers, and every other cell entry goes to the set where it
-// holds the most values. -> [{ from, to, columns }] (numeric columns as Float64Array, text as arrays), in the file's order
+// holds the most values. TASKS.csv #6025 — and to every other set with cells of its own where it has a value: two logs may share a name ('comment'), and the shorter one lost its own.
+// -> [{ from, to, columns }] (numeric columns as Float64Array, text as arrays), in the file's order
 const isBlank = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
 function fromToSets(data) {
   const cells = data.filter((a) => a.association === "cell");
@@ -144,8 +145,10 @@ function fromToSets(data) {
   for (const a of cells) {
     if (used.has(a)) continue;
     let best = -1, bestN = 0;
-    pairs.forEach((p, j) => { if (a.values.length !== p.f.values.length) return; const n = p.rows.reduce((s, i) => s + (isBlank(a.values[i]) ? 0 : 1), 0); if (n > bestN) { best = j; bestN = n; } });
-    if (best >= 0 && !owned[best].some((x) => x.name === a.name)) owned[best].push(a);
+    const some = [];
+    pairs.forEach((p, j) => { if (a.values.length !== p.f.values.length) return; const n = p.rows.reduce((s, i) => s + (isBlank(a.values[i]) ? 0 : 1), 0); if (n) some.push(j); if (n > bestN) { best = j; bestN = n; } });
+    const inBest = some.length > 1 ? new Set(pairs[best].rows) : null;
+    for (const j of some) if ((j === best || pairs[j].rows.some((i) => !inBest.has(i) && !isBlank(a.values[i]))) && !owned[j].some((x) => x.name === a.name)) owned[j].push(a);
   }
   return pairs.filter((p) => p.rows.length).map((p) => {
     const j = pairs.indexOf(p), pickRows = (vals) => (vals instanceof Float64Array ? Float64Array.from(p.rows, (i) => vals[i]) : p.rows.map((i) => vals[i]));

@@ -8,6 +8,7 @@ import { isElementColumn } from "./geochemColumns.js"; // TASKS.csv #3480
 import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { headerUnit } from "./assayCells.js"; // TASKS.csv #5688
 import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
+import { LAYER_META } from "./layers.js"; // TASKS.csv #6025
 
 export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
   const ws = await parseGeoh5(arrayBuffer);
@@ -59,6 +60,19 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
     for (const k of codes) out.push({ name: multi ? `${b}_intervals_${gi + 1}_${safeName(k)}.csv` : `${b}_${safeName(k)}.csv` /* multi: a code column of two sets would share a name */, text: csv(["hole_id", "from", "to", k], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], s.columns[k]?.[i]]).filter((r) => r[3] !== "" && r[3] != null))) });
   });
   const ptN = [...kinds("points", true), ...kinds("points", false)];
-  if (ptN.length) out.push({ name: `${b}_points.csv`, text: csv(["hole_id", "depth", ...ptN], holes.flatMap((h) => (h.points ? h.points.depth.map((d, i) => [h.name, d, ...ptN.map((k) => h.points.columns[k]?.[i])]) : []))) });
+  const rows = holes.flatMap((h) => (h.points ? h.points.depth.map((d, i) => ({ head: [h.name, d], at: (k) => h.points.columns[k]?.[i] })) : []));
+  // TASKS.csv #6025 — in a file GeoStrix wrote each reading is of one log: a table per log, as the import takes one log a table (structures and mag. susc. in one table came back as one of them)
+  const logs = own ? readingLogs(rows, holes) : new Map();
+  if (logs.size > 1) for (const [log, list] of logs) { const cols = ptN.filter((k) => list.some((r) => !none(r.at(k)))); out.push({ name: `${b}_readings_${safeName(log)}.csv`, text: csv(["hole_id", "depth", ...cols], list.map((r) => [...r.head, ...cols.map(r.at)])) }); }
+  else if (ptN.length) out.push({ name: `${b}_points.csv`, text: csv(["hole_id", "depth", ...ptN], rows.map((r) => [...r.head, ...ptN.map(r.at)])) });
   return out;
+}
+// the readings by log: a built-in log is known by its value's column; a custom layer's value comes before its other fields, so it is the first column the built-in logs do not have
+const none = (v) => v == null || v === "" || Number.isNaN(v);
+function readingLogs(rows, holes) {
+  const names = [...new Set(holes.flatMap((h) => Object.keys(h.points?.columns || {})))], built = names.filter((n) => Object.values(LAYER_META).some((m) => m.label === n)), logs = new Map(), theirs = new Set(), custom = [];
+  const add = (log, r) => (logs.get(log) || logs.set(log, []).get(log)).push(r);
+  for (const r of rows) { const log = built.find((k) => !none(r.at(k))); if (!log) { custom.push(r); continue; } add(log, r); for (const k of names) if (!none(r.at(k))) theirs.add(k); }
+  for (const r of custom) { const has = names.filter((k) => !none(r.at(k))); add(has.find((k) => !theirs.has(k)) || has[0], r); }
+  return logs;
 }

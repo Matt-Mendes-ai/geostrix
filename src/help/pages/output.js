@@ -15,7 +15,7 @@ export default [
     summary: "Drillhole tables (CSV), OMF, GeoPackage, Shapefile, DXF, GOCAD, KMZ, .geoh5 and PDF: each holds what its row in the table says.",
     when: "When the work continues in another program, or a colleague needs the data rather than a picture.", needs: "The project open, with the layers to send. Which format fits depends on the program: see the table.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
     result: "A file the other program reads. Check how its rows and coordinates came out before you rely on it.",
-    more: "A generated surface goes out from its own row in 3D Modelling > Model (press it, then Export): OBJ, DXF, glTF, VTK, OMF or TSurf; each file carries a stamp naming the tool, its version and the settings used. Block models have their own export (OMF for Leapfrog, Micromine and Datamine; the UBC mesh and model for UBC and SimPEG). Every table writes a downward dip as negative (negative = down) and azimuths as grid bearings: if the other program reads positive-down, flip the sign there. OMF and .geoh5 hold numbers only, with no coordinate system.",
+    more: "A generated surface goes out from its own row in 3D Modelling > Model (press it, then Export): OBJ, DXF, glTF, VTK, OMF or TSurf; each file carries a stamp naming the tool, its version and the settings used. Block models have their own export (OMF for Leapfrog, Micromine and Datamine; the UBC mesh and model for UBC and SimPEG). Every table writes a downward dip as negative (negative = down) and azimuths as grid bearings: if the other program reads positive-down, flip the sign there. OMF and .geoh5 carry no coordinate system.",
     notFor: [],
     fields: [
       { name: "Export all drillhole tables (.zip of CSV)…", gist: "every table, as CSV", what: "One CSV per table (collars, survey, each log, assays) and provenance.txt.", more: "How to choose: The way into Leapfrog, Micromine, Datamine or a database; read provenance.txt before mapping columns. collars.csv has an epsg column and the hole's own fields; assays.csv has one column per element with its unit in the name; provenance.txt gives the tool, version, date, coordinate system and dip convention. Row 1 is the column names." },
@@ -28,8 +28,8 @@ export default [
       { name: "File > Export PDF…", what: "The Layout pages as a vector PDF, each at its paper size." },
     ],
     warnings: [
-      { says: "An OMF carries no coordinate system: these are the project's coordinates (the project's coordinate system).", do: "Set that coordinate system in the other program." },
-      { says: "n text column(s) of the drillhole logs are not in the OMF (it holds numbers): the list.", do: "Export the CSV tables too and bring the codes from them." },
+      { says: "The file names no coordinate system; it is (the project's coordinate system).", do: "Set that coordinate system in the other program." },
+      { says: "Log rows with no depth or collar: n.", do: "They are not in the file: correct their depths or hole ids, or export the CSV tables too." },
       { says: "Nothing to write: an OMF holds drillholes, points, lines, surfaces and block models.", do: "Import or build one of them first." },
     ],
     howto: {

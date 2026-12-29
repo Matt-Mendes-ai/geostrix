@@ -1,8 +1,7 @@
 // TASKS.csv #3617 (Fireweed rehearsal) — File > Export Project as OMF: one Open Mining Format file with the drillholes, the grade shells and surfaces, the block models and the points, which is
 // how a Leapfrog, Micromine or Datamine user moves a project in one step. The elements are the ones the .geoh5 export collects (lib/geoh5Export.js projectGeoh5Elements: the same project, the same
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
-// interval, carrying the assay elements, the density and the other numbers of that interval, NaN where the interval has no value); text columns (lithology codes) are not carried: OMF v1 holds
-// numbers, and the message says how many were left out. Pure but for the save.
+// interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). Pure but for the save.
 import { projectGeoh5Elements } from "./geoh5Export.js"; import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeOMF } from "./omfWriter.js";
@@ -130,7 +129,7 @@ export async function exportProjectOmf(store) {
     const crs = project.crsSet !== false && project.epsg ? `EPSG:${project.epsg}` : tr("not set");
     const count = (t) => elements.filter((e) => e.type === t).length;
     const holes = (elements.find((e) => e.name === "Collars")?.vertices.length || 0) / 3;
-    say({ ok: true, filePath: res.filePath || null, message: [tr("Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).", { file, h: holes, l: count("lines"), p: count("points"), s: count("surface"), b: count("volume") }), tr("An OMF carries no coordinate system: these are the project's coordinates ({crs}).", { crs }), ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), ...left].join(" ") });
+    say({ ok: true, filePath: res.filePath || null, message: [tr("Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).", { file, h: holes, l: count("lines"), p: count("points"), s: count("surface"), b: count("volume") }), tr("The file names no coordinate system; it is {crs}.", { crs }), ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), ...left].join(" ") });
   } else if (res?.error) say({ ok: false, error: res.error, name: "OMF" });
   return res;
 }

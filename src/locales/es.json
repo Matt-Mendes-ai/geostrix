@@ -11904,9 +11904,6 @@
   "Leave them out of the ground": "Dejarlos fuera del terreno",
   "{n} collars sit {dz} m or more above or below another within {r} m ({spots} place(s)): benches or levels? The surface there is not the topography.": "{n} collares están {dz} m o más arriba o abajo de otro a menos de {r} m ({spots} lugar(es)): ¿bancos o niveles? La superficie ahí no es la topografía.",
   "{n} survey point(s) with no elevation.": "{n} punto(s) de levantamiento sin elevación.",
-  "{n} surface sample(s) with no elevation and no terrain under them.": "{n} muestra(s) de superficie sin elevación ni terreno debajo.",
-  "Lines with no elevation and no terrain under them: {list}.": "Líneas sin elevación ni terreno debajo: {list}.",
-  "The surface \"{name}\" has no mesh kept with the project.": "La superficie «{name}» no tiene malla guardada con el proyecto.",
   "The block model \"{name}\": {why}": "El modelo de bloques «{name}»: {why}",
   "Nothing in this project can go to a .geoh5 yet: point surveys, surface samples, lines, surfaces and block models do (drillholes come later).": "Nada en este proyecto puede ir a un .geoh5 todavía: sí pueden los levantamientos de puntos, las muestras de superficie, las líneas, las superficies y los modelos de bloques (los sondajes vendrán después).",
   "Saved {file}: {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).": "Se guardó {file}: {p} objeto(s) de puntos, {c} curva(s), {s} superficie(s), {b} modelo(s) de bloques.",
@@ -12104,8 +12101,6 @@
   "Lines starting with # above the column names say which tool, CRS and parameters made the file. Leave off for a file an import wizard opens at its first row.": "Las líneas que empiezan con # sobre los nombres de columnas dicen qué herramienta, SRC y parámetros produjeron el archivo. Déjelas desactivadas para un archivo que un asistente de importación abre desde su primera fila.",
   "Add the # header lines (tool, CRS, parameters) to the CSV": "Añadir al CSV las líneas de encabezado # (herramienta, SRC, parámetros)",
   "Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).": "Se guardó {file}: {h} sondaje(s), {l} conjunto(s) de líneas, {p} conjunto(s) de puntos, {s} superficie(s), {b} modelo(s) de bloques.",
-  "{n} text column(s) of the drillhole logs are not in the OMF (it holds numbers): {list}.": "{n} columna(s) de texto de los registros de sondajes no están en el OMF (solo lleva números): {list}.",
-  "An OMF carries no coordinate system: these are the project's coordinates ({crs}).": "Un OMF no lleva sistema de coordenadas: estas son las coordenadas del proyecto ({crs}).",
   "Export for other software (zip): UBC mesh + model, .omf (Leapfrog, Micromine, Datamine), .obs observed / predicted data, GeoTIFF depth slices, provenance.txt": "Exportar para otro software (zip): malla y modelo UBC, .omf (Leapfrog, Micromine, Datamine), datos .obs observados / predichos, cortes de profundidad GeoTIFF, provenance.txt",
   "Autosaved {time}": "Autoguardado {time}",
   "Plan a hole past this end": "Planificar un sondaje más allá de este extremo",
@@ -18854,5 +18849,9 @@
   "Block models turned {deg}°: {names}. Estimate, invert or import them again.": "Modelos de bloques girados {deg}°: {names}. Estímelos, inviértalos o impórtelos de nuevo.",
   "{unit} starts {n} of the {h} holes at the collar: it is the cover, and its top is the ground. Model its base: Model > Cover and weathering, or set its role to Overburden in Modelling codes.": "{unit} inicia {n} de los {h} sondajes en el collar: es la cobertura, y su techo es el terreno. Modele su base: Modelo > Cobertura y meteorización, o asigne el rol Cobertura en Códigos de modelado.",
   "Finds a non-oriented structure's true dip/dip direction from one of known attitude on the same core run. Measure alpha and beta of both against the same scribed line.": "Obtiene el manteo/dirección de manteo real de una estructura no orientada a partir de otra de actitud conocida en el mismo tramo de testigo. Mida alfa y beta de ambas contra la misma línea de referencia.",
-  "No two of these holes lie within {m} m of one line. Tick one prospect's holes, or draw the panel along a saved section.": "No hay dos de estos sondajes a menos de {m} m de una misma línea. Marque los sondajes de un prospecto, o dibuje el panel a lo largo de una sección guardada."
+  "No two of these holes lie within {m} m of one line. Tick one prospect's holes, or draw the panel along a saved section.": "No hay dos de estos sondajes a menos de {m} m de una misma línea. Marque los sondajes de un prospecto, o dibuje el panel a lo largo de una sección guardada.",
+  "Log rows with no depth or collar: {n}.": "Filas de registro sin profundidad o collar: {n}.",
+  "{n} surface sample(s) with no elevation or terrain.": "{n} muestra(s) de superficie sin elevación ni terreno.",
+  "Lines with no elevation or terrain: {list}.": "Líneas sin elevación ni terreno: {list}.",
+  "The surface \"{name}\" has no mesh.": "La superficie «{name}» no tiene malla."
 }
