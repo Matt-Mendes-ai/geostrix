@@ -47,7 +47,7 @@ test("wiring: the dialog's opening search from the samples first, the collar sit
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const searchFrom = samplesSpacing\?\.medianM > 0 \? \{ medianM: samplesSpacing\.medianM, at: "samples" \} : spacing\?\.medianM > 0 \? \{ medianM: spacing\.medianM, at: "collars" \} : null;/);
   assert.match(m, /const sphereFromSpacing = searchFrom \? searchFromSpacingM\(searchFrom\.medianM\) : null;/);
-  assert.match(m, /const searchFromSpacing = sphereFromSpacing \? \(ellTrend/); // #3684: proposed again unless typed
+  assert.match(m, /const searchFromSpacing = follow \? along\.suggestedM : sphereFromSpacing \? \(ellTrend/); // #3684: proposed again unless typed
   assert.match(m, /const searchTouched = useRef\(!!\(saved && saved\.searchTyped\)\)/);
   assert.match(m, /searchFrom\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the \{m\} m between holes' samples/);
 });

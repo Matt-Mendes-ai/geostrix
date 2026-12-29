@@ -112,8 +112,8 @@ export function surfaceReachMask(points, bounds, cell, R, frame) {
   if (g.total > REACH_MAX_GRID) return { ...g, reach: NaN, mask: null, tooBig: true };
   const P = []; for (const p of points) if (Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)) P.push([p, frame(p.x, p.y, p.z)]);
   const k = frame.across, mask = new Uint8Array(g.total), x0 = bounds.xmin + dx / 2, y0 = bounds.ymin + dy / 2, z0 = bounds.zmin + dz / 2;
-  // the map: cells of a quarter of the search along the two axes, each with the lowest and highest offset reached in it
-  const B = R / 4, M = new Map(), key = (i, j) => i * 1e6 + j;
+  // the map: cells of a 16th of the search (up to a quarter for very many samples) along the two axes, each with the lowest and highest offset reached in it
+  const B = R / Math.min(16, Math.max(4, Math.floor(Math.sqrt(8e6 / Math.max(1, P.length))))), M = new Map(), key = (i, j) => i * 1e6 + j;
   for (const [, [a, b, c]] of P) {
     const i0 = Math.floor((a - R) / B), i1 = Math.floor((a + R) / B), j0 = Math.floor((b - R) / B), j1 = Math.floor((b + R) / B);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const e = Math.max(0, i * B - a, a - (i + 1) * B), f = Math.max(0, j * B - b, b - (j + 1) * B), h2 = R * R - e * e - f * f; if (h2 < 0) continue; const h = Math.sqrt(h2) + 1e-6, q = M.get(key(i, j)); if (!q) M.set(key(i, j), [c - h, c + h]); else { if (c - h < q[0]) q[0] = c - h; if (c + h > q[1]) q[1] = c + h; } }

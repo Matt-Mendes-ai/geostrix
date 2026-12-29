@@ -84,7 +84,7 @@ test("B: the colour stretch is logarithmic for skewed positive grades, linear ot
 
 test("wiring (B): the Search step's preview runs one dense level in the estimation worker and writes nothing; lazy", () => {
   const m = src("components/GradeEstimationModal.jsx");
-  assert.match(m, /plan = gradesShown \? searchPreview\.result && \{ raster: searchPreview\.result\.raster, outline: searchPreview\.result\.outline, stale: searchPreview\.stale \}/); // #5779: 'Show the grades' in place of the blocks
+  assert.match(m, /: gradesShown \? searchPreview\.result && \{ raster: searchPreview\.result\.raster, outline: searchPreview\.result\.outline, stale: searchPreview\.stale \}/); // #5779: 'Show the grades' in place of the blocks
   assert.match(m, /onClick=\{searchPreview\.cancel\}/); assert.match(m, /tr\("Grades, one level, approximate"\)/);
   // the search preview's job: the estimation worker's dense grid, and nothing written
   const job = m.slice(m.indexOf("const searchPreview = usePreviewJob("), m.indexOf('}, { enabled: planView === "grades" && !result && !running });'));

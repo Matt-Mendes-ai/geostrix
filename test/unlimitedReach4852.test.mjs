@@ -28,6 +28,6 @@ test("#4852 the reach covers the farthest sample from every block, members' samp
 test("#4852 the dialog uses it for the estimate, the check and the record; the high-grade reach stays a share of the grid diagonal", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.ok(!/searchRadius > 0 \? searchRadius : gridDiagonal, minSamples/.test(m), "estimate");
-  assert.match(m, /unlimitedReach\(\[estPts, \.\.\.prep\.map\(\(q\) => q\.mp\)\], bounds, trendOpts\)/);
+  assert.match(m, /unlimitedReach\(\[estPts, \.\.\.prep\.map\(\(q\) => q\.mp\)\], bounds, trendOpts, alongRun\?\.surface\)/);
   assert.match(m, /highGrade: \{ \.\.\.highGrade, radiusM: highGradeRadiusM \}/);
 });

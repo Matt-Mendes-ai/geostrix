@@ -1,7 +1,6 @@
 // TASKS.csv #1579 — UI side of the reach worker: one worker for the dialog's life, the newest request wins (an older answer is dropped),
 // and the same code runs here when no worker can start.
-import { reachSummary } from "./blockReach.js";
-import { reachArgsWithSolid } from "./reachSolid.js"; // TASKS.csv #2422
+import { reachAnswer } from "./alongPlan.js"; // TASKS.csv #5990; the restricting solid: #2422
 
 export function makeReachClient() {
   let worker = null, nextId = 0, sentSolid = null; // sentSolid: the key of the solid mesh this worker already holds (#2422)
@@ -11,7 +10,7 @@ export function makeReachClient() {
     if (worker || typeof Worker === "undefined") return worker;
     try { worker = new Worker(new URL("./blockReach.worker.js", import.meta.url), { type: "module" }); } catch { worker = null; return null; }
     worker.onmessage = (e) => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); if (e.data.failed) p.reject(new Error(e.data.failed)); else p.resolve(e.data.result); };
-    worker.onerror = (e) => { e.preventDefault?.(); const all = [...pending.values()]; pending.clear(); worker?.terminate(); worker = null; sentSolid = null; sentTraces = null; all.forEach((p) => { try { p.resolve(reachSummary(reachArgsWithSolid(p.args))); } catch (err) { p.reject(err); } }); };
+    worker.onerror = (e) => { e.preventDefault?.(); const all = [...pending.values()]; pending.clear(); worker?.terminate(); worker = null; sentSolid = null; sentTraces = null; all.forEach((p) => { try { p.resolve(reachAnswer(p.args)); } catch (err) { p.reject(err); } }); };
     return worker;
   };
   // #2422 — a restricting solid's mesh goes to the worker once per solid; later requests name it by key (the worker keeps the last)
@@ -33,7 +32,7 @@ export function makeReachClient() {
       const id = ++nextId;
       newest.set(channel, id);
       const w = start();
-      const promise = w ? new Promise((resolve, reject) => { pending.set(id, { resolve, reject, args }); w.postMessage({ id, args: leanTraces(lean(args)) }); }) : new Promise((resolve) => resolve(reachSummary(reachArgsWithSolid(args))));
+      const promise = w ? new Promise((resolve, reject) => { pending.set(id, { resolve, reject, args }); w.postMessage({ id, args: leanTraces(lean(args)) }); }) : new Promise((resolve) => resolve(reachAnswer(args)));
       return { promise, latest: () => newest.get(channel) === id };
     },
     stop() { worker?.terminate(); worker = null; sentSolid = null; sentTraces = null; pending.clear(); },

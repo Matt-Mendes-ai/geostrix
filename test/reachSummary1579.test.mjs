@@ -57,9 +57,9 @@ test("the cap statistics: duplicates still dropped, the same numbers, and cached
 test("wired: the worker, the counting state, the remembered settings, the samples wording", () => {
   const m = read("src/components/GradeEstimationModal.jsx");
   assert.ok(m.includes('import { makeReachClient } from "../lib/blockReachClient.js";') && !m.includes("blockReach(reachPts"));
-  assert.ok(m.includes("!bounds || overLimit || reachPending || running || !symbol || !uns.ready /* #2417 */"));
+  assert.ok(m.includes("!bounds || overLimit || reachPending || running || alongPending || (mayFollow && along.gone) /* #5990 */ || !symbol || !uns.ready /* #2417 */"));
   assert.ok(m.includes('tr(", counting the blocks within {r} m of the drilling…", { r: reachRadius })'));
-  assert.ok(/reachSummary\(reachArgsWithSolid\((args|a)\)\)/.test(read("src/lib/blockReach.worker.js"))); // #2422: a restricting solid is clipped first; a: the kept traces put back, #3007
+  assert.ok(/reachSummary\(reachArgsWithSolid\((args|a)\)\)/.test(read("src/lib/alongPlan.js")) && read("src/lib/blockReach.worker.js").includes("result: reachAnswer(a)")); // #5990: the worker's answer moved there, with the one along a surface // #2422: a restricting solid is clipped first; a: the kept traces put back, #3007
   assert.ok(m.includes("storeEstimateSettings(openedKey, remember.current)") /* #4120: keeps a hand-off sent while open */ && m.includes('const [method, setMethod] = useState(() => keep("method", "idw2"));'));
   assert.ok(m.includes('const [capValue, setCapValue] = useState(() => (sameElement ? keep("capValue", NaN) : NaN));'), "a cap belongs to its element");
   assert.ok(m.includes("const composited = result?.params?.composited !== false") && m.includes("composited={composited}"));

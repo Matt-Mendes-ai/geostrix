@@ -15,6 +15,10 @@ import GradeEstimationCrossVal from "./GradeEstimationCrossVal.jsx"; // TASKS.cs
 import { useEstimationHeights, HeightsNotes } from "./GradeEstimationHeights.jsx"; // TASKS.csv #5543
 import { heightsText } from "./GradeEstimationHeightsRecord.jsx";
 import { heightsStale } from "../lib/heightsPrint.js";
+import { AlongField, AlongReachText, useAlong } from "./AlongSurface.jsx"; // TASKS.csv #5990
+import { alongInText, alongName, alongReachText, notForTonnes, staleText } from "../lib/alongText.js";
+import { alongStale } from "../lib/alongSurface.js";
+import { alongPlan } from "../lib/alongPlan.js";
 import { NEAR_UNSAMPLED_HOLES } from "../lib/unsampledFlags.js"; // TASKS.csv #3065
 import { isNonMetal } from "../lib/nonMetal.js"; // TASKS.csv #3497
 import { estimateCheck, swath } from "../lib/estimateCheck.js"; // TASKS.csv #3060 — worked out during the run
@@ -110,7 +114,7 @@ export { estimateSettingsKey };
 const fmtSemi = (v) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(+v.toPrecision(3)));
 // TASKS.csv #4213 (Kendal review) — the blocks between holes whose samples surround them: the interpolated count less those estimated from one side
 export const surroundedOf = (sc) => Math.max(0, (sc?.interpolated || 0) - Math.min(sc?.interpolated || 0, sc?.oneSided || 0));
-export default function GradeEstimationModal({ modelArea = null /* #2544 */, assayStyle = null /* #3596: the holes' classes of each element */, assays: assaysProp, assayElements: assayElementsProp, layers, collars, survey, onAddModel, onClose, volumeShells = [], trend: modelTrend = null, groundAt = null, groundSource = null, checkedHoleIds = null, areaStrings = [] }) { // groundAt: TASKS.csv #803; groundSource "terrain" | "collars": #1616
+export default function GradeEstimationModal({ modelArea = null /* #2544 */, assayStyle = null /* #3596: the holes' classes of each element */, assays: assaysProp, assayElements: assayElementsProp, layers, collars, survey, onAddModel, onClose, onAddSurface = null /* #5990 */, volumeShells = [], trend: modelTrend = null, groundAt = null, groundSource = null, checkedHoleIds = null, areaStrings = [] }) { // groundAt: TASKS.csv #803; groundSource "terrain" | "collars": #1616
   const { desurveyMethod, voxelModels, project, customLayers = [], updateVoxelModel, startProjectJob, isSameProject, getProjectToken, generatedSurfaces /* #5543 */, terrain } = useStore(); // startProjectJob, isSameProject: #3953 // updateVoxelModel: #3596 // TASKS.csv #135 — estimation samples must sit on the same trace the 3D view draws; customLayers: #1571
   // TASKS.csv #1741 / #1708 (review #1645, Copley) — a numeric downhole log (mag susc, SG) or a numeric field of a custom layer (a SWIR
   // wavelength, a chalcopyrite %) is estimated like a grade: its rows become assay-shaped intervals under one "element"
@@ -379,8 +383,6 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   // TASKS.csv #3082 (4) — the settings the shown result was run with: when they change the result is greyed and says so (it stayed, with its
   // "Add as block model" button, under changed settings)
   const nonMetal = isNonMetal(symbol, { fromLog: sourceKey !== "assay" }); // TASKS.csv #3497 — value, not metal, for SiO2, a log, LOI
-  const settingsSig = JSON.stringify([sourceKey, logValues, symbol, setPicked, memberCaps, useComposites, compositeLength, minCoverage, domainKey, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, blockBudget, method, memberMethods, vgModel, vgNugget, vgSill, vgRange /* #4856 */, drift /* #4964 */, searchRadius, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, includeQAQC, restrictToDomain, noCodeAsDomain, classifySupport, shellId, belowGround, samplesFrom, planePref /* #3679 */, heightsFrom /* #5543 */]);
-  const sigNow = useRef(settingsSig); sigNow.current = settingsSig;
   const runSig = useRef(null), [resultSig, setResultSig] = useState(null);
   const runCollars = useMemo(() => (samplesFrom === "checked" && checkedHoleIds?.size ? collars.filter((c) => checkedHoleIds.has(c.hole_id)) : collars), [collars, samplesFrom, checkedHoleIds]);
   const levelCollars = useMemo(() => ((samplesFrom === "checked" || gridMode === "checked") && checkedHoleIds?.size ? collars.filter((c) => checkedHoleIds.has(c.hole_id)) : collars), [collars, samplesFrom, gridMode, checkedHoleIds]); // TASKS.csv #3082 (5) — the collar-bench note counts the holes the block is built from
@@ -410,11 +412,27 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     return pts;
   }, [traceBounds, srcAssays, symbol]);
   const samplesSpacing = useMemo(() => (samplePoints ? sampleSpacing(samplePoints) : null), [samplePoints]);
+  const setCap = (v) => { const n = v == null ? NaN : v; capClearedFor.current = Number.isFinite(n) && n > 0 ? null : symbol; setCapAuto(false); setCapValue(n); };
+  const capped = Number.isFinite(capValue) && capValue > 0;
+  const shownUnit = gradeUnitLabel(symbol, unit);
+  const capView = useCapAudit({ assays: srcAssays, symbol, unit, elementUnits, unitLabel: shownUnit /* #2218 */, capValue: capped ? capValue : null, onSetCap: (v) => setCap(Number(v.toPrecision(4))) }); // TASKS.csv #533 — P97.5 / P99 caps and what the cap removes
+  // TASKS.csv #5990 — the search along a surface: the ore starts where the mineralized samples do, unless typed. Not with a trend, a flat search or heights
+  const [oreTyped, setOreTyped] = useState(() => keep("oreTyped", null)), oreOwn = oreTyped?.symbol === symbol ? oreTyped.value : null, oreGrade = oreOwn ?? (capView?.oreFrom > 0 ? Number(capView.oreFrom.toPrecision(3)) : null);
+  const samplesSeq = useRef({ of: null, n: 0 }); if (samplesSeq.current.of !== samplePoints) samplesSeq.current = { of: samplePoints, n: samplesSeq.current.n + 1 };
+  const mayFollow = !modelTrend && !flatTrend && !(Number(flatReach) > 0) && !heightsFrom;
+  const along = useAlong({ tool: "estimation", project: openedKey, enabled: mayFollow, plain: ["plane"], surfaces: generatedSurfaces, grade: oreGrade ?? undefined, samples: async () => samplePoints, samplesKey: samplesSeq.current.n, searchM: Number(searchRadius) || 0, el: symbol, unit: gradeUnitLabel(symbol, unit), onAdd: onAddSurface, ctx: { structures: layers?.structure, codeClasses: project?.structureCodeClasses } });
+  const follow = mayFollow && along.on, vgUse = follow ? "exponential" : vgModel;
+  const alongList = { ...along, value: along.value === "plane" && !planePref ? "sphere" : along.value, set: (v) => { if (v === "plane" || v === "sphere") setPlanePref(v === "plane"); along.set(v === "sphere" ? "plane" : v); } };
+  const alongPending = mayFollow && along.pending, alongShape = !mayFollow ? null : along.preview || (follow && !along.pending ? along.geometry : null);
+  const alongPicture = useMemo(() => (alongShape && samplePoints && oreGrade > 0 ? alongPlan(alongShape, samplePoints, oreGrade, along.preview ? 0 : Number(searchRadius) || 0) : null), [alongShape, samplePoints, oreGrade, searchRadius]);
+  const settingsSig = JSON.stringify([sourceKey, logValues, symbol, setPicked, memberCaps, useComposites, compositeLength, minCoverage, domainKey, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, blockBudget, method, memberMethods, vgModel, vgNugget, vgSill, vgRange /* #4856 */, drift /* #4964 */, searchRadius, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, includeQAQC, restrictToDomain, noCodeAsDomain, classifySupport, shellId, belowGround, samplesFrom, planePref /* #3679 */, heightsFrom /* #5543 */, follow && [along.value, along.acrossM] /* #5990 */]);
+  const sigNow = useRef(settingsSig); sigNow.current = settingsSig;
   // TASKS.csv #3679 — the plane of the samples at the cut-off of the element's grade shell (else their 90th percentile), when no trend is
   // chosen and no flat search typed; the ellipsoid keeps the volume of the proposed sphere (below)
   const planeOn = planePref && !heightsFrom /* #5543 */ && !modelTrend && !flatTrend && !(Number(flatReach) > 0);
   const planeFit = useMemo(() => (planeOn && samplePoints?.length ? estimatePlane(samplePoints, gradeShell) : null), [planeOn, samplePoints, gradeShell]);
-  const planeTrend = useMemo(() => (planeFit?.trend ? { ...planeFit.trend, name: `Plane of ${symbol} >= ${planeFit.cutoff.value} (${Math.round(planeFit.trend.dip)}° → ${Math.round(planeFit.trend.dipAzimuth)}°)` /* project data stays English */ } : null), [planeFit, symbol]);
+  const planeShape = useMemo(() => (planeFit?.trend ? { ...planeFit.trend, name: `Plane of ${symbol} >= ${planeFit.cutoff.value} (${Math.round(planeFit.trend.dip)}° → ${Math.round(planeFit.trend.dipAzimuth)}°)` /* project data stays English */ } : null), [planeFit, symbol]);
+  const planeTrend = follow ? null /* #5990: the surface shapes the search */ : planeShape;
   const ellTrend = modelTrend || planeTrend; // an ellipsoid: the chosen trend, else the plane
   const trend = ellTrend || flatTrend;
   const searchFrom = samplesSpacing?.medianM > 0 ? { medianM: samplesSpacing.medianM, at: "samples" } : spacing?.medianM > 0 ? { medianM: spacing.medianM, at: "collars" } : null;
@@ -423,7 +441,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const sphereFromSpacing = searchFrom ? searchFromSpacingM(searchFrom.medianM) : null;
   // TASKS.csv #3684 — proposed again whenever it changes (another model area, element or 'Samples from') unless the radius was TYPED: a kept
   // radius was never re-proposed after the session's first run (Tom West's 60 m still in the box at Jason Main, whose spacing gives 110 m)
-  const searchFromSpacing = sphereFromSpacing ? (ellTrend ? Math.round(sameVolumeMajorM(sphereFromSpacing, ellTrend.ratios)) : sphereFromSpacing) : null;
+  const searchFromSpacing = follow ? along.suggestedM : sphereFromSpacing ? (ellTrend ? Math.round(sameVolumeMajorM(sphereFromSpacing, ellTrend.ratios)) : sphereFromSpacing) : null;
   const searchTouched = useRef(!!(saved && saved.searchTyped)); // #3684: typed in an earlier opening
   useEffect(() => { if (searchFromSpacing && !searchTouched.current) setSearchRadius(searchFromSpacing); }, [searchFromSpacing]);
 
@@ -496,8 +514,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (solidCache.current.key !== key) { const closed = !!isMeshClosed(sh.positions, sh.indices)?.closed; solidCache.current = { key, closed, volumeM3: closed ? Math.abs(meshVolume(sh.positions, sh.indices)) : null }; }
     return solidCache.current.closed ? { key, positions: sh.positions, indices: sh.indices, name: sh.name, volumeM3: solidCache.current.volumeM3 } : null; // an open mesh is refused at Run
   })();
-  const reachArgs = traceBounds?.traces?.length && reachRadius && bounds ? { traces: traceBounds.traces, bounds: { xmin: bounds.xmin, xmax: bounds.xmax, ymin: bounds.ymin, ymax: bounds.ymax, zmin: bounds.zmin, zmax: bounds.zmax }, cell3: { dx: cell3.dx, dy: cell3.dy, dz: cell3.dz }, radius: reachRadius, rz: reachRz, ...(ellTrend && !flatTrend ? { metric: { basis: trendBasis(ellTrend), scales: trendSearchScales(ellTrend) } } : {}) /* #2696: the tilted ellipsoid, as the estimator counts it; #3679 the plane's too */, ...(reachSolid ? { solid: reachSolid } : {}) /* #2422 */, fixedDz: cellHeight > 0 && !matched ? cellHeight : null /* #2418 */, budget: blockBudget, maxBudget: MAX_BLOCK_MODEL_BUDGET, from: cellSize, fitAllowed: !matched } : null;
-  const reachKey = reachArgs ? JSON.stringify([reachArgs.bounds, reachArgs.cell3, reachRadius, reachArgs.rz, reachArgs.metric ?? null /* #2696 */, reachSolid?.key ?? null, reachArgs.fixedDz, blockBudget, cellSize, !!matched, traceBounds.traces.length]) : null;
+  const reachArgs = traceBounds?.traces?.length && reachRadius && bounds ? { traces: traceBounds.traces, bounds: { xmin: bounds.xmin, xmax: bounds.xmax, ymin: bounds.ymin, ymax: bounds.ymax, zmin: bounds.zmin, zmax: bounds.zmax }, cell3: { dx: cell3.dx, dy: cell3.dy, dz: cell3.dz }, radius: reachRadius, rz: reachRz, ...(ellTrend && !flatTrend ? { metric: { basis: trendBasis(ellTrend), scales: trendSearchScales(ellTrend) } } : {}) /* #2696: the tilted ellipsoid, as the estimator counts it; #3679 the plane's too */, ...(reachSolid ? { solid: reachSolid } : {}) /* #2422 */, fixedDz: cellHeight > 0 && !matched ? cellHeight : null /* #2418 */, budget: blockBudget, maxBudget: MAX_BLOCK_MODEL_BUDGET, from: cellSize, fitAllowed: !matched, ...(follow ? { surface: along.geometry } : {}) /* #5990 */ } : null;
+  const reachKey = reachArgs ? JSON.stringify([reachArgs.bounds, reachArgs.cell3, reachRadius, reachArgs.rz, reachArgs.metric ?? null /* #2696 */, reachSolid?.key ?? null, reachArgs.fixedDz, blockBudget, cellSize, !!matched, traceBounds.traces.length, follow && [along.value, along.acrossM] /* #5990 */]) : null;
   const [reachState, setReachState] = useState(null); // { key, reach, tooBig, fitCell, fitCellMax }
   useEffect(() => {
     if (!reachArgs) return undefined;
@@ -547,7 +565,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const flatStarted = useRef(!!saved), [flatByDefault, setFlatByDefault] = useState(false);
   const startFlat = () => { setAutoCell(null); searchTouched.current = true /* #3684: kept */; setSearchRadius(flatProposal.radius); setFlatReach(flatProposal.reachV); setCellSize(flatProposal.cell); setCellHeight(flatProposal.cellHeight); };
   const startCubic = () => { setFlatByDefault(false); setAutoCell(null); cellTouched.current = cellTyped.current = false; searchTouched.current = false; heightTyped.current = true /* #5571: cubic was asked for */; setFlatReach(""); setCellHeight(""); setCellSize(10); if (sphereFromSpacing) setSearchRadius(sphereFromSpacing); };
-  const flatClear = flatIsClear(flatProposal, planeTrend);
+  const flatClear = flatIsClear(flatProposal, planeShape);
   // TASKS.csv #5543 — heights from the ground or a surface: a flat search and thin cells go with it (proved so), and what was there comes back with sea level
   const heights = useEstimationHeights({ from: heightsFrom, surfaces: generatedSurfaces, terrain, groundAt, groundSource, samples: heightsFrom ? samplePoints : null });
   const beforeHeights = useRef(null);
@@ -564,14 +582,14 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     setHeightsFrom(v);
   };
   useEffect(() => {
-    if (!flatClear || flatStarted.current || heightsFrom) return;
+    if (!flatClear || flatStarted.current || heightsFrom || follow /* #5990 */) return;
     flatStarted.current = true;
     if (searchTouched.current || cellTyped.current || Number(flatReach) > 0 || Number(cellHeight) > 0) return;
     setFlatByDefault(true); startFlat();
   }, [flatClear]);
   // TASKS.csv #5571 — a thin body that lies level gets a cell height from its thickness at the grade shell's cut-off (E x N as they were, grown to the budget as before);
   // a clearly flat one starts from the flat search above instead
-  const levelPlane = matched || flatClear || Number(flatReach) > 0 ? null : modelTrend || planeTrend;
+  const levelPlane = matched || flatClear || Number(flatReach) > 0 ? null : modelTrend || planeShape;
   const levelBody = useMemo(() => (levelPlane && samplePoints?.length ? levelCellHeight(samplePoints, gradeShell?.cutoff, levelPlane) : null), [levelPlane, gradeShell?.cutoff, samplePoints]);
   useEffect(() => {
     const next = matched ? null : followLevelHeight(levelBody?.cellHeight ?? null, { cellHeight, auto: autoHeight, typed: heightTyped.current || cellTyped.current });
@@ -590,7 +608,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
 
   // #1580 — what to restore next time: kept current every render, stored when the dialog closes
   const remember = useRef(null);
-  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { heightsFrom /* #5543 */, vgHeights: vgFromSaved ? vgSent.heights : null, memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, heightAuto: autoHeight != null && cellHeight === autoHeight, heightTyped: heightTyped.current /* #5571 */, method, vgModel, vgNugget, vgSill, vgRange, drift /* #4964 */, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
+  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { oreTyped /* #5990 */, heightsFrom /* #5543 */, vgHeights: vgFromSaved ? vgSent.heights : null, memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, heightAuto: autoHeight != null && cellHeight === autoHeight, heightTyped: heightTyped.current /* #5571 */, method, vgModel, vgNugget, vgSill, vgRange, drift /* #4964 */, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
   useEffect(() => () => { storeEstimateSettings(openedKey, remember.current); }, [openedKey]); // #4120: keeps a hand-off this dialog did not take
   // TASKS.csv #520 — the estimate runs in a worker: the window keeps repainting, shows progress and can be cancelled
   const [progress, setProgress] = useState(null); // 0..1 while running
@@ -625,6 +643,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         : method === "ok" && vgFromSaved && !(vgSent.heights && vgSent.heights.from === heightsFrom && vgSent.heights.print === heights.print) ? tr("This variogram was not made below \"{name}\": clear it.", { name: heights.name }) : null;
       if (no) { setError(no); setProgress(null); return; }
     }
+    if (follow && method === "ok" && vgFromSaved) { setError(tr("This variogram was not made along \"{name}\": clear it.", { name: along.name })); setProgress(null); return; } // #5990
+    const alongRun = follow ? along.run() : null;
     if (!uns.ready) { setError(tr("Choose how the unsampled metres inside the sampled holes are read (and, for barren, type their value) before running.")); setProgress(null); return; } // #2417
     setRunning(true);
     const job = startProjectJob ? startProjectJob({ label: `${symbol} estimate`, cancel: () => abortRef.current?.abort() }) : noJob(); // TASKS.csv #3953 — after the early stops above
@@ -746,6 +766,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           support: classifySupport,                              // TASKS.csv #91/#92
           ...(supportRef > 0 ? { supportRef } : {}),             // #1411
           ...(trendOpts ? { trend: trendOpts } : {}), // TASKS.csv #650 — ellipsoidal search
+          ...(alongRun ? { surface: alongRun.surface, maxBlocks: Math.round(1.1 * blockBudget) } : {}), // #5990 — the dialog counted along the holes, the engine from the composites: a little room
           ...(onHeights ? { ...onHeights.opts, maxBlocks: Math.round(1.25 * blockBudget) } : {}), // #5543 — the dialog counted the blocks in reach at sea level: a little room
         };
         // TASKS.csv #3163 (split from #3014) — the set's other elements composited and placed BEFORE the primary's run. A member whose points are
@@ -778,7 +799,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           prep.push({ el, u, unsM, fm, rows, mCap, mp, mUns: mp.length ? unsampledPointsFor(rows, el, u) : [], msh, mBare, mOutside: mAll - mp.length - mBare });
         }
         // TASKS.csv #4852 — no radius: every sample, the members' too, in the search frame. The high-grade share stays a share of the typed radius, or of the diagonal
-        const reachM = searchRadius > 0 ? searchRadius : unlimitedReach([estPts, ...prep.map((q) => q.mp)], bounds, trendOpts);
+        const reachM = searchRadius > 0 ? searchRadius : unlimitedReach([estPts, ...prep.map((q) => q.mp)], bounds, trendOpts, alongRun?.surface);
         baseOpts.searchRadius = reachM;
         const highGradeRadiusM = highGrade ? highGrade.factor * (searchRadius > 0 ? searchRadius : gridDiagonal) : null;
         const samePoints = (a, b) => a.length === b.length && a.every((q, i) => { const r = b[i]; return q.hole_id === r.hole_id && q.x === r.x && q.y === r.y && q.z === r.z && (q.length ?? null) === (r.length ?? null) && (q.domain ?? null) === (r.domain ?? null); });
@@ -790,7 +811,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const est = await runEstimation("block", estPts, {
           ...baseOpts,
           ...(method === "ok" && !weakFitAccepted.current ? { askOnWeakFit: true } : {}), // #3273 — a weak automatic fit asks first
-          ...(method === "ok" ? { variogram: { model: vgModel, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) } } : {}), // #709
+          ...(method === "ok" ? { variogram: { model: vgUse, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) } } : {}), // #709
           ...(method === "ok" && drift !== "none" ? { drift } : {}), // #4964
           ...(unsPts.length ? { unsampledPoints: unsPts } : {}), // #2596
           ...(logFills.length ? { logShare: true } : {}), // #2721
@@ -806,6 +827,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           bounds, cellSize: cell3, maxBlocks: blockBudget, method: "nn", searchRadius: reachM,
           minSamples: 1, maxSamples: 1, minHoles: 1, restrictToDomain: restrictToDomain && !!domainKey, noCodeAsDomain: restrictToDomain && !!domainKey && noCodeAsDomain /* #2541 */,
           ...(trendOpts ? { trend: trendOpts } : {}), ...(onHeights ? { ...onHeights.opts, maxBlocks: baseOpts.maxBlocks } : {}), // #5543
+          ...(alongRun ? { surface: alongRun.surface, maxBlocks: baseOpts.maxBlocks } : {}), // #5990
         };
         const nnEst = method === "nn" ? est : await runEstimation("block", estPts, { ...nnOpts, ...(sharedValues ? { members: { values: sharedValues } } : {}) /* #3163 */ }, { onProgress: (f) => setProgress(share * (0.8 + 0.2 * f)), signal: ac.signal, checkOnly: true /* #3060 — only joined against the estimate: kept as columns */ });
         // TASKS.csv #5613 — the same settings over the whole grid with every sample, values only: what the limit takes away
@@ -816,8 +838,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             const pts = logValues ? logPoints(all).points : all;
             const { supportRef: _unused, carry: _c, ...plain } = baseOpts;
             const r = await runEstimation("block", pts, {
-              ...plain, ...(placed?.opts || {}), bounds: wholeBounds, support: false, searchRadius: searchRadius > 0 ? searchRadius : unlimitedReach([pts], wholeBounds, trendOpts),
-              ...(method === "ok" ? { variogram: { model: vgModel, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) }, ...(drift !== "none" ? { drift } : {}) } : {}),
+              ...plain, ...(placed?.opts || {}), bounds: wholeBounds, support: false, searchRadius: searchRadius > 0 ? searchRadius : unlimitedReach([pts], wholeBounds, trendOpts, alongRun?.surface),
+              ...(method === "ok" ? { variogram: { model: vgUse, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) }, ...(drift !== "none" ? { drift } : {}) } : {}),
               ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}),
             }, { onProgress: (f) => setProgress(share * (1 + f)), signal: ac.signal, checkOnly: true });
             whole = r.checkColumns;
@@ -840,7 +862,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           ...(minHoles > 1 ? { secondHoleRule: materialHoles ? "a second hole counts when it carries at least 5 % of the inverse-distance weight, except for a block within a cell of its nearest composite (there every hole in reach counts)" : "every hole in reach counts" } : {}),
           searchTrend: trend ? { name: trend.name, dip: trend.dip, dipAzimuth: trend.dipAzimuth, pitch: trend.pitch, ratios: trend.ratios, ellipsoidM: [1, trend.ratios.int / trend.ratios.max, trend.ratios.min / trend.ratios.max].map((f) => Math.round(f * reachM)) } : null, // #650
           // TASKS.csv #3679 — the plane the search followed, fitted at run time to these samples
-          ...(planeFit?.drilling?.drilling && !modelTrend ? { searchPlaneRejected: `the plane of the ${planeFit.n} samples at or above ${planeFit.cutoff.value} ${unit} (${Math.round(planeFit.rejected.dip)}° towards ${Math.round(planeFit.rejected.dipAzimuth)}°) is the shape of the drilling: all ${planeFit.drilling.all.n} samples lie ${Math.round(planeFit.drilling.angleDeg)}° from it, ${planeFit.drilling.within} of ${planeFit.drilling.holes} holes within 30° of it; searched with the sphere` } : {}), // #3782
+          ...(alongRun ? { searchAlong: { ...alongRun.record, alongM: Math.round(reachM), acrossM: +(reachM / alongRun.surface.across).toFixed(1) } } : {}), // #5990
+          ...(planeFit?.drilling?.drilling && !modelTrend && !follow ? { searchPlaneRejected: `the plane of the ${planeFit.n} samples at or above ${planeFit.cutoff.value} ${unit} (${Math.round(planeFit.rejected.dip)}° towards ${Math.round(planeFit.rejected.dipAzimuth)}°) is the shape of the drilling: all ${planeFit.drilling.all.n} samples lie ${Math.round(planeFit.drilling.angleDeg)}° from it, ${planeFit.drilling.within} of ${planeFit.drilling.holes} holes within 30° of it; searched with the sphere` } : {}), // #3782
           ...(planeTrend ? { searchPlane: { fittedTo: `${planeFit.n} ${symbol} samples at or above ${planeFit.cutoff.value} ${unit} from ${planeFit.holes} holes`, cutoffFrom: planeFit.cutoff.from === "shell" ? `the grade shell "${planeFit.cutoff.name}"` : "the samples' 90th percentile", ...(sphereFromSpacing ? { sphereOfTheSameVolumeM: sphereFromSpacing } : {}) } } : {}),
           composited: useComposites && !compositingSkipped, compositeLengthM: useComposites && !compositingSkipped ? compositeLength : null, minCoverage: useComposites && !compositingSkipped ? minCoverage : null,
           ...(compositingSkipped ? { compositingSkipped: `the readings are ${Math.round(compositingSkipped.medianM * 100) / 100} m long (median), under a quarter of the ${compositeLength} m composites: each reading estimated as a sample of its own` } : {}), // #3269
@@ -860,7 +883,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         };
         if (est.drift) params.krigingDrift = est.drift.unfitted ? { terms: est.drift.terms, fitted: false } : { ...est.drift, fitted: true }; // #4964 — the least-squares drift added back at each block
         if (est.mlsCounts) params.mlsBlocks = est.mlsCounts; // #516 — how the linear trend was fitted
-        if (est.variogram) { params.variogram = { ...est.variogram, frame: (trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic") + (onHeights ? `, heights from "${heights.name}"${vgNugget !== "" && vgSill !== "" && vgRange !== "" && !vgFromSaved ? " (typed: not checked against them)" : ""}` : "") }; params.krigingBlocks = est.okCounts; } // #709
+        if (est.variogram) { params.variogram = { ...est.variogram, frame: (alongRun ? `along the surface "${along.name}": the range is along it, across it 1/${+alongRun.surface.across.toFixed(1)} of that` : trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic") + (onHeights ? `, heights from "${heights.name}"${vgNugget !== "" && vgSill !== "" && vgRange !== "" && !vgFromSaved ? " (typed: not checked against them)" : ""}` : "") }; params.krigingBlocks = est.okCounts; } // #709
         if (est.dominatedCells) params.effectivelyOneHoleBlocks = est.dominatedCells; // #676 — 2+ holes, one with >= 95 % of the weight
         if (est.piercedBlocks) params.drilledBlocks = { blocks: est.piercedBlocks.blocks, estimated: est.piercedBlocks.estimated, holes: est.piercedBlocks.holes, holesWithNone: est.piercedBlocks.holesEmpty.length }; // #3255
         est.blocksBeforeTrims = est.cells.length; // #2106
@@ -1011,7 +1034,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const withBlocks = members.filter((m) => m.cells.length);
         if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) { m.params.set = set; if (!m.params.holeIds) m.params.holeIds = params.holeIds; /* #3595 */ } }
         // TASKS.csv #4963 — the hole-out check runs on this run's composites and settings (its fitted variogram, not a refit)
-        const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgModel }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */ }, back: logInfo ? unlogValue : null };
+        const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgUse }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */ }, back: logInfo ? unlogValue : null };
         setResult({ ...est, params, members, volumes /* #5613 */, solidWithheld: shellInfo?.withheldText || null /* #5720 */, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, outsideShell: shellInfo?.samplesOutside || 0 /* #5680 */, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
         setResultSig(runSig.current);
         setModelName(""); setCheckOf(null); setHoleOutOpen(false); // #5779: a name is for the result it was given to
@@ -1114,7 +1137,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const pvData = useRef({ of: null, seq: 0 }); // the data arrays by identity: a floor mode or a QC choice makes a new srcAssays of the same length
   if (pvData.current.of?.[0] !== srcAssays || pvData.current.of?.[1] !== collars || pvData.current.of?.[2] !== survey || pvData.current.of?.[3] !== domainRowsSel) pvData.current = { of: [srcAssays, collars, survey, domainRowsSel], seq: pvData.current.seq + 1 };
   const pvPointsKey = JSON.stringify([symbol, unit, useComposites, compositeLength, minCoverage, capValue, logValues, pvData.current.seq, desurveyMethod]);
-  const pvKey = bounds && collars.length && symbol ? JSON.stringify([pvPointsKey, method, vgModel, vgNugget, vgSill, vgRange, drift, searchRadius, minSamples, maxSamples, maxPerHole, minHoles, materialHoles, restrictToDomain, noCodeAsDomain, trend ?? null, highGrade, bounds, cell3, heightsFrom && heights.print /* #5543 */]) : null;
+  const pvKey = bounds && collars.length && symbol ? JSON.stringify([pvPointsKey, method, vgModel, vgNugget, vgSill, vgRange, drift, searchRadius, minSamples, maxSamples, maxPerHole, minHoles, materialHoles, restrictToDomain, noCodeAsDomain, trend ?? null, highGrade, bounds, cell3, heightsFrom && heights.print /* #5543 */, follow && [along.value, along.acrossM] /* #5990 */]) : null;
   const searchPreview = usePreviewJob(pvKey, { pointsKey: pvPointsKey }, async ({ pointsKey }, signal) => {
     let pts = pvPoints.current.key === pointsKey ? pvPoints.current.points : null;
     if (!pts) {
@@ -1129,16 +1152,16 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (!level) return null;
     const onHeights = heights.on && !heights.gone ? heights.preview(pts, level.bounds, level.cell) : null; // #5543
     const trendOpts = trend ? { basis: trendBasis(trend), scales: trendSearchScales(trend) } : null;
-    const reachM = searchRadius > 0 ? searchRadius : unlimitedReach([pts], bounds, trendOpts);
-    const g = await runEstimation("dense", onHeights ? onHeights.points : pts, { ...onHeights?.opts,
+    const reachM = searchRadius > 0 ? searchRadius : unlimitedReach([pts], bounds, trendOpts, follow ? along.geometry : null);
+    const g = await runEstimation("dense", onHeights ? onHeights.points : pts, { ...onHeights?.opts, ...(follow ? { surface: along.geometry } : {}) /* #5990 */,
       bounds: level.bounds, cellSize: level.cell, method, searchRadius: reachM, minSamples, maxSamples, maxPerHole, minHoles, materialHoles,
       restrictToDomain: restrictToDomain && !!domainKey, noCodeAsDomain: restrictToDomain && !!domainKey && noCodeAsDomain, ...(trendOpts ? { trend: trendOpts } : {}),
-      ...(method === "ok" ? { variogram: { model: vgModel, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) } } : {}),
+      ...(method === "ok" ? { variogram: { model: vgUse, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) } } : {}),
       ...(method === "ok" && drift !== "none" ? { drift } : {}),
       ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGrade.factor * reachM } } : {}),
     }, { signal });
     return { raster: { x0: level.bounds.xmin, y0: level.bounds.ymin, dx: level.cell.dx, dy: level.cell.dy, nx: g.nx, ny: g.ny, values: g.values, mode: "grade", ...(gradeStretch(g.values, { log: logValues ? false : null }) || { lo: 0, hi: 1 }) },
-      outline: searchRadius > 0 ? searchOutline(levelCentre(pts, level.bounds), searchRadius, trend || null) : null };
+      outline: searchRadius > 0 && !follow ? searchOutline(levelCentre(pts, level.bounds), searchRadius, trend || null) : null };
   }, { enabled: planView === "grades" && !result && !running });
   // TASKS.csv #5779 (Matt's yes, 2026-12-26) — one window, no steps (it had four, #4073): the choices nearly everyone sets on one row, Fine-tune in groups, the key numbers,
   // then the blocks in reach and where the metal is; after a run, the check of one element at a time with its figures and the strongest cautions. Every setting of the
@@ -1147,10 +1170,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const warnBox = { ...warnLine, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 10px" };
   const stale = !!result && resultSig != null && resultSig !== settingsSig; // #3082 (4)
   useEffect(() => { setWeakFitAsk(null); }, [settingsSig]); // the weak-fit question is about the settings it was asked for
-  const fresh = !!result && !stale && !running, shownUnit = gradeUnitLabel(symbol, unit);
+  const fresh = !!result && !stale && !running;
   const runLabel = running ? (stage ? tr("Running {el}… {v}", { el: stage, v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" }) /* #3014 */ : tr("Running… {v}", { v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" })) : stale || (result && !result.blocksEstimated) ? tr("Run again") : tr("Run estimation");
   const addLabel = !result ? null : result.params?.set ? tr("Add the set ({n} block models)", { n: result.params.set.elements.length }) /* #3014 */ : result.supportCounts ? tr("Add as block model ({pct}% interpolated)", { pct: Math.round((100 * surroundedOf(result.supportCounts)) / Math.max(1, result.blocksEstimated)) }) /* #4213 */ : tr("Add as block model");
-  const canRun = !(!bounds || overLimit || reachPending || running || !symbol || !uns.ready /* #2417 */ || metresBlock(project) /* #5340 */);
+  const canRun = !(!bounds || overLimit || reachPending || running || alongPending || (mayFollow && along.gone) /* #5990 */ || !symbol || !uns.ready /* #2417 */ || metresBlock(project) /* #5340 */);
   // the name is asked when the result is added, the suggested one filled in: kept as it is, each model of a set takes its own
   const askName = () => ask(tr("Name of the block model"), resultName(""), (v) => { const own = String(v || "").trim(), typed = own === resultName("") ? "" : own; setModelName(typed); addToProject(typed); });
   const howItWorks = [
@@ -1160,9 +1183,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={line}>{tr("Nearest-neighbour, inverse-distance, moving-least-squares or ordinary-kriging interpolation from composited assays. {collars} holes, {assays} raw intervals loaded.", { collars: collars.length, assays: assays.length })}{" "}{tr("{h} of the holes have {symbol} values{v}.", { h: assayedHoles.size, symbol, v: !includeQAQC && qaqcExcludedCount ? tr("; {q} QC sample(s) left out", { q: qaqcExcludedCount }) : "" })}{/* #2062 */}</div>
-      <div style={{ ...line, marginTop: 6 }}>{howItWorks[0]}{" "}{trend
+      <div style={{ ...line, marginTop: 6 }}>{howItWorks[0]}{" "}{follow ? tr("The search follows the surface \"{name}\", there is", { name: along.name }) : trend
         ? (trend.local ? <>{tr("The search is flat: {r} m across and {v} m up and down (typed in this dialog), there is", { r: trend.ratios.max, v: trend.ratios.min })}</> /* #2418 */
-          : trend === planeTrend ? <>{tr("The search follows the plane of the samples at or above {cutoff} {unit} (an ellipsoid; untick \"Along the samples' plane\" for a sphere), there is", { cutoff: planeFit.cutoff.value, unit: shownUnit })}</> /* #3679 */
+          : trend === planeTrend ? <>{tr("The search follows the plane of the samples at or above {cutoff} {unit} (an ellipsoid; choose \"No direction: a sphere\" for a sphere), there is", { cutoff: planeFit.cutoff.value, unit: shownUnit })}</> /* #3679 */
           : <>{tr("The search follows the structural trend \"{name}\" (an ellipsoid; change it in 3D Modelling → Model settings → Trends), there is", { name: trend.name })}</>)
         : <>{tr("The search is")}{" "}<strong>{tr("isotropic")}</strong>{" "}{tr("(a plain sphere — choose a trend for block estimation in 3D Modelling → Model settings → Trends to make it an ellipsoid), there is")}</>}{" "}{method === "ok" /* #1098 — kriging HAS a variogram */
         ? tr("no declustering and no resource classification. Domains apply only if you select a domain layer and tick \"Search inside the domain\"; capping only if you enter a cap. Each is your assumption, not a property of the data.")
@@ -1171,19 +1194,16 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     </details>
   );
   // TASKS.csv #5287 — the short names of Fine-tune's changed count (the controls keep their own); a cap per domain counts when one is set, a detection-floor rule when one is not 'keep'
-  const adv = { log: tr("log10"), cap: tr("Cap per domain"), floor: tr("Floor"), qc: tr("QC samples"), comp: tr("Composites"), cover: tr("Coverage (%)"), uns: tr("Unsampled metres"), from: tr("Samples from"), domain: tr("Domain"), plane: tr("Plane"), flat: tr("Vertical reach"), heights: tr("Heights from"), minSamples: tr("Min samples"), minHoles: tr("Min holes"), maxSamples: tr("Max samples/block"), maxPerHole: tr("Max samples/hole"), hgMin: tr("High grades"), below: tr("Ground"), shell: tr("Volume"), vg: tr("Variogram"), drift: tr("Drift"), pad: tr("Padding (m)"), height: tr("Cell height (m)"), grid: tr("Grid"), support: tr("Data support"), budget: tr("Budget") };
+  const adv = { log: tr("log10"), cap: tr("Cap per domain"), floor: tr("Floor"), qc: tr("QC samples"), comp: tr("Composites"), cover: tr("Coverage (%)"), uns: tr("Unsampled metres"), from: tr("Samples from"), domain: tr("Domain"), plane: tr("Along"), flat: tr("Vertical reach"), heights: tr("Heights from"), minSamples: tr("Min samples"), minHoles: tr("Min holes"), maxSamples: tr("Max samples/block"), maxPerHole: tr("Max samples/hole"), hgMin: tr("High grades"), below: tr("Ground"), shell: tr("Volume"), vg: tr("Variogram"), drift: tr("Drift"), pad: tr("Padding (m)"), height: tr("Cell height (m)"), grid: tr("Grid"), support: tr("Data support"), budget: tr("Budget") };
   const capByDomainOn = !!(domainRowsSel && useComposites) && Object.values(capByDomain || {}).some((v) => Number(v) > 0), floorOn = Object.values(floorModes).some((f) => f?.mode && f.mode !== "keep");
   const changedOnce = (pairs) => [...new Set(changedOf(pairs))];
   const kriged = method === "ok", vgTyped = kriged && [vgNugget, vgSill, vgRange].some((v) => v !== "" && v != null);
   const changes = changedOnce([[adv.comp, useComposites, true], [adv.comp, compositeLength, 2], [adv.cover, minCoverage, 0.5], [adv.uns, uns.info.holes > 0 && uns.ready && !(uns.mode === "barren" && uns.byDefault), false], [adv.log, logValues, !!source?.logScale], [adv.floor, floorOn, false], [adv.qc, includeQAQC, false], [adv.from, samplesFrom, areaChecked ? "checked" : "all"],
     [adv.domain, domainKey, ""], [adv.cap, capByDomainOn, false], [adv.shell, shellId, ""], [adv.below, belowGround, true],
-    [adv.minSamples, minSamples, 1], [adv.maxSamples, maxSamples, 16], [adv.minHoles, minHoles, 2], [adv.minHoles, materialHoles, true], [adv.maxPerHole, maxPerHole, 0], [adv.flat, flatByDefault ? "" : flatReach, ""], [adv.heights, heightsFrom, ""], [adv.hgMin, hgMin, ""], [adv.hgMin, hgFactor, 0.5], [adv.plane, planePref, true],
+    [adv.minSamples, minSamples, 1], [adv.maxSamples, maxSamples, 16], [adv.minHoles, minHoles, 2], [adv.minHoles, materialHoles, true], [adv.maxPerHole, maxPerHole, 0], [adv.flat, flatByDefault ? "" : flatReach, ""], [adv.heights, heightsFrom, ""], [adv.hgMin, hgMin, ""], [adv.hgMin, hgFactor, 0.5], [adv.plane, planePref, true], [adv.plane, follow, false],
     ...(kriged ? [[adv.vg, vgModel, "spherical"], [adv.vg, vgTyped, false], [adv.drift, drift, "none"]] : []),
     [adv.pad, padding, 25], [adv.height, cellHeight > 0 && autoHeight !== cellHeight && !flatByDefault && !heightsFrom, false], [adv.grid, gridMode, areaChecked ? "checked" : "data"], [adv.budget, blockBudget, MAX_BLOCKS], [adv.support, classifySupport, true]]);
 
-  const setCap = (v) => { const n = v == null ? NaN : v; capClearedFor.current = Number.isFinite(n) && n > 0 ? null : symbol; setCapAuto(false); setCapValue(n); };
-  const capped = Number.isFinite(capValue) && capValue > 0;
-  const capView = useCapAudit({ assays: srcAssays, symbol, unit, elementUnits, unitLabel: shownUnit /* #2218 */, capValue: capped ? capValue : null, onSetCap: (v) => setCap(Number(v.toPrecision(4))) }); // TASKS.csv #533 — P97.5 / P99 caps and what the cap removes
   const suggested = (on, title) => on && <>{" "}<span data-suggested="" style={{ color: "var(--color-success-fg)" }} title={title}>{tr("suggested")}</span></>;
   // where the search radius comes from, how it is shaped, and what the holes allow: the Search box's tooltip
   const ownRadius = !!searchFromSpacing && !searchTouched.current && searchRadius === searchFromSpacing;
@@ -1191,8 +1211,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     tr("A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no limit."),
     trend && searchRadius > 0 && tr("Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})", { name: trend.name, searchRadius, v: Math.round((searchRadius * trend.ratios.int) / trend.ratios.max), v2: Math.round((searchRadius * trend.ratios.min) / trend.ratios.max), v3: describeTrend(trend) }),
     ownRadius && ellTrend && tr(searchFrom.at === "samples" ? "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m sample spacing)." : "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m typical spacing).", (() => { const ax = ellipsoidAxesM(searchFromSpacing, ellTrend.ratios); return { r: searchFromSpacing, a: Math.round(ax[0]), b: Math.round(ax[1]), c: Math.round(ax[2]), s: sphereFromSpacing, m: Math.round(searchFrom.medianM) }; })()),
-    ownRadius && !ellTrend && (searchFrom.at === "samples" ? tr("Search radius {r} m: 2.5 times the {m} m between holes' samples.", { r: searchFromSpacing, m: Math.round(searchFrom.medianM) }) : tr("Search radius {r} m: 2.5 times the {m} m hole spacing.", { r: searchFromSpacing, m: Math.round(searchFrom.medianM) })),
-    !modelTrend && !planeTrend /* #3679 */ && !(Number(flatReach) > 0) && tr("The search is a sphere: no structural trend is chosen (Model settings)."), // TASKS.csv #3593
+    follow && alongReachText(along.alongM, along.acrossM),
+    ownRadius && !ellTrend && !follow && (searchFrom.at === "samples" ? tr("Search radius {r} m: 2.5 times the {m} m between holes' samples.", { r: searchFromSpacing, m: Math.round(searchFrom.medianM) }) : tr("Search radius {r} m: 2.5 times the {m} m hole spacing.", { r: searchFromSpacing, m: Math.round(searchFrom.medianM) })),
+    !modelTrend && !planeTrend /* #3679 */ && !follow && !(Number(flatReach) > 0) && tr("The search is a sphere: no structural trend is chosen (Model settings)."), // TASKS.csv #3593
   ].filter(Boolean).join("\n");
   const box = (w, child) => <div style={{ width: w, maxWidth: "100%" }}>{child}</div>;
   const alsoOffered = sourceKey === "assay" && setChoices(symbols, symbol).length > 0;
@@ -1208,7 +1229,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
       </select></Field>)}
       {alsoOffered && <Field label={tr("Also")}>{/* TASKS.csv #3014 — other elements estimated in the same run and added with it as a set */}
         <button type="button" className="gs-btn" aria-expanded={alsoOpen} onClick={() => setAlsoOpen((o) => !o)} style={{ minWidth: 70, maxWidth: 160, height: 31, padding: "4px 10px", justifyContent: "center" }}
-          title={tr("Estimates other elements in the same run, on the same blocks, search and domain rule, as a set of block models, each with its own top cut (below). A typed variogram is for {symbol} only; each other element's unsampled metres follow your last choice for it, else left out.", { symbol }) /* #3271 */}>
+          title={tr("More elements in the same run, each with its own top cut. A typed variogram is for {symbol} only; their unsampled metres follow your last choice for each.", { symbol }) /* #3271 */}>
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{others.length ? `${others.join(", ")}…` : `${tr("None")}…`}</span></button></Field>}
       {box(210, <Field label={tr("Method")}>{/* TASKS.csv #87 — the method list comes from estimation.js's own table, so the list and the estimator can never disagree about what a method id means */}
         <select value={method} onChange={(e) => setMethod(e.target.value)} style={choiceBox} title={tr(ESTIMATION_METHODS.find((m) => m.id === method)?.blurb || "")}>
@@ -1261,8 +1282,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const floorNote = (f) => { const u = gradeUnitLabel(f.symbol, elementUnits[f.symbol] || "ppm"); return f.kind === "flagged" ? tr("{el}: {pct}% of its results are below detection (flagged '<'), stored at half the limit, usually {floor} {unit}. Its block grades and metal are mostly that limit, not a measurement.", { el: f.symbol, pct: Math.round(f.share * 100), floor: +Number(f.floor).toPrecision(4), unit: u }) : tr("{el}: {pct}% of its results are exactly {floor} {unit}, the half-limit put in for a below-detection result. Its block grades and metal are mostly that limit, not a measurement.", { el: f.symbol, pct: Math.round(f.share * 100), floor: +f.floor.toPrecision(4), unit: u }); };
   const fewerHoles = checkedHoleIds && checkedCount < collars.length && checkedCount > 0;
   const planeLong = [
-    planeTrend ? tr(planeFit.cutoff.from === "shell" ? "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), the cut-off of the grade shell \"{shell}\", as the grade shell searches. Untick for a sphere." : "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches. Untick for a sphere.", { n: planeFit.n.toLocaleString(), cutoff: planeFit.cutoff.value, unit, dip: Math.round(planeTrend.dip), dir: Math.round(planeTrend.dipAzimuth), holes: planeFit.holes, shell: planeFit.cutoff.name })
-      : planePref && planeFit?.drilling?.drilling ? tr("No plane: the {n} samples at or above {cutoff} {unit} lie on {dip}° towards {dir}°, but that is the shape of the drilling ({k} of {h} holes run within 30° of it). The search is a sphere; for a plane, choose a structural trend.", { n: planeFit.n.toLocaleString(), cutoff: planeFit.cutoff.value, unit, dip: Math.round(planeFit.rejected.dip), dir: Math.round(planeFit.rejected.dipAzimuth), k: planeFit.drilling.within, h: planeFit.drilling.holes }) /* #3782 */
+    planeTrend ? tr(planeFit.cutoff.from === "shell" ? "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), the cut-off of the grade shell \"{shell}\", as the grade shell searches." : "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches.", { n: planeFit.n.toLocaleString(), cutoff: planeFit.cutoff.value, unit, dip: Math.round(planeTrend.dip), dir: Math.round(planeTrend.dipAzimuth), holes: planeFit.holes, shell: planeFit.cutoff.name })
+      : planePref && planeFit?.drilling?.drilling ? tr("No plane: the {n} samples at or above {cutoff} {unit} lie on {dip}° towards {dir}°, but that is the shape of the drilling ({k} of {h} holes run within 30° of it).", { n: planeFit.n.toLocaleString(), cutoff: planeFit.cutoff.value, unit, dip: Math.round(planeFit.rejected.dip), dir: Math.round(planeFit.rejected.dipAzimuth), k: planeFit.drilling.within, h: planeFit.drilling.holes }) /* #3782 */
       : planePref && planeFit ? tr("No plane: it needs 30 samples at or above {cutoff} {unit} from 4 holes, not along a line; here {n} from {holes}. The search is a sphere.", { n: planeFit.n.toLocaleString(), cutoff: planeFit.cutoff.value, unit: shownUnit, holes: planeFit.holes }) : null,
     planeTrend && planeFit.drilling ? tr("Tested against the drilling: {ang}° from the plane of all {all} samples, grade ignored (random draws of as many reach {draw}°); {k} of the {h} holes run within 30° of it.", { all: planeFit.drilling.all.n.toLocaleString(), ang: Math.round(planeFit.drilling.angleDeg), draw: Math.round(planeFit.drilling.drawDeg), k: planeFit.drilling.within, h: planeFit.drilling.holes }) : null, // #3782
   ].filter(Boolean).join(" ");
@@ -1304,7 +1325,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {domainFold?.folded.length > 0 && <div style={{ ...wide, ...muted }}>{tr("Spellings that differ only by case or spaces are one domain here: {list}.", { list: domainFold.folded.map((f) => f.codes.join(" = ")).join("; ") })}</div>}{/* #2427 */}
           {domainChoice && domainChoice.overlap > 0.05 && <div style={{ ...wide, ...amber }}>{tr("{p}% of this layer's intervals overlap in a hole: choose a layer with one value per depth.", { p: Math.round(domainChoice.overlap * 100) })}</div>}{/* #1571 */}
           <div style={wide}><Tick checked={!!domainKey && restrictToDomain} disabled={!useComposites || !domainKey} onChange={setRestrictToDomain} title={`${tr("Each block uses only composites of its own domain (the domain of its nearest composite). Without this, the search crosses contacts and faults and smears grade across them.")} ${tr("(recommended)")}`}>{tr("Search inside the domain")}</Tick></div>
-          {useComposites && domainKey && !restrictToDomain && <div style={{ ...wide, ...amber }}>{tr("Tick the box above, or {shape} still searches across contacts and faults.", { shape: trend && searchRadius > 0 ? tr("the ellipsoid above") : tr("a plain sphere") }) /* TASKS.csv #3082 (3) — said of the search actually in use */}</div>}
+          {useComposites && domainKey && !restrictToDomain && <div style={{ ...wide, ...amber }}>{tr("Tick the box above, or {shape} still searches across contacts and faults.", { shape: (trend || follow) && searchRadius > 0 ? tr("the ellipsoid above") : tr("a plain sphere") }) /* TASKS.csv #3082 (3) — said of the search actually in use */}</div>}
           <div style={wide}><Tick checked={!!domainKey && restrictToDomain && noCodeAsDomain} disabled={!useComposites || !domainKey || !restrictToDomain} onChange={setNoCodeAsDomain} title={`${tr("Estimate the samples with no code as a domain of their own")}. ${tr("Off: blocks whose nearest composite has no code are left un-estimated, and counted. On: they are estimated from the composites with no code, as one more domain.")}`}>{tr("No code is a domain")}</Tick></div>{/* TASKS.csv #2541 */}
           {domainRowsSel && useComposites && <div style={wide}><DomainCaps assays={srcAssays} symbol={symbol} unit={unit} elementUnits={elementUnits} domainRows={domainRowsSel} caps={capByDomain} setCaps={setCapByDomain} /></div>}{/* #1571 */}
           {/* TASKS.csv #517 — a modelled unit volume (or an imported closed solid) as a hard domain boundary; #5613, #5618 — the element's grade shell is in the same list, never chosen by itself */}
@@ -1322,7 +1343,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             {sh?.blockSizeM && c < sh.blockSizeM - 1e-6 ? <div style={{ ...wide, ...amber }}>{tr("Rebuild the unit volume at {c} m, or estimate in {b} m blocks: the contact of \"{name}\" is placed only to {b} m.", { name: sh.name, b: sh.blockSizeM, c })}</div> : null}
           </>; })()}
           {/* TASKS.csv #803 */}
-          {groundAt && <div style={wide}><Tick checked={cutAtGround} disabled={!!underground?.underground} onChange={setBelowGround} title={groundSource === "collars" ? tr("Ticked, a block whose centre is above the ground is left out: the padded grid can reach into the air. With no terrain, the ground is interpolated between collar elevations.") : tr("Ticked, a block whose centre is above the terrain is left out: the padded grid can reach into the air.")}>{tr("Below the ground")}</Tick></div>}
+          {groundAt && <div style={wide}><Tick checked={cutAtGround} disabled={!!underground?.underground} onChange={setBelowGround} title={groundSource === "collars" ? tr("Ticked, a block whose centre is above the ground is left out: the padded grid can reach into the air.") : tr("Ticked, a block whose centre is above the terrain is left out: the padded grid can reach into the air.")}>{tr("Below the ground")}</Tick></div>}
           {groundAt && groundSource === "collars" && !underground?.underground && <div style={{ ...wide, ...muted }}>{tr("Between the collars: no terrain")}<CollarLevelsNote collars={levelCollars} survey={survey} /* #3589: #3551's upward / station check too */ /></div>}{/* #2584; #3082 (5) — the count of the holes this block is built from, not every collar of the project */}
           {underground?.underground && <div role="note" style={{ ...wide, ...amber }}>{tr("Off: the collars look like underground collars ({upward} hole(s) drilled upward, {stacked} pair(s) stacked), not a ground surface, so no block is cut. Load a terrain to cut at the surface.", { upward: underground.upward, stacked: underground.stacked })}</div>}{/* #2217 */}
         </TuneGroup>
@@ -1333,20 +1354,22 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           <Field label={tr("Min holes")} title={tr("A block needs samples from this many holes within its search radius: two or three is usual. Holes of one pad count once where their samples lie close together.")}><NumberInput min="1" step="1" value={minHoles} onChange={(n) => setMinHoles(Math.round(n))} style={choiceBox} aria-label={tr("Min distinct holes per block")} /></Field>
           <Field label={tr("Max per hole")} title={tr("At most this many of a block's samples from one hole, so a hole through the block cannot supply them all (0 = only the Min distinct holes limit).")}><NumberInput min="0" allowEmpty placeholder={tr("any")} value={maxPerHole > 0 ? maxPerHole : null} onChange={(n) => setMaxPerHole(n == null ? 0 : Math.floor(n))} style={choiceBox} aria-label={tr("Max samples per hole")} /></Field>
           {/* TASKS.csv #2418 — a search flattened into the bedding, typed here (a structural trend chosen for block estimation takes its place) */}
-          <Field label={tr("Up and down (m)")} title={modelTrend ? tr("The structural trend \"{name}\" shapes the search; clear it in 3D Modelling → Model settings to type a flat search here.", { name: modelTrend.name }) : tr("Flatten the search: the reach up and down from a block, with the search radius across. Blank = a sphere of the search radius.")}>
-            <NumberInput min="0" allowEmpty value={modelTrend ? null : compNum(flatReach)} disabled={!!modelTrend} placeholder={modelTrend ? tr("trend") : tr("sphere")} onChange={(n) => { setFlatReach(n == null || !(n > 0) ? "" : n); }} style={choiceBox} aria-label={tr("Vertical reach (m)")} /></Field>
-          <Field label={tr("Heights from")} title={tr("Keep Sea level for level or thick bodies.")}>{/* TASKS.csv #5543 */}
-            <select data-heights-from="" value={heightsFrom} onChange={(e) => chooseHeights(e.target.value)} style={choiceBox}>{heights.options.map(([v, t, off]) => <option key={v} value={v} disabled={!!off}>{t}</option>)}</select></Field>
+          {follow ? <Field label={tr("Across it (m)")} title={tr("The reach across the surface. Blank: one sixth of the search")}><NumberInput min="0" allowEmpty suggested={!(along.typedAcrossM > 0)} value={along.typedAcrossM ?? (searchRadius > 0 ? Math.round(along.acrossM) : null)} onChange={along.setAcrossM} style={choiceBox} aria-label={tr("Across it (m)")} /></Field> /* #5990 */
+          : <Field label={tr("Up and down (m)")} title={modelTrend ? tr("The structural trend \"{name}\" shapes the search; clear it in 3D Modelling → Model settings to type a flat search here.", { name: modelTrend.name }) : tr("Flatten the search: the reach up and down from a block, with the search radius across. Blank = a sphere of the search radius.")}>
+            <NumberInput min="0" allowEmpty value={modelTrend ? null : compNum(flatReach)} disabled={!!modelTrend} placeholder={modelTrend ? tr("trend") : tr("sphere")} onChange={(n) => { setFlatReach(n == null || !(n > 0) ? "" : n); }} style={choiceBox} aria-label={tr("Vertical reach (m)")} /></Field>}
+          <Field label={tr("Heights from")} title={follow ? tr("Not used along a surface") : tr("Keep Sea level for level or thick bodies.")}>{/* TASKS.csv #5543 */}
+            <select data-heights-from="" disabled={follow} value={heightsFrom} onChange={(e) => chooseHeights(e.target.value)} style={choiceBox}>{heights.options.map(([v, t, off]) => <option key={v} value={v} disabled={!!off}>{t}</option>)}</select></Field>
           {!modelTrend && flatReach > 0 && !flatTrend && <div style={{ ...wide, ...amber }}>{searchRadius > 0 ? tr("Less than the search radius, or it is a sphere.") : tr("A flat search needs a search radius.")}</div>}
           <HeightsNotes h={heights} from={heightsFrom} style={wide} />
           {/* TASKS.csv #3816 — a shorter reach for the high grades */}
-          <Field label={tr("High grades ({unit})", { unit: shownUnit })} title={tr("A composite at or above this grade informs only blocks within the shorter reach below, so a spike is not spread over the whole search. Blank: full search for all.")}><NumberInput min="0" allowEmpty placeholder={tr("none")} value={compNum(hgMin)} onChange={(n) => setHgMin(n == null ? "" : String(n))} style={choiceBox} aria-label={tr("Grade from which a composite has a shorter search")} /></Field>
+          <Field label={tr("High grades ({unit})", { unit: shownUnit })} title={tr("A composite at or above this grade informs only blocks within the shorter reach below, so a spike is not spread over the whole search.")}><NumberInput min="0" allowEmpty placeholder={tr("none")} value={compNum(hgMin)} onChange={(n) => setHgMin(n == null ? "" : String(n))} style={choiceBox} aria-label={tr("Grade from which a composite has a shorter search")} /></Field>
           <Field label={tr("Their reach (×)")} title={tr("The reach of a high-grade composite as a share of the search radius (0.5 = half of it).")}><NumberInput min="0.05" max="0.95" step="0.05" allowEmpty value={compNum(hgFactor)} onChange={(n) => setHgFactor(n == null ? "" : String(n))} style={choiceBox} aria-label={tr("Reach of a high-grade composite as a share of the search radius")} /></Field>
           {minHoles > 1 && <div style={wide}><Tick checked={materialHoles} onChange={setMaterialHoles} title={tr("A hole with under 5 % of the inverse-distance weight does not count as a second hole, so the block waits for real support.")}>{tr("A hole counts from 5 % of the weight")}</Tick></div>}{/* TASKS.csv #1573 (review #1497, Lawyers) */}
           {/* TASKS.csv #3679 — the search along the samples' plane, said where the search is set */}
-          {!modelTrend && !flatTrend && !(Number(flatReach) > 0) && <div style={wide}><Tick checked={planePref} onChange={setPlanePref} title={planeLong || undefined}>{tr("Along the samples' plane")}</Tick>
-            {planeTrend ? <div style={muted} title={planeLong}>{tr("{dip}° towards {dir}°: a search direction, not evidence of a structure", { dip: Math.round(planeTrend.dip), dir: Math.round(planeTrend.dipAzimuth) })}</div> /* TASKS.csv #5350 */
-              : planePref && planeFit ? <div style={amber} title={planeLong}>{planeFit.drilling?.drilling ? tr("Only the plane of the drilling: a sphere") : tr("No plane found: a sphere")}</div> : null}</div>}
+          {mayFollow && <div style={wide}><AlongField along={alongList} plain={[["plane", tr("Samples' plane")], ["sphere", tr("No direction: a sphere")]]} disabled={running}
+            ore={<Field label={<span>{tr("Ore from ({unit})", { unit: shownUnit })}{suggested(oreOwn == null && capView?.oreFrom != null)}</span>}><NumberInput min="0" allowEmpty suggested={oreOwn == null} value={oreGrade} onChange={(n) => setOreTyped(n > 0 ? { symbol, value: n } : null)} style={choiceBox} aria-label={tr("Ore from ({unit})", { unit: shownUnit })} /></Field>}
+            note={follow || along.pending ? null : <>{planeTrend ? <div style={muted} title={planeLong}>{tr("{dip}° towards {dir}°: a search direction, not evidence of a structure", { dip: Math.round(planeTrend.dip), dir: Math.round(planeTrend.dipAzimuth) })}</div> /* TASKS.csv #5350 */
+              : planePref && planeFit && !along.gone ? <div style={amber} title={planeLong}>{planeFit.drilling?.drilling ? tr("Only the plane of the drilling: a sphere") : tr("No plane found: a sphere")}</div> : null}</>} />{follow && !along.pending && <AlongReachText along={along} />}</div>}{/* #3679, #5990 */}
         </TuneGroup>
         <TuneGroup title={tr("Blocks")}>
           {/* TASKS.csv #2418 — a flat, thin body needs a thin cell: the height on its own (blank = cubic) */}
@@ -1370,16 +1393,16 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {areaString && <div style={{ ...wide, ...muted }}>{tr("Blocks centred outside the string are dropped. Every sample still informs the estimate.")}</div>}{/* #1570 */}
           {gridMode === "checked" && !checkedBounds && <div style={{ ...wide, ...muted }}>{tr("None of the checked holes carries assays: the grid fits the drilling.")}</div>}
           {/* TASKS.csv #626 — the block budget (runs in a worker with progress and Cancel since #520) */}
-          <div style={wide}><Field label={tr("Block budget")} title={tr("The most blocks the grid may have, up to 2 million (about 0.9 GB of memory). More takes longer and makes a larger project file. Remembered on this computer.")}>
+          <div style={wide}><Field label={tr("Block budget")} title={tr("The most blocks the grid may have, up to 2 million (about 0.9 GB of memory). More takes longer and makes a larger project file.")}>
             <select value={blockBudget} onChange={(e) => setBlockBudget(Number(e.target.value))} style={choiceBox} aria-label={tr("Block model block budget")}>
               {BLOCK_MODEL_BUDGETS.map((b) => <option key={b} value={b}>{`${b.toLocaleString()} (${tr(blockModelBudgetNote(b)).split(" ").slice(0, 3).join(" ")})` /* the memory, short: "≈ 0.1 GB"; its tooltip says of what */}</option>)}
             </select></Field></div>
           {/* TASKS.csv #91/#92 — data support classification. */}
-          <div style={wide}><Tick checked={classifySupport} onChange={setClassifySupport} title={`${tr("Marks each block interpolated (composites from at least two holes on both sides along all three axes), extrapolated (all its data on one side) or unsupported (no estimate). Adds about 80% to the run time.")} ${tr("The Data Support Index (0–1) it adds is geometric, not a confidence interval, a probability or a kriging variance: it ignores how grade varies with distance.")}`}>{tr("Data support per block")}</Tick></div>
+          <div style={wide}><Tick checked={classifySupport} onChange={setClassifySupport} title={`${tr("Marks each block interpolated (composites from at least two holes on both sides along all three axes), extrapolated (all its data on one side) or unsupported (no estimate).")} ${tr("The Data Support Index (0–1) it adds is geometric, not a confidence interval, a probability or a kriging variance: it ignores how grade varies with distance.")}`}>{tr("Data support per block")}</Tick></div>
         </TuneGroup>
         {kriged && ( /* a fifth group, for kriging only: blank = fitted to the composites when it runs */
           <TuneGroup title={tr("Variogram")}>
-            <Field label={tr("Model")}><select value={vgModel} onChange={(e) => setVgModel(e.target.value)} style={choiceBox} aria-label={tr("Variogram model")} title={vgModel === "gaussian" ? tr("Gaussian: nugget at least 1% of the sill.") : undefined /* TASKS.csv #4111 */}>
+            <Field label={tr("Model")}><select value={vgUse} disabled={follow /* #5990 */} onChange={(e) => setVgModel(e.target.value)} style={choiceBox} aria-label={tr("Variogram model")} title={vgModel === "gaussian" ? tr("Gaussian: nugget at least 1% of the sill.") : undefined /* TASKS.csv #4111 */}>
               <option value="spherical">{tr("Spherical")}</option><option value="exponential">{tr("Exponential")}</option><option value="gaussian">{tr("Gaussian")}</option>
             </select></Field>
             <Field label={tr("Drift")}><select value={drift} onChange={(e) => setDrift(e.target.value)} style={choiceBox}>{DRIFTS.map((d) => <option key={d} value={d}>{driftLabel(d)}</option>)}</select></Field>
@@ -1388,7 +1411,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 <NumberInput min="0" allowEmpty value={compNum(v)} placeholder={tr("fit")} onChange={(n) => set(n == null ? "" : String(n))} style={choiceBox} aria-label={tr("Variogram {l}", { l })} /></Field>
             ))}
             {vgFromSaved && <div style={{ ...wide, ...muted }}>{tr("From the Variogram tool: {how}.", { how: vgFrom })}{capped ? " " + tr("The model was fitted to uncapped values and this run caps at {cap}: kriging uses its ranges and nugget-to-sill ratio, but its kriging variance is on the uncapped scale.", { cap: capValue }) : ""}</div>}{/* #3273; #3789 — the cap or transform it was computed under */}
-            <div style={{ ...wide, ...muted }}>{trend /* #3273 — kriging takes the trend's anisotropy, said where the range is typed */
+            <div style={{ ...wide, ...muted }}>{follow ? (along.typedAcrossM > 0 && searchRadius > 0 ? tr("Along a surface the model is exponential. The range is along it; across it, {n} times less.", { n: +(along.alongM / along.acrossM).toFixed(1) }) : tr("Along a surface the model is exponential. The range is along it; across it, one sixth.")) : trend /* #3273 — kriging takes the trend's anisotropy, said where the range is typed */
               ? (() => { const sc = trendSearchScales(trend); return tr("With the trend \"{name}\", kriging reads distances in its frame: the range is along its major axis, {b} and {c} of it across.", { name: trend.name || tr("flat search"), b: `${Math.round(100 / sc.semiMajor)} %`, c: `${Math.round(100 / sc.minor)} %` }); })()
               : tr("One range in every direction; with a structural trend (Model settings), the range along its major axis.")}</div>
           </TuneGroup>
@@ -1412,7 +1435,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     </div>
   );
   const sitesLong = spacing && [
-    tr(spacing.sites === 2 ? "Holes: the two drill sites are {near} m apart. A block counts only if both holes lie within its search radius (Min distinct holes)." : "Holes: {sites} drill sites, the nearest {near} m apart, typically {median} m from the next (up to {far} m). A block counts only if two holes lie within its search radius (Min distinct holes).", { sites: spacing.sites, near: Math.round(spacing.nearestM), median: Math.round(spacing.medianM), far: Math.round(spacing.farthestM) }), // #1738
+    tr(spacing.sites === 2 ? "Holes: the two drill sites are {near} m apart. A block counts only if both holes lie within its search radius (Min distinct holes)." : "Holes: {sites} drill sites, the nearest {near} m apart, typically {median} m from the next (up to {far} m).", { sites: spacing.sites, near: Math.round(spacing.nearestM), median: Math.round(spacing.medianM), far: Math.round(spacing.farthestM) }), // #1738
     // TASKS.csv #4293 — a few drill sites: how far the search reaches past the holes (no ceiling: a wide-spaced deposit legitimately searches further)
     spacing.sites < SPARSE_SITES && searchRadius > 0 && tr("{sites} drill sites: the search reaches {r} m past the holes.", { sites: spacing.sites, r: Math.round(searchRadius) }),
   ].filter(Boolean).join("\n");
@@ -1443,8 +1466,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     {/* TASKS.csv #292 — said BEFORE the work: with no radius every block is estimated from the whole dataset */}
     {searchRadius === 0 && totalBlocksPreview > 25000 && <div style={warnBox}>{tr("Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, which can take minutes.", { totalBlocksPreview: totalBlocksPreview.toLocaleString() })}</div>}
     {useComposites && <CompositeLengthNote assays={srcAssays} symbol={symbol} length={compositeLength} onUse={setCompositeLength} />}{/* #2549 */}
-    {flatByDefault && !heightsFrom && Number(flatReach) > 0 && Number(cellHeight) > 0 && offer(tr("Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.", { r: searchRadius, h: flatReach, c: cellSize, ch: cellHeight }), tr("Use cubic"), startCubic, "cubic", line, { "data-flat-default": "" })}{/* #5523 */}
-    {flatProposal && !proposalApplied && !heightsFrom && offer(tr("Flat-lying holes: {v}% of {n} within 5° of vertical, {d} m of depth across {w} m. Suggested search: {r} m across, {h} m up and down, {c} × {c} × {ch} m cells.", { v: Math.round(flatProposal.vertical * 100), n: flatProposal.holes, d: Math.round(flatProposal.depthM), w: Math.round(flatProposal.widthM).toLocaleString(), /* #3011 */ r: flatProposal.radius, h: flatProposal.reachV, c: flatProposal.cell, ch: flatProposal.cellHeight }), tr("Use it"), () => { cellTouched.current = true; cellTyped.current = true; startFlat(); }, "flat")}{/* TASKS.csv #2418 — offered, from these holes; applied by itself only when clear (#5523) */}
+    {flatByDefault && !heightsFrom && !follow && Number(flatReach) > 0 && Number(cellHeight) > 0 && offer(tr("Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.", { r: searchRadius, h: flatReach, c: cellSize, ch: cellHeight }), tr("Use cubic"), startCubic, "cubic", line, { "data-flat-default": "" })}{/* #5523 */}
+    {flatProposal && !proposalApplied && !heightsFrom && !follow && offer(tr("Flat-lying holes: {v}% of {n} within 5° of vertical, {d} m of depth across {w} m. Suggested search: {r} m across, {h} m up and down, {c} × {c} × {ch} m cells.", { v: Math.round(flatProposal.vertical * 100), n: flatProposal.holes, d: Math.round(flatProposal.depthM), w: Math.round(flatProposal.widthM).toLocaleString(), /* #3011 */ r: flatProposal.radius, h: flatProposal.reachV, c: flatProposal.cell, ch: flatProposal.cellHeight }), tr("Use it"), () => { cellTouched.current = true; cellTyped.current = true; startFlat(); }, "flat")}{/* TASKS.csv #2418 — offered, from these holes; applied by itself only when clear (#5523) */}
     {searchFromSpacing && searchTouched.current && Number(searchRadius) !== searchFromSpacing && !flatTrend && offer(tr("Search radius {r} m as typed; from these holes' spacing it would be {p} m.", { r: searchRadius, p: searchFromSpacing }), tr("Use {p} m", { p: searchFromSpacing }), () => { searchTouched.current = false; setSearchRadius(searchFromSpacing); }, "spacing", line)}{/* #3684 — a typed radius is kept, and said */}
     {uncapped && <div role="note" style={warnBox}>{p99Heavy ? tr("Choose a cap near the break in the table below; report the capped and uncapped models side by side. At a CV of {elementCV}%, the 97.5th–99th percentile caps remove {pct}% of the metal.", { pct: Math.round(p99Removes), elementCV: elementCV.toFixed(0) }) : tr("Set a cap (commonly the 97.5th–99th percentile) before trusting this result: at a CV of {elementCV}%, the distribution is skewed and an uncapped estimate overstates grade.", { elementCV: elementCV.toFixed(0) })}</div>}
   </>;
@@ -1465,16 +1488,16 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     </div>
   );
   // before a run: the blocks the run will fill, in plan, from the count's own answer (greyed while the count is redone), or one level of the grades it would give (#5290); beside it, where the metal is
-  const gradesShown = planView === "grades", plan = gradesShown ? searchPreview.result && { raster: searchPreview.result.raster, outline: searchPreview.result.outline, stale: searchPreview.stale } : reachState?.footprint && { raster: { ...reachState.footprint, mode: "mask" }, stale: reachPending };
+  const gradesShown = planView === "grades" && !alongPending, plan = alongPicture && !gradesShown ? { raster: alongPicture.raster, along: alongPicture } : gradesShown ? searchPreview.result && { raster: searchPreview.result.raster, outline: searchPreview.result.outline, stale: searchPreview.stale } : reachState?.footprint && { raster: { ...reachState.footprint, mode: "mask" }, stale: reachPending };
   const preview = !result && bounds && !overLimit && (
     <div style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "flex-start" }}>
       {(plan || gradesShown) && <div style={{ flex: "none", maxWidth: "100%", ...line }}>
-        <div style={{ marginBottom: 4 }}>{gradesShown ? tr("Grades, one level, approximate") : tr("Blocks in reach of the holes")}</div>
-        {plan ? <PreviewPlan bounds={bounds} raster={plan.raster} traces={traceBounds?.traces} outline={plan.outline} stale={plan.stale} width={300} maxHeight={330} data-preview={gradesShown ? "search" : "blocks"} /> : <div role="status" style={{ width: 130, height: 330 }}>{tr("Working…")}</div>}
-        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-          <button type="button" data-btn-own="" onClick={() => setPlanView(gradesShown ? "blocks" : "grades")} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "var(--color-link)", cursor: "pointer" }}>{gradesShown ? tr("Show the blocks") : tr("Show the grades")}</button>
+        <div style={{ marginBottom: 4 }}>{plan?.along ? tr("Plan at {z} m", { z: alongPicture.levelM }) : gradesShown ? tr("Grades, one level, approximate") : tr("Blocks in reach of the holes")}</div>
+        {plan ? <PreviewPlan bounds={bounds} raster={plan.raster} traces={plan.along ? null : traceBounds?.traces} outline={plan.outline} along={plan.along} stale={plan.stale} width={300} maxHeight={330} data-preview={gradesShown ? "search" : "blocks"} /> : <div role="status" style={{ width: 130, height: 330 }}>{tr("Working…")}</div>}
+        {!alongPending && <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          <button type="button" data-btn-own="" onClick={() => setPlanView(gradesShown ? "blocks" : "grades")} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "var(--color-link)", cursor: "pointer" }}>{!gradesShown ? tr("Show the grades") : follow ? tr("Show the surface") : tr("Show the blocks")}</button>
           {gradesShown && searchPreview.stale && searchPreview.running && <button type="button" className="gs-btn gs-btn--sm" onClick={searchPreview.cancel}>{tr("Cancel")}</button>}
-        </div>
+        </div>}
       </div>}
       {capView?.arr?.values.length > 1 && <div style={{ flex: "1 1 480px", minWidth: 0 }}>
         <MetalAtRiskTable plain={{ el: symbol, extra: <>{capView.percentiles}{capView.buttons}</> }} values={capView.arr.values} weights={capView.arr.lengths} overlaps={capView.overlaps} unitLabel={shownUnit} onSetCap={(v) => setCap(Number(v.toPrecision(4)))} />
@@ -1515,6 +1538,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     const list = [], did = [];
     if (!result) return { list, did };
     const add = (short, full) => { if (short) list.push({ short, full }); else did.push(full); }, say = (t) => { if (t) did.push(t); }, n0 = Math.max(1, result.blocksEstimated), P = result.params || {};
+    const sa = P.searchAlong; if (sa) { const old = alongStale(sa, generatedSurfaces); if (old) list.push({ short: staleText(sa, old, true) }); list.push({ short: notForTonnes() }); say(`${alongName(sa)}: ${alongReachText(sa.alongM, sa.acrossM)}.`); } // #5990
     const away = [{ el: p0, d: mainCheck?.departPct }, ...(result.members || []).map((m) => ({ el: m.element, d: m.check?.departPct }))];
     const zero = zeroBlockAdvice({ blocksEstimated: result.blocksEstimated, searchRadiusM: P.searchRadiusM ?? searchRadius, minHoles: P.minHoles ?? minHoles, spacing }); // TASKS.csv #1738 — a zero-block run says which rule emptied it and what would change that
     if (zero) { const r = Math.round(P.searchRadiusM ?? searchRadius), k = P.minHoles ?? minHoles; list.push({ short: zero.kind === "holes-apart"
@@ -1545,7 +1569,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     const bd = result.belowDrilling, bdv = bd && { pct: Math.round(100 * bd.metalShare), k: bd.blocks.toLocaleString(), n: bd.of.toLocaleString(), r: Number(searchRadius) || 0 }; // #2546
     if (bd?.blocks > 0 && bd.metalShare >= 0.05) list.push({ short: tr(nonMetal ? "{p} % of the value lies below the drilling." : "{p} % of the metal lies below the drilling.", { p: bdv.pct }), full: modelTrend ? tr("{k} of {n} blocks lie below the deepest sample of every hole within {r} m. The structural trend \"{name}\" sets that reach: flatten it in Model settings.", { ...bdv, name: modelTrend.name }) /* #2697 — the Vertical reach box is disabled under a trend */
       : Number(flatReach) > 0 ? tr("{k} of {n} blocks lie below the deepest sample of every hole within {r} m, within the {h} m Vertical reach.", { ...bdv, h: Number(flatReach) }) /* #3025 (1) — no advice to set what is set */
-      : tr("{k} of {n} blocks lie below the deepest sample of every hole within {r} m. \"Up and down\" under the search radius keeps them near the samples.", bdv) });
+      : P.searchAlong ? undefined /* #5990: there is no Up and down to set */ : tr("{k} of {n} blocks lie below the deepest sample of every hole within {r} m. \"Up and down\" under the search radius keeps them near the samples.", bdv) });
     if (result.nearUnsampledShare > 0) { const p = Math.round(result.nearUnsampledShare * 1000) / 10; add(result.nearUnsampledShare > 0.1 ? tr(nonMetal ? "{p} % of the value is in blocks whose nearest drilling was never sampled." : "{p} % of the metal is in blocks whose nearest drilling was never sampled.", { p }) : null, tr(nonMetal ? "{p} % of the value ({n} blocks) is nearest to drilling never sampled for {el}: unknown there." : "{p} % of the metal ({n} blocks) is nearest to drilling never sampled for {el}: unknown there, not barren.", { p, n: result.nearUnsampledCount.toLocaleString(), el: symbol })); } // #2596
     const uLine = unsampledResultLine(P, symbol); if (uLine) { if (P.unsampledFilledM != null) say(uLine); else list.push({ short: uLine }); } // #2417
     if (result.conflictBlocks > 0) list.push({ short: tr("{n} block centre(s) hold samples that disagree: their mean was used.", { n: result.conflictBlocks.toLocaleString() }) }); // #4704
@@ -1569,7 +1593,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (result.cutAboveGround > 0) say((groundSource === "collars" ? tr("{n} blocks above the ground between the collars (no terrain) left out.", { n: result.cutAboveGround.toLocaleString() }) : tr("{n} blocks above the terrain surface were left out.", { n: result.cutAboveGround.toLocaleString() })) + (result.keptAboveGround > 0 ? " " + tr("{n} kept above it, by samples.", { n: result.keptAboveGround.toLocaleString() }) : "")); // collars: #1932; kept: #5520
     if (vg) {
       const u2 = logValues ? "" : ` ${gradeUnitLabel(symbol, unit)}²`, kd = P.krigingDrift, nf = vg.nuggetFrom, ok = result.okCounts;
-      say([tr("Kriged with the {model} variogram{v}: nugget {v2}, sill {v3}, range {v4} m{v5}{v6}." /* #2429: was 'the fitted ... fitted to' */, { model: vg.model, v: vg.fitted ? tr(" fitted to these composites") : tr(" as entered"), v2: `${fmtSemi(vg.nugget)}${u2}`, v3: `${fmtSemi(vg.sill)}${u2}` /* #3273 — separators and the unit */, v4: Math.round(vg.range), v5: trend ? tr(" (along the trend \"{name}\")", { name: trend.name }) : "", v6: vg.fitted ? tr(" — check it against the Variogram tool before trusting it") : "" }),
+      say([tr("Kriged with the {model} variogram{v}: nugget {v2}, sill {v3}, range {v4} m{v5}{v6}." /* #2429: was 'the fitted ... fitted to' */, { model: vg.model, v: vg.fitted ? tr(" fitted to these composites") : tr(" as entered"), v2: `${fmtSemi(vg.nugget)}${u2}`, v3: `${fmtSemi(vg.sill)}${u2}` /* #3273 — separators and the unit */, v4: Math.round(vg.range), v5: P.searchAlong ? ` (${alongInText(P.searchAlong)})` : trend ? tr(" (along the trend \"{name}\")", { name: trend.name }) : "", v6: vg.fitted ? tr(" — check it against the Variogram tool before trusting it") : "" }),
         vg.fitted && vg.rSquared != null && tr(" Fit r² {r}.", { r: vg.rSquared.toFixed(2) }).trim(), // #1742
         nf && tr("Nugget ({pct}% of the sill) from the downhole variogram ({pairs} pairs at {lag} m): the fit had no pair closer than {h} m.", { pct: Math.round(100 * nf.ratio), pairs: nf.pairs.toLocaleString(), lag: nf.lagM, h: nf.firstPairLagM }), // TASKS.csv #1572
         kd && tr("Drift: {d}{v}.", { d: driftLabel(kd.terms.length > 1 ? "xyz" : "z"), v: !kd.fitted ? tr(" (not fitted)") : ok?.driftHeld ? tr(", held in {n} block(s) past the data", { n: ok.driftHeld.toLocaleString() }) : "" })].filter(Boolean).join(" ")); // #4964
