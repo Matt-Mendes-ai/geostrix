@@ -14,7 +14,7 @@ import { pullAllRows } from "../../lib/useTablePull.js"; // TASKS.csv #1963
 import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { degreesState } from "../../lib/degreeCoords.js"; // TASKS.csv #5593
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
-import { notice, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
+import { notice, noticeLevel, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
 import { tableZipFiles, expandTableZips } from "../../lib/tableZip.js"; // TASKS.csv #5755
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
@@ -1003,15 +1003,18 @@ export function makeImportPipeline(ctx, h) {
       }).catch(() => {});
       // TASKS.csv #2491 — "converted to grid" only when they were: a refusal (no CRS, an untied local grid) says they were left as in the file
       const azNorth = (ref, res) => (ref === "true" || ref === "magnetic" ? (res.crsUnset ? tr(ref === "true" ? "true north, left as in the file" : "magnetic north, left as in the file") : tr(ref === "true" ? "true north, converted to grid" : "magnetic north, converted to grid")) : tr("grid north"));
-      setNotices((p) => [...p, tr("Loaded {rows} survey stations from {fileName}.", { rows: rows.length, fileName }) + leftOutText(data, allRows, [data.azimuthRefFrom, ...(data.azimuthRefAlso || []).map((a) => a.col)]) /* #2341 */
-        + replaceNote(replaced, "survey")
+      // TASKS.csv #6041 — old stations that went are in the short message over the view too, not only under Details
+      const gone = replaced.replacedHoles.length ? replaceNote({ ...replaced, appendedHoles: [], identicalHoles: [] }, tr("survey")) : "";
+      const say = (text) => setNotices((p) => [...p, gone ? { text, level: noticeLevel(text), brief: tr("Loaded {rows} survey stations from {fileName}.", { rows: rows.length, fileName }) + gone } : text]);
+      say(tr("Loaded {rows} survey stations from {fileName}.", { rows: rows.length, fileName }) + leftOutText(data, allRows, [data.azimuthRefFrom, ...(data.azimuthRefAlso || []).map((a) => a.col)]) /* #2341 */
+        + replaceNote(replaced, tr("survey"))
         + (bad.length ? tr(" Skipped {bad} station(s) with a missing or non-numeric azimuth/dip ({v}).", { bad: bad.length, v: [...new Set(bad.map((r) => `${r.hole_id}@${r.depth}`))].slice(0, 5).join(", ") }) : "")
         + skippedRowsText(svDropped, allRows.length) + noCollarNote /* #3202 */ + azs.note
         + (data.azimuthRefFrom && mapping.azimuth === data.azimuthRefFrom ? tr(" Azimuths read from the {col} column ({north}).", { col: mapping.azimuth, north: azNorth(azimuthRef, azs) }) : "") // #2015; magnetic: #2154
         + (data.azimuthRefFrom && mapping.azimuth !== data.azimuthRefFrom && azimuthRef ? tr(" North reference from the {col} column ({north}).", { col: data.azimuthRefFrom, north: azNorth(azimuthRef, azs) }) : "") // #2154 (AZIMUTHGRIDNAME)
         + svExtraNote
         + (methodSum ? tr(" {col}: {assumed} of {n} hole(s) have only assumed survey stations, {measured} measured; each collar now says which (filter, colour, Identify).", { col: methodSum.key, assumed: methodSum.assumed.length, n: methodSum.counted, measured: methodSum.measured }) + (methodSum.unread.length ? tr(" {n} more hole(s) have only {list} stations, a tool it does not class as measured or assumed (no survey method is set on them).", { n: methodSum.unread.length, list: methodSum.unreadWords.slice(0, 3).join(", ") }) : "") + (methodFold.size ? tr(" Spellings folded: {list}.", { list: [...methodFold].map(([a, b]) => `${a} → ${b}`).join(", ") }) : "") : "") // #2494
-        + (unseen && !azimuthRef && !azimuthGridEpsg ? tr(" Azimuths taken as grid north: the file does not say which north (import it on its own to choose true or magnetic north).") : "")]); // #1647
+        + (unseen && !azimuthRef && !azimuthGridEpsg ? tr(" Azimuths taken as grid north: the file does not say which north (import it on its own to choose true or magnetic north).") : "")); // #1647
     } else if (target === "structure") {
       // TASKS.csv #719 — no sign convention for structure dips: the "negative = down" radio is shown only for collars and
       // survey, so a minus sign here is a logging error (unknown, counted below), not a 45 degree plane

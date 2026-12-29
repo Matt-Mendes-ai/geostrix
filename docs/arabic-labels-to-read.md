@@ -180,3 +180,9 @@ Reworded from the collars' sentences: "points" or "coordinates" for "collars".
 | `{file}: check EPSG:{code} on the map, then use it: the column names give it. No conversion is made.` | {file}: تحقق من EPSG:{code} على الخريطة ثم استخدمه: أسماء الأعمدة تذكره. لا يجري أي تحويل. | the CRS window |
 | `{file}: pick the zone where these points land: the {cols} column names say {grid}, but not which zone. No conversion is made.` | {file}: اختر النطاق الذي تقع فيه هذه النقاط: تقول أسماء الأعمدة {cols} إنها {grid} دون ذكر النطاق. لا يجري أي تحويل. | the CRS window |
 | `{far} of the {total} points land over 50 km from the others (up to {km} km), so no single CRS places them all.` | {far} من {total} نقطة تقع على بعد يزيد على 50 كم من البقية (حتى {km} كم)، فلا نظام واحد يضعها كلها. | the CRS window |
+
+## A replaced survey in the short message (#6041)
+
+| English | Arabic | Where |
+|---|---|---|
+| `{n} hole(s) ({list})` | {n} ثقب ({list}) | in the messages after an import |

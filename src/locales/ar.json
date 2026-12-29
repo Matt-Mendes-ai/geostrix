@@ -18947,5 +18947,6 @@
   "Seen only": "المرئية فقط",
   "All, extrapolated": "الكل، مع المستقرأ",
   "Showing {n} cells, {seen} of them seen": "عرض {n} خلية، منها {seen} مرئية",
-  "\"{name}\": the holes cross only extrapolated ground.": "«{name}»: لا تمر الثقوب إلا عبر أرض مستقراة."
+  "\"{name}\": the holes cross only extrapolated ground.": "«{name}»: لا تمر الثقوب إلا عبر أرض مستقراة.",
+  "{n} hole(s) ({list})": "{n} ثقب ({list})"
 }
