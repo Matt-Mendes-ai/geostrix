@@ -866,7 +866,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     : sub === "geology" && geology.models.length ? { label: tr("Forward model the geology"), onClick: runGeoForward, disabled: off || !geology.ready /* #5516 */, icon: <Play size={14} /> } : null;
   // #5779 (group 14): Contacts has its own cards, figures and table, over the pane's fine-tuning; another forward model's figures and maps are back when it is left
   const contactsPane = contacts && stepsShown && <React.Suspense fallback={<div style={small}>{tr("Loading…")}</div>}>
-    <StructFitPanel method={method} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} what={squares} fineTune={fineTune} resultSlot={resultSlot} />
+    <StructFitPanel method={method} of={runKey} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} what={squares} fineTune={fineTune} resultSlot={resultSlot} />
   </React.Suspense>;
   const fits = lastResult && !running && !contacts && (lastResult.result.kind === "forward") === forward, fitOf = fits && !forward ? fitVerdict(lastResult.result) : null;
   return (

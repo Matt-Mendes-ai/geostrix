@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const REACH = {
-  "components/StructFitPanel.jsx": ["setUnc?.((u) => ({ ...u, floor:", "setUnc?.((u) => ({ ...u, percent:", "set({ props: { ...st.props, [u.id]:", "set({ resolve: e.target.checked })", "set({ surface: v })",
+  "components/StructFitPanel.jsx": ["setUnc?.((u) => ({ ...u, floor:", "setUnc?.((u) => ({ ...u, percent:", "setValues({ props: { ...st.props, [u.id]:", "setValues({ resolve: e.target.checked })", "set({ surface: v })",
     "onToggle(r)", "onToggle={toggle}", "everyNth(surf.points, surf.name, 20)", "set({ picked: [] })", "set({ maxM:", "onClick={run}", "abort.current?.abort()", "onClick={show3d}", "onClick={runFit}", "onClick={runFittedVersion}", "onClick={saveFitCsv}"],
   "components/LongSectionGT.jsx": ["setMode(e.target.value)", "setAzText(", "setKind(e.target.value)", "setCell,", "setRadius,", "setSteps(", "setMethod(e.target.value)", "setShowSd(e.target.checked)", "setMaskKind(e.target.value)",
     "setMaskText,", "setLabels(e.target.checked)", "onClick: draw,", "onClick={savePng}", "onClick={savePdf}", "onClick: toLayout", "onClick={saveCsv}"],

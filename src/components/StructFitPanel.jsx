@@ -27,21 +27,24 @@ import { figure, livePicks, movedShown, notices, pointTable, tenths } from "../l
 const MAX_PICKED = 20, FIT_ROUNDS = 6;
 const intoView = (el) => el?.scrollIntoView?.({ block: "nearest" }); // what is missing is said under the buttons, which can be at the panel's bottom edge
 
-// what: the choice of forward model, first in the first card; fineTune: the pane's own fold, over the buttons; resultSlot: the main area
-export default function StructFitPanel({ method, unit, keptScope, prepareForward, unc, setUnc, what = null, fineTune = null, resultSlot = null }) {
+const NO_VALUES = { props: {}, resolve: false, bounds: {} };
+// of: the survey and its method; what: the choice of forward model, first in the first card; fineTune: the pane's own fold, over the buttons; resultSlot: the main area
+export default function StructFitPanel({ method, of: runOf = "", unit, keptScope, prepareForward, unc, setUnc, what = null, fineTune = null, resultSlot = null }) {
   const { lastImplicitRequest: record, setLayers, updateGeophysSurvey, goToModule } = useStore(); // goToModule: #2640 Stage 2
-  const [st, setSt] = useKeptState(keptScope, "inversion.structfit", { props: {}, surface: "", picked: [], maxM: "", resolve: false, bounds: {} });
+  // #5779: the units' values are the method's own (a density is not a susceptibility), the test and the fit their survey's and method's own
+  const [form, setSt] = useKeptState(keptScope, "inversion.structfit", { surface: "", picked: [], maxM: "", by: {} }), st = { ...form, ...(form.by?.[method] || NO_VALUES) };
   // #5483 — a run, its progress and its tables stay with the project: this pane is mounted again by a tab switch and a change of language
   const [busy, setBusy] = useKeptPane(keptScope, "structfit.busy", null);
-  const [msg, setMsg] = useKeptPane(keptScope, "structfit.msg", null);
-  const [out, setOut] = useKeptPane(keptScope, "structfit.out", null); // { result, rows, units, request }
-  const [fit, setFit] = useKeptPane(keptScope, "structfit.fit", null); // #2640 Stage 2 — { result, rows }
+  const [msg, setMsg] = useKeptPane(keptScope, `structfit.msg|${runOf}`, null);
+  const [out, setOut] = useKeptPane(keptScope, `structfit.out|${runOf}`, null); // { result, rows, units, request }
+  const [fit, setFit] = useKeptPane(keptScope, `structfit.fit|${runOf}`, null); // #2640 Stage 2 — { result, rows }
   const abort = keptRef(keptScope, "structfit.abort");
   const surfaces = useMemo(() => movableSurfaces(record), [record]);
   const units = useMemo(() => propertyUnits(record), [record]);
   const problem = modelProblem(record);
   const surf = surfaces.find((s) => s.name === st.surface) || surfaces.find((s) => s.points.length) || null;
   const set = (patch) => setSt((p) => ({ ...p, ...patch }));
+  const setValues = (patch) => setSt((p) => ({ ...p, by: { ...p.by, [method]: { ...NO_VALUES, ...p.by?.[method], ...patch } } }));
   const picked = useMemo(() => livePicks(surfaces, st.picked), [surfaces, st.picked]);
   const [shown, setShown] = useState(0); // "Show the points in 3D" also turns the main area to the 3D view: one more each time
   const [open, setOpen] = useState(""); // the folded card that is open: values | points
@@ -129,14 +132,14 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
     <div role="group" aria-label={`${grav ? tr("Density") : tr("Susceptibility")} (${unitOf})`}>
       <div className="sf-name">{grav ? tr("Density") : tr("Susceptibility")}, <bdi dir="ltr">{unitOf}</bdi></div>
       <div className="cp-three cp-three--even">{units.map((u) => (
-        <label key={u.id} className="tl-field"><span title={nameOf(u)}>{nameOf(u)}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={boxed(st.props?.[u.id])} onChange={(n) => set({ props: { ...st.props, [u.id]: text(n) } })} aria-label={`${nameOf(u)} (${unitOf})`} /></div></label>))}</div>
+        <label key={u.id} className="tl-field"><span title={nameOf(u)}>{nameOf(u)}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={boxed(st.props?.[u.id])} onChange={(n) => setValues({ props: { ...st.props, [u.id]: text(n) } })} aria-label={`${nameOf(u)} (${unitOf})`} /></div></label>))}</div>
     </div>
-    <label className="cp-tick"><input type="checkbox" checked={!!st.resolve} onChange={(e) => set({ resolve: e.target.checked })} /><span>{grav ? tr("Also re-solve the densities") : tr("Also re-solve the susceptibilities")}</span></label>
+    <label className="cp-tick"><input type="checkbox" checked={!!st.resolve} onChange={(e) => setValues({ resolve: e.target.checked })} /><span>{grav ? tr("Also re-solve the densities") : tr("Also re-solve the susceptibilities")}</span></label>
     {st.resolve && (<>
       {units.filter((u) => u.id > 1).map((u) => (
         <div key={u.id} className="sf-bounds"><span title={nameOf(u)}>{nameOf(u)}</span>
-          <div className="tl-box" dir="ltr"><NumberInput placeholder={tr("from")} allowEmpty value={boxed(st.bounds?.[u.id]?.lo)} onChange={(n) => set({ bounds: { ...st.bounds, [u.id]: { ...st.bounds?.[u.id], lo: text(n) } } })} aria-label={tr("Lowest value of {u}", { u: nameOf(u) })} /></div>
-          <div className="tl-box" dir="ltr"><NumberInput placeholder={tr("to")} allowEmpty value={boxed(st.bounds?.[u.id]?.hi)} onChange={(n) => set({ bounds: { ...st.bounds, [u.id]: { ...st.bounds?.[u.id], hi: text(n) } } })} aria-label={tr("Highest value of {u}", { u: nameOf(u) })} /></div>
+          <div className="tl-box" dir="ltr"><NumberInput placeholder={tr("from")} allowEmpty value={boxed(st.bounds?.[u.id]?.lo)} onChange={(n) => setValues({ bounds: { ...st.bounds, [u.id]: { ...st.bounds?.[u.id], lo: text(n) } } })} aria-label={tr("Lowest value of {u}", { u: nameOf(u) })} /></div>
+          <div className="tl-box" dir="ltr"><NumberInput placeholder={tr("to")} allowEmpty value={boxed(st.bounds?.[u.id]?.hi)} onChange={(n) => setValues({ bounds: { ...st.bounds, [u.id]: { ...st.bounds?.[u.id], hi: text(n) } } })} aria-label={tr("Highest value of {u}", { u: nameOf(u) })} /></div>
         </div>))}
       <MoreFold style={{ marginBottom: 0 }}><span className="cp-note">{tr("Keep the entered values unless you know better: free re-solving can hide a geometry misfit, and densities are often measured. Needs the readings; contacts are tested with the re-solved values, against the background as entered.")}</span></MoreFold>{/* #4090 */}
     </>)}
