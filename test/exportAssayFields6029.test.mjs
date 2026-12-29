@@ -59,6 +59,7 @@ test("#6029 the samples with no depth keep the same columns in the table beside 
   const std = { hole_id: "A", from: null, to: null, sample_id: "S1", sample_type: "Standard", qc_code: "CRM-7", certificate: "VA23-1", source: "assay", values: { Au: 3 }, nd: ["Cu"], attrs: { Zone: "Lab", source: "mine" } };
   const [t] = samplesBeside(store(), [std]), [row] = Papa.parse(t.content, { header: true, skipEmptyLines: true }).data;
   assert.deepEqual([row.sample_id, row.qc_code, row.certificate, row.Au_ppb, row.Cu_ppm, row.not_detected, row.Zone, row.source, row.source_file], ["S1", "CRM-7", "VA23-1", "3", "", "Cu", "Lab", "assay", "mine"]);
+  assert.deepEqual(Object.keys(row), ["hole_id", "from", "to", "sample_id", "sample_type", "parent_id", "qc_code", "source", "Au_ppb", "Cu_ppm", "not_detected", "certificate", "Zone", "source_file"], "no column twice");
 });
 
 test("#6029 more text than a geoh5 should hold: a sample's column is left out of every hole, once named; the others stay", async () => {

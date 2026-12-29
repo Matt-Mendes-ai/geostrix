@@ -338,7 +338,7 @@ const surfaceQcRows = (records, elements) => {
 // the assay CSV's table and the samples' other columns (#6029); a result that is no number is in its own cell there
 const assayTable = (samples, elements) => {
   const rows = assayExportRows(samples, elements);
-  for (const c of assayFields(samples, Object.keys(rows[0] || {}))) if (c.name !== "not_read") c.values.forEach((v, i) => { rows[i][c.name] = v; });
+  for (const c of assayFields(samples.map(({ qc_code, source, ...s }) => s) /* the table has these two */, Object.keys(rows[0] || {}))) if (c.name !== "not_read") c.values.forEach((v, i) => { rows[i][c.name] = v; });
   return rows;
 };
 export function samplesBeside(store, rows) {
