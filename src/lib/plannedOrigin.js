@@ -37,11 +37,12 @@ export function originOfHole(hole, programs = []) {
 const later = (a, b) => !!a && !!b && Date.parse(a) > Date.parse(b);
 // what happened since -> ["gone" | "rerun" | "assays", "moved"] (none: []). models: the generated surfaces and block models; stamp: assayStamp of the assays now.
 //   gone: its model's id is not in the project; rerun: a later run supersedes it, it was run again in place, or it was edited by hand after the hole's date; assays: its model carries another stamp;
-//   moved: the hole is not where its forecast was made. An Evidence overlay's place may come from data that is no model, so it is never "gone"
+//   moved: the hole is not where its forecast was made. An Evidence overlay's place may take its elevation from drill data (its modelId is then the evidence's key, "grade:Au"): that is no model, so it is never "gone"
+const DATA_KEY = /^(grade|pxrf|num)(:|@|cw:)/; // the evidence list's keys: grade:Au, num:custom:…, and num@{…} / numcw:{…} for coded columns (evidenceSources.js codedRef, siblingRef)
 export function originStates(hole, origin, models = [], stamp = null) {
   const out = [], byName = origin?.kind === "program" && !origin.modelId && origin.name ? models.filter((m) => m.name === origin.name) : [];
-  const m = origin?.modelId ? models.find((x) => x.id === origin.modelId) : byName.length === 1 ? byName[0] : null;
-  if (origin?.modelId && !m && origin.kind !== "overlay") out.push("gone");
+  const m = origin?.modelId ? models.find((x) => (x.id ?? x.name) === origin.modelId) : byName.length === 1 ? byName[0] : null;
+  if (origin?.modelId && !m && !(origin.kind === "overlay" && DATA_KEY.test(origin.modelId))) out.push("gone");
   else if (m) {
     const p = m.params || {};
     if (models.some((x) => x.supersedes === m.id) || later(p.lastManualEditAt, origin.date) || later(p.generatedAt, origin.modelDate)) out.push("rerun");

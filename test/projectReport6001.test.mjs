@@ -44,9 +44,12 @@ test("the origin follows the target only while it is that target; a typed or pic
   assert.equal(W.originText(hole({ parentId: "p", kickoffMd: 120 }), { holes: [{ id: "p", name: "DH-01" }] }).line, "Kick-off 120 m on DH-01");
 });
 
-test("the Evidence overlay's origin (side 4's shape) is read, and is never called gone: its places may come from data that is no model", () => {
-  const o = { kind: "overlay", modelId: "x", name: "Au estimate", element: "Au", unit: "g/t", number: 2, count: 14, date: "2026-12-29", score: 0.8, backed: [3, 5] }, h = hole({ origin: o });
-  const t = W.originText(h, { models: [shell()] }); assert.deepEqual([t.line, t.sub, t.states], ["Evidence overlay, place 2 of 14", ["“Au estimate”"], []]);
+test("the Evidence overlay's origin (side 4's shape) is read: a removed block model is said, drill data is no model and never called gone", () => {
+  const o = { kind: "overlay", modelId: "grade:Au", name: "Au grade", element: "Au", unit: "g/t", number: 2, count: 14, date: "2026-12-29", score: 0.8, backed: "4 of 4" }, h = hole({ origin: o });
+  const t = W.originText(h, { models: [shell()] }); assert.deepEqual([t.line, t.sub, t.states], ["Evidence overlay, place 2 of 14", ["“Au grade”"], []]);
+  for (const k of ["pxrf:Au", "num:custom:7:TSA", 'num@{"l":"lithology"}', 'numcw:{"id":"7"}']) assert.deepEqual(W.originText(hole({ origin: { ...o, modelId: k } }), { models: [] }).states, [], k);
+  const m = hole({ origin: { ...o, modelId: "v1", name: "Au estimate", modelDate: DAY } }), states = (models) => W.originText(m, { models, stamp: "9:aa" }).states;
+  assert.deepEqual([states([estimate()]), states([]), states([estimate({ generatedAt: LATER })])], [[], ["That model is no longer in the project."], ["That model was run again since: check the hole."]]);
   assert.deepEqual(W.originText(hole({ origin: { kind: "overlay", number: 1, count: 1 } })).sub, [], "every field is optional");
 });
 
