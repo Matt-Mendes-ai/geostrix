@@ -1,7 +1,7 @@
 // TASKS.csv #6006 — the line under each place of the Evidence overlay: its elevation, how many of the cards back the place (a dot each, in the cards' order), and a list to choose whose depth to
 // use, or to see it. The rules are lib/evidenceDepth.js's; drawn for Matt and approved 2026-12-28.
 import React, { useId } from "react";
-import { ChevronDown, ChevronUp } from "./icons.js";
+import { Check, ChevronDown, ChevronUp } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
 
 const n0 = (v) => Math.round(v).toLocaleString();
@@ -21,20 +21,24 @@ function Told({ as: Tag, d, r, about, inLevel, fmt, ...rest }) {
   ].filter(Boolean).join("\n")} />;
 }
 
+// Matt, 2026-12-29 (wording B): an elevation that is one of several equal samples far apart says where else it could be, after the one Plan uses
+const Range = ({ r }) => <span><bdi>{tr("({a} to {b})", { a: n0(r.at.same.lo), b: n0(r.at.same.hi) })}</bdi></span>;
+const Picked = () => <span className="tl-picked" role="img" title={tr("Picked by hand")}><Check size={13} strokeWidth={2.6} /></span>;
+
 const NO = { "": () => tr("no depth"), none: () => tr("no value"), high: () => tr("not high"), low: () => tr("not low") };
 
 // d: placeDepth's answer; about(id): { short, full, unit } of a card; onChoose(card, all): this place, or every place the card gives a depth
 export default function DepthLine({ d, open, onOpen, onChoose, ...told }) {
-  const group = useId(), Chevron = open ? ChevronUp : ChevronDown, { about } = told, weak = <span>{tr("weak")}</span>;
+  const group = useId(), Chevron = open ? ChevronUp : ChevronDown, { about } = told;
   return (<>
     <div className="tl-depth">
-      <Told as="button" type="button" data-btn-own="" data-state={d.state} aria-expanded={open} onClick={onOpen} d={d} r={d.by} {...told}><bdi>{depthText(d)}</bdi>{d.by?.weak && weak}{(d.state !== "none" || open) && <Chevron size={12} />}</Told>
+      <Told as="button" type="button" data-btn-own="" data-state={d.state} aria-expanded={open} onClick={onOpen} d={d} r={d.by} {...told}><bdi>{depthText(d)}</bdi><span>{d.by?.weak && <Range r={d.by} />}{d.state === "chosen" && <Picked />}{(d.state !== "none" || open) && <Chevron size={12} />}</span></Told>
       <span data-few={(d.backs === 1 && d.order.length > 2) || undefined} title={d.order.filter((r) => r.backs).map((r) => about(r.id).full).join("\n")}><span aria-hidden="true">{d.order.map((r, i) => <i key={i} data-on={r.backs || undefined} />)}</span>{tr("{k} of {n}", { k: d.backs, n: d.order.length })}</span>
     </div>
     {open && <div className="tl-depths" role="radiogroup" aria-label={tr("Depth")}>
       {d.cards.map((r, i) => <Told as="label" key={i} data-no={r.at ? undefined : ""} d={d} r={r} {...told}>
         {r.at ? <input type="radio" name={group} checked={d.by === r} onChange={() => onChoose(r.id, false)} /> : <span />}
-        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{about(r.id).short}</span><span><bdi>{r.at ? rlText(r.at.z) : NO[r.why]()}</bdi> {r.weak && weak}</span>
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{about(r.id).short}</span><span><bdi>{r.at ? rlText(r.at.z) : NO[r.why]()}</bdi> {r.weak && <Range r={r} />}</span>
       </Told>)}
       {d.state === "chosen" && <button type="button" data-btn-own="" onClick={() => onChoose(d.by.id, true)}>{tr("{card} for all places", { card: about(d.by.id).short })}</button>}
     </div>}

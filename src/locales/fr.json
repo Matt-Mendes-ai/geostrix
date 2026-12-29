@@ -18841,6 +18841,8 @@
   "not low": "pas bas",
   "Choose a depth first": "Choisissez d'abord une profondeur",
   "{card} for all places": "{card} pour tous les lieux",
+  "({a} to {b})": "({a} à {b})",
+  "Picked by hand": "Choisie à la main",
   "{n} samples with equal values: could be RL {a} to {b} m": "{n} échantillons de valeurs égales : pourrait être RL {a} à {b} m",
   "; {failed} could not be oriented and have no dip: {v}{v2}": "; {failed} n'ont pas pu être orientées et n'ont pas de pendage : {v}{v2}",
   "One vector model of many that fit: amplitude in each cell, with its own direction; depth is weakly resolved": "Un modèle vectoriel parmi beaucoup qui ajustent : amplitude dans chaque cellule, avec sa propre direction ; la profondeur est faiblement résolue",
