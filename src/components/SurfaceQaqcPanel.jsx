@@ -13,6 +13,7 @@ import ControlChart from "./QAQCControlChart.jsx";
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { useStore } from "../lib/store.jsx";
 import { parseLabCertificate, isLabCertificateText, shortNote } from "../lib/labCertificate.js";
+import { pairSide, pairRpd } from "../lib/qaqc.js"; // TASKS.csv #6020
 import { emptySurfaceQc, qcSettings, qcFromCertificates, addCertificateRecords, batchSummary, standardsByCode, blankResults, duplicatePairsSurface, duplicateStats, detectionLimitOf, censoredShares, methodsByElement } from "../lib/surfaceQaqc.js";
 import { saveFile } from "../lib/desktop.js";
 import { sel } from "../lib/modalStyles.js";
@@ -165,7 +166,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
   };
 
   const duplicatesView = () => {
-    const S = dupStats, types = Object.entries(S.byType), near = S.n - S.used;
+    const S = dupStats, types = Object.entries(S.byType), near = S.n - S.used - S.unresolved;
     return (
       <>
         {row(<>
@@ -180,6 +181,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
           {S.n > 0 && chip(tr("Within limit"), `${S.within} / ${S.used}${S.used ? ` (${Math.round((100 * S.within) / S.used)} %)` : ""}`)}
           {(types.length > 1 || S.byType.check) && types.map(([k, v]) => <span key={k} className="ge-stat">{tr("{type}: {w}/{n} within {lim}%", { type: typeOf(k), w: v.within, n: v.n, lim: v.limit })}</span>)}
           {S.n > 0 && chip(tr("Not counted, near detection"), near)}
+          {S.unresolved > 0 && <span className="ge-stat" style={{ color: AMBER }}>{tr("{n} can't be judged", { n: S.unresolved })}</span>}{/* #6020 */}
           {pairs.noPair > 0 && chip(tr("Without a pair"), pairs.noPair, AMBER)}{/* #5850 */}
           {pairs.ambiguous > 0 && <span className="ge-stat" style={{ color: AMBER }}>{tr("Not paired, more than one original: {n}.", { n: pairs.ambiguous })}</span>}
           {S.n > 0 && dl.limit && dl.basis !== "lt" && <span>{tr("No below-detection results: every pair counts.")}</span>}{/* #1793 */}
@@ -189,7 +191,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
             <div style={{ flex: "0 1 420px", minWidth: 0, minHeight: 0 }}><DupScatter pairs={pairs} unit={unitL} /></div>
             <div style={{ flex: "1 1 0", minWidth: 0, display: "flex" }}>{table(
               <><th style={thL}>{tr("Original")}</th><th style={thL}>{tr("Duplicate")}</th><th style={thL}>{tr("Type")}</th><th style={th}>{tr("Original ({unit})", { unit: unitL })}</th><th style={th}>{tr("Duplicate ({unit})", { unit: unitL })}</th><th style={th}>{tr("RPD (%)")}</th></>,
-              pairs.slice().sort((a, b) => b.fails - a.fails || b.counted - a.counted || b.rpd - a.rpd).map((p, i) => <tr key={i} style={p.fails ? BAD : p.counted ? undefined : { opacity: 0.5 }}><td style={tdL}>{p.parent_id}</td><td style={tdL}>{p.sample_id}</td><td style={tdL}>{typeOf(p.type)}</td><td style={td}>{fmt(p.v1)}</td><td style={td}>{fmt(p.v2)}</td><td style={{ ...td, color: p.fails ? RED : undefined }}>{p.fails ? "⚠ " : ""}{p.rpd.toFixed(1)}</td></tr>))}</div>
+              pairs.slice().sort((a, b) => b.fails - a.fails || b.counted - a.counted || (b.rpd ?? b.rpdMin) - (a.rpd ?? a.rpdMin)).map((p, i) => <tr key={i} style={p.fails ? BAD : p.counted ? undefined : { opacity: 0.5 }}><td style={tdL}>{p.parent_id}</td><td style={tdL}>{p.sample_id}</td><td style={tdL}>{typeOf(p.type)}</td><td style={td}><bdi dir="ltr">{pairSide(p, 1, fmt)}</bdi></td><td style={td}><bdi dir="ltr">{pairSide(p, 2, fmt)}</bdi></td><td style={{ ...td, color: p.fails ? RED : undefined }}>{p.fails ? "⚠ " : ""}{pairRpd(p, p.limit, 1, tr("can't be judged"))}</td></tr>))}</div>
           </div>
         )}
       </>
@@ -279,7 +281,7 @@ function DupScatter({ pairs, unit }) {
       {ticks.map((v) => <g key={v}><path d={`M${S(v)} 10V${h - p0}M${p0} ${T(v)}H${w - 10}`} style={{ stroke: "var(--color-border-subtle)" }} /><text x={S(v)} y={h - p0 + 16} textAnchor="middle" style={ink}>{Number(v.toPrecision(1))}</text><text x={p0 - 6} y={T(v) + 4} textAnchor="end" style={ink}>{Number(v.toPrecision(1))}</text></g>)}
       <rect x={p0} y={10} width={w - p0 - 10} height={h - p0 - 10} style={{ fill: "none", stroke: "var(--color-border)" }} />
       <line x1={S(a)} y1={T(a)} x2={S(b)} y2={T(b)} style={{ stroke: "#009E73" }} />
-      {pos.map((p, i) => <circle key={i} cx={S(p.v1)} cy={T(p.v2)} r={3.6} style={{ fill: !p.counted ? "var(--color-border)" : p.fails ? "#c0392b" : "#4a9be0" }}><title>{`${p.sample_id}: ${fmt(p.v1)} / ${fmt(p.v2)} ${unit}, ${p.rpd.toFixed(0)}%`}</title></circle>)}
+      {pos.map((p, i) => <circle key={i} cx={S(p.v1)} cy={T(p.v2)} r={3.6} style={{ fill: !p.counted ? "var(--color-border)" : p.fails ? "#c0392b" : "#4a9be0" }}><title>{`${p.sample_id}: ${pairSide(p, 1, fmt)} / ${pairSide(p, 2, fmt)} ${unit}, ${p.unresolved ? tr("can't be judged") : `${pairRpd(p, p.limit, 0, "—")}%`}`}</title></circle>)}
       <text x={(w + p0) / 2} y={h - 14} textAnchor="middle" style={ink}>{tr("Original ({unit})", { unit })}</text>
       <text x={13} y={(h - p0) / 2} textAnchor="middle" transform={`rotate(-90 13 ${(h - p0) / 2})`} style={ink}>{tr("Duplicate ({unit})", { unit })}</text>
     </svg>

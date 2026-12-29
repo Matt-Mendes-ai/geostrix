@@ -12,7 +12,7 @@ import DialogHelpCard from "./DialogHelpCard.jsx";
 import ControlChart from "./QAQCControlChart.jsx"; // shared with Surface QA/QC (#5779)
 import { saveFile } from "../lib/desktop.js";
 import { methodPairs, labAssays } from "../lib/qaqc.js"; // TASKS.csv #2629; labAssays: #2354
-import { nameMatchedQc /* #4115 */, classifyQAQCRow, excludedQAQCIds, standardGroups, standardSeries, blankRows, duplicatePairs, duplicateSummary, DUP_RPD_LIMITS, DUP_KIND_LABELS, suggestDetectionLimit, methodDetectionLimits /* #2732 */, methodBlankLimits /* #2772 */, orderForControlChart, DEFAULT_QAQC_PATTERNS } from "../lib/qaqc.js"; import { formatLimit, limitLooksConverted } from "../lib/qaqc.js";
+import { nameMatchedQc /* #4115 */, classifyQAQCRow, excludedQAQCIds, standardGroups, standardSeries, blankRows, duplicatePairs, duplicateSummary, pairVerdict, pairSide, pairRpd /* #6020 */, DUP_RPD_LIMITS, DUP_KIND_LABELS, suggestDetectionLimit, methodDetectionLimits /* #2732 */, methodBlankLimits /* #2772 */, orderForControlChart, DEFAULT_QAQC_PATTERNS } from "../lib/qaqc.js"; import { formatLimit, limitLooksConverted } from "../lib/qaqc.js";
 import { stampLines, withStamp, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #534 — stamped exports
 import { version as APP_VERSION } from "../../package.json";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #400 — certified values live in the project
@@ -276,19 +276,19 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
           {S.used > 0 ? chip(tr("Within limit"), tr("{within} of {used} ({pct} %)", { within: S.within, used: S.used, pct: S.pctWithin.toFixed(0) })) : dups.length > 0 && <span>{tr("No pairs above the limit")}</span>}
           {Object.keys(KIND_LIMIT).filter((k) => seen[k]).map((k) => chip(KIND_LIMIT[k](), `${seen[k].within}/${seen[k].used}`))}
           {S.below > 0 && chip(tr("Below the minimum"), S.below)}
-          {S.over > 0 && chip(tr("Over range"), S.over)}
+          {S.unresolved > 0 && <span className="ge-stat" style={{ color: "var(--color-warn-text)" }}>{tr("{n} can't be judged", { n: S.unresolved })}</span>}{/* #6020 */}
           {lacking > 0 && chip(tr("Without a {symbol} pair", { symbol }), lacking)}
           {dups.unmatched > 0 && <span className="ge-stat" role="note" style={{ color: "var(--color-warn-text)" }}>{tr("{n} duplicate(s) unpaired.", { n: dups.unmatched.toLocaleString() })}</span>}{/* #4716 */}
           <span style={{ color: "var(--color-text-muted)" }}>{["field", "coarse", "pulp", "unknown"].filter((k) => !seen[k]).map((k) => KIND_LIMIT[k]()).join(" · ")}</span>
         </>)}
         {dups.length === 0 ? <div style={note}>{tr("No duplicate pairs: each needs an original at its hole and interval.")}</div> : table(
           <><th style={thL}>{tr("Original")}</th><th style={thL}>{tr("Duplicate")}</th><th style={thL}>{tr("Type")}</th><th style={th}>{tr("Interval (m)")}</th><th style={th}>{tr("Original ({unit})", { unit: unitL })}</th><th style={th}>{tr("Duplicate ({unit})", { unit: unitL })}</th><th style={th}>{tr("RPD (%)")}</th></>,
-          dups.map((d, i) => { const bad = d.rpd > dupLimit(d); return (
-            <tr key={i} style={d.belowLimit || d.over ? { opacity: 0.45 } : bad ? { background: "var(--color-danger-bg-soft)" } : undefined} title={tr("paired by {how}{v}", { how: d.how, v: d.belowLimit ? tr("; below the limit, not counted") : "" })}>
+          dups.map((d, i) => { const said = pairVerdict(d, dupLimit(d)), bad = said === "fail"; return (
+            <tr key={i} style={said == null || said === "unresolved" ? { opacity: 0.45 } : bad ? { background: "var(--color-danger-bg-soft)" } : undefined} title={tr("paired by {how}{v}", { how: d.how, v: d.belowLimit ? tr("; below the limit, not counted") : "" })}>
               <td style={tdL}>{d.original_hole}</td><td style={tdL}>{d.duplicate_hole}</td><td style={tdL}>{d.kind === "unknown" ? tr("not stated") : tr(DUP_KIND_LABELS[d.kind])} (≤ {dupLimit(d)} %)</td>
               <td style={td}>{d.from == null && d.to == null ? "—" : <bdi dir="ltr">{depth(d.from)}–{depth(d.to)}</bdi>}</td>
-              <td style={td}><bdi dir="ltr">{d.over1 ? ">" : ""}{showN(d.v1)}</bdi></td><td style={td}><bdi dir="ltr">{d.over2 ? ">" : ""}{showN(d.v2)}</bdi></td>
-              <td style={bad ? tdFlag : td}>{bad ? "⚠ " : ""}{d.over ? "—" : d.rpd.toFixed(1)}</td>
+              <td style={td}><bdi dir="ltr">{pairSide(d, 1, showN)}</bdi></td><td style={td}><bdi dir="ltr">{pairSide(d, 2, showN)}</bdi></td>
+              <td style={bad ? tdFlag : td}>{bad ? "⚠ " : ""}{pairRpd(d, dupLimit(d), 1, tr("can't be judged"))}</td>
             </tr>); }))}
       </>
     );

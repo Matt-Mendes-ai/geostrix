@@ -36,9 +36,10 @@ test("a half with no result for the element makes no pair; only the half with a 
   assert.equal(run([dup("A", "B", null), dup("B", "A", null)]).noPair, 0);
 });
 
-test("a pair with an over-range half is neither a pair nor counted as without one", () => {
+test("a pair with an over-range half is judged by its range, and never counted as without one", () => { // #6020: it was left out without a word
   const r = run([dup("A", "B", 1), dup("B", "A", 10, { over: ["Au"] })]);
-  assert.deepEqual([r.pairs.length, r.noPair], [0, 0]);
+  assert.deepEqual([r.pairs.length, r.noPair, r.all[0].fails], [1, 0, true], "1 and more than 10 fail whatever it is");
+  assert.equal(run([dup("A", "B", 12), dup("B", "A", 10, { over: ["Au"] })]).all[0].unresolved, true);
 });
 
 test("two records of one id to choose from are ambiguous, not paired by guess", () => {

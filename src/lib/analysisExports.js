@@ -12,6 +12,7 @@ const bdlCell = (r, symbol, v, floor) => (isBelowDetection(r, symbol) ? "yes" : 
 const statedCell = (r, symbol, v) => ({ "<": `<${reportedLimit(v, 12)}`, ">": `>${+Number(v).toPrecision(12)}` })[qualifierOf(r, symbol)] || "";
 import { collarsWithFirstStation, attFromText } from "./collarAttrExport.js"; // TASKS.csv #3623
 import { csvNumber } from "./cutoffTable.js"; // TASKS.csv #4928
+import { pairVerdict, pairSide, pairRpd } from "./qaqc.js"; // TASKS.csv #6020
 import { isBelowDetection, qualifierOf } from "./assayFlags.js"; // TASKS.csv #5148
 import { reportedLimit } from "./detectionLimit.js";
 import { ASSAY_READING_RULES } from "./provenance.js"; // TASKS.csv #5155
@@ -38,10 +39,9 @@ export function qaqcTotalsStamp({ res, majors, out, lo, hi, excluded = 0 }) {
     [res.incomplete && `${res.incomplete} sample(s) missing at least one major have no total`, excluded && `${excluded} excluded sample(s) left out`].filter(Boolean).join("; "),
   ];
 }
-const sideText = (v, over, under) => (over ? `>${v}` : under ? `<${reportedLimit(v, 12)}` : v); // #5479
 // kindLabels: duplicate type -> its name; limitOf(d): the RPD limit for that pair's type
 export function qaqcDuplicateRows(dups, kindLabels, limitOf) {
-  return dups.map((d) => ({ original_hole: d.original_hole, duplicate_hole: d.duplicate_hole, from: d.from, to: d.to, original_value: sideText(d.v1, d.over1, d.under1), duplicate_value: sideText(d.v2, d.over2, d.under2), rpd_pct: d.over ? "" : d.rpd.toFixed(2), duplicate_type: kindLabels[d.kind], rpd_limit_pct: limitOf(d), counted: !d.belowLimit && !d.over, within_limit: !d.belowLimit && !d.over && d.rpd <= limitOf(d), ...(d.over ? { note: "over range" } : {}) /* #4719 */ }));
+  return dups.map((d) => { const said = pairVerdict(d, limitOf(d)); return { original_hole: d.original_hole, duplicate_hole: d.duplicate_hole, from: d.from, to: d.to, original_value: pairSide(d, 1), duplicate_value: pairSide(d, 2) /* #5479 */, rpd_pct: pairRpd(d, limitOf(d), 2), duplicate_type: kindLabels[d.kind], rpd_limit_pct: limitOf(d), counted: said === "pass" || said === "fail", within_limit: said === "unresolved" ? "can't be judged" /* #6020 */ : said === "pass" }; });
 }
 
 // Grade statistics per domain — TASKS.csv #1099: the unit in the column names. label(key): a domain's name.

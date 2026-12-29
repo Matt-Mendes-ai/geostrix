@@ -3,6 +3,7 @@
 // (SpatialAnalysis), and the layer style file with its reader (LayerInspector). Pure: data in, rows / payload out.
 // `crs` is the CRS column text (tabular.js crsCell(project)).
 import { categoryColor, categoryLabel } from "./layers.js"; // TASKS.csv #1289
+import { pairSide, pairRpd } from "./qaqc.js"; // TASKS.csv #6020
 import { figuresOff } from "./metreUnits.js"; import { WITHHELD } from "./withoutFigures.js"; // TASKS.csv #5334
 
 // Catchments: a = the analysis (results, background, threshold, thresholdLabel); column `${symbol}_${unit}` is the value
@@ -60,7 +61,7 @@ export function surfaceQaqcRows({ batches, stds, blanks, pairs, symbol, unit, bl
     ...batches.map((b) => ({ section: "batch", batch: b.batch, samples: b.samples, standards: b.standard, blanks: b.blank, duplicates: b.duplicate, lab_standards: b.lab.standard, lab_blanks: b.lab.blank, lab_duplicates: b.lab.duplicate, below_target: ["standard", "blank", "duplicate"].filter((k) => b.short[k]).join(" ") })),
     ...stds.flatMap((g) => g.points.filter((p) => p.out2 || p.unresolved).map((p) => ({ section: `standard ${symbol} (${unit})`, batch: p.batch, sample_id: p.sample_id, code: g.code, value: p.q ? `${p.q}${p.bound}` : p.value, expected: g.limits?.mean, sd: g.limits?.sd, basis: !g.limits ? "" : g.limits.certified ? "certified" : "own repeats", z: p.z == null ? "" : p.z.toFixed(2), result: p.out3 ? "outside 3 SD" : p.out2 ? "outside 2 SD" : "can't be judged" }))),
     ...blanks.filter((b) => b.fails || b.unresolved).map((b) => ({ section: `blank ${symbol} (${unit})`, batch: b.batch, sample_id: b.sample_id, value: b.bdl ? `<${2 * b.value}` : b.above ? `>${b.value}` : b.value, limit: blankLimit, result: b.unresolved ? "can't be judged" : "over limit" })), // unresolved: #4718
-    ...pairs.filter((p) => p.fails).map((p) => ({ section: `duplicate ${symbol} (${unit})`, batch: p.batch, sample_id: p.sample_id, parent: p.parent_id, original: p.v1, duplicate: p.v2, rpd_pct: p.rpd.toFixed(1), limit_pct: p.limit, type: p.type, result: "over RPD limit" })),
+    ...pairs.filter((p) => p.fails || p.unresolved).map((p) => ({ section: `duplicate ${symbol} (${unit})`, batch: p.batch, sample_id: p.sample_id, parent: p.parent_id, original: pairSide(p, 1), duplicate: pairSide(p, 2), rpd_pct: pairRpd(p, p.limit, 1), limit_pct: p.limit, type: p.type, result: p.unresolved ? "can't be judged" : "over RPD limit" })), // #6020
   ];
 }
 

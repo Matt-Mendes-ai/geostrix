@@ -18,7 +18,7 @@ import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #6017
 import { valueIn, parseAssayValue, convertUnit } from "./geochem.js";
 import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
 import { isQcCertificate } from "./labCertificate.js";
-import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits, namesABlank, blankVerdict, boundOf, provenBeyond } from "./qaqc.js";
+import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits, namesABlank, blankVerdict, boundOf, provenBeyond, duplicatePair, pairVerdict } from "./qaqc.js";
 
 export const DEFAULT_SURFACE_QC_SETTINGS = {
   batchBy: "certificate", // "certificate" | "attr:<column>"
@@ -96,23 +96,24 @@ export function standardCodeOf(id) {
 function addOriginal(into, v) {
   for (const [sym, x] of Object.entries(v.values)) {
     if (into.clash.has(sym)) continue;
-    const isOver = v.over.includes(sym);
-    if (sym in into.values && (into.values[sym] !== x || into.over.has(sym) !== isOver)) { delete into.values[sym]; into.over.delete(sym); into.clash.add(sym); continue; }
+    const isOver = v.over.includes(sym), isUnder = v.bdl.includes(sym); // isUnder: #6020
+    if (sym in into.values && (into.values[sym] !== x || into.over.has(sym) !== isOver || into.bdl.has(sym) !== isUnder)) { delete into.values[sym]; into.over.delete(sym); into.bdl.delete(sym); into.clash.add(sym); continue; }
     into.values[sym] = x;
     if (isOver) into.over.add(sym);
+    if (isUnder) into.bdl.add(sym);
   }
 }
-const emptyOriginal = () => ({ values: {}, over: new Set(), clash: new Set() });
+const emptyOriginal = () => ({ values: {}, over: new Set(), bdl: new Set(), clash: new Set() });
 function originalOf(certs, own, sampleCert) {
   if (!certs) return null;
   let cert = [own, sampleCert].find((c) => certs.has(c)), o = certs.get(cert);
   if (!o) {
     o = emptyOriginal();
     const all = [...certs.keys()].sort();
-    for (const c of all) { const e = certs.get(c); addOriginal(o, { values: e.values, over: [...e.over] }); e.clash.forEach((s) => { delete o.values[s]; o.clash.add(s); }); }
+    for (const c of all) { const e = certs.get(c); addOriginal(o, { values: e.values, over: [...e.over], bdl: [...e.bdl] }); e.clash.forEach((s) => { delete o.values[s]; o.clash.add(s); }); }
     cert = all[0];
   }
-  return Object.keys(o.values).length ? { orig: o.values, ...(o.over.size ? { origOver: [...o.over] } : {}), origCert: cert } : null;
+  return Object.keys(o.values).length ? { orig: o.values, ...(o.over.size ? { origOver: [...o.over] } : {}), ...(o.bdl.size ? { origBdl: [...o.bdl] } : {}), origCert: cert } : null;
 }
 
 export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
@@ -174,7 +175,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
 export function addCertificateRecords(held, incoming) {
   const key = (x) => `${x.batch}|${x.sample_id}|${x.kind}|${JSON.stringify(x.values)}`;
   const again = new Map(incoming.map((x) => [key(x), x])), known = new Set(held.map(key));
-  const records = held.map((x) => { const n = again.get(key(x)); return n?.origCert != null ? { ...x, orig: n.orig, origOver: n.origOver, origCert: n.origCert } : x; });
+  const records = held.map((x) => { const n = again.get(key(x)); return n?.origCert != null ? { ...x, orig: n.orig, origOver: n.origOver, origBdl: n.origBdl, origCert: n.origCert } : x; });
   const fresh = incoming.filter((x) => !known.has(key(x)));
   return { records: [...records, ...fresh], fresh: fresh.length };
 }
@@ -381,9 +382,9 @@ export function duplicatePairsSurface(records, samples, symbol, elementUnits, { 
   out.ambiguous = 0; // duplicates with more than one original to choose from: not paired
   out.noPair = 0; // #5850 — duplicates with a result and no original with one
   const dups = records.filter((r) => r.kind === "duplicate"), idOf = (v) => String(v ?? "").trim(), paired = new Set(), alone = [];
-  const add = (r, v1, v2) => {
-    const mean = (v1 + v2) / 2, d = mean > 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0, type = r.dupType || "unknown", lim = rpd[type] ?? rpd.unknown;
-    out.push({ sample_id: r.sample_id, parent_id: r.parent_id, batch: r.batch, source: r.source, type, v1, v2, rpd: d, limit: lim, counted: !(floor > 0 && mean < floor), fails: !(floor > 0 && mean < floor) && d > lim });
+  const add = (r, v1, q1, v2) => {
+    const type = r.dupType || "unknown", limit = rpd[type] ?? rpd.unknown, p = duplicatePair(v1, q1, v2, qualifierOf(r, symbol), floor), said = pairVerdict(p, limit); // #6020
+    out.push({ sample_id: r.sample_id, parent_id: r.parent_id, batch: r.batch, source: r.source, type, ...p, limit, counted: said === "pass" || said === "fail", fails: said === "fail", ...(said === "unresolved" ? { unresolved: true } : {}) });
     paired.add(r);
   };
   dups.forEach((r) => {
@@ -397,28 +398,26 @@ export function duplicatePairsSurface(records, samples, symbol, elementUnits, { 
     const v2 = valueIn(r, symbol, unit, elementUnits);
     if (v1 == null && v2 != null) { if (cands.length > 1) out.ambiguous++; else alone.push(r); }
     if (v1 == null || v2 == null) return;
-    if (r.over?.includes(symbol) || r.origOver?.includes(symbol) || (parent && qualifierOf(parent, symbol) === ">")) return; // a floor is not a result
-    add(r, v1, v2);
+    add(r, v1, parent ? qualifierOf(parent, symbol) : qualifierOf({ over: r.origOver, bdl: r.origBdl }, symbol), v2);
   });
   // #5850 — the ones left: two that name each other
   const byDup = new Map();
   for (const r of dups) { const k = idOf(r.sample_id); if (k) (byDup.get(k) || byDup.set(k, []).get(k)).push(r); }
-  const left = new Set(alone), over = (r) => r.over?.includes(symbol);
+  const left = new Set(alone);
   for (const r of alone) {
     if (paired.has(r)) continue;
     const back = (byDup.get(idOf(r.parent_id)) || []).filter((q) => q !== r && idOf(q.sample_id) !== idOf(r.sample_id) && idOf(q.parent_id) === idOf(r.sample_id) && medium(q.medium) === medium(r.medium));
     const q = back.length === 1 && (byDup.get(idOf(r.sample_id)) || []).length === 1 ? back[0] : null;
     if (back.length > 1) { out.ambiguous++; continue; }
     if (!q || !left.has(q) || paired.has(q)) { out.noPair++; continue; }
-    if (over(r) || over(q)) continue; // a floor is not a result
-    paired.add(r); add(q, valueIn(r, symbol, unit, elementUnits), valueIn(q, symbol, unit, elementUnits));
+    paired.add(r); add(q, valueIn(r, symbol, unit, elementUnits), qualifierOf(r, symbol), valueIn(q, symbol, unit, elementUnits));
   }
   return out;
 }
 export function duplicateStats(pairs) {
   const used = pairs.filter((p) => p.counted), byType = {};
   used.forEach((p) => { const b = byType[p.type] || (byType[p.type] = { n: 0, within: 0, limit: p.limit }); b.n++; if (!p.fails) b.within++; });
-  return { n: pairs.length, used: used.length, within: used.filter((p) => !p.fails).length, byType };
+  return { n: pairs.length, used: used.length, unresolved: pairs.filter((p) => p.unresolved).length, within: used.filter((p) => !p.fails).length, byType };
 }
 
 // Share of each element reported below detection in the samples, and the methods it was reported by.
