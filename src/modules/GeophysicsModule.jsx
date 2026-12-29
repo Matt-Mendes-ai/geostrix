@@ -854,6 +854,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   });
   const openLidar = async (file) => {
     if (!file) return;
+    const gone = startBatch(); // #6051
     setTerrainError(null);
     try {
       const { inspectLidarFile } = await import("../lib/lidarImport.js");
@@ -864,6 +865,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       }
       let epsg = projectTargetEpsg(project); // #4160 — not the placeholder
       if (info.crs.epsg && !onLocalGrid(project) /* #5304 — placed through the tie by lidarCrsPlan */) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); epsg = adopted; } }
+      if (!info.crs.epsg) { // #6051
+        const b = info.header, a = await askCrsOfPoints(() => projectNow.current, { gone, file: file.name, points: boxCorners([b.min[0], b.min[1], b.max[0], b.max[1]]) });
+        if (a === undefined) return;
+        epsg = a || epsg;
+      }
       setLidarPending({ file, info, epsg });
     } catch (err) {
       setTerrainError({ info: false, ...readFailure([{ file: file, error: err }]) }); // #5214
@@ -871,7 +877,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   };
   // TASKS.csv #5298 — a PLY: its points read in the worker (1 in keepEvery, up to the target), placed (lib/ply.js placeCloud), added as a point survey
   const confirmPly = async ({ target, placement, centre, headingDeg, colourBy }) => {
-    const { file, epsg } = lidarPending;
+    const { file, epsg, info } = lidarPending;
+    if (placement === "as-is") { // #6051 — a scan placed by hand is where it was put
+      const { min, max } = info.sampleBox, a = await askCrsOfPoints(() => projectNow.current, { gone: startBatch(), file: file.name, points: boxCorners([min[0], min[1], max[0], max[1]]) });
+      if (a === undefined) return;
+    }
     setLidarBusy(true);
     const label = tr("Reading {name}", { name: file.name }), t0 = Date.now(), job = beginJob(label);
     try {

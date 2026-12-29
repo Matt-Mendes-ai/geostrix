@@ -32,6 +32,21 @@ for (const [name, [make, accept, files, done]] of Object.entries(PANES)) {
     for (const setup of [(s) => s.setEpsg(32609), (s) => s.setLocalGrid("Mine")]) { const w = await open(t, B, make, { setup }); await w.pick(accept, files(), 300); await until(() => done(w), `${name} read`); assert.equal(w.asked.length, 0); }
   });
 }
+const lidar = (crs) => { const b = new Uint8Array(readFileSync(new URL("./fixtures/lidar/lidar_fmt1.las", import.meta.url))); if (!crs) new DataView(b.buffer).setUint32(100, 0, true); return file("l.las", b); }; // with no records it names no CRS
+const box = (w, name) => w.v.root.findAll((n) => n.type?.name === name)[0];
+test("a lidar file: asked before its box opens, not at all when it names its CRS", async (t) => {
+  for (const [named, n] of [[false, 1], [true, 0]]) {
+    const w = await open(t, B, (s, C, h) => h(C.Geophysics, { embedded: true, forcePane: "terrain" }), { answer: 32609 }); await w.pick(/\.las/, [lidar(named)], 300); await until(() => box(w, "LidarImportBox"), "the lidar box");
+    assert.equal(w.asked.length, n); if (n) { assert.equal(w.asked[0].points.length, 4); assert.ok(w.asked[0].points.every((p) => p.x > 6e5 && p.y > 5.7e6)); assert.equal(box(w, "LidarImportBox").props.pending.epsg, 32609); }
+  }
+});
+test("a .ply point cloud: asked at Import when it is taken as in the file, not when it is placed by hand", async (t) => {
+  for (const [placement, n] of [["as-is", 1], ["phone-y", 0]]) {
+    const w = await open(t, B, (s, C, h) => h(C.Geophysics, { embedded: true, forcePane: "terrain" })); await w.pick(/\.las/, [file("c.ply", plyCloud(square()))], 300); await until(() => box(w, "PlyImportBox"), "the scan's box");
+    assert.equal(w.asked.length, 0); box(w, "PlyImportBox").props.onImport({ placement, centre: { x: X, y: Y, z: 0 }, heading: 0, target: 1000, colourBy: "elevation" }); await wait(300);
+    assert.equal(w.asked.length, n, placement);
+  }
+});
 test("surface strings from a .dxf: asked before a line is added", () => { // the panel needs the 3D scene: read in the source, and pressed in the built app
   const p = readFileSync(new URL("../src/components/ExplicitSurfacePanel.jsx", import.meta.url), "utf8"), i = p.indexOf("const importDxfStrings"), s = p.slice(i, p.indexOf("const exportInputs", i));
   assert.ok(s.indexOf("await ask(file.name, [...r.hardLines.flatMap((l) => l.pts), ...r.picks]) === undefined) return;") > 0 && s.indexOf("await ask(") < s.indexOf("update({"));
