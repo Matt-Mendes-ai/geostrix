@@ -60,8 +60,8 @@ export function faultBlocks(intercepts, faults, ...poles) {
       return true;
     });
     if (!between) continue;
-    const cos = Math.min(...poles.map((pole) => Math.abs(sum[0] * pole.x + sum[1] * pole.y + sum[2] * pole.z))) / (Math.hypot(sum[0], sum[1], sum[2]) || 1);
-    if (Math.acos(Math.min(1, cos)) * DEG < MIN_FAULT_ANGLE) continue;
+    const len = Math.hypot(sum[0], sum[1], sum[2]) || 1, along = (pole) => Math.acos(Math.min(1, Math.abs(sum[0] * pole.x + sum[1] * pole.y + sum[2] * pole.z) / len)) * DEG < MIN_FAULT_ANGLE;
+    if (poles.every(along)) continue;
     cuts.push({ at: f.at, side, name: mesh.name });
   }
   if (!cuts.length) return null;
