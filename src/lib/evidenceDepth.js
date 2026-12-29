@@ -12,6 +12,8 @@ const MAX_KEPT = 50; // choices kept in the project: places of older scores go f
 // a card by its source and settings, never by its place in the list
 export const cardId = (l) => [l.key, l.field, l.value, l.hpick, l.lowest ? "low" : "", l.zMin, l.zMax].map((v) => v ?? "").join("|");
 const lowGood = (c) => (c.shape === "decreasing") !== (c.low > c.high); // ends typed the other way round reverse the ramp
+// the highest block of a column when low is good, or the lowest when high is good, is the column's least favourable block: the card backs the place but gives no depth (Main's answer, 2026-12-28)
+const worstBlock = (c) => (c.shape === "increasing" || c.shape === "decreasing") && (c.col.how === "max" ? lowGood(c) : c.col.how === "min" && !lowGood(c));
 const cellAt = (g, p) => { const i = Math.round((p.x - g.x0) / g.dx), j = Math.round((g.yTop - p.y) / g.dy); return i >= 0 && j >= 0 && i < g.nx && j < g.ny ? j * g.nx + i : -1; };
 
 // what one card says of one place. -> { id, m, value, backs, why ("" | "none" | "high" | "low": why it does not back it), at: targetElevation's answer | null, weak, block }
@@ -19,7 +21,7 @@ function readCard(card, cell, k, grid, level) {
   const value = k < 0 ? NaN : card.values[k], m = membership([value], card)[0], backs = m >= BACKS - 1e-6;
   const out = { id: card.id, m, value, backs, why: backs ? "" : !Number.isFinite(m) ? "none" : lowGood(card) ? "low" : "high", at: null, weak: false, block: 0 };
   if (!backs) return out;
-  const at = card.pts ? targetElevation(cell, [card], grid, level) : card.col ? targetElevation(cell, [], grid, level, undefined, [card.col]) : null;
+  const at = card.pts ? targetElevation(cell, [card], grid, level) : card.col && !worstBlock(card) ? targetElevation(cell, [], grid, level, undefined, [card.col]) : null;
   if (!at || at.from === "level") return out; // the Level is not a card's reading
   const same = at.same && at.same.hi - at.same.lo > DEPTH_APART_M; // one of several equal values, far apart (#6010)
   return { ...out, at, weak: !!same, block: at.from === "column" ? at.block || 0 : 0 };

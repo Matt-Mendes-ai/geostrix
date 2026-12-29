@@ -111,3 +111,14 @@ test("a mean elevation of points further off is weak too, when their equal sampl
   const many = placeDepth(at, [card([one(100, 300, { n: 2, lo: 280, hi: 300 }), one(90, 300), one(110, 300)])], g); assert.equal(many.by.at.from, "mean"); assert.equal(many.by.weak, false, "one tied point of three moves the mean by a few metres"); assert.ok(many.by.at.same.lo > 290);
   assert.equal(placeDepth(at, [card([one(100, 300), one(90, 200)])], g).by.at.same, undefined);
 });
+
+test("a column's least favourable block backs the place but gives no depth: the next card does, else the Level or none", () => {
+  const g = { x0: 0, yTop: 20, dx: 10, dy: 10, nx: 3, ny: 3 }, at = { x: 10, y: 10 }, nine = (v) => new Float32Array(9).fill(v), high = { shape: "increasing", low: 0, high: 10 }, low = { shape: "decreasing", low: 0, high: 10 };
+  const block = (how, ends, v, id = how) => ({ id, values: nine(v), ...ends, col: { z: nine(50), value: nine(v), block: nine(10), how, name: id } });
+  for (const [how, ends, v] of [["max", low, 1], ["min", high, 9], ["max", { shape: "increasing", low: 10, high: 0 }, 1], ["min", { shape: "decreasing", low: 10, high: 0 }, 9]]) {
+    const d = placeDepth(at, [block(how, ends, v)], g); assert.deepEqual([d.state, d.z, d.backs, d.cards[0].at, d.cards[0].why], ["none", null, 1, null, ""], how + " " + ends.shape);
+    assert.equal(placeDepth(at, [block(how, ends, v)], g, { zMin: 0, zMax: 40 }).state, "level");
+    const next = placeDepth(at, [block(how, ends, v), { ...block("max", high, 9, "other"), col: { ...block("max", high, 9).col, z: nine(300) } }], g); assert.deepEqual([next.state, next.z, next.by.id, next.backs], ["agree", 300, "other", 2]);
+  }
+  for (const [how, ends, v] of [["max", high, 9], ["min", low, 1], ["mean", low, 1], ["mean", high, 9]]) assert.equal(placeDepth(at, [block(how, ends, v)], g).z, 50, how + " " + ends.shape);
+});
