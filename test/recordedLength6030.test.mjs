@@ -56,9 +56,9 @@ test("files written by v0.2.48 still open with the same holes, intervals, values
   const holes = (await parseGeoh5(file("site.geoh5"))).elements.filter((e) => e.kind === "drillhole");
   const tables = Object.fromEntries(drillholeTables(holes, "t", true).map((t) => [t.name, t.text.trim().split("\r\n").slice(1)]));
   assert.deepEqual(tables["t_collars.csv"], ["A,1000,2000,500,90,-60,120,negative_down", "B,1050,2000,500,,,30,negative_down"], "its End of hole, as that version wrote it");
-  assert.deepEqual(tables["t_intervals_1_Lithology.csv"], ["A,0,120,TUFF", "B,0,30,RHY"]);
+  assert.deepEqual(tables["t_Lithology.csv"], ["A,0,120,TUFF", "B,0,30,RHY"]);
   assert.deepEqual(tables["t_assays_3.csv"], ["A,0,1,S1,0.0025,1", "A,1,2,S2,1.5,", "B,0,1,S3,,0.2"]);
-  assert.deepEqual(tables["t_points.csv"], ["A,40,70,10,FLT"]);
+  assert.deepEqual(tables["t_Structure_planes.csv"], ["A,40,FLT,70,10"]);
   const omf = (await parseOMF(file("site.omf"))).elements;
   assert.deepEqual(omf.map((e) => [e.name, e.attributes.length]), [["Drillholes (paths)", 2], ["Drillholes (intervals)", 13], ["Collars", 3], ["Fault", 0]]);
 });

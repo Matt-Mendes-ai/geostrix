@@ -9,6 +9,8 @@ import { parseGeoh5 } from "../src/lib/geoh5.js";
 import { projectGeoh5Elements } from "../src/lib/geoh5Export.js";
 import { omfElementsFromProject } from "../src/lib/omfProjectExport.js";
 import { drillholeTables } from "../src/lib/geoh5Import.js";
+import { guessTargetFor, guessMapping } from "../src/lib/layersImport.js";
+import { LAYER_META } from "../src/lib/layers.js";
 import { normNumericInterval } from "../src/lib/viewer/importHelpers.js";
 
 const NUM = NaN;
@@ -46,12 +48,23 @@ test("#6025 geoh5: intervals stay intervals and readings stay readings, in every
   assert.deepEqual([readings(B, "Temp"), intervals(B, "Temp")], [[[5, 0], [6, 4]], [[10, 20, 7]]]);
   // a field name two logs share is in both of them
   assert.deepEqual(intervals(A, "comment"), [[0, 60, "banded"], [60, 100, "massive"], [10, 14, "trace"]]);
-  const tables = drillholeTables(Object.values(holes), "t", true).map((x) => x.text).join("\n");
-  assert.match(tables, /A,10,14,trace/);
-  // the import takes one log a table: each log's readings are a table of their own, with that log's fields
-  const own = Object.fromEntries(drillholeTables(Object.values(holes), "t", true).map((x) => [x.name, x.text.trim().split("\r\n")]));
-  assert.deepEqual(["Mineralization", "Mag_susc", "Structure_planes", "Water", "Temp"].map((n) => own[`t_readings_${n}.csv`]), [
-    ["hole_id,depth,extra,Mineralization", "A,20,2,CPY", "B,33,,SPH"], ["hole_id,depth,Mag. susc.", "A,5,0.3", "A,7,0"], ["hole_id,depth,dip,azimuth,Structure planes", "A,40,0,90,FLT"], ["hole_id,depth,Water", "A,11,strike"], ["hole_id,depth,Temp", "B,5,0", "B,6,4"]]);
+  // the import takes one log a table, and a second table of a log takes the place of the first in the same holes: a log is one table, intervals and readings, with all its fields
+  const tables = drillholeTables(Object.values(holes), "t", true), rows = Object.fromEntries(tables.map((x) => [x.name, x.text.trim().split("\r\n")]));
+  delete rows["t_collars.csv"];
+  assert.deepEqual(rows, {
+    "t_Lithology.csv": ["hole_id,from,to,Lithology,comment", "A,0,60,TUFF,banded", "A,60,100,RHY,massive", "B,0,100,TUFF,"],
+    "t_Water.csv": ["hole_id,from,to,Water", "A,1,3,dry", "A,3,9,wet"],
+    "t_Water_readings.csv": ["hole_id,depth,Water", "A,11,strike"],
+    "t_Mineralization.csv": ["hole_id,from,to,Mineralization,comment,extra", "A,10,14,PY,trace,0", "A,20,20,CPY,,2", "B,33,33,SPH,,"],
+    "t_Mag_susc.csv": ["hole_id,from,to,Mag. susc.", "A,0,2,0", "A,5,5,0.3", "A,7,7,0"],
+    "t_Structure_planes.csv": ["hole_id,from,to,depth,Structure planes,alpha,dip,azimuth", "A,41,43,41,SHR,30,,", "A,,,40,FLT,,0,90"],
+    "t_Temp.csv": ["hole_id,from,to,Temp", "B,10,20,7"],
+    "t_Temp_readings.csv": ["hole_id,depth,Temp", "B,5,0", "B,6,4"] });
+  for (const [name, key] of [["Lithology", "litho"], ["Mineralization", "mnlgy"], ["Mag_susc", "magsusc"], ["Structure_planes", "structure"], ["Water", "custom"], ["Temp", "custom"]]) {
+    const [head, ...body] = rows[`t_${name}.csv`].map((l) => l.split(",")), recs = body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+    const target = guessTargetFor(head, `t_${name}.csv`, recs);
+    if (key !== "custom") assert.deepEqual([target, guessMapping(target, head, recs).value], [key, LAYER_META[key].label], `the import takes ${name} for what it is`);
+  }
   assert.ok("t_points.csv" in Object.fromEntries(drillholeTables(Object.values(holes), "t").map((x) => [x.name, 1])), "another program's points stay one table");
 });
 

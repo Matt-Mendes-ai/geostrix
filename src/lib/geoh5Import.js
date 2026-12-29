@@ -56,6 +56,8 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
     g.parts.push({ h, s });
   }
   const multi = holes.some((h) => (h.intervalSets || []).length > 1);
+  const readings = holes.flatMap((h) => (h.points ? h.points.depth.map((d, i) => ({ hole: h.name, md: d, at: (k) => h.points.columns[k]?.[i] })) : []));
+  const logs = own ? new Map() : null; // #6025 — log -> [{ hole, from, to, md, at }], filled by the sets and by the readings, written below
   sets.forEach((g, gi) => {
     const flag = (k) => own && k === "past_eoh"; // #6030 — our own mark, worked out from the recorded length: not a log of the project
     const isNum = (k) => g.parts.some(({ s }) => s.columns[k] instanceof Float64Array), num = g.names.filter(isNum);
@@ -69,24 +71,43 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
     // TASKS.csv #3480 — a numeric table whose columns read as elements (Cu_ppm, Au) is named *_assays: the import's own check (a name with "assay" beside from / to) then
     // sends it to Geochem's assay dialog, where a lone element column was guessed as a Lithology layer
     const assays = num.some((k) => isElementColumn(k));
+    if (own && !assays) { logRows(logs, g, sets, gi); return; }
     const tag = assays ? (multi ? `assays_${gi + 1}` : "assays") : multi ? `intervals_${gi + 1}_${safeName(num.slice(0, 2).join("_")).slice(0, 40)}` : "interval_values";
     if (num.length) out.push({ name: `${b}_${tag}.csv`, text: csv(["hole_id", "from", "to", ...cols.map(head)], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], ...cols.map((k) => value(s, k, i))]))) });
     for (const k of codes) out.push({ name: multi ? `${b}_intervals_${gi + 1}_${safeName(k)}.csv` : `${b}_${safeName(k)}.csv` /* multi: a code column of two sets would share a name */, text: csv(["hole_id", "from", "to", k], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], s.columns[k]?.[i]]).filter((r) => r[3] !== "" && r[3] != null))) });
   });
   const ptN = [...kinds("points", true), ...kinds("points", false)].filter((k) => !(own && k === "reading_past_eoh")); // #6030
-  const rows = holes.flatMap((h) => (h.points ? h.points.depth.map((d, i) => ({ head: [h.name, d], at: (k) => h.points.columns[k]?.[i] })) : []));
-  // TASKS.csv #6025 — in a file GeoStrix wrote each reading is of one log: a table per log, as the import takes one log a table (structures and mag. susc. in one table came back as one of them)
-  const logs = own ? readingLogs(rows, holes) : new Map();
-  if (logs.size > 1) for (const [log, list] of logs) { const cols = ptN.filter((k) => list.some((r) => !none(r.at(k)))); out.push({ name: `${b}_readings_${safeName(log)}.csv`, text: csv(["hole_id", "depth", ...cols], list.map((r) => [...r.head, ...cols.map(r.at)])) }); }
-  else if (ptN.length) out.push({ name: `${b}_points.csv`, text: csv(["hole_id", "depth", ...ptN], rows.map((r) => [...r.head, ...ptN.map(r.at)])) });
+  if (!own) { if (ptN.length) out.push({ name: `${b}_points.csv`, text: csv(["hole_id", "depth", ...ptN], readings.map((r) => [r.hole, r.md, ...ptN.map(r.at)])) }); return out; }
+  readingLogs(logs, readings, ptN);
+  const taken = new Set();
+  const write = (log, rows, names, more = "") => {
+    const cols = [...new Set([log, ...names])].filter((k) => k === log || rows.some((r) => !none(r.at(k)))), spans = rows.some((r) => r.from != null), depths = rows.some((r) => r.md != null), planes = log === LAYER_META.structure.label;
+    // a built-in log is from / to in the import, a reading of one has from = to (#605); a structure is at a depth (the import takes its From when it has no other, #1345)
+    const asSpan = depths && builtIn(log) && !planes, head = asSpan ? ["from", "to"] : [...(spans ? ["from", "to"] : []), ...(depths ? ["depth"] : [])];
+    let n = safeName(log) + more; while (taken.has(n.toLowerCase())) n += "_2"; taken.add(n.toLowerCase());
+    out.push({ name: `${b}_${n}.csv`, text: csv(["hole_id", ...head, ...cols], rows.map((r) => [r.hole, ...head.map((k) => (k === "depth" ? r.md ?? r.from : asSpan ? r[k] ?? r.md : r[k])), ...cols.map(r.at)])) });
+  };
+  for (const [log, { rows, names }] of logs) {
+    const at = builtIn(log) ? [] : rows.filter((r) => r.md != null), over = at.length ? rows.filter((r) => r.md == null) : rows;
+    // a custom layer with both: two tables, as the import reads a custom table as intervals or as depths (#2338); each is a layer of its own, so none takes the other's place
+    if (over.length) write(log, over, names);
+    if (at.length) write(log, at, names, over.length ? "_readings" : "");
+  }
   return out;
 }
-// the readings by log: a built-in log is known by its value's column; a custom layer's value comes before its other fields, so it is the first column the built-in logs do not have
+// TASKS.csv #6025 — a file GeoStrix wrote comes back as one table a log, its intervals and its readings with all their fields: the import takes one log a table, and a second table of a log takes
+// the place of the first in the same holes. A built-in log is known by its value's column; a custom layer's value was written before its other fields, so it is its first column of its own
 const none = (v) => v == null || v === "" || Number.isNaN(v);
-function readingLogs(rows, holes) {
-  const names = [...new Set(holes.flatMap((h) => Object.keys(h.points?.columns || {})))], built = names.filter((n) => Object.values(LAYER_META).some((m) => m.label === n)), logs = new Map(), theirs = new Set(), custom = [];
-  const add = (log, r) => (logs.get(log) || logs.set(log, []).get(log)).push(r);
-  for (const r of rows) { const log = built.find((k) => !none(r.at(k))); if (!log) { custom.push(r); continue; } add(log, r); for (const k of names) if (!none(r.at(k))) theirs.add(k); }
-  for (const r of custom) { const has = names.filter((k) => !none(r.at(k))); add(has.find((k) => !theirs.has(k)) || has[0], r); }
-  return logs;
+const builtIn = (k) => Object.values(LAYER_META).some((m) => m.label === k);
+const logOf = (logs, log, names) => { const g = logs.get(log) || logs.set(log, { rows: [], names: [] }).get(log); for (const k of names) if (!g.names.includes(k)) g.names.push(k); return g; };
+function logRows(logs, g, sets, gi) {
+  const names = g.names.filter((k) => k !== "past_eoh"), log = names.find(builtIn) || names.find((k) => !sets.slice(0, gi).some((x) => x.names.includes(k))) || names[0];
+  if (!log) return;
+  const { rows } = logOf(logs, log, names);
+  for (const { h, s } of g.parts) s.from.forEach((from, i) => rows.push({ hole: h.name, from, to: s.to[i], md: null, at: (k) => s.columns[k]?.[i] }));
+}
+function readingLogs(logs, readings, names) {
+  const theirs = new Set(), custom = [], add = (log, r) => logOf(logs, log, names).rows.push({ from: null, to: null, ...r });
+  for (const r of readings) { const log = names.find((k) => builtIn(k) && !none(r.at(k))); if (!log) { custom.push(r); continue; } add(log, r); for (const k of names) if (!none(r.at(k))) theirs.add(k); }
+  for (const r of custom) { const has = names.filter((k) => !none(r.at(k))); if (has.length) add(has.find((k) => logs.has(k)) || has.find((k) => !theirs.has(k)) || has[0], r); }
 }
