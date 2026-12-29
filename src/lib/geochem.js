@@ -1525,7 +1525,7 @@ export function assayExportRows(assays, assayElements) {
   const els = (assayElements || []).map((e) => { const b = unitBasis(e.unit); return { symbol: e.symbol, header: b.oxide ? `${b.oxide}_${UNIT_TAG[b.base]}` : `${e.symbol}_${UNIT_TAG[String(e.unit || "ppm").toLowerCase()] || String(e.unit || "ppm").replace(/[^\w]+/g, "")}` }; });
   const num = (v) => +Number(v).toPrecision(12);
   return (assays || []).map((a) => {
-    const row = { hole_id: a.hole_id, from: a.from, to: a.to, sample_id: a.sample_id ?? "", sample_type: a.sample_type ?? "", parent_id: a.parent_id ?? "", qc_code: a.qc_code ?? "", source: a.source ?? "" };
+    const row = { hole_id: a.hole_id, from: Number.isNaN(a.from) ? "" : a.from, to: Number.isNaN(a.to) ? "" : a.to /* #6028: a standard's, "NaN" */, sample_id: a.sample_id ?? "", sample_type: a.sample_type ?? "", parent_id: a.parent_id ?? "", qc_code: a.qc_code ?? "", source: a.source ?? "" };
     for (const e of els) {
       const v = a.values?.[e.symbol];
       row[e.header] = v == null || !Number.isFinite(Number(v)) ? a.notRead?.[e.symbol] ?? "" /* #4678 — the text as written */ : limitText(a, e.symbol) || num(v); // the limits: #6027, one rule for the CSV and the project exports

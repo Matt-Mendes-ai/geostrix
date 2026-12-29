@@ -204,4 +204,18 @@ async function quarantineUnreadable(filePath, content) {
   return dest;
 }
 
-module.exports = { fileStamp, holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing, recoveryCopies };
+// TASKS.csv #6028 — a small table saved beside an export the user has just chosen a name for ("<export>_samples_no_depth.csv"). The user did not choose this second name, so it never replaces a
+// file: the next free number is taken ("... (2).csv"). A failure is told, not thrown: the export itself is saved. `fsp` is injectable for tests.
+async function writeBeside(filePath, { end, content } = {}, fsp = fs.promises) {
+  if (!/^_[a-z_]+\.csv$/.test(String(end)) || typeof content !== "string") return {};
+  const { dir, name } = path.parse(filePath), tail = path.parse(end);
+  for (let i = 1; i < 1000; i++) {
+    const beside = path.join(dir, `${name}${tail.name}${i > 1 ? ` (${i})` : ""}${tail.ext}`);
+    let handle;
+    try { handle = await fsp.open(beside, "wx"); } catch (err) { if (err.code === "EEXIST") continue; return { besideError: err.message }; }
+    try { await handle.writeFile(content, "utf8"); await handle.close(); return { beside }; }
+    catch (err) { await handle.close().catch(() => {}); await fsp.unlink(beside).catch(() => {}); return { besideError: err.message }; } // our own half-written file
+  }
+  return { besideError: "No free name." };
+}
+module.exports = { writeBeside, fileStamp, holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing, recoveryCopies };

@@ -30,7 +30,8 @@ export default [
     warnings: [
       { says: "The file names no coordinate system; it is (the project's coordinate system).", do: "Set that coordinate system in the other program." },
       { says: "Log rows with no depth or collar: n.", do: "They are not in the file: correct their depths or hole ids, or export the CSV tables too." },
-      { says: "Nothing to write: an OMF holds drillholes, points, lines, surfaces and block models.", do: "Import or build one of them first." },
+      { says: "Samples with no depth or collar: n, in (the file).", do: "Standards and blanks, as a rule: they are in that CSV, beside the export." },
+      { says: "Nothing to write: no drillholes, points, lines, surfaces or block models.", do: "Import or build one of them first." },
     ],
     howto: {
       sample: "Macpass",

@@ -37,7 +37,7 @@ const FEATURES = require("./features.json"); // TASKS.csv #3897 — built featur
 const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
-const { fileStamp, holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing, recoveryCopies } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { writeBeside, fileStamp, holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing, recoveryCopies } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
 const { createRecoveryIndex } = require("./recoveryIndex.js"); // TASKS.csv #5730
 const { autoUpdater } = require("electron-updater");
 
@@ -918,7 +918,7 @@ ipcMain.handle("save-file-to", async (ev, { filePath, content, encoding, project
 });
 // TASKS.csv #4643 — a project Save As never lands on a file another tab holds (`avoid`), nor on one this process is writing for another save
 const newProjectWrites = new Set();
-ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encoding, project, avoid }) => {
+ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encoding, project, avoid, beside }) => { // beside: { end, content }, #6028
   const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow; // #474 — the calling window, not whichever has focus
   const { canceled, filePath } = await pickSavePath(win, {
     title: L("Save"), // #1119
@@ -935,7 +935,7 @@ ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encodi
   if (project) newProjectWrites.add(pathKey(filePath));
   try {
     const backup = await writeChosenFile(filePath, content, encoding, project, seenKey(ev, filePath));
-    return { ok: true, filePath, backup };
+    return { ok: true, filePath, backup, ...(beside ? await writeBeside(filePath, beside) : {}) };
   } catch (err) {
     if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
     if (err?.tooLarge) return { ok: false, tooLarge: true, filePath, error: err.message };

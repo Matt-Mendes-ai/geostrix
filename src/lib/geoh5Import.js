@@ -59,7 +59,8 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
     // #6027 — a limit is written in its element's own column, "<0.5", where the import reads it
     const limitOf = (k) => own && k.endsWith(LIMIT) && isNum(k.slice(0, -LIMIT.length)), value = (s, k, i) => (own && s.columns[k + LIMIT]?.[i]) || s.columns[k]?.[i];
     // TASKS.csv #5682 — a sample number stays in the table of its results, whether the file holds it as text or as a number
-    const ids = num.length ? g.names.filter((k) => !isNum(k) && isIdentifierHeader(k)) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k) && !limitOf(k)), cols = [...ids, ...num];
+    // #6028 — and its type and parent sample
+    const ids = num.length ? g.names.filter((k) => !isNum(k) && (isIdentifierHeader(k) || /^(sample_type|parent_id)$/i.test(k))) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k) && !limitOf(k)), cols = [...ids, ...num];
     // TASKS.csv #5688 — an element whose unit is only in the file's unit field: said in the header, where the assay import reads it
     const head = (k) => { const u = isElementColumn(k) && !headerUnit(k) && g.parts.map(({ s }) => s.units?.[k]).find(Boolean); return u && headerUnit(`${k}_${u}`) ? `${k}_${u}` : k; };
     // TASKS.csv #3480 — a numeric table whose columns read as elements (Cu_ppm, Au) is named *_assays: the import's own check (a name with "assay" beside from / to) then
