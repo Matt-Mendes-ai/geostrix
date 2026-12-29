@@ -46,7 +46,7 @@ export const originContext = ({ project, generatedSurfaces, voxelModels, assays,
 
 // the origin with its icon: the line, what it adds and, in amber, what happened since. aim: with the target's place (the report; the form and the card show it in their own boxes)
 export function OriginLine({ hole, ctx, aim = false }) {
-  const t = originText(hole, ctx), sub = [...t.sub, aim && aimText(hole.target)].filter(Boolean);
+  const t = originText(hole, ctx), sub = [...t.sub, aim && aimText(hole.target)].filter(Boolean).map((s, i) => (i ? s : s.replace(/^\p{Ll}/u, (c) => c.toLocaleUpperCase())));
   return (
     <div data-hole-origin="" style={{ display: "flex", gap: 7, ...small }}><Icon id={t.icon} />
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}><div>{t.line}</div>

@@ -12,6 +12,7 @@ export const figure = (v, digits = 3) => fmtNum(v, { maximumSignificantDigits: d
 const count = (v) => fmtNum(Math.round(v)), pct = (v) => `${fmtNum(Math.round(100 * v))} %`;
 const cutOf = (c) => ltr(`≥ ${figure(c.v, 6)} ${c.unit}`);
 const methodWord = (m) => (m === "idw2" ? "IDW²" : storedWord(m));
+export const capital = (s) => s.replace(/^\p{Ll}/u, (c) => c.toLocaleUpperCase()); // the first word of a cell or a line; never on a name, a code or a file
 const named = (key) => tr(NAMES.get(key).name); // the name the model's own card gives it
 
 export const kindText = (m) => (m.kind === "unit" ? tr("Rock unit") : m.kind === "block" ? tr("Block model") : m.tool ? toolWord(m.tool) : tr("Surface"));
@@ -19,9 +20,10 @@ export const kindText = (m) => (m.kind === "unit" ? tr("Rock unit") : m.kind ===
 export function madeFrom(m) {
   const d = m.made || {}, samples = d.n > 0 && (d.composited && d.lengthM != null ? tr("{n} composites of {m} m", { n: count(d.n), m: figure(d.lengthM) }) : tr("{n} samples", { n: count(d.n) }));
   const size = (v) => fmtNum(Math.round(v * 10) / 10, { maximumFractionDigits: v < 10 ? 1 : 0 });
-  return [d.file, d.cut && `${d.element} ${cutOf(d.cut)}`, samples, d.layer && tr("{layer} log, code {code}", { layer: storedWord(d.layer), code: d.code }), !d.layer && d.code,
-    d.intercepts > 0 && `${named("intercepts")}: ${count(d.intercepts)}`, d.points > 0 && `${named("sourcePoints")}: ${count(d.points)}`, d.cap != null && tr("cap {v}", { v: ltr(`${figure(d.cap, 6)} ${d.unit}`) }), d.method && methodWord(d.method),
+  const from = [d.file, d.cut && `${d.element} ${cutOf(d.cut)}`, samples, d.layer && tr("{layer} log, code {code}", { layer: storedWord(d.layer), code: d.code }), !d.layer && d.code,
+    d.intercepts > 0 && `${named("intercepts")}: ${count(d.intercepts)}`, d.points > 0 && `${named("sourcePoints")}: ${count(d.points)}`].filter(Boolean), how = [d.cap != null && tr("cap {v}", { v: ltr(`${figure(d.cap, 6)} ${d.unit}`) }), d.method && methodWord(d.method),
     d.searchM != null && tr("search {m} m", { m: size(d.searchM) }), d.cellM != null && tr("cells {m} m", { m: size(d.cellM) }), d.blockM != null && tr("blocks {m} m", { m: size(d.blockM) })].filter(Boolean);
+  return from.length ? [...from, ...how] : how.map((s, i) => (i ? s : capital(s)));
 }
 export function limitText(m) {
   const l = m.limit;
@@ -39,12 +41,12 @@ export function checkLines(m) {
     const share = { value: Math.round(100 * c.share), unit: "%", result: pct(c.share || 0) }, grade = { value: figure(c.value), unit: c.unit, result: `${figure(c.value)} ${c.unit}` };
     switch (c.id) {
       case "inside": { const of = tr("{n} composites {cut}", { n: count(c.of), cut: cutOf(c.cut) }); return [{ check: tr("Composites {cut} inside it", { cut: cutOf(c.cut) }), value: c.n, unit: tr("composites"), result: count(c.n), of }]; }
-      case "sides": return [{ check: tr("Surface with samples on every side"), ...share, of: tr("its surface") }];
-      case "oneHole": return [{ check: tr("Volume that rests on one hole"), ...share, of: tr("its volume") }];
+      case "sides": return [{ check: tr("Surface with samples on every side"), ...share, of: tr("Its surface") }];
+      case "oneHole": return [{ check: tr("Volume that rests on one hole"), ...share, of: tr("Its volume") }];
       case "code": return [{ check: tr("{code} samples inside it", { code: c.code }), value: c.n, unit: tr("samples"), result: count(c.n), of: tr("{n} {code} samples", { n: count(c.of), code: c.code }) }];
       case "holeOut": return [{ check: tr("Hole-out check, typical error"), ...grade, of: scoredText(c.scored) }];
-      case "average": return [{ check: tr("Plain average of the other holes"), ...grade, of: tr("the same composites") }];
-      case "match": return matchLines(c).lines.map((l) => { const at = l.text.indexOf(": "); return { check: l.text.slice(0, at), value: l.share ?? "", unit: l.share == null ? "" : "%", result: l.share == null ? "" : pct(l.share / 100), of: l.text.slice(at + 2).split(",")[0] }; });
+      case "average": return [{ check: tr("Plain average of the other holes"), ...grade, of: tr("The same composites") }];
+      case "match": return matchLines(c).lines.map((l, i) => { const at = l.text.indexOf(": "); return { check: l.text.slice(0, at), value: l.share ?? "", unit: l.share == null ? "" : "%", result: l.share == null ? "" : pct(l.share / 100), of: `${count(c.match.reduce((n, u) => n + u[i ? "called" : "logged"], 0))} m` /* the metres themselves: cut from the sentence at its first comma, 1,450 m read "1" */ }; });
       default: return [{ check: missText(c), value: figure(c.m), unit: "m", result: `${figure(c.m)} m`, of: "" }];
     }
   });
