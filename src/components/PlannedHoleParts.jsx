@@ -26,7 +26,7 @@ import { requestModuleAction } from "../lib/menuRequests.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2581 — the rates are kept with the project
 import { collarGround, collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2100 — the ground between the collars when there is no terrain; underground: #2251 / #2253
 import { collarFillAt, collarFillGround, collarFillSource, distanceText, judgedCollarZ, elevKind, typedElevOf } from "../lib/collarFill.js"; // TASKS.csv #3335; judgedCollarZ: #3818; elevKind: #4311
-import { nextHoleId } from "../lib/holeSeries.js"; // TASKS.csv #3347
+import { nextHoleId, namedHoles } from "../lib/holeSeries.js"; // TASKS.csv #3347
 import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 
 const PlannedHoleTargeting = lazyModal(() => import("./PlannedHoleTargeting.jsx")); // TASKS.csv #119
@@ -107,7 +107,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const decidable = (interps?.list?.length || 0) >= 2 || (storeModels || []).some((m) => m.source === "gempy-ensemble" && /^Entropy/.test(m.name || "")); // #5303
   // TASKS.csv #4285 - the first Add hole opened the checks, which measure the holes' spacing (up to a second on a sparse project): measured here, while the form is idle, and kept
   useEffect(() => { if (!collars?.length) return undefined; const id = setTimeout(() => { try { traceSpacing(holeTraces(drilledCollars(collars).collars, survey, storeDesurvey)); } catch { /* the checks say it */ } }, 400); return () => clearTimeout(id); }, [collars, survey, storeDesurvey]);
-  const nameOffer = useMemo(() => nextHoleId([...(collars || []).map((c) => c.hole_id), ...(plannedSoFar || []).map((h) => h.name)]), [collars, plannedSoFar]);
+  const nameOffer = useMemo(() => nextHoleId(namedHoles(collars, plannedSoFar), draft) /* #6000 */, [collars, plannedSoFar, draft.x, draft.y]);
   // TASKS.csv #1835 (review #1646, Kodiak) — where the collar's Elev came from, kept on the hole and written to the rig sheet
   // (z_source): a picked Elev is whatever the click hit (the top of an IP cell, there), and it reached the CSV / GPX unmarked
   const [zSource, setZSource] = useState("typed");

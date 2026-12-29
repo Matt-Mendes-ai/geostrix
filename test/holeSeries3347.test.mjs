@@ -28,7 +28,7 @@ test("fixedCosts: per hole and per new pad; a collar on a drilled pad or on an e
 
 test("wiring: the form offers the next id; the checks take per-hole and per-pad amounts; keys", () => {
   const p = readFileSync(new URL("../src/components/PlannedHoleParts.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(p, /const nameOffer = useMemo\(\(\) => nextHoleId\(\[\.\.\.\(collars \|\| \[\]\)\.map\(\(c\) => c\.hole_id\), \.\.\.\(plannedSoFar \|\| \[\]\)\.map\(\(h\) => h\.name\)\]\)/);
+  assert.match(p, /const nameOffer = useMemo\(\(\) => nextHoleId\(namedHoles\(collars, plannedSoFar\), draft\)/);
   assert.match(p, /placeholder=\{nameOffer \|\| undefined\} title=\{nameOffer \? tr\("Hole name \(blank: \{id\}\)", \{ id: nameOffer \}\) : tr\("Hole name \(optional\)"\)\}/);
   assert.match(p, /const fixed = useMemo\(\(\) => fixedCosts\(plannedHoles, collars, rates\), \[plannedHoles, collars, rates\]\);/);
   const keys = ["Hole name (blank: {id})", "Per hole ($)", "Per new pad ($)", "Fixed: {n} hole(s) × ${h} + {p} new pad(s) × ${c} = ${f}{t}", "; program est. ${t}"];

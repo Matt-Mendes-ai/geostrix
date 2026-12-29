@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from "react";
 import { t as tr } from "../lib/i18n.js";
 import { useStore } from "../lib/store.jsx";
-import { holeSeries } from "../lib/holeSeries.js"; // TASKS.csv #3433
+import { holeSeries, namedHoles } from "../lib/holeSeries.js"; // TASKS.csv #3433
 import { holePattern, nextPatternNumber, MAX_PATTERN_HOLES } from "../lib/plannedPattern.js";
 import { NumField, Note, TextField, BackLine } from "./plannedHoleFields.jsx"; // TASKS.csv #5946
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
@@ -16,7 +16,7 @@ const Field = ({ value, onChange, ...box }) => <NumField value={value} onChange=
 export default function PlannedHolePattern({ start, startSource = "typed (the pattern's start Elev)", orient, ground, groundLabel, onAdd, onClose }) {
   const { plannedHoles = [], collars = [] } = useStore();
   // TASKS.csv #3433 — the project's own hole series (GC23-0956 ... GC23-0988 -> GC23-, 989, 4 digits) offered as the prefix and the first number, as the single-hole form does (#3347)
-  const series = useMemo(() => holeSeries([...collars.map((c) => c.hole_id), ...plannedHoles.map((h) => h.name)]), [collars, plannedHoles]);
+  const series = useMemo(() => holeSeries(namedHoles(collars, plannedHoles), start) /* #6000 */, [collars, plannedHoles, start.x, start.y]);
   const [p, setP] = useState({ bearing: "", spacing: "", count: "", lines: "", lineSpacing: "", prefix: null /* null: not typed, the series (#3433) or PLAN- */, type: "" /* #2978 (3) */ });
   const [done, setDone] = useState(null);
   const set = (k) => (v) => { setP((q) => ({ ...q, [k]: v })); setDone(null); };

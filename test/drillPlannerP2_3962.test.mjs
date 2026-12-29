@@ -154,7 +154,7 @@ test("the Drill program card and the section's wiring: cautions in view, the pan
   assert.ok(p.keys.every((k) => p.fields.some((f) => f.name === k)));
   const section = readFileSync(new URL("../src/components/DrillProgramSection.jsx", import.meta.url), "utf8");
   assert.match(section, /undoCheckpoint\?\.\(\);[\s\S]*addPlannedHole[\s\S]*undoCheckpoint\?\.\(trRaw\("Add the suggested drill program"\)\)/, "one Undo step");
-  assert.match(section, /nextHoleId\(/, "the project's own hole series");
+  assert.match(section, /programNames\(/, "the project's own hole series");
   assert.match(section, /notes: english\(/, "a hole's note is project data: English");
   assert.match(section, /runProgram\(\{ kind: "program"/); // the first pass split over workers (speed)
   assert.match(readFileSync(new URL("../src/components/ProbableGradePanel.jsx", import.meta.url), "utf8"), /<DrillProgramSection /);
