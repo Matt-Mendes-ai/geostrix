@@ -14,7 +14,7 @@ import { LAYER_META } from "./layers.js";
 import { saveFile, safeFileName, EXPORT_RESULT_EVENT } from "./desktop.js";
 import { t as tr } from "./i18n.js";
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
-import { assayExportRows } from "./geochem.js"; import { toExportCsv } from "./tabular.js"; // TASKS.csv #6028
+import { assayExportRows, convertUnit, inferUnit } from "./geochem.js"; import { oxideOfHeader, oxideBasisUnit, unitBasis } from "./geochemColumns.js"; import { toExportCsv } from "./tabular.js"; // TASKS.csv #6028
 import { limitText, LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
 import { fieldColumns } from "./exportFields.js"; import { collarAttrPairs } from "./collarAttrExport.js"; // TASKS.csv #6029
 import { DIP_MARK_COL } from "./dipSign.js";
@@ -132,9 +132,10 @@ export function drillholeElements(store) {
   if (assays.length) {
     const els = (store.assayElements || []).filter((e) => e?.symbol), col = (e) => (e.unit ? `${e.symbol}_${e.unit}` : e.symbol), lim = limited(assays, els);
     // TASKS.csv #6029 — and every other column of the sample; none takes the name of a log, which is how the file tells them apart
-    more = assayFields(assays, ["sample_id", ...SAMPLE_COLS, ...els.flatMap((e) => [col(e), col(e) + LIMIT]), "from", "to", "depth", "past_eoh", "reading_past_eoh", DEEPEST, ...[...sources, ...points, ...custom].map((s) => s.name), ...POINT_KEYS.map((k) => LAYER_META[k]?.label || k)]);
+    const names = ["sample_id", ...SAMPLE_COLS, ...els.flatMap((e) => [col(e), col(e) + LIMIT]), "from", "to", "depth", "past_eoh", "reading_past_eoh", DEEPEST, ...[...sources, ...points, ...custom].map((s) => s.name), ...POINT_KEYS.map((k) => LAYER_META[k]?.label || k)], methods = methodFields(assays, els, names);
+    more = [...methods, ...assayFields(assays, [...names, ...methods.map((d) => d.name)])];
     const at = new Map(more.length ? assays.map((r, i) => [r, i]) : []);
-    sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...["sample_id", ...SAMPLE_COLS].map((k) => [k, r[k]]), ...els.map((e) => [col(e), r.values?.[e.symbol]]), ...lim.map((e) => [col(e) + LIMIT, limitText(r, e.symbol)]), ...more.map((d) => [d.name, d.values[at.get(r)]])], units: new Map([...els.map((e) => [col(e), e.unit || undefined]), ...lim.map((e) => [col(e) + LIMIT, e.unit || undefined])]) });
+    sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...["sample_id", ...SAMPLE_COLS].map((k) => [k, r[k]]), ...els.map((e) => [col(e), r.values?.[e.symbol]]), ...lim.map((e) => [col(e) + LIMIT, limitText(r, e.symbol)]), ...more.map((d) => [d.name, d.values[at.get(r)]])], units: new Map([...els.map((e) => [col(e), e.unit || undefined]), ...lim.map((e) => [col(e) + LIMIT, e.unit || undefined]), ...methods.map((d) => [d.name, d.units])]) });
   }
   builtIn(POINT_KEYS); // after the others: their FROM / TO pairs keep their numbers
   points.push(...custom);
@@ -207,6 +208,23 @@ export function drillholeElements(store) {
 // certificate ..., then the other columns of its file. What the app notes for itself (the file, the column each value came from) stays out; source (assay, pXRF) is given when it tells rows apart
 const ASSAY_KNOWN = new Set(["hole_id", "from", "to", "id", "sample_id", ...SAMPLE_COLS, "values", "bdl", "over", "qualifiers", "attrs", "nd", "notRead", "source", "srcFile", "srcUnrecorded", "valueSources", "methodValues", "cleared"]);
 const resultNotes = (s) => ({ not_detected: (s.nd || []).join(" "), not_read: Object.entries(s.notRead || {}).map(([e, v]) => `${e}: ${v}`).join("; ") });
+// an element's results by another method (methodValues, #2629), one column a method: named as in the person's file and in the unit that name says, as they are kept in the element's own. One kept under the
+// element's bare symbol (a column called U, or the results "Use this method instead" replaced) says neither: U_other_ppm
+function methodFields(rows, els, taken) {
+  const out = [], used = [...taken];
+  for (const e of els) {
+    const unit = e.unit || "ppm", simple = /^(%|ppm|ppb)$/.test(unitBasis(unit).oxide ? unitBasis(unit).base : unit);
+    for (const h of new Set(rows.flatMap((r) => Object.keys(r.methodValues?.[e.symbol] || {})))) {
+      const own = h.trim() === e.symbol, ox = oxideOfHeader(h)?.oxide, said = inferUnit(h, e.symbol), to = own || !simple ? unit : ox ? oxideBasisUnit(said, ox) : said, units = unitBasis(to).oxide ? unitBasis(to).base : to;
+      const value = (v) => (fin(v) ? +convertUnit(v, unit, to).toPrecision(12) : v);
+      for (const { name, values } of fieldColumns(rows, (r) => ({ [own ? `${h.trim()}_other_${unit}` : h]: value(r.methodValues?.[e.symbol]?.[h]) }), used)) {
+        out.push({ name, values, units });
+        used.push(name, `${name}_${units}`, ...(name.endsWith(`_${units}`) ? [name.slice(0, -units.length - 1)] : [])); // U_103 and U_103_ppm are one name where the unit is written after it
+      }
+    }
+  }
+  return out;
+}
 function assayFields(rows, taken) {
   const mixed = rows.some((r) => r.source !== rows[0].source);
   const own = fieldColumns(rows, (r) => ({ ...resultNotes(r), ...(mixed ? { source: r.source } : {}), ...Object.fromEntries(Object.entries(r).filter(([k]) => !ASSAY_KNOWN.has(k) && !k.startsWith("_"))) }), taken);
@@ -337,7 +355,8 @@ const surfaceQcRows = (records, elements) => {
 };
 // the assay CSV's table and the samples' other columns (#6029); a result that is no number is in its own cell there
 const assayTable = (samples, elements) => {
-  const rows = assayExportRows(samples, elements);
+  const rows = assayExportRows(samples, elements), methods = methodFields(samples, (elements || []).filter((e) => e?.symbol), Object.keys(rows[0] || {}));
+  for (const c of methods) c.values.forEach((v, i) => { rows[i][c.name] = v; });
   for (const c of assayFields(samples.map(({ qc_code, source, ...s }) => s) /* the table has these two */, Object.keys(rows[0] || {}))) if (c.name !== "not_read") c.values.forEach((v, i) => { rows[i][c.name] = v; });
   return rows;
 };

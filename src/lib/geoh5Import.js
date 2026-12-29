@@ -71,7 +71,9 @@ export function drillholeTables(holes, base = "geoh5", own = false, collarColumn
     const flag = (k) => own && k === "past_eoh"; // #6030 — our own mark, worked out from the recorded length: not a log of the project
     const isNum = (k) => g.parts.some(({ s }) => s.columns[k] instanceof Float64Array), num = g.names.filter(isNum);
     // #6027 — a limit is written in its element's own column, "<0.5", where the import reads it
-    const limitOf = (k) => own && k.endsWith(LIMIT) && isNum(k.slice(0, -LIMIT.length)), value = (s, k, i) => (own && (s.columns[k + LIMIT]?.[i] || notRead(s, i)[symbolOf(k)])) || s.columns[k]?.[i];
+    const limitOf = (k) => own && k.endsWith(LIMIT) && isNum(k.slice(0, -LIMIT.length)), value = (s, k, i) => (own && (s.columns[k + LIMIT]?.[i] || (first(s, k) && notRead(s, i)[symbolOf(k)]))) || s.columns[k]?.[i];
+    // the element's own column (U_ppm), not one of another method's (U_103)
+    const first = (s, k) => k === symbolOf(k) || k === `${symbolOf(k)}_${s.units?.[k]}`;
     // TASKS.csv #6029 — so is a result that is no number, "Au: NSS; Cu: LNR"; not_read stays as a column when an element of it has none
     const symbols = own && g.names.includes("not_read") ? new Set(num.filter((k) => isElementColumn(k)).map(symbolOf)) : null, notRead = (s, i) => (symbols ? readNotes(s.columns.not_read?.[i]) : {});
     const told = (k) => k === "not_read" && symbols && g.parts.every(({ s }) => (s.columns.not_read || []).every((v) => Object.keys(readNotes(v)).every((e) => symbols.has(e))));
