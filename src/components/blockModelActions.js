@@ -1,6 +1,6 @@
 // TASKS.csv #5944 — what the Block models and OMF panels do, on either tab: moved out of GeophysicsModule.jsx as it was, for the panel now belongs to 3D Modelling too.
 import { useRef, useState } from "react";
-import { askCrsIfUnset, cellCornersXY } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
+import { askCrsIfUnset, cellCornersXY, importCornersXY } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
 import { ensureExportCrs } from "../lib/projectCrsRequest.js";
 import { gridFrameText, onLocalGrid } from "../lib/projectTarget.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
@@ -160,8 +160,8 @@ export function useBlockModelActions() {
       const buf = await file.arrayBuffer();
       // TASKS.csv #637 — the element conversion lives in lib/omfImport.js (shared with the Woodjam sample project)
       // TASKS.csv #1993 — a Geoscience ANALYST .geoh5 is read (h5wasm, on demand) into the same objects; drillholes are a later step
-      const geoh5 = /\.geoh5$/i.test(file.name), res = geoh5 ? await (await import("../lib/geoh5Import.js")).geoh5ToProjectObjects(buf, effectiveMaxCells, { ...opts, baseName: file.name.replace(/\.geoh5$/i, "") }) : await omfToProjectObjectsAsync(buf, effectiveMaxCells, opts);
-      if (geoh5 && res.voxelModels.length && !opts.volume) await askCrs(job, file.name, cellCornersXY(res.voxelModels.flatMap((m) => m.cells || []))); // #6031
+      const res = /\.geoh5$/i.test(file.name) ? await (await import("../lib/geoh5Import.js")).geoh5ToProjectObjects(buf, effectiveMaxCells, { ...opts, baseName: file.name.replace(/\.geoh5$/i, "") }) : await omfToProjectObjectsAsync(buf, effectiveMaxCells, opts);
+      { const at = opts.volume ? null : importCornersXY(res); if (at) await askCrs(job, file.name, at); } // #6031 — drillholes alone: the collars' own import asks
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       // TASKS.csv #1202 — pillar 3: a budget the geologist raised once should not fill a modest laptop unasked (about 0.4 GB per million blocks, as the budget's own tooltip says)
       const blocks = res.voxelModels.reduce((n, m) => n + (m.cells?.length || 0), 0);
@@ -276,10 +276,11 @@ export function useBlockModelActions() {
   };
   // TASKS.csv #4078 (SARIG Hillside) — a Res3DInv .inv: the last iteration's resistivity and its IP model as two block models on the file's own blocks
   // (lib/res3dinv.js), averaged to the cell budget as a UBC model is; -> the note, or null when its project is gone
-  const importRes3dinv = async (file, job) => {
+  const importRes3dinv = async (file, job, ask) => { // ask: #6031
     const parsed = parseRes3dinvModel(await file.text());
     const t = res3dinvTensor(parsed);
     if (!t) throw new Error(tr("its layers' blocks differ in plan: not read yet"));
+    await ask(file.name, t.mesh);
     const base = file.name.replace(/\.inv$/i, ""), made = [];
     for (const [key, vals, property] of [["res", t.resistivity, "Resistivity (ohm·m)"], ["ip", t.ip, res3dinvIpProperty(parsed.ipQuantity, parsed.ipUnit)]]) {
       if (!vals) continue;
@@ -311,9 +312,11 @@ export function useBlockModelActions() {
     const job = beginJob(tr("Block model")); // TASKS.csv #3953
     try {
       // TASKS.csv #4078 — a Res3DInv .inv carries its own blocks and model: read first, the rest paired as UBC mesh + models below
+      let asked = false; const sumOf = (a) => a.reduce((t, v) => t + v, 0); // #6031 — once for the files picked together, before a long read
+      const ask = async (name, m) => { if (asked) return; asked = true; const w = sumOf(m.dx), d = sumOf(m.dy); await askCrs(job, name, cellCornersXY([{ x: m.x0 + w / 2, y: m.y0 + d / 2, dx: w, dy: d }])); };
       const invFiles = [], invNotes = [], invFailed = [];
       for (const f of files) { if (/\.inv$/i.test(f.name)) { try { if (isRes3dinvText(await f.slice(0, 4096).text())) invFiles.push(f); } catch { /* unreadable: left to the pairing */ } } }
-      for (const f of invFiles) { try { const n = await importRes3dinv(f, job); if (n === null) return; invNotes.push(n); } catch (e) { invFailed.push({ file: f, error: e }); } }
+      for (const f of invFiles) { try { const n = await importRes3dinv(f, job, ask); if (n === null) return; invNotes.push(n); } catch (e) { invFailed.push({ file: f, error: e }); } }
       if (invFiles.length && invFiles.length === files.length) {
         setVoxelError(withFailures(invNotes.join(" "), invFailed, true));
         return;
@@ -338,7 +341,6 @@ export function useBlockModelActions() {
       const distinctMeshes = [...new Set(meshTexts.values())];
       const baseOf = (n) => String(n).replace(/\.[a-z0-9]+$/i, "").toLowerCase();
       const meshFor = (mf) => meshFiles.find((m) => baseOf(m.name) === baseOf(mf.name)) || (distinctMeshes.length === 1 ? meshFiles[0] : null);
-      let asked = false; const sumOf = (a) => a.reduce((t, v) => t + v, 0); // #6031
       const infoNotes = [...invNotes], failed = [...invFailed]; // #4078 — the .inv models read above
       for (const modelFile of modelFiles) {
       try { // #3806 — one model's failure is named and the rest still import
@@ -349,7 +351,7 @@ export function useBlockModelActions() {
       // TASKS.csv #1348 — a DCIP2D mesh (11 of ARIS 42641Z's lines) is not a 3D mesh: say where it goes
       if (isDcip2dMeshText(meshText)) throw new Error(tr("This is a UBC DCIP2D mesh: import it with DC / IP > Import a UBC DCIP2D inversion."));
       let mesh = parseUBCMesh(meshText);
-      if (!asked) { asked = true; const w = sumOf(mesh.dx), d = sumOf(mesh.dy); await askCrs(job, meshFile.name, cellCornersXY([{ x: mesh.x0 + w / 2, y: mesh.y0 + d / 2, dx: w, dy: d }])); } // #6031 — before a long read, once for the files
+      await ask(meshFile.name, mesh); // #6031
       const oneCellY = mesh.ny === 1; // TASKS.csv #4078 / #4065 — a 2D inversion filed as a 3D mesh one cell thick: DC / IP reads it as a section too
       const modelName = modelFile.name.replace(/\.([a-z0-9]+)$/i, " ($1)"); // "MPD-2023_dcinv3d_r2i10 (res)" 
       // Read the model file as a stream rather than meshFile.text()-style whole-file-into-one-string —

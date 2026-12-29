@@ -47,9 +47,13 @@ export function askCrsIfUnset(project, { gone = null, ...file }) {
   turn = mine.catch(() => null);
   return mine;
 }
-// the four corners in plan of a block model's cells ([{ x, y, dx, dy }]), for the window's "where would they be"; null with no cell
-export function cellCornersXY(cells) {
+// the four corners in plan, for the window's "where would they be"; null with nothing in it: of a block model's cells ([{ x, y, dx, dy }]),
+export const cellCornersXY = (cells) => importCornersXY({ voxelModels: [{ cells }] });
+// or of all an OMF or .geoh5 holds: its points, lines and surfaces (flat x, y, z from their origin) and its block models
+export function importCornersXY({ omfObjects = [], voxelModels = [] }) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const c of cells || []) { x0 = Math.min(x0, c.x - c.dx / 2); x1 = Math.max(x1, c.x + c.dx / 2); y0 = Math.min(y0, c.y - c.dy / 2); y1 = Math.max(y1, c.y + c.dy / 2); }
+  const take = (x, y, hx, hy) => { if (x - hx < x0) x0 = x - hx; if (x + hx > x1) x1 = x + hx; if (y - hy < y0) y0 = y - hy; if (y + hy > y1) y1 = y + hy; };
+  for (const o of omfObjects) { const v = o.vertices || [], [ox = 0, oy = 0] = o.origin || []; for (let i = 0; i + 1 < v.length; i += 3) take(v[i] + ox, v[i + 1] + oy, 0, 0); }
+  for (const m of voxelModels) for (const c of m.cells || []) take(c.x, c.y, c.dx / 2, c.dy / 2);
   return x1 >= x0 && y1 >= y0 ? [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }] : null;
 }

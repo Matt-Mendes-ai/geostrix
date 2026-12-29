@@ -63,7 +63,7 @@ test("a mesh's outline: four corners of its blocks", async () => {
 test("UBC, SGrid and geoh5 block models ask before they store anything, once for the files, never over another project, and are not lost when it is taken down", () => {
   const b = src("components/blockModelActions.js"), part = (a, z) => { const i = b.indexOf(a), j = b.indexOf(z, i); assert.ok(i >= 0 && j > i, a); return b.slice(i, j); };
   assert.match(b, /const askCrs = \(job, file, points\) => askCrsIfUnset\(\(\) => projectNow\.current, \{ file, headers: \[\], rows: \[\], points, gone: \(\) => !job\.isLive\(\) \}\);/);
-  assert.match(part("const importUBC = async", "addVoxelModel("), /if \(!asked\) \{ asked = true; [^\n]*await askCrs\(job, meshFile\.name, /);
+  assert.match(part("const importUBC = async", "addVoxelModel("), /await ask\(meshFile\.name, mesh\);/);
   assert.match(part("const importSgrid = async", "addVoxelModel("), /await askCrs\(job, sg\.name, /);
-  assert.match(part("const importOmf = async", "landed(job)"), /if \(geoh5 && res\.voxelModels\.length && !opts\.volume\) await askCrs\(job, file\.name, /);
+  assert.match(part("const importOmf = async", "landed(job)"), /const at = opts\.volume \? null : importCornersXY\(res\); if \(at\) await askCrs\(job, file\.name, at\);/);
 });
