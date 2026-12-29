@@ -3,7 +3,7 @@
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
 // interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). TASKS.csv #6026 — the readings at one depth (structures, mag. susc. points ...) are a point
 // set, "Drillholes (readings)": the hole, the depth and their fields; they never reached the file. Pure but for the save.
-import { projectGeoh5Elements, samplesBeside, besideNote } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
+import { projectGeoh5Elements, samplesBeside, besideNote, notWritten } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
  import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeOMF } from "./omfWriter.js";
@@ -38,6 +38,19 @@ function joinColumns(parts, total, location) {
   };
   const all = [...by].map(([name, c]) => of(name, c));
   return [...all.filter((d) => d.values), ...all.filter((d) => d.strings)];
+}
+// TASKS.csv #6029 — a point set's, line set's or surface's fields as OMF data, at its vertices, segments or faces (lines and surfaces were written with none, and a point set lost its text):
+// a number or text, blanks kept, the unit in the name when the name does not say it ('TMI (nT)'). One value per place: anything else (a vector, a colour) is named in `left`
+const saysUnit = (name, u) => name.split(/[\s_()[\]]+/).includes(u) || `${name} `.includes(`_${u} `);
+function fieldsOf(e, left) {
+  const cells = { curve: ["segments", 2], surface: ["faces", 3] }[e.kind], out = [];
+  for (const d of e.data || []) {
+    const [location, n] = d.association === "cell" && cells ? [cells[0], e.cells.length / cells[1]] : ["vertices", e.vertices.length / 3];
+    if (d.values.length !== n) { const each = d.values.length / n; left.push(notWritten(`${e.name} / ${d.name}`, each > 1 && Number.isInteger(each) ? tr("{n} values each", { n: each }) : `${d.values.length} / ${n}`)); continue; }
+    const name = d.units && !saysUnit(String(d.name), d.units) ? `${d.name} (${d.units})` : d.name, given = Array.from(d.values, (v) => (v == null || Number.isNaN(v) ? "" : v));
+    out.push(d.text || (given.some((v) => v !== "") && !isNumeric({ values: given })) ? { name, strings: given.map(String), location } : { name, values: numericColumn(d, n), location });
+  }
+  return out;
 }
 const fieldList = (data) => data.map((d) => d.name).filter((k) => !/^(hole|depth_m)$|: (from|to) \(m\)$/.test(k)).slice(0, 12).join(", ");
 
@@ -113,9 +126,9 @@ export function omfElementsFromProject(store) {
     out.push({ type: "points", name: "Collars", description: `${holes.length} collars with their own fields`, vertices: f8(holes.flatMap((h) => h.collar)), data: collarData });
   }
   for (const e of geo) {
-    if (e.kind === "points") out.push({ type: "points", name: e.name, vertices: f8(e.vertices), data: (e.data || []).filter((d) => (isNumeric(d) || d.text) && d.values.length === e.vertices.length / 3).map((d) => (d.text ? { name: d.name, strings: Array.from(d.values, (v) => (v == null ? "" : String(v))), location: "vertices" } /* #5682: the sample ids */ : { name: d.name, values: numericColumn(d, d.values.length), location: "vertices" })) });
-    else if (e.kind === "curve") out.push({ type: "lines", name: e.name, vertices: f8(e.vertices), segments: Uint32Array.from(e.cells), data: [] });
-    else if (e.kind === "surface") out.push({ type: "surface", name: e.name, vertices: f8(e.vertices), triangles: Uint32Array.from(e.cells), data: [] });
+    if (e.kind === "points") out.push({ type: "points", name: e.name, vertices: f8(e.vertices), data: fieldsOf(e, notes) });
+    else if (e.kind === "curve") out.push({ type: "lines", name: e.name, vertices: f8(e.vertices), segments: Uint32Array.from(e.cells), data: fieldsOf(e, notes) });
+    else if (e.kind === "surface") out.push({ type: "surface", name: e.name, vertices: f8(e.vertices), triangles: Uint32Array.from(e.cells), data: fieldsOf(e, notes) });
     else if (e.kind === "blockmodel") out.push(volumeFromBlockModel(e));
   }
   return { elements: out, left: notes, noPlace };

@@ -232,7 +232,7 @@ export function projectGeoh5Elements(store) {
   for (const o of store.omfObjects || []) {
     const org = o.origin || [0, 0, 0], v = Array.from(o.vertices || [], (x, i) => x + (org[i % 3] || 0));
     const data = (o.attributes || []).filter((a) => a.location === "vertices" || a.location === "segments" || a.location === "faces")
-      .map((a) => ({ name: a.name, values: Array.from(a.values || []), association: a.location === "vertices" ? "vertex" : "cell", ...(a.units ? { units: a.units } : {}) /* #5688 */, ...(a.kind === "string" ? { text: true } : {}) }));
+      .map((a) => ({ name: a.name, values: Array.from(a.values || []), association: a.location === "vertices" ? "vertex" : "cell", ...(a.units ? { units: a.units } : {}) /* #5688 */, ...(a.kind === "string" || a.kind === "category" /* #6029: an OMF's text */ ? { text: true } : {}) }));
     if (o.kind === "points") elements.push({ kind: "points", name: o.name, vertices: v, data });
     else if (o.kind === "lines") elements.push({ kind: "curve", name: o.name, vertices: v, cells: Array.from(o.segments || []), data });
     else if (o.kind === "surface") elements.push({ kind: "surface", name: o.name, vertices: v, cells: Array.from(o.triangles || []), data });

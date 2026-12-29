@@ -18852,5 +18852,6 @@
   "The surface \"{name}\" has no mesh.": "السطح «{name}» بلا شبكة.",
   "Nothing to write: no drillholes, points, lines, surfaces or block models.": "لا شيء للكتابة: لا ثقوب ولا نقاط ولا خطوط ولا أسطح ولا نماذج كتل.",
   "Samples with no depth or collar: {n}, in {file}.": "عينات بلا عمق أو فوهة: {n}، في {file}.",
-  "{n} collar(s) without coordinates.": "{n} فوهة بلا إحداثيات."
+  "{n} collar(s) without coordinates.": "{n} فوهة بلا إحداثيات.",
+  "{n} values each": "{n} قيم لكل واحد"
 }

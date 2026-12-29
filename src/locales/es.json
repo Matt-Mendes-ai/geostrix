@@ -18852,5 +18852,6 @@
   "The surface \"{name}\" has no mesh.": "La superficie «{name}» no tiene malla.",
   "Nothing to write: no drillholes, points, lines, surfaces or block models.": "Nada que escribir: no hay sondajes, puntos, líneas, superficies ni modelos de bloques.",
   "Samples with no depth or collar: {n}, in {file}.": "Muestras sin profundidad o collar: {n}, en {file}.",
-  "{n} collar(s) without coordinates.": "{n} collar(es) sin coordenadas."
+  "{n} collar(s) without coordinates.": "{n} collar(es) sin coordenadas.",
+  "{n} values each": "{n} valores cada uno"
 }
