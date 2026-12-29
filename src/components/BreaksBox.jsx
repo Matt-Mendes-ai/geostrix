@@ -11,7 +11,7 @@ export default function BreaksBox({ label, labelStyle, breaks, onCommit, rowStyl
   const commit = () => { const { values, rejected } = readBreaks(text); setBad(rejected || []); if (values.join(", ") !== breaks.join(", ")) onCommit(values); else setText(shown); };
   return (
     <label style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", ...rowStyle }}><span style={labelStyle}>{label ?? tr("Breaks")}</span>
-      <input type="text" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} placeholder="50, 100, 200" style={{ ...inputStyle, flex: 1, minWidth: 90 }} />
+      <input data-numbers="" type="text" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} placeholder="50, 100, 200" style={{ ...inputStyle, flex: 1, minWidth: 90 }} />
       {bad.length > 0 && <span style={{ color: "var(--color-warn-text)", fontSize: "var(--font-size-xs)" }}>{tr("Not read: {list}", { list: bad.join(", ") })}</span>}
     </label>
   );

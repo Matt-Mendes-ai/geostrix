@@ -103,7 +103,7 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
       </div>}
       <div>
         <div style={label}>{tr("Where is the project? (latitude, longitude — roughly is enough)")}</div>
-        <input value={where} onChange={(e) => setWhere(e.target.value)} placeholder={tr("e.g. 12.5, -45.5 or 12.5 N 45.5 W")} /* TASKS.csv #3076 — one point both ways (it was a place in BC, then another in Brazil) */ aria-label={tr("Project latitude and longitude")} style={inp} />
+        <input data-numbers="" value={where} onChange={(e) => setWhere(e.target.value)} placeholder={tr("e.g. 12.5, -45.5 or 12.5 N 45.5 W")} /* TASKS.csv #3076 — one point both ways (it was a place in BC, then another in Brazil) */ aria-label={tr("Project latitude and longitude")} style={inp} />
         {where && !at && <div style={{ ...note, marginTop: 4 }}>{latLonProblem(where) === "sign" ? tr("No minus with N or E.") : tr("Latitude, longitude in decimal degrees; S / W negative or as letters.")}</div>}
         {candidates.length > 0 && (
           <div role="listbox" aria-label={tr("Suggested CRSs")} style={{ ...listBox, marginTop: 6, maxHeight: undefined }}>
