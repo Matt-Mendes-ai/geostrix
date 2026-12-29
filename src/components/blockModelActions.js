@@ -1,5 +1,6 @@
 // TASKS.csv #5944 — what the Block models and OMF panels do, on either tab: moved out of GeophysicsModule.jsx as it was, for the panel now belongs to 3D Modelling too.
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { askCrsIfUnset } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
 import { ensureExportCrs } from "../lib/projectCrsRequest.js";
 import { gridFrameText, onLocalGrid } from "../lib/projectTarget.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
@@ -56,7 +57,7 @@ export function useBlockModelActions() {
   const {
     goToModule, collars, project, terrain, addTerrain, voxelModels, addVoxelModel, voxelCellBudget, survey, desurveyMethod, customLayers, setCustomLayers, addOmfObject, assays, layers, startProjectJob, getProjectToken,
   } = useStore();
-  const scope = scopeOf(getProjectToken());
+  const scope = scopeOf(getProjectToken()), projectNow = useRef(project); projectNow.current = project; // #6031
   const beginJob = (label, cancel) => (startProjectJob ? startProjectJob({ label, cancel }) : noJob(label)); // TASKS.csv #3953
   // what an import says and how far it is belong to the project: a panel closed meanwhile, or opened on the other tab, shows them too
   const [voxelError, setVoxelError] = useKeptPane(scope, "blocks.message", null);
@@ -444,6 +445,7 @@ export function useBlockModelActions() {
   const importMappedBlockModel = async (mapping, attrs) => {
     const p = bmPending; setBmPending(null);
     if (!p) return;
+    if (await askCrsIfUnset(() => projectNow.current, { file: p.fileName, headers: p.headers, rows: p.rows, x: mapping.x, y: mapping.y }) === undefined) return; // #6031
     const base = p.fileName.replace(/\.csv$/i, "");
     const msgs = [];
     setVoxelError({ info: true, text: tr("Importing \"{fileName}\"…", { fileName: p.fileName }) });

@@ -31,3 +31,19 @@ export async function askCrsForRows({ file, headers, rows, x, y, what = "points"
     : zones ? tr("{file}: pick the zone where these points land: the {cols} column names say {grid}, but not which zone. No conversion is made.", { file, cols: zones.cols.join(" / "), grid: zones.grid }) // #2495
     : tr("{file}: which coordinate system are these coordinates in? No conversion is made.", { file })) + (warn ? ` ${warn}` : ""), pts, named, { family: zones, what });
 }
+// TASKS.csv #6031 — the same question for point surveys, terrain from points and block models: only in a project with no CRS and no mine grid. Files dropped together ask one at a
+// time, and the CRS chosen for the first serves the next. project: () => the one shown now; gone: () => true once the file's own project is not
+// -> the EPSG chosen; null: nothing to ask, later, or a local grid; undefined: another project was shown while it was asked, do nothing
+let turn = Promise.resolve();
+export function askCrsIfUnset(project, { gone = null, ...file }) {
+  const unset = () => project()?.crsSet === false && !project()?.localGrid;
+  const mine = turn.then(async () => {
+    if (gone?.(true) || !unset()) return null; // gone: its rows go into its own project as before (#5487), never asked about over another
+    const a = await askCrsForRows(file);
+    if (a === undefined) return undefined;
+    for (let i = 0; i < (a ? 50 : 3) && unset(); i++) await new Promise((r) => setTimeout(r, 10)); // the store shows the answer a render later
+    return Number(a) || null;
+  });
+  turn = mine.catch(() => null);
+  return mine;
+}

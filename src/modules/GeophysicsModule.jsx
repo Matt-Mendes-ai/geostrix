@@ -131,6 +131,7 @@ import { undergroundCollars } from "../lib/collarGround.js"; // TASKS.csv #3551
 import { undergroundCollarsText } from "../lib/collarLevelsText.js"; // TASKS.csv #3551
 import { collarBenches, pickBenchGround, surfaceMisfit, BENCH_DZ_M, BENCH_R_M } from "../lib/collarBenches.js"; // TASKS.csv #2589
 import { needsCrsText } from "../lib/needsCrs.js"; // TASKS.csv #5304
+import { askCrsIfUnset } from "./viewer/importPipelineCrs.js"; // TASKS.csv #6031
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
@@ -434,6 +435,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #3420 (review #3195) — 'every N m between … and …': one IDW grid per level of a 3D cloud (surveyGridRun.js)
   const levelStepAuto = idwSliceProp ? (idwSliceProp.layered ? idwSliceProp.gap : idwSliceProp.thickness) : null;
 
+  const projectNow = useRef(project); projectNow.current = project; // #6031
   const importFile = async (file) => {
     if (!file) return;
     const pick = pickNow.current; // #5666
@@ -507,6 +509,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           if (a) { setEpsg(a); toEpsg = a; reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); }
         }
         if (degreesUnplaced(project, srcEpsg, toEpsg)) { setError(unplacedText()); return; } // #6015
+        if (!mineSrc && !srcEpsg) { const a = await askCrsIfUnset(() => projectNow.current, { file: file.name, headers: res.meta.fields, rows: res.data, x: cols.x, y: cols.y, points: good, gone: here }); if (a === undefined) return; } // #6031
         if (mineSrc) { const m = mineRowsToProject(good, project); good = m.rows; reprojectNote = m.note; }
         else if (srcEpsg && toEpsg && Number(srcEpsg) !== Number(toEpsg)) {
           let failed = 0;
@@ -757,7 +760,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // survey's own parser and laid out as a table (a missing cell written NaN keeps the columns aligned); it was refused as
       // 'no X, Y and elevation columns found'
       if (/\.xyz$/i.test(file.name) && /^\s*\//.test(raw)) { const { columns, rows: xr } = parseXYZ(raw); text = [columns.join(" "), ...xr.map((r) => columns.map((c) => (r[c] == null || r[c] === "" ? "NaN" : r[c])).join(" "))].join("\n"); }
-      let points = [], lines = [], what, unitNote = "", named = {};
+      let points = [], lines = [], what, unitNote = "", named = {}, table = {};
       if (/\.dxf$/i.test(file.name)) {
         const d = parseDXF(text); unitNote = dxfUnitNote(text); // #5685
         for (const pl of d.polylines || []) {
@@ -775,6 +778,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const g = header ? guessXYZ(header) : { x: 0, y: 1, z: 2 };
         const col = (k) => (header ? header.indexOf(g[k]) : g[k]);
         if (header) named = g; // #5903
+        if (header) table = { headers: header, get rows() { return rows.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, r[i]]))); } }; // #6031 — read only when the CRS is asked
         const [ix, iy, iz] = [col("x"), col("y"), col("z")];
         if (ix < 0 || iy < 0 || iz < 0) throw new Error(tr("{name}: no X, Y and elevation columns found (headers such as Easting, Northing, Elevation, or three numbers per line).", { name: file.name }));
         // TASKS.csv #1436 — a blank cell is no value (Number("") is 0: Silvertip's blank elevations became sea level), and a 0 among
@@ -792,6 +796,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       let inDegrees = all.length > 0 && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90);
       if (inDegrees) inDegrees = await gridPointsInDegrees(project, { name: file.name, x: named.x, y: named.y }, askChoice); // #5903 — a mine grid's small numbers: asked
       if (inDegrees === null) return;
+      if (!inDegrees) { const a = await askCrsIfUnset(() => projectNow.current, { file: file.name, headers: table.headers || [], rows: project?.crsSet === false ? table.rows : [], x: named.x, y: named.y, points: all }); if (a === undefined) return; } // #6031
       // TASKS.csv #4160 — a project whose CRS was never chosen takes the metric CRS of the points' place, not the placeholder
       let ptsTo = projectTargetEpsg(project);
       const g = inDegrees ? await gridPlacer(project, 4326) : null; // #5304 — a local grid: through its tie, never the CRS of the place
@@ -1717,6 +1722,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const g = await rowsOntoGrid(project, mapped, srcEpsg, onGrid); if (g) { mapped = g.rows; mineNote = g.note.trim(); } // #5304
         if (srcEpsg && !asked && !g) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: placeIn(srcEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
         if (degreesUnplaced(project, srcEpsg, target)) throw new Error(unplacedText()); // #6015
+        if (!mineSrc && !srcEpsg && !asked && mapped.length) { asked = true; const a = await askCrsIfUnset(() => projectNow.current, { file: f.name, headers: columns, rows: cleaned.rows, x: xCol, y: yCol, points: mapped, gone: here }); if (a === undefined) return; if (a) target = a; } // #6031 — once for the files
         if (srcEpsg && target && Number(srcEpsg) !== Number(target)) mapped = mapped.map((r) => { const p = reprojectXY(r.x, r.y, srcEpsg, target); return p ? { ...r, x: p.x, y: p.y } : r; });
         kept += mapped.length;
         collected.push(mapped);
@@ -1858,6 +1864,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const targetEpsg = adopted || projectTargetEpsg(project); // #4160 — never into the placeholder
     const sourceEpsgNow = statedEpsg;
     if (degreesUnplaced(project, statedEpsg, targetEpsg)) { setXyzError({ info: false, text: unplacedText() }); return; } // #6015
+    if (!mineSrc && !statedEpsg) { const a = await askCrsIfUnset(() => projectNow.current, { file: fileName, headers: xyzPending.columns, rows: cleanedRows, x: xCol, y: yCol, points: mapped, gone }); if (a === undefined) return; } // #6031
     if (sourceEpsgNow && targetEpsg && Number(sourceEpsgNow) !== Number(targetEpsg)) {
       const geophysSourceEpsg = sourceEpsgNow;
       let failed = 0;
