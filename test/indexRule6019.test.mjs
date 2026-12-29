@@ -46,5 +46,5 @@ test("every preset: the two agree", () => { for (const p of PATHFINDER_PRESETS) 
 test("the card's name counts the elements that count, not those assayed", () => {
   assert.deepEqual([indexReport(soils, "crd", units).used.length, indexReport(soils, "crd", units).all.length], [3, 7]);
   const e = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
-  assert.match(e, /const nameOf = \(l\) =>/); assert.match(e, /label: nameOf\(l\), shape: l\.shape/, "in the saved overlay and its raster's record");
+  assert.match(e, /const nameOf = \(l\) =>/); assert.match(e, /label: nameOf\(l\), shape: l\.shape/, "in the saved overlay and its raster's record"); assert.match(e, /scoreBlockers\(layers\.map\(\(l\) => \(\{ \.\.\.l, label: nameOf\(l\) \}\)\)/, "in the warning about the cells left out");
 });

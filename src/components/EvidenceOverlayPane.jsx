@@ -550,7 +550,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     const nValid = valid.reduce((a, v) => a + v, 0);
     let atMin = 0; // #1555 — how many scored cells sit at the lowest score (one evidence's membership vetoed them)
     for (let k = 0; k < n; k++) if (valid[k] && fuzzy[k] <= minScore + 1e-6) atMin++;
-    const out = { fuzzy, nValid, n, atMin, minScore: nValid ? minScore : NaN, wofe: null, pa: null, paPost: null, blockers: scoreBlockers(layers, nValid, n, operator) }; // blockers: #2252
+    const out = { fuzzy, nValid, n, atMin, minScore: nValid ? minScore : NaN, wofe: null, pa: null, paPost: null, blockers: scoreBlockers(layers.map((l) => ({ ...l, label: nameOf(l) })) /* #6019 */, nValid, n, operator) }; // blockers: #2252
     // #2446 — drillhole occurrences are trained on the drilled cells only (hits against misses); the undrilled ground is neither
     const drilled = training.source === "collars" && sampledPoints.length ? drilledTrainingMask(grid, sampledPoints, valid) : null;
     const trainMask = drilled ? drilled.mask : valid;
