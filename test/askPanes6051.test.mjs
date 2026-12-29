@@ -22,6 +22,7 @@ const pts = (w) => w.v.s.layers.geophys_pts || [], said = (w) => w.text();
 const PANES = {
   "planned holes": [(s, C, h) => h(C.PlannedHoleAddForm, { onAdd: s.addPlannedHole, collars: [], noTerrain: true, epsg: s.project.epsg, survey: [] }), /tsv/, () => [file("plan.csv", `name,E,N,Elev,azimuth,dip,length\nP1,${X},${Y},100,90,-60,200\n`)], (w) => w.v.s.plannedHoles.length === 1],
   "design strings": [(s, C, h) => h(C.Strings, { view, onAdd() {}, onClose() {} }), /dxf/, () => [file("s.dxf", dxf(square()))], (w) => w.v.s.designStrings.length === 1],
+  "map layers": [(s, C, h) => h(C.Maps, { part: "maps", pBtn: {}, numInput: {} }), /gpkg/, () => [file("g.geojson", line(square())), file("h.geojson", line(square(X + 300)))], (w) => w.v.s.mapLayers.length === 2],
 };
 for (const [name, [make, accept, files, done]] of Object.entries(PANES)) {
   test(`${name}: asked once, before it is stored; with a CRS set, or a local grid, not at all`, async (t) => {

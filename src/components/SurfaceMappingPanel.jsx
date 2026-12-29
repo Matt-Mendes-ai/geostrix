@@ -22,6 +22,7 @@ import { parseGeoPackage } from "../lib/gpkg.js";
 import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing, bearingTurn, isGeographicCrs } from "../lib/reproject.js";
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
+import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
 import { askCrsForRows } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
 import { askAdoptCrs, placeIn, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; unsetProjectCrs: #4160
 import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ roundedDegrees, } from "../lib/mapLayers.js";
@@ -96,6 +97,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     mapLayers, addMapLayer, updateMapLayer, removeMapLayer, goToModule /* #2793 */, startBatch /* #5487 */,
     surfaceStructures, addSurfaceStructureSet, updateSurfaceStructureSet, removeSurfaceStructureSet,
   collars = [], /* #1325 */ surfaceSamples = [], /* #1715 */ survey = [], layers = {}, desurveyMethod, viewerUiState, /* #1719 */ setStructureCodeClasses /* #2266 */, setStructureSymbolByType /* #3094 */, modellingCodes /* #2407 */, setModellingCodes /* #2956 */ } = useStore();
+  const asking = useAskCrs(project); // #6051
   const mapInput = useRef(null);
   const qmlInput = useRef(null);
   const qmlTargetRef = useRef(null);
@@ -172,7 +174,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const files = Array.from(fileList || []);
     if (!files.length) return;
     setBusy(true); setMapMsg(null);
-    const here = startBatch(); // #5487 — the layers go to the project the files were picked in; so does what is said of them
+    const ask = asking(), here = startBatch(); // #5487 — the layers go to the project the files were picked in; so does what is said of them
     const lower = (f) => f.name.toLowerCase();
     const base = (f) => f.name.replace(/\.[^.]+$/, "");
     const qmlFiles = files.filter((f) => lower(f).endsWith(".qml"));
@@ -390,6 +392,13 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         keep = chosen || new Set();
         if (!chosen) { release(); setBusy(false); setMapMsg(null); return; } // Cancel: nothing changes
         leftOut = tables.length - keep.size;
+      }
+      // TASKS.csv #6051 — none of the layers taken states a CRS, nor does the project: asked once, before any is added
+      const taken = tables.filter((t) => keep.has(t.name));
+      if (taken.length && !mapSourceEpsg && taken.every((t) => !t.epsg)) {
+        const at = taken.flatMap((t) => t.layers.flatMap((l) => (l.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []]).flat().map(([x, y]) => ({ x, y })))));
+        const chosen = await ask(taken[0].name, at);
+        if (chosen === undefined) gone = true; else projectEpsg = chosen || projectEpsg;
       }
       for (const t of tables) if (keep.has(t.name)) for (const q of t.items) await addNow(q.parsed, q.sourceName, q.opts);
       release();
