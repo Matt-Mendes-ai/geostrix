@@ -1022,7 +1022,7 @@ export function makeImportPipeline(ctx, h) {
         + (data.azimuthRefFrom && mapping.azimuth !== data.azimuthRefFrom && azimuthRef ? tr(" North reference from the {col} column ({north}).", { col: data.azimuthRefFrom, north: azNorth(azimuthRef, azs) }) : "") // #2154 (AZIMUTHGRIDNAME)
         + svExtraNote
         + (methodSum ? tr(" {col}: {assumed} of {n} hole(s) have only assumed survey stations, {measured} measured; each collar now says which (filter, colour, Identify).", { col: methodSum.key, assumed: methodSum.assumed.length, n: methodSum.counted, measured: methodSum.measured }) + (methodSum.unread.length ? tr(" {n} more hole(s) have only {list} stations, a tool it does not class as measured or assumed (no survey method is set on them).", { n: methodSum.unread.length, list: methodSum.unreadWords.slice(0, 3).join(", ") }) : "") + (methodFold.size ? tr(" Spellings folded: {list}.", { list: [...methodFold].map(([a, b]) => `${a} → ${b}`).join(", ") }) : "") : "") // #2494
-        + (unseen && !azimuthRef && !azimuthGridEpsg ? tr(" Azimuths taken as grid north: the file does not say which north (import it on its own to choose true or magnetic north).") : ""))]); // #1647
+        + (unseen && !azimuthRef && !azimuthGridEpsg ? tr(" Azimuths taken as grid north: the file does not say which north (import it alone to choose true or magnetic north).") : ""))]); // #1647
     } else if (target === "structure") {
       // TASKS.csv #719 — no sign convention for structure dips: the "negative = down" radio is shown only for collars and
       // survey, so a minus sign here is a logging error (unknown, counted below), not a 45 degree plane

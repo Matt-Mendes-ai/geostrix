@@ -14,7 +14,7 @@ test("an identical re-import: identical, neither replaced nor extended; the rows
   assert.deepEqual(res.replacedHoles, []); assert.deepEqual(res.appendedHoles, []);
   assert.deepEqual(res.identicalHoles.sort(), ["A", "B"]);
   assert.equal(res.rows.length, 4);
-  assert.match(replaceNote(res, "survey"), /^ The survey of 2 hole\(s\) \(A, B\) was identical to the one already loaded: nothing changed there\.$/);
+  assert.match(replaceNote(res, "survey"), /^ The survey of 2 hole\(s\) \(A, B\) was identical: nothing changed\.$/);
 });
 
 test("a changed hole is still replaced, an unchanged one identical", () => {
