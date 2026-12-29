@@ -235,7 +235,7 @@ export const WORDS = {
   "deep (fold-following)": "Fold-following",
 };
 // the tool a surface was made with, by how its record starts
-export const TOOLS = [["implicit surface", "Implicit surface"], ["numeric grade shell", "Grade shell"], ["alteration halo", "Alteration halo"], ["unit body", "Closed body"], ["vein solid", "Vein solid"], ["vein/dyke", "Vein / dyke"],
+export const TOOLS = [["implicit surface", "Implicit surface"], ["stratigraphic stack (layer-cake)", "Stratigraphic stack (layer-cake)"], ["stratigraphic stack", "Stratigraphic stack"], /* #6001 */ ["numeric grade shell", "Grade shell"], ["alteration halo", "Alteration halo"], ["unit body", "Closed body"], ["vein solid", "Vein solid"], ["vein/dyke", "Vein / dyke"],
   ["explicit surface", "Explicit surface"], ["triangulated points", "Explicit surface"], ["conceptual pit shell", "Pit shell"], ["benched pit design", "Pit design"], ["stope outlines", "Stopes"], ["dump / stockpile", "Dump / stockpile"],
   ["development opening", "Development"], ["solid from design strings", "Solid from strings"], ["Faults pane", "Faults"], ["fault block split", "Faults"], ["undrilled zones", "Undrilled zones"], ["offset copy", "Offset copy"], ["intrusion body", "Intrusion"],
   ["imported solid", "Imported solid"], ["domain update", "Domain update"], ["shell of a block model", "Shell of a block model"], ["unit volume from the implicit model", "Unit volume"], ["sensitivity", "Sensitivity runs"], ["geoML", "geoML"],
