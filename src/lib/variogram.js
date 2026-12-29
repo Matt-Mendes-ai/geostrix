@@ -229,7 +229,7 @@ export function experimentalVariogram(points, opts = {}) {
   // #1572 — downhole pairs over every composite (whole holes when a budget bites); other modes keep the stride subsample
   const dh = holeMode === "downhole" ? downholeGroups(clean, opts.maxPairs ?? DOWNHOLE_PAIR_BUDGET) : null;
   const { pts, subsampled } = dh ? { pts: dh.groups.flat(), subsampled: dh.subsampled } : subsample(clean, opts.maxPoints ?? 6000);
-  const n = pts.length;
+  const n = pts.length, four = pts[0]?.s4 !== undefined; // TASKS.csv #5990 — composites placed along a surface (lib/surfaceFrame.js) carry a fourth number: the distance along it
 
   // Reference variance (population, /n) — the level a variogram of a stationary variable should
   // flatten out at. Reported so the panel can draw it as the "expected sill" line: a variogram that
@@ -283,7 +283,8 @@ export function experimentalVariogram(points, opts = {}) {
       const b = pts[j];
       if (holeMode === "between" && a.hole_id === b.hole_id) continue;
       const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-      const d2 = dx * dx + dy * dy + dz * dz;
+      let d2 = dx * dx + dy * dy + dz * dz;
+      if (four) d2 += (b.s4 - a.s4) ** 2; // #5990
       if (d2 > maxDist2 || d2 === 0) continue;
       const h = Math.sqrt(d2);
       const k = Math.round(h / lagDistance);

@@ -25,6 +25,7 @@ import { experimentalVariogram, fitVariogramModel, suggestLagDistance, suggestBe
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { crossValStats } from "./crossValRows.js"; // TASKS.csv #4963
 import { fitDrift, driftTermsOf } from "./drift.js"; // TASKS.csv #4964
+import { surfaceFrame, surfaceReachMask, farthestAlong } from "./surfaceFrame.js"; // TASKS.csv #5990 — distances along a surface
 
 // Squared distance below which a query point counts as sitting ON a sample: every non-nearest-neighbour
 // method here is an EXACT interpolator, i.e. it must return the sample's own value at the sample's
@@ -46,7 +47,8 @@ const EXACT_D2 = 1e-6;
 // TASKS.csv #2694 — the blocks any composite reaches, counted on its composites' runs (segments) rather than one sphere per composite:
 // the same mask (widened by a tolerance of an eighth of the smallest cell, so it never leaves out a reached block) at a fraction of the
 // work on long, densely composited holes. The noReach comparison (#1416) still gives the same estimates.
-function reachOfComposites(points, bounds, cell, searchRadius, trend, heights = null) {
+function reachOfComposites(points, bounds, cell, searchRadius, trend, heights = null, surface = null) {
+  if (surface) return surfaceReachMask(points, bounds, cell, searchRadius, frameOf(surface)); // #5990
   const R = worldReach(searchRadius, trend), rz = verticalReach(searchRadius, trend); // #2418
   const c = cell && typeof cell === "object" ? cell : { dx: cell, dy: cell, dz: cell };
   const tol = Math.max(0, Math.min(c.dx, c.dy, c.dz) / 8);
@@ -121,7 +123,8 @@ function trendFrame(trend, center) {
 }
 // TASKS.csv #4852 — the radius that means 'no limit': the farthest any sample lies from any corner of the grid, measured in the search frame (a trend
 // stretches distances, so the grid's own diagonal left out samples inside the grid). pointSets: the run's points and its members'.
-export function unlimitedReach(pointSets, bounds, trend = null) {
+export function unlimitedReach(pointSets, bounds, trend = null, surface = null) {
+  if (surface) return farthestAlong(pointSets, bounds, frameOf(surface)); // #5990
   const mid = { x: (bounds.xmin + bounds.xmax) / 2, y: (bounds.ymin + bounds.ymax) / 2, z: (bounds.zmin + bounds.zmax) / 2 };
   const f = trendFrame(trend, mid) || ((x, y, z) => [x, y, z]);
   const corners = [];
@@ -149,7 +152,7 @@ export const GAUSSIAN_MIN_NUGGET = 0.01;
 const gaussianFloor = (vg) => (vg.model === "gaussian" && !(vg.nugget >= GAUSSIAN_MIN_NUGGET * vg.sill) ? { ...vg, nugget: GAUSSIAN_MIN_NUGGET * vg.sill, nuggetRaisedFrom: vg.nugget } : vg);
 function resolveVariogram(pts, given, cellSize) {
   const v = given || {};
-  const model = v.model || "spherical";
+  const model = pts[0]?.s4 !== undefined ? "exponential" /* #5990: distances along a surface are four numbers, and a spherical or Gaussian model is not used there */ : v.model || "spherical";
   const between = suggestBetweenHoleLag(pts);
   const betweenHoleM = between != null ? +between.toFixed(1) : null;
   if ([v.nugget, v.sill, v.range].every((x) => Number.isFinite(x)) && v.sill > 0 && v.range > 0) return gaussianFloor({ model, nugget: Math.min(Math.max(0, v.nugget), v.sill), sill: v.sill, range: v.range, fitted: false, betweenHoleM }); // #4111
@@ -184,7 +187,22 @@ function withHeights(samplePoints, opts) {
   const at = (x, y) => { const i = Math.floor((x - bounds.xmin) / dx), j = Math.floor((y - bounds.ymin) / dy); return i >= 0 && j >= 0 && i < nx && j < ny ? L[i + nx * j] : NaN; };
   return { pts: t.pts.map((p, i) => ({ ...p, wx: samplePoints[i].x, wy: samplePoints[i].y, wz: samplePoints[i].z })), q: (x, y, z, s = at(x, y)) => (Number.isFinite(s) ? f(x, y, z - s) : null) };
 }
+// TASKS.csv #5990 (Matt, 2026-12-28) — opts.surface: { vertices, indices, across }: distances along a surface (lib/surfaceFrame.js). A point is four numbers there: x, y, z take the
+// first three, `s4` the fourth, and a distance adds its square. Without a surface no point has an s4 and every distance is worked out as before, to the last digit.
+const frames = new WeakMap();
+const frameOf = (surface) => { if (!frames.has(surface)) frames.set(surface, surfaceFrame(surface, { across: surface.across })); return frames.get(surface); };
+function withSurface(samplePoints, opts) {
+  const f = frameOf(opts.surface);
+  if (!f) return { pts: samplePoints, q: null };
+  return { pts: samplePoints.map((p) => { const [x, y, z, s4] = f(p.x, p.y, p.z); return { ...p, x, y, z, s4, wx: p.x, wy: p.y, wz: p.z }; }), q: f };
+}
+// the estimator asked at a real position: through the search frame, the real position kept for the drift (#4964)
+function askAt(tw, est0) {
+  if (!tw.q) return est0;
+  return (x, y, z, level) => { const c = tw.q(x, y, z, level); return c ? est0(c[0], c[1], c[2], x, y, z, c[3]) : null; }; // null: no height there (#5543); c[3]: #5990
+}
 function withTrend(samplePoints, opts) {
+  if (opts.surface && samplePoints.length) return withSurface(samplePoints, opts); // #5990 — in place of a trend and of heights
   if (opts.heights && samplePoints.length) return withHeights(samplePoints, opts); // #5543
   if (!opts.trend || !samplePoints.length) return { pts: samplePoints, q: null };
   const n = samplePoints.length;
@@ -226,7 +244,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const { bounds, cellSize, method = "idw2", searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts; // noCodeAsDomain: #2541
   // TASKS.csv #1416 — the blocks any composite can reach (lib/blockReach.js): the budget counts them, the loop skips the rest
   // (opts.noReach: the whole box, for the tests that hold the two equal)
-  const reachInfo = opts.noReach ? null : reachOfComposites(samplePoints, bounds, cellSize, searchRadius, opts.trend, opts.heights); // #2694; heights: #5543
+  const reachInfo = opts.noReach ? null : reachOfComposites(samplePoints, bounds, cellSize, searchRadius, opts.trend, opts.heights, opts.surface); // #2694; heights: #5543; surface: #5990
   const { dx, dy, dz, nx, ny, nz, totalBlocks } = gridDims(bounds, cellSize, opts.maxBlocks, reachInfo); // maxBlocks: #626
   const mask = reachInfo?.mask || null;
   if (!samplePoints.length) return { cells: [], blocksEstimated: 0, blocksSkipped: totalBlocks, singleHoleCells: 0 };
@@ -259,7 +277,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
   const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
-  const est = opts.heights ? (x, y, z) => { const c = tw.q(x, y, z); return c ? est0(...c, x, y, z) : null; } /* #5543 */ : tw.q ? (x, y, z) => est0(...tw.q(x, y, z), x, y, z) : est0; // the real position too: #4964
+  const est = askAt(tw, est0); // the real position too: #4964
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
   // grade up or down the holes into metres no sample of them reaches (unsampled core, the top of selectively sampled aircore)
@@ -562,14 +580,16 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
   // TASKS.csv #3256 (Galore Creek review: the dialog's defaults, 500 m search, ran over five minutes on 14 holes) — the walk keeps the
   // candidates as squared distances and point references in buffers reused across blocks (it made an object for every composite in reach,
   // ~3,000 a block, then sorted them all); a candidate object is made only for those that can be used (inside the radius the walk settled at)
-  let D2 = new Float64Array(1024), P = new Array(1024), n = 0, qx = 0, qy = 0, qz = 0;
+  let D2 = new Float64Array(1024), P = new Array(1024), n = 0, qx = 0, qy = 0, qz = 0, q4 = 0;
+  const four = samplePoints[0]?.s4 !== undefined; // #5990 — the walk goes by three of the numbers: with the fourth a point is never nearer, so it stays exact
   // #3256 — without a domain rule the stopping test reads running figures kept as points are added (the `need` nearest, the nearest, and
   // with a per-hole cap each hole's `cap` nearest), not a scan of every candidate on every ring
   const need = Math.max(maxSamples, minSamples, minHoles, 1), cap = perHoleCap(maxSamples, minHoles, maxPerHole);
   const inc = restrictToDomain ? null : { top: [], nearest: Infinity, count: 0, perHole: cap !== Infinity ? new Map() : null, cap };
   const consider = (p) => {
     const ddx = p.x - qx, ddy = p.y - qy, ddz = p.z - qz;
-    const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+    let d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+    if (four) d2 += (p.s4 - q4) ** 2;
     if (r2 != null && d2 > r2) return;
     if (hg && d2 > hg.r2 && (p.rawValue ?? p.value) >= hg.min) return; // #3816; rawValue: #4853
     if (n === D2.length) { const g = new Float64Array(n * 2); g.set(D2); D2 = g; P.length = n * 2; }
@@ -588,8 +608,8 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
       }
     }
   };
-  return (cx, cy, cz) => {
-    n = 0; qx = cx; qy = cy; qz = cz;
+  return (cx, cy, cz, c4 = 0) => {
+    n = 0; qx = cx; qy = cy; qz = cz; q4 = c4;
     if (inc) { inc.top.length = 0; inc.nearest = Infinity; inc.count = 0; inc.perHole?.clear(); }
     let keepD2 = Infinity; // #3256 — the settled radius: no candidate beyond it can be used (Infinity: the walk did not settle, all are kept)
 
@@ -786,8 +806,8 @@ function makeCellEstimator(samplePoints, opts = {}) {
   const shareIds = [], shareW = []; // #676 — scratch for the dominant-hole share, reused across blocks
   const MV = opts.memberValues?.length && method !== "ok" ? opts.memberValues : null; // #3163
   // TASKS.csv #4964 — rx / ry / rz: the block's real position (cx / cy / cz are in a structural trend's search frame), for the drift
-  return (cx, cy, cz, rx = cx, ry = cy, rz = cz) => {
-    const dists = gather(cx, cy, cz);
+  return (cx, cy, cz, rx = cx, ry = cy, rz = cz, c4 = 0) => { // c4: #5990, the fourth number along a surface
+    const dists = gather(cx, cy, cz, c4);
     const picked = pick(dists);
     if (!picked || picked.skip) return picked;
     const { candidates, used, holes, cellDom } = picked;
@@ -1239,13 +1259,13 @@ export function okEstimate(used, cx, cy, cz, vg) {
   // TASKS.csv #1027 — covariances divided by the sill (the weights are unchanged). Unscaled, the unbiasedness row's pivot
   // is ~n / sill while the singularity test was 1e-12 x sill: with a grade variance in the millions (Cu in ppm2, Woodjam
   // sill 3.55M) every system was declared singular and fell back to IDW2.
-  const s = vg.sill;
+  const s = vg.sill, four = used[0].p.s4 !== undefined; // four: #5990
   const A = new Float64Array(m * m), b = new Float64Array(m);
   for (let i = 0; i < n; i++) {
     const pi = used[i].p;
     for (let j = i; j < n; j++) {
       const pj = used[j].p;
-      const c = (i === j ? s : covAt(Math.hypot(pi.x - pj.x, pi.y - pj.y, pi.z - pj.z), vg)) / s;
+      const c = (i === j ? s : covAt(four ? Math.hypot(pi.x - pj.x, pi.y - pj.y, pi.z - pj.z, pi.s4 - pj.s4) : Math.hypot(pi.x - pj.x, pi.y - pj.y, pi.z - pj.z), vg)) / s;
       A[i * m + j] = c; A[j * m + i] = c;
     }
     A[i * m + n] = 1; A[n * m + i] = 1;
@@ -1640,7 +1660,7 @@ export function crossValidate(samplePoints, opts = {}) {
     const before = n;
     for (const i of g.idx) {
       const p = pts[i];
-      const r = est0 ? (tw.q ? est0(...tw.q(p.x, p.y, p.z, p.level /* #5543 */), p.x, p.y, p.z) : est0(p.x, p.y, p.z)) : null;
+      const r = est0 ? askAt(tw, est0)(p.x, p.y, p.z, p.level /* #5543 */) : null;
       if (!r || r.skip || !Number.isFinite(r.value)) { skipped++; continue; }
       average[n] = othersMean(g.k, domOf(r.used?.[0]));
       if (domains) { domains.logged.push(p.domain ?? null); domains.used.push(domOf(r.used?.[0])); }
@@ -1685,12 +1705,12 @@ export function estimateDenseGrid(samplePoints, opts) {
   const wantSupport = !!opts.support;
   // TASKS.csv #1416 — nodes out of every sample's reach stay NaN without a search (the grid itself is kept whole: marching
   // cubes needs every node, so the budget here is still the box's)
-  const denseReach = opts.noReach ? null : reachOfComposites(samplePoints, bounds, { dx, dy, dz }, searchRadius, opts.trend); // #2694
+  const denseReach = opts.noReach ? null : reachOfComposites(samplePoints, bounds, { dx, dy, dz }, searchRadius, opts.trend, null, opts.surface); // #2694; surface: #5990
   const denseMask = denseReach ? denseReach.mask : null;
   const denseDone = opts.onProgress ? reachProgress(denseMask, nx, ny, nz) : null; // #3938
   const tw = twK || withTrend(samplePoints, opts); // #650
   const est0 = makeCellEstimator(tw.pts, { ...estOpts, support: wantSupport, bracketTol: Math.min(dx, dy, dz) / 2 });
-  const est = tw.q ? (x, y, z) => est0(...tw.q(x, y, z)) : est0;
+  const est = askAt(tw, est0);
   const supportCode = wantSupport ? new Uint8Array(totalBlocks) : null; // 0 unsupported / 1 extrapolated / 2 interpolated
   const supportIdx = wantSupport ? new Float32Array(totalBlocks) : null;
   const supportCounts = { interpolated: 0, extrapolated: 0, unsupported: 0, searchLimited: 0, oneSided: 0 }; // oneSided: #3275
