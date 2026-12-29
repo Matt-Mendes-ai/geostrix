@@ -61,7 +61,7 @@ test("#6046 (3) the window's log, which the sheet prints: headings clear of the 
   for (const value of ["263", "120"]) {
     const g = r.root.find((n) => n.type === "g" && n.children.length === 2 && n.children[0].type === "rect" && said(n.children[1]) === value), [box, text] = g.children.map((c) => c.props);
     const frame = r.root.findAll((n) => n.type === "rect" && n.props.fill === "none" && n.props.stroke === "#dde1e6").map((n) => n.props).find((f) => f.x < text.x && f.x + f.width > text.x), edge = frame.x + frame.width;
-    assert.ok(edge - (Number(box.x) + box.width) <= 0.5 && box.x + box.width <= edge, `${value}: the bar shows right of the number`);
+    assert.ok(edge - (Number(box.x) + box.width) <= 0.01 && box.x + box.width <= edge + 0.01, `${value}: the bar shows right of the number`);
     assert.ok(edge - text.x >= 3, `${value}: against the track's edge`);
     assert.ok(text.x - value.length * 10 * WIDE >= box.x, `${value}: wider than its box`);
   }
