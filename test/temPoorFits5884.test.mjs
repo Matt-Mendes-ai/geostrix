@@ -138,3 +138,27 @@ test("#5884 when no floor can be suggested the pane says so, and why", async () 
   assert.match(words(few.card("data")), /No floor suggested: too few gates\./);
   assert.doesNotMatch(words(few.card("decays")), /poorly/, "clean decays: nothing said");
 });
+
+test("#5884 the grid's record says which readings were left out of the fits: the noise floor in the file's unit, or none", async () => {
+  const p = await pane(), record = () => p.got.rasters[0].provenance;
+  await p.map();
+  assert.equal(record().noiseFloor, "none");
+  assert.equal("maxUncertainty" in record(), false);
+  p.button("Suggested: 0.14 pT/A").props.onClick(); await wait();
+  await p.map();
+  assert.deepEqual([record().noiseFloor, record().noiseFloorUnits], [0.14, "pT/A"]);
+  p.floor().props.onChange({ target: { value: "0" } }); await wait();
+  await p.map();
+  assert.equal(record().noiseFloor, "none", "0 leaves nothing out");
+});
+
+test("#5884 a limit on the uncertainty columns is in the record too, with what they were read as", async () => {
+  const T8 = [0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4, 12.8], rows = [["X", "Y", ...T8.map((_, k) => `DBDT[${k}]`), ...T8.map((_, k) => `DBDT_STD[${k}]`)].join(",")];
+  for (let i = 0; i < 6; i++) rows.push([500000 + i * 100, 6000000, ...T8.map((t) => (1000 * Math.exp(-t / 5)).toFixed(4)), ...T8.map((_, k) => (k > 6 ? 0.9 : 0.03))].join(","));
+  const p = await pane(OSB018), record = () => p.got.rasters[0].provenance;
+  await p.choose("std.csv", rows.join("\n")); await p.type(T8.join(" "));
+  const use = p.card("data").findAll((n) => n.type === "input" && n.props.type === "checkbox")[0];
+  use.props.onChange({ target: { checked: true } }); await wait();
+  await p.map();
+  assert.deepEqual([record().noiseFloor, record().maxUncertainty, record().uncertaintyColumns], ["none", 0.33, "relative"]);
+});

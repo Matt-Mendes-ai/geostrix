@@ -204,7 +204,9 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
     const box = snappedGridExtent({ xmin, ymin, xmax, ymax }, cell);
     const gName = uniqueName(`${data.name} tau (ms) IDW ${cell} m, blanked > ${Math.round(blank)} m`, (rasters || []).map((r) => r.name));
     const r = idwGridToRasterInput(pts, { ...box, cellSize: cell, power: 2, stretch: "p2-98", maxDistance: blank, name: gName });
-    addRaster({ ...r, provenance: { tool: "TEM decay constant (late-time exponential fit) gridded by IDW", survey: data.name, channels: group.prefix, gatesMs: times, points: pts.length, ...(left ? { poorFitsLeftOut: left } : {}), cellM: cell, power: 2, blankingM: Math.round(blank), blankingBasis: gd ? `the median ${gd.basis} (${gd.spacing.toFixed(1)} m)` : "none" }, surveyMethod: "em_tau", units: "ms" });
+    const { floor = null, maxUnc = null, stdKind } = noiseOpts || {}; // #5884 — the readings kept out of the fits change tau: in the record
+    const leftOut = { ...(floor != null ? { noiseFloor: floor, noiseFloorUnits: data.units || "as in the file" } : { noiseFloor: "none" }), ...(maxUnc != null ? { maxUncertainty: maxUnc, uncertaintyColumns: stdKind } : {}) };
+    addRaster({ ...r, provenance: { tool: "TEM decay constant (late-time exponential fit) gridded by IDW", survey: data.name, channels: group.prefix, gatesMs: times, points: pts.length, ...leftOut, ...(left ? { poorFitsLeftOut: left } : {}), cellM: cell, power: 2, blankingM: Math.round(blank), blankingBasis: gd ? `the median ${gd.basis} (${gd.spacing.toFixed(1)} m)` : "none" }, surveyMethod: "em_tau", units: "ms" });
     setMsg({ info: true, text: [tr("Decay constant at {f} of {n} stations: point survey \"{name}\", grid \"{grid}\" (Rasters).", { f: fitted.toLocaleString(), n: data.n.toLocaleString(), name, grid: gName }), left && tr("Poor fits left out: {n}.", { n: left.toLocaleString() })].filter(Boolean).join(" ") });
   };
   // one gate's readings as a point survey (TEM: dB/dt, one channel)
