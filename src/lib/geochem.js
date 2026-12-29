@@ -809,7 +809,15 @@ function duplicateCheck() {
     return false;
   };
 }
+// TASKS.csv #6023 — kept with the list of assays (a changed assay is a new list): Best intercepts groups the same rows for the intercepts and for the 'Also show' means, and again
+// at each cut-off typed. The groups are read, never changed; the counts are each caller's own, which adds to them
+const groupedRows = new WeakMap();
 export function groupAssayRowsByHole(assays) {
+  let g = groupedRows.get(assays);
+  if (!g) groupedRows.set(assays, (g = groupRows(assays)));
+  return { byHole: g.byHole, stats: { ...g.stats } };
+}
+function groupRows(assays) {
   const byHole = new Map();
   const isDuplicate = duplicateCheck();
   const stats = { duplicatesSkipped: 0, overlappingRows: 0, negativeValues: 0 };

@@ -5,6 +5,9 @@
 //   - the source of the element it is for: a kept composites layer's rows for 'Cu (2 m composites)', the assay table for 'Cu' (a change of element looked the destination up in
 //     the table of the element it was leaving: ten raw 1s suggested 1 for ten kept composites at 50).
 // Pure.
+// TASKS.csv #6023 — the P90, the median and Q3 (and the highest value) come from ONE list of the element's grades and lengths, made once per rows and element: each percentile
+// made and sorted its own, several times an opening. The rows are the key: an edited assay, the QC choice, another source or project is another list of rows. Only the last
+// element of a list of rows is kept.
 import { excludeQAQC, labAssays } from "./qaqc.js";
 import { lengthQuantile } from "./arrayStats.js"; // TASKS.csv #5150 — the one length-weighted quantile, as Thresholds and Grade statistics read it
 
@@ -14,17 +17,30 @@ export const sourceRowsOf = (comp, symbol, assaysTable) => comp?.bySymbol?.get(s
 // the eligible lab rows of a source table (includeQAQC: the report keeps the QC samples)
 export const eligibleRows = (rows, includeQAQC = false) => { const lab = labAssays(rows); return includeQAQC ? lab : excludeQAQC(lab); };
 
-// the length-weighted percentile (q: 0..1) of the positive grades of `symbol`, a zero-length row counting once; null when none
+// the positive grades of `symbol` with their lengths, a zero-length row counting once
+const kept = new WeakMap(); // rows -> { symbol, v, w, max }
+function gradesOf(rows, symbol) {
+  let g = kept.get(rows);
+  if (g?.symbol === symbol) return g;
+  g = { symbol, v: [], w: [], max: null };
+  for (const a of rows) {
+    const v = Number(a.values?.[symbol]);
+    if (!Number.isFinite(v) || !(v > 0)) continue;
+    const w = Number(a.to) - Number(a.from);
+    g.v.push(v); g.w.push(w > 0 ? w : 1);
+    if (g.max == null || v > g.max) g.max = v;
+  }
+  kept.set(rows, g);
+  return g;
+}
+
+// the length-weighted percentile (q: 0..1) of the positive grades of `symbol`; null when none
 export function gradeQuantile(rows, symbol, q) {
-  const r = (rows || []).map((a) => ({ v: Number(a.values?.[symbol]), w: Number(a.to) - Number(a.from) })).filter((x) => Number.isFinite(x.v) && x.v > 0);
-  if (!r.length) return null;
-  const p = lengthQuantile(r.map((x) => x.v), r.map((x) => (x.w > 0 ? x.w : 1)), q);
+  const g = rows ? gradesOf(rows, symbol) : null;
+  if (!g?.v.length) return null;
+  const p = lengthQuantile(g.v, g.w, q); // sorted once for the same two lists (arrayStats)
   return Number.isFinite(p) && p > 0 ? p : null;
 }
 
 // the highest positive grade of `symbol`; null when none
-export function gradeMax(rows, symbol) {
-  let m = null;
-  for (const a of rows || []) { const v = Number(a.values?.[symbol]); if (Number.isFinite(v) && v > 0 && (m == null || v > m)) m = v; }
-  return m;
-}
+export const gradeMax = (rows, symbol) => (rows ? gradesOf(rows, symbol).max : null);
