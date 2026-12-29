@@ -52,5 +52,6 @@ export function chooseDepth(choices, places, card, grid) {
   return [...(choices || []).filter((c) => !places.some((p) => same(c, p, grid))), ...places.map((p) => ({ x: r(p.x), y: r(p.y), card, z: r(p.z) }))].slice(-MAX_KEPT);
 }
 export const savedChoices = (list) => (Array.isArray(list) ? list.filter((c) => c && [c.x, c.y, c.z].every(Number.isFinite) && typeof c.card === "string").slice(-MAX_KEPT) : []);
-// the planned hole's origin, the record of #6001's drawing; kept with the target handed over, and stored only once #6001 is approved
-export const originOf = (by, { model, name, element = null, unit = null, number, count, score, cards }) => ({ kind: "overlay", ...(by ? { model, name, element, unit } : {}), number, count, date: localDate(), score, backed: cards });
+// #6001 — what the planned hole keeps of the place it was aimed at (lib/targetOrigin.js). from: the evidence that gave the elevation ({ modelId, name, element, unit, modelDate }) | null: a depth to be
+// typed has none, and the Level's middle has only its name
+export const originOf = (from, { number, count, score, backs, of }) => ({ kind: "overlay", ...Object.fromEntries(Object.entries(from || {}).filter(([, v]) => v != null && v !== "")), number, count, date: localDate(), score: Number(score.toPrecision(4)), backed: `${backs} of ${of}` });

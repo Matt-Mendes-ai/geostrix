@@ -15,6 +15,6 @@ test("the property joins the name only when another model shares it", () => {
 });
 
 test("the evidence list and the block model card use it", () => {
-  assert.equal((fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8").match(/name: modelListName\(m, voxelModels\)/g) || []).length, 4); // #3822: the target-elevation columns carry the name too
+  assert.equal((fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8").match(/name: modelListName\(m, voxelModels\)/g) || []).length, 5); // #3822: the target-elevation columns carry the name too; #6001: so does a planned hole's origin
   assert.match(fs.readFileSync("src/components/BlockModelCard.jsx", "utf8"), /name = modelListName\(model, others\)/);
 });
