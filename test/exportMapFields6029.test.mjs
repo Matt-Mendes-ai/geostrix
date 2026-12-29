@@ -47,9 +47,9 @@ test("#6029 a boundary's lines: the attributes of the feature each came from, a 
 });
 
 test("#6029 more text than a geoh5 should hold: the field is not written and is named; the numbers and the other layers' text stay", async () => {
-  const n = 40, big = { name: "Geology", geomType: "polygon", features: Array.from({ length: n }, (_, i) => ({ parts: [[[i, 0, 1], [i, 1, 1]]], attributes: { Unit: `U${i}`, Area: i } })) };
+  const n = 400, big = { name: "Geology", geomType: "polygon", features: Array.from({ length: n }, (_, i) => ({ parts: [[[i, 0, 1], [i, 1, 1]]], attributes: { Unit: `U${i}`, Area: i } })) };
   const { elements } = projectGeoh5Elements({ project: {}, mapLayers: [big, LAYER] });
-  const { bytes, skipped } = await writeGeoh5(elements, { maxLineText: 1200 });
+  const { bytes, skipped } = await writeGeoh5(elements, { maxText: 15000 });
   assert.deepEqual(skipped.map((s) => [s.name, s.megabytes > 0]), [["Geology / Unit", true]]);
   const o = await readGeoh5(bytes);
   assert.deepEqual([Object.keys(o.Geology.data), Object.keys(o.Faults.data).length], [["Area"], 6]);

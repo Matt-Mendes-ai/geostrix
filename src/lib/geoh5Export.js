@@ -54,7 +54,7 @@ function placeLine(pts, terrain, counts) {
 function curveOf(name, lines, owner, fields) {
   const vertices = [], cells = [], from = [];
   lines.forEach((l, i) => { if (!l) return; const base = vertices.length / 3; l.forEach((p) => vertices.push(p[0], p[1], p[2])); for (let k = 0; k + 1 < l.length; k++) { cells.push(base + k, base + k + 1); from.push(owner[i]); } });
-  const data = fields.map((d) => ({ ...d, values: from.map((i) => d.values[i]), association: "cell", lineText: !!d.text })).filter((d) => d.values.some((v) => v !== ""));
+  const data = fields.map((d) => ({ ...d, values: from.map((i) => d.values[i]), association: "cell", ...(d.text ? { budget: `${name} / ${d.name}` } : {}) })).filter((d) => d.values.some((v) => v !== ""));
   return cells.length ? { kind: "curve", name, vertices, cells, data } : null;
 }
 // a boundary's lines: the attributes of the feature each came from, a contour's level, and a claim's own fields, as its KMZ has them (lib/overlayExport.js)
@@ -126,11 +126,15 @@ export function drillholeElements(store) {
   builtIn(INTERVAL_KEYS);
   for (const l of store.customLayers || []) if (rowCount(l?.rows) && !rowAt(l.rows, 0)?.modelled) addLayer(null, String(l.name || "Custom layer"), l.rows);
   const assays = store.assays || [];
+  let more = []; // the assays' other columns
   // TASKS.csv #6028 — an assay with no from / to (a standard or a blank, as a rule), or on a hole that is not written: never given a depth, kept for the table beside the file
   const noPlace = assays.filter((r) => !(fin(r?.from) && fin(r?.to)) || !known.has(String(r.hole_id)));
   if (assays.length) {
     const els = (store.assayElements || []).filter((e) => e?.symbol), col = (e) => (e.unit ? `${e.symbol}_${e.unit}` : e.symbol), lim = limited(assays, els);
-    sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...["sample_id", ...SAMPLE_COLS].map((k) => [k, r[k]]), ...els.map((e) => [col(e), r.values?.[e.symbol]]), ...lim.map((e) => [col(e) + LIMIT, limitText(r, e.symbol)])], units: new Map([...els.map((e) => [col(e), e.unit || undefined]), ...lim.map((e) => [col(e) + LIMIT, e.unit || undefined])]) });
+    // TASKS.csv #6029 — and every other column of the sample; none takes the name of a log, which is how the file tells them apart
+    more = assayFields(assays, ["sample_id", ...SAMPLE_COLS, ...els.flatMap((e) => [col(e), col(e) + LIMIT]), "from", "to", "depth", "past_eoh", "reading_past_eoh", DEEPEST, ...[...sources, ...points, ...custom].map((s) => s.name), ...POINT_KEYS.map((k) => LAYER_META[k]?.label || k)]);
+    const at = new Map(more.length ? assays.map((r, i) => [r, i]) : []);
+    sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...["sample_id", ...SAMPLE_COLS].map((k) => [k, r[k]]), ...els.map((e) => [col(e), r.values?.[e.symbol]]), ...lim.map((e) => [col(e) + LIMIT, limitText(r, e.symbol)]), ...more.map((d) => [d.name, d.values[at.get(r)]])], units: new Map([...els.map((e) => [col(e), e.unit || undefined]), ...lim.map((e) => [col(e) + LIMIT, e.unit || undefined])]) });
   }
   builtIn(POINT_KEYS); // after the others: their FROM / TO pairs keep their numbers
   points.push(...custom);
@@ -192,10 +196,21 @@ export function drillholeElements(store) {
   // #6030 — said for every hole with data, once a hole's data pass its recorded length or have none beside them
   if (elements.some((e) => e.pastEnd)) for (const e of elements) if (e.deepest) e.data.push({ name: DEEPEST, values: [e.deepest], association: "object", units: "m" });
   // TASKS.csv #5682 — an identifier or a code is text in every hole ('0001' came back as 1, and one hole's numbers were a number column beside the others' text)
-  const text = new Set([...SAMPLE_COLS, ...sources, ...points].filter((s) => s.coded).map((s) => s.name));
+  const text = new Set([...SAMPLE_COLS, ...sources, ...points].filter((s) => s.coded).map((s) => s.name)), others = new Set(more.map((d) => d.name));
+  for (const d of more) if (d.text) text.add(d.name);
   for (const el of elements) for (const d of el.data) if (isIdentifierHeader(d.name) || needsText(d.values)) text.add(d.name);
-  for (const el of elements) for (const d of el.data) if (text.has(d.name)) d.text = true;
+  for (const el of elements) for (const d of el.data) if (text.has(d.name)) { d.text = true; if (others.has(d.name) && d.association === "cell") d.budget = `${tr("Assays")} / ${d.name}`; }
   return { elements, left, noPlace };
+}
+
+// TASKS.csv #6029 — what an assay row holds beside its place, its id, its grades and their limits: the elements not detected, a result that is no number as the lab wrote it, the standard's name, the
+// certificate ..., then the other columns of its file. What the app notes for itself (the file, the column each value came from) stays out; source (assay, pXRF) is given when it tells rows apart
+const ASSAY_KNOWN = new Set(["hole_id", "from", "to", "id", "sample_id", ...SAMPLE_COLS, "values", "bdl", "over", "qualifiers", "attrs", "nd", "notRead", "source", "srcFile", "srcUnrecorded", "valueSources", "methodValues", "cleared"]);
+const resultNotes = (s) => ({ not_detected: (s.nd || []).join(" "), not_read: Object.entries(s.notRead || {}).map(([e, v]) => `${e}: ${v}`).join("; ") });
+function assayFields(rows, taken) {
+  const mixed = rows.some((r) => r.source !== rows[0].source);
+  const own = fieldColumns(rows, (r) => ({ ...resultNotes(r), ...(mixed ? { source: r.source } : {}), ...Object.fromEntries(Object.entries(r).filter(([k]) => !ASSAY_KNOWN.has(k) && !k.startsWith("_"))) }), taken);
+  return [...own, ...fieldColumns(rows, (r) => r.attrs, [...taken, ...own.map((d) => d.name)])];
 }
 
 // TASKS.csv #6029 — the collars' own columns (hole type, year, property ...), one value a hole of `ids`; own: the names the export writes itself
@@ -210,7 +225,7 @@ const COLLAR_OWN = ["hole_id", "hole", "x", "y", "z", "length", "azimuth", "dip"
 // TASKS.csv #6029 — what a surface sample holds beside its place, its grades and their limits: the medium, the elements not detected, a result that is no number as the lab wrote it, the certificate, and
 // anything else the app kept on it (the columns of its file are in attrs)
 const SAMPLE_KNOWN = new Set(["sample_id", "x", "y", "z", "values", "bdl", "over", "qualifiers", "attrs", "medium", "nd", "notRead", "cert"]);
-const sampleFields = (s) => ({ medium: s.medium, not_detected: (s.nd || []).join(" "), not_read: Object.entries(s.notRead || {}).map(([e, v]) => `${e}: ${v}`).join("; "), certificate: s.cert, ...Object.fromEntries(Object.entries(s).filter(([k]) => !SAMPLE_KNOWN.has(k) && !k.startsWith("_"))) });
+const sampleFields = (s) => ({ medium: s.medium, ...resultNotes(s), certificate: s.cert, ...Object.fromEntries(Object.entries(s).filter(([k]) => !SAMPLE_KNOWN.has(k) && !k.startsWith("_"))) });
 
 // the store -> { elements, left: [sentences] } (what is written, and what was left out and why)
 export function projectGeoh5Elements(store) {
@@ -280,13 +295,20 @@ export function projectGeoh5Elements(store) {
     if (counts.noZ > had || (!c && (b.polylines || []).length)) noTerrain.push(b.name || "Boundary");
   }
   for (const l of store.mapLayers || []) {
+    if (/point/i.test(String(l.geomType || ""))) { // TASKS.csv #6029: they were left out with no word
+      const all = (l.features || []).flatMap((f) => (f.parts || [f.geometry]).flatMap((pts) => (pts || []).map((p) => ({ f, p })))).filter(({ p }) => fin(p[0]) && fin(p[1]));
+      const at = all.map(({ f, p }) => ({ f, xyz: [p[0], p[1], fin(p[2]) ? p[2] : terrainZ(terrain, p[0], p[1])] })).filter(({ xyz }) => xyz[2] != null), name = l.name || "Map layer";
+      if (at.length) elements.push({ kind: "points", name, vertices: at.flatMap((o) => o.xyz), data: fieldColumns(at, ({ f }) => f.attributes).map((d) => ({ ...d, ...(d.text ? { budget: `${name} / ${d.name}` } : {}) })) });
+      if (at.length < all.length) noTerrain.push(name);
+      continue;
+    }
     if (!/line|polygon/i.test(String(l.geomType || ""))) continue;
     const had = counts.noZ, parts = (l.features || []).flatMap((f, i) => (f.parts || []).map((pl) => [pl, i])), lines = parts.map(([pl]) => placeLine(pl, terrain, counts));
     const c = curveOf(l.name || "Map layer", lines, parts.map(([, i]) => i), fieldColumns(l.features || [], (f) => f.attributes));
     if (c) elements.push(c);
     if (counts.noZ > had || (!c && (l.features || []).length)) noTerrain.push(l.name || "Map layer");
   }
-  if (noTerrain.length) left.push(tr("Lines with no elevation or terrain: {list}.", { list: noTerrain.join(", ") }));
+  if (noTerrain.length) left.push(tr("No elevation or terrain: {list}.", { list: noTerrain.join(", ") }));
   // model surfaces (implicit / explicit / generated: world coordinates in the record) and the terrain
   for (const s of store.generatedSurfaces || []) {
     const m = surfaceMesh(s);
@@ -313,9 +335,15 @@ const surfaceQcRows = (records, elements) => {
   for (const c of fieldColumns(records, (r) => r.attrs, Object.keys(rows[0] || {}))) c.values.forEach((v, i) => { rows[i][c.name] = v; });
   return rows;
 };
+// the assay CSV's table and the samples' other columns (#6029); a result that is no number is in its own cell there
+const assayTable = (samples, elements) => {
+  const rows = assayExportRows(samples, elements);
+  for (const c of assayFields(samples, Object.keys(rows[0] || {}))) if (c.name !== "not_read") c.values.forEach((v, i) => { rows[i][c.name] = v; });
+  return rows;
+};
 export function samplesBeside(store, rows) {
   const qc = store.surfaceQc?.records || [], out = [];
-  if (rows?.length) out.push({ end: "_samples_no_depth.csv", content: toExportCsv(assayExportRows(rows, store.assayElements)), n: rows.length });
+  if (rows?.length) out.push({ end: "_samples_no_depth.csv", content: toExportCsv(assayTable(rows, store.assayElements)), n: rows.length });
   if (qc.length) out.push({ end: "_surface_qc.csv", content: toExportCsv(surfaceQcRows(qc, store.surfaceElements)), n: qc.length });
   return out;
 }

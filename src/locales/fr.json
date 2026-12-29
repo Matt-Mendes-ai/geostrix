@@ -18861,7 +18861,6 @@
   "No two of these holes lie within {m} m of one line. Tick one prospect's holes, or draw the panel along a saved section.": "Aucun couple de ces sondages n'est à moins de {m} m d'une même ligne. Cochez les sondages d'un prospect, ou tracez le panneau le long d'une coupe enregistrée.",
   "Log rows with no depth or collar: {n}.": "Lignes du journal sans profondeur ou collet : {n}.",
   "{n} surface sample(s) with no elevation or terrain.": "{n} échantillon(s) de surface sans altitude ni terrain.",
-  "Lines with no elevation or terrain: {list}.": "Lignes sans altitude ni terrain : {list}.",
   "The surface \"{name}\" has no mesh.": "La surface « {name} » n'a pas de maillage.",
   "Nothing to write: no drillholes, points, lines, surfaces or block models.": "Rien à écrire : ni sondages, ni points, ni lignes, ni surfaces, ni modèles de blocs.",
   "Samples with no depth or collar: {n}, in {file}.": "Échantillons sans profondeur ou collet : {n}, dans {file}.",
@@ -18947,5 +18946,6 @@
   "Seen only": "Vues seulement",
   "All, extrapolated": "Tout, extrapolé",
   "Showing {n} cells, {seen} of them seen": "Affichage de {n} cellules, dont {seen} vues",
-  "\"{name}\": the holes cross only extrapolated ground.": "« {name} » : les sondages ne traversent que du terrain extrapolé."
+  "\"{name}\": the holes cross only extrapolated ground.": "« {name} » : les sondages ne traversent que du terrain extrapolé.",
+  "No elevation or terrain: {list}.": "Sans altitude ni terrain : {list}."
 }

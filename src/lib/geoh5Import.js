@@ -26,6 +26,10 @@ export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
   return { ...res, version: ws.version, drillholes: holes.length, surveyStations: holes.reduce((n, h) => n + (h.surveys?.length || 0), 0), drillholeTables: holes.length ? drillholeTables(holes, opts.baseName || "geoh5", ws.fromGeoStrix, own?.attributes) : [] };
 }
 
+// #6029 — 'Au_g/t' -> 'Au'; "Au: NSS; Cu: LNR" -> { Au: "NSS", Cu: "LNR" } (a text may hold a semicolon of its own)
+const symbolOf = (k) => String(k).split("_")[0];
+const readNotes = (v) => Object.fromEntries(String(v || "").split(/; (?=[A-Z][A-Za-z0-9]*: )/).map((s) => /^([A-Z][A-Za-z0-9]*): ([^]*)$/.exec(s)).filter(Boolean).map((m) => [m[1], m[2]]));
+
 // CSV text (a comma, a quote or a line break in a cell is quoted; a blank / NaN is empty)
 const cell = (v) => { if (v == null || (typeof v === "number" && !Number.isFinite(v))) return ""; const s = String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const csv = (head, rows) => [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
@@ -67,10 +71,14 @@ export function drillholeTables(holes, base = "geoh5", own = false, collarColumn
     const flag = (k) => own && k === "past_eoh"; // #6030 — our own mark, worked out from the recorded length: not a log of the project
     const isNum = (k) => g.parts.some(({ s }) => s.columns[k] instanceof Float64Array), num = g.names.filter(isNum);
     // #6027 — a limit is written in its element's own column, "<0.5", where the import reads it
-    const limitOf = (k) => own && k.endsWith(LIMIT) && isNum(k.slice(0, -LIMIT.length)), value = (s, k, i) => (own && s.columns[k + LIMIT]?.[i]) || s.columns[k]?.[i];
+    const limitOf = (k) => own && k.endsWith(LIMIT) && isNum(k.slice(0, -LIMIT.length)), value = (s, k, i) => (own && (s.columns[k + LIMIT]?.[i] || notRead(s, i)[symbolOf(k)])) || s.columns[k]?.[i];
+    // TASKS.csv #6029 — so is a result that is no number, "Au: NSS; Cu: LNR"; not_read stays as a column when an element of it has none
+    const symbols = own && g.names.includes("not_read") ? new Set(num.filter((k) => isElementColumn(k)).map(symbolOf)) : null, notRead = (s, i) => (symbols ? readNotes(s.columns.not_read?.[i]) : {});
+    const told = (k) => k === "not_read" && symbols && g.parts.every(({ s }) => (s.columns.not_read || []).every((v) => Object.keys(readNotes(v)).every((e) => symbols.has(e))));
     // TASKS.csv #5682 — a sample number stays in the table of its results, whether the file holds it as text or as a number
     // #6028 — and its type and parent sample
-    const ids = num.length ? g.names.filter((k) => !isNum(k) && (isIdentifierHeader(k) || /^(sample_type|parent_id)$/i.test(k))) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k) && !limitOf(k) && !flag(k)), cols = [...ids, ...num];
+    // #6029 — in a file GeoStrix wrote every other column of a sample stays with it: zone, batch, certificate
+    const mine = own && num.some((k) => isElementColumn(k)), ids = num.length ? g.names.filter((k) => !isNum(k) && (mine ? !limitOf(k) && !flag(k) && !told(k) : isIdentifierHeader(k) || /^(sample_type|parent_id)$/i.test(k))) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k) && !limitOf(k) && !flag(k) && !told(k)), cols = [...ids, ...num];
     // TASKS.csv #5688 — an element whose unit is only in the file's unit field: said in the header, where the assay import reads it
     const head = (k) => { const u = isElementColumn(k) && !headerUnit(k) && g.parts.map(({ s }) => s.units?.[k]).find(Boolean); return u && headerUnit(`${k}_${u}`) ? `${k}_${u}` : k; };
     // TASKS.csv #3480 — a numeric table whose columns read as elements (Cu_ppm, Au) is named *_assays: the import's own check (a name with "assay" beside from / to) then
