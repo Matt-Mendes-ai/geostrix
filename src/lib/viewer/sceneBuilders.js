@@ -46,6 +46,7 @@ export function collarDrapeMaterial(material) {
 // declared after it so within one render pass the origin is already up to date), or `terrain`
 // changes (a "drape on terrain" raster needs to re-sample if the terrain surface itself changed).
 export function syncRasterDrapes(group, cache, rasters, { origin, terrain, renderer, collars = null }) {
+  rasters = rasters.filter((r) => r.dataUrl); // #6004: its picture was damaged and is left out
   const wantedIds = new Set(rasters.map((r) => r.id));
   // Drop meshes for rasters that were removed.
   Object.keys(cache).forEach((id) => {

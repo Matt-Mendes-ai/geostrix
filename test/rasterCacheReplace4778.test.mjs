@@ -40,3 +40,10 @@ test("a section image and a curtain: a picture of the same length, or new column
   assert.notEqual(moved, curtain, "the picture's columns moved");
   assert.equal(moved.geometry.getAttribute("uv").getX(2), Math.fround(0.8));
 });
+
+test("#6004 a raster whose picture was damaged and left out draws nothing, and its old mesh goes", () => {
+  const group = new THREE.Group(), cache = {}, r = { id: "r1", bbox: [0, 0, 100, 100], dataUrl: "data:image/png;base64,AAAA", drapeMode: "flat" };
+  const run = (list) => syncRasterDrapes(group, cache, list, { origin, terrain: null, renderer: null });
+  run([r]); assert.equal(group.children.length, 1);
+  run([{ ...r, dataUrl: undefined }, { ...r, id: "r2", dataUrl: null }]); assert.equal(group.children.length, 0); assert.deepEqual(Object.keys(cache), []);
+});
