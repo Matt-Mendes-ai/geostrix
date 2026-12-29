@@ -88,9 +88,11 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // TASKS.csv #2638 — a ground from the stations' own elevations is this run's ground (passed to the engine, named in the run's record), not
   // the project's terrain: a fetched DEM over a whole airborne survey no longer has to be given up to invert a small ground survey.
   // 'terrain' below is that ground when set (for this survey), else the project's.
-  const [runGround, setRunGround] = useState(null); // { survey, t: terrain-shaped, stats }
-  const terrain = runGround && runGround.survey === activeSurvey ? runGround.t : projectTerrain;
   const surveyRowsAll = useMemo(() => (surveys.length === 1 || survey ? allRows.filter((r) => (r._src || "(unnamed import)") === (surveys.length === 1 ? surveys[0] : survey)) : []), [allRows, surveys, survey]);
+  // TASKS.csv #6040 — station heights, the Earth's field and a result belong to one survey: named by its readings, so a new name or an undo keeps them and another file under the same name starts again
+  const dataKey = useMemo(() => surveyChecksKey("", surveyRowsAll), [surveyRowsAll]);
+  const [grounds, setGrounds] = useState({}), runGround = grounds[dataKey] || null, setRunGround = (g) => setGrounds((a) => ({ ...a, [dataKey]: g })); // { survey, t: terrain-shaped, stats }
+  const terrain = runGround && runGround.survey === activeSurvey ? runGround.t : projectTerrain;
   // TASKS.csv #4250 (Kendal review) — the area to invert: the whole survey, the drillholes plus a margin, or typed corners. It limits the stations, so the mesh, the size estimate and the run all follow it.
   const [area, setArea] = useKeptState(keptScope, "inversion.area", { mode: "all", pad: "500", xmin: "", ymin: "", xmax: "", ymax: "" });
   const areaBox = useMemo(() => inversionAreaBox(area, collars), [area, collars]);
@@ -111,10 +113,11 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [method, setMethod] = useKeptState(keptScope, "inversion.method", "");
   const far = useFarOffStations(keptScope, activeSurvey, planned.on ? NO_ROWS : surveyRows, method); // TASKS.csv #5600
   const rows = planned.on ? plannedGrid.rows : far.rows;
+  const surveyKey = planned.on ? "(planned grid)" : dataKey; // #6040
   const [confirmed, setConfirmed] = useKeptState(keptScope, "inversion.confirmed", false);
-  const [zMode, setZMode] = useKeptState(keptScope, "inversion.zMode", ""); // "sensor" | "drape"
-  const [sensorHeight, setSensorHeight] = useKeptState(keptScope, "inversion.sensorHeight", "");
-  const [zDatum, setZDatum] = useKeptState(keptScope, "inversion.zDatum", "same"); // TASKS.csv #369 — "same" (as the terrain) | "ellipsoidal" | "unknown"
+  const [zMode, setZMode] = useKeptBy(keptScope, "inversion.zMode", surveyKey, ""); // "sensor" | "drape"
+  const [sensorHeight, setSensorHeight] = useKeptBy(keptScope, "inversion.sensorHeight", surveyKey, "");
+  const [zDatum, setZDatum] = useKeptBy(keptScope, "inversion.zDatum", surveyKey, "same"); // TASKS.csv #369 — "same" (as the terrain) | "ellipsoidal" | "unknown"
   const [baseChoice, setBaseLevel] = useKeptBy(keptScope, "inversion.baseLevel", method, ""); // TASKS.csv #368 — "none" | "mean" | "plane" | "igrf" (magnetics alone); "" = the default. #6039: the method's own
   // TASKS.csv #5607 — a raw total field starts on the best-fit plane, which the Fit step advises; an anomaly or gravity on the mean
   const rawTotal = useMemo(() => method === "mag" && rows.length > 0 && Math.abs(rows.reduce((a, r) => a + r.value, 0) / rows.length) > 10000, [method, rows]);
