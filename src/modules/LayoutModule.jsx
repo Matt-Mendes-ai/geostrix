@@ -2909,7 +2909,8 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
         </div>
       );
     }
-    if (!el.src) return null; // defensive: a malformed/partial snapshot shouldn't take the whole page down
+    // defensive: a malformed/partial snapshot shouldn't take the whole page down. #6004: one whose picture was damaged keeps its place on the screen, to be replaced or removed; it does not print
+    if (!el.src) return print ? null : <div style={{ ...wrap, width: el.w || 200, height: el.h || 120, boxSizing: "border-box", border: "1px dashed #8a8f98", padding: 4, fontSize: 11, color: "#55606e", overflow: "hidden" }} onMouseDown={onDown} data-el-id={el.id} {...kb}>{el.label}{handles}</div>;
     if (el.slice?.parts?.length && el.naturalH > 0) { // TASKS.csv #3372 — one page of a split strip log: its ranges of the one picture, stacked
       const W = el.w || 200, H = el.h || 120, k = H / el.slice.parts.reduce((t, [a, b]) => t + (b - a), 0);
       return (
