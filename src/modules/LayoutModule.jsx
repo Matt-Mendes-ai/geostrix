@@ -25,7 +25,7 @@ import PatternSwatch from "../components/PatternSwatch.jsx"; // TASKS.csv #1995
 import { FlowKey, SheetTable } from "../components/LayoutSheetParts.jsx"; // TASKS.csv #5705
 import { flowFit } from "../lib/layoutFramedSheets.js";
 import SectionFigure from "../components/SectionFigure.jsx"; // TASKS.csv #5705
-import { sheetDate } from "../lib/sheetFrame.js"; // #5705
+import { sheetDate, fittedPx } from "../lib/sheetFrame.js"; // #5705
 import { savePDF, saveFile, exportPDFData, canvasPngBytes, sendSectionResnap, showSection } from "../lib/desktop.js"; // saveFile / exportPDFData: TASKS.csv #909 Export PNG; canvasPngBytes: #1040; sendSectionResnap: #1485
 import { pdfOptions } from "../lib/pageFormats.js"; // TASKS.csv #511
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #1644
@@ -2873,11 +2873,11 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     );
   }
   if (el.type === "text") {
-    const b = frameBorder(el);
+    const b = frameBorder(el), words = fillText(el.text, ctx);
     return (
       <div style={{ ...wrap, width: el.w, border: b, padding: b !== "none" ? 8 : 0, boxSizing: "border-box" }} onMouseDown={onDown} onDoubleClick={startEdit} data-el-id={el.id} {...kb}>
         {editing ? inPlace({ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK }, true) /* #2944 */
-          : <div style={{ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK, whiteSpace: "pre-wrap" /* #1868 */ }}>{fillText(el.text, ctx)}</div>}
+          : <div style={{ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK, whiteSpace: "pre-wrap" /* #1868 */, ...(el.fit ? { fontSize: fittedPx(el, words), lineHeight: 1.2 } : null) /* #6046 */ }}>{words}</div>}
         {handles}
       </div>
     );

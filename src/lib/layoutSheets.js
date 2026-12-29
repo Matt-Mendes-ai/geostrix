@@ -330,6 +330,7 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
     if (el.type === "table" && n.sheetRows && el.note === w.note && el.rows.length === w.rows.length) { geo.rows = n.rows; geo.allRows = n.allRows; geo.note = n.note; if (el.fontPt === w.fontPt) geo.fontPt = n.fontPt; } // #5705: the rows the new paper holds, and the note that counts them
     if (/^sheetmap_/.test(el.id) && el.src === w.src) { geo.src = n.src; geo.aspect = n.aspect; }
     if (el.framed === 2 && el.depthHeightAtCaptureM > 0) geo.aspect = n.aspect;
+    if (n.fit?.h) geo.fit = n.fit; // #6046: the notes' room on the new paper
     if (el.type === "legend" && el.legendCols === w.legendCols && n.legendCols !== w.legendCols) geo.legendCols = n.legendCols; // #5705: the new paper's columns, unless the user chose
     if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo)) && !("legendCols" in geo) && (geo.rows == null || (geo.note === el.note && (geo.fontPt == null || geo.fontPt === el.fontPt))) && (geo.src == null || geo.src === el.src)) return el; // already there: no change, no new object
     refitted++;

@@ -3,7 +3,7 @@
 // landscape page and along the foot of a portrait one. Every piece is an ordinary page item the user can move. Pages saved before keep their own
 // layout: only a page that says `frame: 2` is laid out here.
 import { pagePx } from "./pageFormats.js";
-import { creditLines } from "./creditLine.js";
+import { creditLines, textLines } from "./creditLine.js";
 import { nameWidth } from "./drillPlan.js";
 import { legendBoxFit, legendRowH, legendLabelW } from "./legendFit.js";
 
@@ -11,6 +11,12 @@ export const FRAME_M = 28, FRAME_GAP = 14, FRAME_SIDE = 250, FRAME_STRIP = 210; 
 const PAD = 14, LINE = 15, INK = "#1a2028";
 export const FRAME_SIDE_TEXT = FRAME_SIDE - 2 * PAD; // the width of the box's words
 const NOTE_ROOM = 8 * 14; // eight lines of the drawing's notes: what a column keeps free under the key
+// #6046 — the type of a text with a room of its own (fit: { h, px }): its size, smaller while the words do not fit the height; a size the user chose stays
+export function fittedPx(el, words, measure) {
+  let px = el.fontSize;
+  if (el.fit && px === el.fit.px) while (px > 5 && textLines(words, el.w, px, measure?.(px)) * px * 1.2 > el.fit.h) px -= 0.25;
+  return px;
+}
 const LOGO_H = 40, LOGO_W = 90;
 const LOOK_W = 190; // a section strip's middle column: the bar and the two lines under it need no more, the rest is the rock key's
 
@@ -74,8 +80,9 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, proje
   }
   // the drawing's notes, in small print: under the key in a column; in a strip beside the arrow, under the bar
   if (notes) {
-    const legend = out.find((e) => e.type === "legend");
-    out.push({ id: `sheetnotes_${stamp}`, type: "text", x: Math.round(strip ? mid + 62 : x), y: Math.round(strip ? box.y + PAD + 80 : legend ? legend.y + legend.h + 8 : y), w: strip ? column - 62 : column, fontSize: 10, text: "{plannotes}" });
+    const legend = out.find((e) => e.type === "legend"), ny = Math.round(strip ? box.y + PAD + 80 : legend ? legend.y + legend.h + 8 : y);
+    const end = strip ? box.y + box.h - PAD : footY - 14; // #6046: a long note ran out of the box
+    out.push({ id: `sheetnotes_${stamp}`, type: "text", x: Math.round(strip ? mid + 62 : x), y: ny, w: strip ? column - 62 : column, fontSize: 10, fit: { h: Math.floor(end - ny), px: 10 }, text: "{plannotes}" });
   }
   if (logo) out.push({ id: `sheetlogo_${stamp}`, type: "logo", src: logo, fit: true, x: Math.round(strip ? box.x + box.w - PAD - LOGO_W : x), y: box.y + PAD, w: strip ? LOGO_W : column, h: LOGO_H });
   return out;
