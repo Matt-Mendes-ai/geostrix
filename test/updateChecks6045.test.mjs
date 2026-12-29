@@ -180,3 +180,12 @@ test("#6045 the app is wired to them: one place starts checks, the window's memo
   assert.match(m, /allowed: app\.isPackaged && updateSupport\(process\.platform\)\.checks/);
   assert.match(a, /^let updateNotice = freshNotice\(\);/m, "module scope: App is mounted again when the language changes");
 });
+
+test("#6045 the Help menu, the privacy pages and the installer say when it looks (Matt's yes, 2026-12-29)", () => {
+  const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8"), main = read("electron/main.js");
+  for (const l of ["Buscar actualizaciones automáticamente", "Procurar atualizações automaticamente", "Rechercher automatiquement les mises à jour", "التحقق من التحديثات تلقائيًا"]) assert.ok(main.includes(`"Check for Updates Automatically": "${l}"`), l);
+  assert.match(main, /L\("Check for Updates Automatically"\), type: "checkbox"/); assert.doesNotMatch(main, /Updates at Startup/);
+  for (const p of ["PRIVACY.md", "website/privacy.html", "CODE_SIGNING.md", "build/installer-notice.txt"]) assert.match(read(p), /at startup and every 4 hours while it is open \(can be turned off in the Help menu\)/i, p);
+  for (const [d, words] of Object.entries({ es: "Al iniciar y cada 4 horas", "pt-br": "Ao iniciar e a cada 4 horas", fr: "Au démarrage et toutes les 4 heures", ar: "عند بدء التشغيل وكل 4 ساعات" })) assert.ok(read(`website/${d}/privacy.html`).includes(words), d);
+  assert.equal(CHECK_EVERY_MS, 4 * H, "what they say is what it does");
+});

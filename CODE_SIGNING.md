@@ -80,8 +80,8 @@ Signing is never automatic on tag push.
 
 GeoStrix does not send information to other networked systems unless the user asks for a feature that
 needs it (map tiles, terrain, the user's own database or web-map servers, the update check). The update
-check at startup can be turned off in the Help menu. The installer shows this privacy summary before
-installing. Full policy: [PRIVACY.md](PRIVACY.md) / [geostrix.com/privacy](https://geostrix.com/privacy).
+check runs at startup and every 4 hours while it is open (can be turned off in the Help menu). The
+installer shows this privacy summary before installing. Full policy: [PRIVACY.md](PRIVACY.md) / [geostrix.com/privacy](https://geostrix.com/privacy).
 
 ## Uninstalling
 
