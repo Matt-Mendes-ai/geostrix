@@ -328,7 +328,7 @@ test("#6011 a side that cannot fix its own dip: its own core first, else the sid
   const line = SIDED.filter((c) => c.x === 1150).map((c) => c.hole_id); // east: one line of holes
   const none = await sided({ drop: line, structure: coreAt(W, 65, 2) }); assert.deepEqual(none.sheets.map((s) => [s.holes, s.dip, s.from]), [[8, 65, FIT], [4, 65, `${FIT} of sheet 1, across the fault`]]);
   assert.equal(says(none.x, /sheet 2".*fitted to intercept midpoints of sheet 1, across the fault/).length, 1);
-  const has = await sided({ drop: line, structure: [...coreAt(W, 65, 2), ...coreAt(["CS-1100-0"], 12)] }); assert.equal(has.sheets[1].dip, 12); assert.deepEqual(has.sheets[1].core, ["CS-1100-0 (1)"]); assert.match(has.sheets[1].from, /^mean of 1 oriented-core vein measurement\(s\) at the intercepts$/);
+  const has = await sided({ drop: line, structure: [...coreAt(W, 65, 2), ...coreAt(["CS-1100-0"], 12)] }); assert.equal(has.sheets[1].dip, 12); assert.deepEqual(has.sheets[1].core, ["CS-1100-0 (1)"]); assert.match(has.sheets[1].from, /^mean of 1 oriented-core measurement\(s\) \(Vein\) at the intercepts$/);
   // the larger side is the one that cannot: it takes the smaller one's
   const big = await sided({ drop: [...SIDED.filter((c) => c.x === 1050).map((c) => c.hole_id), "CS-1100-3", "CS-1150-3", "CS-1150-2", "CS-1100-2", "CS-1150-1"] }); assert.deepEqual(big.sheets.map((s) => [s.holes, s.dip, s.from]), [[4, 10, `${FIT} of sheet 2, across the fault`], [3, 10, FIT]]);
   // neither can, and one has core: the other takes that core, and says whose it is
@@ -364,7 +364,7 @@ test("#6011 three blocks, a typed dip, and no fault", async () => {
     const r = await sided({ faults: [1075, 1175], structure: coreAt(W, 65, 2), top }); assert.deepEqual(r.sheets.map((s) => s.dip).sort((p, q) => p - q), [10, 30, 65]); assert.ok(r.sheets.every((s) => s.from === FIT && !s.over));
   } finally { SIDED.length = 16; }
   const typed = await sided({ structure: coreAt(W, 65, 2), over: { veinDip: "40", veinDipDir: "90" } }); assert.ok(typed.sheets.length >= 2 && typed.sheets.every((s) => s.dip === 40 && s.from === "user-supplied" && s.core === undefined));
-  const whole = await sided({ faults: [], structure: coreAt(W, 65, 2) }); assert.ok(whole.sheets.every((s) => s.from.startsWith("oriented-core override: mean of 4 measurement(s), "))); assert.deepEqual(whole.sheets[0].core, ["CS-1000-0 (2)", "CS-1050-1 (2)"]);
+  const whole = await sided({ faults: [], structure: coreAt(W, 65, 2) }); assert.ok(whole.sheets.every((s) => s.from.startsWith("oriented-core override: mean of 4 measurement(s) (Vein), "))); assert.deepEqual(whole.sheets[0].core, ["CS-1000-0 (2)", "CS-1050-1 (2)"]);
 });
 
 test("#6013 core in one hole only: the walls stay on the plane through the holes, and the notice names the hole, how far off it is and that the dip can be typed", async () => {
@@ -373,4 +373,17 @@ test("#6013 core in one hole only: the walls stay on the plane through the holes
   const [n] = says(one.x, /average 70° \/ 90°/); assert.match(n.text, /60° from the plane/); assert.match(n.text, / All are in CS-1100-0: the dip can be typed\.$/);
   const two = await sided({ faults: [], structure: [...core("CS-1100-0", 2), ...core("CS-1000-1", 2)], top }); assert.ok(two.sheets.every((q) => q.over === 4));
   assert.equal(says(two.x, /can be typed/).length, 0);
+});
+
+// TASKS.csv #6014 — the core codes the user switched on are the build's, and the record names them; an unswitched project builds as before
+test("#6014 a code switched on turns the vein; the source and the record name it; the vein keeps the choice it was built on", async () => {
+  const core = coreAt(["CS-1000-0", "CS-1100-0"], 60, 2).map((r) => ({ ...r, value: "V" })), top = (c) => 60 + tan(10) * (c.x - 1000), structure = core.map((r, k) => ({ ...r, depth: top(SIDED.find((c) => c.hole_id === r.hole_id)) + 0.3 + (k % 2) * 0.4 }));
+  const build = async (over) => { const r = await sided({ faults: [], structure, top, over }); return { r, s: r.sheets[0], params: r.x.got.surfaces[0].params }; };
+  for (const veinCodes of [undefined, { rule: 2 }]) { const { s, params } = await build({ veinCodes }); assert.deepEqual([s.dip, s.from, params.coreCodes], [10, FIT, undefined]); }
+  let kept = null; const setVeinCodes = (f) => { kept = { veinCodes: f({ rule: 2, last: { vein: { on: ["V"], off: [] } } }) }; };
+  const on = await build({ veinCodes: { rule: 2, last: { vein: { on: ["V"], off: [] } } }, setVeinCodes });
+  assert.equal(on.s.dip, 60.3); assert.match(on.s.from, /^oriented-core override: mean of 4 measurement\(s\) \(V\), 50° from the midpoint fit 10° \/ 90°$/); assert.deepEqual(on.params.coreCodes, ["V"]);
+  assert.deepEqual(kept.veinCodes.by, { "Vein A": { on: ["V"], off: [] } });
+  assert.deepEqual(veinResult(on.r.x.got.surfaces).coreCodes, ["V"]); assert.ok(paramRows(on.params).some((q) => q.key === "coreCodes")); assert.match(provenanceLines("V", on.params, {}).join("\n"), /\(V\)/);
+  const typed = await build({ veinCodes: { by: { "Vein A": { on: ["V"], off: [] } } }, veinDip: "40", veinDipDir: "90" }); assert.deepEqual([typed.s.dip, typed.s.from, typed.params.coreCodes], [40, "user-supplied", undefined]);
 });

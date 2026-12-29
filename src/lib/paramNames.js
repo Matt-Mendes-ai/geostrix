@@ -72,6 +72,7 @@ intensityFloor|Only where|floor
 pointReadings|Only where|floor
 interceptSet|Intercept set|name
 coreHoles|Core readings
+coreCodes|Core codes
 barrenHoles|Barren holes
 holesCutTwice|Holes cutting it twice
 cellsEstimated|Cells estimated

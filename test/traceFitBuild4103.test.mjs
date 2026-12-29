@@ -156,7 +156,7 @@ test("#4103 wiring: the Faults builder lists every imported line and adds the ch
   // the original controls of the builder are still reachable
   for (const k of ["setOff((p) => ({ ...p, [k]: !e.target.checked }))", "setAssign((p) => ({ ...p, [it.id]: v }))", "onChange={setShape}", "setGapM(", "onChange={setExtent}", "setMarginM(", "setUntil(e.target.value)", "onClick: build", "check(s)", "addToStack(s)", "setCheckN("]) assert.ok((fb + read("src/modules/viewer/FaultParts.jsx")).includes(k), `still there: ${k}`);
   for (const k of ['data-vein-line=""', "traceLines(props.mapLayers)", "tracedEvidence(chosen", "buildVeinFromLine({", 'tr("Build the vein surface")', "<TraceFitColumn", "runVeinModel(veinTarget)", "setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: \"\" }))"]) assert.ok(vp.includes(k), `Vein pane: ${k}`);
-  assert.match(mp, /<VeinPane \{\.\.\.\{[^}]*vein_units, props \}\} \/>/);
+  assert.match(mp, /<VeinPane \{\.\.\.\{[^}]*vein_units, runContext, props \}\} \/>/);
   // the Faults pane builds its planes through addWorldMeshSurface: it must reach ModellingPanes (commit fdb819c1d, #4028, had dropped it from the mount's props, and Build made nothing, silently)
   assert.match(viewerWithSidebar(), /<ModellingPanes \{\.\.\.\{ setStackUnits,[\s\S]*?, addWorldMeshSurface \/\* TASKS\.csv #4103/);
   assert.ok(mp.includes("addWorldMeshSurface: _addWorldMeshSurface"), "ModellingPanes names it (test #991), and the Faults pane gets the whole props");

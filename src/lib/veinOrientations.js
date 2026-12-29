@@ -18,6 +18,9 @@ const familyOf = (type, codeClasses) => {
   return VEIN_FAMILY_RE.test(t) ? "vein" : null;
 };
 
+// TASKS.csv #6014 — a reading's code and the vein's are of one family by these words (lib/veinCodes.js adds the codes of other logs)
+export const sameFamily = (type, veinValue, codeClasses = null) => { const f = familyOf(veinValue, codeClasses); return !!f && familyOf(type, codeClasses) === f; };
+
 const num = (v) => (v == null || v === "" ? NaN : Number(v));
 
 // intercepts: [{ holeId, from, to }]; structures: the structure layer's rows ({ hole_id, depth, value, dip, azimuth })
@@ -50,8 +53,8 @@ function disagrees(fitted, logged, { minAngle = CORE_WINS_ANGLE, maxAlpha95 = CO
 
 // TASKS.csv #5008 (audit 33) — the attitudeSource of walls rebuilt on a winning core attitude (#1575): the rebuild passed none, so the result was
 // stamped "user-supplied". Project metadata, so English.
-export const coreOverrideSource = (win, fitted) =>
-  `oriented-core override: mean of ${win.n} measurement(s), ${Math.round(win.angle)}° from the midpoint fit ${Math.round(fitted.dip)}° / ${Math.round(fitted.dipDir)}°`;
+export const coreOverrideSource = (win, fitted, codes = "") =>
+  `oriented-core override: mean of ${win.n} measurement(s)${codes && ` (${codes})`}, ${Math.round(win.angle)}° from the midpoint fit ${Math.round(fitted.dip)}° / ${Math.round(fitted.dipDir)}°`; // codes: #6014
 
 // TASKS.csv #5002 (audit 33) — a logged mean that can stand in for the vein's attitude: one reading, or a set with a preferred orientation and a
 // defined cone. Three orthogonal readings (noPreferred, alpha95 180) built a vein dipping 90.
@@ -64,18 +67,20 @@ export function coreHolesText(logged) {
   return [...n].map(([id, k]) => `${id} (${k})`);
 }
 
-export function loggedVeinAttitude(intercepts, structures, { tolM = VEIN_PICK_TOL_M, veinValue = null, codeClasses = null } = {}) {
+// the oriented readings of the intercepts' holes within tolM of an intercept
+export function readingsNear(intercepts, structures, tolM = VEIN_PICK_TOL_M) {
   const byHole = new Map();
   for (const i of intercepts || []) { if (!byHole.has(i.holeId)) byHole.set(i.holeId, []); byHole.get(i.holeId).push(i); }
-  const own = veinValue == null ? null : String(veinValue).toUpperCase();
-  const family = veinValue == null ? "vein" : familyOf(veinValue, codeClasses); // #5001 — null: the vein's own code only
-  const seen = new Set(), picks = (structures || []).filter((s) => {
-    const d = num(s.depth), dip = num(s.dip), az = num(s.azimuth);
-    if (!Number.isFinite(d) || !Number.isFinite(dip) || !Number.isFinite(az)) return false;
-    const type = String(s.value ?? "");
-    if (type.toUpperCase() !== own && !(family && familyOf(type, codeClasses) === family)) return false; // #5001
-    if (!(byHole.get(s.hole_id) || []).some((i) => d >= Number(i.from) - tolM && d <= Number(i.to) + tolM)) return false;
-    const same = JSON.stringify([s.hole_id, ...[d, dip, ((az % 360) + 360) % 360].map((v) => Math.round(v * 1000))]); // #6013 — one measurement in the file twice is one
+  return (structures || []).filter((s) => {
+    const at = byHole.get(s.hole_id), d = num(s.depth);
+    return !!at && Number.isFinite(d) && Number.isFinite(num(s.dip)) && Number.isFinite(num(s.azimuth)) && at.some((i) => d >= Number(i.from) - tolM && d <= Number(i.to) + tolM);
+  });
+}
+
+// -> { n, holes, picks, meanDip, meanDipDir, k, alpha95, noPreferred, types, tolM } (n 0: none; k null for one reading)
+export function meanOfReadings(readings, tolM = VEIN_PICK_TOL_M) {
+  const seen = new Set(), picks = readings.filter((s) => {
+    const same = JSON.stringify([s.hole_id, ...[num(s.depth), num(s.dip), ((num(s.azimuth) % 360) + 360) % 360].map((v) => Math.round(v * 1000))]); // #6013 — one measurement in the file twice is one
     return seen.has(same) ? false : !!seen.add(same);
   }).map((s) => ({ ...s, dip: num(s.dip), azimuth: num(s.azimuth) }));
   if (!picks.length) return { n: 0, holes: 0, picks: [], tolM };
@@ -84,4 +89,11 @@ export function loggedVeinAttitude(intercepts, structures, { tolM = VEIN_PICK_TO
   if (picks.length === 1) return { n: 1, holes, picks, meanDip: picks[0].dip, meanDipDir: picks[0].azimuth, k: null, alpha95: null, noPreferred: false, types, tolM };
   const fs = fisherStats(picks);
   return { n: picks.length, holes, picks, meanDip: fs.meanDip, meanDipDir: fs.meanDipDir, k: fs.k, alpha95: fs.alpha95, noPreferred: !!fs.noPreferred, types, tolM };
+}
+
+// isOn: (code) => does it count as this vein (#6014, lib/veinCodes.js); without it, the vein's own code and its family's words (#5001)
+export function loggedVeinAttitude(intercepts, structures, { tolM = VEIN_PICK_TOL_M, veinValue = null, codeClasses = null, isOn = null } = {}) {
+  const own = veinValue == null ? null : String(veinValue).toUpperCase(), named = veinValue == null ? "vein" : veinValue;
+  const counts = isOn || ((type) => type.toUpperCase() === own || sameFamily(type, named, codeClasses)); // no family: the vein's own code only
+  return meanOfReadings(readingsNear(intercepts, structures, tolM).filter((s) => counts(String(s.value ?? ""))), tolM);
 }

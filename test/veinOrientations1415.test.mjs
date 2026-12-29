@@ -57,7 +57,7 @@ test("a typed attitude still wins over the logs, and a fittable set ignores the 
 
 test("the vein run reads the logs, compares, and adds the 'none nearby' sentence to an attitude failure", () => {
   const src = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(src, /logged = typed \? null : loggedVeinAttitude\(list, layers\.structure, \{ veinValue \}\)/);
+  assert.match(src, /logged = typed \? null : loggedVeinAttitude\(list, layers\.structure, \{ veinValue, isOn: core\.isOn \}\)/);
   assert.match(src, /fallbackAttitude: \{ dip: logged\.meanDip, dipDir: logged\.meanDipDir, source: fromLogs \}/);
   assert.match(src, /from the plane fitted to the midpoints/);
   assert.match(src, /e\?\.attitude && logged && !logged\.n/);

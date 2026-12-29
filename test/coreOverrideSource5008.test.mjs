@@ -21,6 +21,6 @@ test("the override's source names the measurements, the angle and the fit it rep
 
 test("wired: the rebuild passes the override source and the metadata records it", () => {
   const m = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(m, /if \(coreWins\) model = buildVeinModel\(list, \{[^}]*dip: coreWins\.dip, dipDir: coreWins\.dipDir, attitudeSource: coreOverrideSource\(coreWins, fitted0\) \}\);/);
+  assert.match(m, /if \(coreWins\) model = buildVeinModel\(list, \{[^}]*dip: coreWins\.dip, dipDir: coreWins\.dipDir, attitudeSource: coreOverrideSource\(coreWins, fitted0, logged\.types\.join\(", "\)\) \}\);/);
   assert.match(m, /\.\.\.\(coreWins \? \{ coreOverride: \{ measurements: coreWins\.n, angleDeg: coreWins\.angle, alpha95: coreWins\.alpha95, fittedDip: fitted0\.dip, fittedDipDir: fitted0\.dipDir \} \} : \{\}\)/);
 });
