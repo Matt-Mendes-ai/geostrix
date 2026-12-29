@@ -10,6 +10,6 @@ test("the north conversion tests crsSet, not only the (placeholder) epsg", () =>
 });
 
 test("the Map layers and structure CRS defaults say the CRS is not chosen yet", () => {
-  assert.ok(s.includes('defaultText={project?.crsSet === false ? tr("From the file (.prj / GeoPackage), else the project CRS (not chosen yet)")'));
+  assert.ok(s.includes('else the project CRS ({v})", { v: project?.crsSet === false ? tr("not chosen yet")'));
   assert.ok(s.includes('(project?.crsSet === false ? tr("The project CRS — not chosen yet")'));
 });

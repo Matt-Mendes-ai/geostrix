@@ -11,7 +11,7 @@ import { demNodeBbox, epsgFromGeoKeys, tiffTurn, turnBands } from "./raster.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { guessGeophysColumns } from "./geophysColumns.js"; // TASKS.csv #2588
 import { gridCoordinateColumns } from "./gridColumns.js"; // TASKS.csv #2588
-import { mineToProject, projectToMine } from "./mineGrid.js"; // TASKS.csv #2812; projectToMine: #5305
+import { mineGridLabel, mineToProject, projectToMine } from "./mineGrid.js"; // TASKS.csv #2812; projectToMine: #5305
 import { mineReaches, mineGridToProject, tieReaches, tieGridToLocal } from "./rasterTie.js"; // TASKS.csv #2812; the last two: #5305
 
 // zipBytes -> { layers: [{ name, epsg (from its .prj, or null), features, geomType }] }
@@ -254,7 +254,6 @@ export async function reprojectGeoTiff(buf, fromEpsg, toEpsg, { mine = null, toM
   return { bytes, report: { from, width: w, height: h, bands: nb, outW, outH, pixel: pw, resampling: nearest ? "nearest" : "bilinear", emptyFraction: empty / (outW * outH), geographic } };
 }
 
-const mineGridLabel = (mine) => (mine?.name ? tr("the mine grid \"{name}\"", { name: mine.name }) : tr("the mine grid")); // #2812
 // a GeoTIFF's bands through `resample(nodeGrid)` (nearest node: a turned grid makes no in-between values), written with `geoKeys`
 async function resampledGeoTiff(info, resample, geoKeys, emptyMessage) {
   const { image, width: w, height: h, bands: nb } = info;
