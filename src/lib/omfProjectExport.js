@@ -3,7 +3,7 @@
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
 // interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). TASKS.csv #6026 — the readings at one depth (structures, mag. susc. points ...) are a point
 // set, "Drillholes (readings)": the hole, the depth and their fields; they never reached the file. Pure but for the save.
-import { projectGeoh5Elements, samplesBeside, besideNote, notWritten, DEEPEST } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
+import { projectGeoh5Elements, samplesBeside, besideNote, notWritten, countWhy, DEEPEST } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
  import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeOMF } from "./omfWriter.js";
@@ -46,7 +46,7 @@ function fieldsOf(e, left) {
   const cells = { curve: ["segments", 2], surface: ["faces", 3] }[e.kind], out = [];
   for (const d of e.data || []) {
     const [location, n] = d.association === "cell" && cells ? [cells[0], e.cells.length / cells[1]] : ["vertices", e.vertices.length / 3];
-    if (d.values.length !== n) { const each = d.values.length / n; left.push(notWritten(`${e.name} / ${d.name}`, each > 1 && Number.isInteger(each) ? tr("{n} values each", { n: each }) : `${d.values.length} / ${n}`)); continue; }
+    if (d.values.length !== n) { left.push(notWritten(`${e.name} / ${d.name}`, countWhy(d.values.length, n))); continue; }
     const name = d.units && !saysUnit(String(d.name), d.units) ? `${d.name} (${d.units})` : d.name, given = Array.from(d.values, (v) => (v == null || Number.isNaN(v) ? "" : v));
     out.push(d.text || (given.some((v) => v !== "") && !isNumeric({ values: given })) ? { name, strings: given.map(String), location } : { name, values: numericColumn(d, n), location });
   }

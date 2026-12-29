@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import Papa from "papaparse";
 import { omfElementsFromProject } from "../src/lib/omfProjectExport.js";
-import { projectGeoh5Elements } from "../src/lib/geoh5Export.js";
+import { projectGeoh5Elements, countWhy } from "../src/lib/geoh5Export.js";
 import { writeOMF } from "../src/lib/omfWriter.js";
 import { omfToProjectObjects } from "../src/lib/omfImport.js";
 import { writeGeoh5 } from "../src/lib/geoh5Write.js";
@@ -30,6 +30,10 @@ test("#6029 lines, surfaces and points keep their fields: name, unit, number or 
   assert.deepEqual(by["Mag sheet"], [["TMI (nT)", "vertices", "number", [1.5, -2, 0, null]], ["domain", "faces", "text", [null, "ore"]], ["dip (deg)", "faces", "number", [0, 45]]]);
   assert.deepEqual(by.Stations, [["line", "vertices", "text", ["L1", null]], ["read", "vertices", "number", [0, null]]]);
   assert.deepEqual(left, ["Not written: Mag sheet / shade (3 values each)."]);
+  // geoh5 says it in the same words, so in the person's language: "9 values for 3 vertices" was always English
+  assert.deepEqual([countWhy(9, 3), countWhy(2, 3), countWhy(3, 9)], ["3 values each", "2 / 3", "3 / 9"]);
+  const { skipped } = await writeGeoh5([{ kind: "points", name: "P", vertices: [0, 0, 0, 1, 1, 1], data: [{ name: "rgb", values: [1, 2, 3, 4, 5, 6] }] }]);
+  assert.deepEqual(skipped.map((s) => [s.name, countWhy(s.got, s.want)]), [["P / rgb", "3 values each"]]);
 });
 
 test("#6029 written and read once more, the fields are the same: nothing is lost on the second round", async () => {

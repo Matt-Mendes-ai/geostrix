@@ -276,6 +276,8 @@ export function projectGeoh5Elements(store) {
 
 // TASKS.csv #6028 — the samples with no place on a hole, as the assay CSV has them (its limits, sample types, parents, standards' names): saved beside the export, and said
 export const notWritten = (name, why) => tr("Not written: {name} ({why}).", { name, why });
+// a field with more or fewer values than its places (#6029)
+export const countWhy = (got, want) => (got > want && got % want === 0 ? tr("{n} values each", { n: got / want }) : `${got} / ${want}`);
 const SAMPLES_END = "_samples_no_depth.csv";
 export const samplesBeside = (store, rows) => (rows?.length ? { end: SAMPLES_END, content: toExportCsv(assayExportRows(rows, store.assayElements)) } : null);
 export function besideNote(rows, res) {
@@ -302,7 +304,7 @@ export async function exportProjectGeoh5(store) {
       tr("Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", { file, d: count("drillhole"), p: count("points"), c: count("curve"), s: count("surface"), b: count("blockmodel") }),
       tr("The file names no coordinate system; it is {crs}.", { crs }),
       ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), // #5692
-      ...besideNote(noPlace, res), ...left, ...skipped.map((s) => notWritten(s.name, s.reason)),
+      ...besideNote(noPlace, res), ...left, ...skipped.map((s) => notWritten(s.name, s.reason ?? countWhy(s.got, s.want))),
     ].join(" ");
     say({ ok: true, filePath: res.filePath || null, message, sticky: !!(noPlace.length || left.length || skipped.length) }); // #6028 — what is not in the file stays on screen until dismissed (a message fades in 3.5 s)
   } else if (res?.error) say({ ok: false, error: res.error, name: "geoh5" });

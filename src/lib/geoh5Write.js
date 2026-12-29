@@ -73,7 +73,7 @@ function dataArray(values, asText = false) {
   return { prim: "Float", data: f, dtype: "<f" };
 }
 
-// -> Uint8Array of the .geoh5 file; { written: [{ kind, name, count }], skipped: [{ name, reason }] }
+// -> Uint8Array of the .geoh5 file; { written: [{ kind, name, count }], skipped: [{ name, reason }, or { name, got, want }: values and places] }
 export async function writeGeoh5(elements, { distanceUnit = "meter", contributors = ["GeoStrix"] } = {}) {
   const { h5wasm, FS } = await h5();
   const path = `/geoh5_out_${Date.now()}_${fileSeq++}.geoh5`;
@@ -180,7 +180,7 @@ export async function writeGeoh5(elements, { distanceUnit = "meter", contributor
           const assoc = kind === "blockmodel" ? "Cell" : d.association === "cell" ? "Cell" : d.association === "object" ? "Object" /* one value for the object, #6030 */ : "Vertex";
           const n = assoc === "Cell" ? nCells : assoc === "Object" ? 1 : verts.length;
           const vals = Array.from(d.values || []);
-          if (vals.length !== n || !n) { skipped.push({ name: `${name} / ${d.name}`, reason: `${vals.length} values for ${n} ${assoc === "Cell" ? "cells" : "vertices"}` }); continue; }
+          if (vals.length !== n || !n) { skipped.push({ name: `${name} / ${d.name}`, got: vals.length, want: n }); continue; }
           const { prim, data, dtype } = dataArray(vals, d.text);
           const tId = dataType(d.name, prim, d.units);
           const dId = newId(), g = G.data.create_group(dId);
