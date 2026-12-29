@@ -73,7 +73,7 @@ const NO_UNC = { floor: "", percent: "" }, NO_BOUNDS = { lower: "", upper: "" },
 const short = (v) => (v >= 10 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : String(Number(v.toPrecision(2)))); // 0.019 mGal, not 0.0
 const rmsOf = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / (a.length || 1));
 
-const NO_ROWS = [], NO_FIELD = { strength: "", inclination: "", declination: "", date: "", source: "" }; // #5600
+const NO_ROWS = [], NO_FIELD = { strength: "", inclination: "", declination: "", date: "", source: "" }, NO_AREA = { mode: "all", pad: "500", xmin: "", ymin: "", xmax: "", ymax: "" }; // #5600
 export default function InversionPanel({ numInput, inPane = false, resultSlot = null }) { // inPane: TASKS.csv #458
   const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, setForwardValues, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, updateVoxelModel /* #5877 */, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
@@ -94,7 +94,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [grounds, setGrounds] = useState({}), runGround = grounds[dataKey] || null, setRunGround = (g) => setGrounds((a) => ({ ...a, [dataKey]: g })); // { survey, t: terrain-shaped, stats }
   const terrain = runGround && runGround.survey === activeSurvey ? runGround.t : projectTerrain;
   // TASKS.csv #4250 (Kendal review) — the area to invert: the whole survey, the drillholes plus a margin, or typed corners. It limits the stations, so the mesh, the size estimate and the run all follow it.
-  const [area, setArea] = useKeptState(keptScope, "inversion.area", { mode: "all", pad: "500", xmin: "", ymin: "", xmax: "", ymax: "" });
+  const [area, setArea] = useKeptBy(keptScope, "inversion.area", dataKey, NO_AREA); // #6047: the survey's own
   const areaBox = useMemo(() => inversionAreaBox(area, collars), [area, collars]);
   const surveyRows = useMemo(() => rowsInBox(surveyRowsAll, areaBox), [surveyRowsAll, areaBox]);
   // TASKS.csv #1710 (review #1645, Copley) — a planned station grid instead of a survey: a drilled prospect with no survey can
@@ -111,7 +111,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [open, setOpen] = useState(inPane);
   const [engine, setEngine] = useState(null); // null = checking, {ok, available, simpeg} otherwise
   const [method, setMethod] = useKeptState(keptScope, "inversion.method", "");
-  const far = useFarOffStations(keptScope, activeSurvey, planned.on ? NO_ROWS : surveyRows, method); // TASKS.csv #5600
+  const far = useFarOffStations(keptScope, dataKey, planned.on ? NO_ROWS : surveyRows, method); // TASKS.csv #5600
   const rows = planned.on ? plannedGrid.rows : far.rows;
   const surveyKey = planned.on ? "(planned grid)" : dataKey; // #6040
   const [confirmed, setConfirmed] = useKeptState(keptScope, "inversion.confirmed", false);

@@ -2,14 +2,14 @@
 // choice to leave them out (off until ticked: #564, no data dropped unasked). The check runs in the survey-checks worker.
 import React, { useEffect, useMemo, useState } from "react";
 import { surveyChecksKey, farOffFor } from "../lib/surveyChecksClient.js";
-import { useKeptState } from "../lib/keptState.js";
+import { useKeptBy } from "../lib/keptState.js";
 import { t as tr } from "../lib/i18n.js";
 
 const NAMED = 5;
 
-// rows: the chosen survey's stations (method "mag" only) -> { rows (without the ones left out), left, pending, note }
+// survey: what names it, its readings (#6040); rows: its stations (method "mag" only) -> { rows (without the ones left out), left, pending, note }
 export function useFarOffStations(keptScope, survey, rows, method) {
-  const [leaveOut, setLeaveOut] = useKeptState(keptScope, "inversion.leaveOutFarOff", ""); // the survey it is ticked for
+  const [leaveOut, setLeaveOut] = useKeptBy(keptScope, "inversion.leaveOutFarOff", survey, false); // #6047: the survey's own
   const on = method === "mag" && rows.length > 0;
   const key = useMemo(() => (on ? surveyChecksKey(survey, rows) : ""), [on, survey, rows]);
   const [found, setFound] = useState({ key: "", list: [] });
@@ -19,7 +19,7 @@ export function useFarOffStations(keptScope, survey, rows, method) {
     return () => { alive = false; };
   }, [key]); // the key names the rows
   const list = key && found.key === key ? found.list : [];
-  const leave = !!list.length && leaveOut === survey;
+  const leave = !!list.length && leaveOut;
   const kept = useMemo(() => { if (!leave) return rows; const out = new Set(list.map((f) => f.i)); return rows.filter((_, i) => !out.has(i)); }, [leave, list, rows]);
   const note = list.length ? (
     <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.45, marginTop: 6 }}>
@@ -29,7 +29,7 @@ export function useFarOffStations(keptScope, survey, rows, method) {
         {list.length > NAMED && <div>{tr("and {n} more", { n: (list.length - NAMED).toLocaleString() })}</div>}
       </div>
       <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, color: "var(--color-text-secondary)" }}>
-        <input type="checkbox" checked={leave} onChange={(e) => setLeaveOut(e.target.checked ? survey : "")} />{tr("Leave out of this run")}
+        <input type="checkbox" checked={leave} onChange={(e) => setLeaveOut(e.target.checked)} />{tr("Leave out of this run")}
       </label>
     </div>
   ) : null;
