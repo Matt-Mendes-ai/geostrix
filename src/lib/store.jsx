@@ -1726,7 +1726,7 @@ export function StoreProvider({ children }) {
     const content = joinParts(await projectPartsSliced({ ...all, project: withProjectTitle(all.project, titleToKeep(live.project) || all.project.title) })); // #3611 — the sheets keep their title
     await step(3);
     const paths = autosaveTabsRef.current.workspaceTabs.map((t) => t.filePath).filter(Boolean);
-    const res = await saveFile({ quiet: true, suggestedName: freeProjectName(name.replace(/[\\/:*?"<>|]/g, "-"), paths), filters: [{ name: "GeoStrix Project", extensions: ["geostrix.json", "geox.json", "json"] }], content, project: true, avoid: paths });
+    const res = await saveFile({ quiet: true, suggestedName: freeProjectName(name.replace(/[\\/:*?"<>|]/g, "-"), paths), filters: [{ name: "GeoStrix Project", extensions: ["geostrix.json", "geox.json", "json"] }], content, project: true, reduced: !!autosaveTabsRef.current.workspaceTabs.find((t) => t.id === activeTabId)?.reducedFrom /* #6056 */, avoid: paths });
     if (!res.ok) return res;
     const opened = await openProject({ ...res, content });
     return opened.ok ? opened : { ...opened, savedTo: res.filePath };

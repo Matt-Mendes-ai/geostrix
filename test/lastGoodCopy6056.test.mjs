@@ -108,3 +108,9 @@ for (const bad of ["shown", "background"]) for (const way of ["into the open tab
   assert.equal(w3.s.workspaceTabs.find((x) => x.reducedFrom === file)?.filePath, file);
   assert.ok(texts(d).includes(bad === "shown" ? c.a : c.b), `the good original, byte for byte: ${JSON.stringify(holds(d))}`);
 });
+test("#6056 a changed copy (Work on the mine grid) of a project recovered with parts left out, saved over the good original: that one is kept", async (t) => {
+  reset(); const d = folder(), c = copy(d, { bad: "shown" }), m = mainProcess(path.join(d, "userData")); connect(m); fake.autosave = c.text;
+  const w = await mount(); t.after(() => w.unmount()); const rec = await offered(w); await w.run(() => w.s.restoreAutosave(rec.data), 300); m.state.saveAs = c.fa;
+  let r; await w.run(async () => { r = await w.s.saveCopy(async () => ({ fields: {}, name: "A grid" })); }, 500); assert.ok(r.ok, JSON.stringify(r)); await edit(w); await save(w);
+  assert.ok(texts(d).includes(c.a), JSON.stringify(holds(d)));
+});
