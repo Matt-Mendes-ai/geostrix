@@ -6,6 +6,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
 import { Upload } from "./icons.js";
+import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
+import { boxCorners } from "../modules/viewer/importPipelineCrs.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest, suggestArrayMesh, medianRelErrorPct, compareBlockModels } from "../lib/dcipArray.js";
 import { voxel3dModels, SEEN, supportCut, supportRecord, planDefaultCell } from "../lib/dcip3d.js";
@@ -34,7 +36,7 @@ const fmt = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : +v.toP
 const unitOf = (m) => /\(([^()]+)\)\s*$/.exec(m.property || "")?.[1] || m.params?.unit || "";
 
 export default function Dcip3dArrayPanel() {
-  const { terrain, voxelModels = [], addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */ } = useStore();
+  const { terrain, voxelModels = [], addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, project } = useStore(), asking = useAskCrs(project); // #6051
   const setTaskProgress = useSetTaskProgress();
   const fileRef = useRef(null);
   const scope = scopeOf(getProjectToken()); // #5476 — the file, the settings, the outcome and the block to compare stay with the project
@@ -63,11 +65,13 @@ export default function Dcip3dArrayPanel() {
 
   const read = async (f) => {
     if (!f) return;
+    const ask = asking();
     setReadMsg({ ok: true, text: tr("Reading {name}…", { name: f.name }) }); setPlan(null); setMade(null); setAt((a) => ({ ...a, key: null }));
     try {
       const text = await f.text();
       const p = parseElectrodeArrayText(text);
       if (!p.ok) { setFile(null); setReadMsg({ ok: false, text: tr("{name} is not a 3D array file GeoStrix can read: {reason}.", { name: f.name, reason: tr(p.reason) }) }); return; }
+      if (p.coords === "utm" && await ask(f.name, boxCorners(p.receiverBox)) === undefined) return; // #6051 — local X / Y columns are no place
       setFile({ name: f.name, parsed: p }); setReadMsg(null);
     } catch (e) { setFile(null); setReadMsg({ ok: false, text: e.message }); }
   };

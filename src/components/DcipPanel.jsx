@@ -12,6 +12,7 @@ import { Upload, Play, Download, Trash2, Sheet, MapPin, Save } from "./icons.js"
 import CardPane, { Chip } from "./CardPane.jsx"; // TASKS.csv #5779
 import { PanelFigures, PickBox, RowPick, Squares, StepBox, UnitBox } from "./tileParts.jsx";
 import { Segmented } from "./toolParts.jsx";
+import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
 import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.js"; // TASKS.csv #4816
@@ -78,7 +79,7 @@ const askCurrentUnit = (needs) => {
 };
 
 export default function DcipPanel({ numInput, resultSlot = null }) {
-  const { terrain, project, voxelModels, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, dcipLines, saveDcipLine, removeDcipLine, attachDcipSection, projectIsEmpty, setEpsg } = useStore();
+  const { terrain, project, voxelModels, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, dcipLines, saveDcipLine, removeDcipLine, attachDcipSection, projectIsEmpty, setEpsg } = useStore(), asking = useAskCrs(project); // asking: #6051 — the project's CRS, for a line placed by coordinates whose CRS no file states
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
   const setTaskProgress = useSetTaskProgress();
   const fileRef = useRef(null);
@@ -103,17 +104,18 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const ubcRef = useRef(null);
   const [ubc, setUbc] = useState(null);
   const onUbcFiles = async (fileList) => {
+    const ask = asking();
     try {
       const files = [...(fileList || [])];
       const texts = await Promise.all(files.map((f) => f.text()));
-      let meshText = null, conText = null, chgText = null, topo = null, stations = null, nameHint = "";
+      let meshText = null, conText = null, chgText = null, topo = null, stations = null, inEpsg = null, nameHint = "";
       files.forEach((f, i) => {
         const t = texts[i], n = f.name.toLowerCase();
         if (isDcip2dMeshText(t)) { meshText = t; return; }
         if (looksLikeDcip2dModel(t)) { if (/\.chg$/.test(n) || /ip/.test(n) && !/\.con$/.test(n)) chgText = t; else conText = t; return; }
         const tp = parseDcip2dTopo(t);
         if (tp) { topo = tp; nameHint = nameHint || f.name.replace(/[_ -]?topo.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); return; }
-        try { const sf = parseStationFile(t, f.name); const key = Object.keys(sf.lines)[0]; if (key != null && sf.lines[key].length >= 2) { stations = sf.lines[key]; nameHint = nameHint || f.name.replace(/[_ -]?survey.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); } } catch { /* not a station file */ }
+        try { const sf = parseStationFile(t, f.name); const key = Object.keys(sf.lines)[0]; if (key != null && sf.lines[key].length >= 2) { stations = sf.lines[key]; inEpsg = sf.epsg || null; nameHint = nameHint || f.name.replace(/[_ -]?survey.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); } } catch { /* not a station file */ }
       });
       if (!meshText) { // TASKS.csv #3812 — a 3D UBC mesh (nx ny nz, then the origin) is a block model, not a line: said where it goes
         const k = texts.findIndex((t) => isUBCMeshText(t));
@@ -131,6 +133,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       const name = (nameHint || files.find((f) => !/^dcinv2d|^ipinv2d/i.test(f.name) && /\.msh$/i.test(f.name))?.name.replace(/\.msh$/i, "") || tr("DCIP2D section {n}", { n: dcipLines.length + 1 })).trim();
       const rho = result.cells.resistivity.filter(Number.isFinite);
       const summary = tr("{nx} x {nz} mesh: {cells} cells kept ({air} air and {padding} padding cells left out), {x0}–{x1} m along the line, mesh {depth} m deep{rho}{ip}{topo}.", { nx: mesh.nx, nz: mesh.nz, cells: result.counts.cells.toLocaleString(), air: result.counts.air.toLocaleString(), padding: result.counts.padding.toLocaleString(), x0: core[0], x1: core[1], depth: Math.round(mesh.z[mesh.nz]), rho: rho.length ? tr("; resistivity {lo}–{hi} ohm·m", { lo: sig3(arrMin(rho)), hi: sig3(arrMax(rho)) }) : "", ip: chg ? tr("; with chargeability") : "", topo: topo ? tr("; mesh top at {z} m from the topography file", { z: topo.topElevation }) : tr("; no topography file: enter the mesh top elevation") });
+      if (pts.x0 !== "" && !inEpsg && await ask(name, [{ x: Number(pts.x0), y: Number(pts.y0) }, { x: Number(pts.x1), y: Number(pts.y1) }]) === undefined) return; // #6051
       setUbc({ name, result, thick, sEnd, topElevation, pts, summary, placeNote, mesh, con, chg });
       setMsg(null); setMesh3d(null);
     } catch (e) { setMsg({ ok: false, text: e.message }); }
@@ -190,11 +193,13 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const r = (x) => String(+x.toFixed(2));
     return { x0: r(L.x0), y0: r(L.y0), x1: r(L.x1), y1: r(L.y1), ground: "", scale: Math.abs(L.scale - 1) > 0.002 ? String(+L.scale.toFixed(4)) : "", stations: null, pts };
   };
+  const endsOf = (pts) => (pts ? [{ x: Number(pts.x1), y: Number(pts.y1) }, { x: Number(pts.x2), y: Number(pts.y2) }] : []); // the line's two ends
   const ptScaleOff = line.pts && geom && Math.abs(geom.scale - 1) > 0.05 ? geom.scale : null;
   const running = job?.status?.state === "running";
 
   const onFile = async (f) => {
     if (!f) return;
+    const ask = asking();
     try {
       const textAll = decodeTableBytes(await f.arrayBuffer()).text;
       // TASKS.csv #4065 — a Queensland SL3 file with a header block and no data rows lists the survey's files; the readings are in the files it names
@@ -222,6 +227,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       { const el = electrodeFile(textAll, f.name, t, { lineTag: lineTagOf(textAll) });
         if (el?.error) throw new Error(el.error);
         if (el?.lines) {
+          if (await ask(f.name, el.lines.flatMap((l) => endsOf(l.pts))) === undefined) return; // #6051
           if (el.lines.length > 1) { keepElectrodeLines(f, el.lines, currentUnit); return; }
           const read = currentUnit ? computedRhoNote(currentUnit) : ""; // #5499
           const L = withKeptChoice(el.lines[0], dcipLines); // #5960
@@ -302,7 +308,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       if (/\.txt$/i.test(f.name) && !guessDcipColumns((await parseTableFile(f).catch(() => ({ headers: [] }))).headers).a) { stationFiles.push(f); continue; }
       lineFiles.push(f);
     }
-    const problems = [], read = [];
+    const problems = [], read = [], ask = asking();
     for (const f of stationFiles) {
       try { read.push({ name: f.name, ...parseStationFile(decodeTableBytes(await f.arrayBuffer()).text, f.name) }); } catch (e) { problems.push(`${f.name}: ${e.message}`); }
     }
@@ -322,6 +328,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     if (!crs) return; // #5436 taken down
     const { adopted, target } = crs;
     if (adopted) setEpsg(adopted);
+    const noCrs = files.filter((x) => !x.epsg && Object.keys(x.lines || {}).length);
+    if (noCrs.length && !stated && await ask(noCrs[0].name, noCrs.flatMap((x) => Object.values(x.lines).flat())) === undefined) return; // #6051
     const dst = Number(target); // #2242 — no reprojection INTO the placeholder while the CRS is not set
     const to = (x, y, from) => { if (!from || !dst || from === dst) return [x, y]; const q = reprojectXY(x, y, from, dst); return q ? [q.x, q.y] : [x, y]; };
     let kept = 0, readings = 0; const unplaced = [], flagged = [], now = [...(dcipLines || [])], renamed = []; // #5323
@@ -335,6 +343,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         const name = p.name || f.name.replace(/\.(csv|txt|dat|ipg|ipd|ip|avg|gdd)$/i, ""), as = lineNameFor(now, name, p); // #5323
         if (as !== name) renamed.push(as);
         now.push({ name: as, readings: p.readings, rho: p.rho, ip: p.ip });
+        if (p.pts && await ask(f.name, endsOf(p.pts)) === undefined) return; // #6051
         const placed = (p.pts ? placementOf(p.pts) : null) || linePlacement(name, files, to) || (p.lineTag ? linePlacement(p.lineTag, files, to) : null); // #2020 — the header's LINE: tag; #4065 — the file's own electrode coordinates
         if (!placed) unplaced.push(as);
         if (p.flag && !p.flag.use) flagged.push(as); // #5960
@@ -411,6 +420,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   // elevations as the ground profile.
   const applyStations = async (sf, lineKey) => {
     setStationFile(null);
+    if (!sf.epsg && await asking()(sf.name, sf.lines[lineKey]) === undefined) return; // #6051
     let list = sf.lines[lineKey].map((p) => ({ s: p.s, x: p.x, y: p.y, z: p.z }));
     let crsText = sf.crsNote ? ` (${sf.crsNote})` : "";
     const dst = Number(projectTargetEpsg(project)); // #2242 — no reprojection INTO the placeholder while the CRS is not set (#2287's rule)

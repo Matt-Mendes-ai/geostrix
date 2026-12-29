@@ -23,6 +23,10 @@ const PANES = {
   "planned holes": [(s, C, h) => h(C.PlannedHoleAddForm, { onAdd: s.addPlannedHole, collars: [], noTerrain: true, epsg: s.project.epsg, survey: [] }), /tsv/, () => [file("plan.csv", `name,E,N,Elev,azimuth,dip,length\nP1,${X},${Y},100,90,-60,200\n`)], (w) => w.v.s.plannedHoles.length === 1],
   "design strings": [(s, C, h) => h(C.Strings, { view, onAdd() {}, onClose() {} }), /dxf/, () => [file("s.dxf", dxf(square()))], (w) => w.v.s.designStrings.length === 1],
   "map layers": [(s, C, h) => h(C.Maps, { part: "maps", pBtn: {}, numInput: {} }), /gpkg/, () => [file("g.geojson", line(square())), file("h.geojson", line(square(X + 300)))], (w) => w.v.s.mapLayers.length === 2],
+  "DC / IP electrodes": [(s, C, h) => h(C.Dcip, { numInput: {} }), /ipg/, () => [file("e.csv", ELEC)], (w) => w.v.s.dcipLines.length === 1 && Number(w.v.s.dcipLines[0].line.x0) >= X - 1],
+  "DC / IP lines with their stations": [(s, C, h) => h(C.Dcip, { numInput: {} }), /ipg/, () => [file("500E.csv", DCIP), file("600E.csv", DCIP), file("500E.stn", STN)], (w) => w.v.s.dcipLines.length === 2],
+  "DC / IP, a UBC section with its stations": [(s, C, h) => h(C.Dcip, { numInput: {} }), /\.con/, UBC, (w) => w.v.root.findAll((n) => n.props?.value === String(X)).length > 0],
+  "3D array": [(s, C, h) => h(C.Array3d), /xyz/, () => [file("a.txt", array3d(true))], (w) => /a\.txt/.test(said(w))],
 };
 for (const [name, [make, accept, files, done]] of Object.entries(PANES)) {
   test(`${name}: asked once, before it is stored; with a CRS set, or a local grid, not at all`, async (t) => {
