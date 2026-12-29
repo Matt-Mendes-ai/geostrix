@@ -1322,7 +1322,6 @@
   "Ended on faults": "ينتهي عند الصدوع",
   "Patchy unit: many nearby holes miss it.": "وحدة متقطعة: كثير من الثقوب القريبة لا تقطعها.",
   "Walls miss the vein by {m} m: a fault, two veins, a rolling vein?": "يبتعد الجداران عن العرق {m} م: صدع أم عرقان أم عرق متموج؟",
-  "Search {a} m, usual rule {b} m: check walls between far holes.": "البحث {a} م، والقاعدة المعتادة تعطي {b} م: راجع الجدران بين الثقوب المتباعدة.",
   "{n} hole groups apart: Search {m} m joins them.": "{n} مجموعات ثقوب متباعدة: بحث بمدى {m} م يجمعها.",
   ". Solid {t} m³, on {n} hole groups farther apart than Search: {m} m joins them": ". المجسم {t} م³، على {n} مجموعات من الثقوب أبعد مما يصل إليه البحث: {m} م تجمعها",
   "\"{label}\" passes through {n} hole(s) that logged no vein there.": "\"{label}\" يمر عبر {n} ثقب (ثقوب) لم يُسجَّل فيها عرق هناك.",
@@ -18689,7 +18688,6 @@
   "Groups: {a} here, {b} there; a centre can lie between them.": "المجموعات: {a} هنا و{b} هناك؛ وقد يقع المركز بينها.",
   "Every IP reading used is zero, so the IP model is zero everywhere.": "جميع قراءات IP المستخدمة صفر، لذا فإن نموذج IP صفر في كل مكان.",
   "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "لا تتطلب قراءات IP جسمًا قابلًا للشحن: نموذج صفري يطابقها أيضًا (عدم التطابق {x}x الهدف).",
-  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "\"{label}\": معظم الثقوب تقطعه أكثر من مرة وبينهما صخر آخر: {n} صفائح مستوية.",
   "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "\"{label}\": صفيحة واحدة، لكن {n} من {of} ثقب (ثقوب) تقطعها مرتين وبينهما صخر آخر. عرقان؟ أعطِ كلاً منهما رمزه.",
   "Holes cutting it twice": "ثقوب تقطعه مرتين",
   "{n} lines, {m} m": "{n} خطوط، {m} م",
@@ -18951,5 +18949,10 @@
   "Their nearest composite has no code ({c} of {all} have none). Tick 'No code is a domain' to fill them.": "أقرب مركّب لها بلا رمز ({c} من {all} بلا رمز). حدّد 'بلا رمز = نطاق' لملئها.",
   "{pct} % of the blocks lie beyond the holes, where MLS can overstate.": "{pct} % من الكتل خارج الثقوب، حيث قد يبالغ MLS.",
   "{n} block centre(s) hold samples that disagree: mean used.": "عدد مراكز الكتل ذات العينات المتعارضة: {n}. استُخدم متوسطها.",
-  ", residual held in {n}": "، وقُيّد المتبقّي في {n}"
+  ", residual held in {n}": "، وقُيّد المتبقّي في {n}",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} sheets.": "\"{label}\": معظم الثقوب تقطعه أكثر من مرة وبينهما صخر آخر: {n} صفائح.",
+  "Waste inside": "نفايات بالداخل",
+  "Holes with waste bands": "ثقوب فيها أشرطة نفايات",
+  "\"{label}\": {v} m³ of waste inside: thin bands in {n} hole(s).": "\"{label}\": {v} م³ من النفايات بالداخل: أشرطة رقيقة في {n} ثقب/ثقوب.",
+  "Search {a} m, usually {b} m: check walls between far holes.": "البحث {a} م، والقاعدة المعتادة تعطي {b} م: راجع الجدران بين الثقوب المتباعدة."
 }

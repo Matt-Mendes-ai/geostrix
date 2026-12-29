@@ -7,7 +7,7 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("the vein-set check runs before the first wall is stamped and returns", () => {
-  const gate = r.indexOf("if ((pl.rmsOffPlane != null && pl.rmsOffPlane > 10 * Math.max(th.trueMean || 0, 0.5)) || setPerHole > 2.5) {");
+  const gate = r.indexOf("if (set) { // lib/veinPieces.js isVeinSet");
   const fw = r.indexOf('const fwSurf = stamp(model.footwall, "footwall"');
   assert.ok(gate > 0 && fw > gate);
   assert.match(r.slice(gate, fw), /no surface, solid or volume was made[\s\S]*return true; \/\/ #4014: the next sheet still lands\s*\}/); // #4014: this sheet stops, the next still lands

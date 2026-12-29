@@ -1322,7 +1322,6 @@
   "Ended on faults": "S'arrête aux failles",
   "Patchy unit: many nearby holes miss it.": "Unité discontinue : de nombreux sondages voisins la manquent.",
   "Walls miss the vein by {m} m: a fault, two veins, a rolling vein?": "Les épontes manquent la veine de {m} m : une faille, deux veines, ou une veine ondulée ?",
-  "Search {a} m, usual rule {b} m: check walls between far holes.": "Recherche {a} m ; la règle usuelle donne {b} m : vérifiez les épontes entre sondages éloignés.",
   "{n} hole groups apart: Search {m} m joins them.": "{n} groupes de sondages séparés : une recherche de {m} m les relie.",
   ". Solid {t} m³, on {n} hole groups farther apart than Search: {m} m joins them": ". Solide {t} m³, sur {n} groupes de sondages plus éloignés que la portée de la recherche : {m} m les relie",
   "\"{label}\" passes through {n} hole(s) that logged no vein there.": "« {label} » traverse {n} sondage(s) où aucune veine n'est décrite à cet endroit.",
@@ -18689,7 +18688,6 @@
   "Groups: {a} here, {b} there; a centre can lie between them.": "Groupes : {a} ici, {b} là ; un centre peut tomber entre eux.",
   "Every IP reading used is zero, so the IP model is zero everywhere.": "Toutes les lectures de PP utilisées sont nulles : le modèle de PP est nul partout.",
   "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "Les lectures de PP n'exigent aucun corps chargeable : un modèle nul les ajuste aussi (écart {x}x la cible).",
-  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "« {label} » : la plupart des sondages la recoupent plus d'une fois, avec une autre roche entre les deux : {n} feuillets plans.",
   "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "« {label} » : un seul feuillet, mais {n} sondage(s) sur {of} le recoupent deux fois avec une autre roche entre les deux. Deux filons ? Donnez à chacun son code.",
   "Holes cutting it twice": "Sondages qui le recoupent deux fois",
   "{n} lines, {m} m": "{n} lignes, {m} m",
@@ -18951,5 +18949,10 @@
   "Their nearest composite has no code ({c} of {all} have none). Tick 'No code is a domain' to fill them.": "Leur composite le plus proche n'a pas de code ({c} sur {all} n'en ont pas). Cochez « Sans code = un domaine » pour les remplir.",
   "{pct} % of the blocks lie beyond the holes, where MLS can overstate.": "{pct} % des blocs sont au-delà des sondages, où MLS peut surestimer.",
   "{n} block centre(s) hold samples that disagree: mean used.": "{n} centre(s) de bloc portent des échantillons qui diffèrent : moyenne utilisée.",
-  ", residual held in {n}": ", résidu borné dans {n}"
+  ", residual held in {n}": ", résidu borné dans {n}",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} sheets.": "« {label} » : la plupart des sondages la recoupent plus d'une fois, avec une autre roche entre les deux : {n} feuillets.",
+  "Waste inside": "Stérile à l'intérieur",
+  "Holes with waste bands": "Sondages à bandes stériles",
+  "\"{label}\": {v} m³ of waste inside: thin bands in {n} hole(s).": "« {label} » : {v} m³ de stérile à l'intérieur : bandes minces dans {n} sondage(s).",
+  "Search {a} m, usually {b} m: check walls between far holes.": "Recherche {a} m ; la règle usuelle donne {b} m : vérifiez les épontes entre sondages éloignés."
 }

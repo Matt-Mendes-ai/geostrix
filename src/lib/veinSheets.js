@@ -94,10 +94,11 @@ function splitAt(cuts, thick, isRock) {
  * isRock(holeId, from, to): is this stretch, not the vein, known to be other rock? (default: yes, a vein log lists only the veins)
  * refit: the normal was fitted through every intercept at once. Through two parallel sheets that plane is tilted (60 degrees read 72 with sheets 60 m apart),
  * so it is fitted again with each sheet about its own middle
+ * rockOnly: split by the rock in the holes alone, never by distance (#6054)
  * -> { sheets: [{ ids: [index], rms: off its own plane, twice: [the holes that still cut it twice with rock between] }] by offset, normal, byRock: were any split by the holes }
  */
-export function veinSheets(intercepts, { normal, thick = 0, isRock = () => true, refit = false, maxSheets = 12 }) {
-  let r = sheetsOn(intercepts, normal, thick, isRock, maxSheets), n = normal;
+export function veinSheets(intercepts, { normal, thick = 0, isRock = () => true, refit = false, maxSheets = 12, rockOnly = false }) {
+  let r = sheetsOn(intercepts, normal, thick, isRock, maxSheets, rockOnly), n = normal;
   if (refit && r.byRock) for (let it = 0; it < 4; it++) {
     const pts = intercepts.map((p) => { const m = midOf(p); return [m.x, m.y, m.z]; }), next = sharedNormal(r.sheets.map((g) => g.ids).filter((g) => g.length > 1), pts);
     if (!next) break;
@@ -108,7 +109,7 @@ export function veinSheets(intercepts, { normal, thick = 0, isRock = () => true,
   return { ...r, normal: n };
 }
 
-function sheetsOn(intercepts, normal, thick, isRock, maxSheets) {
+function sheetsOn(intercepts, normal, thick, isRock, maxSheets, rockOnly = false) {
   const cuts = across(intercepts, normal), own = mean(cuts.map((c) => c.t)), gapM = Math.max(15, 4 * thick), done = []; // own: the logged one (thick is the built sheet's, thinner where one place has two cuts)
   // gapM: farther apart than this is another sheet, whatever the holes say
   let byRock = false;
@@ -117,7 +118,7 @@ function sheetsOn(intercepts, normal, thick, isRock, maxSheets) {
   while (work.length) {
     const [part, apart] = work.pop(), s = done.length + work.length + 1 < maxSheets ? splitAt(part, own, isRock) : null;
     if (s) { byRock = true; work.push([s.low, false], [s.high, false]); continue; }
-    const more = apart ? [part] : byDistance(part);
+    const more = apart || rockOnly ? [part] : byDistance(part);
     if (more.length > 1) work.push(...more.map((p) => [p, true])); else done.push(part);
   }
   const groups = done.sort((a, b) => mean(a.map((c) => c.d)) - mean(b.map((c) => c.d)));

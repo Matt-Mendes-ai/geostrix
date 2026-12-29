@@ -1322,7 +1322,6 @@
   "Ended on faults": "Termina en las fallas",
   "Patchy unit: many nearby holes miss it.": "Unidad discontinua: muchos sondajes cercanos no la cortan.",
   "Walls miss the vein by {m} m: a fault, two veins, a rolling vein?": "Las paredes no pasan por la veta, a {m} m: ¿una falla, dos vetas o una veta ondulada?",
-  "Search {a} m, usual rule {b} m: check walls between far holes.": "Búsqueda {a} m; la regla usual da {b} m: revise las paredes entre sondajes lejanos.",
   "{n} hole groups apart: Search {m} m joins them.": "{n} grupos de sondajes separados: una búsqueda de {m} m los une.",
   ". Solid {t} m³, on {n} hole groups farther apart than Search: {m} m joins them": ". Sólido {t} m³, en {n} grupos de sondajes más separados de lo que alcanza la búsqueda: {m} m los une",
   "\"{label}\" passes through {n} hole(s) that logged no vein there.": "\"{label}\" pasa por {n} sondaje(s) que no registraron veta allí.",
@@ -18689,7 +18688,6 @@
   "Groups: {a} here, {b} there; a centre can lie between them.": "Grupos: {a} aquí, {b} allí; un centro puede quedar entre ellos.",
   "Every IP reading used is zero, so the IP model is zero everywhere.": "Todas las lecturas de IP usadas son cero, así que el modelo de IP es cero en todas partes.",
   "The IP readings need no chargeable body: a model of zero fits them too (misfit {x}x the target).": "Las lecturas de IP no requieren un cuerpo cargable: un modelo de cero también las ajusta (desajuste {x}x el objetivo).",
-  "\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.": "\"{label}\": la mayoría de los sondajes la cortan más de una vez con otra roca en medio: {n} láminas planas.",
   "\"{label}\": one sheet, but {n} of {of} hole(s) cut it twice with other rock between. Two veins? Give each its own code.": "\"{label}\": una sola lámina, pero {n} de {of} sondaje(s) la cortan dos veces con otra roca en medio. ¿Dos vetas? Dé a cada una su propio código.",
   "Holes cutting it twice": "Sondajes que la cortan dos veces",
   "{n} lines, {m} m": "{n} líneas, {m} m",
@@ -18951,5 +18949,10 @@
   "Their nearest composite has no code ({c} of {all} have none). Tick 'No code is a domain' to fill them.": "Su compósito más cercano no tiene código ({c} de {all} no lo tienen). Marque 'Sin código es un dominio' para llenarlos.",
   "{pct} % of the blocks lie beyond the holes, where MLS can overstate.": "El {pct} % de los bloques está más allá de los sondajes, donde MLS puede sobrestimar.",
   "{n} block centre(s) hold samples that disagree: mean used.": "{n} centro(s) de bloque tienen muestras que no coinciden: se usó su promedio.",
-  ", residual held in {n}": ", residuo limitado en {n}"
+  ", residual held in {n}": ", residuo limitado en {n}",
+  "\"{label}\": most holes cut it more than once with other rock between: {n} sheets.": "\"{label}\": la mayoría de los sondajes la cortan más de una vez con otra roca en medio: {n} láminas.",
+  "Waste inside": "Estéril dentro",
+  "Holes with waste bands": "Sondajes con bandas de estéril",
+  "\"{label}\": {v} m³ of waste inside: thin bands in {n} hole(s).": "\"{label}\": {v} m³ de estéril dentro: bandas delgadas en {n} sondaje(s).",
+  "Search {a} m, usually {b} m: check walls between far holes.": "Búsqueda {a} m; la regla usual da {b} m: revise las paredes entre sondajes lejanos."
 }
