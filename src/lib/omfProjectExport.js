@@ -3,11 +3,10 @@
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
 // interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). TASKS.csv #6026 — the readings at one depth (structures, mag. susc. points ...) are a point
 // set, "Drillholes (readings)": the hole, the depth and their fields; they never reached the file. Pure but for the save.
-import { projectGeoh5Elements, samplesBeside, besideArg, besideNote, notWritten, countWhy, DEEPEST } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
+import { projectGeoh5Elements, collarFields, samplesBeside, besideArg, besideNote, notWritten, countWhy, DEEPEST } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
  import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
-import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
+import { COLLARS } from "./geoh5Write.js";
 import { writeOMF } from "./omfWriter.js";
-import { collarAttrNames, collarAttrPairs } from "./collarAttrExport.js"; // TASKS.csv #3712
 import { gradeUnitLabel } from "./geochemColumns.js";
 import { saveFile, safeFileName, EXPORT_RESULT_EVENT } from "./desktop.js";
 import { t as tr } from "./i18n.js";
@@ -114,19 +113,14 @@ export function omfElementsFromProject(store) {
       out.push({ type: "points", name: "Drillholes (readings)", description: `A point per reading at one depth: ${fieldList(data)}; NaN or blank where a reading has no value`, vertices: f8(rv), data });
     }
     // the collars: the hole id, its end, and its own fields (collarAttrExport's: hole type, year, property, prospect ...) as numbers or mapped text
-    const byId = new Map((store.collars || []).map((c) => [String(c?.hole_id), c]));
-    const collars = holes.map((h) => byId.get(String(h.name)) || null);
-    const own = ["hole_id", "x", "y", "z", "end_of_hole_m", DEEPEST, "hole", "length"], attrNames = collarAttrNames(store.collars || [], own);
+    const own = ["hole_id", "x", "y", "z", "end_of_hole_m", DEEPEST, "hole", "length"];
     const collarData = [{ name: "hole", strings: ids, location: "vertices" }, { name: "end_of_hole_m", values: f8(holes.map((h) => h.endOfHole ?? NaN)), location: "vertices" }, // the recorded length; none: blank (#6030)
       ...(holes.some((h) => h.pastEnd) ? [{ name: DEEPEST, values: f8(holes.map((h) => h.deepest ?? NaN)), location: "vertices" }] : [])];
-    for (const n of attrNames) {
-      const raw = collars.map((c) => (c ? collarAttrPairs(c, own).find(([k]) => k === n)?.[1] : undefined));
-      const numeric = !isIdentifierHeader(n) && !needsText(raw) /* #5682 */ && raw.some((v) => v !== "" && v != null) && raw.every((v) => v === "" || v == null || (typeof v !== "boolean" && Number.isFinite(Number(v))));
-      collarData.push(numeric ? { name: n, values: f8(raw.map((v) => (v === "" || v == null ? NaN : Number(v)))), location: "vertices" } : { name: n, strings: raw.map((v) => (v == null ? "" : String(v))), location: "vertices" });
-    }
-    out.push({ type: "points", name: "Collars", description: `${holes.length} collars with their own fields`, vertices: f8(holes.flatMap((h) => h.collar)), data: collarData });
+    for (const d of collarFields(store, ids, own)) collarData.push(d.text ? { name: d.name, strings: d.values.map(String), location: "vertices" } : { name: d.name, values: numericColumn(d, ids.length), location: "vertices" }); // one rule with the geoh5 (#6029)
+    out.push({ type: "points", name: COLLARS, description: `${holes.length} collars with their own fields`, vertices: f8(holes.flatMap((h) => h.collar)), data: collarData });
   }
   for (const e of geo) {
+    if (e.collars) continue; // written above
     if (e.kind === "points") out.push({ type: "points", name: e.name, vertices: f8(e.vertices), data: fieldsOf(e, notes) });
     else if (e.kind === "curve") out.push({ type: "lines", name: e.name, vertices: f8(e.vertices), segments: Uint32Array.from(e.cells), data: fieldsOf(e, notes) });
     else if (e.kind === "surface") out.push({ type: "surface", name: e.name, vertices: f8(e.vertices), triangles: Uint32Array.from(e.cells), data: fieldsOf(e, notes) });

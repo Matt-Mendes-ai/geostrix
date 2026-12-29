@@ -11,17 +11,19 @@ import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
 import { LAYER_META } from "./layers.js"; // TASKS.csv #6025
 import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
 import { settingsLine } from "./ownTables.js"; // TASKS.csv #6025
+import { COLLARS } from "./geoh5Write.js"; // TASKS.csv #6029
 
 export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
-  const ws = await parseGeoh5(arrayBuffer);
-  const res = elementsToProjectObjects(ws.elements, maxCells, opts, "geoh5");
+  const ws = await parseGeoh5(arrayBuffer), holes = ws.elements.filter((e) => e.kind === "drillhole");
+  // TASKS.csv #6029 — the collars' own columns, which a file GeoStrix wrote has as points: columns of the collar table again
+  const own = ws.fromGeoStrix && holes.length ? ws.elements.find((e) => e.kind === "points" && e.name === COLLARS && e.count === holes.length && e.attributes[0]?.name === "hole") : null;
+  const res = elementsToProjectObjects(own ? ws.elements.filter((e) => e !== own) : ws.elements, maxCells, opts, "geoh5");
   const grids = ws.elements.filter((e) => e.grid2d && e.attributes?.length).map((e) => e.name);
   if (grids.length) res.notes.push(tr("2D grids ({names}) are block models one cell thick.", { names: grids.join(", ") }));
   noteUnit(res.notes, ws.distanceUnit);
   res.notes.push(tr("A geoh5 file carries no coordinate system: the project's is taken."));
   // TASKS.csv #1993 step 1b — the drillholes as plain tables, for the 3D View's own import (its queue, its mapping dialogs and checks)
-  const holes = ws.elements.filter((e) => e.kind === "drillhole");
-  return { ...res, version: ws.version, drillholes: holes.length, surveyStations: holes.reduce((n, h) => n + (h.surveys?.length || 0), 0), drillholeTables: holes.length ? drillholeTables(holes, opts.baseName || "geoh5", ws.fromGeoStrix) : [] };
+  return { ...res, version: ws.version, drillholes: holes.length, surveyStations: holes.reduce((n, h) => n + (h.surveys?.length || 0), 0), drillholeTables: holes.length ? drillholeTables(holes, opts.baseName || "geoh5", ws.fromGeoStrix, own?.attributes) : [] };
 }
 
 // CSV text (a comma, a quote or a line break in a cell is quoted; a blank / NaN is empty)
@@ -31,16 +33,18 @@ const safeName = (s) => String(s).replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|
 // TASKS.csv #1993 step 1b — the holes -> [{ name, text }]: <base>_collars.csv (hole_id, x, y, z, azimuth, dip, depth), <base>_surveys.csv, one table of the
 // numeric interval values (an assay or numeric-log table), one per text / code interval entry (a lithology, alteration ... log, named after it so the
 // import guesses its layer), one of the point values. Dips are written as the file has them (negative down): the import's sign check reads the convention.
-export function drillholeTables(holes, base = "geoh5", own = false) {
+// collarColumns: the collars' own columns, [the hole ids, then a column each] (#6029)
+export function drillholeTables(holes, base = "geoh5", own = false, collarColumns = []) {
   const b = safeName(base), out = [];
   // #5739 — a file GeoStrix wrote states its dip convention, as our tables do
   const markHead = own ? [DIP_MARK_COL] : [], mark = own ? [DIP_MARK] : [];
   const depthOf = (h) => [h.endOfHole, ...(h.surveys || []).map((s) => s[0]), ...(h.intervals?.to || []), ...(h.points?.depth || [])].filter(Number.isFinite).reduce((m, v) => (v > m ? v : m), -Infinity); // End of hole, else the deepest station, interval or reading
   // TASKS.csv #6030 — a file GeoStrix wrote says a hole's recorded length, or that there is none
   const lengthOf = (h) => { const v = own ? h.endOfHole : depthOf(h); return Number.isFinite(v) ? v : ""; };
-  out.push({ name: `${b}_collars.csv`, text: csv(["hole_id", "x", "y", "z", "azimuth", "dip", "depth", ...markHead], holes.map((h) => {
-    const s0 = h.surveys?.[0];
-    return [h.name, h.collar[0], h.collar[1], h.collar[2], Number.isFinite(h.azimuth) ? h.azimuth : s0?.[1], Number.isFinite(h.dip) ? h.dip : s0?.[2], lengthOf(h), ...mark];
+  const [ids, ...more] = collarColumns, rowOf = new Map((ids?.values || []).map((id, i) => [id, i]));
+  out.push({ name: `${b}_collars.csv`, text: csv(["hole_id", "x", "y", "z", "azimuth", "dip", more.length ? "length" : "depth" /* the import's first choice for a hole's length: a collar's own 'Total depth' took its place */, ...more.map((c) => c.name), ...markHead], holes.map((h) => {
+    const s0 = h.surveys?.[0], i = rowOf.get(h.name);
+    return [h.name, h.collar[0], h.collar[1], h.collar[2], Number.isFinite(h.azimuth) ? h.azimuth : s0?.[1], Number.isFinite(h.dip) ? h.dip : s0?.[2], lengthOf(h), ...more.map((c) => c.values[i]), ...mark];
   })) });
   const st = holes.flatMap((h) => (h.surveys || []).map((s) => [h.name, s[0], s[1], s[2], ...mark]));
   if (st.length) out.push({ name: `${b}_surveys.csv`, text: csv(["hole_id", "depth", "azimuth", "dip", ...markHead], st) });

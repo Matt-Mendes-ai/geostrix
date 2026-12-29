@@ -40,6 +40,7 @@ export const GEOH5_WRITE_TYPES = {
 };
 export const ROOT_GROUP_TYPE = "{dd99b610-be92-48c0-873c-5b5946ea2840}";
 export const DRILLHOLES_GROUP_TYPE = "{61FBB4E8-A480-11E3-8D5A-2776BDF4F982}"; // a plain container: geoh5py (Mira's reference reader) reads the {825424FB-...} Drillholes group as a CONCATENATOR (drillholes stored in its own Attributes / Data / Index tables), which these one-object-per-hole drillholes are not
+export const COLLARS = "Collars"; // TASKS.csv #6029 — the point object with the collars' own columns
 export const FLOAT_NO_DATA = 1.175494351e-38, INT_NO_DATA = -2147483648;
 export const GEOH5_VERSION = 2.0;
 

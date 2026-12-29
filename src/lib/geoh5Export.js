@@ -2,7 +2,7 @@
 // lines (imported OMF / geoh5 lines; boundaries and map-layer lines draped on the terrain), surfaces (the model surfaces, imported surfaces, the terrain),
 // block models and the drillholes (collars, surveys, path, interval and point data), written by lib/geoh5Write.js. Loaded on demand from App.jsx (h5wasm with it). The coordinates are the project's
 // (a .geoh5 has no coordinate system: the message says which they are).
-import { omfVolumeToGeoh5, needsText } from "./geoh5Write.js";
+import { omfVolumeToGeoh5, needsText, COLLARS } from "./geoh5Write.js";
 import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeGeoh5Async } from "./geoh5WriteClient.js"; // the writer in a worker: a project of 559 holes took ~45 s
 import { volumeElementFromModel } from "./omfWriter.js";
@@ -16,7 +16,8 @@ import { t as tr } from "./i18n.js";
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { assayExportRows } from "./geochem.js"; import { toExportCsv } from "./tabular.js"; // TASKS.csv #6028
 import { limitText, LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
-import { fieldColumns } from "./exportFields.js"; // TASKS.csv #6029
+import { fieldColumns } from "./exportFields.js"; import { collarAttrPairs } from "./collarAttrExport.js"; // TASKS.csv #6029
+import { DIP_MARK_COL } from "./dipSign.js";
 
 const fin = Number.isFinite;
 // TASKS.csv #6027 — beside an element's numbers, a column of text with the limits the lab reported ("<0.5", ">100"): the number stays what GeoStrix keeps, half of a "<" limit, and a file with only
@@ -197,6 +198,15 @@ export function drillholeElements(store) {
   return { elements, left, noPlace };
 }
 
+// TASKS.csv #6029 — the collars' own columns (hole type, year, property ...), one value a hole of `ids`; own: the names the export writes itself
+export function collarFields(store, ids, own) {
+  const by = new Map((store.collars || []).map((c) => [String(c?.hole_id), c]));
+  return fieldColumns(ids.map((id) => by.get(id)), (c) => Object.fromEntries(collarAttrPairs(c, own)), own);
+}
+// in a geoh5 a point object, "Collars": a hole's own data there is one entry of the file each, so 20 columns on 2,775 holes would be 55,500 entries (over 100 MB). lib/geoh5Import.js gives them
+// back to the collars
+const COLLAR_OWN = ["hole_id", "hole", "x", "y", "z", "length", "azimuth", "dip", "depth", DIP_MARK_COL];
+
 // TASKS.csv #6029 — what a surface sample holds beside its place, its grades and their limits: the medium, the elements not detected, a result that is no number as the lab wrote it, the certificate, and
 // anything else the app kept on it (the columns of its file are in attrs)
 const SAMPLE_KNOWN = new Set(["sample_id", "x", "y", "z", "values", "bdl", "over", "qualifiers", "attrs", "medium", "nd", "notRead", "cert"]);
@@ -207,6 +217,8 @@ export function projectGeoh5Elements(store) {
   const elements = [], left = [], terrain = store.terrain || null;
   const dh = drillholeElements(store); // the drillhole step
   elements.push(...dh.elements); left.push(...dh.left);
+  const fields = collarFields(store, dh.elements.map((e) => e.name), COLLAR_OWN);
+  if (fields.length) elements.push({ kind: "points", name: COLLARS, collars: true, vertices: dh.elements.flatMap((e) => e.collar), data: [{ name: "hole", values: dh.elements.map((e) => e.name), text: true }, ...fields] });
   // point surveys, one Points object each, the survey's value as its data (a positions-only survey has none, #3447)
   const gp = store.layers?.geophys_pts, n = rowCount(gp);
   if (n) {
