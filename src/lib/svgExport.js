@@ -6,6 +6,7 @@
 // dropped, a white background rect painted first. The page's own <svg> is not changed.
 import { furnitureLayout } from "./figureFurniture.js"; // TASKS.csv #1048 / #1068
 import { printPt, printPx, PLACED_W } from "./theme.js"; // TASKS.csv #1090
+import { diagonals } from "./stripes.js"; // TASKS.csv #5877
 export const FIGURE_FONT = "'Exo 2', 'Segoe UI', system-ui, sans-serif";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -63,6 +64,7 @@ export function exportSvgMarkup(svg, { background = "#ffffff", furniture = null,
         r.setAttribute("fill", it.fill);
         g.appendChild(r);
         if (it.overlay && it.shape !== "dot" && it.shape !== "line") { const o = r.cloneNode(); o.setAttribute("fill", it.overlay); g.appendChild(o); } // #1995 — a lithology pattern over the colour
+        if (it.stripes) diagonals(x0 + it.x, top + it.y, it.w, it.h, 4).forEach((l, i, all) => { const o = doc.createElementNS(SVG_NS, "path"); o.setAttribute("d", `M${l[0]} ${l[1]}L${l[2]} ${l[3]}`); o.setAttribute("stroke", it.stripes[Math.floor((i * it.stripes.length) / all.length)]); o.setAttribute("stroke-width", "1.7"); g.appendChild(o); }); // #5877
       }
     }
     clone.appendChild(g);

@@ -104,7 +104,7 @@ async function shown(which, props) {
 
 test("the sentence holds the two boxes, and a new size marks the model again", async () => {
   const got = [], m = make(), v = await shown("Seen", { model: m, onUpdate: (id, p) => got.push([id, p]) });
-  assert.equal(v.text, "Grey: a  m cube of  SI would be lost in the noise here.");
+  assert.equal(v.text, "Hatched: a  m cube of  SI would be lost in the noise here.");
   assert.deepEqual(v.boxes().map((b) => [b.props.value, b.props["aria-label"]]), [["100", "Size (m)"], ["0.02", "Contrast"]]);
   await v.type(0, "200");
   assert.equal(got.length, 1); assert.equal(got[0][0], "v1");

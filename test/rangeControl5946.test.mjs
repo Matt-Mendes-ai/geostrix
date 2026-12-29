@@ -60,7 +60,7 @@ test("the control alone, with no row round it: the name, the eye and the marks a
   const r = await row(model({ threshold: 5, visible: false }), { onShell: null });
   assert.equal(r.all("button", (p) => p["aria-expanded"] !== undefined).length, 0);
   assert.equal(r.all("input").length, 4); assert.equal(r.button("Shell at this range"), undefined);
-  assert.equal(r.count(), "Hidden: 3 of 6 cell(s) are in the range, but the model is hiddenReset");
+  assert.equal(r.count(), "Hidden: 3 of 6 cell(s) in the rangeReset");
 });
 
 // asked for by the Block models cards (#5944)

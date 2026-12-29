@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Download, Pencil, Check } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #5779 — the shared window (Escape, the focus trap, the "?")
 import DialogHelpCard from "./DialogHelpCard.jsx";
@@ -15,6 +15,7 @@ import { saveFile } from "../lib/desktop.js"; // TASKS.csv #1114 — the native 
 import { planLegend } from "../lib/levelPlanLegend.js"; // TASKS.csv #1404
 import { resolveLabels, clusterLabelPoints, groupLabelText, labelWidth } from "../lib/sectionLabels.js"; // TASKS.csv #1404 — the sections' label declutter (#1144); clusters: #2212
 import { LAYER_META, UNMEASURED_GREY } from "../lib/layers.js";
+import { patternSvg, stripeSwatch } from "../lib/stripes.js"; // TASKS.csv #5877
 import { groundIncluded } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
 import { usePrompt } from "./usePrompt.jsx"; // TASKS.csv #1779
 import { mergedPath, pathsByColour, dotsPath, segmentFinder, f1, dotsByColour, pointFinder } from "../lib/levelPlanDraw.js"; // dots: #3191 // f1: #3137 // TASKS.csv #2982
@@ -155,11 +156,12 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
   const hiddenLayers = useMemo(() => hiddenPlanLayers(ctxRef.current(), LAYER_META).filter((h) => !layerKeys.includes(h.key)), [layerKeys]); // #3248
   // #1404 — the legend is the "Colour holes by" layer (categories, or a numeric layer's colours at their values) plus the
   // structure symbols drawn on the plan; it used to list every layer whichever one filled the pierce points
+  const bands = useMemo(() => data.voxelSlices.flatMap((v) => v.rects.filter((r) => r.band)), [data]), stripeId = `planStripes${useId().replace(/:/g, "")}`; // TASKS.csv #5877
   const { title: keyTitle, items: legend } = useMemo(() => {
     const L = data.assayLegends?.[activeLayer] || planLegend(data.intervals.some((iv) => iv.layer === activeLayer) ? data.intervals : pointLogs, activeLayer, { numeric: activeLayer.startsWith("custom:") ? "auto" : !!LAYER_META[activeLayer]?.numeric }); // #1537 — an assay element: its classes or ramp
     const structs = (data.legendItems || []).filter(([label]) => /^Structure/.test(label));
     let none = 0; for (const h of data.holes) for (const pc of h.pierce) if (!(pc.logs || []).some((l) => l.layer === activeLayer)) none++; // #3261
-    return { title: L.title || "", items: [...L.items.map(([n, c]) => [L.title ? `${L.title}: ${n}` : n, c]), ...(none && L.items.length ? [[tr(none === 1 ? "No value here: {n} pierce point (hollow ring)" : "No value here: {n} pierce points (hollow ring)", { n: none }), "#ffffff", { ring: true }]] : []), ...structs, ...(data.voxelSlices.some((v) => v.rects.some((r) => r.grey)) ? [[tr("Extrapolated"), UNMEASURED_GREY]] : []), ...(data.voxelSlices.some((v) => v.ground) ? [[groundIncluded(), null, { note: true }]] : []) /* #5863 */] };
+    return { title: L.title || "", items: [...L.items.map(([n, c]) => [L.title ? `${L.title}: ${n}` : n, c]), ...(none && L.items.length ? [[tr(none === 1 ? "No value here: {n} pierce point (hollow ring)" : "No value here: {n} pierce points (hollow ring)", { n: none }), "#ffffff", { ring: true }]] : []), ...structs, ...(data.voxelSlices.some((v) => v.rects.some((r) => r.grey)) ? [[tr("Extrapolated"), UNMEASURED_GREY, ...(bands.length ? [{ stripes: data.voxelSlices.find((v) => v.stripes?.length).stripes }] : [])]] : []), ...(data.voxelSlices.some((v) => v.ground) ? [[groundIncluded(), null, { note: true }]] : []) /* #5863 */] };
   }, [data, activeLayer]);
 
   // a fixed frame for the whole project (from every hole's full trace), so moving the RL doesn't rescale the plan
@@ -319,7 +321,9 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
           {gy.map((y) => <g key={`gy${y}`}><line x1={PAD / 2} y1={Y(y)} x2={W - PAD / 2} y2={Y(y)} stroke="#eceef2" /><text x={4} y={Y(y) - 3} fontSize="10" fill="#7a8494">{Math.round(y)}N</text></g>)}
           <g key={`plan${dataKey}`}>{/* #2929 — one build's layers, replaced whole on an RL change */}
           {/* block-model cells at the RL */}
-          {data.voxelSlices.map((v) => v.rects.map((r, i) => <rect key={`${v.id}_${i}`} x={X(r.x0)} y={Y(r.y1)} width={(r.x1 - r.x0) * s + 0.4} height={(r.y1 - r.y0) * s + 0.4} fill={r.color} opacity={0.55} />))}
+          {bands.length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternSvg(stripeId) }} />}{/* #5877 */}
+          {data.voxelSlices.map((v) => <g key={v.id}>{v.rects.map((r, i) => !r.band && <rect key={i} x={X(r.x0)} y={Y(r.y1)} width={(r.x1 - r.x0) * s + 0.4} height={(r.y1 - r.y0) * s + 0.4} fill={r.color} opacity={0.55} />)}
+            {v.rects.some((r) => r.band) && <g opacity={0.55}>{/* the grey solid over the colour, then both see-through */}{v.rects.map((r, i) => r.band && <rect key={i} x={X(r.x0)} y={Y(r.y1)} width={(r.x1 - r.x0) * s + 0.4} height={(r.y1 - r.y0) * s + 0.4} fill={r.band} />)}<path data-stripes="" fill={`url(#${stripeId})`} pointerEvents="none" d={v.rects.filter((r) => r.band).map((r) => `M${X(r.x0).toFixed(1)} ${Y(r.y1).toFixed(1)}H${X(r.x1).toFixed(1)}V${Y(r.y0).toFixed(1)}H${X(r.x0).toFixed(1)}Z`).join("")} /></g>}</g>)}
           {/* model surfaces / solids cut by the plane */}
           {data.surfaceCuts.map((sc) => <g key={sc.id}>{sc.segs.map((g, i) => <line key={i} x1={X(g[0])} y1={Y(g[1])} x2={X(g[2])} y2={Y(g[3])} stroke={sc.color} strokeWidth={2} />)}</g>)}
           {/* hole context (whole trace, faint) and collars */}
@@ -393,7 +397,7 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
       <div style={{ flex: "0 0 auto", height: 34, overflowY: "auto" }}>
         {legend.length > 0 && (
           <div dir="ltr" style={{ display: "flex", flexWrap: "wrap", gap: "3px 12px", fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
-            {legend.slice(0, 40).map(([label, color, o]) => <span key={label + color} style={{ display: "flex", alignItems: "center", gap: 4 }}>{!o?.note && <span style={{ width: 10, height: 10, background: color, borderRadius: o?.ring ? 5 : 2, border: o?.ring ? "1.5px solid #8a94a3" : "1px solid var(--color-border)", boxSizing: "border-box" }} />}{keyTitle && label.startsWith(`${keyTitle}: `) ? label.slice(keyTitle.length + 2) : label}</span>)}{/* ring: #3261 */}
+            {legend.slice(0, 40).map(([label, color, o]) => <span key={label + color} style={{ display: "flex", alignItems: "center", gap: 4 }}>{o?.stripes ? <span style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: stripeSwatch(o.stripes, 12, 12) }} /> : !o?.note && <span style={{ width: 10, height: 10, background: color, borderRadius: o?.ring ? 5 : 2, border: o?.ring ? "1.5px solid #8a94a3" : "1px solid var(--color-border)", boxSizing: "border-box" }} />}{keyTitle && label.startsWith(`${keyTitle}: `) ? label.slice(keyTitle.length + 2) : label}</span>)}{/* ring: #3261 */}
             {legend.length > 40 && <span>{tr("+ {v} more", { v: legend.length - 40 })}</span>}
           </div>
         )}

@@ -59,7 +59,7 @@ export function furnitureLayout(furniture, width, { fontSize = 11, pad = 10, tex
     for (const it of k.items) {
       const label = String(it.label ?? ""), lead = it.shape === "none" ? 0 : sw + 4, w = lead + label.length * CHAR_W * ks + 12;
       if (x > pad && x + w > pad + usable) { x = pad; y += lineH; }
-      if (lead) items.push({ type: "swatch", x, y: y - sw + 1, w: sw, h: sw, fill: it.color || "#999999", shape: it.shape || "box", ...(it.pattern ? { overlay: it.pattern } : {}) }); // overlay: #1995, a pattern fill drawn over the colour
+      if (lead) items.push({ type: "swatch", x, y: y - sw + 1, w: sw, h: sw, fill: it.color || "#999999", shape: it.shape || "box", ...(it.pattern ? { overlay: it.pattern } : {}), ...(it.stripes ? { stripes: it.stripes } : {}) /* #5877 */ }); // overlay: #1995, a pattern fill drawn over the colour
       items.push({ type: "text", x: x + lead, y, text: label, size: ks, weight: 400, fill: text });
       x += w;
     }
@@ -163,7 +163,7 @@ export function geochemFurniture({ title, caption, plotted, total, spider, hidde
 // Level plan: the legend under the plan, drawn into the PNG (the first 60 entries and a "+n more" line). legend: [[label,
 // colour], ...]. null when there is nothing to key.
 export function levelPlanFurniture(legend = []) {
-  return legend.length ? { keys: [{ title: "Legend", items: legend.slice(0, 60).map(([label, color, o]) => (o?.note ? { label, shape: "none" } /* #5863 */ : { label, color })).concat(legend.length > 60 ? [{ label: `+${legend.length - 60} more`, color: "#ffffff" }] : []) }] } : null;
+  return legend.length ? { keys: [{ title: "Legend", items: legend.slice(0, 60).map(([label, color, o]) => (o?.note ? { label, shape: "none" } /* #5863 */ : { label, color, ...(o?.stripes ? { stripes: o.stripes } : {}) /* #5877 */ })).concat(legend.length > 60 ? [{ label: `+${legend.length - 60} more`, color: "#ffffff" }] : []) }] } : null;
 }
 
 // TASKS.csv #2523 (review #2486) — a section's exported PNG / SVG carried no key: the grouped legend rows (lib/sectionLegend.js
@@ -179,7 +179,7 @@ export function sectionKeyFurniture(rows = [], { maxPerKey = 40 } = {}) {
     if (opt?.note && opt.keep && cur) cur.items.push({ label: String(label), shape: "none" });
     if (opt?.note || color == null) continue;
     if (!cur) { cur = { title: "Legend", items: [] }; keys.push(cur); }
-    cur.items.push({ label: String(label), color, ...(opt?.pattern ? { pattern: opt.pattern } : {}) });
+    cur.items.push({ label: String(label), color, ...(opt?.pattern ? { pattern: opt.pattern } : {}), ...(opt?.stripes ? { stripes: opt.stripes } : {}) });
   }
   const out = keys.filter((k) => k.items.length).map((k) => (k.items.length > maxPerKey ? { ...k, items: [...k.items.slice(0, maxPerKey), { label: `+${k.items.length - maxPerKey} more`, color: "#ffffff" }] } : k));
   return out.length ? { keys: out } : null;

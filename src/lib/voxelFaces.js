@@ -165,11 +165,11 @@ export function buildExposedFaces(cells, grid, origin, colorRGB, { maxGrid = 64e
     const i = I[t], j = J[t], k = K[t], cv = cells[t].value;
     // scene bounds [low, high] per scene axis (Z = -north, so north's high edge is scene Z's low bound)
     B[0][0] = ex[i] - origin.x; B[0][1] = ex[i + 1] - origin.x; B[1][0] = ez[k] - origin.z; B[1][1] = ez[k + 1] - origin.z; B[2][0] = -(ey[j + 1] - origin.y); B[2][1] = -(ey[j] - origin.y);
-    let r = -1, g = 0, b = 0;
+    let r = 0, g = -1, b = 0;
     for (let fi = 0; fi < 6; fi++) {
       if (!((m >> fi) & 1)) continue;
       const f = FACES[fi];
-      if (r < 0) { const L = linear(colorRGB(cv, cells[t])); r = L[0]; g = L[1]; b = L[2]; }
+      if (g < 0) { const C = colorRGB(cv, cells[t]), L = linear(C); r = C[3] ? -1 - L[0] /* #5877: striped, lib/viewer/stripedMaterial.js */ : L[0]; g = L[1]; b = L[2]; }
       for (let vv = 0; vv < 4; vv++) {
         const p = f.quad[vv], o = (q4 * 4 + vv) * 3;
         positions[o] = B[0][p[0]]; positions[o + 1] = B[1][p[1]]; positions[o + 2] = B[2][p[2]];

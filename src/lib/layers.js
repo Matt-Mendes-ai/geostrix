@@ -3,6 +3,7 @@
 // ============================================================
 import { rowKey } from "./modellingCodes.js"; // TASKS.csv #2533 — the vein sources read the modelling codes' assign map
 import { voxelStretch } from "./voxelStretch.js"; // TASKS.csv #1812
+import { isStriped, dulled, css } from "./stripes.js"; // TASKS.csv #5877
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { shortMeaning } from "./codeDictionary.js"; // TASKS.csv #3945
 
@@ -624,8 +625,9 @@ export function greyClash(model) {
   return at.some((x) => colour(x).every((c) => Math.abs(c - g) < 24));
 }
 export const isGreyed = (model, cell) => cell?.unmeasured === true && model?.unmeasured === "grey";
-export function makeVoxelColorResolverRGB(model) { // -> (value, cell) => [r, g, b]; cell: for the unmeasured ones (#5863)
+export function makeVoxelColorResolverRGB(model, stripes = false) { // -> (value, cell) => [r, g, b]; cell: for the unmeasured ones (#5863); stripes: for what draws them (#5877), a striped cell's dulled colour, marked by a fourth 1
   const at = valueResolverRGB(model), grey = hexToRgb(UNMEASURED_GREY);
+  if (stripes && isStriped(model)) return (value, cell) => (cell?.unmeasured ? [...dulled(at(value)), 1] : at(value));
   return model?.unmeasured === "grey" ? (value, cell) => (isGreyed(model, cell) ? grey : at(value)) : at;
 }
 function valueResolverRGB(model) {
@@ -661,6 +663,7 @@ function valueResolverRGB(model) {
 
 // Resolves a voxel/block-model cell's display color, honoring the model's own stops+colorMode when
 // present, else falling back to the original continuous 2-color magColor(value, min, max) behavior.
+export const bandOf = (model) => { if (!isStriped(model)) return null; const at = valueResolverRGB(model); return (v) => css(dulled(at(v))); }; // #5877 — a striped model's colour between the grey stripes; null for any other
 export function colorForVoxelValue(model, value, cell) { // cell: the block, where there is one (#5863)
   if (isGreyed(model, cell)) return UNMEASURED_GREY;
   const stops = model?.stops;

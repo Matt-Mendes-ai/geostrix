@@ -37,14 +37,14 @@ export function groupSectionLegend(items, ribbons = null) {
   // TASKS.csv #2669 — a ramp row (a numeric custom layer's) becomes its own group after the others: a heading and five value swatches (rampRows),
   // which the window's key, its export and Layout's legend all draw; any other row with options means the list was grouped already
   const ramps = all.filter((it) => it[2]?.ramp), rows = all.filter((it) => !it[2]?.ramp);
-  if (rows.some((it) => it[2] && !it[2].note)) return all;
+  if (rows.some((it) => it[2] && !it[2].note && !it[2].stripes)) return all;
   const groups = new Map(), long = new Map();
   for (const [label, color, opt, pattern] of rows) {
     const s = String(label), i = s.indexOf(": ");
     const g = i > 0 ? s.slice(0, i) : "", name = i > 0 ? s.slice(i + 2) : s;
     if (!groups.has(g)) groups.set(g, []);
     if (name.length > LONG_VALUE) { long.set(g, (long.get(g) || 0) + 1); continue; }
-    groups.get(g).push(opt?.note ? [name, null, opt] : pattern != null ? [name, color, { pattern }] : [name, color]); // #1995 — an FGDC pattern drawn over the colour; #5646 a note under its group
+    groups.get(g).push(opt?.note ? [name, null, opt] : opt?.stripes ? [name, color, opt] /* #5877 */ : pattern != null ? [name, color, { pattern }] : [name, color]); // #1995 — an FGDC pattern drawn over the colour; #5646 a note under its group
   }
   const where = (g) => { const n = ribbons?.length > 1 ? ribbons.indexOf(g) : -1; return n < 0 ? g : tr("{g} (ribbon {n} of {t}, from the left)", { g, n: n + 1, t: ribbons.length }); };
   const multi = groups.size > 1, out = [];
@@ -151,7 +151,7 @@ export function sectionModelLegend(surfaceTraces, voxelSlices, surfaceGroup = "M
     // the heading is everything before the first ": " (groupSectionLegend): a name such as "Model units: stack SLST" keeps its colon as a dash
     const g = vs.legend, name = String(g?.label || vs.name).replace(/: /g, " – ");
     const rows = g ? (g.ramp ? [...rampRows(g.ramp), ...(g.after || []) /* #5863 */] : g.items || []) : [];
-    for (const [label, color] of rows) if (color && color !== "transparent") out.push([`${name}: ${label}`, color]);
+    for (const [label, color, opt] of rows) if (color && color !== "transparent") out.push([`${name}: ${label}`, color, ...(opt?.stripes ? [opt] : [])]);
     if (g?.ground) out.push([`${name}: ${g.note}`, null, { note: true, keep: true /* exported figures too */ }]); // #5863
   }
   return out;

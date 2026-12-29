@@ -9,13 +9,14 @@ import { crsText, stampLines, withStamp, stampBeside, stampPlacement } from "../
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
 import { parseGradeLabel } from "../lib/voxelProperty.js";
-import { BandBadge, SameCells, VoxelRangeRow } from "../modules/viewer/ViewerPartsLate.jsx";
+import { AskUnseen, BandBadge, SameCells, VoxelRangeRow } from "../modules/viewer/ViewerPartsLate.jsx";
 import HeightsRecord from "./GradeEstimationHeightsRecord.jsx";
 import CheckRecord from "./GradeEstimationCheckRecord.jsx"; // TASKS.csv #5987
 import { Dcip3dLines } from "./Dcip3dCard.jsx"; // TASKS.csv #5984
 import { isTargetModel } from "../lib/targetModel.js";
 import { writtenModel } from "../lib/viewer/geomath.js";
 import UnmeasuredChoice from "./UnmeasuredChoice.jsx";
+import { asksFirst } from "../lib/stripes.js"; // TASKS.csv #5877
 import SeenBody from "./InversionSeen.jsx"; // TASKS.csv #5877
 import { usePrompt } from "./usePrompt.jsx";
 import { offersGradeTonnage } from "../lib/gradeTonnage.js";
@@ -64,7 +65,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
   const [askPrompt, promptEl] = usePrompt(); // TASKS.csv #1779 — window.prompt throws in Electron
   const [gtOpen, setGtOpen] = useState(false); // TASKS.csv #1052
   const [displayOpacity, setDisplayOpacity] = useState(model.opacity ?? 0.85);
-  const [legendOpen, setLegendOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false), [askHoles, setAskHoles] = useState(false); // askHoles: #5877
   const box = useRef(null);
   // TASKS.csv #1417, #1593 — the 3D View's palette link: this card opens with its legend, comes into view and is outlined briefly
   useEffect(() => linked ? onAsked(() => {
@@ -146,10 +147,11 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
           onZoom && { id: "zoom", Icon: ZoomIn, label: tr("Zoom"), onClick: () => onZoom(model) },
           { id: "legend", Icon: Palette, label: tr("Legend"), title: tr("Edit colour legend / range / classification"), on: legendOpen, onClick: () => setLegendOpen((v) => !v) },
           // TASKS.csv #323 — the model's value along every drillhole, as a downhole layer (strip log, 3D, CSV)
-          onEvaluate && { id: "holes", Icon: ArrowDownToLine, label: tr("On holes"), title: tr("The model's value in every cell each hole crosses, as a downhole layer to compare with the logs"), onClick: () => onEvaluate(model) },
+          onEvaluate && { id: "holes", Icon: ArrowDownToLine, label: tr("On holes"), title: tr("The model's value in every cell each hole crosses, as a downhole layer to compare with the logs"), onClick: () => (asksFirst(model) ? setAskHoles(true) : onEvaluate(model)) },
           // #1201 — a tonnage of conductivity is not a resource figure: not offered on a physical-property model
           offersGradeTonnage(model, { categorical, geophysProperty: (p) => VOXEL_PROPERTIES.includes(p) }) /* #1577, #1592 */ && { id: "tonnage", Icon: Scale, label: tr("Tonnage"), title: tr("Grade-tonnage table for \"{name}\"", { name: model.name }), onClick: () => setGtOpen(true) },
         ]} />
+        {askHoles && asksFirst(model) && <AskUnseen part={asksFirst(model)} onSeen={model.cells.some((c) => !c.unmeasured) ? () => { setAskHoles(false); onEvaluate(model); } : null} onAll={() => { setAskHoles(false); onEvaluate({ ...model, unmeasured: "colour" }); }} />}
         {legendOpen && <VoxelLegendEditor model={model} onUpdate={onUpdate} />}
         <Squares items={[
           { id: "csv", Icon: Download, label: "CSV", title: csvNames === "micromine" ? tr("Export as block-model CSV (EAST, NORTH, RL, _EAST, _NORTH, _RL, value: Micromine names)") : tr("Export as block-model CSV (XC, YC, ZC, XINC, YINC, ZINC, value)"), onClick: async () => { const e = await getEpsg(); if (e) exportBlockModelCSV(withSet ? withSetColumns(model, others) : model, e, csvNames, stampChoice); } }, // TASKS.csv #411

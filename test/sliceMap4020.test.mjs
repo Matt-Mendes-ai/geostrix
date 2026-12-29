@@ -59,7 +59,7 @@ test("#4020 a big model is drawn at a coarser step, never more than maxTex texel
 
 test("#4020 wiring: the boxes hidden in a slab, the face drawn from the model's own colours, the pane says what a thick slab shows", () => {
   const f = read("../src/lib/viewer/sliceModelFace.js"), v = viewerSource(), h = read("../src/modules/viewer/useSliceModelFace.js");
-  assert.match(f, /rgb: makeVoxelColorResolverRGB\(model\), discrete: model\?\.colorMode === "discrete"/, "the voxel's own ramp or classes: the legend's");
+  assert.match(f, /rgb: makeVoxelColorResolverRGB\(model, true\), discrete: model\?\.colorMode === "discrete"/, "the voxel's own ramp or classes: the legend's");
   assert.match(f, /\(model\?\.cells \|\| \[\]\)\.filter\(\(c\) => voxelCellShown\(model, c\)\)/, "the cells the model shows (its cut-offs)");
   assert.match(f, /tex\.magFilter = THREE\.NearestFilter/);
   assert.match(h, /slice3d\?\.pos, slice3d\?\.azimuth, slice3d\?\.mode/, "made again when the slab moves");

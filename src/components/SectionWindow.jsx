@@ -12,6 +12,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 — the subset Exo 2 inside the figure
 import { placeLabels, namesElsewhere, namesOut /* #5940 */, leaderEnd, resolveLabels, labelWidth, shortSurfaceName, pierceLabelIndices, collarGapPx, gradeBarMax, collarLabelsCrowded, traceMidPx /* #4171 */ } from "../lib/sectionLabels.js"; // TASKS.csv #823; short pierce labels: #2705
 import { groupSectionLegend, sectionAssayLegend, sectionMineralLegend, sectionModelLegend, rampRows, ribbonOrder, ribbonLayers } from "../lib/sectionLegend.js"; // TASKS.csv #1128 — the key goes to Layout, grouped; #1475
+import { patternSvg, stepFor } from "../lib/stripes.js"; // TASKS.csv #5877
 import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization group name
 import { bentPoints } from "../lib/intervalPath.js"; // TASKS.csv #5534
 import { cssRgb } from "../lib/modelSection.js"; // TASKS.csv #5526
@@ -1033,13 +1034,14 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
           showing its actual cell boundaries is honest about the underlying data's resolution. */}
       {voxelSlices.length > 0 && (
         <g clipPath={`url(#${plotClipId})`}>
+          {voxelSlices.some((vs) => vs.rects.some((r) => r.band)) && <defs dangerouslySetInnerHTML={{ __html: patternSvg(`${patId}s`, stepFor(W, totalH)) }} />}{/* #5877 */}
           {voxelSlices.map((vs) => (
             <g key={vs.id}>
-              {vs.rects.map((r, i) => (
-                <rect key={i} x={sx(r.l0)} y={sz(r.z1)} width={Math.max(0.5, sx(r.l1) - sx(r.l0))} height={Math.max(0.5, sz(r.z0) - sz(r.z1))} fill={r.color} stroke="#ffffff" strokeWidth="0.15" strokeOpacity="0.35">
+              {vs.rects.flatMap((r, i) => { const box = { x: sx(r.l0), y: sz(r.z1), width: Math.max(0.5, sx(r.l1) - sx(r.l0)), height: Math.max(0.5, sz(r.z0) - sz(r.z1)) }; return [
+                r.band && <rect key={`${i}b`} {...box} fill={r.band} />, /* #5877 — its colour under the grey stripes, each cell's own: a later cell can lie over it */
+                <rect key={i} {...box} fill={r.band ? `url(#${patId}s)` : r.color} stroke="#ffffff" strokeWidth="0.15" strokeOpacity="0.35">
                   <title>{r.grey ? `${vs.name}: ${tr("Extrapolated")}` : vs.name}</title>
-                </rect>
-              ))}
+                </rect>]; })}
             </g>
           ))}
         </g>
@@ -1575,7 +1577,7 @@ function SectionKey({ rows, shown, onToggle }) {
           {list.map(([label, color, opt], i) => (opt?.heading
             ? <span key={i} style={{ flexBasis: "100%", fontWeight: 600, color: "#1a2028", marginTop: i ? 4 : 0 }}>{label}</span>
             : opt?.note ? <span key={i} style={{ fontStyle: "italic" }}>{label}</span>
-            : <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span style={{ width: 12, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />{label}</span>))}
+            : <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{opt?.svg ? <span style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: opt.svg }} /> : <span style={{ width: 12, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />}{label}</span>))}
         </div>
       )}
     </div>
@@ -1598,7 +1600,7 @@ function BlockModelKey({ slices }) {
                 <span>{g.ramp.minLabel}</span>
                 <span title={rampRows(g.ramp).map(([v]) => v).join(" · ")} style={{ width: 120, height: 10, borderRadius: 2, border: "1px solid #d9dce1", background: `linear-gradient(to right, ${g.ramp.colors.join(", ")})` }} />
                 <span>{g.ramp.maxLabel}{g.ramp.log ? ` ${tr("(log)")}` : ""}</span>
-                {(g.after || []).map(([label, color]) => <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />{label}</span>)}{/* #5863 */}
+                {(g.after || []).map(([label, color, opt]) => <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>{opt?.svg ? <span style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: opt.svg }} /> : <span style={{ width: 10, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />}{label}</span>)}{/* #5863 */}
               </>
             ) : (g.items || []).slice(0, 12).map(([label, color]) => (
               <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />{label}</span>

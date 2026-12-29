@@ -230,7 +230,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
   const holesResult = () => (<>
     {(inArea || sweepNote(totals)) && <div style={note}>{inArea && <span>{" "}{tr("(the Model area's checked holes, Model settings)")}</span>}{/* #3016 */}
       {sweepNote(totals) === "inside" && <span>{" "}{tr("— holes lie inside.")}</span>}{/* #5464 */}
-      {sweepNote(totals) === "miss" && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("— no hole intersects this surface, which is usually worth a second look at the modelling inputs.")}</span>}
+      {sweepNote(totals) === "miss" && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("— no hole intersects this surface: check the modelling inputs.")}</span>}
     </div>}
     {mesh.closed && shellEl && totals.inside > 0 && ( /* TASKS.csv #2626 — the shell's metres with no sample of its element */
       <div role="note" style={{ ...note, color: few ? "var(--color-warn-text)" : undefined }}>
@@ -269,7 +269,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
     {bm && (bmRows.length ? <div style={{ flex: "0 1 auto", maxHeight: "28vh", minHeight: 90, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}><table style={tableStyle}>
       <thead><tr>{[tr("Hole"), tr("In the model (m)"), ...(bmCutoff != null ? [tr("At or above {c} {unit} (m)", { c: bmCutoff, unit: bmUnit }), tr("Mean there ({unit})", { unit: bmUnit })] : [])].map((h, i) => <th key={h} style={i ? { ...th, ...num } : th}>{h}</th>)}</tr></thead>
       <tbody>{bmRows.map((r) => <tr key={r.hole_id}><td style={{ ...td, fontWeight: 600 }}>{r.hole_id}</td><td style={{ ...td, ...num }}>{r.inM.toFixed(1)}</td>{bmCutoff != null && <><td style={{ ...td, ...num }}>{r.aboveM.toFixed(1)}</td><td style={{ ...td, ...num }}>{r.meanAbove == null ? "—" : +r.meanAbove.toPrecision(4)}</td></>}</tr>)}</tbody>
-    </table></div> : <div style={note}>{tr("No drillhole passes through \"{name}\".", { name: bm.name })}</div>)}
+    </table></div> : <div style={note}>{bm.unmeasured && bm.unmeasured !== "colour" && sampleModelOnHoles({ model: bm, collars, survey, desurveyMethod }).unmeasured ? tr("\"{name}\": the holes cross only extrapolated ground.", { name: bm.name }) /* #5877 */ : tr("No drillhole passes through \"{name}\".", { name: bm.name })}</div>)}
   </>);
   const pointResultPart = () => (<>
     {!pointResult ? <div style={note}>{tr("Enter all three coordinates.")} {frame}.</div>

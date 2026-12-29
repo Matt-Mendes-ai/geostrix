@@ -67,7 +67,7 @@ test("#4264 the moved code is the same code: the sidebar parts keep their export
   assert.match(late, /export function LayerQuickPanel\(/);
   assert.match(late, /export function VoxelRangeRow\(/);
   assert.ok(!/function LayerQuickPanel\(|function VoxelRangeRow\(/.test(parts));
-  assert.match(geophysicsSource(), /import \{ BandBadge, SameCells, VoxelRangeRow \} from "\.\.\/modules\/viewer\/ViewerPartsLate\.jsx"/);
+  assert.match(geophysicsSource(), /import \{ AskUnseen, BandBadge, SameCells, VoxelRangeRow \} from "\.\.\/modules\/viewer\/ViewerPartsLate\.jsx"/);
   const run = read("../src/modules/viewer/surfaceChecksRun.js");
   assert.match(run, /export async function topologyCheckRun\(/);
   assert.match(run, /export async function crossCutRun\(/);

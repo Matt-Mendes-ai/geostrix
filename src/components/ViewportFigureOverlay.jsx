@@ -312,7 +312,7 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
                   .map((t) => <span key={t.label} style={{ position: "absolute", left: `${t.at * 100}%`, transform: "translateX(-50%)" }}>{t.label}</span>)}
                 <span style={{ position: "absolute", right: 0, ...(split ? { top: 14 } : {}) }}>{hi}</span>
               </div>); })()}
-              {(g.after || []).map(([name, colour]) => <div key={name} style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}><span style={{ width: 11, height: 11, borderRadius: 2, background: colour, border: "1px solid var(--color-border-light)" }} />{name}</div>)}{/* #5863 */}
+              {(g.after || []).map(([name, colour, opt]) => <div key={name} style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{opt?.svg ? <span style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: opt.svg }} /> /* #5877 */ : <span style={{ width: 11, height: 11, borderRadius: 2, background: colour, border: "1px solid var(--color-border-light)" }} />}{name}</div>)}{/* #5863 */}
             </div>
           ))}
           {images.map((g) => ( /* #2747 */
