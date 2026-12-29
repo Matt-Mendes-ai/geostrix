@@ -5,6 +5,7 @@
 import { blockVolume } from "./blockVolume.js";
 import { blocksOnce } from "./repeatedBlocks.js";
 import { insideOnly } from "./viewer/geomath.js"; // TASKS.csv #5863
+import { seenBy } from "./seenBody.js"; // TASKS.csv #5877
 
 const rangeShell = (p) => p?.cellsInRange > 0;
 export const changedSince = (p) => !!(p?.manuallyEdited || p?.truncatedBy?.length); // sculpted, a piece taken out, or cut: its mesh's volume, in its record too
@@ -27,7 +28,8 @@ export function withShell(s, vol) {
 // time, as a shell made before TASKS.csv #5761 recorded it } | null (the model is gone)
 export const shellModel = (p, models) => (models || []).find((x) => (p.modelId ? x.id === p.modelId : x.name === p.model && (x.property || null) === (p.property ?? null)));
 // TASKS.csv #5863 — a shell of measured ground only holds no unmeasured block, however the model is shown since
-export const shellCells = (p, m) => (insideOnly(p.blocksCounted) ? m.cells.filter((c) => !c.unmeasured) : m.cells);
+// #5877 — nor does another body stated since for a magnetic or gravity model change which blocks it was made of
+export const shellCells = (p, m) => (insideOnly(p.blocksCounted) ? m.cells.filter((c) => (p.seenBody ? seenBy(c, p.seenBody, p.seenBody.reference) : !c.unmeasured)) : m.cells);
 export function blocksNow(p, models) {
   const m = shellModel(p, models);
   if (!m?.cells) return null;

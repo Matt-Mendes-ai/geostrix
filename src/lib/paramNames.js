@@ -71,6 +71,7 @@ interceptsLogged|Intercepts logged
 intensityFloor|Only where|floor
 pointReadings|Only where|floor
 interceptSet|Intercept set|name
+coreHoles|Core readings
 barrenHoles|Barren holes
 holesCutTwice|Holes cutting it twice
 cellsEstimated|Cells estimated

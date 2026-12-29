@@ -713,10 +713,10 @@ export function makeImportPipeline(ctx, h) {
       const att = attitudeOnMethod(); // #4725
       const res = reorientAlphaBetaPicks(st, (h) => cm.get(h) || null, byHole, holeIds, att);
       if (!res.derived) return;
-      if (res.changed) setLayers((p) => ({ ...p, structure: reorientAlphaBetaPicks(p.structure, (h) => cm.get(h) || null, byHole, holeIds, att).rows }));
+      if (res.changed || res.held) setLayers( /* held: #6012 */(p) => ({ ...p, structure: reorientAlphaBetaPicks(p.structure, (h) => cm.get(h) || null, byHole, holeIds, att).rows }));
       const moved = res.changed - res.newlyOriented, src = newSurvey ? "survey" : "collars";
       const said = [res.newlyOriented ? `oriented ${res.newlyOriented} alpha/beta structure pick(s) that had no hole direction until this ${src}` : "", moved ? `re-oriented ${moved} alpha/beta pick(s) from the new ${src} (largest change ${res.maxChangeDeg.toFixed(1)}°)` : ""].filter(Boolean).join("; ");
-      if (said || res.failed.length) { const line = `${srcName}: ${said || tr("no alpha/beta pick changed")}${res.failed.length ? tr("; {failed} still could not be oriented (kept as they were): {v}{v2}", { failed: res.failed.length, v: res.failed.slice(0, 4).join("; "), v2: res.failed.length > 4 ? "; …" : "" }) : ""}.`; setNotices((p) => [...p, res.failed.length ? errorNotice(line) : line]); } // #5351
+      if (said || res.failed.length) { const line = `${srcName}: ${said || tr("no alpha/beta pick changed")}${res.failed.length ? tr("; {failed} could not be oriented and have no dip: {v}{v2}", { failed: res.failed.length, v: res.failed.slice(0, 4).join("; "), v2: res.failed.length > 4 ? "; …" : "" }) : ""}.`; setNotices((p) => [...p, res.failed.length ? errorNotice(line) : line]); } // #5351
     };
 
     if (target === "collars") {

@@ -83,7 +83,7 @@ test("#4725 picks are not rewritten: Data QC names the alpha / beta picks whose 
   assert.ok(st[0].maxDeg > 0.5);
   assert.deepEqual(staleAlphaBetaPicks([collar], sv, structure, "radiusOfCurvature").map((h) => h.n), [1], "radius of curvature: the other one is stale");
   const qc = runDataQC({ project: { desurveyMethod: "minimumCurvature" }, collars: [collar], survey: sv, layers: { structure }, boundaries: [], assays: [] });
-  const line = (Array.isArray(qc) ? qc : qc.issues).find((i) => /alpha\/beta pick\(s\) predate this hole direction \(\d/.test(i.message));
+  const line = (Array.isArray(qc) ? qc : qc.issues).find((i) => /alpha\/beta pick\(s\) predate this direction \(\d/.test(i.message));
   assert.ok(line && (line.hole_id || line.holeId) === "DH-23-001" && line.severity === "warning", JSON.stringify(line));
   assert.equal(structure[0].dip, old.dipDeg, "the stored pick is left as it was");
 });

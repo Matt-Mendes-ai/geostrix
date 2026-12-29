@@ -1,5 +1,6 @@
 import { cellSupportEnvelope } from "../supportEnvelope.js"; // TASKS.csv #641
 import { b64ToBytes } from "../base64.js"; // TASKS.csv #1114
+import { bodyText } from "../seenBody.js"; // TASKS.csv #5877
 // TASKS.csv #445 step 1 — moved out of ViewerModule.jsx unchanged (pure maths, no three.js / DOM), so it
 // can be tested on its own (test/core.test.mjs #445). The comments are the originals.
 const toRad = (d) => (d * Math.PI) / 180;
@@ -48,7 +49,7 @@ export function searchEllipsoidDistSq(apiA, apiB, basis, ranges) {
 // TASKS.csv #321 — a SimPEG inversion model carries each cell's normalised sensitivity ("support": how
 // much the data can see that cell). Cells below the model's supportCutoff are hidden everywhere a voxel
 // model is drawn or sampled, because their value reflects the regularisation, not the rock. Imported
-// models have no `support` and are unaffected.
+// models have no `support` and are unaffected. A magnetic or gravity model made since #5877 marks its unseen cells `unmeasured` instead (seenBody.js).
 // TASKS.csv #641 — a 2D DC/IP line (method "dc" / "ip") uses the column envelope: hidden only below its depth of
 // investigation, never as holes through the shallow band.
 // TASKS.csv #1161 — a cell the user sees: supported (#321) AND inside the model's cutoff band (threshold / rangeMax, #181 / #188).
@@ -93,8 +94,8 @@ export function writtenModel(m) {
 // what a figure made from the model counts, for its record (params.blocksCounted) and, in brackets, its name: "" for a model with no such ground.
 // Project data and files: English. On screen: lib/unmeasuredText.js groundCounted
 export const INSIDE_ONLY = "blocks inside the sensitivity limit only"; // #5979: an inverted value is not a measured one
-export const insideOnly = (counted) => counted === INSIDE_ONLY || counted === "measured blocks only"; // as a record made before says it
-export const blocksCounted = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? "all blocks, extrapolated ground included" : INSIDE_ONLY);
+export const insideOnly = (counted) => !!counted?.startsWith?.(INSIDE_ONLY) || counted === "measured blocks only"; // as a record made before says it
+export const blocksCounted = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? "all blocks, extrapolated ground included" : INSIDE_ONLY + (m.seenBody ? ` (${bodyText(m.seenBody, m.method)})` : "")); // #5877: which body the limit was for
 export const countedTag = (m) => (!m?.unmeasured ? "" : m.unmeasured === "colour" ? " (extrapolated included)" : " (inside the limit)");
 
 export function sampleTerrainElevation(terrain, x, y) {

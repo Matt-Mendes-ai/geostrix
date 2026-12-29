@@ -49,7 +49,8 @@ export function strongGirdle(planes, { minSteep = 20, maxGap = 0.4, bed = beddin
   const v = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]];
   const ang = [];
   for (const p of planes || []) {
-    const dip = Number(p?.dip) * rad, dd = Number(p?.dipDir) * rad;
+    if (p?.dip == null) continue; // #6012: a bed with no dip is not a flat one
+    const dip = Number(p.dip) * rad, dd = Number(p?.dipDir) * rad;
     if (!Number.isFinite(dip) || !Number.isFinite(dd)) continue;
     const n = [Math.sin(dip) * Math.sin(dd), Math.sin(dip) * Math.cos(dd), Math.cos(dip)];
     const t = Math.atan2(n[0] * v[0] + n[1] * v[1] + n[2] * v[2], n[0] * u[0] + n[1] * u[1] + n[2] * u[2]) / rad;

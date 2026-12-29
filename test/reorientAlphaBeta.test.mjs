@@ -24,14 +24,14 @@ test("#548 a derived pick follows a new survey; logged and calculator picks do n
   assert.equal(r.rows[1], st[1]); assert.equal(r.rows[2], st[2]);
 });
 
-test("#548 unchanged survey -> same array; other holes untouched; failures reported, orientation kept", () => {
+test("#548 unchanged survey -> same array; other holes untouched; failures reported, the pick held without its dip (#6012)", () => {
   const st = [pick({ dip: oldO.dipDeg, azimuth: oldO.dipDirDeg, abRef: "bottom" })];
   const same = new Map([["H1", [{ hole_id: "H1", depth: 0, azimuth: 0, dip: 60 }]]]);
   assert.equal(reorientAlphaBetaPicks(st, () => collar, same, null, surveyAzimuthDipAt).rows, st);
   assert.equal(reorientAlphaBetaPicks(st, () => collar, new Map(), new Set(["OTHER"]), surveyAzimuthDipAt).derived, 0);
   const vertical = new Map([["H1", [{ hole_id: "H1", depth: 0, azimuth: 0, dip: 90 }]]]);
   const f = reorientAlphaBetaPicks(st, () => ({ ...collar, dip: 90 }), vertical, null, surveyAzimuthDipAt);
-  assert.equal(f.changed, 0); assert.equal(f.failed.length, 1); assert.equal(f.rows, st);
+  assert.equal(f.changed, 0); assert.equal(f.failed.length, 1); assert.deepEqual([f.held, f.rows[0].dip, f.rows[0]._dipWas.dip], [1, null, oldO.dipDeg]);
   assert.equal(alphaBetaRef({ orientedFrom: "alpha/beta, top-of-hole line" }), "top");
 });
 

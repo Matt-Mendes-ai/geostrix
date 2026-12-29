@@ -129,7 +129,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       count("survey points", L.geophys_pts.length); changed = true;
     }
     if (rotate && live.layers.structure?.length && collarAt.size) {
-      L.structure = live.layers.structure.map((r) => (fin(r.azimuth) ? { ...r, azimuth: holeAz(r.hole_id, r.azimuth) } : r));
+      L.structure = live.layers.structure.map((r) => (fin(r.azimuth) ? { ...r, azimuth: holeAz(r.hole_id, r.azimuth) } : r._dipWas ? { ...r, _dipWas: { ...r._dipWas, azimuth: holeAz(r.hole_id, r._dipWas.azimuth) } } /* #6012 */ : r));
       changed = true;
     }
     if (changed) f.layers = L;

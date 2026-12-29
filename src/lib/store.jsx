@@ -46,6 +46,7 @@ import { leaveProjectWindows } from "./leaveGuard.js"; // TASKS.csv #5435
 import { importBatch } from "./importBatch.js"; // TASKS.csv #5436
 import { saveFile, saveFileTo, openFile, autosaveClear, saveLazy, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
+import { settledPicks } from "./derivedPicks.js"; // TASKS.csv #6012
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
 import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings, setFormationMeanings /* #5278 */, setColourProject } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
 import { UNTITLED, titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv #3611 / #3612 — the project's title, apart from its file's name
@@ -1314,7 +1315,15 @@ export function StoreProvider({ children }) {
   // pre-#135 project file simply has no `desurveyMethod` key, so normalizeDesurveyMethod() below hands
   // back "minimumCurvature" and nothing about an existing project changes.
   const desurveyMethod = normalizeDesurveyMethod(project.desurveyMethod);
-  const setDesurveyMethod = useCallback((m) => setProject((p) => ({ ...p, desurveyMethod: normalizeDesurveyMethod(m) })), []);
+  // TASKS.csv #6012 — alpha / beta picks after an edit of the collars, the stations or the method, in the same step as the edit. next: what it changed.
+  // -> { held: how many picks lost their dip, says }
+  const settlePicks = useCallback((next) => {
+    const l = liveRef.current, v = { collars: l.collars, survey: rowsOf(l.survey), method: l.project.desurveyMethod, ...next };
+    const was = l.layers?.structure, now = settledPicks(was, v);
+    if (now.rows !== was) setLayers((p) => ({ ...p, structure: settledPicks(p.structure, v).rows }));
+    return now;
+  }, []);
+  const setDesurveyMethod = useCallback((m) => { const method = normalizeDesurveyMethod(m); setProject((p) => ({ ...p, desurveyMethod: method })); settlePicks({ method }); }, []);
   // TASKS.csv #2266 — the class a structure type code no rule knows was given (code -> class), kept with the project like desurveyMethod
   const setStructureCodeClasses = useCallback((m) => setProject((p) => ({ ...p, structureCodeClasses: { ...(p.structureCodeClasses || {}), ...m } })), []);
   // TASKS.csv #3094 — a structure type's USGS symbol, project-wide: project.structureSymbolByType = { [type]: symbol id } (an older project has
@@ -2407,7 +2416,7 @@ export function StoreProvider({ children }) {
     project, setForwardValues, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectCorePhotos /* #5296 */, setProjectSpectra /* #5634 */, setProjectPlannedHoleWidth /* #4165 */, setProjectQcByName /* #4115 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, keepIntercepts /* #5826 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
     sampleRequest, requestSampleProject, clearSampleRequest, // TASKS.csv #1120
     projectIsEmpty: !hasData, // TASKS.csv #607 — nothing loaded yet (same test as autosave): an import may adopt its CRS
-    desurveyMethod, setDesurveyMethod, // TASKS.csv #135
+    desurveyMethod, setDesurveyMethod, settlePicks /* #6012 */, // TASKS.csv #135
     setStructureCodeClasses, setStructureSymbolByType /* #3094 */, // #2266
     collars, setCollars,
     get survey() { return rowsOf(survey); }, get surveyTable() { return isTable(survey) ? survey : null; }, setSurvey: setSurveyRows, // TASKS.csv #3424

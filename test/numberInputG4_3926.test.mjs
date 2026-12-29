@@ -40,7 +40,7 @@ test("#3926 G4 text kept in state stays text, an empty box stays empty (the [k, 
   assert.match(inv, /<UnitBox key=\{k\} label=\{l\} value=\{field\[k\]\} onChange=\{\(v\) => setField\(\(p\) => \(\{ \.\.\.p, \[k\]: text\(v\), source: "entered by user" \}\)\)\}/);
   assert.match(inv, /<NumberInput allowEmpty value=\{plate\[k\]\} onChange=\{\(v\) => setPlate\(\(p\) => \(\{ \.\.\.p, \[k\]: text\(v\) \}\)\)\}/);
   assert.match(inv, /<UnitBox [^\n]*min=\{1\} value=\{planned\.line\}/);
-  assert.match(inv, /<NumberInput allowEmpty min=\{0\} max=\{1\} step=\{0\.01\} value=\{adv\.supportCutoff\}/);
+  assert.match(read("components/InversionSeen.jsx"), /<NumberInput key="contrast" min=\{0\.0001\} step=\{0\.01\} value=\{contrast\}/); // #5877: in place of the support cut-off
   const tem = read("components/TemInvertPanel.jsx");
   assert.match(tem, /<UnitBox [^\n]*allowEmpty=\{false\} min=\{0\.01\} value=\{w\.onMs\} onChange=\{\(v\) => setWave\(k, \{ onMs: v \}\)\}/, "parsed at once: the number, its min kept (an empty entry no longer stores 0)");
   assert.match(tem, /<UnitBox [^\n]*allowEmpty=\{false\} min=\{0\} value=\{w\.rampUs\} onChange=\{\(v\) => setWave\(k, \{ rampUs: v \}\)\}/);
