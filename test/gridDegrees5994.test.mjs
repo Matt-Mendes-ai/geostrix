@@ -45,12 +45,12 @@ test("a grid with no tie: degrees cannot be placed, whether stated or not; 'metr
   assert.equal(state(untied, { sourceEpsg: "28351" }), null);
 });
 
-test("grid coordinates are never asked about, nor whole metres near the origin; a project whose CRS was never chosen is as before", () => {
+test("grid coordinates are never asked about, nor whole metres near the origin; a project whose CRS was never chosen is asked too (#6031)", () => {
   for (const project of [tied, untied]) {
     assert.equal(state(project, { rows: grid.map(([x, y]) => ({ x: x + 0.5, y })) }), null);
     assert.equal(state(project, { rows: [{ x: 0, y: 0 }, { x: 50, y: 25 }] }), null);
   }
-  assert.equal(state({ epsg: 3156, crsSet: false }), null);
+  assert.equal(state({ epsg: 3156, crsSet: false }), "ask");
 });
 
 test("read as WGS 84, the stations are on the grid where they were measured", async () => {

@@ -9,7 +9,7 @@ import { onLocalGrid } from "./projectTarget.js";
 export function surveyDegrees({ project, rows, x, y, source, header, answer }) {
   const named = /lon/i.test(x) && /lat/i.test(y), told = answer === "wgs84";
   const sourceEpsg = named && isMineSource(source) ? (told ? 4326 : "") : source || (told || named ? 4326 : "") || header;
-  return degreesState({ project, rows, mapping: { x, y }, sourceEpsg, metres: answer === "metres", unset: true /* #6015 */ });
+  return degreesState({ project, rows, mapping: { x, y }, sourceEpsg, metres: answer === "metres" });
 }
 // TASKS.csv #6015 — degrees read into a project with no CRS give it the metric CRS of their place (unsetProjectCrs); where none is offered (past 84 degrees) they are refused,
 // never kept as metres. target: the CRS they go into

@@ -37,7 +37,7 @@ test("degrees under x / y headers are asked about; an answer or a Source CRS set
   assert.equal(state({ sourceEpsg: "4326" }), "set");
   assert.equal(state({ metres: true }), null);
   assert.equal(state({ sourceEpsg: "32609" }), null);
-  for (const project of [{ epsg: 4326 }, { epsg: 32610, crsSet: false }, { epsg: 32610, localGrid: {} }]) assert.equal(state({ project }), null);
+  for (const project of [{ epsg: 4326 }, { epsg: 32610, localGrid: {} }]) /* no CRS: asked, #6031 */ assert.equal(state({ project }), null);
 });
 
 test("a local grid of 0-100 m is never converted: whole metres pass, decimals are asked; a mixed file passes to Data QC", async () => {
