@@ -115,7 +115,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [zMode, setZMode] = useKeptState(keptScope, "inversion.zMode", ""); // "sensor" | "drape"
   const [sensorHeight, setSensorHeight] = useKeptState(keptScope, "inversion.sensorHeight", "");
   const [zDatum, setZDatum] = useKeptState(keptScope, "inversion.zDatum", "same"); // TASKS.csv #369 — "same" (as the terrain) | "ellipsoidal" | "unknown"
-  const [baseChoice, setBaseLevel] = useKeptState(keptScope, "inversion.baseLevel", ""); // TASKS.csv #368 — "none" | "mean" | "plane"; "" = the default
+  const [baseChoice, setBaseLevel] = useKeptBy(keptScope, "inversion.baseLevel", method, ""); // TASKS.csv #368 — "none" | "mean" | "plane" | "igrf" (magnetics alone); "" = the default. #6039: the method's own
   // TASKS.csv #5607 — a raw total field starts on the best-fit plane, which the Fit step advises; an anomaly or gravity on the mean
   const rawTotal = useMemo(() => method === "mag" && rows.length > 0 && Math.abs(rows.reduce((a, r) => a + r.value, 0) / rows.length) > 10000, [method, rows]);
   const usualBase = rawTotal ? "plane" : "mean", baseLevel = baseChoice || usualBase;
@@ -146,7 +146,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const noteSeen = useRef(`${activeSurvey}|${method}`);
   useEffect(() => { const k = `${activeSurvey}|${method}`; if (noteSeen.current !== k) { noteSeen.current = k; setMsg(null); setIgrfMsg(null); } }, [activeSurvey, method]);
   // TASKS.csv #323 — drillhole logs as constraints: mag susceptibility (units stated) or SG (background stated)
-  const [dh, setDh] = useKeptState(keptScope, "inversion.dh", { on: false, units: "", background: "", tolerance: "" });
+  const [typedDh, setDh] = useKeptState(keptScope, "inversion.dh", { on: false, units: "", background: "", tolerance: {} }), dh = { ...typedDh, tolerance: typedDh.tolerance[method] ?? "" }; // #6039: SI, or g/cc
   const [adv, setAdv] = useKeptState(keptScope, "inversion.adv", { open: false, maxIter: 15, lx: 1, ly: 1, lz: 1 }); // seen: { mag, grav }: { side, contrast } stated before a run (#5877)
   const [typedPlate, setPlate] = useKeptState(keptScope, "inversion.plate", { cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: {}, sweep: false }), plate = { ...typedPlate, contrast: typedPlate.contrast[method] ?? "" }; // #5779: the contrast is the method's own, 0.3 g/cc became 0.3 SI
   // TASKS.csv #760 — test a geology model against the survey: which block model; its column and values are the project's (#5516)
@@ -840,7 +840,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   {method === "grav" && (
                     <div style={row} title={tr("Logged SG minus this = the density contrast modelled.")}><span style={lbl}>{tr("Background density")}</span><NumberInput allowEmpty step={0.01} value={dh.background} onChange={(v) => setDh((p) => ({ ...p, background: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Background density")} />{" "}{tr("g/cc")}</div>
                   )}
-                  <div style={row} title={tr("Allowed departure from the log in a drilled cell: 0 = none; larger when the log samples only part of the cell.")}><span style={lbl}>{tr("Allowed departure ±")}</span><NumberInput allowEmpty min={0} step={method === "grav" ? 0.01 : 0.001} value={dh.tolerance} onChange={(v) => setDh((p) => ({ ...p, tolerance: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Allowed departure from the logs")} /> {method === "grav" ? "g/cc" : "SI"}</div>
+                  <div style={row} title={tr("Allowed departure from the log in a drilled cell: 0 = none; larger when the log samples only part of the cell.")}><span style={lbl}>{tr("Allowed departure ±")}</span><NumberInput allowEmpty min={0} step={method === "grav" ? 0.01 : 0.001} value={dh.tolerance} onChange={(v) => setDh((p) => ({ ...p, tolerance: { ...p.tolerance, [method]: text(v) } }))} style={inp} aria-label={tr("Allowed departure from the logs")} /> {method === "grav" ? "g/cc" : "SI"}</div>
                 </>}
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAdv((p) => ({ ...p, open: !p.open }))} aria-expanded={adv.open} style={{ ...row, cursor: "pointer" }}>
                   {adv.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{" "}{tr("Advanced")}</div>
