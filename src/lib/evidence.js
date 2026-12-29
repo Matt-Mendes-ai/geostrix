@@ -141,10 +141,21 @@ export function squaredDistanceTransform(hit, nx, ny, dx, dy) {
   return Float32Array.from(f, (x) => (x >= INF ? NaN : x));
 }
 
-// inverse-distance weighting of points [{ x, y, value }] onto the grid within maxDistance (NaN beyond)
+// TASKS.csv #6010 — the readings at exactly one spot (repeats, a line sampled twice) as one point with their mean; a repeat with no value is left out, not a 0
+function onePerSpot(points) {
+  const by = new Map();
+  for (const p of points) {
+    if (!Number.isFinite(p.value) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    const k = `${p.x},${p.y}`, e = by.get(k);
+    if (e) { e.sum += p.value; e.n++; } else by.set(k, { x: p.x, y: p.y, sum: p.value, n: 1 });
+  }
+  return [...by.values()].map((e) => ({ x: e.x, y: e.y, value: e.sum / e.n }));
+}
+// inverse-distance weighting of points [{ x, y, value }] onto the grid within maxDistance (NaN beyond). #6010 — the nearest maxPoints spots, and every other as far away as the
+// last of them: the order the samples were loaded in chose between equal distances (common on a regular grid) and between repeats at one spot
 export function pointEvidence(g, points, { power = 2, maxDistance = 500, maxPoints = 12 } = {}) {
   const out = new Float32Array(g.nx * g.ny).fill(NaN);
-  const pts = points.filter((p) => Number.isFinite(p.value) && Number.isFinite(p.x) && Number.isFinite(p.y));
+  const pts = onePerSpot(points);
   if (!pts.length) return out;
   // TASKS.csv #1281 — one string key per neighbour of every cell was most of a 200 ms stall when an evidence was picked: number keys, and cells beyond reach of every point skip at once
   const R = Math.max(1, maxDistance), BUCKET = 2 ** 26, key = (cx, cy) => cx * BUCKET + cy, buckets = new Map();
@@ -163,7 +174,8 @@ export function pointEvidence(g, points, { power = 2, maxDistance = 500, maxPoin
     if (!cand.length) continue;
     cand.sort((a, b) => a[0] - b[0]);
     let num = 0, den = 0, exact = null;
-    for (const [d, i] of cand.slice(0, maxPoints)) { if (d < 1e-9) { exact = pts[i].value; break; } const w = 1 / d ** power; num += w * pts[i].value; den += w; }
+    const last = cand.length > maxPoints ? cand[maxPoints - 1][0] * (1 + 1e-9) : Infinity; // equal to rounding
+    for (const [d, i] of cand) { if (d > last) break; if (d < 1e-9) { exact = pts[i].value; break; } const w = 1 / d ** power; num += w * pts[i].value; den += w; }
     out[k] = exact != null ? exact : num / den;
   }
   return out;

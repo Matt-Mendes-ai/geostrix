@@ -252,6 +252,24 @@ function holeTracesOf(collars, survey, method) {
   return out;
 }
 
+// TASKS.csv #6010 — the point kept in each plan bin: the highest value (or the lowest). Equal values (a detection limit) keep the higher point, then the lower E, then the lower N: the first row
+// won, so where the point sat and its elevation depended on the order of the rows. Equal is within a rounding of the best value (a unit conversion), judged against the best of all, never row by row
+const higherFirst = (a, b) => (b.z ?? -Infinity) - (a.z ?? -Infinity) || a.x - b.x || a.y - b.y;
+function onePerBin(bin, lowest = false) {
+  const bins = new Map(), near = (v, best) => Math.abs(v - best) <= 1e-9 * Math.abs(best);
+  return {
+    add(p, value) {
+      if (!Number.isFinite(value)) return;
+      const key = `${Math.floor(p.x / bin)},${Math.floor(p.y / bin)}`, q = { x: p.x, y: p.y, z: p.z, value }; // z: #2326 (the target's elevation)
+      let e = bins.get(key); if (!e) bins.set(key, (e = { best: value, tied: [] }));
+      if (lowest ? value < e.best : value > e.best) { e.best = value; e.tied = e.tied.filter((t) => near(t.value, value)); }
+      if (!near(value, e.best)) return;
+      const i = e.tied.findIndex((t) => t.value === value);
+      if (i < 0) e.tied.push(q); else if (higherFirst(q, e.tied[i]) < 0) e.tied[i] = q;
+    },
+    points: () => [...bins.values()].map((e) => e.tied.reduce((a, b) => (higherFirst(b, a) < 0 ? b : a))),
+  };
+}
 // Grades placed where they are along the holes, not at the collars: holes fanned from one pad would otherwise all sit on
 // one spot. A bin keeps its highest interval, so a narrow intercept is not averaged away by the samples either side.
 // TASKS.csv #2326 (review #2174, WA gold) — a Level (RL from / to): on a deposit drilled from underground every hole-based card projected
@@ -270,7 +288,7 @@ export function inBand(p, level, t) {
 }
 // lowest: #2578 — a card favourable when LOW (K/Rb, a depletion) maps each bin's lowest value, not its highest
 export function holeGradePoints(assays, symbol, unit, units, traces, bin = GRADE_BIN_M, level = null, lowest = false) {
-  const best = new Map();
+  const best = onePerBin(bin, lowest);
   for (const a of assays || []) {
     const t = traces.get(a.hole_id), from = Number(a.from), to = Number(a.to);
     if (!t || !Number.isFinite(from) || !Number.isFinite(to)) continue;
@@ -278,10 +296,9 @@ export function holeGradePoints(assays, symbol, unit, units, traces, bin = GRADE
     if (v == null) continue;
     const p = pointOnTrace(t, (from + to) / 2);
     if (!inBand(p, level, t)) continue; // #2326; #3438 — and the depth band
-    const key = `${Math.floor(p.x / bin)},${Math.floor(p.y / bin)}`, was = best.get(key);
-    if (!was || (lowest ? v < was.value : v > was.value)) best.set(key, { x: p.x, y: p.y, z: p.z, value: v }); // z: #2326 (the target's elevation)
+    best.add(p, v);
   }
-  return [...best.values()];
+  return best.points();
 }
 
 // TASKS.csv #2643 — how deep each hole was tested: one point per hole at its deepest sample (the largest 'to' of its assays, any element),
@@ -294,7 +311,13 @@ export function depthTestedPoints(assays, traces) {
     if (!traces.has(a.hole_id) || !Number.isFinite(to)) continue;
     if (!(deep.get(a.hole_id) >= to)) deep.set(a.hole_id, to);
   }
-  return [...deep].map(([h, d]) => { const p = pointOnTrace(traces.get(h), d); return { x: p.x, y: p.y, z: p.z, value: p.z, hole_id: h, depth: d }; }).filter((p) => Number.isFinite(p.value));
+  // TASKS.csv #6010 — a hole drilled again from the same collar: the deeper one is how deep that spot was tested (never a mean of the two). One spot is the same x and y, as pointEvidence has it
+  const spots = new Map();
+  for (const [h, d] of deep) {
+    const p = pointOnTrace(traces.get(h), d), k = `${p.x},${p.y}`;
+    if (Number.isFinite(p.z) && !(spots.get(k)?.z <= p.z)) spots.set(k, { x: p.x, y: p.y, z: p.z, value: p.z, hole_id: h, depth: d });
+  }
+  return [...spots.values()];
 }
 
 // TASKS.csv #2965 (review #2876, WA iron) — the holes that stopped in ore: each hole's last sample of the element (the largest 'to' with a
@@ -445,16 +468,15 @@ export function codeLikeField(rows, field, { maxCodes = 8, min = 5 } = {}) {
 const rowDepth = (r) => { const from = Number(r.from), to = Number(r.to); if (Number.isFinite(from) && Number.isFinite(to)) return (from + to) / 2; const d = Number(r.depth); return Number.isFinite(d) ? d : NaN; };
 // one point per 25 m plan bin, the highest value in it (as holeGradePoints)
 export function layerFieldPoints(rows, field, traces, bin = GRADE_BIN_M, level = null) {
-  const best = new Map();
+  const best = onePerBin(bin);
   for (const r of rows || []) {
     const t = traces.get(r.hole_id), d = rowDepth(r), v = numericCell(r[field]); // #2049 — a number written as text too
     if (!t || !Number.isFinite(d) || v == null) continue;
     const p = pointOnTrace(t, d);
     if (!inBand(p, level, t)) continue; // #2326; #3438
-    const key = `${Math.floor(p.x / bin)},${Math.floor(p.y / bin)}`, was = best.get(key);
-    if (!was || v > was.value) best.set(key, { x: p.x, y: p.y, z: p.z, value: v });
+    best.add(p, v);
   }
-  return [...best.values()];
+  return best.points();
 }
 // TASKS.csv #2453 / #2583 — a row's code in a field, trimmed; upper-cased when folding case
 export const codeOf = (r, field = "value", fold = false) => { const s = String(r?.[field] ?? "").trim(); return fold ? s.toUpperCase() : s; };
